@@ -1,0 +1,55 @@
+// Mainspring - a time-based platform for sending and receiving signals.
+// Copyright (C) 2026 Matthew Starcher and Mainspring contributors.
+// SPDX-License-Identifier: AGPL-3.0-or-later
+#pragma once
+
+#include <atomic>
+#include <juce_audio_processors/juce_audio_processors.h>
+#include <memory>
+
+#include "mainspring/Processor.h"
+
+namespace mainspring::app {
+
+// Wraps a VST3 or AU plugin so it can sit in an engine slot.
+//
+// Each hosted plugin gets its own play head, filled from the TimeInfo of the
+// track it sits on, so a tempo-synced plugin follows its own track's clock.
+class HostedPlugin final : public Processor, private juce::AudioPlayHead {
+public:
+    explicit HostedPlugin(std::unique_ptr<juce::AudioPluginInstance> instance);
+    ~HostedPlugin() override;
+
+    void prepare(double sampleRate, int maxBlockSize) override;
+    void process(float* const* audio, int numChannels, int numFrames, std::span<const MidiEvent> midi,
+                 const TimeInfo& time) override;
+    void reset() override;
+    bool isInstrument() const override { return instrument_; }
+    const char* name() const override { return name_.toRawUTF8(); }
+
+    juce::AudioPluginInstance& instance() { return *plugin_; }
+
+    // What the plugin was last told, for logs and tests.
+    double lastBpmSent() const { return lastBpm_.load(); }
+    int64_t blocksProcessed() const { return blocks_.load(); }
+    double minBpmSent() const { return minBpm_.load(); }
+    double maxBpmSent() const { return maxBpm_.load(); }
+
+private:
+    juce::Optional<PositionInfo> getPosition() const override;
+
+    std::unique_ptr<juce::AudioPluginInstance> plugin_;
+    juce::String name_;
+    bool instrument_ = false;
+    juce::AudioBuffer<float> scratch_;
+    juce::MidiBuffer midi_;
+    TimeInfo time_{};
+    double sampleRate_ = 48000.0;
+
+    std::atomic<double> lastBpm_{0.0};
+    std::atomic<double> minBpm_{1e9};
+    std::atomic<double> maxBpm_{0.0};
+    std::atomic<int64_t> blocks_{0};
+};
+
+}  // namespace mainspring::app

@@ -1,0 +1,81 @@
+// Mainspring - a time-based platform for sending and receiving signals.
+// Copyright (C) 2026 Matthew Starcher and Mainspring contributors.
+// SPDX-License-Identifier: AGPL-3.0-or-later
+#include "HostedPlugin.h"
+
+namespace mainspring::app {
+
+HostedPlugin::HostedPlugin(std::unique_ptr<juce::AudioPluginInstance> instance) : plugin_(std::move(instance)) {
+    const auto desc = plugin_->getPluginDescription();
+    name_ = desc.name;
+    instrument_ = desc.isInstrument || (plugin_->getTotalNumInputChannels() == 0 && plugin_->acceptsMidi());
+    plugin_->enableAllBuses();
+    plugin_->setPlayHead(this);
+}
+
+HostedPlugin::~HostedPlugin() {
+    plugin_->setPlayHead(nullptr);
+    plugin_->releaseResources();
+}
+
+void HostedPlugin::prepare(double sampleRate, int maxBlockSize) {
+    sampleRate_ = sampleRate;
+    plugin_->setRateAndBufferSizeDetails(sampleRate, maxBlockSize);
+    plugin_->prepareToPlay(sampleRate, maxBlockSize);
+    const int channels = juce::jmax(2, plugin_->getTotalNumInputChannels(), plugin_->getTotalNumOutputChannels());
+    scratch_.setSize(channels, maxBlockSize, false, true, false);
+    midi_.ensureSize(16384);
+}
+
+void HostedPlugin::reset() { plugin_->reset(); }
+
+void HostedPlugin::process(float* const* audio, int numChannels, int numFrames, std::span<const MidiEvent> midi,
+                           const TimeInfo& time) {
+    time_ = time;
+    lastBpm_.store(time.bpm, std::memory_order_relaxed);
+    if (time.bpm < minBpm_.load(std::memory_order_relaxed)) minBpm_.store(time.bpm, std::memory_order_relaxed);
+    if (time.bpm > maxBpm_.load(std::memory_order_relaxed)) maxBpm_.store(time.bpm, std::memory_order_relaxed);
+
+    const int n = juce::jmin(numFrames, scratch_.getNumSamples());
+    const int ch = scratch_.getNumChannels();
+    for (int c = 0; c < ch; ++c) {
+        if (!instrument_ && c < numChannels)
+            scratch_.copyFrom(c, 0, audio[c], n);
+        else
+            scratch_.clear(c, 0, n);
+    }
+    midi_.clear();
+    for (const auto& e : midi) {
+        const juce::uint8 bytes[3] = {e.status, e.data1, e.data2};
+        midi_.addEvent(bytes, 3, e.offset);
+    }
+
+    juce::AudioBuffer<float> view(scratch_.getArrayOfWritePointers(), ch, n);
+    plugin_->processBlock(view, midi_);
+
+    const int outs = juce::jmin(numChannels, juce::jmax(1, plugin_->getTotalNumOutputChannels()));
+    for (int c = 0; c < numChannels; ++c) {
+        const float* src = scratch_.getReadPointer(juce::jmin(c, outs - 1));
+        if (instrument_)
+            juce::FloatVectorOperations::add(audio[c], src, n);
+        else
+            juce::FloatVectorOperations::copy(audio[c], src, n);
+    }
+    blocks_.fetch_add(1, std::memory_order_relaxed);
+}
+
+juce::Optional<juce::AudioPlayHead::PositionInfo> HostedPlugin::getPosition() const {
+    PositionInfo p;
+    p.setBpm(time_.bpm);
+    p.setTimeSignature(TimeSignature{time_.meter.numerator, time_.meter.denominator});
+    p.setPpqPosition(time_.quarterPosition);
+    p.setPpqPositionOfLastBarStart(time_.barStartQuarter);
+    p.setTimeInSamples(time_.timelineSample);
+    p.setTimeInSeconds(static_cast<double>(time_.timelineSample) / sampleRate_);
+    p.setBarCount(static_cast<int64_t>(time_.barStartQuarter / time_.meter.quartersPerBar() + 0.5));
+    p.setIsPlaying(time_.playing);
+    p.setIsLooping(false);
+    return p;
+}
+
+}  // namespace mainspring::app

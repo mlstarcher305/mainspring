@@ -28,8 +28,10 @@ struct Note {
 struct Pattern {
     double lengthQuarters = 4.0;
     std::vector<Note> notes;
+    // A metronome pattern follows its clock's current meter: one click per
+    // meter beat, the bar line accented. Its notes list stays empty.
+    bool followsMeter = false;
 
-    // One click per meter beat, accented on the bar line.
     static Pattern metronome(const Meter& meter);
 };
 
@@ -47,6 +49,9 @@ public:
     const Pattern& pattern() const { return pattern_; }
 
     Slot& instrument() { return instrument_; }
+    // Setup time only: the instrument to start with. It is prepared and put
+    // in the instrument slot when the engine is prepared.
+    void setInitialInstrument(std::unique_ptr<Processor> p) { initialInstrument_ = std::move(p); }
     Slot& insert(int i) { return *inserts_[static_cast<size_t>(i)]; }
 
     std::atomic<float> gain{0.8f};
@@ -72,6 +77,8 @@ private:
     };
 
     void gatherEvents(const Clock& clock, int64_t startSample, int numFrames);
+    void gatherMetronome(const Clock& clock, int64_t startSample, int numFrames);
+    void emit(int64_t sample, int64_t startSample, uint8_t status, uint8_t pitch, uint8_t velocity);
 
     std::string id_;
     int clockIndex_;
@@ -79,6 +86,7 @@ private:
     std::vector<FlatEvent> events_;
 
     Slot instrument_;
+    std::unique_ptr<Processor> initialInstrument_;
     std::array<std::unique_ptr<Slot>, kInsertSlots> inserts_;
 
     std::vector<std::vector<float>> buffers_;

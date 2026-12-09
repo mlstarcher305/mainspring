@@ -82,11 +82,8 @@ Scene loadScene(const std::string& jsonText) {
             const std::string instrument = t.value("instrument", "synth");
             auto proc = makeBuiltinInstrument(instrument);
             if (!proc) fail("unknown instrument '" + instrument + "'");
-            Track* raw = track.get();
+            track->setInitialInstrument(std::move(proc));
             s.engine->addTrack(std::move(track));
-            // Queue the instrument; it is picked up on the first block.
-            raw->instrument().prepare(s.sampleRate, 4096, 2);
-            raw->instrument().requestSwap(std::move(proc), 0.0);
         }
         for (const auto& c : j.value("commands", json::array())) {
             SceneCommand sc;
