@@ -11,6 +11,7 @@
 #include <map>
 #include <memory>
 
+#include "SyncDevices.h"
 #include "ArrangeView.h"
 #include "DeviceView.h"
 #include "MixerView.h"
@@ -98,6 +99,8 @@ private:
     std::unique_ptr<PluginScanner> scanner_;
     std::atomic<bool> scanning_{false};
     std::unique_ptr<Session> session_;
+    std::unique_ptr<SyncDevices> sync_;  // MIDI clock out and Ableton Link
+    juce::TextButton syncButton_{"Sync"};
     int listenerId_ = 0;
     SessionState state_;
 

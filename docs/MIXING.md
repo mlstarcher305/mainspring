@@ -151,5 +151,5 @@ for `mixer.*` and `export` for `export.*` (exports also need to run on the same 
 
 ## Not yet
 
-Automation drawing in the arrange view, plugin settings saved with the project, ducking/sidechain, OSC
-learn, and per-bus delay compensation display in the arrange view.
+Automation drawing in the arrange view, ducking/sidechain, OSC learn, and
+per-bus delay compensation display in the arrange view.

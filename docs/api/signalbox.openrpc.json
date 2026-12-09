@@ -1025,6 +1025,111 @@
       "x-permission": "clocks"
     },
     {
+      "name": "sync.get",
+      "summary": "Which clocks send MIDI clock, follow MIDI clock and follow Ableton Link.",
+      "params": [],
+      "result": {
+        "name": "sync",
+        "schema": {
+          "$ref": "#/components/schemas/SyncState"
+        }
+      },
+      "x-osc": null,
+      "examples": [
+        {
+          "name": "Read the sync settings",
+          "params": [],
+          "result": {
+            "name": "sync",
+            "value": {
+              "midiClockOut": "",
+              "midiClockIn": "",
+              "link": "",
+              "linkAvailable": false,
+              "linkPeers": 0,
+              "midiClockInBpm": 0
+            }
+          },
+          "x-check": [
+            "/midiClockOut",
+            "/link"
+          ]
+        }
+      ],
+      "x-permission": "clocks"
+    },
+    {
+      "name": "sync.set",
+      "summary": "Choose which clocks send MIDI clock, follow MIDI clock and follow Ableton Link. Leave a field out to keep it.",
+      "params": [
+        {
+          "name": "midiClockOut",
+          "required": false,
+          "schema": {
+            "type": "string",
+            "description": "A clock id, or \"\" to turn it off."
+          },
+          "description": "Clock to send as MIDI clock."
+        },
+        {
+          "name": "midiClockIn",
+          "required": false,
+          "schema": {
+            "type": "string",
+            "description": "A clock id, or \"\" to turn it off."
+          },
+          "description": "Clock to follow incoming MIDI clock."
+        },
+        {
+          "name": "link",
+          "required": false,
+          "schema": {
+            "type": "string",
+            "description": "A clock id, or \"\" to turn it off."
+          },
+          "description": "Clock to follow Ableton Link."
+        }
+      ],
+      "result": {
+        "name": "sync",
+        "schema": {
+          "$ref": "#/components/schemas/SyncState"
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        }
+      ],
+      "x-osc": null,
+      "examples": [
+        {
+          "name": "Send clock A as MIDI clock",
+          "params": [
+            {
+              "name": "midiClockOut",
+              "value": "a"
+            }
+          ],
+          "result": {
+            "name": "sync",
+            "value": {
+              "midiClockOut": "a",
+              "midiClockIn": "",
+              "link": "",
+              "linkAvailable": false,
+              "linkPeers": 0,
+              "midiClockInBpm": 0
+            }
+          },
+          "x-check": [
+            "/midiClockOut"
+          ]
+        }
+      ],
+      "x-permission": "clocks"
+    },
+    {
       "name": "tracks.list",
       "summary": "List every track in order, without clips and slots.",
       "params": [],
@@ -8897,6 +9002,47 @@
             "type": "number",
             "minimum": 0,
             "description": "Length of the audio being written."
+          }
+        }
+      },
+      "SyncState": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "Which clocks send and follow outside clocks. These are studio settings: they stay when another project opens and are not saved in projects.",
+        "required": [
+          "midiClockOut",
+          "midiClockIn",
+          "link",
+          "linkAvailable",
+          "linkPeers",
+          "midiClockInBpm"
+        ],
+        "properties": {
+          "midiClockOut": {
+            "type": "string",
+            "description": "Clock whose MIDI clock (24 ticks per quarter, Start, Stop, Song Position) goes to the MIDI clock output device chosen in the app; \"\" for none."
+          },
+          "midiClockIn": {
+            "type": "string",
+            "description": "Clock that follows MIDI clock arriving on any enabled MIDI input (tempo, phase and transport); \"\" for none."
+          },
+          "link": {
+            "type": "string",
+            "description": "Clock that follows the Ableton Link session (tempo, phase within its bar, start and stop); \"\" when not on Link."
+          },
+          "linkAvailable": {
+            "type": "boolean",
+            "description": "Whether this host has Ableton Link (the desktop app does; the headless signalboxd does not)."
+          },
+          "linkPeers": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Other apps in the Link session."
+          },
+          "midiClockInBpm": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Tempo of the MIDI clock arriving now; 0 when none arrives."
           }
         }
       },

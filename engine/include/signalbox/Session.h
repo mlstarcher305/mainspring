@@ -39,6 +39,9 @@ struct SlotSpec {
     std::string code;
     std::string pluginId;
     bool watch = true;
+    // Saved internal state (Processor::saveState), applied when it loads.
+    // Not part of what makes two specs "the same" slot contents.
+    std::string state;
 
     bool empty() const { return kind.empty(); }
 };
@@ -312,6 +315,29 @@ public:
     // Samples from the timeline to the master output (delay compensation).
     int mixLatency() const;
 
+    // ---- sync. Clocks by id; "" turns it off. Kept when a project opens
+    // (applied to a clock with the same id) and not saved in projects: they
+    // describe the studio, not the song.
+    struct SyncInfo {
+        std::string midiClockOut;   // clock sending MIDI clock
+        std::string midiClockIn;    // clock following incoming MIDI clock
+        std::string externalClock;  // clock following the external source (Ableton Link)
+        double midiClockInBpm = 0;  // tempo heard on the input, 0 when none arrives
+    };
+    bool setMidiClockOut(const std::string& clock);
+    bool setMidiClockIn(const std::string& clock);
+    // The host (app, signalboxd) registers its external clock source once,
+    // such as Ableton Link; it must outlive the session. Null: none here.
+    void registerExternalClock(ExternalClock* source);
+    // Follow the registered source on this clock ("" leaves the network).
+    bool setExternalClock(const std::string& clock);
+    bool hasExternalClock() const { return externalSource_ != nullptr; }
+    int externalClockPeers() const { return externalSource_ ? externalSource_->peers() : 0; }
+    SyncInfo syncInfo() const;
+    // Audio thread, right after process(): the MIDI clock messages of that
+    // block, with sample offsets into it.
+    std::span<const MidiEvent> syncOutput() const { return {syncOut_.data(), syncOutSize_}; }
+
     // ---- controls, groups and meters (SessionControls.cpp)
     // The controls a strip shows. Strips are tracks, buses, "master" and VCA groups.
     std::vector<ControlInfo> controls(const std::string& strip) const;
@@ -445,6 +471,10 @@ private:
     double clipEndQuarter(const TrackModel& m, const Clip& c) const;
     int64_t audioFramesBetween(const TrackModel& m, const Clip& c, double from, double to) const;
     void installSlot(TrackModel& m, int slot, std::unique_ptr<Processor> p);
+    void applySync();
+    // Asks every loaded processor for its state (Processor::saveState) and
+    // keeps it in the slot specs, so the next toJson() carries it.
+    void captureSlotStates();
     void applyTrackDefaults(Track& t, TrackKind kind);
     void startTakes();
     void drainTakes();
@@ -523,6 +553,13 @@ private:
     std::vector<std::unique_ptr<LoadJob>> done_;
     bool quit_ = false;
     int64_t lastWatch_ = 0;
+
+    // Sync settings (by clock id) and the audio thread's copy of the last
+    // block's MIDI clock messages.
+    SyncInfo sync_;
+    ExternalClock* externalSource_ = nullptr;
+    std::vector<MidiEvent> syncOut_ = std::vector<MidiEvent>(1024);
+    size_t syncOutSize_ = 0;
 };
 
 }  // namespace signalbox

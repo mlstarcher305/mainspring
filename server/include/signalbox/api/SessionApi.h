@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #pragma once
 
+#include <chrono>
 #include <map>
 #include <string>
 #include <vector>
@@ -77,6 +78,10 @@ private:
     std::vector<json> errors_;
     std::map<std::string, json> lastClocks_;  // to send clocks.changed only for clocks that changed
     bool lastPlaying_ = false;
+    // Set by play/stop until the engine shows that state (see publish()).
+    void expectPlaying(bool playing);
+    int expectedPlaying_ = -1;
+    std::chrono::steady_clock::time_point expectedSince_;
     bool sentStopTick_ = true;
 };
 
