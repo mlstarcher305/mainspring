@@ -833,4 +833,89 @@ TEST_SUITE("session") {
         s.undo();
         CHECK(s.clipEnd("rec", c) == doctest::Approx(6.0));
     }
+
+    // ---- M7 tempo and meter changes
+
+    TEST_CASE("tempo changes and ramps along a clock move the notes with them") {
+        auto run = [](auto&& setup, int quarters, double seconds) {
+            Session s;
+            s.prepare(kRate, kBlock, 0, 2);
+            loadOrFail(s, kRecordProject);
+            s.setMuted("click", true);
+            const std::string t = s.addTrack(TrackKind::Midi, "Keys");
+            SlotSpec click;
+            click.kind = "builtin";
+            click.name = "click";
+            s.setSlot(t, 0, click);
+            std::vector<ClipNote> notes;
+            for (int q = 0; q < quarters; ++q) notes.push_back({static_cast<double>(q), 0.1, 60, 0.9f});
+            s.addMidiClip(t, 0.0, quarters, notes);
+            setup(s);
+            OfflineDevice dev{s};
+            s.play();
+            dev.run(static_cast<int64_t>(seconds * kRate));
+            std::vector<int64_t> want;
+            const auto map = s.clockMap("A");
+            for (int q = 0; q < quarters; ++q)
+                want.push_back(static_cast<int64_t>(std::ceil(map->secondsAt(q) * kRate - 1e-6)));
+            return std::pair{findOnsets(peaks(dev.out)), want};
+        };
+        {
+            // A step from 120 to 60 at quarter 8.
+            auto [got, want] = run([](Session& s) { CHECK(s.setTempoMap("A", {{0, 120}, {8, 60}})); }, 12, 9.0);
+            CHECK(want.at(8) == 192000);
+            CHECK(want.at(9) == 240000);
+            CHECK(got == want);
+        }
+        {
+            // A ramp from 120 up to 240 over 8 quarters, then 240.
+            auto [got, want] = run([](Session& s) { CHECK(s.setTempoMap("A", {{0, 120, true}, {8, 240}})); }, 16, 6.0);
+            CHECK(got == want);
+            CHECK(want.at(9) - want.at(8) == 12000);
+        }
+    }
+
+    TEST_CASE("the click track follows meter changes") {
+        Session s;
+        s.prepare(kRate, kBlock, 0, 2);
+        loadOrFail(s, kRecordProject);
+        // One bar of 4/4, then 7/8 (beats every half quarter).
+        CHECK(s.setMeterMap("A", {{0, {4, 4}}, {1, {7, 8}}}));
+        OfflineDevice dev{s};
+        s.play();
+        dev.run(static_cast<int64_t>(3.0 * kRate));
+        const auto onsets = findOnsets(peaks(dev.out));
+        std::vector<int64_t> want;
+        for (double q = 0; q * 24000 < 3.0 * kRate; q += q < 4 ? 1.0 : 0.5) want.push_back(static_cast<int64_t>(q * 24000));
+        CHECK(onsets == want);
+        // The bar after the change starts 3.5 quarters later.
+        const auto map = s.clockMap("A");
+        CHECK(map->barQuarter(2) == doctest::Approx(7.5));
+    }
+
+    TEST_CASE("tempo and meter changes save, open and undo") {
+        const fs::path dir = tempDir("tempomap");
+        Session s;
+        s.prepare(kRate, kBlock, 0, 2);
+        loadOrFail(s, kRecordProject);
+        const std::string before = s.toJson();
+        CHECK(s.setTempoMap("A", {{0, 100, true}, {16, 140}, {32, 90}}));
+        CHECK(s.setMeterMap("A", {{0, {4, 4}}, {4, {5, 4}}, {6, {6, 8}}}));
+        const std::string after = s.toJson();
+        std::string error;
+        REQUIRE(s.save((dir / "Tempo.mainspring").string(), error));
+        Session o;
+        o.prepare(kRate, kBlock, 0, 2);
+        REQUIRE(o.open((dir / "Tempo.mainspring").string(), error));
+        CHECK(nlohmann::json::parse(o.toJson())["clocks"] == nlohmann::json::parse(after)["clocks"]);
+        CHECK(o.clockMap("A")->tempos() == s.clockMap("A")->tempos());
+        CHECK(o.clockMap("A")->meters() == s.clockMap("A")->meters());
+        s.undo();
+        s.undo();
+        CHECK(nlohmann::json::parse(s.toJson())["clocks"] == nlohmann::json::parse(before)["clocks"]);
+        CHECK(s.clockMap("A")->constantTempo());
+        s.redo();
+        s.redo();
+        CHECK(nlohmann::json::parse(s.toJson())["clocks"] == nlohmann::json::parse(after)["clocks"]);
+    }
 }

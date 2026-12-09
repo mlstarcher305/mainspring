@@ -305,6 +305,7 @@ double Session::secondsAt(const std::string& clock, double quarter) const {
     const ClockModel* c = findClockModel(clock);
     if (!c) return 0.0;
     if (!c->linkedTo.empty() && c->ratio > 0) return secondsAt(c->linkedTo, quarter / c->ratio);
+    if (c->map && !c->map->constantTempo()) return c->map->secondsAt(quarter);
     return quarter * 60.0 / c->bpm;
 }
 
@@ -312,7 +313,84 @@ double Session::quarterAt(const std::string& clock, double seconds) const {
     const ClockModel* c = findClockModel(clock);
     if (!c) return 0.0;
     if (!c->linkedTo.empty()) return quarterAt(c->linkedTo, seconds) * c->ratio;
+    if (c->map && !c->map->constantTempo()) return c->map->quarterAt(seconds);
     return seconds * c->bpm / 60.0;
+}
+
+void Session::ClockModel::rebuildMap() {
+    std::vector<TempoPoint> t{{0.0, bpm, baseRamp}};
+    for (const auto& p : tempoChanges)
+        if (p.quarter > 0) t.push_back(p);
+    std::vector<MeterPoint> m{{0, meter}};
+    for (const auto& p : meterChanges)
+        if (p.bar > 0) m.push_back(p);
+    map = std::make_shared<const TimeMap>(std::move(t), std::move(m));
+}
+
+void Session::pushMap(ClockModel& c) {
+    c.rebuildMap();
+    const int idx = engineClock(c.id);
+    if (idx >= 0) engine_->setClockMap(idx, std::make_unique<TimeMap>(*c.map));
+}
+
+std::shared_ptr<const TimeMap> Session::clockMap(const std::string& clock) const {
+    const ClockModel* c = findClockModel(clock);
+    return c ? c->map : nullptr;
+}
+
+bool Session::setTempoMap(const std::string& clock, std::vector<TempoPoint> points) {
+    EditScope editScope(*this, "Tempo changes");
+    ClockModel* c = findClockModel(clock);
+    if (!c || points.empty()) return false;
+    const TimeMap normal(std::move(points), {});  // sorted and cleaned
+    const auto& t = normal.tempos();
+    if (!c->linkedTo.empty()) unlink(clock);
+    c->bpm = t.front().bpm;
+    c->baseRamp = t.front().ramp;
+    c->tempoChanges.assign(t.begin() + 1, t.end());
+    pushMap(*c);
+    notify(SessionEvent::Kind::Clocks);
+    markDirty();
+    return true;
+}
+
+bool Session::setMeterMap(const std::string& clock, std::vector<MeterPoint> points) {
+    EditScope editScope(*this, "Meter changes");
+    ClockModel* c = findClockModel(clock);
+    if (!c || points.empty()) return false;
+    const TimeMap normal({}, std::move(points));
+    const auto& m = normal.meters();
+    c->meter = m.front().meter;
+    c->meterChanges.assign(m.begin() + 1, m.end());
+    pushMap(*c);
+    notify(SessionEvent::Kind::Clocks);
+    markDirty();
+    return true;
+}
+
+void Session::clockMapsFromJson(const json& c, ClockModel& cm) {
+    cm.tempoChanges.clear();
+    cm.meterChanges.clear();
+    cm.baseRamp = false;
+    for (const auto& p : c.value("tempo", json::array())) {
+        const TempoPoint tp{p.value("at", 0.0), p.value("bpm", cm.bpm), p.value("ramp", false)};
+        if (tp.bpm <= 0) throw std::runtime_error("clock '" + cm.id + "' has a bad tempo change");
+        if (tp.quarter <= 0) {
+            cm.bpm = tp.bpm;
+            cm.baseRamp = tp.ramp;
+        } else {
+            cm.tempoChanges.push_back(tp);
+        }
+    }
+    for (const auto& p : c.value("meters", json::array())) {
+        // Bars are counted from 1 in files, as people count them.
+        const int bar = p.value("bar", 1) - 1;
+        const Meter m{p.at("meter").at(0).get<int>(), p.at("meter").at(1).get<int>()};
+        if (m.numerator <= 0 || m.denominator <= 0) throw std::runtime_error("clock '" + cm.id + "' has a bad meter change");
+        if (bar <= 0) cm.meter = m;
+        else cm.meterChanges.push_back({bar, m});
+    }
+    cm.rebuildMap();
 }
 
 // ------------------------------------------------------------------ state
@@ -337,8 +415,15 @@ SessionState Session::state() const {
         const int idx = engineClock(c.id);
         const auto v = engine_->clockView(idx);
         ci.bpm = v.bpm;
+        ci.baseBpm = c.bpm;
+        ci.baseMeter = c.meter;
         ci.numerator = v.numerator;
         ci.denominator = v.denominator;
+        if (c.map) {
+            ci.map = c.map;
+            ci.tempos = c.map->tempos();
+            ci.meters = c.map->meters();
+        }
         ci.quarter = v.quarter;
         ci.ratio = v.ratio;
         if (v.parent >= 0 && v.parent < engine_->numClocks()) ci.linkedTo = engine_->clockId(v.parent);
@@ -425,8 +510,10 @@ std::string Session::addClock(double bpm, int numerator, int denominator, const 
     c.id = id;
     c.bpm = bpm > 0 ? bpm : 120.0;
     c.meter = {std::max(1, numerator), std::max(1, denominator)};
+    c.rebuildMap();
     clocks_.push_back(c);
     engine_->addClock(id, Clock(sampleRate_, c.bpm, c.meter));
+    pushMap(clocks_.back());
     notify(SessionEvent::Kind::Clocks);
     markDirty();
     return id;
@@ -436,9 +523,12 @@ bool Session::setTempo(const std::string& clock, double bpm) {
     EditScope editScope(*this, "Tempo");
     ClockModel* c = findClockModel(clock);
     if (!c || bpm <= 0) return false;
+    if (!c->linkedTo.empty()) {
+        c->linkedTo.clear();  // setting a tempo frees a linked clock
+        engine_->unlink(engineClock(clock));
+    }
     c->bpm = bpm;
-    c->linkedTo.clear();  // setting a tempo frees a linked clock
-    engine_->setTempo(engineClock(clock), bpm);
+    pushMap(*c);
     notify(SessionEvent::Kind::Clocks);
     markDirty();
     return true;
@@ -449,7 +539,7 @@ bool Session::setMeter(const std::string& clock, int numerator, int denominator)
     ClockModel* c = findClockModel(clock);
     if (!c || numerator <= 0 || denominator <= 0) return false;
     c->meter = {numerator, denominator};
-    engine_->setMeter(engineClock(clock), numerator, denominator);
+    pushMap(*c);
     notify(SessionEvent::Kind::Clocks);
     markDirty();
     return true;
@@ -474,10 +564,15 @@ bool Session::unlink(const std::string& clock) {
     EditScope editScope(*this, "Unlink clock");
     ClockModel* c = findClockModel(clock);
     if (!c || c->linkedTo.empty()) return false;
-    c->bpm = engine_->clockBpm(engineClock(clock));
-    if (const ClockModel* p = findClockModel(c->linkedTo)) c->bpm = p->bpm * c->ratio;
+    // Keep the tempo it is following right now.
+    const double now = engine_->clockBpm(engineClock(clock));
+    c->bpm = now > 0 ? now : 120.0;
+    if (const ClockModel* p = findClockModel(c->linkedTo); p && !engine_->isPlaying()) c->bpm = p->bpm * c->ratio;
     c->linkedTo.clear();
+    c->baseRamp = false;
+    c->tempoChanges.clear();
     engine_->unlink(engineClock(clock));
+    pushMap(*c);
     notify(SessionEvent::Kind::Clocks);
     markDirty();
     return true;
@@ -1274,6 +1369,19 @@ void Session::applyProjectJson(const std::string& text) {
             if (!cm->linkedTo.empty()) unlink(id);
             if (cm->bpm != bpm) setTempo(id, bpm);
         }
+        ClockModel wanted;
+        wanted.id = id;
+        wanted.bpm = bpm;
+        wanted.meter = meter;
+        clockMapsFromJson(c, wanted);
+        if (wanted.map->meters() != cm->map->meters()) setMeterMap(id, wanted.map->meters());
+        if (c.contains("link")) {
+            cm->tempoChanges = wanted.tempoChanges;  // kept for when it is unlinked
+            cm->baseRamp = wanted.baseRamp;
+            cm->rebuildMap();
+        } else if (wanted.map->tempos() != cm->map->tempos()) {
+            setTempoMap(id, wanted.map->tempos());
+        }
     }
 
     // Tracks: remove, add, update, reorder.
@@ -1374,6 +1482,19 @@ std::string Session::toJson() const {
     for (const auto& c : clocks_) {
         json cj = {{"id", c.id}, {"bpm", c.bpm}, {"meter", {c.meter.numerator, c.meter.denominator}}};
         if (!c.linkedTo.empty()) cj["link"] = {{"to", c.linkedTo}, {"ratio", c.ratio}};
+        if (!c.tempoChanges.empty() || c.baseRamp) {
+            json t = json::array();
+            t.push_back({{"at", 0.0}, {"bpm", c.bpm}, {"ramp", c.baseRamp}});
+            for (const auto& p : c.tempoChanges) t.push_back({{"at", p.quarter}, {"bpm", p.bpm}, {"ramp", p.ramp}});
+            cj["tempo"] = t;
+        }
+        if (!c.meterChanges.empty()) {
+            json m = json::array();
+            m.push_back({{"bar", 1}, {"meter", {c.meter.numerator, c.meter.denominator}}});
+            for (const auto& p : c.meterChanges)
+                m.push_back({{"bar", p.bar + 1}, {"meter", {p.meter.numerator, p.meter.denominator}}});
+            cj["meters"] = m;
+        }
         clocks.push_back(cj);
     }
     j["clocks"] = clocks;
@@ -1668,6 +1789,7 @@ bool Session::loadJson(const std::string& text, const std::string& baseDir, std:
                 cm.linkedTo = c["link"].at("to").get<std::string>();
                 cm.ratio = c["link"].value("ratio", 1.0);
             }
+            clockMapsFromJson(c, cm);
             clocks.push_back(cm);
         }
         if (clocks.empty()) throw std::runtime_error("a project needs at least one clock");
@@ -1699,7 +1821,10 @@ bool Session::loadJson(const std::string& text, const std::string& baseDir, std:
 
     // Build the engine for the new project, then swap it in whole.
     auto next = std::make_unique<Engine>();
-    for (const auto& c : clocks) next->addClock(c.id, Clock(sampleRate_, c.bpm, c.meter));
+    for (const auto& c : clocks) {
+        next->addClock(c.id, Clock(sampleRate_, c.bpm, c.meter));
+        next->setClockMap(next->findClock(c.id), std::make_unique<TimeMap>(*c.map));
+    }
     for (size_t i = 0; i < clocks.size(); ++i)
         if (!clocks[i].linkedTo.empty())
             next->clock(static_cast<int>(i)).linkTo(next->clock(next->findClock(clocks[i].linkedTo)), clocks[i].ratio, 0);

@@ -94,14 +94,12 @@ void Track::emit(int64_t sample, int64_t startSample, uint8_t status, uint8_t pi
 }
 
 void Track::gatherMetronome(const Clock& clock, int64_t startSample, int numFrames) {
-    const Meter meter = clock.meter();
-    const double step = meter.quartersPerMeterBeat();
-    const double qpb = meter.quartersPerBar();
     const int64_t endSample = startSample + numFrames;
     const double qa = clock.quarterAt(startSample) - kQuarterEpsilon;
     const double qb = clock.quarterAt(endSample) + kQuarterEpsilon;
-    for (auto j = static_cast<int64_t>(std::ceil(qa / step)); static_cast<double>(j) * step <= qb; ++j) {
-        const double q = static_cast<double>(j) * step;
+    bool barLine = false;
+    // One click per meter beat of whatever meter is in force, bar lines accented.
+    for (double q = clock.nextBeat(qa, barLine); q <= qb; q = clock.nextBeat(q + 1e-6, barLine)) {
         if (q <= lastQuarter_) continue;
 #ifdef MAINSPRING_BREAK_ENGINE_FOR_TEST
         const int64_t s = clock.sampleAt(q) + 1;
@@ -109,8 +107,6 @@ void Track::gatherMetronome(const Clock& clock, int64_t startSample, int numFram
         const int64_t s = clock.sampleAt(q);
 #endif
         if (s < startSample || s >= endSample) continue;
-        const double inBar = std::fmod(q, qpb);
-        const bool barLine = inBar < 1e-6 || qpb - inBar < 1e-6;
         emit(s, startSample, 0x90, barLine ? 76 : 64, 127);
         lastQuarter_ = q;
     }
@@ -416,8 +412,8 @@ int Engine::addClock(const std::string& id, Clock clock) {
     clockIds_.push_back(id);
     auto& v = views_[static_cast<size_t>(index)];
     v.bpm.store(clock.bpm());
-    v.numerator.store(clock.meter().numerator);
-    v.denominator.store(clock.meter().denominator);
+    v.numerator.store(clock.meterAt(0.0).numerator);
+    v.denominator.store(clock.meterAt(0.0).denominator);
     v.parent.store(-1);
     v.ratio.store(1.0);
     v.quarter.store(0.0);
@@ -539,6 +535,16 @@ void Engine::setTempo(int clock, double bpm, int64_t atSample) {
     send(c);
 }
 
+void Engine::setClockMap(int clock, std::unique_ptr<TimeMap> map) {
+    if (clock < 0 || clock >= kMaxClocks || !map) return;
+    Command c;
+    c.type = CommandType::SetMap;
+    c.clock = clock;
+    c.map = map.get();
+    maps_.push_back(std::move(map));
+    if (!send(c)) maps_.pop_back();
+}
+
 void Engine::link(int child, int parent, double ratio, int64_t atSample) {
     Command c;
     c.type = CommandType::Link;
@@ -591,6 +597,8 @@ void Engine::record(bool on) {
 
 void Engine::collectGarbage() {
     for (auto& t : owned_) t->collectGarbage();
+    while (auto m = retiredMaps_.pop())
+        std::erase_if(maps_, [p = *m](const std::unique_ptr<TimeMap>& x) { return x.get() == p; });
     retired_.collect();
 }
 
@@ -613,10 +621,12 @@ void Engine::publishClockViews() {
     for (int i = 0; i < n; ++i) {
         const Clock& c = clocks_[static_cast<size_t>(i)];
         auto& v = views_[static_cast<size_t>(i)];
-        v.quarter.store(c.quarterAt(pos), std::memory_order_relaxed);
-        v.bpm.store(c.bpm(), std::memory_order_relaxed);
-        v.numerator.store(c.meter().numerator, std::memory_order_relaxed);
-        v.denominator.store(c.meter().denominator, std::memory_order_relaxed);
+        const double q = c.quarterAt(pos);
+        const Meter m = c.meterAt(q);
+        v.quarter.store(q, std::memory_order_relaxed);
+        v.bpm.store(c.bpmAt(pos), std::memory_order_relaxed);
+        v.numerator.store(m.numerator, std::memory_order_relaxed);
+        v.denominator.store(m.denominator, std::memory_order_relaxed);
         v.parent.store(c.parent() ? static_cast<int>(c.parent() - clocks_.data()) : -1, std::memory_order_relaxed);
         v.ratio.store(c.linkRatio(), std::memory_order_relaxed);
     }
@@ -634,7 +644,7 @@ void Engine::relocate(int64_t sample) {
     const int n = activeClocks_.load(std::memory_order_relaxed);
     for (int i = 0; i < n; ++i) {
         Clock& c = clocks_[static_cast<size_t>(i)];
-        if (!c.isLinked()) c.locate(static_cast<double>(sample) * c.bpm() / (60.0 * c.sampleRate()), sample);
+        if (!c.isLinked()) c.locate(c.timelineQuarter(sample), sample);
     }
     // Parents before children: repeat until every chain is settled.
     for (int pass = 0; pass < n; ++pass)
@@ -699,7 +709,7 @@ void Engine::applyCommand(const Command& c, int64_t at) {
             if (c.clock == activeClocks_.load(std::memory_order_relaxed) && c.clock < kMaxClocks) {
                 Clock& clk = clocks_[static_cast<size_t>(c.clock)];
                 const int64_t pos = position_.load(std::memory_order_relaxed);
-                clk.locate(static_cast<double>(pos) * clk.bpm() / (60.0 * clk.sampleRate()), pos);
+                clk.locate(clk.timelineQuarter(pos), pos);
                 activeClocks_.store(c.clock + 1);
             }
             break;
@@ -728,6 +738,16 @@ void Engine::applyCommand(const Command& c, int64_t at) {
             break;
         case CommandType::SetMeter:
             if (validClock && c.a > 0 && c.b > 0) clocks_[static_cast<size_t>(c.clock)].setMeter({c.a, c.b});
+            break;
+        case CommandType::SetMap:
+            if (validClock) {
+                Clock& clk = clocks_[static_cast<size_t>(c.clock)];
+                const TimeMap* old = clk.map();
+                clk.setMap(c.map, at);
+                if (old && old != c.map) retiredMaps_.push(old);
+            } else {
+                retiredMaps_.push(c.map);
+            }
             break;
     }
 }

@@ -6,18 +6,9 @@
 #include <cmath>
 #include <cstdint>
 
+#include "mainspring/TimeMap.h"
+
 namespace mainspring {
-
-// A meter such as 4/4 or 7/8. Positions inside Mainspring are measured in
-// quarter notes ("quarters"), so a bar of 7/8 is 3.5 quarters long and a
-// meter beat of 7/8 is half a quarter.
-struct Meter {
-    int numerator = 4;
-    int denominator = 4;
-
-    double quartersPerBar() const { return numerator * 4.0 / denominator; }
-    double quartersPerMeterBeat() const { return 4.0 / denominator; }
-};
 
 // A clock maps the engine's sample timeline onto musical time.
 //
@@ -29,6 +20,11 @@ struct Meter {
 // Tempo is in quarter notes per minute. All conversions go through
 // quarterAt() and sampleAt(); a musical position belongs to the first sample
 // whose quarter position is at or past it.
+//
+// A clock can also follow a TimeMap (tempo and meter changes along it). The
+// map is owned elsewhere (the Engine) and must outlive its use here. A
+// linked clock takes its tempo from its parent and only its meters from its
+// map.
 class Clock {
 public:
     Clock() = default;
@@ -42,10 +38,15 @@ public:
         sampleRate_ = sampleRate;
         anchorSample_ = 0;
         anchorQuarter_ = 0.0;
+        anchorSeconds_ = 0.0;
         linkOffset_ = 0.0;
     }
+    // The base meter (the first one, when there is a map).
     const Meter& meter() const { return meter_; }
     void setMeter(Meter m) { meter_ = m; }
+    // The meter in force at a quarter.
+    Meter meterAt(double quarter) const { return map_ ? map_->meterAt(quarter) : meter_; }
+    const TimeMap* map() const { return map_; }
 
     // Loop length in quarters for content that follows this clock; 0 means
     // "use the content's own length".
@@ -56,19 +57,73 @@ public:
     const Clock* parent() const { return parent_; }
     double linkRatio() const { return ratio_; }
 
-    // Tempo actually in effect, following links.
+    // Base tempo (the first one, when there is a map), following links.
     double bpm() const { return parent_ ? parent_->bpm() * ratio_ : bpm_; }
+
+    // Tempo in effect at a sample, following links and tempo changes.
+    double bpmAt(int64_t sample) const {
+        if (parent_) return parent_->bpmAt(sample) * ratio_;
+        return mapped() ? map_->bpmAt(quarterAt(sample)) : bpm_;
+    }
 
     // Position in quarters at a sample on the engine timeline.
     double quarterAt(int64_t sample) const {
         if (parent_) return parent_->quarterAt(sample) * ratio_ + linkOffset_;
+        if (mapped())
+            return map_->quarterAt(anchorSeconds_ + static_cast<double>(sample - anchorSample_) / sampleRate_);
         return anchorQuarter_ + static_cast<double>(sample - anchorSample_) * bpm_ / (60.0 * sampleRate_);
     }
 
     // Exact (fractional) sample where a quarter position falls.
     double exactSampleAt(double quarter) const {
         if (parent_) return parent_->exactSampleAt((quarter - linkOffset_) / ratio_);
+        if (mapped())
+            return static_cast<double>(anchorSample_) + (map_->secondsAt(quarter) - anchorSeconds_) * sampleRate_;
         return static_cast<double>(anchorSample_) + (quarter - anchorQuarter_) * 60.0 * sampleRate_ / bpm_;
+    }
+
+    // Where this clock is at a timeline sample if it ran from quarter 0 at
+    // sample 0 along its own tempo (how a free clock is placed on locate).
+    double timelineQuarter(int64_t sample) const {
+        const double seconds = static_cast<double>(sample) / sampleRate_;
+        return mapped() ? map_->quarterAt(seconds) : seconds * bpm_ / 60.0;
+    }
+
+    // Bars and beats, following meter changes.
+    double barStartAtOrBefore(double quarter) const {
+        if (map_) return map_->barStartAtOrBefore(quarter);
+        const double qpb = meter_.quartersPerBar();
+        return std::floor(quarter / qpb + 1e-9) * qpb;
+    }
+    double nextBarAtOrAfter(double quarter) const {
+        if (map_) return map_->nextBarAtOrAfter(quarter);
+        const double qpb = meter_.quartersPerBar();
+        return std::ceil(quarter / qpb - 1e-9) * qpb;
+    }
+    double nextBeat(double quarter, bool& barLine) const {
+        if (map_) return map_->nextBeat(quarter, barLine);
+        const double step = meter_.quartersPerMeterBeat();
+        const double qpb = meter_.quartersPerBar();
+        const double beat = std::ceil(quarter / step - 1e-9) * step;
+        const double inBar = std::fmod(beat, qpb);
+        barLine = std::abs(inBar) < 1e-6 || qpb - std::abs(inBar) < 1e-6;
+        return beat;
+    }
+
+    // Follow a new map from `atSample` on, keeping the position there. A
+    // null map goes back to the plain tempo and meter. Links are kept.
+    void setMap(const TimeMap* map, int64_t atSample) {
+        const double q = quarterAt(atSample);
+        map_ = map;
+        if (map_) {
+            bpm_ = map_->baseBpm();
+            meter_ = map_->baseMeter();
+        }
+        if (!parent_) {
+            anchorSample_ = atSample;
+            anchorQuarter_ = q;
+            anchorSeconds_ = mapped() ? map_->secondsAt(q) : 0.0;
+        }
     }
 
     // The sample a musical position lands on: the first sample at or after it.
@@ -78,9 +133,13 @@ public:
 
     // Change tempo from a given sample on, keeping the position continuous.
     // A linked clock is unlinked first.
+    // A clock following a map leaves it (keeping the map's meters is the
+    // owner's job: give it a new map).
     void setTempo(double bpm, int64_t atSample) {
         const double q = quarterAt(atSample);
         parent_ = nullptr;
+        if (map_) meter_ = map_->meterAt(q);
+        map_ = nullptr;
         bpm_ = bpm;
         anchorSample_ = atSample;
         anchorQuarter_ = q;
@@ -94,6 +153,7 @@ public:
         }
         anchorSample_ = atSample;
         anchorQuarter_ = quarter;
+        anchorSeconds_ = mapped() ? map_->secondsAt(quarter) : 0.0;
     }
 
     // Link this clock to another so that its tempo is parent tempo * ratio.
@@ -104,9 +164,7 @@ public:
     // a fixed phase relation from then on.
     void linkTo(const Clock& parent, double ratio, int64_t atSample) {
         const double here = quarterAt(atSample);
-        const double qpb = meter_.quartersPerBar();
-        double bars = here / qpb;
-        double nextBar = std::ceil(bars - 1e-9) * qpb;
+        const double nextBar = nextBarAtOrAfter(here);
         parent_ = &parent;
         ratio_ = ratio;
         linkOffset_ = nextBar - parent.quarterAt(atSample) * ratio;
@@ -116,8 +174,10 @@ public:
     void unlink(int64_t atSample) {
         if (!parent_) return;
         const double q = quarterAt(atSample);
-        const double b = bpm();
+        const double b = bpmAt(atSample);
         parent_ = nullptr;
+        if (map_) meter_ = map_->meterAt(q);
+        map_ = nullptr;  // the owner sends a new map with this tempo
         bpm_ = b;
         anchorSample_ = atSample;
         anchorQuarter_ = q;
@@ -125,10 +185,7 @@ public:
 
     // First bar line at or after a sample, as a sample.
     int64_t nextBarSample(int64_t fromSample) const {
-        const double qpb = meter_.quartersPerBar();
-        const double q = quarterAt(fromSample);
-        const double bar = std::ceil(q / qpb - 1e-9) * qpb;
-        return sampleAt(bar);
+        return sampleAt(nextBarAtOrAfter(quarterAt(fromSample)));
     }
 
     static constexpr double kSampleEpsilon = 1e-6;
@@ -139,8 +196,14 @@ private:
     Meter meter_{};
     double loopQuarters_ = 0.0;
 
+    // A map with one tempo runs through the plain formulas, so results stay
+    // bit-identical to a clock without one.
+    bool mapped() const { return map_ && !map_->constantTempo(); }
+
     int64_t anchorSample_ = 0;
     double anchorQuarter_ = 0.0;
+    double anchorSeconds_ = 0.0;  // the map's seconds at anchorQuarter_
+    const TimeMap* map_ = nullptr;
 
     const Clock* parent_ = nullptr;
     double ratio_ = 1.0;

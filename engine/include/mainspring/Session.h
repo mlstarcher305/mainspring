@@ -18,6 +18,7 @@
 #include <vector>
 
 #include "mainspring/Clip.h"
+#include "mainspring/TimeMap.h"
 #include "mainspring/Engine.h"
 #include "mainspring/Retire.h"
 
@@ -84,9 +85,16 @@ struct TrackInfo {
 
 struct ClockInfo {
     std::string id;
-    double bpm = 120.0;
-    int numerator = 4;
+    double bpm = 120.0;      // tempo now (follows tempo changes and links)
+    double baseBpm = 120.0;  // the clock's own first tempo
+    int numerator = 4;       // meter now
     int denominator = 4;
+    Meter baseMeter;
+    // Tempo and meter changes along the clock (the first of each is the base).
+    // A linked clock takes its tempo from its parent; its meters still apply.
+    std::vector<TempoPoint> tempos;
+    std::vector<MeterPoint> meters;
+    std::shared_ptr<const TimeMap> map;  // the same, ready to ask about bars
     std::string linkedTo;  // empty when free
     double ratio = 1.0;
     double quarter = 0.0;  // position now
@@ -176,6 +184,14 @@ public:
     // Links `clock` to `parent` at a tempo ratio from the parent's next bar.
     bool link(const std::string& clock, const std::string& parent, double ratio);
     bool unlink(const std::string& clock);
+    // Tempo and meter changes along a clock. Each list is complete: its
+    // first point is the clock's base tempo (or meter) at quarter 0 (bar 0).
+    // Tempo points may ramp to the next point. Meter points sit on bars,
+    // counted from 0.
+    bool setTempoMap(const std::string& clock, std::vector<TempoPoint> points);
+    bool setMeterMap(const std::string& clock, std::vector<MeterPoint> points);
+    // The map a clock follows for bars and meters (and tempo, when free).
+    std::shared_ptr<const TimeMap> clockMap(const std::string& clock) const;
 
     // ---- tracks
     std::string addTrack(TrackKind kind, const std::string& name = {}, const std::string& clock = {});
@@ -277,11 +293,18 @@ private:
     };
     struct ClockModel {
         std::string id;
-        double bpm = 120.0;
-        Meter meter;
+        double bpm = 120.0;  // base tempo
+        Meter meter;         // base meter
         std::string linkedTo;
         double ratio = 1.0;
+        bool baseRamp = false;
+        std::vector<TempoPoint> tempoChanges;  // after the base, quarter > 0
+        std::vector<MeterPoint> meterChanges;  // after the base, bar > 0
+        std::shared_ptr<const TimeMap> map;
+        void rebuildMap();
     };
+    void pushMap(ClockModel& c);
+    static void clockMapsFromJson(const nlohmann::json& c, ClockModel& cm);
     struct TrackSettings {
         float gain = 0.8f, pan = 0.0f;
         bool muted = false, solo = false, midi = false;

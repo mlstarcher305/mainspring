@@ -209,7 +209,7 @@ public:
 
     // ---- commands (message thread, any time). `atSample` < 0 means "as soon
     // as possible"; otherwise the command applies on that exact sample.
-    enum class CommandType { Play, Stop, SetTempo, Link, Unlink, SetMeter, Locate, SetLoop, Record, ActivateClock };
+    enum class CommandType { Play, Stop, SetTempo, Link, Unlink, SetMeter, Locate, SetLoop, Record, ActivateClock, SetMap };
     struct Command {
         CommandType type = CommandType::Play;
         int clock = -1;
@@ -218,12 +218,17 @@ public:
         int a = 0, b = 0;
         int64_t atSample = -1;
         int64_t s0 = 0, s1 = 0;
+        const TimeMap* map = nullptr;
     };
     bool send(const Command& c) { return commands_.push(c); }
     void play() { send({CommandType::Play}); }
     // Stops and returns to where play started; stopping while stopped goes to 0.
     void stop() { send({CommandType::Stop}); }
     void setTempo(int clock, double bpm, int64_t atSample = -1);
+    // Message thread: from now on the clock follows this map (tempo and
+    // meter changes), keeping its current position. The engine keeps the map
+    // alive while the audio thread can see it.
+    void setClockMap(int clock, std::unique_ptr<TimeMap> map);
     // Link `child` to `parent` at tempo ratio `ratio`, starting at the
     // parent's next bar line (or at `atSample` if given).
     void link(int child, int parent, double ratio, int64_t atSample = -1);
@@ -294,6 +299,8 @@ private:
     std::atomic<int> activeClocks_{0};
 
     std::vector<std::unique_ptr<Track>> owned_;
+    std::vector<std::unique_ptr<TimeMap>> maps_;  // message thread
+    SpscQueue<const TimeMap*> retiredMaps_{256};    // audio -> message thread
     std::atomic<TrackList*> live_{nullptr};
 
     struct ClockAtomics {

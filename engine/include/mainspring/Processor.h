@@ -38,11 +38,10 @@ struct TimeInfo {
     static TimeInfo fromClock(const Clock& clock, int64_t sample, bool playing) {
         TimeInfo t;
         t.sampleRate = clock.sampleRate();
-        t.bpm = clock.bpm();
-        t.meter = clock.meter();
+        t.bpm = clock.bpmAt(sample);
         t.quarterPosition = clock.quarterAt(sample);
-        const double qpb = t.meter.quartersPerBar();
-        t.barStartQuarter = std::floor(t.quarterPosition / qpb + 1e-9) * qpb;
+        t.meter = clock.meterAt(t.quarterPosition);
+        t.barStartQuarter = clock.barStartAtOrBefore(t.quarterPosition);
         t.timelineSample = sample;
         t.playing = playing;
         if (clock.loopQuarters() > 0) t.loopEndQuarter = clock.loopQuarters();
