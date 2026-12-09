@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Matthew Starcher and Signalbox contributors.
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "ArrangeView.h"
+#include "Theme.h"
 
 #include <cmath>
 #include <set>
@@ -10,9 +11,7 @@ namespace signalbox::app {
 
 namespace {
 
-const juce::Colour kLaneA{0xff2a2d31}, kLaneB{0xff26292d}, kBar{0xff4a4f57}, kBeat{0xff34383e},
-    kMidiClip{0xff3f7fbf}, kAudioClip{0xff4f9f6f}, kSelected{0xfff0c040}, kPlayhead{0xffff5050},
-    kLoop{0x3340a0ff}, kArmed{0xffd03030};
+const Theme& T() { return Theme::current(); }
 
 const ClockInfo* findClock(const SessionState& s, const std::string& id) {
     for (const auto& c : s.clocks)
@@ -36,13 +35,13 @@ public:
     explicit Ruler(ArrangeView& owner) : owner_(owner) {}
 
     void paint(juce::Graphics& g) override {
-        g.fillAll(juce::Colour(0xff1e2023));
+        g.fillAll(T().ruler);
         const auto& st = owner_.state_;
         // Loop region.
         if (st.transport.loopEndSeconds > st.transport.loopStartSeconds) {
             const float a = owner_.secondsToX(st.transport.loopStartSeconds);
             const float b = owner_.secondsToX(st.transport.loopEndSeconds);
-            g.setColour(st.transport.loopEnabled ? kLoop : kLoop.withAlpha(0.08f));
+            g.setColour(st.transport.loopEnabled ? T().loopRegion : T().loopRegion.withAlpha(0.08f));
             g.fillRect(juce::Rectangle<float>(a, 0, b - a, static_cast<float>(getHeight())));
         }
         // Seconds along the bottom.
@@ -51,16 +50,16 @@ public:
         const double first = std::floor(owner_.viewStart_ / step) * step;
         for (double s = first; owner_.secondsToX(s) < getWidth(); s += step) {
             const float x = owner_.secondsToX(s);
-            g.setColour(juce::Colours::grey);
+            g.setColour(T().textDim);
             g.drawVerticalLine(static_cast<int>(x), getHeight() - 6.0f, static_cast<float>(getHeight()));
             const int sec = static_cast<int>(std::lround(s));
             g.drawText(juce::String::formatted("%d:%02d", sec / 60, sec % 60), static_cast<int>(x) + 3,
                        getHeight() - 15, 50, 13, juce::Justification::left);
         }
-        g.setColour(juce::Colours::lightgrey);
+        g.setColour(T().text);
         g.drawText("drag here to set the loop", getWidth() - 170, 1, 166, 12, juce::Justification::right);
         const float px = owner_.secondsToX(st.transport.positionSeconds);
-        g.setColour(kPlayhead);
+        g.setColour(T().playhead);
         g.fillRect(juce::Rectangle<float>(px - 1, 0, 2, static_cast<float>(getHeight())));
     }
 
@@ -109,9 +108,9 @@ public:
         arm_.setTooltip("Arm for recording");
         mute_.setTooltip("Mute");
         solo_.setTooltip("Solo");
-        arm_.setColour(juce::TextButton::buttonOnColourId, kArmed);
-        mute_.setColour(juce::TextButton::buttonOnColourId, juce::Colours::orange.darker());
-        solo_.setColour(juce::TextButton::buttonOnColourId, juce::Colours::gold.darker());
+        setRole(arm_, "record");
+        setRole(mute_, "mute");
+        setRole(solo_, "solo");
         arm_.onClick = [this] { session().setArmed(id_, arm_.getToggleState()); };
         mute_.onClick = [this] { session().setMuted(id_, mute_.getToggleState()); };
         solo_.onClick = [this] { session().setSolo(id_, solo_.getToggleState()); };
@@ -228,12 +227,12 @@ public:
     void paint(juce::Graphics& g) override {
         const auto& st = owner_.state_;
         const bool selected = owner_.selectedTrack_ == id_;
-        g.setColour(selected ? juce::Colour(0xff34383f) : juce::Colour(0xff2f3237));
+        g.setColour(selected ? T().header.brighter(0.08f) : T().header);
         g.fillRect(0, 0, kHeaderWidth, getHeight());
-        g.setColour(info_.kind == TrackKind::Audio ? kAudioClip : kMidiClip);
+        g.setColour(info_.kind == TrackKind::Audio ? T().clipAudio : T().clipMidi);
         g.fillRect(0, 0, 4, getHeight());
         if (info_.peak > 0.001f) {
-            g.setColour(juce::Colours::limegreen.withAlpha(0.8f));
+            g.setColour(T().meterLow);
             const float h = std::min(1.0f, std::sqrt(info_.peak)) * static_cast<float>(getHeight() - 8);
             g.fillRect(juce::Rectangle<float>(kHeaderWidth - 5.0f, getHeight() - 4.0f - h, 3.0f, h));
         }
@@ -244,7 +243,7 @@ public:
         g.reduceClipRegion(lane);
         g.setOrigin(kHeaderWidth, 0);
         const int w = lane.getWidth(), h = getHeight();
-        g.setColour(rowIndex_ % 2 ? kLaneB : kLaneA);
+        g.setColour(rowIndex_ % 2 ? T().panel : T().panelAlt);
         g.fillRect(0, 0, w, h);
 
         // This track's own grid, following its clock's tempo and meter changes.
@@ -256,7 +255,7 @@ public:
             // Beats, when they are far enough apart to see.
             const double beatPx = xAt(q0 + map.meterAt(q0).quartersPerMeterBeat()) - xAt(q0);
             if (beatPx > 10) {
-                g.setColour(kBeat);
+                g.setColour(T().gridBeat);
                 bool barLine = false;
                 for (double q = map.nextBeat(q0, barLine); q <= q1; q = map.nextBeat(q + 1e-6, barLine))
                     g.drawVerticalLine(static_cast<int>(xAt(q)), 0.0f, static_cast<float>(h));
@@ -267,9 +266,9 @@ public:
             for (int bar = std::max(0, map.barAt(q0)); map.barQuarter(bar) <= q1; ++bar) {
                 if (bar % barStep) continue;
                 const float x = xAt(map.barQuarter(bar));
-                g.setColour(kBar);
+                g.setColour(T().gridBar);
                 g.drawVerticalLine(static_cast<int>(x), 0.0f, static_cast<float>(h));
-                g.setColour(juce::Colours::grey);
+                g.setColour(T().textDim);
                 g.drawText(juce::String(bar + 1), static_cast<int>(x) + 2, h - 13, 40, 12, juce::Justification::left);
             }
             // Where the meter or (free clocks) the tempo changes.
@@ -278,7 +277,7 @@ public:
                 const auto& m = map.meters()[i];
                 const float x = xAt(map.barQuarter(m.bar));
                 if (x < -40 || x > w) continue;
-                g.setColour(juce::Colour(0xffc0a0ff));
+                g.setColour(T().clock4);
                 g.drawText(juce::String(m.meter.numerator) + "/" + juce::String(m.meter.denominator), static_cast<int>(x) + 2,
                            h - 26, 40, 12, juce::Justification::left);
             }
@@ -287,7 +286,7 @@ public:
                     const auto& t = map.tempos()[i];
                     const float x = xAt(t.quarter);
                     if (x < -60 || x > w) continue;
-                    g.setColour(juce::Colour(0xffffb060));
+                    g.setColour(T().warning);
                     juce::Path tri;
                     tri.addTriangle(x - 4.0f, 0.0f, x + 4.0f, 0.0f, x, 6.0f);
                     g.fillPath(tri);
@@ -301,11 +300,11 @@ public:
             const auto r = clipBounds(c);
             if (r.getRight() < 0 || r.getX() > w) continue;
             const bool sel = owner_.selectedClip_ == c.id;
-            g.setColour((c.type == Clip::Type::Midi ? kMidiClip : kAudioClip).withAlpha(0.85f));
+            g.setColour((c.type == Clip::Type::Midi ? T().clipMidi : T().clipAudio).withAlpha(0.85f));
             g.fillRoundedRectangle(r, 3.0f);
-            g.setColour(sel ? kSelected : juce::Colours::black.withAlpha(0.5f));
+            g.setColour(sel ? T().selection : juce::Colours::black.withAlpha(0.5f));
             g.drawRoundedRectangle(r, 3.0f, sel ? 2.0f : 1.0f);
-            g.setColour(juce::Colours::white.withAlpha(0.9f));
+            g.setColour(T().clipText.withAlpha(0.9f));
             g.setFont(juce::FontOptions(11.0f));
             g.drawText(c.name, r.reduced(4, 1).removeFromTop(13).toNearestInt(), juce::Justification::left, true);
             const auto body = r.reduced(2, 1).withTrimmedTop(14);
@@ -320,7 +319,7 @@ public:
                 ClipSet::midiEvents(c, ev);
                 std::stable_sort(ev.begin(), ev.end(),
                                  [](const ClipSet::Event& a, const ClipSet::Event& b) { return a.quarter < b.quarter; });
-                g.setColour(juce::Colours::white.withAlpha(0.8f));
+                g.setColour(T().clipText.withAlpha(0.8f));
                 // Pair each note-on with the next note-off of the same pitch.
                 for (size_t i = 0; i < ev.size(); ++i) {
                     if (ev[i].status != 0x90) continue;
@@ -350,7 +349,7 @@ public:
                 const auto& pk = owner_.peaksFor(*c.audio);
                 const double framesPerPeak = 256.0;
                 const double sr = c.audio->sampleRate;
-                g.setColour(juce::Colours::white.withAlpha(0.7f));
+                g.setColour(T().clipText.withAlpha(0.7f));
                 const float mid = body.getCentreY();
                 const double fpq = 60.0 / c.sourceBpm * sr;
                 for (float x = std::max(0.0f, r.getX()); x < std::min(static_cast<float>(w), r.getRight()); x += 1.0f) {
@@ -374,7 +373,7 @@ public:
                 const double len = c.stretch ? session().secondsAt(info_.clock, c.start + c.length) - s0
                                              : static_cast<double>(c.sourceFrames) / sr;
                 if (c.stretch) {
-                    g.setColour(juce::Colours::white.withAlpha(0.8f));
+                    g.setColour(T().clipText.withAlpha(0.8f));
                     g.setFont(juce::FontOptions(10.0f));
                     g.drawText(juce::String(c.sourceBpm, 1) + " BPM", r.reduced(4, 1).removeFromTop(13).toNearestInt(),
                                juce::Justification::right, true);
@@ -395,14 +394,14 @@ public:
                 if (c.fadeOut > 0)
                     g.drawLine(owner_.secondsToX(s0 + len - c.fadeOut), r.getY(), r.getRight(), r.getBottom(), 1.5f);
                 if (sel) {
-                    g.setColour(kSelected);
+                    g.setColour(T().selection);
                     g.fillEllipse(owner_.secondsToX(s0 + c.fadeIn) - 3.0f, r.getY() - 1.0f, 6.0f, 6.0f);
                     g.fillEllipse(owner_.secondsToX(s0 + len - c.fadeOut) - 3.0f, r.getY() - 1.0f, 6.0f, 6.0f);
                 }
             }
             if (sel) {
                 // Trim handles at both ends.
-                g.setColour(kSelected.withAlpha(0.7f));
+                g.setColour(T().selection.withAlpha(0.7f));
                 g.fillRect(juce::Rectangle<float>(r.getX(), r.getY() + r.getHeight() * 0.3f, 3.0f, r.getHeight() * 0.4f));
                 g.fillRect(juce::Rectangle<float>(r.getRight() - 3.0f, r.getY() + r.getHeight() * 0.3f, 3.0f, r.getHeight() * 0.4f));
             }
@@ -415,13 +414,13 @@ public:
             if (s.bypassedForCpu) notes.add(juce::String(s.loadedName) + " BYPASSED: too slow for real time");
         }
         if (!notes.isEmpty()) {
-            g.setColour(juce::Colours::orangered);
+            g.setColour(T().error);
             g.setFont(juce::FontOptions(12.0f));
             g.drawText(notes.joinIntoString("   "), 6, 2, w - 12, 14, juce::Justification::right);
         }
 
         const float px = owner_.secondsToX(st.transport.positionSeconds);
-        g.setColour(kPlayhead);
+        g.setColour(T().playhead);
         g.fillRect(juce::Rectangle<float>(px - 0.5f, 0, 1.5f, static_cast<float>(h)));
         g.restoreState();
         g.setColour(juce::Colours::black.withAlpha(0.4f));
@@ -789,8 +788,8 @@ void ArrangeView::resized() {
 }
 
 void ArrangeView::paint(juce::Graphics& g) {
-    g.fillAll(juce::Colour(0xff222427));
-    g.setColour(juce::Colours::grey);
+    g.fillAll(T().panel);
+    g.setColour(T().textDim);
     g.setFont(juce::FontOptions(12.0f));
     g.drawText("Tracks   (double-click a MIDI lane for a clip, drag clips, right-click to delete)", 8, 0,
                kHeaderWidth - 8, kRulerHeight, juce::Justification::left, true);

@@ -356,6 +356,56 @@ describe("project.open", () => {
   test('unknown params are refused', () => withServer([], (s) => expectError(s, "project.open", { notAParam: 1 }, -32602)));
 });
 
+describe("theme.list", () => {
+  test("example: The built-in themes", () => withServer([], (s) => expectResult(s, "theme.list", {}, {"active":"dark","themes":[{"id":"dark","name":"Dark","source":"built-in","active":true,"dark":true},{"id":"flare","name":"Flare","source":"built-in","active":false,"dark":true},{"id":"light","name":"Light","source":"built-in","active":false,"dark":false}]}, ["/active","/themes/0/id","/themes/2/dark"])));
+  test("over OSC: The built-in themes", () => withServer([], (s) => expectOscAccepted(s, "theme.list", [])));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "theme.list", { notAParam: 1 }, -32602)));
+});
+
+describe("theme.get", () => {
+  test("example: The light theme's accent colour", () => withServer([], (s) => expectResult(s, "theme.get", {"id":"light"}, {"id":"light","name":"Light","source":"built-in","dark":false,"description":"Light panels for bright rooms.","colors":{"accent":"#1f7ae0ff"},"fonts":{"family":""},"metrics":{"radius":4}}, ["/id","/colors/accent","/dark"])));
+  test("over OSC: The light theme's accent colour", () => withServer([], (s) => expectOscAccepted(s, "theme.get", ["light"])));
+  test("example: An unknown theme is not found", () => withServer([], (s) => expectError(s, "theme.get", {"id":"nope"}, 1001)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "theme.get", { notAParam: 1 }, -32602)));
+});
+
+describe("theme.set", () => {
+  test("example: Switch to the light theme", () => withServer([], (s) => expectResult(s, "theme.set", {"id":"light"}, {"id":"light","name":"Light","source":"built-in","dark":false,"colors":{},"fonts":{},"metrics":{}}, ["/id"])));
+  test("emits theme.changed", () => withServer([], (s) => expectEvent(s, "theme.set", {"id":"light"}, "theme.changed")));
+  test("over OSC: Switch to the light theme", () => withServer([], (s) => expectOscAccepted(s, "theme.set", ["light"])));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "theme.set", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "theme.set", { notAParam: 1 }, -32602)));
+});
+
+describe("theme.save", () => {
+  test("example: A dark theme with an orange accent", () => withServer([], (s) => expectResult(s, "theme.save", {"theme":{"id":"ember","name":"Ember","colors":{"accent":"#ff7a1a","controlFill":"#ff7a1a"}},"activate":true}, {"id":"ember","name":"Ember","source":"user","dark":true,"colors":{"accent":"#ff7a1aff","panel":"#1f2125ff"},"fonts":{},"metrics":{}}, ["/id","/source","/colors/accent","/colors/panel"])));
+  test("emits theme.changed", () => withServer([], (s) => expectEvent(s, "theme.save", {"theme":{"id":"ember","name":"Ember","colors":{"accent":"#ff7a1a","controlFill":"#ff7a1a"}},"activate":true}, "theme.changed")));
+  test("example: Unknown tokens are refused", () => withServer([], (s) => expectError(s, "theme.save", {"theme":{"id":"oops","colors":{"acent":"#ff0000"}}}, 1004)));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "theme.save", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "theme.save", { notAParam: 1 }, -32602)));
+});
+
+describe("theme.remove", () => {
+  test("example: Remove a saved theme", () => withServer([{"method":"theme.save","params":{"theme":{"id":"ember"}}}], (s) => expectResult(s, "theme.remove", {"id":"ember"}, {"removed":true}, ["/removed"])));
+  test("emits theme.changed", () => withServer([{"method":"theme.save","params":{"theme":{"id":"ember"}}}], (s) => expectEvent(s, "theme.remove", {"id":"ember"}, "theme.changed")));
+  test("over OSC: Remove a saved theme", () => withServer([{"method":"theme.save","params":{"theme":{"id":"ember"}}}], (s) => expectOscAccepted(s, "theme.remove", ["ember"])));
+  test("example: Built-in themes stay", () => withServer([], (s) => expectError(s, "theme.remove", {"id":"dark"}, 1004)));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "theme.remove", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "theme.remove", { notAParam: 1 }, -32602)));
+});
+
+describe("theme.tokens", () => {
+  test("example: The first token", () => withServer([], (s) => expectResult(s, "theme.tokens", {}, {"tokens":[{"group":"colors","name":"window","default":"#16171a","description":"Window background behind everything"}]}, ["/tokens/0/name"])));
+  test("over OSC: The first token", () => withServer([], (s) => expectOscAccepted(s, "theme.tokens", [])));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "theme.tokens", { notAParam: 1 }, -32602)));
+});
+
+describe("theme.check", () => {
+  test("example: A misspelt token", () => withServer([], (s) => expectResult(s, "theme.check", {"theme":{"id":"oops","colors":{"acent":"#ff0000"}}}, {"ok":false,"problems":["Unknown token colors.acent (see theme.tokens)"]}, ["/ok","/problems/0"])));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "theme.check", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "theme.check", { notAParam: 1 }, -32602)));
+});
+
 describe("extensions.list", () => {
   test("example: List extensions", () => withServer([], (s) => expectResult(s, "extensions.list", {}, {"extensions":[]}, ["/extensions"])));
   test('unknown params are refused', () => withServer([], (s) => expectError(s, "extensions.list", { notAParam: 1 }, -32602)));

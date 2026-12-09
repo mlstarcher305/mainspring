@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: MIT
 /** The API version this SDK was generated for. */
 export const API_VERSION = "0.1.0";
-export const METHOD_NAMES = ["session.hello", "transport.play", "transport.stop", "transport.get", "transport.record", "transport.locate", "transport.setLoop", "clocks.list", "clocks.get", "clocks.add", "clocks.setTempo", "clocks.setMeter", "clocks.link", "clocks.unlink", "sync.get", "sync.set", "tracks.list", "tracks.get", "tracks.add", "tracks.remove", "tracks.move", "tracks.update", "tracks.setInput", "slots.set", "clips.addMidi", "clips.addAudio", "clips.setNotes", "clips.move", "clips.setLength", "clips.remove", "mixer.get", "mixer.addBus", "mixer.removeBus", "mixer.updateBus", "mixer.setBusSlot", "mixer.strip", "mixer.setOutput", "mixer.setSend", "mixer.setAutomation", "mixer.setAutomationEnabled", "mixer.parameters", "mixer.setParameter", "export.start", "export.get", "export.cancel", "project.get", "project.new", "project.save", "project.open", "extensions.list", "extensions.install", "extensions.uninstall", "extensions.setEnabled", "extensions.restart", "events.subscribe", "events.unsubscribe"];
-export const EVENT_NAMES = ["transport.changed", "clocks.tick", "clocks.changed", "tracks.changed", "track.changed", "clips.changed", "slot.changed", "mixer.changed", "export.progress", "project.changed", "recording.finished", "session.error", "extensions.changed", "extensions.log"];
+export const METHOD_NAMES = ["session.hello", "transport.play", "transport.stop", "transport.get", "transport.record", "transport.locate", "transport.setLoop", "clocks.list", "clocks.get", "clocks.add", "clocks.setTempo", "clocks.setMeter", "clocks.link", "clocks.unlink", "sync.get", "sync.set", "tracks.list", "tracks.get", "tracks.add", "tracks.remove", "tracks.move", "tracks.update", "tracks.setInput", "slots.set", "clips.addMidi", "clips.addAudio", "clips.setNotes", "clips.move", "clips.setLength", "clips.remove", "mixer.get", "mixer.addBus", "mixer.removeBus", "mixer.updateBus", "mixer.setBusSlot", "mixer.strip", "mixer.setOutput", "mixer.setSend", "mixer.setAutomation", "mixer.setAutomationEnabled", "mixer.parameters", "mixer.setParameter", "export.start", "export.get", "export.cancel", "project.get", "project.new", "project.save", "project.open", "theme.list", "theme.get", "theme.set", "theme.save", "theme.remove", "theme.tokens", "theme.check", "extensions.list", "extensions.install", "extensions.uninstall", "extensions.setEnabled", "extensions.restart", "events.subscribe", "events.unsubscribe"];
+export const EVENT_NAMES = ["transport.changed", "clocks.tick", "clocks.changed", "tracks.changed", "track.changed", "clips.changed", "slot.changed", "mixer.changed", "export.progress", "project.changed", "recording.finished", "session.error", "extensions.changed", "extensions.log", "theme.changed"];
 // ---------------------------------------------------------------- typed facade
 /** Typed methods, grouped by namespace: `api.clocks.setTempo({ clock: "a", bpm: 140 })`. */
 export class GeneratedApi {
@@ -280,6 +280,42 @@ export class GeneratedApi {
          * Errors: Failed, LocalOnly.
          */
         open: (params) => this.caller.call("project.open", params ?? {}),
+    };
+    theme = {
+        /**
+         * List the themes there are and which one is in use.
+         * Built-in themes first, then the user's themes folder (~/.signalbox/themes), then themes that extensions ship.
+         */
+        list: () => this.caller.call("theme.list", {}),
+        /**
+         * Get a theme with every token filled in (the one in use when no id is given).
+         * Errors: NotFound, InvalidValue.
+         */
+        get: (params) => this.caller.call("theme.get", params ?? {}),
+        /**
+         * Switch to a theme. The app redraws at once and remembers the choice.
+         * Errors: NotFound, InvalidValue.
+         */
+        set: (params) => this.caller.call("theme.set", params ?? {}),
+        /**
+         * Save a theme to the user's themes folder, replacing one with the same id.
+         * The theme lists only the tokens it changes; the rest come from its base. Built-in and extension themes cannot be replaced: save under another id.
+         * Errors: InvalidValue, Unavailable.
+         */
+        save: (params) => this.caller.call("theme.save", params ?? {}),
+        /**
+         * Remove a theme from the user's themes folder.
+         * Errors: NotFound, InvalidValue.
+         */
+        remove: (params) => this.caller.call("theme.remove", params ?? {}),
+        /**
+         * List every token a theme can set, with its default and what it colours or sizes.
+         */
+        tokens: () => this.caller.call("theme.tokens", {}),
+        /**
+         * Check a theme without saving it.
+         */
+        check: (params) => this.caller.call("theme.check", params ?? {}),
     };
     extensions = {
         /**

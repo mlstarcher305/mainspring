@@ -4535,6 +4535,558 @@
       "x-permission": "project"
     },
     {
+      "name": "theme.list",
+      "summary": "List the themes there are and which one is in use.",
+      "description": "Built-in themes first, then the user's themes folder (~/.signalbox/themes), then themes that extensions ship.",
+      "params": [],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "required": [
+            "themes",
+            "active"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "themes": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/ThemeSummary"
+              }
+            },
+            "active": {
+              "$ref": "#/components/schemas/ThemeId"
+            }
+          }
+        }
+      },
+      "errors": [],
+      "x-osc": {
+        "args": []
+      },
+      "x-emits": [],
+      "examples": [
+        {
+          "name": "The built-in themes",
+          "params": [],
+          "result": {
+            "name": "result",
+            "value": {
+              "active": "dark",
+              "themes": [
+                {
+                  "id": "dark",
+                  "name": "Dark",
+                  "source": "built-in",
+                  "active": true,
+                  "dark": true
+                },
+                {
+                  "id": "flare",
+                  "name": "Flare",
+                  "source": "built-in",
+                  "active": false,
+                  "dark": true
+                },
+                {
+                  "id": "light",
+                  "name": "Light",
+                  "source": "built-in",
+                  "active": false,
+                  "dark": false
+                }
+              ]
+            }
+          },
+          "x-check": [
+            "/active",
+            "/themes/0/id",
+            "/themes/2/dark"
+          ]
+        }
+      ],
+      "x-permission": "theme"
+    },
+    {
+      "name": "theme.get",
+      "summary": "Get a theme with every token filled in (the one in use when no id is given).",
+      "params": [
+        {
+          "name": "id",
+          "description": "The theme; default the one in use.",
+          "required": false,
+          "schema": {
+            "$ref": "#/components/schemas/ThemeId"
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "$ref": "#/components/schemas/Theme"
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/InvalidValue"
+        }
+      ],
+      "x-osc": {
+        "args": [
+          "id"
+        ]
+      },
+      "x-emits": [],
+      "examples": [
+        {
+          "name": "The light theme's accent colour",
+          "params": [
+            {
+              "name": "id",
+              "value": "light"
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "id": "light",
+              "name": "Light",
+              "source": "built-in",
+              "dark": false,
+              "description": "Light panels for bright rooms.",
+              "colors": {
+                "accent": "#1f7ae0ff"
+              },
+              "fonts": {
+                "family": ""
+              },
+              "metrics": {
+                "radius": 4
+              }
+            }
+          },
+          "x-check": [
+            "/id",
+            "/colors/accent",
+            "/dark"
+          ]
+        },
+        {
+          "name": "An unknown theme is not found",
+          "params": [
+            {
+              "name": "id",
+              "value": "nope"
+            }
+          ],
+          "x-error": 1001
+        }
+      ],
+      "x-permission": "theme"
+    },
+    {
+      "name": "theme.set",
+      "summary": "Switch to a theme. The app redraws at once and remembers the choice.",
+      "params": [
+        {
+          "name": "id",
+          "description": "The theme.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/ThemeId"
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "$ref": "#/components/schemas/Theme"
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/InvalidValue"
+        }
+      ],
+      "x-osc": {
+        "args": [
+          "id"
+        ]
+      },
+      "x-emits": [
+        "theme.changed"
+      ],
+      "examples": [
+        {
+          "name": "Switch to the light theme",
+          "params": [
+            {
+              "name": "id",
+              "value": "light"
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "id": "light",
+              "name": "Light",
+              "source": "built-in",
+              "dark": false,
+              "colors": {},
+              "fonts": {},
+              "metrics": {}
+            }
+          },
+          "x-check": [
+            "/id"
+          ]
+        }
+      ],
+      "x-permission": "theme"
+    },
+    {
+      "name": "theme.save",
+      "summary": "Save a theme to the user's themes folder, replacing one with the same id.",
+      "description": "The theme lists only the tokens it changes; the rest come from its base. Built-in and extension themes cannot be replaced: save under another id.",
+      "params": [
+        {
+          "name": "theme",
+          "description": "The theme, as in a theme file.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/ThemeFile"
+          }
+        },
+        {
+          "name": "activate",
+          "description": "Also switch to it.",
+          "required": false,
+          "schema": {
+            "type": "boolean"
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "$ref": "#/components/schemas/Theme"
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/InvalidValue"
+        },
+        {
+          "$ref": "#/components/errors/Unavailable"
+        }
+      ],
+      "x-osc": null,
+      "x-emits": [
+        "theme.changed"
+      ],
+      "examples": [
+        {
+          "name": "A dark theme with an orange accent",
+          "params": [
+            {
+              "name": "theme",
+              "value": {
+                "id": "ember",
+                "name": "Ember",
+                "colors": {
+                  "accent": "#ff7a1a",
+                  "controlFill": "#ff7a1a"
+                }
+              }
+            },
+            {
+              "name": "activate",
+              "value": true
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "id": "ember",
+              "name": "Ember",
+              "source": "user",
+              "dark": true,
+              "colors": {
+                "accent": "#ff7a1aff",
+                "panel": "#1f2125ff"
+              },
+              "fonts": {},
+              "metrics": {}
+            }
+          },
+          "x-check": [
+            "/id",
+            "/source",
+            "/colors/accent",
+            "/colors/panel"
+          ]
+        },
+        {
+          "name": "Unknown tokens are refused",
+          "params": [
+            {
+              "name": "theme",
+              "value": {
+                "id": "oops",
+                "colors": {
+                  "acent": "#ff0000"
+                }
+              }
+            }
+          ],
+          "x-error": 1004
+        }
+      ],
+      "x-permission": "theme"
+    },
+    {
+      "name": "theme.remove",
+      "summary": "Remove a theme from the user's themes folder.",
+      "params": [
+        {
+          "name": "id",
+          "description": "The theme.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/ThemeId"
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "required": [
+            "removed"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "removed": {
+              "type": "boolean"
+            }
+          }
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/InvalidValue"
+        }
+      ],
+      "x-osc": {
+        "args": [
+          "id"
+        ]
+      },
+      "x-emits": [
+        "theme.changed"
+      ],
+      "examples": [
+        {
+          "name": "Remove a saved theme",
+          "params": [
+            {
+              "name": "id",
+              "value": "ember"
+            }
+          ],
+          "x-setup": [
+            {
+              "method": "theme.save",
+              "params": {
+                "theme": {
+                  "id": "ember"
+                }
+              }
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "removed": true
+            }
+          },
+          "x-check": [
+            "/removed"
+          ]
+        },
+        {
+          "name": "Built-in themes stay",
+          "params": [
+            {
+              "name": "id",
+              "value": "dark"
+            }
+          ],
+          "x-error": 1004
+        }
+      ],
+      "x-permission": "theme"
+    },
+    {
+      "name": "theme.tokens",
+      "summary": "List every token a theme can set, with its default and what it colours or sizes.",
+      "params": [],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "required": [
+            "tokens"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "tokens": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": [
+                  "group",
+                  "name",
+                  "default",
+                  "description"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "group": {
+                    "type": "string",
+                    "enum": [
+                      "colors",
+                      "fonts",
+                      "metrics"
+                    ]
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "default": {
+                    "type": [
+                      "string",
+                      "number"
+                    ]
+                  },
+                  "description": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "errors": [],
+      "x-osc": {
+        "args": []
+      },
+      "x-emits": [],
+      "examples": [
+        {
+          "name": "The first token",
+          "params": [],
+          "result": {
+            "name": "result",
+            "value": {
+              "tokens": [
+                {
+                  "group": "colors",
+                  "name": "window",
+                  "default": "#16171a",
+                  "description": "Window background behind everything"
+                }
+              ]
+            }
+          },
+          "x-check": [
+            "/tokens/0/name"
+          ]
+        }
+      ],
+      "x-permission": "theme"
+    },
+    {
+      "name": "theme.check",
+      "summary": "Check a theme without saving it.",
+      "params": [
+        {
+          "name": "theme",
+          "description": "The theme, as in a theme file.",
+          "required": true,
+          "schema": {
+            "type": "object"
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "required": [
+            "ok",
+            "problems"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "ok": {
+              "type": "boolean"
+            },
+            "problems": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      },
+      "errors": [],
+      "x-osc": null,
+      "x-emits": [],
+      "examples": [
+        {
+          "name": "A misspelt token",
+          "params": [
+            {
+              "name": "theme",
+              "value": {
+                "id": "oops",
+                "colors": {
+                  "acent": "#ff0000"
+                }
+              }
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "ok": false,
+              "problems": [
+                "Unknown token colors.acent (see theme.tokens)"
+              ]
+            }
+          },
+          "x-check": [
+            "/ok",
+            "/problems/0"
+          ]
+        }
+      ],
+      "x-permission": "theme"
+    },
+    {
       "name": "extensions.list",
       "summary": "List installed extensions and whether each is running.",
       "params": [],
@@ -5424,6 +5976,25 @@
         "stream": "stdout",
         "line": "Step sequencer ready on track t3"
       }
+    },
+    {
+      "name": "theme.changed",
+      "summary": "The theme in use changed: switched, or its file was edited. Also sent when themes were added or removed.",
+      "schema": {
+        "type": "object",
+        "required": [
+          "active"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "active": {
+            "$ref": "#/components/schemas/ThemeId"
+          }
+        }
+      },
+      "example": {
+        "active": "light"
+      }
     }
   ],
   "components": {
@@ -5462,7 +6033,8 @@
           "recording.finished",
           "session.error",
           "extensions.changed",
-          "extensions.log"
+          "extensions.log",
+          "theme.changed"
         ]
       },
       "Hello": {
@@ -6097,7 +6669,8 @@
           "mixer",
           "export",
           "project",
-          "extensions"
+          "extensions",
+          "theme"
         ],
         "description": "A namespace of methods an extension may call. session.* and events.* are always allowed; project includes file access only for extensions, which run on this computer."
       },
@@ -6536,6 +7109,138 @@
             "type": "number",
             "minimum": 0,
             "description": "Tempo of the MIDI clock arriving now; 0 when none arrives."
+          }
+        }
+      },
+      "ThemeId": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 200,
+        "description": "A theme id: dark, light, flare, a user theme's id, or <extension id>/<theme id>."
+      },
+      "Theme": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "source",
+          "dark",
+          "colors",
+          "fonts",
+          "metrics"
+        ],
+        "additionalProperties": false,
+        "description": "A theme with every token filled in. Colours are #RRGGBBAA.",
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/ThemeId"
+          },
+          "name": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string",
+            "description": "built-in, user, or extension:<id>."
+          },
+          "dark": {
+            "type": "boolean",
+            "description": "True for dark themes (light text on dark panels)."
+          },
+          "author": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "colors": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "fonts": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "metrics": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "number"
+            }
+          }
+        }
+      },
+      "ThemeFile": {
+        "type": "object",
+        "required": [
+          "id"
+        ],
+        "description": "A theme as written in a file: only the tokens it changes. See theme.tokens for every token, and docs/THEMES.md.",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "Lower-case letters, digits and dashes."
+          },
+          "name": {
+            "type": "string"
+          },
+          "base": {
+            "type": "string",
+            "description": "The theme it starts from (default dark)."
+          },
+          "dark": {
+            "type": "boolean"
+          },
+          "author": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "colors": {
+            "type": "object"
+          },
+          "fonts": {
+            "type": "object"
+          },
+          "metrics": {
+            "type": "object"
+          }
+        }
+      },
+      "ThemeSummary": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "source",
+          "active",
+          "dark"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/ThemeId"
+          },
+          "name": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string"
+          },
+          "active": {
+            "type": "boolean"
+          },
+          "dark": {
+            "type": "boolean"
+          },
+          "error": {
+            "type": "string",
+            "description": "Why the theme can't be used (a broken file)."
           }
         }
       }

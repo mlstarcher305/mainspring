@@ -161,6 +161,15 @@ ExtensionManifest ExtensionManifest::load(const fs::path& folder, const std::str
             m.permissions.push_back(p.get<std::string>());
         }
     }
+    if (j.contains("themes")) {
+        if (!j["themes"].is_array()) invalid("\"themes\" must be a list of theme files");
+        for (const auto& t : j["themes"]) {
+            if (!t.is_string()) invalid("\"themes\" must be a list of theme files");
+            if (!fs::is_regular_file(inside(folder, t.get<std::string>(), "A theme"), ec))
+                invalid("Theme file not found: " + t.get<std::string>());
+            m.themes.push_back(t.get<std::string>());
+        }
+    }
     if (j.contains("hashes")) {
         if (!j["hashes"].is_object()) invalid("\"hashes\" must be an object of file -> sha256-<hex>");
         for (const auto& [rel, want] : j["hashes"].items()) {
@@ -255,6 +264,14 @@ json ExtensionHost::toJson(const Ext& e) const {
 json ExtensionHost::list() const {
     json out = json::array();
     for (const auto& [id, e] : exts_) out.push_back(toJson(*e));
+    return out;
+}
+
+std::vector<std::pair<std::string, std::string>> ExtensionHost::themeFiles() const {
+    std::vector<std::pair<std::string, std::string>> out;
+    for (const auto& [id, e] : exts_)
+        if (e->enabled)
+            for (const auto& t : e->m.themes) out.emplace_back(id, (e->path / t).lexically_normal().string());
     return out;
 }
 
