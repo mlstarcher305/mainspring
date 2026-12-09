@@ -347,7 +347,12 @@ void Session::pumpSignals(double nowMs) {
                                 if (at > from && at <= to) f.cues.push_back({m.id, lane.id, lane.address, c.name, c.data, at});
                             }
                     }
-                    lr.lastQuarter = q;
+                    // The heard position is extrapolated from wall time, so a
+                    // stalled audio thread can put it slightly ahead and the
+                    // next view slightly behind. Hold the high mark through such
+                    // small steps back so a cue is not fired twice.
+                    const bool jitter = playing && lr.valid && q <= lr.lastQuarter && lr.lastQuarter - q < 1.0;
+                    if (!jitter) lr.lastQuarter = q;
                     lr.valid = playing;
                 }
             }
