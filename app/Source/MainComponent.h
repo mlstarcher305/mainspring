@@ -12,6 +12,7 @@
 #include <memory>
 
 #include "ArrangeView.h"
+#include "MixerView.h"
 #include "PluginScanner.h"
 #include "mainspring/Session.h"
 #include "mainspring/api/ApiHost.h"
@@ -74,6 +75,8 @@ private:
     void closeEditor(const std::string& key);
     void closeEditorsFor(const std::string& trackId);
     void toggleRecord();
+    void showMixer();
+    void showBusSlotMenu(const std::string& busId, int slot, juce::Component& target);
     void startApi();
     void setAllowRemote(bool allow);
     juce::File appDataDir() const;
@@ -89,7 +92,7 @@ private:
 
     juce::TextButton newButton_{"New"}, openButton_{"Open..."}, saveButton_{"Save"}, demoButton_{"Demos"},
         stopButton_{"Stop"}, playButton_{"Play"}, recordButton_{"Record"}, loopButton_{"Loop"},
-        addButton_{"Add track"}, audioButton_{"Audio settings"}, scanButton_{"Scan plugins"};
+        addButton_{"Add track"}, audioButton_{"Audio settings"}, scanButton_{"Scan plugins"}, mixerButton_{"Mixer"};
     juce::ToggleButton toneButton_{"Test tone"};
     // The public API (M5): WebSocket and OSC, same calls as the window.
     std::unique_ptr<api::ApiHost> api_;
@@ -101,6 +104,7 @@ private:
     juce::TextEditor log_;
 
     std::map<std::string, std::unique_ptr<juce::DocumentWindow>> editors_;
+    std::unique_ptr<juce::DocumentWindow> mixerWindow_;  // M8 mixer, MixerView.cpp
     std::unique_ptr<juce::FileChooser> chooser_;
     std::unique_ptr<juce::FileLogger> sessionLog_;
     juce::uint32 startedMs_ = 0;

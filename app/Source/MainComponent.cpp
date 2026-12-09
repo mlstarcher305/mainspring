@@ -164,7 +164,7 @@ MainComponent::MainComponent() {
     midiBlock_.ensureSize(4096);
 
     for (auto* b : {&newButton_, &openButton_, &saveButton_, &demoButton_, &stopButton_, &playButton_, &recordButton_,
-                    &loopButton_, &addButton_, &audioButton_, &scanButton_})
+                    &loopButton_, &addButton_, &audioButton_, &scanButton_, &mixerButton_})
         addAndMakeVisible(*b);
     addAndMakeVisible(toneButton_);
     addAndMakeVisible(remoteButton_);
@@ -199,6 +199,7 @@ MainComponent::MainComponent() {
     addButton_.onClick = [this] { showAddMenu(); };
     audioButton_.onClick = [this] { showAudioSettings(); };
     scanButton_.onClick = [this] { scanPlugins(); };
+    mixerButton_.onClick = [this] { showMixer(); };
     toneButton_.onClick = [this] { session_->engine().testTone.store(toneButton_.getToggleState()); };
     remoteButton_.onClick = [this] { setAllowRemote(remoteButton_.getToggleState()); };
     remoteButton_.setTooltip("Allow your phone and other devices on this network to control Mainspring "
@@ -292,6 +293,7 @@ void MainComponent::setAllowRemote(bool allow) {
 MainComponent::~MainComponent() {
     stopTimer();
     editors_.clear();
+    mixerWindow_.reset();
     deviceManager_.removeAudioCallback(this);
     deviceManager_.removeMidiInputDeviceCallback({}, &midiCollector_);
     if (auto xml = deviceManager_.createStateXml()) xml->writeTo(appDataDir().getChildFile("audio-device.xml"));
@@ -341,6 +343,7 @@ void MainComponent::resized() {
         b->setBounds(top.removeFromLeft(64).reduced(2, 1));
     positionLabel_.setBounds(top.removeFromLeft(120));
     addButton_.setBounds(top.removeFromLeft(86).reduced(2, 1));
+    mixerButton_.setBounds(top.removeFromLeft(64).reduced(2, 1));
     top.removeFromLeft(12);
     audioButton_.setBounds(top.removeFromLeft(110).reduced(2, 1));
     scanButton_.setBounds(top.removeFromLeft(100).reduced(2, 1));
@@ -625,6 +628,89 @@ void MainComponent::showEffectsMenu(const std::string& trackId, juce::Component&
                             if (i < list.size()) safe->setSlot(trackId, slot, list[i]);
                         }
                     });
+}
+
+// ------------------------------------------------------------------ mixer (M8)
+
+namespace {
+class MixerWindow final : public juce::DocumentWindow {
+public:
+    explicit MixerWindow(juce::Component* content)
+        : DocumentWindow("Mixer", juce::Colour(0xff1b1d22), DocumentWindow::closeButton | DocumentWindow::minimiseButton) {
+        setUsingNativeTitleBar(true);
+        setContentOwned(content, false);
+        setResizable(true, false);
+        setResizeLimits(420, 420, 4000, 1600);
+        centreWithSize(900, 560);
+    }
+    void closeButtonPressed() override { setVisible(false); }
+};
+}  // namespace
+
+void MainComponent::showMixer() {
+    if (!mixerWindow_)
+        mixerWindow_ = std::make_unique<MixerWindow>(new MixerView(
+            *session_, [this](const std::string& bus, int slot, juce::Component& target) { showBusSlotMenu(bus, slot, target); }));
+    mixerWindow_->setVisible(true);
+    mixerWindow_->toFront(true);
+}
+
+void MainComponent::showBusSlotMenu(const std::string& busId, int slot, juce::Component& target) {
+    auto specs = std::make_shared<std::vector<SlotSpec>>();
+    juce::PopupMenu m, plugins, faust;
+    addPluginItems(plugins, false, 1000, *specs);
+    m.addSubMenu("Plugin effects", plugins);
+#if MAINSPRING_WITH_FAUST
+    // The starter effects next to the app, then any .dsp file.
+    const auto effectsDir = juce::File::getSpecialLocation(juce::File::currentApplicationFile)
+                                .getSiblingFile("modules").getChildFile("effects");
+    std::vector<juce::File> starters;
+    for (auto dir : {effectsDir, juce::File::getCurrentWorkingDirectory().getChildFile("modules/effects")})
+        if (starters.empty() && dir.isDirectory())
+            for (const auto& f : dir.findChildFiles(juce::File::findFiles, false, "*.dsp")) starters.push_back(f);
+    std::sort(starters.begin(), starters.end());
+    for (size_t i = 0; i < starters.size(); ++i)
+        faust.addItem(static_cast<int>(i) + 100, starters[i].getFileNameWithoutExtension());
+    faust.addItem(2, "Faust file...");
+    m.addSubMenu("Faust effects", faust);
+#else
+    std::vector<juce::File> starters;
+#endif
+    m.addItem(3, "Clear");
+    m.showMenuAsync(
+        juce::PopupMenu::Options().withTargetComponent(target),
+        [safe = juce::Component::SafePointer<MainComponent>(this), busId, slot, specs, starters](int r) {
+            if (!safe || r <= 0) return;
+            auto apply = [safe, busId, slot](const SlotSpec& spec) {
+                std::string error;
+                if (!safe->session_->setBusSlot(busId, slot, spec, error)) safe->log("Bus effect: " + juce::String(error));
+            };
+            if (r == 3) apply({});
+            else if (r >= 1000) {
+                const auto i = static_cast<size_t>(r - 1000);
+                if (i < specs->size()) apply((*specs)[i]);
+            } else if (r >= 100) {
+                const auto& f = starters[static_cast<size_t>(r - 100)];
+                SlotSpec spec;
+                spec.kind = "faust";
+                spec.name = f.getFileNameWithoutExtension().toStdString();
+                spec.path = f.getFullPathName().toStdString();
+                apply(spec);
+            } else if (r == 2) {
+                safe->chooser_ = std::make_unique<juce::FileChooser>("Choose a Faust .dsp effect", juce::File(), "*.dsp");
+                safe->chooser_->launchAsync(
+                    juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles,
+                    [apply](const juce::FileChooser& fc) {
+                        const auto f = fc.getResult();
+                        if (!f.existsAsFile()) return;
+                        SlotSpec spec;
+                        spec.kind = "faust";
+                        spec.name = f.getFileNameWithoutExtension().toStdString();
+                        spec.path = f.getFullPathName().toStdString();
+                        apply(spec);
+                    });
+            }
+        });
 }
 
 void MainComponent::setSlot(const std::string& trackId, int slot, const SlotSpec& spec) {

@@ -234,7 +234,14 @@ void Session::exportIdle() {
     std::vector<std::string> files;
     const std::string ext = ex.options.format.rfind("flac", 0) == 0 ? ".flac" : ".wav";
     const std::string stem = safeName(ex.options.name);
-    for (auto& [key, s] : ex.tap->streams) {
+    // The mix first, then tracks in their order, then buses.
+    std::vector<std::string> order = {"master"};
+    for (const auto& id : ex.tap->trackIds) order.push_back("track:" + id);
+    for (const auto& [k, id] : ex.tap->busIds) order.push_back("bus:" + id);
+    for (const auto& key : order) {
+        auto found = ex.tap->streams.find(key);
+        if (found == ex.tap->streams.end()) continue;
+        auto& s = found->second;
         if (!error.empty()) break;
         if (key == "master" && !ex.options.mix) continue;
         AudioData a;

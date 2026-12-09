@@ -29,6 +29,24 @@ void HostedPlugin::prepare(double sampleRate, int maxBlockSize) {
 
 void HostedPlugin::reset() { plugin_->reset(); }
 
+std::vector<ParameterInfo> HostedPlugin::parameters() const {
+    std::vector<ParameterInfo> out;
+    const auto& params = plugin_->getParameters();
+    for (int i = 0; i < params.size(); ++i) {
+        auto* p = params[i];
+        juce::String id = juce::String(i);
+        if (auto* hosted = plugin_->getHostedParameter(i)) id = hosted->getParameterID();
+        if (id.isEmpty()) id = juce::String(i);
+        out.push_back({id.toStdString(), p->getName(100).toStdString(), 0.0f, 1.0f, p->getDefaultValue()});
+    }
+    return out;
+}
+
+void HostedPlugin::setParameter(int index, float value) {
+    const auto& params = plugin_->getParameters();
+    if (index >= 0 && index < params.size()) params[index]->setValue(juce::jlimit(0.0f, 1.0f, value));
+}
+
 void HostedPlugin::process(float* const* audio, int numChannels, int numFrames, std::span<const MidiEvent> midi,
                            const TimeInfo& time) {
     time_ = time;

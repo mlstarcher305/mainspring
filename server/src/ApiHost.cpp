@@ -73,7 +73,16 @@ bool ApiHost::start(std::string* error) {
     stopServer();
     api_ = std::make_unique<Api>();
     sessionApi_ = std::make_unique<SessionApi>(*api_, session_, options_.appVersion, options_.capabilities);
-    if (extensions_) extensions_->bind(*api_);
+    if (extensions_) {
+        extensions_->bind(*api_);
+    } else {
+        // Extensions turned off (mainspringd --no-extensions): none listed, none installable.
+        api_->on("extensions.list", [](const json&, CallContext&) { return json{{"extensions", json::array()}}; });
+        for (const char* m : {"extensions.install", "extensions.uninstall", "extensions.setEnabled", "extensions.restart"})
+            api_->on(m, [](const json&, CallContext&) -> json {
+                throw ApiError(errc::Unavailable, "Extensions are turned off in this Mainspring");
+            });
+    }
     ServerOptions so;
     so.httpPort = options_.httpPort;
     so.oscPort = options_.oscPort;

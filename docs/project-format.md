@@ -75,3 +75,34 @@ clock's tempo changes. MIDI clips have `length` (quarters) and `notes`, each wit
 quarters from the clip start, `pitch` (MIDI note number) and `velocity` (0 to 1). Audio clips have `file`,
 `offset` (first frame of the file to play) and `frames` (how many to play); they play at the file's own speed,
 so only their start follows tempo.
+
+**Mixer.** Optional; a project without it plays every track straight into the master bus. Saved by Mainspring
+0.2 and later:
+
+```json
+"mixer": {
+  "master": { "gain": 1, "pan": 0, "muted": false, "automationOn": true, "automation": [],
+              "parameters": {}, "slots": [{ "kind": "" }, { "kind": "" }, { "kind": "" }, { "kind": "" }] },
+  "buses": [
+    { "id": "b1", "name": "Echo", "gain": 1, "pan": 0, "muted": false, "clock": "A",
+      "automationOn": true, "automation": [], "parameters": { "0:time": 0.45 },
+      "slots": [{ "kind": "faust", "name": "echo", "code": "..." }, { "kind": "" }, { "kind": "" }, { "kind": "" }] }
+  ],
+  "tracks": {
+    "t2": { "output": "master",
+            "sends": [{ "bus": "b1", "level": 0.5, "preFader": false }, { "bus": "", "level": 0, "preFader": false },
+                      { "bus": "", "level": 0, "preFader": false }, { "bus": "", "level": 0, "preFader": false }],
+            "automationOn": true,
+            "automation": [{ "target": "gain", "points": [{ "quarter": 0, "value": 0 }, { "quarter": 8, "value": 0.7 }] }],
+            "parameters": { "0:tone": 0.4 } }
+  }
+}
+```
+
+Track gain, pan, mute and solo stay on the track itself; `mixer.tracks` holds only routing, sends, automation
+and parameter values, keyed by track id. A bus has four effect `slots` (the same specs as track slots) and the
+`clock` its automation follows (the first clock when missing). `output` is `"master"` or a bus id. Automation
+`target` is `gain`, `pan`, `mute`, `send:N` or `param:SLOT:ID`; point positions are quarters on the strip's
+clock, and `step: true` holds a value until the next point instead of ramping. `parameters` maps
+`"SLOT:ID"` to a value; they are set again whenever the slot reloads. Unknown bus ids, tracks and targets are
+ignored when opening.
