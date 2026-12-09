@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: MIT
 /** The API version this SDK was generated for. */
 export const API_VERSION = "0.1.0";
-export const METHOD_NAMES = ["session.hello", "transport.play", "transport.stop", "transport.get", "transport.record", "transport.locate", "transport.setLoop", "clocks.list", "clocks.get", "clocks.add", "clocks.setTempo", "clocks.setMeter", "clocks.link", "clocks.unlink", "sync.get", "sync.set", "tracks.list", "tracks.get", "tracks.add", "tracks.remove", "tracks.move", "tracks.update", "tracks.setInput", "slots.set", "clips.addMidi", "clips.addAudio", "clips.setNotes", "clips.move", "clips.setLength", "clips.remove", "ports.register", "ports.unregister", "ports.list", "signals.registerType", "signals.listTypes", "signals.get", "signals.set", "signals.setLane", "mixer.get", "mixer.addBus", "mixer.removeBus", "mixer.updateBus", "mixer.setBusSlot", "mixer.strip", "mixer.setOutput", "mixer.setSend", "mixer.setAutomation", "mixer.setAutomationEnabled", "mixer.parameters", "mixer.setParameter", "export.start", "export.get", "export.cancel", "project.get", "project.new", "project.save", "project.open", "extensions.list", "extensions.install", "extensions.uninstall", "extensions.setEnabled", "extensions.restart", "events.subscribe", "events.unsubscribe"];
-export const EVENT_NAMES = ["transport.changed", "clocks.tick", "clocks.changed", "tracks.changed", "track.changed", "clips.changed", "slot.changed", "mixer.changed", "export.progress", "project.changed", "recording.finished", "session.error", "extensions.changed", "extensions.log", "ports.frame"];
+export const METHOD_NAMES = ["session.hello", "transport.play", "transport.stop", "transport.get", "transport.record", "transport.locate", "transport.setLoop", "clocks.list", "clocks.get", "clocks.add", "clocks.setTempo", "clocks.setMeter", "clocks.link", "clocks.unlink", "sync.get", "sync.set", "tracks.list", "tracks.get", "tracks.add", "tracks.remove", "tracks.move", "tracks.update", "tracks.setInput", "slots.set", "clips.addMidi", "clips.addAudio", "clips.setNotes", "clips.move", "clips.setLength", "clips.remove", "ports.register", "ports.unregister", "ports.list", "signals.registerType", "signals.listTypes", "signals.get", "signals.set", "signals.setLane", "mixer.get", "mixer.addBus", "mixer.removeBus", "mixer.updateBus", "mixer.setBusSlot", "mixer.strip", "mixer.setOutput", "mixer.setSend", "mixer.setAutomation", "mixer.setAutomationEnabled", "mixer.parameters", "mixer.setParameter", "export.start", "export.get", "export.cancel", "project.get", "project.new", "project.save", "project.open", "project.preload", "show.get", "show.set", "bus.post", "extensions.list", "extensions.install", "extensions.uninstall", "extensions.setEnabled", "extensions.restart", "events.subscribe", "events.unsubscribe"];
+export const EVENT_NAMES = ["transport.changed", "clocks.tick", "clocks.changed", "tracks.changed", "track.changed", "clips.changed", "slot.changed", "mixer.changed", "export.progress", "project.changed", "recording.finished", "session.error", "extensions.changed", "extensions.log", "ports.frame", "show.changed", "bus.message"];
 // ---------------------------------------------------------------- typed facade
 /** Typed methods, grouped by namespace: `api.clocks.setTempo({ clock: "a", bpm: 140 })`. */
 export class GeneratedApi {
@@ -59,7 +59,7 @@ export class GeneratedApi {
         /**
          * Add a clock.
          * The new clock starts at the current position of the timeline. Up to 64 clocks.
-         * Errors: Limit.
+         * Errors: Limit, ShowLocked.
          */
         add: (params) => this.caller.call("clocks.add", params ?? {}),
         /**
@@ -71,19 +71,19 @@ export class GeneratedApi {
         /**
          * Change a clock's meter.
          * Applies within one audio block. Metronome tracks on the clock follow the new meter.
-         * Errors: NotFound.
+         * Errors: NotFound, ShowLocked.
          */
         setMeter: (params) => this.caller.call("clocks.setMeter", params ?? {}),
         /**
          * Make a clock follow another clock's tempo at a ratio.
          * From the parent's next bar line, this clock's tempo is the parent's tempo times the ratio, and it stays in a fixed phase with the parent. At that moment this clock jumps forward to its own next bar line so both start a bar together. The result shows the new link straight away; clocks.get and clocks.tick show the new tempo once the link has taken effect.
-         * Errors: NotFound, InvalidLink.
+         * Errors: NotFound, InvalidLink, ShowLocked.
          */
         link: (params) => this.caller.call("clocks.link", params ?? {}),
         /**
          * Stop following another clock.
          * The clock keeps its current tempo and position and becomes free. Unlinking a free clock does nothing.
-         * Errors: NotFound.
+         * Errors: NotFound, ShowLocked.
          */
         unlink: (params) => this.caller.call("clocks.unlink", params ?? {}),
     };
@@ -111,17 +111,17 @@ export class GeneratedApi {
         /**
          * Add a track.
          * The new track goes at the end of the list. It can be added while playing. A MIDI track starts with the built-in synth in slot 0; replace it with slots.set. A signal track starts from a track type (see signals.registerType) or, with no type, with one curve lane called value.
-         * Errors: NotFound.
+         * Errors: NotFound, ShowLocked.
          */
         add: (params) => this.caller.call("tracks.add", params ?? {}),
         /**
          * Remove a track and its clips.
-         * Errors: NotFound.
+         * Errors: NotFound, ShowLocked.
          */
         remove: (params) => this.caller.call("tracks.remove", params ?? {}),
         /**
          * Move a track to a new position in the list.
-         * Errors: NotFound.
+         * Errors: NotFound, ShowLocked.
          */
         move: (params) => this.caller.call("tracks.move", params ?? {}),
         /**
@@ -132,7 +132,7 @@ export class GeneratedApi {
         update: (params) => this.caller.call("tracks.update", params ?? {}),
         /**
          * Choose a track's inputs.
-         * Errors: NotFound.
+         * Errors: NotFound, ShowLocked.
          */
         setInput: (params) => this.caller.call("tracks.setInput", params ?? {}),
     };
@@ -140,40 +140,40 @@ export class GeneratedApi {
         /**
          * Put an instrument or effect in a track's slot, or empty it.
          * Loading happens in the background while audio keeps playing; the old processor crossfades into the new one. The result says loading is under way; slot.changed reports when it is done, and session.error if it failed. Faust needs the "faust" capability, plugins the "plugins" capability (see session.hello).
-         * Errors: NotFound, Unavailable, LocalOnly.
+         * Errors: NotFound, Unavailable, LocalOnly, ShowLocked.
          */
         set: (params) => this.caller.call("slots.set", params ?? {}),
     };
     clips = {
         /**
          * Add a MIDI clip to a track.
-         * Errors: NotFound.
+         * Errors: NotFound, ShowLocked.
          */
         addMidi: (params) => this.caller.call("clips.addMidi", params ?? {}),
         /**
          * Add an audio file to a track as a clip.
          * The file is read into memory and copied into the project folder when the project is saved.
-         * Errors: NotFound, InvalidValue, LocalOnly.
+         * Errors: NotFound, InvalidValue, LocalOnly, ShowLocked.
          */
         addAudio: (params) => this.caller.call("clips.addAudio", params ?? {}),
         /**
          * Replace a MIDI clip's notes.
-         * Errors: NotFound.
+         * Errors: NotFound, ShowLocked.
          */
         setNotes: (params) => this.caller.call("clips.setNotes", params ?? {}),
         /**
          * Move a clip.
-         * Errors: NotFound.
+         * Errors: NotFound, ShowLocked.
          */
         move: (params) => this.caller.call("clips.move", params ?? {}),
         /**
          * Change a MIDI clip's length.
-         * Errors: NotFound.
+         * Errors: NotFound, ShowLocked.
          */
         setLength: (params) => this.caller.call("clips.setLength", params ?? {}),
         /**
          * Remove a clip.
-         * Errors: NotFound.
+         * Errors: NotFound, ShowLocked.
          */
         remove: (params) => this.caller.call("clips.remove", params ?? {}),
     };
@@ -212,12 +212,12 @@ export class GeneratedApi {
         get: (params) => this.caller.call("signals.get", params ?? {}),
         /**
          * Change a signal track's port, loop or lanes (all lanes at once). Leave a field out to keep it. One undo step.
-         * Errors: NotFound, InvalidValue.
+         * Errors: NotFound, InvalidValue, ShowLocked.
          */
         set: (params) => this.caller.call("signals.set", params ?? {}),
         /**
          * Add or replace one lane of a signal track (matched by id). One undo step.
-         * Errors: NotFound, InvalidValue.
+         * Errors: NotFound, InvalidValue, ShowLocked.
          */
         setLane: (params) => this.caller.call("signals.setLane", params ?? {}),
     };
@@ -228,12 +228,12 @@ export class GeneratedApi {
         get: () => this.caller.call("mixer.get", {}),
         /**
          * Add a bus: a mix of tracks with its own effects that feeds the master bus.
-         * Errors: Limit.
+         * Errors: Limit, ShowLocked.
          */
         addBus: (params) => this.caller.call("mixer.addBus", params ?? {}),
         /**
          * Remove a bus. Tracks that went to it go to the master bus; sends to it turn off.
-         * Errors: NotFound, InvalidValue.
+         * Errors: NotFound, InvalidValue, ShowLocked.
          */
         removeBus: (params) => this.caller.call("mixer.removeBus", params ?? {}),
         /**
@@ -244,7 +244,7 @@ export class GeneratedApi {
         /**
          * Put an effect in one of a bus's four insert slots, or empty it.
          * Unlike track slots, bus effects load before the call returns. Faust needs the "faust" capability, plugins the "plugins" capability.
-         * Errors: NotFound, InvalidValue, Unavailable, LocalOnly.
+         * Errors: NotFound, InvalidValue, Unavailable, LocalOnly, ShowLocked.
          */
         setBusSlot: (params) => this.caller.call("mixer.setBusSlot", params ?? {}),
         /**
@@ -254,7 +254,7 @@ export class GeneratedApi {
         strip: (params) => this.caller.call("mixer.strip", params ?? {}),
         /**
          * Send a track's output to the master bus or to a bus.
-         * Errors: NotFound.
+         * Errors: NotFound, ShowLocked.
          */
         setOutput: (params) => this.caller.call("mixer.setOutput", params ?? {}),
         /**
@@ -265,7 +265,7 @@ export class GeneratedApi {
         /**
          * Replace one automation lane of a track, a bus or the master bus.
          * Values between points ramp in a straight line unless a point has step true. Before the first point the lane holds the first value, after the last the last value. Positions are quarters on the strip's clock (a track's own clock, or the bus's clock).
-         * Errors: NotFound, InvalidValue.
+         * Errors: NotFound, InvalidValue, ShowLocked.
          */
         setAutomation: (params) => this.caller.call("mixer.setAutomation", params ?? {}),
         /**
@@ -290,7 +290,7 @@ export class GeneratedApi {
         /**
          * Render the project to audio files: the mix, and optionally one stem per track and bus.
          * Rendering happens offline, in the background, faster than real time, while you keep playing. It renders a copy of the project as it is when you call. export.progress reports progress and the files when it is done. Only from programs on this computer.
-         * Errors: InvalidValue, LocalOnly.
+         * Errors: InvalidValue, LocalOnly, ShowLocked.
          */
         start: (params) => this.caller.call("export.start", params ?? {}),
         /**
@@ -310,6 +310,7 @@ export class GeneratedApi {
         /**
          * Start a new, empty project: one clock, one audio track, one MIDI track.
          * Unsaved changes in the current project are lost.
+         * Errors: ShowLocked.
          */
         new: () => this.caller.call("project.new", {}),
         /**
@@ -324,6 +325,30 @@ export class GeneratedApi {
          * Errors: Failed, LocalOnly.
          */
         open: (params) => this.caller.call("project.open", params ?? {}),
+        /**
+         * Read the next project ahead of time, while this one keeps playing, so project.open of the same path starts at once.
+         * Reads the project file, its audio clips and its Faust modules and plugins (in the background; show.get says when they are ready). Only one project is preloaded at a time: preloading another replaces it, and opening a different project drops it. If the file changes before it opens, it is read again. Only from programs on this computer.
+         * Errors: Failed, LocalOnly.
+         */
+        preload: (params) => this.caller.call("project.preload", params ?? {}),
+    };
+    show = {
+        /**
+         * Performance mode: whether show-safe is on, and the preloaded next project.
+         */
+        get: () => this.caller.call("show.get", {}),
+        /**
+         * Turn show-safe mode on or off.
+         * While it is on, methods that change the project's structure (adding or removing tracks, clips, buses and slots, changing meters and links, installing extensions, starting an export) are refused with error 1010, from the API and in the app. Playing, stopping, tempo, mixing, muting and opening projects still work. It is not saved in the project.
+         */
+        set: (params) => this.caller.call("show.set", params ?? {}),
+    };
+    bus = {
+        /**
+         * Send a message to every client listening for bus.message: a way for an extension's panel and its process (or two extensions) to talk.
+         * Messages are not stored: only connections subscribed at the time get them, the sender included. Keep them small (64 KB at most).
+         */
+        post: (params) => this.caller.call("bus.post", params ?? {}),
     };
     extensions = {
         /**
@@ -333,17 +358,17 @@ export class GeneratedApi {
         /**
          * Install an extension from a folder on this computer and start it.
          * Signalbox keeps a reference to the folder (it does not copy it), checks the manifest, starts the extension in its own process with a token limited to the permissions the manifest asks for, and restarts it if it exits. Installing an id that is already installed replaces it. Only from programs on this computer.
-         * Errors: InvalidExtension, LocalOnly.
+         * Errors: InvalidExtension, LocalOnly, ShowLocked.
          */
         install: (params) => this.caller.call("extensions.install", params ?? {}),
         /**
          * Stop and forget an extension. Its folder is left alone.
-         * Errors: NotFound.
+         * Errors: NotFound, ShowLocked.
          */
         uninstall: (params) => this.caller.call("extensions.uninstall", params ?? {}),
         /**
          * Start or stop an extension, and remember the choice.
-         * Errors: NotFound.
+         * Errors: NotFound, ShowLocked.
          */
         setEnabled: (params) => this.caller.call("extensions.setEnabled", params ?? {}),
         /**

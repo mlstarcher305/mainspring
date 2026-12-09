@@ -9,6 +9,7 @@
 #include <filesystem>
 #include <fstream>
 #include <nlohmann/json.hpp>
+#include <set>
 
 #include "SessionInternal.h"
 #include <sstream>
@@ -270,6 +271,16 @@ void Session::idle() {
         finished.swap(done_);
     }
     for (auto& job : finished) {
+        if (job->preload) {
+            if (job->generation != preload_.id) continue;  // an older preload
+            preload_.pending = std::max(0, preload_.pending - 1);
+            const std::string key = job->trackId + "#" + std::to_string(job->slot);
+            if (job->result.processor)
+                preload_.processors[key] = {job->spec, std::move(job->result.processor)};
+            else
+                preload_.errors.push_back(job->trackId + " slot " + std::to_string(job->slot) + ": " + job->result.error);
+            continue;
+        }
         if (job->generation != generation_) continue;
         TrackModel* m = findModel(job->trackId);
         if (!m) continue;
@@ -832,6 +843,22 @@ bool Session::setSlot(const std::string& trackId, int slot, const SlotSpec& spec
     if (spec.empty()) {
         installSlot(*m, slot, nullptr);
         return true;
+    }
+    if (adoptPreload_) {
+        auto pre = preload_.processors.find(trackId + "#" + std::to_string(slot));
+        if (pre != preload_.processors.end() && pre->second.second && sameSource(pre->second.first, spec)) {
+            auto p = std::move(pre->second.second);
+            preload_.processors.erase(pre);
+            int target = slot;
+            if (slot != kInstrumentSlot && p->isInstrument()) {  // as for a background load
+                m->slots[static_cast<size_t>(kInstrumentSlot)] = m->slots[s];
+                m->slots[s] = {};
+                installSlot(*m, slot, nullptr);
+                target = kInstrumentSlot;
+            }
+            installSlot(*m, target, std::move(p));
+            return true;
+        }
     }
     auto it = loaders_.find(spec.kind);
     if (it == loaders_.end()) {
@@ -1716,25 +1743,44 @@ bool Session::save(const std::string& folder, std::string& error) {
     return true;
 }
 
-bool Session::open(const std::string& path, std::string& error) {
+bool Session::resolveProject(const std::string& path, std::string& file, std::string& projectDir) {
     std::error_code ec;
-    fs::path p = fs::absolute(path);
-    fs::path file = p;
-    std::string projectDir;
+    fs::path p = fs::absolute(path, ec);
+    fs::path f = p;
+    projectDir.clear();
     if (fs::is_directory(p, ec)) {
-        file = p / "project.json";
+        f = p / "project.json";
         projectDir = p.string();
     } else if (p.filename() == "project.json") {
         projectDir = p.parent_path().string();
     }
-    std::ifstream f(file);
-    if (!f) {
-        error = "cannot open " + file.string();
-        return false;
+    file = f.lexically_normal().string();
+    return true;
+}
+
+bool Session::open(const std::string& path, std::string& error) {
+    std::string file, projectDir;
+    resolveProject(path, file, projectDir);
+    std::string text;
+    const bool usePreload = !preload_.path.empty() && preload_.path == file && preload_.fileTime == fileTime(file);
+    if (usePreload) {
+        text = preload_.text;
+    } else {
+        std::ifstream f(file);
+        if (!f) {
+            error = "cannot open " + file;
+            return false;
+        }
+        std::stringstream ss;
+        ss << f.rdbuf();
+        text = ss.str();
     }
-    std::stringstream ss;
-    ss << f.rdbuf();
-    if (!loadJson(ss.str(), file.parent_path().string(), error)) return false;
+    adoptPreload_ = usePreload;
+    const bool ok = loadJson(text, fs::path(file).parent_path().string(), error);
+    adoptPreload_ = false;
+    preload_ = Preloaded{};
+    pruneAudioCache();
+    if (!ok) return false;
     projectPath_ = projectDir;
     dirty_ = false;
     notify(SessionEvent::Kind::Project);
@@ -1959,6 +2005,127 @@ bool Session::loadJson(const std::string& text, const std::string& baseDir, std:
     notify(SessionEvent::Kind::Clocks);
     notify(SessionEvent::Kind::Transport);
     return true;
+}
+
+// ------------------------------------------------------------------ performance mode
+
+bool Session::preload(const std::string& path, std::string& error) {
+    std::string file, projectDir;
+    resolveProject(path, file, projectDir);
+    std::ifstream f(file);
+    if (!f) {
+        error = "cannot open " + file;
+        return false;
+    }
+    std::stringstream ss;
+    ss << f.rdbuf();
+    json j;
+    try {
+        j = json::parse(ss.str());
+    } catch (const json::parse_error& e) {
+        error = std::string("invalid JSON: ") + e.what();
+        return false;
+    }
+
+    preload_ = Preloaded{};
+    pruneAudioCache();  // what the previous preload read and nobody used
+    Preloaded next;
+    next.path = file;
+    next.baseDir = fs::path(file).parent_path().string();
+    next.projectDir = projectDir;
+    next.text = ss.str();
+    next.fileTime = fileTime(file);
+    next.id = ++preloadIds_;
+    preload_ = std::move(next);
+
+    try {
+        std::vector<ClockModel> clocks;
+        for (const auto& c : j.at("clocks")) {
+            ClockModel cm;
+            cm.id = c.at("id").get<std::string>();
+            if (c.contains("meter")) cm.meter = {c["meter"].at(0).get<int>(), c["meter"].at(1).get<int>()};
+            if (cm.meter.numerator <= 0 || cm.meter.denominator <= 0) cm.meter = {4, 4};
+            clocks.push_back(cm);
+        }
+        if (clocks.empty()) throw std::runtime_error("a project needs at least one clock");
+        for (const auto& t : j.value("tracks", json::array())) {
+            TrackSettings st;
+            // Parsing reads each audio clip into the cache.
+            TrackModel m = parseTrackJson(t, clocks, preload_.baseDir, st);
+            for (const auto& c : m.clips)
+                if (c.type == Clip::Type::Audio) ++preload_.audioFiles;
+            for (int i = 0; i < kNumSlots; ++i) {
+                const SlotSpec& spec = m.slots[static_cast<size_t>(i)];
+                if (spec.empty()) continue;
+                auto it = loaders_.find(spec.kind);
+                if (it == loaders_.end()) continue;  // built-ins and unknown kinds load at open
+                ++preload_.slots;
+                if (it->second.onMessageThread) {
+                    SlotLoadResult r;
+                    try {
+                        r = it->second.loader(spec, sampleRate_, maxBlock_);
+                    } catch (const std::exception& e) {
+                        r.error = e.what();
+                    }
+                    if (r.processor)
+                        preload_.processors[m.id + "#" + std::to_string(i)] = {spec, std::move(r.processor)};
+                    else
+                        preload_.errors.push_back(m.id + " slot " + std::to_string(i) + ": " + r.error);
+                    continue;
+                }
+                auto job = std::make_unique<LoadJob>();
+                job->preload = true;
+                job->generation = preload_.id;
+                job->trackId = m.id;
+                job->slot = i;
+                job->spec = spec;
+                job->loader = it->second.loader;
+                job->sampleRate = sampleRate_;
+                job->maxBlock = maxBlock_;
+                ++preload_.pending;
+                {
+                    std::lock_guard<std::mutex> lock(jobMutex_);
+                    jobs_.push_back(std::move(job));
+                }
+                jobCv_.notify_one();
+            }
+        }
+    } catch (const std::exception& e) {
+        preload_ = Preloaded{};
+        error = e.what();
+        return false;
+    }
+    return true;
+}
+
+Session::PreloadInfo Session::preloadInfo() const {
+    PreloadInfo info;
+    if (preload_.path.empty()) return info;
+    info.path = preload_.projectDir.empty() ? preload_.path : preload_.projectDir;
+    info.slots = preload_.slots;
+    info.slotsReady = preload_.slots - preload_.pending;
+    info.ready = preload_.pending == 0;
+    info.audioFiles = preload_.audioFiles;
+    info.errors = preload_.errors;
+    return info;
+}
+
+void Session::pruneAudioCache() {
+    // Keep what the project uses; a preload re-reads what it needs.
+    std::set<std::string> used;
+    for (const auto& m : tracks_)
+        for (const auto& c : m.clips)
+            if (c.type == Clip::Type::Audio) used.insert(c.file);
+    for (auto it = audioCache_.begin(); it != audioCache_.end();) {
+        if (used.count(it->first) || !preload_.path.empty()) ++it;
+        else it = audioCache_.erase(it);
+    }
+}
+
+void Session::setShowSafe(bool on) {
+    if (showSafe_ == on) return;
+    showSafe_ = on;
+    notify(SessionEvent::Kind::Show);
 }
 
 }  // namespace signalbox

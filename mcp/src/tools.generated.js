@@ -196,7 +196,7 @@ export const tools = [
   {
     "name": "clocks_add",
     "method": "clocks.add",
-    "description": "Add a clock.\n\nThe new clock starts at the current position of the timeline. Up to 64 clocks.\n\nCan fail with: 1005 Limit reached.\n\nExample (Add a 5/4 clock at 100 BPM): {\"bpm\":100,\"numerator\":5,\"denominator\":4,\"id\":\"c\"}",
+    "description": "Add a clock.\n\nThe new clock starts at the current position of the timeline. Up to 64 clocks.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1005 Limit reached; 1010 Show-safe mode is on.\n\nExample (Add a 5/4 clock at 100 BPM): {\"bpm\":100,\"numerator\":5,\"denominator\":4,\"id\":\"c\"}",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -275,7 +275,7 @@ export const tools = [
   {
     "name": "clocks_setMeter",
     "method": "clocks.setMeter",
-    "description": "Change a clock's meter.\n\nApplies within one audio block. Metronome tracks on the clock follow the new meter.\n\nCan fail with: 1001 Not found.\n\nExample (Put clock b in 5/8): {\"clock\":\"b\",\"numerator\":5,\"denominator\":8}",
+    "description": "Change a clock's meter.\n\nApplies within one audio block. Metronome tracks on the clock follow the new meter.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1010 Show-safe mode is on.\n\nExample (Put clock b in 5/8): {\"clock\":\"b\",\"numerator\":5,\"denominator\":8}",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -320,7 +320,7 @@ export const tools = [
   {
     "name": "clocks_link",
     "method": "clocks.link",
-    "description": "Make a clock follow another clock's tempo at a ratio.\n\nFrom the parent's next bar line, this clock's tempo is the parent's tempo times the ratio, and it stays in a fixed phase with the parent. At that moment this clock jumps forward to its own next bar line so both start a bar together. The result shows the new link straight away; clocks.get and clocks.tick show the new tempo once the link has taken effect.\n\nCan fail with: 1001 Not found; 1002 Invalid link.\n\nExample (Lock b to a at 3:4): {\"clock\":\"b\",\"parent\":\"a\",\"ratio\":0.75}",
+    "description": "Make a clock follow another clock's tempo at a ratio.\n\nFrom the parent's next bar line, this clock's tempo is the parent's tempo times the ratio, and it stays in a fixed phase with the parent. At that moment this clock jumps forward to its own next bar line so both start a bar together. The result shows the new link straight away; clocks.get and clocks.tick show the new tempo once the link has taken effect.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1002 Invalid link; 1010 Show-safe mode is on.\n\nExample (Lock b to a at 3:4): {\"clock\":\"b\",\"parent\":\"a\",\"ratio\":0.75}",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -359,7 +359,7 @@ export const tools = [
   {
     "name": "clocks_unlink",
     "method": "clocks.unlink",
-    "description": "Stop following another clock.\n\nThe clock keeps its current tempo and position and becomes free. Unlinking a free clock does nothing.\n\nCan fail with: 1001 Not found.\n\nExample (Free clock b): {\"clock\":\"b\"}",
+    "description": "Stop following another clock.\n\nThe clock keeps its current tempo and position and becomes free. Unlinking a free clock does nothing.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1010 Show-safe mode is on.\n\nExample (Free clock b): {\"clock\":\"b\"}",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -467,7 +467,7 @@ export const tools = [
   {
     "name": "tracks_add",
     "method": "tracks.add",
-    "description": "Add a track.\n\nThe new track goes at the end of the list. It can be added while playing. A MIDI track starts with the built-in synth in slot 0; replace it with slots.set. A signal track starts from a track type (see signals.registerType) or, with no type, with one curve lane called value.\n\nCan fail with: 1001 Not found.\n\nExample (Add a MIDI track on clock b): {\"kind\":\"midi\",\"name\":\"Lead\",\"clock\":\"b\"}",
+    "description": "Add a track.\n\nThe new track goes at the end of the list. It can be added while playing. A MIDI track starts with the built-in synth in slot 0; replace it with slots.set. A signal track starts from a track type (see signals.registerType) or, with no type, with one curve lane called value.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1010 Show-safe mode is on.\n\nExample (Add a MIDI track on clock b): {\"kind\":\"midi\",\"name\":\"Lead\",\"clock\":\"b\"}",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -510,7 +510,7 @@ export const tools = [
   {
     "name": "tracks_remove",
     "method": "tracks.remove",
-    "description": "Remove a track and its clips.\n\nCan fail with: 1001 Not found.\n\nExample (Remove the bells): {\"track\":\"bells\"}",
+    "description": "Remove a track and its clips.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1010 Show-safe mode is on.\n\nExample (Remove the bells): {\"track\":\"bells\"}",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -535,7 +535,7 @@ export const tools = [
   {
     "name": "tracks_move",
     "method": "tracks.move",
-    "description": "Move a track to a new position in the list.\n\nCan fail with: 1001 Not found.\n\nExample (Put the bells first): {\"track\":\"bells\",\"index\":0}",
+    "description": "Move a track to a new position in the list.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1010 Show-safe mode is on.\n\nExample (Put the bells first): {\"track\":\"bells\",\"index\":0}",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -636,7 +636,7 @@ export const tools = [
   {
     "name": "tracks_setInput",
     "method": "tracks.setInput",
-    "description": "Choose a track's inputs.\n\nCan fail with: 1001 Not found.\n\nExample (Record from input 1): {\"track\":\"drums\",\"left\":0}",
+    "description": "Choose a track's inputs.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1010 Show-safe mode is on.\n\nExample (Record from input 1): {\"track\":\"drums\",\"left\":0}",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -678,7 +678,7 @@ export const tools = [
   {
     "name": "slots_set",
     "method": "slots.set",
-    "description": "Put an instrument or effect in a track's slot, or empty it.\n\nLoading happens in the background while audio keeps playing; the old processor crossfades into the new one. The result says loading is under way; slot.changed reports when it is done, and session.error if it failed. Faust needs the \"faust\" capability, plugins the \"plugins\" capability (see session.hello).\n\nCan fail with: 1001 Not found; 1003 Capability unavailable; 1007 Only from this computer.\n\nExample (Put the synth on the drums): {\"track\":\"drums\",\"slot\":0,\"kind\":\"builtin\",\"name\":\"synth\"}",
+    "description": "Put an instrument or effect in a track's slot, or empty it.\n\nLoading happens in the background while audio keeps playing; the old processor crossfades into the new one. The result says loading is under way; slot.changed reports when it is done, and session.error if it failed. Faust needs the \"faust\" capability, plugins the \"plugins\" capability (see session.hello).\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1003 Capability unavailable; 1007 Only from this computer; 1010 Show-safe mode is on.\n\nExample (Put the synth on the drums): {\"track\":\"drums\",\"slot\":0,\"kind\":\"builtin\",\"name\":\"synth\"}",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -741,7 +741,7 @@ export const tools = [
   {
     "name": "clips_addMidi",
     "method": "clips.addMidi",
-    "description": "Add a MIDI clip to a track.\n\nCan fail with: 1001 Not found.\n\nExample (A one-bar clip with middle C): {\"track\":\"drums\",\"start\":0,\"length\":4,\"notes\":[{\"start\":0,\"length\":0.5,\"pitch\":60,\"velocity\":0.8}]}",
+    "description": "Add a MIDI clip to a track.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1010 Show-safe mode is on.\n\nExample (A one-bar clip with middle C): {\"track\":\"drums\",\"start\":0,\"length\":4,\"notes\":[{\"start\":0,\"length\":0.5,\"pitch\":60,\"velocity\":0.8}]}",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -817,7 +817,7 @@ export const tools = [
   {
     "name": "clips_addAudio",
     "method": "clips.addAudio",
-    "description": "Add an audio file to a track as a clip.\n\nThe file is read into memory and copied into the project folder when the project is saved.\n\nOnly works for programs on the same computer as Signalbox (this MCP server normally is).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1007 Only from this computer.",
+    "description": "Add an audio file to a track as a clip.\n\nThe file is read into memory and copied into the project folder when the project is saved.\n\nOnly works for programs on the same computer as Signalbox (this MCP server normally is).\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1007 Only from this computer; 1010 Show-safe mode is on.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -855,7 +855,7 @@ export const tools = [
   {
     "name": "clips_setNotes",
     "method": "clips.setNotes",
-    "description": "Replace a MIDI clip's notes.\n\nCan fail with: 1001 Not found.\n\nExample (Two notes): {\"track\":\"drums\",\"clip\":\"c1\",\"notes\":[{\"start\":0,\"length\":1,\"pitch\":62,\"velocity\":0.9},{\"start\":2,\"length\":1,\"pitch\":65,\"velocity\":0.7}]}",
+    "description": "Replace a MIDI clip's notes.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1010 Show-safe mode is on.\n\nExample (Two notes): {\"track\":\"drums\",\"clip\":\"c1\",\"notes\":[{\"start\":0,\"length\":1,\"pitch\":62,\"velocity\":0.9},{\"start\":2,\"length\":1,\"pitch\":65,\"velocity\":0.7}]}",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -926,7 +926,7 @@ export const tools = [
   {
     "name": "clips_move",
     "method": "clips.move",
-    "description": "Move a clip.\n\nCan fail with: 1001 Not found.\n\nExample (Move to bar 2): {\"track\":\"drums\",\"clip\":\"c1\",\"start\":4}",
+    "description": "Move a clip.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1010 Show-safe mode is on.\n\nExample (Move to bar 2): {\"track\":\"drums\",\"clip\":\"c1\",\"start\":4}",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -964,7 +964,7 @@ export const tools = [
   {
     "name": "clips_setLength",
     "method": "clips.setLength",
-    "description": "Change a MIDI clip's length.\n\nCan fail with: 1001 Not found.\n\nExample (Make it two bars): {\"track\":\"drums\",\"clip\":\"c1\",\"length\":8}",
+    "description": "Change a MIDI clip's length.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1010 Show-safe mode is on.\n\nExample (Make it two bars): {\"track\":\"drums\",\"clip\":\"c1\",\"length\":8}",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -1003,7 +1003,7 @@ export const tools = [
   {
     "name": "clips_remove",
     "method": "clips.remove",
-    "description": "Remove a clip.\n\nCan fail with: 1001 Not found.\n\nExample (Remove clip c1): {\"track\":\"drums\",\"clip\":\"c1\"}",
+    "description": "Remove a clip.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1010 Show-safe mode is on.\n\nExample (Remove clip c1): {\"track\":\"drums\",\"clip\":\"c1\"}",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -1303,7 +1303,7 @@ export const tools = [
   {
     "name": "signals_set",
     "method": "signals.set",
-    "description": "Change a signal track's port, loop or lanes (all lanes at once). Leave a field out to keep it. One undo step.\n\nCan fail with: 1001 Not found; 1004 Invalid value.\n\nExample (Loop a 7/8 bar on the DMX port): {\"track\":\"t3\",\"port\":\"dmx\",\"loop\":3.5}",
+    "description": "Change a signal track's port, loop or lanes (all lanes at once). Leave a field out to keep it. One undo step.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (Loop a 7/8 bar on the DMX port): {\"track\":\"t3\",\"port\":\"dmx\",\"loop\":3.5}",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -1430,7 +1430,7 @@ export const tools = [
   {
     "name": "signals_setLane",
     "method": "signals.setLane",
-    "description": "Add or replace one lane of a signal track (matched by id). One undo step.\n\nCan fail with: 1001 Not found; 1004 Invalid value.\n\nExample (Fade up over a bar): {\"track\":\"t3\",\"lane\":{\"id\":\"value\",\"points\":[{\"quarter\":0,\"value\":0},{\"quarter\":4,\"value\":1}]}}",
+    "description": "Add or replace one lane of a signal track (matched by id). One undo step.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (Fade up over a bar): {\"track\":\"t3\",\"lane\":{\"id\":\"value\",\"points\":[{\"quarter\":0,\"value\":0},{\"quarter\":4,\"value\":1}]}}",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -1560,7 +1560,7 @@ export const tools = [
   {
     "name": "mixer_addBus",
     "method": "mixer.addBus",
-    "description": "Add a bus: a mix of tracks with its own effects that feeds the master bus.\n\nCan fail with: 1005 Limit reached.\n\nExample (Add a reverb bus): {\"name\":\"Reverb\"}",
+    "description": "Add a bus: a mix of tracks with its own effects that feeds the master bus.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1005 Limit reached; 1010 Show-safe mode is on.\n\nExample (Add a reverb bus): {\"name\":\"Reverb\"}",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -1582,7 +1582,7 @@ export const tools = [
   {
     "name": "mixer_removeBus",
     "method": "mixer.removeBus",
-    "description": "Remove a bus. Tracks that went to it go to the master bus; sends to it turn off.\n\nCan fail with: 1001 Not found; 1004 Invalid value.\n\nExample (Remove a bus): {\"bus\":\"b1\"}",
+    "description": "Remove a bus. Tracks that went to it go to the master bus; sends to it turn off.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (Remove a bus): {\"bus\":\"b1\"}",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -1660,7 +1660,7 @@ export const tools = [
   {
     "name": "mixer_setBusSlot",
     "method": "mixer.setBusSlot",
-    "description": "Put an effect in one of a bus's four insert slots, or empty it.\n\nUnlike track slots, bus effects load before the call returns. Faust needs the \"faust\" capability, plugins the \"plugins\" capability.\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1003 Capability unavailable; 1007 Only from this computer.\n\nExample (Empty a slot): {\"bus\":\"master\",\"slot\":0,\"kind\":\"\"}",
+    "description": "Put an effect in one of a bus's four insert slots, or empty it.\n\nUnlike track slots, bus effects load before the call returns. Faust needs the \"faust\" capability, plugins the \"plugins\" capability.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1003 Capability unavailable; 1007 Only from this computer; 1010 Show-safe mode is on.\n\nExample (Empty a slot): {\"bus\":\"master\",\"slot\":0,\"kind\":\"\"}",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -1748,7 +1748,7 @@ export const tools = [
   {
     "name": "mixer_setOutput",
     "method": "mixer.setOutput",
-    "description": "Send a track's output to the master bus or to a bus.\n\nCan fail with: 1001 Not found.\n\nExample (Route the drums to a bus): {\"track\":\"drums\",\"bus\":\"b1\"}",
+    "description": "Send a track's output to the master bus or to a bus.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1010 Show-safe mode is on.\n\nExample (Route the drums to a bus): {\"track\":\"drums\",\"bus\":\"b1\"}",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -1828,7 +1828,7 @@ export const tools = [
   {
     "name": "mixer_setAutomation",
     "method": "mixer.setAutomation",
-    "description": "Replace one automation lane of a track, a bus or the master bus.\n\nValues between points ramp in a straight line unless a point has step true. Before the first point the lane holds the first value, after the last the last value. Positions are quarters on the strip's clock (a track's own clock, or the bus's clock).\n\nCan fail with: 1001 Not found; 1004 Invalid value.\n\nExample (Fade the drums in over a bar): {\"strip\":\"drums\",\"target\":\"gain\",\"points\":[{\"quarter\":0,\"value\":0},{\"quarter\":4,\"value\":1}]}",
+    "description": "Replace one automation lane of a track, a bus or the master bus.\n\nValues between points ramp in a straight line unless a point has step true. Before the first point the lane holds the first value, after the last the last value. Positions are quarters on the strip's clock (a track's own clock, or the bus's clock).\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (Fade the drums in over a bar): {\"strip\":\"drums\",\"target\":\"gain\",\"points\":[{\"quarter\":0,\"value\":0},{\"quarter\":4,\"value\":1}]}",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -1994,7 +1994,7 @@ export const tools = [
   {
     "name": "export_start",
     "method": "export.start",
-    "description": "Render the project to audio files: the mix, and optionally one stem per track and bus.\n\nRendering happens offline, in the background, faster than real time, while you keep playing. It renders a copy of the project as it is when you call. export.progress reports progress and the files when it is done. Only from programs on this computer.\n\nOnly works for programs on the same computer as Signalbox (this MCP server normally is).\n\nCan fail with: 1004 Invalid value; 1007 Only from this computer.\n\nExample (Export the mix and stems): {\"folder\":\"{tmp}/bounce\",\"stems\":true,\"endSeconds\":1}",
+    "description": "Render the project to audio files: the mix, and optionally one stem per track and bus.\n\nRendering happens offline, in the background, faster than real time, while you keep playing. It renders a copy of the project as it is when you call. export.progress reports progress and the files when it is done. Only from programs on this computer.\n\nOnly works for programs on the same computer as Signalbox (this MCP server normally is).\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1004 Invalid value; 1007 Only from this computer; 1010 Show-safe mode is on.\n\nExample (Export the mix and stems): {\"folder\":\"{tmp}/bounce\",\"stems\":true,\"endSeconds\":1}",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -2111,7 +2111,7 @@ export const tools = [
   {
     "name": "project_new",
     "method": "project.new",
-    "description": "Start a new, empty project: one clock, one audio track, one MIDI track.\n\nUnsaved changes in the current project are lost.",
+    "description": "Start a new, empty project: one clock, one audio track, one MIDI track.\n\nUnsaved changes in the current project are lost.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1010 Show-safe mode is on.",
     "inputSchema": {
       "type": "object",
       "properties": {},
@@ -2175,6 +2175,97 @@ export const tools = [
     }
   },
   {
+    "name": "project_preload",
+    "method": "project.preload",
+    "description": "Read the next project ahead of time, while this one keeps playing, so project.open of the same path starts at once.\n\nReads the project file, its audio clips and its Faust modules and plugins (in the background; show.get says when they are ready). Only one project is preloaded at a time: preloading another replaces it, and opening a different project drops it. If the file changes before it opens, it is read again. Only from programs on this computer.\n\nOnly works for programs on the same computer as Signalbox (this MCP server normally is).\n\nCan fail with: 1006 Failed; 1007 Only from this computer.\n\nExample (Preload the next song): {\"path\":\"{tmp}/next-song\"}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096,
+          "description": "The folder or file, as for project.open."
+        }
+      },
+      "required": [
+        "path"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "show_get",
+    "method": "show.get",
+    "description": "Performance mode: whether show-safe is on, and the preloaded next project.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {},
+      "required": [],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "show_set",
+    "method": "show.set",
+    "description": "Turn show-safe mode on or off.\n\nWhile it is on, methods that change the project's structure (adding or removing tracks, clips, buses and slots, changing meters and links, installing extensions, starting an export) are refused with error 1010, from the API and in the app. Playing, stopping, tempo, mixing, muting and opening projects still work. It is not saved in the project.\n\nExample (Lock the show): {\"safe\":true}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "safe": {
+          "type": "boolean",
+          "description": "True to lock structural edits."
+        }
+      },
+      "required": [
+        "safe"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "bus_post",
+    "method": "bus.post",
+    "description": "Send a message to every client listening for bus.message: a way for an extension's panel and its process (or two extensions) to talk.\n\nMessages are not stored: only connections subscribed at the time get them, the sender included. Keep them small (64 KB at most).\n\nExample (Ask a setlist for its state): {\"topic\":\"org.example.demo\",\"data\":{\"want\":\"state\"}}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "topic": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "description": "What the message is about; use your extension id, or id/something."
+        },
+        "data": {
+          "description": "Anything JSON."
+        }
+      },
+      "required": [
+        "topic"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
     "name": "extensions_list",
     "method": "extensions.list",
     "description": "List installed extensions and whether each is running.",
@@ -2192,7 +2283,7 @@ export const tools = [
   {
     "name": "extensions_install",
     "method": "extensions.install",
-    "description": "Install an extension from a folder on this computer and start it.\n\nSignalbox keeps a reference to the folder (it does not copy it), checks the manifest, starts the extension in its own process with a token limited to the permissions the manifest asks for, and restarts it if it exits. Installing an id that is already installed replaces it. Only from programs on this computer.\n\nOnly works for programs on the same computer as Signalbox (this MCP server normally is).\n\nCan fail with: 1008 Invalid extension; 1007 Only from this computer.\n\nExample (Install the step sequencer): {\"path\":\"{repo}/extensions/step-sequencer\"}",
+    "description": "Install an extension from a folder on this computer and start it.\n\nSignalbox keeps a reference to the folder (it does not copy it), checks the manifest, starts the extension in its own process with a token limited to the permissions the manifest asks for, and restarts it if it exits. Installing an id that is already installed replaces it. Only from programs on this computer.\n\nOnly works for programs on the same computer as Signalbox (this MCP server normally is).\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1008 Invalid extension; 1007 Only from this computer; 1010 Show-safe mode is on.\n\nExample (Install the step sequencer): {\"path\":\"{repo}/extensions/step-sequencer\"}",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -2217,7 +2308,7 @@ export const tools = [
   {
     "name": "extensions_uninstall",
     "method": "extensions.uninstall",
-    "description": "Stop and forget an extension. Its folder is left alone.\n\nCan fail with: 1001 Not found.\n\nExample (Uninstall the step sequencer): {\"extension\":\"org.signalbox.step-sequencer\"}",
+    "description": "Stop and forget an extension. Its folder is left alone.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1010 Show-safe mode is on.\n\nExample (Uninstall the step sequencer): {\"extension\":\"org.signalbox.step-sequencer\"}",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -2242,7 +2333,7 @@ export const tools = [
   {
     "name": "extensions_setEnabled",
     "method": "extensions.setEnabled",
-    "description": "Start or stop an extension, and remember the choice.\n\nCan fail with: 1001 Not found.\n\nExample (Disable the step sequencer): {\"extension\":\"org.signalbox.step-sequencer\",\"enabled\":false}",
+    "description": "Start or stop an extension, and remember the choice.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1010 Show-safe mode is on.\n\nExample (Disable the step sequencer): {\"extension\":\"org.signalbox.step-sequencer\",\"enabled\":false}",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -2357,5 +2448,13 @@ export const events = [
   {
     "name": "ports.frame",
     "summary": "What an output port should show at atMs: every lane routed to it and the cues since the last frame. Sent only to the connection that registered the port, without subscribing."
+  },
+  {
+    "name": "show.changed",
+    "summary": "Show-safe was turned on or off, or the preloaded project changed or finished loading."
+  },
+  {
+    "name": "bus.message",
+    "summary": "A message someone sent with bus.post."
   }
 ];

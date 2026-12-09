@@ -8,7 +8,8 @@ add_executable(signalbox-engine-tests
   session_tests.cpp
   mixer_tests.cpp
   sync_tests.cpp
-  signal_tests.cpp)
+  signal_tests.cpp
+  show_tests.cpp)
 target_link_libraries(signalbox-engine-tests PRIVATE signalbox::engine doctest::doctest)
 target_compile_definitions(signalbox-engine-tests PRIVATE
   SIGNALBOX_SCENES_DIR="${CMAKE_CURRENT_SOURCE_DIR}/scenes"

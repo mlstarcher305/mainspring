@@ -127,7 +127,7 @@ struct SessionState {
 
 // Something changed. Listeners are called on the message thread.
 struct SessionEvent {
-    enum class Kind { Transport, Clocks, Tracks, Track, Clips, Slot, Project, Recorded, Error, Mixer, Export };
+    enum class Kind { Transport, Clocks, Tracks, Track, Clips, Slot, Project, Recorded, Error, Mixer, Export, Show };
     Kind kind = Kind::Project;
     std::string trackId;
     int slot = -1;
@@ -276,6 +276,25 @@ public:
     bool save(const std::string& folder, std::string& error);
     // Opens a project folder, a project.json, or a scene .json file.
     bool open(const std::string& path, std::string& error);
+    // Performance mode. preload() reads the next project, its audio files
+    // and its Faust modules and plugins ahead of time, while this one keeps
+    // playing; open() of the same path then starts at once. Preloading
+    // another path replaces it; open() of a different path drops it.
+    struct PreloadInfo {
+        std::string path;        // "" when nothing is preloaded
+        bool ready = false;      // every slot has loaded (or failed)
+        int slots = 0;           // slots that load in the background
+        int slotsReady = 0;
+        int audioFiles = 0;
+        std::vector<std::string> errors;
+    };
+    bool preload(const std::string& path, std::string& error);
+    PreloadInfo preloadInfo() const;
+    // Show-safe mode: a flag for front ends to lock editing during a show
+    // (the API refuses structural edits; the app hides editing). Transport,
+    // tempo, mixing and opening projects stay available.
+    void setShowSafe(bool on);
+    bool showSafe() const { return showSafe_; }
     bool loadJson(const std::string& jsonText, const std::string& baseDir, std::string& error);
     std::string toJson() const;
     // Where recordings go while the project has not been saved yet.
@@ -419,6 +438,7 @@ private:
     };
     struct LoadJob {
         uint64_t generation = 0;
+        bool preload = false;  // for preload_: kept, not installed
         std::string trackId;
         int slot = 0;
         SlotSpec spec;
@@ -497,6 +517,27 @@ private:
     std::string scratchDir_;
     bool dirty_ = false;
     uint64_t generation_ = 1;
+
+    // Performance mode.
+    struct Preloaded {
+        std::string path;     // resolved project file
+        std::string baseDir;  // for relative audio paths
+        std::string projectDir;
+        std::string text;
+        int64_t fileTime = 0;
+        uint64_t id = 0;      // jobs from an older preload are dropped
+        int pending = 0;
+        int slots = 0;
+        int audioFiles = 0;
+        std::vector<std::string> errors;
+        std::map<std::string, std::pair<SlotSpec, std::unique_ptr<Processor>>> processors;  // "track#slot"
+    };
+    Preloaded preload_;
+    uint64_t preloadIds_ = 0;
+    bool adoptPreload_ = false;
+    bool showSafe_ = false;
+    static bool resolveProject(const std::string& path, std::string& file, std::string& projectDir);
+    void pruneAudioCache();
 
     std::map<std::string, LoaderEntry> loaders_;
     std::map<int, std::function<void(const SessionEvent&)>> listeners_;

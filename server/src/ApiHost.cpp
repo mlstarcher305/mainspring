@@ -99,6 +99,11 @@ bool ApiHost::start(std::string* error) {
     server_->setOnClosed([this](uint64_t c) {
         if (sessionApi_) sessionApi_->connectionClosed(c);
     });
+    api_->on("bus.post", [this](const json& p, CallContext&) {
+        json msg = {{"topic", p["topic"]}, {"data", p.contains("data") ? p["data"] : json(nullptr)}};
+        if (msg.dump().size() > 64 * 1024) throw ApiError(errc::InvalidValue, "Messages are limited to 64 KB");
+        return json{{"delivered", server_->publish("bus.message", msg)}};
+    });
     if (auto missing = api_->unimplemented(); !missing.empty()) {
         if (error) *error = "the API has methods without handlers, starting with " + missing.front();
         return false;

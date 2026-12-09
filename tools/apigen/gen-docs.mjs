@@ -235,6 +235,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; \`\${c.id} \${
       if (m.description) H.push(`<p class="desc">${esc(m.description)}</p>`);
       const tags = [];
       if (m['x-local-only']) tags.push('this computer only');
+      if (m['x-show-lock']) tags.push('refused in show-safe mode');
       tags.push(m['x-osc'] ? `OSC /signalbox/${m.name.replace('.', '/')}${m['x-osc'].args.length ? ' ' + m['x-osc'].args.join(' ') : ''}` : 'WebSocket only');
       for (const e of m['x-emits'] ?? []) tags.push(`sends ${e}`);
       H.push(`<div class="tags">${tags.map((t) => `<span class="tag">${esc(t)}</span>`).join('')}</div>`);

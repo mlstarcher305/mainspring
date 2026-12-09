@@ -82,6 +82,9 @@ private:
     bool lastPlaying_ = false;
     // Set by play/stop until the engine shows that state (see publish()).
     void expectPlaying(bool playing);
+    json preloadJson() const;
+    json showJson() const;
+    json lastShow_ = json{{"safe", false}, {"preload", nullptr}};
     int expectedPlaying_ = -1;
     std::chrono::steady_clock::time_point expectedSince_;
     bool sentStopTick_ = true;

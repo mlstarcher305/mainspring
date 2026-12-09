@@ -465,7 +465,7 @@ Add a clock. The new clock starts at the current position of the timeline. Up to
 
 Result: `ClockState`
 
-Errors: 1005 Limit reached (Too many clocks or tracks.)
+Errors: 1005 Limit reached (Too many clocks or tracks.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
 
 OSC: not available.
 
@@ -568,7 +568,7 @@ Change a clock's meter. Applies within one audio block. Metronome tracks on the 
 
 Result: `ClockState`
 
-Errors: 1001 Not found (Names the clock or track that does not exist.)
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
 
 OSC: `/signalbox/clocks/setMeter` with arguments `clock`, `numerator`, `denominator`
 
@@ -620,7 +620,7 @@ Make a clock follow another clock's tempo at a ratio. From the parent's next bar
 
 Result: `ClockState`
 
-Errors: 1001 Not found (Names the clock or track that does not exist.); 1002 Invalid link (The link would make a clock follow itself, directly or through other clocks.)
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1002 Invalid link (The link would make a clock follow itself, directly or through other clocks.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
 
 OSC: `/signalbox/clocks/link` with arguments `clock`, `parent`, `ratio`
 
@@ -673,7 +673,7 @@ Stop following another clock. The clock keeps its current tempo and position and
 
 Result: `ClockState`
 
-Errors: 1001 Not found (Names the clock or track that does not exist.)
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
 
 OSC: `/signalbox/clocks/unlink` with arguments `clock`
 
@@ -957,7 +957,7 @@ Add a track. The new track goes at the end of the list. It can be added while pl
 
 Result: `Track`
 
-Errors: 1001 Not found (Names the clock or track that does not exist.)
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
 
 OSC: `/signalbox/tracks/add` with arguments `kind`, `name`, `clock`
 
@@ -1050,6 +1050,27 @@ await ms.tracks.add({ kind: "midi", name: "Lead", clock: "b" });
 }
 ```
 
+Example, Refused in show-safe mode (after show.set):
+
+```ts
+await ms.tracks.add({ kind: "midi" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "tracks.add",
+  "params": {
+    "kind": "midi"
+  }
+}
+```
+
+```json
+// error 1010
+```
+
 ### tracks.remove
 
 Remove a track and its clips.
@@ -1060,7 +1081,7 @@ Remove a track and its clips.
 
 Result: `{ removed: TrackId; }`
 
-Errors: 1001 Not found (Names the clock or track that does not exist.)
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
 
 OSC: `/signalbox/tracks/remove` with arguments `track`
 
@@ -1100,7 +1121,7 @@ Move a track to a new position in the list.
 
 Result: `{ tracks: TrackSummary[]; }`
 
-Errors: 1001 Not found (Names the clock or track that does not exist.)
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
 
 OSC: `/signalbox/tracks/move` with arguments `track`, `index`
 
@@ -1276,7 +1297,7 @@ Choose a track's inputs.
 
 Result: `Track`
 
-Errors: 1001 Not found (Names the clock or track that does not exist.)
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
 
 OSC: not available.
 
@@ -1384,7 +1405,7 @@ Put an instrument or effect in a track's slot, or empty it. Loading happens in t
 
 Result: `SlotState`
 
-Errors: 1001 Not found (Names the clock or track that does not exist.); 1003 Capability unavailable (This server was built without the capability the call needs.); 1007 Only from this computer (File access is only allowed to programs on the same computer as Signalbox.)
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1003 Capability unavailable (This server was built without the capability the call needs.); 1007 Only from this computer (File access is only allowed to programs on the same computer as Signalbox.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
 
 OSC: `/signalbox/slots/set` with arguments `track`, `slot`, `kind`, `name`
 
@@ -1435,7 +1456,7 @@ Add a MIDI clip to a track.
 
 Result: `Clip`
 
-Errors: 1001 Not found (Names the clock or track that does not exist.)
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
 
 OSC: not available.
 
@@ -1498,7 +1519,7 @@ Add an audio file to a track as a clip. The file is read into memory and copied 
 
 Result: `Clip`
 
-Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1007 Only from this computer (File access is only allowed to programs on the same computer as Signalbox.)
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1007 Only from this computer (File access is only allowed to programs on the same computer as Signalbox.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
 
 OSC: not available.
 
@@ -1539,7 +1560,7 @@ Replace a MIDI clip's notes.
 
 Result: `Clip`
 
-Errors: 1001 Not found (Names the clock or track that does not exist.)
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
 
 OSC: not available.
 
@@ -1613,7 +1634,7 @@ Move a clip.
 
 Result: `Clip`
 
-Errors: 1001 Not found (Names the clock or track that does not exist.)
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
 
 OSC: `/signalbox/clips/move` with arguments `track`, `clip`, `start`
 
@@ -1661,7 +1682,7 @@ Change a MIDI clip's length.
 
 Result: `Clip`
 
-Errors: 1001 Not found (Names the clock or track that does not exist.)
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
 
 OSC: `/signalbox/clips/setLength` with arguments `track`, `clip`, `length`
 
@@ -1708,7 +1729,7 @@ Remove a clip.
 
 Result: `{ removed: ClipId; }`
 
-Errors: 1001 Not found (Names the clock or track that does not exist.)
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
 
 OSC: `/signalbox/clips/remove` with arguments `track`, `clip`
 
@@ -2019,7 +2040,7 @@ Change a signal track's port, loop or lanes (all lanes at once). Leave a field o
 
 Result: `SignalTrack`
 
-Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.)
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
 
 OSC: not available.
 
@@ -2076,7 +2097,7 @@ Add or replace one lane of a signal track (matched by id). One undo step.
 
 Result: `SignalLane`
 
-Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.)
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
 
 OSC: not available.
 
@@ -2217,7 +2238,7 @@ Add a bus: a mix of tracks with its own effects that feeds the master bus.
 
 Result: `Bus`
 
-Errors: 1005 Limit reached (Too many clocks or tracks.)
+Errors: 1005 Limit reached (Too many clocks or tracks.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
 
 OSC: `/signalbox/mixer/addBus` with arguments `name`
 
@@ -2292,7 +2313,7 @@ Remove a bus. Tracks that went to it go to the master bus; sends to it turn off.
 
 Result: `MixerState`
 
-Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.)
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
 
 OSC: `/signalbox/mixer/removeBus` with arguments `bus`
 
@@ -2480,7 +2501,7 @@ Put an effect in one of a bus's four insert slots, or empty it. Unlike track slo
 
 Result: `Bus`
 
-Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1003 Capability unavailable (This server was built without the capability the call needs.); 1007 Only from this computer (File access is only allowed to programs on the same computer as Signalbox.)
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1003 Capability unavailable (This server was built without the capability the call needs.); 1007 Only from this computer (File access is only allowed to programs on the same computer as Signalbox.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
 
 OSC: `/signalbox/mixer/setBusSlot` with arguments `bus`, `slot`, `kind`, `name`
 
@@ -2625,7 +2646,7 @@ Send a track's output to the master bus or to a bus.
 
 Result: `Strip`
 
-Errors: 1001 Not found (Names the clock or track that does not exist.)
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
 
 OSC: `/signalbox/mixer/setOutput` with arguments `track`, `bus`
 
@@ -2773,7 +2794,7 @@ Replace one automation lane of a track, a bus or the master bus. Values between 
 
 Result: `Strip`
 
-Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.)
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
 
 OSC: not available.
 
@@ -3108,7 +3129,7 @@ Render the project to audio files: the mix, and optionally one stem per track an
 
 Result: `ExportStatus`
 
-Errors: 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1007 Only from this computer (File access is only allowed to programs on the same computer as Signalbox.)
+Errors: 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1007 Only from this computer (File access is only allowed to programs on the same computer as Signalbox.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
 
 OSC: not available.
 
@@ -3261,6 +3282,8 @@ No parameters.
 
 Result: `ProjectState`
 
+Errors: 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
 OSC: not available.
 
 Sends: `project.changed`, `tracks.changed`
@@ -3412,6 +3435,182 @@ await ms.project.open({ path: "/no/such/project" });
 // error 1006
 ```
 
+### project.preload
+
+Read the next project ahead of time, while this one keeps playing, so project.open of the same path starts at once. Reads the project file, its audio clips and its Faust modules and plugins (in the background; show.get says when they are ready). Only one project is preloaded at a time: preloading another replaces it, and opening a different project drops it. If the file changes before it opens, it is read again. Only from programs on this computer.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `path` | `string` | yes | The folder or file, as for project.open. (1 to 4096 characters) |
+
+Result: `PreloadState`
+
+Errors: 1006 Failed (A file operation failed; the message says why.); 1007 Only from this computer (File access is only allowed to programs on the same computer as Signalbox.)
+
+OSC: not available.
+
+Sends: `show.changed`
+
+Example, Preload the next song (after project.save):
+
+```ts
+await ms.project.preload({ path: "{tmp}/next-song" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "project.preload",
+  "params": {
+    "path": "{tmp}/next-song"
+  }
+}
+```
+
+```json
+{
+  "path": "{tmp}/next-song",
+  "ready": true,
+  "slots": 0,
+  "slotsReady": 0,
+  "audioFiles": 0,
+  "errors": []
+}
+```
+
+Example, A missing project:
+
+```ts
+await ms.project.preload({ path: "{tmp}/no-such-song" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "project.preload",
+  "params": {
+    "path": "{tmp}/no-such-song"
+  }
+}
+```
+
+```json
+// error 1006
+```
+
+### show.get
+
+Performance mode: whether show-safe is on, and the preloaded next project.
+
+No parameters.
+
+Result: `ShowState`
+
+OSC: not available.
+
+Example, Read the show state:
+
+```ts
+await ms.show.get();
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "show.get",
+  "params": {}
+}
+```
+
+```json
+{
+  "safe": false,
+  "preload": null
+}
+```
+
+### show.set
+
+Turn show-safe mode on or off. While it is on, methods that change the project's structure (adding or removing tracks, clips, buses and slots, changing meters and links, installing extensions, starting an export) are refused with error 1010, from the API and in the app. Playing, stopping, tempo, mixing, muting and opening projects still work. It is not saved in the project.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `safe` | `boolean` | yes | True to lock structural edits. |
+
+Result: `ShowState`
+
+OSC: `/signalbox/show/set` with arguments `safe`
+
+Sends: `show.changed`
+
+Example, Lock the show:
+
+```ts
+await ms.show.set({ safe: true });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "show.set",
+  "params": {
+    "safe": true
+  }
+}
+```
+
+```json
+{
+  "safe": true,
+  "preload": null
+}
+```
+
+### bus.post
+
+Send a message to every client listening for bus.message: a way for an extension's panel and its process (or two extensions) to talk. Messages are not stored: only connections subscribed at the time get them, the sender included. Keep them small (64 KB at most).
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `topic` | `string` | yes | What the message is about; use your extension id, or id/something. (1 to 200 characters) |
+| `data` | `unknown` | no | Anything JSON. |
+
+Result: `{ /** How many connections it went to. */ delivered: number; }`
+
+OSC: not available.
+
+Sends: `bus.message`
+
+Example, Ask a setlist for its state:
+
+```ts
+await ms.bus.post({ topic: "org.example.demo", data: {want: "state"} });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "bus.post",
+  "params": {
+    "topic": "org.example.demo",
+    "data": {
+      "want": "state"
+    }
+  }
+}
+```
+
+```json
+{
+  "delivered": 1
+}
+```
+
 ### extensions.list
 
 List installed extensions and whether each is running.
@@ -3453,7 +3652,7 @@ Install an extension from a folder on this computer and start it. Signalbox keep
 
 Result: `Extension`
 
-Errors: 1008 Invalid extension (The folder has no valid signalbox-extension.json; the message says what is wrong.); 1007 Only from this computer (File access is only allowed to programs on the same computer as Signalbox.)
+Errors: 1008 Invalid extension (The folder has no valid signalbox-extension.json; the message says what is wrong.); 1007 Only from this computer (File access is only allowed to programs on the same computer as Signalbox.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
 
 OSC: not available.
 
@@ -3529,7 +3728,7 @@ Stop and forget an extension. Its folder is left alone.
 
 Result: `{ removed: ExtensionId; }`
 
-Errors: 1001 Not found (Names the clock or track that does not exist.)
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
 
 OSC: not available.
 
@@ -3569,7 +3768,7 @@ Start or stop an extension, and remember the choice.
 
 Result: `Extension`
 
-Errors: 1001 Not found (Names the clock or track that does not exist.)
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
 
 OSC: not available.
 
@@ -3676,7 +3875,7 @@ Start receiving events. Adds the named events to this connection's subscriptions
 
 | Parameter | Type | Required | Description |
 |---|---|---|---|
-| `events` | `EventName[]` | yes | Event names, from the Events section. (at least 1 item, each one of "transport.changed", "clocks.tick", "clocks.changed", "tracks.changed", "track.changed", "clips.changed", "slot.changed", "mixer.changed", "export.progress", "project.changed", "recording.finished", "session.error", "extensions.changed", "extensions.log", "ports.frame") |
+| `events` | `EventName[]` | yes | Event names, from the Events section. (at least 1 item, each one of "transport.changed", "clocks.tick", "clocks.changed", "tracks.changed", "track.changed", "clips.changed", "slot.changed", "mixer.changed", "export.progress", "project.changed", "recording.finished", "session.error", "extensions.changed", "extensions.log", "ports.frame", "show.changed", "bus.message") |
 
 Result: `Subscriptions`
 
@@ -3717,7 +3916,7 @@ Stop receiving events.
 
 | Parameter | Type | Required | Description |
 |---|---|---|---|
-| `events` | `EventName[]` | yes | Event names to drop. (at least 1 item, each one of "transport.changed", "clocks.tick", "clocks.changed", "tracks.changed", "track.changed", "clips.changed", "slot.changed", "mixer.changed", "export.progress", "project.changed", "recording.finished", "session.error", "extensions.changed", "extensions.log", "ports.frame") |
+| `events` | `EventName[]` | yes | Event names to drop. (at least 1 item, each one of "transport.changed", "clocks.tick", "clocks.changed", "tracks.changed", "track.changed", "clips.changed", "slot.changed", "mixer.changed", "export.progress", "project.changed", "recording.finished", "session.error", "extensions.changed", "extensions.log", "ports.frame", "show.changed", "bus.message") |
 
 Result: `Subscriptions`
 
@@ -4212,6 +4411,49 @@ Data: `PortFrame`
 }
 ```
 
+### show.changed
+
+Show-safe was turned on or off, or the preloaded project changed or finished loading.
+
+Data: `ShowState`
+
+```json
+{
+  "jsonrpc": "2.0",
+  "method": "show.changed",
+  "params": {
+    "safe": true,
+    "preload": {
+      "path": "/Users/me/Songs/Second",
+      "ready": true,
+      "slots": 2,
+      "slotsReady": 2,
+      "audioFiles": 5,
+      "errors": []
+    }
+  }
+}
+```
+
+### bus.message
+
+A message someone sent with bus.post.
+
+Data: `BusMessage`
+
+```json
+{
+  "jsonrpc": "2.0",
+  "method": "bus.message",
+  "params": {
+    "topic": "org.signalbox.setlist",
+    "data": {
+      "song": 2
+    }
+  }
+}
+```
+
 ## Types
 
 ### ClockId
@@ -4241,7 +4483,7 @@ type Bpm = number;
 ### EventName
 
 ```ts
-type EventName = "transport.changed" | "clocks.tick" | "clocks.changed" | "tracks.changed" | "track.changed" | "clips.changed" | "slot.changed" | "mixer.changed" | "export.progress" | "project.changed" | "recording.finished" | "session.error" | "extensions.changed" | "extensions.log" | "ports.frame";
+type EventName = "transport.changed" | "clocks.tick" | "clocks.changed" | "tracks.changed" | "track.changed" | "clips.changed" | "slot.changed" | "mixer.changed" | "export.progress" | "project.changed" | "recording.finished" | "session.error" | "extensions.changed" | "extensions.log" | "ports.frame" | "show.changed" | "bus.message";
 ```
 
 ### Hello
@@ -4512,7 +4754,7 @@ type ExtensionId = string;
 A namespace of methods an extension may call. session.* and events.* are always allowed; project includes file access only for extensions, which run on this computer.
 
 ```ts
-type Permission = "transport" | "clocks" | "tracks" | "clips" | "slots" | "mixer" | "export" | "project" | "extensions" | "signals";
+type Permission = "transport" | "clocks" | "tracks" | "clips" | "slots" | "mixer" | "export" | "project" | "extensions" | "signals" | "show";
 ```
 
 ### Extension
@@ -4834,6 +5076,52 @@ type PortFrame = {
 };
 ```
 
+### PreloadState
+
+The next project, read ahead of time by project.preload.
+
+```ts
+type PreloadState = {
+  /** The project folder (or file). */
+  path: string;
+  /** Every Faust module and plugin has loaded (or failed). */
+  ready: boolean;
+  /** Modules and plugins that load in the background. */
+  slots: number;
+  slotsReady: number;
+  /** Audio clips read into memory. */
+  audioFiles: number;
+  /** Slots that could not load; they will be tried again when the project opens. */
+  errors: string[];
+};
+```
+
+### ShowState
+
+Performance mode: show-safe and the preloaded next project.
+
+```ts
+type ShowState = {
+  /** Structural edits are refused (error 1010) so nothing can be changed by accident during a show. Transport, tempo, mixing and opening projects still work. */
+  safe: boolean;
+  /** The preloaded next project, or null. */
+  preload: PreloadState | null;
+};
+```
+
+### BusMessage
+
+A message on the message bus.
+
+```ts
+type BusMessage = {
+  /** Usually an extension id, so a panel and its process can talk. */
+  topic: string;
+  /** Anything JSON. */
+  data: unknown;
+};
+```
+
 ## Error codes
 
 | Code | Name | Meaning |
@@ -4847,3 +5135,4 @@ type PortFrame = {
 | 1007 | LocalOnly | Only from this computer: File access is only allowed to programs on the same computer as Signalbox. |
 | 1008 | InvalidExtension | Invalid extension: The folder has no valid signalbox-extension.json; the message says what is wrong. |
 | 1009 | Forbidden | Not permitted: This extension's manifest does not ask for the permission the method needs. |
+| 1010 | ShowLocked | Show-safe mode is on: Structural edits are refused while show-safe mode is on; turn it off with show.set. |

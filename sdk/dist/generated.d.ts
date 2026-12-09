@@ -7,7 +7,7 @@ export type ClockId = string;
 export type TrackId = string;
 /** Tempo in quarter notes per minute. */
 export type Bpm = number;
-export type EventName = "transport.changed" | "clocks.tick" | "clocks.changed" | "tracks.changed" | "track.changed" | "clips.changed" | "slot.changed" | "mixer.changed" | "export.progress" | "project.changed" | "recording.finished" | "session.error" | "extensions.changed" | "extensions.log" | "ports.frame";
+export type EventName = "transport.changed" | "clocks.tick" | "clocks.changed" | "tracks.changed" | "track.changed" | "clips.changed" | "slot.changed" | "mixer.changed" | "export.progress" | "project.changed" | "recording.finished" | "session.error" | "extensions.changed" | "extensions.log" | "ports.frame" | "show.changed" | "bus.message";
 export interface Hello {
     app: "Signalbox";
     appVersion: string;
@@ -168,7 +168,7 @@ export interface TrackList {
 /** Reverse-domain id such as org.example.my-extension: lowercase letters, digits, dots and hyphens. */
 export type ExtensionId = string;
 /** A namespace of methods an extension may call. session.* and events.* are always allowed; project includes file access only for extensions, which run on this computer. */
-export type Permission = "transport" | "clocks" | "tracks" | "clips" | "slots" | "mixer" | "export" | "project" | "extensions" | "signals";
+export type Permission = "transport" | "clocks" | "tracks" | "clips" | "slots" | "mixer" | "export" | "project" | "extensions" | "signals" | "show";
 export interface Extension {
     id: ExtensionId;
     name: string;
@@ -371,6 +371,34 @@ export interface PortFrame {
         quarter: number;
         data?: unknown;
     }[];
+}
+/** The next project, read ahead of time by project.preload. */
+export interface PreloadState {
+    /** The project folder (or file). */
+    path: string;
+    /** Every Faust module and plugin has loaded (or failed). */
+    ready: boolean;
+    /** Modules and plugins that load in the background. */
+    slots: number;
+    slotsReady: number;
+    /** Audio clips read into memory. */
+    audioFiles: number;
+    /** Slots that could not load; they will be tried again when the project opens. */
+    errors: string[];
+}
+/** Performance mode: show-safe and the preloaded next project. */
+export interface ShowState {
+    /** Structural edits are refused (error 1010) so nothing can be changed by accident during a show. Transport, tempo, mixing and opening projects still work. */
+    safe: boolean;
+    /** The preloaded next project, or null. */
+    preload: PreloadState | null;
+}
+/** A message on the message bus. */
+export interface BusMessage {
+    /** Usually an extension id, so a panel and its process can talk. */
+    topic: string;
+    /** Anything JSON. */
+    data: unknown;
 }
 /** Parameters of session.hello. */
 export interface SessionHelloParams {
@@ -907,6 +935,34 @@ export interface ProjectOpenParams {
 }
 /** Result of project.open. */
 export type ProjectOpenResult = ProjectState;
+/** Parameters of project.preload. */
+export interface ProjectPreloadParams {
+    /** The folder or file, as for project.open. */
+    path: string;
+}
+/** Result of project.preload. */
+export type ProjectPreloadResult = PreloadState;
+/** Result of show.get. */
+export type ShowGetResult = ShowState;
+/** Parameters of show.set. */
+export interface ShowSetParams {
+    /** True to lock structural edits. */
+    safe: boolean;
+}
+/** Result of show.set. */
+export type ShowSetResult = ShowState;
+/** Parameters of bus.post. */
+export interface BusPostParams {
+    /** What the message is about; use your extension id, or id/something. */
+    topic: string;
+    /** Anything JSON. */
+    data?: unknown;
+}
+/** Result of bus.post. */
+export type BusPostResult = {
+    /** How many connections it went to. */
+    delivered: number;
+};
 /** Result of extensions.list. */
 export type ExtensionsListResult = {
     extensions: Extension[];
@@ -1187,6 +1243,22 @@ export interface Methods {
         params: ProjectOpenParams;
         result: ProjectOpenResult;
     };
+    "project.preload": {
+        params: ProjectPreloadParams;
+        result: ProjectPreloadResult;
+    };
+    "show.get": {
+        params: Record<string, never>;
+        result: ShowGetResult;
+    };
+    "show.set": {
+        params: ShowSetParams;
+        result: ShowSetResult;
+    };
+    "bus.post": {
+        params: BusPostParams;
+        result: BusPostResult;
+    };
     "extensions.list": {
         params: Record<string, never>;
         result: ExtensionsListResult;
@@ -1268,6 +1340,10 @@ export interface Events {
     };
     /** What an output port should show at atMs: every lane routed to it and the cues since the last frame. Sent only to the connection that registered the port, without subscribing. */
     "ports.frame": PortFrame;
+    /** Show-safe was turned on or off, or the preloaded project changed or finished loading. */
+    "show.changed": ShowState;
+    /** A message someone sent with bus.post. */
+    "bus.message": BusMessage;
 }
 export type MethodName = keyof Methods;
 export declare const METHOD_NAMES: MethodName[];
@@ -1326,7 +1402,7 @@ export declare class GeneratedApi {
         /**
          * Add a clock.
          * The new clock starts at the current position of the timeline. Up to 64 clocks.
-         * Errors: Limit.
+         * Errors: Limit, ShowLocked.
          */
         add: (params?: ClocksAddParams) => Promise<ClocksAddResult>;
         /**
@@ -1338,19 +1414,19 @@ export declare class GeneratedApi {
         /**
          * Change a clock's meter.
          * Applies within one audio block. Metronome tracks on the clock follow the new meter.
-         * Errors: NotFound.
+         * Errors: NotFound, ShowLocked.
          */
         setMeter: (params: ClocksSetMeterParams) => Promise<ClocksSetMeterResult>;
         /**
          * Make a clock follow another clock's tempo at a ratio.
          * From the parent's next bar line, this clock's tempo is the parent's tempo times the ratio, and it stays in a fixed phase with the parent. At that moment this clock jumps forward to its own next bar line so both start a bar together. The result shows the new link straight away; clocks.get and clocks.tick show the new tempo once the link has taken effect.
-         * Errors: NotFound, InvalidLink.
+         * Errors: NotFound, InvalidLink, ShowLocked.
          */
         link: (params: ClocksLinkParams) => Promise<ClocksLinkResult>;
         /**
          * Stop following another clock.
          * The clock keeps its current tempo and position and becomes free. Unlinking a free clock does nothing.
-         * Errors: NotFound.
+         * Errors: NotFound, ShowLocked.
          */
         unlink: (params: ClocksUnlinkParams) => Promise<ClocksUnlinkResult>;
     };
@@ -1378,17 +1454,17 @@ export declare class GeneratedApi {
         /**
          * Add a track.
          * The new track goes at the end of the list. It can be added while playing. A MIDI track starts with the built-in synth in slot 0; replace it with slots.set. A signal track starts from a track type (see signals.registerType) or, with no type, with one curve lane called value.
-         * Errors: NotFound.
+         * Errors: NotFound, ShowLocked.
          */
         add: (params: TracksAddParams) => Promise<TracksAddResult>;
         /**
          * Remove a track and its clips.
-         * Errors: NotFound.
+         * Errors: NotFound, ShowLocked.
          */
         remove: (params: TracksRemoveParams) => Promise<TracksRemoveResult>;
         /**
          * Move a track to a new position in the list.
-         * Errors: NotFound.
+         * Errors: NotFound, ShowLocked.
          */
         move: (params: TracksMoveParams) => Promise<TracksMoveResult>;
         /**
@@ -1399,7 +1475,7 @@ export declare class GeneratedApi {
         update: (params: TracksUpdateParams) => Promise<TracksUpdateResult>;
         /**
          * Choose a track's inputs.
-         * Errors: NotFound.
+         * Errors: NotFound, ShowLocked.
          */
         setInput: (params: TracksSetInputParams) => Promise<TracksSetInputResult>;
     };
@@ -1407,40 +1483,40 @@ export declare class GeneratedApi {
         /**
          * Put an instrument or effect in a track's slot, or empty it.
          * Loading happens in the background while audio keeps playing; the old processor crossfades into the new one. The result says loading is under way; slot.changed reports when it is done, and session.error if it failed. Faust needs the "faust" capability, plugins the "plugins" capability (see session.hello).
-         * Errors: NotFound, Unavailable, LocalOnly.
+         * Errors: NotFound, Unavailable, LocalOnly, ShowLocked.
          */
         set: (params: SlotsSetParams) => Promise<SlotsSetResult>;
     };
     readonly clips: {
         /**
          * Add a MIDI clip to a track.
-         * Errors: NotFound.
+         * Errors: NotFound, ShowLocked.
          */
         addMidi: (params: ClipsAddMidiParams) => Promise<ClipsAddMidiResult>;
         /**
          * Add an audio file to a track as a clip.
          * The file is read into memory and copied into the project folder when the project is saved.
-         * Errors: NotFound, InvalidValue, LocalOnly.
+         * Errors: NotFound, InvalidValue, LocalOnly, ShowLocked.
          */
         addAudio: (params: ClipsAddAudioParams) => Promise<ClipsAddAudioResult>;
         /**
          * Replace a MIDI clip's notes.
-         * Errors: NotFound.
+         * Errors: NotFound, ShowLocked.
          */
         setNotes: (params: ClipsSetNotesParams) => Promise<ClipsSetNotesResult>;
         /**
          * Move a clip.
-         * Errors: NotFound.
+         * Errors: NotFound, ShowLocked.
          */
         move: (params: ClipsMoveParams) => Promise<ClipsMoveResult>;
         /**
          * Change a MIDI clip's length.
-         * Errors: NotFound.
+         * Errors: NotFound, ShowLocked.
          */
         setLength: (params: ClipsSetLengthParams) => Promise<ClipsSetLengthResult>;
         /**
          * Remove a clip.
-         * Errors: NotFound.
+         * Errors: NotFound, ShowLocked.
          */
         remove: (params: ClipsRemoveParams) => Promise<ClipsRemoveResult>;
     };
@@ -1479,12 +1555,12 @@ export declare class GeneratedApi {
         get: (params: SignalsGetParams) => Promise<SignalsGetResult>;
         /**
          * Change a signal track's port, loop or lanes (all lanes at once). Leave a field out to keep it. One undo step.
-         * Errors: NotFound, InvalidValue.
+         * Errors: NotFound, InvalidValue, ShowLocked.
          */
         set: (params: SignalsSetParams) => Promise<SignalsSetResult>;
         /**
          * Add or replace one lane of a signal track (matched by id). One undo step.
-         * Errors: NotFound, InvalidValue.
+         * Errors: NotFound, InvalidValue, ShowLocked.
          */
         setLane: (params: SignalsSetLaneParams) => Promise<SignalsSetLaneResult>;
     };
@@ -1495,12 +1571,12 @@ export declare class GeneratedApi {
         get: () => Promise<MixerGetResult>;
         /**
          * Add a bus: a mix of tracks with its own effects that feeds the master bus.
-         * Errors: Limit.
+         * Errors: Limit, ShowLocked.
          */
         addBus: (params?: MixerAddBusParams) => Promise<MixerAddBusResult>;
         /**
          * Remove a bus. Tracks that went to it go to the master bus; sends to it turn off.
-         * Errors: NotFound, InvalidValue.
+         * Errors: NotFound, InvalidValue, ShowLocked.
          */
         removeBus: (params: MixerRemoveBusParams) => Promise<MixerRemoveBusResult>;
         /**
@@ -1511,7 +1587,7 @@ export declare class GeneratedApi {
         /**
          * Put an effect in one of a bus's four insert slots, or empty it.
          * Unlike track slots, bus effects load before the call returns. Faust needs the "faust" capability, plugins the "plugins" capability.
-         * Errors: NotFound, InvalidValue, Unavailable, LocalOnly.
+         * Errors: NotFound, InvalidValue, Unavailable, LocalOnly, ShowLocked.
          */
         setBusSlot: (params: MixerSetBusSlotParams) => Promise<MixerSetBusSlotResult>;
         /**
@@ -1521,7 +1597,7 @@ export declare class GeneratedApi {
         strip: (params: MixerStripParams) => Promise<MixerStripResult>;
         /**
          * Send a track's output to the master bus or to a bus.
-         * Errors: NotFound.
+         * Errors: NotFound, ShowLocked.
          */
         setOutput: (params: MixerSetOutputParams) => Promise<MixerSetOutputResult>;
         /**
@@ -1532,7 +1608,7 @@ export declare class GeneratedApi {
         /**
          * Replace one automation lane of a track, a bus or the master bus.
          * Values between points ramp in a straight line unless a point has step true. Before the first point the lane holds the first value, after the last the last value. Positions are quarters on the strip's clock (a track's own clock, or the bus's clock).
-         * Errors: NotFound, InvalidValue.
+         * Errors: NotFound, InvalidValue, ShowLocked.
          */
         setAutomation: (params: MixerSetAutomationParams) => Promise<MixerSetAutomationResult>;
         /**
@@ -1557,7 +1633,7 @@ export declare class GeneratedApi {
         /**
          * Render the project to audio files: the mix, and optionally one stem per track and bus.
          * Rendering happens offline, in the background, faster than real time, while you keep playing. It renders a copy of the project as it is when you call. export.progress reports progress and the files when it is done. Only from programs on this computer.
-         * Errors: InvalidValue, LocalOnly.
+         * Errors: InvalidValue, LocalOnly, ShowLocked.
          */
         start: (params: ExportStartParams) => Promise<ExportStartResult>;
         /**
@@ -1577,6 +1653,7 @@ export declare class GeneratedApi {
         /**
          * Start a new, empty project: one clock, one audio track, one MIDI track.
          * Unsaved changes in the current project are lost.
+         * Errors: ShowLocked.
          */
         new: () => Promise<ProjectNewResult>;
         /**
@@ -1591,6 +1668,30 @@ export declare class GeneratedApi {
          * Errors: Failed, LocalOnly.
          */
         open: (params: ProjectOpenParams) => Promise<ProjectOpenResult>;
+        /**
+         * Read the next project ahead of time, while this one keeps playing, so project.open of the same path starts at once.
+         * Reads the project file, its audio clips and its Faust modules and plugins (in the background; show.get says when they are ready). Only one project is preloaded at a time: preloading another replaces it, and opening a different project drops it. If the file changes before it opens, it is read again. Only from programs on this computer.
+         * Errors: Failed, LocalOnly.
+         */
+        preload: (params: ProjectPreloadParams) => Promise<ProjectPreloadResult>;
+    };
+    readonly show: {
+        /**
+         * Performance mode: whether show-safe is on, and the preloaded next project.
+         */
+        get: () => Promise<ShowGetResult>;
+        /**
+         * Turn show-safe mode on or off.
+         * While it is on, methods that change the project's structure (adding or removing tracks, clips, buses and slots, changing meters and links, installing extensions, starting an export) are refused with error 1010, from the API and in the app. Playing, stopping, tempo, mixing, muting and opening projects still work. It is not saved in the project.
+         */
+        set: (params: ShowSetParams) => Promise<ShowSetResult>;
+    };
+    readonly bus: {
+        /**
+         * Send a message to every client listening for bus.message: a way for an extension's panel and its process (or two extensions) to talk.
+         * Messages are not stored: only connections subscribed at the time get them, the sender included. Keep them small (64 KB at most).
+         */
+        post: (params: BusPostParams) => Promise<BusPostResult>;
     };
     readonly extensions: {
         /**
@@ -1600,17 +1701,17 @@ export declare class GeneratedApi {
         /**
          * Install an extension from a folder on this computer and start it.
          * Signalbox keeps a reference to the folder (it does not copy it), checks the manifest, starts the extension in its own process with a token limited to the permissions the manifest asks for, and restarts it if it exits. Installing an id that is already installed replaces it. Only from programs on this computer.
-         * Errors: InvalidExtension, LocalOnly.
+         * Errors: InvalidExtension, LocalOnly, ShowLocked.
          */
         install: (params: ExtensionsInstallParams) => Promise<ExtensionsInstallResult>;
         /**
          * Stop and forget an extension. Its folder is left alone.
-         * Errors: NotFound.
+         * Errors: NotFound, ShowLocked.
          */
         uninstall: (params: ExtensionsUninstallParams) => Promise<ExtensionsUninstallResult>;
         /**
          * Start or stop an extension, and remember the choice.
-         * Errors: NotFound.
+         * Errors: NotFound, ShowLocked.
          */
         setEnabled: (params: ExtensionsSetEnabledParams) => Promise<ExtensionsSetEnabledResult>;
         /**

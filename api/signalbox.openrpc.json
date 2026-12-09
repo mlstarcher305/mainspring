@@ -619,6 +619,9 @@
       "errors": [
         {
           "$ref": "#/components/errors/Limit"
+        },
+        {
+          "$ref": "#/components/errors/ShowLocked"
         }
       ],
       "x-osc": null,
@@ -668,7 +671,8 @@
           ]
         }
       ],
-      "x-permission": "clocks"
+      "x-permission": "clocks",
+      "x-show-lock": true
     },
     {
       "name": "clocks.setTempo",
@@ -798,6 +802,9 @@
       "errors": [
         {
           "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/ShowLocked"
         }
       ],
       "x-osc": {
@@ -848,7 +855,8 @@
           ]
         }
       ],
-      "x-permission": "clocks"
+      "x-permission": "clocks",
+      "x-show-lock": true
     },
     {
       "name": "clocks.link",
@@ -894,6 +902,9 @@
         },
         {
           "$ref": "#/components/errors/InvalidLink"
+        },
+        {
+          "$ref": "#/components/errors/ShowLocked"
         }
       ],
       "x-osc": {
@@ -947,7 +958,8 @@
           ]
         }
       ],
-      "x-permission": "clocks"
+      "x-permission": "clocks",
+      "x-show-lock": true
     },
     {
       "name": "clocks.unlink",
@@ -972,6 +984,9 @@
       "errors": [
         {
           "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/ShowLocked"
         }
       ],
       "x-osc": {
@@ -1022,7 +1037,8 @@
           ]
         }
       ],
-      "x-permission": "clocks"
+      "x-permission": "clocks",
+      "x-show-lock": true
     },
     {
       "name": "sync.get",
@@ -1352,6 +1368,9 @@
       "errors": [
         {
           "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/ShowLocked"
         }
       ],
       "x-osc": {
@@ -1454,9 +1473,28 @@
             "/kind",
             "/clock"
           ]
+        },
+        {
+          "name": "Refused in show-safe mode",
+          "params": [
+            {
+              "name": "kind",
+              "value": "midi"
+            }
+          ],
+          "x-error": 1010,
+          "x-setup": [
+            {
+              "method": "show.set",
+              "params": {
+                "safe": true
+              }
+            }
+          ]
         }
       ],
-      "x-permission": "tracks"
+      "x-permission": "tracks",
+      "x-show-lock": true
     },
     {
       "name": "tracks.remove",
@@ -1489,6 +1527,9 @@
       "errors": [
         {
           "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/ShowLocked"
         }
       ],
       "x-osc": {
@@ -1519,7 +1560,8 @@
           ]
         }
       ],
-      "x-permission": "tracks"
+      "x-permission": "tracks",
+      "x-show-lock": true
     },
     {
       "name": "tracks.move",
@@ -1564,6 +1606,9 @@
       "errors": [
         {
           "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/ShowLocked"
         }
       ],
       "x-osc": {
@@ -1622,7 +1667,8 @@
           ]
         }
       ],
-      "x-permission": "tracks"
+      "x-permission": "tracks",
+      "x-show-lock": true
     },
     {
       "name": "tracks.update",
@@ -1871,6 +1917,9 @@
       "errors": [
         {
           "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/ShowLocked"
         }
       ],
       "x-osc": null,
@@ -1963,7 +2012,8 @@
           ]
         }
       ],
-      "x-permission": "tracks"
+      "x-permission": "tracks",
+      "x-show-lock": true
     },
     {
       "name": "slots.set",
@@ -2048,6 +2098,9 @@
         },
         {
           "$ref": "#/components/errors/LocalOnly"
+        },
+        {
+          "$ref": "#/components/errors/ShowLocked"
         }
       ],
       "x-osc": {
@@ -2101,7 +2154,8 @@
           ]
         }
       ],
-      "x-permission": "slots"
+      "x-permission": "slots",
+      "x-show-lock": true
     },
     {
       "name": "clips.addMidi",
@@ -2156,6 +2210,9 @@
       "errors": [
         {
           "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/ShowLocked"
         }
       ],
       "x-osc": null,
@@ -2216,7 +2273,8 @@
           ]
         }
       ],
-      "x-permission": "clips"
+      "x-permission": "clips",
+      "x-show-lock": true
     },
     {
       "name": "clips.addAudio",
@@ -2266,6 +2324,9 @@
         },
         {
           "$ref": "#/components/errors/LocalOnly"
+        },
+        {
+          "$ref": "#/components/errors/ShowLocked"
         }
       ],
       "x-osc": null,
@@ -2293,7 +2354,8 @@
         }
       ],
       "x-local-only": true,
-      "x-permission": "clips"
+      "x-permission": "clips",
+      "x-show-lock": true
     },
     {
       "name": "clips.setNotes",
@@ -2337,6 +2399,9 @@
       "errors": [
         {
           "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/ShowLocked"
         }
       ],
       "x-osc": null,
@@ -2412,7 +2477,8 @@
           ]
         }
       ],
-      "x-permission": "clips"
+      "x-permission": "clips",
+      "x-show-lock": true
     },
     {
       "name": "clips.move",
@@ -2453,6 +2519,9 @@
       "errors": [
         {
           "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/ShowLocked"
         }
       ],
       "x-osc": {
@@ -2508,7 +2577,8 @@
           ]
         }
       ],
-      "x-permission": "clips"
+      "x-permission": "clips",
+      "x-show-lock": true
     },
     {
       "name": "clips.setLength",
@@ -2550,6 +2620,9 @@
       "errors": [
         {
           "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/ShowLocked"
         }
       ],
       "x-osc": {
@@ -2605,7 +2678,8 @@
           ]
         }
       ],
-      "x-permission": "clips"
+      "x-permission": "clips",
+      "x-show-lock": true
     },
     {
       "name": "clips.remove",
@@ -2646,6 +2720,9 @@
       "errors": [
         {
           "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/ShowLocked"
         }
       ],
       "x-osc": {
@@ -2691,7 +2768,8 @@
           ]
         }
       ],
-      "x-permission": "clips"
+      "x-permission": "clips",
+      "x-show-lock": true
     },
     {
       "name": "ports.register",
@@ -3200,6 +3278,9 @@
         },
         {
           "$ref": "#/components/errors/InvalidValue"
+        },
+        {
+          "$ref": "#/components/errors/ShowLocked"
         }
       ],
       "x-osc": null,
@@ -3259,7 +3340,8 @@
           ]
         }
       ],
-      "x-permission": "signals"
+      "x-permission": "signals",
+      "x-show-lock": true
     },
     {
       "name": "signals.setLane",
@@ -3294,6 +3376,9 @@
         },
         {
           "$ref": "#/components/errors/InvalidValue"
+        },
+        {
+          "$ref": "#/components/errors/ShowLocked"
         }
       ],
       "x-osc": null,
@@ -3362,7 +3447,8 @@
           ]
         }
       ],
-      "x-permission": "signals"
+      "x-permission": "signals",
+      "x-show-lock": true
     },
     {
       "name": "mixer.get",
@@ -3461,6 +3547,9 @@
       "errors": [
         {
           "$ref": "#/components/errors/Limit"
+        },
+        {
+          "$ref": "#/components/errors/ShowLocked"
         }
       ],
       "x-osc": {
@@ -3528,7 +3617,8 @@
           ]
         }
       ],
-      "x-permission": "mixer"
+      "x-permission": "mixer",
+      "x-show-lock": true
     },
     {
       "name": "mixer.removeBus",
@@ -3555,6 +3645,9 @@
         },
         {
           "$ref": "#/components/errors/InvalidValue"
+        },
+        {
+          "$ref": "#/components/errors/ShowLocked"
         }
       ],
       "x-osc": {
@@ -3644,7 +3737,8 @@
           "x-error": 1004
         }
       ],
-      "x-permission": "mixer"
+      "x-permission": "mixer",
+      "x-show-lock": true
     },
     {
       "name": "mixer.updateBus",
@@ -3876,6 +3970,9 @@
         },
         {
           "$ref": "#/components/errors/LocalOnly"
+        },
+        {
+          "$ref": "#/components/errors/ShowLocked"
         }
       ],
       "x-osc": {
@@ -3954,7 +4051,8 @@
           ]
         }
       ],
-      "x-permission": "mixer"
+      "x-permission": "mixer",
+      "x-show-lock": true
     },
     {
       "name": "mixer.strip",
@@ -4069,6 +4167,9 @@
       "errors": [
         {
           "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/ShowLocked"
         }
       ],
       "x-osc": {
@@ -4142,7 +4243,8 @@
           ]
         }
       ],
-      "x-permission": "mixer"
+      "x-permission": "mixer",
+      "x-show-lock": true
     },
     {
       "name": "mixer.setSend",
@@ -4335,6 +4437,9 @@
         },
         {
           "$ref": "#/components/errors/InvalidValue"
+        },
+        {
+          "$ref": "#/components/errors/ShowLocked"
         }
       ],
       "x-osc": null,
@@ -4448,7 +4553,8 @@
           "x-error": 1004
         }
       ],
-      "x-permission": "mixer"
+      "x-permission": "mixer",
+      "x-show-lock": true
     },
     {
       "name": "mixer.setAutomationEnabled",
@@ -4863,6 +4969,9 @@
         },
         {
           "$ref": "#/components/errors/LocalOnly"
+        },
+        {
+          "$ref": "#/components/errors/ShowLocked"
         }
       ],
       "x-osc": null,
@@ -4903,7 +5012,8 @@
         }
       ],
       "x-local-only": true,
-      "x-permission": "export"
+      "x-permission": "export",
+      "x-show-lock": true
     },
     {
       "name": "export.get",
@@ -5063,7 +5173,13 @@
           ]
         }
       ],
-      "x-permission": "project"
+      "x-permission": "project",
+      "x-show-lock": true,
+      "errors": [
+        {
+          "$ref": "#/components/errors/ShowLocked"
+        }
+      ]
     },
     {
       "name": "project.save",
@@ -5214,6 +5330,235 @@
       "x-permission": "project"
     },
     {
+      "name": "project.preload",
+      "summary": "Read the next project ahead of time, while this one keeps playing, so project.open of the same path starts at once.",
+      "description": "Reads the project file, its audio clips and its Faust modules and plugins (in the background; show.get says when they are ready). Only one project is preloaded at a time: preloading another replaces it, and opening a different project drops it. If the file changes before it opens, it is read again. Only from programs on this computer.",
+      "params": [
+        {
+          "name": "path",
+          "description": "The folder or file, as for project.open.",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4096
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "$ref": "#/components/schemas/PreloadState"
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/Failed"
+        },
+        {
+          "$ref": "#/components/errors/LocalOnly"
+        }
+      ],
+      "x-osc": null,
+      "x-emits": [
+        "show.changed"
+      ],
+      "examples": [
+        {
+          "name": "Preload the next song",
+          "params": [
+            {
+              "name": "path",
+              "value": "{tmp}/next-song"
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "path": "{tmp}/next-song",
+              "ready": true,
+              "slots": 0,
+              "slotsReady": 0,
+              "audioFiles": 0,
+              "errors": []
+            }
+          },
+          "x-check": [
+            "/path",
+            "/audioFiles"
+          ],
+          "x-setup": [
+            {
+              "method": "project.save",
+              "params": {
+                "folder": "{tmp}/next-song"
+              }
+            }
+          ]
+        },
+        {
+          "name": "A missing project",
+          "params": [
+            {
+              "name": "path",
+              "value": "{tmp}/no-such-song"
+            }
+          ],
+          "x-error": 1006
+        }
+      ],
+      "x-local-only": true,
+      "x-permission": "project"
+    },
+    {
+      "name": "show.get",
+      "summary": "Performance mode: whether show-safe is on, and the preloaded next project.",
+      "params": [],
+      "result": {
+        "name": "result",
+        "schema": {
+          "$ref": "#/components/schemas/ShowState"
+        }
+      },
+      "x-osc": null,
+      "examples": [
+        {
+          "name": "Read the show state",
+          "params": [],
+          "result": {
+            "name": "result",
+            "value": {
+              "safe": false,
+              "preload": null
+            }
+          },
+          "x-check": [
+            "/safe",
+            "/preload"
+          ]
+        }
+      ],
+      "x-permission": "show"
+    },
+    {
+      "name": "show.set",
+      "summary": "Turn show-safe mode on or off.",
+      "description": "While it is on, methods that change the project's structure (adding or removing tracks, clips, buses and slots, changing meters and links, installing extensions, starting an export) are refused with error 1010, from the API and in the app. Playing, stopping, tempo, mixing, muting and opening projects still work. It is not saved in the project.",
+      "params": [
+        {
+          "name": "safe",
+          "description": "True to lock structural edits.",
+          "required": true,
+          "schema": {
+            "type": "boolean"
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "$ref": "#/components/schemas/ShowState"
+        }
+      },
+      "x-osc": {
+        "args": [
+          "safe"
+        ]
+      },
+      "x-emits": [
+        "show.changed"
+      ],
+      "examples": [
+        {
+          "name": "Lock the show",
+          "params": [
+            {
+              "name": "safe",
+              "value": true
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "safe": true,
+              "preload": null
+            }
+          },
+          "x-check": [
+            "/safe"
+          ]
+        }
+      ],
+      "x-permission": "show"
+    },
+    {
+      "name": "bus.post",
+      "summary": "Send a message to every client listening for bus.message: a way for an extension's panel and its process (or two extensions) to talk.",
+      "description": "Messages are not stored: only connections subscribed at the time get them, the sender included. Keep them small (64 KB at most).",
+      "params": [
+        {
+          "name": "topic",
+          "description": "What the message is about; use your extension id, or id/something.",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          }
+        },
+        {
+          "name": "data",
+          "description": "Anything JSON.",
+          "required": false,
+          "schema": {}
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "required": [
+            "delivered"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "delivered": {
+              "type": "integer",
+              "description": "How many connections it went to."
+            }
+          }
+        }
+      },
+      "x-osc": null,
+      "x-emits": [
+        "bus.message"
+      ],
+      "examples": [
+        {
+          "name": "Ask a setlist for its state",
+          "params": [
+            {
+              "name": "topic",
+              "value": "org.example.demo"
+            },
+            {
+              "name": "data",
+              "value": {
+                "want": "state"
+              }
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "delivered": 1
+            }
+          },
+          "x-check": []
+        }
+      ]
+    },
+    {
       "name": "extensions.list",
       "summary": "List installed extensions and whether each is running.",
       "params": [],
@@ -5281,6 +5626,9 @@
         },
         {
           "$ref": "#/components/errors/LocalOnly"
+        },
+        {
+          "$ref": "#/components/errors/ShowLocked"
         }
       ],
       "x-osc": null,
@@ -5336,7 +5684,8 @@
           ],
           "x-error": 1008
         }
-      ]
+      ],
+      "x-show-lock": true
     },
     {
       "name": "extensions.uninstall",
@@ -5369,6 +5718,9 @@
       "errors": [
         {
           "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/ShowLocked"
         }
       ],
       "x-osc": null,
@@ -5403,7 +5755,8 @@
             }
           ]
         }
-      ]
+      ],
+      "x-show-lock": true
     },
     {
       "name": "extensions.setEnabled",
@@ -5435,6 +5788,9 @@
       "errors": [
         {
           "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/ShowLocked"
         }
       ],
       "x-osc": null,
@@ -5490,7 +5846,8 @@
             }
           ]
         }
-      ]
+      ],
+      "x-show-lock": true
     },
     {
       "name": "extensions.restart",
@@ -6125,6 +6482,37 @@
         ],
         "cues": []
       }
+    },
+    {
+      "name": "show.changed",
+      "summary": "Show-safe was turned on or off, or the preloaded project changed or finished loading.",
+      "schema": {
+        "$ref": "#/components/schemas/ShowState"
+      },
+      "example": {
+        "safe": true,
+        "preload": {
+          "path": "/Users/me/Songs/Second",
+          "ready": true,
+          "slots": 2,
+          "slotsReady": 2,
+          "audioFiles": 5,
+          "errors": []
+        }
+      }
+    },
+    {
+      "name": "bus.message",
+      "summary": "A message someone sent with bus.post.",
+      "schema": {
+        "$ref": "#/components/schemas/BusMessage"
+      },
+      "example": {
+        "topic": "org.signalbox.setlist",
+        "data": {
+          "song": 2
+        }
+      }
     }
   ],
   "components": {
@@ -6164,7 +6552,9 @@
           "session.error",
           "extensions.changed",
           "extensions.log",
-          "ports.frame"
+          "ports.frame",
+          "show.changed",
+          "bus.message"
         ]
       },
       "Hello": {
@@ -6805,7 +7195,8 @@
           "export",
           "project",
           "extensions",
-          "signals"
+          "signals",
+          "show"
         ],
         "description": "A namespace of methods an extension may call. session.* and events.* are always allowed; project includes file access only for extensions, which run on this computer."
       },
@@ -7545,6 +7936,91 @@
             }
           }
         }
+      },
+      "PreloadState": {
+        "type": "object",
+        "required": [
+          "path",
+          "ready",
+          "slots",
+          "slotsReady",
+          "audioFiles",
+          "errors"
+        ],
+        "additionalProperties": false,
+        "description": "The next project, read ahead of time by project.preload.",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "The project folder (or file)."
+          },
+          "ready": {
+            "type": "boolean",
+            "description": "Every Faust module and plugin has loaded (or failed)."
+          },
+          "slots": {
+            "type": "integer",
+            "description": "Modules and plugins that load in the background."
+          },
+          "slotsReady": {
+            "type": "integer"
+          },
+          "audioFiles": {
+            "type": "integer",
+            "description": "Audio clips read into memory."
+          },
+          "errors": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Slots that could not load; they will be tried again when the project opens."
+          }
+        }
+      },
+      "ShowState": {
+        "type": "object",
+        "required": [
+          "safe",
+          "preload"
+        ],
+        "additionalProperties": false,
+        "description": "Performance mode: show-safe and the preloaded next project.",
+        "properties": {
+          "safe": {
+            "type": "boolean",
+            "description": "Structural edits are refused (error 1010) so nothing can be changed by accident during a show. Transport, tempo, mixing and opening projects still work."
+          },
+          "preload": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/PreloadState"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The preloaded next project, or null."
+          }
+        }
+      },
+      "BusMessage": {
+        "type": "object",
+        "required": [
+          "topic",
+          "data"
+        ],
+        "additionalProperties": false,
+        "description": "A message on the message bus.",
+        "properties": {
+          "topic": {
+            "type": "string",
+            "description": "Usually an extension id, so a panel and its process can talk."
+          },
+          "data": {
+            "description": "Anything JSON."
+          }
+        }
       }
     },
     "errors": {
@@ -7592,6 +8068,11 @@
         "code": 1009,
         "message": "Not permitted",
         "data": "This extension's manifest does not ask for the permission the method needs."
+      },
+      "ShowLocked": {
+        "code": 1010,
+        "message": "Show-safe mode is on",
+        "data": "Structural edits are refused while show-safe mode is on; turn it off with show.set."
       }
     }
   }
