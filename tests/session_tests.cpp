@@ -366,6 +366,26 @@ TEST_SUITE("session") {
         CHECK(s.state().tracks.size() == 2);
     }
 
+    TEST_CASE("a click track clicks every beat of its clock, and survives save and open") {
+        Session s;
+        s.prepare(kRate, kBlock, 0, 2);
+        s.addClock(90.0, 7, 8, "B");  // an eighth is 16000 samples
+        const std::string t = s.addClickTrack("B");
+        s.setSolo(t, true);
+        OfflineDevice dev{s};
+        s.play();
+        dev.run(static_cast<int64_t>(kRate));
+        CHECK(findOnsets(peaks(dev.out)) == std::vector<int64_t>{0, 16000, 32000});
+        std::string error;
+        Session again;
+        again.prepare(kRate, kBlock, 0, 2);
+        REQUIRE_MESSAGE(again.loadJson(s.toJson(), {}, error), error);
+        OfflineDevice dev2{again};
+        again.play();
+        dev2.run(static_cast<int64_t>(kRate));
+        CHECK(findOnsets(peaks(dev2.out)) == std::vector<int64_t>{0, 16000, 32000});
+    }
+
     TEST_CASE("solo silences the other tracks") {
         Session s;
         s.prepare(kRate, kBlock, 0, 2);

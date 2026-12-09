@@ -446,10 +446,12 @@ void MainComponent::showAddMenu() {
     juce::PopupMenu m;
     m.addItem(1, "Audio track");
     m.addItem(2, "MIDI track");
+    m.addItem(4, "Click track (metronome)");
     juce::PopupMenu onClock;
     for (size_t i = 0; i < state_.clocks.size(); ++i) {
         onClock.addItem(100 + static_cast<int>(i), "Audio track on clock " + juce::String(state_.clocks[i].id));
         onClock.addItem(200 + static_cast<int>(i), "MIDI track on clock " + juce::String(state_.clocks[i].id));
+        onClock.addItem(300 + static_cast<int>(i), "Click track on clock " + juce::String(state_.clocks[i].id));
     }
     m.addSubMenu("On another clock", onClock, state_.clocks.size() > 1);
     m.addSeparator();
@@ -461,10 +463,12 @@ void MainComponent::showAddMenu() {
                         const auto clocks = safe->state_.clocks;
                         if (r == 1) s.addTrack(TrackKind::Audio);
                         else if (r == 2) s.addTrack(TrackKind::Midi);
+                        else if (r == 4) s.addClickTrack();
                         else if (r == 3) {
                             const auto id = s.addClock(100.0, 4, 4);
                             safe->log("Added clock " + juce::String(id) + ". Pick it in a track's clock menu.");
-                        } else if (r >= 200) s.addTrack(TrackKind::Midi, {}, clocks[static_cast<size_t>(r - 200)].id);
+                        } else if (r >= 300) s.addClickTrack(clocks[static_cast<size_t>(r - 300)].id);
+                        else if (r >= 200) s.addTrack(TrackKind::Midi, {}, clocks[static_cast<size_t>(r - 200)].id);
                         else if (r >= 100) s.addTrack(TrackKind::Audio, {}, clocks[static_cast<size_t>(r - 100)].id);
                     });
 }

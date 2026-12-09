@@ -17,8 +17,9 @@ A few ideas set it apart:
 
 ## Status
 
-The opening spikes (milestones M0 to M3) are built and their automated tests pass. Nothing here is ready for
-real music yet. See the [spike report](docs/spike-report.md).
+The opening spikes (M0 to M3) and the first usable piece, **M4 Recorder**, are built and their automated tests
+pass. You can add your own audio and MIDI tracks, each on its own clock, record with input monitoring, arrange
+clips and save projects. It is early: no undo, no note editing yet. See the [spike report](docs/spike-report.md).
 
 | Milestone | What it proves | State |
 | --- | --- | --- |
@@ -26,6 +27,7 @@ real music yet. See the [spike report](docs/spike-report.md).
 | M1 Two clocks | Tracks on different clocks stay exactly in time | Automated tests pass; one-hour soak on a Mac pending |
 | M2 Plugins follow their track | Third-party plugins live on tracks with different tempos | Automated tests pass; listening test pending |
 | M3 Hot-swapped module | Code edited during playback runs safely on the audio thread | Automated tests pass; listening test pending |
+| M4 Recorder | Tracks, recording with latency compensation, arrange view, project files | Automated tests pass; recording test on a Mac pending |
 
 **To try it on a Mac**, follow [docs/RUNNING-ON-MAC.md](docs/RUNNING-ON-MAC.md). To build it yourself, see
 [docs/BUILDING.md](docs/BUILDING.md).

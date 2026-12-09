@@ -179,6 +179,8 @@ public:
 
     // ---- tracks
     std::string addTrack(TrackKind kind, const std::string& name = {}, const std::string& clock = {});
+    // A metronome: a MIDI track that clicks every beat of its clock's meter.
+    std::string addClickTrack(const std::string& clock = {});
     bool removeTrack(const std::string& id);
     bool moveTrack(const std::string& id, int newIndex);
     bool renameTrack(const std::string& id, const std::string& name);

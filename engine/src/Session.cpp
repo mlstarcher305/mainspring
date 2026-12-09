@@ -511,6 +511,30 @@ std::string Session::addTrack(TrackKind kind, const std::string& name, const std
     return id;
 }
 
+std::string Session::addClickTrack(const std::string& clock) {
+    std::string clockId = clock;
+    if (clockId.empty() && !clocks_.empty()) clockId = clocks_.front().id;
+    const ClockModel* cm = findClockModel(clockId);
+    if (!cm) return {};
+    TrackModel m;
+    m.id = newId("t", trackCounter_, [this](const std::string& s) { return findModel(s) != nullptr; });
+    m.kind = TrackKind::Midi;
+    m.clock = clockId;
+    m.name = "Click " + clockId;
+    m.pattern = Pattern::metronome(cm->meter);
+    m.hasPattern = true;
+    auto t = std::make_unique<Track>(m.id, engineClock(clockId), m.pattern);
+    t->gain.store(0.5f);
+    t->monitor.store(static_cast<int>(MonitorMode::Off));
+    const std::string id = m.id;
+    tracks_.push_back(std::move(m));
+    engine_->addTrack(std::move(t));
+    setSlot(id, kInstrumentSlot, builtinSpec("click"));
+    notify(SessionEvent::Kind::Tracks, id);
+    markDirty();
+    return id;
+}
+
 bool Session::removeTrack(const std::string& id) {
     const int idx = engineTrack(id);
     if (idx < 0) return false;

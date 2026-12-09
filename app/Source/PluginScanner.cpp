@@ -3,6 +3,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "PluginScanner.h"
 
+#include <atomic>
+#include <thread>
+
 namespace mainspring::app {
 
 namespace {
@@ -24,7 +27,8 @@ void PluginScanner::save() {
 
 juce::StringArray PluginScanner::scanBatch(juce::AudioPluginFormat& format, const juce::StringArray& ids,
                                            Result& result, const std::function<void(const juce::String&)>& progress,
-                                           const std::function<bool()>& shouldStop) {
+                                           const std::function<bool()>& shouldStop, std::atomic<int>& checked,
+                                           int total) {
     juce::StringArray failed;
     const auto self = juce::File::getSpecialLocation(juce::File::currentExecutableFile);
     int next = 0;
@@ -97,6 +101,7 @@ juce::StringArray PluginScanner::scanBatch(juce::AudioPluginFormat& format, cons
         }
         result.scanned += completed;
         next += completed;
+        checked.fetch_add(completed);
         if (completed < batch.size()) {
             // The helper died or hung part-way. Block the plugin it was on and
             // carry on with the next one in a fresh helper.
@@ -105,9 +110,10 @@ juce::StringArray PluginScanner::scanBatch(juce::AudioPluginFormat& format, cons
             failed.add(culprit);
             ++result.scanned;
             ++next;
+            checked.fetch_add(1);
             if (progress) progress("Blocked " + culprit + (hung ? " (hung while loading)" : " (crashed while loading)"));
         }
-        if (progress) progress(format.getName() + ": " + juce::String(next) + " of " + juce::String(ids.size()) + " checked");
+        if (progress) progress(format.getName() + ": " + juce::String(checked.load()) + " of " + juce::String(total) + " checked");
     }
     return failed;
 }
@@ -141,9 +147,29 @@ PluginScanner::Result PluginScanner::scan(const juce::StringArray& extraPaths, b
         if (todo.isEmpty()) continue;
         if (progress) progress(format->getName() + ": " + juce::String(todo.size()) + " to check");
 
-        for (const auto& id : scanBatch(*format, todo, r, progress, shouldStop)) {
-            known_.addToBlacklist(id);
-            r.blocked.add(id);
+        // Several helpers at once, each on its own share of the list. Loading
+        // a plugin mostly waits on disk and the OS, so this scales well.
+        const int helpers = juce::jlimit(1, juce::jmax(1, parallelHelpers), (todo.size() + 7) / 8);
+        std::vector<juce::StringArray> shares(static_cast<size_t>(helpers));
+        for (int i = 0; i < todo.size(); ++i) shares[static_cast<size_t>(i % helpers)].add(todo[i]);
+        std::vector<Result> results(static_cast<size_t>(helpers));
+        std::vector<juce::StringArray> failed(static_cast<size_t>(helpers));
+        std::atomic<int> checked{0};
+        std::vector<std::thread> threads;
+        for (int h = 0; h < helpers; ++h)
+            threads.emplace_back([&, h] {
+                failed[static_cast<size_t>(h)] = scanBatch(*format, shares[static_cast<size_t>(h)],
+                                                           results[static_cast<size_t>(h)], progress, shouldStop,
+                                                           checked, todo.size());
+            });
+        for (auto& t : threads) t.join();
+        for (size_t h = 0; h < results.size(); ++h) {
+            r.scanned += results[h].scanned;
+            r.added += results[h].added;
+            for (const auto& id : failed[h]) {
+                known_.addToBlacklist(id);
+                r.blocked.add(id);
+            }
         }
         if (shouldStop && shouldStop()) break;
     }
