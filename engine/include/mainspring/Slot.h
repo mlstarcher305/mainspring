@@ -85,6 +85,7 @@ private:
     std::atomic<double> cpuBudget_{0.0};
     std::atomic<bool> cpuBypassed_{false};
     std::atomic<int> cpuBypassCount_{0};
+    int cpuStrikes_ = 0;  // over-budget blocks in a row (audio thread)
     std::atomic<int> swapsCompleted_{0};
     std::atomic<bool> fadingFlag_{false};
     std::atomic<double> lastBlockSeconds_{0.0};

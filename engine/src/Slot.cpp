@@ -86,6 +86,7 @@ void Slot::process(float* const* audio, int numChannels, int numFrames, std::spa
             fadePos_ = 0;
             fadeLen_ = r->fadeSamples;
             cpuBypassed_.store(false);
+            cpuStrikes_ = 0;
             fadingFlag_.store(true);
             if (fadeLen_ == 0) {
                 // Instant swap requested.
@@ -150,7 +151,14 @@ void Slot::process(float* const* audio, int numChannels, int numFrames, std::spa
     const double budget = cpuBudget_.load(std::memory_order_relaxed);
     if (budget > 0.0 && n > 0) {
         const double blockSeconds = static_cast<double>(n) / sampleRate_;
-        if (elapsed > budget * blockSeconds) {
+        // A block far over budget means the module can't keep up: bypass at
+        // once. A block a little over can be the system pausing this thread
+        // (another app, the OS), so that only counts after three in a row.
+        const double limit = budget * blockSeconds;
+        if (elapsed > limit) ++cpuStrikes_;
+        else cpuStrikes_ = 0;
+        if (elapsed > 4.0 * limit || cpuStrikes_ >= 3) {
+            cpuStrikes_ = 0;
             cpuBypassed_.store(true);
             cpuBypassCount_.fetch_add(1);
             // Finish any crossfade now so the old processor is released.
