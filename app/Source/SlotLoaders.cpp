@@ -8,6 +8,9 @@
 #if SIGNALBOX_WITH_FAUST
 #include "signalbox/FaustModule.h"
 #endif
+#if SIGNALBOX_WITH_WASM
+#include "signalbox/WasmModule.h"
+#endif
 
 namespace signalbox::app {
 
@@ -32,6 +35,12 @@ void registerSlotLoaders(Session& session, juce::AudioPluginFormatManager& forma
         r.processor = std::move(compiled.processor);
         r.error = compiled.error;
         return r;
+    });
+#endif
+#if SIGNALBOX_WITH_WASM
+    session.registerSlotLoader("wasm", [](const SlotSpec& spec, double sampleRate, int maxBlock) {
+        auto w = loadWasmSlot(spec.path, spec.code, spec.name, sampleRate, maxBlock);
+        return SlotLoadResult{std::move(w.processor), w.error};
     });
 #endif
     session.registerSlotLoader(

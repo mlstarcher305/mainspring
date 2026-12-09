@@ -32,6 +32,8 @@ its settings.
 | [HTTP bridge](http-bridge/) | A bridge to other devices: plain HTTP for microcontrollers, scripts and home automation | transport, clocks, tracks |
 | [Event logger](event-logger/) | Listening to events without any permissions, and writing a file without restarting itself | none |
 | [Project snapshots](snapshots/) | Periodic work with `project.get`, keeping files outside the extension folder | project |
+| [DMX lights](dmx/) | An output driver: a port, track types, frames sent at their timestamps over Art-Net or DMX USB Pro; a panel with a light preview (a mirror port) and curve editor | signals, tracks, clocks, transport |
+| [Setlist](setlist/) | Performance mode: preloading the next song, show-safe, and a panel that talks to its process over the message bus | project, transport, show |
 
 ## Running the tests
 

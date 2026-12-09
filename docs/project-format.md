@@ -72,7 +72,7 @@ next entry's tempo, otherwise it holds until then. A meter entry starts at the b
 counted from 1 as people count bars. A linked clock takes its tempo from the other clock, so its own `tempo`
 list only matters once it is unlinked; its `meters` always apply.
 
-**Tracks.** `kind` is `"audio"` or `"midi"` (it only changes defaults; any track can hold any clip). `clock`
+**Tracks.** `kind` is `"audio"`, `"midi"` or `"signal"` (it only changes defaults; any track can hold any clip). `clock`
 names the clock the track follows. `monitor` is `"off"`, `"auto"` (hear the input while armed) or `"on"`.
 `input.audio` is `[left, right]` device input channels counted from 0, `-1` for none (right `-1` means mono);
 `input.midi` means the track takes notes from every MIDI input. A track may also have a looping `pattern`
@@ -130,4 +130,4 @@ and parameter values, keyed by track id. A bus has four effect `slots` (the same
 `target` is `gain`, `pan`, `mute`, `send:N` or `param:SLOT:ID`; point positions are quarters on the strip's
 clock, and `step: true` holds a value until the next point instead of ramping. `parameters` maps
 `"SLOT:ID"` to a value; they are set again whenever the slot reloads. Unknown bus ids, tracks and targets are
-ignored when opening.
+ignored when opening. A signal track has a `"signal"` object: `type`, `port`, `loop` (quarters, 0 for none) and `lanes`, each `{id, name, kind: "curve"|"cues", min, max, default, address, points: [{quarter, value, step?}], cues: [{quarter, name, data}]}` (see SIGNALS.md).

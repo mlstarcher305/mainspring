@@ -1,0 +1,455 @@
+<!doctype html>
+<!-- DMX lights panel. Signalbox serves it at /extensions/org.signalbox.dmx/
+     SPDX-License-Identifier: MIT -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>DMX lights · Signalbox</title>
+<style>
+  :root { --bg:#141311; --card:#1d1c19; --line:#2e2c27; --fg:#efe9df; --muted:#9a938a; --accent:#e58a55; --on:#7fd18b; --mono:ui-monospace,SFMono-Regular,Menlo,monospace; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--fg); font:15px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+         padding:16px max(16px, env(safe-area-inset-right)) 32px max(16px, env(safe-area-inset-left)); }
+  header { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:14px; flex-wrap:wrap; }
+  h1 { font-size:18px; margin:0; } h2 { font-size:13px; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); margin:22px 0 8px; font-weight:600; }
+  .status { font-size:13px; color:var(--muted); display:flex; align-items:center; gap:6px; }
+  .dot { width:9px; height:9px; border-radius:50%; background:#6b6258; } .dot.open { background:var(--on); } .dot.connecting { background:#d9b45a; }
+  button, select, input { font:inherit; color:var(--fg); background:var(--card); border:1px solid var(--line); border-radius:10px; padding:8px 12px; }
+  input[type=number] { width:5.5em; } button { cursor:pointer; touch-action:manipulation; } button:hover { border-color:#4a463e; }
+  button.primary { background:var(--accent); border-color:var(--accent); color:#1b120c; }
+  button.active { background:var(--on); border-color:var(--on); color:#10230f; }
+  .bar { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+  .info { font-family:var(--mono); font-size:13px; color:var(--muted); }
+  .stage { display:flex; gap:14px; flex-wrap:wrap; padding:18px; background:#0b0a09; border-radius:16px; border:1px solid var(--line); min-height:110px; align-items:flex-end; }
+  .lamp { display:flex; flex-direction:column; align-items:center; gap:6px; width:76px; cursor:pointer; }
+  .bulb { width:54px; height:54px; border-radius:50%; background:#000; border:2px solid #2a2824; transition:box-shadow 30ms linear; }
+  .lamp.sel .bulb { border-color:var(--fg); }
+  .lamp span { font-size:12px; color:var(--muted); text-align:center; max-width:76px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .empty { color:var(--muted); font-size:14px; align-self:center; }
+  .universe { display:grid; grid-template-columns:repeat(64, 1fr); gap:2px; margin-top:10px; }
+  .universe i { height:9px; border-radius:2px; background:#1f1d1a; }
+  .lights { display:grid; gap:6px; }
+  .light { display:grid; grid-template-columns:1fr auto auto auto; gap:8px; align-items:center; background:var(--card); border:1px solid var(--line); border-radius:12px; padding:8px 10px; }
+  .light.sel { border-color:var(--accent); }
+  .light .name { font-weight:600; } .light .meta { font-size:12px; color:var(--muted); }
+  .editor { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:10px; }
+  canvas#curve { width:100%; height:220px; display:block; touch-action:none; border-radius:8px; background:#0f0e0c; }
+  .note { margin-top:18px; font-size:13px; color:var(--muted); max-width:50em; }
+  .error { color:#ff8f7a; }
+  label { font-size:13px; color:var(--muted); display:flex; gap:6px; align-items:center; }
+</style>
+</head>
+<body>
+<header>
+  <h1>DMX lights</h1>
+  <div class="bar">
+    <button id="play">Play</button><button id="stop">Stop</button>
+    <span class="info" id="pos">–</span>
+    <div class="status"><span class="dot" id="dot"></span><span id="state">connecting…</span></div>
+  </div>
+</header>
+
+<div class="stage" id="stage"><span class="empty">No lights yet. Add one below.</span></div>
+<div class="bar" style="margin-top:8px"><label>Universe <input type="number" id="uview" min="1" value="1"></label><span class="info">every channel as the driver sends it</span></div>
+<div class="universe" id="universe"></div>
+
+<h2>Lights</h2>
+<div class="bar" id="addbar"></div>
+<div class="lights" id="lights" style="margin-top:8px"></div>
+
+<h2>Curve</h2>
+<div class="editor">
+  <div class="bar" style="margin-bottom:8px">
+    <select id="lane"></select>
+    <label><input type="checkbox" id="step"> hold (step)</label>
+    <label>Loop <input type="number" id="loop" min="0" step="0.5"> quarters</label>
+    <button id="clear">Clear lane</button>
+    <span class="info" id="hint">tap to add · drag to move · double-tap to delete</span>
+  </div>
+  <canvas id="curve"></canvas>
+</div>
+
+<h2>Patterns</h2>
+<div class="bar">
+  <label>Colour <input type="color" id="colour" value="#ff7a2e" style="padding:2px;width:44px;height:36px"></label>
+  <label>Steps per bar <input type="number" id="steps" min="1" max="64" placeholder="auto"></label>
+  <button id="chase">Chase across all lights</button>
+  <button id="flash">Downbeat flash on this light</button>
+</div>
+<p class="note">Lights are signal tracks routed to the DMX port; they follow their track's clock, so a light on a 7/8 clock chases in seven. The driver sends what you see here to Art-Net or a DMX USB Pro (settings in <code>~/.signalbox/dmx.json</code>). Every edit is one undo step in Signalbox.</p>
+<p class="note error" id="err"></p>
+
+<script type="module">
+import { connect } from '/sdk/index.js';
+import { LIGHT_TYPES, PORT_ID, TYPE_PREFIX, applyValues, channelCount, chase, downbeatFlash, parseAddress, repatch, valueAt } from './dmx.js';
+
+const $ = (id) => document.getElementById(id);
+const token = new URLSearchParams(location.search).get('token') ?? localStorage.getItem('signalbox-token') ?? undefined;
+const previewPort = `dmx-preview-${Math.random().toString(36).slice(2, 8)}`;
+let sb, lights = [], clocks = new Map(), selected = null, laneId = null, playing = false;
+let latest = null, pending = [];          // preview frames
+let positions = new Map();                // clock id -> {quarter, at}
+
+function err(e) { $('err').textContent = e ? (e.message ?? String(e)) : ''; }
+
+// ------------------------------------------------------------------ data
+async function refresh() {
+  const [{ tracks }, { clocks: cl }] = await Promise.all([sb.tracks.list(), sb.clocks.list()]);
+  clocks = new Map(cl.map((c) => [c.id, c]));
+  // tracks.list is a summary; signals.get has the lanes.
+  const signal = await Promise.all(tracks.filter((t) => t.kind === 'signal').map(async (t) => ({ ...t, signal: await sb.signals.get({ track: t.id }) })));
+  lights = signal.filter((t) => t.signal.port === PORT_ID);
+  if (!lights.find((t) => t.id === selected)) selected = lights[0]?.id ?? null;
+  const t = current();
+  if (t && !t.signal.lanes.find((l) => l.id === laneId)) laneId = t.signal.lanes.find((l) => l.kind !== 'cues')?.id ?? null;
+  renderLights();
+  renderEditor();
+}
+const current = () => lights.find((t) => t.id === selected);
+const lane = () => current()?.signal.lanes.find((l) => l.id === laneId);
+
+function nextFreeChannel() {
+  let end = 0;
+  for (const t of lights)
+    for (const l of t.signal.lanes) {
+      const a = parseAddress(l.address);
+      if (a && a.universe === 1) end = Math.max(end, a.channel);
+    }
+  return end + 1;
+}
+
+// ------------------------------------------------------------------ lights list
+function renderAddBar() {
+  const bar = $('addbar');
+  bar.innerHTML = '';
+  for (const t of LIGHT_TYPES) {
+    const b = document.createElement('button');
+    b.textContent = `+ ${t.name}`;
+    b.onclick = async () => {
+      try {
+        const start = nextFreeChannel();
+        const n = LIGHT_TYPES.find((x) => x.id === t.id).lanes.length;
+        const track = await sb.tracks.add({ kind: 'signal', type: TYPE_PREFIX + t.id, name: `${t.name.split(' (')[0]} ${lights.length + 1}` });
+        const got = await sb.signals.get({ track: track.id });
+        if (start + n - 1 <= 512) await sb.signals.set({ track: track.id, lanes: repatch(got.lanes, 1, start) });
+        selected = track.id;
+        await refresh();
+      } catch (e) { err(e); }
+    };
+    bar.append(b);
+  }
+}
+
+function patchOf(t) {
+  const first = t.signal.lanes.map((l) => parseAddress(l.address)).find(Boolean);
+  return first ?? { universe: 1, channel: 1 };
+}
+
+function renderLights() {
+  const box = $('lights');
+  box.innerHTML = '';
+  for (const t of lights) {
+    const row = document.createElement('div');
+    row.className = 'light' + (t.id === selected ? ' sel' : '');
+    const p = patchOf(t);
+    const n = channelCount(t.signal.lanes);
+    const clock = clocks.get(t.clock);
+    row.innerHTML = `<div><div class="name"></div><div class="meta"></div></div>
+      <label>Universe <input type="number" min="1" class="u" value="${p.universe}"></label>
+      <label>Start <input type="number" min="1" max="512" class="c" value="${p.channel}"></label>
+      <button class="sel">Edit</button>`;
+    row.querySelector('.name').textContent = t.name;
+    row.querySelector('.meta').textContent = `${n} ch → ${p.universe}/${p.channel}–${p.channel + n - 1} · clock ${t.clock}${clock ? ` (${clock.meter.numerator}/${clock.meter.denominator})` : ''}${t.signal.loop ? ` · loops every ${t.signal.loop} q` : ''}`;
+    const repatchIt = async () => {
+      const u = Math.max(1, Number(row.querySelector('.u').value) || 1);
+      const c = Math.min(512, Math.max(1, Number(row.querySelector('.c').value) || 1));
+      try { await sb.signals.set({ track: t.id, lanes: repatch(t.signal.lanes, u, c) }); await refresh(); } catch (e) { err(e); }
+    };
+    row.querySelector('.u').onchange = repatchIt;
+    row.querySelector('.c').onchange = repatchIt;
+    row.querySelector('button.sel').onclick = () => { selected = t.id; laneId = null; refresh(); };
+    box.append(row);
+  }
+  renderStage();
+}
+
+// ------------------------------------------------------------------ preview
+function renderStage() {
+  const stage = $('stage');
+  stage.innerHTML = '';
+  if (!lights.length) { stage.innerHTML = '<span class="empty">No lights yet. Add one below.</span>'; return; }
+  for (const t of lights) {
+    const el = document.createElement('div');
+    el.className = 'lamp' + (t.id === selected ? ' sel' : '');
+    el.dataset.track = t.id;
+    el.innerHTML = '<div class="bulb"></div><span></span>';
+    el.querySelector('span').textContent = t.name;
+    el.onclick = () => { selected = t.id; laneId = null; refresh(); };
+    stage.append(el);
+  }
+}
+
+function colourOf(values) {
+  const v = (id) => (values[id] ?? 0) / 255;
+  const dim = values.dim != null ? v('dim') : 1;
+  if (values.level != null) { const l = v('level'); return [l, l * 0.86, l * 0.62]; }  // warm white
+  const w = values.w != null ? v('w') : 0;
+  return [Math.min(1, (v('r') + w) * dim), Math.min(1, (v('g') + w) * dim), Math.min(1, (v('b') + w * 0.9) * dim)];
+}
+
+function drawFrame(f) {
+  const byTrack = new Map();
+  for (const v of f.values) {
+    if (!byTrack.has(v.track)) byTrack.set(v.track, {});
+    byTrack.get(v.track)[v.lane] = v.value;
+  }
+  for (const el of document.querySelectorAll('.lamp')) {
+    const [r, g, b] = colourOf(byTrack.get(el.dataset.track) ?? {});
+    const css = `rgb(${Math.round(r * 255)},${Math.round(g * 255)},${Math.round(b * 255)})`;
+    const glow = Math.max(r, g, b);
+    const bulb = el.firstChild;
+    bulb.style.background = css;
+    bulb.style.boxShadow = glow > 0.02 ? `0 0 ${8 + glow * 34}px ${glow * 10}px ${css}` : 'none';
+  }
+  const u = Number($('uview').value) || 1;
+  const universes = new Map([[u, new Uint8Array(512)]]);
+  applyValues(universes, f.values);
+  const data = universes.get(u);
+  const cells = $('universe').children;
+  for (let i = 0; i < 512; i++) {
+    const x = data[i];
+    cells[i].style.background = x ? `rgba(229,138,85,${0.15 + (x / 255) * 0.85})` : '';
+  }
+}
+
+function buildUniverse() {
+  const box = $('universe');
+  for (let i = 0; i < 512; i++) {
+    const c = document.createElement('i');
+    c.title = `channel ${i + 1}`;
+    box.append(c);
+  }
+}
+
+// Frames arrive ahead of time; show each when it is due, like the driver.
+function animate() {
+  const now = Date.now();
+  while (pending.length && pending[0].atMs <= now) latest = pending.shift();
+  if (latest) { drawFrame(latest); latest = null; }
+  drawPlayhead();
+  requestAnimationFrame(animate);
+}
+
+// ------------------------------------------------------------------ curve editor
+const cv = $('curve');
+const ctx = cv.getContext('2d');
+let drag = null, lastTap = 0;
+
+function span() {
+  const t = current();
+  if (!t) return 16;
+  if (t.signal.loop > 0) return t.signal.loop;
+  const pts = lane()?.points ?? [];
+  const last = pts.length ? pts[pts.length - 1].quarter : 0;
+  const bar = barOf(t);
+  return Math.max(bar * 4, Math.ceil((last + bar) / bar) * bar);
+}
+function barOf(t) { const c = clocks.get(t.clock); return c ? (c.meter.numerator * 4) / c.meter.denominator : 4; }
+
+function renderEditor() {
+  const t = current();
+  const sel = $('lane');
+  sel.innerHTML = '';
+  for (const l of t?.signal.lanes ?? []) {
+    if (l.kind === 'cues') continue;
+    const o = document.createElement('option');
+    o.value = l.id; o.textContent = `${l.name || l.id} (${l.address || 'no address'})`;
+    sel.append(o);
+  }
+  sel.value = laneId ?? '';
+  $('loop').value = t ? t.signal.loop : '';
+  drawCurve();
+}
+
+function geom() {
+  const dpr = devicePixelRatio || 1;
+  const w = cv.clientWidth, h = cv.clientHeight;
+  if (cv.width !== w * dpr) { cv.width = w * dpr; cv.height = h * dpr; }
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const l = lane();
+  const min = l?.min ?? 0, max = l?.max ?? 255;
+  const pad = 8;
+  const qs = span();
+  return {
+    w, h, min, max, qs,
+    x: (q) => pad + (q / qs) * (w - 2 * pad),
+    y: (v) => h - pad - ((v - min) / (max - min || 1)) * (h - 2 * pad),
+    q: (x) => Math.max(0, Math.min(qs, ((x - pad) / (w - 2 * pad)) * qs)),
+    v: (y) => Math.max(min, Math.min(max, min + ((h - pad - y) / (h - 2 * pad)) * (max - min))),
+  };
+}
+
+function drawCurve() {
+  const g = geom();
+  ctx.clearRect(0, 0, g.w, g.h);
+  const t = current(), l = lane();
+  if (!t || !l) { ctx.fillStyle = '#9a938a'; ctx.fillText('Pick a light to edit its curves.', 12, 24); return; }
+  const c = clocks.get(t.clock);
+  const beat = c ? 4 / c.meter.denominator : 1, bar = barOf(t);
+  for (let q = 0; q <= g.qs + 1e-9; q += beat) {
+    const isBar = Math.abs(q / bar - Math.round(q / bar)) < 1e-6;
+    ctx.strokeStyle = isBar ? '#3b3832' : '#24221e';
+    ctx.beginPath(); ctx.moveTo(g.x(q), 0); ctx.lineTo(g.x(q), g.h); ctx.stroke();
+  }
+  ctx.strokeStyle = '#e58a55'; ctx.lineWidth = 2; ctx.beginPath();
+  for (let px = 0; px <= g.w; px += 2) {
+    const v = valueAt(l, g.q(px));
+    px === 0 ? ctx.moveTo(px, g.y(v)) : ctx.lineTo(px, g.y(v));
+  }
+  ctx.stroke(); ctx.lineWidth = 1;
+  for (const p of l.points ?? []) {
+    ctx.fillStyle = p.step ? '#7fd18b' : '#efe9df';
+    ctx.beginPath(); ctx.arc(g.x(p.quarter), g.y(p.value), 5, 0, Math.PI * 2); ctx.fill();
+  }
+}
+
+function drawPlayhead() {
+  const t = current();
+  if (!t) return;
+  drawCurve();
+  const pos = positions.get(t.clock);
+  if (!pos) return;
+  const c = clocks.get(t.clock);
+  let q = pos.quarter + (playing && c ? ((Date.now() - pos.at) / 60000) * c.bpm : 0);
+  if (t.signal.loop > 0) q = ((q % t.signal.loop) + t.signal.loop) % t.signal.loop;
+  const g = geom();
+  if (q > g.qs) return;
+  ctx.strokeStyle = '#efe9df'; ctx.beginPath(); ctx.moveTo(g.x(q), 0); ctx.lineTo(g.x(q), g.h); ctx.stroke();
+}
+
+function hit(g, x, y) {
+  const pts = lane()?.points ?? [];
+  return pts.findIndex((p) => Math.hypot(g.x(p.quarter) - x, g.y(p.value) - y) < 12);
+}
+
+async function saveLane(l) {
+  try { await sb.signals.setLane({ track: selected, lane: l }); } catch (e) { err(e); await refresh(); }
+}
+
+cv.addEventListener('pointerdown', (e) => {
+  const l = lane(); if (!l) return;
+  const r = cv.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
+  const g = geom();
+  const now = Date.now();
+  let i = hit(g, x, y);
+  if (i >= 0 && now - lastTap < 350) {   // double tap deletes
+    l.points.splice(i, 1); drawCurve(); saveLane(l); lastTap = 0; return;
+  }
+  lastTap = now;
+  if (i < 0) {
+    l.points = [...(l.points ?? []), { quarter: snap(g.q(x)), value: Math.round(g.v(y)), step: $('step').checked }].sort((a, b) => a.quarter - b.quarter);
+    i = hit(g, x, y);
+  }
+  drag = { point: l.points[i] };
+  cv.setPointerCapture(e.pointerId);
+  drawCurve();
+});
+cv.addEventListener('pointermove', (e) => {
+  if (!drag) return;
+  const r = cv.getBoundingClientRect(), g = geom();
+  drag.point.quarter = snap(g.q(e.clientX - r.left));
+  drag.point.value = Math.round(g.v(e.clientY - r.top));
+  lane().points.sort((a, b) => a.quarter - b.quarter);
+  drawCurve();
+});
+cv.addEventListener('pointerup', () => { if (drag) { drag = null; saveLane(lane()); } });
+
+function snap(q) { const s = 1 / 8; return Math.round(q / s) * s; }  // 32nd-note grid
+
+$('lane').onchange = () => { laneId = $('lane').value; drawCurve(); };
+$('loop').onchange = async () => {
+  try { await sb.signals.set({ track: selected, loop: Math.max(0, Number($('loop').value) || 0) }); await refresh(); } catch (e) { err(e); }
+};
+$('clear').onclick = () => { const l = lane(); if (l) { l.points = []; drawCurve(); saveLane(l); } };
+
+// ------------------------------------------------------------------ patterns
+function hexToRgb(hex) { const n = parseInt(hex.slice(1), 16); return { r: n >> 16, g: (n >> 8) & 255, b: n & 255 }; }
+
+function paint(track, curve) {
+  // Scale the 0..255 curve into each lane by the chosen colour.
+  const rgb = hexToRgb($('colour').value);
+  const scale = { r: rgb.r / 255, g: rgb.g / 255, b: rgb.b / 255, w: 0, dim: 1, level: 1 };
+  return track.signal.lanes.map((l) => {
+    if (l.kind === 'cues') return l;
+    const k = scale[l.id] ?? 1;
+    return { ...l, points: curve.map((p) => ({ ...p, value: Math.round(p.value * k) })) };
+  });
+}
+
+$('chase').onclick = async () => {
+  if (!lights.length) return;
+  try {
+    const first = clocks.get(lights[0].clock);
+    const steps = Number($('steps').value) || undefined;
+    const { loop, points } = chase({ lights: lights.length, meter: first.meter, steps });
+    await Promise.all(lights.map((t, i) => sb.signals.set({ track: t.id, loop, lanes: paint(t, points[i]) })));
+    await refresh();
+  } catch (e) { err(e); }
+};
+$('flash').onclick = async () => {
+  const t = current(); if (!t) return;
+  try {
+    const { loop, points } = downbeatFlash({ meter: clocks.get(t.clock).meter });
+    await sb.signals.set({ track: t.id, loop, lanes: paint(t, points) });
+    await refresh();
+  } catch (e) { err(e); }
+};
+
+// ------------------------------------------------------------------ transport
+$('play').onclick = () => sb.transport.play().catch(err);
+$('stop').onclick = () => sb.transport.stop().catch(err);
+function showTransport(t) {
+  playing = !!t.playing;
+  $('play').classList.toggle('active', playing);
+}
+
+// ------------------------------------------------------------------ connect
+async function start() {
+  buildUniverse();
+  renderAddBar();
+  sb = await connect({ client: 'dmx-panel', token });
+  sb.onState?.((s) => {
+    $('dot').className = 'dot ' + s;
+    $('state').textContent = s === 'open' ? 'connected' : s;
+    if (s === 'open') setup().catch(err);
+  });
+  $('dot').className = 'dot open'; $('state').textContent = 'connected';
+  sb.on('ports.frame', (f) => { if (f.port === previewPort) { pending.push(f); if (pending.length > 64) pending.shift(); } });
+  sb.on('tracks.changed', () => refresh().catch(err));
+  sb.on('track.changed', () => refresh().catch(err));
+  sb.on('clips.changed', () => { if (!drag) refresh().catch(err); });
+  sb.on('clocks.changed', () => refresh().catch(err));
+  sb.on('transport.changed', showTransport);
+  sb.on('clocks.tick', ({ clocks: cl }) => {
+    const now = Date.now();
+    for (const c of cl) positions.set(c.id, { quarter: c.quarter, at: now });
+    const t = current(), p = t && positions.get(t.clock);
+    if (p) $('pos').textContent = `${t.clock}: bar ${cl.find((c) => c.id === t.clock)?.bar ?? '–'}`;
+  });
+  await setup();
+  requestAnimationFrame(animate);
+}
+
+async function setup() {
+  // A port of our own that mirrors "dmx": the same frames the driver gets.
+  await sb.ports.register({ id: previewPort, name: 'DMX preview', rateHz: 40, mirror: PORT_ID, leadMs: 120 });
+  showTransport(await sb.transport.get());
+  await refresh();
+}
+
+addEventListener('resize', drawCurve);
+start().catch((e) => { err(e); $('state').textContent = 'not connected'; });
+</script>
+</body>
+</html>

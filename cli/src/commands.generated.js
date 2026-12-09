@@ -522,7 +522,7 @@ export const commands = [
     "verb": "add",
     "method": "tracks.add",
     "summary": "Add a track.",
-    "description": "The new track goes at the end of the list. It can be added while playing. A MIDI track starts with the built-in synth in slot 0; replace it with slots.set.",
+    "description": "The new track goes at the end of the list. It can be added while playing. A MIDI track starts with the built-in synth in slot 0; replace it with slots.set. A signal track starts from a track type (see signals.registerType) or, with no type, with one curve lane called value.",
     "params": [
       {
         "name": "kind",
@@ -532,7 +532,8 @@ export const commands = [
         "type": "string",
         "enum": [
           "audio",
-          "midi"
+          "midi",
+          "signal"
         ],
         "description": "audio for recording and playing audio, midi for notes into an instrument."
       },
@@ -551,6 +552,14 @@ export const commands = [
         "positional": false,
         "type": "string",
         "description": "The clock to follow. Default: the first clock."
+      },
+      {
+        "name": "type",
+        "flag": "type",
+        "required": false,
+        "positional": false,
+        "type": "string",
+        "description": "For kind signal: the track type to start from."
       }
     ],
     "example": {
@@ -800,9 +809,10 @@ export const commands = [
           "",
           "builtin",
           "faust",
-          "plugin"
+          "plugin",
+          "wasm"
         ],
-        "description": "What to load: \"builtin\" (by name: synth, click, test-tone), \"faust\" (Faust code), \"plugin\" (a VST3 or Audio Unit by pluginId, desktop app only), or \"\" to empty the slot."
+        "description": "What to load: \"builtin\" (by name: synth, click, test-tone), \"faust\" (Faust code), \"wasm\" (a WebAssembly module, see docs/WASM.md), \"plugin\" (a VST3 or Audio Unit by pluginId, desktop app only), or \"\" to empty the slot."
       },
       {
         "name": "name",
@@ -810,7 +820,7 @@ export const commands = [
         "required": false,
         "positional": false,
         "type": "string",
-        "description": "Built-in instrument name, or a display name for Faust code."
+        "description": "Built-in instrument name, or a display name for Faust code or a WebAssembly module."
       },
       {
         "name": "code",
@@ -818,7 +828,7 @@ export const commands = [
         "required": false,
         "positional": false,
         "type": "string",
-        "description": "Faust source code, for kind faust."
+        "description": "Faust source code, for kind faust; or the module's bytes in base64, for kind wasm."
       },
       {
         "name": "path",
@@ -826,7 +836,7 @@ export const commands = [
         "required": false,
         "positional": false,
         "type": "string",
-        "description": "A .dsp file on this computer, for kind faust. Reloaded when the file changes. Only from programs on this computer."
+        "description": "A .dsp file (kind faust) or .wasm file (kind wasm) on this computer. Reloaded when the file changes. Only from programs on this computer."
       },
       {
         "name": "pluginId",
@@ -983,49 +993,6 @@ export const commands = [
         "drums",
         "c1",
         "[{\"start\":0,\"length\":1,\"pitch\":62,\"velocity\":0.9},{\"start\":2,\"length\":1,\"pitch\":65,\"velocity\":0.7}]"
-      ]
-    }
-  },
-  {
-    "namespace": "clips",
-    "verb": "set-controls",
-    "method": "clips.setControls",
-    "summary": "Replace a MIDI clip's controller points: CCs, pitch bend and pressure.",
-    "description": "Each point sends one MIDI message when the clip plays it (at the same moment, before any note that starts there). Loops and offsets apply as for notes. Undoable.",
-    "params": [
-      {
-        "name": "track",
-        "flag": "track",
-        "required": true,
-        "positional": true,
-        "type": "string",
-        "description": "The track's id."
-      },
-      {
-        "name": "clip",
-        "flag": "clip",
-        "required": true,
-        "positional": true,
-        "type": "string",
-        "description": "The clip's id."
-      },
-      {
-        "name": "controls",
-        "flag": "controls",
-        "required": true,
-        "positional": true,
-        "type": "json",
-        "description": "The new points, in any order."
-      }
-    ],
-    "example": {
-      "name": "A mod wheel swell",
-      "argv": [
-        "clips",
-        "set-controls",
-        "bells",
-        "c1",
-        "[{\"start\":0,\"cc\":1,\"value\":0},{\"start\":2,\"cc\":1,\"value\":1},{\"start\":1,\"cc\":128,\"value\":0.5}]"
       ]
     }
   },
@@ -1796,6 +1763,303 @@ export const commands = [
     }
   },
   {
+    "namespace": "ports",
+    "verb": "register",
+    "method": "ports.register",
+    "summary": "Register an output port: this connection then receives a ports.frame event for it about rateHz times a second, ahead of time.",
+    "description": "For drivers such as DMX lighting. The port goes away when this connection closes. Registering an id again from the same connection updates it.",
+    "params": [
+      {
+        "name": "id",
+        "flag": "id",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The port's id, unique in this session."
+      },
+      {
+        "name": "name",
+        "flag": "name",
+        "required": false,
+        "positional": false,
+        "type": "string",
+        "description": "A display name. Default: the id."
+      },
+      {
+        "name": "rateHz",
+        "flag": "rate-hz",
+        "required": false,
+        "positional": false,
+        "type": "number",
+        "description": "Default 40."
+      },
+      {
+        "name": "latencyMs",
+        "flag": "latency-ms",
+        "required": false,
+        "positional": false,
+        "type": "number",
+        "description": "Default 0."
+      },
+      {
+        "name": "leadMs",
+        "flag": "lead-ms",
+        "required": false,
+        "positional": false,
+        "type": "number",
+        "description": "Default 120."
+      },
+      {
+        "name": "mirror",
+        "flag": "mirror",
+        "required": false,
+        "positional": false,
+        "type": "string",
+        "description": "Receive the frames of the tracks routed to this other port as well, e.g. a visualizer next to a driver."
+      }
+    ],
+    "example": {
+      "name": "Register a DMX port",
+      "argv": [
+        "ports",
+        "register",
+        "dmx",
+        "--name",
+        "DMX"
+      ]
+    }
+  },
+  {
+    "namespace": "ports",
+    "verb": "unregister",
+    "method": "ports.unregister",
+    "summary": "Remove an output port this connection registered.",
+    "params": [
+      {
+        "name": "id",
+        "flag": "id",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The port's id."
+      }
+    ],
+    "example": {
+      "name": "Remove the DMX port",
+      "argv": [
+        "ports",
+        "unregister",
+        "dmx"
+      ]
+    }
+  },
+  {
+    "namespace": "ports",
+    "verb": "list",
+    "method": "ports.list",
+    "summary": "List the output ports registered now.",
+    "params": [],
+    "example": {
+      "name": "No ports yet",
+      "argv": [
+        "ports",
+        "list"
+      ]
+    }
+  },
+  {
+    "namespace": "signals",
+    "verb": "register-type",
+    "method": "signals.registerType",
+    "summary": "Offer a kind of signal track (its lanes, port and mixer controls) that people can add from the app or tracks.add.",
+    "description": "Goes away when this connection closes; tracks already made from it stay.",
+    "params": [
+      {
+        "name": "id",
+        "flag": "id",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The type's id; use your extension id as a prefix, e.g. org.example.dmx/light."
+      },
+      {
+        "name": "name",
+        "flag": "name",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "A display name, also the base of new tracks' names."
+      },
+      {
+        "name": "port",
+        "flag": "port",
+        "required": false,
+        "positional": false,
+        "type": "string",
+        "description": "Port for new tracks."
+      },
+      {
+        "name": "loop",
+        "flag": "loop",
+        "required": false,
+        "positional": false,
+        "type": "number",
+        "description": "Loop length for new tracks in quarters; 0 for none."
+      },
+      {
+        "name": "lanes",
+        "flag": "lanes",
+        "required": true,
+        "positional": true,
+        "type": "json",
+        "description": "Template lanes for new tracks."
+      },
+      {
+        "name": "controls",
+        "flag": "controls",
+        "required": false,
+        "positional": false,
+        "type": "json",
+        "description": "Mixer controls for tracks of this type, kept as declared."
+      }
+    ],
+    "example": {
+      "name": "Offer a one-channel light",
+      "argv": [
+        "signals",
+        "register-type",
+        "org.example/light",
+        "Light",
+        "[{\"id\":\"dim\",\"name\":\"Dimmer\",\"min\":0,\"max\":255,\"address\":\"1/1\"}]",
+        "--port",
+        "dmx"
+      ]
+    }
+  },
+  {
+    "namespace": "signals",
+    "verb": "list-types",
+    "method": "signals.listTypes",
+    "summary": "List the signal track types offered now.",
+    "params": [],
+    "example": {
+      "name": "No types yet",
+      "argv": [
+        "signals",
+        "list-types"
+      ]
+    }
+  },
+  {
+    "namespace": "signals",
+    "verb": "get",
+    "method": "signals.get",
+    "summary": "A signal track's lanes, loop and port.",
+    "params": [
+      {
+        "name": "track",
+        "flag": "track",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "A signal track's id."
+      }
+    ],
+    "example": {
+      "name": "Read a new signal track",
+      "argv": [
+        "signals",
+        "get",
+        "t3"
+      ]
+    }
+  },
+  {
+    "namespace": "signals",
+    "verb": "set",
+    "method": "signals.set",
+    "summary": "Change a signal track's port, loop or lanes (all lanes at once). Leave a field out to keep it. One undo step.",
+    "params": [
+      {
+        "name": "track",
+        "flag": "track",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "A signal track's id."
+      },
+      {
+        "name": "port",
+        "flag": "port",
+        "required": false,
+        "positional": false,
+        "type": "string",
+        "description": "Output port id; \"\" for none."
+      },
+      {
+        "name": "loop",
+        "flag": "loop",
+        "required": false,
+        "positional": false,
+        "type": "number",
+        "description": "Repeat every this many quarters; 0 plays once."
+      },
+      {
+        "name": "lanes",
+        "flag": "lanes",
+        "required": false,
+        "positional": false,
+        "type": "json",
+        "description": "Every lane, replacing the current ones."
+      }
+    ],
+    "example": {
+      "name": "Loop a 7/8 bar on the DMX port",
+      "argv": [
+        "signals",
+        "set",
+        "t3",
+        "--port",
+        "dmx",
+        "--loop",
+        "3.5"
+      ]
+    }
+  },
+  {
+    "namespace": "signals",
+    "verb": "set-lane",
+    "method": "signals.setLane",
+    "summary": "Add or replace one lane of a signal track (matched by id). One undo step.",
+    "params": [
+      {
+        "name": "track",
+        "flag": "track",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "A signal track's id."
+      },
+      {
+        "name": "lane",
+        "flag": "lane",
+        "required": true,
+        "positional": true,
+        "type": "json",
+        "description": "The lane; an existing lane with the same id is replaced."
+      }
+    ],
+    "example": {
+      "name": "Fade up over a bar",
+      "argv": [
+        "signals",
+        "set-lane",
+        "t3",
+        "{\"id\":\"value\",\"points\":[{\"quarter\":0,\"value\":0},{\"quarter\":4,\"value\":1}]}"
+      ]
+    }
+  },
+  {
     "namespace": "mixer",
     "verb": "get",
     "method": "mixer.get",
@@ -1957,7 +2221,8 @@ export const commands = [
           "",
           "builtin",
           "faust",
-          "plugin"
+          "plugin",
+          "wasm"
         ],
         "description": "\"faust\", \"plugin\", \"builtin\", or \"\" to empty the slot."
       },
@@ -2281,6 +2546,640 @@ export const commands = [
         "0",
         "tone",
         "0.8"
+      ]
+    }
+  },
+  {
+    "namespace": "export",
+    "verb": "start",
+    "method": "export.start",
+    "summary": "Render the project to audio files: the mix, and optionally one stem per track and bus.",
+    "description": "Rendering happens offline, in the background, faster than real time, while you keep playing. It renders a copy of the project as it is when you call. export.progress reports progress and the files when it is done. Only from programs on this computer.",
+    "localOnly": true,
+    "params": [
+      {
+        "name": "folder",
+        "flag": "folder",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "Where the files go; created if needed."
+      },
+      {
+        "name": "name",
+        "flag": "name",
+        "required": false,
+        "positional": false,
+        "type": "string",
+        "description": "File name for the mix, without extension. Default \"mix\". Stems are named after it and the track or bus."
+      },
+      {
+        "name": "format",
+        "flag": "format",
+        "required": false,
+        "positional": false,
+        "type": "string",
+        "enum": [
+          "wav16",
+          "wav24",
+          "wav32f",
+          "flac16",
+          "flac24"
+        ],
+        "description": "Default wav24."
+      },
+      {
+        "name": "mix",
+        "flag": "mix",
+        "required": false,
+        "positional": false,
+        "type": "boolean",
+        "description": "Write the master output. Default true."
+      },
+      {
+        "name": "stems",
+        "flag": "stems",
+        "required": false,
+        "positional": false,
+        "type": "boolean",
+        "description": "Write one file per track and bus, lined up with the mix so they sum to it. Default false."
+      },
+      {
+        "name": "startSeconds",
+        "flag": "start-seconds",
+        "required": false,
+        "positional": false,
+        "type": "number",
+        "description": "Where to start. Default 0."
+      },
+      {
+        "name": "endSeconds",
+        "flag": "end-seconds",
+        "required": false,
+        "positional": false,
+        "type": "number",
+        "description": "Where to stop. Default: the end of the last clip plus the tail."
+      },
+      {
+        "name": "tailSeconds",
+        "flag": "tail-seconds",
+        "required": false,
+        "positional": false,
+        "type": "number",
+        "description": "Extra time after the last clip, for reverb and delay tails. Default 2."
+      }
+    ],
+    "example": {
+      "name": "Export the mix and stems",
+      "argv": [
+        "export",
+        "start",
+        "{tmp}/bounce",
+        "--stems",
+        "--end-seconds",
+        "1"
+      ]
+    }
+  },
+  {
+    "namespace": "export",
+    "verb": "get",
+    "method": "export.get",
+    "summary": "Get the progress of the current or last export.",
+    "params": [],
+    "example": {
+      "name": "No export yet",
+      "argv": [
+        "export",
+        "get"
+      ]
+    }
+  },
+  {
+    "namespace": "export",
+    "verb": "cancel",
+    "method": "export.cancel",
+    "summary": "Stop the export that is running. Nothing is written.",
+    "params": [],
+    "example": {
+      "name": "Cancel a long export",
+      "argv": [
+        "export",
+        "cancel"
+      ]
+    }
+  },
+  {
+    "namespace": "project",
+    "verb": "get",
+    "method": "project.get",
+    "summary": "Read the project: where it is saved, whether it has unsaved changes, and optionally the whole project document.",
+    "params": [
+      {
+        "name": "document",
+        "flag": "document",
+        "required": false,
+        "positional": false,
+        "type": "boolean",
+        "description": "True to include the full project document (the same JSON as project.json on disk). Default false."
+      }
+    ],
+    "example": {
+      "name": "Read the project",
+      "argv": [
+        "project",
+        "get"
+      ]
+    }
+  },
+  {
+    "namespace": "project",
+    "verb": "new",
+    "method": "project.new",
+    "summary": "Start a new, empty project: one clock, one audio track, one MIDI track.",
+    "description": "Unsaved changes in the current project are lost.",
+    "params": [],
+    "example": {
+      "name": "New project",
+      "argv": [
+        "project",
+        "new"
+      ]
+    }
+  },
+  {
+    "namespace": "project",
+    "verb": "save",
+    "method": "project.save",
+    "summary": "Save the project to a folder on this computer.",
+    "description": "Only from programs on this computer.",
+    "localOnly": true,
+    "params": [
+      {
+        "name": "folder",
+        "flag": "folder",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The project folder; created if needed. Holds project.json and an audio folder."
+      }
+    ],
+    "example": {
+      "name": "Save to a folder",
+      "argv": [
+        "project",
+        "save",
+        "{tmp}/my-song"
+      ]
+    }
+  },
+  {
+    "namespace": "project",
+    "verb": "open",
+    "method": "project.open",
+    "summary": "Open a project folder, a project.json or a scene file from this computer.",
+    "description": "Only from programs on this computer. Unsaved changes in the current project are lost.",
+    "localOnly": true,
+    "params": [
+      {
+        "name": "path",
+        "flag": "path",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The folder or file."
+      }
+    ],
+    "example": {
+      "name": "Open a saved project",
+      "argv": [
+        "project",
+        "open",
+        "{tmp}/my-song"
+      ]
+    }
+  },
+  {
+    "namespace": "project",
+    "verb": "preload",
+    "method": "project.preload",
+    "summary": "Read the next project ahead of time, while this one keeps playing, so project.open of the same path starts at once.",
+    "description": "Reads the project file, its audio clips and its Faust modules and plugins (in the background; show.get says when they are ready). Only one project is preloaded at a time: preloading another replaces it, and opening a different project drops it. If the file changes before it opens, it is read again. Only from programs on this computer.",
+    "localOnly": true,
+    "params": [
+      {
+        "name": "path",
+        "flag": "path",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The folder or file, as for project.open."
+      }
+    ],
+    "example": {
+      "name": "Preload the next song",
+      "argv": [
+        "project",
+        "preload",
+        "{tmp}/next-song"
+      ]
+    }
+  },
+  {
+    "namespace": "show",
+    "verb": "get",
+    "method": "show.get",
+    "summary": "Performance mode: whether show-safe is on, and the preloaded next project.",
+    "params": [],
+    "example": {
+      "name": "Read the show state",
+      "argv": [
+        "show",
+        "get"
+      ]
+    }
+  },
+  {
+    "namespace": "show",
+    "verb": "set",
+    "method": "show.set",
+    "summary": "Turn show-safe mode on or off.",
+    "description": "While it is on, methods that change the project's structure (adding or removing tracks, clips, buses and slots, changing meters and links, installing extensions, starting an export) are refused with error 1010, from the API and in the app. Playing, stopping, tempo, mixing, muting and opening projects still work. It is not saved in the project.",
+    "params": [
+      {
+        "name": "safe",
+        "flag": "safe",
+        "required": true,
+        "positional": true,
+        "type": "boolean",
+        "description": "True to lock structural edits."
+      }
+    ],
+    "example": {
+      "name": "Lock the show",
+      "argv": [
+        "show",
+        "set",
+        "true"
+      ]
+    }
+  },
+  {
+    "namespace": "bus",
+    "verb": "post",
+    "method": "bus.post",
+    "summary": "Send a message to every client listening for bus.message: a way for an extension's panel and its process (or two extensions) to talk.",
+    "description": "Messages are not stored: only connections subscribed at the time get them, the sender included. Keep them small (64 KB at most).",
+    "params": [
+      {
+        "name": "topic",
+        "flag": "topic",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "What the message is about; use your extension id, or id/something."
+      },
+      {
+        "name": "data",
+        "flag": "data",
+        "required": false,
+        "positional": false,
+        "description": "Anything JSON."
+      }
+    ],
+    "example": {
+      "name": "Ask a setlist for its state",
+      "argv": [
+        "bus",
+        "post",
+        "org.example.demo",
+        "--data",
+        "{\"want\":\"state\"}"
+      ]
+    }
+  },
+  {
+    "namespace": "extensions",
+    "verb": "list",
+    "method": "extensions.list",
+    "summary": "List installed extensions and whether each is running.",
+    "params": [],
+    "example": {
+      "name": "List extensions",
+      "argv": [
+        "extensions",
+        "list"
+      ]
+    }
+  },
+  {
+    "namespace": "extensions",
+    "verb": "install",
+    "method": "extensions.install",
+    "summary": "Install an extension from a folder on this computer and start it.",
+    "description": "Signalbox keeps a reference to the folder (it does not copy it), checks the manifest, starts the extension in its own process with a token limited to the permissions the manifest asks for, and restarts it if it exits. Installing an id that is already installed replaces it. Only from programs on this computer.",
+    "localOnly": true,
+    "params": [
+      {
+        "name": "path",
+        "flag": "path",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The extension's folder, holding signalbox-extension.json."
+      }
+    ],
+    "example": {
+      "name": "Install the step sequencer",
+      "argv": [
+        "extensions",
+        "install",
+        "{repo}/extensions/step-sequencer"
+      ]
+    }
+  },
+  {
+    "namespace": "extensions",
+    "verb": "uninstall",
+    "method": "extensions.uninstall",
+    "summary": "Stop and forget an extension. Its folder is left alone.",
+    "params": [
+      {
+        "name": "extension",
+        "flag": "extension",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The extension's id."
+      }
+    ],
+    "example": {
+      "name": "Uninstall the step sequencer",
+      "argv": [
+        "extensions",
+        "uninstall",
+        "org.signalbox.step-sequencer"
+      ]
+    }
+  },
+  {
+    "namespace": "extensions",
+    "verb": "set-enabled",
+    "method": "extensions.setEnabled",
+    "summary": "Start or stop an extension, and remember the choice.",
+    "params": [
+      {
+        "name": "extension",
+        "flag": "extension",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The extension's id."
+      },
+      {
+        "name": "enabled",
+        "flag": "enabled",
+        "required": true,
+        "positional": true,
+        "type": "boolean",
+        "description": "True to run it."
+      }
+    ],
+    "example": {
+      "name": "Disable the step sequencer",
+      "argv": [
+        "extensions",
+        "set-enabled",
+        "org.signalbox.step-sequencer",
+        "false"
+      ]
+    }
+  },
+  {
+    "namespace": "extensions",
+    "verb": "restart",
+    "method": "extensions.restart",
+    "summary": "Restart an extension's process, picking up changed files.",
+    "description": "Extensions are also restarted on their own when a file in their folder changes (hot reload), and when they exit unexpectedly (with a growing delay if they keep crashing).",
+    "params": [
+      {
+        "name": "extension",
+        "flag": "extension",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The extension's id."
+      }
+    ],
+    "example": {
+      "name": "Restart the step sequencer",
+      "argv": [
+        "extensions",
+        "restart",
+        "org.signalbox.step-sequencer"
+      ]
+    }
+  },
+  {
+    "namespace": "theme",
+    "verb": "list",
+    "method": "theme.list",
+    "summary": "List the themes there are and which one is in use.",
+    "description": "Built-in themes first, then the user's themes folder (~/.signalbox/themes), then themes that extensions ship.",
+    "params": [],
+    "example": {
+      "name": "The built-in themes",
+      "argv": [
+        "theme",
+        "list"
+      ]
+    }
+  },
+  {
+    "namespace": "theme",
+    "verb": "get",
+    "method": "theme.get",
+    "summary": "Get a theme with every token filled in (the one in use when no id is given).",
+    "params": [
+      {
+        "name": "id",
+        "flag": "id",
+        "required": false,
+        "positional": false,
+        "type": "string",
+        "description": "The theme; default the one in use."
+      }
+    ],
+    "example": {
+      "name": "The light theme's accent colour",
+      "argv": [
+        "theme",
+        "get",
+        "--id",
+        "light"
+      ]
+    }
+  },
+  {
+    "namespace": "theme",
+    "verb": "set",
+    "method": "theme.set",
+    "summary": "Switch to a theme. The app redraws at once and remembers the choice.",
+    "params": [
+      {
+        "name": "id",
+        "flag": "id",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The theme."
+      }
+    ],
+    "example": {
+      "name": "Switch to the light theme",
+      "argv": [
+        "theme",
+        "set",
+        "light"
+      ]
+    }
+  },
+  {
+    "namespace": "theme",
+    "verb": "save",
+    "method": "theme.save",
+    "summary": "Save a theme to the user's themes folder, replacing one with the same id.",
+    "description": "The theme lists only the tokens it changes; the rest come from its base. Built-in and extension themes cannot be replaced: save under another id.",
+    "params": [
+      {
+        "name": "theme",
+        "flag": "theme",
+        "required": true,
+        "positional": true,
+        "type": "json",
+        "description": "The theme, as in a theme file."
+      },
+      {
+        "name": "activate",
+        "flag": "activate",
+        "required": false,
+        "positional": false,
+        "type": "boolean",
+        "description": "Also switch to it."
+      }
+    ],
+    "example": {
+      "name": "A dark theme with an orange accent",
+      "argv": [
+        "theme",
+        "save",
+        "{\"id\":\"ember\",\"name\":\"Ember\",\"colors\":{\"accent\":\"#ff7a1a\",\"controlFill\":\"#ff7a1a\"}}",
+        "--activate"
+      ]
+    }
+  },
+  {
+    "namespace": "theme",
+    "verb": "remove",
+    "method": "theme.remove",
+    "summary": "Remove a theme from the user's themes folder.",
+    "params": [
+      {
+        "name": "id",
+        "flag": "id",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The theme."
+      }
+    ],
+    "example": {
+      "name": "Remove a saved theme",
+      "argv": [
+        "theme",
+        "remove",
+        "ember"
+      ]
+    }
+  },
+  {
+    "namespace": "theme",
+    "verb": "tokens",
+    "method": "theme.tokens",
+    "summary": "List every token a theme can set, with its default and what it colours or sizes.",
+    "params": [],
+    "example": {
+      "name": "The first token",
+      "argv": [
+        "theme",
+        "tokens"
+      ]
+    }
+  },
+  {
+    "namespace": "theme",
+    "verb": "check",
+    "method": "theme.check",
+    "summary": "Check a theme without saving it.",
+    "params": [
+      {
+        "name": "theme",
+        "flag": "theme",
+        "required": true,
+        "positional": true,
+        "type": "json",
+        "description": "The theme, as in a theme file."
+      }
+    ],
+    "example": {
+      "name": "A misspelt token",
+      "argv": [
+        "theme",
+        "check",
+        "{\"id\":\"oops\",\"colors\":{\"acent\":\"#ff0000\"}}"
+      ]
+    }
+  },
+  {
+    "namespace": "clips",
+    "verb": "set-controls",
+    "method": "clips.setControls",
+    "summary": "Replace a MIDI clip's controller points: CCs, pitch bend and pressure.",
+    "description": "Each point sends one MIDI message when the clip plays it (at the same moment, before any note that starts there). Loops and offsets apply as for notes. Undoable.",
+    "params": [
+      {
+        "name": "track",
+        "flag": "track",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The track's id."
+      },
+      {
+        "name": "clip",
+        "flag": "clip",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The clip's id."
+      },
+      {
+        "name": "controls",
+        "flag": "controls",
+        "required": true,
+        "positional": true,
+        "type": "json",
+        "description": "The new points, in any order."
+      }
+    ],
+    "example": {
+      "name": "A mod wheel swell",
+      "argv": [
+        "clips",
+        "set-controls",
+        "bells",
+        "c1",
+        "[{\"start\":0,\"cc\":1,\"value\":0},{\"start\":2,\"cc\":1,\"value\":1},{\"start\":1,\"cc\":128,\"value\":0.5}]"
       ]
     }
   },
@@ -2693,498 +3592,6 @@ export const commands = [
     }
   },
   {
-    "namespace": "export",
-    "verb": "start",
-    "method": "export.start",
-    "summary": "Render the project to audio files: the mix, and optionally one stem per track and bus.",
-    "description": "Rendering happens offline, in the background, faster than real time, while you keep playing. It renders a copy of the project as it is when you call. export.progress reports progress and the files when it is done. Only from programs on this computer.",
-    "localOnly": true,
-    "params": [
-      {
-        "name": "folder",
-        "flag": "folder",
-        "required": true,
-        "positional": true,
-        "type": "string",
-        "description": "Where the files go; created if needed."
-      },
-      {
-        "name": "name",
-        "flag": "name",
-        "required": false,
-        "positional": false,
-        "type": "string",
-        "description": "File name for the mix, without extension. Default \"mix\". Stems are named after it and the track or bus."
-      },
-      {
-        "name": "format",
-        "flag": "format",
-        "required": false,
-        "positional": false,
-        "type": "string",
-        "enum": [
-          "wav16",
-          "wav24",
-          "wav32f",
-          "flac16",
-          "flac24"
-        ],
-        "description": "Default wav24."
-      },
-      {
-        "name": "mix",
-        "flag": "mix",
-        "required": false,
-        "positional": false,
-        "type": "boolean",
-        "description": "Write the master output. Default true."
-      },
-      {
-        "name": "stems",
-        "flag": "stems",
-        "required": false,
-        "positional": false,
-        "type": "boolean",
-        "description": "Write one file per track and bus, lined up with the mix so they sum to it. Default false."
-      },
-      {
-        "name": "startSeconds",
-        "flag": "start-seconds",
-        "required": false,
-        "positional": false,
-        "type": "number",
-        "description": "Where to start. Default 0."
-      },
-      {
-        "name": "endSeconds",
-        "flag": "end-seconds",
-        "required": false,
-        "positional": false,
-        "type": "number",
-        "description": "Where to stop. Default: the end of the last clip plus the tail."
-      },
-      {
-        "name": "tailSeconds",
-        "flag": "tail-seconds",
-        "required": false,
-        "positional": false,
-        "type": "number",
-        "description": "Extra time after the last clip, for reverb and delay tails. Default 2."
-      }
-    ],
-    "example": {
-      "name": "Export the mix and stems",
-      "argv": [
-        "export",
-        "start",
-        "{tmp}/bounce",
-        "--stems",
-        "--end-seconds",
-        "1"
-      ]
-    }
-  },
-  {
-    "namespace": "export",
-    "verb": "get",
-    "method": "export.get",
-    "summary": "Get the progress of the current or last export.",
-    "params": [],
-    "example": {
-      "name": "No export yet",
-      "argv": [
-        "export",
-        "get"
-      ]
-    }
-  },
-  {
-    "namespace": "export",
-    "verb": "cancel",
-    "method": "export.cancel",
-    "summary": "Stop the export that is running. Nothing is written.",
-    "params": [],
-    "example": {
-      "name": "Cancel a long export",
-      "argv": [
-        "export",
-        "cancel"
-      ]
-    }
-  },
-  {
-    "namespace": "project",
-    "verb": "get",
-    "method": "project.get",
-    "summary": "Read the project: where it is saved, whether it has unsaved changes, and optionally the whole project document.",
-    "params": [
-      {
-        "name": "document",
-        "flag": "document",
-        "required": false,
-        "positional": false,
-        "type": "boolean",
-        "description": "True to include the full project document (the same JSON as project.json on disk). Default false."
-      }
-    ],
-    "example": {
-      "name": "Read the project",
-      "argv": [
-        "project",
-        "get"
-      ]
-    }
-  },
-  {
-    "namespace": "project",
-    "verb": "new",
-    "method": "project.new",
-    "summary": "Start a new, empty project: one clock, one audio track, one MIDI track.",
-    "description": "Unsaved changes in the current project are lost.",
-    "params": [],
-    "example": {
-      "name": "New project",
-      "argv": [
-        "project",
-        "new"
-      ]
-    }
-  },
-  {
-    "namespace": "project",
-    "verb": "save",
-    "method": "project.save",
-    "summary": "Save the project to a folder on this computer.",
-    "description": "Only from programs on this computer.",
-    "localOnly": true,
-    "params": [
-      {
-        "name": "folder",
-        "flag": "folder",
-        "required": true,
-        "positional": true,
-        "type": "string",
-        "description": "The project folder; created if needed. Holds project.json and an audio folder."
-      }
-    ],
-    "example": {
-      "name": "Save to a folder",
-      "argv": [
-        "project",
-        "save",
-        "{tmp}/my-song"
-      ]
-    }
-  },
-  {
-    "namespace": "project",
-    "verb": "open",
-    "method": "project.open",
-    "summary": "Open a project folder, a project.json or a scene file from this computer.",
-    "description": "Only from programs on this computer. Unsaved changes in the current project are lost.",
-    "localOnly": true,
-    "params": [
-      {
-        "name": "path",
-        "flag": "path",
-        "required": true,
-        "positional": true,
-        "type": "string",
-        "description": "The folder or file."
-      }
-    ],
-    "example": {
-      "name": "Open a saved project",
-      "argv": [
-        "project",
-        "open",
-        "{tmp}/my-song"
-      ]
-    }
-  },
-  {
-    "namespace": "theme",
-    "verb": "list",
-    "method": "theme.list",
-    "summary": "List the themes there are and which one is in use.",
-    "description": "Built-in themes first, then the user's themes folder (~/.signalbox/themes), then themes that extensions ship.",
-    "params": [],
-    "example": {
-      "name": "The built-in themes",
-      "argv": [
-        "theme",
-        "list"
-      ]
-    }
-  },
-  {
-    "namespace": "theme",
-    "verb": "get",
-    "method": "theme.get",
-    "summary": "Get a theme with every token filled in (the one in use when no id is given).",
-    "params": [
-      {
-        "name": "id",
-        "flag": "id",
-        "required": false,
-        "positional": false,
-        "type": "string",
-        "description": "The theme; default the one in use."
-      }
-    ],
-    "example": {
-      "name": "The light theme's accent colour",
-      "argv": [
-        "theme",
-        "get",
-        "--id",
-        "light"
-      ]
-    }
-  },
-  {
-    "namespace": "theme",
-    "verb": "set",
-    "method": "theme.set",
-    "summary": "Switch to a theme. The app redraws at once and remembers the choice.",
-    "params": [
-      {
-        "name": "id",
-        "flag": "id",
-        "required": true,
-        "positional": true,
-        "type": "string",
-        "description": "The theme."
-      }
-    ],
-    "example": {
-      "name": "Switch to the light theme",
-      "argv": [
-        "theme",
-        "set",
-        "light"
-      ]
-    }
-  },
-  {
-    "namespace": "theme",
-    "verb": "save",
-    "method": "theme.save",
-    "summary": "Save a theme to the user's themes folder, replacing one with the same id.",
-    "description": "The theme lists only the tokens it changes; the rest come from its base. Built-in and extension themes cannot be replaced: save under another id.",
-    "params": [
-      {
-        "name": "theme",
-        "flag": "theme",
-        "required": true,
-        "positional": true,
-        "type": "json",
-        "description": "The theme, as in a theme file."
-      },
-      {
-        "name": "activate",
-        "flag": "activate",
-        "required": false,
-        "positional": false,
-        "type": "boolean",
-        "description": "Also switch to it."
-      }
-    ],
-    "example": {
-      "name": "A dark theme with an orange accent",
-      "argv": [
-        "theme",
-        "save",
-        "{\"id\":\"ember\",\"name\":\"Ember\",\"colors\":{\"accent\":\"#ff7a1a\",\"controlFill\":\"#ff7a1a\"}}",
-        "--activate"
-      ]
-    }
-  },
-  {
-    "namespace": "theme",
-    "verb": "remove",
-    "method": "theme.remove",
-    "summary": "Remove a theme from the user's themes folder.",
-    "params": [
-      {
-        "name": "id",
-        "flag": "id",
-        "required": true,
-        "positional": true,
-        "type": "string",
-        "description": "The theme."
-      }
-    ],
-    "example": {
-      "name": "Remove a saved theme",
-      "argv": [
-        "theme",
-        "remove",
-        "ember"
-      ]
-    }
-  },
-  {
-    "namespace": "theme",
-    "verb": "tokens",
-    "method": "theme.tokens",
-    "summary": "List every token a theme can set, with its default and what it colours or sizes.",
-    "params": [],
-    "example": {
-      "name": "The first token",
-      "argv": [
-        "theme",
-        "tokens"
-      ]
-    }
-  },
-  {
-    "namespace": "theme",
-    "verb": "check",
-    "method": "theme.check",
-    "summary": "Check a theme without saving it.",
-    "params": [
-      {
-        "name": "theme",
-        "flag": "theme",
-        "required": true,
-        "positional": true,
-        "type": "json",
-        "description": "The theme, as in a theme file."
-      }
-    ],
-    "example": {
-      "name": "A misspelt token",
-      "argv": [
-        "theme",
-        "check",
-        "{\"id\":\"oops\",\"colors\":{\"acent\":\"#ff0000\"}}"
-      ]
-    }
-  },
-  {
-    "namespace": "extensions",
-    "verb": "list",
-    "method": "extensions.list",
-    "summary": "List installed extensions and whether each is running.",
-    "params": [],
-    "example": {
-      "name": "List extensions",
-      "argv": [
-        "extensions",
-        "list"
-      ]
-    }
-  },
-  {
-    "namespace": "extensions",
-    "verb": "install",
-    "method": "extensions.install",
-    "summary": "Install an extension from a folder on this computer and start it.",
-    "description": "Signalbox keeps a reference to the folder (it does not copy it), checks the manifest, starts the extension in its own process with a token limited to the permissions the manifest asks for, and restarts it if it exits. Installing an id that is already installed replaces it. Only from programs on this computer.",
-    "localOnly": true,
-    "params": [
-      {
-        "name": "path",
-        "flag": "path",
-        "required": true,
-        "positional": true,
-        "type": "string",
-        "description": "The extension's folder, holding signalbox-extension.json."
-      }
-    ],
-    "example": {
-      "name": "Install the step sequencer",
-      "argv": [
-        "extensions",
-        "install",
-        "{repo}/extensions/step-sequencer"
-      ]
-    }
-  },
-  {
-    "namespace": "extensions",
-    "verb": "uninstall",
-    "method": "extensions.uninstall",
-    "summary": "Stop and forget an extension. Its folder is left alone.",
-    "params": [
-      {
-        "name": "extension",
-        "flag": "extension",
-        "required": true,
-        "positional": true,
-        "type": "string",
-        "description": "The extension's id."
-      }
-    ],
-    "example": {
-      "name": "Uninstall the step sequencer",
-      "argv": [
-        "extensions",
-        "uninstall",
-        "org.signalbox.step-sequencer"
-      ]
-    }
-  },
-  {
-    "namespace": "extensions",
-    "verb": "set-enabled",
-    "method": "extensions.setEnabled",
-    "summary": "Start or stop an extension, and remember the choice.",
-    "params": [
-      {
-        "name": "extension",
-        "flag": "extension",
-        "required": true,
-        "positional": true,
-        "type": "string",
-        "description": "The extension's id."
-      },
-      {
-        "name": "enabled",
-        "flag": "enabled",
-        "required": true,
-        "positional": true,
-        "type": "boolean",
-        "description": "True to run it."
-      }
-    ],
-    "example": {
-      "name": "Disable the step sequencer",
-      "argv": [
-        "extensions",
-        "set-enabled",
-        "org.signalbox.step-sequencer",
-        "false"
-      ]
-    }
-  },
-  {
-    "namespace": "extensions",
-    "verb": "restart",
-    "method": "extensions.restart",
-    "summary": "Restart an extension's process, picking up changed files.",
-    "description": "Extensions are also restarted on their own when a file in their folder changes (hot reload), and when they exit unexpectedly (with a growing delay if they keep crashing).",
-    "params": [
-      {
-        "name": "extension",
-        "flag": "extension",
-        "required": true,
-        "positional": true,
-        "type": "string",
-        "description": "The extension's id."
-      }
-    ],
-    "example": {
-      "name": "Restart the step sequencer",
-      "argv": [
-        "extensions",
-        "restart",
-        "org.signalbox.step-sequencer"
-      ]
-    }
-  },
-  {
     "namespace": "mixer",
     "verb": "set-slot-bypass",
     "method": "mixer.setSlotBypass",
@@ -3372,6 +3779,18 @@ export const events = [
   {
     "name": "extensions.log",
     "summary": "A line an extension printed (stdout or stderr), or a note from Signalbox about it (host)."
+  },
+  {
+    "name": "ports.frame",
+    "summary": "What an output port should show at atMs: every lane routed to it and the cues since the last frame. Sent only to the connection that registered the port, without subscribing."
+  },
+  {
+    "name": "show.changed",
+    "summary": "Show-safe was turned on or off, or the preloaded project changed or finished loading."
+  },
+  {
+    "name": "bus.message",
+    "summary": "A message someone sent with bus.post."
   },
   {
     "name": "theme.changed",

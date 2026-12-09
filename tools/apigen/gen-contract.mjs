@@ -23,7 +23,8 @@ export function generateContract(doc) {
       out.push(`  test(${JSON.stringify('example: ' + ex.name)}, () => withServer(${setup}, (s) => expectResult(s, ${JSON.stringify(m.name)}, ${JSON.stringify(params)}, ${JSON.stringify(ex.result.value)}, ${JSON.stringify(ex['x-check'] ?? [])})));`);
       for (const ev of m['x-emits'] ?? [])
         out.push(`  test(${JSON.stringify(`emits ${ev}`)}, () => withServer(${setup}, (s) => expectEvent(s, ${JSON.stringify(m.name)}, ${JSON.stringify(params)}, ${JSON.stringify(ev)})));`);
-      if (m['x-osc'])
+      // Over OSC too, when OSC can carry every parameter the example uses.
+      if (m['x-osc'] && Object.keys(params).every((k) => m['x-osc'].args.includes(k)))
         out.push(`  test(${JSON.stringify('over OSC: ' + ex.name)}, () => withServer(${setup}, (s) => expectOscAccepted(s, ${JSON.stringify(m.name)}, ${JSON.stringify(oscArgsFor(m, params))})));`);
     }
     if (m.params.some((p) => p.required))

@@ -71,6 +71,9 @@ test('not reachable is exit 3 with a hint', () => {
 // demo project (the examples assume it).
 for (const m of doc.methods) {
   if (m.name.startsWith('events.')) continue;
+  // State that belongs to the calling connection (a port) cannot be set up by
+  // one CLI run and used by the next.
+  if (m['x-connection-scoped']) continue;
   const ex = m.examples.find((e) => !e['x-error']);
   const cmd = commands.find((c) => c.method === m.name);
   if (!ex) continue;

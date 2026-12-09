@@ -22,6 +22,7 @@
 #include "signalbox/Engine.h"
 #include "signalbox/MixerTypes.h"
 #include "signalbox/Retire.h"
+#include "signalbox/Signals.h"
 
 namespace signalbox {
 
@@ -54,7 +55,7 @@ struct SlotLoadResult {
 };
 using SlotLoader = std::function<SlotLoadResult(const SlotSpec&, double sampleRate, int maxBlockSize)>;
 
-enum class TrackKind { Audio, Midi };
+enum class TrackKind { Audio, Midi, Signal };
 
 const char* trackKindName(TrackKind k);
 const char* monitorModeName(MonitorMode m);
@@ -87,6 +88,7 @@ struct TrackInfo {
     float peak = 0.0f;
     std::vector<Clip> clips;  // audio clips share their sample data
     std::vector<SlotInfo> slots;
+    SignalTrack signal;  // lanes, for signal tracks
 };
 
 struct ClockInfo {
@@ -127,7 +129,7 @@ struct SessionState {
 
 // Something changed. Listeners are called on the message thread.
 struct SessionEvent {
-    enum class Kind { Transport, Clocks, Tracks, Track, Clips, Slot, Project, Recorded, Error, Mixer, Export };
+    enum class Kind { Transport, Clocks, Tracks, Track, Clips, Slot, Project, Recorded, Error, Mixer, Export, Show };
     Kind kind = Kind::Project;
     std::string trackId;
     int slot = -1;
@@ -299,6 +301,25 @@ public:
     bool save(const std::string& folder, std::string& error);
     // Opens a project folder, a project.json, or a scene .json file.
     bool open(const std::string& path, std::string& error);
+    // Performance mode. preload() reads the next project, its audio files
+    // and its Faust modules and plugins ahead of time, while this one keeps
+    // playing; open() of the same path then starts at once. Preloading
+    // another path replaces it; open() of a different path drops it.
+    struct PreloadInfo {
+        std::string path;        // "" when nothing is preloaded
+        bool ready = false;      // every slot has loaded (or failed)
+        int slots = 0;           // slots that load in the background
+        int slotsReady = 0;
+        int audioFiles = 0;
+        std::vector<std::string> errors;
+    };
+    bool preload(const std::string& path, std::string& error);
+    PreloadInfo preloadInfo() const;
+    // Show-safe mode: a flag for front ends to lock editing during a show
+    // (the API refuses structural edits; the app hides editing). Transport,
+    // tempo, mixing and opening projects stay available.
+    void setShowSafe(bool on);
+    bool showSafe() const { return showSafe_; }
     bool loadJson(const std::string& jsonText, const std::string& baseDir, std::string& error);
     std::string toJson() const;
     // Where recordings go while the project has not been saved yet.
@@ -361,6 +382,28 @@ public:
     // block, with sample offsets into it.
     std::span<const MidiEvent> syncOutput() const { return {syncOut_.data(), syncOutSize_}; }
 
+    // ---- signals and ports (SessionSignals.cpp). Signal tracks hold curve
+    // and cue lanes on their clock; output ports (registered at run time by
+    // extensions, not saved) receive frames computed ahead of time.
+    std::string addSignalTrack(const std::string& typeId, const std::string& name = {},
+                               const std::string& clock = {});
+    bool setSignalTrack(const std::string& trackId, SignalTrack signal, std::string& error);
+    bool setSignalLane(const std::string& trackId, SignalLane lane, std::string& error);
+    bool registerPort(PortInfo port, std::string& error);
+    bool unregisterPort(const std::string& id);
+    std::vector<PortInfo> ports() const;
+    bool registerTrackType(TrackTypeInfo type, std::string& error);
+    std::vector<TrackTypeInfo> trackTypes() const;
+    // Drops every port and track type an owner registered (it disconnected).
+    void removeOwned(const std::string& owner);
+    // Where frames go. Called on the message thread from idle().
+    void setPortSink(std::function<void(const PortFrame&)> sink) { portSink_ = std::move(sink); }
+    // Computes and hands over every frame due before nowMs + lead. idle()
+    // calls it with the current time; tests call it directly.
+    void pumpSignals(double nowMs);
+    // Unix time in milliseconds, the clock frames are stamped with.
+    static double wallMs();
+
     // ---- controls, groups and meters (SessionControls.cpp)
     // The controls a strip shows. Strips are tracks, buses, "master" and VCA groups.
     std::vector<ControlInfo> controls(const std::string& strip) const;
@@ -421,6 +464,7 @@ private:
         std::string name;
         TrackKind kind = TrackKind::Midi;
         std::string clock;
+        SignalTrack signal;
         std::vector<Clip> clips;
         std::array<SlotSpec, kNumSlots> slots;
         std::array<std::string, kNumSlots> slotErrors;
@@ -467,6 +511,7 @@ private:
     };
     struct LoadJob {
         uint64_t generation = 0;
+        bool preload = false;  // for preload_: kept, not installed
         std::string trackId;
         int slot = 0;
         SlotSpec spec;
@@ -546,6 +591,27 @@ private:
     bool dirty_ = false;
     uint64_t generation_ = 1;
 
+    // Performance mode.
+    struct Preloaded {
+        std::string path;     // resolved project file
+        std::string baseDir;  // for relative audio paths
+        std::string projectDir;
+        std::string text;
+        int64_t fileTime = 0;
+        uint64_t id = 0;      // jobs from an older preload are dropped
+        int pending = 0;
+        int slots = 0;
+        int audioFiles = 0;
+        std::vector<std::string> errors;
+        std::map<std::string, std::pair<SlotSpec, std::unique_ptr<Processor>>> processors;  // "track#slot"
+    };
+    Preloaded preload_;
+    uint64_t preloadIds_ = 0;
+    bool adoptPreload_ = false;
+    bool showSafe_ = false;
+    static bool resolveProject(const std::string& path, std::string& file, std::string& projectDir);
+    void pruneAudioCache();
+
     std::map<std::string, LoaderEntry> loaders_;
     std::map<int, std::function<void(const SessionEvent&)>> listeners_;
     int nextListener_ = 1;
@@ -583,6 +649,21 @@ private:
     ExternalClock* externalSource_ = nullptr;
     std::vector<MidiEvent> syncOut_ = std::vector<MidiEvent>(1024);
     size_t syncOutSize_ = 0;
+
+    // Signals (SessionSignals.cpp).
+    struct PortRun {
+        double nextAtMs = 0.0;
+    };
+    struct LaneRun {
+        double lastQuarter = 0.0;
+        bool valid = false;
+    };
+    std::vector<PortInfo> ports_;
+    std::vector<TrackTypeInfo> trackTypes_;
+    std::map<std::string, PortRun> portRuns_;
+    std::map<std::string, LaneRun> laneRuns_;  // "track/lane"
+    std::function<void(const PortFrame&)> portSink_;
+    double heardQuarter(const std::string& clock, double atMs, bool& playing) const;
 };
 
 }  // namespace signalbox

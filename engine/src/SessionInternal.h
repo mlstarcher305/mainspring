@@ -12,6 +12,7 @@
 #include <memory>
 #include <string>
 #include <vector>
+#include <nlohmann/json.hpp>
 
 #include "signalbox/Session.h"
 #include "signalbox/Wav.h"
@@ -153,5 +154,9 @@ struct SessionExporter {
     int64_t rendered = 0;  // so far
     int latency = 0;
 };
+
+// Live-coded modules (Faust code, WebAssembly): watched for changes on disk
+// and given a CPU budget, so one that runs too long is bypassed.
+inline bool isLiveModule(const std::string& kind) { return kind == "faust" || kind == "wasm"; }
 
 }  // namespace signalbox

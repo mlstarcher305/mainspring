@@ -32,6 +32,7 @@ constexpr int Failed = 1006;
 constexpr int LocalOnly = 1007;
 constexpr int InvalidExtension = 1008;
 constexpr int Forbidden = 1009;
+constexpr int ShowLocked = 1010;
 }  // namespace errc
 
 // Thrown by handlers to answer with a JSON-RPC error.
@@ -77,6 +78,8 @@ public:
     // Validate results against the schema and turn a mismatch into an
     // internal error. On in tests; cheap enough to leave on.
     void setValidateResults(bool on) { validateResults_ = on; }
+    // Methods marked x-show-lock are refused while this returns true.
+    void setShowLocked(std::function<bool()> locked) { showLocked_ = std::move(locked); }
 
     // Handles one JSON-RPC message (a request, a notification or a batch).
     // Returns the response to send, or null when nothing should be sent.
@@ -96,6 +99,7 @@ private:
     const Schema& schema_;
     std::map<std::string, Handler> handlers_;
     bool validateResults_ = true;
+    std::function<bool()> showLocked_;
 };
 
 }  // namespace signalbox::api

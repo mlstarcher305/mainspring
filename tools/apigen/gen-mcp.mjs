@@ -35,6 +35,7 @@ function describe(doc, m) {
   if (m.description) lines.push('', m.description);
   const notes = [];
   if (m['x-local-only']) notes.push('Only works for programs on the same computer as Signalbox (this MCP server normally is).');
+  if (m['x-show-lock']) notes.push('Refused while show-safe mode is on (show.set).');
   if (notes.length) lines.push('', ...notes);
   const errors = (m.errors ?? []).map((e) => (e.$ref ? resolveRef(doc, e.$ref) : e));
   if (errors.length) lines.push('', 'Can fail with: ' + errors.map((e) => `${e.code} ${e.message}`).join('; ') + '.');

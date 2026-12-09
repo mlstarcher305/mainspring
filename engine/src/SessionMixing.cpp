@@ -281,7 +281,7 @@ bool SessionMixer::loadBusSlot(Session& s, BusModel& b, int slot, const SlotSpec
     b.errors[i].clear();
     b.loadedNames[i] = p ? p->name() : "";
     b.strip.paramInfos[i] = p ? p->parameters() : std::vector<ParameterInfo>{};
-    bus->insert(slot).setCpuBudget(spec.kind == "faust" ? 0.5 : 0.0);
+    bus->insert(slot).setCpuBudget(isLiveModule(spec.kind) ? 0.5 : 0.0);
     if (!bus->insert(slot).requestSwap(std::move(p), 30.0)) {
         error = "too many changes waiting; try again";
         b.errors[i] = error;

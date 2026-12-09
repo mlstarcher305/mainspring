@@ -257,6 +257,7 @@ int Server::pump() {
         if (item.kind == Inbound::Closed) {
             subscriptions_.erase(item.connection);
             connectionExtension_.erase(item.connection);
+            if (onClosed_) onClosed_(item.connection);
             continue;
         }
         CallContext ctx{item.connection, item.kind == Inbound::Osc, item.local, item.peer, {}, std::nullopt};
@@ -301,15 +302,23 @@ void Server::sendText(uint64_t connection, const std::string& text) {
     wake();
 }
 
-void Server::publish(const std::string& event, const json& data) {
+int Server::publish(const std::string& event, const json& data) {
     std::string text;
+    int sent = 0;
     for (const auto& [id, subs] : subscriptions_) {
         if (!subs.count(event)) continue;
         if (text.empty())
             text = json{{"jsonrpc", "2.0"}, {"method", event}, {"params", data}}.dump(
                 -1, ' ', false, json::error_handler_t::replace);
         sendText(id, text);
+        ++sent;
     }
+    return sent;
+}
+
+void Server::sendEvent(uint64_t connection, const std::string& event, const json& data) {
+    sendText(connection, json{{"jsonrpc", "2.0"}, {"method", event}, {"params", data}}.dump(
+                             -1, ' ', false, json::error_handler_t::replace));
 }
 
 bool Server::hasSubscribers(const std::string& event) const {

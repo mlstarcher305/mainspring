@@ -396,6 +396,9 @@ void MainComponent::startApi() {
 #if SIGNALBOX_WITH_FAUST
     opt.capabilities.push_back("faust");
 #endif
+#if SIGNALBOX_WITH_WASM
+    opt.capabilities.push_back("wasm");
+#endif
     opt.log = [this](const std::string& line) {
         // Server logs come from the message thread (pump) and the network thread.
         juce::MessageManager::callAsync([safe = juce::Component::SafePointer<MainComponent>(this), line] {
@@ -773,6 +776,11 @@ void MainComponent::showAddMenu() {
     m.addItem(1, "Audio track");
     m.addItem(2, "MIDI track");
     m.addItem(4, "Click track (metronome)");
+    const auto types = session_->trackTypes();
+    juce::PopupMenu signals;
+    signals.addItem(5, "Plain signal track (one curve)");
+    for (size_t i = 0; i < types.size() && i < 100; ++i) signals.addItem(500 + static_cast<int>(i), juce::String(types[i].name));
+    m.addSubMenu("Signal track (lights, machines)", signals);
     juce::PopupMenu onClock;
     for (size_t i = 0; i < state_.clocks.size(); ++i) {
         onClock.addItem(100 + static_cast<int>(i), "Audio track on clock " + juce::String(state_.clocks[i].id));
@@ -790,6 +798,11 @@ void MainComponent::showAddMenu() {
                         if (r == 1) s.addTrack(TrackKind::Audio);
                         else if (r == 2) s.addTrack(TrackKind::Midi);
                         else if (r == 4) s.addClickTrack();
+                        else if (r == 5) s.addSignalTrack("");
+                        else if (r >= 500 && r < 600) {
+                            const auto types = s.trackTypes();
+                            if (static_cast<size_t>(r - 500) < types.size()) s.addSignalTrack(types[static_cast<size_t>(r - 500)].id);
+                        }
                         else if (r == 3) {
                             const auto id = s.addClock(100.0, 4, 4);
                             safe->log("Added clock " + juce::String(id) + ". Pick it in a track's clock menu.");

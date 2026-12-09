@@ -1,0 +1,12 @@
+{
+  "id": "org.signalbox.setlist",
+  "name": "Setlist",
+  "version": "0.1.0",
+  "description": "Performance mode: a setlist of projects, the next song preloaded while this one plays, show-safe lock, and a stage-sized panel.",
+  "licence": "MIT",
+  "api": "^0.1",
+  "entry": "main.js",
+  "panel": "panel",
+  "permissions": ["project", "transport", "show"],
+  "signature": null
+}

@@ -5,7 +5,6 @@ import { withServer, expectResult, expectError, expectEvent, expectOscAccepted }
 
 describe("session.hello", () => {
   test("example: Say hello", () => withServer([], (s) => expectResult(s, "session.hello", {"client":"my-script"}, {"app":"Signalbox","appVersion":"0.1.0","apiVersion":"0.1.0","sampleRate":48000,"capabilities":[],"local":true,"extension":null,"permissions":null}, ["/app","/apiVersion","/local"])));
-  test("over OSC: Say hello", () => withServer([], (s) => expectOscAccepted(s, "session.hello", [])));
   test('unknown params are refused', () => withServer([], (s) => expectError(s, "session.hello", { notAParam: 1 }, -32602)));
 });
 
@@ -127,6 +126,7 @@ describe("tracks.add", () => {
   test("example: Add a MIDI track on clock b", () => withServer([], (s) => expectResult(s, "tracks.add", {"kind":"midi","name":"Lead","clock":"b"}, {"id":"t1","name":"Lead","kind":"midi","clock":"b","gain":0.8,"pan":0,"muted":false,"solo":false,"armed":false,"monitor":"auto","input":{"left":-1,"right":-1,"midi":false},"clips":[],"slots":[{"index":0,"kind":"builtin","name":"synth","loaded":"synth","loading":false,"error":"","bypassedForCpu":false},{"index":1,"kind":"","name":"","loaded":"","loading":false,"error":"","bypassedForCpu":false},{"index":2,"kind":"","name":"","loaded":"","loading":false,"error":"","bypassedForCpu":false},{"index":3,"kind":"","name":"","loaded":"","loading":false,"error":"","bypassedForCpu":false},{"index":4,"kind":"","name":"","loaded":"","loading":false,"error":"","bypassedForCpu":false}]}, ["/name","/kind","/clock"])));
   test("emits tracks.changed", () => withServer([], (s) => expectEvent(s, "tracks.add", {"kind":"midi","name":"Lead","clock":"b"}, "tracks.changed")));
   test("over OSC: Add a MIDI track on clock b", () => withServer([], (s) => expectOscAccepted(s, "tracks.add", ["midi","Lead","b"])));
+  test("example: Refused in show-safe mode", () => withServer([{"method":"show.set","params":{"safe":true}}], (s) => expectError(s, "tracks.add", {"kind":"midi"}, 1010)));
   test('missing required params are refused', () => withServer([], (s) => expectError(s, "tracks.add", {}, -32602)));
   test('unknown params are refused', () => withServer([], (s) => expectError(s, "tracks.add", { notAParam: 1 }, -32602)));
 });
@@ -166,6 +166,8 @@ describe("slots.set", () => {
   test("example: Put the synth on the drums", () => withServer([], (s) => expectResult(s, "slots.set", {"track":"drums","slot":0,"kind":"builtin","name":"synth"}, {"index":0,"kind":"builtin","name":"synth","loaded":"","loading":true,"error":"","bypassedForCpu":false}, ["/index","/kind","/name"])));
   test("emits slot.changed", () => withServer([], (s) => expectEvent(s, "slots.set", {"track":"drums","slot":0,"kind":"builtin","name":"synth"}, "slot.changed")));
   test("over OSC: Put the synth on the drums", () => withServer([], (s) => expectOscAccepted(s, "slots.set", ["drums",0,"builtin","synth"])));
+  test("example: Put a WebAssembly effect on the bells", () => withServer([], (s) => expectResult(s, "slots.set", {"track":"bells","slot":1,"kind":"wasm","path":"{repo}/modules/wasm/gain.wasm"}, {"index":1,"kind":"wasm","name":"","loaded":"","loading":true,"error":"","bypassedForCpu":false}, ["/index","/kind"])));
+  test("emits slot.changed", () => withServer([], (s) => expectEvent(s, "slots.set", {"track":"bells","slot":1,"kind":"wasm","path":"{repo}/modules/wasm/gain.wasm"}, "slot.changed")));
   test('missing required params are refused', () => withServer([], (s) => expectError(s, "slots.set", {}, -32602)));
   test('unknown params are refused', () => withServer([], (s) => expectError(s, "slots.set", { notAParam: 1 }, -32602)));
 });
@@ -188,14 +190,6 @@ describe("clips.setNotes", () => {
   test("emits clips.changed", () => withServer([{"method":"clips.addMidi","params":{"track":"drums","start":0,"length":4}}], (s) => expectEvent(s, "clips.setNotes", {"track":"drums","clip":"c1","notes":[{"start":0,"length":1,"pitch":62,"velocity":0.9},{"start":2,"length":1,"pitch":65,"velocity":0.7}]}, "clips.changed")));
   test('missing required params are refused', () => withServer([], (s) => expectError(s, "clips.setNotes", {}, -32602)));
   test('unknown params are refused', () => withServer([], (s) => expectError(s, "clips.setNotes", { notAParam: 1 }, -32602)));
-});
-
-describe("clips.setControls", () => {
-  test("example: A mod wheel swell", () => withServer([{"method":"clips.addMidi","params":{"track":"bells","start":0,"length":4}}], (s) => expectResult(s, "clips.setControls", {"track":"bells","clip":"c1","controls":[{"start":0,"cc":1,"value":0},{"start":2,"cc":1,"value":1},{"start":1,"cc":128,"value":0.5}]}, {"id":"c1","type":"midi","name":"","start":0,"length":4,"notes":[],"controls":[{"start":0,"cc":1,"value":0},{"start":1,"cc":128,"value":0.5},{"start":2,"cc":1,"value":1}]}, ["/controls"])));
-  test("emits clips.changed", () => withServer([{"method":"clips.addMidi","params":{"track":"bells","start":0,"length":4}}], (s) => expectEvent(s, "clips.setControls", {"track":"bells","clip":"c1","controls":[{"start":0,"cc":1,"value":0},{"start":2,"cc":1,"value":1},{"start":1,"cc":128,"value":0.5}]}, "clips.changed")));
-  test("example: An unknown clip is not found", () => withServer([], (s) => expectError(s, "clips.setControls", {"track":"bells","clip":"nope","controls":[]}, 1001)));
-  test('missing required params are refused', () => withServer([], (s) => expectError(s, "clips.setControls", {}, -32602)));
-  test('unknown params are refused', () => withServer([], (s) => expectError(s, "clips.setControls", { notAParam: 1 }, -32602)));
 });
 
 describe("clips.move", () => {
@@ -338,6 +332,54 @@ describe("clips.remove", () => {
   test('unknown params are refused', () => withServer([], (s) => expectError(s, "clips.remove", { notAParam: 1 }, -32602)));
 });
 
+describe("ports.register", () => {
+  test("example: Register a DMX port", () => withServer([], (s) => expectResult(s, "ports.register", {"id":"dmx","name":"DMX"}, {"id":"dmx","name":"DMX","rateHz":40,"latencyMs":0,"leadMs":120,"mirror":""}, ["/id","/rateHz"])));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "ports.register", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "ports.register", { notAParam: 1 }, -32602)));
+});
+
+describe("ports.unregister", () => {
+  test("example: Remove the DMX port", () => withServer([{"method":"ports.register","params":{"id":"dmx"}}], (s) => expectResult(s, "ports.unregister", {"id":"dmx"}, {"removed":"dmx"}, ["/removed"])));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "ports.unregister", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "ports.unregister", { notAParam: 1 }, -32602)));
+});
+
+describe("ports.list", () => {
+  test("example: No ports yet", () => withServer([], (s) => expectResult(s, "ports.list", {}, {"ports":[]}, ["/ports"])));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "ports.list", { notAParam: 1 }, -32602)));
+});
+
+describe("signals.registerType", () => {
+  test("example: Offer a one-channel light", () => withServer([], (s) => expectResult(s, "signals.registerType", {"id":"org.example/light","name":"Light","port":"dmx","lanes":[{"id":"dim","name":"Dimmer","min":0,"max":255,"address":"1/1"}]}, {"id":"org.example/light","name":"Light","port":"dmx","loop":0,"lanes":[{"id":"dim","name":"Dimmer","kind":"curve","min":0,"max":255,"default":0,"address":"1/1","points":[],"cues":[]}]}, ["/id","/lanes/0/address"])));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "signals.registerType", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "signals.registerType", { notAParam: 1 }, -32602)));
+});
+
+describe("signals.listTypes", () => {
+  test("example: No types yet", () => withServer([], (s) => expectResult(s, "signals.listTypes", {}, {"types":[]}, ["/types"])));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "signals.listTypes", { notAParam: 1 }, -32602)));
+});
+
+describe("signals.get", () => {
+  test("example: Read a new signal track", () => withServer([{"method":"tracks.add","params":{"kind":"signal","name":"Lights"}}], (s) => expectResult(s, "signals.get", {"track":"t3"}, {"type":"","port":"","loop":0,"lanes":[{"id":"value","name":"Value","kind":"curve","min":0,"max":1,"default":0,"address":"","points":[],"cues":[]}]}, ["/lanes/0/id"])));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "signals.get", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "signals.get", { notAParam: 1 }, -32602)));
+});
+
+describe("signals.set", () => {
+  test("example: Loop a 7/8 bar on the DMX port", () => withServer([{"method":"tracks.add","params":{"kind":"signal","name":"Lights"}}], (s) => expectResult(s, "signals.set", {"track":"t3","port":"dmx","loop":3.5}, {"type":"","port":"dmx","loop":3.5,"lanes":[{"id":"value","name":"Value","kind":"curve","min":0,"max":1,"default":0,"address":"","points":[],"cues":[]}]}, ["/port","/loop"])));
+  test("emits clips.changed", () => withServer([{"method":"tracks.add","params":{"kind":"signal","name":"Lights"}}], (s) => expectEvent(s, "signals.set", {"track":"t3","port":"dmx","loop":3.5}, "clips.changed")));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "signals.set", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "signals.set", { notAParam: 1 }, -32602)));
+});
+
+describe("signals.setLane", () => {
+  test("example: Fade up over a bar", () => withServer([{"method":"tracks.add","params":{"kind":"signal","name":"Lights"}}], (s) => expectResult(s, "signals.setLane", {"track":"t3","lane":{"id":"value","points":[{"quarter":0,"value":0},{"quarter":4,"value":1}]}}, {"id":"value","name":"value","kind":"curve","min":0,"max":1,"default":0,"address":"","points":[{"quarter":0,"value":0},{"quarter":4,"value":1}],"cues":[]}, ["/points/1/value"])));
+  test("emits clips.changed", () => withServer([{"method":"tracks.add","params":{"kind":"signal","name":"Lights"}}], (s) => expectEvent(s, "signals.setLane", {"track":"t3","lane":{"id":"value","points":[{"quarter":0,"value":0},{"quarter":4,"value":1}]}}, "clips.changed")));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "signals.setLane", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "signals.setLane", { notAParam: 1 }, -32602)));
+});
+
 describe("mixer.get", () => {
   test("example: The default mix", () => withServer([], (s) => expectResult(s, "mixer.get", {}, {"latency":0,"buses":[{"id":"master","name":"Master","gain":1,"pan":0,"muted":false,"clock":"a","peak":0,"slots":[{"index":0,"kind":"","name":"","loaded":"","error":""},{"index":1,"kind":"","name":"","loaded":"","error":""},{"index":2,"kind":"","name":"","loaded":"","error":""},{"index":3,"kind":"","name":"","loaded":"","error":""}]}]}, ["/latency","/buses/0/id"])));
   test("over OSC: The default mix", () => withServer([], (s) => expectOscAccepted(s, "mixer.get", [])));
@@ -429,6 +471,187 @@ describe("mixer.setParameter", () => {
   test("example: An unknown parameter is not found", () => withServer([], (s) => expectError(s, "mixer.setParameter", {"strip":"bells","slot":0,"id":"nope","value":1}, 1001)));
   test('missing required params are refused', () => withServer([], (s) => expectError(s, "mixer.setParameter", {}, -32602)));
   test('unknown params are refused', () => withServer([], (s) => expectError(s, "mixer.setParameter", { notAParam: 1 }, -32602)));
+});
+
+describe("export.start", () => {
+  test("example: Export the mix and stems", () => withServer([], (s) => expectResult(s, "export.start", {"folder":"{tmp}/bounce","stems":true,"endSeconds":1}, {"running":true,"finished":false,"progress":0,"error":"","files":[],"seconds":1}, ["/running"])));
+  test("emits export.progress", () => withServer([], (s) => expectEvent(s, "export.start", {"folder":"{tmp}/bounce","stems":true,"endSeconds":1}, "export.progress")));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "export.start", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "export.start", { notAParam: 1 }, -32602)));
+});
+
+describe("export.get", () => {
+  test("example: No export yet", () => withServer([], (s) => expectResult(s, "export.get", {}, {"running":false,"finished":false,"progress":0,"error":"","files":[],"seconds":0}, ["/running"])));
+  test("over OSC: No export yet", () => withServer([], (s) => expectOscAccepted(s, "export.get", [])));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "export.get", { notAParam: 1 }, -32602)));
+});
+
+describe("export.cancel", () => {
+  test("example: Cancel a long export", () => withServer([{"method":"export.start","params":{"folder":"{tmp}/long-bounce","endSeconds":600}}], (s) => expectResult(s, "export.cancel", {}, {"running":false,"finished":true,"progress":0,"error":"cancelled","files":[],"seconds":600}, ["/running"])));
+  test("emits export.progress", () => withServer([{"method":"export.start","params":{"folder":"{tmp}/long-bounce","endSeconds":600}}], (s) => expectEvent(s, "export.cancel", {}, "export.progress")));
+  test("over OSC: Cancel a long export", () => withServer([{"method":"export.start","params":{"folder":"{tmp}/long-bounce","endSeconds":600}}], (s) => expectOscAccepted(s, "export.cancel", [])));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "export.cancel", { notAParam: 1 }, -32602)));
+});
+
+describe("project.get", () => {
+  test("example: Read the project", () => withServer([], (s) => expectResult(s, "project.get", {}, {"path":"","dirty":false,"sampleRate":48000}, ["/path"])));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "project.get", { notAParam: 1 }, -32602)));
+});
+
+describe("project.new", () => {
+  test("example: New project", () => withServer([], (s) => expectResult(s, "project.new", {}, {"path":"","dirty":false,"sampleRate":48000}, ["/path","/dirty"])));
+  test("emits project.changed", () => withServer([], (s) => expectEvent(s, "project.new", {}, "project.changed")));
+  test("emits tracks.changed", () => withServer([], (s) => expectEvent(s, "project.new", {}, "tracks.changed")));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "project.new", { notAParam: 1 }, -32602)));
+});
+
+describe("project.save", () => {
+  test("example: Save to a folder", () => withServer([], (s) => expectResult(s, "project.save", {"folder":"{tmp}/my-song"}, {"path":"{tmp}/my-song","dirty":false,"sampleRate":48000}, ["/path","/dirty"])));
+  test("emits project.changed", () => withServer([], (s) => expectEvent(s, "project.save", {"folder":"{tmp}/my-song"}, "project.changed")));
+  test("example: A folder that cannot be written is refused", () => withServer([], (s) => expectError(s, "project.save", {"folder":"/proc/signalbox-cannot-write-here"}, 1006)));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "project.save", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "project.save", { notAParam: 1 }, -32602)));
+});
+
+describe("project.open", () => {
+  test("example: Open a saved project", () => withServer([{"method":"project.save","params":{"folder":"{tmp}/my-song"}}], (s) => expectResult(s, "project.open", {"path":"{tmp}/my-song"}, {"path":"{tmp}/my-song","dirty":false,"sampleRate":48000}, ["/dirty"])));
+  test("emits project.changed", () => withServer([{"method":"project.save","params":{"folder":"{tmp}/my-song"}}], (s) => expectEvent(s, "project.open", {"path":"{tmp}/my-song"}, "project.changed")));
+  test("emits tracks.changed", () => withServer([{"method":"project.save","params":{"folder":"{tmp}/my-song"}}], (s) => expectEvent(s, "project.open", {"path":"{tmp}/my-song"}, "tracks.changed")));
+  test("example: A missing project is refused", () => withServer([], (s) => expectError(s, "project.open", {"path":"/no/such/project"}, 1006)));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "project.open", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "project.open", { notAParam: 1 }, -32602)));
+});
+
+describe("project.preload", () => {
+  test("example: Preload the next song", () => withServer([{"method":"project.save","params":{"folder":"{tmp}/next-song"}}], (s) => expectResult(s, "project.preload", {"path":"{tmp}/next-song"}, {"path":"{tmp}/next-song","ready":true,"slots":0,"slotsReady":0,"audioFiles":0,"errors":[]}, ["/path","/audioFiles"])));
+  test("emits show.changed", () => withServer([{"method":"project.save","params":{"folder":"{tmp}/next-song"}}], (s) => expectEvent(s, "project.preload", {"path":"{tmp}/next-song"}, "show.changed")));
+  test("example: A missing project", () => withServer([], (s) => expectError(s, "project.preload", {"path":"{tmp}/no-such-song"}, 1006)));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "project.preload", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "project.preload", { notAParam: 1 }, -32602)));
+});
+
+describe("show.get", () => {
+  test("example: Read the show state", () => withServer([], (s) => expectResult(s, "show.get", {}, {"safe":false,"preload":null}, ["/safe","/preload"])));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "show.get", { notAParam: 1 }, -32602)));
+});
+
+describe("show.set", () => {
+  test("example: Lock the show", () => withServer([], (s) => expectResult(s, "show.set", {"safe":true}, {"safe":true,"preload":null}, ["/safe"])));
+  test("emits show.changed", () => withServer([], (s) => expectEvent(s, "show.set", {"safe":true}, "show.changed")));
+  test("over OSC: Lock the show", () => withServer([], (s) => expectOscAccepted(s, "show.set", [true])));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "show.set", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "show.set", { notAParam: 1 }, -32602)));
+});
+
+describe("bus.post", () => {
+  test("example: Ask a setlist for its state", () => withServer([], (s) => expectResult(s, "bus.post", {"topic":"org.example.demo","data":{"want":"state"}}, {"delivered":1}, [])));
+  test("emits bus.message", () => withServer([], (s) => expectEvent(s, "bus.post", {"topic":"org.example.demo","data":{"want":"state"}}, "bus.message")));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "bus.post", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "bus.post", { notAParam: 1 }, -32602)));
+});
+
+describe("extensions.list", () => {
+  test("example: List extensions", () => withServer([], (s) => expectResult(s, "extensions.list", {}, {"extensions":[]}, ["/extensions"])));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "extensions.list", { notAParam: 1 }, -32602)));
+});
+
+describe("extensions.install", () => {
+  test("example: Install the step sequencer", () => withServer([], (s) => expectResult(s, "extensions.install", {"path":"{repo}/extensions/step-sequencer"}, {"id":"org.signalbox.step-sequencer","name":"Step sequencer","version":"0.1.0","description":"A 16-step drum and note sequencer with its own panel.","path":"{repo}/extensions/step-sequencer","enabled":true,"state":"running","restarts":0,"permissions":["transport","clocks","tracks","clips","slots"],"panel":"/extensions/org.signalbox.step-sequencer/","error":""}, ["/id","/enabled","/permissions"])));
+  test("emits extensions.changed", () => withServer([], (s) => expectEvent(s, "extensions.install", {"path":"{repo}/extensions/step-sequencer"}, "extensions.changed")));
+  test("example: A folder without a manifest is refused", () => withServer([], (s) => expectError(s, "extensions.install", {"path":"/no/such/extension"}, 1008)));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "extensions.install", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "extensions.install", { notAParam: 1 }, -32602)));
+});
+
+describe("extensions.uninstall", () => {
+  test("example: Uninstall the step sequencer", () => withServer([{"method":"extensions.install","params":{"path":"{repo}/extensions/step-sequencer"}}], (s) => expectResult(s, "extensions.uninstall", {"extension":"org.signalbox.step-sequencer"}, {"removed":"org.signalbox.step-sequencer"}, ["/removed"])));
+  test("emits extensions.changed", () => withServer([{"method":"extensions.install","params":{"path":"{repo}/extensions/step-sequencer"}}], (s) => expectEvent(s, "extensions.uninstall", {"extension":"org.signalbox.step-sequencer"}, "extensions.changed")));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "extensions.uninstall", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "extensions.uninstall", { notAParam: 1 }, -32602)));
+});
+
+describe("extensions.setEnabled", () => {
+  test("example: Disable the step sequencer", () => withServer([{"method":"extensions.install","params":{"path":"{repo}/extensions/step-sequencer"}}], (s) => expectResult(s, "extensions.setEnabled", {"extension":"org.signalbox.step-sequencer","enabled":false}, {"id":"org.signalbox.step-sequencer","name":"Step sequencer","version":"0.1.0","description":"A 16-step drum and note sequencer with its own panel.","path":"{repo}/extensions/step-sequencer","enabled":false,"state":"stopped","restarts":0,"permissions":["transport","clocks","tracks","clips","slots"],"panel":"/extensions/org.signalbox.step-sequencer/","error":""}, ["/enabled","/state"])));
+  test("emits extensions.changed", () => withServer([{"method":"extensions.install","params":{"path":"{repo}/extensions/step-sequencer"}}], (s) => expectEvent(s, "extensions.setEnabled", {"extension":"org.signalbox.step-sequencer","enabled":false}, "extensions.changed")));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "extensions.setEnabled", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "extensions.setEnabled", { notAParam: 1 }, -32602)));
+});
+
+describe("extensions.restart", () => {
+  test("example: Restart the step sequencer", () => withServer([{"method":"extensions.install","params":{"path":"{repo}/extensions/step-sequencer"}}], (s) => expectResult(s, "extensions.restart", {"extension":"org.signalbox.step-sequencer"}, {"id":"org.signalbox.step-sequencer","name":"Step sequencer","version":"0.1.0","description":"A 16-step drum and note sequencer with its own panel.","path":"{repo}/extensions/step-sequencer","enabled":true,"state":"running","restarts":0,"permissions":["transport","clocks","tracks","clips","slots"],"panel":"/extensions/org.signalbox.step-sequencer/","error":""}, ["/id","/enabled"])));
+  test("emits extensions.changed", () => withServer([{"method":"extensions.install","params":{"path":"{repo}/extensions/step-sequencer"}}], (s) => expectEvent(s, "extensions.restart", {"extension":"org.signalbox.step-sequencer"}, "extensions.changed")));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "extensions.restart", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "extensions.restart", { notAParam: 1 }, -32602)));
+});
+
+describe("events.subscribe", () => {
+  test("example: Follow the clocks", () => withServer([], (s) => expectResult(s, "events.subscribe", {"events":["clocks.tick","transport.changed"]}, {"events":["clocks.tick","transport.changed"]}, ["/events"])));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "events.subscribe", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "events.subscribe", { notAParam: 1 }, -32602)));
+});
+
+describe("events.unsubscribe", () => {
+  test("example: Drop clock ticks", () => withServer([], (s) => expectResult(s, "events.unsubscribe", {"events":["clocks.tick"]}, {"events":[]}, ["/events"])));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "events.unsubscribe", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "events.unsubscribe", { notAParam: 1 }, -32602)));
+});
+
+describe("theme.list", () => {
+  test("example: The built-in themes", () => withServer([], (s) => expectResult(s, "theme.list", {}, {"active":"dark","themes":[{"id":"dark","name":"Dark","source":"built-in","active":true,"dark":true},{"id":"flare","name":"Flare","source":"built-in","active":false,"dark":true},{"id":"light","name":"Light","source":"built-in","active":false,"dark":false}]}, ["/active","/themes/0/id","/themes/2/dark"])));
+  test("over OSC: The built-in themes", () => withServer([], (s) => expectOscAccepted(s, "theme.list", [])));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "theme.list", { notAParam: 1 }, -32602)));
+});
+
+describe("theme.get", () => {
+  test("example: The light theme's accent colour", () => withServer([], (s) => expectResult(s, "theme.get", {"id":"light"}, {"id":"light","name":"Light","source":"built-in","dark":false,"description":"Light panels for bright rooms.","colors":{"accent":"#1f7ae0ff"},"fonts":{"family":""},"metrics":{"radius":4}}, ["/id","/colors/accent","/dark"])));
+  test("over OSC: The light theme's accent colour", () => withServer([], (s) => expectOscAccepted(s, "theme.get", ["light"])));
+  test("example: An unknown theme is not found", () => withServer([], (s) => expectError(s, "theme.get", {"id":"nope"}, 1001)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "theme.get", { notAParam: 1 }, -32602)));
+});
+
+describe("theme.set", () => {
+  test("example: Switch to the light theme", () => withServer([], (s) => expectResult(s, "theme.set", {"id":"light"}, {"id":"light","name":"Light","source":"built-in","dark":false,"colors":{},"fonts":{},"metrics":{}}, ["/id"])));
+  test("emits theme.changed", () => withServer([], (s) => expectEvent(s, "theme.set", {"id":"light"}, "theme.changed")));
+  test("over OSC: Switch to the light theme", () => withServer([], (s) => expectOscAccepted(s, "theme.set", ["light"])));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "theme.set", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "theme.set", { notAParam: 1 }, -32602)));
+});
+
+describe("theme.save", () => {
+  test("example: A dark theme with an orange accent", () => withServer([], (s) => expectResult(s, "theme.save", {"theme":{"id":"ember","name":"Ember","colors":{"accent":"#ff7a1a","controlFill":"#ff7a1a"}},"activate":true}, {"id":"ember","name":"Ember","source":"user","dark":true,"colors":{"accent":"#ff7a1aff","panel":"#1f2125ff"},"fonts":{},"metrics":{}}, ["/id","/source","/colors/accent","/colors/panel"])));
+  test("emits theme.changed", () => withServer([], (s) => expectEvent(s, "theme.save", {"theme":{"id":"ember","name":"Ember","colors":{"accent":"#ff7a1a","controlFill":"#ff7a1a"}},"activate":true}, "theme.changed")));
+  test("example: Unknown tokens are refused", () => withServer([], (s) => expectError(s, "theme.save", {"theme":{"id":"oops","colors":{"acent":"#ff0000"}}}, 1004)));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "theme.save", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "theme.save", { notAParam: 1 }, -32602)));
+});
+
+describe("theme.remove", () => {
+  test("example: Remove a saved theme", () => withServer([{"method":"theme.save","params":{"theme":{"id":"ember"}}}], (s) => expectResult(s, "theme.remove", {"id":"ember"}, {"removed":true}, ["/removed"])));
+  test("emits theme.changed", () => withServer([{"method":"theme.save","params":{"theme":{"id":"ember"}}}], (s) => expectEvent(s, "theme.remove", {"id":"ember"}, "theme.changed")));
+  test("over OSC: Remove a saved theme", () => withServer([{"method":"theme.save","params":{"theme":{"id":"ember"}}}], (s) => expectOscAccepted(s, "theme.remove", ["ember"])));
+  test("example: Built-in themes stay", () => withServer([], (s) => expectError(s, "theme.remove", {"id":"dark"}, 1004)));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "theme.remove", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "theme.remove", { notAParam: 1 }, -32602)));
+});
+
+describe("theme.tokens", () => {
+  test("example: The first token", () => withServer([], (s) => expectResult(s, "theme.tokens", {}, {"tokens":[{"group":"colors","name":"window","default":"#16171a","description":"Window background behind everything"}]}, ["/tokens/0/name"])));
+  test("over OSC: The first token", () => withServer([], (s) => expectOscAccepted(s, "theme.tokens", [])));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "theme.tokens", { notAParam: 1 }, -32602)));
+});
+
+describe("theme.check", () => {
+  test("example: A misspelt token", () => withServer([], (s) => expectResult(s, "theme.check", {"theme":{"id":"oops","colors":{"acent":"#ff0000"}}}, {"ok":false,"problems":["Unknown token colors.acent (see theme.tokens)"]}, ["/ok","/problems/0"])));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "theme.check", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "theme.check", { notAParam: 1 }, -32602)));
+});
+
+describe("clips.setControls", () => {
+  test("example: A mod wheel swell", () => withServer([{"method":"clips.addMidi","params":{"track":"bells","start":0,"length":4}}], (s) => expectResult(s, "clips.setControls", {"track":"bells","clip":"c1","controls":[{"start":0,"cc":1,"value":0},{"start":2,"cc":1,"value":1},{"start":1,"cc":128,"value":0.5}]}, {"id":"c1","type":"midi","name":"","start":0,"length":4,"notes":[],"controls":[{"start":0,"cc":1,"value":0},{"start":1,"cc":128,"value":0.5},{"start":2,"cc":1,"value":1}]}, ["/controls"])));
+  test("emits clips.changed", () => withServer([{"method":"clips.addMidi","params":{"track":"bells","start":0,"length":4}}], (s) => expectEvent(s, "clips.setControls", {"track":"bells","clip":"c1","controls":[{"start":0,"cc":1,"value":0},{"start":2,"cc":1,"value":1},{"start":1,"cc":128,"value":0.5}]}, "clips.changed")));
+  test("example: An unknown clip is not found", () => withServer([], (s) => expectError(s, "clips.setControls", {"track":"bells","clip":"nope","controls":[]}, 1001)));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "clips.setControls", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "clips.setControls", { notAParam: 1 }, -32602)));
 });
 
 describe("mixer.controls", () => {
@@ -523,151 +746,6 @@ describe("mixer.resetMeters", () => {
   test("example: Start measuring again", () => withServer([], (s) => expectResult(s, "mixer.resetMeters", {}, {"reset":true}, ["/reset"])));
   test("over OSC: Start measuring again", () => withServer([], (s) => expectOscAccepted(s, "mixer.resetMeters", [])));
   test('unknown params are refused', () => withServer([], (s) => expectError(s, "mixer.resetMeters", { notAParam: 1 }, -32602)));
-});
-
-describe("export.start", () => {
-  test("example: Export the mix and stems", () => withServer([], (s) => expectResult(s, "export.start", {"folder":"{tmp}/bounce","stems":true,"endSeconds":1}, {"running":true,"finished":false,"progress":0,"error":"","files":[],"seconds":1}, ["/running"])));
-  test("emits export.progress", () => withServer([], (s) => expectEvent(s, "export.start", {"folder":"{tmp}/bounce","stems":true,"endSeconds":1}, "export.progress")));
-  test('missing required params are refused', () => withServer([], (s) => expectError(s, "export.start", {}, -32602)));
-  test('unknown params are refused', () => withServer([], (s) => expectError(s, "export.start", { notAParam: 1 }, -32602)));
-});
-
-describe("export.get", () => {
-  test("example: No export yet", () => withServer([], (s) => expectResult(s, "export.get", {}, {"running":false,"finished":false,"progress":0,"error":"","files":[],"seconds":0}, ["/running"])));
-  test("over OSC: No export yet", () => withServer([], (s) => expectOscAccepted(s, "export.get", [])));
-  test('unknown params are refused', () => withServer([], (s) => expectError(s, "export.get", { notAParam: 1 }, -32602)));
-});
-
-describe("export.cancel", () => {
-  test("example: Cancel a long export", () => withServer([{"method":"export.start","params":{"folder":"{tmp}/long-bounce","endSeconds":600}}], (s) => expectResult(s, "export.cancel", {}, {"running":false,"finished":true,"progress":0,"error":"cancelled","files":[],"seconds":600}, ["/running"])));
-  test("emits export.progress", () => withServer([{"method":"export.start","params":{"folder":"{tmp}/long-bounce","endSeconds":600}}], (s) => expectEvent(s, "export.cancel", {}, "export.progress")));
-  test("over OSC: Cancel a long export", () => withServer([{"method":"export.start","params":{"folder":"{tmp}/long-bounce","endSeconds":600}}], (s) => expectOscAccepted(s, "export.cancel", [])));
-  test('unknown params are refused', () => withServer([], (s) => expectError(s, "export.cancel", { notAParam: 1 }, -32602)));
-});
-
-describe("project.get", () => {
-  test("example: Read the project", () => withServer([], (s) => expectResult(s, "project.get", {}, {"path":"","dirty":false,"sampleRate":48000}, ["/path"])));
-  test('unknown params are refused', () => withServer([], (s) => expectError(s, "project.get", { notAParam: 1 }, -32602)));
-});
-
-describe("project.new", () => {
-  test("example: New project", () => withServer([], (s) => expectResult(s, "project.new", {}, {"path":"","dirty":false,"sampleRate":48000}, ["/path","/dirty"])));
-  test("emits project.changed", () => withServer([], (s) => expectEvent(s, "project.new", {}, "project.changed")));
-  test("emits tracks.changed", () => withServer([], (s) => expectEvent(s, "project.new", {}, "tracks.changed")));
-  test('unknown params are refused', () => withServer([], (s) => expectError(s, "project.new", { notAParam: 1 }, -32602)));
-});
-
-describe("project.save", () => {
-  test("example: Save to a folder", () => withServer([], (s) => expectResult(s, "project.save", {"folder":"{tmp}/my-song"}, {"path":"{tmp}/my-song","dirty":false,"sampleRate":48000}, ["/path","/dirty"])));
-  test("emits project.changed", () => withServer([], (s) => expectEvent(s, "project.save", {"folder":"{tmp}/my-song"}, "project.changed")));
-  test("example: A folder that cannot be written is refused", () => withServer([], (s) => expectError(s, "project.save", {"folder":"/proc/signalbox-cannot-write-here"}, 1006)));
-  test('missing required params are refused', () => withServer([], (s) => expectError(s, "project.save", {}, -32602)));
-  test('unknown params are refused', () => withServer([], (s) => expectError(s, "project.save", { notAParam: 1 }, -32602)));
-});
-
-describe("project.open", () => {
-  test("example: Open a saved project", () => withServer([{"method":"project.save","params":{"folder":"{tmp}/my-song"}}], (s) => expectResult(s, "project.open", {"path":"{tmp}/my-song"}, {"path":"{tmp}/my-song","dirty":false,"sampleRate":48000}, ["/dirty"])));
-  test("emits project.changed", () => withServer([{"method":"project.save","params":{"folder":"{tmp}/my-song"}}], (s) => expectEvent(s, "project.open", {"path":"{tmp}/my-song"}, "project.changed")));
-  test("emits tracks.changed", () => withServer([{"method":"project.save","params":{"folder":"{tmp}/my-song"}}], (s) => expectEvent(s, "project.open", {"path":"{tmp}/my-song"}, "tracks.changed")));
-  test("example: A missing project is refused", () => withServer([], (s) => expectError(s, "project.open", {"path":"/no/such/project"}, 1006)));
-  test('missing required params are refused', () => withServer([], (s) => expectError(s, "project.open", {}, -32602)));
-  test('unknown params are refused', () => withServer([], (s) => expectError(s, "project.open", { notAParam: 1 }, -32602)));
-});
-
-describe("theme.list", () => {
-  test("example: The built-in themes", () => withServer([], (s) => expectResult(s, "theme.list", {}, {"active":"dark","themes":[{"id":"dark","name":"Dark","source":"built-in","active":true,"dark":true},{"id":"flare","name":"Flare","source":"built-in","active":false,"dark":true},{"id":"light","name":"Light","source":"built-in","active":false,"dark":false}]}, ["/active","/themes/0/id","/themes/2/dark"])));
-  test("over OSC: The built-in themes", () => withServer([], (s) => expectOscAccepted(s, "theme.list", [])));
-  test('unknown params are refused', () => withServer([], (s) => expectError(s, "theme.list", { notAParam: 1 }, -32602)));
-});
-
-describe("theme.get", () => {
-  test("example: The light theme's accent colour", () => withServer([], (s) => expectResult(s, "theme.get", {"id":"light"}, {"id":"light","name":"Light","source":"built-in","dark":false,"description":"Light panels for bright rooms.","colors":{"accent":"#1f7ae0ff"},"fonts":{"family":""},"metrics":{"radius":4}}, ["/id","/colors/accent","/dark"])));
-  test("over OSC: The light theme's accent colour", () => withServer([], (s) => expectOscAccepted(s, "theme.get", ["light"])));
-  test("example: An unknown theme is not found", () => withServer([], (s) => expectError(s, "theme.get", {"id":"nope"}, 1001)));
-  test('unknown params are refused', () => withServer([], (s) => expectError(s, "theme.get", { notAParam: 1 }, -32602)));
-});
-
-describe("theme.set", () => {
-  test("example: Switch to the light theme", () => withServer([], (s) => expectResult(s, "theme.set", {"id":"light"}, {"id":"light","name":"Light","source":"built-in","dark":false,"colors":{},"fonts":{},"metrics":{}}, ["/id"])));
-  test("emits theme.changed", () => withServer([], (s) => expectEvent(s, "theme.set", {"id":"light"}, "theme.changed")));
-  test("over OSC: Switch to the light theme", () => withServer([], (s) => expectOscAccepted(s, "theme.set", ["light"])));
-  test('missing required params are refused', () => withServer([], (s) => expectError(s, "theme.set", {}, -32602)));
-  test('unknown params are refused', () => withServer([], (s) => expectError(s, "theme.set", { notAParam: 1 }, -32602)));
-});
-
-describe("theme.save", () => {
-  test("example: A dark theme with an orange accent", () => withServer([], (s) => expectResult(s, "theme.save", {"theme":{"id":"ember","name":"Ember","colors":{"accent":"#ff7a1a","controlFill":"#ff7a1a"}},"activate":true}, {"id":"ember","name":"Ember","source":"user","dark":true,"colors":{"accent":"#ff7a1aff","panel":"#1f2125ff"},"fonts":{},"metrics":{}}, ["/id","/source","/colors/accent","/colors/panel"])));
-  test("emits theme.changed", () => withServer([], (s) => expectEvent(s, "theme.save", {"theme":{"id":"ember","name":"Ember","colors":{"accent":"#ff7a1a","controlFill":"#ff7a1a"}},"activate":true}, "theme.changed")));
-  test("example: Unknown tokens are refused", () => withServer([], (s) => expectError(s, "theme.save", {"theme":{"id":"oops","colors":{"acent":"#ff0000"}}}, 1004)));
-  test('missing required params are refused', () => withServer([], (s) => expectError(s, "theme.save", {}, -32602)));
-  test('unknown params are refused', () => withServer([], (s) => expectError(s, "theme.save", { notAParam: 1 }, -32602)));
-});
-
-describe("theme.remove", () => {
-  test("example: Remove a saved theme", () => withServer([{"method":"theme.save","params":{"theme":{"id":"ember"}}}], (s) => expectResult(s, "theme.remove", {"id":"ember"}, {"removed":true}, ["/removed"])));
-  test("emits theme.changed", () => withServer([{"method":"theme.save","params":{"theme":{"id":"ember"}}}], (s) => expectEvent(s, "theme.remove", {"id":"ember"}, "theme.changed")));
-  test("over OSC: Remove a saved theme", () => withServer([{"method":"theme.save","params":{"theme":{"id":"ember"}}}], (s) => expectOscAccepted(s, "theme.remove", ["ember"])));
-  test("example: Built-in themes stay", () => withServer([], (s) => expectError(s, "theme.remove", {"id":"dark"}, 1004)));
-  test('missing required params are refused', () => withServer([], (s) => expectError(s, "theme.remove", {}, -32602)));
-  test('unknown params are refused', () => withServer([], (s) => expectError(s, "theme.remove", { notAParam: 1 }, -32602)));
-});
-
-describe("theme.tokens", () => {
-  test("example: The first token", () => withServer([], (s) => expectResult(s, "theme.tokens", {}, {"tokens":[{"group":"colors","name":"window","default":"#16171a","description":"Window background behind everything"}]}, ["/tokens/0/name"])));
-  test("over OSC: The first token", () => withServer([], (s) => expectOscAccepted(s, "theme.tokens", [])));
-  test('unknown params are refused', () => withServer([], (s) => expectError(s, "theme.tokens", { notAParam: 1 }, -32602)));
-});
-
-describe("theme.check", () => {
-  test("example: A misspelt token", () => withServer([], (s) => expectResult(s, "theme.check", {"theme":{"id":"oops","colors":{"acent":"#ff0000"}}}, {"ok":false,"problems":["Unknown token colors.acent (see theme.tokens)"]}, ["/ok","/problems/0"])));
-  test('missing required params are refused', () => withServer([], (s) => expectError(s, "theme.check", {}, -32602)));
-  test('unknown params are refused', () => withServer([], (s) => expectError(s, "theme.check", { notAParam: 1 }, -32602)));
-});
-
-describe("extensions.list", () => {
-  test("example: List extensions", () => withServer([], (s) => expectResult(s, "extensions.list", {}, {"extensions":[]}, ["/extensions"])));
-  test('unknown params are refused', () => withServer([], (s) => expectError(s, "extensions.list", { notAParam: 1 }, -32602)));
-});
-
-describe("extensions.install", () => {
-  test("example: Install the step sequencer", () => withServer([], (s) => expectResult(s, "extensions.install", {"path":"{repo}/extensions/step-sequencer"}, {"id":"org.signalbox.step-sequencer","name":"Step sequencer","version":"0.1.0","description":"A 16-step drum and note sequencer with its own panel.","path":"{repo}/extensions/step-sequencer","enabled":true,"state":"running","restarts":0,"permissions":["transport","clocks","tracks","clips","slots"],"panel":"/extensions/org.signalbox.step-sequencer/","error":""}, ["/id","/enabled","/permissions"])));
-  test("emits extensions.changed", () => withServer([], (s) => expectEvent(s, "extensions.install", {"path":"{repo}/extensions/step-sequencer"}, "extensions.changed")));
-  test("example: A folder without a manifest is refused", () => withServer([], (s) => expectError(s, "extensions.install", {"path":"/no/such/extension"}, 1008)));
-  test('missing required params are refused', () => withServer([], (s) => expectError(s, "extensions.install", {}, -32602)));
-  test('unknown params are refused', () => withServer([], (s) => expectError(s, "extensions.install", { notAParam: 1 }, -32602)));
-});
-
-describe("extensions.uninstall", () => {
-  test("example: Uninstall the step sequencer", () => withServer([{"method":"extensions.install","params":{"path":"{repo}/extensions/step-sequencer"}}], (s) => expectResult(s, "extensions.uninstall", {"extension":"org.signalbox.step-sequencer"}, {"removed":"org.signalbox.step-sequencer"}, ["/removed"])));
-  test("emits extensions.changed", () => withServer([{"method":"extensions.install","params":{"path":"{repo}/extensions/step-sequencer"}}], (s) => expectEvent(s, "extensions.uninstall", {"extension":"org.signalbox.step-sequencer"}, "extensions.changed")));
-  test('missing required params are refused', () => withServer([], (s) => expectError(s, "extensions.uninstall", {}, -32602)));
-  test('unknown params are refused', () => withServer([], (s) => expectError(s, "extensions.uninstall", { notAParam: 1 }, -32602)));
-});
-
-describe("extensions.setEnabled", () => {
-  test("example: Disable the step sequencer", () => withServer([{"method":"extensions.install","params":{"path":"{repo}/extensions/step-sequencer"}}], (s) => expectResult(s, "extensions.setEnabled", {"extension":"org.signalbox.step-sequencer","enabled":false}, {"id":"org.signalbox.step-sequencer","name":"Step sequencer","version":"0.1.0","description":"A 16-step drum and note sequencer with its own panel.","path":"{repo}/extensions/step-sequencer","enabled":false,"state":"stopped","restarts":0,"permissions":["transport","clocks","tracks","clips","slots"],"panel":"/extensions/org.signalbox.step-sequencer/","error":""}, ["/enabled","/state"])));
-  test("emits extensions.changed", () => withServer([{"method":"extensions.install","params":{"path":"{repo}/extensions/step-sequencer"}}], (s) => expectEvent(s, "extensions.setEnabled", {"extension":"org.signalbox.step-sequencer","enabled":false}, "extensions.changed")));
-  test('missing required params are refused', () => withServer([], (s) => expectError(s, "extensions.setEnabled", {}, -32602)));
-  test('unknown params are refused', () => withServer([], (s) => expectError(s, "extensions.setEnabled", { notAParam: 1 }, -32602)));
-});
-
-describe("extensions.restart", () => {
-  test("example: Restart the step sequencer", () => withServer([{"method":"extensions.install","params":{"path":"{repo}/extensions/step-sequencer"}}], (s) => expectResult(s, "extensions.restart", {"extension":"org.signalbox.step-sequencer"}, {"id":"org.signalbox.step-sequencer","name":"Step sequencer","version":"0.1.0","description":"A 16-step drum and note sequencer with its own panel.","path":"{repo}/extensions/step-sequencer","enabled":true,"state":"running","restarts":0,"permissions":["transport","clocks","tracks","clips","slots"],"panel":"/extensions/org.signalbox.step-sequencer/","error":""}, ["/id","/enabled"])));
-  test("emits extensions.changed", () => withServer([{"method":"extensions.install","params":{"path":"{repo}/extensions/step-sequencer"}}], (s) => expectEvent(s, "extensions.restart", {"extension":"org.signalbox.step-sequencer"}, "extensions.changed")));
-  test('missing required params are refused', () => withServer([], (s) => expectError(s, "extensions.restart", {}, -32602)));
-  test('unknown params are refused', () => withServer([], (s) => expectError(s, "extensions.restart", { notAParam: 1 }, -32602)));
-});
-
-describe("events.subscribe", () => {
-  test("example: Follow the clocks", () => withServer([], (s) => expectResult(s, "events.subscribe", {"events":["clocks.tick","transport.changed"]}, {"events":["clocks.tick","transport.changed"]}, ["/events"])));
-  test('missing required params are refused', () => withServer([], (s) => expectError(s, "events.subscribe", {}, -32602)));
-  test('unknown params are refused', () => withServer([], (s) => expectError(s, "events.subscribe", { notAParam: 1 }, -32602)));
-});
-
-describe("events.unsubscribe", () => {
-  test("example: Drop clock ticks", () => withServer([], (s) => expectResult(s, "events.unsubscribe", {"events":["clocks.tick"]}, {"events":[]}, ["/events"])));
-  test('missing required params are refused', () => withServer([], (s) => expectError(s, "events.unsubscribe", {}, -32602)));
-  test('unknown params are refused', () => withServer([], (s) => expectError(s, "events.unsubscribe", { notAParam: 1 }, -32602)));
 });
 
 describe("mixer.setSlotBypass", () => {
