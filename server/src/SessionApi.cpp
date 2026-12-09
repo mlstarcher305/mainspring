@@ -294,25 +294,7 @@ SessionApi::SessionApi(Api& api, Session& session, std::string appVersion, std::
     // ---- slots
     api_.on("slots.set", [this](const json& p, CallContext& ctx) {
         track(session_.state(), p["track"]);
-        SlotSpec spec;
-        spec.kind = p["kind"].get<std::string>();
-        spec.name = p.value("name", std::string());
-        spec.code = p.value("code", std::string());
-        spec.path = p.value("path", std::string());
-        spec.pluginId = p.value("pluginId", std::string());
-        auto has = [this](const char* cap) {
-            return std::find(capabilities_.begin(), capabilities_.end(), cap) != capabilities_.end();
-        };
-        if (spec.kind == "faust") {
-            if (!has("faust")) throw ApiError(errc::Unavailable, "This Mainspring was built without Faust");
-            if (!spec.path.empty()) requireLocal(ctx, "Loading Faust from a file");
-            if (spec.code.empty() && spec.path.empty())
-                throw ApiError(errc::InvalidValue, "Faust slots need code or a path");
-        }
-        if (spec.kind == "plugin" && !has("plugins"))
-            throw ApiError(errc::Unavailable, "Plugins are only available in the desktop app");
-        if (spec.kind == "builtin" && spec.name.empty())
-            throw ApiError(errc::InvalidValue, "Built-in instruments need a name: synth, click or test-tone");
+        SlotSpec spec = slotSpecFrom(p, ctx);
         const std::string id = p["track"].get<std::string>();
         const int slot = p["slot"].get<int>();
         session_.setSlot(id, slot, spec);
@@ -391,6 +373,125 @@ SessionApi::SessionApi(Api& api, Session& session, std::string appVersion, std::
             throw ApiError(errc::Failed, "Could not open: " + error);
         return projectJson(session_.state(), false);
     });
+
+    // ---- mixer
+    api_.on("mixer.get", [this](const json&, CallContext&) { return mixerJson(); });
+    api_.on("mixer.addBus", [this](const json& p, CallContext&) {
+        const std::string id = session_.addBus(p.value("name", std::string()));
+        if (id.empty()) throw ApiError(errc::Limit, "Too many buses");
+        return busJson(id);
+    });
+    api_.on("mixer.removeBus", [this](const json& p, CallContext&) {
+        const std::string id = p["bus"].get<std::string>();
+        busJson(id);  // NotFound
+        if (id == "master") throw ApiError(errc::InvalidValue, "The master bus cannot be removed");
+        session_.removeBus(id);
+        return mixerJson();
+    });
+    api_.on("mixer.updateBus", [this](const json& p, CallContext&) {
+        const std::string id = p["bus"].get<std::string>();
+        busJson(id);
+        if (p.contains("clock")) clock(session_.state(), p["clock"]);
+        if (p.contains("name")) session_.renameBus(id, p["name"].get<std::string>());
+        if (p.contains("gain")) session_.setBusGain(id, p["gain"].get<float>());
+        if (p.contains("pan")) session_.setBusPan(id, p["pan"].get<float>());
+        if (p.contains("muted")) session_.setBusMuted(id, p["muted"].get<bool>());
+        if (p.contains("clock")) session_.setBusClock(id, p["clock"].get<std::string>());
+        return busJson(id);
+    });
+    api_.on("mixer.setBusSlot", [this](const json& p, CallContext& ctx) {
+        const std::string id = p["bus"].get<std::string>();
+        busJson(id);
+        SlotSpec spec = slotSpecFrom(p, ctx);
+        std::string error;
+        if (!session_.setBusSlot(id, p["slot"].get<int>(), spec, error))
+            throw ApiError(errc::InvalidValue, "Could not load the effect: " + error);
+        return busJson(id);
+    });
+    api_.on("mixer.strip", [this](const json& p, CallContext&) { return stripJson(p["strip"].get<std::string>()); });
+    api_.on("mixer.setOutput", [this](const json& p, CallContext&) {
+        const std::string t = p["track"].get<std::string>();
+        track(session_.state(), p["track"]);
+        busJson(p["bus"].get<std::string>());
+        session_.setOutput(t, p["bus"].get<std::string>());
+        return stripJson(t);
+    });
+    api_.on("mixer.setSend", [this](const json& p, CallContext&) {
+        const std::string t = p["track"].get<std::string>();
+        track(session_.state(), p["track"]);
+        const std::string bus = p["bus"].get<std::string>();
+        if (!bus.empty()) {
+            busJson(bus);
+            if (bus == "master") throw ApiError(errc::InvalidValue, "Sends go to buses, not the master bus");
+        }
+        const int index = p["index"].get<int>();
+        float level = p.value("level", -1.0f);
+        bool pre = p.value("preFader", false);
+        StripInfo info;
+        session_.stripInfo(t, info);
+        if (level < 0) level = index < static_cast<int>(info.sends.size()) && info.sends[index].level > 0 ? info.sends[index].level : 1.0f;
+        if (!p.contains("preFader") && index < static_cast<int>(info.sends.size())) pre = info.sends[index].preFader;
+        session_.setSend(t, index, bus, level, pre);
+        return stripJson(t);
+    });
+    api_.on("mixer.setAutomation", [this](const json& p, CallContext&) {
+        const std::string strip = p["strip"].get<std::string>();
+        stripJson(strip);
+        std::vector<AutomationPoint> points;
+        for (const auto& pt : p["points"])
+            points.push_back({pt["quarter"].get<double>(), pt["value"].get<float>(), pt.value("step", false)});
+        std::string error;
+        if (!session_.setAutomation(strip, p["target"].get<std::string>(), std::move(points), error))
+            throw ApiError(errc::InvalidValue, "Could not set the automation: " + error);
+        return stripJson(strip);
+    });
+    api_.on("mixer.setAutomationEnabled", [this](const json& p, CallContext&) {
+        const std::string strip = p["strip"].get<std::string>();
+        stripJson(strip);
+        session_.setAutomationEnabled(strip, p["enabled"].get<bool>());
+        return stripJson(strip);
+    });
+    api_.on("mixer.parameters", [this](const json& p, CallContext&) {
+        const std::string strip = p["strip"].get<std::string>();
+        stripJson(strip);
+        json list = json::array();
+        for (const auto& v : session_.parameters(strip, p["slot"].get<int>())) list.push_back(parameterJson(v));
+        return json{{"parameters", list}};
+    });
+    api_.on("mixer.setParameter", [this](const json& p, CallContext&) {
+        const std::string strip = p["strip"].get<std::string>();
+        stripJson(strip);
+        const int slot = p["slot"].get<int>();
+        const std::string id = p["id"].get<std::string>();
+        std::string error;
+        if (!session_.setParameter(strip, slot, id, p["value"].get<float>(), error))
+            throw ApiError(errc::NotFound, error, json{{"strip", strip}, {"slot", slot}, {"id", id}});
+        for (const auto& v : session_.parameters(strip, slot))
+            if (v.info.id == id) return parameterJson(v);
+        throw ApiError(errc::NotFound, "The parameter went away", json{{"id", id}});
+    });
+
+    // ---- export
+    api_.on("export.start", [this](const json& p, CallContext& ctx) {
+        requireLocal(ctx, "Exporting audio files");
+        ExportOptions o;
+        o.folder = p["folder"].get<std::string>();
+        o.name = p.value("name", o.name);
+        o.format = p.value("format", o.format);
+        o.mix = p.value("mix", o.mix);
+        o.stems = p.value("stems", o.stems);
+        o.startSeconds = p.value("startSeconds", o.startSeconds);
+        o.endSeconds = p.value("endSeconds", o.endSeconds);
+        o.tailSeconds = p.value("tailSeconds", o.tailSeconds);
+        std::string error;
+        if (!session_.startExport(o, error)) throw ApiError(errc::InvalidValue, "Could not export: " + error);
+        return exportJson(session_.exportStatus());
+    });
+    api_.on("export.get", [this](const json&, CallContext&) { return exportJson(session_.exportStatus()); });
+    api_.on("export.cancel", [this](const json&, CallContext&) {
+        session_.cancelExport();
+        return exportJson(session_.exportStatus());
+    });
 }
 
 SessionApi::~SessionApi() { session_.removeListener(listener_); }
@@ -446,6 +547,79 @@ json SessionApi::projectJson(const SessionState& s, bool withDocument) const {
     return j;
 }
 
+SlotSpec SessionApi::slotSpecFrom(const json& p, const CallContext& ctx) const {
+    SlotSpec spec;
+    spec.kind = p["kind"].get<std::string>();
+    spec.name = p.value("name", std::string());
+    spec.code = p.value("code", std::string());
+    spec.path = p.value("path", std::string());
+    spec.pluginId = p.value("pluginId", std::string());
+    auto has = [this](const char* cap) {
+        return std::find(capabilities_.begin(), capabilities_.end(), cap) != capabilities_.end();
+    };
+    if (spec.kind == "faust") {
+        if (!has("faust")) throw ApiError(errc::Unavailable, "This Mainspring was built without Faust");
+        if (!spec.path.empty()) requireLocal(ctx, "Loading Faust from a file");
+        if (spec.code.empty() && spec.path.empty()) throw ApiError(errc::InvalidValue, "Faust slots need code or a path");
+    }
+    if (spec.kind == "plugin" && !has("plugins"))
+        throw ApiError(errc::Unavailable, "Plugins are only available in the desktop app");
+    if (spec.kind == "builtin" && spec.name.empty())
+        throw ApiError(errc::InvalidValue, "Built-in instruments need a name: synth, click or test-tone");
+    return spec;
+}
+
+json SessionApi::busToJson(const BusInfo& b) {
+    json slots = json::array();
+    for (const auto& s : b.slots)
+        slots.push_back({{"index", s.index}, {"kind", s.kind}, {"name", s.name}, {"loaded", s.loadedName}, {"error", s.error}});
+    return {{"id", b.id},     {"name", b.name},           {"gain", round6(b.gain)},
+            {"pan", round6(b.pan)}, {"muted", b.muted},   {"clock", b.clock},
+            {"peak", round6(std::max(0.0f, b.peak))},     {"slots", slots}};
+}
+
+json SessionApi::busJson(const std::string& id) const {
+    for (const auto& b : session_.buses())
+        if (b.id == id) return busToJson(b);
+    throw ApiError(errc::NotFound, "No bus with id '" + id + "'", json{{"bus", id}});
+}
+
+json SessionApi::mixerJson() const {
+    json buses = json::array();
+    for (const auto& b : session_.buses()) buses.push_back(busToJson(b));
+    return {{"latency", std::max(0, session_.mixLatency())}, {"buses", buses}};
+}
+
+json SessionApi::stripJson(const std::string& id) const {
+    StripInfo info;
+    if (!session_.stripInfo(id, info))
+        throw ApiError(errc::NotFound, "No track or bus with id '" + id + "'", json{{"strip", id}});
+    json sends = json::array();
+    for (size_t i = 0; i < info.sends.size(); ++i)
+        sends.push_back({{"index", static_cast<int>(i)}, {"bus", info.sends[i].bus},
+                         {"level", round6(info.sends[i].level)}, {"preFader", info.sends[i].preFader}});
+    json lanes = json::array();
+    for (const auto& l : info.automation) {
+        json pts = json::array();
+        for (const auto& pt : l.points)
+            pts.push_back({{"quarter", round6(pt.quarter)}, {"value", round6(pt.value)}, {"step", pt.step}});
+        lanes.push_back({{"target", l.target}, {"points", pts}});
+    }
+    return {{"strip", id},          {"output", info.output},     {"sends", sends},
+            {"automationEnabled", info.automationOn}, {"automation", lanes},
+            {"latency", std::max(0, info.latency)}};
+}
+
+json SessionApi::parameterJson(const ParameterValueInfo& v) {
+    return {{"slot", v.slot},          {"id", v.info.id},  {"name", v.info.name}, {"min", round6(v.info.min)},
+            {"max", round6(v.info.max)}, {"default", round6(v.info.defaultValue)}, {"value", round6(v.value)}};
+}
+
+json SessionApi::exportJson(const ExportStatus& s) {
+    return {{"running", s.running}, {"finished", s.finished}, {"progress", round6(std::clamp(s.progress, 0.0, 1.0))},
+            {"error", s.error},     {"files", s.files},       {"seconds", round6(std::max(0.0, s.seconds))}};
+}
+
 void SessionApi::onSessionEvent(const SessionEvent& e) {
     using K = SessionEvent::Kind;
     switch (e.kind) {
@@ -461,6 +635,8 @@ void SessionApi::onSessionEvent(const SessionEvent& e) {
             tracksChanged_ = clocksChanged_ = transportChanged_ = true;
             break;
         case K::Recorded: addUnique(recorded_, e.trackId); break;
+        case K::Mixer: addUnique(changedStrips_, e.trackId); break;
+        case K::Export: exportChanged_ = true; break;
         case K::Error: {
             json err = {{"message", e.message}};
             if (!e.trackId.empty()) err["track"] = e.trackId;
@@ -538,6 +714,21 @@ void SessionApi::publish(Server& server) {
     if (!recorded_.empty()) {
         server.publish("recording.finished", {{"tracks", recorded_}});
         recorded_.clear();
+    }
+    for (const auto& id : changedStrips_) {
+        json j = {{"strip", id}};
+        try {
+            j["routing"] = stripJson(id);
+            if (id == "master" || !findTrack(id)) j["bus"] = busJson(id);
+        } catch (const ApiError&) {
+            j = {{"strip", id}, {"removed", true}};
+        }
+        server.publish("mixer.changed", j);
+    }
+    changedStrips_.clear();
+    if (exportChanged_) {
+        exportChanged_ = false;
+        server.publish("export.progress", exportJson(session_.exportStatus()));
     }
     for (const auto& e : errors_) server.publish("session.error", e);
     errors_.clear();

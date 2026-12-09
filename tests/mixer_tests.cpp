@@ -322,6 +322,17 @@ TEST_CASE("export writes the mix and stems that add up to it") {
     for (int i = 0; i < 2000 && s.exportStatus().running; ++i) s.idle();
     REQUIRE(s.exportStatus().files.size() == 1);
     CHECK(std::filesystem::exists(dir / "song.flac"));
+    for (const auto& e : std::filesystem::directory_iterator(dir))
+        CHECK(e.path().filename().string().rfind(".mainspring-export", 0) != 0);  // spool removed
+
+    o.endSeconds = 600;  // long: cancel part way
+    REQUIRE(s.startExport(o, error));
+    s.idle();
+    s.cancelExport();
+    CHECK(s.exportStatus().error == "cancelled");
+    for (const auto& e : std::filesystem::directory_iterator(dir))
+        CHECK(e.path().filename().string().rfind(".mainspring-export", 0) != 0);
+
     o.format = "mp3";
     CHECK_FALSE(s.startExport(o, error));
     std::filesystem::remove_all(dir);

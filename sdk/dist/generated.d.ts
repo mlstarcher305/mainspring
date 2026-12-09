@@ -7,7 +7,7 @@ export type ClockId = string;
 export type TrackId = string;
 /** Tempo in quarter notes per minute. */
 export type Bpm = number;
-export type EventName = "transport.changed" | "clocks.tick" | "clocks.changed" | "tracks.changed" | "track.changed" | "clips.changed" | "slot.changed" | "project.changed" | "recording.finished" | "session.error" | "extensions.changed" | "extensions.log";
+export type EventName = "transport.changed" | "clocks.tick" | "clocks.changed" | "tracks.changed" | "track.changed" | "clips.changed" | "slot.changed" | "mixer.changed" | "export.progress" | "project.changed" | "recording.finished" | "session.error" | "extensions.changed" | "extensions.log";
 export interface Hello {
     app: "Mainspring";
     appVersion: string;
@@ -166,7 +166,7 @@ export interface TrackList {
 /** Reverse-domain id such as org.example.my-extension: lowercase letters, digits, dots and hyphens. */
 export type ExtensionId = string;
 /** A namespace of methods an extension may call. session.* and events.* are always allowed; project includes file access only for extensions, which run on this computer. */
-export type Permission = "transport" | "clocks" | "tracks" | "clips" | "slots" | "project" | "extensions";
+export type Permission = "transport" | "clocks" | "tracks" | "clips" | "slots" | "mixer" | "export" | "project" | "extensions";
 export interface Extension {
     id: ExtensionId;
     name: string;
@@ -184,6 +184,96 @@ export interface Extension {
     panel: string;
     /** Why it last failed, or empty. */
     error: string;
+}
+/** A bus: "master" for the master bus, or the id addBus returned (b1, b2, ...). */
+export type BusId = string;
+/** A track id, a bus id, or "master". */
+export type StripId = string;
+export interface BusSlot {
+    index: number;
+    kind: SlotKind;
+    name: string;
+    /** The name of what is running in the slot, or empty. */
+    loaded: string;
+    error: string;
+}
+export interface Bus {
+    id: BusId;
+    name: string;
+    /** Linear gain, 1 for unity. */
+    gain: number;
+    pan: number;
+    muted: boolean;
+    /** The clock its automation and tempo-synced effects follow. */
+    clock: string;
+    /** Recent peak level of its output, linear. */
+    peak?: number;
+    /** Four insert effects, in order. */
+    slots: BusSlot[];
+}
+export interface MixerState {
+    /** Samples between the timeline and the master output, added by delay compensation. */
+    latency: number;
+    /** The master bus first. */
+    buses: Bus[];
+}
+export interface Send {
+    index: number;
+    /** The bus it feeds, or empty when the send is off. */
+    bus: string;
+    level: number;
+    /** True to send before the track's gain, pan and mute. */
+    preFader: boolean;
+}
+export interface AutomationPoint {
+    /** Where, in quarter notes on the strip's clock. */
+    quarter: number;
+    /** Gain is linear (0 to 4), pan -1 to 1, mute 0 or 1, send level 0 to 4, parameters in their own range. */
+    value: number;
+    /** True to hold this value until the next point instead of ramping to it. Default false. */
+    step?: boolean;
+}
+/** What a lane moves: gain, pan, mute, send:N (a send's level), or param:SLOT:ID (a parameter of the processor in a slot, by its id; see mixer.parameters). */
+export type AutomationTarget = string;
+export interface AutomationLane {
+    target: AutomationTarget;
+    points: AutomationPoint[];
+}
+export interface Strip {
+    strip: StripId;
+    /** Where its audio goes: "master" or a bus id. Empty for the master bus. */
+    output: string;
+    /** Four sends on tracks; none on buses. */
+    sends: Send[];
+    /** False to ignore its automation and use the fixed settings. */
+    automationEnabled: boolean;
+    automation: AutomationLane[];
+    /** Samples of delay its own effects add. */
+    latency: number;
+}
+export interface Parameter {
+    slot: number;
+    /** Stable between loads of the same instrument or effect. */
+    id: string;
+    name: string;
+    min: number;
+    max: number;
+    default: number;
+    value: number;
+}
+/** WAV at 16 or 24 bit or 32-bit float, or FLAC at 16 or 24 bit. 16-bit output is dithered. */
+export type ExportFormat = "wav16" | "wav24" | "wav32f" | "flac16" | "flac24";
+export interface ExportStatus {
+    running: boolean;
+    /** The last export ended, successfully or not. */
+    finished: boolean;
+    progress: number;
+    /** Why the last export failed, or empty. */
+    error: string;
+    /** The files written, the mix first. */
+    files: string[];
+    /** Length of the audio being written. */
+    seconds: number;
 }
 /** Parameters of session.hello. */
 export interface SessionHelloParams {
@@ -450,6 +540,158 @@ export interface ClipsRemoveParams {
 export type ClipsRemoveResult = {
     removed: ClipId;
 };
+/** Result of mixer.get. */
+export type MixerGetResult = MixerState;
+/** Parameters of mixer.addBus. */
+export interface MixerAddBusParams {
+    /** Display name. */
+    name?: string;
+}
+/** Result of mixer.addBus. */
+export type MixerAddBusResult = Bus;
+/** Parameters of mixer.removeBus. */
+export interface MixerRemoveBusParams {
+    /** The bus. */
+    bus: BusId;
+}
+/** Result of mixer.removeBus. */
+export type MixerRemoveBusResult = MixerState;
+/** Parameters of mixer.updateBus. */
+export interface MixerUpdateBusParams {
+    /** The bus. */
+    bus: BusId;
+    /** Display name. */
+    name?: string;
+    /** Linear gain, 1 for unity. */
+    gain?: number;
+    /** -1 for left, 0 for centre, 1 for right. */
+    pan?: number;
+    /** True to silence it. */
+    muted?: boolean;
+    /** The clock its automation follows. */
+    clock?: ClockId;
+}
+/** Result of mixer.updateBus. */
+export type MixerUpdateBusResult = Bus;
+/** Parameters of mixer.setBusSlot. */
+export interface MixerSetBusSlotParams {
+    /** The bus. */
+    bus: BusId;
+    /** 0 to 3, in order. */
+    slot: number;
+    /** "faust", "plugin", "builtin", or "" to empty the slot. */
+    kind: SlotKind;
+    /** A display name, or the built-in name. */
+    name?: string;
+    /** Faust source code, for kind faust. */
+    code?: string;
+    /** A .dsp file on this computer, for kind faust. Only from programs on this computer. */
+    path?: string;
+    /** The plugin's identifier, for kind plugin. */
+    pluginId?: string;
+}
+/** Result of mixer.setBusSlot. */
+export type MixerSetBusSlotResult = Bus;
+/** Parameters of mixer.strip. */
+export interface MixerStripParams {
+    /** A track id, a bus id or "master". */
+    strip: StripId;
+}
+/** Result of mixer.strip. */
+export type MixerStripResult = Strip;
+/** Parameters of mixer.setOutput. */
+export interface MixerSetOutputParams {
+    /** The track's id. */
+    track: TrackId;
+    /** "master" or a bus id. */
+    bus: BusId;
+}
+/** Result of mixer.setOutput. */
+export type MixerSetOutputResult = Strip;
+/** Parameters of mixer.setSend. */
+export interface MixerSetSendParams {
+    /** The track's id. */
+    track: TrackId;
+    /** 0 to 3. */
+    index: number;
+    /** The bus it feeds, or "" to turn the send off. */
+    bus: string;
+    /** Linear level, 1 for unity. */
+    level?: number;
+    /** True to send before the track's gain, pan and mute. Default false. */
+    preFader?: boolean;
+}
+/** Result of mixer.setSend. */
+export type MixerSetSendResult = Strip;
+/** Parameters of mixer.setAutomation. */
+export interface MixerSetAutomationParams {
+    /** A track id, a bus id or "master". */
+    strip: StripId;
+    /** What the lane moves. */
+    target: AutomationTarget;
+    /** The points, in any order. An empty list removes the lane. */
+    points: AutomationPoint[];
+}
+/** Result of mixer.setAutomation. */
+export type MixerSetAutomationResult = Strip;
+/** Parameters of mixer.setAutomationEnabled. */
+export interface MixerSetAutomationEnabledParams {
+    /** A track id, a bus id or "master". */
+    strip: StripId;
+    /** False to ignore the automation. */
+    enabled: boolean;
+}
+/** Result of mixer.setAutomationEnabled. */
+export type MixerSetAutomationEnabledResult = Strip;
+/** Parameters of mixer.parameters. */
+export interface MixerParametersParams {
+    /** A track id, a bus id or "master". */
+    strip: StripId;
+    /** The slot: 0 to 4 on tracks, 0 to 3 on buses. */
+    slot: number;
+}
+/** Result of mixer.parameters. */
+export type MixerParametersResult = {
+    parameters: Parameter[];
+};
+/** Parameters of mixer.setParameter. */
+export interface MixerSetParameterParams {
+    /** A track id, a bus id or "master". */
+    strip: StripId;
+    /** The slot: 0 to 4 on tracks, 0 to 3 on buses. */
+    slot: number;
+    /** The parameter's id, from mixer.parameters. */
+    id: string;
+    /** The new value, in the parameter's range. */
+    value: number;
+}
+/** Result of mixer.setParameter. */
+export type MixerSetParameterResult = Parameter;
+/** Parameters of export.start. */
+export interface ExportStartParams {
+    /** Where the files go; created if needed. */
+    folder: string;
+    /** File name for the mix, without extension. Default "mix". Stems are named after it and the track or bus. */
+    name?: string;
+    /** Default wav24. */
+    format?: ExportFormat;
+    /** Write the master output. Default true. */
+    mix?: boolean;
+    /** Write one file per track and bus, lined up with the mix so they sum to it. Default false. */
+    stems?: boolean;
+    /** Where to start. Default 0. */
+    startSeconds?: number;
+    /** Where to stop. Default: the end of the last clip plus the tail. */
+    endSeconds?: number;
+    /** Extra time after the last clip, for reverb and delay tails. Default 2. */
+    tailSeconds?: number;
+}
+/** Result of export.start. */
+export type ExportStartResult = ExportStatus;
+/** Result of export.get. */
+export type ExportGetResult = ExportStatus;
+/** Result of export.cancel. */
+export type ExportCancelResult = ExportStatus;
 /** Parameters of project.get. */
 export interface ProjectGetParams {
     /** True to include the full project document (the same JSON as project.json on disk). Default false. */
@@ -637,6 +879,66 @@ export interface Methods {
         params: ClipsRemoveParams;
         result: ClipsRemoveResult;
     };
+    "mixer.get": {
+        params: Record<string, never>;
+        result: MixerGetResult;
+    };
+    "mixer.addBus": {
+        params: MixerAddBusParams;
+        result: MixerAddBusResult;
+    };
+    "mixer.removeBus": {
+        params: MixerRemoveBusParams;
+        result: MixerRemoveBusResult;
+    };
+    "mixer.updateBus": {
+        params: MixerUpdateBusParams;
+        result: MixerUpdateBusResult;
+    };
+    "mixer.setBusSlot": {
+        params: MixerSetBusSlotParams;
+        result: MixerSetBusSlotResult;
+    };
+    "mixer.strip": {
+        params: MixerStripParams;
+        result: MixerStripResult;
+    };
+    "mixer.setOutput": {
+        params: MixerSetOutputParams;
+        result: MixerSetOutputResult;
+    };
+    "mixer.setSend": {
+        params: MixerSetSendParams;
+        result: MixerSetSendResult;
+    };
+    "mixer.setAutomation": {
+        params: MixerSetAutomationParams;
+        result: MixerSetAutomationResult;
+    };
+    "mixer.setAutomationEnabled": {
+        params: MixerSetAutomationEnabledParams;
+        result: MixerSetAutomationEnabledResult;
+    };
+    "mixer.parameters": {
+        params: MixerParametersParams;
+        result: MixerParametersResult;
+    };
+    "mixer.setParameter": {
+        params: MixerSetParameterParams;
+        result: MixerSetParameterResult;
+    };
+    "export.start": {
+        params: ExportStartParams;
+        result: ExportStartResult;
+    };
+    "export.get": {
+        params: Record<string, never>;
+        result: ExportGetResult;
+    };
+    "export.cancel": {
+        params: Record<string, never>;
+        result: ExportCancelResult;
+    };
     "project.get": {
         params: ProjectGetParams;
         result: ProjectGetResult;
@@ -701,6 +1003,16 @@ export interface Events {
     };
     /** A slot finished loading, was emptied, or was bypassed for CPU. */
     "slot.changed": SlotState;
+    /** A bus, a strip's routing or automation, or a parameter changed, from the API or the app. */
+    "mixer.changed": {
+        strip: StripId;
+        /** True when a bus was removed. */
+        removed?: boolean;
+        bus?: Bus;
+        routing?: Strip;
+    };
+    /** An export started, moved on (about 10 times a second), finished, failed or was cancelled. */
+    "export.progress": ExportStatus;
     /** A project was opened, created or saved, or got unsaved changes. */
     "project.changed": ProjectState;
     /** A recording pass ended and its clips are on their tracks. */
@@ -886,6 +1198,87 @@ export declare class GeneratedApi {
          * Errors: NotFound.
          */
         remove: (params: ClipsRemoveParams) => Promise<ClipsRemoveResult>;
+    };
+    readonly mixer: {
+        /**
+         * Get the buses and the delay the mix adds.
+         */
+        get: () => Promise<MixerGetResult>;
+        /**
+         * Add a bus: a mix of tracks with its own effects that feeds the master bus.
+         * Errors: Limit.
+         */
+        addBus: (params?: MixerAddBusParams) => Promise<MixerAddBusResult>;
+        /**
+         * Remove a bus. Tracks that went to it go to the master bus; sends to it turn off.
+         * Errors: NotFound, InvalidValue.
+         */
+        removeBus: (params: MixerRemoveBusParams) => Promise<MixerRemoveBusResult>;
+        /**
+         * Change a bus's settings. Only the settings you pass change.
+         * Errors: NotFound.
+         */
+        updateBus: (params: MixerUpdateBusParams) => Promise<MixerUpdateBusResult>;
+        /**
+         * Put an effect in one of a bus's four insert slots, or empty it.
+         * Unlike track slots, bus effects load before the call returns. Faust needs the "faust" capability, plugins the "plugins" capability.
+         * Errors: NotFound, InvalidValue, Unavailable, LocalOnly.
+         */
+        setBusSlot: (params: MixerSetBusSlotParams) => Promise<MixerSetBusSlotResult>;
+        /**
+         * Get the routing, sends and automation of a track, a bus or the master bus.
+         * Errors: NotFound.
+         */
+        strip: (params: MixerStripParams) => Promise<MixerStripResult>;
+        /**
+         * Send a track's output to the master bus or to a bus.
+         * Errors: NotFound.
+         */
+        setOutput: (params: MixerSetOutputParams) => Promise<MixerSetOutputResult>;
+        /**
+         * Set one of a track's four sends: a copy of its audio at some level to a bus.
+         * Errors: NotFound.
+         */
+        setSend: (params: MixerSetSendParams) => Promise<MixerSetSendResult>;
+        /**
+         * Replace one automation lane of a track, a bus or the master bus.
+         * Values between points ramp in a straight line unless a point has step true. Before the first point the lane holds the first value, after the last the last value. Positions are quarters on the strip's clock (a track's own clock, or the bus's clock).
+         * Errors: NotFound, InvalidValue.
+         */
+        setAutomation: (params: MixerSetAutomationParams) => Promise<MixerSetAutomationResult>;
+        /**
+         * Turn a strip's automation on or off.
+         * Errors: NotFound.
+         */
+        setAutomationEnabled: (params: MixerSetAutomationEnabledParams) => Promise<MixerSetAutomationEnabledResult>;
+        /**
+         * List the parameters of the instrument or effect in a slot, with their values.
+         * Built-in instruments, Faust modules (their sliders, knobs and buttons) and plugins have parameters. An empty slot has none.
+         * Errors: NotFound.
+         */
+        parameters: (params: MixerParametersParams) => Promise<MixerParametersResult>;
+        /**
+         * Set a parameter of the instrument or effect in a slot.
+         * The value is kept with the project and set again when the slot reloads. An automation lane for the same parameter overrides it while automation is on.
+         * Errors: NotFound.
+         */
+        setParameter: (params: MixerSetParameterParams) => Promise<MixerSetParameterResult>;
+    };
+    readonly export: {
+        /**
+         * Render the project to audio files: the mix, and optionally one stem per track and bus.
+         * Rendering happens offline, in the background, faster than real time, while you keep playing. It renders a copy of the project as it is when you call. export.progress reports progress and the files when it is done. Only from programs on this computer.
+         * Errors: InvalidValue, LocalOnly.
+         */
+        start: (params: ExportStartParams) => Promise<ExportStartResult>;
+        /**
+         * Get the progress of the current or last export.
+         */
+        get: () => Promise<ExportGetResult>;
+        /**
+         * Stop the export that is running. Nothing is written.
+         */
+        cancel: () => Promise<ExportCancelResult>;
     };
     readonly project: {
         /**

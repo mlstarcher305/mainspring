@@ -83,6 +83,16 @@ bool writeAudio(const std::string& path, const AudioData& a, const std::string& 
 
 }  // namespace
 
+void SessionExporter::Tap::removeSpool() {
+    close();
+    streams.clear();
+    if (!spoolDir.empty()) {
+        std::error_code ec;
+        fs::remove_all(spoolDir, ec);
+        spoolDir.clear();
+    }
+}
+
 bool Session::startExport(const ExportOptions& opts, std::string& error) {
     SessionExporter& ex = *exporter_;
     if (ex.status.running) {
@@ -131,17 +141,35 @@ bool Session::startExport(const ExportOptions& opts, std::string& error) {
     off->prepare(sampleRate_, kExportBlock, 0, 2);
     if (!off->loadJson(toJson(), projectPath_, error)) return false;
 
-    ex = SessionExporter{};
+    ex.offline.reset();
+    ex.tap = std::make_unique<SessionExporter::Tap>();
+    ex.names.clear();
+    ex.rendering = false;
+    ex.frames = ex.rendered = 0;
+    ex.latency = 0;
+    ex.status = {};
     ex.options = opts;
+    // Spool folder for the raw streams, removed when the export ends.
+    for (int n = 0;; ++n) {
+        const fs::path dir = fs::path(opts.folder) / (".mainspring-export-" + std::to_string(n));
+        if (fs::create_directory(dir, ec)) {
+            ex.tap->spoolDir = dir.string();
+            break;
+        }
+        if (ec || n > 1000) {
+            error = "cannot write in " + opts.folder;
+            return false;
+        }
+    }
     ex.offline = std::move(off);
     ex.status.running = true;
-    ex.tap.stems = opts.stems;
+    ex.tap->stems = opts.stems;
     for (const auto& t : ex.offline->tracks_) {
-        ex.tap.trackIds.push_back(t.id);
+        ex.tap->trackIds.push_back(t.id);
         ex.names["track:" + t.id] = t.name.empty() ? t.id : t.name;
     }
     for (const auto& b : ex.offline->mixer_->buses) {
-        ex.tap.busIds[b.key] = b.id;
+        ex.tap->busIds[b.key] = b.id;
         ex.names["bus:" + b.id] = b.name.empty() ? b.id : b.name;
     }
     ex.frames = static_cast<int64_t>(std::llround((end - opts.startSeconds) * sampleRate_));
@@ -157,6 +185,7 @@ void Session::cancelExport() {
     if (!ex.status.running) return;
     if (ex.offline) ex.offline->engine().mixer().setTap(nullptr);
     ex.offline.reset();
+    ex.tap->removeSpool();
     ex.status.running = false;
     ex.status.finished = true;
     ex.status.error = "cancelled";
@@ -173,7 +202,7 @@ void Session::exportIdle() {
         for (const auto& t : off.tracks_)
             for (int n : t.loading)
                 if (n > 0) return;
-        off.engine().mixer().setTap(&ex.tap);
+        off.engine().mixer().setTap(ex.tap.get());
         off.locateSeconds(ex.options.startSeconds);
         off.play();
         ex.rendering = true;
@@ -196,28 +225,44 @@ void Session::exportIdle() {
         return;
     }
 
-    // Done: trim each stream by its own latency and write the files.
+    // Done: trim each stream by its own latency and write the files, one
+    // stream in memory at a time.
     off.engine().mixer().setTap(nullptr);
+    ex.tap->close();
     std::string error;
+    if (ex.tap->failed) error = "cannot write temporary files in " + ex.options.folder;
     std::vector<std::string> files;
     const std::string ext = ex.options.format.rfind("flac", 0) == 0 ? ".flac" : ".wav";
     const std::string stem = safeName(ex.options.name);
-    for (auto& [key, s] : ex.tap.streams) {
+    for (auto& [key, s] : ex.tap->streams) {
+        if (!error.empty()) break;
         if (key == "master" && !ex.options.mix) continue;
         AudioData a;
         a.sampleRate = sampleRate_;
-        const size_t from = static_cast<size_t>(std::max(0, s.latency));
         const size_t count = static_cast<size_t>(ex.frames);
-        for (auto* src : {&s.l, &s.r}) {
-            std::vector<float> ch(count, 0.0f);
-            for (size_t i = 0; i < count && from + i < src->size(); ++i) ch[i] = (*src)[from + i];
-            a.channels.push_back(std::move(ch));
+        a.channels.assign(2, std::vector<float>(count, 0.0f));
+        if (std::FILE* f = std::fopen(s.path.c_str(), "rb")) {
+            std::fseek(f, static_cast<long>(std::max(0, s.latency)) * 2 * static_cast<long>(sizeof(float)), SEEK_SET);
+            std::vector<float> buf(8192 * 2);
+            size_t at = 0;
+            while (at < count) {
+                const size_t want = std::min<size_t>(8192, count - at);
+                const size_t got = std::fread(buf.data(), sizeof(float) * 2, want, f);
+                for (size_t i = 0; i < got; ++i) {
+                    a.channels[0][at + i] = buf[i * 2];
+                    a.channels[1][at + i] = buf[i * 2 + 1];
+                }
+                at += got;
+                if (got < want) break;
+            }
+            std::fclose(f);
         }
         const std::string label = key == "master" ? stem : stem + " - " + safeName(ex.names[key]);
         const std::string path = (fs::path(ex.options.folder) / (label + ext)).string();
         if (!writeAudio(path, a, ex.options.format, error)) break;
         files.push_back(path);
     }
+    ex.tap->removeSpool();
     ex.offline.reset();
     ex.status.running = false;
     ex.status.finished = true;

@@ -7,6 +7,7 @@
 #pragma once
 
 #include <array>
+#include <cstdio>
 #include <map>
 #include <memory>
 #include <string>
@@ -72,15 +73,21 @@ struct SessionMixer {
 
 struct SessionExporter {
     // Collects every strip's signal while rendering.
+    // Collects every strip's signal while rendering, spooled to raw float
+    // files (interleaved stereo) so long exports don't sit in memory.
     struct Tap : MixTap {
         struct Stream {
-            std::vector<float> l, r;
+            std::FILE* file = nullptr;
+            std::string path;
             int latency = -1;
         };
         std::map<std::string, Stream> streams;  // "master", "track:<id>", "bus:<id>"
         std::vector<std::string> trackIds;
         std::map<int, std::string> busIds;
         bool stems = false;
+        std::string spoolDir;
+        bool failed = false;
+        std::vector<float> interleaved;
         void strip(int kind, int index, const float* const* audio, int, int n, int latency) override {
             std::string key;
             if (kind == 2) key = "master";
@@ -91,15 +98,40 @@ struct SessionExporter {
             else return;
             Stream& s = streams[key];
             if (s.latency < 0) s.latency = latency;
-            s.l.insert(s.l.end(), audio[0], audio[0] + n);
-            s.r.insert(s.r.end(), audio[1], audio[1] + n);
+            if (!s.file) {
+                s.path = spoolDir + "/" + std::to_string(streams.size()) + ".f32";
+                s.file = std::fopen(s.path.c_str(), "wb");
+                if (!s.file) {
+                    failed = true;
+                    return;
+                }
+            }
+            interleaved.resize(static_cast<size_t>(n) * 2);
+            for (int i = 0; i < n; ++i) {
+                interleaved[static_cast<size_t>(i) * 2] = audio[0][i];
+                interleaved[static_cast<size_t>(i) * 2 + 1] = audio[1][i];
+            }
+            if (std::fwrite(interleaved.data(), sizeof(float), interleaved.size(), s.file) != interleaved.size())
+                failed = true;
         }
+        void close() {
+            for (auto& [k, s] : streams)
+                if (s.file) {
+                    std::fclose(s.file);
+                    s.file = nullptr;
+                }
+        }
+        void removeSpool();  // closes and deletes the spool folder
+        ~Tap() override { removeSpool(); }
+        Tap() = default;
+        Tap(const Tap&) = delete;
+        Tap& operator=(const Tap&) = delete;
     };
 
     ExportOptions options;
     ExportStatus status;
     std::unique_ptr<Session> offline;
-    Tap tap;
+    std::unique_ptr<Tap> tap = std::make_unique<Tap>();
     std::map<std::string, std::string> names;  // stream key -> file label
     bool rendering = false;
     int64_t frames = 0;    // to keep, from the start

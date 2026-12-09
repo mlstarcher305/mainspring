@@ -6,6 +6,7 @@
 #include <array>
 #include <memory>
 #include <string>
+#include <vector>
 
 #include "mainspring/Processor.h"
 
@@ -43,6 +44,9 @@ public:
     void reset() override;
     bool isInstrument() const override { return true; }
     const char* name() const override { return "synth"; }
+    // "tone" (0 dark .. 1 bright) and "release" (seconds).
+    std::vector<ParameterInfo> parameters() const override;
+    void setParameter(int index, float value) override;
 
 private:
     struct Voice {
@@ -64,6 +68,8 @@ private:
     std::array<Voice, 16> voices_{};
     uint32_t ageCounter_ = 0;
     float attackStep_ = 0, decayStep_ = 0, releaseStep_ = 0, sustain_ = 0.6f;
+    float tone_ = 0.25f;           // one-pole low-pass coefficient
+    float releaseSeconds_ = 0.12f;
 };
 
 // A steady sine tone for checking that audio reaches the speakers.
