@@ -526,6 +526,263 @@ Example, make it two bars:
 signalbox clips set-length drums c1 8
 ```
 
+### signalbox clips trim
+
+Trim a clip to a new start and end.
+
+```
+signalbox clips trim <track> <clip> <start> <end>
+```
+
+- `<track>` (string): The track's id.
+- `<clip>` (string): The clip's id.
+- `<start>` (number): The new start, in quarters on the track's clock.
+- `<end>` (number): The new end, in quarters on the track's clock.
+
+Example, keep the middle of a MIDI clip:
+
+```sh
+signalbox clips trim bells c1 1 3
+```
+
+### signalbox clips split
+
+Split a clip in two.
+
+```
+signalbox clips split <track> <clip> <at>
+```
+
+- `<track>` (string): The track's id.
+- `<clip>` (string): The clip's id.
+- `<at>` (number): Where to cut, in quarters on the track's clock. Must be inside the clip.
+
+Example, cut a four-quarter clip in the middle:
+
+```sh
+signalbox clips split bells c1 2
+```
+
+### signalbox clips duplicate
+
+Copy a clip to another place on its track.
+
+```
+signalbox clips duplicate <track> <clip> <start>
+```
+
+- `<track>` (string): The track's id.
+- `<clip>` (string): The clip's id.
+- `<start>` (number): Where the copy starts, in quarters on the track's clock.
+
+Example, copy a clip to quarter 8:
+
+```sh
+signalbox clips duplicate bells c1 8
+```
+
+### signalbox clips set-loop
+
+Loop the start of a clip's content.
+
+```
+signalbox clips set-loop <track> <clip> <loop>
+```
+
+- `<track>` (string): The track's id.
+- `<clip>` (string): The clip's id.
+- `<loop>` (number): Loop length in quarters; 0 turns looping off.
+
+Example, loop the first bar:
+
+```sh
+signalbox clips set-loop bells c1 1
+```
+
+### signalbox clips set-fades
+
+Set an audio clip's fade-in and fade-out.
+
+```
+signalbox clips set-fades <track> <clip> [--fade-in <number>] [--fade-out <number>]
+```
+
+- `<track>` (string): The track's id.
+- `<clip>` (string): The clip's id.
+- `--fade-in` (number): Fade-in in seconds.
+- `--fade-out` (number): Fade-out in seconds.
+
+Example, fade a sample in and out:
+
+```sh
+signalbox clips set-fades bells c1 --fade-in 0.01 --fade-out 0.5
+```
+
+### signalbox clips set-gain
+
+Set a clip's gain.
+
+```
+signalbox clips set-gain <track> <clip> <gain>
+```
+
+- `<track>` (string): The track's id.
+- `<clip>` (string): The clip's id.
+- `<gain>` (number): Linear gain, 0 to 8 (1 leaves the sound as it is).
+
+Example, halve a sample's level:
+
+```sh
+signalbox clips set-gain bells c1 0.5
+```
+
+### signalbox clips set-follow-tempo
+
+Make an audio clip follow the track's tempo, or play at its own speed.
+
+```
+signalbox clips set-follow-tempo <track> <clip> <on> [--bpm <number>]
+```
+
+- `<track>` (string): The track's id.
+- `<clip>` (string): The clip's id.
+- `<on>` (boolean): true to follow the tempo, false for the source's own speed.
+- `--bpm` (number): The tempo the source was played at. Left out: the tempo at the clip now, so nothing changes until the tempo does.
+
+Example, a sample recorded at 100 bpm:
+
+```sh
+signalbox clips set-follow-tempo bells c1 true --bpm 100
+```
+
+### signalbox clips rename
+
+Rename a clip.
+
+```
+signalbox clips rename <track> <clip> <name>
+```
+
+- `<track>` (string): The track's id.
+- `<clip>` (string): The clip's id.
+- `<name>` (string): The new name.
+
+Example, name a clip:
+
+```sh
+signalbox clips rename bells c1 Verse
+```
+
+### signalbox clips set-envelope
+
+Replace an audio clip's gain envelope.
+
+```
+signalbox clips set-envelope <track> <clip> <envelope>
+```
+
+- `<track>` (string): The track's id.
+- `<clip>` (string): The clip's id.
+- `<envelope>` (json): The new points, in any order.
+
+Example, duck the tail of a sample:
+
+```sh
+signalbox clips set-envelope bells c1 '[{"at":0.5,"gain":1},{"at":0,"gain":1},{"at":1,"gain":0.25}]'
+```
+
+### signalbox clips reverse
+
+Play an audio clip backwards.
+
+```
+signalbox clips reverse <track> <clip>
+```
+
+- `<track>` (string): The track's id.
+- `<clip>` (string): The clip's id.
+
+Example, reverse a sample:
+
+```sh
+signalbox clips reverse bells c1
+```
+
+### signalbox clips normalize
+
+Set an audio clip's gain so its loudest moment reaches a level.
+
+```
+signalbox clips normalize <track> <clip> [--peak <number>]
+```
+
+- `<track>` (string): The track's id.
+- `<clip>` (string): The clip's id.
+- `--peak` (number): The level to reach, in dBFS.
+
+Example, normalize to -1 dBFS:
+
+```sh
+signalbox clips normalize bells c1 --peak -1
+```
+
+### signalbox clips transients
+
+Find where sounds start inside an audio clip.
+
+```
+signalbox clips transients <track> <clip> [--sensitivity <number>]
+```
+
+- `<track>` (string): The track's id.
+- `<clip>` (string): The clip's id.
+- `--sensitivity` (number): 0 finds only strong hits, 1 soft attacks too.
+
+Example, a single bell has no cut points after its start:
+
+```sh
+signalbox clips transients bells c1
+```
+
+### signalbox clips slice
+
+Cut a clip into pieces.
+
+```
+signalbox clips slice <track> <clip> [--at <json>] [--sensitivity <number>]
+```
+
+- `<track>` (string): The track's id.
+- `<clip>` (string): The clip's id.
+- `--at` (json): Where to cut, in quarters on the track's clock. Positions outside the clip are skipped.
+- `--sensitivity` (number): Without `at`: how readily transients are found, 0 to 1.
+
+Example, cut a clip into quarters:
+
+```sh
+signalbox clips slice bells c1 --at '[3,1,2,7]'
+```
+
+### signalbox clips peaks
+
+Read an audio clip's waveform for drawing.
+
+```
+signalbox clips peaks <track> <clip> [--points <integer>] [--from <integer>] [--to <integer>]
+```
+
+- `<track>` (string): The track's id.
+- `<clip>` (string): The clip's id.
+- `--points` (integer): How many pieces.
+- `--from` (integer): First source frame. Default: the start of the source.
+- `--to` (integer): Source frame to stop before. Default: the end of the source.
+
+Example, four points of a bell:
+
+```sh
+signalbox clips peaks bells c1 --points 4
+```
+
 ### signalbox clips remove
 
 Remove a clip.

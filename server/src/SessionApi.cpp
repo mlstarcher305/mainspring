@@ -77,7 +77,10 @@ json SessionApi::clipJson(const Clip& c, double sampleRate, double bpm) {
     for (const auto& n : c.notes)
         notes.push_back({{"start", n.start}, {"length", n.length}, {"pitch", n.pitch}, {"velocity", round6(n.velocity)}});
     double length = c.length;
-    if (c.type == Clip::Type::Audio) length = static_cast<double>(c.sourceFrames) / sampleRate * bpm / 60.0;
+    if (c.type == Clip::Type::Audio && !c.stretch) {
+        const double rate = c.audio ? c.audio->sampleRate : sampleRate;
+        length = static_cast<double>(c.sourceFrames) / rate * bpm / 60.0;
+    }
     json j = {{"id", c.id},
               {"type", c.type == Clip::Type::Audio ? "audio" : "midi"},
               {"name", c.name},
@@ -85,6 +88,25 @@ json SessionApi::clipJson(const Clip& c, double sampleRate, double bpm) {
               {"length", std::max(0.0, length)},
               {"notes", notes}};
     if (!c.file.empty()) j["file"] = c.file;
+    if (c.inQuarters() && c.offset != 0.0) j["offset"] = c.offset;
+    if (c.inQuarters() && c.loopLength > 0.0) j["loop"] = c.loopLength;
+    if (c.type == Clip::Type::Audio) {
+        j["gain"] = round6(c.gain);
+        if (c.fadeIn > 0.0) j["fadeIn"] = c.fadeIn;
+        if (c.fadeOut > 0.0) j["fadeOut"] = c.fadeOut;
+        if (c.stretch) j["followTempo"] = {{"bpm", c.sourceBpm}};
+        if (!c.envelope.empty()) {
+            json env = json::array();
+            for (const auto& p : c.envelope) env.push_back({{"at", p.time}, {"gain", round6(p.gain)}});
+            j["envelope"] = env;
+        }
+        if (c.audio)
+            j["source"] = {{"offset", c.sourceOffset},
+                           {"frames", c.sourceFrames},
+                           {"length", static_cast<int64_t>(c.audio->numFrames())},
+                           {"sampleRate", c.audio->sampleRate},
+                           {"channels", static_cast<int>(c.audio->channels.size())}};
+    }
     if (!c.controls.empty()) {
         json controls = json::array();
         for (const auto& k : c.controls) controls.push_back({{"start", k.quarter}, {"cc", k.cc}, {"value", round6(k.value)}});
@@ -511,6 +533,7 @@ SessionApi::SessionApi(Api& api, Session& session, std::string appVersion, std::
     });
 
     bindControls();
+    bindClips();
 
     // ---- export
     api_.on("export.start", [this](const json& p, CallContext& ctx) {

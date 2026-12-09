@@ -58,6 +58,7 @@ private:
     void requireLocal(const CallContext& ctx, const std::string& what) const;
     void onSessionEvent(const SessionEvent& e);
     void bindControls();  // SessionApiControls.cpp
+    void bindClips();     // SessionApiClips.cpp: clip editing and the audio editor
     json controlsJson(const std::string& strip) const;  // throws NotFound
     json groupJson(const std::string& id) const;        // throws NotFound
     bool isGroup(const std::string& id) const;

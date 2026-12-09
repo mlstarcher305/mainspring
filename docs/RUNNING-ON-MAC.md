@@ -161,9 +161,23 @@ reverb, written in Faust. Load an effect with **FX > Slot N > Faust file...**. L
 6. **Themes.** **Theme** in the toolbar switches between Dark, Light and Flare; **New theme from this one...**
    copies the current one into `~/.signalbox/themes`, and saving the file there restyles the app live.
 
+## 10. The audio editor
+
+1. Record something, or drag in a drum loop, then **double-click the audio clip** (or right-click it >
+   **Edit audio...**). The Editor tab under the tracks shows the whole file; the part the clip plays is
+   bright, the rest is dimmed. **+**, **-** and **Fit** zoom (Cmd + wheel too).
+2. **Envelope.** The yellow line is the clip's gain. Drag the line to add a point and shape it, drag a point
+   to move it (hold Shift to snap back to 0 dB), double-click or right-click a point to delete it. Play: the
+   level follows the line, and the clip in the arrange view shows it too. Undo takes back a whole drag.
+3. **Hits and slicing.** Turn on **Hits**: blue markers show where drum hits start. Move the slider to find
+   more or fewer. **Slice** cuts the clip at every marker in one undo step, and each piece can then be moved.
+4. **Tools.** **Reverse** (writes a reversed copy of the file and plays it back to front), **Normalize to**
+   0/-1/-3/-6 dBFS (only the clip gain changes), envelope fade in/out, short fades, and tempo following.
+
 ## What to send back
 
-For the mix view and devices: is the strip layout readable at your screen size, and does MIDI learn work
+For the audio editor: do the hit markers land on the hits in your own loops, and does reverse sound
+right? For the mix view and devices: is the strip layout readable at your screen size, and does MIDI learn work
 with your controller? For M7: did tempo-following audio sound clean (any warble, clicks at loop points, smeared drums)? Did a
 ramp feel smooth? Is the piano roll comfortable? For M4: did recordings line up with what you heard, and
 roughly how far off if not? Did anything glitch when

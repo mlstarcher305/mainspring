@@ -725,6 +725,148 @@ TEST_SUITE("session") {
         CHECK(std::abs(faded[71000]) < level * 0.1f);
     }
 
+    TEST_CASE("audio editor: envelope, reverse, normalize, transients and slices") {
+        const fs::path dir = tempDir("audioeditor");
+        auto writeSource = [&](const std::string& name, auto&& value) {
+            AudioData src;
+            src.sampleRate = kRate;
+            src.channels.assign(1, std::vector<float>(static_cast<size_t>(kRate)));
+            for (size_t i = 0; i < src.channels[0].size(); ++i) src.channels[0][i] = value(static_cast<int64_t>(i));
+            const std::string file = (dir / name).string();
+            REQUIRE(writeWav(file, src));
+            return file;
+        };
+        const std::string dc = writeSource("dc.wav", [](int64_t) { return 0.5f; });
+        const std::string ramp = writeSource("ramp.wav", [](int64_t i) { return static_cast<float>(i) / 48000.0f; });
+        // Three decaying noise bursts at 0.1, 0.4 and 0.7 s.
+        const std::string hits = writeSource("hits.wav", [](int64_t i) {
+            for (int64_t at : {4800, 19200, 33600})
+                if (i >= at && i < at + 4800) {
+                    const auto k = static_cast<uint32_t>(i * 2654435761u);
+                    const float noise = static_cast<float>(k >> 8) / 16777216.0f * 2.0f - 1.0f;
+                    return noise * 0.8f * std::exp(-static_cast<float>(i - at) / 600.0f);
+                }
+            return 0.0f;
+        });
+
+        struct Run {
+            Session s;
+            std::string clip;
+        };
+        auto setup = [&](Run& r, const std::string& file) {
+            r.s.prepare(kRate, kBlock, 0, 2);
+            loadOrFail(r.s, kRecordProject);
+            r.s.setMuted("click", true);
+            std::string error;
+            r.clip = r.s.addAudioClip("rec", file, 1.0, error);  // starts at 0.5 s
+            REQUIRE(!r.clip.empty());
+        };
+        auto play = [](Session& s) {
+            OfflineDevice dev{s};
+            s.play();
+            dev.run(static_cast<int64_t>(2 * kRate));
+            s.stop();
+            s.stop();
+            return dev.out[0];
+        };
+        auto clipOf = [](const Session& s, const std::string& id) {
+            for (const auto& t : s.state().tracks)
+                for (const auto& c : t.clips)
+                    if (c.id == id) return c;
+            return Clip{};
+        };
+        std::string error;
+
+        SUBCASE("a gain envelope follows the source and undoes") {
+            Run r;
+            setup(r, dc);
+            const auto plain = play(r.s);
+            const float level = plain[48000];
+            REQUIRE(level > 0.1f);
+            // Full level at source 0 s, silent at 1 s, a straight line between.
+            REQUIRE(r.s.setClipEnvelope("rec", r.clip, {{1.0, 0.0f}, {0.0, 1.0f}}, error));
+            const auto shaped = play(r.s);
+            CHECK(shaped[24000] == doctest::Approx(level).epsilon(0.001));
+            CHECK(shaped[24000 + 12000] == doctest::Approx(level * 0.75f).epsilon(0.001));
+            CHECK(shaped[24000 + 36000] == doctest::Approx(level * 0.25f).epsilon(0.002));
+            // Trimming keeps the envelope on the sound, not on the clip start.
+            REQUIRE(r.s.trimClip("rec", r.clip, 1.5, 2.5));
+            const auto trimmed = play(r.s);
+            CHECK(trimmed[36000] == doctest::Approx(level * 0.75f).epsilon(0.001));
+            CHECK(nlohmann::json::parse(r.s.toJson())["tracks"].dump().find("\"envelope\"") != std::string::npos);
+            r.s.undo();
+            r.s.undo();
+            CHECK(clipOf(r.s, r.clip).envelope.empty());
+            CHECK(play(r.s) == plain);
+            CHECK_FALSE(r.s.setClipEnvelope("rec", r.clip, {{-1.0, 1.0f}}, error));
+            CHECK_FALSE(r.s.setClipEnvelope("rec", "nope", {}, error));
+        }
+
+        SUBCASE("reverse plays the same stretch of sound backwards") {
+            Run r;
+            setup(r, ramp);
+            REQUIRE(r.s.trimClip("rec", r.clip, 1.5, 2.5));  // source 0.25 .. 0.75 s at 0.75 .. 1.25 s
+            const auto forward = play(r.s);
+            const float k = forward[36000] / (12000.0f / 48000.0f);
+            REQUIRE(r.s.reverseClip("rec", r.clip, error));
+            const Clip c = clipOf(r.s, r.clip);
+            CHECK(fs::exists(c.file));
+            CHECK(c.file.find("reversed") != std::string::npos);
+            const auto backward = play(r.s);
+            CHECK(backward[36000] == doctest::Approx(k * 35999.0f / 48000.0f).epsilon(0.001));
+            CHECK(backward[59999] == doctest::Approx(k * 12000.0f / 48000.0f).epsilon(0.001));
+            CHECK(std::abs(backward[35999]) < 1e-6f);
+            CHECK(std::abs(backward[60000]) < 1e-6f);
+            // Twice is the original again.
+            REQUIRE(r.s.reverseClip("rec", r.clip, error));
+            CHECK(play(r.s) == forward);
+            r.s.undo();
+            r.s.undo();
+            CHECK(clipOf(r.s, r.clip).file == (dir / "ramp.wav").string());
+        }
+
+        SUBCASE("normalize sets the clip gain from the loudest sample") {
+            Run r;
+            setup(r, dc);
+            REQUIRE(r.s.normalizeClip("rec", r.clip, 0.0, error));
+            CHECK(clipOf(r.s, r.clip).gain == doctest::Approx(2.0f));
+            REQUIRE(r.s.setClipEnvelope("rec", r.clip, {{0.0, 0.5f}}, error));
+            REQUIRE(r.s.normalizeClip("rec", r.clip, -6.0206, error));
+            CHECK(clipOf(r.s, r.clip).gain == doctest::Approx(2.0f).epsilon(0.001));
+            CHECK_FALSE(r.s.normalizeClip("rec", r.clip, 20.0, error));
+            Run quiet;
+            setup(quiet, writeSource("silence.wav", [](int64_t) { return 0.0f; }));
+            CHECK_FALSE(quiet.s.normalizeClip("rec", quiet.clip, 0.0, error));
+            CHECK(error == "the clip is silent");
+        }
+
+        SUBCASE("transients are found and slicing there changes nothing audible") {
+            Run r;
+            setup(r, hits);
+            const auto plain = play(r.s);
+            const auto at = r.s.clipTransients("rec", r.clip, 0.5);
+            CAPTURE(at);
+            REQUIRE(at.size() == 3);
+            // 120 bpm: source 0.1 s after a clip at quarter 1 is quarter 1.2.
+            CHECK(at[0] == doctest::Approx(1.2).epsilon(0.005));
+            CHECK(at[1] == doctest::Approx(1.8).epsilon(0.005));
+            CHECK(at[2] == doctest::Approx(2.4).epsilon(0.005));
+            const auto pieces = r.s.sliceClip("rec", r.clip, at, error);
+            CHECK(pieces.size() == 4);
+            CHECK(pieces.front() == r.clip);
+            CHECK(play(r.s) == plain);
+            r.s.undo();  // one step for the whole slice
+            CHECK(r.s.state().tracks.back().clips.size() == 1);
+            CHECK(r.s.sliceClip("rec", r.clip, {0.0, 99.0}, error).empty());
+
+            // A clip that follows the tempo finds the same places.
+            REQUIRE(r.s.setClipStretch("rec", r.clip, true, 120.0));
+            const auto stretched = r.s.clipTransients("rec", r.clip, 0.5);
+            REQUIRE(stretched.size() == 3);
+            CHECK(stretched[1] == doctest::Approx(1.8).epsilon(0.005));
+        }
+    }
+
     TEST_CASE("clip edits survive save and open, and undo restores them") {
         const fs::path dir = tempDir("clipsave");
         Session s;

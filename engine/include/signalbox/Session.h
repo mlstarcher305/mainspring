@@ -248,6 +248,27 @@ public:
     // The tempo of a clock at a quarter, in quarters per minute.
     double tempoAt(const std::string& clock, double quarter) const;
     bool renameClip(const std::string& trackId, const std::string& clipId, const std::string& name);
+
+    // ---- audio clip editing (the audio editor). Each is one undo step.
+    // Replaces an audio clip's gain envelope (points by source seconds,
+    // linear gain 0..8, sorted here).
+    bool setClipEnvelope(const std::string& trackId, const std::string& clipId, std::vector<GainPoint> points,
+                         std::string& error);
+    // Plays the clip's audio backwards: writes a reversed copy of the source
+    // next to the project's audio (or into the scratch folder) and points the
+    // clip at it, so the same stretch of sound plays in the same place.
+    bool reverseClip(const std::string& trackId, const std::string& clipId, std::string& error);
+    // Sets the clip gain so its loudest sample (after the envelope) reaches
+    // `peakDb` dBFS. The audio itself is not changed.
+    bool normalizeClip(const std::string& trackId, const std::string& clipId, double peakDb, std::string& error);
+    // Where sounds start inside an audio clip, as quarters on the track's
+    // clock, in order. Sensitivity 0 (strong hits only) .. 1.
+    std::vector<double> clipTransients(const std::string& trackId, const std::string& clipId,
+                                       double sensitivity = 0.5) const;
+    // Splits a clip at each position (quarters on the track's clock) that
+    // falls inside it. Returns the ids of every piece, left to right.
+    std::vector<std::string> sliceClip(const std::string& trackId, const std::string& clipId, std::vector<double> at,
+                                       std::string& error);
     // Where a clip ends, in quarters on its track's clock.
     double clipEnd(const std::string& trackId, const std::string& clipId) const;
 
