@@ -14,7 +14,9 @@ add_library(signalbox_engine STATIC
   src/Loudness.cpp
   src/SessionControls.cpp
   src/SessionMixing.cpp
-  src/SessionExport.cpp)
+  src/SessionExport.cpp
+  src/SessionAudioEdit.cpp
+  src/Transients.cpp)
 add_library(signalbox::engine ALIAS signalbox_engine)
 target_include_directories(signalbox_engine PUBLIC include)
 target_link_libraries(signalbox_engine PUBLIC nlohmann_json::nlohmann_json PRIVATE signalsmith-stretch)

@@ -14,6 +14,7 @@
 #include "ArrangeView.h"
 #include "DeviceView.h"
 #include "MixerView.h"
+#include "AudioEditor.h"
 #include "PianoRoll.h"
 #include "PluginScanner.h"
 #include "signalbox/Session.h"
@@ -51,6 +52,7 @@ public:
     void showDevices(const std::string& trackId) override;
     void openEditors(const std::string& trackId) override;
     void openPianoRoll(const std::string& trackId, const std::string& clipId) override;
+    void openAudioEditor(const std::string& trackId, const std::string& clipId) override;
     void log(const juce::String& line) override;
 
 private:
@@ -115,6 +117,8 @@ private:
     ArrangeView arrange_{*this};
     juce::TextEditor log_;
     std::unique_ptr<PianoRoll> pianoRoll_;  // docked under the arrange view while open
+    std::unique_ptr<AudioEditor> audioEditor_;
+    juce::Component* editor_ = nullptr;  // the one the Editor tab shows
 
     std::map<std::string, std::unique_ptr<juce::DocumentWindow>> editors_;
     std::unique_ptr<MixerView> mixer_;  // docked, MixerView.cpp

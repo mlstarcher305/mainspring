@@ -23,6 +23,7 @@ public:
     virtual void showDevices(const std::string& trackId) = 0;
     virtual void openEditors(const std::string& trackId) = 0;
     virtual void openPianoRoll(const std::string& trackId, const std::string& clipId) = 0;
+    virtual void openAudioEditor(const std::string& trackId, const std::string& clipId) = 0;
     virtual void log(const juce::String& line) = 0;
 };
 

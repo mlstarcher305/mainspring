@@ -1019,6 +1019,593 @@ export const tools = [
     }
   },
   {
+    "name": "clips_trim",
+    "method": "clips.trim",
+    "description": "Trim a clip to a new start and end.\n\nPositions are quarters on the track's clock. The sound stays where it was in time: trimming the front cuts it away instead of sliding it. Undoable.\n\nCan fail with: 1001 Not found; 1004 Invalid value.\n\nExample (Keep the middle of a MIDI clip): {\"track\":\"bells\",\"clip\":\"c1\",\"start\":1,\"end\":3}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "track": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The track's id."
+        },
+        "clip": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The clip's id."
+        },
+        "start": {
+          "type": "number",
+          "minimum": 0,
+          "description": "The new start, in quarters on the track's clock."
+        },
+        "end": {
+          "type": "number",
+          "minimum": 0,
+          "description": "The new end, in quarters on the track's clock."
+        }
+      },
+      "required": [
+        "track",
+        "clip",
+        "start",
+        "end"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "clips_split",
+    "method": "clips.split",
+    "description": "Split a clip in two.\n\nThe left piece keeps the clip's id. Undoable.\n\nCan fail with: 1001 Not found; 1004 Invalid value.\n\nExample (Cut a four-quarter clip in the middle): {\"track\":\"bells\",\"clip\":\"c1\",\"at\":2}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "track": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The track's id."
+        },
+        "clip": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The clip's id."
+        },
+        "at": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Where to cut, in quarters on the track's clock. Must be inside the clip."
+        }
+      },
+      "required": [
+        "track",
+        "clip",
+        "at"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "clips_duplicate",
+    "method": "clips.duplicate",
+    "description": "Copy a clip to another place on its track.\n\nUndoable.\n\nCan fail with: 1001 Not found; 1004 Invalid value.\n\nExample (Copy a clip to quarter 8): {\"track\":\"bells\",\"clip\":\"c1\",\"start\":8}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "track": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The track's id."
+        },
+        "clip": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The clip's id."
+        },
+        "start": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Where the copy starts, in quarters on the track's clock."
+        }
+      },
+      "required": [
+        "track",
+        "clip",
+        "start"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "clips_setLoop",
+    "method": "clips.setLoop",
+    "description": "Loop the start of a clip's content.\n\nContent [0, loop) repeats for as long as the clip lasts. MIDI clips and audio clips that follow the tempo. Undoable.\n\nCan fail with: 1001 Not found; 1004 Invalid value.\n\nExample (Loop the first bar): {\"track\":\"bells\",\"clip\":\"c1\",\"loop\":1}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "track": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The track's id."
+        },
+        "clip": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The clip's id."
+        },
+        "loop": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Loop length in quarters; 0 turns looping off."
+        }
+      },
+      "required": [
+        "track",
+        "clip",
+        "loop"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "clips_setFades",
+    "method": "clips.setFades",
+    "description": "Set an audio clip's fade-in and fade-out.\n\nEqual-power fades, in seconds. Undoable.\n\nCan fail with: 1001 Not found; 1004 Invalid value.\n\nExample (Fade a sample in and out): {\"track\":\"bells\",\"clip\":\"c1\",\"fadeIn\":0.01,\"fadeOut\":0.5}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "track": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The track's id."
+        },
+        "clip": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The clip's id."
+        },
+        "fadeIn": {
+          "type": "number",
+          "minimum": 0,
+          "default": 0,
+          "description": "Fade-in in seconds."
+        },
+        "fadeOut": {
+          "type": "number",
+          "minimum": 0,
+          "default": 0,
+          "description": "Fade-out in seconds."
+        }
+      },
+      "required": [
+        "track",
+        "clip"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "clips_setGain",
+    "method": "clips.setGain",
+    "description": "Set a clip's gain.\n\nAudio clips. Undoable.\n\nCan fail with: 1001 Not found; 1004 Invalid value.\n\nExample (Halve a sample's level): {\"track\":\"bells\",\"clip\":\"c1\",\"gain\":0.5}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "track": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The track's id."
+        },
+        "clip": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The clip's id."
+        },
+        "gain": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 8,
+          "description": "Linear gain, 0 to 8 (1 leaves the sound as it is)."
+        }
+      },
+      "required": [
+        "track",
+        "clip",
+        "gain"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "clips_setFollowTempo",
+    "method": "clips.setFollowTempo",
+    "description": "Make an audio clip follow the track's tempo, or play at its own speed.\n\nFollowing the tempo time-stretches the sound (pitch stays). The clip then has a length, offset and loop in quarters like a MIDI clip. Undoable.\n\nCan fail with: 1001 Not found; 1004 Invalid value.\n\nExample (A sample recorded at 100 bpm): {\"track\":\"bells\",\"clip\":\"c1\",\"on\":true,\"bpm\":100}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "track": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The track's id."
+        },
+        "clip": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The clip's id."
+        },
+        "on": {
+          "type": "boolean",
+          "description": "true to follow the tempo, false for the source's own speed."
+        },
+        "bpm": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "The tempo the source was played at. Left out: the tempo at the clip now, so nothing changes until the tempo does."
+        }
+      },
+      "required": [
+        "track",
+        "clip",
+        "on"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "clips_rename",
+    "method": "clips.rename",
+    "description": "Rename a clip.\n\nUndoable.\n\nCan fail with: 1001 Not found; 1004 Invalid value.\n\nExample (Name a clip): {\"track\":\"bells\",\"clip\":\"c1\",\"name\":\"Verse\"}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "track": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The track's id."
+        },
+        "clip": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The clip's id."
+        },
+        "name": {
+          "type": "string",
+          "maxLength": 200,
+          "description": "The new name."
+        }
+      },
+      "required": [
+        "track",
+        "clip",
+        "name"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "clips_setEnvelope",
+    "method": "clips.setEnvelope",
+    "description": "Replace an audio clip's gain envelope.\n\nPoints are placed by source time, so the shape stays on the sound when the clip is trimmed, split or stretched. An empty list makes the clip flat again. Undoable.\n\nCan fail with: 1001 Not found; 1004 Invalid value.\n\nExample (Duck the tail of a sample): {\"track\":\"bells\",\"clip\":\"c1\",\"envelope\":[{\"at\":0.5,\"gain\":1},{\"at\":0,\"gain\":1},{\"at\":1,\"gain\":0.25}]}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "track": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The track's id."
+        },
+        "clip": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The clip's id."
+        },
+        "envelope": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "at",
+              "gain"
+            ],
+            "additionalProperties": false,
+            "description": "A point of an audio clip's gain envelope. The gain moves in a straight line between points; before the first and after the last point the nearest one holds.",
+            "properties": {
+              "at": {
+                "type": "number",
+                "minimum": 0,
+                "description": "Seconds into the source audio (not the clip), so the envelope stays with the sound when the clip is trimmed, split or stretched."
+              },
+              "gain": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 8,
+                "description": "Linear gain: 1 leaves the sound as it is, 0.5 is about -6 dB, 0 is silent."
+              }
+            }
+          },
+          "maxItems": 100000,
+          "description": "The new points, in any order."
+        }
+      },
+      "required": [
+        "track",
+        "clip",
+        "envelope"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "clips_reverse",
+    "method": "clips.reverse",
+    "description": "Play an audio clip backwards.\n\nWrites a reversed copy of the source next to the project's audio and points the clip at it; the same stretch of sound plays in the same place, back to front. The envelope is mirrored with it. Undoable.\n\nCan fail with: 1001 Not found; 1004 Invalid value.\n\nExample (Reverse a sample): {\"track\":\"bells\",\"clip\":\"c1\"}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "track": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The track's id."
+        },
+        "clip": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The clip's id."
+        }
+      },
+      "required": [
+        "track",
+        "clip"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "clips_normalize",
+    "method": "clips.normalize",
+    "description": "Set an audio clip's gain so its loudest moment reaches a level.\n\nMeasures the loudest sample the clip plays (after its envelope) and sets the clip gain. The audio file is not changed. Undoable.\n\nCan fail with: 1001 Not found; 1004 Invalid value.\n\nExample (Normalize to -1 dBFS): {\"track\":\"bells\",\"clip\":\"c1\",\"peak\":-1}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "track": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The track's id."
+        },
+        "clip": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The clip's id."
+        },
+        "peak": {
+          "type": "number",
+          "minimum": -60,
+          "maximum": 6,
+          "default": 0,
+          "description": "The level to reach, in dBFS."
+        }
+      },
+      "required": [
+        "track",
+        "clip"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "clips_transients",
+    "method": "clips.transients",
+    "description": "Find where sounds start inside an audio clip.\n\nDrum hits, plucks and note attacks, as quarters on the track's clock, at least 50 ms apart. Nothing within 10 ms of the clip start is listed. Nothing changes; use clips.slice to cut there.\n\nCan fail with: 1001 Not found; 1004 Invalid value.\n\nExample (A single bell has no cut points after its start): {\"track\":\"bells\",\"clip\":\"c1\"}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "track": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The track's id."
+        },
+        "clip": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The clip's id."
+        },
+        "sensitivity": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "default": 0.5,
+          "description": "0 finds only strong hits, 1 soft attacks too."
+        }
+      },
+      "required": [
+        "track",
+        "clip"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "clips_slice",
+    "method": "clips.slice",
+    "description": "Cut a clip into pieces.\n\nSplits at each position inside the clip, or, with no positions, at the transients clips.transients finds. One undo step for the whole slice.\n\nCan fail with: 1001 Not found; 1004 Invalid value.\n\nExample (Cut a clip into quarters): {\"track\":\"bells\",\"clip\":\"c1\",\"at\":[3,1,2,7]}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "track": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The track's id."
+        },
+        "clip": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The clip's id."
+        },
+        "at": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "maxItems": 4096,
+          "description": "Where to cut, in quarters on the track's clock. Positions outside the clip are skipped."
+        },
+        "sensitivity": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "default": 0.5,
+          "description": "Without `at`: how readily transients are found, 0 to 1."
+        }
+      },
+      "required": [
+        "track",
+        "clip"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "clips_peaks",
+    "method": "clips.peaks",
+    "description": "Read an audio clip's waveform for drawing.\n\nThe lowest and highest sample of each of `points` equal pieces of the source (all channels together). Nothing changes.\n\nCan fail with: 1001 Not found; 1004 Invalid value.\n\nExample (Four points of a bell): {\"track\":\"bells\",\"clip\":\"c1\",\"points\":4}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "track": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The track's id."
+        },
+        "clip": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The clip's id."
+        },
+        "points": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 8192,
+          "default": 512,
+          "description": "How many pieces."
+        },
+        "from": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "First source frame. Default: the start of the source."
+        },
+        "to": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Source frame to stop before. Default: the end of the source."
+        }
+      },
+      "required": [
+        "track",
+        "clip"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
     "name": "clips_remove",
     "method": "clips.remove",
     "description": "Remove a clip.\n\nCan fail with: 1001 Not found.\n\nExample (Remove clip c1): {\"track\":\"drums\",\"clip\":\"c1\"}",
