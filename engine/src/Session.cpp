@@ -1,7 +1,7 @@
-// Mainspring - a time-based platform for sending and receiving signals.
-// Copyright (C) 2026 Matthew Starcher and Mainspring contributors.
+// Signalbox - a time-based platform for sending and receiving signals.
+// Copyright (C) 2026 Matthew Starcher and Signalbox contributors.
 // SPDX-License-Identifier: AGPL-3.0-or-later
-#include "mainspring/Session.h"
+#include "signalbox/Session.h"
 
 #include <algorithm>
 #include <chrono>
@@ -13,11 +13,11 @@
 #include "SessionInternal.h"
 #include <sstream>
 
-#include "mainspring/Instruments.h"
-#include "mainspring/Scene.h"
-#include "mainspring/Wav.h"
+#include "signalbox/Instruments.h"
+#include "signalbox/Scene.h"
+#include "signalbox/Wav.h"
 
-namespace mainspring {
+namespace signalbox {
 
 namespace fs = std::filesystem;
 using nlohmann::json;
@@ -89,7 +89,7 @@ Session::Session() {
             return r;
         },
         true);
-    scratchDir_ = (fs::temp_directory_path() / "mainspring-recordings").string();
+    scratchDir_ = (fs::temp_directory_path() / "signalbox-recordings").string();
     worker_ = std::thread([this] { worker(); });
     newProject();
 }
@@ -708,7 +708,7 @@ bool Session::setTrackClock(const std::string& id, const std::string& clock) {
     return true;
 }
 
-#define MAINSPRING_TRACK_SETTER(fn, label, type, expr) \
+#define SIGNALBOX_TRACK_SETTER(fn, label, type, expr) \
     bool Session::fn(const std::string& id, type v) {  \
         const int idx = engineTrack(id);               \
         if (idx < 0) return false;                     \
@@ -720,12 +720,12 @@ bool Session::setTrackClock(const std::string& id, const std::string& clock) {
         return true;                                   \
     }
 
-MAINSPRING_TRACK_SETTER(setGain, "Volume", float, t.gain.store(std::clamp(v, 0.0f, 4.0f)))
-MAINSPRING_TRACK_SETTER(setPan, "Pan", float, t.pan.store(std::clamp(v, -1.0f, 1.0f)))
-MAINSPRING_TRACK_SETTER(setMuted, "Mute", bool, t.muted.store(v))
-MAINSPRING_TRACK_SETTER(setSolo, "Solo", bool, t.solo.store(v))
-MAINSPRING_TRACK_SETTER(setMonitor, "Monitoring", MonitorMode, t.monitor.store(static_cast<int>(v)))
-#undef MAINSPRING_TRACK_SETTER
+SIGNALBOX_TRACK_SETTER(setGain, "Volume", float, t.gain.store(std::clamp(v, 0.0f, 4.0f)))
+SIGNALBOX_TRACK_SETTER(setPan, "Pan", float, t.pan.store(std::clamp(v, -1.0f, 1.0f)))
+SIGNALBOX_TRACK_SETTER(setMuted, "Mute", bool, t.muted.store(v))
+SIGNALBOX_TRACK_SETTER(setSolo, "Solo", bool, t.solo.store(v))
+SIGNALBOX_TRACK_SETTER(setMonitor, "Monitoring", MonitorMode, t.monitor.store(static_cast<int>(v)))
+#undef SIGNALBOX_TRACK_SETTER
 
 bool Session::setArmed(const std::string& id, bool armed) {
     const int idx = engineTrack(id);
@@ -1468,7 +1468,7 @@ void Session::applyProjectJson(const std::string& text) {
 void Session::newProject() {
     std::string error;
     const std::string blank = R"({
-      "format": "mainspring-project", "version": 1,
+      "format": "signalbox-project", "version": 1,
       "clocks": [{"id": "A", "bpm": 120, "meter": [4, 4]}],
       "tracks": [
         {"id": "t1", "name": "Audio 1", "kind": "audio", "clock": "A"},
@@ -1482,7 +1482,7 @@ void Session::newProject() {
 
 std::string Session::toJson() const {
     json j;
-    j["format"] = "mainspring-project";
+    j["format"] = "signalbox-project";
     j["version"] = 1;
     j["sampleRate"] = sampleRate_;
     j["transport"] = {{"loop",
@@ -1787,8 +1787,8 @@ bool Session::loadJson(const std::string& text, const std::string& baseDir, std:
     double loopStart = 0, loopEnd = 0;
     bool loopOn = false;
     try {
-        if (j.contains("format") && j["format"] != "mainspring-project") throw std::runtime_error("not a Mainspring project");
-        if (j.value("version", 1) > 1) throw std::runtime_error("made by a newer Mainspring (format version " +
+        if (j.contains("format") && j["format"] != "signalbox-project") throw std::runtime_error("not a Signalbox project");
+        if (j.value("version", 1) > 1) throw std::runtime_error("made by a newer Signalbox (format version " +
                                                                 std::to_string(j.value("version", 1)) + ")");
         for (const auto& c : j.at("clocks")) {
             ClockModel cm;
@@ -1881,4 +1881,4 @@ bool Session::loadJson(const std::string& text, const std::string& baseDir, std:
     return true;
 }
 
-}  // namespace mainspring
+}  // namespace signalbox

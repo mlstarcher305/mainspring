@@ -1,5 +1,5 @@
 // Deliberately far too heavy to run in real time: hundreds of steep filters
-// in parallel. Mainspring should bypass it within one audio block and say so,
+// in parallel. Signalbox should bypass it within one audio block and say so,
 // while the music keeps playing.
 import("stdfaust.lib");
 

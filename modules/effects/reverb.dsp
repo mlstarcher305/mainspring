@@ -1,4 +1,4 @@
-// Mainspring Reverb
+// Signalbox Reverb
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
 // A stereo room/hall reverb built on Fons Adriaensen's zita-rev1 design

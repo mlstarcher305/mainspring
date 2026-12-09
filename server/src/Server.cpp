@@ -1,7 +1,7 @@
-// Mainspring - a time-based platform for sending and receiving signals.
-// Copyright (C) 2026 Matthew Starcher and Mainspring contributors.
+// Signalbox - a time-based platform for sending and receiving signals.
+// Copyright (C) 2026 Matthew Starcher and Signalbox contributors.
 // SPDX-License-Identifier: AGPL-3.0-or-later
-#include "mainspring/api/Server.h"
+#include "signalbox/api/Server.h"
 
 #include <arpa/inet.h>
 #include <fcntl.h>
@@ -21,9 +21,9 @@
 #include <fstream>
 #include <sstream>
 
-#include "mainspring/api/Protocol.h"
+#include "signalbox/api/Protocol.h"
 
-namespace mainspring::api {
+namespace signalbox::api {
 
 namespace fs = std::filesystem;
 
@@ -434,7 +434,7 @@ void Server::handleHttp(Connection& c) {
     }
     if (!isAcceptableHost(req->header("host"))) {
         respond(c, 421, "Misdirected Request", "text/plain",
-                "Mainspring only answers to IP addresses, localhost and .local names.\n");
+                "Signalbox only answers to IP addresses, localhost and .local names.\n");
         return;
     }
     const bool head = req->method == "HEAD";
@@ -586,7 +586,7 @@ void Server::readOsc() {
         }
         const bool trusted = isLoopback(addr) || pairedOscPeers_.count(peer);
         for (const auto& m : msgs) {
-            if (m.address == "/mainspring/pair") {
+            if (m.address == "/signalbox/pair") {
                 const auto* tok = m.args.empty() ? nullptr : std::get_if<std::string>(&m.args[0]);
                 if (tok && constantTimeEquals(*tok, options_.pairingToken)) {
                     pairedOscPeers_.insert(peer);
@@ -597,7 +597,7 @@ void Server::readOsc() {
                 continue;
             }
             if (!trusted) {
-                log("Ignored OSC from " + peer + ": send /mainspring/pair <token> first");
+                log("Ignored OSC from " + peer + ": send /signalbox/pair <token> first");
                 continue;
             }
             const MethodInfo* method = api_.schema().methodForOscAddress(m.address);
@@ -715,4 +715,4 @@ std::vector<std::string> Server::lanAddresses() {
     return out;
 }
 
-}  // namespace mainspring::api
+}  // namespace signalbox::api

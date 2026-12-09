@@ -1,7 +1,7 @@
-// Mainspring API generators: shared helpers.
+// Signalbox API generators: shared helpers.
 // SPDX-License-Identifier: MIT
 //
-// Everything generated from api/mainspring.openrpc.json goes through here, so
+// Everything generated from api/signalbox.openrpc.json goes through here, so
 // the SDK, the docs and the contract tests read the schema the same way.
 
 import { readFileSync } from 'node:fs';
@@ -9,7 +9,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 export const repoRoot = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
-export const schemaPath = join(repoRoot, 'api', 'mainspring.openrpc.json');
+export const schemaPath = join(repoRoot, 'api', 'signalbox.openrpc.json');
 
 export function loadSchema() {
   return JSON.parse(readFileSync(schemaPath, 'utf8'));
@@ -215,4 +215,4 @@ export function pascal(s) {
 }
 
 export const HEADER = (what) =>
-  `Generated from api/mainspring.openrpc.json by tools/apigen (${what}). Do not edit: change the schema and run npm run generate.`;
+  `Generated from api/signalbox.openrpc.json by tools/apigen (${what}). Do not edit: change the schema and run npm run generate.`;

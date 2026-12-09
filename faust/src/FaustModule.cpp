@@ -1,7 +1,7 @@
-// Mainspring - a time-based platform for sending and receiving signals.
-// Copyright (C) 2026 Matthew Starcher and Mainspring contributors.
+// Signalbox - a time-based platform for sending and receiving signals.
+// Copyright (C) 2026 Matthew Starcher and Signalbox contributors.
 // SPDX-License-Identifier: AGPL-3.0-or-later
-#include "mainspring/FaustModule.h"
+#include "signalbox/FaustModule.h"
 
 #include <algorithm>
 #include <chrono>
@@ -20,18 +20,23 @@
 #include "faust/gui/MidiUI.h"
 #include "faust/gui/Soundfile.h"
 
-#include "mainspring/Wav.h"
+#include "signalbox/Wav.h"
 
 // Faust's GUI base class keeps a global list of live GUIs; the program that
 // uses it must define it once. Only touched under faustMutex() here.
 std::list<GUI*> GUI::fGuiList;
 ztimedmap GUI::gTimedZoneMap;
 
-namespace mainspring {
+namespace signalbox {
 
 namespace {
 
 namespace fs = std::filesystem;
+
+// [signalbox:bpm] and friends; [mainspring:...] is the name from before the rename.
+bool isClockKey(const char* key) {
+    return std::strcmp(key, "signalbox") == 0 || std::strcmp(key, "mainspring") == 0;
+}
 
 // libfaust's compiler and factory cache are not thread safe.
 std::mutex& faustMutex() {
@@ -40,7 +45,7 @@ std::mutex& faustMutex() {
 }
 
 std::string& librariesPath() {
-    static std::string p = MAINSPRING_FAUST_LIBRARIES_DIR;
+    static std::string p = SIGNALBOX_FAUST_LIBRARIES_DIR;
     return p;
 }
 
@@ -58,16 +63,16 @@ fs::path executableDir() {
 
 // Where samples are looked for when the .dsp file's own folder does not have
 // them: the modules/samples folder that ships next to the app (in the Mac
-// download, beside Mainspring.app), then the source tree's copy.
+// download, beside Signalbox.app), then the source tree's copy.
 std::vector<std::string> defaultSoundfilePaths() {
     std::vector<std::string> dirs;
     const fs::path exe = executableDir();
     if (!exe.empty()) {
-        // Mainspring.app/Contents/MacOS -> the folder holding Mainspring.app
+        // Signalbox.app/Contents/MacOS -> the folder holding Signalbox.app
         dirs.push_back((exe / "../../../modules/samples").lexically_normal().string());
         dirs.push_back((exe / "modules/samples").lexically_normal().string());
     }
-    dirs.push_back(MAINSPRING_FAUST_SOUNDS_DIR);
+    dirs.push_back(SIGNALBOX_FAUST_SOUNDS_DIR);
     return dirs;
 }
 
@@ -76,7 +81,7 @@ std::vector<std::string>& soundfilePaths() {
     return p;
 }
 
-// What a [mainspring:...] parameter is fed from.
+// What a [signalbox:...] parameter is fed from.
 enum class TimeSource { bpm, playing, beat, barBeat };
 
 struct TimeBinding {
@@ -94,13 +99,13 @@ public:
         : bindings_(bindings), sounds_(sounds), loaded_(loaded), warnings_(warnings), dirs_(std::move(searchDirs)) {}
 
     void declare(FAUSTFLOAT* zone, const char* key, const char* value) override {
-        if (!zone || std::strcmp(key, "mainspring") != 0) return;
+        if (!zone || !isClockKey(key)) return;
         const std::string v = value;
         if (v == "bpm") bindings_.push_back({zone, TimeSource::bpm});
         else if (v == "playing") bindings_.push_back({zone, TimeSource::playing});
         else if (v == "beat") bindings_.push_back({zone, TimeSource::beat});
         else if (v == "barbeat") bindings_.push_back({zone, TimeSource::barBeat});
-        else warnings_.push_back("unknown [mainspring:" + v + "] tag ignored");
+        else warnings_.push_back("unknown [signalbox:" + v + "] tag ignored");
     }
 
     void addSoundfile(const char* label, const char* url, Soundfile** zone) override {
@@ -165,7 +170,7 @@ struct ModuleParam {
 };
 
 // Collects a module's sliders, number entries and buttons as parameters.
-// Controls fed from the clock ([mainspring:...]) and, in an instrument's
+// Controls fed from the clock ([signalbox:...]) and, in an instrument's
 // voices, freq/gain/gate (driven by notes) are left out.
 class ParamUI final : public SoundUIInterface {
 public:
@@ -174,7 +179,7 @@ public:
 
     void declare(FAUSTFLOAT* zone, const char* key, const char* value) override {
         (void)value;
-        if (zone && std::strcmp(key, "mainspring") == 0) skip_.push_back(zone);
+        if (zone && isClockKey(key)) skip_.push_back(zone);
     }
     void addButton(const char* label, FAUSTFLOAT* zone) override { add(label, zone, 0, 0, 1); }
     void addCheckButton(const char* label, FAUSTFLOAT* zone) override { add(label, zone, 0, 0, 1); }
@@ -478,4 +483,4 @@ FaustCompileResult compileFaust(const std::string& code, const std::string& name
     return r;
 }
 
-}  // namespace mainspring
+}  // namespace signalbox

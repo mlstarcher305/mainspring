@@ -1,8 +1,8 @@
 # Starter instruments and effects
 
-Mainspring ships with six sound modules so the free core can make music on its own. They are plain
+Signalbox ships with six sound modules so the free core can make music on its own. They are plain
 [Faust](https://faust.grame.fr) files in the `modules/` folder: open one in a text editor, change it, save,
-and Mainspring reloads it while it plays. They are meant to be read and taken apart.
+and Signalbox reloads it while it plays. They are meant to be read and taken apart.
 
 | Module | File | What it is |
 | --- | --- | --- |
@@ -21,7 +21,7 @@ Want to hear them before opening the app? The Mac download has short renders of 
 The current build is the spike test bench (see [RUNNING-ON-MAC.md](RUNNING-ON-MAC.md)), so loading is basic:
 
 1. Press **Play**.
-2. On a track, click **Faust...** and pick a file from the `modules` folder next to `Mainspring.app`.
+2. On a track, click **Faust...** and pick a file from the `modules` folder next to `Signalbox.app`.
 3. **Instruments** need notes, so use a track that plays a melody: **A-bass** or **B-arp**. Today the track's
    built-in sound keeps playing underneath; tracks you create yourself (the next milestone) will let the synth
    or sampler be the only sound.
@@ -59,7 +59,7 @@ Each track has one Faust slot for now, so one module per track.
 | attack, release | seconds | 0.002, 0.3 | Fade in, and fade out after the key is released |
 | volume | -60 to +6 dB | -6 | Output level |
 
-The default sample is `modules/samples/bell-c4.wav`, a short bell synthesized for Mainspring. To use your own,
+The default sample is `modules/samples/bell-c4.wav`, a short bell synthesized for Signalbox. To use your own,
 put a WAV (mono or stereo; 16-bit, 24-bit or 32-bit float) in `modules/samples` or next to `sampler.dsp`, change
 `'bell-c4.wav'` in the `soundfile(...)` line to its name (or a full path), save, and set `root note`.
 
@@ -111,17 +111,17 @@ At its starting values the EQ leaves levels unchanged at every frequency.
 
 ## Writing your own
 
-Any `.dsp` file works with **Faust...**. Three Mainspring conventions turn a Faust program into an instrument
+Any `.dsp` file works with **Faust...**. Three Signalbox conventions turn a Faust program into an instrument
 or a clock-aware effect:
 
 - **Instruments.** Add `declare options "[midi:on][nvoices:8]";` and name three controls `freq` (Hz), `gain`
-  (0 to 1, from velocity) and `gate` (a `button`, 1 while the key is held). Mainspring then plays one copy of
+  (0 to 1, from velocity) and `gate` (a `button`, 1 while the key is held). Signalbox then plays one copy of
   `process` per note, mixes them, and runs `effect = ...;` (if you define one) once on the mix. An instrument
   must have no audio inputs. Notes start on the exact sample they are scheduled for.
-- **The track's clock.** Put a tag in a control's label and Mainspring sets it before every block from the
-  track's own clock: `[mainspring:bpm]` (tempo), `[mainspring:playing]` (0 or 1), `[mainspring:beat]` (position
-  in quarter notes) and `[mainspring:barbeat]` (quarter notes since the last bar line). See `bpm` in
-  `delay.dsp`. Add `[hidden:1]` so it does not show up as a knob.
+- **The track's clock.** Put a tag in a control's label and Signalbox sets it before every block from the
+  track's own clock: `[signalbox:bpm]` (tempo), `[signalbox:playing]` (0 or 1), `[signalbox:beat]` (position
+  in quarter notes) and `[signalbox:barbeat]` (quarter notes since the last bar line). See `bpm` in
+  `delay.dsp`. Modules written with the older `[mainspring:...]` tags still work. Add `[hidden:1]` so it does not show up as a knob.
 - **Samples.** `soundfile("name [url:{'file.wav'}]", 2)` loads WAV files from the `.dsp` file's folder, then
   from `modules/samples`. A file that cannot be found plays silence; the build will report it once the app
   shows module warnings.
@@ -147,15 +147,15 @@ set rate. Each module's render is also compared with `tests/references/modules/<
 module's sound on purpose:
 
 ```sh
-MAINSPRING_UPDATE_REFERENCES=1 ctest --test-dir build -R faust.modules
+SIGNALBOX_UPDATE_REFERENCES=1 ctest --test-dir build -R faust.modules
 ```
 
 then listen to the new files before committing them.
 
 ## Licences
 
-The modules are AGPL-3.0-or-later like the rest of Mainspring. They use these Faust library functions, all
+The modules are AGPL-3.0-or-later like the rest of Signalbox. They use these Faust library functions, all
 under licences compatible with it: `fi.resonlp`, `fi.lowpass`, `fi.highpass`, `fi.low_shelf`,
 `fi.high_shelf`, `fi.peak_eq_cq` and `re.zita_rev1_stereo` (MIT-style STK-4.3); `os.sawtooth`, `os.square`,
 `os.osc`, `en.adsr`, `en.asr`, `de.fdelay`, `si.smooth`, `ba.*` and `ma.*` (LGPL-2.1-or-later), and the library functions those build on (also STK-4.3 or LGPL). The bell sample
-was synthesized for Mainspring and is covered by the same AGPL licence.
+was synthesized for Signalbox and is covered by the same AGPL licence.

@@ -1,13 +1,13 @@
-// Mainspring - a time-based platform for sending and receiving signals.
-// Copyright (C) 2026 Matthew Starcher and Mainspring contributors.
+// Signalbox - a time-based platform for sending and receiving signals.
+// Copyright (C) 2026 Matthew Starcher and Signalbox contributors.
 // SPDX-License-Identifier: AGPL-3.0-or-later
-#include "mainspring/Instruments.h"
+#include "signalbox/Instruments.h"
 
 #include <algorithm>
 #include <cmath>
 #include <numbers>
 
-namespace mainspring {
+namespace signalbox {
 
 namespace {
 constexpr double kTwoPi = 2.0 * std::numbers::pi;
@@ -154,4 +154,4 @@ std::unique_ptr<Processor> makeBuiltinInstrument(const std::string& name) {
     return nullptr;
 }
 
-}  // namespace mainspring
+}  // namespace signalbox

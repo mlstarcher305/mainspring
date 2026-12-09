@@ -1,26 +1,26 @@
-// Mainspring SDK: the connection. Handwritten; the typed methods are generated.
+// Signalbox SDK: the connection. Handwritten; the typed methods are generated.
 // SPDX-License-Identifier: MIT
 
 import type { EventName, Events, MethodName, Methods } from './generated.js';
 
-/** An error answer from Mainspring. `code` follows JSON-RPC; Mainspring's own codes start at 1000. */
-export class MainspringError extends Error {
+/** An error answer from Signalbox. `code` follows JSON-RPC; Signalbox's own codes start at 1000. */
+export class SignalboxError extends Error {
   constructor(
     readonly code: number,
     message: string,
     readonly data?: unknown,
   ) {
     super(message);
-    this.name = 'MainspringError';
+    this.name = 'SignalboxError';
   }
 }
 
 export interface ConnectOptions {
-  /** WebSocket URL. Default: $MAINSPRING_URL under Node, the page's own host when loaded from Mainspring, else ws://127.0.0.1:7400/api. */
+  /** WebSocket URL. Default: $SIGNALBOX_URL under Node, the page's own host when loaded from Signalbox, else ws://127.0.0.1:7400/api. */
   url?: string;
-  /** Pairing token, needed from other devices and from web pages Mainspring did not serve. Default: $MAINSPRING_TOKEN under Node. */
+  /** Pairing token, needed from other devices and from web pages Signalbox did not serve. Default: $SIGNALBOX_TOKEN under Node. */
   token?: string;
-  /** A short name for your program, shown in Mainspring's log. */
+  /** A short name for your program, shown in Signalbox's log. */
   client?: string;
   /** Reconnect after the connection drops. Default true. */
   reconnect?: boolean;
@@ -45,14 +45,14 @@ interface Pending {
   timer: ReturnType<typeof setTimeout>;
 }
 
-/** Environment variables, when running under Node (extensions get theirs from Mainspring). */
+/** Environment variables, when running under Node (extensions get theirs from Signalbox). */
 function env(name: string): string | undefined {
   const proc = (globalThis as { process?: { env?: Record<string, string | undefined> } }).process;
   return proc?.env?.[name] || undefined;
 }
 
 function defaultUrl(): string {
-  const fromEnv = env('MAINSPRING_URL');
+  const fromEnv = env('SIGNALBOX_URL');
   if (fromEnv) return fromEnv;
   const loc = (globalThis as { location?: Location }).location;
   if (loc && (loc.protocol === 'http:' || loc.protocol === 'https:')) {
@@ -62,7 +62,7 @@ function defaultUrl(): string {
 }
 
 /**
- * A JSON-RPC 2.0 connection to Mainspring over WebSocket. Reconnects on its
+ * A JSON-RPC 2.0 connection to Signalbox over WebSocket. Reconnects on its
  * own and re-subscribes to events after a reconnect.
  */
 export class Connection implements Caller {
@@ -86,7 +86,7 @@ export class Connection implements Caller {
       const WS = this.options.WebSocket ?? globalThis.WebSocket;
       if (!WS) throw new Error('No WebSocket available: pass options.WebSocket');
       let url = this.options.url ?? defaultUrl();
-      const token = this.options.token ?? env('MAINSPRING_TOKEN');
+      const token = this.options.token ?? env('SIGNALBOX_TOKEN');
       if (token) url += (url.includes('?') ? '&' : '?') + 'token=' + encodeURIComponent(token);
       this.setState('connecting');
       const ws = new WS(url);
@@ -105,10 +105,10 @@ export class Connection implements Caller {
         this.setState('closed');
         for (const [, p] of this.pending) {
           clearTimeout(p.timer);
-          p.reject(new MainspringError(-32000, 'Connection closed'));
+          p.reject(new SignalboxError(-32000, 'Connection closed'));
         }
         this.pending.clear();
-        if (!wasOpen) reject(new MainspringError(-32000, `Could not connect to ${url.replace(/token=[^&]*/, 'token=…')}`));
+        if (!wasOpen) reject(new SignalboxError(-32000, `Could not connect to ${url.replace(/token=[^&]*/, 'token=…')}`));
         if (!this.closedByUser && this.options.reconnect !== false && wasOpen) {
           setTimeout(() => this.open().catch(() => this.retryLater()), this.retryMs);
         }
@@ -136,12 +136,12 @@ export class Connection implements Caller {
   }
 
   private send(method: string, params: unknown): Promise<unknown> {
-    if (!this.ws || this.state !== 'open') return Promise.reject(new MainspringError(-32000, 'Not connected'));
+    if (!this.ws || this.state !== 'open') return Promise.reject(new SignalboxError(-32000, 'Not connected'));
     const id = this.nextId++;
     return new Promise((resolve, reject) => {
       const timer = setTimeout(() => {
         this.pending.delete(id);
-        reject(new MainspringError(-32000, `No reply to ${method}`));
+        reject(new SignalboxError(-32000, `No reply to ${method}`));
       }, this.options.timeoutMs ?? 10000);
       this.pending.set(id, { resolve, reject, timer });
       this.ws!.send(JSON.stringify({ jsonrpc: '2.0', id, method, params }));
@@ -160,7 +160,7 @@ export class Connection implements Caller {
       if (!p) return;
       this.pending.delete(msg.id);
       clearTimeout(p.timer);
-      if (msg.error) p.reject(new MainspringError(msg.error.code, msg.error.message, msg.error.data));
+      if (msg.error) p.reject(new SignalboxError(msg.error.code, msg.error.message, msg.error.data));
       else p.resolve(msg.result);
       return;
     }

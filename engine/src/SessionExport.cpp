@@ -1,5 +1,5 @@
-// Mainspring - a time-based platform for sending and receiving signals.
-// Copyright (C) 2026 Matthew Starcher and Mainspring contributors.
+// Signalbox - a time-based platform for sending and receiving signals.
+// Copyright (C) 2026 Matthew Starcher and Signalbox contributors.
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
 // Session: exporting the mix and stems. A second, offline Session is built
@@ -13,9 +13,9 @@
 #include <map>
 
 #include "SessionInternal.h"
-#include "mainspring/Flac.h"
+#include "signalbox/Flac.h"
 
-namespace mainspring {
+namespace signalbox {
 
 namespace fs = std::filesystem;
 
@@ -151,7 +151,7 @@ bool Session::startExport(const ExportOptions& opts, std::string& error) {
     ex.options = opts;
     // Spool folder for the raw streams, removed when the export ends.
     for (int n = 0;; ++n) {
-        const fs::path dir = fs::path(opts.folder) / (".mainspring-export-" + std::to_string(n));
+        const fs::path dir = fs::path(opts.folder) / (".signalbox-export-" + std::to_string(n));
         if (fs::create_directory(dir, ec)) {
             ex.tap->spoolDir = dir.string();
             break;
@@ -279,4 +279,4 @@ void Session::exportIdle() {
     notify(SessionEvent::Kind::Export, {}, -1, error.empty() ? "finished" : error);
 }
 
-}  // namespace mainspring
+}  // namespace signalbox

@@ -1,4 +1,4 @@
-# M5 demo: control Mainspring from your phone
+# M5 demo: control Signalbox from your phone
 
 What you should see: a page on your phone that starts and stops playback, shows each clock's bar and beat as it
 plays, and changes a clock's tempo; and an OSC message from a phone app doing the same. Note anything that feels
@@ -6,13 +6,13 @@ laggy or wrong; that counts as a failed demo whatever the tests say.
 
 ## 1. Get the build
 
-Download **Mainspring-macOS** from the newest green CI run of the API pull request (see
+Download **Signalbox-macOS** from the newest green CI run of the API pull request (see
 [RUNNING-ON-MAC.md](RUNNING-ON-MAC.md#1-get-the-build)) and unzip it. Besides the app it now holds
-`mainspringd` (the engine and API without a window) and a `www` folder with the phone page and the API docs.
+`signalboxd` (the engine and API without a window) and a `www` folder with the phone page and the API docs.
 Clear the download quarantine once:
 
 ```sh
-xattr -dr com.apple.quarantine ~/Downloads/Mainspring
+xattr -dr com.apple.quarantine ~/Downloads/Signalbox
 ```
 
 ## 2. Start the API with your phone allowed
@@ -20,14 +20,14 @@ xattr -dr com.apple.quarantine ~/Downloads/Mainspring
 In Terminal:
 
 ```sh
-cd ~/Downloads/Mainspring
-./mainspringd --allow-remote
+cd ~/Downloads/Signalbox
+./signalboxd --allow-remote
 ```
 
-It prints a **Phone** link such as `http://192.168.1.20:7400/?token=3f9c…`. If macOS asks whether `mainspringd`
+It prints a **Phone** link such as `http://192.168.1.20:7400/?token=3f9c…`. If macOS asks whether `signalboxd`
 may accept incoming network connections, click **Allow**.
 
-(`mainspringd` is silent: it runs the engine against a null output. When the desktop app serves the API, the
+(`signalboxd` is silent: it runs the engine against a null output. When the desktop app serves the API, the
 same steps make sound; the app's log shows the same link.)
 
 ## 3. Phone page
@@ -47,10 +47,10 @@ same steps make sound; the app's log shows the same link.)
 Use any OSC app on your phone (for example TouchOSC or "OSC Controller"), sending to your Mac's IP address, port
 **7401**.
 
-1. Pair once: send `/mainspring/pair` with one string argument, the token (the part after `token=`).
-2. Send `/mainspring/transport/play` (no arguments, or a button that sends 1 then 0).
-3. Send `/mainspring/clocks/setTempo` with arguments `a` and `150`. The phone page shows clock a at 150 BPM.
-4. Send `/mainspring/transport/stop`.
+1. Pair once: send `/signalbox/pair` with one string argument, the token (the part after `token=`).
+2. Send `/signalbox/transport/play` (no arguments, or a button that sends 1 then 0).
+3. Send `/signalbox/clocks/setTempo` with arguments `a` and `150`. The phone page shows clock a at 150 BPM.
+4. Send `/signalbox/transport/stop`.
 
 Every OSC address is listed in the API reference at <http://127.0.0.1:7400/docs/>.
 

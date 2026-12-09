@@ -1,17 +1,17 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-juce_add_gui_app(MainspringApp
-  PRODUCT_NAME "Mainspring"
-  COMPANY_NAME "Mainspring"
-  BUNDLE_ID org.mainspring.app
+juce_add_gui_app(SignalboxApp
+  PRODUCT_NAME "Signalbox"
+  COMPANY_NAME "Signalbox"
+  BUNDLE_ID org.signalbox.app
   VERSION ${PROJECT_VERSION}
   MICROPHONE_PERMISSION_ENABLED TRUE
-  MICROPHONE_PERMISSION_TEXT "Mainspring records and monitors audio inputs.")
+  MICROPHONE_PERMISSION_TEXT "Signalbox records and monitors audio inputs.")
 
-juce_add_binary_data(MainspringAppData
+juce_add_binary_data(SignalboxAppData
   NAMESPACE BinaryData
   SOURCES ${PROJECT_SOURCE_DIR}/tests/scenes/two-clocks.json)
 
-target_sources(MainspringApp PRIVATE
+target_sources(SignalboxApp PRIVATE
   Source/Main.cpp
   Source/MainComponent.cpp
   Source/ArrangeView.cpp
@@ -23,10 +23,10 @@ target_sources(MainspringApp PRIVATE
   Source/PluginScanner.cpp
   Source/SelfTest.cpp)
 
-target_compile_definitions(MainspringApp PRIVATE
-  MAINSPRING_VERSION="${PROJECT_VERSION}"
-  JUCE_APPLICATION_NAME_STRING="$<TARGET_PROPERTY:MainspringApp,JUCE_PRODUCT_NAME>"
-  JUCE_APPLICATION_VERSION_STRING="$<TARGET_PROPERTY:MainspringApp,JUCE_VERSION>"
+target_compile_definitions(SignalboxApp PRIVATE
+  SIGNALBOX_VERSION="${PROJECT_VERSION}"
+  JUCE_APPLICATION_NAME_STRING="$<TARGET_PROPERTY:SignalboxApp,JUCE_PRODUCT_NAME>"
+  JUCE_APPLICATION_VERSION_STRING="$<TARGET_PROPERTY:SignalboxApp,JUCE_VERSION>"
   JUCE_WEB_BROWSER=0
   JUCE_USE_CURL=0
   JUCE_PLUGINHOST_VST3=1
@@ -34,42 +34,42 @@ target_compile_definitions(MainspringApp PRIVATE
   JUCE_PLUGINHOST_LADSPA=0
   JUCE_PLUGINHOST_LV2=0)
 
-target_link_libraries(MainspringApp
+target_link_libraries(SignalboxApp
   PRIVATE
-    mainspring::engine
-    MainspringAppData
+    signalbox::engine
+    SignalboxAppData
     juce::juce_audio_utils
     juce::juce_audio_processors
     juce::juce_gui_extra
-    mainspring::api
+    signalbox::api
   PUBLIC
     juce::juce_recommended_config_flags
     juce::juce_recommended_warning_flags)
 
-if(MAINSPRING_WITH_FAUST)
-  target_link_libraries(MainspringApp PRIVATE mainspring::faust)
-  target_compile_definitions(MainspringApp PRIVATE MAINSPRING_WITH_FAUST=1)
+if(SIGNALBOX_WITH_FAUST)
+  target_link_libraries(SignalboxApp PRIVATE signalbox::faust)
+  target_compile_definitions(SignalboxApp PRIVATE SIGNALBOX_WITH_FAUST=1)
   # Ship Faust's standard libraries with the app so import("stdfaust.lib") works anywhere.
   if(APPLE)
-    set(faustlib_dest "$<TARGET_BUNDLE_CONTENT_DIR:MainspringApp>/Resources/faustlibraries")
+    set(faustlib_dest "$<TARGET_BUNDLE_CONTENT_DIR:SignalboxApp>/Resources/faustlibraries")
   else()
-    set(faustlib_dest "$<TARGET_FILE_DIR:MainspringApp>/faustlibraries")
+    set(faustlib_dest "$<TARGET_FILE_DIR:SignalboxApp>/faustlibraries")
   endif()
-  add_custom_command(TARGET MainspringApp POST_BUILD
-    COMMAND ${CMAKE_COMMAND} -E copy_directory "${MAINSPRING_FAUST_LIBRARIES_DIR}" "${faustlib_dest}"
+  add_custom_command(TARGET SignalboxApp POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E copy_directory "${SIGNALBOX_FAUST_LIBRARIES_DIR}" "${faustlib_dest}"
     COMMAND ${CMAKE_COMMAND} -E rm -rf "${faustlib_dest}/.git"
     VERBATIM)
 else()
-  target_compile_definitions(MainspringApp PRIVATE MAINSPRING_WITH_FAUST=0)
+  target_compile_definitions(SignalboxApp PRIVATE SIGNALBOX_WITH_FAUST=0)
 endif()
 
 # The public API's phone page, SDK and reference docs, served by the app.
 if(APPLE)
-  set(www_dest "$<TARGET_BUNDLE_CONTENT_DIR:MainspringApp>/Resources/www")
+  set(www_dest "$<TARGET_BUNDLE_CONTENT_DIR:SignalboxApp>/Resources/www")
 else()
-  set(www_dest "$<TARGET_FILE_DIR:MainspringApp>/www")
+  set(www_dest "$<TARGET_FILE_DIR:SignalboxApp>/www")
 endif()
-add_custom_command(TARGET MainspringApp POST_BUILD
+add_custom_command(TARGET SignalboxApp POST_BUILD
   COMMAND ${CMAKE_COMMAND} -E copy_directory "${PROJECT_SOURCE_DIR}/web/remote" "${www_dest}/web/remote"
   COMMAND ${CMAKE_COMMAND} -E copy_directory "${PROJECT_SOURCE_DIR}/sdk/dist" "${www_dest}/sdk/dist"
   COMMAND ${CMAKE_COMMAND} -E copy_directory "${PROJECT_SOURCE_DIR}/docs/api" "${www_dest}/docs/api"
@@ -77,16 +77,16 @@ add_custom_command(TARGET MainspringApp POST_BUILD
 
 if(APPLE)
   # Re-sign ad hoc after resources are added, so the bundle's seal is valid.
-  add_custom_command(TARGET MainspringApp POST_BUILD
-    COMMAND codesign --force --deep --sign - "$<TARGET_BUNDLE_DIR:MainspringApp>"
+  add_custom_command(TARGET SignalboxApp POST_BUILD
+    COMMAND codesign --force --deep --sign - "$<TARGET_BUNDLE_DIR:SignalboxApp>"
     VERBATIM)
 endif()
 
-if(MAINSPRING_BUILD_TESTS)
+if(SIGNALBOX_BUILD_TESTS)
   # M2 done test: crash-safe scanning and per-track tempo for plugins.
   add_test(NAME host.plugins
-    COMMAND MainspringApp --self-test
-      "$<GENEX_EVAL:$<TARGET_PROPERTY:MainspringSyncDelay_VST3,JUCE_PLUGIN_ARTEFACT_FILE>>"
-      "$<GENEX_EVAL:$<TARGET_PROPERTY:MainspringCrashOnScan_VST3,JUCE_PLUGIN_ARTEFACT_FILE>>")
+    COMMAND SignalboxApp --self-test
+      "$<GENEX_EVAL:$<TARGET_PROPERTY:SignalboxSyncDelay_VST3,JUCE_PLUGIN_ARTEFACT_FILE>>"
+      "$<GENEX_EVAL:$<TARGET_PROPERTY:SignalboxCrashOnScan_VST3,JUCE_PLUGIN_ARTEFACT_FILE>>")
   set_tests_properties(host.plugins PROPERTIES TIMEOUT 300)
 endif()

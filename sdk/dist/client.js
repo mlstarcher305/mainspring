@@ -1,23 +1,23 @@
-// Mainspring SDK: the connection. Handwritten; the typed methods are generated.
+// Signalbox SDK: the connection. Handwritten; the typed methods are generated.
 // SPDX-License-Identifier: MIT
-/** An error answer from Mainspring. `code` follows JSON-RPC; Mainspring's own codes start at 1000. */
-export class MainspringError extends Error {
+/** An error answer from Signalbox. `code` follows JSON-RPC; Signalbox's own codes start at 1000. */
+export class SignalboxError extends Error {
     code;
     data;
     constructor(code, message, data) {
         super(message);
         this.code = code;
         this.data = data;
-        this.name = 'MainspringError';
+        this.name = 'SignalboxError';
     }
 }
-/** Environment variables, when running under Node (extensions get theirs from Mainspring). */
+/** Environment variables, when running under Node (extensions get theirs from Signalbox). */
 function env(name) {
     const proc = globalThis.process;
     return proc?.env?.[name] || undefined;
 }
 function defaultUrl() {
-    const fromEnv = env('MAINSPRING_URL');
+    const fromEnv = env('SIGNALBOX_URL');
     if (fromEnv)
         return fromEnv;
     const loc = globalThis.location;
@@ -27,7 +27,7 @@ function defaultUrl() {
     return 'ws://127.0.0.1:7400/api';
 }
 /**
- * A JSON-RPC 2.0 connection to Mainspring over WebSocket. Reconnects on its
+ * A JSON-RPC 2.0 connection to Signalbox over WebSocket. Reconnects on its
  * own and re-subscribes to events after a reconnect.
  */
 export class Connection {
@@ -54,7 +54,7 @@ export class Connection {
             if (!WS)
                 throw new Error('No WebSocket available: pass options.WebSocket');
             let url = this.options.url ?? defaultUrl();
-            const token = this.options.token ?? env('MAINSPRING_TOKEN');
+            const token = this.options.token ?? env('SIGNALBOX_TOKEN');
             if (token)
                 url += (url.includes('?') ? '&' : '?') + 'token=' + encodeURIComponent(token);
             this.setState('connecting');
@@ -75,11 +75,11 @@ export class Connection {
                 this.setState('closed');
                 for (const [, p] of this.pending) {
                     clearTimeout(p.timer);
-                    p.reject(new MainspringError(-32000, 'Connection closed'));
+                    p.reject(new SignalboxError(-32000, 'Connection closed'));
                 }
                 this.pending.clear();
                 if (!wasOpen)
-                    reject(new MainspringError(-32000, `Could not connect to ${url.replace(/token=[^&]*/, 'token=…')}`));
+                    reject(new SignalboxError(-32000, `Could not connect to ${url.replace(/token=[^&]*/, 'token=…')}`));
                 if (!this.closedByUser && this.options.reconnect !== false && wasOpen) {
                     setTimeout(() => this.open().catch(() => this.retryLater()), this.retryMs);
                 }
@@ -105,12 +105,12 @@ export class Connection {
     }
     send(method, params) {
         if (!this.ws || this.state !== 'open')
-            return Promise.reject(new MainspringError(-32000, 'Not connected'));
+            return Promise.reject(new SignalboxError(-32000, 'Not connected'));
         const id = this.nextId++;
         return new Promise((resolve, reject) => {
             const timer = setTimeout(() => {
                 this.pending.delete(id);
-                reject(new MainspringError(-32000, `No reply to ${method}`));
+                reject(new SignalboxError(-32000, `No reply to ${method}`));
             }, this.options.timeoutMs ?? 10000);
             this.pending.set(id, { resolve, reject, timer });
             this.ws.send(JSON.stringify({ jsonrpc: '2.0', id, method, params }));
@@ -131,7 +131,7 @@ export class Connection {
             this.pending.delete(msg.id);
             clearTimeout(p.timer);
             if (msg.error)
-                p.reject(new MainspringError(msg.error.code, msg.error.message, msg.error.data));
+                p.reject(new SignalboxError(msg.error.code, msg.error.message, msg.error.data));
             else
                 p.resolve(msg.result);
             return;

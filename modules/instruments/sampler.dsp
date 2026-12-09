@@ -1,4 +1,4 @@
-// Mainspring Simple Sampler
+// Signalbox Simple Sampler
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
 // Plays a WAV file at the pitch of each MIDI note. The note named by `root`
@@ -27,7 +27,7 @@ gate = button("gate");
 
 // ---- The sample ----
 // The default is a short synthesized bell at middle C (MIDI note 60),
-// in Mainspring's modules/samples folder.
+// in Signalbox's modules/samples folder.
 sample = soundfile("sample [url:{'bell-c4.wav'}]", 2);   // 2 = stereo out
 
 // The MIDI note the sample sounds at when played at normal speed.

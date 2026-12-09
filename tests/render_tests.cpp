@@ -3,7 +3,7 @@
 // compared with tests/references/<scene>.wav. Any audible change to the engine
 // shows up here. When a change is intended, regenerate the references with
 //
-//   MAINSPRING_UPDATE_REFERENCES=1 ctest -R engine.render
+//   SIGNALBOX_UPDATE_REFERENCES=1 ctest -R engine.render
 //
 // and listen to the new files before committing them.
 #include <doctest/doctest.h>
@@ -12,9 +12,9 @@
 #include <filesystem>
 #include <string>
 
-#include "mainspring/Scene.h"
+#include "signalbox/Scene.h"
 
-using namespace mainspring;
+using namespace signalbox;
 namespace fs = std::filesystem;
 
 namespace {
@@ -25,13 +25,13 @@ constexpr double kTolerance = 2e-4;
 
 TEST_SUITE("render") {
     TEST_CASE("scenes match their reference renders") {
-        const bool update = std::getenv("MAINSPRING_UPDATE_REFERENCES") != nullptr;
+        const bool update = std::getenv("SIGNALBOX_UPDATE_REFERENCES") != nullptr;
         int scenes = 0;
-        for (const auto& entry : fs::directory_iterator(MAINSPRING_SCENES_DIR)) {
+        for (const auto& entry : fs::directory_iterator(SIGNALBOX_SCENES_DIR)) {
             if (entry.path().extension() != ".json") continue;
             ++scenes;
             const std::string name = entry.path().stem().string();
-            const fs::path refPath = fs::path(MAINSPRING_REFERENCES_DIR) / (name + ".wav");
+            const fs::path refPath = fs::path(SIGNALBOX_REFERENCES_DIR) / (name + ".wav");
             Scene scene = loadSceneFile(entry.path().string());
             const AudioData audio = renderScene(scene);
             if (update) {
@@ -43,7 +43,7 @@ TEST_SUITE("render") {
             std::string err;
             INFO("scene " << name);
             REQUIRE_MESSAGE(readWav(refPath.string(), ref, err),
-                            "no reference for " << name << " (" << err << "); run with MAINSPRING_UPDATE_REFERENCES=1");
+                            "no reference for " << name << " (" << err << "); run with SIGNALBOX_UPDATE_REFERENCES=1");
             const auto r = compareAudio(audio, ref, kTolerance);
             INFO("max difference " << r.maxDifference << ", " << r.framesOver << " samples over tolerance, first at frame "
                                    << r.firstFrameOver << " (" << static_cast<double>(r.firstFrameOver) / ref.sampleRate

@@ -1,4 +1,4 @@
-// Mainspring Compressor
+// Signalbox Compressor
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
 // Turns loud parts down so the level is more even. When the signal goes

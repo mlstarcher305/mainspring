@@ -2,6 +2,6 @@
 #pragma once
 #include <juce_core/juce_core.h>
 
-namespace mainspring::app {
+namespace signalbox::app {
 int runSelfTest(const juce::StringArray& args);
 }

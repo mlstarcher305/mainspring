@@ -10,13 +10,13 @@
 #include <string>
 #include <vector>
 
-#include "mainspring/Scene.h"
+#include "signalbox/Scene.h"
 
-using namespace mainspring;
+using namespace signalbox;
 
 namespace {
 
-std::string scenePath(const char* name) { return std::string(MAINSPRING_SCENES_DIR) + "/" + name + ".json"; }
+std::string scenePath(const char* name) { return std::string(SIGNALBOX_SCENES_DIR) + "/" + name + ".json"; }
 
 // Loudest channel at each sample, so panning cannot hide a click.
 std::vector<float> peakSignal(const AudioData& a) {

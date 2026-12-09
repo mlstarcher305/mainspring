@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Mainspring remote: the M5 demo page. Served by Mainspring at http://<computer>:7400/
+<!-- Signalbox remote: the M5 demo page. Served by Signalbox at http://<computer>:7400/
      SPDX-License-Identifier: MIT -->
 <html lang="en">
 <head>
@@ -7,7 +7,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#141311">
-<title>Mainspring remote</title>
+<title>Signalbox remote</title>
 <style>
   :root { --bg:#141311; --card:#1d1c19; --line:#2e2c27; --fg:#efe9df; --muted:#9a938a; --accent:#e58a55; --on:#7fd18b; --mono:ui-monospace,SFMono-Regular,Menlo,monospace; }
   * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
@@ -49,7 +49,7 @@
 </head>
 <body>
 <header>
-  <h1>Mainspring</h1>
+  <h1>Signalbox</h1>
   <div class="status"><span class="dot" id="dot"></span><span id="status">connecting</span></div>
 </header>
 <div class="msg" id="msg"></div>
@@ -63,12 +63,12 @@
 <footer>Built on the public API · <a href="/docs/">API reference</a></footer>
 
 <script type="module">
-import { connect, MainspringError } from '/sdk/index.js';
+import { connect, SignalboxError } from '/sdk/index.js';
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
-const token = params.get('token') ?? localStorage.getItem('mainspring.token') ?? undefined;
-if (params.get('token')) localStorage.setItem('mainspring.token', params.get('token'));
+const token = params.get('token') ?? localStorage.getItem('signalbox.token') ?? undefined;
+if (params.get('token')) localStorage.setItem('signalbox.token', params.get('token'));
 
 const clocks = new Map();   // id -> { state, el }
 let playing = false;
@@ -211,8 +211,8 @@ async function start() {
     ms = await connect({ token, client: 'phone remote' });
   } catch (e) {
     $('status').textContent = 'offline';
-    showError(token ? 'Cannot reach Mainspring. Is it running, with other devices allowed?'
-                    : 'This page needs the pairing link from Mainspring (it ends in ?token=…).');
+    showError(token ? 'Cannot reach Signalbox. Is it running, with other devices allowed?'
+                    : 'This page needs the pairing link from Signalbox (it ends in ?token=…).');
     setTimeout(start, 2000);
     return;
   }

@@ -1,10 +1,10 @@
-// Generated from api/mainspring.openrpc.json by tools/apigen (gen-contract.mjs). Do not edit: change the schema and run npm run generate.
+// Generated from api/signalbox.openrpc.json by tools/apigen (gen-contract.mjs). Do not edit: change the schema and run npm run generate.
 // SPDX-License-Identifier: MIT
 import { describe, test } from 'node:test';
 import { withServer, expectResult, expectError, expectEvent, expectOscAccepted } from './harness.mjs';
 
 describe("session.hello", () => {
-  test("example: Say hello", () => withServer([], (s) => expectResult(s, "session.hello", {"client":"my-script"}, {"app":"Mainspring","appVersion":"0.1.0","apiVersion":"0.1.0","sampleRate":48000,"capabilities":[],"local":true,"extension":null,"permissions":null}, ["/app","/apiVersion","/local"])));
+  test("example: Say hello", () => withServer([], (s) => expectResult(s, "session.hello", {"client":"my-script"}, {"app":"Signalbox","appVersion":"0.1.0","apiVersion":"0.1.0","sampleRate":48000,"capabilities":[],"local":true,"extension":null,"permissions":null}, ["/app","/apiVersion","/local"])));
   test("over OSC: Say hello", () => withServer([], (s) => expectOscAccepted(s, "session.hello", [])));
   test('unknown params are refused', () => withServer([], (s) => expectError(s, "session.hello", { notAParam: 1 }, -32602)));
 });
@@ -332,7 +332,7 @@ describe("project.new", () => {
 describe("project.save", () => {
   test("example: Save to a folder", () => withServer([], (s) => expectResult(s, "project.save", {"folder":"{tmp}/my-song"}, {"path":"{tmp}/my-song","dirty":false,"sampleRate":48000}, ["/path","/dirty"])));
   test("emits project.changed", () => withServer([], (s) => expectEvent(s, "project.save", {"folder":"{tmp}/my-song"}, "project.changed")));
-  test("example: A folder that cannot be written is refused", () => withServer([], (s) => expectError(s, "project.save", {"folder":"/proc/mainspring-cannot-write-here"}, 1006)));
+  test("example: A folder that cannot be written is refused", () => withServer([], (s) => expectError(s, "project.save", {"folder":"/proc/signalbox-cannot-write-here"}, 1006)));
   test('missing required params are refused', () => withServer([], (s) => expectError(s, "project.save", {}, -32602)));
   test('unknown params are refused', () => withServer([], (s) => expectError(s, "project.save", { notAParam: 1 }, -32602)));
 });
@@ -352,7 +352,7 @@ describe("extensions.list", () => {
 });
 
 describe("extensions.install", () => {
-  test("example: Install the step sequencer", () => withServer([], (s) => expectResult(s, "extensions.install", {"path":"{repo}/extensions/step-sequencer"}, {"id":"org.mainspring.step-sequencer","name":"Step sequencer","version":"0.1.0","description":"A 16-step drum and note sequencer with its own panel.","path":"{repo}/extensions/step-sequencer","enabled":true,"state":"running","restarts":0,"permissions":["transport","clocks","tracks","clips","slots"],"panel":"/extensions/org.mainspring.step-sequencer/","error":""}, ["/id","/enabled","/permissions"])));
+  test("example: Install the step sequencer", () => withServer([], (s) => expectResult(s, "extensions.install", {"path":"{repo}/extensions/step-sequencer"}, {"id":"org.signalbox.step-sequencer","name":"Step sequencer","version":"0.1.0","description":"A 16-step drum and note sequencer with its own panel.","path":"{repo}/extensions/step-sequencer","enabled":true,"state":"running","restarts":0,"permissions":["transport","clocks","tracks","clips","slots"],"panel":"/extensions/org.signalbox.step-sequencer/","error":""}, ["/id","/enabled","/permissions"])));
   test("emits extensions.changed", () => withServer([], (s) => expectEvent(s, "extensions.install", {"path":"{repo}/extensions/step-sequencer"}, "extensions.changed")));
   test("example: A folder without a manifest is refused", () => withServer([], (s) => expectError(s, "extensions.install", {"path":"/no/such/extension"}, 1008)));
   test('missing required params are refused', () => withServer([], (s) => expectError(s, "extensions.install", {}, -32602)));
@@ -360,22 +360,22 @@ describe("extensions.install", () => {
 });
 
 describe("extensions.uninstall", () => {
-  test("example: Uninstall the step sequencer", () => withServer([{"method":"extensions.install","params":{"path":"{repo}/extensions/step-sequencer"}}], (s) => expectResult(s, "extensions.uninstall", {"extension":"org.mainspring.step-sequencer"}, {"removed":"org.mainspring.step-sequencer"}, ["/removed"])));
-  test("emits extensions.changed", () => withServer([{"method":"extensions.install","params":{"path":"{repo}/extensions/step-sequencer"}}], (s) => expectEvent(s, "extensions.uninstall", {"extension":"org.mainspring.step-sequencer"}, "extensions.changed")));
+  test("example: Uninstall the step sequencer", () => withServer([{"method":"extensions.install","params":{"path":"{repo}/extensions/step-sequencer"}}], (s) => expectResult(s, "extensions.uninstall", {"extension":"org.signalbox.step-sequencer"}, {"removed":"org.signalbox.step-sequencer"}, ["/removed"])));
+  test("emits extensions.changed", () => withServer([{"method":"extensions.install","params":{"path":"{repo}/extensions/step-sequencer"}}], (s) => expectEvent(s, "extensions.uninstall", {"extension":"org.signalbox.step-sequencer"}, "extensions.changed")));
   test('missing required params are refused', () => withServer([], (s) => expectError(s, "extensions.uninstall", {}, -32602)));
   test('unknown params are refused', () => withServer([], (s) => expectError(s, "extensions.uninstall", { notAParam: 1 }, -32602)));
 });
 
 describe("extensions.setEnabled", () => {
-  test("example: Disable the step sequencer", () => withServer([{"method":"extensions.install","params":{"path":"{repo}/extensions/step-sequencer"}}], (s) => expectResult(s, "extensions.setEnabled", {"extension":"org.mainspring.step-sequencer","enabled":false}, {"id":"org.mainspring.step-sequencer","name":"Step sequencer","version":"0.1.0","description":"A 16-step drum and note sequencer with its own panel.","path":"{repo}/extensions/step-sequencer","enabled":false,"state":"stopped","restarts":0,"permissions":["transport","clocks","tracks","clips","slots"],"panel":"/extensions/org.mainspring.step-sequencer/","error":""}, ["/enabled","/state"])));
-  test("emits extensions.changed", () => withServer([{"method":"extensions.install","params":{"path":"{repo}/extensions/step-sequencer"}}], (s) => expectEvent(s, "extensions.setEnabled", {"extension":"org.mainspring.step-sequencer","enabled":false}, "extensions.changed")));
+  test("example: Disable the step sequencer", () => withServer([{"method":"extensions.install","params":{"path":"{repo}/extensions/step-sequencer"}}], (s) => expectResult(s, "extensions.setEnabled", {"extension":"org.signalbox.step-sequencer","enabled":false}, {"id":"org.signalbox.step-sequencer","name":"Step sequencer","version":"0.1.0","description":"A 16-step drum and note sequencer with its own panel.","path":"{repo}/extensions/step-sequencer","enabled":false,"state":"stopped","restarts":0,"permissions":["transport","clocks","tracks","clips","slots"],"panel":"/extensions/org.signalbox.step-sequencer/","error":""}, ["/enabled","/state"])));
+  test("emits extensions.changed", () => withServer([{"method":"extensions.install","params":{"path":"{repo}/extensions/step-sequencer"}}], (s) => expectEvent(s, "extensions.setEnabled", {"extension":"org.signalbox.step-sequencer","enabled":false}, "extensions.changed")));
   test('missing required params are refused', () => withServer([], (s) => expectError(s, "extensions.setEnabled", {}, -32602)));
   test('unknown params are refused', () => withServer([], (s) => expectError(s, "extensions.setEnabled", { notAParam: 1 }, -32602)));
 });
 
 describe("extensions.restart", () => {
-  test("example: Restart the step sequencer", () => withServer([{"method":"extensions.install","params":{"path":"{repo}/extensions/step-sequencer"}}], (s) => expectResult(s, "extensions.restart", {"extension":"org.mainspring.step-sequencer"}, {"id":"org.mainspring.step-sequencer","name":"Step sequencer","version":"0.1.0","description":"A 16-step drum and note sequencer with its own panel.","path":"{repo}/extensions/step-sequencer","enabled":true,"state":"running","restarts":0,"permissions":["transport","clocks","tracks","clips","slots"],"panel":"/extensions/org.mainspring.step-sequencer/","error":""}, ["/id","/enabled"])));
-  test("emits extensions.changed", () => withServer([{"method":"extensions.install","params":{"path":"{repo}/extensions/step-sequencer"}}], (s) => expectEvent(s, "extensions.restart", {"extension":"org.mainspring.step-sequencer"}, "extensions.changed")));
+  test("example: Restart the step sequencer", () => withServer([{"method":"extensions.install","params":{"path":"{repo}/extensions/step-sequencer"}}], (s) => expectResult(s, "extensions.restart", {"extension":"org.signalbox.step-sequencer"}, {"id":"org.signalbox.step-sequencer","name":"Step sequencer","version":"0.1.0","description":"A 16-step drum and note sequencer with its own panel.","path":"{repo}/extensions/step-sequencer","enabled":true,"state":"running","restarts":0,"permissions":["transport","clocks","tracks","clips","slots"],"panel":"/extensions/org.signalbox.step-sequencer/","error":""}, ["/id","/enabled"])));
+  test("emits extensions.changed", () => withServer([{"method":"extensions.install","params":{"path":"{repo}/extensions/step-sequencer"}}], (s) => expectEvent(s, "extensions.restart", {"extension":"org.signalbox.step-sequencer"}, "extensions.changed")));
   test('missing required params are refused', () => withServer([], (s) => expectError(s, "extensions.restart", {}, -32602)));
   test('unknown params are refused', () => withServer([], (s) => expectError(s, "extensions.restart", { notAParam: 1 }, -32602)));
 });

@@ -1,11 +1,11 @@
 <!doctype html>
-<!-- Step sequencer panel. Mainspring serves it at /extensions/org.mainspring.step-sequencer/
+<!-- Step sequencer panel. Signalbox serves it at /extensions/org.signalbox.step-sequencer/
      SPDX-License-Identifier: MIT -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Step sequencer · Mainspring</title>
+<title>Step sequencer · Signalbox</title>
 <style>
   :root { --bg:#141311; --card:#1d1c19; --line:#2e2c27; --fg:#efe9df; --muted:#9a938a; --accent:#e58a55; --on:#7fd18b; --mono:ui-monospace,SFMono-Regular,Menlo,monospace; }
   * { box-sizing:border-box; }
@@ -54,7 +54,7 @@ import { connect } from '/sdk/index.js';
 import { ROWS, STEPS, STEP_QUARTERS, ensureSequencer, notesToGrid, writeGrid, setSound, modeForTrack } from './pattern.js';
 
 const $ = (id) => document.getElementById(id);
-const token = new URLSearchParams(location.search).get('token') ?? localStorage.getItem('mainspring-token') ?? undefined;
+const token = new URLSearchParams(location.search).get('token') ?? localStorage.getItem('signalbox-token') ?? undefined;
 let ms, track, clip, grid, playing = false, faust = false, current = -1;
 const cells = [];
 
@@ -179,7 +179,7 @@ async function main() {
       render();
     }
   });
-  // Hot reload: Mainspring says so when the extension's files change.
+  // Hot reload: Signalbox says so when the extension's files change.
   ms.on('extensions.log', (e) => {
     if (e.stream === 'host' && e.line.startsWith('files changed')) location.reload();
   });

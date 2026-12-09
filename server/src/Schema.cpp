@@ -1,17 +1,17 @@
-// Mainspring - a time-based platform for sending and receiving signals.
-// Copyright (C) 2026 Matthew Starcher and Mainspring contributors.
+// Signalbox - a time-based platform for sending and receiving signals.
+// Copyright (C) 2026 Matthew Starcher and Signalbox contributors.
 // SPDX-License-Identifier: AGPL-3.0-or-later
-#include "mainspring/api/Schema.h"
+#include "signalbox/api/Schema.h"
 
 #include <cmath>
 #include <stdexcept>
 
-#include "MainspringApiSchema.h"  // generated at build time from api/mainspring.openrpc.json
+#include "SignalboxApiSchema.h"  // generated at build time from api/signalbox.openrpc.json
 
-namespace mainspring::api {
+namespace signalbox::api {
 
 const std::string& embeddedSchemaText() {
-    static const std::string text(kMainspringApiSchema);
+    static const std::string text(kSignalboxApiSchema);
     return text;
 }
 
@@ -241,14 +241,14 @@ const EventInfo* Schema::event(const std::string& name) const {
 }
 
 std::string Schema::oscAddressFor(const std::string& method) {
-    std::string a = "/mainspring/" + method;
+    std::string a = "/signalbox/" + method;
     for (size_t i = 12; i < a.size(); ++i)
         if (a[i] == '.') a[i] = '/';
     return a;
 }
 
 const MethodInfo* Schema::methodForOscAddress(const std::string& address) const {
-    const std::string prefix = "/mainspring/";
+    const std::string prefix = "/signalbox/";
     if (address.rfind(prefix, 0) != 0) return nullptr;
     std::string name = address.substr(prefix.size());
     for (auto& c : name)
@@ -257,4 +257,4 @@ const MethodInfo* Schema::methodForOscAddress(const std::string& address) const 
     return (m && m->osc) ? m : nullptr;
 }
 
-}  // namespace mainspring::api
+}  // namespace signalbox::api

@@ -37,13 +37,13 @@ automated controls in green and moves them as it plays.
 
 `mixer.parameters` lists what can be changed in a slot. Built-in synth: `tone` and `release`. Faust modules:
 every `hslider`, `vslider`, `nentry`, `button` and `checkbox`, by its label (except clock-fed controls tagged
-`[mainspring:...]` and an instrument's `freq`/`gain`/`gate`). Plugins: all of their parameters, normalised
+`[signalbox:...]` and an instrument's `freq`/`gain`/`gate`). Plugins: all of their parameters, normalised
 0 to 1, by the plugin's own parameter id. `mixer.setParameter` sets one and the project keeps the value.
 
 ## Delay compensation
 
 Some plugins (look-ahead limiters, linear-phase EQs) delay the audio they process and report how much.
-Mainspring delays everything else by the same amount, so every track, send and bus still lines up at the
+Signalbox delays everything else by the same amount, so every track, send and bus still lines up at the
 master output. It is automatic. `mixer.get` reports the total in `latency` (samples), and each strip shows its
 own delay in the Mixer window. Faust and built-in modules add none.
 

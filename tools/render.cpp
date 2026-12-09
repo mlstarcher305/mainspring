@@ -1,26 +1,26 @@
-// Mainspring - a time-based platform for sending and receiving signals.
-// Copyright (C) 2026 Matthew Starcher and Mainspring contributors.
+// Signalbox - a time-based platform for sending and receiving signals.
+// Copyright (C) 2026 Matthew Starcher and Signalbox contributors.
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
-// mainspring-render: render a scene file to a WAV file offline.
+// signalbox-render: render a scene file to a WAV file offline.
 //
-//   mainspring-render SCENE.json OUT.wav [--solo TRACK] [--block N] [--bits 16|32]
-//   mainspring-render SCENE.json --compare REFERENCE.wav [--tolerance T]
+//   signalbox-render SCENE.json OUT.wav [--solo TRACK] [--block N] [--bits 16|32]
+//   signalbox-render SCENE.json --compare REFERENCE.wav [--tolerance T]
 
 #include <cstdio>
 #include <cstdlib>
 #include <exception>
 #include <string>
 
-#include "mainspring/Scene.h"
+#include "signalbox/Scene.h"
 
-using namespace mainspring;
+using namespace signalbox;
 
 int main(int argc, char** argv) {
     if (argc < 3) {
         std::fprintf(stderr,
-                     "usage: mainspring-render SCENE.json OUT.wav [--solo TRACK] [--block N] [--bits 16|32]\n"
-                     "       mainspring-render SCENE.json --compare REFERENCE.wav [--tolerance T]\n");
+                     "usage: signalbox-render SCENE.json OUT.wav [--solo TRACK] [--block N] [--bits 16|32]\n"
+                     "       signalbox-render SCENE.json --compare REFERENCE.wav [--tolerance T]\n");
         return 2;
     }
     std::string scenePath = argv[1], outPath, comparePath, solo;

@@ -1,7 +1,7 @@
-// Mainspring - a time-based platform for sending and receiving signals.
-// Copyright (C) 2026 Matthew Starcher and Mainspring contributors.
+// Signalbox - a time-based platform for sending and receiving signals.
+// Copyright (C) 2026 Matthew Starcher and Signalbox contributors.
 // SPDX-License-Identifier: AGPL-3.0-or-later
-#include "mainspring/api/ExtensionHost.h"
+#include "signalbox/api/ExtensionHost.h"
 
 #include <fcntl.h>
 #include <signal.h>
@@ -20,13 +20,13 @@
 #include <sstream>
 #include <thread>
 
-#include "mainspring/api/Api.h"
-#include "mainspring/api/Protocol.h"
-#include "mainspring/api/Server.h"
+#include "signalbox/api/Api.h"
+#include "signalbox/api/Protocol.h"
+#include "signalbox/api/Server.h"
 
 extern char** environ;
 
-namespace mainspring::api {
+namespace signalbox::api {
 
 namespace fs = std::filesystem;
 
@@ -74,7 +74,12 @@ std::set<std::string> knownPermissions() {
 
 std::string defaultRegistry() {
     const char* home = std::getenv("HOME");
-    return home ? (fs::path(home) / ".mainspring" / "extensions.json").string() : std::string();
+    if (!home) return std::string();
+    // Settings lived in ~/.mainspring before the rename; move them over once.
+    const fs::path dir = fs::path(home) / ".signalbox", old = fs::path(home) / ".mainspring";
+    std::error_code ec;
+    if (!fs::exists(dir, ec) && fs::is_directory(old, ec)) fs::rename(old, dir, ec);
+    return (dir / "extensions.json").string();
 }
 
 void setNonBlocking(int fd) {
@@ -82,7 +87,7 @@ void setNonBlocking(int fd) {
     ::fcntl(fd, F_SETFD, FD_CLOEXEC);
 }
 
-// Node exits when Mainspring goes away (its stdin pipe closes), so an
+// Node exits when Signalbox goes away (its stdin pipe closes), so an
 // extension never outlives the app, even after a crash.
 const char* kParentWatch =
     "data:text/javascript,process.stdin.on('end',()=>process.exit(0));process.stdin.on('error',()=>process.exit(0));"
@@ -112,11 +117,15 @@ bool apiVersionMatches(const std::string& rangeIn, const std::string& version) {
 }
 
 ExtensionManifest ExtensionManifest::load(const fs::path& folder, const std::string& apiVersion) {
-    const fs::path file = folder / "mainspring-extension.json";
+    fs::path file = folder / "signalbox-extension.json";
+    std::error_code legacyEc;
+    // Manifests written before the rename are still read.
+    if (!fs::exists(file, legacyEc) && fs::is_regular_file(folder / "mainspring-extension.json", legacyEc))
+        file = folder / "mainspring-extension.json";
     std::error_code ec;
-    if (!fs::is_regular_file(file, ec)) invalid("No mainspring-extension.json in " + folder.string());
+    if (!fs::is_regular_file(file, ec)) invalid("No signalbox-extension.json in " + folder.string());
     const json j = json::parse(readFile(file), nullptr, false);
-    if (!j.is_object()) invalid("mainspring-extension.json is not a JSON object");
+    if (!j.is_object()) invalid("signalbox-extension.json is not a JSON object");
     auto str = [&](const char* key, bool required) {
         if (!j.contains(key)) {
             if (required) invalid(std::string("The manifest needs \"") + key + "\"");
@@ -137,7 +146,7 @@ ExtensionManifest ExtensionManifest::load(const fs::path& folder, const std::str
     m.licence = j.contains("licence") ? str("licence", true) : str("license", true);
     m.api = str("api", true);
     if (!apiVersionMatches(m.api, apiVersion))
-        invalid(m.id + " needs API " + m.api + ", and this Mainspring has API " + apiVersion);
+        invalid(m.id + " needs API " + m.api + ", and this Signalbox has API " + apiVersion);
     m.entry = str("entry", true);
     if (!fs::is_regular_file(inside(folder, m.entry, "\"entry\""), ec)) invalid("Entry file not found: " + m.entry);
     m.panel = str("panel", false);
@@ -436,17 +445,17 @@ void ExtensionHost::spawn(Ext& e) {
     const std::string entry = (e.path / e.m.entry).string();
     const std::string url = "ws://127.0.0.1:" + std::to_string(server_->httpPort()) + "/api";
     std::vector<std::string> env;
-    static const std::set<std::string> ours = {"MAINSPRING_URL", "MAINSPRING_TOKEN", "MAINSPRING_EXTENSION_ID",
-                                               "MAINSPRING_EXTENSION_DIR", "MAINSPRING_SDK"};
+    static const std::set<std::string> ours = {"SIGNALBOX_URL", "SIGNALBOX_TOKEN", "SIGNALBOX_EXTENSION_ID",
+                                               "SIGNALBOX_EXTENSION_DIR", "SIGNALBOX_SDK"};
     for (char** v = environ; v && *v; ++v) {
         const std::string kv = *v;
         if (!ours.count(kv.substr(0, kv.find('=')))) env.push_back(kv);
     }
-    env.push_back("MAINSPRING_URL=" + url);
-    env.push_back("MAINSPRING_TOKEN=" + e.token);
-    env.push_back("MAINSPRING_EXTENSION_ID=" + e.m.id);
-    env.push_back("MAINSPRING_EXTENSION_DIR=" + e.path.string());
-    if (!options_.sdkEntry.empty()) env.push_back("MAINSPRING_SDK=file://" + options_.sdkEntry);
+    env.push_back("SIGNALBOX_URL=" + url);
+    env.push_back("SIGNALBOX_TOKEN=" + e.token);
+    env.push_back("SIGNALBOX_EXTENSION_ID=" + e.m.id);
+    env.push_back("SIGNALBOX_EXTENSION_DIR=" + e.path.string());
+    if (!options_.sdkEntry.empty()) env.push_back("SIGNALBOX_SDK=file://" + options_.sdkEntry);
     std::vector<std::string> args = {node, "--import", kParentWatch, entry};
     std::vector<char*> argv, envp;
     for (auto& a : args) argv.push_back(a.data());
@@ -761,4 +770,4 @@ void ExtensionHost::load() {
     updateMounts();
 }
 
-}  // namespace mainspring::api
+}  // namespace signalbox::api

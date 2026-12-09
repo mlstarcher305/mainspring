@@ -4,10 +4,10 @@
 
 #include <cmath>
 
-#include "mainspring/Clock.h"
-#include "mainspring/TimeMap.h"
+#include "signalbox/Clock.h"
+#include "signalbox/TimeMap.h"
 
-using namespace mainspring;
+using namespace signalbox;
 
 TEST_SUITE("clock") {
     TEST_CASE("quarters land on exact samples at simple tempos") {

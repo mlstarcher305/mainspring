@@ -1,14 +1,14 @@
-// Mainspring - a time-based platform for sending and receiving signals.
-// Copyright (C) 2026 Matthew Starcher and Mainspring contributors.
+// Signalbox - a time-based platform for sending and receiving signals.
+// Copyright (C) 2026 Matthew Starcher and Signalbox contributors.
 // SPDX-License-Identifier: AGPL-3.0-or-later
-#include "mainspring/api/SessionApi.h"
+#include "signalbox/api/SessionApi.h"
 
 #include <algorithm>
 #include <cmath>
 
-#include "mainspring/api/Server.h"
+#include "signalbox/api/Server.h"
 
-namespace mainspring::api {
+namespace signalbox::api {
 
 namespace {
 
@@ -125,7 +125,7 @@ SessionApi::SessionApi(Api& api, Session& session, std::string appVersion, std::
     // ---- session
     api_.on("session.hello", [this](const json& p, CallContext& ctx) {
         if (p.contains("client")) (void)p;  // shown in the server's connection log
-        return json{{"app", "Mainspring"},
+        return json{{"app", "Signalbox"},
                     {"appVersion", appVersion_},
                     {"apiVersion", api_.schema().version()},
                     {"sampleRate", session_.state().sampleRate},
@@ -558,7 +558,7 @@ SlotSpec SessionApi::slotSpecFrom(const json& p, const CallContext& ctx) const {
         return std::find(capabilities_.begin(), capabilities_.end(), cap) != capabilities_.end();
     };
     if (spec.kind == "faust") {
-        if (!has("faust")) throw ApiError(errc::Unavailable, "This Mainspring was built without Faust");
+        if (!has("faust")) throw ApiError(errc::Unavailable, "This Signalbox was built without Faust");
         if (!spec.path.empty()) requireLocal(ctx, "Loading Faust from a file");
         if (spec.code.empty() && spec.path.empty()) throw ApiError(errc::InvalidValue, "Faust slots need code or a path");
     }
@@ -748,4 +748,4 @@ void SessionApi::publish(Server& server) {
     }
 }
 
-}  // namespace mainspring::api
+}  // namespace signalbox::api

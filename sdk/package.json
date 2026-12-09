@@ -1,7 +1,7 @@
 {
-  "name": "@mainspring/sdk",
+  "name": "@signalbox/sdk",
   "version": "0.1.0",
-  "description": "TypeScript SDK for the Mainspring public API: transport, clocks, tracks and events over WebSocket.",
+  "description": "TypeScript SDK for the Signalbox public API: transport, clocks, tracks and events over WebSocket.",
   "license": "MIT",
   "type": "module",
   "main": "dist/index.js",
@@ -14,5 +14,5 @@
   "devDependencies": {
     "typescript": "^7.0.2"
   },
-  "repository": { "type": "git", "url": "https://github.com/mlstarcher305/mainspring", "directory": "sdk" }
+  "repository": { "type": "git", "url": "https://github.com/mlstarcher305/signalbox", "directory": "sdk" }
 }

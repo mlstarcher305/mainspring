@@ -1,8 +1,8 @@
-// Mainspring - a time-based platform for sending and receiving signals.
-// Copyright (C) 2026 Matthew Starcher and Mainspring contributors.
+// Signalbox - a time-based platform for sending and receiving signals.
+// Copyright (C) 2026 Matthew Starcher and Signalbox contributors.
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
-// Mainspring --self-test PLUGIN...
+// Signalbox --self-test PLUGIN...
 //
 // The M2 done test, run headless in CI: scan the given plugins with the
 // crash-safe scanner (with the crash test plugin armed), then put the same
@@ -15,11 +15,11 @@
 #include "HostedPlugin.h"
 #include "PluginScanner.h"
 #include "SelfTest.h"
-#include "mainspring/Engine.h"
-#include "mainspring/Instruments.h"
-#include "mainspring/Scene.h"
+#include "signalbox/Engine.h"
+#include "signalbox/Instruments.h"
+#include "signalbox/Scene.h"
 
-namespace mainspring::app {
+namespace signalbox::app {
 
 namespace {
 
@@ -104,11 +104,11 @@ int runSelfTest(const juce::StringArray& args) {
     juce::StringArray paths;
     for (int k = i + 1; k < args.size(); ++k) paths.add(args[k]);
 
-    std::printf("Mainspring self-test: plugin hosting (M2)\n");
+    std::printf("Signalbox self-test: plugin hosting (M2)\n");
 #if JUCE_WINDOWS
-    _putenv_s("MAINSPRING_CRASH_TEST_PLUGIN", "1");
+    _putenv_s("SIGNALBOX_CRASH_TEST_PLUGIN", "1");
 #else
-    setenv("MAINSPRING_CRASH_TEST_PLUGIN", "1", 1);
+    setenv("SIGNALBOX_CRASH_TEST_PLUGIN", "1", 1);
 #endif
 
     juce::AudioPluginFormatManager formats;
@@ -120,7 +120,7 @@ int runSelfTest(const juce::StringArray& args) {
 
     std::optional<juce::PluginDescription> delay;
     for (const auto& d : scanner.list().getTypes())  // getTypes() returns a copy
-        if (d.name == "Mainspring Sync Delay") delay = d;
+        if (d.name == "Signalbox Sync Delay") delay = d;
 
     bool crasherBlocked = false;
     for (const auto& b : result.blocked) crasherBlocked = crasherBlocked || b.contains("Crash");
@@ -147,4 +147,4 @@ int runSelfTest(const juce::StringArray& args) {
     return failures ? 1 : 0;
 }
 
-}  // namespace mainspring::app
+}  // namespace signalbox::app

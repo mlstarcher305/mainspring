@@ -10,10 +10,10 @@
 #include <thread>
 #include <vector>
 
-#include "mainspring/CpuTime.h"
-#include "mainspring/Slot.h"
+#include "signalbox/CpuTime.h"
+#include "signalbox/Slot.h"
 
-using namespace mainspring;
+using namespace signalbox;
 
 namespace {
 

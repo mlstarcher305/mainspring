@@ -1,12 +1,12 @@
-// Mainspring - a time-based platform for sending and receiving signals.
-// Copyright (C) 2026 Matthew Starcher and Mainspring contributors.
+// Signalbox - a time-based platform for sending and receiving signals.
+// Copyright (C) 2026 Matthew Starcher and Signalbox contributors.
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "PluginScanner.h"
 
 #include <atomic>
 #include <thread>
 
-namespace mainspring::app {
+namespace signalbox::app {
 
 namespace {
 // The helper writes one line per step, flushed as it goes, so the parent can
@@ -210,4 +210,4 @@ int runScannerChild(const juce::StringArray& args) {
     return 0;
 }
 
-}  // namespace mainspring::app
+}  // namespace signalbox::app

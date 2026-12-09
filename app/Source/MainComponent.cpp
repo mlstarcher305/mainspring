@@ -1,5 +1,5 @@
-// Mainspring - a time-based platform for sending and receiving signals.
-// Copyright (C) 2026 Matthew Starcher and Mainspring contributors.
+// Signalbox - a time-based platform for sending and receiving signals.
+// Copyright (C) 2026 Matthew Starcher and Signalbox contributors.
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "MainComponent.h"
 
@@ -10,7 +10,7 @@
 #include "ClockMapEditor.h"
 #include "SlotLoaders.h"
 
-namespace mainspring::app {
+namespace signalbox::app {
 
 namespace {
 
@@ -229,7 +229,7 @@ MainComponent::MainComponent() {
     mixerButton_.onClick = [this] { showMixer(); };
     toneButton_.onClick = [this] { session_->engine().testTone.store(toneButton_.getToggleState()); };
     remoteButton_.onClick = [this] { setAllowRemote(remoteButton_.getToggleState()); };
-    remoteButton_.setTooltip("Allow your phone and other devices on this network to control Mainspring "
+    remoteButton_.setTooltip("Allow your phone and other devices on this network to control Signalbox "
                              "through the public API. The log shows the link to open on your phone.");
     playButton_.setTooltip("Play (space)");
     stopButton_.setTooltip("Stop: back to where play started; press again for the start (space)");
@@ -243,8 +243,8 @@ MainComponent::MainComponent() {
     log_.setFont(juce::FontOptions(13.0f));
     addAndMakeVisible(log_);
 
-    sessionLog_.reset(juce::FileLogger::createDateStampedLogger("Mainspring", "session_", ".log",
-                                                                "Mainspring " MAINSPRING_VERSION " session log"));
+    sessionLog_.reset(juce::FileLogger::createDateStampedLogger("Signalbox", "session_", ".log",
+                                                                "Signalbox " SIGNALBOX_VERSION " session log"));
     startedMs_ = lastLogMs_ = juce::Time::getMillisecondCounter();
 
     std::unique_ptr<juce::XmlElement> saved = juce::parseXML(appDataDir().getChildFile("audio-device.xml"));
@@ -279,9 +279,9 @@ void MainComponent::startApi() {
 #endif
     api::ApiHost::Options opt;
     opt.mounts = api::ApiHost::mountsUnder(www.getFullPathName().toStdString());
-    opt.appVersion = MAINSPRING_VERSION;
+    opt.appVersion = SIGNALBOX_VERSION;
     opt.capabilities = {"plugins"};
-#if MAINSPRING_WITH_FAUST
+#if SIGNALBOX_WITH_FAUST
     opt.capabilities.push_back("faust");
 #endif
     opt.log = [this](const std::string& line) {
@@ -313,7 +313,7 @@ void MainComponent::setAllowRemote(bool allow) {
     const auto links = api_->pairingLinks();
     if (links.empty()) log("Other devices are allowed, but this computer has no network address right now.");
     for (const auto& l : links) log("Open this on your phone (same Wi-Fi): " + juce::String(l));
-    log("OSC from other devices: send /mainspring/pair " + juce::String(api_->token()) + " to UDP port " +
+    log("OSC from other devices: send /signalbox/pair " + juce::String(api_->token()) + " to UDP port " +
         juce::String(api_->oscPort()) + " once.");
 }
 
@@ -330,13 +330,13 @@ MainComponent::~MainComponent() {
 }
 
 juce::File MainComponent::appDataDir() const {
-    auto dir = juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory).getChildFile("Mainspring");
+    auto dir = juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory).getChildFile("Signalbox");
     dir.createDirectory();
     return dir;
 }
 
 juce::File MainComponent::defaultProjectsDir() const {
-    auto dir = juce::File::getSpecialLocation(juce::File::userMusicDirectory).getChildFile("Mainspring");
+    auto dir = juce::File::getSpecialLocation(juce::File::userMusicDirectory).getChildFile("Signalbox");
     dir.createDirectory();
     return dir;
 }
@@ -351,7 +351,7 @@ void MainComponent::log(const juce::String& line) {
 juce::String MainComponent::windowTitle() const {
     juce::String name = state_.projectPath.empty() ? juce::String("Untitled")
                                                    : juce::File(state_.projectPath).getFileNameWithoutExtension();
-    return name + (state_.dirty ? " (edited)" : "") + " - Mainspring";
+    return name + (state_.dirty ? " (edited)" : "") + " - Signalbox";
 }
 
 // ------------------------------------------------------------------ layout
@@ -709,7 +709,7 @@ void MainComponent::showBusSlotMenu(const std::string& busId, int slot, juce::Co
     juce::PopupMenu m, plugins, faust;
     addPluginItems(plugins, false, 1000, *specs);
     m.addSubMenu("Plugin effects", plugins);
-#if MAINSPRING_WITH_FAUST
+#if SIGNALBOX_WITH_FAUST
     // The starter effects next to the app, then any .dsp file.
     const auto effectsDir = juce::File::getSpecialLocation(juce::File::currentApplicationFile)
                                 .getSiblingFile("modules").getChildFile("effects");
@@ -768,7 +768,7 @@ void MainComponent::setSlot(const std::string& trackId, int slot, const SlotSpec
 }
 
 void MainComponent::chooseFaustFile(const std::string& trackId, int slot) {
-#if MAINSPRING_WITH_FAUST
+#if SIGNALBOX_WITH_FAUST
     chooser_ = std::make_unique<juce::FileChooser>("Choose a Faust .dsp file to live-code", juce::File(), "*.dsp");
     chooser_->launchAsync(juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles,
                           [safe = juce::Component::SafePointer<MainComponent>(this), trackId, slot](const juce::FileChooser& fc) {
@@ -854,8 +854,8 @@ void MainComponent::newProject() {
 }
 
 void MainComponent::openProject() {
-    chooser_ = std::make_unique<juce::FileChooser>("Open a Mainspring project (a .mainspring folder) or scene",
-                                                   defaultProjectsDir(), "*.mainspring;*.json");
+    chooser_ = std::make_unique<juce::FileChooser>("Open a Signalbox project (a .signalbox folder) or scene",
+                                                   defaultProjectsDir(), "*.signalbox;*.mainspring;*.json");
     chooser_->launchAsync(
         juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles |
             juce::FileBrowserComponent::canSelectDirectories,
@@ -885,14 +885,14 @@ void MainComponent::saveProject(bool saveAs, std::function<void()> then) {
         writeTo(juce::File(state_.projectPath));
         return;
     }
-    chooser_ = std::make_unique<juce::FileChooser>("Save the project as a .mainspring folder",
-                                                   defaultProjectsDir().getChildFile("Untitled.mainspring"), "*.mainspring");
+    chooser_ = std::make_unique<juce::FileChooser>("Save the project as a .signalbox folder",
+                                                   defaultProjectsDir().getChildFile("Untitled.signalbox"), "*.signalbox");
     chooser_->launchAsync(juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::canSelectFiles |
                               juce::FileBrowserComponent::warnAboutOverwriting,
                           [safe = juce::Component::SafePointer<MainComponent>(this), writeTo](const juce::FileChooser& fc) {
                               auto f = fc.getResult();
                               if (!safe || f == juce::File()) return;
-                              if (!f.hasFileExtension("mainspring")) f = f.withFileExtension("mainspring");
+                              if (!f.hasFileExtension("signalbox")) f = f.withFileExtension("signalbox");
                               writeTo(f);
                           });
 }
@@ -933,7 +933,7 @@ void MainComponent::showAudioSettings() {
 void MainComponent::scanPlugins() {
     if (scanning_.exchange(true)) return;
     scanButton_.setEnabled(false);
-    log("Scanning plugins in helper processes, so a crashing plugin cannot take Mainspring down. "
+    log("Scanning plugins in helper processes, so a crashing plugin cannot take Signalbox down. "
         "The first scan of a large collection takes a minute or two; later scans only check new or changed plugins.");
     juce::Component::SafePointer<MainComponent> safe(this);
     auto* scanner = scanner_.get();
@@ -958,4 +958,4 @@ void MainComponent::scanPlugins() {
     });
 }
 
-}  // namespace mainspring::app
+}  // namespace signalbox::app

@@ -1,10 +1,10 @@
-<!-- Generated from api/mainspring.openrpc.json by tools/apigen (gen-docs.mjs). Do not edit: change the schema and run npm run generate. -->
+<!-- Generated from api/signalbox.openrpc.json by tools/apigen (gen-docs.mjs). Do not edit: change the schema and run npm run generate. -->
 
-# Mainspring API 0.1.0
+# Signalbox API 0.1.0
 
-Control Mainspring from outside the app. Every call is JSON-RPC 2.0 over a WebSocket at ws://<host>:7400/api, and most calls can also be sent as OSC messages over UDP to port 7401. This file is the single source of truth: the server validates every request against it, and the TypeScript SDK, the reference docs and the contract tests are generated from it.
+Control Signalbox from outside the app. Every call is JSON-RPC 2.0 over a WebSocket at ws://<host>:7400/api, and most calls can also be sent as OSC messages over UDP to port 7401. This file is the single source of truth: the server validates every request against it, and the TypeScript SDK, the reference docs and the contract tests are generated from it.
 
-Machine-readable schema: [`mainspring.openrpc.json`](mainspring.openrpc.json) (OpenRPC 1.3). A running Mainspring also serves it at `/api/schema`.
+Machine-readable schema: [`signalbox.openrpc.json`](signalbox.openrpc.json) (OpenRPC 1.3). A running Signalbox also serves it at `/api/schema`.
 
 ## Clocks
 
@@ -20,7 +20,7 @@ Clip positions and lengths are in quarters on their track's clock, so a clip sta
 
 ## Connecting and pairing
 
-The server listens on the computer itself only (127.0.0.1) unless 'Allow other devices' is switched on. Programs on the same computer connect without a token. Other devices, and web pages served from anywhere other than Mainspring itself, must pass the pairing token as a query parameter: ws://<host>:7400/api?token=<token>. The app shows the token and a ready-made link for your phone. Over OSC, send /mainspring/pair with the token once from each device; the server then accepts OSC from that address until it restarts. File methods (project.save, project.open, clips.addAudio, and Faust from a path) only work for programs on the same computer, never from other devices.
+The server listens on the computer itself only (127.0.0.1) unless 'Allow other devices' is switched on. Programs on the same computer connect without a token. Other devices, and web pages served from anywhere other than Signalbox itself, must pass the pairing token as a query parameter: ws://<host>:7400/api?token=<token>. The app shows the token and a ready-made link for your phone. Over OSC, send /signalbox/pair with the token once from each device; the server then accepts OSC from that address until it restarts. File methods (project.save, project.open, clips.addAudio, and Faust from a path) only work for programs on the same computer, never from other devices.
 
 ## Events
 
@@ -28,15 +28,15 @@ Call events.subscribe with the names of the events you want. The server then sen
 
 ## OSC
 
-A method's OSC address is /mainspring/ followed by its name with dots turned into slashes, for example /mainspring/clocks/setTempo. Arguments are the method's parameters in the order its 'OSC arguments' line lists them; ints and floats are interchangeable, and an OSC nil skips an optional parameter (so /mainspring/tracks/update "bells" nil nil 1 mutes a track without touching its gain or pan). Methods without parameters ignore a single argument of 0, so a button in a phone OSC app that sends 1 on press and 0 on release triggers once. OSC calls get no reply; use the WebSocket for results.
+A method's OSC address is /signalbox/ followed by its name with dots turned into slashes, for example /signalbox/clocks/setTempo. Arguments are the method's parameters in the order its 'OSC arguments' line lists them; ints and floats are interchangeable, and an OSC nil skips an optional parameter (so /signalbox/tracks/update "bells" nil nil 1 mutes a track without touching its gain or pan). Methods without parameters ignore a single argument of 0, so a button in a phone OSC app that sends 1 on press and 0 on release triggers once. OSC calls get no reply; use the WebSocket for results.
 
 ## Errors
 
-Errors use JSON-RPC error objects. -32700 means the message was not JSON, -32600 that it was not a JSON-RPC request, -32601 an unknown method, -32602 parameters that do not match this schema (error.data.path names the offending parameter), and -32603 an internal error. Mainspring's own errors start at 1000 and are listed under each method.
+Errors use JSON-RPC error objects. -32700 means the message was not JSON, -32600 that it was not a JSON-RPC request, -32601 an unknown method, -32602 parameters that do not match this schema (error.data.path names the offending parameter), and -32603 an internal error. Signalbox's own errors start at 1000 and are listed under each method.
 
 ## Extensions
 
-An extension is a folder with a mainspring-extension.json manifest and a JavaScript entry file. Mainspring runs each extension in its own Node.js process, gives it a token that only allows the permissions its manifest asks for, restarts it if it crashes, and restarts it when its files change. An extension can also have a panel: a web page Mainspring serves at /extensions/<id>/ that uses the same API. See docs/EXTENSIONS.md.
+An extension is a folder with a signalbox-extension.json manifest and a JavaScript entry file. Signalbox runs each extension in its own Node.js process, gives it a token that only allows the permissions its manifest asks for, restarts it if it crashes, and restarts it when its files change. An extension can also have a panel: a web page Signalbox serves at /extensions/<id>/ that uses the same API. See docs/EXTENSIONS.md.
 
 ## Methods
 
@@ -46,11 +46,11 @@ Identify the server and list what it can do. Call this first. It reports the app
 
 | Parameter | Type | Required | Description |
 |---|---|---|---|
-| `client` | `string` | no | A short name for your program, shown in Mainspring's log. (up to 80 characters) |
+| `client` | `string` | no | A short name for your program, shown in Signalbox's log. (up to 80 characters) |
 
 Result: `Hello`
 
-OSC: `/mainspring/session/hello`
+OSC: `/signalbox/session/hello`
 
 Example, Say hello:
 
@@ -71,7 +71,7 @@ await ms.session.hello({ client: "my-script" });
 
 ```json
 {
-  "app": "Mainspring",
+  "app": "Signalbox",
   "appVersion": "0.1.0",
   "apiVersion": "0.1.0",
   "sampleRate": 48000,
@@ -90,7 +90,7 @@ No parameters.
 
 Result: `TransportState`
 
-OSC: `/mainspring/transport/play`
+OSC: `/signalbox/transport/play`
 
 Sends: `transport.changed`, `clocks.tick`
 
@@ -132,7 +132,7 @@ No parameters.
 
 Result: `TransportState`
 
-OSC: `/mainspring/transport/stop`
+OSC: `/signalbox/transport/stop`
 
 Sends: `transport.changed`
 
@@ -216,7 +216,7 @@ Start or stop recording. Recording starts playback if it is stopped. Each armed 
 
 Result: `TransportState`
 
-OSC: `/mainspring/transport/record` with arguments `on`
+OSC: `/signalbox/transport/record` with arguments `on`
 
 Sends: `transport.changed`
 
@@ -262,7 +262,7 @@ Move the playhead. Every clock jumps to where it would be at that moment. Works 
 
 Result: `TransportState`
 
-OSC: `/mainspring/transport/locate` with arguments `seconds`
+OSC: `/signalbox/transport/locate` with arguments `seconds`
 
 Sends: `transport.changed`
 
@@ -312,7 +312,7 @@ Result: `TransportState`
 
 Errors: 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.)
 
-OSC: `/mainspring/transport/setLoop` with arguments `enabled`, `startSeconds`, `endSeconds`
+OSC: `/signalbox/transport/setLoop` with arguments `enabled`, `startSeconds`, `endSeconds`
 
 Sends: `transport.changed`
 
@@ -461,7 +461,7 @@ Add a clock. The new clock starts at the current position of the timeline. Up to
 | `bpm` | `Bpm` | no | Starting tempo. Default 120. (≥ 1, ≤ 999) |
 | `numerator` | `number` | no | Beats per bar. Default 4. (≥ 1, ≤ 64) |
 | `denominator` | `1 \| 2 \| 4 \| 8 \| 16 \| 32` | no | Beat unit. Default 4. (one of 1, 2, 4, 8, 16, 32) |
-| `id` | `ClockId` | no | The id you want. If it is taken or left out, Mainspring picks one. (1 to 64 characters) |
+| `id` | `ClockId` | no | The id you want. If it is taken or left out, Signalbox picks one. (1 to 64 characters) |
 
 Result: `ClockState`
 
@@ -519,7 +519,7 @@ Result: `ClockState`
 
 Errors: 1001 Not found (Names the clock or track that does not exist.)
 
-OSC: `/mainspring/clocks/setTempo` with arguments `clock`, `bpm`
+OSC: `/signalbox/clocks/setTempo` with arguments `clock`, `bpm`
 
 Sends: `clocks.changed`
 
@@ -570,7 +570,7 @@ Result: `ClockState`
 
 Errors: 1001 Not found (Names the clock or track that does not exist.)
 
-OSC: `/mainspring/clocks/setMeter` with arguments `clock`, `numerator`, `denominator`
+OSC: `/signalbox/clocks/setMeter` with arguments `clock`, `numerator`, `denominator`
 
 Sends: `clocks.changed`
 
@@ -622,7 +622,7 @@ Result: `ClockState`
 
 Errors: 1001 Not found (Names the clock or track that does not exist.); 1002 Invalid link (The link would make a clock follow itself, directly or through other clocks.)
 
-OSC: `/mainspring/clocks/link` with arguments `clock`, `parent`, `ratio`
+OSC: `/signalbox/clocks/link` with arguments `clock`, `parent`, `ratio`
 
 Sends: `clocks.changed`
 
@@ -675,7 +675,7 @@ Result: `ClockState`
 
 Errors: 1001 Not found (Names the clock or track that does not exist.)
 
-OSC: `/mainspring/clocks/unlink` with arguments `clock`
+OSC: `/signalbox/clocks/unlink` with arguments `clock`
 
 Sends: `clocks.changed`
 
@@ -878,7 +878,7 @@ Result: `Track`
 
 Errors: 1001 Not found (Names the clock or track that does not exist.)
 
-OSC: `/mainspring/tracks/add` with arguments `kind`, `name`, `clock`
+OSC: `/signalbox/tracks/add` with arguments `kind`, `name`, `clock`
 
 Sends: `tracks.changed`
 
@@ -981,7 +981,7 @@ Result: `{ removed: TrackId; }`
 
 Errors: 1001 Not found (Names the clock or track that does not exist.)
 
-OSC: `/mainspring/tracks/remove` with arguments `track`
+OSC: `/signalbox/tracks/remove` with arguments `track`
 
 Sends: `tracks.changed`
 
@@ -1021,7 +1021,7 @@ Result: `{ tracks: TrackSummary[]; }`
 
 Errors: 1001 Not found (Names the clock or track that does not exist.)
 
-OSC: `/mainspring/tracks/move` with arguments `track`, `index`
+OSC: `/signalbox/tracks/move` with arguments `track`, `index`
 
 Sends: `tracks.changed`
 
@@ -1092,7 +1092,7 @@ Result: `Track`
 
 Errors: 1001 Not found (Names the clock or track that does not exist.)
 
-OSC: `/mainspring/tracks/update` with arguments `track`, `gain`, `pan`, `muted`, `solo`, `armed`
+OSC: `/signalbox/tracks/update` with arguments `track`, `gain`, `pan`, `muted`, `solo`, `armed`
 
 Sends: `track.changed`
 
@@ -1303,9 +1303,9 @@ Put an instrument or effect in a track's slot, or empty it. Loading happens in t
 
 Result: `SlotState`
 
-Errors: 1001 Not found (Names the clock or track that does not exist.); 1003 Capability unavailable (This server was built without the capability the call needs.); 1007 Only from this computer (File access is only allowed to programs on the same computer as Mainspring.)
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1003 Capability unavailable (This server was built without the capability the call needs.); 1007 Only from this computer (File access is only allowed to programs on the same computer as Signalbox.)
 
-OSC: `/mainspring/slots/set` with arguments `track`, `slot`, `kind`, `name`
+OSC: `/signalbox/slots/set` with arguments `track`, `slot`, `kind`, `name`
 
 Sends: `slot.changed`
 
@@ -1417,7 +1417,7 @@ Add an audio file to a track as a clip. The file is read into memory and copied 
 
 Result: `Clip`
 
-Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1007 Only from this computer (File access is only allowed to programs on the same computer as Mainspring.)
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1007 Only from this computer (File access is only allowed to programs on the same computer as Signalbox.)
 
 OSC: not available.
 
@@ -1534,7 +1534,7 @@ Result: `Clip`
 
 Errors: 1001 Not found (Names the clock or track that does not exist.)
 
-OSC: `/mainspring/clips/move` with arguments `track`, `clip`, `start`
+OSC: `/signalbox/clips/move` with arguments `track`, `clip`, `start`
 
 Sends: `clips.changed`
 
@@ -1582,7 +1582,7 @@ Result: `Clip`
 
 Errors: 1001 Not found (Names the clock or track that does not exist.)
 
-OSC: `/mainspring/clips/setLength` with arguments `track`, `clip`, `length`
+OSC: `/signalbox/clips/setLength` with arguments `track`, `clip`, `length`
 
 Sends: `clips.changed`
 
@@ -1629,7 +1629,7 @@ Result: `{ removed: ClipId; }`
 
 Errors: 1001 Not found (Names the clock or track that does not exist.)
 
-OSC: `/mainspring/clips/remove` with arguments `track`, `clip`
+OSC: `/signalbox/clips/remove` with arguments `track`, `clip`
 
 Sends: `clips.changed`
 
@@ -1665,7 +1665,7 @@ No parameters.
 
 Result: `MixerState`
 
-OSC: `/mainspring/mixer/get`
+OSC: `/signalbox/mixer/get`
 
 Example, The default mix:
 
@@ -1741,7 +1741,7 @@ Result: `Bus`
 
 Errors: 1005 Limit reached (Too many clocks or tracks.)
 
-OSC: `/mainspring/mixer/addBus` with arguments `name`
+OSC: `/signalbox/mixer/addBus` with arguments `name`
 
 Sends: `mixer.changed`
 
@@ -1816,7 +1816,7 @@ Result: `MixerState`
 
 Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.)
 
-OSC: `/mainspring/mixer/removeBus` with arguments `bus`
+OSC: `/signalbox/mixer/removeBus` with arguments `bus`
 
 Sends: `mixer.changed`
 
@@ -1922,7 +1922,7 @@ Result: `Bus`
 
 Errors: 1001 Not found (Names the clock or track that does not exist.)
 
-OSC: `/mainspring/mixer/updateBus` with arguments `bus`, `gain`, `pan`, `muted`
+OSC: `/signalbox/mixer/updateBus` with arguments `bus`, `gain`, `pan`, `muted`
 
 Sends: `mixer.changed`
 
@@ -2002,9 +2002,9 @@ Put an effect in one of a bus's four insert slots, or empty it. Unlike track slo
 
 Result: `Bus`
 
-Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1003 Capability unavailable (This server was built without the capability the call needs.); 1007 Only from this computer (File access is only allowed to programs on the same computer as Mainspring.)
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1003 Capability unavailable (This server was built without the capability the call needs.); 1007 Only from this computer (File access is only allowed to programs on the same computer as Signalbox.)
 
-OSC: `/mainspring/mixer/setBusSlot` with arguments `bus`, `slot`, `kind`, `name`
+OSC: `/signalbox/mixer/setBusSlot` with arguments `bus`, `slot`, `kind`, `name`
 
 Sends: `mixer.changed`
 
@@ -2081,7 +2081,7 @@ Result: `Strip`
 
 Errors: 1001 Not found (Names the clock or track that does not exist.)
 
-OSC: `/mainspring/mixer/strip` with arguments `strip`
+OSC: `/signalbox/mixer/strip` with arguments `strip`
 
 Example, A track's routing:
 
@@ -2149,7 +2149,7 @@ Result: `Strip`
 
 Errors: 1001 Not found (Names the clock or track that does not exist.)
 
-OSC: `/mainspring/mixer/setOutput` with arguments `track`, `bus`
+OSC: `/signalbox/mixer/setOutput` with arguments `track`, `bus`
 
 Sends: `mixer.changed`
 
@@ -2223,7 +2223,7 @@ Result: `Strip`
 
 Errors: 1001 Not found (Names the clock or track that does not exist.)
 
-OSC: `/mainspring/mixer/setSend` with arguments `track`, `index`, `bus`, `level`
+OSC: `/signalbox/mixer/setSend` with arguments `track`, `index`, `bus`, `level`
 
 Sends: `mixer.changed`
 
@@ -2422,7 +2422,7 @@ Result: `Strip`
 
 Errors: 1001 Not found (Names the clock or track that does not exist.)
 
-OSC: `/mainspring/mixer/setAutomationEnabled` with arguments `strip`, `enabled`
+OSC: `/signalbox/mixer/setAutomationEnabled` with arguments `strip`, `enabled`
 
 Sends: `mixer.changed`
 
@@ -2493,7 +2493,7 @@ Result: `{ parameters: Parameter[]; }`
 
 Errors: 1001 Not found (Names the clock or track that does not exist.)
 
-OSC: `/mainspring/mixer/parameters` with arguments `strip`, `slot`
+OSC: `/signalbox/mixer/parameters` with arguments `strip`, `slot`
 
 Example, The bells' synth parameters:
 
@@ -2553,7 +2553,7 @@ Result: `Parameter`
 
 Errors: 1001 Not found (Names the clock or track that does not exist.)
 
-OSC: `/mainspring/mixer/setParameter` with arguments `strip`, `slot`, `id`, `value`
+OSC: `/signalbox/mixer/setParameter` with arguments `strip`, `slot`, `id`, `value`
 
 Sends: `mixer.changed`
 
@@ -2630,7 +2630,7 @@ Render the project to audio files: the mix, and optionally one stem per track an
 
 Result: `ExportStatus`
 
-Errors: 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1007 Only from this computer (File access is only allowed to programs on the same computer as Mainspring.)
+Errors: 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1007 Only from this computer (File access is only allowed to programs on the same computer as Signalbox.)
 
 OSC: not available.
 
@@ -2674,7 +2674,7 @@ No parameters.
 
 Result: `ExportStatus`
 
-OSC: `/mainspring/export/get`
+OSC: `/signalbox/export/get`
 
 Example, No export yet:
 
@@ -2710,7 +2710,7 @@ No parameters.
 
 Result: `ExportStatus`
 
-OSC: `/mainspring/export/cancel`
+OSC: `/signalbox/export/cancel`
 
 Sends: `export.progress`
 
@@ -2820,7 +2820,7 @@ Save the project to a folder on this computer. Only from programs on this comput
 
 Result: `ProjectState`
 
-Errors: 1006 Failed (A file operation failed; the message says why.); 1007 Only from this computer (File access is only allowed to programs on the same computer as Mainspring.)
+Errors: 1006 Failed (A file operation failed; the message says why.); 1007 Only from this computer (File access is only allowed to programs on the same computer as Signalbox.)
 
 OSC: not available.
 
@@ -2854,7 +2854,7 @@ await ms.project.save({ folder: "{tmp}/my-song" });
 Example, A folder that cannot be written is refused:
 
 ```ts
-await ms.project.save({ folder: "/proc/mainspring-cannot-write-here" });
+await ms.project.save({ folder: "/proc/signalbox-cannot-write-here" });
 ```
 
 ```json
@@ -2863,7 +2863,7 @@ await ms.project.save({ folder: "/proc/mainspring-cannot-write-here" });
   "id": 1,
   "method": "project.save",
   "params": {
-    "folder": "/proc/mainspring-cannot-write-here"
+    "folder": "/proc/signalbox-cannot-write-here"
   }
 }
 ```
@@ -2882,7 +2882,7 @@ Open a project folder, a project.json or a scene file from this computer. Only f
 
 Result: `ProjectState`
 
-Errors: 1006 Failed (A file operation failed; the message says why.); 1007 Only from this computer (File access is only allowed to programs on the same computer as Mainspring.)
+Errors: 1006 Failed (A file operation failed; the message says why.); 1007 Only from this computer (File access is only allowed to programs on the same computer as Signalbox.)
 
 OSC: not available.
 
@@ -2967,15 +2967,15 @@ await ms.extensions.list();
 
 ### extensions.install
 
-Install an extension from a folder on this computer and start it. Mainspring keeps a reference to the folder (it does not copy it), checks the manifest, starts the extension in its own process with a token limited to the permissions the manifest asks for, and restarts it if it exits. Installing an id that is already installed replaces it. Only from programs on this computer.
+Install an extension from a folder on this computer and start it. Signalbox keeps a reference to the folder (it does not copy it), checks the manifest, starts the extension in its own process with a token limited to the permissions the manifest asks for, and restarts it if it exits. Installing an id that is already installed replaces it. Only from programs on this computer.
 
 | Parameter | Type | Required | Description |
 |---|---|---|---|
-| `path` | `string` | yes | The extension's folder, holding mainspring-extension.json. (1 to 4096 characters) |
+| `path` | `string` | yes | The extension's folder, holding signalbox-extension.json. (1 to 4096 characters) |
 
 Result: `Extension`
 
-Errors: 1008 Invalid extension (The folder has no valid mainspring-extension.json; the message says what is wrong.); 1007 Only from this computer (File access is only allowed to programs on the same computer as Mainspring.)
+Errors: 1008 Invalid extension (The folder has no valid signalbox-extension.json; the message says what is wrong.); 1007 Only from this computer (File access is only allowed to programs on the same computer as Signalbox.)
 
 OSC: not available.
 
@@ -3000,7 +3000,7 @@ await ms.extensions.install({ path: "{repo}/extensions/step-sequencer" });
 
 ```json
 {
-  "id": "org.mainspring.step-sequencer",
+  "id": "org.signalbox.step-sequencer",
   "name": "Step sequencer",
   "version": "0.1.0",
   "description": "A 16-step drum and note sequencer with its own panel.",
@@ -3015,7 +3015,7 @@ await ms.extensions.install({ path: "{repo}/extensions/step-sequencer" });
     "clips",
     "slots"
   ],
-  "panel": "/extensions/org.mainspring.step-sequencer/",
+  "panel": "/extensions/org.signalbox.step-sequencer/",
   "error": ""
 }
 ```
@@ -3060,7 +3060,7 @@ Sends: `extensions.changed`
 Example, Uninstall the step sequencer (after extensions.install):
 
 ```ts
-await ms.extensions.uninstall({ extension: "org.mainspring.step-sequencer" });
+await ms.extensions.uninstall({ extension: "org.signalbox.step-sequencer" });
 ```
 
 ```json
@@ -3069,14 +3069,14 @@ await ms.extensions.uninstall({ extension: "org.mainspring.step-sequencer" });
   "id": 1,
   "method": "extensions.uninstall",
   "params": {
-    "extension": "org.mainspring.step-sequencer"
+    "extension": "org.signalbox.step-sequencer"
   }
 }
 ```
 
 ```json
 {
-  "removed": "org.mainspring.step-sequencer"
+  "removed": "org.signalbox.step-sequencer"
 }
 ```
 
@@ -3100,7 +3100,7 @@ Sends: `extensions.changed`
 Example, Disable the step sequencer (after extensions.install):
 
 ```ts
-await ms.extensions.setEnabled({ extension: "org.mainspring.step-sequencer", enabled: false });
+await ms.extensions.setEnabled({ extension: "org.signalbox.step-sequencer", enabled: false });
 ```
 
 ```json
@@ -3109,7 +3109,7 @@ await ms.extensions.setEnabled({ extension: "org.mainspring.step-sequencer", ena
   "id": 1,
   "method": "extensions.setEnabled",
   "params": {
-    "extension": "org.mainspring.step-sequencer",
+    "extension": "org.signalbox.step-sequencer",
     "enabled": false
   }
 }
@@ -3117,7 +3117,7 @@ await ms.extensions.setEnabled({ extension: "org.mainspring.step-sequencer", ena
 
 ```json
 {
-  "id": "org.mainspring.step-sequencer",
+  "id": "org.signalbox.step-sequencer",
   "name": "Step sequencer",
   "version": "0.1.0",
   "description": "A 16-step drum and note sequencer with its own panel.",
@@ -3132,7 +3132,7 @@ await ms.extensions.setEnabled({ extension: "org.mainspring.step-sequencer", ena
     "clips",
     "slots"
   ],
-  "panel": "/extensions/org.mainspring.step-sequencer/",
+  "panel": "/extensions/org.signalbox.step-sequencer/",
   "error": ""
 }
 ```
@@ -3156,7 +3156,7 @@ Sends: `extensions.changed`
 Example, Restart the step sequencer (after extensions.install):
 
 ```ts
-await ms.extensions.restart({ extension: "org.mainspring.step-sequencer" });
+await ms.extensions.restart({ extension: "org.signalbox.step-sequencer" });
 ```
 
 ```json
@@ -3165,14 +3165,14 @@ await ms.extensions.restart({ extension: "org.mainspring.step-sequencer" });
   "id": 1,
   "method": "extensions.restart",
   "params": {
-    "extension": "org.mainspring.step-sequencer"
+    "extension": "org.signalbox.step-sequencer"
   }
 }
 ```
 
 ```json
 {
-  "id": "org.mainspring.step-sequencer",
+  "id": "org.signalbox.step-sequencer",
   "name": "Step sequencer",
   "version": "0.1.0",
   "description": "A 16-step drum and note sequencer with its own panel.",
@@ -3187,7 +3187,7 @@ await ms.extensions.restart({ extension: "org.mainspring.step-sequencer" });
     "clips",
     "slots"
   ],
-  "panel": "/extensions/org.mainspring.step-sequencer/",
+  "panel": "/extensions/org.signalbox.step-sequencer/",
   "error": ""
 }
 ```
@@ -3667,11 +3667,11 @@ Data: `Extension`
   "jsonrpc": "2.0",
   "method": "extensions.changed",
   "params": {
-    "id": "org.mainspring.step-sequencer",
+    "id": "org.signalbox.step-sequencer",
     "name": "Step sequencer",
     "version": "0.1.0",
     "description": "A 16-step drum and note sequencer with its own panel.",
-    "path": "/Users/me/mainspring/extensions/step-sequencer",
+    "path": "/Users/me/signalbox/extensions/step-sequencer",
     "enabled": true,
     "state": "running",
     "restarts": 0,
@@ -3682,7 +3682,7 @@ Data: `Extension`
       "clips",
       "slots"
     ],
-    "panel": "/extensions/org.mainspring.step-sequencer/",
+    "panel": "/extensions/org.signalbox.step-sequencer/",
     "error": ""
   }
 }
@@ -3690,16 +3690,16 @@ Data: `Extension`
 
 ### extensions.log
 
-A line an extension printed (stdout or stderr), or a note from Mainspring about it (host).
+A line an extension printed (stdout or stderr), or a note from Signalbox about it (host).
 
-Data: `{ extension: ExtensionId; /** host: a line from Mainspring about the extension (started, reloaded, exited). */ stream: "stdout" | "stderr" | "host"; line: string; }`
+Data: `{ extension: ExtensionId; /** host: a line from Signalbox about the extension (started, reloaded, exited). */ stream: "stdout" | "stderr" | "host"; line: string; }`
 
 ```json
 {
   "jsonrpc": "2.0",
   "method": "extensions.log",
   "params": {
-    "extension": "org.mainspring.step-sequencer",
+    "extension": "org.signalbox.step-sequencer",
     "stream": "stdout",
     "line": "Step sequencer ready on track t3"
   }
@@ -3742,7 +3742,7 @@ type EventName = "transport.changed" | "clocks.tick" | "clocks.changed" | "track
 
 ```ts
 type Hello = {
-  app: "Mainspring";
+  app: "Signalbox";
   appVersion: string;
   /** This schema's info.version. */
   apiVersion: string;
@@ -4198,6 +4198,6 @@ type ExportStatus = {
 | 1004 | InvalidValue | Invalid value: A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read. |
 | 1005 | Limit | Limit reached: Too many clocks or tracks. |
 | 1006 | Failed | Failed: A file operation failed; the message says why. |
-| 1007 | LocalOnly | Only from this computer: File access is only allowed to programs on the same computer as Mainspring. |
-| 1008 | InvalidExtension | Invalid extension: The folder has no valid mainspring-extension.json; the message says what is wrong. |
+| 1007 | LocalOnly | Only from this computer: File access is only allowed to programs on the same computer as Signalbox. |
+| 1008 | InvalidExtension | Invalid extension: The folder has no valid signalbox-extension.json; the message says what is wrong. |
 | 1009 | Forbidden | Not permitted: This extension's manifest does not ask for the permission the method needs. |

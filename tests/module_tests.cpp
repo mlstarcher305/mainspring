@@ -6,7 +6,7 @@
 // compared with tests/references/modules/<name>.wav, so an accidental change
 // to a module's sound is caught. When a change is intended, regenerate with
 //
-//   MAINSPRING_UPDATE_REFERENCES=1 ctest -R faust.modules
+//   SIGNALBOX_UPDATE_REFERENCES=1 ctest -R faust.modules
 //
 // and listen to the new files before committing them.
 #include <doctest/doctest.h>
@@ -23,10 +23,10 @@
 #include <string>
 #include <vector>
 
-#include "mainspring/FaustModule.h"
-#include "mainspring/Wav.h"
+#include "signalbox/FaustModule.h"
+#include "signalbox/Wav.h"
 
-using namespace mainspring;
+using namespace signalbox;
 namespace fs = std::filesystem;
 
 namespace {
@@ -34,7 +34,7 @@ namespace {
 constexpr double kRate = 48000.0;
 constexpr int kBlock = 256;
 
-std::string modulePath(const std::string& rel) { return std::string(MAINSPRING_MODULES_DIR) + "/" + rel; }
+std::string modulePath(const std::string& rel) { return std::string(SIGNALBOX_MODULES_DIR) + "/" + rel; }
 
 FaustCompileResult load(const std::string& rel, std::map<std::string, float> params = {}) {
     std::ifstream f(modulePath(rel));
@@ -210,11 +210,11 @@ AudioData phrase(double seconds) {
 }
 
 // Compares a render with its reference WAV, or writes the reference when
-// MAINSPRING_UPDATE_REFERENCES is set.
+// SIGNALBOX_UPDATE_REFERENCES is set.
 void checkReference(const std::string& name, const AudioData& audio) {
-    const fs::path dir = fs::path(MAINSPRING_REFERENCES_DIR) / "modules";
+    const fs::path dir = fs::path(SIGNALBOX_REFERENCES_DIR) / "modules";
     const fs::path path = dir / (name + ".wav");
-    if (std::getenv("MAINSPRING_UPDATE_REFERENCES")) {
+    if (std::getenv("SIGNALBOX_UPDATE_REFERENCES")) {
         fs::create_directories(dir);
         REQUIRE(writeWav(path.string(), audio, 16));
         MESSAGE("updated reference " << path.string());
@@ -223,7 +223,7 @@ void checkReference(const std::string& name, const AudioData& audio) {
     AudioData ref;
     std::string err;
     REQUIRE_MESSAGE(readWav(path.string(), ref, err),
-                    "no reference for " << name << " (" << err << "); run with MAINSPRING_UPDATE_REFERENCES=1");
+                    "no reference for " << name << " (" << err << "); run with SIGNALBOX_UPDATE_REFERENCES=1");
     REQUIRE(ref.channels.size() == audio.channels.size());
     REQUIRE(ref.numFrames() == audio.numFrames());
     // 16-bit references are about 3e-5 per step; Faust's math functions can
@@ -253,10 +253,10 @@ void checkSpeed(const std::string& name, const RenderResult& r) {
 TEST_SUITE("modules") {
     TEST_CASE("every module in modules/ compiles without warnings") {
         int count = 0;
-        for (const auto& entry : fs::recursive_directory_iterator(MAINSPRING_MODULES_DIR)) {
+        for (const auto& entry : fs::recursive_directory_iterator(SIGNALBOX_MODULES_DIR)) {
             if (entry.path().extension() != ".dsp") continue;
             ++count;
-            const auto rel = fs::relative(entry.path(), MAINSPRING_MODULES_DIR).string();
+            const auto rel = fs::relative(entry.path(), SIGNALBOX_MODULES_DIR).string();
             auto r = load(rel);
             INFO(rel);
             CHECK(r.warnings.empty());
@@ -316,7 +316,7 @@ TEST_SUITE("modules") {
         CHECK(m.processor->isInstrument());
         AudioData bell;
         std::string err;
-        REQUIRE(readWav(std::string(MAINSPRING_MODULES_DIR) + "/samples/bell-c4.wav", bell, err));
+        REQUIRE(readWav(std::string(SIGNALBOX_MODULES_DIR) + "/samples/bell-c4.wav", bell, err));
 
         auto r = render(*m.processor, 4.5, nullptr, {{0.1, 1.9, 60}, {2.5, 4.4, 72}});
         const auto& a = r.audio;

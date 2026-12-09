@@ -1,5 +1,5 @@
-// Mainspring - a time-based platform for sending and receiving signals.
-// Copyright (C) 2026 Matthew Starcher and Mainspring contributors.
+// Signalbox - a time-based platform for sending and receiving signals.
+// Copyright (C) 2026 Matthew Starcher and Signalbox contributors.
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "Stretch.h"
 
@@ -8,7 +8,7 @@
 
 #include <signalsmith-stretch/signalsmith-stretch.h>
 
-namespace mainspring {
+namespace signalbox {
 
 struct StretchPool::Voice {
     // A fixed seed: the same project renders the same samples every time.
@@ -114,4 +114,4 @@ const float* const* StretchPool::render(uint64_t key, const AudioData& source, d
     return outPtrs_.data();
 }
 
-}  // namespace mainspring
+}  // namespace signalbox

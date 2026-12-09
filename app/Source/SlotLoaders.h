@@ -1,14 +1,14 @@
-// Mainspring - a time-based platform for sending and receiving signals.
-// Copyright (C) 2026 Matthew Starcher and Mainspring contributors.
+// Signalbox - a time-based platform for sending and receiving signals.
+// Copyright (C) 2026 Matthew Starcher and Signalbox contributors.
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #pragma once
 
 #include <juce_audio_processors/juce_audio_processors.h>
 
 #include "PluginScanner.h"
-#include "mainspring/Session.h"
+#include "signalbox/Session.h"
 
-namespace mainspring::app {
+namespace signalbox::app {
 
 // Teaches a session to load "faust" slots (compiled on the session's
 // background thread) and "plugin" slots (created on the message thread, as
@@ -16,4 +16,4 @@ namespace mainspring::app {
 // identifier string, as PluginDescription::createIdentifierString() gives it.
 void registerSlotLoaders(Session& session, juce::AudioPluginFormatManager& formats, PluginScanner& scanner);
 
-}  // namespace mainspring::app
+}  // namespace signalbox::app

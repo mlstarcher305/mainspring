@@ -1,5 +1,5 @@
-// Prints each clock's bar and beat as Mainspring plays, then speeds clock a
-// up by 10 BPM every two bars. Run Mainspring (or mainspringd) first, then:
+// Prints each clock's bar and beat as Signalbox plays, then speeds clock a
+// up by 10 BPM every two bars. Run Signalbox (or signalboxd) first, then:
 //   node examples/api/follow-clocks.mjs
 // SPDX-License-Identifier: MIT
 import { connect } from '../../sdk/dist/index.js';

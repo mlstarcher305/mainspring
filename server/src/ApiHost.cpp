@@ -1,7 +1,7 @@
-// Mainspring - a time-based platform for sending and receiving signals.
-// Copyright (C) 2026 Matthew Starcher and Mainspring contributors.
+// Signalbox - a time-based platform for sending and receiving signals.
+// Copyright (C) 2026 Matthew Starcher and Signalbox contributors.
 // SPDX-License-Identifier: AGPL-3.0-or-later
-#include "mainspring/api/ApiHost.h"
+#include "signalbox/api/ApiHost.h"
 
 #include <sys/stat.h>
 
@@ -10,9 +10,9 @@
 #include <filesystem>
 #include <fstream>
 
-#include "mainspring/api/Protocol.h"
+#include "signalbox/api/Protocol.h"
 
-namespace mainspring::api {
+namespace signalbox::api {
 
 namespace fs = std::filesystem;
 
@@ -24,7 +24,12 @@ int64_t nowMs() {
 
 std::string defaultTokenFile() {
     const char* home = std::getenv("HOME");
-    return home ? (fs::path(home) / ".mainspring" / "api-token").string() : std::string();
+    if (!home) return std::string();
+    // Settings lived in ~/.mainspring before the rename; move them over once.
+    const fs::path dir = fs::path(home) / ".signalbox", old = fs::path(home) / ".mainspring";
+    std::error_code ec;
+    if (!fs::exists(dir, ec) && fs::is_directory(old, ec)) fs::rename(old, dir, ec);
+    return (dir / "api-token").string();
 }
 }  // namespace
 
@@ -76,11 +81,11 @@ bool ApiHost::start(std::string* error) {
     if (extensions_) {
         extensions_->bind(*api_);
     } else {
-        // Extensions turned off (mainspringd --no-extensions): none listed, none installable.
+        // Extensions turned off (signalboxd --no-extensions): none listed, none installable.
         api_->on("extensions.list", [](const json&, CallContext&) { return json{{"extensions", json::array()}}; });
         for (const char* m : {"extensions.install", "extensions.uninstall", "extensions.setEnabled", "extensions.restart"})
             api_->on(m, [](const json&, CallContext&) -> json {
-                throw ApiError(errc::Unavailable, "Extensions are turned off in this Mainspring");
+                throw ApiError(errc::Unavailable, "Extensions are turned off in this Signalbox");
             });
     }
     ServerOptions so;
@@ -153,4 +158,4 @@ std::vector<std::string> ApiHost::pairingLinks() const {
 
 std::string ApiHost::localLink() const { return "http://127.0.0.1:" + std::to_string(httpPort()) + "/"; }
 
-}  // namespace mainspring::api
+}  // namespace signalbox::api

@@ -1,13 +1,13 @@
 // The M8 mixing demo, all through the public API: two tracks, an echo bus
 // fed by a send, a fade-in and a filter sweep as automation, then an export
-// of the mix and stems. Run Mainspring (or mainspringd) first, then:
+// of the mix and stems. Run Signalbox (or signalboxd) first, then:
 //   node examples/api/mixer-demo.mjs [export folder]
 // SPDX-License-Identifier: MIT
 import os from 'node:os';
 import path from 'node:path';
 import { connect } from '../../sdk/dist/index.js';
 
-const folder = path.resolve(process.argv[2] ?? path.join(os.homedir(), 'Music', 'Mainspring mixer demo'));
+const folder = path.resolve(process.argv[2] ?? path.join(os.homedir(), 'Music', 'Signalbox mixer demo'));
 const ms = await connect({ client: 'mixer demo' });
 const hello = await ms.session.hello({ client: 'mixer demo' });
 const step = (s) => console.log('\n- ' + s);

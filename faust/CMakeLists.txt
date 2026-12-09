@@ -1,19 +1,19 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Faust support (M3): compile Faust code at runtime into audio modules.
 #
-# libfaust (GPL-2.0-or-later with exceptions; compatible with Mainspring's
+# libfaust (GPL-2.0-or-later with exceptions; compatible with Signalbox's
 # AGPLv3) is built from source with only its interpreter backend, so no extra
-# installs are needed. Set MAINSPRING_FAUST_SOURCE_DIR to a Faust checkout whose
+# installs are needed. Set SIGNALBOX_FAUST_SOURCE_DIR to a Faust checkout whose
 # build/lib/libfaust.a is already built to skip that step.
 include(ExternalProject)
 
-set(MAINSPRING_FAUST_VERSION "2.95.5" CACHE STRING "Faust release to build")
-set(MAINSPRING_FAUST_SOURCE_DIR "" CACHE PATH "Prebuilt Faust checkout (optional)")
+set(SIGNALBOX_FAUST_VERSION "2.95.5" CACHE STRING "Faust release to build")
+set(SIGNALBOX_FAUST_SOURCE_DIR "" CACHE PATH "Prebuilt Faust checkout (optional)")
 # The faustlibraries commit pinned by that Faust release.
-set(MAINSPRING_FAUST_LIBRARIES_COMMIT "d02cd2479fa657bf25e0fe714efb01a26e33d811")
+set(SIGNALBOX_FAUST_LIBRARIES_COMMIT "d02cd2479fa657bf25e0fe714efb01a26e33d811")
 
-if(MAINSPRING_FAUST_SOURCE_DIR)
-  set(faust_src "${MAINSPRING_FAUST_SOURCE_DIR}")
+if(SIGNALBOX_FAUST_SOURCE_DIR)
+  set(faust_src "${SIGNALBOX_FAUST_SOURCE_DIR}")
   add_custom_target(faust_ext)
 else()
   set(faust_src "${CMAKE_BINARY_DIR}/_deps/faust-src")
@@ -24,7 +24,7 @@ else()
   endif()
   ExternalProject_Add(faust_ext
     GIT_REPOSITORY https://github.com/grame-cncm/faust.git
-    GIT_TAG ${MAINSPRING_FAUST_VERSION}
+    GIT_TAG ${SIGNALBOX_FAUST_VERSION}
     GIT_SHALLOW ON
     GIT_SUBMODULES ""
     GIT_PROGRESS OFF
@@ -46,21 +46,21 @@ endif()
 
 FetchContent_Declare(faustlibraries
   GIT_REPOSITORY https://github.com/grame-cncm/faustlibraries.git
-  GIT_TAG ${MAINSPRING_FAUST_LIBRARIES_COMMIT})
+  GIT_TAG ${SIGNALBOX_FAUST_LIBRARIES_COMMIT})
 FetchContent_MakeAvailable(faustlibraries)
-set(MAINSPRING_FAUST_LIBRARIES_DIR "${faustlibraries_SOURCE_DIR}" CACHE INTERNAL "")
+set(SIGNALBOX_FAUST_LIBRARIES_DIR "${faustlibraries_SOURCE_DIR}" CACHE INTERNAL "")
 
 add_library(libfaust_static STATIC IMPORTED GLOBAL)
 set_target_properties(libfaust_static PROPERTIES IMPORTED_LOCATION "${faust_src}/build/lib/libfaust.a")
 add_dependencies(libfaust_static faust_ext)
 
-add_library(mainspring_faust STATIC src/FaustModule.cpp)
-add_library(mainspring::faust ALIAS mainspring_faust)
-add_dependencies(mainspring_faust faust_ext)
-target_include_directories(mainspring_faust PUBLIC include PRIVATE "${faust_src}/architecture")
-target_link_libraries(mainspring_faust PUBLIC mainspring::engine PRIVATE libfaust_static)
+add_library(signalbox_faust STATIC src/FaustModule.cpp)
+add_library(signalbox::faust ALIAS signalbox_faust)
+add_dependencies(signalbox_faust faust_ext)
+target_include_directories(signalbox_faust PUBLIC include PRIVATE "${faust_src}/architecture")
+target_link_libraries(signalbox_faust PUBLIC signalbox::engine PRIVATE libfaust_static)
 find_package(Threads REQUIRED)
-target_link_libraries(mainspring_faust PRIVATE Threads::Threads)
-target_compile_definitions(mainspring_faust PRIVATE MAINSPRING_FAUST_LIBRARIES_DIR="${faustlibraries_SOURCE_DIR}"
-  MAINSPRING_FAUST_SOUNDS_DIR="${PROJECT_SOURCE_DIR}/modules/samples")
-set_target_properties(mainspring_faust PROPERTIES POSITION_INDEPENDENT_CODE ON)
+target_link_libraries(signalbox_faust PRIVATE Threads::Threads)
+target_compile_definitions(signalbox_faust PRIVATE SIGNALBOX_FAUST_LIBRARIES_DIR="${faustlibraries_SOURCE_DIR}"
+  SIGNALBOX_FAUST_SOUNDS_DIR="${PROJECT_SOURCE_DIR}/modules/samples")
+set_target_properties(signalbox_faust PROPERTIES POSITION_INDEPENDENT_CODE ON)

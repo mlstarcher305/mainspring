@@ -1,25 +1,25 @@
-# Writing a Mainspring extension
+# Writing a Signalbox extension
 
-An extension adds something to Mainspring without changing Mainspring itself:
+An extension adds something to Signalbox without changing Signalbox itself:
 a sequencer, a generator, a bridge to a lighting rig, a controller for a robot.
-It is a folder with a manifest and a JavaScript file. Mainspring runs it in
+It is a folder with a manifest and a JavaScript file. Signalbox runs it in
 its own Node.js process and talks to it over the public API, the same API the
 phone remote and any other program use.
 
 This page is written so that a person, or a coding agent such as Claude Code,
 can build a working extension from it alone. The full list of methods and
 events is in the [API reference](api/reference.md) (also served at
-`http://127.0.0.1:7400/docs/` while Mainspring runs).
+`http://127.0.0.1:7400/docs/` while Signalbox runs).
 
 ## The shortest working extension
 
 ```
 my-extension/
-  mainspring-extension.json
+  signalbox-extension.json
   main.js
 ```
 
-`mainspring-extension.json`:
+`signalbox-extension.json`:
 
 ```json
 {
@@ -37,7 +37,7 @@ my-extension/
 `main.js`:
 
 ```js
-const { connect } = await import(process.env.MAINSPRING_SDK ?? '@mainspring/sdk');
+const { connect } = await import(process.env.SIGNALBOX_SDK ?? '@signalbox/sdk');
 const ms = await connect({ client: 'tempo-drift' });
 
 let t = 0;
@@ -48,14 +48,14 @@ setInterval(async () => {
 console.log('Tempo drift running');
 ```
 
-Install it (Mainspring must be running):
+Install it (Signalbox must be running):
 
 ```
-node tools/mainspring-ext.mjs install ./my-extension
-node tools/mainspring-ext.mjs logs org.example.tempo-drift
+node tools/signalbox-ext.mjs install ./my-extension
+node tools/signalbox-ext.mjs logs org.example.tempo-drift
 ```
 
-In the Mac download, `mainspring-ext.mjs` sits next to the app. It talks to
+In the Mac download, `signalbox-ext.mjs` sits next to the app. It talks to
 port 7400; add `--url ws://127.0.0.1:<port>/api` for another port.
 
 ## The manifest
@@ -66,7 +66,7 @@ port 7400; add `--url ws://127.0.0.1:<port>/api` for another port.
 | `name` | yes | Shown to people. |
 | `version` | yes | `major.minor.patch`. |
 | `description` | no | One sentence. |
-| `licence` (or `license`) | yes | An SPDX id such as `MIT`. Your extension's licence is yours to choose; it does not have to match Mainspring's. |
+| `licence` (or `license`) | yes | An SPDX id such as `MIT`. Your extension's licence is yours to choose; it does not have to match Signalbox's. |
 | `api` | yes | API versions it works with: `^0.1` (any 0.1.x), `>=0.1`, or `*`. Before 1.0, `^0.1` does not match 0.2. |
 | `entry` | yes | The JavaScript file to run, relative to the folder. ES modules (`import`) work. |
 | `panel` | no | A folder holding `index.html`: the extension's web page (see Panels). |
@@ -74,45 +74,45 @@ port 7400; add `--url ws://127.0.0.1:<port>/api` for another port.
 | `hashes` | no | `{ "main.js": "sha256-<hex>" }`. When present, every listed file must match, or the install is refused. |
 | `signature` | no | Reserved for signed marketplace packages. Must be `null` or left out. |
 
-Mainspring checks the manifest on install and whenever the folder changes.
+Signalbox checks the manifest on install and whenever the folder changes.
 A problem comes back as error 1008 (InvalidExtension) with a message saying
 what to fix.
 
-## How Mainspring runs it
+## How Signalbox runs it
 
 - One Node.js process per extension, started with the folder as its working
   directory. Node 22 or newer is needed (it has `WebSocket` built in).
-  Mainspring looks for `node` on the PATH, then in `/opt/homebrew/bin`,
+  Signalbox looks for `node` on the PATH, then in `/opt/homebrew/bin`,
   `/usr/local/bin` and `~/.nvm`.
 - Environment variables it is given:
 
   | Variable | Value |
   |---|---|
-  | `MAINSPRING_URL` | `ws://127.0.0.1:<port>/api` |
-  | `MAINSPRING_TOKEN` | A token for this run only, limited to the manifest's permissions |
-  | `MAINSPRING_EXTENSION_ID` | The manifest's `id` |
-  | `MAINSPRING_EXTENSION_DIR` | The extension's folder |
-  | `MAINSPRING_SDK` | A `file://` URL of the TypeScript/JavaScript SDK that ships with Mainspring |
+  | `SIGNALBOX_URL` | `ws://127.0.0.1:<port>/api` |
+  | `SIGNALBOX_TOKEN` | A token for this run only, limited to the manifest's permissions |
+  | `SIGNALBOX_EXTENSION_ID` | The manifest's `id` |
+  | `SIGNALBOX_EXTENSION_DIR` | The extension's folder |
+  | `SIGNALBOX_SDK` | A `file://` URL of the TypeScript/JavaScript SDK that ships with Signalbox |
 
-  The SDK's `connect()` reads `MAINSPRING_URL` and `MAINSPRING_TOKEN` on its
+  The SDK's `connect()` reads `SIGNALBOX_URL` and `SIGNALBOX_TOKEN` on its
   own, so `connect({ client: 'name' })` is all you need. Import the SDK with
-  `await import(process.env.MAINSPRING_SDK)`, so the extension works without
+  `await import(process.env.SIGNALBOX_SDK)`, so the extension works without
   `npm install`. Other npm packages are fine: put them in the folder's
   `node_modules` as usual.
 - Its stdout and stderr become `extensions.log` events (and show up in
-  `mainspring-ext logs`). Use `console.log` freely.
-- **Crashes.** If the process exits with an error or is killed, Mainspring
+  `signalbox-ext logs`). Use `console.log` freely.
+- **Crashes.** If the process exits with an error or is killed, Signalbox
   restarts it after 0.5 s, then 1 s, 2 s, 4 s, 8 s. After 5 crashes in a row
   it stops trying (state `crashed`) until its files change or someone calls
   `extensions.restart`. Exiting with code 0 means "finished"; it is not
   restarted.
-- **Hot reload.** Mainspring checks the folder every second. When a file
+- **Hot reload.** Signalbox checks the folder every second. When a file
   changes (other than in `node_modules` or hidden files), it re-reads the
   manifest and restarts the process. It also sends an `extensions.log` event
   with stream `host` and a line starting `files changed`, which panels use
   to reload themselves.
-- **Stopping.** Mainspring sends SIGTERM, and SIGKILL two seconds later. When
-  Mainspring quits or crashes, the extension's stdin closes and Node exits.
+- **Stopping.** Signalbox sends SIGTERM, and SIGKILL two seconds later. When
+  Signalbox quits or crashes, the extension's stdin closes and Node exits.
 - **It never touches audio.** An extension only sends API calls. Notes,
   clips and instruments it sets up live in the engine and in the project, so
   if the extension dies, everything it already set up keeps playing.
@@ -139,7 +139,7 @@ what you use, nothing more.
 
 ## Time, tracks and clips in one paragraph
 
-Mainspring has several **clocks**, each with its own tempo and meter. Every
+Signalbox has several **clocks**, each with its own tempo and meter. Every
 **track** follows one clock. Clip and note positions are in **quarter notes
 on the track's clock** (`start: 4` is the second bar in 4/4). A bar is
 `numerator * 4 / denominator` quarters (7/8 is 3.5). A new MIDI track
@@ -160,7 +160,7 @@ ms.on('clips.changed', ({ track, clips }) => { /* someone edited clips */ });
 
 `ms.on` subscribes for you and re-subscribes after a reconnect.
 `connect()` takes `{ url, token, client, reconnect, timeoutMs }`; all are
-optional. In a page Mainspring served, it connects back to the same host.
+optional. In a page Signalbox served, it connects back to the same host.
 `ms.close()` disconnects. Methods are grouped by namespace exactly as in the
 reference: `clips.setNotes` is `ms.clips.setNotes({ ... })`, with named
 parameters. The SDK
@@ -184,14 +184,14 @@ instrument. Kinds:
 ## Panels
 
 A panel is a web page for the extension. With `"panel": "panel"` in the
-manifest, Mainspring serves `panel/index.html` at
+manifest, Signalbox serves `panel/index.html` at
 `http://127.0.0.1:7400/extensions/<id>/` and the rest of the folder beside it.
 Only the panel folder is served: `main.js` and the manifest are not, so
 code the panel needs must live inside the panel folder. The port is whatever
-Mainspring listens on (7400 unless started otherwise). Open it in a browser
+Signalbox listens on (7400 unless started otherwise). Open it in a browser
 (the phone remote lists installed extensions with an Open link).
 
-The page connects like any page Mainspring serves:
+The page connects like any page Signalbox serves:
 
 ```html
 <script type="module">
@@ -205,19 +205,19 @@ On this computer no token is needed. From a phone, open the panel through the
 pairing link so `?token=` is in the URL. A panel has the permissions of
 whoever opened it, not the manifest's: it is a page, not the extension.
 
-Panel and process both talk to Mainspring, not to each other. The simplest
+Panel and process both talk to Signalbox, not to each other. The simplest
 design keeps shared state in the project (a clip, a track name) so either
 side can pick it up after a restart. Code shared by both can live in the
 panel folder and be imported by `main.js` (`import ... from './panel/x.js'`).
 
 ## Checking your work
 
-1. `node tools/mainspring-ext.mjs install ./my-extension` prints its state.
+1. `node tools/signalbox-ext.mjs install ./my-extension` prints its state.
    `running` is good. `crashed` or `waiting` comes with `last error`.
-2. `node tools/mainspring-ext.mjs logs <id>` follows its output from now
+2. `node tools/signalbox-ext.mjs logs <id>` follows its output from now
    on (there is no backlog: start it, then `restart` to see startup lines).
 3. Edit `main.js`; the log shows `files changed, reloading`.
-4. For a headless test without the app: `build/tools/mainspringd -` starts an
+4. For a headless test without the app: `build/tools/signalboxd -` starts an
    empty project with the API on port 7400 (with no argument it opens a demo
    project with clocks `a` at 120 BPM 4/4 and `b` at 90 BPM 7/8).
    `--port N`, `--osc-port -1` (no OSC) and `--extensions-file /tmp/x.json`

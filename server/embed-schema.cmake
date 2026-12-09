@@ -3,7 +3,7 @@
 # split into chunks so no single string literal hits compiler limits.
 file(READ "${IN}" text)
 string(LENGTH "${text}" len)
-set(out "// Generated from api/mainspring.openrpc.json. Do not edit.\n#pragma once\nstatic const char kMainspringApiSchema[] =\n")
+set(out "// Generated from api/signalbox.openrpc.json. Do not edit.\n#pragma once\nstatic const char kSignalboxApiSchema[] =\n")
 set(pos 0)
 while(pos LESS len)
   string(SUBSTRING "${text}" ${pos} 2000 chunk)
