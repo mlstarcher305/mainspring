@@ -100,9 +100,9 @@ track's lane draws its own clock's bar lines, so you can see the two grids drift
    folder: everything comes back, including Faust files and plugins in slots. Closing with unsaved changes asks
    first. See [project-format.md](project-format.md) for what is inside.
 
-Things M4 does not do yet: undo, editing notes inside a MIDI clip, trimming or splitting clips, recording while
-looping (the loop is ignored while recording), tempo changes inside a project timeline, and audio files at a
-different sample rate from your interface (they play at the wrong speed).
+Things M4 does not do: recording while looping (the loop is ignored while recording) and audio files at a
+different sample rate from your interface (they play at the wrong speed). Undo, note editing, clip editing and
+tempo changes came in M7, below.
 
 ## 7. Starter instruments and effects
 
@@ -111,8 +111,34 @@ reverb, written in Faust. Load an effect with **FX > Slot N > Faust file...**. L
 [faust-modules.md](faust-modules.md)) lists each one's parameters and what to try first, and
 `modules/renders` has a short recording of each.
 
+## 8. M7: arrange and edit
+
+1. **Undo.** Everything you change in a project can be undone with **Undo** or Cmd-Z, and redone with
+   Shift-Cmd-Z: moves, trims, notes, tempo, tracks added or deleted, recordings. A whole drag is one step.
+2. **Notes.** Double-click a MIDI clip (or right-click > **Edit notes...**). The piano roll opens under the
+   tracks. Double-click to add a note, double-click a note to delete it, drag to move it, drag its right end
+   to make it longer, drag on empty space to select several, drag in the velocity strip at the bottom to make
+   notes louder or softer. **Grid** sets the step; hold Alt to place off the grid. Arrow keys move the
+   selection (Shift-Up/Down: an octave), Cmd-D repeats it after itself, Delete removes it. Play while you edit:
+   the red line shows where the clip is.
+3. **Clips.** Select a clip and drag either end to trim it (the music stays where it is in time). Cmd-E splits
+   the selected clip at the playhead; Cmd-D puts a copy right after it. Right-click for **Loop its first bar**
+   (MIDI): the first bar repeats for as long as you drag the clip out. On an audio clip, drag the dots at its
+   top corners for fades.
+4. **Audio that follows the tempo.** Record something along with the click (or drag an audio clip in from a
+   project), then right-click it > **Follow the track's tempo**. Now change the clock's tempo: the clip gets
+   longer or shorter and stays on the beat, at the same pitch. If the audio was played at another tempo, set it
+   with **Source tempo...**. A tempo-following clip can loop too.
+5. **Tempo and meter changes.** In a clock's strip, click **Changes...**. **+ Tempo change** adds a new tempo
+   four bars after the last; click a number to type a bar, beat or BPM. Tick **ramp** on a point to glide from
+   it to the next one (an accelerando). **+ Meter change** starts a new meter at a bar (try 7/8). The lanes on
+   that clock redraw their bars, and the click track follows. Try it with two clocks: one speeding up while
+   the other holds steady.
+
 ## What to send back
 
-For M4: did recordings line up with what you heard, and roughly how far off if not? Did anything glitch when
+For M7: did tempo-following audio sound clean (any warble, clicks at loop points, smeared drums)? Did a
+ramp feel smooth? Is the piano roll comfortable? For M4: did recordings line up with what you heard, and
+roughly how far off if not? Did anything glitch when
 adding or removing tracks while playing? Anything that surprised you, sounded wrong, glitched or was confusing, plus the dropout and late-buffer counts
 from the soak test and your Mac model and audio interface. A few lines are enough.
