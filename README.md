@@ -49,14 +49,15 @@ track's tempo. See the [spike report](docs/spike-report.md).
 | `tests/` | Automated tests, test scenes and reference renders |
 | `tools/` | Command-line tools, starting with `signalbox-render` |
 | `api/`, `server/`, `sdk/` | The public API: its schema, the server, and the TypeScript SDK generated from it |
+| `cli/` | The `signalbox` command: every API method on the command line, JSON output for scripts and agents |
 | `mcp/` | The MCP server that lets AI agents such as Claude Code drive Signalbox |
 | `extensions/` | Example extensions, each with a test |
 | `docs/` | Build and run instructions, formats, guides, the API reference, the spike report |
 
 ## Building on Signalbox
 
-Start with the [guides](docs/guides/README.md): a first script, building an extension, connecting an AI
-agent over MCP, phones and OSC, hardware, and Faust instruments. The rules for extensions are in
+Start with the [guides](docs/guides/README.md): a first script, building an extension, the `signalbox`
+command, connecting an AI agent over MCP, phones and OSC, hardware, and Faust instruments. The rules for extensions are in
 [docs/EXTENSIONS.md](docs/EXTENSIONS.md) and the full API in [docs/api/reference.md](docs/api/reference.md).
 
 ## Building and testing

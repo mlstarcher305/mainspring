@@ -18,6 +18,7 @@ controller, or an AI agent. This page gets you started. The full reference is ge
 | Reference docs, generated | `docs/api/` | MIT |
 | Contract tests, generated: one per example, event, OSC route and invalid call | `tests/contract/` | MIT |
 | Phone remote page (the M5 demo) | `web/remote/` | MIT |
+| The `signalbox` command, commands generated from the schema | `cli/` (`@signalbox/cli`) | MIT |
 | MCP server for AI agents, tools generated from the schema | `mcp/` (`@signalbox/mcp`) | MIT |
 
 The server validates every request against the schema before any handler runs, and checks every result against
@@ -65,7 +66,7 @@ Claude Code or another MCP client.
 
 1. Edit `api/signalbox.openrpc.json`. Every method needs a summary, described params, an `x-osc` entry (or
    `null`), and at least one example: the examples become the contract tests.
-2. Run `npm run generate` (writes the SDK, the docs, the contract tests and the MCP tools).
+2. Run `npm run generate` (writes the SDK, the docs, the contract tests, the MCP tools and the CLI commands).
 3. Add the handler in `server/src/SessionApi.cpp`. The server refuses to start if a method has no handler.
 4. Build (`cmake --build build`) and run `npm run test:contract` and `ctest`.
 

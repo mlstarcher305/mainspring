@@ -1,0 +1,904 @@
+<!-- Generated from api/signalbox.openrpc.json by tools/apigen (gen-cli.mjs). Do not edit: change the schema and run npm run generate. -->
+
+# signalbox command reference
+
+Every API method as a command (API 0.1.0). Required parameters are positional, in the order shown; optional ones are flags. Lists and objects are JSON (or `@file.json`, or `-` for stdin). Output is JSON unless you pass `--human`. See [the CLI guide](../guides/command-line.md) for options, exit codes and the extra commands (`watch`, `call`, `daemon`, `render`, `mcp`, `ext logs`).
+
+## session
+
+### signalbox session hello
+
+Identify the server and list what it can do.
+
+```
+signalbox session hello [--client <string>]
+```
+
+- `--client` (string): A short name for your program, shown in Signalbox's log.
+
+Example, say hello:
+
+```sh
+signalbox session hello --client my-script
+```
+
+## transport
+
+### signalbox transport play
+
+Start playback.
+
+```
+signalbox transport play
+```
+
+Example, play:
+
+```sh
+signalbox transport play
+```
+
+### signalbox transport stop
+
+Stop playback and return to the start.
+
+```
+signalbox transport stop
+```
+
+Example, stop:
+
+```sh
+signalbox transport stop
+```
+
+### signalbox transport get
+
+Read the transport state.
+
+```
+signalbox transport get
+```
+
+Example, read the transport:
+
+```sh
+signalbox transport get
+```
+
+### signalbox transport record
+
+Start or stop recording.
+
+```
+signalbox transport record <on>
+```
+
+- `<on>` (boolean): True to record into every armed track, false to stop recording and keep playing.
+
+Example, record:
+
+```sh
+signalbox transport record true
+```
+
+### signalbox transport locate
+
+Move the playhead.
+
+```
+signalbox transport locate <seconds>
+```
+
+- `<seconds>` (number): Where to go, in seconds from the start of the timeline.
+
+Example, go to 2 seconds:
+
+```sh
+signalbox transport locate 2
+```
+
+### signalbox transport set-loop
+
+Turn the loop on or off and set its range.
+
+```
+signalbox transport set-loop <enabled> [--start-seconds <number>] [--end-seconds <number>]
+```
+
+- `<enabled>` (boolean): True to loop.
+- `--start-seconds` (number): Loop start in seconds. Defaults to the current loop start.
+- `--end-seconds` (number): Loop end in seconds; must be after the start. Defaults to the current loop end.
+
+Example, loop the first 4 seconds:
+
+```sh
+signalbox transport set-loop true --start-seconds 0 --end-seconds 4
+```
+
+## clocks
+
+### signalbox clocks list
+
+List every clock with its tempo, meter, link and position.
+
+```
+signalbox clocks list
+```
+
+Example, list clocks:
+
+```sh
+signalbox clocks list
+```
+
+### signalbox clocks get
+
+Read one clock.
+
+```
+signalbox clocks get <clock>
+```
+
+- `<clock>` (string): The clock's id.
+
+Example, read clock a:
+
+```sh
+signalbox clocks get a
+```
+
+### signalbox clocks add
+
+Add a clock.
+
+```
+signalbox clocks add [--bpm <number>] [--numerator <integer>] [--denominator <integer>] [--id <string>]
+```
+
+- `--bpm` (number): Starting tempo. Default 120.
+- `--numerator` (integer): Beats per bar. Default 4.
+- `--denominator` (1 | 2 | 4 | 8 | 16 | 32): Beat unit. Default 4.
+- `--id` (string): The id you want. If it is taken or left out, Signalbox picks one.
+
+Example, add a 5/4 clock at 100 BPM:
+
+```sh
+signalbox clocks add --bpm 100 --numerator 5 --denominator 4 --id c
+```
+
+### signalbox clocks set-tempo
+
+Change a clock's tempo.
+
+```
+signalbox clocks set-tempo <clock> <bpm>
+```
+
+- `<clock>` (string): The clock's id.
+- `<bpm>` (number): Quarter notes per minute.
+
+Example, set clock a to 132 BPM:
+
+```sh
+signalbox clocks set-tempo a 132
+```
+
+### signalbox clocks set-meter
+
+Change a clock's meter.
+
+```
+signalbox clocks set-meter <clock> <numerator> <denominator>
+```
+
+- `<clock>` (string): The clock's id.
+- `<numerator>` (integer): Beats per bar.
+- `<denominator>` (1 | 2 | 4 | 8 | 16 | 32): The note value of one beat: 4 for quarters, 8 for eighths.
+
+Example, put clock b in 5/8:
+
+```sh
+signalbox clocks set-meter b 5 8
+```
+
+### signalbox clocks link
+
+Make a clock follow another clock's tempo at a ratio.
+
+```
+signalbox clocks link <clock> <parent> <ratio>
+```
+
+- `<clock>` (string): The clock that will follow.
+- `<parent>` (string): The clock to follow. It must not be the same clock or one that already follows this clock.
+- `<ratio>` (number): This clock's tempo divided by the parent's tempo, for example 1.5 for 3:2.
+
+Example, lock b to a at 3:4:
+
+```sh
+signalbox clocks link b a 0.75
+```
+
+### signalbox clocks unlink
+
+Stop following another clock.
+
+```
+signalbox clocks unlink <clock>
+```
+
+- `<clock>` (string): The clock's id.
+
+Example, free clock b:
+
+```sh
+signalbox clocks unlink b
+```
+
+## tracks
+
+### signalbox tracks list
+
+List every track in order, without clips and slots.
+
+```
+signalbox tracks list
+```
+
+Example, list tracks:
+
+```sh
+signalbox tracks list
+```
+
+### signalbox tracks get
+
+Read one track, with its clips and slots.
+
+```
+signalbox tracks get <track>
+```
+
+- `<track>` (string): The track's id.
+
+Example, read the drums:
+
+```sh
+signalbox tracks get drums
+```
+
+### signalbox tracks add
+
+Add a track.
+
+```
+signalbox tracks add <kind> [--name <string>] [--clock <string>]
+```
+
+- `<kind>` ("audio" | "midi"): audio for recording and playing audio, midi for notes into an instrument.
+- `--name` (string): A display name. Default "Audio N" or "MIDI N".
+- `--clock` (string): The clock to follow. Default: the first clock.
+
+Example, add a MIDI track on clock b:
+
+```sh
+signalbox tracks add midi --name Lead --clock b
+```
+
+### signalbox tracks remove
+
+Remove a track and its clips.
+
+```
+signalbox tracks remove <track>
+```
+
+- `<track>` (string): The track's id.
+
+Example, remove the bells:
+
+```sh
+signalbox tracks remove bells
+```
+
+### signalbox tracks move
+
+Move a track to a new position in the list.
+
+```
+signalbox tracks move <track> <index>
+```
+
+- `<track>` (string): The track's id.
+- `<index>` (integer): The new position, from 0.
+
+Example, put the bells first:
+
+```sh
+signalbox tracks move bells 0
+```
+
+### signalbox tracks update
+
+Change a track's settings.
+
+```
+signalbox tracks update <track> [--name <string>] [--clock <string>] [--gain <number>] [--pan <number>] [--muted] [--solo] [--armed] [--monitor <string>]
+```
+
+- `<track>` (string): The track's id.
+- `--name` (string): Display name.
+- `--clock` (string): The clock to follow.
+- `--gain` (number): Linear gain, 1 for unity.
+- `--pan` (number): -1 for left, 0 for centre, 1 for right.
+- `--muted` (boolean): True to silence the track.
+- `--solo` (boolean): True to solo the track.
+- `--armed` (boolean): True to record into this track when recording starts.
+- `--monitor` ("off" | "auto" | "on"): When to hear the track's input: off, auto (while armed) or on.
+
+Example, mute the bells:
+
+```sh
+signalbox tracks update bells --muted
+```
+
+### signalbox tracks set-input
+
+Choose a track's inputs.
+
+```
+signalbox tracks set-input <track> <left> [--right <integer>] [--midi]
+```
+
+- `<track>` (string): The track's id.
+- `<left>` (integer): Audio input channel from 0, or -1 for none.
+- `--right` (integer): Second channel for a stereo input, or -1 for mono. Default -1.
+- `--midi` (boolean): True to take notes from the MIDI inputs. Default false.
+
+Example, record from input 1:
+
+```sh
+signalbox tracks set-input drums 0
+```
+
+## slots
+
+### signalbox slots set
+
+Put an instrument or effect in a track's slot, or empty it.
+
+```
+signalbox slots set <track> <slot> <kind> [--name <string>] [--code <string>] [--path <string>] [--plugin-id <string>]
+```
+
+- `<track>` (string): The track's id.
+- `<slot>` (integer): 0 is the instrument slot; 1 to 4 are the insert effects, in order.
+- `<kind>` ("" | "builtin" | "faust" | "plugin"): What to load: "builtin" (by name: synth, click, test-tone), "faust" (Faust code), "plugin" (a VST3 or Audio Unit by pluginId, desktop app only), or "" to empty the slot.
+- `--name` (string): Built-in instrument name, or a display name for Faust code.
+- `--code` (string): Faust source code, for kind faust.
+- `--path` (string): A .dsp file on this computer, for kind faust. Reloaded when the file changes. Only from programs on this computer.
+- `--plugin-id` (string): The plugin's identifier, for kind plugin.
+
+Example, put the synth on the drums:
+
+```sh
+signalbox slots set drums 0 builtin --name synth
+```
+
+## clips
+
+### signalbox clips add-midi
+
+Add a MIDI clip to a track.
+
+```
+signalbox clips add-midi <track> <start> <length> [--notes <json>]
+```
+
+- `<track>` (string): The track's id.
+- `<start>` (number): Where the clip starts, in quarters on the track's clock.
+- `<length>` (number): Clip length in quarters.
+- `--notes` (json): The notes. Default none.
+
+Example, a one-bar clip with middle C:
+
+```sh
+signalbox clips add-midi drums 0 4 --notes '[{"start":0,"length":0.5,"pitch":60,"velocity":0.8}]'
+```
+
+### signalbox clips add-audio
+
+Add an audio file to a track as a clip. Only from this computer.
+
+```
+signalbox clips add-audio <track> <file> <start>
+```
+
+- `<track>` (string): The track's id.
+- `<file>` (string): Path to a WAV file on this computer. Only from programs on this computer.
+- `<start>` (number): Where the clip starts, in quarters on the track's clock.
+
+### signalbox clips set-notes
+
+Replace a MIDI clip's notes.
+
+```
+signalbox clips set-notes <track> <clip> <notes>
+```
+
+- `<track>` (string): The track's id.
+- `<clip>` (string): The clip's id.
+- `<notes>` (json): The new notes.
+
+Example, two notes:
+
+```sh
+signalbox clips set-notes drums c1 '[{"start":0,"length":1,"pitch":62,"velocity":0.9},{"start":2,"length":1,"pitch":65,"velocity":0.7}]'
+```
+
+### signalbox clips move
+
+Move a clip.
+
+```
+signalbox clips move <track> <clip> <start>
+```
+
+- `<track>` (string): The track's id.
+- `<clip>` (string): The clip's id.
+- `<start>` (number): New start in quarters on the track's clock.
+
+Example, move to bar 2:
+
+```sh
+signalbox clips move drums c1 4
+```
+
+### signalbox clips set-length
+
+Change a MIDI clip's length.
+
+```
+signalbox clips set-length <track> <clip> <length>
+```
+
+- `<track>` (string): The track's id.
+- `<clip>` (string): The clip's id.
+- `<length>` (number): New length in quarters.
+
+Example, make it two bars:
+
+```sh
+signalbox clips set-length drums c1 8
+```
+
+### signalbox clips remove
+
+Remove a clip.
+
+```
+signalbox clips remove <track> <clip>
+```
+
+- `<track>` (string): The track's id.
+- `<clip>` (string): The clip's id.
+
+Example, remove clip c1:
+
+```sh
+signalbox clips remove drums c1
+```
+
+## mixer
+
+### signalbox mixer get
+
+Get the buses and the delay the mix adds.
+
+```
+signalbox mixer get
+```
+
+Example, the default mix:
+
+```sh
+signalbox mixer get
+```
+
+### signalbox mixer add-bus
+
+Add a bus: a mix of tracks with its own effects that feeds the master bus.
+
+```
+signalbox mixer add-bus [--name <string>]
+```
+
+- `--name` (string): Display name.
+
+Example, add a reverb bus:
+
+```sh
+signalbox mixer add-bus --name Reverb
+```
+
+### signalbox mixer remove-bus
+
+Remove a bus. Tracks that went to it go to the master bus; sends to it turn off.
+
+```
+signalbox mixer remove-bus <bus>
+```
+
+- `<bus>` (string): The bus.
+
+Example, remove a bus:
+
+```sh
+signalbox mixer remove-bus b1
+```
+
+### signalbox mixer update-bus
+
+Change a bus's settings. Only the settings you pass change.
+
+```
+signalbox mixer update-bus <bus> [--name <string>] [--gain <number>] [--pan <number>] [--muted] [--clock <string>]
+```
+
+- `<bus>` (string): The bus.
+- `--name` (string): Display name.
+- `--gain` (number): Linear gain, 1 for unity.
+- `--pan` (number): -1 for left, 0 for centre, 1 for right.
+- `--muted` (boolean): True to silence it.
+- `--clock` (string): The clock its automation follows.
+
+Example, turn the master down:
+
+```sh
+signalbox mixer update-bus master --gain 0.5
+```
+
+### signalbox mixer set-bus-slot
+
+Put an effect in one of a bus's four insert slots, or empty it.
+
+```
+signalbox mixer set-bus-slot <bus> <slot> <kind> [--name <string>] [--code <string>] [--path <string>] [--plugin-id <string>]
+```
+
+- `<bus>` (string): The bus.
+- `<slot>` (integer): 0 to 3, in order.
+- `<kind>` ("" | "builtin" | "faust" | "plugin"): "faust", "plugin", "builtin", or "" to empty the slot.
+- `--name` (string): A display name, or the built-in name.
+- `--code` (string): Faust source code, for kind faust.
+- `--path` (string): A .dsp file on this computer, for kind faust. Only from programs on this computer.
+- `--plugin-id` (string): The plugin's identifier, for kind plugin.
+
+Example, empty a slot:
+
+```sh
+signalbox mixer set-bus-slot master 0 ''
+```
+
+### signalbox mixer strip
+
+Get the routing, sends and automation of a track, a bus or the master bus.
+
+```
+signalbox mixer strip <strip>
+```
+
+- `<strip>` (string): A track id, a bus id or "master".
+
+Example, a track's routing:
+
+```sh
+signalbox mixer strip drums
+```
+
+### signalbox mixer set-output
+
+Send a track's output to the master bus or to a bus.
+
+```
+signalbox mixer set-output <track> <bus>
+```
+
+- `<track>` (string): The track's id.
+- `<bus>` (string): "master" or a bus id.
+
+Example, route the drums to a bus:
+
+```sh
+signalbox mixer set-output drums b1
+```
+
+### signalbox mixer set-send
+
+Set one of a track's four sends: a copy of its audio at some level to a bus.
+
+```
+signalbox mixer set-send <track> <index> <bus> [--level <number>] [--pre-fader]
+```
+
+- `<track>` (string): The track's id.
+- `<index>` (integer): 0 to 3.
+- `<bus>` (string): The bus it feeds, or "" to turn the send off.
+- `--level` (number): Linear level, 1 for unity.
+- `--pre-fader` (boolean): True to send before the track's gain, pan and mute. Default false.
+
+Example, send the bells to the reverb:
+
+```sh
+signalbox mixer set-send bells 0 b1 --level 0.5
+```
+
+### signalbox mixer set-automation
+
+Replace one automation lane of a track, a bus or the master bus.
+
+```
+signalbox mixer set-automation <strip> <target> <points>
+```
+
+- `<strip>` (string): A track id, a bus id or "master".
+- `<target>` (string): What the lane moves.
+- `<points>` (json): The points, in any order. An empty list removes the lane.
+
+Example, fade the drums in over a bar:
+
+```sh
+signalbox mixer set-automation drums gain '[{"quarter":0,"value":0},{"quarter":4,"value":1}]'
+```
+
+### signalbox mixer set-automation-enabled
+
+Turn a strip's automation on or off.
+
+```
+signalbox mixer set-automation-enabled <strip> <enabled>
+```
+
+- `<strip>` (string): A track id, a bus id or "master".
+- `<enabled>` (boolean): False to ignore the automation.
+
+Example, ignore the drums' automation:
+
+```sh
+signalbox mixer set-automation-enabled drums false
+```
+
+### signalbox mixer parameters
+
+List the parameters of the instrument or effect in a slot, with their values.
+
+```
+signalbox mixer parameters <strip> <slot>
+```
+
+- `<strip>` (string): A track id, a bus id or "master".
+- `<slot>` (integer): The slot: 0 to 4 on tracks, 0 to 3 on buses.
+
+Example, the bells' synth parameters:
+
+```sh
+signalbox mixer parameters bells 0
+```
+
+### signalbox mixer set-parameter
+
+Set a parameter of the instrument or effect in a slot.
+
+```
+signalbox mixer set-parameter <strip> <slot> <id> <value>
+```
+
+- `<strip>` (string): A track id, a bus id or "master".
+- `<slot>` (integer): The slot: 0 to 4 on tracks, 0 to 3 on buses.
+- `<id>` (string): The parameter's id, from mixer.parameters.
+- `<value>` (number): The new value, in the parameter's range.
+
+Example, brighten the bells:
+
+```sh
+signalbox mixer set-parameter bells 0 tone 0.8
+```
+
+## export
+
+### signalbox export start
+
+Render the project to audio files: the mix, and optionally one stem per track and bus. Only from this computer.
+
+```
+signalbox export start <folder> [--name <string>] [--format <string>] [--mix] [--stems] [--start-seconds <number>] [--end-seconds <number>] [--tail-seconds <number>]
+```
+
+- `<folder>` (string): Where the files go; created if needed.
+- `--name` (string): File name for the mix, without extension. Default "mix". Stems are named after it and the track or bus.
+- `--format` ("wav16" | "wav24" | "wav32f" | "flac16" | "flac24"): Default wav24.
+- `--mix` (boolean): Write the master output. Default true.
+- `--stems` (boolean): Write one file per track and bus, lined up with the mix so they sum to it. Default false.
+- `--start-seconds` (number): Where to start. Default 0.
+- `--end-seconds` (number): Where to stop. Default: the end of the last clip plus the tail.
+- `--tail-seconds` (number): Extra time after the last clip, for reverb and delay tails. Default 2.
+
+Example, export the mix and stems:
+
+```sh
+signalbox export start '{tmp}/bounce' --stems --end-seconds 1
+```
+
+### signalbox export get
+
+Get the progress of the current or last export.
+
+```
+signalbox export get
+```
+
+Example, no export yet:
+
+```sh
+signalbox export get
+```
+
+### signalbox export cancel
+
+Stop the export that is running. Nothing is written.
+
+```
+signalbox export cancel
+```
+
+Example, cancel a long export:
+
+```sh
+signalbox export cancel
+```
+
+## project
+
+### signalbox project get
+
+Read the project: where it is saved, whether it has unsaved changes, and optionally the whole project document.
+
+```
+signalbox project get [--document]
+```
+
+- `--document` (boolean): True to include the full project document (the same JSON as project.json on disk). Default false.
+
+Example, read the project:
+
+```sh
+signalbox project get
+```
+
+### signalbox project new
+
+Start a new, empty project: one clock, one audio track, one MIDI track.
+
+```
+signalbox project new
+```
+
+Example, new project:
+
+```sh
+signalbox project new
+```
+
+### signalbox project save
+
+Save the project to a folder on this computer. Only from this computer.
+
+```
+signalbox project save <folder>
+```
+
+- `<folder>` (string): The project folder; created if needed. Holds project.json and an audio folder.
+
+Example, save to a folder:
+
+```sh
+signalbox project save '{tmp}/my-song'
+```
+
+### signalbox project open
+
+Open a project folder, a project.json or a scene file from this computer. Only from this computer.
+
+```
+signalbox project open <path>
+```
+
+- `<path>` (string): The folder or file.
+
+Example, open a saved project:
+
+```sh
+signalbox project open '{tmp}/my-song'
+```
+
+## extensions
+
+### signalbox extensions list
+
+List installed extensions and whether each is running.
+
+```
+signalbox extensions list
+```
+
+Example, list extensions:
+
+```sh
+signalbox extensions list
+```
+
+### signalbox extensions install
+
+Install an extension from a folder on this computer and start it. Only from this computer.
+
+```
+signalbox extensions install <path>
+```
+
+- `<path>` (string): The extension's folder, holding signalbox-extension.json.
+
+Example, install the step sequencer:
+
+```sh
+signalbox extensions install '{repo}/extensions/step-sequencer'
+```
+
+### signalbox extensions uninstall
+
+Stop and forget an extension. Its folder is left alone.
+
+```
+signalbox extensions uninstall <extension>
+```
+
+- `<extension>` (string): The extension's id.
+
+Example, uninstall the step sequencer:
+
+```sh
+signalbox extensions uninstall org.signalbox.step-sequencer
+```
+
+### signalbox extensions set-enabled
+
+Start or stop an extension, and remember the choice.
+
+```
+signalbox extensions set-enabled <extension> <enabled>
+```
+
+- `<extension>` (string): The extension's id.
+- `<enabled>` (boolean): True to run it.
+
+Example, disable the step sequencer:
+
+```sh
+signalbox extensions set-enabled org.signalbox.step-sequencer false
+```
+
+### signalbox extensions restart
+
+Restart an extension's process, picking up changed files.
+
+```
+signalbox extensions restart <extension>
+```
+
+- `<extension>` (string): The extension's id.
+
+Example, restart the step sequencer:
+
+```sh
+signalbox extensions restart org.signalbox.step-sequencer
+```
