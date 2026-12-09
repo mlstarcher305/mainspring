@@ -71,7 +71,13 @@ export class Connection {
                 resolve();
             };
             ws.onmessage = (ev) => this.receive(String(ev.data));
-            ws.onclose = () => {
+            // Node's WebSocket reports a refused connection with an error event
+            // and no close event, so a failed connect is handled from either.
+            let closed = false;
+            const onClosed = () => {
+                if (closed)
+                    return;
+                closed = true;
                 this.setState('closed');
                 for (const [, p] of this.pending) {
                     clearTimeout(p.timer);
@@ -84,7 +90,11 @@ export class Connection {
                     setTimeout(() => this.open().catch(() => this.retryLater()), this.retryMs);
                 }
             };
-            ws.onerror = () => { };
+            ws.onclose = onClosed;
+            ws.onerror = () => {
+                if (!wasOpen)
+                    onClosed();
+            };
         });
         return this.opened;
     }

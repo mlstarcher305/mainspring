@@ -1,0 +1,10 @@
+{
+  "id": "org.signalbox.polymeter",
+  "name": "Polymeter starter",
+  "version": "0.1.0",
+  "description": "Sets up three clocks in different meters at one tempo, each with its own pulse track, so you can hear them drift apart and meet again.",
+  "licence": "MIT",
+  "api": "^0.1",
+  "entry": "main.js",
+  "permissions": ["clocks", "tracks", "clips"]
+}

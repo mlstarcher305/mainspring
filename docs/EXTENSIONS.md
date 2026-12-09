@@ -230,3 +230,9 @@ panel folder and be imported by `main.js` (`import ... from './panel/x.js'`).
 `extensions/step-sequencer` is a complete example: manifest, a process that
 sets up a track and keeps the pattern going, a panel with a 16-step grid, a
 Faust drum kit, and pattern code shared by both.
+
+[extensions/README.md](../extensions/README.md) lists a dozen smaller ones
+(generators, an arpeggiator, a MIDI file importer, an HTTP bridge, a tap
+tempo panel, mixer automation and more), each with a test you can copy.
+[guides/build-an-extension.md](guides/build-an-extension.md) walks through
+writing one from scratch, testing included.

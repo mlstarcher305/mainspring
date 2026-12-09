@@ -31,6 +31,7 @@ if(SIGNALBOX_WITH_FAUST)
   target_compile_definitions(signalbox-faust-tests PRIVATE
     SIGNALBOX_EXAMPLES_DIR="${PROJECT_SOURCE_DIR}/examples"
     SIGNALBOX_MODULES_DIR="${PROJECT_SOURCE_DIR}/modules"
+    SIGNALBOX_EXTENSIONS_DIR="${PROJECT_SOURCE_DIR}/extensions"
     SIGNALBOX_REFERENCES_DIR="${CMAKE_CURRENT_SOURCE_DIR}/references")
   add_test(NAME faust.hotswap COMMAND signalbox-faust-tests --test-suite=faust)
   set_tests_properties(faust.hotswap PROPERTIES TIMEOUT 600)

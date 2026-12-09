@@ -1,0 +1,10 @@
+{
+  "id": "org.signalbox.faust-drone",
+  "name": "Faust drone",
+  "version": "0.1.0",
+  "description": "Adds a drone track played by a Faust instrument you can edit while it sounds.",
+  "licence": "MIT",
+  "api": "^0.1",
+  "entry": "main.js",
+  "permissions": ["tracks", "clips", "slots"]
+}

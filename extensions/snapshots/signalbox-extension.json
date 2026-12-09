@@ -1,0 +1,10 @@
+{
+  "id": "org.signalbox.snapshots",
+  "name": "Project snapshots",
+  "version": "0.1.0",
+  "description": "Every few minutes, keeps a timestamped copy of the project document while it has unsaved changes.",
+  "licence": "MIT",
+  "api": "^0.1",
+  "entry": "main.js",
+  "permissions": ["project"]
+}

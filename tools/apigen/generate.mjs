@@ -8,6 +8,7 @@ import { loadSchema, lint, repoRoot, schemaPath } from './lib.mjs';
 import { generateSdk } from './gen-sdk.mjs';
 import { generateHtml, generateMarkdown } from './gen-docs.mjs';
 import { generateContract } from './gen-contract.mjs';
+import { generateMcp } from './gen-mcp.mjs';
 
 const check = process.argv.includes('--check');
 const doc = loadSchema();
@@ -23,6 +24,7 @@ const outputs = {
   'docs/api/reference.md': generateMarkdown(doc),
   'docs/api/signalbox.openrpc.json': readFileSync(schemaPath, 'utf8'),
   'tests/contract/contract.generated.test.mjs': generateContract(doc),
+  'mcp/src/tools.generated.js': generateMcp(doc),
 };
 
 let stale = 0;
