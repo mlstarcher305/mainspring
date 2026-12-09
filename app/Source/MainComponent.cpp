@@ -297,7 +297,7 @@ MainComponent::MainComponent() {
     devicesTab_.setTooltip("The device chain of a track or bus: bypass, wet/dry, every knob, drag to reorder (D)");
     logTab_.onClick = [this] { setDock(DockTab::Log); };
     mixTab_.setTooltip("The mix view: channel strips, groups, meters and loudness (M)");
-    editorTab_.setTooltip("The clip editor: double-click a MIDI clip to open it");
+    editorTab_.setTooltip("The clip editor: double-click a clip to open it (notes for MIDI, waveform for audio)");
     for (auto* b : {&mixTab_, &devicesTab_, &editorTab_, &logTab_}) {
         b->setRadioGroupId(7001);
         b->setClickingTogglesState(false);
@@ -582,10 +582,13 @@ void MainComponent::resized() {
     mixer_->setVisible(dockTab_ == DockTab::Mix);
     devices_->setVisible(dockTab_ == DockTab::Devices);
     devices_->setBounds(dock);
-    if (pianoRoll_) pianoRoll_->setVisible(dockTab_ == DockTab::Editor);
+    const bool editorShown = dockTab_ == DockTab::Editor;
+    if (pianoRoll_) pianoRoll_->setVisible(editorShown && editor_ == pianoRoll_.get());
+    if (audioEditor_) audioEditor_->setVisible(editorShown && editor_ == audioEditor_.get());
     log_.setBounds(dock);
     mixer_->setBounds(dock);
     if (pianoRoll_) pianoRoll_->setBounds(dock);
+    if (audioEditor_) audioEditor_->setBounds(dock);
     r.removeFromBottom(2);
     arrange_.setBounds(r);
 }
@@ -728,8 +731,12 @@ void MainComponent::timerCallback() {
     }
 
     arrange_.update(state_);
-    if (pianoRoll_ && dockTab_ == DockTab::Editor && !pianoRoll_->update(state_))
-        setDock(DockTab::Log);  // its clip is gone
+    if (dockTab_ == DockTab::Editor) {
+        const bool alive = editor_ == pianoRoll_.get() ? pianoRoll_->update(state_)
+                           : editor_ == audioEditor_.get() ? audioEditor_->update(state_)
+                                                             : false;
+        if (!alive) setDock(DockTab::Log);  // its clip is gone
+    }
     const auto& t = state_.transport;
     playButton_.setToggleState(t.playing, juce::dontSendNotification);
     recordButton_.setToggleState(t.recording, juce::dontSendNotification);
@@ -907,8 +914,8 @@ void MainComponent::showDevices(const std::string& trackId) {
 }
 
 void MainComponent::setDock(DockTab tab) {
-    if (tab == DockTab::Editor && !pianoRoll_) {
-        log("The editor opens when you double-click a MIDI clip.");
+    if (tab == DockTab::Editor && !editor_) {
+        log("The editor opens when you double-click a clip.");
         tab = DockTab::Log;
     }
     dockTab_ = tab;
@@ -1039,7 +1046,19 @@ void MainComponent::openPianoRoll(const std::string& trackId, const std::string&
         addChildComponent(*pianoRoll_);
     }
     pianoRoll_->setClip(trackId, clipId);
+    editor_ = pianoRoll_.get();
     setDock(DockTab::Editor);
+}
+
+void MainComponent::openAudioEditor(const std::string& trackId, const std::string& clipId) {
+    if (!audioEditor_) {
+        audioEditor_ = std::make_unique<AudioEditor>(*session_);
+        audioEditor_->onClose = [this] { setDock(DockTab::Log); };
+        addChildComponent(*audioEditor_);
+    }
+    editor_ = audioEditor_.get();
+    setDock(DockTab::Editor);  // shown first, so setClip can measure and focus it
+    audioEditor_->setClip(trackId, clipId);
 }
 
 void MainComponent::openEditors(const std::string& trackId) {

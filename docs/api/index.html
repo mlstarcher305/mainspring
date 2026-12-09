@@ -74,6 +74,20 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#clips.setNotes">clips.setNotes</a>
 <a href="#clips.move">clips.move</a>
 <a href="#clips.setLength">clips.setLength</a>
+<a href="#clips.trim">clips.trim</a>
+<a href="#clips.split">clips.split</a>
+<a href="#clips.duplicate">clips.duplicate</a>
+<a href="#clips.setLoop">clips.setLoop</a>
+<a href="#clips.setFades">clips.setFades</a>
+<a href="#clips.setGain">clips.setGain</a>
+<a href="#clips.setFollowTempo">clips.setFollowTempo</a>
+<a href="#clips.rename">clips.rename</a>
+<a href="#clips.setEnvelope">clips.setEnvelope</a>
+<a href="#clips.reverse">clips.reverse</a>
+<a href="#clips.normalize">clips.normalize</a>
+<a href="#clips.transients">clips.transients</a>
+<a href="#clips.slice">clips.slice</a>
+<a href="#clips.peaks">clips.peaks</a>
 <a href="#clips.remove">clips.remove</a>
 <a href="#clips.setControls">clips.setControls</a>
 <h2>ports</h2>
@@ -217,6 +231,8 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#type-Group">Group</a>
 <a href="#type-Meters">Meters</a>
 <a href="#type-ControllerPoint">ControllerPoint</a>
+<a href="#type-GainPoint">GainPoint</a>
+<a href="#type-ClipSource">ClipSource</a>
 </nav><main>
 <h1 class="title">Signalbox API</h1><p class="lead">Control Signalbox from outside the app. Every call is JSON-RPC 2.0 over a WebSocket at ws://&lt;host&gt;:7400/api, and most calls can also be sent as OSC messages over UDP to port 7401. This file is the single source of truth: the server validates every request against it, and the TypeScript SDK, the reference docs and the contract tests are generated from it.</p>
 <h2 class="sec">Concepts</h2>
@@ -1426,6 +1442,797 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   &quot;notes&quot;: []
 }</pre></div></div>
 <div class="lbl">OSC</div><pre>/signalbox/clips/setLength &quot;drums&quot; &quot;c1&quot; 8</pre>
+</section>
+<section class="m" id="clips.trim"><h3>clips.trim</h3><p class="sum">Trim a clip to a new start and end.</p>
+<p class="desc">Positions are quarters on the track's clock. The sound stays where it was in time: trimming the front cuts it away instead of sliding it. Undoable.</p>
+<div class="tags"><span class="tag">WebSocket only</span><span class="tag">sends clips.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>track</code> <span class="req">required</span></td><td><code>TrackId</code></td><td>The track's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>clip</code> <span class="req">required</span></td><td><code>ClipId</code></td><td>The clip's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>start</code> <span class="req">required</span></td><td><code>number</code></td><td>The new start, in quarters on the track's clock. <span style="color:var(--muted)">(≥ 0)</span></td></tr>
+<tr><td><code>end</code> <span class="req">required</span></td><td><code>number</code></td><td>The new end, in quarters on the track's clock. <span style="color:var(--muted)">(≥ 0)</span></td></tr>
+</table>
+<div>Result: <code><a href="#type-Clip">Clip</a></code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Keep the middle of a MIDI clip <span style="font-weight:400">(after clips.addMidi)</span></div>
+<pre>await ms.clips.trim({ track: &quot;bells&quot;, clip: &quot;c1&quot;, start: 1, end: 3 });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;clips.trim&quot;,
+  &quot;params&quot;: {
+    &quot;track&quot;: &quot;bells&quot;,
+    &quot;clip&quot;: &quot;c1&quot;,
+    &quot;start&quot;: 1,
+    &quot;end&quot;: 3
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;id&quot;: &quot;c1&quot;,
+  &quot;type&quot;: &quot;midi&quot;,
+  &quot;name&quot;: &quot;&quot;,
+  &quot;start&quot;: 1,
+  &quot;length&quot;: 2,
+  &quot;notes&quot;: [],
+  &quot;offset&quot;: 1
+}</pre></div></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">An unknown clip is not found</div>
+<pre>await ms.clips.trim({ track: &quot;bells&quot;, clip: &quot;nope&quot;, start: 0, end: 1 });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;clips.trim&quot;,
+  &quot;params&quot;: {
+    &quot;track&quot;: &quot;bells&quot;,
+    &quot;clip&quot;: &quot;nope&quot;,
+    &quot;start&quot;: 0,
+    &quot;end&quot;: 1
+  }
+}</pre></div><div><div class="lbl">Error</div><pre>error 1001 (NotFound)</pre></div></div>
+</section>
+<section class="m" id="clips.split"><h3>clips.split</h3><p class="sum">Split a clip in two.</p>
+<p class="desc">The left piece keeps the clip's id. Undoable.</p>
+<div class="tags"><span class="tag">WebSocket only</span><span class="tag">sends clips.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>track</code> <span class="req">required</span></td><td><code>TrackId</code></td><td>The track's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>clip</code> <span class="req">required</span></td><td><code>ClipId</code></td><td>The clip's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>at</code> <span class="req">required</span></td><td><code>number</code></td><td>Where to cut, in quarters on the track's clock. Must be inside the clip. <span style="color:var(--muted)">(≥ 0)</span></td></tr>
+</table>
+<div>Result: <code>{ /** The pieces, left to right. */ clips: Clip[]; }</code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Cut a four-quarter clip in the middle <span style="font-weight:400">(after clips.addMidi)</span></div>
+<pre>await ms.clips.split({ track: &quot;bells&quot;, clip: &quot;c1&quot;, at: 2 });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;clips.split&quot;,
+  &quot;params&quot;: {
+    &quot;track&quot;: &quot;bells&quot;,
+    &quot;clip&quot;: &quot;c1&quot;,
+    &quot;at&quot;: 2
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;clips&quot;: [
+    {
+      &quot;id&quot;: &quot;c1&quot;,
+      &quot;type&quot;: &quot;midi&quot;,
+      &quot;name&quot;: &quot;&quot;,
+      &quot;start&quot;: 0,
+      &quot;length&quot;: 2,
+      &quot;notes&quot;: []
+    },
+    {
+      &quot;id&quot;: &quot;c2&quot;,
+      &quot;type&quot;: &quot;midi&quot;,
+      &quot;name&quot;: &quot;&quot;,
+      &quot;start&quot;: 2,
+      &quot;length&quot;: 2,
+      &quot;notes&quot;: [],
+      &quot;offset&quot;: 2
+    }
+  ]
+}</pre></div></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">A cut outside the clip is refused <span style="font-weight:400">(after clips.addMidi)</span></div>
+<pre>await ms.clips.split({ track: &quot;bells&quot;, clip: &quot;c1&quot;, at: 9 });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;clips.split&quot;,
+  &quot;params&quot;: {
+    &quot;track&quot;: &quot;bells&quot;,
+    &quot;clip&quot;: &quot;c1&quot;,
+    &quot;at&quot;: 9
+  }
+}</pre></div><div><div class="lbl">Error</div><pre>error 1004 (InvalidValue)</pre></div></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">An unknown clip is not found</div>
+<pre>await ms.clips.split({ track: &quot;bells&quot;, clip: &quot;nope&quot;, at: 1 });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;clips.split&quot;,
+  &quot;params&quot;: {
+    &quot;track&quot;: &quot;bells&quot;,
+    &quot;clip&quot;: &quot;nope&quot;,
+    &quot;at&quot;: 1
+  }
+}</pre></div><div><div class="lbl">Error</div><pre>error 1001 (NotFound)</pre></div></div>
+</section>
+<section class="m" id="clips.duplicate"><h3>clips.duplicate</h3><p class="sum">Copy a clip to another place on its track.</p>
+<p class="desc">Undoable.</p>
+<div class="tags"><span class="tag">WebSocket only</span><span class="tag">sends clips.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>track</code> <span class="req">required</span></td><td><code>TrackId</code></td><td>The track's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>clip</code> <span class="req">required</span></td><td><code>ClipId</code></td><td>The clip's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>start</code> <span class="req">required</span></td><td><code>number</code></td><td>Where the copy starts, in quarters on the track's clock. <span style="color:var(--muted)">(≥ 0)</span></td></tr>
+</table>
+<div>Result: <code><a href="#type-Clip">Clip</a></code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Copy a clip to quarter 8 <span style="font-weight:400">(after clips.addMidi)</span></div>
+<pre>await ms.clips.duplicate({ track: &quot;bells&quot;, clip: &quot;c1&quot;, start: 8 });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;clips.duplicate&quot;,
+  &quot;params&quot;: {
+    &quot;track&quot;: &quot;bells&quot;,
+    &quot;clip&quot;: &quot;c1&quot;,
+    &quot;start&quot;: 8
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;id&quot;: &quot;c2&quot;,
+  &quot;type&quot;: &quot;midi&quot;,
+  &quot;name&quot;: &quot;&quot;,
+  &quot;start&quot;: 8,
+  &quot;length&quot;: 4,
+  &quot;notes&quot;: []
+}</pre></div></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">An unknown clip is not found</div>
+<pre>await ms.clips.duplicate({ track: &quot;bells&quot;, clip: &quot;nope&quot;, start: 0 });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;clips.duplicate&quot;,
+  &quot;params&quot;: {
+    &quot;track&quot;: &quot;bells&quot;,
+    &quot;clip&quot;: &quot;nope&quot;,
+    &quot;start&quot;: 0
+  }
+}</pre></div><div><div class="lbl">Error</div><pre>error 1001 (NotFound)</pre></div></div>
+</section>
+<section class="m" id="clips.setLoop"><h3>clips.setLoop</h3><p class="sum">Loop the start of a clip's content.</p>
+<p class="desc">Content [0, loop) repeats for as long as the clip lasts. MIDI clips and audio clips that follow the tempo. Undoable.</p>
+<div class="tags"><span class="tag">WebSocket only</span><span class="tag">sends clips.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>track</code> <span class="req">required</span></td><td><code>TrackId</code></td><td>The track's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>clip</code> <span class="req">required</span></td><td><code>ClipId</code></td><td>The clip's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>loop</code> <span class="req">required</span></td><td><code>number</code></td><td>Loop length in quarters; 0 turns looping off. <span style="color:var(--muted)">(≥ 0)</span></td></tr>
+</table>
+<div>Result: <code><a href="#type-Clip">Clip</a></code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Loop the first bar <span style="font-weight:400">(after clips.addMidi)</span></div>
+<pre>await ms.clips.setLoop({ track: &quot;bells&quot;, clip: &quot;c1&quot;, loop: 1 });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;clips.setLoop&quot;,
+  &quot;params&quot;: {
+    &quot;track&quot;: &quot;bells&quot;,
+    &quot;clip&quot;: &quot;c1&quot;,
+    &quot;loop&quot;: 1
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;id&quot;: &quot;c1&quot;,
+  &quot;type&quot;: &quot;midi&quot;,
+  &quot;name&quot;: &quot;&quot;,
+  &quot;start&quot;: 0,
+  &quot;length&quot;: 4,
+  &quot;notes&quot;: [],
+  &quot;loop&quot;: 1
+}</pre></div></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">An audio clip at its own speed cannot loop <span style="font-weight:400">(after clips.addAudio)</span></div>
+<pre>await ms.clips.setLoop({ track: &quot;bells&quot;, clip: &quot;c1&quot;, loop: 1 });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;clips.setLoop&quot;,
+  &quot;params&quot;: {
+    &quot;track&quot;: &quot;bells&quot;,
+    &quot;clip&quot;: &quot;c1&quot;,
+    &quot;loop&quot;: 1
+  }
+}</pre></div><div><div class="lbl">Error</div><pre>error 1004 (InvalidValue)</pre></div></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">An unknown clip is not found</div>
+<pre>await ms.clips.setLoop({ track: &quot;bells&quot;, clip: &quot;nope&quot;, loop: 1 });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;clips.setLoop&quot;,
+  &quot;params&quot;: {
+    &quot;track&quot;: &quot;bells&quot;,
+    &quot;clip&quot;: &quot;nope&quot;,
+    &quot;loop&quot;: 1
+  }
+}</pre></div><div><div class="lbl">Error</div><pre>error 1001 (NotFound)</pre></div></div>
+</section>
+<section class="m" id="clips.setFades"><h3>clips.setFades</h3><p class="sum">Set an audio clip's fade-in and fade-out.</p>
+<p class="desc">Equal-power fades, in seconds. Undoable.</p>
+<div class="tags"><span class="tag">WebSocket only</span><span class="tag">sends clips.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>track</code> <span class="req">required</span></td><td><code>TrackId</code></td><td>The track's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>clip</code> <span class="req">required</span></td><td><code>ClipId</code></td><td>The clip's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>fadeIn</code></td><td><code>number</code></td><td>Fade-in in seconds. <span style="color:var(--muted)">(≥ 0)</span></td></tr>
+<tr><td><code>fadeOut</code></td><td><code>number</code></td><td>Fade-out in seconds. <span style="color:var(--muted)">(≥ 0)</span></td></tr>
+</table>
+<div>Result: <code><a href="#type-Clip">Clip</a></code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Fade a sample in and out <span style="font-weight:400">(after clips.addAudio)</span></div>
+<pre>await ms.clips.setFades({ track: &quot;bells&quot;, clip: &quot;c1&quot;, fadeIn: 0.01, fadeOut: 0.5 });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;clips.setFades&quot;,
+  &quot;params&quot;: {
+    &quot;track&quot;: &quot;bells&quot;,
+    &quot;clip&quot;: &quot;c1&quot;,
+    &quot;fadeIn&quot;: 0.01,
+    &quot;fadeOut&quot;: 0.5
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;id&quot;: &quot;c1&quot;,
+  &quot;type&quot;: &quot;audio&quot;,
+  &quot;name&quot;: &quot;&quot;,
+  &quot;start&quot;: 0,
+  &quot;length&quot;: 0,
+  &quot;notes&quot;: [],
+  &quot;fadeIn&quot;: 0.01,
+  &quot;fadeOut&quot;: 0.5
+}</pre></div></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">MIDI clips have no fades <span style="font-weight:400">(after clips.addMidi)</span></div>
+<pre>await ms.clips.setFades({ track: &quot;bells&quot;, clip: &quot;c1&quot;, fadeIn: 1 });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;clips.setFades&quot;,
+  &quot;params&quot;: {
+    &quot;track&quot;: &quot;bells&quot;,
+    &quot;clip&quot;: &quot;c1&quot;,
+    &quot;fadeIn&quot;: 1
+  }
+}</pre></div><div><div class="lbl">Error</div><pre>error 1004 (InvalidValue)</pre></div></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">An unknown clip is not found</div>
+<pre>await ms.clips.setFades({ track: &quot;bells&quot;, clip: &quot;nope&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;clips.setFades&quot;,
+  &quot;params&quot;: {
+    &quot;track&quot;: &quot;bells&quot;,
+    &quot;clip&quot;: &quot;nope&quot;
+  }
+}</pre></div><div><div class="lbl">Error</div><pre>error 1001 (NotFound)</pre></div></div>
+</section>
+<section class="m" id="clips.setGain"><h3>clips.setGain</h3><p class="sum">Set a clip's gain.</p>
+<p class="desc">Audio clips. Undoable.</p>
+<div class="tags"><span class="tag">WebSocket only</span><span class="tag">sends clips.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>track</code> <span class="req">required</span></td><td><code>TrackId</code></td><td>The track's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>clip</code> <span class="req">required</span></td><td><code>ClipId</code></td><td>The clip's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>gain</code> <span class="req">required</span></td><td><code>number</code></td><td>Linear gain, 0 to 8 (1 leaves the sound as it is). <span style="color:var(--muted)">(≥ 0, ≤ 8)</span></td></tr>
+</table>
+<div>Result: <code><a href="#type-Clip">Clip</a></code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Halve a sample's level <span style="font-weight:400">(after clips.addAudio)</span></div>
+<pre>await ms.clips.setGain({ track: &quot;bells&quot;, clip: &quot;c1&quot;, gain: 0.5 });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;clips.setGain&quot;,
+  &quot;params&quot;: {
+    &quot;track&quot;: &quot;bells&quot;,
+    &quot;clip&quot;: &quot;c1&quot;,
+    &quot;gain&quot;: 0.5
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;id&quot;: &quot;c1&quot;,
+  &quot;type&quot;: &quot;audio&quot;,
+  &quot;name&quot;: &quot;&quot;,
+  &quot;start&quot;: 0,
+  &quot;length&quot;: 0,
+  &quot;notes&quot;: [],
+  &quot;gain&quot;: 0.5
+}</pre></div></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">An unknown clip is not found</div>
+<pre>await ms.clips.setGain({ track: &quot;bells&quot;, clip: &quot;nope&quot;, gain: 1 });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;clips.setGain&quot;,
+  &quot;params&quot;: {
+    &quot;track&quot;: &quot;bells&quot;,
+    &quot;clip&quot;: &quot;nope&quot;,
+    &quot;gain&quot;: 1
+  }
+}</pre></div><div><div class="lbl">Error</div><pre>error 1001 (NotFound)</pre></div></div>
+</section>
+<section class="m" id="clips.setFollowTempo"><h3>clips.setFollowTempo</h3><p class="sum">Make an audio clip follow the track's tempo, or play at its own speed.</p>
+<p class="desc">Following the tempo time-stretches the sound (pitch stays). The clip then has a length, offset and loop in quarters like a MIDI clip. Undoable.</p>
+<div class="tags"><span class="tag">WebSocket only</span><span class="tag">sends clips.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>track</code> <span class="req">required</span></td><td><code>TrackId</code></td><td>The track's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>clip</code> <span class="req">required</span></td><td><code>ClipId</code></td><td>The clip's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>on</code> <span class="req">required</span></td><td><code>boolean</code></td><td>true to follow the tempo, false for the source's own speed.</td></tr>
+<tr><td><code>bpm</code></td><td><code>number</code></td><td>The tempo the source was played at. Left out: the tempo at the clip now, so nothing changes until the tempo does. <span style="color:var(--muted)">(&gt; 0)</span></td></tr>
+</table>
+<div>Result: <code><a href="#type-Clip">Clip</a></code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">A sample recorded at 100 bpm <span style="font-weight:400">(after clips.addAudio)</span></div>
+<pre>await ms.clips.setFollowTempo({ track: &quot;bells&quot;, clip: &quot;c1&quot;, on: true, bpm: 100 });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;clips.setFollowTempo&quot;,
+  &quot;params&quot;: {
+    &quot;track&quot;: &quot;bells&quot;,
+    &quot;clip&quot;: &quot;c1&quot;,
+    &quot;on&quot;: true,
+    &quot;bpm&quot;: 100
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;id&quot;: &quot;c1&quot;,
+  &quot;type&quot;: &quot;audio&quot;,
+  &quot;name&quot;: &quot;&quot;,
+  &quot;start&quot;: 0,
+  &quot;length&quot;: 0,
+  &quot;notes&quot;: [],
+  &quot;followTempo&quot;: {
+    &quot;bpm&quot;: 100
+  }
+}</pre></div></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">An unknown clip is not found</div>
+<pre>await ms.clips.setFollowTempo({ track: &quot;bells&quot;, clip: &quot;nope&quot;, on: true });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;clips.setFollowTempo&quot;,
+  &quot;params&quot;: {
+    &quot;track&quot;: &quot;bells&quot;,
+    &quot;clip&quot;: &quot;nope&quot;,
+    &quot;on&quot;: true
+  }
+}</pre></div><div><div class="lbl">Error</div><pre>error 1001 (NotFound)</pre></div></div>
+</section>
+<section class="m" id="clips.rename"><h3>clips.rename</h3><p class="sum">Rename a clip.</p>
+<p class="desc">Undoable.</p>
+<div class="tags"><span class="tag">WebSocket only</span><span class="tag">sends clips.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>track</code> <span class="req">required</span></td><td><code>TrackId</code></td><td>The track's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>clip</code> <span class="req">required</span></td><td><code>ClipId</code></td><td>The clip's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>name</code> <span class="req">required</span></td><td><code>string</code></td><td>The new name. <span style="color:var(--muted)">(up to 200 characters)</span></td></tr>
+</table>
+<div>Result: <code><a href="#type-Clip">Clip</a></code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Name a clip <span style="font-weight:400">(after clips.addMidi)</span></div>
+<pre>await ms.clips.rename({ track: &quot;bells&quot;, clip: &quot;c1&quot;, name: &quot;Verse&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;clips.rename&quot;,
+  &quot;params&quot;: {
+    &quot;track&quot;: &quot;bells&quot;,
+    &quot;clip&quot;: &quot;c1&quot;,
+    &quot;name&quot;: &quot;Verse&quot;
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;id&quot;: &quot;c1&quot;,
+  &quot;type&quot;: &quot;midi&quot;,
+  &quot;name&quot;: &quot;Verse&quot;,
+  &quot;start&quot;: 0,
+  &quot;length&quot;: 4,
+  &quot;notes&quot;: []
+}</pre></div></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">An unknown clip is not found</div>
+<pre>await ms.clips.rename({ track: &quot;bells&quot;, clip: &quot;nope&quot;, name: &quot;x&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;clips.rename&quot;,
+  &quot;params&quot;: {
+    &quot;track&quot;: &quot;bells&quot;,
+    &quot;clip&quot;: &quot;nope&quot;,
+    &quot;name&quot;: &quot;x&quot;
+  }
+}</pre></div><div><div class="lbl">Error</div><pre>error 1001 (NotFound)</pre></div></div>
+</section>
+<section class="m" id="clips.setEnvelope"><h3>clips.setEnvelope</h3><p class="sum">Replace an audio clip's gain envelope.</p>
+<p class="desc">Points are placed by source time, so the shape stays on the sound when the clip is trimmed, split or stretched. An empty list makes the clip flat again. Undoable.</p>
+<div class="tags"><span class="tag">WebSocket only</span><span class="tag">sends clips.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>track</code> <span class="req">required</span></td><td><code>TrackId</code></td><td>The track's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>clip</code> <span class="req">required</span></td><td><code>ClipId</code></td><td>The clip's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>envelope</code> <span class="req">required</span></td><td><code>GainPoint[]</code></td><td>The new points, in any order.</td></tr>
+</table>
+<div>Result: <code><a href="#type-Clip">Clip</a></code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Duck the tail of a sample <span style="font-weight:400">(after clips.addAudio)</span></div>
+<pre>await ms.clips.setEnvelope({ track: &quot;bells&quot;, clip: &quot;c1&quot;, envelope: [{at: 0.5, gain: 1}, {at: 0, gain: 1}, {at: 1, gain: 0.25}] });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;clips.setEnvelope&quot;,
+  &quot;params&quot;: {
+    &quot;track&quot;: &quot;bells&quot;,
+    &quot;clip&quot;: &quot;c1&quot;,
+    &quot;envelope&quot;: [
+      {
+        &quot;at&quot;: 0.5,
+        &quot;gain&quot;: 1
+      },
+      {
+        &quot;at&quot;: 0,
+        &quot;gain&quot;: 1
+      },
+      {
+        &quot;at&quot;: 1,
+        &quot;gain&quot;: 0.25
+      }
+    ]
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;id&quot;: &quot;c1&quot;,
+  &quot;type&quot;: &quot;audio&quot;,
+  &quot;name&quot;: &quot;&quot;,
+  &quot;start&quot;: 0,
+  &quot;length&quot;: 0,
+  &quot;notes&quot;: [],
+  &quot;envelope&quot;: [
+    {
+      &quot;at&quot;: 0,
+      &quot;gain&quot;: 1
+    },
+    {
+      &quot;at&quot;: 0.5,
+      &quot;gain&quot;: 1
+    },
+    {
+      &quot;at&quot;: 1,
+      &quot;gain&quot;: 0.25
+    }
+  ]
+}</pre></div></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">MIDI clips have no envelope <span style="font-weight:400">(after clips.addMidi)</span></div>
+<pre>await ms.clips.setEnvelope({ track: &quot;bells&quot;, clip: &quot;c1&quot;, envelope: [] });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;clips.setEnvelope&quot;,
+  &quot;params&quot;: {
+    &quot;track&quot;: &quot;bells&quot;,
+    &quot;clip&quot;: &quot;c1&quot;,
+    &quot;envelope&quot;: []
+  }
+}</pre></div><div><div class="lbl">Error</div><pre>error 1004 (InvalidValue)</pre></div></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">An unknown clip is not found</div>
+<pre>await ms.clips.setEnvelope({ track: &quot;bells&quot;, clip: &quot;nope&quot;, envelope: [] });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;clips.setEnvelope&quot;,
+  &quot;params&quot;: {
+    &quot;track&quot;: &quot;bells&quot;,
+    &quot;clip&quot;: &quot;nope&quot;,
+    &quot;envelope&quot;: []
+  }
+}</pre></div><div><div class="lbl">Error</div><pre>error 1001 (NotFound)</pre></div></div>
+</section>
+<section class="m" id="clips.reverse"><h3>clips.reverse</h3><p class="sum">Play an audio clip backwards.</p>
+<p class="desc">Writes a reversed copy of the source next to the project's audio and points the clip at it; the same stretch of sound plays in the same place, back to front. The envelope is mirrored with it. Undoable.</p>
+<div class="tags"><span class="tag">WebSocket only</span><span class="tag">sends clips.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>track</code> <span class="req">required</span></td><td><code>TrackId</code></td><td>The track's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>clip</code> <span class="req">required</span></td><td><code>ClipId</code></td><td>The clip's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+</table>
+<div>Result: <code><a href="#type-Clip">Clip</a></code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Reverse a sample <span style="font-weight:400">(after clips.addAudio)</span></div>
+<pre>await ms.clips.reverse({ track: &quot;bells&quot;, clip: &quot;c1&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;clips.reverse&quot;,
+  &quot;params&quot;: {
+    &quot;track&quot;: &quot;bells&quot;,
+    &quot;clip&quot;: &quot;c1&quot;
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;id&quot;: &quot;c1&quot;,
+  &quot;type&quot;: &quot;audio&quot;,
+  &quot;name&quot;: &quot;&quot;,
+  &quot;start&quot;: 0,
+  &quot;length&quot;: 0,
+  &quot;notes&quot;: [],
+  &quot;source&quot;: {
+    &quot;offset&quot;: 0,
+    &quot;frames&quot;: 76800,
+    &quot;length&quot;: 76800,
+    &quot;sampleRate&quot;: 48000,
+    &quot;channels&quot;: 2
+  }
+}</pre></div></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">An unknown clip is not found</div>
+<pre>await ms.clips.reverse({ track: &quot;bells&quot;, clip: &quot;nope&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;clips.reverse&quot;,
+  &quot;params&quot;: {
+    &quot;track&quot;: &quot;bells&quot;,
+    &quot;clip&quot;: &quot;nope&quot;
+  }
+}</pre></div><div><div class="lbl">Error</div><pre>error 1001 (NotFound)</pre></div></div>
+</section>
+<section class="m" id="clips.normalize"><h3>clips.normalize</h3><p class="sum">Set an audio clip's gain so its loudest moment reaches a level.</p>
+<p class="desc">Measures the loudest sample the clip plays (after its envelope) and sets the clip gain. The audio file is not changed. Undoable.</p>
+<div class="tags"><span class="tag">WebSocket only</span><span class="tag">sends clips.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>track</code> <span class="req">required</span></td><td><code>TrackId</code></td><td>The track's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>clip</code> <span class="req">required</span></td><td><code>ClipId</code></td><td>The clip's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>peak</code></td><td><code>number</code></td><td>The level to reach, in dBFS. <span style="color:var(--muted)">(≥ -60, ≤ 6)</span></td></tr>
+</table>
+<div>Result: <code><a href="#type-Clip">Clip</a></code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Normalize to -1 dBFS <span style="font-weight:400">(after clips.addAudio)</span></div>
+<pre>await ms.clips.normalize({ track: &quot;bells&quot;, clip: &quot;c1&quot;, peak: -1 });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;clips.normalize&quot;,
+  &quot;params&quot;: {
+    &quot;track&quot;: &quot;bells&quot;,
+    &quot;clip&quot;: &quot;c1&quot;,
+    &quot;peak&quot;: -1
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;id&quot;: &quot;c1&quot;,
+  &quot;type&quot;: &quot;audio&quot;,
+  &quot;name&quot;: &quot;&quot;,
+  &quot;start&quot;: 0,
+  &quot;length&quot;: 0,
+  &quot;notes&quot;: [],
+  &quot;gain&quot;: 1
+}</pre></div></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">An unknown clip is not found</div>
+<pre>await ms.clips.normalize({ track: &quot;bells&quot;, clip: &quot;nope&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;clips.normalize&quot;,
+  &quot;params&quot;: {
+    &quot;track&quot;: &quot;bells&quot;,
+    &quot;clip&quot;: &quot;nope&quot;
+  }
+}</pre></div><div><div class="lbl">Error</div><pre>error 1001 (NotFound)</pre></div></div>
+</section>
+<section class="m" id="clips.transients"><h3>clips.transients</h3><p class="sum">Find where sounds start inside an audio clip.</p>
+<p class="desc">Drum hits, plucks and note attacks, as quarters on the track's clock, at least 50 ms apart. Nothing within 10 ms of the clip start is listed. Nothing changes; use clips.slice to cut there.</p>
+<div class="tags"><span class="tag">WebSocket only</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>track</code> <span class="req">required</span></td><td><code>TrackId</code></td><td>The track's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>clip</code> <span class="req">required</span></td><td><code>ClipId</code></td><td>The clip's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>sensitivity</code></td><td><code>number</code></td><td>0 finds only strong hits, 1 soft attacks too. <span style="color:var(--muted)">(≥ 0, ≤ 1)</span></td></tr>
+</table>
+<div>Result: <code>{ /** Quarters on the track's clock, in order. */ transients: number[]; }</code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">A single bell has no cut points after its start <span style="font-weight:400">(after clips.addAudio)</span></div>
+<pre>await ms.clips.transients({ track: &quot;bells&quot;, clip: &quot;c1&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;clips.transients&quot;,
+  &quot;params&quot;: {
+    &quot;track&quot;: &quot;bells&quot;,
+    &quot;clip&quot;: &quot;c1&quot;
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;transients&quot;: []
+}</pre></div></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">An unknown clip is not found</div>
+<pre>await ms.clips.transients({ track: &quot;bells&quot;, clip: &quot;nope&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;clips.transients&quot;,
+  &quot;params&quot;: {
+    &quot;track&quot;: &quot;bells&quot;,
+    &quot;clip&quot;: &quot;nope&quot;
+  }
+}</pre></div><div><div class="lbl">Error</div><pre>error 1001 (NotFound)</pre></div></div>
+</section>
+<section class="m" id="clips.slice"><h3>clips.slice</h3><p class="sum">Cut a clip into pieces.</p>
+<p class="desc">Splits at each position inside the clip, or, with no positions, at the transients clips.transients finds. One undo step for the whole slice.</p>
+<div class="tags"><span class="tag">WebSocket only</span><span class="tag">sends clips.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>track</code> <span class="req">required</span></td><td><code>TrackId</code></td><td>The track's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>clip</code> <span class="req">required</span></td><td><code>ClipId</code></td><td>The clip's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>at</code></td><td><code>number[]</code></td><td>Where to cut, in quarters on the track's clock. Positions outside the clip are skipped.</td></tr>
+<tr><td><code>sensitivity</code></td><td><code>number</code></td><td>Without `at`: how readily transients are found, 0 to 1. <span style="color:var(--muted)">(≥ 0, ≤ 1)</span></td></tr>
+</table>
+<div>Result: <code>{ /** The pieces, left to right. */ clips: Clip[]; }</code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Cut a clip into quarters <span style="font-weight:400">(after clips.addMidi)</span></div>
+<pre>await ms.clips.slice({ track: &quot;bells&quot;, clip: &quot;c1&quot;, at: [3, 1, 2, 7] });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;clips.slice&quot;,
+  &quot;params&quot;: {
+    &quot;track&quot;: &quot;bells&quot;,
+    &quot;clip&quot;: &quot;c1&quot;,
+    &quot;at&quot;: [
+      3,
+      1,
+      2,
+      7
+    ]
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;clips&quot;: [
+    {
+      &quot;id&quot;: &quot;c1&quot;,
+      &quot;type&quot;: &quot;midi&quot;,
+      &quot;name&quot;: &quot;&quot;,
+      &quot;start&quot;: 0,
+      &quot;length&quot;: 1,
+      &quot;notes&quot;: []
+    },
+    {
+      &quot;id&quot;: &quot;c2&quot;,
+      &quot;type&quot;: &quot;midi&quot;,
+      &quot;name&quot;: &quot;&quot;,
+      &quot;start&quot;: 1,
+      &quot;length&quot;: 1,
+      &quot;notes&quot;: [],
+      &quot;offset&quot;: 1
+    },
+    {
+      &quot;id&quot;: &quot;c3&quot;,
+      &quot;type&quot;: &quot;midi&quot;,
+      &quot;name&quot;: &quot;&quot;,
+      &quot;start&quot;: 2,
+      &quot;length&quot;: 1,
+      &quot;notes&quot;: [],
+      &quot;offset&quot;: 2
+    },
+    {
+      &quot;id&quot;: &quot;c4&quot;,
+      &quot;type&quot;: &quot;midi&quot;,
+      &quot;name&quot;: &quot;&quot;,
+      &quot;start&quot;: 3,
+      &quot;length&quot;: 1,
+      &quot;notes&quot;: [],
+      &quot;offset&quot;: 3
+    }
+  ]
+}</pre></div></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">No position inside the clip is refused <span style="font-weight:400">(after clips.addMidi)</span></div>
+<pre>await ms.clips.slice({ track: &quot;bells&quot;, clip: &quot;c1&quot;, at: [9] });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;clips.slice&quot;,
+  &quot;params&quot;: {
+    &quot;track&quot;: &quot;bells&quot;,
+    &quot;clip&quot;: &quot;c1&quot;,
+    &quot;at&quot;: [
+      9
+    ]
+  }
+}</pre></div><div><div class="lbl">Error</div><pre>error 1004 (InvalidValue)</pre></div></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">An unknown clip is not found</div>
+<pre>await ms.clips.slice({ track: &quot;bells&quot;, clip: &quot;nope&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;clips.slice&quot;,
+  &quot;params&quot;: {
+    &quot;track&quot;: &quot;bells&quot;,
+    &quot;clip&quot;: &quot;nope&quot;
+  }
+}</pre></div><div><div class="lbl">Error</div><pre>error 1001 (NotFound)</pre></div></div>
+</section>
+<section class="m" id="clips.peaks"><h3>clips.peaks</h3><p class="sum">Read an audio clip's waveform for drawing.</p>
+<p class="desc">The lowest and highest sample of each of `points` equal pieces of the source (all channels together). Nothing changes.</p>
+<div class="tags"><span class="tag">WebSocket only</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>track</code> <span class="req">required</span></td><td><code>TrackId</code></td><td>The track's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>clip</code> <span class="req">required</span></td><td><code>ClipId</code></td><td>The clip's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>points</code></td><td><code>number</code></td><td>How many pieces. <span style="color:var(--muted)">(≥ 1, ≤ 8192)</span></td></tr>
+<tr><td><code>from</code></td><td><code>number</code></td><td>First source frame. Default: the start of the source. <span style="color:var(--muted)">(≥ 0)</span></td></tr>
+<tr><td><code>to</code></td><td><code>number</code></td><td>Source frame to stop before. Default: the end of the source. <span style="color:var(--muted)">(≥ 0)</span></td></tr>
+</table>
+<div>Result: <code>{ from: number; to: number; min: number[]; max: number[]; }</code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Four points of a bell <span style="font-weight:400">(after clips.addAudio)</span></div>
+<pre>await ms.clips.peaks({ track: &quot;bells&quot;, clip: &quot;c1&quot;, points: 4 });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;clips.peaks&quot;,
+  &quot;params&quot;: {
+    &quot;track&quot;: &quot;bells&quot;,
+    &quot;clip&quot;: &quot;c1&quot;,
+    &quot;points&quot;: 4
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;from&quot;: 0,
+  &quot;to&quot;: 76800,
+  &quot;min&quot;: [
+    0,
+    0,
+    0,
+    0
+  ],
+  &quot;max&quot;: [
+    0,
+    0,
+    0,
+    0
+  ]
+}</pre></div></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">MIDI clips have no waveform <span style="font-weight:400">(after clips.addMidi)</span></div>
+<pre>await ms.clips.peaks({ track: &quot;bells&quot;, clip: &quot;c1&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;clips.peaks&quot;,
+  &quot;params&quot;: {
+    &quot;track&quot;: &quot;bells&quot;,
+    &quot;clip&quot;: &quot;c1&quot;
+  }
+}</pre></div><div><div class="lbl">Error</div><pre>error 1004 (InvalidValue)</pre></div></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">An unknown clip is not found</div>
+<pre>await ms.clips.peaks({ track: &quot;bells&quot;, clip: &quot;nope&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;clips.peaks&quot;,
+  &quot;params&quot;: {
+    &quot;track&quot;: &quot;bells&quot;,
+    &quot;clip&quot;: &quot;nope&quot;
+  }
+}</pre></div><div><div class="lbl">Error</div><pre>error 1001 (NotFound)</pre></div></div>
 </section>
 <section class="m" id="clips.remove"><h3>clips.remove</h3><p class="sum">Remove a clip.</p>
 <div class="tags"><span class="tag">OSC /signalbox/clips/remove track clip</span><span class="tag">sends clips.changed</span></div>
@@ -4671,6 +5478,24 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   file?: string;
   /** MIDI clips: controller points (CC, pitch bend, pressure), by time. Left out when there are none. */
   controls?: ControllerPoint[];
+  /** MIDI clips and audio clips that follow the tempo: the content quarter heard at the clip start. Left out when 0. */
+  offset?: number;
+  /** MIDI clips and audio clips that follow the tempo: content [0, loop) repeats for the clip's length. Left out when off. */
+  loop?: number;
+  /** Audio clips: linear gain. */
+  gain?: number;
+  /** Audio clips: fade-in in seconds. Left out when 0. */
+  fadeIn?: number;
+  /** Audio clips: fade-out in seconds. Left out when 0. */
+  fadeOut?: number;
+  /** Audio clips that follow the track's tempo (time-stretched). Left out when the clip plays at the source's own speed. */
+  followTempo?: {
+    /** The tempo the source was played at. */
+    bpm: number;
+  };
+  /** Audio clips: the gain envelope, by source time. Left out when flat. */
+  envelope?: GainPoint[];
+  source?: ClipSource;
 };</pre></section>
 <section class="m" id="type-ProjectState"><h3>ProjectState</h3>
 <pre>type ProjectState = {
@@ -5038,6 +5863,24 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   cc: number;
   /** 0 to 1. For pitch bend 0.5 is the middle (no bend). */
   value: number;
+};</pre></section>
+<section class="m" id="type-GainPoint"><h3>GainPoint</h3><p class="desc">A point of an audio clip's gain envelope. The gain moves in a straight line between points; before the first and after the last point the nearest one holds.</p>
+<pre>type GainPoint = {
+  /** Seconds into the source audio (not the clip), so the envelope stays with the sound when the clip is trimmed, split or stretched. */
+  at: number;
+  /** Linear gain: 1 leaves the sound as it is, 0.5 is about -6 dB, 0 is silent. */
+  gain: number;
+};</pre></section>
+<section class="m" id="type-ClipSource"><h3>ClipSource</h3><p class="desc">Where an audio clip's sound comes from in its file.</p>
+<pre>type ClipSource = {
+  /** The first source frame the clip plays. */
+  offset: number;
+  /** Frames played, for clips at the source's own speed. */
+  frames: number;
+  /** Frames in the whole source. */
+  length: number;
+  sampleRate: number;
+  channels: number;
 };</pre></section>
 <h2 class="sec">Error codes</h2><table><tr><th>Code</th><th>Name</th><th>Meaning</th></tr>
 <tr><td><code>1001</code></td><td>NotFound</td><td>Not found: Names the clock or track that does not exist.</td></tr>

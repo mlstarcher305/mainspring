@@ -15,6 +15,8 @@ add_library(signalbox_engine STATIC
   src/SessionControls.cpp
   src/SessionMixing.cpp
   src/SessionExport.cpp
+  src/SessionAudioEdit.cpp
+  src/Transients.cpp
   src/Sync.cpp
   src/SessionSignals.cpp)
 add_library(signalbox::engine ALIAS signalbox_engine)

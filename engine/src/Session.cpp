@@ -1669,6 +1669,11 @@ std::string Session::toJson() const {
                 }
                 if (c.fadeIn > 0.0) cj["fadeIn"] = c.fadeIn;
                 if (c.fadeOut > 0.0) cj["fadeOut"] = c.fadeOut;
+                if (!c.envelope.empty()) {
+                    json env = json::array();
+                    for (const auto& p : c.envelope) env.push_back({{"at", p.time}, {"gain", p.gain}});
+                    cj["envelope"] = env;
+                }
             }
             clips.push_back(cj);
         }
@@ -1846,6 +1851,10 @@ std::vector<Clip> Session::clipsFromJson(const json& t, const std::string& track
             clip.gain = c.value("gain", 1.0f);
             clip.fadeIn = c.value("fadeIn", 0.0);
             clip.fadeOut = c.value("fadeOut", 0.0);
+            for (const auto& p : c.value("envelope", json::array()))
+                clip.envelope.push_back({p.at("at").get<double>(), p.value("gain", 1.0f)});
+            std::stable_sort(clip.envelope.begin(), clip.envelope.end(),
+                             [](const GainPoint& a, const GainPoint& b) { return a.time < b.time; });
             if (c.contains("stretch")) {
                 clip.stretch = true;
                 clip.sourceBpm = c["stretch"].value("bpm", 120.0);

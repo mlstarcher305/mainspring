@@ -33,6 +33,31 @@ struct ClipControl {
     float value = 0.0f;
 };
 
+// A point of an audio clip's gain envelope. `time` is in seconds of the
+// source audio (source frame / sample rate), so the envelope stays with the
+// sound when the clip is trimmed, split, moved or stretched. Gain is linear
+// (1 = unchanged) and moves in a straight line between points; before the
+// first point and after the last, the nearest point's gain holds.
+struct GainPoint {
+    double time = 0.0;
+    float gain = 1.0f;
+};
+
+// The envelope's gain at `time` seconds of source. `cursor` remembers where
+// the last lookup ended, so a run of rising times costs O(1) each.
+inline float envelopeGain(const std::vector<GainPoint>& e, double time, size_t& cursor) {
+    if (e.empty()) return 1.0f;
+    if (time <= e.front().time) return e.front().gain;
+    if (time >= e.back().time) return e.back().gain;
+    if (cursor >= e.size() - 1 || e[cursor].time > time) cursor = 0;
+    while (cursor + 1 < e.size() - 1 && e[cursor + 1].time <= time) ++cursor;
+    const GainPoint& a = e[cursor];
+    const GainPoint& b = e[cursor + 1];
+    const double span = b.time - a.time;
+    if (span <= 0.0) return b.gain;
+    return a.gain + static_cast<float>((time - a.time) / span) * (b.gain - a.gain);
+}
+
 // A clip on a track. Clip positions are in quarters of the track's own clock,
 // so a clip stays on its bar when that clock's tempo changes.
 //
@@ -67,6 +92,7 @@ struct Clip {
     float gain = 1.0f;
     double fadeIn = 0.0;   // seconds
     double fadeOut = 0.0;  // seconds
+    std::vector<GainPoint> envelope;  // by source time; empty = flat
     bool stretch = false;  // follow the track's tempo
     double sourceBpm = 120.0;
 
@@ -98,6 +124,7 @@ struct ClipSet {
         double loopQuarters = 0.0;
         double framesPerQuarter = 0.0;  // source frames per content quarter
         uint64_t key = 0;               // the same while the clip isn't moved
+        std::vector<GainPoint> envelope;
     };
 
     std::vector<Event> events;  // sorted by quarter, note-offs first at a tie
