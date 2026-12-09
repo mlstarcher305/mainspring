@@ -244,7 +244,8 @@ SessionApi::SessionApi(Api& api, Session& session, std::string appVersion, std::
     // ---- output ports, track types and signal tracks (M9)
     auto ownerOf = [](const CallContext& ctx) { return "conn:" + std::to_string(ctx.connection); };
     auto portJson = [](const PortInfo& p) {
-        return json{{"id", p.id}, {"name", p.name}, {"rateHz", p.rateHz}, {"latencyMs", p.latencyMs}, {"leadMs", p.leadMs}};
+        return json{{"id", p.id},         {"name", p.name},     {"rateHz", p.rateHz},
+                    {"latencyMs", p.latencyMs}, {"leadMs", p.leadMs}, {"mirror", p.mirror}};
     };
     auto typeJson = [](const TrackTypeInfo& t) {
         json lanes = json::array();
@@ -273,6 +274,7 @@ SessionApi::SessionApi(Api& api, Session& session, std::string appVersion, std::
         port.rateHz = p.value("rateHz", 40.0);
         port.latencyMs = p.value("latencyMs", 0.0);
         port.leadMs = p.value("leadMs", 120.0);
+        port.mirror = p.value("mirror", std::string());
         port.owner = ownerOf(ctx);
         std::string error;
         if (!session_.registerPort(port, error)) throw ApiError(errc::InvalidValue, error);

@@ -215,7 +215,7 @@ describe("clips.remove", () => {
 });
 
 describe("ports.register", () => {
-  test("example: Register a DMX port", () => withServer([], (s) => expectResult(s, "ports.register", {"id":"dmx","name":"DMX"}, {"id":"dmx","name":"DMX","rateHz":40,"latencyMs":0,"leadMs":120}, ["/id","/rateHz"])));
+  test("example: Register a DMX port", () => withServer([], (s) => expectResult(s, "ports.register", {"id":"dmx","name":"DMX"}, {"id":"dmx","name":"DMX","rateHz":40,"latencyMs":0,"leadMs":120,"mirror":""}, ["/id","/rateHz"])));
   test('missing required params are refused', () => withServer([], (s) => expectError(s, "ports.register", {}, -32602)));
   test('unknown params are refused', () => withServer([], (s) => expectError(s, "ports.register", { notAParam: 1 }, -32602)));
 });

@@ -2746,6 +2746,14 @@
             "maximum": 2000
           },
           "description": "Default 120."
+        },
+        {
+          "name": "mirror",
+          "required": false,
+          "schema": {
+            "type": "string"
+          },
+          "description": "Receive the frames of the tracks routed to this other port as well, e.g. a visualizer next to a driver."
         }
       ],
       "result": {
@@ -2780,7 +2788,8 @@
               "name": "DMX",
               "rateHz": 40,
               "latencyMs": 0,
-              "leadMs": 120
+              "leadMs": 120,
+              "mirror": ""
             }
           },
           "x-check": [
@@ -7376,7 +7385,8 @@
           "name",
           "rateHz",
           "latencyMs",
-          "leadMs"
+          "leadMs",
+          "mirror"
         ],
         "properties": {
           "id": {
@@ -7404,6 +7414,10 @@
             "minimum": 10,
             "maximum": 2000,
             "description": "How far ahead frames are computed and delivered."
+          },
+          "mirror": {
+            "type": "string",
+            "description": "Another port whose tracks this one also receives (a preview or a logger); \"\" for none."
           }
         }
       },

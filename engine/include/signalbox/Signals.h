@@ -72,6 +72,7 @@ struct PortInfo {
     double rateHz = 40.0;    // frames per second
     double latencyMs = 0.0;  // how long the device takes to show a frame; frames are sent this much earlier
     double leadMs = 120.0;   // how far ahead frames are computed and handed over
+    std::string mirror;      // if set, receive the frames of the tracks routed to this other port (a preview, a logger)
 };
 
 // A track type an extension offers, so "Add track" can list it.

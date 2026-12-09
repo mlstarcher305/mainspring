@@ -320,7 +320,8 @@ void Session::pumpSignals(double nowMs) {
             f.atMs = run.nextAtMs;
             f.sendAtMs = run.nextAtMs - port.latencyMs;
             for (const TrackModel& m : tracks_) {
-                if (m.kind != TrackKind::Signal || m.signal.port != port.id) continue;
+                const std::string& routed = port.mirror.empty() ? port.id : port.mirror;
+                if (m.kind != TrackKind::Signal || m.signal.port != routed) continue;
                 const int ti = engineTrack(m.id);
                 const bool muted = ti >= 0 && engine_->track(ti).muted.load();
                 bool playing = false;
@@ -332,7 +333,7 @@ void Session::pumpSignals(double nowMs) {
                         f.values.push_back({m.id, lane.id, lane.address, muted ? lane.defaultValue : lane.valueAt(fq)});
                         continue;
                     }
-                    LaneRun& lr = laneRuns_[m.id + "/" + lane.id];
+                    LaneRun& lr = laneRuns_[port.id + "/" + m.id + "/" + lane.id];
                     // Cues fire between the previous frame and this one while
                     // playing forward; a jump (or stop) starts over.
                     if (playing && lr.valid && q > lr.lastQuarter && q - lr.lastQuarter < 16.0 && !muted) {

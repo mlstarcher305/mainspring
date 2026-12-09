@@ -49,7 +49,7 @@ connection that registered the port.
 
 | Call | What it does |
 |---|---|
-| `ports.register {id, name?, rateHz?, latencyMs?, leadMs?}` | Start receiving frames for a port |
+| `ports.register {id, name?, rateHz?, latencyMs?, leadMs?, mirror?}` | Start receiving frames for a port (with `mirror`, also those of another port's tracks, for a preview) |
 | `ports.unregister {id}`, `ports.list` | |
 | `signals.registerType {id, name, port?, loop?, lanes, controls?}` | Offer a kind of signal track |
 | `signals.listTypes` | |

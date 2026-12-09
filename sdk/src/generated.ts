@@ -389,6 +389,8 @@ export interface Port {
   latencyMs: number;
   /** How far ahead frames are computed and delivered. */
   leadMs: number;
+  /** Another port whose tracks this one also receives (a preview or a logger); "" for none. */
+  mirror: string;
 }
 
 export interface TrackType {
@@ -772,6 +774,8 @@ export interface PortsRegisterParams {
   latencyMs?: number;
   /** Default 120. */
   leadMs?: number;
+  /** Receive the frames of the tracks routed to this other port as well, e.g. a visualizer next to a driver. */
+  mirror?: string;
 }
 
 /** Result of ports.register. */

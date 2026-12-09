@@ -1749,6 +1749,7 @@ Register an output port: this connection then receives a ports.frame event for i
 | `rateHz` | `number` | no | Default 40. (≥ 1, ≤ 1000) |
 | `latencyMs` | `number` | no | Default 0. (≥ 0, ≤ 2000) |
 | `leadMs` | `number` | no | Default 120. (≥ 10, ≤ 2000) |
+| `mirror` | `string` | no | Receive the frames of the tracks routed to this other port as well, e.g. a visualizer next to a driver. |
 
 Result: `Port`
 
@@ -1780,7 +1781,8 @@ await ms.ports.register({ id: "dmx", name: "DMX" });
   "name": "DMX",
   "rateHz": 40,
   "latencyMs": 0,
-  "leadMs": 120
+  "leadMs": 120,
+  "mirror": ""
 }
 ```
 
@@ -4786,6 +4788,8 @@ type Port = {
   latencyMs: number;
   /** How far ahead frames are computed and delivered. */
   leadMs: number;
+  /** Another port whose tracks this one also receives (a preview or a logger); "" for none. */
+  mirror: string;
 };
 ```
 
