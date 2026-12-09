@@ -189,13 +189,17 @@ void Track::renderAudioClips(const ClipSet& clips, const Clock& clock, int64_t s
     const int64_t blockEnd = startSample + numFrames;
     // Adds `src` (or one sample of each source channel) into the track
     // buffers over [a, b), with the clip's gain and fades.
+    // `sourceFrame` says which source frame plays at t, for the envelope.
     auto mix = [&](const ClipSet::AudioRegion& r, int64_t clipStart, int64_t clipEnd, int64_t a, int64_t b,
-                   auto&& sample) {
+                   auto&& sample, auto&& sourceFrame) {
         const auto fadeIn = static_cast<int64_t>(r.fadeIn * sampleRate_);
         const auto fadeOut = static_cast<int64_t>(r.fadeOut * sampleRate_);
+        const double perFrame = 1.0 / r.audio->sampleRate;
+        size_t cursor = 0;
         for (int64_t t = a; t < b; ++t) {
             const int64_t pos = t - clipStart;
             float g = r.gain;
+            if (!r.envelope.empty()) g *= envelopeGain(r.envelope, sourceFrame(t) * perFrame, cursor);
             if (pos < fadeIn) g *= fadeCurve(static_cast<float>(pos) / static_cast<float>(fadeIn));
             const int64_t left = clipEnd - t;
             if (left <= fadeOut) g *= fadeCurve(static_cast<float>(left - 1) / static_cast<float>(fadeOut));
@@ -215,7 +219,7 @@ void Track::renderAudioClips(const ClipSet& clips, const Clock& clock, int64_t s
                 const int64_t i = r.sourceOffset + (t - clipStart);
                 if (i < 0 || i >= n) return 0.0f;
                 return src[static_cast<size_t>(std::min(c, static_cast<int>(src.size()) - 1))][static_cast<size_t>(i)];
-            });
+            }, [&](int64_t t) { return static_cast<double>(r.sourceOffset + (t - clipStart)); });
             continue;
         }
         if (!pool) continue;
@@ -241,8 +245,10 @@ void Track::renderAudioClips(const ClipSet& clips, const Clock& clock, int64_t s
             if (const float* const* out = pool->render(r.key, *r.audio, s0, s1, n)) {
                 const int pc = pool->numChannels();
                 const int64_t base = t;
+                const double step = (s1 - s0) / static_cast<double>(n);
                 mix(r, clipStart, clipEnd, t, pieceEnd,
-                    [&](int c, int64_t at) { return out[std::min(c, pc - 1)][at - base]; });
+                    [&](int c, int64_t at) { return out[std::min(c, pc - 1)][at - base]; },
+                    [&](int64_t at) { return s0 + static_cast<double>(at - base) * step; });
             }
             t = pieceEnd;
         }
@@ -390,13 +396,16 @@ std::unique_ptr<ClipSet> ClipSet::build(const std::vector<Clip>& clips) {
                 h = (h ^ bits) * 0x100000001b3ull;
             }
             r.key = h;
-            set->regions.push_back(r);
+            r.envelope = c.envelope;
+            set->regions.push_back(std::move(r));
             set->sources.push_back(c.audio);
         } else if (c.audio) {
             int64_t frames = c.sourceFrames;
             if (frames <= 0) frames = static_cast<int64_t>(c.audio->numFrames()) - c.sourceOffset;
             if (frames <= 0) continue;
-            set->regions.push_back({c.start, c.audio.get(), c.sourceOffset, frames, c.gain, c.fadeIn, c.fadeOut});
+            AudioRegion r{c.start, c.audio.get(), c.sourceOffset, frames, c.gain, c.fadeIn, c.fadeOut};
+            r.envelope = c.envelope;
+            set->regions.push_back(std::move(r));
             set->sources.push_back(c.audio);
         }
     }

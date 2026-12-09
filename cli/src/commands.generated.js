@@ -1107,6 +1107,655 @@ export const commands = [
   },
   {
     "namespace": "clips",
+    "verb": "trim",
+    "method": "clips.trim",
+    "summary": "Trim a clip to a new start and end.",
+    "description": "Positions are quarters on the track's clock. The sound stays where it was in time: trimming the front cuts it away instead of sliding it. Undoable.",
+    "params": [
+      {
+        "name": "track",
+        "flag": "track",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The track's id."
+      },
+      {
+        "name": "clip",
+        "flag": "clip",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The clip's id."
+      },
+      {
+        "name": "start",
+        "flag": "start",
+        "required": true,
+        "positional": true,
+        "type": "number",
+        "description": "The new start, in quarters on the track's clock."
+      },
+      {
+        "name": "end",
+        "flag": "end",
+        "required": true,
+        "positional": true,
+        "type": "number",
+        "description": "The new end, in quarters on the track's clock."
+      }
+    ],
+    "example": {
+      "name": "Keep the middle of a MIDI clip",
+      "argv": [
+        "clips",
+        "trim",
+        "bells",
+        "c1",
+        "1",
+        "3"
+      ]
+    }
+  },
+  {
+    "namespace": "clips",
+    "verb": "split",
+    "method": "clips.split",
+    "summary": "Split a clip in two.",
+    "description": "The left piece keeps the clip's id. Undoable.",
+    "params": [
+      {
+        "name": "track",
+        "flag": "track",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The track's id."
+      },
+      {
+        "name": "clip",
+        "flag": "clip",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The clip's id."
+      },
+      {
+        "name": "at",
+        "flag": "at",
+        "required": true,
+        "positional": true,
+        "type": "number",
+        "description": "Where to cut, in quarters on the track's clock. Must be inside the clip."
+      }
+    ],
+    "example": {
+      "name": "Cut a four-quarter clip in the middle",
+      "argv": [
+        "clips",
+        "split",
+        "bells",
+        "c1",
+        "2"
+      ]
+    }
+  },
+  {
+    "namespace": "clips",
+    "verb": "duplicate",
+    "method": "clips.duplicate",
+    "summary": "Copy a clip to another place on its track.",
+    "description": "Undoable.",
+    "params": [
+      {
+        "name": "track",
+        "flag": "track",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The track's id."
+      },
+      {
+        "name": "clip",
+        "flag": "clip",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The clip's id."
+      },
+      {
+        "name": "start",
+        "flag": "start",
+        "required": true,
+        "positional": true,
+        "type": "number",
+        "description": "Where the copy starts, in quarters on the track's clock."
+      }
+    ],
+    "example": {
+      "name": "Copy a clip to quarter 8",
+      "argv": [
+        "clips",
+        "duplicate",
+        "bells",
+        "c1",
+        "8"
+      ]
+    }
+  },
+  {
+    "namespace": "clips",
+    "verb": "set-loop",
+    "method": "clips.setLoop",
+    "summary": "Loop the start of a clip's content.",
+    "description": "Content [0, loop) repeats for as long as the clip lasts. MIDI clips and audio clips that follow the tempo. Undoable.",
+    "params": [
+      {
+        "name": "track",
+        "flag": "track",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The track's id."
+      },
+      {
+        "name": "clip",
+        "flag": "clip",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The clip's id."
+      },
+      {
+        "name": "loop",
+        "flag": "loop",
+        "required": true,
+        "positional": true,
+        "type": "number",
+        "description": "Loop length in quarters; 0 turns looping off."
+      }
+    ],
+    "example": {
+      "name": "Loop the first bar",
+      "argv": [
+        "clips",
+        "set-loop",
+        "bells",
+        "c1",
+        "1"
+      ]
+    }
+  },
+  {
+    "namespace": "clips",
+    "verb": "set-fades",
+    "method": "clips.setFades",
+    "summary": "Set an audio clip's fade-in and fade-out.",
+    "description": "Equal-power fades, in seconds. Undoable.",
+    "params": [
+      {
+        "name": "track",
+        "flag": "track",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The track's id."
+      },
+      {
+        "name": "clip",
+        "flag": "clip",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The clip's id."
+      },
+      {
+        "name": "fadeIn",
+        "flag": "fade-in",
+        "required": false,
+        "positional": false,
+        "type": "number",
+        "description": "Fade-in in seconds."
+      },
+      {
+        "name": "fadeOut",
+        "flag": "fade-out",
+        "required": false,
+        "positional": false,
+        "type": "number",
+        "description": "Fade-out in seconds."
+      }
+    ],
+    "example": {
+      "name": "Fade a sample in and out",
+      "argv": [
+        "clips",
+        "set-fades",
+        "bells",
+        "c1",
+        "--fade-in",
+        "0.01",
+        "--fade-out",
+        "0.5"
+      ]
+    }
+  },
+  {
+    "namespace": "clips",
+    "verb": "set-gain",
+    "method": "clips.setGain",
+    "summary": "Set a clip's gain.",
+    "description": "Audio clips. Undoable.",
+    "params": [
+      {
+        "name": "track",
+        "flag": "track",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The track's id."
+      },
+      {
+        "name": "clip",
+        "flag": "clip",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The clip's id."
+      },
+      {
+        "name": "gain",
+        "flag": "gain",
+        "required": true,
+        "positional": true,
+        "type": "number",
+        "description": "Linear gain, 0 to 8 (1 leaves the sound as it is)."
+      }
+    ],
+    "example": {
+      "name": "Halve a sample's level",
+      "argv": [
+        "clips",
+        "set-gain",
+        "bells",
+        "c1",
+        "0.5"
+      ]
+    }
+  },
+  {
+    "namespace": "clips",
+    "verb": "set-follow-tempo",
+    "method": "clips.setFollowTempo",
+    "summary": "Make an audio clip follow the track's tempo, or play at its own speed.",
+    "description": "Following the tempo time-stretches the sound (pitch stays). The clip then has a length, offset and loop in quarters like a MIDI clip. Undoable.",
+    "params": [
+      {
+        "name": "track",
+        "flag": "track",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The track's id."
+      },
+      {
+        "name": "clip",
+        "flag": "clip",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The clip's id."
+      },
+      {
+        "name": "on",
+        "flag": "on",
+        "required": true,
+        "positional": true,
+        "type": "boolean",
+        "description": "true to follow the tempo, false for the source's own speed."
+      },
+      {
+        "name": "bpm",
+        "flag": "bpm",
+        "required": false,
+        "positional": false,
+        "type": "number",
+        "description": "The tempo the source was played at. Left out: the tempo at the clip now, so nothing changes until the tempo does."
+      }
+    ],
+    "example": {
+      "name": "A sample recorded at 100 bpm",
+      "argv": [
+        "clips",
+        "set-follow-tempo",
+        "bells",
+        "c1",
+        "true",
+        "--bpm",
+        "100"
+      ]
+    }
+  },
+  {
+    "namespace": "clips",
+    "verb": "rename",
+    "method": "clips.rename",
+    "summary": "Rename a clip.",
+    "description": "Undoable.",
+    "params": [
+      {
+        "name": "track",
+        "flag": "track",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The track's id."
+      },
+      {
+        "name": "clip",
+        "flag": "clip",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The clip's id."
+      },
+      {
+        "name": "name",
+        "flag": "name",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The new name."
+      }
+    ],
+    "example": {
+      "name": "Name a clip",
+      "argv": [
+        "clips",
+        "rename",
+        "bells",
+        "c1",
+        "Verse"
+      ]
+    }
+  },
+  {
+    "namespace": "clips",
+    "verb": "set-envelope",
+    "method": "clips.setEnvelope",
+    "summary": "Replace an audio clip's gain envelope.",
+    "description": "Points are placed by source time, so the shape stays on the sound when the clip is trimmed, split or stretched. An empty list makes the clip flat again. Undoable.",
+    "params": [
+      {
+        "name": "track",
+        "flag": "track",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The track's id."
+      },
+      {
+        "name": "clip",
+        "flag": "clip",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The clip's id."
+      },
+      {
+        "name": "envelope",
+        "flag": "envelope",
+        "required": true,
+        "positional": true,
+        "type": "json",
+        "description": "The new points, in any order."
+      }
+    ],
+    "example": {
+      "name": "Duck the tail of a sample",
+      "argv": [
+        "clips",
+        "set-envelope",
+        "bells",
+        "c1",
+        "[{\"at\":0.5,\"gain\":1},{\"at\":0,\"gain\":1},{\"at\":1,\"gain\":0.25}]"
+      ]
+    }
+  },
+  {
+    "namespace": "clips",
+    "verb": "reverse",
+    "method": "clips.reverse",
+    "summary": "Play an audio clip backwards.",
+    "description": "Writes a reversed copy of the source next to the project's audio and points the clip at it; the same stretch of sound plays in the same place, back to front. The envelope is mirrored with it. Undoable.",
+    "params": [
+      {
+        "name": "track",
+        "flag": "track",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The track's id."
+      },
+      {
+        "name": "clip",
+        "flag": "clip",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The clip's id."
+      }
+    ],
+    "example": {
+      "name": "Reverse a sample",
+      "argv": [
+        "clips",
+        "reverse",
+        "bells",
+        "c1"
+      ]
+    }
+  },
+  {
+    "namespace": "clips",
+    "verb": "normalize",
+    "method": "clips.normalize",
+    "summary": "Set an audio clip's gain so its loudest moment reaches a level.",
+    "description": "Measures the loudest sample the clip plays (after its envelope) and sets the clip gain. The audio file is not changed. Undoable.",
+    "params": [
+      {
+        "name": "track",
+        "flag": "track",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The track's id."
+      },
+      {
+        "name": "clip",
+        "flag": "clip",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The clip's id."
+      },
+      {
+        "name": "peak",
+        "flag": "peak",
+        "required": false,
+        "positional": false,
+        "type": "number",
+        "description": "The level to reach, in dBFS."
+      }
+    ],
+    "example": {
+      "name": "Normalize to -1 dBFS",
+      "argv": [
+        "clips",
+        "normalize",
+        "bells",
+        "c1",
+        "--peak",
+        "-1"
+      ]
+    }
+  },
+  {
+    "namespace": "clips",
+    "verb": "transients",
+    "method": "clips.transients",
+    "summary": "Find where sounds start inside an audio clip.",
+    "description": "Drum hits, plucks and note attacks, as quarters on the track's clock, at least 50 ms apart. Nothing within 10 ms of the clip start is listed. Nothing changes; use clips.slice to cut there.",
+    "params": [
+      {
+        "name": "track",
+        "flag": "track",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The track's id."
+      },
+      {
+        "name": "clip",
+        "flag": "clip",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The clip's id."
+      },
+      {
+        "name": "sensitivity",
+        "flag": "sensitivity",
+        "required": false,
+        "positional": false,
+        "type": "number",
+        "description": "0 finds only strong hits, 1 soft attacks too."
+      }
+    ],
+    "example": {
+      "name": "A single bell has no cut points after its start",
+      "argv": [
+        "clips",
+        "transients",
+        "bells",
+        "c1"
+      ]
+    }
+  },
+  {
+    "namespace": "clips",
+    "verb": "slice",
+    "method": "clips.slice",
+    "summary": "Cut a clip into pieces.",
+    "description": "Splits at each position inside the clip, or, with no positions, at the transients clips.transients finds. One undo step for the whole slice.",
+    "params": [
+      {
+        "name": "track",
+        "flag": "track",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The track's id."
+      },
+      {
+        "name": "clip",
+        "flag": "clip",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The clip's id."
+      },
+      {
+        "name": "at",
+        "flag": "at",
+        "required": false,
+        "positional": false,
+        "type": "json",
+        "description": "Where to cut, in quarters on the track's clock. Positions outside the clip are skipped."
+      },
+      {
+        "name": "sensitivity",
+        "flag": "sensitivity",
+        "required": false,
+        "positional": false,
+        "type": "number",
+        "description": "Without `at`: how readily transients are found, 0 to 1."
+      }
+    ],
+    "example": {
+      "name": "Cut a clip into quarters",
+      "argv": [
+        "clips",
+        "slice",
+        "bells",
+        "c1",
+        "--at",
+        "[3,1,2,7]"
+      ]
+    }
+  },
+  {
+    "namespace": "clips",
+    "verb": "peaks",
+    "method": "clips.peaks",
+    "summary": "Read an audio clip's waveform for drawing.",
+    "description": "The lowest and highest sample of each of `points` equal pieces of the source (all channels together). Nothing changes.",
+    "params": [
+      {
+        "name": "track",
+        "flag": "track",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The track's id."
+      },
+      {
+        "name": "clip",
+        "flag": "clip",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The clip's id."
+      },
+      {
+        "name": "points",
+        "flag": "points",
+        "required": false,
+        "positional": false,
+        "type": "integer",
+        "description": "How many pieces."
+      },
+      {
+        "name": "from",
+        "flag": "from",
+        "required": false,
+        "positional": false,
+        "type": "integer",
+        "description": "First source frame. Default: the start of the source."
+      },
+      {
+        "name": "to",
+        "flag": "to",
+        "required": false,
+        "positional": false,
+        "type": "integer",
+        "description": "Source frame to stop before. Default: the end of the source."
+      }
+    ],
+    "example": {
+      "name": "Four points of a bell",
+      "argv": [
+        "clips",
+        "peaks",
+        "bells",
+        "c1",
+        "--points",
+        "4"
+      ]
+    }
+  },
+  {
+    "namespace": "clips",
     "verb": "remove",
     "method": "clips.remove",
     "summary": "Remove a clip.",
