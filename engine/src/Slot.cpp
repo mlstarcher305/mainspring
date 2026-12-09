@@ -30,6 +30,17 @@ void Slot::prepare(double sampleRate, int maxBlockSize, int numChannels) {
         ptrA_[c] = scratchA_[c].data();
         ptrB_[c] = scratchB_[c].data();
     }
+    // Audio is stopped while preparing, so swaps still waiting can be settled
+    // here: the newest becomes active and is prepared at the new settings.
+    while (auto r = incoming_.pop()) {
+        delete active_;
+        active_ = r->processor;
+    }
+    delete fadingOut_;
+    fadingOut_ = nullptr;
+    fadePos_ = fadeLen_ = 0;
+    fadingFlag_.store(false);
+    collectGarbage();
     if (active_) active_->prepare(sampleRate, maxBlockSize);
 }
 

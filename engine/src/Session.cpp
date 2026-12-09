@@ -1,0 +1,1305 @@
+// Mainspring - a time-based platform for sending and receiving signals.
+// Copyright (C) 2026 Matthew Starcher and Mainspring contributors.
+// SPDX-License-Identifier: AGPL-3.0-or-later
+#include "mainspring/Session.h"
+
+#include <algorithm>
+#include <chrono>
+#include <cmath>
+#include <filesystem>
+#include <fstream>
+#include <nlohmann/json.hpp>
+#include <sstream>
+
+#include "mainspring/Instruments.h"
+#include "mainspring/Scene.h"
+#include "mainspring/Wav.h"
+
+namespace mainspring {
+
+namespace fs = std::filesystem;
+using nlohmann::json;
+
+const char* trackKindName(TrackKind k) { return k == TrackKind::Audio ? "audio" : "midi"; }
+
+const char* monitorModeName(MonitorMode m) {
+    switch (m) {
+        case MonitorMode::Off: return "off";
+        case MonitorMode::On: return "on";
+        default: return "auto";
+    }
+}
+
+namespace {
+
+MonitorMode monitorFromString(const std::string& s) {
+    if (s == "off") return MonitorMode::Off;
+    if (s == "on") return MonitorMode::On;
+    return MonitorMode::Auto;
+}
+
+int64_t fileTime(const std::string& path) {
+    std::error_code ec;
+    const auto t = fs::last_write_time(path, ec);
+    if (ec) return 0;
+    return static_cast<int64_t>(t.time_since_epoch().count());
+}
+
+int64_t nowMs() {
+    return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch())
+        .count();
+}
+
+std::string safeFileName(std::string s) {
+    for (auto& ch : s)
+        if (!(std::isalnum(static_cast<unsigned char>(ch)) || ch == '-' || ch == '_' || ch == ' ')) ch = '_';
+    return s.empty() ? std::string("take") : s;
+}
+
+SlotSpec builtinSpec(const std::string& name) {
+    SlotSpec s;
+    s.kind = "builtin";
+    s.name = name;
+    return s;
+}
+
+bool sameSource(const SlotSpec& a, const SlotSpec& b) {
+    return a.kind == b.kind && a.name == b.name && a.path == b.path && a.code == b.code && a.pluginId == b.pluginId;
+}
+
+}  // namespace
+
+// ------------------------------------------------------------------ lifetime
+
+Session::Session() {
+    registerSlotLoader(
+        "builtin",
+        [](const SlotSpec& spec, double, int) {
+            SlotLoadResult r;
+            r.processor = makeBuiltinInstrument(spec.name);
+            if (!r.processor) r.error = "no built-in instrument called '" + spec.name + "'";
+            return r;
+        },
+        true);
+    scratchDir_ = (fs::temp_directory_path() / "mainspring-recordings").string();
+    worker_ = std::thread([this] { worker(); });
+    newProject();
+}
+
+Session::~Session() {
+    {
+        std::lock_guard<std::mutex> lock(jobMutex_);
+        quit_ = true;
+    }
+    jobCv_.notify_all();
+    if (worker_.joinable()) worker_.join();
+    retired_.freeAll();
+}
+
+void Session::worker() {
+    while (true) {
+        std::unique_ptr<LoadJob> job;
+        {
+            std::unique_lock<std::mutex> lock(jobMutex_);
+            jobCv_.wait(lock, [this] { return quit_ || !jobs_.empty(); });
+            if (quit_) return;
+            job = std::move(jobs_.front());
+            jobs_.pop_front();
+        }
+        try {
+            job->result = job->loader(job->spec, job->sampleRate, job->maxBlock);
+        } catch (const std::exception& e) {
+            job->result.processor.reset();
+            job->result.error = e.what();
+        }
+        std::lock_guard<std::mutex> lock(jobMutex_);
+        done_.push_back(std::move(job));
+    }
+}
+
+// ------------------------------------------------------------------ audio
+
+void Session::prepare(double sampleRate, int maxBlockSize, int numInputs, int numOutputs) {
+    sampleRate_ = sampleRate;
+    maxBlock_ = maxBlockSize;
+    numInputs_ = numInputs;
+    numOutputs_ = numOutputs;
+    devicePrepared_ = true;
+    engine_->prepare(sampleRate, maxBlockSize, 2);
+    takes_.clear();
+    takesActive_ = false;
+    handledPasses_ = engine_->recordPasses();
+    notify(SessionEvent::Kind::Transport);
+}
+
+void Session::process(const float* const* in, int numInputs, float* const* out, int numOutputs, int numFrames,
+                      std::span<const MidiEvent> midiIn) {
+    epoch_.enter();
+    if (Engine* e = live_.load(std::memory_order_acquire)) {
+        e->process(in, numInputs, out, numOutputs, numFrames, midiIn);
+    } else {
+        for (int c = 0; c < numOutputs; ++c) std::fill_n(out[c], numFrames, 0.0f);
+    }
+    epoch_.leave();
+}
+
+void Session::setLatency(int roundTripSamples, int outputSamples) {
+    engine_->recordLatency.store(std::max(0, roundTripSamples));
+    engine_->midiRecordLatency.store(std::max(0, outputSamples));
+}
+
+void Session::adoptEngine(std::unique_ptr<Engine> next) {
+    next->prepare(sampleRate_, maxBlock_, 2);
+    if (engine_) {
+        next->recordLatency.store(engine_->recordLatency.load());
+        next->midiRecordLatency.store(engine_->midiRecordLatency.load());
+    }
+    Engine* old = engine_.release();
+    engine_ = std::move(next);
+    live_.store(engine_.get(), std::memory_order_release);
+    retired_.retire(old);
+    ++generation_;
+    takes_.clear();
+    takesActive_ = false;
+    handledPasses_ = 0;
+}
+
+// ------------------------------------------------------------------ housekeeping
+
+int Session::addListener(std::function<void(const SessionEvent&)> listener) {
+    const int id = nextListener_++;
+    listeners_[id] = std::move(listener);
+    return id;
+}
+
+void Session::removeListener(int id) { listeners_.erase(id); }
+
+void Session::registerSlotLoader(const std::string& kind, SlotLoader loader, bool runOnMessageThread) {
+    loaders_[kind] = {std::move(loader), runOnMessageThread};
+}
+
+void Session::notify(SessionEvent::Kind kind, const std::string& trackId, int slot, const std::string& message) {
+    SessionEvent e{kind, trackId, slot, message};
+    auto copy = listeners_;
+    for (auto& [id, fn] : copy)
+        if (fn) fn(e);
+}
+
+void Session::markDirty() {
+    if (!dirty_) {
+        dirty_ = true;
+        notify(SessionEvent::Kind::Project);
+    }
+}
+
+void Session::idle() {
+    engine_->collectGarbage();
+    retired_.collect();
+
+    // Finished background loads.
+    std::vector<std::unique_ptr<LoadJob>> finished;
+    {
+        std::lock_guard<std::mutex> lock(jobMutex_);
+        finished.swap(done_);
+    }
+    for (auto& job : finished) {
+        if (job->generation != generation_) continue;
+        TrackModel* m = findModel(job->trackId);
+        if (!m) continue;
+        auto& loading = m->loading[static_cast<size_t>(job->slot)];
+        loading = std::max(0, loading - 1);
+        if (!sameSource(m->slots[static_cast<size_t>(job->slot)], job->spec)) continue;  // replaced since
+        if (job->result.processor) {
+            installSlot(*m, job->slot, std::move(job->result.processor));
+        } else {
+            m->slotErrors[static_cast<size_t>(job->slot)] = job->result.error;
+            notify(SessionEvent::Kind::Error, m->id, job->slot, job->result.error);
+        }
+    }
+
+    // Recording.
+    const bool recording = engine_->isRecording();
+    if (recording && !takesActive_) startTakes();
+    drainTakes();
+    if (engine_->recordPasses() > handledPasses_) {
+        if (!takesActive_) startTakes();
+        drainTakes();
+        finishTakes();
+        handledPasses_ = engine_->recordPasses();
+    }
+
+    const int64_t now = nowMs();
+    if (now - lastWatch_ > 400) {
+        lastWatch_ = now;
+        watchFiles();
+    }
+}
+
+void Session::watchFiles() {
+    for (auto& m : tracks_) {
+        for (int s = 0; s < kNumSlots; ++s) {
+            const SlotSpec& spec = m.slots[static_cast<size_t>(s)];
+            if (spec.kind != "faust" || spec.path.empty() || !spec.watch) continue;
+            const int64_t t = fileTime(spec.path);
+            auto& known = m.fileTimes[static_cast<size_t>(s)];
+            if (t != 0 && known != 0 && t != known) {
+                const std::string id = m.id;
+                const SlotSpec copy = spec;
+                setSlot(id, s, copy);  // reload; records the new time
+                return;                // models may have moved; pick up the rest next time
+            }
+            if (known == 0) known = t;
+        }
+    }
+}
+
+// ------------------------------------------------------------------ lookups
+
+Session::TrackModel* Session::findModel(const std::string& id) {
+    for (auto& m : tracks_)
+        if (m.id == id) return &m;
+    return nullptr;
+}
+
+const Session::TrackModel* Session::findModel(const std::string& id) const {
+    for (const auto& m : tracks_)
+        if (m.id == id) return &m;
+    return nullptr;
+}
+
+Session::ClockModel* Session::findClockModel(const std::string& id) {
+    for (auto& c : clocks_)
+        if (c.id == id) return &c;
+    return nullptr;
+}
+
+const Session::ClockModel* Session::findClockModel(const std::string& id) const {
+    for (const auto& c : clocks_)
+        if (c.id == id) return &c;
+    return nullptr;
+}
+
+int Session::engineTrack(const std::string& id) const { return engine_->findTrack(id); }
+int Session::engineClock(const std::string& id) const { return engine_->findClock(id); }
+
+std::string Session::newId(const std::string& prefix, int& counter,
+                           const std::function<bool(const std::string&)>& taken) {
+    while (true) {
+        std::string id = prefix + std::to_string(++counter);
+        if (!taken(id)) return id;
+    }
+}
+
+double Session::secondsAt(const std::string& clock, double quarter) const {
+    const ClockModel* c = findClockModel(clock);
+    if (!c) return 0.0;
+    if (!c->linkedTo.empty() && c->ratio > 0) return secondsAt(c->linkedTo, quarter / c->ratio);
+    return quarter * 60.0 / c->bpm;
+}
+
+double Session::quarterAt(const std::string& clock, double seconds) const {
+    const ClockModel* c = findClockModel(clock);
+    if (!c) return 0.0;
+    if (!c->linkedTo.empty()) return quarterAt(c->linkedTo, seconds) * c->ratio;
+    return seconds * c->bpm / 60.0;
+}
+
+// ------------------------------------------------------------------ state
+
+SessionState Session::state() const {
+    SessionState s;
+    s.sampleRate = sampleRate_;
+    s.projectPath = projectPath_;
+    s.dirty = dirty_;
+    auto& t = s.transport;
+    t.playing = engine_->isPlaying();
+    t.recording = engine_->isRecording();
+    t.positionSamples = engine_->position();
+    t.positionSeconds = samplesToSeconds(t.positionSamples);
+    t.loopEnabled = engine_->loopEnabled();
+    t.loopStartSeconds = samplesToSeconds(engine_->loopStart());
+    t.loopEndSeconds = samplesToSeconds(engine_->loopEnd());
+
+    for (const auto& c : clocks_) {
+        ClockInfo ci;
+        ci.id = c.id;
+        const int idx = engineClock(c.id);
+        const auto v = engine_->clockView(idx);
+        ci.bpm = v.bpm;
+        ci.numerator = v.numerator;
+        ci.denominator = v.denominator;
+        ci.quarter = v.quarter;
+        ci.ratio = v.ratio;
+        if (v.parent >= 0 && v.parent < engine_->numClocks()) ci.linkedTo = engine_->clockId(v.parent);
+        s.clocks.push_back(ci);
+    }
+    for (const auto& m : tracks_) {
+        const int idx = engineTrack(m.id);
+        if (idx < 0) continue;
+        Track& tr = engine_->track(idx);
+        TrackInfo ti;
+        ti.id = m.id;
+        ti.name = m.name;
+        ti.kind = m.kind;
+        ti.clock = m.clock;
+        ti.gain = tr.gain.load();
+        ti.pan = tr.pan.load();
+        ti.muted = tr.muted.load();
+        ti.solo = tr.solo.load();
+        ti.armed = tr.armed.load();
+        ti.monitor = static_cast<MonitorMode>(tr.monitor.load());
+        ti.inputLeft = tr.inputLeft.load();
+        ti.inputRight = tr.inputRight.load();
+        ti.midiInput = tr.midiInput.load();
+        ti.peak = tr.peak.load();
+        ti.clips = m.clips;
+        for (int i = 0; i < kNumSlots; ++i) {
+            SlotInfo si;
+            si.index = i;
+            si.spec = m.slots[static_cast<size_t>(i)];
+            si.loadedName = m.loadedNames[static_cast<size_t>(i)];
+            si.error = m.slotErrors[static_cast<size_t>(i)];
+            si.loading = m.loading[static_cast<size_t>(i)] > 0;
+            Slot& slot = i == 0 ? tr.instrument() : tr.insert(i - 1);
+            si.bypassedForCpu = slot.bypassedForCpu();
+            ti.slots.push_back(si);
+        }
+        s.tracks.push_back(std::move(ti));
+    }
+    return s;
+}
+
+// ------------------------------------------------------------------ transport
+
+void Session::play() {
+    engine_->play();
+    notify(SessionEvent::Kind::Transport);
+}
+
+void Session::stop() {
+    engine_->stop();
+    notify(SessionEvent::Kind::Transport);
+}
+
+void Session::record(bool on) {
+    engine_->record(on);
+    notify(SessionEvent::Kind::Transport);
+}
+
+void Session::locateSeconds(double seconds) {
+    engine_->locate(static_cast<int64_t>(std::llround(std::max(0.0, seconds) * sampleRate_)));
+    notify(SessionEvent::Kind::Transport);
+}
+
+void Session::setLoop(bool enabled, double startSeconds, double endSeconds) {
+    engine_->setLoop(enabled, static_cast<int64_t>(std::llround(std::max(0.0, startSeconds) * sampleRate_)),
+                     static_cast<int64_t>(std::llround(std::max(0.0, endSeconds) * sampleRate_)));
+    notify(SessionEvent::Kind::Transport);
+    markDirty();
+}
+
+// ------------------------------------------------------------------ clocks
+
+std::string Session::addClock(double bpm, int numerator, int denominator, const std::string& wanted) {
+    if (static_cast<int>(clocks_.size()) >= Engine::kMaxClocks) return {};
+    std::string id = wanted;
+    if (id.empty() || findClockModel(id)) {
+        // Clocks are lettered A, B, C ... then C1, C2 ...
+        for (char ch = 'A'; ch <= 'Z' && (id.empty() || findClockModel(id)); ++ch) id = std::string(1, ch);
+        if (findClockModel(id)) id = newId("C", clockCounter_, [this](const std::string& s) { return findClockModel(s) != nullptr; });
+    }
+    ClockModel c;
+    c.id = id;
+    c.bpm = bpm > 0 ? bpm : 120.0;
+    c.meter = {std::max(1, numerator), std::max(1, denominator)};
+    clocks_.push_back(c);
+    engine_->addClock(id, Clock(sampleRate_, c.bpm, c.meter));
+    notify(SessionEvent::Kind::Clocks);
+    markDirty();
+    return id;
+}
+
+bool Session::setTempo(const std::string& clock, double bpm) {
+    ClockModel* c = findClockModel(clock);
+    if (!c || bpm <= 0) return false;
+    c->bpm = bpm;
+    c->linkedTo.clear();  // setting a tempo frees a linked clock
+    engine_->setTempo(engineClock(clock), bpm);
+    notify(SessionEvent::Kind::Clocks);
+    markDirty();
+    return true;
+}
+
+bool Session::setMeter(const std::string& clock, int numerator, int denominator) {
+    ClockModel* c = findClockModel(clock);
+    if (!c || numerator <= 0 || denominator <= 0) return false;
+    c->meter = {numerator, denominator};
+    engine_->setMeter(engineClock(clock), numerator, denominator);
+    notify(SessionEvent::Kind::Clocks);
+    markDirty();
+    return true;
+}
+
+bool Session::link(const std::string& clock, const std::string& parent, double ratio) {
+    ClockModel* c = findClockModel(clock);
+    if (!c || !findClockModel(parent) || clock == parent || ratio <= 0) return false;
+    // Refuse cycles here too so the model matches what the engine does.
+    for (const ClockModel* p = findClockModel(parent); p; p = p->linkedTo.empty() ? nullptr : findClockModel(p->linkedTo))
+        if (p->id == clock) return false;
+    c->linkedTo = parent;
+    c->ratio = ratio;
+    engine_->link(engineClock(clock), engineClock(parent), ratio);
+    notify(SessionEvent::Kind::Clocks);
+    markDirty();
+    return true;
+}
+
+bool Session::unlink(const std::string& clock) {
+    ClockModel* c = findClockModel(clock);
+    if (!c || c->linkedTo.empty()) return false;
+    c->bpm = engine_->clockBpm(engineClock(clock));
+    if (const ClockModel* p = findClockModel(c->linkedTo)) c->bpm = p->bpm * c->ratio;
+    c->linkedTo.clear();
+    engine_->unlink(engineClock(clock));
+    notify(SessionEvent::Kind::Clocks);
+    markDirty();
+    return true;
+}
+
+// ------------------------------------------------------------------ tracks
+
+void Session::applyTrackDefaults(Track& t, TrackKind kind) {
+    if (kind == TrackKind::Audio) {
+        t.inputLeft.store(numInputs_ > 0 || !devicePrepared_ ? 0 : -1);
+        t.inputRight.store(-1);
+        t.midiInput.store(false);
+    } else {
+        t.inputLeft.store(-1);
+        t.midiInput.store(true);
+    }
+    t.monitor.store(static_cast<int>(MonitorMode::Auto));
+}
+
+std::string Session::addTrack(TrackKind kind, const std::string& name, const std::string& clock) {
+    std::string clockId = clock;
+    if (clockId.empty() && !clocks_.empty()) clockId = clocks_.front().id;
+    const int ci = engineClock(clockId);
+    if (ci < 0) return {};
+    TrackModel m;
+    m.id = newId("t", trackCounter_, [this](const std::string& s) { return findModel(s) != nullptr; });
+    m.kind = kind;
+    m.clock = clockId;
+    if (name.empty()) {
+        int n = 1;
+        const std::string base = kind == TrackKind::Audio ? "Audio " : "MIDI ";
+        auto taken = [&](const std::string& s) {
+            return std::any_of(tracks_.begin(), tracks_.end(), [&](const TrackModel& t) { return t.name == s; });
+        };
+        while (taken(base + std::to_string(n))) ++n;
+        m.name = base + std::to_string(n);
+    } else {
+        m.name = name;
+    }
+    auto t = std::make_unique<Track>(m.id, ci);
+    applyTrackDefaults(*t, kind);
+    const std::string id = m.id;
+    tracks_.push_back(std::move(m));
+    engine_->addTrack(std::move(t));
+    if (kind == TrackKind::Midi) setSlot(id, kInstrumentSlot, builtinSpec("synth"));
+    notify(SessionEvent::Kind::Tracks, id);
+    markDirty();
+    return id;
+}
+
+bool Session::removeTrack(const std::string& id) {
+    const int idx = engineTrack(id);
+    if (idx < 0) return false;
+    engine_->removeTrack(idx);
+    tracks_.erase(std::remove_if(tracks_.begin(), tracks_.end(), [&](const TrackModel& m) { return m.id == id; }),
+                  tracks_.end());
+    takes_.erase(std::remove_if(takes_.begin(), takes_.end(), [&](const Take& t) { return t.trackId == id; }),
+                 takes_.end());
+    notify(SessionEvent::Kind::Tracks, id);
+    markDirty();
+    return true;
+}
+
+bool Session::moveTrack(const std::string& id, int newIndex) {
+    const int idx = engineTrack(id);
+    if (idx < 0 || newIndex < 0 || newIndex >= static_cast<int>(tracks_.size())) return false;
+    engine_->moveTrack(idx, newIndex);
+    auto it = std::find_if(tracks_.begin(), tracks_.end(), [&](const TrackModel& m) { return m.id == id; });
+    TrackModel m = std::move(*it);
+    tracks_.erase(it);
+    tracks_.insert(tracks_.begin() + newIndex, std::move(m));
+    notify(SessionEvent::Kind::Tracks, id);
+    markDirty();
+    return true;
+}
+
+bool Session::renameTrack(const std::string& id, const std::string& name) {
+    TrackModel* m = findModel(id);
+    if (!m || name.empty()) return false;
+    m->name = name;
+    notify(SessionEvent::Kind::Track, id);
+    markDirty();
+    return true;
+}
+
+bool Session::setTrackClock(const std::string& id, const std::string& clock) {
+    TrackModel* m = findModel(id);
+    const int ci = engineClock(clock);
+    if (!m || ci < 0) return false;
+    m->clock = clock;
+    engine_->track(engineTrack(id)).setClockIndex(ci);
+    notify(SessionEvent::Kind::Track, id);
+    markDirty();
+    return true;
+}
+
+#define MAINSPRING_TRACK_SETTER(fn, type, expr)        \
+    bool Session::fn(const std::string& id, type v) {  \
+        const int idx = engineTrack(id);               \
+        if (idx < 0) return false;                     \
+        Track& t = engine_->track(idx);                \
+        expr;                                          \
+        notify(SessionEvent::Kind::Track, id);         \
+        markDirty();                                   \
+        return true;                                   \
+    }
+
+MAINSPRING_TRACK_SETTER(setGain, float, t.gain.store(std::clamp(v, 0.0f, 4.0f)))
+MAINSPRING_TRACK_SETTER(setPan, float, t.pan.store(std::clamp(v, -1.0f, 1.0f)))
+MAINSPRING_TRACK_SETTER(setMuted, bool, t.muted.store(v))
+MAINSPRING_TRACK_SETTER(setSolo, bool, t.solo.store(v))
+MAINSPRING_TRACK_SETTER(setMonitor, MonitorMode, t.monitor.store(static_cast<int>(v)))
+#undef MAINSPRING_TRACK_SETTER
+
+bool Session::setArmed(const std::string& id, bool armed) {
+    const int idx = engineTrack(id);
+    if (idx < 0) return false;
+    engine_->setTrackArmed(idx, armed);
+    notify(SessionEvent::Kind::Track, id);
+    return true;
+}
+
+bool Session::setInput(const std::string& id, int left, int right, bool midi) {
+    const int idx = engineTrack(id);
+    if (idx < 0) return false;
+    Track& t = engine_->track(idx);
+    t.inputLeft.store(left < 0 ? -1 : left);
+    t.inputRight.store(left < 0 || right < 0 ? -1 : right);
+    t.midiInput.store(midi);
+    notify(SessionEvent::Kind::Track, id);
+    markDirty();
+    return true;
+}
+
+// ------------------------------------------------------------------ slots
+
+bool Session::setSlot(const std::string& trackId, int slot, const SlotSpec& spec) {
+    TrackModel* m = findModel(trackId);
+    if (!m || slot < 0 || slot >= kNumSlots) return false;
+    const auto s = static_cast<size_t>(slot);
+    m->slots[s] = spec;
+    m->slotErrors[s].clear();
+    if (spec.kind == "faust" && !spec.path.empty()) m->fileTimes[s] = fileTime(spec.path);
+    markDirty();
+    if (spec.empty()) {
+        installSlot(*m, slot, nullptr);
+        return true;
+    }
+    auto it = loaders_.find(spec.kind);
+    if (it == loaders_.end()) {
+        m->slotErrors[s] = "nothing can load slot kind '" + spec.kind + "'";
+        notify(SessionEvent::Kind::Error, trackId, slot, m->slotErrors[s]);
+        return false;
+    }
+    if (it->second.onMessageThread) {
+        SlotLoadResult r;
+        try {
+            r = it->second.loader(spec, sampleRate_, maxBlock_);
+        } catch (const std::exception& e) {
+            r.error = e.what();
+        }
+        if (!r.processor) {
+            m->slotErrors[s] = r.error.empty() ? "could not load" : r.error;
+            notify(SessionEvent::Kind::Error, trackId, slot, m->slotErrors[s]);
+            return false;
+        }
+        installSlot(*m, slot, std::move(r.processor));
+        return true;
+    }
+    auto job = std::make_unique<LoadJob>();
+    job->generation = generation_;
+    job->trackId = trackId;
+    job->slot = slot;
+    job->spec = spec;
+    job->loader = it->second.loader;
+    job->sampleRate = sampleRate_;
+    job->maxBlock = maxBlock_;
+    ++m->loading[s];
+    {
+        std::lock_guard<std::mutex> lock(jobMutex_);
+        jobs_.push_back(std::move(job));
+    }
+    jobCv_.notify_one();
+    notify(SessionEvent::Kind::Slot, trackId, slot);
+    return true;
+}
+
+void Session::installSlot(TrackModel& m, int slot, std::unique_ptr<Processor> p) {
+    const int idx = engineTrack(m.id);
+    if (idx < 0) return;
+    const auto s = static_cast<size_t>(slot);
+    Track& t = engine_->track(idx);
+    Slot& target = slot == kInstrumentSlot ? t.instrument() : t.insert(slot - 1);
+    // Live-coded modules get a CPU budget; a module that blows it is bypassed
+    // instead of taking the whole engine down.
+    target.setCpuBudget(m.slots[s].kind == "faust" ? 0.5 : 0.0);
+    Processor* raw = p.get();
+    const std::string name = p ? p->name() : "";
+    // Fade only when replacing something that is already sounding.
+    const double fadeMs = m.processors[s] ? 30.0 : 0.0;
+    if (!target.requestSwap(std::move(p), fadeMs)) {
+        m.slotErrors[s] = "too many changes waiting; try again";
+        m.processors[s] = nullptr;
+        notify(SessionEvent::Kind::Error, m.id, slot, m.slotErrors[s]);
+        return;
+    }
+    m.processors[s] = raw;
+    m.loadedNames[s] = name;
+    m.slotErrors[s].clear();
+    notify(SessionEvent::Kind::Slot, m.id, slot);
+}
+
+Processor* Session::slotProcessor(const std::string& trackId, int slot) const {
+    const TrackModel* m = findModel(trackId);
+    if (!m || slot < 0 || slot >= kNumSlots) return nullptr;
+    return m->processors[static_cast<size_t>(slot)];
+}
+
+// ------------------------------------------------------------------ clips
+
+void Session::pushClips(TrackModel& m) {
+    const int idx = engineTrack(m.id);
+    if (idx >= 0) engine_->setTrackClips(idx, m.clips);
+}
+
+std::string Session::addMidiClip(const std::string& trackId, double start, double length,
+                                 const std::vector<ClipNote>& notes) {
+    TrackModel* m = findModel(trackId);
+    if (!m || length <= 0) return {};
+    Clip c;
+    c.type = Clip::Type::Midi;
+    c.id = newId("c", clipCounter_, [this](const std::string& s) {
+        for (const auto& t : tracks_)
+            for (const auto& cl : t.clips)
+                if (cl.id == s) return true;
+        return false;
+    });
+    c.name = m->name;
+    c.start = std::max(0.0, start);
+    c.length = length;
+    c.notes = notes;
+    m->clips.push_back(c);
+    pushClips(*m);
+    notify(SessionEvent::Kind::Clips, trackId);
+    markDirty();
+    return c.id;
+}
+
+std::string Session::addAudioClip(const std::string& trackId, const std::string& file, double start,
+                                  std::string& error) {
+    TrackModel* m = findModel(trackId);
+    if (!m) {
+        error = "no track '" + trackId + "'";
+        return {};
+    }
+    auto audio = std::make_shared<AudioData>();
+    if (!readWav(file, *audio, error)) return {};
+    Clip c;
+    c.type = Clip::Type::Audio;
+    c.id = newId("c", clipCounter_, [this](const std::string& s) {
+        for (const auto& t : tracks_)
+            for (const auto& cl : t.clips)
+                if (cl.id == s) return true;
+        return false;
+    });
+    c.name = fs::path(file).stem().string();
+    c.start = std::max(0.0, start);
+    c.file = fs::absolute(file).string();
+    c.sourceFrames = static_cast<int64_t>(audio->numFrames());
+    c.audio = std::move(audio);
+    m->clips.push_back(c);
+    pushClips(*m);
+    notify(SessionEvent::Kind::Clips, trackId);
+    markDirty();
+    return c.id;
+}
+
+namespace {
+Clip* findClip(std::vector<Clip>& clips, const std::string& id) {
+    for (auto& c : clips)
+        if (c.id == id) return &c;
+    return nullptr;
+}
+}  // namespace
+
+bool Session::setClipNotes(const std::string& trackId, const std::string& clipId, const std::vector<ClipNote>& notes) {
+    TrackModel* m = findModel(trackId);
+    Clip* c = m ? findClip(m->clips, clipId) : nullptr;
+    if (!c || c->type != Clip::Type::Midi) return false;
+    c->notes = notes;
+    pushClips(*m);
+    notify(SessionEvent::Kind::Clips, trackId);
+    markDirty();
+    return true;
+}
+
+bool Session::moveClip(const std::string& trackId, const std::string& clipId, double start) {
+    TrackModel* m = findModel(trackId);
+    Clip* c = m ? findClip(m->clips, clipId) : nullptr;
+    if (!c) return false;
+    c->start = std::max(0.0, start);
+    pushClips(*m);
+    notify(SessionEvent::Kind::Clips, trackId);
+    markDirty();
+    return true;
+}
+
+bool Session::setClipLength(const std::string& trackId, const std::string& clipId, double length) {
+    TrackModel* m = findModel(trackId);
+    Clip* c = m ? findClip(m->clips, clipId) : nullptr;
+    if (!c || c->type != Clip::Type::Midi || length <= 0) return false;
+    c->length = length;
+    pushClips(*m);
+    notify(SessionEvent::Kind::Clips, trackId);
+    markDirty();
+    return true;
+}
+
+bool Session::removeClip(const std::string& trackId, const std::string& clipId) {
+    TrackModel* m = findModel(trackId);
+    if (!m) return false;
+    const auto before = m->clips.size();
+    m->clips.erase(std::remove_if(m->clips.begin(), m->clips.end(), [&](const Clip& c) { return c.id == clipId; }),
+                   m->clips.end());
+    if (m->clips.size() == before) return false;
+    pushClips(*m);
+    notify(SessionEvent::Kind::Clips, trackId);
+    markDirty();
+    return true;
+}
+
+// ------------------------------------------------------------------ recording
+
+void Session::startTakes() {
+    takes_.clear();
+    for (const auto& m : tracks_) {
+        const int idx = engineTrack(m.id);
+        if (idx < 0) continue;
+        Track& t = engine_->track(idx);
+        if (!t.armed.load()) continue;
+        Take take;
+        take.trackId = m.id;
+        take.startSample = engine_->recordStartSample();
+        take.latency = engine_->recordLatency.load();
+        take.midiLatency = engine_->midiRecordLatency.load();
+        take.audio = t.inputLeft.load() >= 0;
+        takes_.push_back(std::move(take));
+    }
+    takesActive_ = true;
+}
+
+void Session::drainTakes() {
+    for (auto& m : tracks_) {
+        const int idx = engineTrack(m.id);
+        if (idx < 0) continue;
+        Track& t = engine_->track(idx);
+        Take* take = nullptr;
+        for (auto& tk : takes_)
+            if (tk.trackId == m.id) take = &tk;
+        if (AudioRing* ring = t.audioRecordRing().load()) {
+            if (take && take->audio) {
+                ring->drain(take->data);
+            } else {
+                std::vector<std::vector<float>> discard;
+                ring->drain(discard);
+            }
+        }
+        while (auto ev = t.midiRecordQueue().pop())
+            if (take) take->midi.push_back(*ev);
+    }
+}
+
+void Session::finishTakes() {
+    const int64_t endSample = engine_->recordEndSample();
+    std::string dir = projectPath_.empty() ? scratchDir_ : (fs::path(projectPath_) / "audio").string();
+    for (auto& take : takes_) {
+        TrackModel* m = findModel(take.trackId);
+        if (!m) continue;
+        bool added = false;
+
+        // Audio: the first recorded frame was heard `latency` samples before
+        // it arrived, so the clip starts that much earlier.
+        if (take.audio && !take.data.empty() && !take.data[0].empty()) {
+            int64_t start = take.startSample - take.latency;
+            int64_t offset = 0;
+            if (start < 0) {
+                offset = -start;
+                start = 0;
+            }
+            auto audio = std::make_shared<AudioData>();
+            audio->sampleRate = sampleRate_;
+            audio->channels = std::move(take.data);
+            const auto frames = static_cast<int64_t>(audio->numFrames());
+            if (frames > offset) {
+                std::error_code ec;
+                fs::create_directories(dir, ec);
+                const int n = ++takeCounter_;
+                std::string file;
+                do {
+                    file = (fs::path(dir) / (safeFileName(m->name) + " take " + std::to_string(takeCounter_) + ".wav")).string();
+                } while (fs::exists(file) && ++takeCounter_);
+                (void)n;
+                if (!writeWav(file, *audio, 32))
+                    notify(SessionEvent::Kind::Error, m->id, -1, "could not write " + file);
+                Clip c;
+                c.type = Clip::Type::Audio;
+                c.id = newId("c", clipCounter_, [this](const std::string& s) {
+                    for (const auto& t : tracks_)
+                        for (const auto& cl : t.clips)
+                            if (cl.id == s) return true;
+                    return false;
+                });
+                c.name = m->name + " take " + std::to_string(takeCounter_);
+                c.start = quarterAt(m->clock, samplesToSeconds(start));
+                c.file = file;
+                c.sourceOffset = offset;
+                c.sourceFrames = frames - offset;
+                c.audio = std::move(audio);
+                m->clips.push_back(std::move(c));
+                added = true;
+            }
+        }
+
+        // MIDI: notes are paired up and placed on the track's clock.
+        if (!take.midi.empty()) {
+            const double qs = quarterAt(m->clock, samplesToSeconds(take.startSample));
+            const double qe = std::max(qs + 1e-3, quarterAt(m->clock, samplesToSeconds(endSample)));
+            std::array<double, 128> onAt{};
+            std::array<float, 128> onVel{};
+            onAt.fill(-1.0);
+            std::vector<ClipNote> notes;
+            for (const auto& ev : take.midi) {
+                const double q =
+                    std::max(0.0, quarterAt(m->clock, samplesToSeconds(ev.sample - take.midiLatency)) - qs);
+                const int type = ev.status & 0xF0;
+                const int pitch = ev.data1 & 0x7F;
+                if (type == 0x90 && ev.data2 > 0) {
+                    if (onAt[static_cast<size_t>(pitch)] >= 0)
+                        notes.push_back({onAt[static_cast<size_t>(pitch)], q - onAt[static_cast<size_t>(pitch)], pitch,
+                                         onVel[static_cast<size_t>(pitch)]});
+                    onAt[static_cast<size_t>(pitch)] = q;
+                    onVel[static_cast<size_t>(pitch)] = static_cast<float>(ev.data2) / 127.0f;
+                } else if (type == 0x80 || type == 0x90) {
+                    if (onAt[static_cast<size_t>(pitch)] >= 0) {
+                        notes.push_back({onAt[static_cast<size_t>(pitch)],
+                                         std::max(1e-3, q - onAt[static_cast<size_t>(pitch)]), pitch,
+                                         onVel[static_cast<size_t>(pitch)]});
+                        onAt[static_cast<size_t>(pitch)] = -1.0;
+                    }
+                }
+            }
+            for (int p = 0; p < 128; ++p)
+                if (onAt[static_cast<size_t>(p)] >= 0)
+                    notes.push_back({onAt[static_cast<size_t>(p)], std::max(1e-3, qe - qs - onAt[static_cast<size_t>(p)]),
+                                     p, onVel[static_cast<size_t>(p)]});
+            std::sort(notes.begin(), notes.end(), [](const ClipNote& a, const ClipNote& b) { return a.start < b.start; });
+            if (!notes.empty()) {
+                Clip c;
+                c.type = Clip::Type::Midi;
+                c.id = newId("c", clipCounter_, [this](const std::string& s) {
+                    for (const auto& t : tracks_)
+                        for (const auto& cl : t.clips)
+                            if (cl.id == s) return true;
+                    return false;
+                });
+                c.name = m->name;
+                c.start = qs;
+                c.length = qe - qs;
+                c.notes = std::move(notes);
+                m->clips.push_back(std::move(c));
+                added = true;
+            }
+        }
+        if (added) {
+            pushClips(*m);
+            notify(SessionEvent::Kind::Recorded, m->id);
+            notify(SessionEvent::Kind::Clips, m->id);
+            dirty_ = true;
+        }
+    }
+    takes_.clear();
+    takesActive_ = false;
+    notify(SessionEvent::Kind::Project);
+}
+
+// ------------------------------------------------------------------ project
+
+void Session::newProject() {
+    std::string error;
+    const std::string blank = R"({
+      "format": "mainspring-project", "version": 1,
+      "clocks": [{"id": "A", "bpm": 120, "meter": [4, 4]}],
+      "tracks": [
+        {"id": "t1", "name": "Audio 1", "kind": "audio", "clock": "A"},
+        {"id": "t2", "name": "MIDI 1", "kind": "midi", "clock": "A", "instrument": "synth"}
+      ]})";
+    loadJson(blank, {}, error);
+    projectPath_.clear();
+    dirty_ = false;
+    notify(SessionEvent::Kind::Project);
+}
+
+std::string Session::toJson() const {
+    json j;
+    j["format"] = "mainspring-project";
+    j["version"] = 1;
+    j["sampleRate"] = sampleRate_;
+    j["transport"] = {{"loop",
+                       {{"enabled", engine_->loopEnabled()},
+                        {"startSeconds", samplesToSeconds(engine_->loopStart())},
+                        {"endSeconds", samplesToSeconds(engine_->loopEnd())}}}};
+    json clocks = json::array();
+    for (const auto& c : clocks_) {
+        json cj = {{"id", c.id}, {"bpm", c.bpm}, {"meter", {c.meter.numerator, c.meter.denominator}}};
+        if (!c.linkedTo.empty()) cj["link"] = {{"to", c.linkedTo}, {"ratio", c.ratio}};
+        clocks.push_back(cj);
+    }
+    j["clocks"] = clocks;
+    json tracks = json::array();
+    for (const auto& m : tracks_) {
+        const int idx = engineTrack(m.id);
+        if (idx < 0) continue;
+        Track& t = engine_->track(idx);
+        json tj = {{"id", m.id},
+                   {"name", m.name},
+                   {"kind", trackKindName(m.kind)},
+                   {"clock", m.clock},
+                   {"gain", t.gain.load()},
+                   {"pan", t.pan.load()},
+                   {"muted", t.muted.load()},
+                   {"solo", t.solo.load()},
+                   {"monitor", monitorModeName(static_cast<MonitorMode>(t.monitor.load()))},
+                   {"input", {{"audio", {t.inputLeft.load(), t.inputRight.load()}}, {"midi", t.midiInput.load()}}}};
+        if (m.hasPattern) tj["pattern"] = patternToJson(m.pattern);
+        json slots = json::array();
+        for (int i = 0; i < kNumSlots; ++i) {
+            const SlotSpec& s = m.slots[static_cast<size_t>(i)];
+            if (s.empty()) continue;
+            json sj = {{"slot", i}, {"kind", s.kind}};
+            if (!s.name.empty()) sj["name"] = s.name;
+            if (!s.path.empty()) sj["path"] = s.path;
+            if (!s.code.empty()) sj["code"] = s.code;
+            if (!s.pluginId.empty()) sj["plugin"] = s.pluginId;
+            if (s.kind == "faust") sj["watch"] = s.watch;
+            slots.push_back(sj);
+        }
+        tj["slots"] = slots;
+        json clips = json::array();
+        for (const auto& c : m.clips) {
+            json cj = {{"id", c.id}, {"name", c.name}, {"start", c.start}};
+            if (c.type == Clip::Type::Midi) {
+                cj["type"] = "midi";
+                cj["length"] = c.length;
+                json notes = json::array();
+                for (const auto& n : c.notes)
+                    notes.push_back({{"at", n.start}, {"pitch", n.pitch}, {"length", n.length}, {"velocity", n.velocity}});
+                cj["notes"] = notes;
+            } else {
+                cj["type"] = "audio";
+                std::string file = c.file;
+                if (!projectPath_.empty()) {
+                    std::error_code ec;
+                    const auto rel = fs::relative(c.file, projectPath_, ec);
+                    if (!ec && !rel.empty() && rel.native()[0] != '.') file = rel.generic_string();
+                }
+                cj["file"] = file;
+                cj["offset"] = c.sourceOffset;
+                cj["frames"] = c.sourceFrames;
+                cj["gain"] = c.gain;
+            }
+            clips.push_back(cj);
+        }
+        tj["clips"] = clips;
+        tracks.push_back(tj);
+    }
+    j["tracks"] = tracks;
+    return j.dump(2);
+}
+
+bool Session::save(const std::string& folder, std::string& error) {
+    std::error_code ec;
+    const fs::path root = fs::absolute(folder);
+    fs::create_directories(root / "audio", ec);
+    if (ec) {
+        error = "cannot create " + (root / "audio").string() + ": " + ec.message();
+        return false;
+    }
+    // Copy every clip's audio into the project, so the folder is complete.
+    for (auto& m : tracks_) {
+        for (auto& c : m.clips) {
+            if (c.type != Clip::Type::Audio) continue;
+            const fs::path src = c.file;
+            const fs::path dst = root / "audio" / src.filename();
+            if (fs::exists(dst, ec) && fs::equivalent(src, dst, ec)) continue;
+            if (fs::exists(src, ec)) {
+                fs::path target = dst;
+                for (int n = 2; fs::exists(target, ec); ++n)
+                    target = root / "audio" / (src.stem().string() + " " + std::to_string(n) + src.extension().string());
+                fs::copy_file(src, target, ec);
+                if (ec) {
+                    error = "cannot copy " + src.string() + ": " + ec.message();
+                    return false;
+                }
+                c.file = target.string();
+            } else if (c.audio) {
+                const fs::path target = root / "audio" / (safeFileName(c.name) + ".wav");
+                if (!writeWav(target.string(), *c.audio, 32)) {
+                    error = "cannot write " + target.string();
+                    return false;
+                }
+                c.file = target.string();
+            }
+        }
+    }
+    projectPath_ = root.string();
+    const std::string text = toJson();
+    const fs::path tmp = root / "project.json.tmp";
+    {
+        std::ofstream f(tmp);
+        if (!f) {
+            error = "cannot write " + tmp.string();
+            return false;
+        }
+        f << text << "\n";
+        if (!f) {
+            error = "write failed for " + tmp.string();
+            return false;
+        }
+    }
+    fs::rename(tmp, root / "project.json", ec);
+    if (ec) {
+        error = "cannot replace project.json: " + ec.message();
+        return false;
+    }
+    dirty_ = false;
+    notify(SessionEvent::Kind::Project);
+    return true;
+}
+
+bool Session::open(const std::string& path, std::string& error) {
+    std::error_code ec;
+    fs::path p = fs::absolute(path);
+    fs::path file = p;
+    std::string projectDir;
+    if (fs::is_directory(p, ec)) {
+        file = p / "project.json";
+        projectDir = p.string();
+    } else if (p.filename() == "project.json") {
+        projectDir = p.parent_path().string();
+    }
+    std::ifstream f(file);
+    if (!f) {
+        error = "cannot open " + file.string();
+        return false;
+    }
+    std::stringstream ss;
+    ss << f.rdbuf();
+    if (!loadJson(ss.str(), file.parent_path().string(), error)) return false;
+    projectPath_ = projectDir;
+    dirty_ = false;
+    notify(SessionEvent::Kind::Project);
+    return true;
+}
+
+bool Session::loadJson(const std::string& text, const std::string& baseDir, std::string& error) {
+    json j;
+    try {
+        j = json::parse(text);
+    } catch (const json::parse_error& e) {
+        error = std::string("invalid JSON: ") + e.what();
+        return false;
+    }
+
+    std::vector<ClockModel> clocks;
+    std::vector<TrackModel> tracks;
+    struct TrackSettings {
+        float gain = 0.8f, pan = 0.0f;
+        bool muted = false, solo = false, midi = false;
+        int left = -1, right = -1;
+        MonitorMode monitor = MonitorMode::Auto;
+    };
+    std::vector<TrackSettings> settings;
+    double loopStart = 0, loopEnd = 0;
+    bool loopOn = false;
+    try {
+        if (j.contains("format") && j["format"] != "mainspring-project") throw std::runtime_error("not a Mainspring project");
+        if (j.value("version", 1) > 1) throw std::runtime_error("made by a newer Mainspring (format version " +
+                                                                std::to_string(j.value("version", 1)) + ")");
+        for (const auto& c : j.at("clocks")) {
+            ClockModel cm;
+            cm.id = c.at("id").get<std::string>();
+            cm.bpm = c.value("bpm", 120.0);
+            if (c.contains("meter")) cm.meter = {c["meter"].at(0).get<int>(), c["meter"].at(1).get<int>()};
+            if (cm.bpm <= 0 || cm.meter.numerator <= 0 || cm.meter.denominator <= 0)
+                throw std::runtime_error("clock '" + cm.id + "' has a bad tempo or meter");
+            if (c.contains("link")) {
+                cm.linkedTo = c["link"].at("to").get<std::string>();
+                cm.ratio = c["link"].value("ratio", 1.0);
+            }
+            clocks.push_back(cm);
+        }
+        if (clocks.empty()) throw std::runtime_error("a project needs at least one clock");
+        auto hasClock = [&](const std::string& id) {
+            return std::any_of(clocks.begin(), clocks.end(), [&](const ClockModel& c) { return c.id == id; });
+        };
+        for (const auto& c : clocks)
+            if (!c.linkedTo.empty() && !hasClock(c.linkedTo))
+                throw std::runtime_error("clock '" + c.id + "' links to unknown clock '" + c.linkedTo + "'");
+
+        for (const auto& t : j.value("tracks", json::array())) {
+            TrackModel m;
+            TrackSettings st;
+            m.id = t.at("id").get<std::string>();
+            m.name = t.value("name", m.id);
+            m.kind = t.value("kind", std::string("midi")) == "audio" ? TrackKind::Audio : TrackKind::Midi;
+            m.clock = t.value("clock", clocks.front().id);
+            if (!hasClock(m.clock)) throw std::runtime_error("track '" + m.id + "' uses unknown clock '" + m.clock + "'");
+            const ClockModel& cm = *std::find_if(clocks.begin(), clocks.end(), [&](const ClockModel& c) { return c.id == m.clock; });
+            if (t.contains("pattern")) {
+                m.pattern = patternFromJson(t["pattern"], cm.meter);
+                m.hasPattern = true;
+            }
+            st.gain = t.value("gain", 0.8f);
+            st.pan = t.value("pan", 0.0f);
+            st.muted = t.value("muted", false);
+            st.solo = t.value("solo", false);
+            st.monitor = monitorFromString(t.value("monitor", std::string("auto")));
+            if (t.contains("input")) {
+                const auto& in = t["input"];
+                if (in.contains("audio") && in["audio"].is_array() && in["audio"].size() == 2) {
+                    st.left = in["audio"][0].get<int>();
+                    st.right = in["audio"][1].get<int>();
+                }
+                st.midi = in.value("midi", false);
+            } else {
+                st.left = m.kind == TrackKind::Audio ? 0 : -1;
+                st.midi = m.kind == TrackKind::Midi && !m.hasPattern;
+            }
+            if (t.contains("instrument")) m.slots[0] = builtinSpec(t["instrument"].get<std::string>());
+            for (const auto& s : t.value("slots", json::array())) {
+                const int i = s.at("slot").get<int>();
+                if (i < 0 || i >= kNumSlots) throw std::runtime_error("track '" + m.id + "' has a bad slot number");
+                SlotSpec spec;
+                spec.kind = s.at("kind").get<std::string>();
+                spec.name = s.value("name", "");
+                spec.path = s.value("path", "");
+                spec.code = s.value("code", "");
+                spec.pluginId = s.value("plugin", "");
+                spec.watch = s.value("watch", true);
+                m.slots[static_cast<size_t>(i)] = spec;
+            }
+            for (const auto& c : t.value("clips", json::array())) {
+                Clip clip;
+                clip.id = c.value("id", "");
+                clip.name = c.value("name", m.name);
+                clip.start = c.value("start", 0.0);
+                if (c.value("type", std::string("midi")) == "audio") {
+                    clip.type = Clip::Type::Audio;
+                    fs::path f = c.at("file").get<std::string>();
+                    if (f.is_relative() && !baseDir.empty()) f = fs::path(baseDir) / f;
+                    clip.file = f.string();
+                    clip.sourceOffset = c.value("offset", int64_t{0});
+                    clip.sourceFrames = c.value("frames", int64_t{0});
+                    clip.gain = c.value("gain", 1.0f);
+                    auto audio = std::make_shared<AudioData>();
+                    std::string err;
+                    if (!readWav(clip.file, *audio, err)) throw std::runtime_error("clip audio: " + err);
+                    clip.audio = std::move(audio);
+                } else {
+                    clip.type = Clip::Type::Midi;
+                    clip.length = c.value("length", 4.0);
+                    for (const auto& n : c.value("notes", json::array()))
+                        clip.notes.push_back({n.at("at").get<double>(), n.value("length", 0.5), n.at("pitch").get<int>(),
+                                              n.value("velocity", 0.8f)});
+                }
+                m.clips.push_back(std::move(clip));
+            }
+            if (std::any_of(tracks.begin(), tracks.end(), [&](const TrackModel& o) { return o.id == m.id; }))
+                throw std::runtime_error("two tracks are called '" + m.id + "'");
+            tracks.push_back(std::move(m));
+            settings.push_back(st);
+        }
+        if (j.contains("transport") && j["transport"].contains("loop")) {
+            const auto& l = j["transport"]["loop"];
+            loopOn = l.value("enabled", false);
+            loopStart = l.value("startSeconds", 0.0);
+            loopEnd = l.value("endSeconds", 0.0);
+        }
+    } catch (const std::exception& e) {
+        error = e.what();
+        return false;
+    }
+
+    // Build the engine for the new project, then swap it in whole.
+    auto next = std::make_unique<Engine>();
+    for (const auto& c : clocks) next->addClock(c.id, Clock(sampleRate_, c.bpm, c.meter));
+    for (size_t i = 0; i < clocks.size(); ++i)
+        if (!clocks[i].linkedTo.empty())
+            next->clock(static_cast<int>(i)).linkTo(next->clock(next->findClock(clocks[i].linkedTo)), clocks[i].ratio, 0);
+    int clipNumber = 0;
+    for (size_t i = 0; i < tracks.size(); ++i) {
+        auto& m = tracks[i];
+        for (auto& c : m.clips)
+            if (c.id.empty()) c.id = "c" + std::to_string(1000 + ++clipNumber);
+        auto t = std::make_unique<Track>(m.id, next->findClock(m.clock), m.hasPattern ? m.pattern : Pattern{});
+        const auto& st = settings[i];
+        t->gain.store(st.gain);
+        t->pan.store(st.pan);
+        t->muted.store(st.muted);
+        t->solo.store(st.solo);
+        t->monitor.store(static_cast<int>(st.monitor));
+        t->inputLeft.store(st.left);
+        t->inputRight.store(st.right);
+        t->midiInput.store(st.midi);
+        next->addTrack(std::move(t));
+        next->setTrackClips(static_cast<int>(i), m.clips);
+    }
+    if (loopEnd > loopStart)
+        next->setLoop(loopOn, static_cast<int64_t>(std::llround(loopStart * sampleRate_)),
+                      static_cast<int64_t>(std::llround(loopEnd * sampleRate_)));
+
+    clocks_ = std::move(clocks);
+    tracks_ = std::move(tracks);
+    adoptEngine(std::move(next));
+    trackCounter_ = static_cast<int>(tracks_.size());
+    clipCounter_ = 0;
+    for (const auto& m : tracks_) clipCounter_ += static_cast<int>(m.clips.size());
+
+    // Fill the slots. Built-ins load right away; Faust and plugins follow.
+    for (auto& m : tracks_) {
+        const auto specs = m.slots;
+        for (int i = 0; i < kNumSlots; ++i)
+            if (!specs[static_cast<size_t>(i)].empty()) setSlot(m.id, i, specs[static_cast<size_t>(i)]);
+    }
+    dirty_ = false;
+    notify(SessionEvent::Kind::Tracks);
+    notify(SessionEvent::Kind::Clocks);
+    notify(SessionEvent::Kind::Transport);
+    return true;
+}
+
+}  // namespace mainspring

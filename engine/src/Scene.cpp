@@ -49,6 +49,16 @@ Pattern parsePattern(const json& j, const Meter& meter) {
 
 }  // namespace
 
+Pattern patternFromJson(const json& j, const Meter& meter) { return parsePattern(j, meter); }
+
+json patternToJson(const Pattern& p) {
+    if (p.followsMeter) return "metronome";
+    json notes = json::array();
+    for (const auto& n : p.notes)
+        notes.push_back({{"at", n.start}, {"pitch", n.pitch}, {"length", n.length}, {"velocity", n.velocity}});
+    return {{"lengthQuarters", p.lengthQuarters}, {"notes", notes}};
+}
+
 Scene loadScene(const std::string& jsonText) {
     json j;
     try {

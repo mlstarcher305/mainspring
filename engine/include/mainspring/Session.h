@@ -1,0 +1,334 @@
+// Mainspring - a time-based platform for sending and receiving signals.
+// Copyright (C) 2026 Matthew Starcher and Mainspring contributors.
+// SPDX-License-Identifier: AGPL-3.0-or-later
+#pragma once
+
+#include <array>
+#include <atomic>
+#include <condition_variable>
+#include <deque>
+#include <functional>
+#include <map>
+#include <memory>
+#include <mutex>
+#include <nlohmann/json_fwd.hpp>
+#include <span>
+#include <string>
+#include <thread>
+#include <vector>
+
+#include "mainspring/Clip.h"
+#include "mainspring/Engine.h"
+#include "mainspring/Retire.h"
+
+namespace mainspring {
+
+// What goes in a slot. `kind` picks the loader that builds it:
+//   ""        empty slot
+//   "builtin" a built-in instrument by `name` (synth, click, test-tone)
+//   "faust"   Faust code from `path` (a .dsp file, reloaded when it changes
+//             if `watch` is set) or from `code`
+//   "plugin"  a VST3 or AudioUnit, identified by `pluginId` (the app's loader)
+// Front ends can register more kinds.
+struct SlotSpec {
+    std::string kind;
+    std::string name;
+    std::string path;
+    std::string code;
+    std::string pluginId;
+    bool watch = true;
+
+    bool empty() const { return kind.empty(); }
+};
+
+struct SlotLoadResult {
+    std::unique_ptr<Processor> processor;
+    std::string error;
+};
+using SlotLoader = std::function<SlotLoadResult(const SlotSpec&, double sampleRate, int maxBlockSize)>;
+
+enum class TrackKind { Audio, Midi };
+
+const char* trackKindName(TrackKind k);
+const char* monitorModeName(MonitorMode m);
+
+// ---- State snapshot. Plain values, safe to copy and keep.
+
+struct SlotInfo {
+    int index = 0;  // 0 is the instrument slot, 1..4 the inserts
+    SlotSpec spec;
+    std::string loadedName;  // processor name once loaded
+    std::string error;       // last load error, if any
+    bool loading = false;
+    bool bypassedForCpu = false;
+};
+
+struct TrackInfo {
+    std::string id;
+    std::string name;
+    TrackKind kind = TrackKind::Midi;
+    std::string clock;
+    float gain = 0.8f;
+    float pan = 0.0f;
+    bool muted = false;
+    bool solo = false;
+    bool armed = false;
+    MonitorMode monitor = MonitorMode::Auto;
+    int inputLeft = -1;
+    int inputRight = -1;
+    bool midiInput = false;
+    float peak = 0.0f;
+    std::vector<Clip> clips;  // audio clips share their sample data
+    std::vector<SlotInfo> slots;
+};
+
+struct ClockInfo {
+    std::string id;
+    double bpm = 120.0;
+    int numerator = 4;
+    int denominator = 4;
+    std::string linkedTo;  // empty when free
+    double ratio = 1.0;
+    double quarter = 0.0;  // position now
+};
+
+struct TransportInfo {
+    bool playing = false;
+    bool recording = false;
+    int64_t positionSamples = 0;
+    double positionSeconds = 0.0;
+    bool loopEnabled = false;
+    double loopStartSeconds = 0.0;
+    double loopEndSeconds = 0.0;
+};
+
+struct SessionState {
+    double sampleRate = 48000.0;
+    TransportInfo transport;
+    std::vector<ClockInfo> clocks;
+    std::vector<TrackInfo> tracks;
+    std::string projectPath;  // the project folder, empty if never saved
+    bool dirty = false;
+};
+
+// Something changed. Listeners are called on the message thread.
+struct SessionEvent {
+    enum class Kind { Transport, Clocks, Tracks, Track, Clips, Slot, Project, Recorded, Error };
+    Kind kind = Kind::Project;
+    std::string trackId;
+    int slot = -1;
+    std::string message;
+};
+
+// The one place front ends drive Mainspring from: the desktop app, the public
+// API server and tests all go through a Session.
+//
+// A Session owns the engine and a model of the project: clocks, tracks,
+// clips, slot contents. Every method is for the message thread (one thread),
+// except process(), which the audio callback calls. Slow work (compiling
+// Faust, loading audio files is synchronous for now) happens off the audio
+// thread; results arrive in idle(), which the front end calls every 20 to
+// 50 ms, together with recordings and garbage collection.
+//
+// Tracks, clocks and clips are named by string ids that stay the same while
+// the project is open and are saved in the project file.
+class Session {
+public:
+    static constexpr int kInstrumentSlot = 0;
+    static constexpr int kNumSlots = 1 + Track::kInsertSlots;
+
+    Session();
+    ~Session();
+    Session(const Session&) = delete;
+    Session& operator=(const Session&) = delete;
+
+    // ---- audio device
+    // Call when the device starts or changes; audio must not be running.
+    void prepare(double sampleRate, int maxBlockSize, int numInputs, int numOutputs);
+    // Audio thread.
+    void process(const float* const* in, int numInputs, float* const* out, int numOutputs, int numFrames,
+                 std::span<const MidiEvent> midiIn = {});
+    // Round-trip latency of the device, taken off audio recordings, and its
+    // output latency, taken off MIDI recordings.
+    void setLatency(int roundTripSamples, int outputSamples);
+    int numInputs() const { return numInputs_; }
+
+    // ---- message thread housekeeping
+    void idle();
+    int addListener(std::function<void(const SessionEvent&)> listener);
+    void removeListener(int id);
+    void registerSlotLoader(const std::string& kind, SlotLoader loader, bool runOnMessageThread = false);
+
+    SessionState state() const;
+    Engine& engine() { return *engine_; }
+
+    // ---- transport
+    void play();
+    void stop();
+    void record(bool on);
+    void locateSeconds(double seconds);
+    void setLoop(bool enabled, double startSeconds, double endSeconds);
+
+    // ---- clocks
+    std::string addClock(double bpm = 120.0, int numerator = 4, int denominator = 4, const std::string& id = {});
+    bool setTempo(const std::string& clock, double bpm);
+    bool setMeter(const std::string& clock, int numerator, int denominator);
+    // Links `clock` to `parent` at a tempo ratio from the parent's next bar.
+    bool link(const std::string& clock, const std::string& parent, double ratio);
+    bool unlink(const std::string& clock);
+
+    // ---- tracks
+    std::string addTrack(TrackKind kind, const std::string& name = {}, const std::string& clock = {});
+    bool removeTrack(const std::string& id);
+    bool moveTrack(const std::string& id, int newIndex);
+    bool renameTrack(const std::string& id, const std::string& name);
+    bool setTrackClock(const std::string& id, const std::string& clock);
+    bool setGain(const std::string& id, float gain);
+    bool setPan(const std::string& id, float pan);
+    bool setMuted(const std::string& id, bool muted);
+    bool setSolo(const std::string& id, bool solo);
+    bool setArmed(const std::string& id, bool armed);
+    bool setMonitor(const std::string& id, MonitorMode mode);
+    // Audio input channels (-1 for none; right -1 for mono) and MIDI input.
+    bool setInput(const std::string& id, int left, int right, bool midi);
+
+    // ---- slots. Loading finishes later; a Slot event (or Error) reports it.
+    bool setSlot(const std::string& trackId, int slot, const SlotSpec& spec);
+    // The processor last put in a slot (for opening a plugin editor). Valid
+    // until the slot changes again.
+    Processor* slotProcessor(const std::string& trackId, int slot) const;
+
+    // ---- clips
+    std::string addMidiClip(const std::string& trackId, double start, double length,
+                            const std::vector<ClipNote>& notes = {});
+    std::string addAudioClip(const std::string& trackId, const std::string& file, double start, std::string& error);
+    bool setClipNotes(const std::string& trackId, const std::string& clipId, const std::vector<ClipNote>& notes);
+    bool moveClip(const std::string& trackId, const std::string& clipId, double start);
+    bool setClipLength(const std::string& trackId, const std::string& clipId, double length);
+    bool removeClip(const std::string& trackId, const std::string& clipId);
+
+    // Seconds from the timeline start to a quarter on a clock, and back,
+    // assuming the clock keeps its current tempo (what the arrange view shows).
+    double secondsAt(const std::string& clock, double quarter) const;
+    double quarterAt(const std::string& clock, double seconds) const;
+
+    // ---- project
+    // A new empty project: one clock, one audio track, one MIDI track.
+    void newProject();
+    // Saves to a project folder (created if needed): project.json plus an
+    // audio/ folder that every clip's audio is copied into.
+    bool save(const std::string& folder, std::string& error);
+    // Opens a project folder, a project.json, or a scene .json file.
+    bool open(const std::string& path, std::string& error);
+    bool loadJson(const std::string& jsonText, const std::string& baseDir, std::string& error);
+    std::string toJson() const;
+    // Where recordings go while the project has not been saved yet.
+    void setScratchDirectory(const std::string& dir) { scratchDir_ = dir; }
+
+private:
+    struct TrackModel {
+        std::string id;
+        std::string name;
+        TrackKind kind = TrackKind::Midi;
+        std::string clock;
+        std::vector<Clip> clips;
+        std::array<SlotSpec, kNumSlots> slots;
+        std::array<std::string, kNumSlots> slotErrors;
+        std::array<std::string, kNumSlots> loadedNames;
+        std::array<Processor*, kNumSlots> processors{};
+        std::array<int, kNumSlots> loading{};
+        std::array<int64_t, kNumSlots> fileTimes{};
+        Pattern pattern;
+        bool hasPattern = false;
+    };
+    struct ClockModel {
+        std::string id;
+        double bpm = 120.0;
+        Meter meter;
+        std::string linkedTo;
+        double ratio = 1.0;
+    };
+    struct Take {
+        std::string trackId;
+        int64_t startSample = 0;
+        int latency = 0;
+        int midiLatency = 0;
+        bool audio = false;
+        std::vector<std::vector<float>> data;
+        std::vector<RecordedMidi> midi;
+    };
+    struct LoadJob {
+        uint64_t generation = 0;
+        std::string trackId;
+        int slot = 0;
+        SlotSpec spec;
+        SlotLoader loader;
+        double sampleRate = 48000.0;
+        int maxBlock = 512;
+        SlotLoadResult result;
+    };
+    struct LoaderEntry {
+        SlotLoader loader;
+        bool onMessageThread = false;
+    };
+
+    TrackModel* findModel(const std::string& id);
+    const TrackModel* findModel(const std::string& id) const;
+    int engineTrack(const std::string& id) const;
+    int engineClock(const std::string& id) const;
+    ClockModel* findClockModel(const std::string& id);
+    const ClockModel* findClockModel(const std::string& id) const;
+    std::string newId(const std::string& prefix, int& counter, const std::function<bool(const std::string&)>& taken);
+    void notify(SessionEvent::Kind kind, const std::string& trackId = {}, int slot = -1, const std::string& message = {});
+    void pushClips(TrackModel& m);
+    void installSlot(TrackModel& m, int slot, std::unique_ptr<Processor> p);
+    void applyTrackDefaults(Track& t, TrackKind kind);
+    void startTakes();
+    void drainTakes();
+    void finishTakes();
+    void watchFiles();
+    void worker();
+    double samplesToSeconds(int64_t s) const { return static_cast<double>(s) / sampleRate_; }
+    // Replace the running engine with one built from models (open / new).
+    void adoptEngine(std::unique_ptr<Engine> next);
+    void markDirty();
+
+    std::unique_ptr<Engine> engine_;
+    std::atomic<Engine*> live_{nullptr};
+    AudioEpoch epoch_;
+    RetireList retired_{epoch_};
+
+    double sampleRate_ = 48000.0;
+    int maxBlock_ = 512;
+    int numInputs_ = 0;
+    int numOutputs_ = 2;
+    bool devicePrepared_ = false;
+
+    std::vector<ClockModel> clocks_;
+    std::vector<TrackModel> tracks_;
+    int trackCounter_ = 0, clockCounter_ = 0, clipCounter_ = 0, takeCounter_ = 0;
+    std::string projectPath_;
+    std::string scratchDir_;
+    bool dirty_ = false;
+    uint64_t generation_ = 1;
+
+    std::map<std::string, LoaderEntry> loaders_;
+    std::map<int, std::function<void(const SessionEvent&)>> listeners_;
+    int nextListener_ = 1;
+
+    // Recording.
+    std::vector<Take> takes_;
+    bool takesActive_ = false;
+    int handledPasses_ = 0;
+
+    // Background loading.
+    std::thread worker_;
+    std::mutex jobMutex_;
+    std::condition_variable jobCv_;
+    std::deque<std::unique_ptr<LoadJob>> jobs_;
+    std::vector<std::unique_ptr<LoadJob>> done_;
+    bool quit_ = false;
+    int64_t lastWatch_ = 0;
+};
+
+}  // namespace mainspring

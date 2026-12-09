@@ -1,0 +1,383 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Session tests: the M4 done tests for tracks, transport, clips, recording
+// and project files, all driven through the same Session API the app and the
+// public API use. Audio runs offline, block by block, with a simulated
+// device where a test needs input.
+#include <doctest/doctest.h>
+
+#include <atomic>
+#include <chrono>
+#include <cmath>
+#include <filesystem>
+#include <fstream>
+#include <nlohmann/json.hpp>
+#include <random>
+#include <thread>
+
+#include "mainspring/Scene.h"
+#include "mainspring/Session.h"
+
+using namespace mainspring;
+namespace fs = std::filesystem;
+
+namespace {
+
+constexpr double kRate = 48000.0;
+constexpr int kBlock = 256;
+
+// Runs a session offline. `input` (optional) is called per block to fill the
+// two input channels from what the device "hears"; output is collected.
+struct OfflineDevice {
+    Session& session;
+    std::vector<std::vector<float>> out{2};
+    std::function<void(int64_t frame, int n, float* l, float* r)> input;
+    std::vector<MidiEvent> midiNext;
+
+    void run(int64_t frames) {
+        std::vector<float> o0(kBlock), o1(kBlock), i0(kBlock), i1(kBlock);
+        for (int64_t done = 0; done < frames; done += kBlock) {
+            const int n = static_cast<int>(std::min<int64_t>(kBlock, frames - done));
+            std::fill(i0.begin(), i0.end(), 0.0f);
+            std::fill(i1.begin(), i1.end(), 0.0f);
+            if (input) input(static_cast<int64_t>(out[0].size()), n, i0.data(), i1.data());
+            const float* in[2] = {i0.data(), i1.data()};
+            float* o[2] = {o0.data(), o1.data()};
+            session.process(in, 2, o, 2, n, midiNext);
+            midiNext.clear();
+            out[0].insert(out[0].end(), o0.begin(), o0.begin() + n);
+            out[1].insert(out[1].end(), o1.begin(), o1.begin() + n);
+            session.idle();
+        }
+    }
+    void clear() { out.assign(2, {}); }
+};
+
+std::vector<float> peaks(const std::vector<std::vector<float>>& ch) {
+    std::vector<float> s(ch[0].size());
+    for (size_t i = 0; i < s.size(); ++i) s[i] = std::max(std::abs(ch[0][i]), std::abs(ch[1][i]));
+    return s;
+}
+
+std::string scenePath(const char* name) { return std::string(MAINSPRING_SCENES_DIR) + "/" + name + ".json"; }
+
+fs::path tempDir(const std::string& name) {
+    auto p = fs::temp_directory_path() / ("mainspring-test-" + name + "-" + std::to_string(std::random_device{}()));
+    fs::create_directories(p);
+    return p;
+}
+
+// One clock A at 120 in 4/4 (24000 samples a quarter at 48 kHz), a
+// metronome track playing clicks and an audio track to record into.
+const char* kRecordProject = R"({
+  "format": "mainspring-project", "version": 1,
+  "clocks": [{"id": "A", "bpm": 120, "meter": [4, 4]}],
+  "tracks": [
+    {"id": "click", "name": "Click", "kind": "midi", "clock": "A", "pattern": "metronome",
+     "instrument": "click", "gain": 0.8, "input": {"audio": [-1, -1], "midi": false}},
+    {"id": "rec", "name": "Vocal", "kind": "audio", "clock": "A", "monitor": "off",
+     "input": {"audio": [0, -1], "midi": false}}
+  ]})";
+
+void loadOrFail(Session& s, const char* json) {
+    std::string error;
+    REQUIRE_MESSAGE(s.loadJson(json, {}, error), error);
+}
+
+}  // namespace
+
+TEST_SUITE("session") {
+    TEST_CASE("a new session has one clock, an audio track and a MIDI track") {
+        Session s;
+        const auto st = s.state();
+        REQUIRE(st.clocks.size() == 1);
+        CHECK(st.clocks[0].id == "A");
+        REQUIRE(st.tracks.size() == 2);
+        CHECK(st.tracks[0].kind == TrackKind::Audio);
+        CHECK(st.tracks[1].kind == TrackKind::Midi);
+        CHECK(st.tracks[1].slots[0].spec.kind == "builtin");
+    }
+
+    TEST_CASE("tracks are added and removed while audio runs, without glitches or leaks") {
+        Session s;
+        s.prepare(kRate, kBlock, 2, 2);
+        std::atomic<bool> run{true};
+        std::atomic<int> blocks{0};
+        std::thread audio([&] {
+            std::vector<float> a(kBlock), b(kBlock), in(kBlock, 0.0f);
+            float* out[2] = {a.data(), b.data()};
+            const float* ins[2] = {in.data(), in.data()};
+            while (run.load()) {
+                s.process(ins, 2, out, 2, kBlock);
+                blocks.fetch_add(1);
+                std::this_thread::sleep_for(std::chrono::microseconds(200));
+            }
+        });
+        s.play();
+        std::vector<std::string> ids;
+        for (int i = 0; i < 200; ++i) {
+            ids.push_back(s.addTrack(i % 2 ? TrackKind::Midi : TrackKind::Audio));
+            s.addMidiClip(ids.back(), i % 8, 2, {{0, 0.5, 60, 0.8f}});
+            if (ids.size() > 5) {
+                CHECK(s.removeTrack(ids.front()));
+                ids.erase(ids.begin());
+            }
+            s.idle();
+        }
+        // Open a few projects while running: each swaps in a whole new engine.
+        for (int i = 0; i < 5; ++i) {
+            std::string error;
+            CHECK(s.open(scenePath("two-clocks"), error));
+            s.idle();
+        }
+        const int before = blocks.load();
+        while (blocks.load() < before + 20) std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        run.store(false);
+        audio.join();
+        s.idle();
+        CHECK(s.state().tracks.size() == 4);
+        CHECK(blocks.load() > 20);
+    }
+
+    TEST_CASE("a scene opened in a session renders the same as the scene renderer") {
+        Session s;
+        s.prepare(kRate, kBlock, 0, 2);
+        std::string error;
+        REQUIRE_MESSAGE(s.open(scenePath("two-clocks"), error), error);
+        OfflineDevice dev{s};
+        s.play();
+        dev.run(static_cast<int64_t>(14 * kRate));
+
+        Scene scene = loadSceneFile(scenePath("two-clocks"));
+        RenderOptions o;
+        o.blockSize = kBlock;
+        const AudioData expected = renderScene(scene, o);
+        AudioData actual;
+        actual.sampleRate = kRate;
+        actual.channels = dev.out;
+        const auto cmp = compareAudio(actual, expected, 1e-6);
+        CHECK(cmp.sameShape);
+        CHECK_MESSAGE(cmp.framesOver == 0, "first difference at frame " << cmp.firstFrameOver);
+    }
+
+    TEST_CASE("a tempo change sent just before Stop is not lost") {
+        Session s;
+        s.prepare(kRate, kBlock, 0, 2);
+        OfflineDevice dev{s};
+        s.play();
+        dev.run(kRate);
+        s.setTempo("A", 90.0);
+        s.stop();
+        dev.run(kBlock);
+        CHECK(s.state().clocks[0].bpm == doctest::Approx(90.0));
+        CHECK(s.state().transport.positionSamples == 0);
+    }
+
+    TEST_CASE("locate puts every clock where its tempo says") {
+        Session s;
+        s.prepare(kRate, kBlock, 0, 2);
+        s.addClock(90.0, 7, 8, "B");
+        OfflineDevice dev{s};
+        s.locateSeconds(2.0);
+        dev.run(kBlock);
+        const auto st = s.state();
+        CHECK(st.transport.positionSamples == 96000);
+        CHECK(st.clocks[0].quarter == doctest::Approx(4.0));  // 120 bpm
+        CHECK(st.clocks[1].quarter == doctest::Approx(3.0));  // 90 bpm
+    }
+
+    TEST_CASE("Stop returns to where play started; a second Stop goes to the start") {
+        Session s;
+        s.prepare(kRate, kBlock, 0, 2);
+        OfflineDevice dev{s};
+        s.locateSeconds(1.0);
+        s.play();
+        dev.run(kRate);
+        CHECK(s.state().transport.positionSamples == 96000);
+        s.stop();
+        dev.run(kBlock);
+        CHECK(s.state().transport.positionSamples == 48000);
+        s.stop();
+        dev.run(kBlock);
+        CHECK(s.state().transport.positionSamples == 0);
+    }
+
+    TEST_CASE("the loop repeats exactly, sample for sample") {
+        Session s;
+        s.prepare(kRate, kBlock, 0, 2);
+        loadOrFail(s, kRecordProject);
+        s.setLoop(true, 0.0, 1.0);  // two clicks: 0 and 24000
+        OfflineDevice dev{s};
+        s.play();
+        dev.run(static_cast<int64_t>(3.5 * kRate));
+        const auto onsets = findOnsets(peaks(dev.out));
+        const std::vector<int64_t> expected = {0, 24000, 48000, 72000, 96000, 120000, 144000};
+        CHECK(onsets == expected);
+    }
+
+    TEST_CASE("MIDI clips play on their track's clock") {
+        Session s;
+        s.prepare(kRate, kBlock, 0, 2);
+        loadOrFail(s, kRecordProject);
+        s.setMuted("click", true);
+        const std::string t = s.addTrack(TrackKind::Midi, "Keys");
+        SlotSpec click;
+        click.kind = "builtin";
+        click.name = "click";
+        s.setSlot(t, 0, click);
+        // Clip at quarter 2 with notes at its quarters 0 and 1.5.
+        s.addMidiClip(t, 2.0, 4.0, {{0.0, 0.25, 60, 0.9f}, {1.5, 0.25, 60, 0.9f}});
+        OfflineDevice dev{s};
+        s.play();
+        dev.run(static_cast<int64_t>(3 * kRate));
+        const auto onsets = findOnsets(peaks(dev.out));
+        CHECK(onsets == std::vector<int64_t>{48000, 84000});
+    }
+
+    TEST_CASE("audio recording takes off the round-trip latency") {
+        // A real device always has at least one block of round trip.
+        for (int latency : {kBlock, 300, 1237}) {
+            CAPTURE(latency);
+            Session s;
+            s.prepare(kRate, kBlock, 2, 2);
+            s.setScratchDirectory(tempDir("rec").string());
+            loadOrFail(s, kRecordProject);
+            s.setLatency(latency, 0);
+            s.setArmed("rec", true);
+
+            // The device's input hears its own output `latency` samples later.
+            OfflineDevice dev{s};
+            dev.input = [&](int64_t frame, int n, float* l, float*) {
+                for (int i = 0; i < n; ++i) {
+                    const int64_t src = frame + i - latency;
+                    l[i] = src >= 0 && src < static_cast<int64_t>(dev.out[0].size()) ? dev.out[0][src] : 0.0f;
+                }
+            };
+            s.record(true);
+            dev.run(static_cast<int64_t>(2 * kRate));
+            s.stop();
+            dev.run(kBlock);
+
+            const auto st = s.state();
+            const TrackInfo& rec = st.tracks[1];
+            REQUIRE(rec.clips.size() == 1);
+            const Clip& clip = rec.clips[0];
+            CHECK(clip.type == Clip::Type::Audio);
+            CHECK(clip.start == doctest::Approx(0.0));
+            CHECK(fs::exists(clip.file));
+
+            // Play only the recording back: its clicks must land on the grid.
+            s.setMuted("click", true);
+            s.setArmed("rec", false);
+            dev.input = nullptr;
+            dev.clear();
+            s.play();
+            dev.run(static_cast<int64_t>(2 * kRate) - latency);
+            const auto onsets = findOnsets(peaks(dev.out));
+            CHECK(onsets == std::vector<int64_t>{0, 24000, 48000, 72000});
+        }
+    }
+
+    TEST_CASE("MIDI recording lands notes on the track's clock") {
+        Session s;
+        s.prepare(kRate, kBlock, 0, 2);
+        s.addClock(90.0, 4, 4, "B");  // 32000 samples a quarter
+        const std::string t = s.addTrack(TrackKind::Midi, "Keys", "B");
+        s.setArmed(t, true);
+        OfflineDevice dev{s};
+        s.record(true);
+        dev.run(30000 - 30000 % kBlock);
+        dev.midiNext.push_back({30000 % kBlock, 0x90, 64, 100});  // sample 30000
+        dev.run(kBlock);
+        dev.run(32000);
+        dev.midiNext.push_back({0, 0x80, 64, 0});
+        dev.run(static_cast<int64_t>(kRate));
+        s.stop();
+        dev.run(kBlock);
+        const auto st = s.state();
+        const auto it = std::find_if(st.tracks.begin(), st.tracks.end(), [&](const TrackInfo& x) { return x.id == t; });
+        REQUIRE(it != st.tracks.end());
+        REQUIRE(it->clips.size() == 1);
+        const Clip& c = it->clips[0];
+        REQUIRE(c.notes.size() == 1);
+        CHECK(c.start == doctest::Approx(0.0));
+        CHECK(c.notes[0].pitch == 64);
+        CHECK(c.notes[0].start == doctest::Approx(30000.0 / 32000.0));
+        CHECK(c.notes[0].velocity == doctest::Approx(100.0 / 127.0));
+    }
+
+    TEST_CASE("a project saves and opens again unchanged, audio included") {
+        const fs::path dir = tempDir("save");
+        std::string first;
+        {
+            Session s;
+            s.prepare(kRate, kBlock, 2, 2);
+            s.setScratchDirectory((dir / "scratch").string());
+            loadOrFail(s, kRecordProject);
+            s.addClock(90.0, 7, 8, "B");
+            s.link("B", "A", 0.75);
+            const std::string keys = s.addTrack(TrackKind::Midi, "Keys", "B");
+            s.addMidiClip(keys, 3.5, 7.0, {{0.0, 0.5, 62, 0.7f}, {1.0, 0.5, 65, 0.6f}});
+            s.setPan(keys, -0.5f);
+            s.setArmed("rec", true);
+            OfflineDevice dev{s};
+            dev.input = [](int64_t frame, int n, float* l, float*) {
+                for (int i = 0; i < n; ++i) l[i] = 0.25f * std::sin(static_cast<float>(frame + i) * 0.05f);
+            };
+            s.record(true);
+            dev.run(static_cast<int64_t>(kRate));
+            s.stop();
+            dev.run(kBlock);
+            std::string error;
+            REQUIRE_MESSAGE(s.save((dir / "Song.mainspring").string(), error), error);
+            first = s.toJson();
+            CHECK_FALSE(s.state().dirty);
+        }
+        CHECK(fs::exists(dir / "Song.mainspring" / "project.json"));
+        Session again;
+        std::string error;
+        REQUIRE_MESSAGE(again.open((dir / "Song.mainspring").string(), error), error);
+        CHECK(again.toJson() == first);
+        const auto st = again.state();
+        REQUIRE(st.tracks.size() == 3);
+        REQUIRE(st.tracks[1].clips.size() == 1);
+        const Clip& audio = st.tracks[1].clips[0];
+        REQUIRE(audio.audio);
+        CHECK(audio.audio->numFrames() == 48000);
+        CHECK(audio.file.find((dir / "Song.mainspring" / "audio").string()) == 0);
+        CHECK(st.clocks[1].linkedTo == "A");
+        // The project refers to its audio by relative path, so it can move.
+        const auto j = nlohmann::json::parse(first);
+        CHECK(j["tracks"][1]["clips"][0]["file"].get<std::string>().rfind("audio/", 0) == 0);
+        fs::remove_all(dir);
+    }
+
+    TEST_CASE("bad project files are refused with a readable reason") {
+        Session s;
+        std::string error;
+        CHECK_FALSE(s.loadJson("{", {}, error));
+        CHECK(error.find("invalid JSON") != std::string::npos);
+        CHECK_FALSE(s.loadJson(R"({"clocks": []})", {}, error));
+        CHECK(error.find("at least one clock") != std::string::npos);
+        CHECK_FALSE(s.loadJson(R"({"clocks": [{"id": "A"}], "tracks": [{"id": "t", "clock": "Z"}]})", {}, error));
+        CHECK(error.find("unknown clock 'Z'") != std::string::npos);
+        CHECK_FALSE(s.loadJson(R"({"format": "mainspring-project", "version": 9, "clocks": [{"id": "A"}]})", {}, error));
+        CHECK(error.find("newer Mainspring") != std::string::npos);
+        // The session is untouched by a refused file.
+        CHECK(s.state().tracks.size() == 2);
+    }
+
+    TEST_CASE("solo silences the other tracks") {
+        Session s;
+        s.prepare(kRate, kBlock, 0, 2);
+        loadOrFail(s, kRecordProject);
+        const std::string t = s.addTrack(TrackKind::Midi, "Keys");
+        s.addMidiClip(t, 0.0, 4.0, {{0.5, 0.25, 60, 0.9f}});
+        s.setSolo(t, true);
+        OfflineDevice dev{s};
+        s.play();
+        dev.run(static_cast<int64_t>(kRate));
+        const auto onsets = findOnsets(peaks(dev.out));
+        REQUIRE_FALSE(onsets.empty());
+        CHECK(onsets.front() == 12000);  // the solo track's note, not the click at 0
+    }
+}

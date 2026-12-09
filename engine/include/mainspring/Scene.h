@@ -4,6 +4,7 @@
 #pragma once
 
 #include <memory>
+#include <nlohmann/json_fwd.hpp>
 #include <string>
 #include <vector>
 
@@ -32,6 +33,11 @@ struct Scene {
 // Parses JSON text into a ready-to-prepare engine. Throws std::runtime_error
 // with a readable message on bad input.
 Scene loadScene(const std::string& jsonText);
+
+// Pattern JSON shared by scenes and project files: "metronome" or
+// {"lengthQuarters" | "lengthBars", "notes": [{"at", "pitch", "length", "velocity"}]}.
+Pattern patternFromJson(const nlohmann::json& j, const Meter& meter);
+nlohmann::json patternToJson(const Pattern& p);
 Scene loadSceneFile(const std::string& path);
 
 struct RenderOptions {
