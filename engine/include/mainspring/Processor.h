@@ -5,6 +5,8 @@
 
 #include <cstdint>
 #include <span>
+#include <string>
+#include <vector>
 
 #include "mainspring/Clock.h"
 
@@ -50,6 +52,15 @@ struct TimeInfo {
     }
 };
 
+// A parameter a processor exposes for automation and remote control.
+struct ParameterInfo {
+    std::string id;    // stable between loads of the same module, e.g. "cutoff"
+    std::string name;  // shown to people
+    float min = 0.0f;
+    float max = 1.0f;
+    float defaultValue = 0.0f;
+};
+
 // Anything that sits on a track and processes a block: built-in instruments,
 // hosted plugins, Faust modules, and later extension DSP.
 //
@@ -69,6 +80,17 @@ public:
     // A bypassed instrument goes silent, a bypassed effect passes audio through.
     virtual bool isInstrument() const { return false; }
     virtual const char* name() const { return "processor"; }
+
+    // Parameters, for automation and the API. parameters() is called on the
+    // message thread before the processor goes live; setParameter() on the
+    // audio thread, with an index into that list and a value in its range.
+    virtual std::vector<ParameterInfo> parameters() const { return {}; }
+    virtual void setParameter(int index, float value) {
+        (void)index;
+        (void)value;
+    }
+    // Samples of delay this processor adds (lookahead, FFT blocks).
+    virtual int latencySamples() const { return 0; }
 };
 
 }  // namespace mainspring

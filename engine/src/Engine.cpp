@@ -62,6 +62,7 @@ void Track::prepare(double sampleRate, int maxBlockSize, int numChannels) {
     midi_.reserve(1024);
     instrument_.prepare(sampleRate, maxBlockSize, numChannels);
     for (auto& s : inserts_) s->prepare(sampleRate, maxBlockSize, numChannels);
+    mix.prepare(2, maxBlockSize);
     if (initialInstrument_) instrument_.requestSwap(std::move(initialInstrument_), 0.0);
     resetPosition();
 }
@@ -401,6 +402,7 @@ void Engine::prepare(double sampleRate, int maxBlockSize, int numChannels) {
         if (clocks_[static_cast<size_t>(i)].isLinked()) clocks_[static_cast<size_t>(i)].resetForSampleRate(sampleRate);
     activeClocks_.store(n);
     for (auto& t : owned_) t->prepare(sampleRate, maxBlockSize, numChannels);
+    mixer_.prepare(sampleRate, maxBlockSize, numChannels);
     publishClockViews();
     tone_ = std::make_unique<TestTone>(440.0, 0.2f);
     tone_->prepare(sampleRate, maxBlockSize);
@@ -472,6 +474,7 @@ void Engine::record(bool on) {
 void Engine::collectGarbage() {
     for (auto& t : owned_) t->collectGarbage();
     retired_.collect();
+    mixer_.collectGarbage();
 }
 
 Engine::ClockView Engine::clockView(int i) const {
@@ -640,43 +643,19 @@ void Engine::renderSpan(const TrackList& list, float* const* out, int numChannel
     input.numChannels = nIn;
     input.midi = spanMidi_;
 
-    bool anySolo = false;
-    for (Track* t : list.tracks) anySolo = anySolo || t->solo.load(std::memory_order_relaxed);
     const int activeClocks = activeClocks_.load(std::memory_order_relaxed);
-
+    mixer_.beforeRender(list.tracks, clocks_.data(), activeClocks, start, numFrames);
     for (Track* t : list.tracks) {
         const int ci = t->clockIndex();
         if (ci < 0 || ci >= activeClocks) continue;
         const Clock& clk = clocks_[static_cast<size_t>(ci)];
         t->render(clk, start, numFrames, playing, stopNotes, input, recording && t->armed.load(std::memory_order_relaxed));
-        const bool silent = t->muted.load(std::memory_order_relaxed) ||
-                            (anySolo && !t->solo.load(std::memory_order_relaxed));
-        float peak = 0.0f;
-        if (!silent) {
-            const float g = t->gain.load(std::memory_order_relaxed);
-            const float p = std::clamp(t->pan.load(std::memory_order_relaxed), -1.0f, 1.0f);
-            const float angle = (p + 1.0f) * 0.25f * 3.14159265f;
-            const float gl = g * std::cos(angle) * 1.41421356f;
-            const float gr = g * std::sin(angle) * 1.41421356f;
-            float* const* buf = t->buffer();
-            if (numChannels >= 2) {
-                for (int i = 0; i < numFrames; ++i) {
-                    const float l = buf[0][i] * gl;
-                    const float r = buf[1][i] * gr;
-                    out[0][offset + i] += l;
-                    out[1][offset + i] += r;
-                    peak = std::max(peak, std::max(std::abs(l), std::abs(r)));
-                }
-            } else if (numChannels == 1) {
-                for (int i = 0; i < numFrames; ++i) {
-                    const float v = buf[0][i] * g;
-                    out[0][offset + i] += v;
-                    peak = std::max(peak, std::abs(v));
-                }
-            }
-        }
-        t->peak.store(std::max(peak, t->peak.load(std::memory_order_relaxed) * 0.97f), std::memory_order_relaxed);
     }
+    // Gain, pan, mute and solo, sends, buses, automation and delay compensation.
+    float* outAt[32];
+    const int nOut = std::min(numChannels, 32);
+    for (int c = 0; c < nOut; ++c) outAt[c] = out[c] + offset;
+    mixer_.mix(list.tracks, clocks_.data(), activeClocks, outAt, nOut, numFrames, start, playing);
     if (testTone.load(std::memory_order_relaxed)) {
         for (auto& b : toneBuf_) std::fill_n(b.data(), numFrames, 0.0f);
         tone_->process(tonePtrs_.data(), static_cast<int>(tonePtrs_.size()), numFrames, {}, TimeInfo{});

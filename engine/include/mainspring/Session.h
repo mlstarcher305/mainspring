@@ -19,6 +19,7 @@
 
 #include "mainspring/Clip.h"
 #include "mainspring/Engine.h"
+#include "mainspring/MixerTypes.h"
 #include "mainspring/Retire.h"
 
 namespace mainspring {
@@ -113,7 +114,7 @@ struct SessionState {
 
 // Something changed. Listeners are called on the message thread.
 struct SessionEvent {
-    enum class Kind { Transport, Clocks, Tracks, Track, Clips, Slot, Project, Recorded, Error };
+    enum class Kind { Transport, Clocks, Tracks, Track, Clips, Slot, Project, Recorded, Error, Mixer, Export };
     Kind kind = Kind::Project;
     std::string trackId;
     int slot = -1;
@@ -227,7 +228,47 @@ public:
     // Where recordings go while the project has not been saved yet.
     void setScratchDirectory(const std::string& dir) { scratchDir_ = dir; }
 
+    // ---- mixer (SessionMixing.cpp). A strip is a track, a bus or "master".
+    // Mixer changes send a Mixer event with the strip's id in trackId.
+    std::vector<BusInfo> buses() const;  // the master bus first
+    std::string addBus(const std::string& name = {});
+    bool removeBus(const std::string& id);
+    bool renameBus(const std::string& id, const std::string& name);
+    bool setBusGain(const std::string& id, float gain);
+    bool setBusPan(const std::string& id, float pan);
+    bool setBusMuted(const std::string& id, bool muted);
+    bool setBusClock(const std::string& id, const std::string& clock);
+    // Effects on a bus (slot 0..3). Loads on this thread.
+    bool setBusSlot(const std::string& id, int slot, const SlotSpec& spec, std::string& error);
+    // Where a track's output goes: "master" or a bus id.
+    bool setOutput(const std::string& trackId, const std::string& bus);
+    // A track's send `index` (0..3) to a bus; an empty bus turns it off.
+    bool setSend(const std::string& trackId, int index, const std::string& bus, float level, bool preFader);
+    bool stripInfo(const std::string& id, StripInfo& out) const;
+    // Replaces a lane (points sorted by quarter on the strip's clock); no points removes it.
+    bool setAutomation(const std::string& strip, const std::string& target, std::vector<AutomationPoint> points,
+                       std::string& error);
+    bool setAutomationEnabled(const std::string& strip, bool on);
+    // Parameters of the processor in a slot (track slots 0..4, bus slots 0..3).
+    std::vector<ParameterValueInfo> parameters(const std::string& strip, int slot) const;
+    bool setParameter(const std::string& strip, int slot, const std::string& paramId, float value, std::string& error);
+    // Samples from the timeline to the master output (delay compensation).
+    int mixLatency() const;
+
+    // ---- export (SessionExport.cpp). Renders offline, a slice per idle().
+    bool startExport(const ExportOptions& options, std::string& error);
+    ExportStatus exportStatus() const;
+    void cancelExport();
+
 private:
+    friend struct SessionMixer;
+    friend struct SessionExporter;
+    // Mixer and export hooks for the rest of Session.
+    void onSlotInstalled(const std::string& trackId, int slot, Processor* p);
+    std::string mixerJson() const;
+    void applyMixerJson(const std::string& text);
+    void exportIdle();
+
     struct TrackModel {
         std::string id;
         std::string name;
@@ -295,6 +336,8 @@ private:
     void adoptEngine(std::unique_ptr<Engine> next);
     void markDirty();
 
+    std::unique_ptr<struct SessionMixer> mixer_;
+    std::unique_ptr<struct SessionExporter> exporter_;
     std::unique_ptr<Engine> engine_;
     std::atomic<Engine*> live_{nullptr};
     AudioEpoch epoch_;

@@ -9,6 +9,8 @@
 #include <filesystem>
 #include <fstream>
 #include <nlohmann/json.hpp>
+
+#include "SessionInternal.h"
 #include <sstream>
 
 #include "mainspring/Instruments.h"
@@ -72,6 +74,8 @@ bool sameSource(const SlotSpec& a, const SlotSpec& b) {
 // ------------------------------------------------------------------ lifetime
 
 Session::Session() {
+    mixer_ = std::make_unique<SessionMixer>();
+    exporter_ = std::make_unique<SessionExporter>();
     registerSlotLoader(
         "builtin",
         [](const SlotSpec& spec, double, int) {
@@ -193,6 +197,7 @@ void Session::markDirty() {
 }
 
 void Session::idle() {
+    exportIdle();
     engine_->collectGarbage();
     retired_.collect();
 
@@ -694,6 +699,7 @@ void Session::installSlot(TrackModel& m, int slot, std::unique_ptr<Processor> p)
     const std::string name = p ? p->name() : "";
     // Fade only when replacing something that is already sounding.
     const double fadeMs = m.processors[s] ? 30.0 : 0.0;
+    onSlotInstalled(m.id, slot, raw);
     if (!target.requestSwap(std::move(p), fadeMs)) {
         m.slotErrors[s] = "too many changes waiting; try again";
         m.processors[s] = nullptr;
@@ -1070,6 +1076,7 @@ std::string Session::toJson() const {
         tracks.push_back(tj);
     }
     j["tracks"] = tracks;
+    j["mixer"] = json::parse(mixerJson());
     return j.dump(2);
 }
 
@@ -1318,6 +1325,7 @@ bool Session::loadJson(const std::string& text, const std::string& baseDir, std:
     clocks_ = std::move(clocks);
     tracks_ = std::move(tracks);
     adoptEngine(std::move(next));
+    applyMixerJson(j.contains("mixer") ? j["mixer"].dump() : std::string("{}"));
     trackCounter_ = static_cast<int>(tracks_.size());
     clipCounter_ = 0;
     for (const auto& m : tracks_) clipCounter_ += static_cast<int>(m.clips.size());
