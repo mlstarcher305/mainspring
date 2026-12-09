@@ -26,6 +26,7 @@ void Slot::prepare(double sampleRate, int maxBlockSize, int numChannels) {
     channels_ = numChannels;
     scratchA_.assign(numChannels, std::vector<float>(maxBlockSize, 0.0f));
     scratchB_.assign(numChannels, std::vector<float>(maxBlockSize, 0.0f));
+    scratchDry_.assign(numChannels, std::vector<float>(maxBlockSize, 0.0f));
     ptrA_.resize(numChannels);
     ptrB_.resize(numChannels);
     for (int c = 0; c < numChannels; ++c) {
@@ -43,6 +44,8 @@ void Slot::prepare(double sampleRate, int maxBlockSize, int numChannels) {
     fadePos_ = fadeLen_ = 0;
     fadingFlag_.store(false);
     collectGarbage();
+    // Start where bypass and mix say, without a glide (an export starts here).
+    wet_ = bypass_.load() ? 0.0f : (active_ && active_->isInstrument()) ? 1.0f : mix_.load();
     if (active_) active_->prepare(sampleRate, maxBlockSize);
 }
 
@@ -112,6 +115,27 @@ void Slot::process(float* const* audio, int numChannels, int numFrames, std::spa
         return;
     }
 
+    // Bypass and wet/dry. At fully wet (the usual case) the processor works
+    // in place as before; otherwise keep the input to blend with.
+    const float target = bypass_.load(std::memory_order_relaxed) ? 0.0f
+                         : instrument                             ? 1.0f
+                                                                  : mix_.load(std::memory_order_relaxed);
+    if (wet_ <= 0.0f && target <= 0.0f) {
+        // Fully bypassed: nothing runs. Settle a crossfade so swaps still finish.
+        if (fadeLen_ > 0) {
+            retire(fadingOut_);
+            fadingOut_ = nullptr;
+            fadeLen_ = 0;
+            fadePos_ = 0;
+            swapsCompleted_.fetch_add(1);
+            fadingFlag_.store(false);
+        }
+        return;
+    }
+    const bool blend = wet_ < 1.0f || target < 1.0f;
+    if (blend)
+        for (int c = 0; c < ch; ++c) std::memcpy(scratchDry_[static_cast<size_t>(c)].data(), audio[c], sizeof(float) * static_cast<size_t>(n));
+
     const double start = threadCpuSeconds();
 
     if (fadeLen_ == 0) {
@@ -146,6 +170,19 @@ void Slot::process(float* const* audio, int numChannels, int numFrames, std::spa
             swapsCompleted_.fetch_add(1);
             fadingFlag_.store(false);
         }
+    }
+
+    if (blend) {
+        const float step = static_cast<float>(1.0 / (0.010 * sampleRate_));
+        float w = wet_;
+        for (int i = 0; i < n; ++i) {
+            w = w < target ? std::min(target, w + step) : std::max(target, w - step);
+            for (int c = 0; c < ch; ++c) {
+                const float dry = scratchDry_[static_cast<size_t>(c)][static_cast<size_t>(i)];
+                audio[c][i] = dry + (audio[c][i] - dry) * w;
+            }
+        }
+        wet_ = w;
     }
 
     const double elapsed = threadCpuSeconds() - start;

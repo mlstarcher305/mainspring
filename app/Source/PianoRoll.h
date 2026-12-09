@@ -22,11 +22,16 @@ namespace signalbox::app {
 // right-click a note to delete it; drag a note to move it (pitch and time);
 // drag its right end to change its length; drag on an empty spot to select a
 // box; Shift-click adds to the selection. Hold Alt to ignore the grid.
-// Drag in the velocity lane at the bottom to set velocities.
+// The lane at the bottom shows velocity or a controller (CC, pitch bend,
+// pressure): drag in it to draw, right-drag to erase. Tools quantizes,
+// humanizes, makes notes legato, fits them to the scale, or stacks chords.
+// With a scale chosen, rows outside it are shaded and new or moved notes
+// land on it. Notes of the track's other clips show faintly; double-click
+// one to edit that clip.
 // Keys: Delete removes the selection, Cmd-A selects all, Up/Down move it a
 // semitone (Shift: an octave), Left/Right move it one grid step, Cmd-D
 // duplicates it right after itself.
-class PianoRoll final : public juce::Component {
+class PianoRoll final : public juce::Component, public juce::SettableTooltipClient {
 public:
     explicit PianoRoll(Session& session);
 
@@ -51,10 +56,10 @@ public:
 
     static constexpr int kToolbarHeight = 28;
     static constexpr int kKeysWidth = 44;
-    static constexpr int kVelocityHeight = 48;
+    static constexpr int kVelocityHeight = 72;
 
 private:
-    enum class Drag { None, Move, Resize, Box, Velocity };
+    enum class Drag { None, Move, Resize, Box, Velocity, Controller };
 
     juce::Rectangle<int> gridArea() const;
     juce::Rectangle<int> velocityArea() const;
@@ -68,6 +73,18 @@ private:
     int noteAt(juce::Point<float> p, bool* onRightEdge = nullptr) const;
     juce::Rectangle<float> noteBounds(const ClipNote& n) const;
     void commit(std::vector<ClipNote> notes, const char* groupLabel = nullptr);
+    void commitControls(std::vector<ClipControl> controls);
+    int laneController() const;  // -1: velocity
+    bool inScale(int pitch) const;
+    int toScale(int pitch) const;  // nearest pitch in the scale
+    void showTools();
+    void drawController(juce::Graphics& g);
+    void drawGhosts(juce::Graphics& g);
+    int ghostAt(juce::Point<float> p) const;  // index into ghosts_
+    struct Ghost {
+        std::string clip;
+        ClipNote note;  // in this clip's content quarters
+    };
     void beginDrag(const char* label);
     void endDrag();
 
@@ -94,9 +111,11 @@ private:
     float rowHeight_ = 10.0f;
     int topPitch_ = 84;  // pitch drawn in the top row
 
+    std::vector<Ghost> ghosts_;
+    std::vector<ClipControl> dragControls_;
     juce::Label title_;
-    juce::ComboBox grid_;
-    juce::TextButton loop_{"Loop"}, close_{"Close"};
+    juce::ComboBox grid_, lane_, root_, scale_;
+    juce::TextButton loop_{"Loop"}, close_{"Close"}, tools_{"Tools"};
     juce::Label hint_;
 };
 
