@@ -1,0 +1,58 @@
+# Example extensions
+
+Small, complete extensions to copy from. Each folder is a working extension:
+a `signalbox-extension.json` manifest, a `main.js`, usually a separate module
+with the logic (so it can be tested without Signalbox), and a `.test.mjs`
+that installs it into a real `signalboxd` and checks what it did.
+
+Install one while Signalbox runs:
+
+```
+node tools/signalbox-ext.mjs install extensions/euclid
+```
+
+Most read an optional `config.json` beside the manifest. Signalbox restarts
+an extension when files in its folder change, so editing `config.json` is
+how you change its settings. Each `main.js` starts with a comment listing
+its settings.
+
+| Extension | What it shows | Permissions |
+|---|---|---|
+| [Step sequencer](step-sequencer/) | The reference extension: a process, a panel with a 16-step grid, a Faust drum kit, code shared by both | transport, clocks, tracks, clips, slots |
+| [Tempo drift](tempo-drift/) | A long-running process changing a clock over time, and putting it back when stopped | clocks |
+| [Euclidean rhythm](euclid/) | A generator that writes notes once and exits (exit code 0 means finished) | tracks, clips |
+| [Melody maker](melody-maker/) | Seeded randomness: the same seed always gives the same melody | tracks, clips |
+| [Arpeggiator](arpeggiator/) | Watching `clips.changed` and keeping a derived track in step with a source track | tracks, clips |
+| [Polymeter starter](polymeter/) | Several clocks in different meters, one track on each | clocks, tracks, clips |
+| [MIDI file import](midi-import/) | Reading a file from disk and turning it into tracks; a dependency-free MIDI file parser | tracks, clips |
+| [Song end](song-end/) | Following `clocks.tick` and acting on the transport at a bar | transport, clocks |
+| [Fader swell](fader-swell/) | Writing mixer automation (fades, swells, tremolo) | tracks, mixer |
+| [Faust drone](faust-drone/) | Loading a Faust instrument from a `.dsp` file, with a fallback when the build has no Faust | tracks, clips, slots |
+| [Tap tempo](tap-tempo/) | A panel-only extension: a phone-sized page that sets a clock's tempo | none (the panel has the opener's access) |
+| [HTTP bridge](http-bridge/) | A bridge to other devices: plain HTTP for microcontrollers, scripts and home automation | transport, clocks, tracks |
+| [Event logger](event-logger/) | Listening to events without any permissions, and writing a file without restarting itself | none |
+| [Project snapshots](snapshots/) | Periodic work with `project.get`, keeping files outside the extension folder | project |
+
+## Running the tests
+
+Build `signalboxd` (see [docs/BUILDING.md](../docs/BUILDING.md)), then:
+
+```
+npm run test:extensions
+```
+
+Each test copies its extension to a temporary folder, writes a `config.json`
+if it needs one, starts a fresh `signalboxd`, installs the extension and
+checks the project through the API. The helpers are in
+[tests/harness/extension.mjs](../tests/harness/extension.mjs); use them for
+your own extensions too.
+
+## Two things that catch people out
+
+- **Writing files into your own folder restarts you.** Signalbox reloads an
+  extension when a file in its folder changes, except in `node_modules` and
+  hidden files and folders. Write logs and data to a name starting with a
+  dot (the event logger uses `.events.jsonl`) or outside the folder.
+- **Clips don't loop yet.** To keep a pattern going, write it into a long
+  clip (the step sequencer and Euclidean rhythm repeat their notes to fill
+  one), or extend the clip as the playhead nears its end.

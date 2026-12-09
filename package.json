@@ -13,6 +13,7 @@
     "check": "node tools/apigen/generate.mjs --check",
     "test:contract": "node --test --test-concurrency=4 tests/contract/*.test.mjs",
     "build:sdk": "npm run build -w @signalbox/sdk",
-    "test:mcp": "npm test -w @signalbox/mcp"
+    "test:mcp": "npm test -w @signalbox/mcp",
+    "test:extensions": "node --test --test-concurrency=4 extensions/*/*.test.mjs tests/extensions/*.test.mjs"
   }
 }

@@ -67,6 +67,8 @@ jobs:
         run: npm run test:contract
       - name: MCP server tests
         run: npm run test:mcp
+      - name: Example extension tests
+        run: npm run test:extensions
 
   app-linux:
     name: App, plugins and Faust (Linux)

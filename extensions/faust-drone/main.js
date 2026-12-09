@@ -37,11 +37,7 @@ if (hello.capabilities.includes('faust')) {
   }
 } else {
   console.log('This Signalbox has no Faust; the drone plays on the built-in synth.');
-  ms.close();
-  process.exit(0);
 }
-
-process.on('SIGTERM', () => {
-  ms.close();
-  process.exit(0);
-});
+// Done: the track keeps playing without us. Editing drone.dsp runs this again.
+ms.close();
+process.exit(0);
