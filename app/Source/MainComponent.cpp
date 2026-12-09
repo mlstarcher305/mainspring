@@ -7,25 +7,20 @@
 
 #include "BinaryData.h"
 #include "HostedPlugin.h"
-#include "mainspring/Scene.h"
-#if MAINSPRING_WITH_FAUST
-#include "mainspring/FaustModule.h"
-#endif
+#include "SlotLoaders.h"
 
 namespace mainspring::app {
 
 namespace {
 
-constexpr int kRowHeight = 34;
-constexpr int kPluginSlot = 0;
-constexpr int kFaustSlot = 1;
+constexpr int kClockRowHeight = 32;
 
 struct Ratio {
     const char* label;
     double value;
 };
-const Ratio kRatios[] = {{"1:1", 1.0},       {"3:4", 0.75}, {"4:3", 4.0 / 3.0}, {"2:3", 2.0 / 3.0}, {"3:2", 1.5},
-                         {"1:2", 0.5},       {"2:1", 2.0},  {"4:5", 0.8},       {"5:4", 1.25}};
+const Ratio kRatios[] = {{"1:1", 1.0},  {"3:4", 0.75}, {"4:3", 4.0 / 3.0}, {"2:3", 2.0 / 3.0}, {"3:2", 1.5},
+                         {"1:2", 0.5},  {"2:1", 2.0},  {"4:5", 0.8},       {"5:4", 1.25}};
 const int kDenominators[] = {1, 2, 4, 8, 16};
 
 juce::String formatElapsed(juce::uint32 ms) {
@@ -33,9 +28,13 @@ juce::String formatElapsed(juce::uint32 ms) {
     return juce::String::formatted("%02d:%02d:%02d", s / 3600, (s / 60) % 60, s % 60);
 }
 
-}  // namespace
+juce::String formatPosition(double seconds) {
+    const auto ms = static_cast<int64_t>(std::floor(seconds * 1000.0));
+    return juce::String::formatted("%d:%02d.%03d", static_cast<int>(ms / 60000), static_cast<int>((ms / 1000) % 60),
+                                   static_cast<int>(ms % 1000));
+}
 
-// ------------------------------------------------------------------ rows
+std::string slotKey(const std::string& track, int slot) { return track + ":" + std::to_string(slot); }
 
 class EditorWindow final : public juce::DocumentWindow {
 public:
@@ -49,74 +48,73 @@ public:
     std::function<void()> onClose;
 };
 
-struct MainComponent::TrackState {
-    HostedPlugin* plugin = nullptr;  // owned by the engine slot
-    std::unique_ptr<juce::DocumentWindow> editor;
-    juce::File faustFile;
-    juce::Time faustModified;
-    bool faustCompiling = false;
-    juce::String faustStatus;
-};
+}  // namespace
+
+// ------------------------------------------------------------------ clock strip
 
 class MainComponent::ClockRow final : public juce::Component {
 public:
-    ClockRow(MainComponent& owner, int index) : owner_(owner), index_(index) {
-        Engine& e = *owner.engine_;
-        const Clock& c = e.clock(index);
-        name_.setText("Clock " + juce::String(e.clockId(index)), juce::dontSendNotification);
+    ClockRow(MainComponent& owner, std::string id) : owner_(owner), id_(std::move(id)) {
+        name_.setText("Clock " + juce::String(id_), juce::dontSendNotification);
+        name_.setFont(juce::FontOptions(14.0f, juce::Font::bold));
         addAndMakeVisible(name_);
 
         bpm_.setSliderStyle(juce::Slider::LinearHorizontal);
         bpm_.setTextBoxStyle(juce::Slider::TextBoxLeft, false, 64, 22);
         bpm_.setRange(30.0, 300.0, 0.1);
         bpm_.setTextValueSuffix(" BPM");
-        bpm_.setValue(c.bpm(), juce::dontSendNotification);
-        bpm_.onValueChange = [this] {
-            owner_.engine_->setTempo(index_, bpm_.getValue());
-            link_.setSelectedId(1, juce::dontSendNotification);  // setting a tempo unlinks
-        };
+        bpm_.onValueChange = [this] { owner_.session_->setTempo(id_, bpm_.getValue()); };
         addAndMakeVisible(bpm_);
 
         for (int n = 1; n <= 16; ++n) num_.addItem(juce::String(n), n);
         for (int d : kDenominators) den_.addItem(juce::String(d), d);
-        num_.setSelectedId(c.meter().numerator, juce::dontSendNotification);
-        den_.setSelectedId(c.meter().denominator, juce::dontSendNotification);
-        num_.onChange = den_.onChange = [this] { applyMeter(); };
+        num_.onChange = den_.onChange = [this] {
+            owner_.session_->setMeter(id_, num_.getSelectedId(), den_.getSelectedId());
+        };
         addAndMakeVisible(num_);
-        addAndMakeVisible(slash_);
         slash_.setText("/", juce::dontSendNotification);
+        addAndMakeVisible(slash_);
         addAndMakeVisible(den_);
 
-        link_.addItem("free", 1);
-        for (int i = 0; i < e.numClocks(); ++i)
-            if (i != index) link_.addItem("linked to " + juce::String(e.clockId(i)), 100 + i);
-        link_.setSelectedId(1, juce::dontSendNotification);
         link_.onChange = [this] { applyLink(); };
         addAndMakeVisible(link_);
-
         for (int i = 0; i < static_cast<int>(std::size(kRatios)); ++i) ratio_.addItem(kRatios[i].label, i + 1);
         ratio_.setSelectedId(2, juce::dontSendNotification);
         ratio_.setTooltip("This clock's tempo = the other clock's tempo times this ratio");
-        ratio_.onChange = [this] { applyLink(); };
+        ratio_.onChange = [this] {
+            if (link_.getSelectedId() != 1) applyLink();
+        };
         addAndMakeVisible(ratio_);
-
         addAndMakeVisible(position_);
     }
 
-    void refresh() {
-        Engine& e = *owner_.engine_;
-        const double q = e.clockQuarter(index_);
-        const Meter m{num_.getSelectedId(), den_.getSelectedId()};
+    void update(const ClockInfo& c, const SessionState& st) {
+        if (!bpm_.isMouseButtonDown()) bpm_.setValue(std::round(c.bpm * 10.0) / 10.0, juce::dontSendNotification);
+        num_.setSelectedId(c.numerator, juce::dontSendNotification);
+        den_.setSelectedId(c.denominator, juce::dontSendNotification);
+        std::vector<std::string> others;
+        for (const auto& o : st.clocks)
+            if (o.id != id_) others.push_back(o.id);
+        if (others != others_ || link_.getNumItems() == 0) {
+            others_ = others;
+            link_.clear(juce::dontSendNotification);
+            link_.addItem("free", 1);
+            for (size_t i = 0; i < others_.size(); ++i) link_.addItem("linked to " + juce::String(others_[i]), 100 + static_cast<int>(i));
+        }
+        int sel = 1;
+        for (size_t i = 0; i < others_.size(); ++i)
+            if (others_[i] == c.linkedTo) sel = 100 + static_cast<int>(i);
+        link_.setSelectedId(sel, juce::dontSendNotification);
+        ratio_.setEnabled(sel != 1);
+        const Meter m{c.numerator, c.denominator};
         const double qpb = m.quartersPerBar();
-        const auto bar = static_cast<int>(std::floor(q / qpb + 1e-9));
-        const auto beat = static_cast<int>(std::floor((q - bar * qpb) / m.quartersPerMeterBeat() + 1e-9));
+        const auto bar = static_cast<int>(std::floor(c.quarter / qpb + 1e-9));
+        const auto beat = static_cast<int>(std::floor((c.quarter - bar * qpb) / m.quartersPerMeterBeat() + 1e-9));
         position_.setText("bar " + juce::String(bar + 1) + "  beat " + juce::String(beat + 1), juce::dontSendNotification);
-        if (link_.getSelectedId() != 1)
-            bpm_.setValue(std::round(e.clockBpm(index_) * 10.0) / 10.0, juce::dontSendNotification);
     }
 
     void resized() override {
-        auto r = getLocalBounds().reduced(4, 4);
+        auto r = getLocalBounds().reduced(4, 3);
         name_.setBounds(r.removeFromLeft(80));
         bpm_.setBounds(r.removeFromLeft(240));
         r.removeFromLeft(8);
@@ -131,119 +129,82 @@ public:
     }
 
 private:
-    void applyMeter() { owner_.engine_->setMeter(index_, num_.getSelectedId(), den_.getSelectedId()); }
-
     void applyLink() {
         const int id = link_.getSelectedId();
         if (id == 1) {
-            owner_.engine_->unlink(index_);
+            owner_.session_->unlink(id_);
             return;
         }
-        const double ratio = kRatios[ratio_.getSelectedId() - 1].value;
-        owner_.engine_->link(index_, id - 100, ratio);
-        owner_.log("Clock " + juce::String(owner_.engine_->clockId(index_)) + " links to " +
-                   juce::String(owner_.engine_->clockId(id - 100)) + " at " + ratio_.getText() +
-                   " on the next bar line");
+        const std::string parent = others_[static_cast<size_t>(id - 100)];
+        if (owner_.session_->link(id_, parent, kRatios[ratio_.getSelectedId() - 1].value))
+            owner_.log("Clock " + juce::String(id_) + " links to " + juce::String(parent) + " at " + ratio_.getText() +
+                       " on the next bar line");
+        else
+            owner_.log("Can't link " + juce::String(id_) + " to " + juce::String(parent) + ": that would make a loop of links");
     }
 
     MainComponent& owner_;
-    int index_;
+    std::string id_;
+    std::vector<std::string> others_;
     juce::Label name_, slash_, position_;
     juce::Slider bpm_;
     juce::ComboBox num_, den_, link_, ratio_;
 };
 
-class MainComponent::TrackRow final : public juce::Component {
-public:
-    TrackRow(MainComponent& owner, int index) : owner_(owner), index_(index) {
-        Engine& e = *owner.engine_;
-        Track& t = e.track(index);
-        name_.setText(juce::String(t.id()) + "  (clock " + juce::String(e.clockId(t.clockIndex())) + ")",
-                      juce::dontSendNotification);
-        addAndMakeVisible(name_);
-
-        mute_.setToggleState(t.muted.load(), juce::dontSendNotification);
-        mute_.onClick = [this] { owner_.engine_->track(index_).muted.store(mute_.getToggleState()); };
-        addAndMakeVisible(mute_);
-
-        gain_.setSliderStyle(juce::Slider::LinearHorizontal);
-        gain_.setTextBoxStyle(juce::Slider::NoTextBox, false, 0, 0);
-        gain_.setRange(0.0, 1.5, 0.01);
-        gain_.setValue(t.gain.load(), juce::dontSendNotification);
-        gain_.onValueChange = [this] { owner_.engine_->track(index_).gain.store(static_cast<float>(gain_.getValue())); };
-        addAndMakeVisible(gain_);
-
-        plugin_.onClick = [this] { owner_.choosePlugin(index_); };
-        edit_.onClick = [this] { owner_.openEditor(index_); };
-        faust_.onClick = [this] { owner_.chooseFaustFile(index_); };
-        addAndMakeVisible(plugin_);
-        addAndMakeVisible(edit_);
-        addAndMakeVisible(faust_);
-#if !MAINSPRING_WITH_FAUST
-        faust_.setEnabled(false);
-        faust_.setTooltip("This build was made without Faust support");
-#endif
-        status_.setColour(juce::Label::textColourId, juce::Colours::lightgrey);
-        addAndMakeVisible(status_);
-    }
-
-    void refresh() {
-        auto& st = *owner_.tracks_[static_cast<size_t>(index_)];
-        Track& t = owner_.engine_->track(index_);
-        juce::StringArray parts;
-        if (st.plugin) parts.add(juce::String(st.plugin->name()) + " hears " + juce::String(st.plugin->lastBpmSent(), 1) + " BPM");
-        if (!st.faustStatus.isEmpty()) parts.add(st.faustStatus);
-        if (t.insert(kFaustSlot).bypassedForCpu()) parts.add("Faust module BYPASSED: too slow for real time");
-        status_.setText(parts.joinIntoString("  |  "), juce::dontSendNotification);
-        edit_.setEnabled(st.plugin != nullptr);
-    }
-
-    void resized() override {
-        auto r = getLocalBounds().reduced(4, 4);
-        name_.setBounds(r.removeFromLeft(170));
-        mute_.setBounds(r.removeFromLeft(64));
-        gain_.setBounds(r.removeFromLeft(110));
-        r.removeFromLeft(6);
-        plugin_.setBounds(r.removeFromLeft(80));
-        edit_.setBounds(r.removeFromLeft(50));
-        faust_.setBounds(r.removeFromLeft(70));
-        r.removeFromLeft(8);
-        status_.setBounds(r);
-    }
-
-private:
-    MainComponent& owner_;
-    int index_;
-    juce::Label name_, status_;
-    juce::ToggleButton mute_{"Mute"};
-    juce::Slider gain_;
-    juce::TextButton plugin_{"Plugin..."}, edit_{"Edit"}, faust_{"Faust..."};
-};
-
-// ------------------------------------------------------------------ main
+// ------------------------------------------------------------------ setup
 
 MainComponent::MainComponent() {
     juce::addDefaultFormatsToManager(formats_);
     scanner_ = std::make_unique<PluginScanner>(formats_, appDataDir().getChildFile("plugins.xml"));
+    session_ = std::make_unique<Session>();
+    registerSlotLoaders(*session_, formats_, *scanner_);
+    session_->setScratchDirectory(defaultProjectsDir().getChildFile("Unsaved recordings").getFullPathName().toStdString());
+    listenerId_ = session_->addListener([this](const SessionEvent& e) { onSessionEvent(e); });
+    midiEvents_.reserve(1024);
+    midiBlock_.ensureSize(4096);
 
-    for (auto* b : {&audioButton_, &playButton_, &stopButton_, &sceneButton_, &scanButton_})
+    for (auto* b : {&newButton_, &openButton_, &saveButton_, &demoButton_, &stopButton_, &playButton_, &recordButton_,
+                    &loopButton_, &addButton_, &audioButton_, &scanButton_})
         addAndMakeVisible(*b);
     addAndMakeVisible(toneButton_);
+    addAndMakeVisible(positionLabel_);
     addAndMakeVisible(statusLabel_);
-    audioButton_.onClick = [this] { showAudioSettings(); };
-    playButton_.onClick = [this] { engine_->play(); };
-    stopButton_.onClick = [this] { engine_->stop(); };
-    toneButton_.onClick = [this] { engine_->testTone.store(toneButton_.getToggleState()); };
-    scanButton_.onClick = [this] { scanPlugins(); };
-    sceneButton_.onClick = [this] {
-        chooser_ = std::make_unique<juce::FileChooser>("Open a Mainspring scene", juce::File(), "*.json");
-        chooser_->launchAsync(juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles,
-                              [this](const juce::FileChooser& fc) {
-                                  const auto f = fc.getResult();
-                                  if (f.existsAsFile()) loadScene(f.loadFileAsString(), f.getFileName());
-                              });
-    };
+    positionLabel_.setFont(juce::FontOptions(18.0f, juce::Font::bold));
+    positionLabel_.setJustificationType(juce::Justification::centred);
+    statusLabel_.setColour(juce::Label::textColourId, juce::Colours::lightgrey);
+    recordButton_.setColour(juce::TextButton::buttonOnColourId, juce::Colour(0xffd03030));
+    loopButton_.setColour(juce::TextButton::buttonOnColourId, juce::Colour(0xff3070c0));
+    playButton_.setColour(juce::TextButton::buttonOnColourId, juce::Colour(0xff308040));
 
+    newButton_.onClick = [this] { newProject(); };
+    openButton_.onClick = [this] { openProject(); };
+    saveButton_.onClick = [this] { saveProject(false); };
+    demoButton_.onClick = [this] { showDemoMenu(); };
+    playButton_.onClick = [this] { session_->play(); };
+    stopButton_.onClick = [this] { session_->stop(); };
+    recordButton_.onClick = [this] { toggleRecord(); };
+    loopButton_.onClick = [this] {
+        auto t = state_.transport;
+        double a = t.loopStartSeconds, b = t.loopEndSeconds;
+        if (b <= a) {
+            // No loop range yet: loop the first four bars of the first clock.
+            a = 0.0;
+            b = state_.clocks.empty() ? 8.0
+                                      : session_->secondsAt(state_.clocks[0].id,
+                                                            4.0 * Meter{state_.clocks[0].numerator, state_.clocks[0].denominator}.quartersPerBar());
+        }
+        session_->setLoop(!t.loopEnabled, a, b);
+    };
+    addButton_.onClick = [this] { showAddMenu(); };
+    audioButton_.onClick = [this] { showAudioSettings(); };
+    scanButton_.onClick = [this] { scanPlugins(); };
+    toneButton_.onClick = [this] { session_->engine().testTone.store(toneButton_.getToggleState()); };
+    playButton_.setTooltip("Play (space)");
+    stopButton_.setTooltip("Stop: back to where play started; press again for the start (space)");
+    recordButton_.setTooltip("Record armed tracks (R)");
+    loopButton_.setTooltip("Loop the range dragged in the ruler");
+
+    addAndMakeVisible(arrange_);
     log_.setMultiLine(true);
     log_.setReadOnly(true);
     log_.setScrollbarsShown(true);
@@ -254,34 +215,43 @@ MainComponent::MainComponent() {
                                                                 "Mainspring " MAINSPRING_VERSION " session log"));
     startedMs_ = lastLogMs_ = juce::Time::getMillisecondCounter();
 
-    loadScene(juce::String::createStringFromData(BinaryData::twoclocks_json, BinaryData::twoclocks_jsonSize),
-              "two-clocks (built in)");
-
     std::unique_ptr<juce::XmlElement> saved = juce::parseXML(appDataDir().getChildFile("audio-device.xml"));
-    const auto err = deviceManager_.initialise(0, 2, saved.get(), true);
+    const auto err = deviceManager_.initialise(2, 2, saved.get(), true);
     if (err.isNotEmpty()) log("Audio device problem: " + err);
+    // Listen to every MIDI input; tracks choose whether to use it.
+    for (const auto& d : juce::MidiInput::getAvailableDevices()) {
+        deviceManager_.setMidiInputDeviceEnabled(d.identifier, true);
+        log("MIDI in: " + d.name);
+    }
+    deviceManager_.addMidiInputDeviceCallback({}, &midiCollector_);
     deviceManager_.addAudioCallback(this);
-    if (auto* d = deviceManager_.getCurrentAudioDevice())
-        log("Audio out: " + d->getName() + " at " + juce::String(d->getCurrentSampleRate()) + " Hz, " +
-            juce::String(d->getCurrentBufferSizeSamples()) + " samples per buffer");
     if (sessionLog_) log("Session log: " + sessionLog_->getLogFile().getFullPathName());
-    log("Press Play to hear both clocks. Leave it running to soak-test: dropouts and late buffers are counted above "
-        "and written to the session log every minute.");
+    log("New project. Arm a track (R), press Record, play something. Space plays and stops. "
+        "The Demos menu has the two-clocks scene from the first spikes.");
 
-    setSize(1060, 560);
-    startTimerHz(20);
+    setWantsKeyboardFocus(true);
+    setSize(1200, 760);
+    startTimerHz(25);
 }
 
 MainComponent::~MainComponent() {
     stopTimer();
-    for (int i = 0; i < static_cast<int>(tracks_.size()); ++i) closeEditor(i);
+    editors_.clear();
     deviceManager_.removeAudioCallback(this);
+    deviceManager_.removeMidiInputDeviceCallback({}, &midiCollector_);
     if (auto xml = deviceManager_.createStateXml()) xml->writeTo(appDataDir().getChildFile("audio-device.xml"));
-    if (engine_) engine_->collectGarbage();
+    session_->removeListener(listenerId_);
+    session_.reset();
 }
 
 juce::File MainComponent::appDataDir() const {
     auto dir = juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory).getChildFile("Mainspring");
+    dir.createDirectory();
+    return dir;
+}
+
+juce::File MainComponent::defaultProjectsDir() const {
+    auto dir = juce::File::getSpecialLocation(juce::File::userMusicDirectory).getChildFile("Mainspring");
     dir.createDirectory();
     return dir;
 }
@@ -293,152 +263,457 @@ void MainComponent::log(const juce::String& line) {
     if (sessionLog_) sessionLog_->logMessage(stamped);
 }
 
-void MainComponent::loadScene(const juce::String& json, const juce::String& name) {
-    std::unique_ptr<Engine> next;
-    try {
-        Scene scene = mainspring::loadScene(json.toStdString());
-        next = std::move(scene.engine);
-    } catch (const std::exception& e) {
-        log("Could not open scene " + name + ": " + e.what());
-        return;
-    }
-    // Swap engines with audio detached, so the audio thread never sees a
-    // half-built engine.
-    const bool attached = engine_ != nullptr;
-    if (attached) deviceManager_.removeAudioCallback(this);
-    for (int i = 0; i < static_cast<int>(tracks_.size()); ++i) closeEditor(i);
-    engine_ = std::move(next);
-    for (int i = 0; i < engine_->numTracks(); ++i) engine_->track(i).insert(kFaustSlot).setCpuBudget(0.5);
-    engine_->prepare(sampleRate_, bufferSize_, 2);
-    sceneName_ = name;
-    tracks_.clear();
-    for (int i = 0; i < engine_->numTracks(); ++i) tracks_.push_back(std::make_unique<TrackState>());
-    rebuildRows();
-    if (attached) deviceManager_.addAudioCallback(this);
-    log("Opened scene " + name);
+juce::String MainComponent::windowTitle() const {
+    juce::String name = state_.projectPath.empty() ? juce::String("Untitled")
+                                                   : juce::File(state_.projectPath).getFileNameWithoutExtension();
+    return name + (state_.dirty ? " (edited)" : "") + " - Mainspring";
 }
 
-void MainComponent::rebuildRows() {
-    clockRows_.clear();
-    trackRows_.clear();
-    for (int i = 0; i < engine_->numClocks(); ++i) addAndMakeVisible(clockRows_.add(new ClockRow(*this, i)));
-    for (int i = 0; i < engine_->numTracks(); ++i) addAndMakeVisible(trackRows_.add(new TrackRow(*this, i)));
-    resized();
-}
+// ------------------------------------------------------------------ layout
 
 void MainComponent::paint(juce::Graphics& g) {
-    g.fillAll(getLookAndFeel().findColour(juce::ResizableWindow::backgroundColourId));
-    g.setColour(juce::Colours::grey);
-    const int clocksTop = 44;
-    g.drawText("Clocks", 8, clocksTop, 200, 18, juce::Justification::left);
-    const int tracksTop = clocksTop + 20 + clockRows_.size() * kRowHeight + 6;
-    g.drawText("Tracks", 8, tracksTop, 200, 18, juce::Justification::left);
+    g.fillAll(juce::Colour(0xff1b1d20));
 }
 
 void MainComponent::resized() {
-    auto r = getLocalBounds().reduced(8);
-    auto top = r.removeFromTop(30);
-    for (auto* b : {&audioButton_, &playButton_, &stopButton_})
-        b->setBounds(top.removeFromLeft(b == &audioButton_ ? 120 : 70).reduced(2, 0));
-    toneButton_.setBounds(top.removeFromLeft(100));
-    sceneButton_.setBounds(top.removeFromLeft(110).reduced(2, 0));
-    scanButton_.setBounds(top.removeFromLeft(110).reduced(2, 0));
-    statusLabel_.setBounds(top.withTrimmedLeft(8));
-    r.removeFromTop(26);
-    for (auto* row : clockRows_) row->setBounds(r.removeFromTop(kRowHeight));
-    r.removeFromTop(26);
-    for (auto* row : trackRows_) row->setBounds(r.removeFromTop(kRowHeight));
-    r.removeFromTop(8);
-    log_.setBounds(r);
+    auto r = getLocalBounds().reduced(6);
+    auto top = r.removeFromTop(32);
+    for (auto* b : {&newButton_, &openButton_, &saveButton_, &demoButton_})
+        b->setBounds(top.removeFromLeft(b == &openButton_ ? 70 : 60).reduced(2, 1));
+    top.removeFromLeft(12);
+    for (auto* b : {&stopButton_, &playButton_, &recordButton_, &loopButton_})
+        b->setBounds(top.removeFromLeft(64).reduced(2, 1));
+    positionLabel_.setBounds(top.removeFromLeft(120));
+    addButton_.setBounds(top.removeFromLeft(86).reduced(2, 1));
+    top.removeFromLeft(12);
+    audioButton_.setBounds(top.removeFromLeft(110).reduced(2, 1));
+    scanButton_.setBounds(top.removeFromLeft(100).reduced(2, 1));
+    toneButton_.setBounds(top.removeFromLeft(90));
+    statusLabel_.setBounds(top);
+    r.removeFromTop(4);
+    for (auto* row : clockRows_) row->setBounds(r.removeFromTop(kClockRowHeight));
+    r.removeFromTop(4);
+    log_.setBounds(r.removeFromBottom(110));
+    r.removeFromBottom(4);
+    arrange_.setBounds(r);
+}
+
+void MainComponent::rebuildClockRows() {
+    clockRows_.clear();
+    for (const auto& id : clockIds_) addAndMakeVisible(clockRows_.add(new ClockRow(*this, id)));
+    resized();
+}
+
+bool MainComponent::keyPressed(const juce::KeyPress& key) {
+    if (key == juce::KeyPress::spaceKey) {
+        state_.transport.playing ? session_->stop() : session_->play();
+        return true;
+    }
+    if (key.getTextCharacter() == 'r' && !key.getModifiers().isAnyModifierKeyDown()) {
+        toggleRecord();
+        return true;
+    }
+    if (key == juce::KeyPress('s', juce::ModifierKeys::commandModifier, 0)) {
+        saveProject(false);
+        return true;
+    }
+    return false;
+}
+
+void MainComponent::toggleRecord() {
+    const bool anyArmed = std::any_of(state_.tracks.begin(), state_.tracks.end(), [](const TrackInfo& t) { return t.armed; });
+    if (!state_.transport.recording && !anyArmed) {
+        log("Arm a track first: press its R button.");
+        return;
+    }
+    session_->record(!state_.transport.recording);
 }
 
 // ------------------------------------------------------------------ audio
 
 void MainComponent::audioDeviceAboutToStart(juce::AudioIODevice* device) {
     sampleRate_ = device->getCurrentSampleRate();
-    bufferSize_ = device->getCurrentBufferSizeSamples();
+    const int ins = device->getActiveInputChannels().countNumberOfSetBits();
+    const int outs = device->getActiveOutputChannels().countNumberOfSetBits();
+    numInputs_.store(ins);
     // Prepare for at least 512 frames; the engine splits larger buffers.
-    engine_->prepare(sampleRate_, juce::jmax(512, bufferSize_), 2);
+    session_->prepare(sampleRate_, juce::jmax(512, device->getCurrentBufferSizeSamples()), ins, outs);
+    const int inLatency = device->getInputLatencyInSamples();
+    const int outLatency = device->getOutputLatencyInSamples();
+    session_->setLatency(inLatency + outLatency, outLatency);
+    midiCollector_.reset(sampleRate_);
+    juce::MessageManager::callAsync([safe = juce::Component::SafePointer<MainComponent>(this), name = device->getName(),
+                                     sr = sampleRate_, bs = device->getCurrentBufferSizeSamples(), ins, outs, inLatency,
+                                     outLatency] {
+        if (!safe) return;
+        safe->log("Audio: " + name + " at " + juce::String(sr) + " Hz, " + juce::String(bs) + " samples per buffer, " +
+                  juce::String(ins) + " in / " + juce::String(outs) + " out. Recordings are moved earlier by " +
+                  juce::String(inLatency + outLatency) + " samples (" +
+                  juce::String((inLatency + outLatency) * 1000.0 / sr, 1) + " ms) of reported latency.");
+    });
 }
 
 void MainComponent::audioDeviceStopped() {}
 
-void MainComponent::audioDeviceIOCallbackWithContext(const float* const*, int, float* const* outputs, int numOutputs,
-                                                     int numSamples, const juce::AudioIODeviceCallbackContext&) {
+void MainComponent::audioDeviceIOCallbackWithContext(const float* const* inputs, int numInputs, float* const* outputs,
+                                                     int numOutputs, int numSamples,
+                                                     const juce::AudioIODeviceCallbackContext&) {
     const auto start = juce::Time::getHighResolutionTicks();
-    engine_->process(outputs, numOutputs, numSamples);
+    midiBlock_.clear();
+    midiCollector_.removeNextBlockOfMessages(midiBlock_, numSamples);
+    midiEvents_.clear();
+    for (const auto meta : midiBlock_) {
+        const auto* d = meta.data;
+        if (meta.numBytes < 1 || meta.numBytes > 3 || midiEvents_.size() >= midiEvents_.capacity()) continue;
+        midiEvents_.push_back({juce::jlimit(0, numSamples - 1, meta.samplePosition), d[0],
+                               meta.numBytes > 1 ? d[1] : uint8_t{0}, meta.numBytes > 2 ? d[2] : uint8_t{0}});
+    }
+    session_->process(inputs, numInputs, outputs, numOutputs, numSamples, midiEvents_);
     const double took = juce::Time::highResolutionTicksToSeconds(juce::Time::getHighResolutionTicks() - start);
     const double budget = numSamples / sampleRate_;
     if (took > budget) lateCallbacks_.fetch_add(1, std::memory_order_relaxed);
     cpuLoad_.store(cpuLoad_.load(std::memory_order_relaxed) * 0.95 + (took / budget) * 0.05, std::memory_order_relaxed);
-    callbacks_.fetch_add(1, std::memory_order_relaxed);
 }
 
-// ------------------------------------------------------------------ timer
+// ------------------------------------------------------------------ timer and events
+
+void MainComponent::onSessionEvent(const SessionEvent& e) {
+    using K = SessionEvent::Kind;
+    if (e.kind == K::Error) {
+        log("Problem on " + juce::String(e.trackId) + (e.slot >= 0 ? " slot " + juce::String(e.slot) : juce::String()) +
+            ": " + juce::String(e.message));
+    } else if (e.kind == K::Recorded) {
+        log("Recorded a take on " + juce::String(e.trackId));
+    } else if (e.kind == K::Slot && e.slot >= 0) {
+        const auto st = session_->state();
+        for (const auto& t : st.tracks)
+            if (t.id == e.trackId) {
+                const auto& s = t.slots[static_cast<size_t>(e.slot)];
+                if (!s.loading && !s.loadedName.empty() && s.error.empty())
+                    log("Loaded " + juce::String(s.loadedName) + " on " + juce::String(t.name) +
+                        (e.slot == 0 ? " as its instrument" : " in effect slot " + juce::String(e.slot)));
+            }
+    }
+}
 
 void MainComponent::timerCallback() {
-    engine_->collectGarbage();
-    for (auto* row : clockRows_) row->refresh();
-    for (auto* row : trackRows_) row->refresh();
+    session_->idle();
+    state_ = session_->state();
+
+    std::vector<std::string> ids;
+    for (const auto& c : state_.clocks) ids.push_back(c.id);
+    if (ids != clockIds_) {
+        clockIds_ = ids;
+        rebuildClockRows();
+    }
+    for (int i = 0; i < clockRows_.size(); ++i) clockRows_[i]->update(state_.clocks[static_cast<size_t>(i)], state_);
+
+    // Close plugin windows whose track went away.
+    for (auto it = editors_.begin(); it != editors_.end();) {
+        const auto track = it->first.substr(0, it->first.rfind(':'));
+        const bool exists = std::any_of(state_.tracks.begin(), state_.tracks.end(), [&](const TrackInfo& t) { return t.id == track; });
+        it = exists ? std::next(it) : editors_.erase(it);
+    }
+
+    arrange_.update(state_);
+    const auto& t = state_.transport;
+    playButton_.setToggleState(t.playing, juce::dontSendNotification);
+    recordButton_.setToggleState(t.recording, juce::dontSendNotification);
+    loopButton_.setToggleState(t.loopEnabled, juce::dontSendNotification);
+    positionLabel_.setText(formatPosition(t.positionSeconds), juce::dontSendNotification);
+    if (auto* w = findParentComponentOfClass<juce::DocumentWindow>()) {
+        const auto title = windowTitle();
+        if (w->getName() != title) w->setName(title);
+    }
 
     int xruns = -1;
     if (auto* d = deviceManager_.getCurrentAudioDevice()) xruns = d->getXRunCount();
     const auto now = juce::Time::getMillisecondCounter();
-    const auto status = juce::String(engine_->isPlaying() ? "Playing" : "Stopped") + "   CPU " +
+    const auto status = juce::String(t.recording ? "Recording" : t.playing ? "Playing" : "Stopped") + "   CPU " +
                         juce::String(static_cast<int>(cpuLoad_.load() * 100.0)) + "%   dropouts " +
-                        (xruns >= 0 ? juce::String(xruns) : juce::String("n/a")) + "   late buffers " +
-                        juce::String(lateCallbacks_.load()) + "   running " + formatElapsed(now - startedMs_);
+                        (xruns >= 0 ? juce::String(xruns) : juce::String("n/a")) + "   late " +
+                        juce::String(lateCallbacks_.load()) + "   up " + formatElapsed(now - startedMs_);
     statusLabel_.setText(status, juce::dontSendNotification);
     if (now - lastLogMs_ >= 60000) {
         lastLogMs_ = now;
         if (sessionLog_) sessionLog_->logMessage(juce::Time::getCurrentTime().toString(true, true) + "  " + status);
     }
+}
 
-#if MAINSPRING_WITH_FAUST
-    // Watch Faust files and recompile when they change.
-    for (int i = 0; i < static_cast<int>(tracks_.size()); ++i) {
-        auto& st = *tracks_[static_cast<size_t>(i)];
-        if (st.faustCompiling || !st.faustFile.existsAsFile()) continue;
-        const auto modified = st.faustFile.getLastModificationTime();
-        if (modified == st.faustModified) continue;
-        st.faustModified = modified;
-        st.faustCompiling = true;
-        st.faustStatus = "compiling " + st.faustFile.getFileName() + "...";
-        const auto code = st.faustFile.loadFileAsString().toStdString();
-        const auto name = st.faustFile.getFileNameWithoutExtension().toStdString();
-        const double sr = sampleRate_;
-        juce::Component::SafePointer<MainComponent> safe(this);
-        juce::Thread::launch([safe, i, code, name, sr] {
-            auto result = std::make_shared<FaustCompileResult>(compileFaust(code, name, sr));
-            juce::MessageManager::callAsync([safe, i, result] {
-                if (safe == nullptr || i >= static_cast<int>(safe->tracks_.size())) return;
-                auto& state = *safe->tracks_[static_cast<size_t>(i)];
-                state.faustCompiling = false;
-                if (!result->processor) {
-                    state.faustStatus = "Faust error, still playing the last good version";
-                    safe->log("Faust error in " + state.faustFile.getFileName() + ":\n" + juce::String(result->error));
-                    return;
-                }
-                const double ms = result->compileSeconds * 1000.0;
-                safe->engine_->track(i).insert(kFaustSlot).requestSwap(std::move(result->processor), 30.0);
-                state.faustStatus = "Faust " + state.faustFile.getFileName() + " live (compiled in " +
-                                    juce::String(ms, 0) + " ms)";
-                safe->log("Swapped in " + state.faustFile.getFileName() + " on " +
-                          juce::String(safe->engine_->track(i).id()) + " (compiled in " + juce::String(ms, 0) + " ms)");
-            });
-        });
+// ------------------------------------------------------------------ menus
+
+void MainComponent::showAddMenu() {
+    juce::PopupMenu m;
+    m.addItem(1, "Audio track");
+    m.addItem(2, "MIDI track");
+    juce::PopupMenu onClock;
+    for (size_t i = 0; i < state_.clocks.size(); ++i) {
+        onClock.addItem(100 + static_cast<int>(i), "Audio track on clock " + juce::String(state_.clocks[i].id));
+        onClock.addItem(200 + static_cast<int>(i), "MIDI track on clock " + juce::String(state_.clocks[i].id));
     }
+    m.addSubMenu("On another clock", onClock, state_.clocks.size() > 1);
+    m.addSeparator();
+    m.addItem(3, "New clock (its own tempo and meter)");
+    m.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(addButton_),
+                    [safe = juce::Component::SafePointer<MainComponent>(this)](int r) {
+                        if (!safe || r == 0) return;
+                        auto& s = *safe->session_;
+                        const auto clocks = safe->state_.clocks;
+                        if (r == 1) s.addTrack(TrackKind::Audio);
+                        else if (r == 2) s.addTrack(TrackKind::Midi);
+                        else if (r == 3) {
+                            const auto id = s.addClock(100.0, 4, 4);
+                            safe->log("Added clock " + juce::String(id) + ". Pick it in a track's clock menu.");
+                        } else if (r >= 200) s.addTrack(TrackKind::Midi, {}, clocks[static_cast<size_t>(r - 200)].id);
+                        else if (r >= 100) s.addTrack(TrackKind::Audio, {}, clocks[static_cast<size_t>(r - 100)].id);
+                    });
+}
+
+void MainComponent::showDemoMenu() {
+    juce::PopupMenu m;
+    m.addItem(1, "Two clocks: 120 BPM 4/4 against 90 BPM 7/8 (M1)");
+    m.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(demoButton_),
+                    [safe = juce::Component::SafePointer<MainComponent>(this)](int r) {
+                        if (!safe || r != 1) return;
+                        auto go = [safe] {
+                            if (!safe) return;
+                            safe->editors_.clear();
+                            std::string error;
+                            const auto json = juce::String::createStringFromData(BinaryData::twoclocks_json,
+                                                                                 BinaryData::twoclocks_jsonSize);
+                            if (!safe->session_->loadJson(json.toStdString(), {}, error))
+                                safe->log("Could not open the demo: " + juce::String(error));
+                            else
+                                safe->log("Opened the two-clocks demo. Press Play.");
+                        };
+                        if (safe->state_.dirty) safe->saveProject(false, go);
+                        else go();
+                    });
+}
+
+void MainComponent::addPluginItems(juce::PopupMenu& menu, bool instruments, int baseId, std::vector<SlotSpec>& specs) {
+    const auto types = scanner_->list().getTypes();
+    for (const auto& d : types) {
+        if (d.isInstrument != instruments) continue;
+        SlotSpec spec;
+        spec.kind = "plugin";
+        spec.name = d.name.toStdString();
+        spec.pluginId = d.createIdentifierString().toStdString();
+        menu.addItem(baseId + static_cast<int>(specs.size()), d.name + "  (" + d.manufacturerName + ", " + d.pluginFormatName + ")");
+        specs.push_back(spec);
+    }
+    if (types.isEmpty()) menu.addItem(-1, "No plugins yet: press Scan plugins", false);
+}
+
+void MainComponent::showInstrumentMenu(const std::string& trackId, juce::Component& target) {
+    auto specs = std::make_shared<std::vector<SlotSpec>>();
+    juce::PopupMenu m, plugins;
+    m.addItem(1, "Built-in synth");
+    m.addItem(2, "Built-in click");
+    addPluginItems(plugins, true, 1000, *specs);
+    m.addSubMenu("Plugin instruments", plugins);
+    m.addItem(3, "Faust file...");
+    m.addSeparator();
+    m.addItem(4, "None");
+    m.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(target),
+                    [safe = juce::Component::SafePointer<MainComponent>(this), trackId, specs](int r) {
+                        if (!safe || r == 0) return;
+                        SlotSpec spec;
+                        if (r == 1 || r == 2) {
+                            spec.kind = "builtin";
+                            spec.name = r == 1 ? "synth" : "click";
+                        } else if (r == 3) {
+                            safe->chooseFaustFile(trackId, 0);
+                            return;
+                        } else if (r >= 1000) {
+                            spec = (*specs)[static_cast<size_t>(r - 1000)];
+                        }
+                        safe->setSlot(trackId, 0, spec);
+                    });
+}
+
+void MainComponent::showEffectsMenu(const std::string& trackId, juce::Component& target) {
+    const TrackInfo* track = nullptr;
+    for (const auto& t : state_.tracks)
+        if (t.id == trackId) track = &t;
+    if (!track) return;
+    auto specs = std::make_shared<std::vector<std::vector<SlotSpec>>>(Session::kNumSlots);
+    juce::PopupMenu m;
+    for (int slot = 1; slot < Session::kNumSlots; ++slot) {
+        const auto& s = track->slots[static_cast<size_t>(slot)];
+        juce::PopupMenu sub, plugins;
+        // Each slot's item ids start at slot * 100000.
+        addPluginItems(plugins, false, slot * 100000 + 1000, (*specs)[static_cast<size_t>(slot)]);
+        sub.addSubMenu("Plugin effects", plugins);
+        sub.addItem(slot * 100000 + 1, "Faust file...");
+        sub.addItem(slot * 100000 + 2, "Clear", !s.spec.empty());
+        const juce::String label = s.spec.empty() ? juce::String("empty")
+                                                  : juce::String(s.loadedName.empty() ? s.spec.name : s.loadedName);
+        m.addSubMenu("Slot " + juce::String(slot) + ": " + label, sub);
+    }
+    m.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(target),
+                    [safe = juce::Component::SafePointer<MainComponent>(this), trackId, specs](int r) {
+                        if (!safe || r <= 0) return;
+                        const int slot = r / 100000, code = r % 100000;
+                        if (code == 1) safe->chooseFaustFile(trackId, slot);
+                        else if (code == 2) safe->setSlot(trackId, slot, {});
+                        else if (code >= 1000) {
+                            const auto& list = (*specs)[static_cast<size_t>(slot)];
+                            const auto i = static_cast<size_t>(code - 1000);
+                            if (i < list.size()) safe->setSlot(trackId, slot, list[i]);
+                        }
+                    });
+}
+
+void MainComponent::setSlot(const std::string& trackId, int slot, const SlotSpec& spec) {
+    closeEditor(slotKey(trackId, slot));
+    session_->setSlot(trackId, slot, spec);
+}
+
+void MainComponent::chooseFaustFile(const std::string& trackId, int slot) {
+#if MAINSPRING_WITH_FAUST
+    chooser_ = std::make_unique<juce::FileChooser>("Choose a Faust .dsp file to live-code", juce::File(), "*.dsp");
+    chooser_->launchAsync(juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles,
+                          [safe = juce::Component::SafePointer<MainComponent>(this), trackId, slot](const juce::FileChooser& fc) {
+                              const auto f = fc.getResult();
+                              if (!safe || !f.existsAsFile()) return;
+                              SlotSpec spec;
+                              spec.kind = "faust";
+                              spec.name = f.getFileNameWithoutExtension().toStdString();
+                              spec.path = f.getFullPathName().toStdString();
+                              safe->setSlot(trackId, slot, spec);
+                              safe->log("Watching " + f.getFullPathName() +
+                                        ". Edit and save it in any editor to hear the change.");
+                          });
+#else
+    juce::ignoreUnused(trackId, slot);
+    log("This build was made without Faust support.");
 #endif
+}
+
+// ------------------------------------------------------------------ plugin windows
+
+void MainComponent::openEditors(const std::string& trackId) {
+    const TrackInfo* track = nullptr;
+    for (const auto& t : state_.tracks)
+        if (t.id == trackId) track = &t;
+    if (!track) return;
+    for (int slot = 0; slot < Session::kNumSlots; ++slot) {
+        if (track->slots[static_cast<size_t>(slot)].spec.kind != "plugin") continue;
+        const auto key = slotKey(trackId, slot);
+        if (auto it = editors_.find(key); it != editors_.end()) {
+            it->second->toFront(true);
+            continue;
+        }
+        auto* hosted = dynamic_cast<HostedPlugin*>(session_->slotProcessor(trackId, slot));
+        if (!hosted) continue;
+        auto* editor = hosted->instance().createEditorAndMakeActive();
+        if (!editor) editor = new juce::GenericAudioProcessorEditor(hosted->instance());
+        auto window = std::make_unique<EditorWindow>(hosted->instance().getName() + " on " + juce::String(track->name));
+        window->onClose = [safe = juce::Component::SafePointer<MainComponent>(this), key] {
+            // Delete the window after this callback returns.
+            juce::MessageManager::callAsync([safe, key] {
+                if (safe) safe->closeEditor(key);
+            });
+        };
+        window->setContentOwned(editor, true);
+        window->centreWithSize(editor->getWidth(), editor->getHeight());
+        window->setVisible(true);
+        editors_[key] = std::move(window);
+    }
+}
+
+void MainComponent::closeEditor(const std::string& key) { editors_.erase(key); }
+
+void MainComponent::closeEditorsFor(const std::string& trackId) {
+    for (int slot = 0; slot < Session::kNumSlots; ++slot) closeEditor(slotKey(trackId, slot));
+}
+
+// ------------------------------------------------------------------ project files
+
+void MainComponent::newProject() {
+    auto go = [safe = juce::Component::SafePointer<MainComponent>(this)] {
+        if (!safe) return;
+        safe->editors_.clear();
+        safe->session_->newProject();
+        safe->log("New project.");
+    };
+    if (state_.dirty) saveProject(false, go);
+    else go();
+}
+
+void MainComponent::openProject() {
+    chooser_ = std::make_unique<juce::FileChooser>("Open a Mainspring project (a .mainspring folder) or scene",
+                                                   defaultProjectsDir(), "*.mainspring;*.json");
+    chooser_->launchAsync(
+        juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles |
+            juce::FileBrowserComponent::canSelectDirectories,
+        [safe = juce::Component::SafePointer<MainComponent>(this)](const juce::FileChooser& fc) {
+            const auto f = fc.getResult();
+            if (!safe || f == juce::File()) return;
+            safe->editors_.clear();
+            std::string error;
+            if (safe->session_->open(f.getFullPathName().toStdString(), error))
+                safe->log("Opened " + f.getFullPathName());
+            else
+                safe->log("Could not open " + f.getFullPathName() + ": " + juce::String(error));
+        });
+}
+
+void MainComponent::saveProject(bool saveAs, std::function<void()> then) {
+    auto writeTo = [this, then](const juce::File& folder) {
+        std::string error;
+        if (session_->save(folder.getFullPathName().toStdString(), error)) {
+            log("Saved " + folder.getFullPathName());
+            if (then) then();
+        } else {
+            log("Could not save: " + juce::String(error));
+        }
+    };
+    if (!saveAs && !state_.projectPath.empty()) {
+        writeTo(juce::File(state_.projectPath));
+        return;
+    }
+    chooser_ = std::make_unique<juce::FileChooser>("Save the project as a .mainspring folder",
+                                                   defaultProjectsDir().getChildFile("Untitled.mainspring"), "*.mainspring");
+    chooser_->launchAsync(juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::canSelectFiles |
+                              juce::FileBrowserComponent::warnAboutOverwriting,
+                          [safe = juce::Component::SafePointer<MainComponent>(this), writeTo](const juce::FileChooser& fc) {
+                              auto f = fc.getResult();
+                              if (!safe || f == juce::File()) return;
+                              if (!f.hasFileExtension("mainspring")) f = f.withFileExtension("mainspring");
+                              writeTo(f);
+                          });
+}
+
+void MainComponent::requestQuit(std::function<void()> quit) {
+    state_ = session_->state();
+    if (!state_.dirty) {
+        quit();
+        return;
+    }
+    auto options = juce::MessageBoxOptions()
+                       .withIconType(juce::MessageBoxIconType::QuestionIcon)
+                       .withTitle("Save changes?")
+                       .withMessage("This project has changes that are not saved.")
+                       .withButton("Save", 1)
+                       .withButton("Don't save", 2)
+                       .withButton("Cancel", 0);
+    juce::AlertWindow::showAsync(options, [safe = juce::Component::SafePointer<MainComponent>(this), quit](int result) {
+        if (!safe || result == 0) return;  // cancel
+        if (result == 1) safe->saveProject(false, quit);
+        else quit();
+    });
 }
 
 // ------------------------------------------------------------------ devices and plugins
 
 void MainComponent::showAudioSettings() {
-    auto* selector = new juce::AudioDeviceSelectorComponent(deviceManager_, 0, 2, 0, 2, false, false, true, false);
-    selector->setSize(500, 360);
+    auto* selector = new juce::AudioDeviceSelectorComponent(deviceManager_, 0, 16, 0, 2, true, false, true, false);
+    selector->setSize(520, 440);
     juce::DialogWindow::LaunchOptions o;
     o.content.setOwned(selector);
-    o.dialogTitle = "Audio settings";
+    o.dialogTitle = "Audio and MIDI settings";
     o.useNativeTitleBar = true;
     o.resizable = false;
     o.launchAsync();
@@ -447,8 +722,8 @@ void MainComponent::showAudioSettings() {
 void MainComponent::scanPlugins() {
     if (scanning_.exchange(true)) return;
     scanButton_.setEnabled(false);
-    log("Scanning plugins in a separate helper process, so a crashing plugin cannot take Mainspring down. "
-        "The first scan of a large collection takes a few minutes; later scans only check new or changed plugins.");
+    log("Scanning plugins in helper processes, so a crashing plugin cannot take Mainspring down. "
+        "The first scan of a large collection takes a minute or two; later scans only check new or changed plugins.");
     juce::Component::SafePointer<MainComponent> safe(this);
     auto* scanner = scanner_.get();
     juce::Thread::launch([safe, scanner] {
@@ -470,104 +745,6 @@ void MainComponent::scanPlugins() {
                       juce::String(safe->scanner_->list().getNumTypes()) + " plugins available.");
         });
     });
-}
-
-void MainComponent::choosePlugin(int track) {
-    juce::PopupMenu menu;
-    menu.addItem(1, "None");
-    const auto types = scanner_->list().getTypes();
-    juce::PopupMenu effects, instruments;
-    for (int i = 0; i < types.size(); ++i) {
-        const auto& d = types.getReference(i);
-        const auto label = d.name + "  (" + d.manufacturerName + ", " + d.pluginFormatName + ")";
-        (d.isInstrument ? instruments : effects).addItem(100 + i, label);
-    }
-    if (types.isEmpty()) menu.addItem(2, "No plugins yet: press Scan plugins", false);
-    menu.addSubMenu("Effects", effects, effects.getNumItems() > 0);
-    menu.addSubMenu("Instruments (replace the built-in sound)", instruments, instruments.getNumItems() > 0);
-    juce::Component::SafePointer<MainComponent> safe(this);
-    menu.showMenuAsync({}, [safe, track, types](int result) {
-        if (!safe || result == 0) return;
-        if (result == 1) {
-            safe->closeEditor(track);
-            auto& st = *safe->tracks_[static_cast<size_t>(track)];
-            if (st.plugin) {
-                Track& t = safe->engine_->track(track);
-                (st.plugin->isInstrument() ? t.instrument() : t.insert(kPluginSlot)).requestSwap(nullptr, 20.0);
-                st.plugin = nullptr;
-            }
-            return;
-        }
-        if (result >= 100) safe->loadPlugin(track, types.getReference(result - 100));
-    });
-}
-
-void MainComponent::loadPlugin(int track, const juce::PluginDescription& desc) {
-    juce::String err;
-    auto instance = formats_.createPluginInstance(desc, sampleRate_, juce::jmax(512, bufferSize_), err);
-    if (!instance) {
-        log("Could not load " + desc.name + ": " + err);
-        return;
-    }
-    closeEditor(track);
-    auto& st = *tracks_[static_cast<size_t>(track)];
-    Track& t = engine_->track(track);
-    if (st.plugin && !st.plugin->isInstrument()) t.insert(kPluginSlot).requestSwap(nullptr, 20.0);
-    auto hosted = std::make_unique<HostedPlugin>(std::move(instance));
-    st.plugin = hosted.get();
-    const bool instrument = hosted->isInstrument();
-    (instrument ? t.instrument() : t.insert(kPluginSlot)).requestSwap(std::move(hosted), 20.0);
-    log("Loaded " + desc.name + " on " + juce::String(t.id()) + (instrument ? " as its instrument" : " as an effect") +
-        "; it follows clock " + juce::String(engine_->clockId(t.clockIndex())));
-}
-
-void MainComponent::openEditor(int track) {
-    auto& st = *tracks_[static_cast<size_t>(track)];
-    if (!st.plugin) return;
-    if (st.editor) {
-        st.editor->toFront(true);
-        return;
-    }
-    auto* editor = st.plugin->instance().createEditorIfNeeded();
-    if (!editor) editor = new juce::GenericAudioProcessorEditor(st.plugin->instance());
-    auto window = std::make_unique<EditorWindow>(st.plugin->instance().getName() + " on " +
-                                                 juce::String(engine_->track(track).id()));
-    juce::Component::SafePointer<MainComponent> safe(this);
-    window->onClose = [safe, track] {
-        // Delete the window after this callback returns.
-        juce::MessageManager::callAsync([safe, track] {
-            if (safe) safe->closeEditor(track);
-        });
-    };
-    window->setContentOwned(editor, true);
-    window->centreWithSize(editor->getWidth(), editor->getHeight());
-    window->setVisible(true);
-    st.editor = std::move(window);
-}
-
-void MainComponent::closeEditor(int track) {
-    if (track < 0 || track >= static_cast<int>(tracks_.size())) return;
-    auto& st = *tracks_[static_cast<size_t>(track)];
-    st.editor.reset();
-}
-
-void MainComponent::chooseFaustFile(int track) {
-#if MAINSPRING_WITH_FAUST
-    chooser_ = std::make_unique<juce::FileChooser>("Choose a Faust .dsp file to live-code", juce::File(), "*.dsp");
-    juce::Component::SafePointer<MainComponent> safe(this);
-    chooser_->launchAsync(juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles,
-                          [safe, track](const juce::FileChooser& fc) {
-                              const auto f = fc.getResult();
-                              if (!safe || !f.existsAsFile()) return;
-                              auto& st = *safe->tracks_[static_cast<size_t>(track)];
-                              st.faustFile = f;
-                              st.faustModified = juce::Time();  // compile on the next timer tick
-                              safe->log("Watching " + f.getFullPathName() +
-                                        ". Edit and save it in any editor to hear the change.");
-                          });
-#else
-    juce::ignoreUnused(track);
-#endif
 }
 
 }  // namespace mainspring::app

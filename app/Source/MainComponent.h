@@ -8,29 +8,46 @@
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <juce_audio_utils/juce_audio_utils.h>
 #include <juce_gui_extra/juce_gui_extra.h>
+#include <map>
 #include <memory>
 
+#include "ArrangeView.h"
 #include "PluginScanner.h"
-#include "mainspring/Engine.h"
+#include "mainspring/Session.h"
 
 namespace mainspring::app {
 
-class HostedPlugin;
-
-// The spike-stage window: a transport, one row per clock, one row per track,
-// and a log. Deliberately plain; the real interface comes later.
-class MainComponent final : public juce::Component, private juce::AudioIODeviceCallback, private juce::Timer {
+// The main window: a toolbar with the transport and project buttons, one
+// strip per clock, the arrange view with the tracks, and a log.
+//
+// Everything goes through a Session, the same interface the public API and
+// the tests use. The window only draws what Session::state() says.
+class MainComponent final : public juce::Component,
+                            public ArrangeHost,
+                            private juce::AudioIODeviceCallback,
+                            private juce::Timer {
 public:
     MainComponent();
     ~MainComponent() override;
 
     void resized() override;
     void paint(juce::Graphics&) override;
+    bool keyPressed(const juce::KeyPress& key) override;
+
+    // Asks about unsaved changes, then calls `quit` unless cancelled.
+    void requestQuit(std::function<void()> quit);
+    juce::String windowTitle() const;
+
+    // ArrangeHost.
+    Session& session() override { return *session_; }
+    int numAudioInputs() const override { return numInputs_.load(); }
+    void showInstrumentMenu(const std::string& trackId, juce::Component& target) override;
+    void showEffectsMenu(const std::string& trackId, juce::Component& target) override;
+    void openEditors(const std::string& trackId) override;
+    void log(const juce::String& line) override;
 
 private:
     class ClockRow;
-    class TrackRow;
-    struct TrackState;
 
     // Audio thread.
     void audioDeviceIOCallbackWithContext(const float* const* inputs, int numInputs, float* const* outputs,
@@ -41,47 +58,58 @@ private:
 
     // Message thread.
     void timerCallback() override;
-    void loadScene(const juce::String& json, const juce::String& name);
-    void rebuildRows();
+    void onSessionEvent(const SessionEvent& e);
+    void rebuildClockRows();
     void showAudioSettings();
     void scanPlugins();
-    void choosePlugin(int track);
-    void loadPlugin(int track, const juce::PluginDescription& desc);
-    void openEditor(int track);
-    void closeEditor(int track);
-    void chooseFaustFile(int track);
-    void log(const juce::String& line);
+    void showAddMenu();
+    void showDemoMenu();
+    void newProject();
+    void openProject();
+    void saveProject(bool saveAs, std::function<void()> then = {});
+    void chooseFaustFile(const std::string& trackId, int slot);
+    void setSlot(const std::string& trackId, int slot, const SlotSpec& spec);
+    void addPluginItems(juce::PopupMenu& menu, bool instruments, int baseId, std::vector<SlotSpec>& specs);
+    void closeEditor(const std::string& key);
+    void closeEditorsFor(const std::string& trackId);
+    void toggleRecord();
     juce::File appDataDir() const;
+    juce::File defaultProjectsDir() const;
 
     juce::AudioDeviceManager deviceManager_;
-    std::unique_ptr<Engine> engine_;
-    juce::String sceneName_;
-
     juce::AudioPluginFormatManager formats_;
     std::unique_ptr<PluginScanner> scanner_;
     std::atomic<bool> scanning_{false};
+    std::unique_ptr<Session> session_;
+    int listenerId_ = 0;
+    SessionState state_;
 
-    juce::TextButton audioButton_{"Audio settings"}, playButton_{"Play"}, stopButton_{"Stop"},
-        sceneButton_{"Open scene..."}, scanButton_{"Scan plugins"};
+    juce::TextButton newButton_{"New"}, openButton_{"Open..."}, saveButton_{"Save"}, demoButton_{"Demos"},
+        stopButton_{"Stop"}, playButton_{"Play"}, recordButton_{"Record"}, loopButton_{"Loop"},
+        addButton_{"Add track"}, audioButton_{"Audio settings"}, scanButton_{"Scan plugins"};
     juce::ToggleButton toneButton_{"Test tone"};
-    juce::Label statusLabel_;
+    juce::Label positionLabel_, statusLabel_;
     juce::OwnedArray<ClockRow> clockRows_;
-    juce::OwnedArray<TrackRow> trackRows_;
-    std::vector<std::unique_ptr<TrackState>> tracks_;
+    std::vector<std::string> clockIds_;
+    ArrangeView arrange_{*this};
     juce::TextEditor log_;
 
+    std::map<std::string, std::unique_ptr<juce::DocumentWindow>> editors_;
+    std::unique_ptr<juce::FileChooser> chooser_;
     std::unique_ptr<juce::FileLogger> sessionLog_;
     juce::uint32 startedMs_ = 0;
     juce::uint32 lastLogMs_ = 0;
 
+    // MIDI in: the collector is fed by device threads and read in the callback.
+    juce::MidiMessageCollector midiCollector_;
+    juce::MidiBuffer midiBlock_;
+    std::vector<MidiEvent> midiEvents_;
+
     // Written by the audio thread, read by the timer.
-    std::atomic<int64_t> callbacks_{0};
     std::atomic<int64_t> lateCallbacks_{0};
     std::atomic<double> cpuLoad_{0.0};
+    std::atomic<int> numInputs_{0};
     double sampleRate_ = 48000.0;
-    int bufferSize_ = 512;
-
-    std::unique_ptr<juce::FileChooser> chooser_;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(MainComponent)
 };

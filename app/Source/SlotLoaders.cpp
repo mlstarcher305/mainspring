@@ -1,0 +1,56 @@
+// Mainspring - a time-based platform for sending and receiving signals.
+// Copyright (C) 2026 Matthew Starcher and Mainspring contributors.
+// SPDX-License-Identifier: AGPL-3.0-or-later
+#include "SlotLoaders.h"
+
+#include "HostedPlugin.h"
+#if MAINSPRING_WITH_FAUST
+#include "mainspring/FaustModule.h"
+#endif
+
+namespace mainspring::app {
+
+void registerSlotLoaders(Session& session, juce::AudioPluginFormatManager& formats, PluginScanner& scanner) {
+#if MAINSPRING_WITH_FAUST
+    session.registerSlotLoader("faust", [](const SlotSpec& spec, double sampleRate, int) {
+        SlotLoadResult r;
+        std::string code = spec.code;
+        std::string name = spec.name.empty() ? "faust" : spec.name;
+        if (!spec.path.empty()) {
+            const juce::File f(spec.path);
+            if (!f.existsAsFile()) {
+                r.error = "Faust file not found: " + spec.path;
+                return r;
+            }
+            code = f.loadFileAsString().toStdString();
+            name = f.getFileNameWithoutExtension().toStdString();
+        }
+        auto compiled = compileFaust(code, name, sampleRate);
+        r.processor = std::move(compiled.processor);
+        r.error = compiled.error;
+        return r;
+    });
+#endif
+    session.registerSlotLoader(
+        "plugin",
+        [&formats, &scanner](const SlotSpec& spec, double sampleRate, int maxBlock) {
+            SlotLoadResult r;
+            const auto types = scanner.list().getTypes();
+            for (const auto& d : types) {
+                if (d.createIdentifierString() != juce::String(spec.pluginId)) continue;
+                juce::String err;
+                auto instance = formats.createPluginInstance(d, sampleRate, maxBlock, err);
+                if (!instance) {
+                    r.error = ("could not load " + d.name + ": " + err).toStdString();
+                    return r;
+                }
+                r.processor = std::make_unique<HostedPlugin>(std::move(instance));
+                return r;
+            }
+            r.error = "plugin not found (scan plugins first): " + (spec.name.empty() ? spec.pluginId : spec.name);
+            return r;
+        },
+        true);
+}
+
+}  // namespace mainspring::app
