@@ -19,7 +19,7 @@ Any strip (track, bus or master) can have automation lanes. A lane moves one thi
 | --- | --- | --- |
 | `gain` | the fader | linear, 0 to 4 (1 is unity, 0.5 is about -6 dB) |
 | `pan` | the pan | -1 left to 1 right |
-| `mute` | mute | 0 or 1 (0.5 and up is muted) |
+| `mute` | mute | 0 or 1 (above 0.5 is muted) |
 | `send:N` | send N's level (tracks) | 0 to 4 |
 | `param:SLOT:ID` | a parameter of the instrument or effect in a slot | the parameter's own range |
 
