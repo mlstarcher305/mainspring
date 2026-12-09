@@ -1,0 +1,1798 @@
+// Generated from api/signalbox.openrpc.json by tools/apigen (gen-mcp.mjs). Do not edit: change the schema and run npm run generate.
+// SPDX-License-Identifier: MIT
+
+/** The API version these tools were generated for. */
+export const API_VERSION = "0.1.0";
+
+/** One MCP tool per API method: name, API method, description, input schema, annotations. */
+export const tools = [
+  {
+    "name": "session_hello",
+    "method": "session.hello",
+    "description": "Identify the server and list what it can do.\n\nCall this first. It reports the app and API versions, the engine's sample rate, and optional capabilities such as 'faust' (live-coded Faust modules).\n\nExample (Say hello): {\"client\":\"my-script\"}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "client": {
+          "type": "string",
+          "maxLength": 80,
+          "description": "A short name for your program, shown in Signalbox's log."
+        }
+      },
+      "required": [],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "transport_play",
+    "method": "transport.play",
+    "description": "Start playback.\n\nStarts every clock from its current position. Calling it while already playing does nothing.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {},
+      "required": [],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "transport_stop",
+    "method": "transport.stop",
+    "description": "Stop playback and return to the start.\n\nStops the transport (and recording), silences held notes and moves every clock back to quarter 0.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {},
+      "required": [],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "transport_get",
+    "method": "transport.get",
+    "description": "Read the transport state.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {},
+      "required": [],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "transport_record",
+    "method": "transport.record",
+    "description": "Start or stop recording.\n\nRecording starts playback if it is stopped. Each armed track gets a new clip when recording stops; recording.finished reports it.\n\nExample (Record): {\"on\":true}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "on": {
+          "type": "boolean",
+          "description": "True to record into every armed track, false to stop recording and keep playing."
+        }
+      },
+      "required": [
+        "on"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "transport_locate",
+    "method": "transport.locate",
+    "description": "Move the playhead.\n\nEvery clock jumps to where it would be at that moment. Works while playing or stopped.\n\nExample (Go to 2 seconds): {\"seconds\":2}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "seconds": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Where to go, in seconds from the start of the timeline."
+        }
+      },
+      "required": [
+        "seconds"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "transport_setLoop",
+    "method": "transport.setLoop",
+    "description": "Turn the loop on or off and set its range.\n\nCan fail with: 1004 Invalid value.\n\nExample (Loop the first 4 seconds): {\"enabled\":true,\"startSeconds\":0,\"endSeconds\":4}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "type": "boolean",
+          "description": "True to loop."
+        },
+        "startSeconds": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Loop start in seconds. Defaults to the current loop start."
+        },
+        "endSeconds": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Loop end in seconds; must be after the start. Defaults to the current loop end."
+        }
+      },
+      "required": [
+        "enabled"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "clocks_list",
+    "method": "clocks.list",
+    "description": "List every clock with its tempo, meter, link and position.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {},
+      "required": [],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "clocks_get",
+    "method": "clocks.get",
+    "description": "Read one clock.\n\nCan fail with: 1001 Not found.\n\nExample (Read clock a): {\"clock\":\"a\"}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "clock": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The clock's id."
+        }
+      },
+      "required": [
+        "clock"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "clocks_add",
+    "method": "clocks.add",
+    "description": "Add a clock.\n\nThe new clock starts at the current position of the timeline. Up to 64 clocks.\n\nCan fail with: 1005 Limit reached.\n\nExample (Add a 5/4 clock at 100 BPM): {\"bpm\":100,\"numerator\":5,\"denominator\":4,\"id\":\"c\"}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "bpm": {
+          "type": "number",
+          "minimum": 1,
+          "maximum": 999,
+          "description": "Starting tempo. Default 120."
+        },
+        "numerator": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 64,
+          "description": "Beats per bar. Default 4."
+        },
+        "denominator": {
+          "type": "integer",
+          "enum": [
+            1,
+            2,
+            4,
+            8,
+            16,
+            32
+          ],
+          "description": "Beat unit. Default 4."
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The id you want. If it is taken or left out, Signalbox picks one."
+        }
+      },
+      "required": [],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "clocks_setTempo",
+    "method": "clocks.setTempo",
+    "description": "Change a clock's tempo.\n\nThe change applies within one audio block and keeps the clock's position continuous. Setting the tempo of a linked clock unlinks it first. Clocks linked to this one follow the new tempo.\n\nCan fail with: 1001 Not found.\n\nExample (Set clock a to 132 BPM): {\"clock\":\"a\",\"bpm\":132}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "clock": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The clock's id."
+        },
+        "bpm": {
+          "type": "number",
+          "minimum": 1,
+          "maximum": 999,
+          "description": "Quarter notes per minute."
+        }
+      },
+      "required": [
+        "clock",
+        "bpm"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "clocks_setMeter",
+    "method": "clocks.setMeter",
+    "description": "Change a clock's meter.\n\nApplies within one audio block. Metronome tracks on the clock follow the new meter.\n\nCan fail with: 1001 Not found.\n\nExample (Put clock b in 5/8): {\"clock\":\"b\",\"numerator\":5,\"denominator\":8}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "clock": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The clock's id."
+        },
+        "numerator": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 64,
+          "description": "Beats per bar."
+        },
+        "denominator": {
+          "type": "integer",
+          "enum": [
+            1,
+            2,
+            4,
+            8,
+            16,
+            32
+          ],
+          "description": "The note value of one beat: 4 for quarters, 8 for eighths."
+        }
+      },
+      "required": [
+        "clock",
+        "numerator",
+        "denominator"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "clocks_link",
+    "method": "clocks.link",
+    "description": "Make a clock follow another clock's tempo at a ratio.\n\nFrom the parent's next bar line, this clock's tempo is the parent's tempo times the ratio, and it stays in a fixed phase with the parent. At that moment this clock jumps forward to its own next bar line so both start a bar together. The result shows the new link straight away; clocks.get and clocks.tick show the new tempo once the link has taken effect.\n\nCan fail with: 1001 Not found; 1002 Invalid link.\n\nExample (Lock b to a at 3:4): {\"clock\":\"b\",\"parent\":\"a\",\"ratio\":0.75}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "clock": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The clock that will follow."
+        },
+        "parent": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The clock to follow. It must not be the same clock or one that already follows this clock."
+        },
+        "ratio": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 16,
+          "description": "This clock's tempo divided by the parent's tempo, for example 1.5 for 3:2."
+        }
+      },
+      "required": [
+        "clock",
+        "parent",
+        "ratio"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "clocks_unlink",
+    "method": "clocks.unlink",
+    "description": "Stop following another clock.\n\nThe clock keeps its current tempo and position and becomes free. Unlinking a free clock does nothing.\n\nCan fail with: 1001 Not found.\n\nExample (Free clock b): {\"clock\":\"b\"}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "clock": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The clock's id."
+        }
+      },
+      "required": [
+        "clock"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "tracks_list",
+    "method": "tracks.list",
+    "description": "List every track in order, without clips and slots.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {},
+      "required": [],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "tracks_get",
+    "method": "tracks.get",
+    "description": "Read one track, with its clips and slots.\n\nCan fail with: 1001 Not found.\n\nExample (Read the drums): {\"track\":\"drums\"}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "track": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The track's id."
+        }
+      },
+      "required": [
+        "track"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "tracks_add",
+    "method": "tracks.add",
+    "description": "Add a track.\n\nThe new track goes at the end of the list. It can be added while playing. A MIDI track starts with the built-in synth in slot 0; replace it with slots.set.\n\nCan fail with: 1001 Not found.\n\nExample (Add a MIDI track on clock b): {\"kind\":\"midi\",\"name\":\"Lead\",\"clock\":\"b\"}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": [
+            "audio",
+            "midi"
+          ],
+          "description": "audio for recording and playing audio, midi for notes into an instrument."
+        },
+        "name": {
+          "type": "string",
+          "maxLength": 200,
+          "description": "A display name. Default \"Audio N\" or \"MIDI N\"."
+        },
+        "clock": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The clock to follow. Default: the first clock."
+        }
+      },
+      "required": [
+        "kind"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "tracks_remove",
+    "method": "tracks.remove",
+    "description": "Remove a track and its clips.\n\nCan fail with: 1001 Not found.\n\nExample (Remove the bells): {\"track\":\"bells\"}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "track": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The track's id."
+        }
+      },
+      "required": [
+        "track"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "tracks_move",
+    "method": "tracks.move",
+    "description": "Move a track to a new position in the list.\n\nCan fail with: 1001 Not found.\n\nExample (Put the bells first): {\"track\":\"bells\",\"index\":0}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "track": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The track's id."
+        },
+        "index": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "The new position, from 0."
+        }
+      },
+      "required": [
+        "track",
+        "index"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "tracks_update",
+    "method": "tracks.update",
+    "description": "Change a track's settings.\n\nOnly the settings you pass change.\n\nCan fail with: 1001 Not found.\n\nExample (Mute the bells): {\"track\":\"bells\",\"muted\":true}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "track": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The track's id."
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "description": "Display name."
+        },
+        "clock": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The clock to follow."
+        },
+        "gain": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 4,
+          "description": "Linear gain, 1 for unity."
+        },
+        "pan": {
+          "type": "number",
+          "minimum": -1,
+          "maximum": 1,
+          "description": "-1 for left, 0 for centre, 1 for right."
+        },
+        "muted": {
+          "type": "boolean",
+          "description": "True to silence the track."
+        },
+        "solo": {
+          "type": "boolean",
+          "description": "True to solo the track."
+        },
+        "armed": {
+          "type": "boolean",
+          "description": "True to record into this track when recording starts."
+        },
+        "monitor": {
+          "type": "string",
+          "enum": [
+            "off",
+            "auto",
+            "on"
+          ],
+          "description": "When to hear the track's input: off, auto (while armed) or on."
+        }
+      },
+      "required": [
+        "track"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "tracks_setInput",
+    "method": "tracks.setInput",
+    "description": "Choose a track's inputs.\n\nCan fail with: 1001 Not found.\n\nExample (Record from input 1): {\"track\":\"drums\",\"left\":0}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "track": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The track's id."
+        },
+        "left": {
+          "type": "integer",
+          "minimum": -1,
+          "maximum": 255,
+          "description": "Audio input channel from 0, or -1 for none."
+        },
+        "right": {
+          "type": "integer",
+          "minimum": -1,
+          "maximum": 255,
+          "description": "Second channel for a stereo input, or -1 for mono. Default -1."
+        },
+        "midi": {
+          "type": "boolean",
+          "description": "True to take notes from the MIDI inputs. Default false."
+        }
+      },
+      "required": [
+        "track",
+        "left"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "slots_set",
+    "method": "slots.set",
+    "description": "Put an instrument or effect in a track's slot, or empty it.\n\nLoading happens in the background while audio keeps playing; the old processor crossfades into the new one. The result says loading is under way; slot.changed reports when it is done, and session.error if it failed. Faust needs the \"faust\" capability, plugins the \"plugins\" capability (see session.hello).\n\nCan fail with: 1001 Not found; 1003 Capability unavailable; 1007 Only from this computer.\n\nExample (Put the synth on the drums): {\"track\":\"drums\",\"slot\":0,\"kind\":\"builtin\",\"name\":\"synth\"}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "track": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The track's id."
+        },
+        "slot": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4,
+          "description": "0 is the instrument slot; 1 to 4 are the insert effects, in order."
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "",
+            "builtin",
+            "faust",
+            "plugin"
+          ],
+          "description": "What to load: \"builtin\" (by name: synth, click, test-tone), \"faust\" (Faust code), \"plugin\" (a VST3 or Audio Unit by pluginId, desktop app only), or \"\" to empty the slot."
+        },
+        "name": {
+          "type": "string",
+          "maxLength": 200,
+          "description": "Built-in instrument name, or a display name for Faust code."
+        },
+        "code": {
+          "type": "string",
+          "maxLength": 200000,
+          "description": "Faust source code, for kind faust."
+        },
+        "path": {
+          "type": "string",
+          "maxLength": 4096,
+          "description": "A .dsp file on this computer, for kind faust. Reloaded when the file changes. Only from programs on this computer."
+        },
+        "pluginId": {
+          "type": "string",
+          "maxLength": 1000,
+          "description": "The plugin's identifier, for kind plugin."
+        }
+      },
+      "required": [
+        "track",
+        "slot",
+        "kind"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "clips_addMidi",
+    "method": "clips.addMidi",
+    "description": "Add a MIDI clip to a track.\n\nCan fail with: 1001 Not found.\n\nExample (A one-bar clip with middle C): {\"track\":\"drums\",\"start\":0,\"length\":4,\"notes\":[{\"start\":0,\"length\":0.5,\"pitch\":60,\"velocity\":0.8}]}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "track": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The track's id."
+        },
+        "start": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Where the clip starts, in quarters on the track's clock."
+        },
+        "length": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 100000,
+          "description": "Clip length in quarters."
+        },
+        "notes": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "start",
+              "length",
+              "pitch"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "start": {
+                "type": "number",
+                "minimum": 0,
+                "description": "Quarters from the clip start."
+              },
+              "length": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "description": "Quarters."
+              },
+              "pitch": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 127,
+                "description": "MIDI note number; 60 is middle C."
+              },
+              "velocity": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1,
+                "description": "0 to 1. Default 0.8."
+              }
+            }
+          },
+          "maxItems": 100000,
+          "description": "The notes. Default none."
+        }
+      },
+      "required": [
+        "track",
+        "start",
+        "length"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "clips_addAudio",
+    "method": "clips.addAudio",
+    "description": "Add an audio file to a track as a clip.\n\nThe file is read into memory and copied into the project folder when the project is saved.\n\nOnly works for programs on the same computer as Signalbox (this MCP server normally is).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1007 Only from this computer.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "track": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The track's id."
+        },
+        "file": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096,
+          "description": "Path to a WAV file on this computer. Only from programs on this computer."
+        },
+        "start": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Where the clip starts, in quarters on the track's clock."
+        }
+      },
+      "required": [
+        "track",
+        "file",
+        "start"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "clips_setNotes",
+    "method": "clips.setNotes",
+    "description": "Replace a MIDI clip's notes.\n\nCan fail with: 1001 Not found.\n\nExample (Two notes): {\"track\":\"drums\",\"clip\":\"c1\",\"notes\":[{\"start\":0,\"length\":1,\"pitch\":62,\"velocity\":0.9},{\"start\":2,\"length\":1,\"pitch\":65,\"velocity\":0.7}]}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "track": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The track's id."
+        },
+        "clip": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The clip's id."
+        },
+        "notes": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "start",
+              "length",
+              "pitch"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "start": {
+                "type": "number",
+                "minimum": 0,
+                "description": "Quarters from the clip start."
+              },
+              "length": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "description": "Quarters."
+              },
+              "pitch": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 127,
+                "description": "MIDI note number; 60 is middle C."
+              },
+              "velocity": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1,
+                "description": "0 to 1. Default 0.8."
+              }
+            }
+          },
+          "maxItems": 100000,
+          "description": "The new notes."
+        }
+      },
+      "required": [
+        "track",
+        "clip",
+        "notes"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "clips_move",
+    "method": "clips.move",
+    "description": "Move a clip.\n\nCan fail with: 1001 Not found.\n\nExample (Move to bar 2): {\"track\":\"drums\",\"clip\":\"c1\",\"start\":4}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "track": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The track's id."
+        },
+        "clip": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The clip's id."
+        },
+        "start": {
+          "type": "number",
+          "minimum": 0,
+          "description": "New start in quarters on the track's clock."
+        }
+      },
+      "required": [
+        "track",
+        "clip",
+        "start"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "clips_setLength",
+    "method": "clips.setLength",
+    "description": "Change a MIDI clip's length.\n\nCan fail with: 1001 Not found.\n\nExample (Make it two bars): {\"track\":\"drums\",\"clip\":\"c1\",\"length\":8}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "track": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The track's id."
+        },
+        "clip": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The clip's id."
+        },
+        "length": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 100000,
+          "description": "New length in quarters."
+        }
+      },
+      "required": [
+        "track",
+        "clip",
+        "length"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "clips_remove",
+    "method": "clips.remove",
+    "description": "Remove a clip.\n\nCan fail with: 1001 Not found.\n\nExample (Remove clip c1): {\"track\":\"drums\",\"clip\":\"c1\"}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "track": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The track's id."
+        },
+        "clip": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The clip's id."
+        }
+      },
+      "required": [
+        "track",
+        "clip"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "mixer_get",
+    "method": "mixer.get",
+    "description": "Get the buses and the delay the mix adds.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {},
+      "required": [],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "mixer_addBus",
+    "method": "mixer.addBus",
+    "description": "Add a bus: a mix of tracks with its own effects that feeds the master bus.\n\nCan fail with: 1005 Limit reached.\n\nExample (Add a reverb bus): {\"name\":\"Reverb\"}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "maxLength": 200,
+          "description": "Display name."
+        }
+      },
+      "required": [],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "mixer_removeBus",
+    "method": "mixer.removeBus",
+    "description": "Remove a bus. Tracks that went to it go to the master bus; sends to it turn off.\n\nCan fail with: 1001 Not found; 1004 Invalid value.\n\nExample (Remove a bus): {\"bus\":\"b1\"}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "bus": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The bus."
+        }
+      },
+      "required": [
+        "bus"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "mixer_updateBus",
+    "method": "mixer.updateBus",
+    "description": "Change a bus's settings. Only the settings you pass change.\n\nCan fail with: 1001 Not found.\n\nExample (Turn the master down): {\"bus\":\"master\",\"gain\":0.5}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "bus": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The bus."
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "description": "Display name."
+        },
+        "gain": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 4,
+          "description": "Linear gain, 1 for unity."
+        },
+        "pan": {
+          "type": "number",
+          "minimum": -1,
+          "maximum": 1,
+          "description": "-1 for left, 0 for centre, 1 for right."
+        },
+        "muted": {
+          "type": "boolean",
+          "description": "True to silence it."
+        },
+        "clock": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The clock its automation follows."
+        }
+      },
+      "required": [
+        "bus"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "mixer_setBusSlot",
+    "method": "mixer.setBusSlot",
+    "description": "Put an effect in one of a bus's four insert slots, or empty it.\n\nUnlike track slots, bus effects load before the call returns. Faust needs the \"faust\" capability, plugins the \"plugins\" capability.\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1003 Capability unavailable; 1007 Only from this computer.\n\nExample (Empty a slot): {\"bus\":\"master\",\"slot\":0,\"kind\":\"\"}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "bus": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The bus."
+        },
+        "slot": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 3,
+          "description": "0 to 3, in order."
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "",
+            "builtin",
+            "faust",
+            "plugin"
+          ],
+          "description": "\"faust\", \"plugin\", \"builtin\", or \"\" to empty the slot."
+        },
+        "name": {
+          "type": "string",
+          "maxLength": 200,
+          "description": "A display name, or the built-in name."
+        },
+        "code": {
+          "type": "string",
+          "maxLength": 200000,
+          "description": "Faust source code, for kind faust."
+        },
+        "path": {
+          "type": "string",
+          "maxLength": 4096,
+          "description": "A .dsp file on this computer, for kind faust. Only from programs on this computer."
+        },
+        "pluginId": {
+          "type": "string",
+          "maxLength": 1000,
+          "description": "The plugin's identifier, for kind plugin."
+        }
+      },
+      "required": [
+        "bus",
+        "slot",
+        "kind"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "mixer_strip",
+    "method": "mixer.strip",
+    "description": "Get the routing, sends and automation of a track, a bus or the master bus.\n\nCan fail with: 1001 Not found.\n\nExample (A track's routing): {\"strip\":\"drums\"}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "strip": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "A track id, a bus id or \"master\"."
+        }
+      },
+      "required": [
+        "strip"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "mixer_setOutput",
+    "method": "mixer.setOutput",
+    "description": "Send a track's output to the master bus or to a bus.\n\nCan fail with: 1001 Not found.\n\nExample (Route the drums to a bus): {\"track\":\"drums\",\"bus\":\"b1\"}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "track": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The track's id."
+        },
+        "bus": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "\"master\" or a bus id."
+        }
+      },
+      "required": [
+        "track",
+        "bus"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "mixer_setSend",
+    "method": "mixer.setSend",
+    "description": "Set one of a track's four sends: a copy of its audio at some level to a bus.\n\nCan fail with: 1001 Not found.\n\nExample (Send the bells to the reverb): {\"track\":\"bells\",\"index\":0,\"bus\":\"b1\",\"level\":0.5}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "track": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The track's id."
+        },
+        "index": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 3,
+          "description": "0 to 3."
+        },
+        "bus": {
+          "type": "string",
+          "maxLength": 64,
+          "description": "The bus it feeds, or \"\" to turn the send off."
+        },
+        "level": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 4,
+          "description": "Linear level, 1 for unity."
+        },
+        "preFader": {
+          "type": "boolean",
+          "description": "True to send before the track's gain, pan and mute. Default false."
+        }
+      },
+      "required": [
+        "track",
+        "index",
+        "bus"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "mixer_setAutomation",
+    "method": "mixer.setAutomation",
+    "description": "Replace one automation lane of a track, a bus or the master bus.\n\nValues between points ramp in a straight line unless a point has step true. Before the first point the lane holds the first value, after the last the last value. Positions are quarters on the strip's clock (a track's own clock, or the bus's clock).\n\nCan fail with: 1001 Not found; 1004 Invalid value.\n\nExample (Fade the drums in over a bar): {\"strip\":\"drums\",\"target\":\"gain\",\"points\":[{\"quarter\":0,\"value\":0},{\"quarter\":4,\"value\":1}]}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "strip": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "A track id, a bus id or \"master\"."
+        },
+        "target": {
+          "type": "string",
+          "description": "What the lane moves.",
+          "minLength": 1,
+          "maxLength": 300
+        },
+        "points": {
+          "type": "array",
+          "maxItems": 100000,
+          "items": {
+            "type": "object",
+            "required": [
+              "quarter",
+              "value"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "quarter": {
+                "type": "number",
+                "minimum": 0,
+                "description": "Where, in quarter notes on the strip's clock."
+              },
+              "value": {
+                "type": "number",
+                "description": "Gain is linear (0 to 4), pan -1 to 1, mute 0 or 1, send level 0 to 4, parameters in their own range."
+              },
+              "step": {
+                "type": "boolean",
+                "description": "True to hold this value until the next point instead of ramping to it. Default false."
+              }
+            }
+          },
+          "description": "The points, in any order. An empty list removes the lane."
+        }
+      },
+      "required": [
+        "strip",
+        "target",
+        "points"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "mixer_setAutomationEnabled",
+    "method": "mixer.setAutomationEnabled",
+    "description": "Turn a strip's automation on or off.\n\nCan fail with: 1001 Not found.\n\nExample (Ignore the drums' automation): {\"strip\":\"drums\",\"enabled\":false}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "strip": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "A track id, a bus id or \"master\"."
+        },
+        "enabled": {
+          "type": "boolean",
+          "description": "False to ignore the automation."
+        }
+      },
+      "required": [
+        "strip",
+        "enabled"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "mixer_parameters",
+    "method": "mixer.parameters",
+    "description": "List the parameters of the instrument or effect in a slot, with their values.\n\nBuilt-in instruments, Faust modules (their sliders, knobs and buttons) and plugins have parameters. An empty slot has none.\n\nCan fail with: 1001 Not found.\n\nExample (The bells' synth parameters): {\"strip\":\"bells\",\"slot\":0}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "strip": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "A track id, a bus id or \"master\"."
+        },
+        "slot": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4,
+          "description": "The slot: 0 to 4 on tracks, 0 to 3 on buses."
+        }
+      },
+      "required": [
+        "strip",
+        "slot"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "mixer_setParameter",
+    "method": "mixer.setParameter",
+    "description": "Set a parameter of the instrument or effect in a slot.\n\nThe value is kept with the project and set again when the slot reloads. An automation lane for the same parameter overrides it while automation is on.\n\nCan fail with: 1001 Not found.\n\nExample (Brighten the bells): {\"strip\":\"bells\",\"slot\":0,\"id\":\"tone\",\"value\":0.8}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "strip": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "A track id, a bus id or \"master\"."
+        },
+        "slot": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4,
+          "description": "The slot: 0 to 4 on tracks, 0 to 3 on buses."
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "description": "The parameter's id, from mixer.parameters."
+        },
+        "value": {
+          "type": "number",
+          "description": "The new value, in the parameter's range."
+        }
+      },
+      "required": [
+        "strip",
+        "slot",
+        "id",
+        "value"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "export_start",
+    "method": "export.start",
+    "description": "Render the project to audio files: the mix, and optionally one stem per track and bus.\n\nRendering happens offline, in the background, faster than real time, while you keep playing. It renders a copy of the project as it is when you call. export.progress reports progress and the files when it is done. Only from programs on this computer.\n\nOnly works for programs on the same computer as Signalbox (this MCP server normally is).\n\nCan fail with: 1004 Invalid value; 1007 Only from this computer.\n\nExample (Export the mix and stems): {\"folder\":\"{tmp}/bounce\",\"stems\":true,\"endSeconds\":1}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "folder": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096,
+          "description": "Where the files go; created if needed."
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "description": "File name for the mix, without extension. Default \"mix\". Stems are named after it and the track or bus."
+        },
+        "format": {
+          "type": "string",
+          "enum": [
+            "wav16",
+            "wav24",
+            "wav32f",
+            "flac16",
+            "flac24"
+          ],
+          "description": "Default wav24."
+        },
+        "mix": {
+          "type": "boolean",
+          "description": "Write the master output. Default true."
+        },
+        "stems": {
+          "type": "boolean",
+          "description": "Write one file per track and bus, lined up with the mix so they sum to it. Default false."
+        },
+        "startSeconds": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Where to start. Default 0."
+        },
+        "endSeconds": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Where to stop. Default: the end of the last clip plus the tail."
+        },
+        "tailSeconds": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 60,
+          "description": "Extra time after the last clip, for reverb and delay tails. Default 2."
+        }
+      },
+      "required": [
+        "folder"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "export_get",
+    "method": "export.get",
+    "description": "Get the progress of the current or last export.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {},
+      "required": [],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "export_cancel",
+    "method": "export.cancel",
+    "description": "Stop the export that is running. Nothing is written.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {},
+      "required": [],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "project_get",
+    "method": "project.get",
+    "description": "Read the project: where it is saved, whether it has unsaved changes, and optionally the whole project document.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "document": {
+          "type": "boolean",
+          "description": "True to include the full project document (the same JSON as project.json on disk). Default false."
+        }
+      },
+      "required": [],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "project_new",
+    "method": "project.new",
+    "description": "Start a new, empty project: one clock, one audio track, one MIDI track.\n\nUnsaved changes in the current project are lost.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {},
+      "required": [],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "project_save",
+    "method": "project.save",
+    "description": "Save the project to a folder on this computer.\n\nOnly from programs on this computer.\n\nOnly works for programs on the same computer as Signalbox (this MCP server normally is).\n\nCan fail with: 1006 Failed; 1007 Only from this computer.\n\nExample (Save to a folder): {\"folder\":\"{tmp}/my-song\"}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "folder": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096,
+          "description": "The project folder; created if needed. Holds project.json and an audio folder."
+        }
+      },
+      "required": [
+        "folder"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "project_open",
+    "method": "project.open",
+    "description": "Open a project folder, a project.json or a scene file from this computer.\n\nOnly from programs on this computer. Unsaved changes in the current project are lost.\n\nOnly works for programs on the same computer as Signalbox (this MCP server normally is).\n\nCan fail with: 1006 Failed; 1007 Only from this computer.\n\nExample (Open a saved project): {\"path\":\"{tmp}/my-song\"}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096,
+          "description": "The folder or file."
+        }
+      },
+      "required": [
+        "path"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "extensions_list",
+    "method": "extensions.list",
+    "description": "List installed extensions and whether each is running.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {},
+      "required": [],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "extensions_install",
+    "method": "extensions.install",
+    "description": "Install an extension from a folder on this computer and start it.\n\nSignalbox keeps a reference to the folder (it does not copy it), checks the manifest, starts the extension in its own process with a token limited to the permissions the manifest asks for, and restarts it if it exits. Installing an id that is already installed replaces it. Only from programs on this computer.\n\nOnly works for programs on the same computer as Signalbox (this MCP server normally is).\n\nCan fail with: 1008 Invalid extension; 1007 Only from this computer.\n\nExample (Install the step sequencer): {\"path\":\"{repo}/extensions/step-sequencer\"}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096,
+          "description": "The extension's folder, holding signalbox-extension.json."
+        }
+      },
+      "required": [
+        "path"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "extensions_uninstall",
+    "method": "extensions.uninstall",
+    "description": "Stop and forget an extension. Its folder is left alone.\n\nCan fail with: 1001 Not found.\n\nExample (Uninstall the step sequencer): {\"extension\":\"org.signalbox.step-sequencer\"}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "extension": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 128,
+          "description": "The extension's id."
+        }
+      },
+      "required": [
+        "extension"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "extensions_setEnabled",
+    "method": "extensions.setEnabled",
+    "description": "Start or stop an extension, and remember the choice.\n\nCan fail with: 1001 Not found.\n\nExample (Disable the step sequencer): {\"extension\":\"org.signalbox.step-sequencer\",\"enabled\":false}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "extension": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 128,
+          "description": "The extension's id."
+        },
+        "enabled": {
+          "type": "boolean",
+          "description": "True to run it."
+        }
+      },
+      "required": [
+        "extension",
+        "enabled"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "extensions_restart",
+    "method": "extensions.restart",
+    "description": "Restart an extension's process, picking up changed files.\n\nExtensions are also restarted on their own when a file in their folder changes (hot reload), and when they exit unexpectedly (with a growing delay if they keep crashing).\n\nCan fail with: 1001 Not found.\n\nExample (Restart the step sequencer): {\"extension\":\"org.signalbox.step-sequencer\"}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "extension": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 128,
+          "description": "The extension's id."
+        }
+      },
+      "required": [
+        "extension"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  }
+];
+
+/** Every event the API sends. */
+export const events = [
+  {
+    "name": "transport.changed",
+    "summary": "The transport started, stopped, started or stopped recording, moved, or its loop changed."
+  },
+  {
+    "name": "clocks.tick",
+    "summary": "Where every clock is now. About 20 times a second while playing, and once on stop."
+  },
+  {
+    "name": "clocks.changed",
+    "summary": "A clock's tempo, meter or link changed, from the API or the app."
+  },
+  {
+    "name": "tracks.changed",
+    "summary": "Tracks were added, removed or reordered."
+  },
+  {
+    "name": "track.changed",
+    "summary": "A track's settings changed, from the API or the app."
+  },
+  {
+    "name": "clips.changed",
+    "summary": "A track's clips changed."
+  },
+  {
+    "name": "slot.changed",
+    "summary": "A slot finished loading, was emptied, or was bypassed for CPU."
+  },
+  {
+    "name": "mixer.changed",
+    "summary": "A bus, a strip's routing or automation, or a parameter changed, from the API or the app."
+  },
+  {
+    "name": "export.progress",
+    "summary": "An export started, moved on (about 10 times a second), finished, failed or was cancelled."
+  },
+  {
+    "name": "project.changed",
+    "summary": "A project was opened, created or saved, or got unsaved changes."
+  },
+  {
+    "name": "recording.finished",
+    "summary": "A recording pass ended and its clips are on their tracks."
+  },
+  {
+    "name": "session.error",
+    "summary": "Something failed in the background, such as a slot that could not load."
+  },
+  {
+    "name": "extensions.changed",
+    "summary": "An extension was installed, removed, started, stopped, crashed or restarted."
+  },
+  {
+    "name": "extensions.log",
+    "summary": "A line an extension printed (stdout or stderr), or a note from Signalbox about it (host)."
+  }
+];

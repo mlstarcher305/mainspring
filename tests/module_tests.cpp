@@ -264,6 +264,19 @@ TEST_SUITE("modules") {
         CHECK(count >= 6);
     }
 
+    TEST_CASE("every Faust file in the example extensions compiles without warnings") {
+        int count = 0;
+        for (const auto& entry : fs::recursive_directory_iterator(SIGNALBOX_EXTENSIONS_DIR)) {
+            if (entry.path().extension() != ".dsp") continue;
+            ++count;
+            const auto rel = fs::relative(entry.path(), SIGNALBOX_MODULES_DIR).string();
+            auto r = load(rel);
+            INFO(rel);
+            CHECK(r.warnings.empty());
+        }
+        CHECK(count >= 2);
+    }
+
     TEST_CASE("synth: plays MIDI notes at the right pitch, polyphonically, and releases") {
         // No sub-octave (it would make the true fundamental an octave lower)
         // and a short release so the gap between notes is clearly silent.

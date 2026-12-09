@@ -1,0 +1,10 @@
+{
+  "id": "org.signalbox.song-end",
+  "name": "Song end",
+  "version": "0.1.0",
+  "description": "Stops the transport (or jumps back to the start) when a clock reaches a chosen bar.",
+  "licence": "MIT",
+  "api": "^0.1",
+  "entry": "main.js",
+  "permissions": ["transport", "clocks"]
+}

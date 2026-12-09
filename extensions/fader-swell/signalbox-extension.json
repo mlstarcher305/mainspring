@@ -1,0 +1,10 @@
+{
+  "id": "org.signalbox.fader-swell",
+  "name": "Fader swell",
+  "version": "0.1.0",
+  "description": "Draws a volume swell, fade or tremolo into a track's gain automation.",
+  "licence": "MIT",
+  "api": "^0.1",
+  "entry": "main.js",
+  "permissions": ["tracks", "mixer"]
+}

@@ -1,0 +1,11 @@
+{
+  "id": "org.signalbox.tap-tempo",
+  "name": "Tap tempo",
+  "version": "0.1.0",
+  "description": "A big tap button for your phone or a second screen: tap the beat and a clock follows.",
+  "licence": "MIT",
+  "api": "^0.1",
+  "entry": "main.js",
+  "panel": "panel",
+  "permissions": []
+}
