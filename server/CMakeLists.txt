@@ -13,6 +13,15 @@ add_custom_command(
   DEPENDS "${schema_json}" "${CMAKE_CURRENT_SOURCE_DIR}/embed-schema.cmake"
   COMMENT "Embedding the API schema")
 
+# The built-in themes, compiled in the same way.
+file(GLOB theme_files CONFIGURE_DEPENDS "${PROJECT_SOURCE_DIR}/themes/*.json")
+set(themes_header "${CMAKE_CURRENT_BINARY_DIR}/generated/SignalboxThemes.h")
+add_custom_command(
+  OUTPUT "${themes_header}"
+  COMMAND ${CMAKE_COMMAND} -DDIR=${PROJECT_SOURCE_DIR}/themes -DOUT=${themes_header} -P "${CMAKE_CURRENT_SOURCE_DIR}/embed-themes.cmake"
+  DEPENDS ${theme_files} "${CMAKE_CURRENT_SOURCE_DIR}/embed-themes.cmake"
+  COMMENT "Embedding the built-in themes")
+
 add_library(signalbox_api STATIC
   src/Api.cpp
   src/Schema.cpp
@@ -21,7 +30,9 @@ add_library(signalbox_api STATIC
   src/SessionApi.cpp
   src/ExtensionHost.cpp
   src/ApiHost.cpp
-  "${schema_header}")
+  src/Themes.cpp
+  "${schema_header}"
+  "${themes_header}")
 add_library(signalbox::api ALIAS signalbox_api)
 target_include_directories(signalbox_api
   PUBLIC include

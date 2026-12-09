@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Matthew Starcher and Signalbox contributors.
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "MixerView.h"
+#include "Theme.h"
 
 #include <algorithm>
 #include <cmath>
@@ -9,6 +10,8 @@
 namespace signalbox::app {
 
 namespace {
+
+const Theme& T() { return Theme::current(); }
 
 constexpr int kStripWidth = 104;
 constexpr int kHeaderHeight = 34;
@@ -109,7 +112,7 @@ public:
         addAndMakeVisible(gain_);
 
         mute_.setClickingTogglesState(true);
-        mute_.setColour(juce::TextButton::buttonOnColourId, juce::Colours::orange.darker(0.3f));
+        setRole(mute_, "mute");
         mute_.onClick = [this] {
             if (kind_ == Kind::Track) session().setMuted(id_, mute_.getToggleState());
             else session().setBusMuted(id_, mute_.getToggleState());
@@ -117,13 +120,13 @@ public:
         addAndMakeVisible(mute_);
         if (kind_ == Kind::Track) {
             solo_.setClickingTogglesState(true);
-            solo_.setColour(juce::TextButton::buttonOnColourId, juce::Colours::yellow.darker(0.4f));
+            setRole(solo_, "solo");
             solo_.onClick = [this] { session().setSolo(id_, solo_.getToggleState()); };
             addAndMakeVisible(solo_);
         }
         auto_.setClickingTogglesState(true);
         auto_.setTooltip("Play this strip's automation (set it from the API: mixer.setAutomation)");
-        auto_.setColour(juce::TextButton::buttonOnColourId, juce::Colours::seagreen);
+        setRole(auto_, "automation");
         auto_.onClick = [this] { session().setAutomationEnabled(id_, auto_.getToggleState()); };
         addAndMakeVisible(auto_);
         if (kind_ == Kind::Bus) {
@@ -192,9 +195,8 @@ public:
         const float pan = panAutomated_ ? info.panNow : (track ? track->pan : bus ? bus->pan : 0.0f);
         if (!gain_.isMouseButtonDown()) gain_.setValue(gain, juce::dontSendNotification);
         if (!pan_.isMouseButtonDown()) pan_.setValue(pan, juce::dontSendNotification);
-        gain_.setColour(juce::Slider::thumbColourId, gainAutomated_ ? juce::Colours::seagreen : juce::Colours::lightgrey);
-        pan_.setColour(juce::Slider::rotarySliderFillColourId,
-                       panAutomated_ ? juce::Colours::seagreen : juce::Colours::steelblue);
+        setAutomated(gain_, gainAutomated_);
+        setAutomated(pan_, panAutomated_);
         mute_.setToggleState(track ? track->muted : bus && bus->muted, juce::dontSendNotification);
         if (track) solo_.setToggleState(track->solo, juce::dontSendNotification);
         auto_.setToggleState(autoOn, juce::dontSendNotification);
@@ -209,21 +211,21 @@ public:
     }
 
     void paint(juce::Graphics& g) override {
-        const auto colour = kind_ == Kind::Master ? juce::Colour(0xff2b2f3a)
-                            : kind_ == Kind::Bus  ? juce::Colour(0xff28332f)
-                                                  : juce::Colour(0xff262a30);
+        const auto colour = kind_ == Kind::Master ? T().header
+                            : kind_ == Kind::Bus  ? T().panelAlt
+                                                  : T().panel;
         g.setColour(colour);
         g.fillRoundedRectangle(getLocalBounds().reduced(2).toFloat(), 4.0f);
         // Meter: peak in dB from -60 to +6.
         auto m = meterArea_.toFloat();
-        g.setColour(juce::Colours::black);
+        g.setColour(T().meterBack);
         g.fillRect(m);
         const float db = peak_ > 0.000001f ? 20.0f * std::log10(peak_) : -100.0f;
         const float frac = juce::jlimit(0.0f, 1.0f, (db + 60.0f) / 66.0f);
-        g.setColour(db > 0.0f ? juce::Colours::red : db > -6.0f ? juce::Colours::yellow : juce::Colours::limegreen);
+        g.setColour(T().meterColour(db));
         g.fillRect(m.withTop(m.getBottom() - m.getHeight() * frac));
         if (latency_ > 0) {
-            g.setColour(juce::Colours::grey);
+            g.setColour(T().textDim);
             g.setFont(10.0f);
             g.drawText(juce::String(latency_) + " smp", getLocalBounds().removeFromBottom(14), juce::Justification::centred);
         }
@@ -304,7 +306,7 @@ MixerView::MixerView(Session& session,
     formatBox_.addItemList({"WAV 24-bit", "WAV 16-bit", "WAV 32-bit float", "FLAC 24-bit", "FLAC 16-bit"}, 1);
     formatBox_.setSelectedId(1, juce::dontSendNotification);
     stemsButton_.setTooltip("Also write one file per track and bus, lined up with the mix");
-    statusLabel_.setColour(juce::Label::textColourId, juce::Colours::grey);
+    statusLabel_.setColour(juce::Label::textColourId, T().textDim);
     for (auto* c : std::initializer_list<juce::Component*>{&addBusButton_, &exportButton_, &formatBox_, &stemsButton_,
                                                            &statusLabel_})
         addAndMakeVisible(c);
@@ -317,7 +319,7 @@ MixerView::MixerView(Session& session,
 
 MixerView::~MixerView() { stopTimer(); }
 
-void MixerView::paint(juce::Graphics& g) { g.fillAll(juce::Colour(0xff1b1d22)); }
+void MixerView::paint(juce::Graphics& g) { g.fillAll(T().window); }
 
 void MixerView::resized() {
     auto r = getLocalBounds();
