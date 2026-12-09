@@ -1616,6 +1616,195 @@ export const tools = [
     }
   },
   {
+    "name": "theme_list",
+    "method": "theme.list",
+    "description": "List the themes there are and which one is in use.\n\nBuilt-in themes first, then the user's themes folder (~/.signalbox/themes), then themes that extensions ship.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {},
+      "required": [],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "theme_get",
+    "method": "theme.get",
+    "description": "Get a theme with every token filled in (the one in use when no id is given).\n\nCan fail with: 1001 Not found; 1004 Invalid value.\n\nExample (The light theme's accent colour): {\"id\":\"light\"}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "description": "The theme; default the one in use."
+        }
+      },
+      "required": [],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "theme_set",
+    "method": "theme.set",
+    "description": "Switch to a theme. The app redraws at once and remembers the choice.\n\nCan fail with: 1001 Not found; 1004 Invalid value.\n\nExample (Switch to the light theme): {\"id\":\"light\"}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "description": "The theme."
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "theme_save",
+    "method": "theme.save",
+    "description": "Save a theme to the user's themes folder, replacing one with the same id.\n\nThe theme lists only the tokens it changes; the rest come from its base. Built-in and extension themes cannot be replaced: save under another id.\n\nCan fail with: 1004 Invalid value; 1003 Capability unavailable.\n\nExample (A dark theme with an orange accent): {\"theme\":{\"id\":\"ember\",\"name\":\"Ember\",\"colors\":{\"accent\":\"#ff7a1a\",\"controlFill\":\"#ff7a1a\"}},\"activate\":true}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "theme": {
+          "type": "object",
+          "required": [
+            "id"
+          ],
+          "description": "The theme, as in a theme file.",
+          "properties": {
+            "id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "description": "Lower-case letters, digits and dashes."
+            },
+            "name": {
+              "type": "string"
+            },
+            "base": {
+              "type": "string",
+              "description": "The theme it starts from (default dark)."
+            },
+            "dark": {
+              "type": "boolean"
+            },
+            "author": {
+              "type": "string"
+            },
+            "description": {
+              "type": "string"
+            },
+            "colors": {
+              "type": "object"
+            },
+            "fonts": {
+              "type": "object"
+            },
+            "metrics": {
+              "type": "object"
+            }
+          }
+        },
+        "activate": {
+          "type": "boolean",
+          "description": "Also switch to it."
+        }
+      },
+      "required": [
+        "theme"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "theme_remove",
+    "method": "theme.remove",
+    "description": "Remove a theme from the user's themes folder.\n\nCan fail with: 1001 Not found; 1004 Invalid value.\n\nExample (Remove a saved theme): {\"id\":\"ember\"}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "description": "The theme."
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "theme_tokens",
+    "method": "theme.tokens",
+    "description": "List every token a theme can set, with its default and what it colours or sizes.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {},
+      "required": [],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "theme_check",
+    "method": "theme.check",
+    "description": "Check a theme without saving it.\n\nExample (A misspelt token): {\"theme\":{\"id\":\"oops\",\"colors\":{\"acent\":\"#ff0000\"}}}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "theme": {
+          "type": "object",
+          "description": "The theme, as in a theme file."
+        }
+      },
+      "required": [
+        "theme"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
     "name": "extensions_list",
     "method": "extensions.list",
     "description": "List installed extensions and whether each is running.",
@@ -1794,5 +1983,9 @@ export const events = [
   {
     "name": "extensions.log",
     "summary": "A line an extension printed (stdout or stderr), or a note from Signalbox about it (host)."
+  },
+  {
+    "name": "theme.changed",
+    "summary": "The theme in use changed: switched, or its file was edited. Also sent when themes were added or removed."
   }
 ];
