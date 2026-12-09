@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<!-- Mainspring remote: the M5 demo page. Served by Mainspring at http://<computer>:7400/
+     SPDX-License-Identifier: MIT -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#141311">
+<title>Mainspring remote</title>
+<style>
+  :root { --bg:#141311; --card:#1d1c19; --line:#2e2c27; --fg:#efe9df; --muted:#9a938a; --accent:#e58a55; --on:#7fd18b; --mono:ui-monospace,SFMono-Regular,Menlo,monospace; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  body { margin:0; background:var(--bg); color:var(--fg); font:16px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+         padding:env(safe-area-inset-top) 14px calc(env(safe-area-inset-bottom) + 20px); max-width:560px; margin:0 auto; }
+  header { display:flex; align-items:center; justify-content:space-between; padding:14px 2px 10px; }
+  header h1 { font-size:18px; margin:0; letter-spacing:.01em; }
+  .status { font-size:13px; color:var(--muted); display:flex; align-items:center; gap:6px; }
+  .dot { width:9px; height:9px; border-radius:50%; background:#6b6258; }
+  .dot.open { background:var(--on); } .dot.connecting { background:#d9b45a; }
+  .transport { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin:6px 0 16px; }
+  button { font:inherit; color:var(--fg); background:var(--card); border:1px solid var(--line); border-radius:14px; padding:14px; touch-action:manipulation; }
+  button:active { transform:scale(.98); }
+  .big { font-size:20px; font-weight:600; padding:20px; }
+  .play.active { background:var(--on); color:#10230f; border-color:var(--on); }
+  .clock { background:var(--card); border:1px solid var(--line); border-radius:16px; padding:16px; margin-bottom:12px; }
+  .clock-top { display:flex; justify-content:space-between; align-items:baseline; }
+  .clock-id { font-weight:600; font-size:15px; color:var(--muted); }
+  .meter { font-family:var(--mono); color:var(--muted); font-size:14px; }
+  .pos { font-family:var(--mono); font-size:52px; font-weight:600; letter-spacing:-.02em; margin:4px 0 6px; font-variant-numeric:tabular-nums; }
+  .beats { display:flex; gap:6px; margin-bottom:14px; flex-wrap:wrap; }
+  .beats span { flex:1; min-width:14px; height:8px; border-radius:4px; background:var(--line); transition:background .05s; }
+  .beats span.now { background:var(--accent); } .beats span.down.now { background:#fff; }
+  .tempo { display:grid; grid-template-columns:56px 1fr 56px; gap:8px; align-items:center; }
+  .tempo button { padding:12px 0; font-size:20px; }
+  .bpm { text-align:center; font-family:var(--mono); font-size:26px; font-variant-numeric:tabular-nums; }
+  .bpm small { font-size:13px; color:var(--muted); }
+  input[type=range] { width:100%; margin:14px 0 2px; accent-color:var(--accent); }
+  .link { font-size:13px; color:var(--muted); margin-top:6px; }
+  .tracks { margin-top:18px; }
+  .tracks h2 { font-size:12px; text-transform:uppercase; letter-spacing:.08em; color:var(--muted); margin:0 0 8px; }
+  .track { display:flex; justify-content:space-between; align-items:center; padding:10px 2px; border-top:1px solid var(--line); }
+  .track button { padding:8px 14px; font-size:14px; }
+  .track button.muted { background:#5a2a20; border-color:#7a3a2c; }
+  .msg { background:#3a2a1a; border:1px solid #6a4a2a; padding:12px 14px; border-radius:12px; font-size:14px; margin-bottom:12px; display:none; }
+  footer { margin-top:22px; font-size:12px; color:var(--muted); text-align:center; }
+  footer a { color:var(--muted); }
+</style>
+</head>
+<body>
+<header>
+  <h1>Mainspring</h1>
+  <div class="status"><span class="dot" id="dot"></span><span id="status">connecting</span></div>
+</header>
+<div class="msg" id="msg"></div>
+<div class="transport">
+  <button class="big play" id="play">▶ Play</button>
+  <button class="big" id="stop">■ Stop</button>
+</div>
+<div id="clocks"></div>
+<div class="tracks"><h2>Tracks</h2><div id="tracks"></div></div>
+<footer>Built on the public API · <a href="/docs/">API reference</a></footer>
+
+<script type="module">
+import { connect, MainspringError } from '/sdk/index.js';
+
+const $ = (id) => document.getElementById(id);
+const params = new URLSearchParams(location.search);
+const token = params.get('token') ?? localStorage.getItem('mainspring.token') ?? undefined;
+if (params.get('token')) localStorage.setItem('mainspring.token', params.get('token'));
+
+const clocks = new Map();   // id -> { state, el }
+let playing = false;
+
+function showError(text) {
+  $('msg').textContent = text;
+  $('msg').style.display = text ? 'block' : 'none';
+}
+
+function setPlaying(p) {
+  playing = p;
+  $('play').classList.toggle('active', p);
+}
+
+function renderClock(c) {
+  let entry = clocks.get(c.id);
+  if (!entry) {
+    const el = document.createElement('div');
+    el.className = 'clock';
+    el.innerHTML = `
+      <div class="clock-top"><span class="clock-id">Clock ${c.id}</span><span class="meter"></span></div>
+      <div class="pos">1.1</div>
+      <div class="beats"></div>
+      <div class="tempo">
+        <button data-d="-1">−</button>
+        <div class="bpm"><span class="v"></span> <small>BPM</small></div>
+        <button data-d="1">+</button>
+      </div>
+      <input type="range" min="40" max="240" step="1">
+      <div class="link"></div>`;
+    $('clocks').append(el);
+    entry = { el, state: c, dragging: false };
+    clocks.set(c.id, entry);
+    for (const b of el.querySelectorAll('.tempo button'))
+      b.onclick = () => setTempo(c.id, Math.round(entry.state.bpm) + Number(b.dataset.d));
+    const slider = el.querySelector('input');
+    slider.oninput = () => { entry.dragging = true; el.querySelector('.bpm .v').textContent = slider.value; setTempo(c.id, Number(slider.value)); };
+    slider.onchange = () => { entry.dragging = false; };
+  }
+  entry.state = { ...entry.state, ...c };
+  const s = entry.state;
+  const el = entry.el;
+  el.querySelector('.meter').textContent = `${s.meter.numerator}/${s.meter.denominator}`;
+  const beats = el.querySelector('.beats');
+  if (beats.children.length !== s.meter.numerator) {
+    beats.innerHTML = '';
+    for (let i = 0; i < s.meter.numerator; i++) {
+      const d = document.createElement('span');
+      if (i === 0) d.className = 'down';
+      beats.append(d);
+    }
+  }
+  el.querySelector('.link').textContent = s.link ? `Follows clock ${s.link.parent} at ×${+s.link.ratio.toFixed(3)}` : '';
+  updatePosition(s);
+}
+
+function updatePosition(p) {
+  const entry = clocks.get(p.id);
+  if (!entry) return;
+  Object.assign(entry.state, p);
+  const el = entry.el;
+  el.querySelector('.pos').textContent = `${p.bar}.${p.beat}`;
+  [...el.querySelector('.beats').children].forEach((d, i) => d.classList.toggle('now', i === p.beat - 1));
+  if (!entry.dragging) {
+    el.querySelector('.bpm .v').textContent = (Math.round(p.bpm * 10) / 10).toString();
+    el.querySelector('input').value = String(Math.round(p.bpm));
+  }
+}
+
+function renderTrack(t) {
+  let row = document.querySelector(`.track[data-id="${CSS.escape(t.id)}"]`);
+  if (!row) {
+    row = document.createElement('div');
+    row.className = 'track';
+    row.dataset.id = t.id;
+    row.innerHTML = `<span><span class="name"></span> <span style="color:var(--muted);font-size:13px" class="clk"></span></span><button></button>`;
+    $('tracks').append(row);
+    row.querySelector('button').onclick = async () => {
+      const muted = row.dataset.muted !== 'true';
+      renderTrack(await ms.tracks.update({ track: t.id, muted }));
+    };
+  }
+  row.dataset.muted = String(t.muted);
+  row.querySelector('.name').textContent = t.id;
+  row.querySelector('.clk').textContent = `clock ${t.clock}`;
+  const b = row.querySelector('button');
+  b.textContent = t.muted ? 'Muted' : 'Mute';
+  b.classList.toggle('muted', t.muted);
+}
+
+// Tempo changes from a slider come fast; send at most one at a time.
+const tempoQueue = new Map();
+let tempoBusy = false;
+async function setTempo(clock, bpm) {
+  tempoQueue.set(clock, Math.max(1, Math.min(999, bpm)));
+  if (tempoBusy) return;
+  tempoBusy = true;
+  try {
+    while (tempoQueue.size) {
+      const [c, v] = tempoQueue.entries().next().value;
+      tempoQueue.delete(c);
+      renderClock(await ms.clocks.setTempo({ clock: c, bpm: v }));
+    }
+  } catch (e) {
+    showError(e.message);
+  } finally {
+    tempoBusy = false;
+  }
+}
+
+let ms;
+async function start() {
+  try {
+    ms = await connect({ token, client: 'phone remote' });
+  } catch (e) {
+    $('status').textContent = 'offline';
+    showError(token ? 'Cannot reach Mainspring. Is it running, with other devices allowed?'
+                    : 'This page needs the pairing link from Mainspring (it ends in ?token=…).');
+    setTimeout(start, 2000);
+    return;
+  }
+  showError('');
+  ms.onState((s) => {
+    $('dot').className = 'dot ' + s;
+    $('status').textContent = s === 'open' ? 'connected' : s;
+    if (s === 'open') refresh();
+  });
+  $('dot').className = 'dot open';
+  $('status').textContent = 'connected';
+  ms.on('clocks.tick', (t) => t.clocks.forEach(updatePosition));
+  ms.on('clocks.changed', renderClock);
+  ms.on('transport.changed', (t) => setPlaying(t.playing));
+  ms.on('tracks.changed', renderTrack);
+  await refresh();
+}
+
+async function refresh() {
+  const [{ clocks: cs }, { tracks }, transport] = await Promise.all([ms.clocks.list(), ms.tracks.list(), ms.transport.get()]);
+  cs.forEach(renderClock);
+  tracks.forEach(renderTrack);
+  setPlaying(transport.playing);
+}
+
+$('play').onclick = async () => setPlaying((await ms.transport.play()).playing);
+$('stop').onclick = async () => {
+  setPlaying((await ms.transport.stop()).playing);
+  for (const { state } of clocks.values()) updatePosition({ ...state, bar: 1, beat: 1, quarter: 0 });
+};
+
+start();
+</script>
+</body>
+</html>

@@ -199,14 +199,14 @@ export function generateHtml(doc) {
   H.push('<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">');
   H.push(`<title>${esc(doc.info.title)} ${esc(doc.info.version)} reference</title><style>${CSS}</style></head><body><div class="layout">`);
   H.push('<nav>');
-  H.push(`<h1>Mainspring API</h1><div class="v">v${esc(doc.info.version)} · <a href="mainspring.openrpc.json">schema</a> · <a href="reference.md">markdown</a></div>`);
+  H.push(`<h1>Mainspring API</h1><div class="v">v${esc(doc.info.version)} · <a style="display:inline" href="mainspring.openrpc.json">schema</a> · <a style="display:inline" href="reference.md">markdown</a></div>`);
   H.push('<h2>Concepts</h2>');
   for (const c of doc.info['x-concepts']) H.push(`<a class="c" href="#c-${esc(c.title.toLowerCase().replace(/\W+/g, '-'))}">${esc(c.title)}</a>`);
   for (const [ns, ms] of byNs) {
     H.push(`<h2>${esc(ns)}</h2>`);
     for (const m of ms) H.push(`<a href="#${esc(m.name)}">${esc(m.name)}</a>`);
   }
-  H.push('<h2>Events</h2>');
+  H.push('<h2>Event notifications</h2>');
   for (const e of doc['x-events']) H.push(`<a href="#event-${esc(e.name)}">${esc(e.name)}</a>`);
   H.push('<h2>Types</h2>');
   for (const name of Object.keys(doc.components.schemas)) H.push(`<a href="#type-${esc(name)}">${esc(name)}</a>`);
