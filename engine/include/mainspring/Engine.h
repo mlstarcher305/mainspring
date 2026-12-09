@@ -21,6 +21,8 @@
 
 namespace mainspring {
 
+class StretchPool;
+
 // A note in a pattern, positioned in quarters from the pattern start.
 struct Note {
     double start = 0.0;
@@ -104,6 +106,8 @@ public:
     int collectGarbage();
     void setClockIndex(int i) { clockIndex_.store(i, std::memory_order_relaxed); }
     std::atomic<ClipSet*>& clipsPointer() { return clips_; }
+    // Message thread: makes this track's time stretchers if it has none yet.
+    StretchPool* ensureStretch();
     std::atomic<AudioRing*>& audioRecordRing() { return audioRing_; }
     SpscQueue<RecordedMidi>& midiRecordQueue() { return midiRecord_; }
     bool monitoring() const {
@@ -150,6 +154,12 @@ private:
     const ClipSet* lastClips_ = nullptr;
     size_t clipCursor_ = 0;
     bool clipCursorValid_ = false;
+    double sampleRate_ = 48000.0;
+    int maxBlock_ = 512;
+    // Time stretchers, made the first time this track gets a clip that
+    // follows the tempo (message thread), then used by the audio thread.
+    std::unique_ptr<StretchPool> stretchOwned_;
+    std::atomic<StretchPool*> stretch_{nullptr};
 
     std::atomic<AudioRing*> audioRing_{nullptr};
     SpscQueue<RecordedMidi> midiRecord_{4096};
@@ -199,7 +209,7 @@ public:
 
     // ---- commands (message thread, any time). `atSample` < 0 means "as soon
     // as possible"; otherwise the command applies on that exact sample.
-    enum class CommandType { Play, Stop, SetTempo, Link, Unlink, SetMeter, Locate, SetLoop, Record, ActivateClock };
+    enum class CommandType { Play, Stop, SetTempo, Link, Unlink, SetMeter, Locate, SetLoop, Record, ActivateClock, SetMap };
     struct Command {
         CommandType type = CommandType::Play;
         int clock = -1;
@@ -208,12 +218,17 @@ public:
         int a = 0, b = 0;
         int64_t atSample = -1;
         int64_t s0 = 0, s1 = 0;
+        const TimeMap* map = nullptr;
     };
     bool send(const Command& c) { return commands_.push(c); }
     void play() { send({CommandType::Play}); }
     // Stops and returns to where play started; stopping while stopped goes to 0.
     void stop() { send({CommandType::Stop}); }
     void setTempo(int clock, double bpm, int64_t atSample = -1);
+    // Message thread: from now on the clock follows this map (tempo and
+    // meter changes), keeping its current position. The engine keeps the map
+    // alive while the audio thread can see it.
+    void setClockMap(int clock, std::unique_ptr<TimeMap> map);
     // Link `child` to `parent` at tempo ratio `ratio`, starting at the
     // parent's next bar line (or at `atSample` if given).
     void link(int child, int parent, double ratio, int64_t atSample = -1);
@@ -284,6 +299,8 @@ private:
     std::atomic<int> activeClocks_{0};
 
     std::vector<std::unique_ptr<Track>> owned_;
+    std::vector<std::unique_ptr<TimeMap>> maps_;  // message thread
+    SpscQueue<const TimeMap*> retiredMaps_{256};    // audio -> message thread
     std::atomic<TrackList*> live_{nullptr};
 
     struct ClockAtomics {

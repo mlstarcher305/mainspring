@@ -5,6 +5,7 @@
 #include <cmath>
 
 #include "mainspring/Clock.h"
+#include "mainspring/TimeMap.h"
 
 using namespace mainspring;
 
@@ -75,5 +76,51 @@ TEST_SUITE("clock") {
         CHECK(a.nextBarSample(0) == 0);
         CHECK(a.nextBarSample(1) == 96000);
         CHECK(a.nextBarSample(240000) == 288000);
+    }
+
+    TEST_CASE("a time map turns quarters into seconds and back through steps and ramps") {
+        // 120 for 8 quarters, then a ramp from 60 up to 120 over 4 quarters, then 120.
+        const TimeMap m({{0, 120, false}, {8, 60, true}, {12, 120, false}}, {});
+        CHECK(m.secondsAt(8) == doctest::Approx(4.0));
+        // A linear ramp in quarters from 60 to 120 over 4 quarters takes
+        // 60/k * ln(120/60) seconds with k = 15 bpm per quarter.
+        CHECK(m.secondsAt(12) == doctest::Approx(4.0 + 4.0 * std::log(2.0)));
+        CHECK(m.secondsAt(14) == doctest::Approx(4.0 + 4.0 * std::log(2.0) + 1.0));
+        CHECK(m.bpmAt(10) == doctest::Approx(90.0));
+        for (double q : {-2.0, 0.0, 3.3, 8.0, 9.7, 11.99, 12.0, 30.0}) {
+            CAPTURE(q);
+            CHECK(m.quarterAt(m.secondsAt(q)) == doctest::Approx(q).epsilon(1e-12));
+        }
+    }
+
+    TEST_CASE("meter changes move the bar lines and the beats") {
+        // Two bars of 4/4, then 7/8.
+        const TimeMap m({}, {{0, {4, 4}}, {2, {7, 8}}});
+        CHECK(m.barQuarter(2) == doctest::Approx(8.0));
+        CHECK(m.barQuarter(3) == doctest::Approx(11.5));
+        CHECK(m.barAt(11.4) == 2);
+        CHECK(m.barAt(11.5) == 3);
+        CHECK(m.meterAt(9.0) == Meter{7, 8});
+        bool bar = false;
+        CHECK(m.nextBeat(8.1, bar) == doctest::Approx(8.5));
+        CHECK_FALSE(bar);
+        CHECK(m.nextBeat(11.2, bar) == doctest::Approx(11.5));
+        CHECK(bar);
+        CHECK(m.nextBarAtOrAfter(9.0) == doctest::Approx(11.5));
+    }
+
+    TEST_CASE("a clock on a map lands every quarter on the sample the map says") {
+        const TimeMap m({{0, 120, true}, {8, 240, false}}, {});
+        Clock c(48000.0, 120.0, {4, 4});
+        c.setMap(&m, 0);
+        for (double q = 0; q < 16; q += 0.25) {
+            CAPTURE(q);
+            CHECK(c.sampleAt(q) == static_cast<int64_t>(std::ceil(m.secondsAt(q) * 48000.0 - 1e-6)));
+            CHECK(c.quarterAt(c.sampleAt(q)) >= q - 1e-9);
+        }
+        // Locating puts a free clock where the map says for that time.
+        c.locate(c.timelineQuarter(96000), 96000);
+        CHECK(c.quarterAt(96000) == doctest::Approx(m.quarterAt(2.0)));
+        CHECK(c.bpmAt(c.sampleAt(4.0)) == doctest::Approx(180.0));
     }
 }

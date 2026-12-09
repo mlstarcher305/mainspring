@@ -7,6 +7,7 @@
 
 #include "BinaryData.h"
 #include "HostedPlugin.h"
+#include "ClockMapEditor.h"
 #include "SlotLoaders.h"
 
 namespace mainspring::app {
@@ -85,13 +86,23 @@ public:
             if (link_.getSelectedId() != 1) applyLink();
         };
         addAndMakeVisible(ratio_);
+        changes_.setTooltip("Tempo and meter changes along this clock: steps, ramps, new meters from a bar on");
+        changes_.onClick = [this] {
+            auto editor = std::make_unique<ClockMapEditor>(*owner_.session_, id_);
+            juce::CallOutBox::launchAsynchronously(std::move(editor), changes_.getScreenBounds(), nullptr);
+        };
+        addAndMakeVisible(changes_);
         addAndMakeVisible(position_);
     }
 
     void update(const ClockInfo& c, const SessionState& st) {
-        if (!bpm_.isMouseButtonDown()) bpm_.setValue(std::round(c.bpm * 10.0) / 10.0, juce::dontSendNotification);
-        num_.setSelectedId(c.numerator, juce::dontSendNotification);
-        den_.setSelectedId(c.denominator, juce::dontSendNotification);
+        // A free clock shows its own base tempo; a linked one the tempo it follows.
+        const double shown = c.linkedTo.empty() ? c.baseBpm : c.bpm;
+        if (!bpm_.isMouseButtonDown()) bpm_.setValue(std::round(shown * 10.0) / 10.0, juce::dontSendNotification);
+        num_.setSelectedId(c.baseMeter.numerator, juce::dontSendNotification);
+        den_.setSelectedId(c.baseMeter.denominator, juce::dontSendNotification);
+        const int changes = static_cast<int>(c.tempos.size() + c.meters.size()) - 2;
+        changes_.setButtonText(changes > 0 ? "Changes (" + juce::String(changes) + ")" : "Changes...");
         std::vector<std::string> others;
         for (const auto& o : st.clocks)
             if (o.id != id_) others.push_back(o.id);
@@ -107,10 +118,21 @@ public:
         link_.setSelectedId(sel, juce::dontSendNotification);
         ratio_.setEnabled(sel != 1);
         const Meter m{c.numerator, c.denominator};
-        const double qpb = m.quartersPerBar();
-        const auto bar = static_cast<int>(std::floor(c.quarter / qpb + 1e-9));
-        const auto beat = static_cast<int>(std::floor((c.quarter - bar * qpb) / m.quartersPerMeterBeat() + 1e-9));
-        position_.setText("bar " + juce::String(bar + 1) + "  beat " + juce::String(beat + 1), juce::dontSendNotification);
+        int bar = 0;
+        double barStart = 0.0;
+        if (c.map) {
+            bar = c.map->barAt(c.quarter);
+            barStart = c.map->barQuarter(bar);
+        } else {
+            bar = static_cast<int>(std::floor(c.quarter / m.quartersPerBar() + 1e-9));
+            barStart = bar * m.quartersPerBar();
+        }
+        const auto beat = static_cast<int>(std::floor((c.quarter - barStart) / m.quartersPerMeterBeat() + 1e-9));
+        juce::String text = "bar " + juce::String(bar + 1) + "  beat " + juce::String(beat + 1);
+        if (std::abs(c.bpm - c.baseBpm) > 0.05 || c.numerator != c.baseMeter.numerator ||
+            c.denominator != c.baseMeter.denominator)
+            text << "   now " << juce::String(c.bpm, 1) << " BPM, " << c.numerator << "/" << c.denominator;
+        position_.setText(text, juce::dontSendNotification);
     }
 
     void resized() override {
@@ -124,6 +146,8 @@ public:
         r.removeFromLeft(8);
         link_.setBounds(r.removeFromLeft(130));
         ratio_.setBounds(r.removeFromLeft(64));
+        r.removeFromLeft(8);
+        changes_.setBounds(r.removeFromLeft(110));
         r.removeFromLeft(8);
         position_.setBounds(r);
     }
@@ -149,6 +173,7 @@ private:
     juce::Label name_, slash_, position_;
     juce::Slider bpm_;
     juce::ComboBox num_, den_, link_, ratio_;
+    juce::TextButton changes_{"Changes..."};
 };
 
 // ------------------------------------------------------------------ setup
@@ -163,7 +188,7 @@ MainComponent::MainComponent() {
     midiEvents_.reserve(1024);
     midiBlock_.ensureSize(4096);
 
-    for (auto* b : {&newButton_, &openButton_, &saveButton_, &demoButton_, &stopButton_, &playButton_, &recordButton_,
+    for (auto* b : {&newButton_, &openButton_, &saveButton_, &demoButton_, &undoButton_, &redoButton_, &stopButton_, &playButton_, &recordButton_,
                     &loopButton_, &addButton_, &audioButton_, &scanButton_})
         addAndMakeVisible(*b);
     addAndMakeVisible(toneButton_);
@@ -180,6 +205,8 @@ MainComponent::MainComponent() {
     openButton_.onClick = [this] { openProject(); };
     saveButton_.onClick = [this] { saveProject(false); };
     demoButton_.onClick = [this] { showDemoMenu(); };
+    undoButton_.onClick = [this] { session_->undo(); };
+    redoButton_.onClick = [this] { session_->redo(); };
     playButton_.onClick = [this] { session_->play(); };
     stopButton_.onClick = [this] { session_->stop(); };
     recordButton_.onClick = [this] { toggleRecord(); };
@@ -278,8 +305,8 @@ void MainComponent::paint(juce::Graphics& g) {
 void MainComponent::resized() {
     auto r = getLocalBounds().reduced(6);
     auto top = r.removeFromTop(32);
-    for (auto* b : {&newButton_, &openButton_, &saveButton_, &demoButton_})
-        b->setBounds(top.removeFromLeft(b == &openButton_ ? 70 : 60).reduced(2, 1));
+    for (auto* b : {&newButton_, &openButton_, &saveButton_, &demoButton_, &undoButton_, &redoButton_})
+        b->setBounds(top.removeFromLeft(b == &openButton_ ? 70 : 56).reduced(2, 1));
     top.removeFromLeft(12);
     for (auto* b : {&stopButton_, &playButton_, &recordButton_, &loopButton_})
         b->setBounds(top.removeFromLeft(64).reduced(2, 1));
@@ -293,7 +320,13 @@ void MainComponent::resized() {
     r.removeFromTop(4);
     for (auto* row : clockRows_) row->setBounds(r.removeFromTop(kClockRowHeight));
     r.removeFromTop(4);
-    log_.setBounds(r.removeFromBottom(110));
+    if (pianoRoll_ && pianoRoll_->isVisible()) {
+        pianoRoll_->setBounds(r.removeFromBottom(std::clamp(r.getHeight() / 2, 220, 420)));
+        log_.setVisible(false);
+    } else {
+        log_.setVisible(true);
+        log_.setBounds(r.removeFromBottom(110));
+    }
     r.removeFromBottom(4);
     arrange_.setBounds(r);
 }
@@ -311,6 +344,14 @@ bool MainComponent::keyPressed(const juce::KeyPress& key) {
     }
     if (key.getTextCharacter() == 'r' && !key.getModifiers().isAnyModifierKeyDown()) {
         toggleRecord();
+        return true;
+    }
+    if (key == juce::KeyPress('z', juce::ModifierKeys::commandModifier, 0)) {
+        session_->undo();
+        return true;
+    }
+    if (key == juce::KeyPress('z', juce::ModifierKeys::commandModifier | juce::ModifierKeys::shiftModifier, 0)) {
+        session_->redo();
         return true;
     }
     if (key == juce::KeyPress('s', juce::ModifierKeys::commandModifier, 0)) {
@@ -416,11 +457,19 @@ void MainComponent::timerCallback() {
     }
 
     arrange_.update(state_);
+    if (pianoRoll_ && pianoRoll_->isVisible() && !pianoRoll_->update(state_)) {
+        pianoRoll_->setVisible(false);  // its clip is gone
+        resized();
+    }
     const auto& t = state_.transport;
     playButton_.setToggleState(t.playing, juce::dontSendNotification);
     recordButton_.setToggleState(t.recording, juce::dontSendNotification);
     loopButton_.setToggleState(t.loopEnabled, juce::dontSendNotification);
     positionLabel_.setText(formatPosition(t.positionSeconds), juce::dontSendNotification);
+    undoButton_.setEnabled(session_->canUndo());
+    redoButton_.setEnabled(session_->canRedo());
+    undoButton_.setTooltip(session_->canUndo() ? "Undo " + juce::String(session_->undoLabel()) + " (Cmd-Z)" : "Nothing to undo");
+    redoButton_.setTooltip(session_->canRedo() ? "Redo " + juce::String(session_->redoLabel()) + " (Shift-Cmd-Z)" : "Nothing to redo");
     if (auto* w = findParentComponentOfClass<juce::DocumentWindow>()) {
         const auto title = windowTitle();
         if (w->getName() != title) w->setName(title);
@@ -596,6 +645,20 @@ void MainComponent::chooseFaustFile(const std::string& trackId, int slot) {
 }
 
 // ------------------------------------------------------------------ plugin windows
+
+void MainComponent::openPianoRoll(const std::string& trackId, const std::string& clipId) {
+    if (!pianoRoll_) {
+        pianoRoll_ = std::make_unique<PianoRoll>(*session_);
+        pianoRoll_->onClose = [this] {
+            pianoRoll_->setVisible(false);
+            resized();
+        };
+        addChildComponent(*pianoRoll_);
+    }
+    pianoRoll_->setVisible(true);
+    resized();
+    pianoRoll_->setClip(trackId, clipId);
+}
 
 void MainComponent::openEditors(const std::string& trackId) {
     const TrackInfo* track = nullptr;

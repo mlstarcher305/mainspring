@@ -432,6 +432,90 @@ TEST_SUITE("session") {
         CHECK_FALSE(s.setSlot(t, 1, spec));
     }
 
+    TEST_CASE("undo and redo cover every kind of edit") {
+        Session s;
+        s.prepare(kRate, kBlock, 0, 2);
+        const std::string start = s.toJson();
+        CHECK_FALSE(s.canUndo());
+
+        const std::string t = s.addTrack(TrackKind::Midi, "Keys");
+        const std::string c = s.addMidiClip(t, 4.0, 4.0, {{0, 1, 60, 0.8f}});
+        s.renameTrack(t, "Lead");
+        s.setGain(t, 0.3f);
+        s.addClock(90.0, 7, 8, "B");
+        s.setTrackClock(t, "B");
+        s.link("B", "A", 0.75);
+        const std::string edited = s.toJson();
+        CHECK(s.undoLabel() == "Link clocks");
+
+        int steps = 0;
+        while (s.undo()) ++steps;
+        CHECK(steps == 7);
+        // Clocks are never removed, so B stays; everything else is back.
+        auto j = nlohmann::json::parse(s.toJson());
+        auto j0 = nlohmann::json::parse(start);
+        CHECK(j["tracks"] == j0["tracks"]);
+        CHECK(j["clocks"][0] == j0["clocks"][0]);
+
+        while (s.redo()) {}
+        CHECK(s.toJson() == edited);
+
+        // A new edit after undo clears redo.
+        s.undo();
+        s.removeClip(t, c);
+        CHECK_FALSE(s.canRedo());
+    }
+
+    TEST_CASE("a removed track comes back with its clips and instrument on undo, and still plays") {
+        Session s;
+        s.prepare(kRate, kBlock, 0, 2);
+        loadOrFail(s, kRecordProject);
+        s.setMuted("click", true);
+        const std::string t = s.addTrack(TrackKind::Midi, "Keys");
+        SlotSpec click;
+        click.kind = "builtin";
+        click.name = "click";
+        s.setSlot(t, 0, click);
+        s.addMidiClip(t, 1.0, 1.0, {{0.0, 0.25, 60, 0.9f}});
+        s.removeTrack(t);
+        CHECK(s.undoLabel() == "Remove track");
+        REQUIRE(s.undo());
+        const auto st = s.state();
+        REQUIRE(st.tracks.size() == 3);
+        CHECK(st.tracks[2].id == t);
+        CHECK(st.tracks[2].slots[0].loadedName == "click");
+        OfflineDevice dev{s};
+        s.play();
+        dev.run(kRate);
+        CHECK(findOnsets(peaks(dev.out)) == std::vector<int64_t>{24000});
+    }
+
+    TEST_CASE("a drag is one undo step, and a group is one step") {
+        Session s;
+        const std::string t = s.state().tracks[1].id;
+        const std::string c = s.addMidiClip(t, 0.0, 4.0);
+        for (int i = 1; i <= 20; ++i) s.moveClip(t, c, i * 0.25);
+        s.undo();  // the whole drag
+        CHECK(s.state().tracks[1].clips[0].start == doctest::Approx(0.0));
+        s.beginEdit("Duplicate");
+        s.addMidiClip(t, 8.0, 4.0);
+        s.addMidiClip(t, 12.0, 4.0);
+        s.endEdit();
+        CHECK(s.state().tracks[1].clips.size() == 3);
+        CHECK(s.undoLabel() == "Duplicate");
+        s.undo();
+        CHECK(s.state().tracks[1].clips.size() == 1);
+    }
+
+    TEST_CASE("opening a project starts a fresh undo history") {
+        Session s;
+        s.addTrack(TrackKind::Audio);
+        CHECK(s.canUndo());
+        std::string error;
+        REQUIRE(s.open(scenePath("two-clocks"), error));
+        CHECK_FALSE(s.canUndo());
+    }
+
     TEST_CASE("solo silences the other tracks") {
         Session s;
         s.prepare(kRate, kBlock, 0, 2);
@@ -445,5 +529,393 @@ TEST_SUITE("session") {
         const auto onsets = findOnsets(peaks(dev.out));
         REQUIRE_FALSE(onsets.empty());
         CHECK(onsets.front() == 12000);  // the solo track's note, not the click at 0
+    }
+
+    // ---- M7 clip editing
+
+    TEST_CASE("MIDI clip windows: offset hides the front, loop repeats, notes cut at each loop end") {
+        Clip c;
+        c.length = 8.0;
+        c.notes = {{0.0, 0.5, 60, 1.0f}, {1.5, 1.0, 62, 1.0f}, {3.0, 2.0, 64, 1.0f}};
+        std::vector<ClipSet::Event> ev;
+        auto ons = [&] {
+            std::vector<double> r;
+            for (const auto& e : ev)
+                if (e.status == 0x90) r.push_back(e.quarter);
+            std::sort(r.begin(), r.end());
+            return r;
+        };
+        ClipSet::midiEvents(c, ev);
+        CHECK(ons() == std::vector<double>{0.0, 1.5, 3.0});
+
+        ev.clear();
+        c.offset = 1.0;  // the note at 0 is hidden; the rest come one quarter early
+        ClipSet::midiEvents(c, ev);
+        CHECK(ons() == std::vector<double>{0.5, 2.0});
+
+        ev.clear();
+        c.offset = 0.0;
+        c.loopLength = 2.0;  // notes at 0 and 1.5 repeat every 2 quarters; 3.0 is outside the loop
+        ClipSet::midiEvents(c, ev);
+        CHECK(ons() == std::vector<double>{0.0, 1.5, 2.0, 3.5, 4.0, 5.5, 6.0, 7.5});
+        // The note at 1.5 lasts 1.0 but is cut at the loop end (2.0), and the
+        // last one at the clip end (8.0).
+        for (const auto& e : ev)
+            if (e.status == 0x80 && e.pitch == 62) CHECK(std::fmod(e.quarter, 2.0) == doctest::Approx(0.0));
+
+        ev.clear();
+        c.offset = 1.5;  // starts mid-loop
+        ClipSet::midiEvents(c, ev);
+        CHECK(ons().front() == doctest::Approx(0.0));   // content 1.5
+        CHECK(ons().at(1) == doctest::Approx(0.5));     // content 0 of the next pass
+    }
+
+    TEST_CASE("splitting a MIDI clip changes nothing you hear; trimming and looping do") {
+        auto render = [](auto&& edit) {
+            Session s;
+            s.prepare(kRate, kBlock, 0, 2);
+            loadOrFail(s, kRecordProject);
+            s.setMuted("click", true);
+            const std::string t = s.addTrack(TrackKind::Midi, "Keys");
+            SlotSpec click;
+            click.kind = "builtin";
+            click.name = "click";
+            s.setSlot(t, 0, click);
+            const std::string c = s.addMidiClip(t, 1.0, 4.0, {{0.0, 0.25, 60, 0.9f}, {1.5, 0.25, 60, 0.9f}, {3.0, 0.25, 60, 0.9f}});
+            edit(s, t, c);
+            OfflineDevice dev{s};
+            s.play();
+            dev.run(static_cast<int64_t>(5 * kRate));
+            return findOnsets(peaks(dev.out));
+        };
+        const auto plain = render([](Session&, const std::string&, const std::string&) {});
+        CHECK(plain == std::vector<int64_t>{24000, 60000, 96000});
+
+        const auto split = render([](Session& s, const std::string& t, const std::string& c) {
+            const std::string right = s.splitClip(t, c, 2.75);
+            REQUIRE_FALSE(right.empty());
+            CHECK(s.clipEnd(t, c) == doctest::Approx(2.75));
+            CHECK(s.clipEnd(t, right) == doctest::Approx(5.0));
+        });
+        CHECK(split == plain);
+
+        const auto trimmed = render([](Session& s, const std::string& t, const std::string& c) {
+            CHECK(s.trimClip(t, c, 2.0, 5.0));  // hides the first note, keeps the others in place
+        });
+        CHECK(trimmed == std::vector<int64_t>{60000, 96000});
+
+        const auto looped = render([](Session& s, const std::string& t, const std::string& c) {
+            CHECK(s.setClipLoop(t, c, 2.0));
+            CHECK(s.setClipLength(t, c, 6.0));
+        });
+        // Notes at clip quarters 0, 1.5, 2, 3.5, 4, 5.5 -> song quarters 1, 2.5, 3, 4.5, 5, 6.5.
+        CHECK(looped == std::vector<int64_t>{24000, 60000, 72000, 108000, 120000, 156000});
+
+        const auto dup = render([](Session& s, const std::string& t, const std::string& c) {
+            CHECK_FALSE(s.duplicateClip(t, c, 6.0).empty());
+        });
+        CHECK(dup == std::vector<int64_t>{24000, 60000, 96000, 144000, 180000, 216000});
+    }
+
+    TEST_CASE("audio clips split, trim and fade sample-accurately") {
+        const fs::path dir = tempDir("audioedit");
+        AudioData src;
+        src.sampleRate = kRate;
+        src.channels.assign(1, std::vector<float>(static_cast<size_t>(kRate), 0.5f));  // 1 s of DC
+        const std::string file = (dir / "dc.wav").string();
+        REQUIRE(writeWav(file, src));
+
+        auto render = [&](auto&& edit) {
+            Session s;
+            s.prepare(kRate, kBlock, 0, 2);
+            loadOrFail(s, kRecordProject);
+            s.setMuted("click", true);
+            std::string error;
+            const std::string c = s.addAudioClip("rec", file, 1.0, error);  // starts at 0.5 s
+            REQUIRE(!c.empty());
+            edit(s, c);
+            OfflineDevice dev{s};
+            s.play();
+            dev.run(static_cast<int64_t>(2 * kRate));
+            return dev.out[0];
+        };
+        auto nonZero = [](const std::vector<float>& v) {
+            int64_t first = -1, last = -1;
+            for (size_t i = 0; i < v.size(); ++i)
+                if (std::abs(v[i]) > 1e-6f) {
+                    if (first < 0) first = static_cast<int64_t>(i);
+                    last = static_cast<int64_t>(i);
+                }
+            return std::pair<int64_t, int64_t>{first, last};
+        };
+        const auto plain = render([](Session&, const std::string&) {});
+        CHECK(nonZero(plain) == std::pair<int64_t, int64_t>{24000, 71999});
+
+        const auto split = render([](Session& s, const std::string& c) {
+            CHECK_FALSE(s.splitClip("rec", c, 2.0).empty());  // at 1.0 s
+        });
+        CHECK(split == plain);
+
+        const auto trimmed = render([](Session& s, const std::string& c) {
+            CHECK(s.trimClip("rec", c, 1.5, 2.5));  // 0.75 s to 1.25 s
+        });
+        CHECK(nonZero(trimmed) == std::pair<int64_t, int64_t>{36000, 59999});
+
+        const auto faded = render([](Session& s, const std::string& c) {
+            CHECK(s.setClipFades("rec", c, 0.25, 0.5));
+        });
+        // Silent at the very start, full level after the fade in, back near
+        // zero at the end, and the middle untouched.
+        const float level = plain[48000];
+        CHECK(std::abs(faded[24000]) < 1e-6f);
+        CHECK(faded[24000 + 6000] == doctest::Approx(level * std::sin(0.5f * 1.5707963f)).epsilon(0.01));
+        CHECK(faded[24000 + 12000] == doctest::Approx(level).epsilon(0.001));
+        CHECK(faded[47000] == doctest::Approx(level).epsilon(0.001));
+        CHECK(std::abs(faded[71999]) < 1e-6f);
+        CHECK(std::abs(faded[71000]) < level * 0.1f);
+    }
+
+    TEST_CASE("clip edits survive save and open, and undo restores them") {
+        const fs::path dir = tempDir("clipsave");
+        Session s;
+        s.prepare(kRate, kBlock, 0, 2);
+        loadOrFail(s, kRecordProject);
+        const std::string t = s.addTrack(TrackKind::Midi, "Keys");
+        const std::string c = s.addMidiClip(t, 0.0, 4.0, {{0.0, 0.5, 60, 0.8f}});
+        s.setClipLoop(t, c, 1.0);
+        s.trimClip(t, c, 0.5, 6.0);
+        const std::string before = s.toJson();
+        std::string error;
+        REQUIRE(s.save((dir / "Edits.mainspring").string(), error));
+        Session o;
+        o.prepare(kRate, kBlock, 0, 2);
+        REQUIRE(o.open((dir / "Edits.mainspring").string(), error));
+        CHECK(nlohmann::json::parse(o.toJson())["tracks"] == nlohmann::json::parse(before)["tracks"]);
+
+        CHECK_FALSE(s.splitClip(t, c, 3.0).empty());
+        CHECK(s.state().tracks.back().clips.size() == 2);
+        s.undo();
+        CHECK(s.state().tracks.back().clips.size() == 1);
+        CHECK(nlohmann::json::parse(s.toJson())["tracks"] == nlohmann::json::parse(before)["tracks"]);
+    }
+
+    // ---- M7 audio that follows the tempo
+
+    TEST_CASE("audio clips that follow the tempo keep their beats on the track's quarters") {
+        const fs::path dir = tempDir("stretch");
+        // 4 s of audio recorded at 120: a short 1 kHz blip on chosen quarters.
+        auto makeSource = [&](const std::string& name, std::vector<double> beats) {
+            AudioData src;
+            src.sampleRate = kRate;
+            src.channels.assign(1, std::vector<float>(static_cast<size_t>(4 * kRate), 0.0f));
+            for (double q : beats)
+                for (int i = 0; i < 480; ++i)
+                    src.channels[0][static_cast<size_t>(q * 24000) + static_cast<size_t>(i)] =
+                        0.5f * std::sin(static_cast<float>(i) * 2.0f * 3.14159265f * 1000.0f / 48000.0f);
+            const std::string f = (dir / name).string();
+            REQUIRE(writeWav(f, src));
+            return f;
+        };
+        const std::string everyQuarter = makeSource("beats.wav", {0, 1, 2, 3, 4, 5, 6, 7});
+        const std::string sparse = makeSource("sparse.wav", {0, 1, 3});
+
+        // Onsets: where a 2 ms envelope first rises past half its peak.
+        auto onsetsOf = [](const std::vector<float>& x) {
+            std::vector<float> env(x.size());
+            float e = 0.0f, peak = 0.0f;
+            for (size_t i = 0; i < x.size(); ++i) {
+                e = std::max(std::abs(x[i]), e * 0.99f);
+                env[i] = e;
+                peak = std::max(peak, e);
+            }
+            std::vector<int64_t> on;
+            bool armed = true;
+            for (size_t i = 0; i < env.size(); ++i) {
+                if (armed && env[i] > 0.5f * peak) {
+                    on.push_back(static_cast<int64_t>(i));
+                    armed = false;
+                } else if (!armed && env[i] < 0.1f * peak) {
+                    armed = true;
+                }
+            }
+            return on;
+        };
+        auto near = [](const std::vector<int64_t>& got, const std::vector<int64_t>& want) {
+            if (got.size() != want.size()) return false;
+            for (size_t i = 0; i < got.size(); ++i)
+                if (std::abs(got[i] - want[i]) > 480) return false;  // 10 ms
+            return true;
+        };
+        auto render = [&](const std::string& file, double bpm, auto&& edit, double seconds) {
+            Session s;
+            s.prepare(kRate, kBlock, 0, 2);
+            loadOrFail(s, kRecordProject);
+            s.setMuted("click", true);
+            std::string error;
+            const std::string c = s.addAudioClip("rec", file, 1.0, error);
+            REQUIRE(!c.empty());
+            REQUIRE(s.setClipStretch("rec", c, true, 120.0));
+            s.setTempo("A", bpm);
+            edit(s, c);
+            OfflineDevice dev{s};
+            s.play();
+            dev.run(static_cast<int64_t>(seconds * kRate));
+            return dev.out[0];
+        };
+        auto nothing = [](Session&, const std::string&) {};
+
+        for (double bpm : {90.0, 120.0, 150.0}) {
+            CAPTURE(bpm);
+            const double quarter = 60.0 / bpm * kRate;
+            std::vector<int64_t> want;
+            for (int k = 0; k < 8; ++k) want.push_back(static_cast<int64_t>(std::llround((1 + k) * quarter)));
+            const auto got = onsetsOf(render(everyQuarter, bpm, nothing, 9 * 60.0 / bpm + 0.5));
+            CAPTURE(got);
+            CHECK(near(got, want));
+        }
+
+        // Loop the first two quarters for six: beats on every quarter, never the one at 3.
+        {
+            const auto got = onsetsOf(render(sparse, 100.0, [](Session& s, const std::string& c) {
+                CHECK(s.setClipLoop("rec", c, 2.0));
+                CHECK(s.setClipLength("rec", c, 6.0));
+            }, 8 * 0.6));
+            std::vector<int64_t> want;
+            for (int k = 0; k < 6; ++k) want.push_back(static_cast<int64_t>(std::llround((1 + k) * 28800.0)));
+            CAPTURE(got);
+            CHECK(near(got, want));
+        }
+
+        // The same project renders the same samples every time, and after save and open.
+        {
+            auto edit = [](Session& s, const std::string& c) { s.setClipFades("rec", c, 0.05, 0.2); };
+            const auto a = render(everyQuarter, 97.0, edit, 3.0);
+            const auto b = render(everyQuarter, 97.0, edit, 3.0);
+            CHECK(a == b);
+            Session s;
+            s.prepare(kRate, kBlock, 0, 2);
+            loadOrFail(s, kRecordProject);
+            s.setMuted("click", true);
+            std::string error;
+            const std::string c = s.addAudioClip("rec", everyQuarter, 1.0, error);
+            s.setClipStretch("rec", c, true, 120.0);
+            s.setTempo("A", 97.0);
+            edit(s, c);
+            Session o;
+            o.prepare(kRate, kBlock, 0, 2);
+            REQUIRE(o.loadJson(s.toJson(), "", error));
+            OfflineDevice dev{o};
+            o.play();
+            dev.run(static_cast<int64_t>(3.0 * kRate));
+            CHECK(dev.out[0] == a);
+        }
+    }
+
+    TEST_CASE("turning tempo-following on and off keeps the clip where it is") {
+        const fs::path dir = tempDir("stretchtoggle");
+        AudioData src;
+        src.sampleRate = kRate;
+        src.channels.assign(1, std::vector<float>(static_cast<size_t>(2 * kRate), 0.1f));
+        const std::string file = (dir / "dc.wav").string();
+        REQUIRE(writeWav(file, src));
+        Session s;
+        s.prepare(kRate, kBlock, 0, 2);
+        loadOrFail(s, kRecordProject);
+        std::string error;
+        const std::string c = s.addAudioClip("rec", file, 2.0, error);
+        CHECK(s.clipEnd("rec", c) == doctest::Approx(6.0));  // 2 s at 120 = 4 quarters
+        CHECK(s.setClipStretch("rec", c, true));               // source tempo = 120, the tempo now
+        CHECK(s.clipEnd("rec", c) == doctest::Approx(6.0));
+        s.setTempo("A", 60.0);
+        CHECK(s.clipEnd("rec", c) == doctest::Approx(6.0));    // still 4 quarters, now 4 s long
+        CHECK(s.setClipStretch("rec", c, false));
+        CHECK(s.clipEnd("rec", c) == doctest::Approx(4.0));    // back to 2 s of audio at 60
+        s.undo();
+        CHECK(s.clipEnd("rec", c) == doctest::Approx(6.0));
+    }
+
+    // ---- M7 tempo and meter changes
+
+    TEST_CASE("tempo changes and ramps along a clock move the notes with them") {
+        auto run = [](auto&& setup, int quarters, double seconds) {
+            Session s;
+            s.prepare(kRate, kBlock, 0, 2);
+            loadOrFail(s, kRecordProject);
+            s.setMuted("click", true);
+            const std::string t = s.addTrack(TrackKind::Midi, "Keys");
+            SlotSpec click;
+            click.kind = "builtin";
+            click.name = "click";
+            s.setSlot(t, 0, click);
+            std::vector<ClipNote> notes;
+            for (int q = 0; q < quarters; ++q) notes.push_back({static_cast<double>(q), 0.1, 60, 0.9f});
+            s.addMidiClip(t, 0.0, quarters, notes);
+            setup(s);
+            OfflineDevice dev{s};
+            s.play();
+            dev.run(static_cast<int64_t>(seconds * kRate));
+            std::vector<int64_t> want;
+            const auto map = s.clockMap("A");
+            for (int q = 0; q < quarters; ++q)
+                want.push_back(static_cast<int64_t>(std::ceil(map->secondsAt(q) * kRate - 1e-6)));
+            return std::pair{findOnsets(peaks(dev.out)), want};
+        };
+        {
+            // A step from 120 to 60 at quarter 8.
+            auto [got, want] = run([](Session& s) { CHECK(s.setTempoMap("A", {{0, 120}, {8, 60}})); }, 12, 9.0);
+            CHECK(want.at(8) == 192000);
+            CHECK(want.at(9) == 240000);
+            CHECK(got == want);
+        }
+        {
+            // A ramp from 120 up to 240 over 8 quarters, then 240.
+            auto [got, want] = run([](Session& s) { CHECK(s.setTempoMap("A", {{0, 120, true}, {8, 240}})); }, 16, 6.0);
+            CHECK(got == want);
+            CHECK(want.at(9) - want.at(8) == 12000);
+        }
+    }
+
+    TEST_CASE("the click track follows meter changes") {
+        Session s;
+        s.prepare(kRate, kBlock, 0, 2);
+        loadOrFail(s, kRecordProject);
+        // One bar of 4/4, then 7/8 (beats every half quarter).
+        CHECK(s.setMeterMap("A", {{0, {4, 4}}, {1, {7, 8}}}));
+        OfflineDevice dev{s};
+        s.play();
+        dev.run(static_cast<int64_t>(3.0 * kRate));
+        const auto onsets = findOnsets(peaks(dev.out));
+        std::vector<int64_t> want;
+        for (double q = 0; q * 24000 < 3.0 * kRate; q += q < 4 ? 1.0 : 0.5) want.push_back(static_cast<int64_t>(q * 24000));
+        CHECK(onsets == want);
+        // The bar after the change starts 3.5 quarters later.
+        const auto map = s.clockMap("A");
+        CHECK(map->barQuarter(2) == doctest::Approx(7.5));
+    }
+
+    TEST_CASE("tempo and meter changes save, open and undo") {
+        const fs::path dir = tempDir("tempomap");
+        Session s;
+        s.prepare(kRate, kBlock, 0, 2);
+        loadOrFail(s, kRecordProject);
+        const std::string before = s.toJson();
+        CHECK(s.setTempoMap("A", {{0, 100, true}, {16, 140}, {32, 90}}));
+        CHECK(s.setMeterMap("A", {{0, {4, 4}}, {4, {5, 4}}, {6, {6, 8}}}));
+        const std::string after = s.toJson();
+        std::string error;
+        REQUIRE(s.save((dir / "Tempo.mainspring").string(), error));
+        Session o;
+        o.prepare(kRate, kBlock, 0, 2);
+        REQUIRE(o.open((dir / "Tempo.mainspring").string(), error));
+        CHECK(nlohmann::json::parse(o.toJson())["clocks"] == nlohmann::json::parse(after)["clocks"]);
+        CHECK(o.clockMap("A")->tempos() == s.clockMap("A")->tempos());
+        CHECK(o.clockMap("A")->meters() == s.clockMap("A")->meters());
+        s.undo();
+        s.undo();
+        CHECK(nlohmann::json::parse(s.toJson())["clocks"] == nlohmann::json::parse(before)["clocks"]);
+        CHECK(s.clockMap("A")->constantTempo());
+        s.redo();
+        s.redo();
+        CHECK(nlohmann::json::parse(s.toJson())["clocks"] == nlohmann::json::parse(after)["clocks"]);
     }
 }
