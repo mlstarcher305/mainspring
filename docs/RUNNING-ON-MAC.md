@@ -67,6 +67,13 @@ A's tracks (a click and a bass line) sit to the left, B's (a click and an arpegg
 5. Load `too-slow.dsp`: it is deliberately far too heavy. The track's status shows it was bypassed, and the
    music keeps playing.
 
+## 6. Starter instruments and effects
+
+The `modules` folder in the download has a synth, a sampler, an EQ, a compressor, a tempo-synced delay and a
+reverb, written in Faust. Load them with **Faust...** like the examples above. `modules/README.md` (also
+[faust-modules.md](faust-modules.md)) lists each one's parameters and what to try first, and
+`modules/renders` has a short recording of each.
+
 ## What to send back
 
 Anything that surprised you, sounded wrong, glitched or was confusing, plus the dropout and late-buffer counts
