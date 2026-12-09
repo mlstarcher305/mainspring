@@ -74,7 +74,9 @@ it with `extensions_install`.
 
 ## Without MCP
 
-Agents that can run code do well with the SDK and the docs alone. Point
+Agents that can run commands can use the [`signalbox` command](command-line.md)
+instead: JSON output, clear exit codes, `--help` from the schema. Agents that
+write code do well with the SDK and the docs alone. Point
 them at [first-script.md](first-script.md), [EXTENSIONS.md](../EXTENSIONS.md)
 and [api/reference.md](../api/reference.md). The schema itself is at
 `api/signalbox.openrpc.json`.
