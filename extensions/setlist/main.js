@@ -76,6 +76,9 @@ async function go(index) {
     setlist = { ...setlist, current: index };
     save();
     await preloadNext();
+    // Read show state now rather than wait for show.changed, so the state
+    // posted next says what is (or is not) preloaded after this song.
+    show = await sb.show.get().catch(() => show);
   } catch (e) {
     lastError = `Could not open "${song.title}": ${e.message}`;
     console.error(lastError);
