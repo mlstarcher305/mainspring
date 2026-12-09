@@ -1,0 +1,70 @@
+# Performance mode (M10)
+
+Playing a set live needs three things the studio does not: the next song
+ready before you need it, nothing changing by accident, and controls you
+can hit from across the stage. Signalbox gives the first two in the core and
+the third in the **Setlist** extension (`extensions/setlist`).
+
+## Preloading the next song
+
+`project.preload {path}` reads a project while the current one keeps
+playing: the project file, every audio clip, and every Faust module and
+plugin (those load in the background on the same worker as usual). When
+`project.open` is then called with the same path, nothing is read from disk
+and the slots are installed from the preload, so the change is immediate.
+
+- One project is preloaded at a time. Preloading another replaces it;
+  opening a different project drops it.
+- If the project file changes after the preload, `project.open` reads it
+  again (the preload is only used when the file is unchanged).
+- `show.get` and the `show.changed` event report progress:
+  `preload: {path, ready, slots, slotsReady, audioFiles, errors}`.
+- Plugins whose loader must run on the app's main thread (some Audio Units)
+  load during the `project.preload` call itself, not in the background.
+- Audio read for a preload that is never opened is released at the next
+  open or preload.
+
+## Show-safe
+
+`show.set {safe: true}` locks the project's structure. While it is on, the
+API refuses these with error 1010, and the app keeps its editors read-only:
+
+- tracks: add, remove, move, inputs; slots; every clip edit
+- clocks: add, meter, link, unlink; signal lanes
+- mixer: buses, bus slots, outputs, automation lanes
+- new project, extension install/uninstall/enable, export
+
+Still allowed: play, stop, locate, loop, tempo, mute, solo, faders, sends and
+parameters, recording, saving, and `project.open`/`project.preload` (so a
+setlist can change songs). Methods that are locked say "refused in show-safe
+mode" in the [API reference](api/reference.md). Show-safe is not saved in the
+project; it lasts until it is turned off or Signalbox quits.
+
+## The Setlist extension
+
+Install it like any extension (`node tools/signalbox-ext.mjs install
+extensions/setlist`) and open its panel: Extensions > Setlist, or
+`/extensions/org.signalbox.setlist/` on a phone or tablet through the pairing
+link.
+
+- Add songs by their project folder on the Signalbox computer; reorder and
+  remove them (hidden while show-safe is on).
+- Tap a song to open it. The one after it starts preloading straight away and
+  shows **ready** once everything has loaded.
+- **Next song** stops the transport (unless `stopBeforeChange` is false in
+  its config.json), opens the next song and preloads the one after.
+- Keys: Space plays and stops, Right arrow or Page Down goes to the next song
+  (what most Bluetooth page-turner pedals send), Left arrow or Page Up goes back.
+- The setlist is kept in `~/.signalbox/setlist.json`.
+
+The panel talks to the extension's process over the message bus, because only
+a program on the Signalbox computer may open files. A phone panel therefore
+works as long as the extension is running.
+
+## Done test (M10)
+
+Play a three-song set from the Setlist panel with show-safe on, changing
+songs with the pedal or the Next button, and listen for dropouts. The
+automated part (`extensions/setlist/setlist.test.mjs`) opens three songs in
+order, checks the second came from the preload, and checks show-safe
+refuses an edit.

@@ -514,6 +514,13 @@ SessionApi::SessionApi(Api& api, Session& session, std::string appVersion, std::
         return preloadJson();
     });
 
+    // ---- message bus
+    api_.on("bus.post", [this](const json& p, CallContext&) {
+        json msg = {{"topic", p["topic"]}, {"data", p.contains("data") ? p["data"] : json(nullptr)}};
+        if (msg.dump().size() > 64 * 1024) throw ApiError(errc::InvalidValue, "Messages are limited to 64 KB");
+        return json{{"delivered", server_ ? server_->publish("bus.message", msg) : 0}};
+    });
+
     // ---- performance mode
     api_.setShowLocked([this] { return session_.showSafe(); });
     api_.on("show.get", [this](const json&, CallContext&) { return showJson(); });

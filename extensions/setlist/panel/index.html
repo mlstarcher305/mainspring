@@ -1,0 +1,180 @@
+<!doctype html>
+<!-- Setlist panel: performance mode. Signalbox serves it at /extensions/org.signalbox.setlist/
+     SPDX-License-Identifier: MIT -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Setlist · Signalbox</title>
+<style>
+  :root { --bg:#0e0d0c; --card:#1a1917; --line:#2c2a26; --fg:#f2ece2; --muted:#8f887f; --accent:#e58a55; --on:#7fd18b; --warn:#e5c255; --bad:#ff8f7a; --mono:ui-monospace,SFMono-Regular,Menlo,monospace; }
+  * { box-sizing:border-box; }
+  html, body { height:100%; }
+  body { margin:0; background:var(--bg); color:var(--fg); font:17px/1.35 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+         padding:16px max(16px, env(safe-area-inset-right)) 24px max(16px, env(safe-area-inset-left)); display:flex; flex-direction:column; gap:14px; }
+  header { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; }
+  h1 { font-size:20px; margin:0; }
+  .status { font-size:13px; color:var(--muted); display:flex; align-items:center; gap:6px; }
+  .dot { width:9px; height:9px; border-radius:50%; background:#6b6258; } .dot.open { background:var(--on); } .dot.connecting { background:var(--warn); }
+  button, input { font:inherit; color:var(--fg); background:var(--card); border:1px solid var(--line); border-radius:14px; padding:10px 14px; }
+  button { cursor:pointer; touch-action:manipulation; user-select:none; -webkit-user-select:none; }
+  button:disabled { opacity:.4; cursor:default; }
+  .now { display:grid; grid-template-columns:1fr auto; gap:14px; align-items:stretch; }
+  .song-now { background:var(--card); border:1px solid var(--line); border-radius:20px; padding:18px 22px; min-width:0; }
+  .label { font-size:12px; letter-spacing:.08em; text-transform:uppercase; color:var(--muted); }
+  .title { font-size:clamp(28px, 6vw, 54px); font-weight:700; line-height:1.05; margin-top:4px; overflow-wrap:anywhere; }
+  .next { margin-top:10px; font-size:18px; color:var(--muted); }
+  .next b { color:var(--fg); font-weight:600; }
+  .pill { display:inline-block; font-size:12px; border-radius:999px; padding:2px 9px; margin-left:6px; vertical-align:2px; border:1px solid var(--line); }
+  .pill.ready { color:var(--on); border-color:#3d5c41; } .pill.loading { color:var(--warn); border-color:#5c5030; } .pill.bad { color:var(--bad); border-color:#5c3530; }
+  .transport { display:flex; flex-direction:column; gap:10px; width:min(34vw, 240px); }
+  .big { font-size:28px; font-weight:700; border-radius:20px; flex:1; min-height:86px; }
+  .play.active { background:var(--on); border-color:var(--on); color:#0f220e; }
+  .nav { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .nav button { font-size:22px; min-height:72px; border-radius:18px; font-weight:600; }
+  .nav .go { background:var(--accent); border-color:var(--accent); color:#1b100a; }
+  .list { display:flex; flex-direction:column; gap:6px; }
+  .row { display:grid; grid-template-columns:2.2em 1fr auto; gap:10px; align-items:center; background:var(--card); border:1px solid var(--line); border-radius:14px; padding:10px 12px; cursor:pointer; }
+  .row.current { border-color:var(--accent); background:#2a1d15; }
+  .row .n { color:var(--muted); font-family:var(--mono); text-align:right; }
+  .row .t { font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .row .p { font-size:12px; color:var(--muted); font-family:var(--mono); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .row .edit { display:flex; gap:4px; } .row .edit button { padding:6px 10px; border-radius:10px; font-size:14px; }
+  body.safe .edit, body.safe .adder { display:none; }
+  .adder { display:flex; gap:8px; flex-wrap:wrap; } .adder input { flex:1; min-width:14em; }
+  .safe-toggle.active { background:var(--warn); border-color:var(--warn); color:#231c06; }
+  .bar { display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
+  .msg { font-size:14px; color:var(--muted); min-height:1.3em; } .msg.bad { color:var(--bad); }
+  .note { font-size:13px; color:var(--muted); max-width:50em; }
+  kbd { font-family:var(--mono); font-size:12px; border:1px solid var(--line); border-bottom-width:2px; border-radius:5px; padding:0 5px; }
+  @media (max-width: 640px) { .now { grid-template-columns:1fr; } .transport { width:auto; flex-direction:row; } .big { min-height:72px; } }
+</style>
+</head>
+<body>
+<header>
+  <h1 id="name">Setlist</h1>
+  <div class="bar">
+    <button class="safe-toggle" id="safe" title="Lock structural edits for the show">Show-safe: off</button>
+    <div class="status"><span class="dot" id="dot"></span><span id="state">connecting…</span></div>
+  </div>
+</header>
+
+<section class="now">
+  <div class="song-now">
+    <div class="label">Now</div>
+    <div class="title" id="now">–</div>
+    <div class="next" id="next"></div>
+  </div>
+  <div class="transport">
+    <button class="big play" id="play">Play</button>
+    <button class="big" id="stop">Stop</button>
+  </div>
+</section>
+
+<div class="nav">
+  <button id="prev">◀ Previous</button>
+  <button class="go" id="nextBtn">Next song ▶</button>
+</div>
+<div class="msg" id="msg"></div>
+
+<div class="list" id="list"></div>
+
+<div class="adder">
+  <input id="path" placeholder="Project folder on the Signalbox computer, e.g. /Users/me/Music/Opener.signalbox">
+  <button id="add">Add song</button>
+</div>
+<p class="note">Tap a song to open it. The next song loads in the background while this one plays, so changing songs is instant. Keys: <kbd>Space</kbd> play/stop, <kbd>→</kbd> or <kbd>Page Down</kbd> next song (most foot pedals send this), <kbd>←</kbd> previous. Show-safe locks track, clip and routing edits everywhere until you turn it off; playing, tempo and mixing still work.</p>
+
+<script type="module">
+import { connect } from '/sdk/index.js';
+import { TOPIC, nextIndex } from './setlist.js';
+
+const $ = (id) => document.getElementById(id);
+const token = new URLSearchParams(location.search).get('token') ?? localStorage.getItem('signalbox-token') ?? undefined;
+let sb, st = null, playing = false, heard = false;
+
+const send = (data) => sb.bus.post({ topic: TOPIC, data }).catch(showError);
+function showError(e) { $('msg').textContent = e.message ?? String(e); $('msg').className = 'msg bad'; }
+
+function preloadPill(song) {
+  const p = st.show.preload;
+  if (!p || !samePath(p.path, song.path)) return '<span class="pill">not loaded</span>';
+  if (p.errors.length) return `<span class="pill bad" title="${esc(p.errors.join('\n'))}">loaded with errors</span>`;
+  return p.ready ? '<span class="pill ready">ready</span>' : `<span class="pill loading">loading ${p.slotsReady}/${p.slots}</span>`;
+}
+const samePath = (a, b) => a.replace(/[\\/]+$/, '').replace(/[\\/]project\.json$/, '') === b.replace(/[\\/]+$/, '').replace(/[\\/]project\.json$/, '');
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+
+function render() {
+  if (!st) return;
+  const { setlist, show } = st;
+  playing = st.playing;
+  document.body.classList.toggle('safe', show.safe);
+  $('safe').classList.toggle('active', show.safe);
+  $('safe').textContent = `Show-safe: ${show.safe ? 'on' : 'off'}`;
+  $('name').textContent = setlist.name;
+  $('play').classList.toggle('active', playing);
+  const cur = setlist.songs[setlist.current];
+  $('now').textContent = cur ? cur.title : setlist.songs.length ? 'Pick a song' : 'No songs yet';
+  const n = nextIndex(setlist);
+  $('next').innerHTML = n >= 0 ? `Next: <b>${esc(setlist.songs[n].title)}</b>${preloadPill(setlist.songs[n])}` : cur ? 'Last song' : '';
+  $('nextBtn').disabled = n < 0 || !!st.busy;
+  $('prev').disabled = setlist.current <= 0 || !!st.busy;
+  $('msg').textContent = st.error || st.busy || '';
+  $('msg').className = 'msg' + (st.error ? ' bad' : '');
+  const list = $('list');
+  list.innerHTML = '';
+  setlist.songs.forEach((song, i) => {
+    const row = document.createElement('div');
+    row.className = 'row' + (i === setlist.current ? ' current' : '');
+    row.innerHTML = `<span class="n">${i + 1}</span><div style="min-width:0"><div class="t">${esc(song.title)}</div><div class="p">${esc(song.path)}</div></div>
+      <div class="edit"><button data-a="up" title="Move up">↑</button><button data-a="down" title="Move down">↓</button><button data-a="rm" title="Remove">✕</button></div>`;
+    row.onclick = (e) => {
+      const a = e.target.dataset?.a;
+      if (a === 'up') send({ cmd: 'move', from: i, to: i - 1 });
+      else if (a === 'down') send({ cmd: 'move', from: i, to: i + 1 });
+      else if (a === 'rm') { if (confirm(`Remove "${song.title}" from the setlist?`)) send({ cmd: 'remove', index: i }); }
+      else if (i !== setlist.current) send({ cmd: 'go', index: i });
+    };
+    list.append(row);
+  });
+}
+
+function playStop() { (playing ? sb.transport.stop() : sb.transport.play()).catch(showError); }
+$('play').onclick = () => sb.transport.play().catch(showError);
+$('stop').onclick = () => sb.transport.stop().catch(showError);
+$('nextBtn').onclick = () => send({ cmd: 'next' });
+$('prev').onclick = () => send({ cmd: 'prev' });
+$('safe').onclick = () => send({ cmd: 'show', safe: !st?.show.safe });
+$('add').onclick = () => {
+  const path = $('path').value.trim();
+  if (path) { send({ cmd: 'add', path }); $('path').value = ''; }
+};
+$('path').onkeydown = (e) => { if (e.key === 'Enter') $('add').click(); };
+addEventListener('keydown', (e) => {
+  if (e.target.tagName === 'INPUT') return;
+  if (e.code === 'Space') { e.preventDefault(); playStop(); }
+  else if (e.key === 'ArrowRight' || e.key === 'PageDown') { e.preventDefault(); if (!$('nextBtn').disabled) send({ cmd: 'next' }); }
+  else if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); if (!$('prev').disabled) send({ cmd: 'prev' }); }
+});
+
+async function start() {
+  sb = await connect({ client: 'setlist-panel', token });
+  const setDot = (s) => { $('dot').className = 'dot ' + s; $('state').textContent = s === 'open' ? 'connected' : s; };
+  setDot('open');
+  sb.onState?.((s) => { setDot(s); if (s === 'open') send({ cmd: 'state' }); });
+  sb.on('bus.message', ({ topic, data }) => {
+    if (topic !== TOPIC || data?.type !== 'state') return;
+    heard = true;
+    st = data;
+    render();
+  });
+  sb.on('transport.changed', (t) => { if (st) { st.playing = t.playing; render(); } });
+  await send({ cmd: 'state' });
+  setTimeout(() => { if (!heard) showError(new Error('The setlist process is not answering. Is the Setlist extension running?')); }, 3000);
+}
+start().catch((e) => { showError(e); $('state').textContent = 'not connected'; });
+</script>
+</body>
+</html>

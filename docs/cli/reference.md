@@ -999,6 +999,73 @@ Example, open a saved project:
 signalbox project open '{tmp}/my-song'
 ```
 
+### signalbox project preload
+
+Read the next project ahead of time, while this one keeps playing, so project.open of the same path starts at once. Only from this computer.
+
+```
+signalbox project preload <path>
+```
+
+- `<path>` (string): The folder or file, as for project.open.
+
+Example, preload the next song:
+
+```sh
+signalbox project preload '{tmp}/next-song'
+```
+
+## show
+
+### signalbox show get
+
+Performance mode: whether show-safe is on, and the preloaded next project.
+
+```
+signalbox show get
+```
+
+Example, read the show state:
+
+```sh
+signalbox show get
+```
+
+### signalbox show set
+
+Turn show-safe mode on or off.
+
+```
+signalbox show set <safe>
+```
+
+- `<safe>` (boolean): True to lock structural edits.
+
+Example, lock the show:
+
+```sh
+signalbox show set true
+```
+
+## bus
+
+### signalbox bus post
+
+Send a message to every client listening for bus.message: a way for an extension's panel and its process (or two extensions) to talk.
+
+```
+signalbox bus post <topic> [--data <undefined>]
+```
+
+- `<topic>` (string): What the message is about; use your extension id, or id/something.
+- `--data` (undefined): Anything JSON.
+
+Example, ask a setlist for its state:
+
+```sh
+signalbox bus post org.example.demo --data '{"want":"state"}'
+```
+
 ## extensions
 
 ### signalbox extensions list
