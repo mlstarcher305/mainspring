@@ -3586,6 +3586,52 @@ await ms.extensions.restart({ extension: "org.signalbox.step-sequencer" });
 }
 ```
 
+### extensions.logs
+
+Read the last lines an extension printed, and Signalbox's notes about it. Signalbox keeps the last 500 lines for each installed extension (stdout, stderr and host notes such as started, reloaded or exited), oldest first, so you can see why an extension failed without having been subscribed to extensions.log at the time. The lines are kept in memory only and start empty when Signalbox starts.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `extension` | `ExtensionId` | yes | The extension's id. (3 to 128 characters) |
+| `lines` | `number` | no | How many of the most recent lines to return (default 100). (≥ 1, ≤ 500) |
+
+Result: `{ extension: ExtensionId; lines: Array<{ stream: "stdout" | "stderr" | "host"; line: string; /** When the line arrived, in milliseconds since the Unix epoch. */ atMs: number; }>; }`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.)
+
+OSC: not available.
+
+Example, Why did the step sequencer stop? (after extensions.install):
+
+```ts
+await ms.extensions.logs({ extension: "org.signalbox.step-sequencer", lines: 20 });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "extensions.logs",
+  "params": {
+    "extension": "org.signalbox.step-sequencer",
+    "lines": 20
+  }
+}
+```
+
+```json
+{
+  "extension": "org.signalbox.step-sequencer",
+  "lines": [
+    {
+      "stream": "host",
+      "line": "started",
+      "atMs": 1765310400000
+    }
+  ]
+}
+```
+
 ### events.subscribe
 
 Start receiving events. Adds the named events to this connection's subscriptions. The server then sends a notification whose method is the event name each time the event happens. Over OSC this method is not available.

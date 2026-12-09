@@ -1004,6 +1004,25 @@ export interface ExtensionsRestartParams {
 /** Result of extensions.restart. */
 export type ExtensionsRestartResult = Extension;
 
+/** Parameters of extensions.logs. */
+export interface ExtensionsLogsParams {
+  /** The extension's id. */
+  extension: ExtensionId;
+  /** How many of the most recent lines to return (default 100). */
+  lines?: number;
+}
+
+/** Result of extensions.logs. */
+export type ExtensionsLogsResult = {
+  extension: ExtensionId;
+  lines: Array<{
+    stream: "stdout" | "stderr" | "host";
+    line: string;
+    /** When the line arrived, in milliseconds since the Unix epoch. */
+    atMs: number;
+  }>;
+};
+
 /** Parameters of events.subscribe. */
 export interface EventsSubscribeParams {
   /** Event names, from the Events section. */
@@ -1083,6 +1102,7 @@ export interface Methods {
   "extensions.uninstall": { params: ExtensionsUninstallParams; result: ExtensionsUninstallResult };
   "extensions.setEnabled": { params: ExtensionsSetEnabledParams; result: ExtensionsSetEnabledResult };
   "extensions.restart": { params: ExtensionsRestartParams; result: ExtensionsRestartResult };
+  "extensions.logs": { params: ExtensionsLogsParams; result: ExtensionsLogsResult };
   "events.subscribe": { params: EventsSubscribeParams; result: EventsSubscribeResult };
   "events.unsubscribe": { params: EventsUnsubscribeParams; result: EventsUnsubscribeResult };
 }
@@ -1145,7 +1165,7 @@ export interface Events {
 
 export type MethodName = keyof Methods;
 
-export const METHOD_NAMES: MethodName[] = ["session.hello","transport.play","transport.stop","transport.get","transport.record","transport.locate","transport.setLoop","clocks.list","clocks.get","clocks.add","clocks.setTempo","clocks.setMeter","clocks.link","clocks.unlink","tracks.list","tracks.get","tracks.add","tracks.remove","tracks.move","tracks.update","tracks.setInput","slots.set","clips.addMidi","clips.addAudio","clips.setNotes","clips.move","clips.setLength","clips.remove","mixer.get","mixer.addBus","mixer.removeBus","mixer.updateBus","mixer.setBusSlot","mixer.strip","mixer.setOutput","mixer.setSend","mixer.setAutomation","mixer.setAutomationEnabled","mixer.parameters","mixer.setParameter","export.start","export.get","export.cancel","project.get","project.new","project.save","project.open","theme.list","theme.get","theme.set","theme.save","theme.remove","theme.tokens","theme.check","extensions.list","extensions.install","extensions.uninstall","extensions.setEnabled","extensions.restart","events.subscribe","events.unsubscribe"];
+export const METHOD_NAMES: MethodName[] = ["session.hello","transport.play","transport.stop","transport.get","transport.record","transport.locate","transport.setLoop","clocks.list","clocks.get","clocks.add","clocks.setTempo","clocks.setMeter","clocks.link","clocks.unlink","tracks.list","tracks.get","tracks.add","tracks.remove","tracks.move","tracks.update","tracks.setInput","slots.set","clips.addMidi","clips.addAudio","clips.setNotes","clips.move","clips.setLength","clips.remove","mixer.get","mixer.addBus","mixer.removeBus","mixer.updateBus","mixer.setBusSlot","mixer.strip","mixer.setOutput","mixer.setSend","mixer.setAutomation","mixer.setAutomationEnabled","mixer.parameters","mixer.setParameter","export.start","export.get","export.cancel","project.get","project.new","project.save","project.open","theme.list","theme.get","theme.set","theme.save","theme.remove","theme.tokens","theme.check","extensions.list","extensions.install","extensions.uninstall","extensions.setEnabled","extensions.restart","extensions.logs","events.subscribe","events.unsubscribe"];
 export const EVENT_NAMES: EventName[] = ["transport.changed","clocks.tick","clocks.changed","tracks.changed","track.changed","clips.changed","slot.changed","mixer.changed","export.progress","project.changed","recording.finished","session.error","extensions.changed","extensions.log","theme.changed"];
 
 // ---------------------------------------------------------------- typed facade
@@ -1477,6 +1497,12 @@ export class GeneratedApi {
      * Errors: NotFound.
      */
     restart: (params: ExtensionsRestartParams): Promise<ExtensionsRestartResult> => this.caller.call("extensions.restart", params ?? {}),
+    /**
+     * Read the last lines an extension printed, and Signalbox's notes about it.
+     * Signalbox keeps the last 500 lines for each installed extension (stdout, stderr and host notes such as started, reloaded or exited), oldest first, so you can see why an extension failed without having been subscribed to extensions.log at the time. The lines are kept in memory only and start empty when Signalbox starts.
+     * Errors: NotFound.
+     */
+    logs: (params: ExtensionsLogsParams): Promise<ExtensionsLogsResult> => this.caller.call("extensions.logs", params ?? {}),
   };
   readonly events = {
     /**

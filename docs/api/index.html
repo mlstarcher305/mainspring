@@ -108,6 +108,7 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#extensions.uninstall">extensions.uninstall</a>
 <a href="#extensions.setEnabled">extensions.setEnabled</a>
 <a href="#extensions.restart">extensions.restart</a>
+<a href="#extensions.logs">extensions.logs</a>
 <h2>events</h2>
 <a href="#events.subscribe">events.subscribe</a>
 <a href="#events.unsubscribe">events.unsubscribe</a>
@@ -2695,6 +2696,37 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   ],
   &quot;panel&quot;: &quot;/extensions/org.signalbox.step-sequencer/&quot;,
   &quot;error&quot;: &quot;&quot;
+}</pre></div></div>
+</section>
+<section class="m" id="extensions.logs"><h3>extensions.logs</h3><p class="sum">Read the last lines an extension printed, and Signalbox's notes about it.</p>
+<p class="desc">Signalbox keeps the last 500 lines for each installed extension (stdout, stderr and host notes such as started, reloaded or exited), oldest first, so you can see why an extension failed without having been subscribed to extensions.log at the time. The lines are kept in memory only and start empty when Signalbox starts.</p>
+<div class="tags"><span class="tag">WebSocket only</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>extension</code> <span class="req">required</span></td><td><code>ExtensionId</code></td><td>The extension's id. <span style="color:var(--muted)">(3 to 128 characters)</span></td></tr>
+<tr><td><code>lines</code></td><td><code>number</code></td><td>How many of the most recent lines to return (default 100). <span style="color:var(--muted)">(≥ 1, ≤ 500)</span></td></tr>
+</table>
+<div>Result: <code>{ extension: ExtensionId; lines: Array&lt;{ stream: &quot;stdout&quot; | &quot;stderr&quot; | &quot;host&quot;; line: string; /** When the line arrived, in milliseconds since the Unix epoch. */ atMs: number; }&gt;; }</code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Why did the step sequencer stop? <span style="font-weight:400">(after extensions.install)</span></div>
+<pre>await ms.extensions.logs({ extension: &quot;org.signalbox.step-sequencer&quot;, lines: 20 });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;extensions.logs&quot;,
+  &quot;params&quot;: {
+    &quot;extension&quot;: &quot;org.signalbox.step-sequencer&quot;,
+    &quot;lines&quot;: 20
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;extension&quot;: &quot;org.signalbox.step-sequencer&quot;,
+  &quot;lines&quot;: [
+    {
+      &quot;stream&quot;: &quot;host&quot;,
+      &quot;line&quot;: &quot;started&quot;,
+      &quot;atMs&quot;: 1765310400000
+    }
+  ]
 }</pre></div></div>
 </section>
 <h2 class="sec">events</h2>

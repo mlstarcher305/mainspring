@@ -1923,6 +1923,37 @@ export const tools = [
       "destructiveHint": false,
       "openWorldHint": false
     }
+  },
+  {
+    "name": "extensions_logs",
+    "method": "extensions.logs",
+    "description": "Read the last lines an extension printed, and Signalbox's notes about it.\n\nSignalbox keeps the last 500 lines for each installed extension (stdout, stderr and host notes such as started, reloaded or exited), oldest first, so you can see why an extension failed without having been subscribed to extensions.log at the time. The lines are kept in memory only and start empty when Signalbox starts.\n\nCan fail with: 1001 Not found.\n\nExample (Why did the step sequencer stop?): {\"extension\":\"org.signalbox.step-sequencer\",\"lines\":20}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "extension": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 128,
+          "description": "The extension's id."
+        },
+        "lines": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 500,
+          "description": "How many of the most recent lines to return (default 100)."
+        }
+      },
+      "required": [
+        "extension"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
   }
 ];
 

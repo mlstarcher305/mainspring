@@ -846,6 +846,23 @@ export interface ExtensionsRestartParams {
 }
 /** Result of extensions.restart. */
 export type ExtensionsRestartResult = Extension;
+/** Parameters of extensions.logs. */
+export interface ExtensionsLogsParams {
+    /** The extension's id. */
+    extension: ExtensionId;
+    /** How many of the most recent lines to return (default 100). */
+    lines?: number;
+}
+/** Result of extensions.logs. */
+export type ExtensionsLogsResult = {
+    extension: ExtensionId;
+    lines: Array<{
+        stream: "stdout" | "stderr" | "host";
+        line: string;
+        /** When the line arrived, in milliseconds since the Unix epoch. */
+        atMs: number;
+    }>;
+};
 /** Parameters of events.subscribe. */
 export interface EventsSubscribeParams {
     /** Event names, from the Events section. */
@@ -1097,6 +1114,10 @@ export interface Methods {
     "extensions.restart": {
         params: ExtensionsRestartParams;
         result: ExtensionsRestartResult;
+    };
+    "extensions.logs": {
+        params: ExtensionsLogsParams;
+        result: ExtensionsLogsResult;
     };
     "events.subscribe": {
         params: EventsSubscribeParams;
@@ -1493,6 +1514,12 @@ export declare class GeneratedApi {
          * Errors: NotFound.
          */
         restart: (params: ExtensionsRestartParams) => Promise<ExtensionsRestartResult>;
+        /**
+         * Read the last lines an extension printed, and Signalbox's notes about it.
+         * Signalbox keeps the last 500 lines for each installed extension (stdout, stderr and host notes such as started, reloaded or exited), oldest first, so you can see why an extension failed without having been subscribed to extensions.log at the time. The lines are kept in memory only and start empty when Signalbox starts.
+         * Errors: NotFound.
+         */
+        logs: (params: ExtensionsLogsParams) => Promise<ExtensionsLogsResult>;
     };
     readonly events: {
         /**

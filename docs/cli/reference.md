@@ -822,6 +822,117 @@ Example, open a saved project:
 signalbox project open '{tmp}/my-song'
 ```
 
+## theme
+
+### signalbox theme list
+
+List the themes there are and which one is in use.
+
+```
+signalbox theme list
+```
+
+Example, the built-in themes:
+
+```sh
+signalbox theme list
+```
+
+### signalbox theme get
+
+Get a theme with every token filled in (the one in use when no id is given).
+
+```
+signalbox theme get [--id <string>]
+```
+
+- `--id` (string): The theme; default the one in use.
+
+Example, the light theme's accent colour:
+
+```sh
+signalbox theme get --id light
+```
+
+### signalbox theme set
+
+Switch to a theme. The app redraws at once and remembers the choice.
+
+```
+signalbox theme set <id>
+```
+
+- `<id>` (string): The theme.
+
+Example, switch to the light theme:
+
+```sh
+signalbox theme set light
+```
+
+### signalbox theme save
+
+Save a theme to the user's themes folder, replacing one with the same id.
+
+```
+signalbox theme save <theme> [--activate]
+```
+
+- `<theme>` (json): The theme, as in a theme file.
+- `--activate` (boolean): Also switch to it.
+
+Example, a dark theme with an orange accent:
+
+```sh
+signalbox theme save '{"id":"ember","name":"Ember","colors":{"accent":"#ff7a1a","controlFill":"#ff7a1a"}}' --activate
+```
+
+### signalbox theme remove
+
+Remove a theme from the user's themes folder.
+
+```
+signalbox theme remove <id>
+```
+
+- `<id>` (string): The theme.
+
+Example, remove a saved theme:
+
+```sh
+signalbox theme remove ember
+```
+
+### signalbox theme tokens
+
+List every token a theme can set, with its default and what it colours or sizes.
+
+```
+signalbox theme tokens
+```
+
+Example, the first token:
+
+```sh
+signalbox theme tokens
+```
+
+### signalbox theme check
+
+Check a theme without saving it.
+
+```
+signalbox theme check <theme>
+```
+
+- `<theme>` (json): The theme, as in a theme file.
+
+Example, a misspelt token:
+
+```sh
+signalbox theme check '{"id":"oops","colors":{"acent":"#ff0000"}}'
+```
+
 ## extensions
 
 ### signalbox extensions list
@@ -901,4 +1012,21 @@ Example, restart the step sequencer:
 
 ```sh
 signalbox extensions restart org.signalbox.step-sequencer
+```
+
+### signalbox extensions logs
+
+Read the last lines an extension printed, and Signalbox's notes about it.
+
+```
+signalbox extensions logs <extension> [--lines <integer>]
+```
+
+- `<extension>` (string): The extension's id.
+- `--lines` (integer): How many of the most recent lines to return (default 100).
+
+Example, why did the step sequencer stop?:
+
+```sh
+signalbox extensions logs org.signalbox.step-sequencer --lines 20
 ```

@@ -430,6 +430,12 @@ describe("extensions.restart", () => {
   test('unknown params are refused', () => withServer([], (s) => expectError(s, "extensions.restart", { notAParam: 1 }, -32602)));
 });
 
+describe("extensions.logs", () => {
+  test("example: Why did the step sequencer stop?", () => withServer([{"method":"extensions.install","params":{"path":"{repo}/extensions/step-sequencer"}}], (s) => expectResult(s, "extensions.logs", {"extension":"org.signalbox.step-sequencer","lines":20}, {"extension":"org.signalbox.step-sequencer","lines":[{"stream":"host","line":"started","atMs":1765310400000}]}, ["/extension"])));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "extensions.logs", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "extensions.logs", { notAParam: 1 }, -32602)));
+});
+
 describe("events.subscribe", () => {
   test("example: Follow the clocks", () => withServer([], (s) => expectResult(s, "events.subscribe", {"events":["clocks.tick","transport.changed"]}, {"events":["clocks.tick","transport.changed"]}, ["/events"])));
   test('missing required params are refused', () => withServer([], (s) => expectError(s, "events.subscribe", {}, -32602)));

@@ -84,7 +84,7 @@ bool ApiHost::start(std::string* error) {
     } else {
         // Extensions turned off (signalboxd --no-extensions): none listed, none installable.
         api_->on("extensions.list", [](const json&, CallContext&) { return json{{"extensions", json::array()}}; });
-        for (const char* m : {"extensions.install", "extensions.uninstall", "extensions.setEnabled", "extensions.restart"})
+        for (const char* m : {"extensions.install", "extensions.uninstall", "extensions.setEnabled", "extensions.restart", "extensions.logs"})
             api_->on(m, [](const json&, CallContext&) -> json {
                 throw ApiError(errc::Unavailable, "Extensions are turned off in this Signalbox");
             });

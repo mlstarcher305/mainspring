@@ -122,3 +122,21 @@ test('watch prints events as JSON lines', () =>
     assert.ok(lines.every((l) => l.event === 'transport.changed'));
     assert.ok(lines.some((l) => l.params.playing === true), out);
   }));
+
+test('ext logs starts with the lines printed before it was listening', () =>
+  withDaemon(async ({ url }) => {
+    const path = join(repoRoot, 'extensions', 'event-logger');
+    assert.equal(sh(url, ['extensions', 'install', path]).status, 0);
+    // Wait until the extension has said something.
+    for (let i = 0; i < 100; i++) {
+      const r = sh(url, ['extensions', 'logs', 'org.signalbox.event-logger']);
+      if (JSON.parse(r.stdout).lines.length) break;
+      await new Promise((res) => setTimeout(res, 100));
+    }
+    const r = sh(url, ['ext', 'logs', 'org.signalbox.event-logger', '--seconds', '0.5']);
+    assert.equal(r.status, 0, r.stderr);
+    const lines = r.stdout.trim().split('\n').map((l) => JSON.parse(l));
+    assert.ok(lines.length >= 1);
+    assert.ok(lines.every((l) => l.extension === 'org.signalbox.event-logger'));
+    assert.ok(lines.some((l) => l.stream === 'host'), r.stdout);
+  }));
