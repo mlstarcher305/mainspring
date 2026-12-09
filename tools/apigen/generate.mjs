@@ -9,6 +9,7 @@ import { generateSdk } from './gen-sdk.mjs';
 import { generateHtml, generateMarkdown } from './gen-docs.mjs';
 import { generateContract } from './gen-contract.mjs';
 import { generateMcp } from './gen-mcp.mjs';
+import { generateCli, generateCliReference } from './gen-cli.mjs';
 
 const check = process.argv.includes('--check');
 const doc = loadSchema();
@@ -23,8 +24,11 @@ const outputs = {
   'docs/api/index.html': generateHtml(doc),
   'docs/api/reference.md': generateMarkdown(doc),
   'docs/api/signalbox.openrpc.json': readFileSync(schemaPath, 'utf8'),
+  'cli/src/signalbox.openrpc.json': readFileSync(schemaPath, 'utf8'),
   'tests/contract/contract.generated.test.mjs': generateContract(doc),
   'mcp/src/tools.generated.js': generateMcp(doc),
+  'cli/src/commands.generated.js': generateCli(doc),
+  'docs/cli/reference.md': generateCliReference(doc),
 };
 
 let stale = 0;
