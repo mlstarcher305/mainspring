@@ -38,7 +38,8 @@ std::string percentDecode(const std::string& s);
 
 // ------------------------------------------------------------------ WebSocket
 
-std::string sha1(const std::string& data);  // 20 raw bytes
+std::string sha1(const std::string& data);    // 20 raw bytes
+std::string sha256Hex(const std::string& data);  // 64 lowercase hex digits
 std::string base64Encode(const std::string& data);
 std::string webSocketAccept(const std::string& clientKey);
 

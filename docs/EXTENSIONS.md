@@ -1,0 +1,230 @@
+# Writing a Mainspring extension
+
+An extension adds something to Mainspring without changing Mainspring itself:
+a sequencer, a generator, a bridge to a lighting rig, a controller for a robot.
+It is a folder with a manifest and a JavaScript file. Mainspring runs it in
+its own Node.js process and talks to it over the public API, the same API the
+phone remote and any other program use.
+
+This page is written so that a person, or a coding agent such as Claude Code,
+can build a working extension from it alone. The full list of methods and
+events is in the [API reference](api/reference.md) (also served at
+`http://127.0.0.1:7400/docs/` while Mainspring runs).
+
+## The shortest working extension
+
+```
+my-extension/
+  mainspring-extension.json
+  main.js
+```
+
+`mainspring-extension.json`:
+
+```json
+{
+  "id": "org.example.tempo-drift",
+  "name": "Tempo drift",
+  "version": "0.1.0",
+  "description": "Slowly drifts clock b's tempo up and down.",
+  "licence": "MIT",
+  "api": "^0.1",
+  "entry": "main.js",
+  "permissions": ["clocks"]
+}
+```
+
+`main.js`:
+
+```js
+const { connect } = await import(process.env.MAINSPRING_SDK ?? '@mainspring/sdk');
+const ms = await connect({ client: 'tempo-drift' });
+
+let t = 0;
+setInterval(async () => {
+  t += 0.05;
+  await ms.clocks.setTempo({ clock: 'b', bpm: 90 + 10 * Math.sin(t) });
+}, 250);
+console.log('Tempo drift running');
+```
+
+Install it (Mainspring must be running):
+
+```
+node tools/mainspring-ext.mjs install ./my-extension
+node tools/mainspring-ext.mjs logs org.example.tempo-drift
+```
+
+In the Mac download, `mainspring-ext.mjs` sits next to the app. It talks to
+port 7400; add `--url ws://127.0.0.1:<port>/api` for another port.
+
+## The manifest
+
+| Field | Required | Meaning |
+|---|---|---|
+| `id` | yes | Reverse-domain name: lowercase letters, digits, dots and hyphens, at least one dot. Unique. |
+| `name` | yes | Shown to people. |
+| `version` | yes | `major.minor.patch`. |
+| `description` | no | One sentence. |
+| `licence` (or `license`) | yes | An SPDX id such as `MIT`. Your extension's licence is yours to choose; it does not have to match Mainspring's. |
+| `api` | yes | API versions it works with: `^0.1` (any 0.1.x), `>=0.1`, or `*`. Before 1.0, `^0.1` does not match 0.2. |
+| `entry` | yes | The JavaScript file to run, relative to the folder. ES modules (`import`) work. |
+| `panel` | no | A folder holding `index.html`: the extension's web page (see Panels). |
+| `permissions` | no | Which method groups it may call (see Permissions). Default: none. |
+| `hashes` | no | `{ "main.js": "sha256-<hex>" }`. When present, every listed file must match, or the install is refused. |
+| `signature` | no | Reserved for signed marketplace packages. Must be `null` or left out. |
+
+Mainspring checks the manifest on install and whenever the folder changes.
+A problem comes back as error 1008 (InvalidExtension) with a message saying
+what to fix.
+
+## How Mainspring runs it
+
+- One Node.js process per extension, started with the folder as its working
+  directory. Node 22 or newer is needed (it has `WebSocket` built in).
+  Mainspring looks for `node` on the PATH, then in `/opt/homebrew/bin`,
+  `/usr/local/bin` and `~/.nvm`.
+- Environment variables it is given:
+
+  | Variable | Value |
+  |---|---|
+  | `MAINSPRING_URL` | `ws://127.0.0.1:<port>/api` |
+  | `MAINSPRING_TOKEN` | A token for this run only, limited to the manifest's permissions |
+  | `MAINSPRING_EXTENSION_ID` | The manifest's `id` |
+  | `MAINSPRING_EXTENSION_DIR` | The extension's folder |
+  | `MAINSPRING_SDK` | A `file://` URL of the TypeScript/JavaScript SDK that ships with Mainspring |
+
+  The SDK's `connect()` reads `MAINSPRING_URL` and `MAINSPRING_TOKEN` on its
+  own, so `connect({ client: 'name' })` is all you need. Import the SDK with
+  `await import(process.env.MAINSPRING_SDK)`, so the extension works without
+  `npm install`. Other npm packages are fine: put them in the folder's
+  `node_modules` as usual.
+- Its stdout and stderr become `extensions.log` events (and show up in
+  `mainspring-ext logs`). Use `console.log` freely.
+- **Crashes.** If the process exits with an error or is killed, Mainspring
+  restarts it after 0.5 s, then 1 s, 2 s, 4 s, 8 s. After 5 crashes in a row
+  it stops trying (state `crashed`) until its files change or someone calls
+  `extensions.restart`. Exiting with code 0 means "finished"; it is not
+  restarted.
+- **Hot reload.** Mainspring checks the folder every second. When a file
+  changes (other than in `node_modules` or hidden files), it re-reads the
+  manifest and restarts the process. It also sends an `extensions.log` event
+  with stream `host` and a line starting `files changed`, which panels use
+  to reload themselves.
+- **Stopping.** Mainspring sends SIGTERM, and SIGKILL two seconds later. When
+  Mainspring quits or crashes, the extension's stdin closes and Node exits.
+- **It never touches audio.** An extension only sends API calls. Notes,
+  clips and instruments it sets up live in the engine and in the project, so
+  if the extension dies, everything it already set up keeps playing.
+
+## Permissions
+
+Each permission unlocks one group of methods:
+
+| Permission | Methods |
+|---|---|
+| `transport` | `transport.*`: play, stop, record, locate, loop |
+| `clocks` | `clocks.*`: list, add, tempo, meter, link |
+| `tracks` | `tracks.*`: add, remove, update, inputs |
+| `clips` | `clips.*`: add, edit, move, remove |
+| `slots` | `slots.set`: instruments and effects, including Faust code |
+| `project` | `project.*`: new, open, save |
+| `extensions` | `extensions.*`: manage other extensions |
+
+`session.hello`, `events.subscribe` and `events.unsubscribe` are always
+allowed, and an extension may subscribe to any event. Reading is gated like writing: `clocks.list` needs `clocks`. A call
+outside the permissions fails with error 1009 (Forbidden). `session.hello`
+returns the extension's id and permissions, so code can check them. Ask for
+what you use, nothing more.
+
+## Time, tracks and clips in one paragraph
+
+Mainspring has several **clocks**, each with its own tempo and meter. Every
+**track** follows one clock. Clip and note positions are in **quarter notes
+on the track's clock** (`start: 4` is the second bar in 4/4). A bar is
+`numerator * 4 / denominator` quarters (7/8 is 3.5). A new MIDI track
+already has the built-in synth in slot 0. Clips can't be named through the
+API yet, so find "your" clip by a track name you chose. Clips do not
+loop on their own yet: to keep a pattern going, make the clip long and
+repeat the notes, and extend it before the playhead reaches its end (the step
+sequencer shows how). `clocks.tick` events arrive about 20 times a second
+while playing, with each clock's `quarter`, `bar` and `beat`.
+
+## Events
+
+```js
+ms.on('clocks.tick', ({ clocks }) => { /* positions */ });
+ms.on('transport.changed', (t) => { /* t.playing */ });
+ms.on('clips.changed', ({ track, clips }) => { /* someone edited clips */ });
+```
+
+`ms.on` subscribes for you and re-subscribes after a reconnect.
+`connect()` takes `{ url, token, client, reconnect, timeoutMs }`; all are
+optional. In a page Mainspring served, it connects back to the same host.
+`ms.close()` disconnects. Methods are grouped by namespace exactly as in the
+reference: `clips.setNotes` is `ms.clips.setNotes({ ... })`, with named
+parameters. The SDK
+reconnects on its own if the connection drops (for example while the
+desktop app restarts its server).
+
+## Instruments and Faust
+
+`slots.set` puts an instrument or effect on a track. Slot 0 is the
+instrument. Kinds:
+
+- `builtin`: `synth` or `click`.
+- `faust`: pass Faust source in `code` (or a file in `path`, local programs
+  only). Check `hello.capabilities.includes('faust')` first: builds without
+  Faust answer error 1003. An instrument declares
+  `declare options "[midi:on][nvoices:8]";` and reads `freq`, `gain` and
+  `gate`. See `extensions/step-sequencer/panel/drums.dsp`.
+- `plugin`: a scanned AU or VST3 by `pluginId`, when the build has plugin
+  hosting.
+
+## Panels
+
+A panel is a web page for the extension. With `"panel": "panel"` in the
+manifest, Mainspring serves `panel/index.html` at
+`http://127.0.0.1:7400/extensions/<id>/` and the rest of the folder beside it.
+Only the panel folder is served: `main.js` and the manifest are not, so
+code the panel needs must live inside the panel folder. The port is whatever
+Mainspring listens on (7400 unless started otherwise). Open it in a browser
+(the phone remote lists installed extensions with an Open link).
+
+The page connects like any page Mainspring serves:
+
+```html
+<script type="module">
+  import { connect } from '/sdk/index.js';
+  const token = new URLSearchParams(location.search).get('token') ?? undefined;
+  const ms = await connect({ token, client: 'my panel' });
+</script>
+```
+
+On this computer no token is needed. From a phone, open the panel through the
+pairing link so `?token=` is in the URL. A panel has the permissions of
+whoever opened it, not the manifest's: it is a page, not the extension.
+
+Panel and process both talk to Mainspring, not to each other. The simplest
+design keeps shared state in the project (a clip, a track name) so either
+side can pick it up after a restart. Code shared by both can live in the
+panel folder and be imported by `main.js` (`import ... from './panel/x.js'`).
+
+## Checking your work
+
+1. `node tools/mainspring-ext.mjs install ./my-extension` prints its state.
+   `running` is good. `crashed` or `waiting` comes with `last error`.
+2. `node tools/mainspring-ext.mjs logs <id>` follows its output from now
+   on (there is no backlog: start it, then `restart` to see startup lines).
+3. Edit `main.js`; the log shows `files changed, reloading`.
+4. For a headless test without the app: `build/tools/mainspringd -` starts an
+   empty project with the API on port 7400 (with no argument it opens a demo
+   project with clocks `a` at 120 BPM 4/4 and `b` at 90 BPM 7/8).
+   `--port N`, `--osc-port -1` (no OSC) and `--extensions-file /tmp/x.json`
+   (keeps test installs out of your real list) help when testing.
+
+## Reference extension
+
+`extensions/step-sequencer` is a complete example: manifest, a process that
+sets up a track and keeps the pattern going, a panel with a 16-step grid, a
+Faust drum kit, and pattern code shared by both.

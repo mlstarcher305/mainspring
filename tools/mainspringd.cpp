@@ -8,7 +8,7 @@
 // tested on any machine, including CI. The desktop app serves the same API.
 //
 //   mainspringd [PROJECT or SCENE, default examples/api-demo.json; - for a new project] [--port 7400] [--osc-port 7401] [--allow-remote]
-//               [--token TOKEN] [--www DIR] [--ready-json]
+//               [--token TOKEN] [--www DIR] [--ready-json] [--extensions-file FILE | --no-extensions]
 
 #include <atomic>
 #include <chrono>
@@ -44,7 +44,8 @@ void onSignal(int) { quit = true; }
 }  // namespace
 
 int main(int argc, char** argv) {
-    std::string scenePath, token, www;
+    std::string scenePath, token, www, extensionsFile;
+    bool extensions = true;
     int port = 7400, oscPort = 7401;
     bool allowRemote = false, readyJson = false;
     for (int i = 1; i < argc; ++i) {
@@ -59,9 +60,12 @@ int main(int argc, char** argv) {
         else if (a == "--token") token = next();
         else if (a == "--www") www = next();
         else if (a == "--ready-json") readyJson = true;
+        else if (a == "--extensions-file") extensionsFile = next();
+        else if (a == "--no-extensions") extensions = false;
         else if (a == "--help" || a == "-h") {
             std::printf("usage: mainspringd [SCENE.json] [--port 7400] [--osc-port 7401 (-1 for none)] [--allow-remote]\n"
-                        "                   [--token TOKEN] [--www DIR] [--ready-json]\n");
+                        "                   [--token TOKEN] [--www DIR] [--ready-json]\n"
+                        "                   [--extensions-file FILE (default ~/.mainspring/extensions.json) | --no-extensions]\n");
             return 0;
         } else if (!a.empty() && a[0] == '-') {
             std::fprintf(stderr, "unknown option %s\n", a.c_str());
@@ -119,6 +123,8 @@ int main(int argc, char** argv) {
     opt.appVersion = "0.1.0-headless";
     opt.capabilities = capabilities;
     opt.log = [](const std::string& line) { std::fprintf(stderr, "%s\n", line.c_str()); };
+    opt.extensions = extensions;
+    opt.extensionsFile = extensionsFile;
     api::ApiHost host(session, opt);
     std::string err;
     if (!host.start(&err)) {
@@ -154,7 +160,10 @@ int main(int argc, char** argv) {
             for (const auto& link : host.pairingLinks()) std::printf("  Phone (same Wi-Fi): %s\n", link.c_str());
         else
             std::printf("  Other devices: off. Restart with --allow-remote to use your phone.\n");
-        std::printf("  Docs: http://127.0.0.1:%d/docs/   OSC: UDP %d\n", host.httpPort(), host.oscPort());
+        if (host.oscPort() > 0)
+            std::printf("  Docs: http://127.0.0.1:%d/docs/   OSC: UDP %d\n", host.httpPort(), host.oscPort());
+        else
+            std::printf("  Docs: http://127.0.0.1:%d/docs/   OSC: off\n", host.httpPort());
         std::printf("Press Ctrl-C to quit.\n");
     }
     std::fflush(stdout);

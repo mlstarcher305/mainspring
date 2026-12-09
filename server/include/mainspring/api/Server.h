@@ -39,6 +39,14 @@ struct ServerOptions {
 // queue up until the owner calls pump(), so every handler runs on the
 // owner's thread (the app's message thread), the only thread allowed to
 // command the engine.
+// What an extension's own token lets it do. Extensions get a token each
+// from the extension host; a connection made with one is limited to the
+// permissions the extension's manifest asked for.
+struct TokenScope {
+    std::string extension;
+    std::set<std::string> permissions;
+};
+
 class Server {
 public:
     Server(Api& api, ServerOptions options);
@@ -64,6 +72,14 @@ public:
     const ServerOptions& options() const { return options_; }
     int connectionCount() const { return connectionCount_.load(); }
 
+    // Any thread: tokens for extensions. Only accepted from this computer.
+    void addScopedToken(const std::string& token, TokenScope scope);
+    void removeScopedToken(const std::string& token);
+    // Any thread: more static mounts on top of the options' (extension panels).
+    void setExtraMounts(std::vector<std::pair<std::string, std::string>> mounts);
+    // Owner thread: closes every connection made with this extension's tokens.
+    void disconnectExtension(const std::string& extension);
+
     // Addresses other devices can reach this computer at (IPv4, no loopback).
     static std::vector<std::string> lanAddresses();
 
@@ -77,6 +93,7 @@ private:
         std::string peer;
         json oscParams;
         std::string oscMethod;
+        std::shared_ptr<const TokenScope> scope;
     };
 
     void run();
@@ -113,9 +130,12 @@ private:
     std::vector<Inbound> inbound_;
     std::map<uint64_t, std::string> outbound_;  // connection -> text frames to send, already encoded
     std::set<uint64_t> toClose_;
+    std::map<std::string, std::shared_ptr<const TokenScope>> scopedTokens_;
+    std::vector<std::pair<std::string, std::string>> extraMounts_;
 
     // Owner thread only.
     std::map<uint64_t, std::set<std::string>> subscriptions_;
+    std::map<uint64_t, std::string> connectionExtension_;
 
     std::atomic<int> connectionCount_{0};
 };

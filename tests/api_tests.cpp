@@ -12,13 +12,18 @@
 #include <sys/socket.h>
 #include <unistd.h>
 
+#include <signal.h>
+
 #include <chrono>
 #include <cstring>
+#include <filesystem>
+#include <fstream>
 #include <doctest/doctest.h>
 #include <thread>
 
 #include "mainspring/Session.h"
 #include "mainspring/api/Api.h"
+#include "mainspring/api/ExtensionHost.h"
 #include "mainspring/api/SessionApi.h"
 #include "mainspring/api/Protocol.h"
 #include "mainspring/api/Server.h"
@@ -319,6 +324,8 @@ TEST_CASE("a WebSocket client can call the engine through a real socket") {
     REQUIRE_MESSAGE(session.open(std::string(MAINSPRING_EXAMPLES_DIR) + "/api-demo.json", error), error);
     Api api;
     SessionApi sessionApi(api, session, "test");
+    ExtensionHost extensions({"-", "", "", nullptr});
+    extensions.bind(api);
     ServerOptions opt;
     opt.httpPort = 0;
     opt.oscPort = -1;
@@ -355,6 +362,218 @@ TEST_CASE("a WebSocket client can call the engine through a real socket") {
     CHECK(readUntil(fd2, "\r\n", server).find("421") != std::string::npos);
     ::close(fd2);
     server.stop();
+}
+
+// ------------------------------------------------------------------ extensions
+
+TEST_CASE("SHA-256 test vectors") {
+    CHECK(sha256Hex("") == "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855");
+    CHECK(sha256Hex("abc") == "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
+    CHECK(sha256Hex(std::string(1000, 'a')) == "41edece42d63e8d9bf515a9ba6932e1c20cbc9f5a5d134645adb5db1b9737ea3");
+}
+
+TEST_CASE("API version ranges in extension manifests") {
+    CHECK(apiVersionMatches("^0.1", "0.1.0"));
+    CHECK(apiVersionMatches("^0.1.0", "0.1.7"));
+    CHECK_FALSE(apiVersionMatches("^0.1", "0.2.0"));
+    CHECK_FALSE(apiVersionMatches("^0.2", "0.1.0"));
+    CHECK(apiVersionMatches("^1.2", "1.9.0"));
+    CHECK_FALSE(apiVersionMatches("^1.2", "2.0.0"));
+    CHECK(apiVersionMatches(">=0.1", "3.0.0"));
+    CHECK(apiVersionMatches("*", "0.1.0"));
+    CHECK_FALSE(apiVersionMatches("banana", "0.1.0"));
+}
+
+namespace {
+namespace fs = std::filesystem;
+
+fs::path makeExtension(const std::string& name, const json& manifest, const std::string& mainJs) {
+    const fs::path dir = fs::temp_directory_path() / ("mainspring-ext-test-" + name + "-" + std::to_string(::getpid()));
+    fs::remove_all(dir);
+    fs::create_directories(dir);
+    std::ofstream(dir / "mainspring-extension.json") << manifest.dump(2);
+    std::ofstream(dir / "main.js") << mainJs;
+    return dir;
+}
+
+json manifestFor(const std::string& id) {
+    return {{"id", id}, {"name", "Test"}, {"version", "1.0.0"}, {"licence", "MIT"}, {"api", "^0.1"},
+            {"entry", "main.js"}, {"permissions", {"clocks"}}};
+}
+
+int invalidCode(const fs::path& dir) {
+    try {
+        ExtensionManifest::load(dir, "0.1.0");
+    } catch (const ApiError& e) {
+        return e.code;
+    }
+    return 0;
+}
+}  // namespace
+
+TEST_CASE("extension manifests are checked") {
+    const fs::path dir = makeExtension("manifest", manifestFor("org.example.test"), "console.log('hi')\n");
+    const auto m = ExtensionManifest::load(dir, "0.1.0");
+    CHECK(m.id == "org.example.test");
+    CHECK(m.permissions == std::vector<std::string>{"clocks"});
+
+    auto write = [&](json j) { std::ofstream(dir / "mainspring-extension.json", std::ios::trunc) << j.dump(); };
+    json bad = manifestFor("Not An Id");
+    write(bad);
+    CHECK(invalidCode(dir) == errc::InvalidExtension);
+    bad = manifestFor("org.example.test");
+    bad["permissions"] = {"root"};
+    write(bad);
+    CHECK(invalidCode(dir) == errc::InvalidExtension);
+    bad = manifestFor("org.example.test");
+    bad["entry"] = "../escape.js";
+    write(bad);
+    CHECK(invalidCode(dir) == errc::InvalidExtension);
+    bad = manifestFor("org.example.test");
+    bad["api"] = "^9.0";
+    write(bad);
+    CHECK(invalidCode(dir) == errc::InvalidExtension);
+    bad = manifestFor("org.example.test");
+    bad["hashes"] = {{"main.js", "sha256-" + std::string(64, '0')}};
+    write(bad);
+    CHECK(invalidCode(dir) == errc::InvalidExtension);
+    json good = manifestFor("org.example.test");
+    good["hashes"] = {{"main.js", "sha256-" + sha256Hex("console.log('hi')\n")}};
+    write(good);
+    CHECK(invalidCode(dir) == 0);
+    fs::remove(dir / "mainspring-extension.json");
+    CHECK(invalidCode(dir) == errc::InvalidExtension);
+    fs::remove_all(dir);
+}
+
+TEST_CASE("an extension's token only allows the permissions its manifest asks for") {
+    Session session;
+    session.prepare(48000.0, 256, 0, 2);
+    Api api;
+    SessionApi sessionApi(api, session, "test");
+    CallContext ext;
+    ext.extension = "org.example.test";
+    ext.permissions = std::set<std::string>{"clocks"};
+    CHECK_NOTHROW(api.call("clocks.list", json::object(), ext));
+    const json hello = api.call("session.hello", json::object(), ext);
+    CHECK(hello["extension"] == "org.example.test");
+    CHECK(hello["permissions"] == json{"clocks"});
+    try {
+        api.call("transport.play", json::object(), ext);
+        FAIL("transport.play should be refused");
+    } catch (const ApiError& e) {
+        CHECK(e.code == errc::Forbidden);
+    }
+    CallContext full;
+    CHECK(api.call("session.hello", json::object(), full)["permissions"].is_null());
+}
+
+TEST_CASE("an extension token works over a socket from this computer") {
+    Session session;
+    session.prepare(48000.0, 256, 0, 2);
+    Api api;
+    SessionApi sessionApi(api, session, "test");
+    ServerOptions opt;
+    opt.httpPort = 0;
+    opt.oscPort = -1;
+    opt.pairingToken = "0123456789abcdef0123";
+    Server server(api, opt);
+    std::string err;
+    REQUIRE_MESSAGE(server.start(&err), err);
+    server.addScopedToken("ext-token-0123456789", {"org.example.test", {"clocks"}});
+    const int fd = connectTo(server.httpPort());
+    // A foreign Origin would be refused without a token; the extension token admits it.
+    const std::string req = "GET /api?token=ext-token-0123456789 HTTP/1.1\r\nHost: 127.0.0.1\r\nOrigin: http://evil.example\r\n"
+                            "Upgrade: websocket\r\nConnection: Upgrade\r\n"
+                            "Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\nSec-WebSocket-Version: 13\r\n\r\n";
+    ::send(fd, req.data(), req.size(), 0);
+    CHECK(readUntil(fd, "\r\n\r\n", server).find("101 Switching Protocols") != std::string::npos);
+    const std::string call = masked(R"({"jsonrpc":"2.0","id":1,"method":"transport.play"})");
+    ::send(fd, call.data(), call.size(), 0);
+    CHECK(readUntil(fd, "}}", server).find("1009") != std::string::npos);
+    ::close(fd);
+    server.stop();
+}
+
+TEST_CASE("the extension host restarts a crashed extension and reloads changed files") {
+    ExtensionHost probe({"-", "", "", nullptr});
+    if (probe.findNode().empty()) {
+        MESSAGE("Node.js not found; skipping");
+        return;
+    }
+    Session session;
+    session.prepare(48000.0, 256, 0, 2);
+    Api api;
+    SessionApi sessionApi(api, session, "test");
+    std::vector<std::string> lines;
+    ExtensionHost host({"-", "", "", [&](const std::string& l) { lines.push_back(l); }});
+    host.bind(api);
+    ServerOptions opt;
+    opt.httpPort = 0;
+    opt.oscPort = -1;
+    opt.pairingToken = "0123456789abcdef0123";
+    Server server(api, opt);
+    std::string err;
+    REQUIRE_MESSAGE(server.start(&err), err);
+    host.attach(&server);
+    host.startAll();
+
+    const fs::path dir = makeExtension("life", manifestFor("org.example.life"),
+                                       "console.log('alive ' + process.env.MAINSPRING_EXTENSION_ID);\n"
+                                       "setInterval(() => {}, 1000);\n");
+    CallContext ctx;
+    json e = api.call("extensions.install", json{{"path", dir.string()}}, ctx);
+    CHECK(e["state"] == "running");
+    auto waitFor = [&](auto pred, int ms) {
+        for (int i = 0; i < ms / 10; ++i) {
+            server.pump();
+            host.poll();
+            if (pred()) return true;
+            std::this_thread::sleep_for(std::chrono::milliseconds(10));
+        }
+        return false;
+    };
+    auto current = [&] { return host.list()[0]; };
+    CHECK(waitFor([&] {
+        for (const auto& l : lines)
+            if (l.find("started") != std::string::npos) return true;
+        return false;
+    }, 3000));
+
+    // Kill it: it is restarted after a short delay.
+    session.play();
+    const int pid = [&] {
+        // The pid is in the "started" line: "... pid 1234)".
+        for (const auto& l : lines)
+            if (auto at = l.find("pid "); at != std::string::npos) return std::atoi(l.c_str() + at + 4);
+        return 0;
+    }();
+    REQUIRE(pid > 0);
+    ::kill(pid, SIGKILL);
+    CHECK(waitFor([&] { return current()["state"] == "waiting"; }, 3000));
+    CHECK(current()["error"].get<std::string>().find("signal 9") != std::string::npos);
+    CHECK(waitFor([&] { return current()["state"] == "running" && current()["restarts"] == 1; }, 3000));
+
+    // Change a file: it reloads.
+    lines.clear();
+    std::this_thread::sleep_for(std::chrono::milliseconds(20));
+    std::ofstream(dir / "main.js", std::ios::app) << "// edited\n";
+    CHECK(waitFor([&] {
+        for (const auto& l : lines)
+            if (l.find("files changed") != std::string::npos) return true;
+        return false;
+    }, 4000));
+    CHECK(waitFor([&] { return current()["state"] == "running" && current()["restarts"] == 2; }, 4000));
+
+    // Disable and uninstall.
+    CHECK(api.call("extensions.setEnabled", json{{"extension", "org.example.life"}, {"enabled", false}}, ctx)["state"] ==
+          "stopped");
+    CHECK(api.call("extensions.uninstall", json{{"extension", "org.example.life"}}, ctx)["removed"] == "org.example.life");
+    CHECK(host.list().empty());
+    host.stopAll();
+    host.attach(nullptr);
+    server.stop();
+    fs::remove_all(dir);
 }
 
 }  // TEST_SUITE

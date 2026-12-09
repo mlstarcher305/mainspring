@@ -215,6 +215,8 @@ Schema::Schema(json document) : doc_(std::move(document)) {
             info.osc = true;
             for (const auto& a : it->value("args", json::array())) info.oscArgs.push_back(a.get<std::string>());
         }
+        info.permission = m.value("x-permission", std::string());
+        info.localOnly = m.value("x-local-only", false);
         methods_[info.name] = std::move(info);
     }
     for (const auto& e : doc_.value("x-events", json::array())) {

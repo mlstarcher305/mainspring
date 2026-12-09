@@ -11,7 +11,15 @@ export class MainspringError extends Error {
         this.name = 'MainspringError';
     }
 }
+/** Environment variables, when running under Node (extensions get theirs from Mainspring). */
+function env(name) {
+    const proc = globalThis.process;
+    return proc?.env?.[name] || undefined;
+}
 function defaultUrl() {
+    const fromEnv = env('MAINSPRING_URL');
+    if (fromEnv)
+        return fromEnv;
     const loc = globalThis.location;
     if (loc && (loc.protocol === 'http:' || loc.protocol === 'https:')) {
         return `${loc.protocol === 'https:' ? 'wss' : 'ws'}://${loc.host}/api`;
@@ -46,8 +54,9 @@ export class Connection {
             if (!WS)
                 throw new Error('No WebSocket available: pass options.WebSocket');
             let url = this.options.url ?? defaultUrl();
-            if (this.options.token)
-                url += (url.includes('?') ? '&' : '?') + 'token=' + encodeURIComponent(this.options.token);
+            const token = this.options.token ?? env('MAINSPRING_TOKEN');
+            if (token)
+                url += (url.includes('?') ? '&' : '?') + 'token=' + encodeURIComponent(token);
             this.setState('connecting');
             const ws = new WS(url);
             this.ws = ws;

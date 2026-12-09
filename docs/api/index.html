@@ -37,6 +37,7 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a class="c" href="#c-events">Events</a>
 <a class="c" href="#c-osc">OSC</a>
 <a class="c" href="#c-errors">Errors</a>
+<a class="c" href="#c-extensions">Extensions</a>
 <h2>session</h2>
 <a href="#session.hello">session.hello</a>
 <h2>transport</h2>
@@ -76,6 +77,12 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#project.new">project.new</a>
 <a href="#project.save">project.save</a>
 <a href="#project.open">project.open</a>
+<h2>extensions</h2>
+<a href="#extensions.list">extensions.list</a>
+<a href="#extensions.install">extensions.install</a>
+<a href="#extensions.uninstall">extensions.uninstall</a>
+<a href="#extensions.setEnabled">extensions.setEnabled</a>
+<a href="#extensions.restart">extensions.restart</a>
 <h2>events</h2>
 <a href="#events.subscribe">events.subscribe</a>
 <a href="#events.unsubscribe">events.unsubscribe</a>
@@ -90,6 +97,8 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#event-project.changed">project.changed</a>
 <a href="#event-recording.finished">recording.finished</a>
 <a href="#event-session.error">session.error</a>
+<a href="#event-extensions.changed">extensions.changed</a>
+<a href="#event-extensions.log">extensions.log</a>
 <h2>Types</h2>
 <a href="#type-ClockId">ClockId</a>
 <a href="#type-TrackId">TrackId</a>
@@ -114,6 +123,9 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#type-Clip">Clip</a>
 <a href="#type-ProjectState">ProjectState</a>
 <a href="#type-TrackList">TrackList</a>
+<a href="#type-ExtensionId">ExtensionId</a>
+<a href="#type-Permission">Permission</a>
+<a href="#type-Extension">Extension</a>
 </nav><main>
 <h1 class="title">Mainspring API</h1><p class="lead">Control Mainspring from outside the app. Every call is JSON-RPC 2.0 over a WebSocket at ws://&lt;host&gt;:7400/api, and most calls can also be sent as OSC messages over UDP to port 7401. This file is the single source of truth: the server validates every request against it, and the TypeScript SDK, the reference docs and the contract tests are generated from it.</p>
 <h2 class="sec">Concepts</h2>
@@ -124,6 +136,7 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <div class="concept" id="c-events"><h3>Events</h3><p>Call events.subscribe with the names of the events you want. The server then sends JSON-RPC notifications (messages with a method and params but no id) whose method is the event name. clocks.tick arrives about 20 times a second while the transport plays, and once when it stops.</p></div>
 <div class="concept" id="c-osc"><h3>OSC</h3><p>A method's OSC address is /mainspring/ followed by its name with dots turned into slashes, for example /mainspring/clocks/setTempo. Arguments are the method's parameters in the order its 'OSC arguments' line lists them; ints and floats are interchangeable, and an OSC nil skips an optional parameter (so /mainspring/tracks/update &quot;bells&quot; nil nil 1 mutes a track without touching its gain or pan). Methods without parameters ignore a single argument of 0, so a button in a phone OSC app that sends 1 on press and 0 on release triggers once. OSC calls get no reply; use the WebSocket for results.</p></div>
 <div class="concept" id="c-errors"><h3>Errors</h3><p>Errors use JSON-RPC error objects. -32700 means the message was not JSON, -32600 that it was not a JSON-RPC request, -32601 an unknown method, -32602 parameters that do not match this schema (error.data.path names the offending parameter), and -32603 an internal error. Mainspring's own errors start at 1000 and are listed under each method.</p></div>
+<div class="concept" id="c-extensions"><h3>Extensions</h3><p>An extension is a folder with a mainspring-extension.json manifest and a JavaScript entry file. Mainspring runs each extension in its own Node.js process, gives it a token that only allows the permissions its manifest asks for, restarts it if it crashes, and restarts it when its files change. An extension can also have a panel: a web page Mainspring serves at /extensions/&lt;id&gt;/ that uses the same API. See docs/EXTENSIONS.md.</p></div>
 <h2 class="sec">Quick start</h2>
 <pre>import { connect } from '@mainspring/sdk';
 
@@ -155,7 +168,9 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   &quot;apiVersion&quot;: &quot;0.1.0&quot;,
   &quot;sampleRate&quot;: 48000,
   &quot;capabilities&quot;: [],
-  &quot;local&quot;: true
+  &quot;local&quot;: true,
+  &quot;extension&quot;: null,
+  &quot;permissions&quot;: null
 }</pre></div></div>
 <div class="lbl">OSC</div><pre>/mainspring/session/hello</pre>
 </section>
@@ -705,7 +720,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 }</pre></div></div>
 </section>
 <section class="m" id="tracks.add"><h3>tracks.add</h3><p class="sum">Add a track.</p>
-<p class="desc">The new track goes at the end of the list. It can be added while playing. A MIDI track starts with an empty instrument slot; put an instrument in it with slots.set.</p>
+<p class="desc">The new track goes at the end of the list. It can be added while playing. A MIDI track starts with the built-in synth in slot 0; replace it with slots.set.</p>
 <div class="tags"><span class="tag">OSC /mainspring/tracks/add kind name clock</span><span class="tag">sends tracks.changed</span></div>
 <table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
 <tr><td><code>kind</code> <span class="req">required</span></td><td><code>TrackKind</code></td><td>audio for recording and playing audio, midi for notes into an instrument. <span style="color:var(--muted)">(one of &quot;audio&quot;, &quot;midi&quot;)</span></td></tr>
@@ -746,9 +761,9 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   &quot;slots&quot;: [
     {
       &quot;index&quot;: 0,
-      &quot;kind&quot;: &quot;&quot;,
-      &quot;name&quot;: &quot;&quot;,
-      &quot;loaded&quot;: &quot;&quot;,
+      &quot;kind&quot;: &quot;builtin&quot;,
+      &quot;name&quot;: &quot;synth&quot;,
+      &quot;loaded&quot;: &quot;synth&quot;,
       &quot;loading&quot;: false,
       &quot;error&quot;: &quot;&quot;,
       &quot;bypassedForCpu&quot;: false
@@ -1404,12 +1419,175 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   }
 }</pre></div><div><div class="lbl">Error</div><pre>error 1006 (Failed)</pre></div></div>
 </section>
+<h2 class="sec">extensions</h2>
+<section class="m" id="extensions.list"><h3>extensions.list</h3><p class="sum">List installed extensions and whether each is running.</p>
+<div class="tags"><span class="tag">WebSocket only</span></div>
+<div>Result: <code>{ extensions: Extension[]; }</code></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">List extensions</div>
+<pre>await ms.extensions.list();</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;extensions.list&quot;,
+  &quot;params&quot;: {}
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;extensions&quot;: []
+}</pre></div></div>
+</section>
+<section class="m" id="extensions.install"><h3>extensions.install</h3><p class="sum">Install an extension from a folder on this computer and start it.</p>
+<p class="desc">Mainspring keeps a reference to the folder (it does not copy it), checks the manifest, starts the extension in its own process with a token limited to the permissions the manifest asks for, and restarts it if it exits. Installing an id that is already installed replaces it. Only from programs on this computer.</p>
+<div class="tags"><span class="tag">this computer only</span><span class="tag">WebSocket only</span><span class="tag">sends extensions.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>path</code> <span class="req">required</span></td><td><code>string</code></td><td>The extension's folder, holding mainspring-extension.json. <span style="color:var(--muted)">(1 to 4096 characters)</span></td></tr>
+</table>
+<div>Result: <code><a href="#type-Extension">Extension</a></code></div>
+<div style="margin-top:6px">Errors: <code>1008</code> Invalid extension, <code>1007</code> Only from this computer</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Install the step sequencer</div>
+<pre>await ms.extensions.install({ path: &quot;{repo}/extensions/step-sequencer&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;extensions.install&quot;,
+  &quot;params&quot;: {
+    &quot;path&quot;: &quot;{repo}/extensions/step-sequencer&quot;
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;id&quot;: &quot;org.mainspring.step-sequencer&quot;,
+  &quot;name&quot;: &quot;Step sequencer&quot;,
+  &quot;version&quot;: &quot;0.1.0&quot;,
+  &quot;description&quot;: &quot;A 16-step drum and note sequencer with its own panel.&quot;,
+  &quot;path&quot;: &quot;{repo}/extensions/step-sequencer&quot;,
+  &quot;enabled&quot;: true,
+  &quot;state&quot;: &quot;running&quot;,
+  &quot;restarts&quot;: 0,
+  &quot;permissions&quot;: [
+    &quot;transport&quot;,
+    &quot;clocks&quot;,
+    &quot;tracks&quot;,
+    &quot;clips&quot;,
+    &quot;slots&quot;
+  ],
+  &quot;panel&quot;: &quot;/extensions/org.mainspring.step-sequencer/&quot;,
+  &quot;error&quot;: &quot;&quot;
+}</pre></div></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">A folder without a manifest is refused</div>
+<pre>await ms.extensions.install({ path: &quot;/no/such/extension&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;extensions.install&quot;,
+  &quot;params&quot;: {
+    &quot;path&quot;: &quot;/no/such/extension&quot;
+  }
+}</pre></div><div><div class="lbl">Error</div><pre>error 1008 (InvalidExtension)</pre></div></div>
+</section>
+<section class="m" id="extensions.uninstall"><h3>extensions.uninstall</h3><p class="sum">Stop and forget an extension. Its folder is left alone.</p>
+<div class="tags"><span class="tag">WebSocket only</span><span class="tag">sends extensions.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>extension</code> <span class="req">required</span></td><td><code>ExtensionId</code></td><td>The extension's id. <span style="color:var(--muted)">(3 to 128 characters)</span></td></tr>
+</table>
+<div>Result: <code>{ removed: ExtensionId; }</code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Uninstall the step sequencer <span style="font-weight:400">(after extensions.install)</span></div>
+<pre>await ms.extensions.uninstall({ extension: &quot;org.mainspring.step-sequencer&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;extensions.uninstall&quot;,
+  &quot;params&quot;: {
+    &quot;extension&quot;: &quot;org.mainspring.step-sequencer&quot;
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;removed&quot;: &quot;org.mainspring.step-sequencer&quot;
+}</pre></div></div>
+</section>
+<section class="m" id="extensions.setEnabled"><h3>extensions.setEnabled</h3><p class="sum">Start or stop an extension, and remember the choice.</p>
+<div class="tags"><span class="tag">WebSocket only</span><span class="tag">sends extensions.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>extension</code> <span class="req">required</span></td><td><code>ExtensionId</code></td><td>The extension's id. <span style="color:var(--muted)">(3 to 128 characters)</span></td></tr>
+<tr><td><code>enabled</code> <span class="req">required</span></td><td><code>boolean</code></td><td>True to run it.</td></tr>
+</table>
+<div>Result: <code><a href="#type-Extension">Extension</a></code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Disable the step sequencer <span style="font-weight:400">(after extensions.install)</span></div>
+<pre>await ms.extensions.setEnabled({ extension: &quot;org.mainspring.step-sequencer&quot;, enabled: false });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;extensions.setEnabled&quot;,
+  &quot;params&quot;: {
+    &quot;extension&quot;: &quot;org.mainspring.step-sequencer&quot;,
+    &quot;enabled&quot;: false
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;id&quot;: &quot;org.mainspring.step-sequencer&quot;,
+  &quot;name&quot;: &quot;Step sequencer&quot;,
+  &quot;version&quot;: &quot;0.1.0&quot;,
+  &quot;description&quot;: &quot;A 16-step drum and note sequencer with its own panel.&quot;,
+  &quot;path&quot;: &quot;{repo}/extensions/step-sequencer&quot;,
+  &quot;enabled&quot;: false,
+  &quot;state&quot;: &quot;stopped&quot;,
+  &quot;restarts&quot;: 0,
+  &quot;permissions&quot;: [
+    &quot;transport&quot;,
+    &quot;clocks&quot;,
+    &quot;tracks&quot;,
+    &quot;clips&quot;,
+    &quot;slots&quot;
+  ],
+  &quot;panel&quot;: &quot;/extensions/org.mainspring.step-sequencer/&quot;,
+  &quot;error&quot;: &quot;&quot;
+}</pre></div></div>
+</section>
+<section class="m" id="extensions.restart"><h3>extensions.restart</h3><p class="sum">Restart an extension's process, picking up changed files.</p>
+<p class="desc">Extensions are also restarted on their own when a file in their folder changes (hot reload), and when they exit unexpectedly (with a growing delay if they keep crashing).</p>
+<div class="tags"><span class="tag">WebSocket only</span><span class="tag">sends extensions.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>extension</code> <span class="req">required</span></td><td><code>ExtensionId</code></td><td>The extension's id. <span style="color:var(--muted)">(3 to 128 characters)</span></td></tr>
+</table>
+<div>Result: <code><a href="#type-Extension">Extension</a></code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Restart the step sequencer <span style="font-weight:400">(after extensions.install)</span></div>
+<pre>await ms.extensions.restart({ extension: &quot;org.mainspring.step-sequencer&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;extensions.restart&quot;,
+  &quot;params&quot;: {
+    &quot;extension&quot;: &quot;org.mainspring.step-sequencer&quot;
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;id&quot;: &quot;org.mainspring.step-sequencer&quot;,
+  &quot;name&quot;: &quot;Step sequencer&quot;,
+  &quot;version&quot;: &quot;0.1.0&quot;,
+  &quot;description&quot;: &quot;A 16-step drum and note sequencer with its own panel.&quot;,
+  &quot;path&quot;: &quot;{repo}/extensions/step-sequencer&quot;,
+  &quot;enabled&quot;: true,
+  &quot;state&quot;: &quot;running&quot;,
+  &quot;restarts&quot;: 0,
+  &quot;permissions&quot;: [
+    &quot;transport&quot;,
+    &quot;clocks&quot;,
+    &quot;tracks&quot;,
+    &quot;clips&quot;,
+    &quot;slots&quot;
+  ],
+  &quot;panel&quot;: &quot;/extensions/org.mainspring.step-sequencer/&quot;,
+  &quot;error&quot;: &quot;&quot;
+}</pre></div></div>
+</section>
 <h2 class="sec">events</h2>
 <section class="m" id="events.subscribe"><h3>events.subscribe</h3><p class="sum">Start receiving events.</p>
 <p class="desc">Adds the named events to this connection's subscriptions. The server then sends a notification whose method is the event name each time the event happens. Over OSC this method is not available.</p>
 <div class="tags"><span class="tag">WebSocket only</span></div>
 <table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
-<tr><td><code>events</code> <span class="req">required</span></td><td><code>EventName[]</code></td><td>Event names, from the Events section. <span style="color:var(--muted)">(at least 1 item, each one of &quot;transport.changed&quot;, &quot;clocks.tick&quot;, &quot;clocks.changed&quot;, &quot;tracks.changed&quot;, &quot;track.changed&quot;, &quot;clips.changed&quot;, &quot;slot.changed&quot;, &quot;project.changed&quot;, &quot;recording.finished&quot;, &quot;session.error&quot;)</span></td></tr>
+<tr><td><code>events</code> <span class="req">required</span></td><td><code>EventName[]</code></td><td>Event names, from the Events section. <span style="color:var(--muted)">(at least 1 item, each one of &quot;transport.changed&quot;, &quot;clocks.tick&quot;, &quot;clocks.changed&quot;, &quot;tracks.changed&quot;, &quot;track.changed&quot;, &quot;clips.changed&quot;, &quot;slot.changed&quot;, &quot;project.changed&quot;, &quot;recording.finished&quot;, &quot;session.error&quot;, &quot;extensions.changed&quot;, &quot;extensions.log&quot;)</span></td></tr>
 </table>
 <div>Result: <code><a href="#type-Subscriptions">Subscriptions</a></code></div>
 <div class="lbl" style="margin-top:14px;font-weight:600">Follow the clocks</div>
@@ -1435,7 +1613,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 <section class="m" id="events.unsubscribe"><h3>events.unsubscribe</h3><p class="sum">Stop receiving events.</p>
 <div class="tags"><span class="tag">WebSocket only</span></div>
 <table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
-<tr><td><code>events</code> <span class="req">required</span></td><td><code>EventName[]</code></td><td>Event names to drop. <span style="color:var(--muted)">(at least 1 item, each one of &quot;transport.changed&quot;, &quot;clocks.tick&quot;, &quot;clocks.changed&quot;, &quot;tracks.changed&quot;, &quot;track.changed&quot;, &quot;clips.changed&quot;, &quot;slot.changed&quot;, &quot;project.changed&quot;, &quot;recording.finished&quot;, &quot;session.error&quot;)</span></td></tr>
+<tr><td><code>events</code> <span class="req">required</span></td><td><code>EventName[]</code></td><td>Event names to drop. <span style="color:var(--muted)">(at least 1 item, each one of &quot;transport.changed&quot;, &quot;clocks.tick&quot;, &quot;clocks.changed&quot;, &quot;tracks.changed&quot;, &quot;track.changed&quot;, &quot;clips.changed&quot;, &quot;slot.changed&quot;, &quot;project.changed&quot;, &quot;recording.finished&quot;, &quot;session.error&quot;, &quot;extensions.changed&quot;, &quot;extensions.log&quot;)</span></td></tr>
 </table>
 <div>Result: <code><a href="#type-Subscriptions">Subscriptions</a></code></div>
 <div class="lbl" style="margin-top:14px;font-weight:600">Drop clock ticks</div>
@@ -1683,6 +1861,42 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
     &quot;slot&quot;: 1
   }
 }</pre></section>
+<section class="m" id="event-extensions.changed"><h3>extensions.changed</h3><p class="sum">An extension was installed, removed, started, stopped, crashed or restarted.</p>
+<pre>ms.on('extensions.changed', (data) =&gt; { ... });</pre>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;method&quot;: &quot;extensions.changed&quot;,
+  &quot;params&quot;: {
+    &quot;id&quot;: &quot;org.mainspring.step-sequencer&quot;,
+    &quot;name&quot;: &quot;Step sequencer&quot;,
+    &quot;version&quot;: &quot;0.1.0&quot;,
+    &quot;description&quot;: &quot;A 16-step drum and note sequencer with its own panel.&quot;,
+    &quot;path&quot;: &quot;/Users/me/mainspring/extensions/step-sequencer&quot;,
+    &quot;enabled&quot;: true,
+    &quot;state&quot;: &quot;running&quot;,
+    &quot;restarts&quot;: 0,
+    &quot;permissions&quot;: [
+      &quot;transport&quot;,
+      &quot;clocks&quot;,
+      &quot;tracks&quot;,
+      &quot;clips&quot;,
+      &quot;slots&quot;
+    ],
+    &quot;panel&quot;: &quot;/extensions/org.mainspring.step-sequencer/&quot;,
+    &quot;error&quot;: &quot;&quot;
+  }
+}</pre></section>
+<section class="m" id="event-extensions.log"><h3>extensions.log</h3><p class="sum">A line an extension printed (stdout or stderr), or a note from Mainspring about it (host).</p>
+<pre>ms.on('extensions.log', (data) =&gt; { ... });</pre>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;method&quot;: &quot;extensions.log&quot;,
+  &quot;params&quot;: {
+    &quot;extension&quot;: &quot;org.mainspring.step-sequencer&quot;,
+    &quot;stream&quot;: &quot;stdout&quot;,
+    &quot;line&quot;: &quot;Step sequencer ready on track t3&quot;
+  }
+}</pre></section>
 <h2 class="sec">Types</h2>
 <section class="m" id="type-ClockId"><h3>ClockId</h3><p class="desc">A clock's id, such as &quot;a&quot;.</p>
 <pre>type ClockId = string;</pre></section>
@@ -1691,7 +1905,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 <section class="m" id="type-Bpm"><h3>Bpm</h3><p class="desc">Tempo in quarter notes per minute.</p>
 <pre>type Bpm = number;</pre></section>
 <section class="m" id="type-EventName"><h3>EventName</h3>
-<pre>type EventName = &quot;transport.changed&quot; | &quot;clocks.tick&quot; | &quot;clocks.changed&quot; | &quot;tracks.changed&quot; | &quot;track.changed&quot; | &quot;clips.changed&quot; | &quot;slot.changed&quot; | &quot;project.changed&quot; | &quot;recording.finished&quot; | &quot;session.error&quot;;</pre></section>
+<pre>type EventName = &quot;transport.changed&quot; | &quot;clocks.tick&quot; | &quot;clocks.changed&quot; | &quot;tracks.changed&quot; | &quot;track.changed&quot; | &quot;clips.changed&quot; | &quot;slot.changed&quot; | &quot;project.changed&quot; | &quot;recording.finished&quot; | &quot;session.error&quot; | &quot;extensions.changed&quot; | &quot;extensions.log&quot;;</pre></section>
 <section class="m" id="type-Hello"><h3>Hello</h3>
 <pre>type Hello = {
   app: &quot;Mainspring&quot;;
@@ -1704,6 +1918,10 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   capabilities: string[];
   /** True when you connected from the same computer, so file methods (project.save, project.open, clips.addAudio, Faust from a path) are allowed. */
   local: boolean;
+  /** The extension this connection belongs to, or null. */
+  extension: null | ExtensionId;
+  /** What this connection may call, or null for everything. */
+  permissions: null | Permission[];
 };</pre></section>
 <section class="m" id="type-TransportState"><h3>TransportState</h3>
 <pre>type TransportState = {
@@ -1762,7 +1980,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   /** Every event this connection is now subscribed to. */
   events: EventName[];
 };</pre></section>
-<section class="m" id="type-ClipId"><h3>ClipId</h3><p class="desc">A clip's id, unique within its track.</p>
+<section class="m" id="type-ClipId"><h3>ClipId</h3><p class="desc">A clip's id, unique within the project.</p>
 <pre>type ClipId = string;</pre></section>
 <section class="m" id="type-TrackKind"><h3>TrackKind</h3>
 <pre>type TrackKind = &quot;audio&quot; | &quot;midi&quot;;</pre></section>
@@ -1860,6 +2078,29 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 <pre>type TrackList = {
   tracks: TrackSummary[];
 };</pre></section>
+<section class="m" id="type-ExtensionId"><h3>ExtensionId</h3><p class="desc">Reverse-domain id such as org.example.my-extension: lowercase letters, digits, dots and hyphens.</p>
+<pre>type ExtensionId = string;</pre></section>
+<section class="m" id="type-Permission"><h3>Permission</h3><p class="desc">A namespace of methods an extension may call. session.* and events.* are always allowed; project includes file access only for extensions, which run on this computer.</p>
+<pre>type Permission = &quot;transport&quot; | &quot;clocks&quot; | &quot;tracks&quot; | &quot;clips&quot; | &quot;slots&quot; | &quot;project&quot; | &quot;extensions&quot;;</pre></section>
+<section class="m" id="type-Extension"><h3>Extension</h3>
+<pre>type Extension = {
+  id: ExtensionId;
+  name: string;
+  version: string;
+  description: string;
+  /** The folder it was installed from. */
+  path: string;
+  enabled: boolean;
+  /** waiting: it crashed and will be restarted after a delay. */
+  state: &quot;starting&quot; | &quot;running&quot; | &quot;stopped&quot; | &quot;crashed&quot; | &quot;waiting&quot;;
+  /** Restarts since it was installed or enabled. */
+  restarts: number;
+  permissions: Permission[];
+  /** URL path of its panel page, or empty if it has none. */
+  panel: string;
+  /** Why it last failed, or empty. */
+  error: string;
+};</pre></section>
 <h2 class="sec">Error codes</h2><table><tr><th>Code</th><th>Name</th><th>Meaning</th></tr>
 <tr><td><code>1001</code></td><td>NotFound</td><td>Not found: Names the clock or track that does not exist.</td></tr>
 <tr><td><code>1002</code></td><td>InvalidLink</td><td>Invalid link: The link would make a clock follow itself, directly or through other clocks.</td></tr>
@@ -1868,4 +2109,6 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 <tr><td><code>1005</code></td><td>Limit</td><td>Limit reached: Too many clocks or tracks.</td></tr>
 <tr><td><code>1006</code></td><td>Failed</td><td>Failed: A file operation failed; the message says why.</td></tr>
 <tr><td><code>1007</code></td><td>LocalOnly</td><td>Only from this computer: File access is only allowed to programs on the same computer as Mainspring.</td></tr>
+<tr><td><code>1008</code></td><td>InvalidExtension</td><td>Invalid extension: The folder has no valid mainspring-extension.json; the message says what is wrong.</td></tr>
+<tr><td><code>1009</code></td><td>Forbidden</td><td>Not permitted: This extension's manifest does not ask for the permission the method needs.</td></tr>
 </table></main></div></body></html>

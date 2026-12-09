@@ -4,7 +4,7 @@ import { describe, test } from 'node:test';
 import { withServer, expectResult, expectError, expectEvent, expectOscAccepted } from './harness.mjs';
 
 describe("session.hello", () => {
-  test("example: Say hello", () => withServer([], (s) => expectResult(s, "session.hello", {"client":"my-script"}, {"app":"Mainspring","appVersion":"0.1.0","apiVersion":"0.1.0","sampleRate":48000,"capabilities":[],"local":true}, ["/app","/apiVersion","/local"])));
+  test("example: Say hello", () => withServer([], (s) => expectResult(s, "session.hello", {"client":"my-script"}, {"app":"Mainspring","appVersion":"0.1.0","apiVersion":"0.1.0","sampleRate":48000,"capabilities":[],"local":true,"extension":null,"permissions":null}, ["/app","/apiVersion","/local"])));
   test("over OSC: Say hello", () => withServer([], (s) => expectOscAccepted(s, "session.hello", [])));
   test('unknown params are refused', () => withServer([], (s) => expectError(s, "session.hello", { notAParam: 1 }, -32602)));
 });
@@ -114,7 +114,7 @@ describe("tracks.get", () => {
 });
 
 describe("tracks.add", () => {
-  test("example: Add a MIDI track on clock b", () => withServer([], (s) => expectResult(s, "tracks.add", {"kind":"midi","name":"Lead","clock":"b"}, {"id":"t1","name":"Lead","kind":"midi","clock":"b","gain":0.8,"pan":0,"muted":false,"solo":false,"armed":false,"monitor":"auto","input":{"left":-1,"right":-1,"midi":false},"clips":[],"slots":[{"index":0,"kind":"","name":"","loaded":"","loading":false,"error":"","bypassedForCpu":false},{"index":1,"kind":"","name":"","loaded":"","loading":false,"error":"","bypassedForCpu":false},{"index":2,"kind":"","name":"","loaded":"","loading":false,"error":"","bypassedForCpu":false},{"index":3,"kind":"","name":"","loaded":"","loading":false,"error":"","bypassedForCpu":false},{"index":4,"kind":"","name":"","loaded":"","loading":false,"error":"","bypassedForCpu":false}]}, ["/name","/kind","/clock"])));
+  test("example: Add a MIDI track on clock b", () => withServer([], (s) => expectResult(s, "tracks.add", {"kind":"midi","name":"Lead","clock":"b"}, {"id":"t1","name":"Lead","kind":"midi","clock":"b","gain":0.8,"pan":0,"muted":false,"solo":false,"armed":false,"monitor":"auto","input":{"left":-1,"right":-1,"midi":false},"clips":[],"slots":[{"index":0,"kind":"builtin","name":"synth","loaded":"synth","loading":false,"error":"","bypassedForCpu":false},{"index":1,"kind":"","name":"","loaded":"","loading":false,"error":"","bypassedForCpu":false},{"index":2,"kind":"","name":"","loaded":"","loading":false,"error":"","bypassedForCpu":false},{"index":3,"kind":"","name":"","loaded":"","loading":false,"error":"","bypassedForCpu":false},{"index":4,"kind":"","name":"","loaded":"","loading":false,"error":"","bypassedForCpu":false}]}, ["/name","/kind","/clock"])));
   test("emits tracks.changed", () => withServer([], (s) => expectEvent(s, "tracks.add", {"kind":"midi","name":"Lead","clock":"b"}, "tracks.changed")));
   test("over OSC: Add a MIDI track on clock b", () => withServer([], (s) => expectOscAccepted(s, "tracks.add", ["midi","Lead","b"])));
   test('missing required params are refused', () => withServer([], (s) => expectError(s, "tracks.add", {}, -32602)));
@@ -231,6 +231,40 @@ describe("project.open", () => {
   test("example: A missing project is refused", () => withServer([], (s) => expectError(s, "project.open", {"path":"/no/such/project"}, 1006)));
   test('missing required params are refused', () => withServer([], (s) => expectError(s, "project.open", {}, -32602)));
   test('unknown params are refused', () => withServer([], (s) => expectError(s, "project.open", { notAParam: 1 }, -32602)));
+});
+
+describe("extensions.list", () => {
+  test("example: List extensions", () => withServer([], (s) => expectResult(s, "extensions.list", {}, {"extensions":[]}, ["/extensions"])));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "extensions.list", { notAParam: 1 }, -32602)));
+});
+
+describe("extensions.install", () => {
+  test("example: Install the step sequencer", () => withServer([], (s) => expectResult(s, "extensions.install", {"path":"{repo}/extensions/step-sequencer"}, {"id":"org.mainspring.step-sequencer","name":"Step sequencer","version":"0.1.0","description":"A 16-step drum and note sequencer with its own panel.","path":"{repo}/extensions/step-sequencer","enabled":true,"state":"running","restarts":0,"permissions":["transport","clocks","tracks","clips","slots"],"panel":"/extensions/org.mainspring.step-sequencer/","error":""}, ["/id","/enabled","/permissions"])));
+  test("emits extensions.changed", () => withServer([], (s) => expectEvent(s, "extensions.install", {"path":"{repo}/extensions/step-sequencer"}, "extensions.changed")));
+  test("example: A folder without a manifest is refused", () => withServer([], (s) => expectError(s, "extensions.install", {"path":"/no/such/extension"}, 1008)));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "extensions.install", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "extensions.install", { notAParam: 1 }, -32602)));
+});
+
+describe("extensions.uninstall", () => {
+  test("example: Uninstall the step sequencer", () => withServer([{"method":"extensions.install","params":{"path":"{repo}/extensions/step-sequencer"}}], (s) => expectResult(s, "extensions.uninstall", {"extension":"org.mainspring.step-sequencer"}, {"removed":"org.mainspring.step-sequencer"}, ["/removed"])));
+  test("emits extensions.changed", () => withServer([{"method":"extensions.install","params":{"path":"{repo}/extensions/step-sequencer"}}], (s) => expectEvent(s, "extensions.uninstall", {"extension":"org.mainspring.step-sequencer"}, "extensions.changed")));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "extensions.uninstall", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "extensions.uninstall", { notAParam: 1 }, -32602)));
+});
+
+describe("extensions.setEnabled", () => {
+  test("example: Disable the step sequencer", () => withServer([{"method":"extensions.install","params":{"path":"{repo}/extensions/step-sequencer"}}], (s) => expectResult(s, "extensions.setEnabled", {"extension":"org.mainspring.step-sequencer","enabled":false}, {"id":"org.mainspring.step-sequencer","name":"Step sequencer","version":"0.1.0","description":"A 16-step drum and note sequencer with its own panel.","path":"{repo}/extensions/step-sequencer","enabled":false,"state":"stopped","restarts":0,"permissions":["transport","clocks","tracks","clips","slots"],"panel":"/extensions/org.mainspring.step-sequencer/","error":""}, ["/enabled","/state"])));
+  test("emits extensions.changed", () => withServer([{"method":"extensions.install","params":{"path":"{repo}/extensions/step-sequencer"}}], (s) => expectEvent(s, "extensions.setEnabled", {"extension":"org.mainspring.step-sequencer","enabled":false}, "extensions.changed")));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "extensions.setEnabled", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "extensions.setEnabled", { notAParam: 1 }, -32602)));
+});
+
+describe("extensions.restart", () => {
+  test("example: Restart the step sequencer", () => withServer([{"method":"extensions.install","params":{"path":"{repo}/extensions/step-sequencer"}}], (s) => expectResult(s, "extensions.restart", {"extension":"org.mainspring.step-sequencer"}, {"id":"org.mainspring.step-sequencer","name":"Step sequencer","version":"0.1.0","description":"A 16-step drum and note sequencer with its own panel.","path":"{repo}/extensions/step-sequencer","enabled":true,"state":"running","restarts":0,"permissions":["transport","clocks","tracks","clips","slots"],"panel":"/extensions/org.mainspring.step-sequencer/","error":""}, ["/id","/enabled"])));
+  test("emits extensions.changed", () => withServer([{"method":"extensions.install","params":{"path":"{repo}/extensions/step-sequencer"}}], (s) => expectEvent(s, "extensions.restart", {"extension":"org.mainspring.step-sequencer"}, "extensions.changed")));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "extensions.restart", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "extensions.restart", { notAParam: 1 }, -32602)));
 });
 
 describe("events.subscribe", () => {

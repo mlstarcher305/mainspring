@@ -16,9 +16,9 @@ export class MainspringError extends Error {
 }
 
 export interface ConnectOptions {
-  /** WebSocket URL. Default: ws://127.0.0.1:7400/api, or the page's own host when loaded from Mainspring. */
+  /** WebSocket URL. Default: $MAINSPRING_URL under Node, the page's own host when loaded from Mainspring, else ws://127.0.0.1:7400/api. */
   url?: string;
-  /** Pairing token, needed from other devices and from web pages Mainspring did not serve. */
+  /** Pairing token, needed from other devices and from web pages Mainspring did not serve. Default: $MAINSPRING_TOKEN under Node. */
   token?: string;
   /** A short name for your program, shown in Mainspring's log. */
   client?: string;
@@ -45,7 +45,15 @@ interface Pending {
   timer: ReturnType<typeof setTimeout>;
 }
 
+/** Environment variables, when running under Node (extensions get theirs from Mainspring). */
+function env(name: string): string | undefined {
+  const proc = (globalThis as { process?: { env?: Record<string, string | undefined> } }).process;
+  return proc?.env?.[name] || undefined;
+}
+
 function defaultUrl(): string {
+  const fromEnv = env('MAINSPRING_URL');
+  if (fromEnv) return fromEnv;
   const loc = (globalThis as { location?: Location }).location;
   if (loc && (loc.protocol === 'http:' || loc.protocol === 'https:')) {
     return `${loc.protocol === 'https:' ? 'wss' : 'ws'}://${loc.host}/api`;
@@ -78,7 +86,8 @@ export class Connection implements Caller {
       const WS = this.options.WebSocket ?? globalThis.WebSocket;
       if (!WS) throw new Error('No WebSocket available: pass options.WebSocket');
       let url = this.options.url ?? defaultUrl();
-      if (this.options.token) url += (url.includes('?') ? '&' : '?') + 'token=' + encodeURIComponent(this.options.token);
+      const token = this.options.token ?? env('MAINSPRING_TOKEN');
+      if (token) url += (url.includes('?') ? '&' : '?') + 'token=' + encodeURIComponent(token);
       this.setState('connecting');
       const ws = new WS(url);
       this.ws = ws;

@@ -130,7 +130,9 @@ SessionApi::SessionApi(Api& api, Session& session, std::string appVersion, std::
                     {"apiVersion", api_.schema().version()},
                     {"sampleRate", session_.state().sampleRate},
                     {"capabilities", capabilities_},
-                    {"local", ctx.local}};
+                    {"local", ctx.local},
+                    {"extension", ctx.extension.empty() ? json(nullptr) : json(ctx.extension)},
+                    {"permissions", ctx.permissions ? json(*ctx.permissions) : json(nullptr)}};
     });
 
     // ---- transport. The engine applies commands at its next audio block,

@@ -35,6 +35,10 @@
       {
         "title": "Errors",
         "body": "Errors use JSON-RPC error objects. -32700 means the message was not JSON, -32600 that it was not a JSON-RPC request, -32601 an unknown method, -32602 parameters that do not match this schema (error.data.path names the offending parameter), and -32603 an internal error. Mainspring's own errors start at 1000 and are listed under each method."
+      },
+      {
+        "title": "Extensions",
+        "body": "An extension is a folder with a mainspring-extension.json manifest and a JavaScript entry file. Mainspring runs each extension in its own Node.js process, gives it a token that only allows the permissions its manifest asks for, restarts it if it crashes, and restarts it when its files change. An extension can also have a panel: a web page Mainspring serves at /extensions/<id>/ that uses the same API. See docs/EXTENSIONS.md."
       }
     ]
   },
@@ -86,7 +90,9 @@
               "apiVersion": "0.1.0",
               "sampleRate": 48000,
               "capabilities": [],
-              "local": true
+              "local": true,
+              "extension": null,
+              "permissions": null
             }
           },
           "x-check": [
@@ -138,7 +144,8 @@
             "/playing"
           ]
         }
-      ]
+      ],
+      "x-permission": "transport"
     },
     {
       "name": "transport.stop",
@@ -186,7 +193,8 @@
             }
           ]
         }
-      ]
+      ],
+      "x-permission": "transport"
     },
     {
       "name": "transport.get",
@@ -223,7 +231,8 @@
             "/loop"
           ]
         }
-      ]
+      ],
+      "x-permission": "transport"
     },
     {
       "name": "transport.record",
@@ -281,7 +290,8 @@
             "/recording"
           ]
         }
-      ]
+      ],
+      "x-permission": "transport"
     },
     {
       "name": "transport.locate",
@@ -340,7 +350,8 @@
             "/positionSeconds"
           ]
         }
-      ]
+      ],
+      "x-permission": "transport"
     },
     {
       "name": "transport.setLoop",
@@ -430,7 +441,8 @@
             "/loop"
           ]
         }
-      ]
+      ],
+      "x-permission": "transport"
     },
     {
       "name": "clocks.list",
@@ -491,7 +503,8 @@
             }
           }
         }
-      ]
+      ],
+      "x-permission": "clocks"
     },
     {
       "name": "clocks.get",
@@ -546,7 +559,8 @@
             "/id"
           ]
         }
-      ]
+      ],
+      "x-permission": "clocks"
     },
     {
       "name": "clocks.add",
@@ -653,7 +667,8 @@
             "/meter"
           ]
         }
-      ]
+      ],
+      "x-permission": "clocks"
     },
     {
       "name": "clocks.setTempo",
@@ -731,7 +746,8 @@
             "/link"
           ]
         }
-      ]
+      ],
+      "x-permission": "clocks"
     },
     {
       "name": "clocks.setMeter",
@@ -831,7 +847,8 @@
             "/meter"
           ]
         }
-      ]
+      ],
+      "x-permission": "clocks"
     },
     {
       "name": "clocks.link",
@@ -929,7 +946,8 @@
             "/link"
           ]
         }
-      ]
+      ],
+      "x-permission": "clocks"
     },
     {
       "name": "clocks.unlink",
@@ -1003,7 +1021,8 @@
             }
           ]
         }
-      ]
+      ],
+      "x-permission": "clocks"
     },
     {
       "name": "tracks.list",
@@ -1066,7 +1085,8 @@
             "/tracks/1/id"
           ]
         }
-      ]
+      ],
+      "x-permission": "tracks"
     },
     {
       "name": "tracks.get",
@@ -1176,12 +1196,13 @@
             "/slots/0/kind"
           ]
         }
-      ]
+      ],
+      "x-permission": "tracks"
     },
     {
       "name": "tracks.add",
       "summary": "Add a track.",
-      "description": "The new track goes at the end of the list. It can be added while playing. A MIDI track starts with an empty instrument slot; put an instrument in it with slots.set.",
+      "description": "The new track goes at the end of the list. It can be added while playing. A MIDI track starts with the built-in synth in slot 0; replace it with slots.set.",
       "params": [
         {
           "name": "kind",
@@ -1269,9 +1290,9 @@
               "slots": [
                 {
                   "index": 0,
-                  "kind": "",
-                  "name": "",
-                  "loaded": "",
+                  "kind": "builtin",
+                  "name": "synth",
+                  "loaded": "synth",
                   "loading": false,
                   "error": "",
                   "bypassedForCpu": false
@@ -1321,7 +1342,8 @@
             "/clock"
           ]
         }
-      ]
+      ],
+      "x-permission": "tracks"
     },
     {
       "name": "tracks.remove",
@@ -1383,7 +1405,8 @@
             "/removed"
           ]
         }
-      ]
+      ],
+      "x-permission": "tracks"
     },
     {
       "name": "tracks.move",
@@ -1485,7 +1508,8 @@
             "/tracks/0/id"
           ]
         }
-      ]
+      ],
+      "x-permission": "tracks"
     },
     {
       "name": "tracks.update",
@@ -1681,7 +1705,8 @@
             "/muted"
           ]
         }
-      ]
+      ],
+      "x-permission": "tracks"
     },
     {
       "name": "tracks.setInput",
@@ -1824,7 +1849,8 @@
             "/input"
           ]
         }
-      ]
+      ],
+      "x-permission": "tracks"
     },
     {
       "name": "slots.set",
@@ -1961,7 +1987,8 @@
             "/name"
           ]
         }
-      ]
+      ],
+      "x-permission": "slots"
     },
     {
       "name": "clips.addMidi",
@@ -2075,7 +2102,8 @@
             "/notes"
           ]
         }
-      ]
+      ],
+      "x-permission": "clips"
     },
     {
       "name": "clips.addAudio",
@@ -2151,7 +2179,8 @@
           "x-error": 1004
         }
       ],
-      "x-local-only": true
+      "x-local-only": true,
+      "x-permission": "clips"
     },
     {
       "name": "clips.setNotes",
@@ -2269,7 +2298,8 @@
             }
           ]
         }
-      ]
+      ],
+      "x-permission": "clips"
     },
     {
       "name": "clips.move",
@@ -2364,7 +2394,8 @@
             }
           ]
         }
-      ]
+      ],
+      "x-permission": "clips"
     },
     {
       "name": "clips.setLength",
@@ -2460,7 +2491,8 @@
             }
           ]
         }
-      ]
+      ],
+      "x-permission": "clips"
     },
     {
       "name": "clips.remove",
@@ -2545,7 +2577,8 @@
             }
           ]
         }
-      ]
+      ],
+      "x-permission": "clips"
     },
     {
       "name": "project.get",
@@ -2583,7 +2616,8 @@
             "/path"
           ]
         }
-      ]
+      ],
+      "x-permission": "project"
     },
     {
       "name": "project.new",
@@ -2618,7 +2652,8 @@
             "/dirty"
           ]
         }
-      ]
+      ],
+      "x-permission": "project"
     },
     {
       "name": "project.save",
@@ -2687,7 +2722,8 @@
           "x-error": 1006
         }
       ],
-      "x-local-only": true
+      "x-local-only": true,
+      "x-permission": "project"
     },
     {
       "name": "project.open",
@@ -2764,7 +2800,363 @@
           "x-error": 1006
         }
       ],
-      "x-local-only": true
+      "x-local-only": true,
+      "x-permission": "project"
+    },
+    {
+      "name": "extensions.list",
+      "summary": "List installed extensions and whether each is running.",
+      "params": [],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "required": [
+            "extensions"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "extensions": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/Extension"
+              }
+            }
+          }
+        }
+      },
+      "x-osc": null,
+      "x-permission": "extensions",
+      "examples": [
+        {
+          "name": "List extensions",
+          "params": [],
+          "result": {
+            "name": "result",
+            "value": {
+              "extensions": []
+            }
+          },
+          "x-check": [
+            "/extensions"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "extensions.install",
+      "summary": "Install an extension from a folder on this computer and start it.",
+      "description": "Mainspring keeps a reference to the folder (it does not copy it), checks the manifest, starts the extension in its own process with a token limited to the permissions the manifest asks for, and restarts it if it exits. Installing an id that is already installed replaces it. Only from programs on this computer.",
+      "params": [
+        {
+          "name": "path",
+          "description": "The extension's folder, holding mainspring-extension.json.",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4096
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "$ref": "#/components/schemas/Extension"
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/InvalidExtension"
+        },
+        {
+          "$ref": "#/components/errors/LocalOnly"
+        }
+      ],
+      "x-osc": null,
+      "x-permission": "extensions",
+      "x-emits": [
+        "extensions.changed"
+      ],
+      "x-local-only": true,
+      "examples": [
+        {
+          "name": "Install the step sequencer",
+          "params": [
+            {
+              "name": "path",
+              "value": "{repo}/extensions/step-sequencer"
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "id": "org.mainspring.step-sequencer",
+              "name": "Step sequencer",
+              "version": "0.1.0",
+              "description": "A 16-step drum and note sequencer with its own panel.",
+              "path": "{repo}/extensions/step-sequencer",
+              "enabled": true,
+              "state": "running",
+              "restarts": 0,
+              "permissions": [
+                "transport",
+                "clocks",
+                "tracks",
+                "clips",
+                "slots"
+              ],
+              "panel": "/extensions/org.mainspring.step-sequencer/",
+              "error": ""
+            }
+          },
+          "x-check": [
+            "/id",
+            "/enabled",
+            "/permissions"
+          ]
+        },
+        {
+          "name": "A folder without a manifest is refused",
+          "params": [
+            {
+              "name": "path",
+              "value": "/no/such/extension"
+            }
+          ],
+          "x-error": 1008
+        }
+      ]
+    },
+    {
+      "name": "extensions.uninstall",
+      "summary": "Stop and forget an extension. Its folder is left alone.",
+      "params": [
+        {
+          "name": "extension",
+          "description": "The extension's id.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/ExtensionId"
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "required": [
+            "removed"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "removed": {
+              "$ref": "#/components/schemas/ExtensionId"
+            }
+          }
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        }
+      ],
+      "x-osc": null,
+      "x-permission": "extensions",
+      "x-emits": [
+        "extensions.changed"
+      ],
+      "examples": [
+        {
+          "name": "Uninstall the step sequencer",
+          "params": [
+            {
+              "name": "extension",
+              "value": "org.mainspring.step-sequencer"
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "removed": "org.mainspring.step-sequencer"
+            }
+          },
+          "x-check": [
+            "/removed"
+          ],
+          "x-setup": [
+            {
+              "method": "extensions.install",
+              "params": {
+                "path": "{repo}/extensions/step-sequencer"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "extensions.setEnabled",
+      "summary": "Start or stop an extension, and remember the choice.",
+      "params": [
+        {
+          "name": "extension",
+          "description": "The extension's id.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/ExtensionId"
+          }
+        },
+        {
+          "name": "enabled",
+          "description": "True to run it.",
+          "required": true,
+          "schema": {
+            "type": "boolean"
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "$ref": "#/components/schemas/Extension"
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        }
+      ],
+      "x-osc": null,
+      "x-permission": "extensions",
+      "x-emits": [
+        "extensions.changed"
+      ],
+      "examples": [
+        {
+          "name": "Disable the step sequencer",
+          "params": [
+            {
+              "name": "extension",
+              "value": "org.mainspring.step-sequencer"
+            },
+            {
+              "name": "enabled",
+              "value": false
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "id": "org.mainspring.step-sequencer",
+              "name": "Step sequencer",
+              "version": "0.1.0",
+              "description": "A 16-step drum and note sequencer with its own panel.",
+              "path": "{repo}/extensions/step-sequencer",
+              "enabled": false,
+              "state": "stopped",
+              "restarts": 0,
+              "permissions": [
+                "transport",
+                "clocks",
+                "tracks",
+                "clips",
+                "slots"
+              ],
+              "panel": "/extensions/org.mainspring.step-sequencer/",
+              "error": ""
+            }
+          },
+          "x-check": [
+            "/enabled",
+            "/state"
+          ],
+          "x-setup": [
+            {
+              "method": "extensions.install",
+              "params": {
+                "path": "{repo}/extensions/step-sequencer"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "extensions.restart",
+      "summary": "Restart an extension's process, picking up changed files.",
+      "description": "Extensions are also restarted on their own when a file in their folder changes (hot reload), and when they exit unexpectedly (with a growing delay if they keep crashing).",
+      "params": [
+        {
+          "name": "extension",
+          "description": "The extension's id.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/ExtensionId"
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "$ref": "#/components/schemas/Extension"
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        }
+      ],
+      "x-osc": null,
+      "x-permission": "extensions",
+      "x-emits": [
+        "extensions.changed"
+      ],
+      "examples": [
+        {
+          "name": "Restart the step sequencer",
+          "params": [
+            {
+              "name": "extension",
+              "value": "org.mainspring.step-sequencer"
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "id": "org.mainspring.step-sequencer",
+              "name": "Step sequencer",
+              "version": "0.1.0",
+              "description": "A 16-step drum and note sequencer with its own panel.",
+              "path": "{repo}/extensions/step-sequencer",
+              "enabled": true,
+              "state": "running",
+              "restarts": 0,
+              "permissions": [
+                "transport",
+                "clocks",
+                "tracks",
+                "clips",
+                "slots"
+              ],
+              "panel": "/extensions/org.mainspring.step-sequencer/",
+              "error": ""
+            }
+          },
+          "x-check": [
+            "/id",
+            "/enabled"
+          ],
+          "x-setup": [
+            {
+              "method": "extensions.install",
+              "params": {
+                "path": "{repo}/extensions/step-sequencer"
+              }
+            }
+          ]
+        }
+      ]
     },
     {
       "name": "events.subscribe",
@@ -3147,6 +3539,67 @@
         "track": "drums",
         "slot": 1
       }
+    },
+    {
+      "name": "extensions.changed",
+      "summary": "An extension was installed, removed, started, stopped, crashed or restarted.",
+      "schema": {
+        "$ref": "#/components/schemas/Extension"
+      },
+      "example": {
+        "id": "org.mainspring.step-sequencer",
+        "name": "Step sequencer",
+        "version": "0.1.0",
+        "description": "A 16-step drum and note sequencer with its own panel.",
+        "path": "/Users/me/mainspring/extensions/step-sequencer",
+        "enabled": true,
+        "state": "running",
+        "restarts": 0,
+        "permissions": [
+          "transport",
+          "clocks",
+          "tracks",
+          "clips",
+          "slots"
+        ],
+        "panel": "/extensions/org.mainspring.step-sequencer/",
+        "error": ""
+      }
+    },
+    {
+      "name": "extensions.log",
+      "summary": "A line an extension printed (stdout or stderr), or a note from Mainspring about it (host).",
+      "schema": {
+        "type": "object",
+        "required": [
+          "extension",
+          "stream",
+          "line"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "extension": {
+            "$ref": "#/components/schemas/ExtensionId"
+          },
+          "stream": {
+            "type": "string",
+            "enum": [
+              "stdout",
+              "stderr",
+              "host"
+            ],
+            "description": "host: a line from Mainspring about the extension (started, reloaded, exited)."
+          },
+          "line": {
+            "type": "string"
+          }
+        }
+      },
+      "example": {
+        "extension": "org.mainspring.step-sequencer",
+        "stream": "stdout",
+        "line": "Step sequencer ready on track t3"
+      }
     }
   ],
   "components": {
@@ -3181,7 +3634,9 @@
           "slot.changed",
           "project.changed",
           "recording.finished",
-          "session.error"
+          "session.error",
+          "extensions.changed",
+          "extensions.log"
         ]
       },
       "Hello": {
@@ -3192,7 +3647,9 @@
           "apiVersion",
           "sampleRate",
           "capabilities",
-          "local"
+          "local",
+          "extension",
+          "permissions"
         ],
         "additionalProperties": false,
         "properties": {
@@ -3221,6 +3678,31 @@
           "local": {
             "type": "boolean",
             "description": "True when you connected from the same computer, so file methods (project.save, project.open, clips.addAudio, Faust from a path) are allowed."
+          },
+          "extension": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ExtensionId"
+              }
+            ],
+            "description": "The extension this connection belongs to, or null."
+          },
+          "permissions": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/Permission"
+                }
+              }
+            ],
+            "description": "What this connection may call, or null for everything."
           }
         }
       },
@@ -3441,7 +3923,7 @@
         "type": "string",
         "minLength": 1,
         "maxLength": 64,
-        "description": "A clip's id, unique within its track."
+        "description": "A clip's id, unique within the project."
       },
       "TrackKind": {
         "type": "string",
@@ -3771,6 +4253,93 @@
             }
           }
         }
+      },
+      "ExtensionId": {
+        "type": "string",
+        "minLength": 3,
+        "maxLength": 128,
+        "description": "Reverse-domain id such as org.example.my-extension: lowercase letters, digits, dots and hyphens."
+      },
+      "Permission": {
+        "type": "string",
+        "enum": [
+          "transport",
+          "clocks",
+          "tracks",
+          "clips",
+          "slots",
+          "project",
+          "extensions"
+        ],
+        "description": "A namespace of methods an extension may call. session.* and events.* are always allowed; project includes file access only for extensions, which run on this computer."
+      },
+      "Extension": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "version",
+          "description",
+          "path",
+          "enabled",
+          "state",
+          "restarts",
+          "permissions",
+          "panel",
+          "error"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/ExtensionId"
+          },
+          "name": {
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "path": {
+            "type": "string",
+            "description": "The folder it was installed from."
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "starting",
+              "running",
+              "stopped",
+              "crashed",
+              "waiting"
+            ],
+            "description": "waiting: it crashed and will be restarted after a delay."
+          },
+          "restarts": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Restarts since it was installed or enabled."
+          },
+          "permissions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Permission"
+            }
+          },
+          "panel": {
+            "type": "string",
+            "description": "URL path of its panel page, or empty if it has none."
+          },
+          "error": {
+            "type": "string",
+            "description": "Why it last failed, or empty."
+          }
+        }
       }
     },
     "errors": {
@@ -3808,6 +4377,16 @@
         "code": 1007,
         "message": "Only from this computer",
         "data": "File access is only allowed to programs on the same computer as Mainspring."
+      },
+      "InvalidExtension": {
+        "code": 1008,
+        "message": "Invalid extension",
+        "data": "The folder has no valid mainspring-extension.json; the message says what is wrong."
+      },
+      "Forbidden": {
+        "code": 1009,
+        "message": "Not permitted",
+        "data": "This extension's manifest does not ask for the permission the method needs."
       }
     }
   }

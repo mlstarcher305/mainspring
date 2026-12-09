@@ -6,9 +6,9 @@ export declare class MainspringError extends Error {
     constructor(code: number, message: string, data?: unknown);
 }
 export interface ConnectOptions {
-    /** WebSocket URL. Default: ws://127.0.0.1:7400/api, or the page's own host when loaded from Mainspring. */
+    /** WebSocket URL. Default: $MAINSPRING_URL under Node, the page's own host when loaded from Mainspring, else ws://127.0.0.1:7400/api. */
     url?: string;
-    /** Pairing token, needed from other devices and from web pages Mainspring did not serve. */
+    /** Pairing token, needed from other devices and from web pages Mainspring did not serve. Default: $MAINSPRING_TOKEN under Node. */
     token?: string;
     /** A short name for your program, shown in Mainspring's log. */
     client?: string;

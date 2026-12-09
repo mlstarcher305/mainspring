@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: MIT
 /** The API version this SDK was generated for. */
 export const API_VERSION = "0.1.0";
-export const METHOD_NAMES = ["session.hello", "transport.play", "transport.stop", "transport.get", "transport.record", "transport.locate", "transport.setLoop", "clocks.list", "clocks.get", "clocks.add", "clocks.setTempo", "clocks.setMeter", "clocks.link", "clocks.unlink", "tracks.list", "tracks.get", "tracks.add", "tracks.remove", "tracks.move", "tracks.update", "tracks.setInput", "slots.set", "clips.addMidi", "clips.addAudio", "clips.setNotes", "clips.move", "clips.setLength", "clips.remove", "project.get", "project.new", "project.save", "project.open", "events.subscribe", "events.unsubscribe"];
-export const EVENT_NAMES = ["transport.changed", "clocks.tick", "clocks.changed", "tracks.changed", "track.changed", "clips.changed", "slot.changed", "project.changed", "recording.finished", "session.error"];
+export const METHOD_NAMES = ["session.hello", "transport.play", "transport.stop", "transport.get", "transport.record", "transport.locate", "transport.setLoop", "clocks.list", "clocks.get", "clocks.add", "clocks.setTempo", "clocks.setMeter", "clocks.link", "clocks.unlink", "tracks.list", "tracks.get", "tracks.add", "tracks.remove", "tracks.move", "tracks.update", "tracks.setInput", "slots.set", "clips.addMidi", "clips.addAudio", "clips.setNotes", "clips.move", "clips.setLength", "clips.remove", "project.get", "project.new", "project.save", "project.open", "extensions.list", "extensions.install", "extensions.uninstall", "extensions.setEnabled", "extensions.restart", "events.subscribe", "events.unsubscribe"];
+export const EVENT_NAMES = ["transport.changed", "clocks.tick", "clocks.changed", "tracks.changed", "track.changed", "clips.changed", "slot.changed", "project.changed", "recording.finished", "session.error", "extensions.changed", "extensions.log"];
 // ---------------------------------------------------------------- typed facade
 /** Typed methods, grouped by namespace: `api.clocks.setTempo({ clock: "a", bpm: 140 })`. */
 export class GeneratedApi {
@@ -99,7 +99,7 @@ export class GeneratedApi {
         get: (params) => this.caller.call("tracks.get", params ?? {}),
         /**
          * Add a track.
-         * The new track goes at the end of the list. It can be added while playing. A MIDI track starts with an empty instrument slot; put an instrument in it with slots.set.
+         * The new track goes at the end of the list. It can be added while playing. A MIDI track starts with the built-in synth in slot 0; replace it with slots.set.
          * Errors: NotFound.
          */
         add: (params) => this.caller.call("tracks.add", params ?? {}),
@@ -188,6 +188,34 @@ export class GeneratedApi {
          * Errors: Failed, LocalOnly.
          */
         open: (params) => this.caller.call("project.open", params ?? {}),
+    };
+    extensions = {
+        /**
+         * List installed extensions and whether each is running.
+         */
+        list: () => this.caller.call("extensions.list", {}),
+        /**
+         * Install an extension from a folder on this computer and start it.
+         * Mainspring keeps a reference to the folder (it does not copy it), checks the manifest, starts the extension in its own process with a token limited to the permissions the manifest asks for, and restarts it if it exits. Installing an id that is already installed replaces it. Only from programs on this computer.
+         * Errors: InvalidExtension, LocalOnly.
+         */
+        install: (params) => this.caller.call("extensions.install", params ?? {}),
+        /**
+         * Stop and forget an extension. Its folder is left alone.
+         * Errors: NotFound.
+         */
+        uninstall: (params) => this.caller.call("extensions.uninstall", params ?? {}),
+        /**
+         * Start or stop an extension, and remember the choice.
+         * Errors: NotFound.
+         */
+        setEnabled: (params) => this.caller.call("extensions.setEnabled", params ?? {}),
+        /**
+         * Restart an extension's process, picking up changed files.
+         * Extensions are also restarted on their own when a file in their folder changes (hot reload), and when they exit unexpectedly (with a growing delay if they keep crashing).
+         * Errors: NotFound.
+         */
+        restart: (params) => this.caller.call("extensions.restart", params ?? {}),
     };
     events = {
         /**

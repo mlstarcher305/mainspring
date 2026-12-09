@@ -28,6 +28,12 @@ json Api::errorResponse(const json& id, int code, const std::string& message, co
 json Api::call(const std::string& method, const json& paramsIn, CallContext& ctx) {
     const MethodInfo* info = schema_.method(method);
     if (!info) throw ApiError(errc::MethodNotFound, "Method not found: " + method);
+    if (info->localOnly && !ctx.local)
+        throw ApiError(errc::LocalOnly, method + " is only allowed from programs on this computer");
+    if (ctx.permissions && !info->permission.empty() && !ctx.permissions->count(info->permission))
+        throw ApiError(errc::Forbidden,
+                       "Extension " + ctx.extension + " has no \"" + info->permission + "\" permission for " + method,
+                       json{{"permission", info->permission}});
 
     // Positional params map onto the declared order.
     json params = json::object();

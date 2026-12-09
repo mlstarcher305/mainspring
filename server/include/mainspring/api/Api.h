@@ -6,6 +6,8 @@
 #include <cstdint>
 #include <functional>
 #include <map>
+#include <optional>
+#include <set>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -28,6 +30,8 @@ constexpr int InvalidValue = 1004;
 constexpr int Limit = 1005;
 constexpr int Failed = 1006;
 constexpr int LocalOnly = 1007;
+constexpr int InvalidExtension = 1008;
+constexpr int Forbidden = 1009;
 }  // namespace errc
 
 // Thrown by handlers to answer with a JSON-RPC error.
@@ -45,6 +49,11 @@ struct CallContext {
     bool viaOsc = false;
     bool local = true;  // the caller is on this computer (file access allowed)
     std::string peer;   // address of the caller, for logs
+    // Set when the caller is an extension that connected with its own token:
+    // its id and the permissions its manifest asked for. Calls to methods
+    // whose x-permission is not in the set are refused with Forbidden.
+    std::string extension;
+    std::optional<std::set<std::string>> permissions;
 };
 
 // The method table: every method in the schema gets one handler. Calls are

@@ -1,0 +1,208 @@
+<!doctype html>
+<!-- Step sequencer panel. Mainspring serves it at /extensions/org.mainspring.step-sequencer/
+     SPDX-License-Identifier: MIT -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Step sequencer · Mainspring</title>
+<style>
+  :root { --bg:#141311; --card:#1d1c19; --line:#2e2c27; --fg:#efe9df; --muted:#9a938a; --accent:#e58a55; --on:#7fd18b; --mono:ui-monospace,SFMono-Regular,Menlo,monospace; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--fg); font:16px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+         padding:16px max(16px, env(safe-area-inset-right)) 32px max(16px, env(safe-area-inset-left)); }
+  header { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:16px; flex-wrap:wrap; }
+  header h1 { font-size:18px; margin:0; }
+  .status { font-size:13px; color:var(--muted); display:flex; align-items:center; gap:6px; }
+  .dot { width:9px; height:9px; border-radius:50%; background:#6b6258; }
+  .dot.open { background:var(--on); } .dot.connecting { background:#d9b45a; }
+  button, select { font:inherit; color:var(--fg); background:var(--card); border:1px solid var(--line); border-radius:12px; padding:10px 14px; touch-action:manipulation; }
+  .bar { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-bottom:16px; }
+  .play.active { background:var(--on); color:#10230f; border-color:var(--on); }
+  .info { font-family:var(--mono); font-size:13px; color:var(--muted); }
+  .grid { display:grid; grid-template-columns:64px repeat(16, minmax(0,1fr)); gap:5px; align-items:center; }
+  .row-name { font-size:13px; color:var(--muted); }
+  .step { aspect-ratio:1; min-height:22px; border-radius:7px; border:1px solid var(--line); background:var(--card); padding:0; }
+  .step.beat { background:#24221e; }
+  .step.on { background:var(--accent); border-color:var(--accent); }
+  .step.now { outline:2px solid var(--fg); outline-offset:-2px; }
+  .head { height:6px; border-radius:3px; background:var(--line); }
+  .head.now { background:var(--fg); }
+  .note { margin-top:18px; font-size:13px; color:var(--muted); max-width:46em; }
+  .error { color:#ff8f7a; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Step sequencer</h1>
+  <div class="status"><span class="dot" id="dot"></span><span id="state">connecting…</span></div>
+</header>
+<div class="bar">
+  <button class="play" id="play">Play</button>
+  <button id="clear">Clear</button>
+  <select id="sound" title="Sound">
+    <option value="synth">Built-in synth</option>
+    <option value="drums">Faust drums</option>
+  </select>
+  <span class="info" id="info"></span>
+</div>
+<div class="grid" id="grid"></div>
+<p class="note" id="note">Tap a square to switch a step on or off. The pattern is saved in the project as an ordinary MIDI clip on the “Step sequencer” track.</p>
+
+<script type="module">
+import { connect } from '/sdk/index.js';
+import { ROWS, STEPS, STEP_QUARTERS, ensureSequencer, notesToGrid, writeGrid, setSound, modeForTrack } from './pattern.js';
+
+const $ = (id) => document.getElementById(id);
+const token = new URLSearchParams(location.search).get('token') ?? localStorage.getItem('mainspring-token') ?? undefined;
+let ms, track, clip, grid, playing = false, faust = false, current = -1;
+const cells = [];
+
+function build() {
+  const g = $('grid');
+  g.innerHTML = '';
+  g.append(document.createElement('span'));
+  const heads = [];
+  for (let s = 0; s < STEPS; s++) {
+    const h = document.createElement('div');
+    h.className = 'head';
+    g.append(h);
+    heads.push(h);
+  }
+  cells.length = 0;
+  cells.heads = heads;
+  ROWS.forEach((row, r) => {
+    const name = document.createElement('span');
+    name.className = 'row-name';
+    name.textContent = row.name;
+    g.append(name);
+    cells[r] = [];
+    for (let s = 0; s < STEPS; s++) {
+      const b = document.createElement('button');
+      b.className = 'step' + (s % 4 === 0 ? ' beat' : '');
+      b.setAttribute('aria-label', `${row.name} step ${s + 1}`);
+      b.onclick = () => toggle(r, s);
+      g.append(b);
+      cells[r][s] = b;
+    }
+  });
+}
+
+function render() {
+  ROWS.forEach((_, r) => {
+    for (let s = 0; s < STEPS; s++) cells[r][s].classList.toggle('on', !!grid[r][s]);
+  });
+  $('play').textContent = playing ? 'Stop' : 'Play';
+  $('play').classList.toggle('active', playing);
+  $('sound').value = modeForTrack(track) === 'drum' ? 'drums' : 'synth';
+  $('sound').querySelector('[value=drums]').disabled = !faust;
+}
+
+function showStep(step) {
+  if (step === current) return;
+  if (current >= 0) {
+    cells.heads[current].classList.remove('now');
+    ROWS.forEach((_, r) => cells[r][current].classList.remove('now'));
+  }
+  current = step;
+  if (step >= 0) {
+    cells.heads[step].classList.add('now');
+    ROWS.forEach((_, r) => cells[r][step].classList.add('now'));
+  }
+}
+
+let writing = Promise.resolve();
+function toggle(r, s) {
+  grid[r][s] = grid[r][s] ? 0 : 1;
+  render();
+  writing = writing.then(() => writeGrid(ms, track, clip, grid)).catch((e) => fail(e));
+}
+
+function fail(e) {
+  $('note').textContent = e.message ?? String(e);
+  $('note').className = 'note error';
+}
+
+async function load() {
+  const found = await ensureSequencer(ms);
+  track = found.track;
+  clip = found.clip;
+  grid = notesToGrid(clip.notes).grid;
+  const t = await ms.transport.get();
+  playing = t.playing;
+  render();
+  const { clocks } = await ms.clocks.list();
+  const clock = clocks.find((c) => c.id === track.clock);
+  $('info').textContent = clock ? `clock ${clock.id} · ${Math.round(clock.bpm * 10) / 10} BPM` : '';
+}
+
+async function main() {
+  build();
+  ms = await connect({ token, client: 'step-sequencer panel' });
+  ms.onState((s) => {
+    $('dot').className = 'dot ' + s;
+    $('state').textContent = s === 'open' ? 'connected' : s;
+    if (s === 'open' && track) load().catch(fail);
+  });
+  $('dot').className = 'dot open';
+  $('state').textContent = 'connected';
+  const hello = await ms.session.hello({ client: 'step-sequencer panel' });
+  faust = hello.capabilities.includes('faust');
+  await load();
+
+  ms.on('transport.changed', (t) => {
+    playing = t.playing;
+    if (!playing) showStep(-1);
+    render();
+  });
+  ms.on('clocks.tick', ({ clocks }) => {
+    const c = clocks.find((x) => x.id === track.clock);
+    if (!c || !playing) return;
+    const q = c.quarter - clip.start;
+    showStep(q < 0 ? -1 : Math.floor(q / STEP_QUARTERS) % STEPS);
+  });
+  ms.on('clocks.changed', ({ clocks }) => {
+    const c = clocks?.find?.((x) => x.id === track.clock);
+    if (c) $('info').textContent = `clock ${c.id} · ${Math.round(c.bpm * 10) / 10} BPM`;
+  });
+  ms.on('clips.changed', (e) => {
+    if (e.track !== track.id) return;
+    const c = e.clips.find((x) => x.id === clip.id);
+    if (!c) return;
+    clip = c;
+    grid = notesToGrid(c.notes).grid;
+    render();
+  });
+  ms.on('track.changed', (t) => {
+    if (t.id === track.id) {
+      track = t;
+      render();
+    }
+  });
+  // Hot reload: Mainspring says so when the extension's files change.
+  ms.on('extensions.log', (e) => {
+    if (e.stream === 'host' && e.line.startsWith('files changed')) location.reload();
+  });
+
+  $('play').onclick = () => (playing ? ms.transport.stop() : ms.transport.play());
+  $('clear').onclick = () => {
+    grid = ROWS.map(() => new Array(STEPS).fill(0));
+    render();
+    writeGrid(ms, track, clip, grid).catch(fail);
+  };
+  $('sound').onchange = async () => {
+    try {
+      const code = await (await fetch('./drums.dsp')).text();
+      track = await setSound(ms, track, clip, grid, $('sound').value, code);
+      render();
+    } catch (e) {
+      fail(e);
+      render();
+    }
+  };
+}
+
+main().catch(fail);
+</script>
+</body>
+</html>

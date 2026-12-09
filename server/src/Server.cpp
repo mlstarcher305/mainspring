@@ -39,6 +39,7 @@ struct Server::Connection {
     // Fragmented WebSocket message being assembled.
     std::string partial;
     bool inMessage = false;
+    std::shared_ptr<const TokenScope> scope;  // set for an extension's connection
 };
 
 namespace {
@@ -255,9 +256,15 @@ int Server::pump() {
     for (auto& item : work) {
         if (item.kind == Inbound::Closed) {
             subscriptions_.erase(item.connection);
+            connectionExtension_.erase(item.connection);
             continue;
         }
-        CallContext ctx{item.connection, item.kind == Inbound::Osc, item.local, item.peer};
+        CallContext ctx{item.connection, item.kind == Inbound::Osc, item.local, item.peer, {}, std::nullopt};
+        if (item.scope) {
+            ctx.extension = item.scope->extension;
+            ctx.permissions = item.scope->permissions;
+            connectionExtension_[item.connection] = item.scope->extension;
+        }
         if (item.kind == Inbound::Osc) {
             ++calls;
             try {
@@ -443,7 +450,18 @@ void Server::handleHttp(Connection& c) {
         }
         ConnectionInfo info{c.loopback, req->header("host"), req->header("origin"),
                             req->query.count("token") ? req->query.at("token") : ""};
-        switch (admitApiConnection(info, options_.pairingToken)) {
+        std::shared_ptr<const TokenScope> scope;
+        if (!info.token.empty()) {
+            std::lock_guard lock(mutex_);
+            for (const auto& [tok, sc] : scopedTokens_)
+                if (constantTimeEquals(tok, info.token)) scope = sc;
+        }
+        if (scope && !c.loopback) {
+            log("Refused extension token from " + c.peer + ": extensions connect from this computer only");
+            respond(c, 401, "Unauthorized", "text/plain", "Extension tokens only work from this computer.\n");
+            return;
+        }
+        switch (scope ? Admission::Allowed : admitApiConnection(info, options_.pairingToken)) {
             case Admission::Allowed: break;
             case Admission::NeedsToken:
                 log("Refused API connection from " + c.peer + ": no valid pairing token");
@@ -460,7 +478,8 @@ void Server::handleHttp(Connection& c) {
                  "Sec-WebSocket-Accept: " +
                  webSocketAccept(req->header("sec-websocket-key")) + "\r\n\r\n";
         c.websocket = true;
-        log("API client connected from " + c.peer);
+        c.scope = scope;
+        log(scope ? "Extension " + scope->extension + " connected" : "API client connected from " + c.peer);
         if (!c.in.empty()) handleWsFrames(c);
         return;
     }
@@ -473,8 +492,13 @@ void Server::handleHttp(Connection& c) {
 
 void Server::serveFile(Connection& c, const std::string& path, bool headOnly) {
     // Longest matching mount wins.
+    auto mounts = options_.mounts;
+    {
+        std::lock_guard lock(mutex_);
+        mounts.insert(mounts.end(), extraMounts_.begin(), extraMounts_.end());
+    }
     const std::pair<std::string, std::string>* best = nullptr;
-    for (const auto& m : options_.mounts) {
+    for (const auto& m : mounts) {
         if (path.rfind(m.first, 0) == 0 && (!best || m.first.size() > best->first.size())) best = &m;
     }
     if (!best || path.find("..") != std::string::npos || path.find('\0') != std::string::npos) {
@@ -538,7 +562,7 @@ void Server::handleWsFrames(Connection& c) {
                 if (frame.fin) {
                     c.inMessage = false;
                     std::lock_guard lock(mutex_);
-                    inbound_.push_back({Inbound::Message, c.id, c.loopback, std::move(c.partial), c.peer, {}, {}});
+                    inbound_.push_back({Inbound::Message, c.id, c.loopback, std::move(c.partial), c.peer, {}, {}, c.scope});
                     c.partial.clear();
                 }
                 break;
@@ -639,13 +663,37 @@ void Server::flushOutgoing() {
     }
 }
 
+void Server::addScopedToken(const std::string& token, TokenScope scope) {
+    std::lock_guard lock(mutex_);
+    scopedTokens_[token] = std::make_shared<const TokenScope>(std::move(scope));
+}
+
+void Server::setExtraMounts(std::vector<std::pair<std::string, std::string>> mounts) {
+    std::lock_guard lock(mutex_);
+    extraMounts_ = std::move(mounts);
+}
+
+void Server::removeScopedToken(const std::string& token) {
+    std::lock_guard lock(mutex_);
+    scopedTokens_.erase(token);
+}
+
+void Server::disconnectExtension(const std::string& extension) {
+    {
+        std::lock_guard lock(mutex_);
+        for (const auto& [conn, ext] : connectionExtension_)
+            if (ext == extension) toClose_.insert(conn);
+    }
+    wake();
+}
+
 void Server::closeConnection(Connection& c) {
     const uint64_t id = c.id;
     if (c.websocket) log("API client " + c.peer + " disconnected");
     ::close(c.fd);
     {
         std::lock_guard lock(mutex_);
-        inbound_.push_back({Inbound::Closed, id, false, {}, {}, {}, {}});
+        inbound_.push_back({Inbound::Closed, id, false, {}, {}, {}, {}, nullptr});
         outbound_.erase(id);
     }
     connections_.erase(id);  // destroys c

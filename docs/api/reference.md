@@ -34,6 +34,10 @@ A method's OSC address is /mainspring/ followed by its name with dots turned int
 
 Errors use JSON-RPC error objects. -32700 means the message was not JSON, -32600 that it was not a JSON-RPC request, -32601 an unknown method, -32602 parameters that do not match this schema (error.data.path names the offending parameter), and -32603 an internal error. Mainspring's own errors start at 1000 and are listed under each method.
 
+## Extensions
+
+An extension is a folder with a mainspring-extension.json manifest and a JavaScript entry file. Mainspring runs each extension in its own Node.js process, gives it a token that only allows the permissions its manifest asks for, restarts it if it crashes, and restarts it when its files change. An extension can also have a panel: a web page Mainspring serves at /extensions/<id>/ that uses the same API. See docs/EXTENSIONS.md.
+
 ## Methods
 
 ### session.hello
@@ -72,7 +76,9 @@ await ms.session.hello({ client: "my-script" });
   "apiVersion": "0.1.0",
   "sampleRate": 48000,
   "capabilities": [],
-  "local": true
+  "local": true,
+  "extension": null,
+  "permissions": null
 }
 ```
 
@@ -860,7 +866,7 @@ await ms.tracks.get({ track: "drums" });
 
 ### tracks.add
 
-Add a track. The new track goes at the end of the list. It can be added while playing. A MIDI track starts with an empty instrument slot; put an instrument in it with slots.set.
+Add a track. The new track goes at the end of the list. It can be added while playing. A MIDI track starts with the built-in synth in slot 0; replace it with slots.set.
 
 | Parameter | Type | Required | Description |
 |---|---|---|---|
@@ -916,9 +922,9 @@ await ms.tracks.add({ kind: "midi", name: "Lead", clock: "b" });
   "slots": [
     {
       "index": 0,
-      "kind": "",
-      "name": "",
-      "loaded": "",
+      "kind": "builtin",
+      "name": "synth",
+      "loaded": "synth",
       "loading": false,
       "error": "",
       "bypassedForCpu": false
@@ -1845,13 +1851,271 @@ await ms.project.open({ path: "/no/such/project" });
 // error 1006
 ```
 
+### extensions.list
+
+List installed extensions and whether each is running.
+
+No parameters.
+
+Result: `{ extensions: Extension[]; }`
+
+OSC: not available.
+
+Example, List extensions:
+
+```ts
+await ms.extensions.list();
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "extensions.list",
+  "params": {}
+}
+```
+
+```json
+{
+  "extensions": []
+}
+```
+
+### extensions.install
+
+Install an extension from a folder on this computer and start it. Mainspring keeps a reference to the folder (it does not copy it), checks the manifest, starts the extension in its own process with a token limited to the permissions the manifest asks for, and restarts it if it exits. Installing an id that is already installed replaces it. Only from programs on this computer.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `path` | `string` | yes | The extension's folder, holding mainspring-extension.json. (1 to 4096 characters) |
+
+Result: `Extension`
+
+Errors: 1008 Invalid extension (The folder has no valid mainspring-extension.json; the message says what is wrong.); 1007 Only from this computer (File access is only allowed to programs on the same computer as Mainspring.)
+
+OSC: not available.
+
+Sends: `extensions.changed`
+
+Example, Install the step sequencer:
+
+```ts
+await ms.extensions.install({ path: "{repo}/extensions/step-sequencer" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "extensions.install",
+  "params": {
+    "path": "{repo}/extensions/step-sequencer"
+  }
+}
+```
+
+```json
+{
+  "id": "org.mainspring.step-sequencer",
+  "name": "Step sequencer",
+  "version": "0.1.0",
+  "description": "A 16-step drum and note sequencer with its own panel.",
+  "path": "{repo}/extensions/step-sequencer",
+  "enabled": true,
+  "state": "running",
+  "restarts": 0,
+  "permissions": [
+    "transport",
+    "clocks",
+    "tracks",
+    "clips",
+    "slots"
+  ],
+  "panel": "/extensions/org.mainspring.step-sequencer/",
+  "error": ""
+}
+```
+
+Example, A folder without a manifest is refused:
+
+```ts
+await ms.extensions.install({ path: "/no/such/extension" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "extensions.install",
+  "params": {
+    "path": "/no/such/extension"
+  }
+}
+```
+
+```json
+// error 1008
+```
+
+### extensions.uninstall
+
+Stop and forget an extension. Its folder is left alone.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `extension` | `ExtensionId` | yes | The extension's id. (3 to 128 characters) |
+
+Result: `{ removed: ExtensionId; }`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.)
+
+OSC: not available.
+
+Sends: `extensions.changed`
+
+Example, Uninstall the step sequencer (after extensions.install):
+
+```ts
+await ms.extensions.uninstall({ extension: "org.mainspring.step-sequencer" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "extensions.uninstall",
+  "params": {
+    "extension": "org.mainspring.step-sequencer"
+  }
+}
+```
+
+```json
+{
+  "removed": "org.mainspring.step-sequencer"
+}
+```
+
+### extensions.setEnabled
+
+Start or stop an extension, and remember the choice.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `extension` | `ExtensionId` | yes | The extension's id. (3 to 128 characters) |
+| `enabled` | `boolean` | yes | True to run it. |
+
+Result: `Extension`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.)
+
+OSC: not available.
+
+Sends: `extensions.changed`
+
+Example, Disable the step sequencer (after extensions.install):
+
+```ts
+await ms.extensions.setEnabled({ extension: "org.mainspring.step-sequencer", enabled: false });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "extensions.setEnabled",
+  "params": {
+    "extension": "org.mainspring.step-sequencer",
+    "enabled": false
+  }
+}
+```
+
+```json
+{
+  "id": "org.mainspring.step-sequencer",
+  "name": "Step sequencer",
+  "version": "0.1.0",
+  "description": "A 16-step drum and note sequencer with its own panel.",
+  "path": "{repo}/extensions/step-sequencer",
+  "enabled": false,
+  "state": "stopped",
+  "restarts": 0,
+  "permissions": [
+    "transport",
+    "clocks",
+    "tracks",
+    "clips",
+    "slots"
+  ],
+  "panel": "/extensions/org.mainspring.step-sequencer/",
+  "error": ""
+}
+```
+
+### extensions.restart
+
+Restart an extension's process, picking up changed files. Extensions are also restarted on their own when a file in their folder changes (hot reload), and when they exit unexpectedly (with a growing delay if they keep crashing).
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `extension` | `ExtensionId` | yes | The extension's id. (3 to 128 characters) |
+
+Result: `Extension`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.)
+
+OSC: not available.
+
+Sends: `extensions.changed`
+
+Example, Restart the step sequencer (after extensions.install):
+
+```ts
+await ms.extensions.restart({ extension: "org.mainspring.step-sequencer" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "extensions.restart",
+  "params": {
+    "extension": "org.mainspring.step-sequencer"
+  }
+}
+```
+
+```json
+{
+  "id": "org.mainspring.step-sequencer",
+  "name": "Step sequencer",
+  "version": "0.1.0",
+  "description": "A 16-step drum and note sequencer with its own panel.",
+  "path": "{repo}/extensions/step-sequencer",
+  "enabled": true,
+  "state": "running",
+  "restarts": 0,
+  "permissions": [
+    "transport",
+    "clocks",
+    "tracks",
+    "clips",
+    "slots"
+  ],
+  "panel": "/extensions/org.mainspring.step-sequencer/",
+  "error": ""
+}
+```
+
 ### events.subscribe
 
 Start receiving events. Adds the named events to this connection's subscriptions. The server then sends a notification whose method is the event name each time the event happens. Over OSC this method is not available.
 
 | Parameter | Type | Required | Description |
 |---|---|---|---|
-| `events` | `EventName[]` | yes | Event names, from the Events section. (at least 1 item, each one of "transport.changed", "clocks.tick", "clocks.changed", "tracks.changed", "track.changed", "clips.changed", "slot.changed", "project.changed", "recording.finished", "session.error") |
+| `events` | `EventName[]` | yes | Event names, from the Events section. (at least 1 item, each one of "transport.changed", "clocks.tick", "clocks.changed", "tracks.changed", "track.changed", "clips.changed", "slot.changed", "project.changed", "recording.finished", "session.error", "extensions.changed", "extensions.log") |
 
 Result: `Subscriptions`
 
@@ -1892,7 +2156,7 @@ Stop receiving events.
 
 | Parameter | Type | Required | Description |
 |---|---|---|---|
-| `events` | `EventName[]` | yes | Event names to drop. (at least 1 item, each one of "transport.changed", "clocks.tick", "clocks.changed", "tracks.changed", "track.changed", "clips.changed", "slot.changed", "project.changed", "recording.finished", "session.error") |
+| `events` | `EventName[]` | yes | Event names to drop. (at least 1 item, each one of "transport.changed", "clocks.tick", "clocks.changed", "tracks.changed", "track.changed", "clips.changed", "slot.changed", "project.changed", "recording.finished", "session.error", "extensions.changed", "extensions.log") |
 
 Result: `Subscriptions`
 
@@ -2223,6 +2487,56 @@ Data: `{ message: string; track?: TrackId; slot?: number; }`
 }
 ```
 
+### extensions.changed
+
+An extension was installed, removed, started, stopped, crashed or restarted.
+
+Data: `Extension`
+
+```json
+{
+  "jsonrpc": "2.0",
+  "method": "extensions.changed",
+  "params": {
+    "id": "org.mainspring.step-sequencer",
+    "name": "Step sequencer",
+    "version": "0.1.0",
+    "description": "A 16-step drum and note sequencer with its own panel.",
+    "path": "/Users/me/mainspring/extensions/step-sequencer",
+    "enabled": true,
+    "state": "running",
+    "restarts": 0,
+    "permissions": [
+      "transport",
+      "clocks",
+      "tracks",
+      "clips",
+      "slots"
+    ],
+    "panel": "/extensions/org.mainspring.step-sequencer/",
+    "error": ""
+  }
+}
+```
+
+### extensions.log
+
+A line an extension printed (stdout or stderr), or a note from Mainspring about it (host).
+
+Data: `{ extension: ExtensionId; /** host: a line from Mainspring about the extension (started, reloaded, exited). */ stream: "stdout" | "stderr" | "host"; line: string; }`
+
+```json
+{
+  "jsonrpc": "2.0",
+  "method": "extensions.log",
+  "params": {
+    "extension": "org.mainspring.step-sequencer",
+    "stream": "stdout",
+    "line": "Step sequencer ready on track t3"
+  }
+}
+```
+
 ## Types
 
 ### ClockId
@@ -2252,7 +2566,7 @@ type Bpm = number;
 ### EventName
 
 ```ts
-type EventName = "transport.changed" | "clocks.tick" | "clocks.changed" | "tracks.changed" | "track.changed" | "clips.changed" | "slot.changed" | "project.changed" | "recording.finished" | "session.error";
+type EventName = "transport.changed" | "clocks.tick" | "clocks.changed" | "tracks.changed" | "track.changed" | "clips.changed" | "slot.changed" | "project.changed" | "recording.finished" | "session.error" | "extensions.changed" | "extensions.log";
 ```
 
 ### Hello
@@ -2269,6 +2583,10 @@ type Hello = {
   capabilities: string[];
   /** True when you connected from the same computer, so file methods (project.save, project.open, clips.addAudio, Faust from a path) are allowed. */
   local: boolean;
+  /** The extension this connection belongs to, or null. */
+  extension: null | ExtensionId;
+  /** What this connection may call, or null for everything. */
+  permissions: null | Permission[];
 };
 ```
 
@@ -2359,7 +2677,7 @@ type Subscriptions = {
 
 ### ClipId
 
-A clip's id, unique within its track.
+A clip's id, unique within the project.
 
 ```ts
 type ClipId = string;
@@ -2503,6 +2821,45 @@ type TrackList = {
 };
 ```
 
+### ExtensionId
+
+Reverse-domain id such as org.example.my-extension: lowercase letters, digits, dots and hyphens.
+
+```ts
+type ExtensionId = string;
+```
+
+### Permission
+
+A namespace of methods an extension may call. session.* and events.* are always allowed; project includes file access only for extensions, which run on this computer.
+
+```ts
+type Permission = "transport" | "clocks" | "tracks" | "clips" | "slots" | "project" | "extensions";
+```
+
+### Extension
+
+```ts
+type Extension = {
+  id: ExtensionId;
+  name: string;
+  version: string;
+  description: string;
+  /** The folder it was installed from. */
+  path: string;
+  enabled: boolean;
+  /** waiting: it crashed and will be restarted after a delay. */
+  state: "starting" | "running" | "stopped" | "crashed" | "waiting";
+  /** Restarts since it was installed or enabled. */
+  restarts: number;
+  permissions: Permission[];
+  /** URL path of its panel page, or empty if it has none. */
+  panel: string;
+  /** Why it last failed, or empty. */
+  error: string;
+};
+```
+
 ## Error codes
 
 | Code | Name | Meaning |
@@ -2514,3 +2871,5 @@ type TrackList = {
 | 1005 | Limit | Limit reached: Too many clocks or tracks. |
 | 1006 | Failed | Failed: A file operation failed; the message says why. |
 | 1007 | LocalOnly | Only from this computer: File access is only allowed to programs on the same computer as Mainspring. |
+| 1008 | InvalidExtension | Invalid extension: The folder has no valid mainspring-extension.json; the message says what is wrong. |
+| 1009 | Forbidden | Not permitted: This extension's manifest does not ask for the permission the method needs. |

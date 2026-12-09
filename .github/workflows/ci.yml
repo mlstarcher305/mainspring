@@ -113,6 +113,10 @@ jobs:
           cp -R docs/api dist/Mainspring/www/docs/api
           cp examples/api-demo.json dist/Mainspring/www/examples/
           cp docs/API-DEMO.md dist/Mainspring/API-DEMO.md
+          mkdir -p dist/Mainspring/extensions
+          cp -R extensions/step-sequencer dist/Mainspring/extensions/step-sequencer
+          cp tools/mainspring-ext.mjs dist/Mainspring/
+          cp docs/EXTENSIONS.md docs/EXTENSIONS-DEMO.md dist/Mainspring/
           codesign --force --sign - dist/Mainspring/mainspringd
           codesign --force --deep --sign - "dist/Mainspring/Mainspring.app"
           codesign --force --deep --sign - "dist/Mainspring/Mainspring Sync Delay.vst3"

@@ -19,6 +19,7 @@ add_library(mainspring_api STATIC
   src/Protocol.cpp
   src/Server.cpp
   src/SessionApi.cpp
+  src/ExtensionHost.cpp
   src/ApiHost.cpp
   "${schema_header}")
 add_library(mainspring::api ALIAS mainspring_api)

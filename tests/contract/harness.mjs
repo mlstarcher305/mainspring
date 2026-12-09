@@ -66,9 +66,14 @@ class Session {
   }
 }
 
-// Examples write files under {tmp}; each test gets its own folder.
+// Examples write files under {tmp}, and each test gets its own folder.
+// {repo} is this checkout (examples install extensions from it).
 function withTmp(value, tmp) {
-  return JSON.parse(JSON.stringify(value).replaceAll('{tmp}', tmp.replaceAll('\\', '/')));
+  return JSON.parse(
+    JSON.stringify(value)
+      .replaceAll('{tmp}', tmp.replaceAll('\\', '/'))
+      .replaceAll('{repo}', repoRoot.replaceAll('\\', '/')),
+  );
 }
 
 export async function withServer(setupIn, fnIn) {
@@ -79,14 +84,16 @@ export async function withServer(setupIn, fnIn) {
     return fnIn(s);
   };
   try {
-    await runServer(setup, fn);
+    await runServer(setup, fn, tmp);
   } finally {
     rmSync(tmp, { recursive: true, force: true });
   }
 }
 
-async function runServer(setup, fn) {
-  const proc = spawn(daemon, ['--port', '0', '--osc-port', '0', '--token', 'contract-test-token-0123', '--ready-json'], {
+async function runServer(setup, fn, tmp) {
+  const args = ['--port', '0', '--osc-port', '0', '--token', 'contract-test-token-0123', '--ready-json'];
+  args.push('--extensions-file', join(tmp, 'extensions.json'));
+  const proc = spawn(daemon, args, {
     stdio: ['ignore', 'pipe', 'pipe'],
   });
   let stderr = '';

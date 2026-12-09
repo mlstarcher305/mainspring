@@ -59,6 +59,7 @@
 </div>
 <div id="clocks"></div>
 <div class="tracks"><h2>Tracks</h2><div id="tracks"></div></div>
+<div class="tracks" id="ext-box" hidden><h2>Extensions</h2><div id="extensions"></div></div>
 <footer>Built on the public API · <a href="/docs/">API reference</a></footer>
 
 <script type="module">
@@ -137,6 +138,32 @@ function updatePosition(p) {
   }
 }
 
+function renderTrackList({ tracks }) {
+  const ids = new Set(tracks.map((t) => t.id));
+  document.querySelectorAll('.track[data-id]').forEach((row) => ids.has(row.dataset.id) || row.remove());
+  tracks.forEach(renderTrack);
+}
+
+function renderExtensions(list) {
+  $('ext-box').hidden = list.length === 0;
+  $('extensions').innerHTML = '';
+  for (const e of list) {
+    const row = document.createElement('div');
+    row.className = 'track';
+    const name = document.createElement('span');
+    name.textContent = `${e.name} · ${e.state}`;
+    row.append(name);
+    if (e.panel) {
+      const a = document.createElement('a');
+      a.href = e.panel + location.search;
+      a.textContent = 'Open';
+      a.style.color = 'var(--accent)';
+      row.append(a);
+    }
+    $('extensions').append(row);
+  }
+}
+
 function renderTrack(t) {
   let row = document.querySelector(`.track[data-id="${CSS.escape(t.id)}"]`);
   if (!row) {
@@ -151,7 +178,7 @@ function renderTrack(t) {
     };
   }
   row.dataset.muted = String(t.muted);
-  row.querySelector('.name').textContent = t.id;
+  row.querySelector('.name').textContent = t.name || t.id;
   row.querySelector('.clk').textContent = `clock ${t.clock}`;
   const b = row.querySelector('button');
   b.textContent = t.muted ? 'Muted' : 'Mute';
@@ -200,15 +227,18 @@ async function start() {
   ms.on('clocks.tick', (t) => t.clocks.forEach(updatePosition));
   ms.on('clocks.changed', renderClock);
   ms.on('transport.changed', (t) => setPlaying(t.playing));
-  ms.on('tracks.changed', renderTrack);
+  ms.on('tracks.changed', renderTrackList);
+  ms.on('track.changed', renderTrack);
+  ms.on('extensions.changed', () => ms.extensions.list().then(({ extensions }) => renderExtensions(extensions)).catch(() => {}));
   await refresh();
 }
 
 async function refresh() {
   const [{ clocks: cs }, { tracks }, transport] = await Promise.all([ms.clocks.list(), ms.tracks.list(), ms.transport.get()]);
   cs.forEach(renderClock);
-  tracks.forEach(renderTrack);
+  renderTrackList({ tracks });
   setPlaying(transport.playing);
+  ms.extensions.list().then(({ extensions }) => renderExtensions(extensions)).catch(() => {});
 }
 
 $('play').onclick = async () => setPlaying((await ms.transport.play()).playing);

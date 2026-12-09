@@ -17,7 +17,7 @@ export type TrackId = string;
 /** Tempo in quarter notes per minute. */
 export type Bpm = number;
 
-export type EventName = "transport.changed" | "clocks.tick" | "clocks.changed" | "tracks.changed" | "track.changed" | "clips.changed" | "slot.changed" | "project.changed" | "recording.finished" | "session.error";
+export type EventName = "transport.changed" | "clocks.tick" | "clocks.changed" | "tracks.changed" | "track.changed" | "clips.changed" | "slot.changed" | "project.changed" | "recording.finished" | "session.error" | "extensions.changed" | "extensions.log";
 
 export interface Hello {
   app: "Mainspring";
@@ -30,6 +30,10 @@ export interface Hello {
   capabilities: string[];
   /** True when you connected from the same computer, so file methods (project.save, project.open, clips.addAudio, Faust from a path) are allowed. */
   local: boolean;
+  /** The extension this connection belongs to, or null. */
+  extension: null | ExtensionId;
+  /** What this connection may call, or null for everything. */
+  permissions: null | Permission[];
 }
 
 export interface TransportState {
@@ -89,7 +93,7 @@ export interface Subscriptions {
   events: EventName[];
 }
 
-/** A clip's id, unique within its track. */
+/** A clip's id, unique within the project. */
 export type ClipId = string;
 
 export type TrackKind = "audio" | "midi";
@@ -187,6 +191,31 @@ export interface ProjectState {
 
 export interface TrackList {
   tracks: TrackSummary[];
+}
+
+/** Reverse-domain id such as org.example.my-extension: lowercase letters, digits, dots and hyphens. */
+export type ExtensionId = string;
+
+/** A namespace of methods an extension may call. session.* and events.* are always allowed; project includes file access only for extensions, which run on this computer. */
+export type Permission = "transport" | "clocks" | "tracks" | "clips" | "slots" | "project" | "extensions";
+
+export interface Extension {
+  id: ExtensionId;
+  name: string;
+  version: string;
+  description: string;
+  /** The folder it was installed from. */
+  path: string;
+  enabled: boolean;
+  /** waiting: it crashed and will be restarted after a delay. */
+  state: "starting" | "running" | "stopped" | "crashed" | "waiting";
+  /** Restarts since it was installed or enabled. */
+  restarts: number;
+  permissions: Permission[];
+  /** URL path of its panel page, or empty if it has none. */
+  panel: string;
+  /** Why it last failed, or empty. */
+  error: string;
 }
 
 // ---------------------------------------------------------------- methods
@@ -537,6 +566,51 @@ export interface ProjectOpenParams {
 /** Result of project.open. */
 export type ProjectOpenResult = ProjectState;
 
+/** Result of extensions.list. */
+export type ExtensionsListResult = {
+  extensions: Extension[];
+};
+
+/** Parameters of extensions.install. */
+export interface ExtensionsInstallParams {
+  /** The extension's folder, holding mainspring-extension.json. */
+  path: string;
+}
+
+/** Result of extensions.install. */
+export type ExtensionsInstallResult = Extension;
+
+/** Parameters of extensions.uninstall. */
+export interface ExtensionsUninstallParams {
+  /** The extension's id. */
+  extension: ExtensionId;
+}
+
+/** Result of extensions.uninstall. */
+export type ExtensionsUninstallResult = {
+  removed: ExtensionId;
+};
+
+/** Parameters of extensions.setEnabled. */
+export interface ExtensionsSetEnabledParams {
+  /** The extension's id. */
+  extension: ExtensionId;
+  /** True to run it. */
+  enabled: boolean;
+}
+
+/** Result of extensions.setEnabled. */
+export type ExtensionsSetEnabledResult = Extension;
+
+/** Parameters of extensions.restart. */
+export interface ExtensionsRestartParams {
+  /** The extension's id. */
+  extension: ExtensionId;
+}
+
+/** Result of extensions.restart. */
+export type ExtensionsRestartResult = Extension;
+
 /** Parameters of events.subscribe. */
 export interface EventsSubscribeParams {
   /** Event names, from the Events section. */
@@ -589,6 +663,11 @@ export interface Methods {
   "project.new": { params: Record<string, never>; result: ProjectNewResult };
   "project.save": { params: ProjectSaveParams; result: ProjectSaveResult };
   "project.open": { params: ProjectOpenParams; result: ProjectOpenResult };
+  "extensions.list": { params: Record<string, never>; result: ExtensionsListResult };
+  "extensions.install": { params: ExtensionsInstallParams; result: ExtensionsInstallResult };
+  "extensions.uninstall": { params: ExtensionsUninstallParams; result: ExtensionsUninstallResult };
+  "extensions.setEnabled": { params: ExtensionsSetEnabledParams; result: ExtensionsSetEnabledResult };
+  "extensions.restart": { params: ExtensionsRestartParams; result: ExtensionsRestartResult };
   "events.subscribe": { params: EventsSubscribeParams; result: EventsSubscribeResult };
   "events.unsubscribe": { params: EventsUnsubscribeParams; result: EventsUnsubscribeResult };
 }
@@ -624,12 +703,21 @@ export interface Events {
   track?: TrackId;
   slot?: number;
 };
+  /** An extension was installed, removed, started, stopped, crashed or restarted. */
+  "extensions.changed": Extension;
+  /** A line an extension printed (stdout or stderr), or a note from Mainspring about it (host). */
+  "extensions.log": {
+  extension: ExtensionId;
+  /** host: a line from Mainspring about the extension (started, reloaded, exited). */
+  stream: "stdout" | "stderr" | "host";
+  line: string;
+};
 }
 
 export type MethodName = keyof Methods;
 
-export const METHOD_NAMES: MethodName[] = ["session.hello","transport.play","transport.stop","transport.get","transport.record","transport.locate","transport.setLoop","clocks.list","clocks.get","clocks.add","clocks.setTempo","clocks.setMeter","clocks.link","clocks.unlink","tracks.list","tracks.get","tracks.add","tracks.remove","tracks.move","tracks.update","tracks.setInput","slots.set","clips.addMidi","clips.addAudio","clips.setNotes","clips.move","clips.setLength","clips.remove","project.get","project.new","project.save","project.open","events.subscribe","events.unsubscribe"];
-export const EVENT_NAMES: EventName[] = ["transport.changed","clocks.tick","clocks.changed","tracks.changed","track.changed","clips.changed","slot.changed","project.changed","recording.finished","session.error"];
+export const METHOD_NAMES: MethodName[] = ["session.hello","transport.play","transport.stop","transport.get","transport.record","transport.locate","transport.setLoop","clocks.list","clocks.get","clocks.add","clocks.setTempo","clocks.setMeter","clocks.link","clocks.unlink","tracks.list","tracks.get","tracks.add","tracks.remove","tracks.move","tracks.update","tracks.setInput","slots.set","clips.addMidi","clips.addAudio","clips.setNotes","clips.move","clips.setLength","clips.remove","project.get","project.new","project.save","project.open","extensions.list","extensions.install","extensions.uninstall","extensions.setEnabled","extensions.restart","events.subscribe","events.unsubscribe"];
+export const EVENT_NAMES: EventName[] = ["transport.changed","clocks.tick","clocks.changed","tracks.changed","track.changed","clips.changed","slot.changed","project.changed","recording.finished","session.error","extensions.changed","extensions.log"];
 
 // ---------------------------------------------------------------- typed facade
 
@@ -726,7 +814,7 @@ export class GeneratedApi {
     get: (params: TracksGetParams): Promise<TracksGetResult> => this.caller.call("tracks.get", params ?? {}),
     /**
      * Add a track.
-     * The new track goes at the end of the list. It can be added while playing. A MIDI track starts with an empty instrument slot; put an instrument in it with slots.set.
+     * The new track goes at the end of the list. It can be added while playing. A MIDI track starts with the built-in synth in slot 0; replace it with slots.set.
      * Errors: NotFound.
      */
     add: (params: TracksAddParams): Promise<TracksAddResult> => this.caller.call("tracks.add", params ?? {}),
@@ -815,6 +903,34 @@ export class GeneratedApi {
      * Errors: Failed, LocalOnly.
      */
     open: (params: ProjectOpenParams): Promise<ProjectOpenResult> => this.caller.call("project.open", params ?? {}),
+  };
+  readonly extensions = {
+    /**
+     * List installed extensions and whether each is running.
+     */
+    list: (): Promise<ExtensionsListResult> => this.caller.call("extensions.list", {}),
+    /**
+     * Install an extension from a folder on this computer and start it.
+     * Mainspring keeps a reference to the folder (it does not copy it), checks the manifest, starts the extension in its own process with a token limited to the permissions the manifest asks for, and restarts it if it exits. Installing an id that is already installed replaces it. Only from programs on this computer.
+     * Errors: InvalidExtension, LocalOnly.
+     */
+    install: (params: ExtensionsInstallParams): Promise<ExtensionsInstallResult> => this.caller.call("extensions.install", params ?? {}),
+    /**
+     * Stop and forget an extension. Its folder is left alone.
+     * Errors: NotFound.
+     */
+    uninstall: (params: ExtensionsUninstallParams): Promise<ExtensionsUninstallResult> => this.caller.call("extensions.uninstall", params ?? {}),
+    /**
+     * Start or stop an extension, and remember the choice.
+     * Errors: NotFound.
+     */
+    setEnabled: (params: ExtensionsSetEnabledParams): Promise<ExtensionsSetEnabledResult> => this.caller.call("extensions.setEnabled", params ?? {}),
+    /**
+     * Restart an extension's process, picking up changed files.
+     * Extensions are also restarted on their own when a file in their folder changes (hot reload), and when they exit unexpectedly (with a growing delay if they keep crashing).
+     * Errors: NotFound.
+     */
+    restart: (params: ExtensionsRestartParams): Promise<ExtensionsRestartResult> => this.caller.call("extensions.restart", params ?? {}),
   };
   readonly events = {
     /**

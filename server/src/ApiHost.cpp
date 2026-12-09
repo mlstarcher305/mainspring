@@ -56,14 +56,24 @@ std::vector<std::pair<std::string, std::string>> ApiHost::mountsUnder(const std:
 ApiHost::ApiHost(Session& session, Options options) : session_(session), options_(std::move(options)) {
     if (options_.tokenFile.empty()) options_.tokenFile = defaultTokenFile();
     if (options_.token.empty()) options_.token = loadOrCreateToken(options_.tokenFile);
+    if (options_.extensions) {
+        ExtensionHost::Options eo;
+        eo.registryFile = options_.extensionsFile;
+        eo.node = options_.node;
+        eo.log = options_.log;
+        for (const auto& [prefix, dir] : options_.mounts)
+            if (prefix == "/sdk/") eo.sdkEntry = (fs::absolute(dir) / "index.js").string();
+        extensions_ = std::make_unique<ExtensionHost>(eo);
+    }
 }
 
 ApiHost::~ApiHost() { stop(); }
 
 bool ApiHost::start(std::string* error) {
-    stop();
+    stopServer();
     api_ = std::make_unique<Api>();
     sessionApi_ = std::make_unique<SessionApi>(*api_, session_, options_.appVersion, options_.capabilities);
+    if (extensions_) extensions_->bind(*api_);
     ServerOptions so;
     so.httpPort = options_.httpPort;
     so.oscPort = options_.oscPort;
@@ -76,10 +86,21 @@ bool ApiHost::start(std::string* error) {
         if (error) *error = "the API has methods without handlers, starting with " + missing.front();
         return false;
     }
-    return server_->start(error);
+    if (!server_->start(error)) return false;
+    if (extensions_) {
+        extensions_->attach(server_.get());
+        extensions_->startAll();
+    }
+    return true;
 }
 
 void ApiHost::stop() {
+    if (extensions_) extensions_->stopAll();
+    stopServer();
+}
+
+void ApiHost::stopServer() {
+    if (extensions_) extensions_->attach(nullptr);
     if (server_) server_->stop();
     server_.reset();
     sessionApi_.reset();
@@ -89,6 +110,7 @@ void ApiHost::stop() {
 void ApiHost::tick() {
     if (!server_) return;
     server_->pump();
+    if (extensions_) extensions_->poll();
     const int64_t now = nowMs();
     if (now - lastPublishMs_ >= 45) {
         lastPublishMs_ = now;

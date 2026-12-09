@@ -45,6 +45,8 @@ struct MethodInfo {
     json resultSchema;
     bool osc = false;                      // reachable over OSC
     std::vector<std::string> oscArgs;      // parameter names in OSC argument order
+    std::string permission;                // x-permission: what an extension needs to call it ("" = anyone)
+    bool localOnly = false;                // x-local-only
 };
 
 struct EventInfo {

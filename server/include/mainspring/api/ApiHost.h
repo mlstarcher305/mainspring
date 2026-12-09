@@ -10,6 +10,7 @@
 
 #include "mainspring/Session.h"
 #include "mainspring/api/Api.h"
+#include "mainspring/api/ExtensionHost.h"
 #include "mainspring/api/Server.h"
 #include "mainspring/api/SessionApi.h"
 
@@ -38,12 +39,19 @@ public:
         std::string appVersion = "0.1.0";
         std::vector<std::string> capabilities;
         std::function<void(const std::string&)> log;
+        // Extensions: on by default. registryFile and node as in
+        // ExtensionHost::Options; sdkEntry defaults to the "/sdk/" mount's index.js.
+        bool extensions = true;
+        std::string extensionsFile;
+        std::string node;
     };
 
     ApiHost(Session& session, Options options);
     ~ApiHost();
 
+    // Starts the server, and the first time also every enabled extension.
     bool start(std::string* error = nullptr);
+    // Stops the server and every extension.
     void stop();
     // Message thread: runs queued calls and sends events. Does not call
     // Session::idle(); the front end does that itself.
@@ -70,6 +78,7 @@ public:
     std::string localLink() const;
 
     Api& api() { return *api_; }
+    ExtensionHost* extensions() { return extensions_.get(); }
 
     // Default static mounts for a source checkout or an app bundle's
     // resources folder holding web/remote, sdk/dist and docs/api.
@@ -77,11 +86,14 @@ public:
     static std::string loadOrCreateToken(const std::string& file);
 
 private:
+    void stopServer();
+
     Session& session_;
     Options options_;
     std::unique_ptr<Api> api_;
     std::unique_ptr<SessionApi> sessionApi_;
     std::unique_ptr<Server> server_;
+    std::unique_ptr<ExtensionHost> extensions_;
     int64_t lastPublishMs_ = 0;
 };
 
