@@ -8,7 +8,7 @@ import { Client, InMemoryTransport } from '@modelcontextprotocol/client';
 import { StdioClientTransport } from '@modelcontextprotocol/client/stdio';
 import { createServer, SignalboxLink, tools } from '../src/server.js';
 import { loadSchema } from '../../tools/apigen/lib.mjs';
-import { withDaemon, repoRoot } from './daemon.mjs';
+import { withDaemon, repoRoot } from '../../tests/harness/daemon.mjs';
 
 const doc = loadSchema();
 

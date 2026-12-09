@@ -1,0 +1,10 @@
+{
+  "id": "org.signalbox.event-logger",
+  "name": "Event logger",
+  "version": "0.1.0",
+  "description": "Writes Signalbox events to a JSON Lines file, for debugging and for feeding other programs.",
+  "licence": "MIT",
+  "api": "^0.1",
+  "entry": "main.js",
+  "permissions": []
+}

@@ -1,0 +1,10 @@
+{
+  "id": "org.signalbox.arpeggiator",
+  "name": "Arpeggiator",
+  "version": "0.1.0",
+  "description": "Turns the chords on one track into arpeggios on another, and keeps them in step as the chords are edited.",
+  "licence": "MIT",
+  "api": "^0.1",
+  "entry": "main.js",
+  "permissions": ["tracks", "clips"]
+}

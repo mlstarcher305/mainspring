@@ -1,0 +1,10 @@
+{
+  "id": "org.signalbox.http-bridge",
+  "name": "HTTP bridge",
+  "version": "0.1.0",
+  "description": "A tiny HTTP server so microcontrollers, shell scripts and home automation can start, stop and steer Signalbox with plain HTTP requests.",
+  "licence": "MIT",
+  "api": "^0.1",
+  "entry": "main.js",
+  "permissions": ["transport", "clocks", "tracks"]
+}
