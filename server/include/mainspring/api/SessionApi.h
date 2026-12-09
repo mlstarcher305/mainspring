@@ -1,0 +1,70 @@
+// Mainspring - a time-based platform for sending and receiving signals.
+// Copyright (C) 2026 Matthew Starcher and Mainspring contributors.
+// SPDX-License-Identifier: AGPL-3.0-or-later
+#pragma once
+
+#include <map>
+#include <string>
+#include <vector>
+
+#include "mainspring/Session.h"
+#include "mainspring/api/Api.h"
+
+namespace mainspring::api {
+
+class Server;
+
+// Connects every API method to a Session, and turns Session events into API
+// events.
+//
+// Runs on the owner thread (the one that calls Server::pump() and
+// Session::idle()), which is the Session's message thread.
+class SessionApi {
+public:
+    SessionApi(Api& api, Session& session, std::string appVersion, std::vector<std::string> capabilities = {});
+    ~SessionApi();
+    SessionApi(const SessionApi&) = delete;
+    SessionApi& operator=(const SessionApi&) = delete;
+
+    // Sends the events gathered since the last call, and clocks.tick while
+    // playing. Call about 20 times a second, after Session::idle().
+    void publish(Server& server);
+
+    // Bar and beat (from 1) of a position in quarters under a meter.
+    static std::pair<int, int> barAndBeat(double quarter, int numerator, int denominator);
+
+    // JSON forms of Session state, as the schema describes them.
+    static json clockJson(const ClockInfo& c);
+    static json trackJson(const TrackInfo& t);
+    static json trackSummaryJson(const TrackInfo& t);
+    static json clipJson(const Clip& c, double sampleRate, double bpm);
+    static json slotJson(const SlotInfo& s);
+
+private:
+    const ClockInfo& clock(const SessionState& s, const json& id) const;
+    const TrackInfo& track(const SessionState& s, const json& id) const;
+    json transportJson(const SessionState& s) const;
+    json projectJson(const SessionState& s, bool withDocument) const;
+    json clipById(const std::string& track, const std::string& clip) const;
+    double clockBpm(const SessionState& s, const std::string& clock) const;
+    void requireLocal(const CallContext& ctx, const std::string& what) const;
+    void onSessionEvent(const SessionEvent& e);
+
+    Api& api_;
+    Session& session_;
+    std::string appVersion_;
+    std::vector<std::string> capabilities_;
+    int listener_ = 0;
+
+    // Gathered from Session events, sent by publish().
+    bool transportChanged_ = false, clocksChanged_ = false, tracksChanged_ = false, projectChanged_ = false;
+    std::vector<std::string> changedTracks_, changedClips_;
+    std::vector<std::pair<std::string, int>> changedSlots_;
+    std::vector<std::string> recorded_;
+    std::vector<json> errors_;
+    std::map<std::string, json> lastClocks_;  // to send clocks.changed only for clocks that changed
+    bool lastPlaying_ = false;
+    bool sentStopTick_ = true;
+};
+
+}  // namespace mainspring::api

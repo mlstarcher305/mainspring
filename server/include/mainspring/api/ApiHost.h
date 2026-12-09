@@ -1,0 +1,100 @@
+// Mainspring - a time-based platform for sending and receiving signals.
+// Copyright (C) 2026 Matthew Starcher and Mainspring contributors.
+// SPDX-License-Identifier: AGPL-3.0-or-later
+#pragma once
+
+#include <functional>
+#include <memory>
+#include <string>
+#include <vector>
+
+#include "mainspring/Session.h"
+#include "mainspring/api/Api.h"
+#include "mainspring/api/ExtensionHost.h"
+#include "mainspring/api/Server.h"
+#include "mainspring/api/SessionApi.h"
+
+namespace mainspring::api {
+
+// Everything a front end needs to serve the public API for its Session, in
+// one object: the method table, the network server and the Session binding.
+//
+//   ApiHost host(session, {...});
+//   host.start();                // once
+//   host.tick();                 // from the message thread, every 20-50 ms
+//   host.setAllowRemote(true);   // when the user flips "Allow other devices"
+//
+// The desktop app and mainspringd both use it.
+class ApiHost {
+public:
+    struct Options {
+        int httpPort = 7400;
+        int oscPort = 7401;
+        bool allowRemote = false;
+        // Where the pairing token is kept between runs; created with mode 0600.
+        // Empty: ~/.mainspring/api-token.
+        std::string tokenFile;
+        std::string token;  // set to use a fixed token instead of the file
+        std::vector<std::pair<std::string, std::string>> mounts;  // static files, see ServerOptions
+        std::string appVersion = "0.1.0";
+        std::vector<std::string> capabilities;
+        std::function<void(const std::string&)> log;
+        // Extensions: on by default. registryFile and node as in
+        // ExtensionHost::Options; sdkEntry defaults to the "/sdk/" mount's index.js.
+        bool extensions = true;
+        std::string extensionsFile;
+        std::string node;
+    };
+
+    ApiHost(Session& session, Options options);
+    ~ApiHost();
+
+    // Starts the server, and the first time also every enabled extension.
+    bool start(std::string* error = nullptr);
+    // Stops the server and every extension.
+    void stop();
+    // Message thread: runs queued calls and sends events. Does not call
+    // Session::idle(); the front end does that itself.
+    void tick();
+
+    // Restarts the server listening on every interface (true) or only on
+    // this computer (false).
+    bool setAllowRemote(bool allow, std::string* error = nullptr);
+    bool allowRemote() const { return options_.allowRemote; }
+
+    // A new pairing token; devices paired with the old one must pair again.
+    void resetToken();
+    const std::string& token() const { return options_.token; }
+
+    bool running() const { return server_ && server_->running(); }
+    int httpPort() const { return server_ ? server_->httpPort() : 0; }
+    int oscPort() const { return server_ ? server_->oscPort() : 0; }
+    int connectionCount() const { return server_ ? server_->connectionCount() : 0; }
+
+    // Links for a phone on the same network, one per network address
+    // (http://192.168.1.20:7400/?token=...). Empty unless remote is allowed.
+    std::vector<std::string> pairingLinks() const;
+    // The page on this computer: http://127.0.0.1:7400/
+    std::string localLink() const;
+
+    Api& api() { return *api_; }
+    ExtensionHost* extensions() { return extensions_.get(); }
+
+    // Default static mounts for a source checkout or an app bundle's
+    // resources folder holding web/remote, sdk/dist and docs/api.
+    static std::vector<std::pair<std::string, std::string>> mountsUnder(const std::string& root);
+    static std::string loadOrCreateToken(const std::string& file);
+
+private:
+    void stopServer();
+
+    Session& session_;
+    Options options_;
+    std::unique_ptr<Api> api_;
+    std::unique_ptr<SessionApi> sessionApi_;
+    std::unique_ptr<Server> server_;
+    std::unique_ptr<ExtensionHost> extensions_;
+    int64_t lastPublishMs_ = 0;
+};
+
+}  // namespace mainspring::api

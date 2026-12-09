@@ -1,0 +1,19 @@
+{
+  "name": "api-demo",
+  "description": "The scene the API contract tests and the phone demo use: clock a at 120 BPM in 4/4 with drums, clock b at 90 BPM in 7/8 with bells.",
+  "sampleRate": 48000,
+  "seconds": 8,
+  "clocks": [
+    { "id": "a", "bpm": 120, "meter": [4, 4] },
+    { "id": "b", "bpm": 90, "meter": [7, 8] }
+  ],
+  "tracks": [
+    { "id": "drums", "clock": "a", "instrument": "click", "pattern": "metronome", "gain": 0.8, "pan": 0 },
+    { "id": "bells", "clock": "b", "instrument": "synth", "gain": 0.8, "pan": 0,
+      "pattern": { "lengthBars": 1, "notes": [
+        { "at": 0, "pitch": 64, "length": 0.4, "velocity": 0.95 },
+        { "at": 1, "pitch": 67, "length": 0.4, "velocity": 0.85 },
+        { "at": 2, "pitch": 71, "length": 0.4, "velocity": 0.85 },
+        { "at": 3, "pitch": 69, "length": 0.4, "velocity": 0.6 } ] } }
+  ]
+}

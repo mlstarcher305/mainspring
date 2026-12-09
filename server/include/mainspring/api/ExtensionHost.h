@@ -1,0 +1,104 @@
+// Mainspring - a time-based platform for sending and receiving signals.
+// Copyright (C) 2026 Matthew Starcher and Mainspring contributors.
+// SPDX-License-Identifier: AGPL-3.0-or-later
+#pragma once
+
+#include <sys/types.h>
+
+#include <cstdint>
+#include <filesystem>
+#include <functional>
+#include <map>
+#include <memory>
+#include <string>
+#include <vector>
+
+#include "mainspring/api/Schema.h"
+
+namespace mainspring::api {
+
+class Api;
+class Server;
+
+// mainspring-extension.json, checked. See docs/EXTENSIONS.md.
+struct ExtensionManifest {
+    std::string id, name, version, description, licence;
+    std::string api;    // range of API versions it works with, e.g. "^0.1"
+    std::string entry;  // JavaScript file run with Node.js, relative to the folder
+    std::string panel;  // folder holding the panel's index.html, or empty
+    std::vector<std::string> permissions;
+    json hashes = json::object();  // file -> "sha256-<hex>", checked when present
+    json signature;                // reserved for the marketplace; must be null in v0
+
+    // Reads and checks the manifest in a folder. Throws ApiError(InvalidExtension).
+    static ExtensionManifest load(const std::filesystem::path& folder, const std::string& apiVersion);
+};
+
+// True when `version` (x.y.z) satisfies `range`: "*", "x.y", "^x.y[.z]", ">=x.y[.z]".
+bool apiVersionMatches(const std::string& range, const std::string& version);
+
+// Runs extensions: one Node.js process per extension, each with its own
+// token limited to its manifest's permissions. Restarts a crashed
+// extension with a growing delay, restarts it when its files change (hot
+// reload), forwards its output as extensions.log events and serves its
+// panel at /extensions/<id>/.
+//
+// Everything here runs on the owner's (message) thread. The process never
+// touches audio: if an extension dies, the music keeps playing.
+class ExtensionHost {
+public:
+    struct Options {
+        // Installed extensions are remembered here. Empty: ~/.mainspring/extensions.json.
+        // "-": remember nothing.
+        std::string registryFile;
+        std::string sdkEntry;  // sdk/dist/index.js, handed to extensions as MAINSPRING_SDK
+        std::string node;      // Node.js binary; empty: look on PATH and the usual Homebrew places
+        std::function<void(const std::string&)> log;
+    };
+
+    explicit ExtensionHost(Options options);
+    ~ExtensionHost();
+    ExtensionHost(const ExtensionHost&) = delete;
+    ExtensionHost& operator=(const ExtensionHost&) = delete;
+
+    // Registers the extensions.* methods on an Api.
+    void bind(Api& api);
+    // Hands tokens and panel folders to a (new) server; null detaches.
+    void attach(Server* server);
+    // Starts every remembered, enabled extension. Call once, after attach().
+    void startAll();
+    // Owner thread, often (every tick): reaps processes, forwards output,
+    // restarts and reloads, sends events.
+    void poll();
+    // Stops every process (waits up to about a second, then kills).
+    void stopAll();
+
+    json list() const;
+    std::string findNode() const;
+
+private:
+    struct Ext;
+    Ext& get(const std::string& id);
+    json toJson(const Ext& e) const;
+    void spawn(Ext& e);
+    void requestStop(Ext& e, bool restartAfter);
+    void reaped(Ext& e, int status);
+    void readOutput(Ext& e, bool drain);
+    void changed(const Ext& e);
+    void hostLine(const Ext& e, const std::string& line);
+    void save() const;
+    void load();
+    void updateMounts();
+    void dropToken(Ext& e);
+    int64_t folderStamp(const Ext& e) const;
+    void log(const std::string& line) const;
+
+    Options options_;
+    Server* server_ = nullptr;
+    std::string apiVersion_;
+    std::map<std::string, std::unique_ptr<Ext>> exts_;
+    std::vector<std::pair<std::string, json>> pending_;  // events to send at the next poll
+    bool started_ = false;
+};
+
+}  // namespace mainspring::api

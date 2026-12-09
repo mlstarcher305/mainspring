@@ -6,3 +6,4 @@
 *.xcodeproj/
 compile_commands.json
 /renders/
+node_modules/

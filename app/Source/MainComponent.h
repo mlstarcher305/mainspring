@@ -15,6 +15,7 @@
 #include "PianoRoll.h"
 #include "PluginScanner.h"
 #include "mainspring/Session.h"
+#include "mainspring/api/ApiHost.h"
 
 namespace mainspring::app {
 
@@ -75,6 +76,8 @@ private:
     void closeEditor(const std::string& key);
     void closeEditorsFor(const std::string& trackId);
     void toggleRecord();
+    void startApi();
+    void setAllowRemote(bool allow);
     juce::File appDataDir() const;
     juce::File defaultProjectsDir() const;
 
@@ -90,6 +93,9 @@ private:
         stopButton_{"Stop"}, playButton_{"Play"}, recordButton_{"Record"}, loopButton_{"Loop"},
         addButton_{"Add track"}, audioButton_{"Audio settings"}, scanButton_{"Scan plugins"};
     juce::ToggleButton toneButton_{"Test tone"};
+    // The public API (M5): WebSocket and OSC, same calls as the window.
+    std::unique_ptr<api::ApiHost> api_;
+    juce::ToggleButton remoteButton_{"Phone"};
     juce::Label positionLabel_, statusLabel_;
     juce::OwnedArray<ClockRow> clockRows_;
     std::vector<std::string> clockIds_;
