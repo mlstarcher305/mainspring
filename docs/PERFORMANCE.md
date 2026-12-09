@@ -31,11 +31,12 @@ API refuses these with error 1010, and the app keeps its editors read-only:
 
 - tracks: add, remove, move, inputs; slots; every clip edit
 - clocks: add, meter, link, unlink; signal lanes
-- mixer: buses, bus slots, outputs, automation lanes
+- mixer: buses, bus slots, slot order, outputs, automation lanes, pinned and
+  declared controls, groups, MIDI learn
 - new project, extension install/uninstall/enable, export
 
-Still allowed: play, stop, locate, loop, tempo, mute, solo, faders, sends and
-parameters, recording, saving, and `project.open`/`project.preload` (so a
+Still allowed: play, stop, locate, loop, tempo, mute, solo, faders, sends,
+parameters and strip controls, slot bypass and mix, group levels, meters, recording, saving, and `project.open`/`project.preload` (so a
 setlist can change songs). Methods that are locked say "refused in show-safe
 mode" in the [API reference](api/reference.md). Show-safe is not saved in the
 project; it lasts until it is turned off or Signalbox quits.
@@ -43,7 +44,7 @@ project; it lasts until it is turned off or Signalbox quits.
 ## The Setlist extension
 
 Install it like any extension (`node tools/signalbox-ext.mjs install
-extensions/setlist`) and open its panel: Extensions > Setlist, or
+extensions/setlist`) and open its panel: **Extensions** in the toolbar > Setlist > Panel, or
 `/extensions/org.signalbox.setlist/` on a phone or tablet through the pairing
 link.
 

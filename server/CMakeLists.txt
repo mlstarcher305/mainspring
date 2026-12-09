@@ -28,6 +28,7 @@ add_library(signalbox_api STATIC
   src/Protocol.cpp
   src/Server.cpp
   src/SessionApi.cpp
+  src/SessionApiControls.cpp
   src/ExtensionHost.cpp
   src/ApiHost.cpp
   src/Themes.cpp
