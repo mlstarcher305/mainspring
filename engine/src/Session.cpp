@@ -818,7 +818,7 @@ bool Session::setClipLength(const std::string& trackId, const std::string& clipI
     TrackModel* m = findModel(trackId);
     Clip* c = m ? findClip(m->clips, clipId) : nullptr;
     if (!c || length <= 0) return false;
-    if (c->type == Clip::Type::Audio) {
+    if (!c->inQuarters()) {
         if (!c->audio) return false;
         const int64_t frames = audioFramesBetween(*m, *c, c->start, c->start + length);
         const auto avail = static_cast<int64_t>(c->audio->numFrames()) - c->sourceOffset;
@@ -862,7 +862,7 @@ void Session::clipsChanged(TrackModel& m) {
 }
 
 double Session::clipEndQuarter(const TrackModel& m, const Clip& c) const {
-    if (c.type == Clip::Type::Midi || !c.audio) return c.start + c.length;
+    if (c.inQuarters() || !c.audio) return c.start + c.length;
     const double secs = static_cast<double>(c.sourceFrames) / c.audio->sampleRate;
     return quarterAt(m.clock, secondsAt(m.clock, c.start) + secs);
 }
@@ -887,10 +887,15 @@ bool Session::trimClip(const std::string& trackId, const std::string& clipId, do
     if (!c) return false;
     start = std::max(0.0, start);
     if (end - start < 1.0 / 64.0) return false;
-    if (c->type == Clip::Type::Midi) {
+    if (c->inQuarters()) {
         c->offset += start - c->start;
         c->start = start;
         c->length = end - start;
+        if (c->stretch) {
+            const double len = secondsAt(m->clock, end) - secondsAt(m->clock, start);
+            c->fadeIn = std::min(c->fadeIn, len);
+            c->fadeOut = std::min(c->fadeOut, len - c->fadeIn);
+        }
     } else {
         if (!c->audio) return false;
         const auto total = static_cast<int64_t>(c->audio->numFrames());
@@ -928,10 +933,14 @@ std::string Session::splitClip(const std::string& trackId, const std::string& cl
     Clip right = *c;
     right.id = newClipId();
     right.start = at;
-    if (c->type == Clip::Type::Midi) {
+    if (c->inQuarters()) {
         right.offset = c->offset + (at - c->start);
         right.length = end - at;
         c->length = at - c->start;
+        if (c->stretch) {
+            right.fadeIn = 0.0;
+            c->fadeOut = 0.0;
+        }
     } else {
         const int64_t leftFrames = audioFramesBetween(*m, *c, c->start, at);
         if (leftFrames <= 0 || leftFrames >= c->sourceFrames) return {};
@@ -964,7 +973,7 @@ bool Session::setClipLoop(const std::string& trackId, const std::string& clipId,
     EditScope editScope(*this, "Clip loop");
     TrackModel* m = findModel(trackId);
     Clip* c = m ? findClip(m->clips, clipId) : nullptr;
-    if (!c || c->type != Clip::Type::Midi || loopLength < 0) return false;
+    if (!c || !c->inQuarters() || loopLength < 0) return false;
     c->loopLength = loopLength;
     clipsChanged(*m);
     return true;
@@ -975,9 +984,53 @@ bool Session::setClipFades(const std::string& trackId, const std::string& clipId
     TrackModel* m = findModel(trackId);
     Clip* c = m ? findClip(m->clips, clipId) : nullptr;
     if (!c || c->type != Clip::Type::Audio || !c->audio) return false;
-    const double len = static_cast<double>(c->sourceFrames) / c->audio->sampleRate;
+    const double len = c->stretch ? secondsAt(m->clock, c->start + c->length) - secondsAt(m->clock, c->start)
+                                  : static_cast<double>(c->sourceFrames) / c->audio->sampleRate;
     c->fadeIn = std::clamp(fadeIn, 0.0, len);
     c->fadeOut = std::clamp(fadeOut, 0.0, len - c->fadeIn);
+    clipsChanged(*m);
+    return true;
+}
+
+double Session::tempoAt(const std::string& clock, double quarter) const {
+    const double dt = secondsAt(clock, quarter + 1.0) - secondsAt(clock, quarter);
+    return dt > 0 ? 60.0 / dt : 120.0;
+}
+
+bool Session::setClipStretch(const std::string& trackId, const std::string& clipId, bool on, double sourceBpm) {
+    EditScope editScope(*this, on ? "Follow tempo" : "Own speed");
+    TrackModel* m = findModel(trackId);
+    Clip* c = m ? findClip(m->clips, clipId) : nullptr;
+    if (!c || c->type != Clip::Type::Audio || !c->audio) return false;
+    const double sr = c->audio->sampleRate;
+    if (on) {
+        if (sourceBpm <= 0) sourceBpm = tempoAt(m->clock, c->start);  // sounds the same at today's tempo
+        if (!c->stretch) {
+            // Keep the same stretch of audio: its length in quarters at the source tempo.
+            c->length = static_cast<double>(c->sourceFrames) / sr * sourceBpm / 60.0;
+            c->offset = 0.0;
+            c->loopLength = 0.0;
+        } else {
+            // A new source tempo for the same content: same audio, new quarters.
+            const double scale = sourceBpm / c->sourceBpm;
+            c->length *= scale;
+            c->offset *= scale;
+            c->loopLength *= scale;
+        }
+        c->stretch = true;
+        c->sourceBpm = sourceBpm;
+    } else {
+        if (!c->stretch) return true;
+        const double fpq = 60.0 / c->sourceBpm * sr;
+        const auto total = static_cast<int64_t>(c->audio->numFrames());
+        const double startContent = c->loopLength > 0 ? std::fmod(c->offset, c->loopLength) : c->offset;
+        c->sourceOffset = std::clamp<int64_t>(c->sourceOffset + static_cast<int64_t>(std::llround(startContent * fpq)), 0, total - 1);
+        const double contentLength = c->loopLength > 0 ? std::min(c->length, c->loopLength - startContent) : c->length;
+        c->sourceFrames = std::clamp<int64_t>(static_cast<int64_t>(std::llround(contentLength * fpq)), 1, total - c->sourceOffset);
+        c->stretch = false;
+        c->offset = 0.0;
+        c->loopLength = 0.0;
+    }
     clipsChanged(*m);
     return true;
 }
@@ -1377,6 +1430,12 @@ std::string Session::toJson() const {
                 cj["offset"] = c.sourceOffset;
                 cj["frames"] = c.sourceFrames;
                 cj["gain"] = c.gain;
+                if (c.stretch) {
+                    cj["stretch"] = {{"bpm", c.sourceBpm}};
+                    cj["length"] = c.length;
+                    if (c.offset != 0.0) cj["contentOffset"] = c.offset;
+                    if (c.loopLength > 0.0) cj["loop"] = c.loopLength;
+                }
                 if (c.fadeIn > 0.0) cj["fadeIn"] = c.fadeIn;
                 if (c.fadeOut > 0.0) cj["fadeOut"] = c.fadeOut;
             }
@@ -1549,6 +1608,13 @@ std::vector<Clip> Session::clipsFromJson(const json& t, const std::string& track
             clip.gain = c.value("gain", 1.0f);
             clip.fadeIn = c.value("fadeIn", 0.0);
             clip.fadeOut = c.value("fadeOut", 0.0);
+            if (c.contains("stretch")) {
+                clip.stretch = true;
+                clip.sourceBpm = c["stretch"].value("bpm", 120.0);
+                clip.length = c.value("length", 4.0);
+                clip.offset = c.value("contentOffset", 0.0);
+                clip.loopLength = c.value("loop", 0.0);
+            }
             clip.audio = loadAudio(clip.file);
         } else {
             clip.type = Clip::Type::Midi;

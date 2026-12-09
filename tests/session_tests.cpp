@@ -698,4 +698,139 @@ TEST_SUITE("session") {
         CHECK(s.state().tracks.back().clips.size() == 1);
         CHECK(nlohmann::json::parse(s.toJson())["tracks"] == nlohmann::json::parse(before)["tracks"]);
     }
+
+    // ---- M7 audio that follows the tempo
+
+    TEST_CASE("audio clips that follow the tempo keep their beats on the track's quarters") {
+        const fs::path dir = tempDir("stretch");
+        // 4 s of audio recorded at 120: a short 1 kHz blip on chosen quarters.
+        auto makeSource = [&](const std::string& name, std::vector<double> beats) {
+            AudioData src;
+            src.sampleRate = kRate;
+            src.channels.assign(1, std::vector<float>(static_cast<size_t>(4 * kRate), 0.0f));
+            for (double q : beats)
+                for (int i = 0; i < 480; ++i)
+                    src.channels[0][static_cast<size_t>(q * 24000) + static_cast<size_t>(i)] =
+                        0.5f * std::sin(static_cast<float>(i) * 2.0f * 3.14159265f * 1000.0f / 48000.0f);
+            const std::string f = (dir / name).string();
+            REQUIRE(writeWav(f, src));
+            return f;
+        };
+        const std::string everyQuarter = makeSource("beats.wav", {0, 1, 2, 3, 4, 5, 6, 7});
+        const std::string sparse = makeSource("sparse.wav", {0, 1, 3});
+
+        // Onsets: where a 2 ms envelope first rises past half its peak.
+        auto onsetsOf = [](const std::vector<float>& x) {
+            std::vector<float> env(x.size());
+            float e = 0.0f, peak = 0.0f;
+            for (size_t i = 0; i < x.size(); ++i) {
+                e = std::max(std::abs(x[i]), e * 0.99f);
+                env[i] = e;
+                peak = std::max(peak, e);
+            }
+            std::vector<int64_t> on;
+            bool armed = true;
+            for (size_t i = 0; i < env.size(); ++i) {
+                if (armed && env[i] > 0.5f * peak) {
+                    on.push_back(static_cast<int64_t>(i));
+                    armed = false;
+                } else if (!armed && env[i] < 0.1f * peak) {
+                    armed = true;
+                }
+            }
+            return on;
+        };
+        auto near = [](const std::vector<int64_t>& got, const std::vector<int64_t>& want) {
+            if (got.size() != want.size()) return false;
+            for (size_t i = 0; i < got.size(); ++i)
+                if (std::abs(got[i] - want[i]) > 480) return false;  // 10 ms
+            return true;
+        };
+        auto render = [&](const std::string& file, double bpm, auto&& edit, double seconds) {
+            Session s;
+            s.prepare(kRate, kBlock, 0, 2);
+            loadOrFail(s, kRecordProject);
+            s.setMuted("click", true);
+            std::string error;
+            const std::string c = s.addAudioClip("rec", file, 1.0, error);
+            REQUIRE(!c.empty());
+            REQUIRE(s.setClipStretch("rec", c, true, 120.0));
+            s.setTempo("A", bpm);
+            edit(s, c);
+            OfflineDevice dev{s};
+            s.play();
+            dev.run(static_cast<int64_t>(seconds * kRate));
+            return dev.out[0];
+        };
+        auto nothing = [](Session&, const std::string&) {};
+
+        for (double bpm : {90.0, 120.0, 150.0}) {
+            CAPTURE(bpm);
+            const double quarter = 60.0 / bpm * kRate;
+            std::vector<int64_t> want;
+            for (int k = 0; k < 8; ++k) want.push_back(static_cast<int64_t>(std::llround((1 + k) * quarter)));
+            const auto got = onsetsOf(render(everyQuarter, bpm, nothing, 9 * 60.0 / bpm + 0.5));
+            CAPTURE(got);
+            CHECK(near(got, want));
+        }
+
+        // Loop the first two quarters for six: beats on every quarter, never the one at 3.
+        {
+            const auto got = onsetsOf(render(sparse, 100.0, [](Session& s, const std::string& c) {
+                CHECK(s.setClipLoop("rec", c, 2.0));
+                CHECK(s.setClipLength("rec", c, 6.0));
+            }, 8 * 0.6));
+            std::vector<int64_t> want;
+            for (int k = 0; k < 6; ++k) want.push_back(static_cast<int64_t>(std::llround((1 + k) * 28800.0)));
+            CAPTURE(got);
+            CHECK(near(got, want));
+        }
+
+        // The same project renders the same samples every time, and after save and open.
+        {
+            auto edit = [](Session& s, const std::string& c) { s.setClipFades("rec", c, 0.05, 0.2); };
+            const auto a = render(everyQuarter, 97.0, edit, 3.0);
+            const auto b = render(everyQuarter, 97.0, edit, 3.0);
+            CHECK(a == b);
+            Session s;
+            s.prepare(kRate, kBlock, 0, 2);
+            loadOrFail(s, kRecordProject);
+            s.setMuted("click", true);
+            std::string error;
+            const std::string c = s.addAudioClip("rec", everyQuarter, 1.0, error);
+            s.setClipStretch("rec", c, true, 120.0);
+            s.setTempo("A", 97.0);
+            edit(s, c);
+            Session o;
+            o.prepare(kRate, kBlock, 0, 2);
+            REQUIRE(o.loadJson(s.toJson(), "", error));
+            OfflineDevice dev{o};
+            o.play();
+            dev.run(static_cast<int64_t>(3.0 * kRate));
+            CHECK(dev.out[0] == a);
+        }
+    }
+
+    TEST_CASE("turning tempo-following on and off keeps the clip where it is") {
+        const fs::path dir = tempDir("stretchtoggle");
+        AudioData src;
+        src.sampleRate = kRate;
+        src.channels.assign(1, std::vector<float>(static_cast<size_t>(2 * kRate), 0.1f));
+        const std::string file = (dir / "dc.wav").string();
+        REQUIRE(writeWav(file, src));
+        Session s;
+        s.prepare(kRate, kBlock, 0, 2);
+        loadOrFail(s, kRecordProject);
+        std::string error;
+        const std::string c = s.addAudioClip("rec", file, 2.0, error);
+        CHECK(s.clipEnd("rec", c) == doctest::Approx(6.0));  // 2 s at 120 = 4 quarters
+        CHECK(s.setClipStretch("rec", c, true));               // source tempo = 120, the tempo now
+        CHECK(s.clipEnd("rec", c) == doctest::Approx(6.0));
+        s.setTempo("A", 60.0);
+        CHECK(s.clipEnd("rec", c) == doctest::Approx(6.0));    // still 4 quarters, now 4 s long
+        CHECK(s.setClipStretch("rec", c, false));
+        CHECK(s.clipEnd("rec", c) == doctest::Approx(4.0));    // back to 2 s of audio at 60
+        s.undo();
+        CHECK(s.clipEnd("rec", c) == doctest::Approx(6.0));
+    }
 }

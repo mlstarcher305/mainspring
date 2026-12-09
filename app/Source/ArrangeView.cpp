@@ -21,7 +21,7 @@ const ClockInfo* findClock(const SessionState& s, const std::string& id) {
 }
 
 double clipEndQuarter(const Session& session, const std::string& clock, const Clip& c) {
-    if (c.type == Clip::Type::Midi) return c.start + c.length;
+    if (c.inQuarters()) return c.start + c.length;
     const double sr = c.audio ? c.audio->sampleRate : 48000.0;
     const double startSeconds = session.secondsAt(clock, c.start);
     return session.quarterAt(clock, startSeconds + static_cast<double>(c.sourceFrames) / sr);
@@ -330,16 +330,43 @@ public:
                 const double sr = c.audio->sampleRate;
                 g.setColour(juce::Colours::white.withAlpha(0.7f));
                 const float mid = body.getCentreY();
+                const double fpq = 60.0 / c.sourceBpm * sr;
                 for (float x = std::max(0.0f, r.getX()); x < std::min(static_cast<float>(w), r.getRight()); x += 1.0f) {
-                    const double t = owner_.xToSeconds(x) - session().secondsAt(info_.clock, c.start);
-                    const auto i = static_cast<int64_t>((t * sr + static_cast<double>(c.sourceOffset)) / framesPerPeak);
+                    double frame;
+                    if (c.stretch) {
+                        // Where in the source this moment is, through the clip's offset and loop.
+                        double cq = c.offset + session().quarterAt(info_.clock, owner_.xToSeconds(x)) - c.start;
+                        if (c.loopLength > 0) cq -= std::floor(cq / c.loopLength) * c.loopLength;
+                        frame = static_cast<double>(c.sourceOffset) + cq * fpq;
+                    } else {
+                        frame = (owner_.xToSeconds(x) - session().secondsAt(info_.clock, c.start)) * sr +
+                                static_cast<double>(c.sourceOffset);
+                    }
+                    const auto i = static_cast<int64_t>(frame / framesPerPeak);
                     if (i < 0 || i >= static_cast<int64_t>(pk.size())) continue;
                     const float a = std::min(1.0f, pk[static_cast<size_t>(i)] * c.gain) * body.getHeight() * 0.5f;
                     g.drawVerticalLine(static_cast<int>(x), mid - a, mid + a);
                 }
                 // Fades: a line from the corner to where full level starts.
                 const double s0 = session().secondsAt(info_.clock, c.start);
-                const double len = static_cast<double>(c.sourceFrames) / sr;
+                const double len = c.stretch ? session().secondsAt(info_.clock, c.start + c.length) - s0
+                                             : static_cast<double>(c.sourceFrames) / sr;
+                if (c.stretch) {
+                    g.setColour(juce::Colours::white.withAlpha(0.8f));
+                    g.setFont(juce::FontOptions(10.0f));
+                    g.drawText(juce::String(c.sourceBpm, 1) + " BPM", r.reduced(4, 1).removeFromTop(13).toNearestInt(),
+                               juce::Justification::right, true);
+                    if (c.loopLength > 0) {
+                        g.setColour(juce::Colours::black.withAlpha(0.45f));
+                        double phase = std::fmod(c.offset, c.loopLength);
+                        if (phase < 0) phase += c.loopLength;
+                        for (double q = c.loopLength - phase; q < c.length - 1e-9; q += c.loopLength) {
+                            const float lx = owner_.secondsToX(session().secondsAt(info_.clock, c.start + q));
+                            g.drawVerticalLine(static_cast<int>(lx), r.getY() + 1, r.getY() + 8);
+                            g.drawVerticalLine(static_cast<int>(lx), r.getBottom() - 8, r.getBottom() - 1);
+                        }
+                    }
+                }
                 g.setColour(juce::Colours::black.withAlpha(0.6f));
                 if (c.fadeIn > 0)
                     g.drawLine(r.getX(), r.getBottom(), owner_.secondsToX(s0 + c.fadeIn), r.getY(), 1.5f);
@@ -519,7 +546,8 @@ private:
         if (c.type == Clip::Type::Audio && c.audio && p.y < r.getY() + 10.0f) {
             // Top corners and the fade handles set fades.
             const double s0 = owner_.host_.session().secondsAt(info_.clock, c.start);
-            const double len = static_cast<double>(c.sourceFrames) / c.audio->sampleRate;
+            const double len = c.stretch ? owner_.host_.session().secondsAt(info_.clock, c.start + c.length) - s0
+                                         : static_cast<double>(c.sourceFrames) / c.audio->sampleRate;
             const float fi = owner_.secondsToX(s0 + c.fadeIn), fo = owner_.secondsToX(s0 + len - c.fadeOut);
             if (std::abs(p.x - fi) < 6.0f || p.x < r.getX() + edge * 1.5f) return DragMode::FadeIn;
             if (std::abs(p.x - fo) < 6.0f || p.x > r.getRight() - edge * 1.5f) return DragMode::FadeOut;
@@ -527,6 +555,22 @@ private:
         if (p.x < r.getX() + edge) return DragMode::TrimStart;
         if (p.x > r.getRight() - edge) return DragMode::TrimEnd;
         return DragMode::Move;
+    }
+
+    // Asks what tempo the audio was played at, so it follows the track's.
+    void askSourceTempo(const Clip& clip) {
+        auto* w = new juce::AlertWindow("Source tempo",
+                                        "The tempo this audio was played at. It then plays in time with the track's clock.",
+                                        juce::MessageBoxIconType::NoIcon);
+        w->addTextEditor("bpm", juce::String(clip.sourceBpm, 2), "BPM");
+        w->addButton("OK", 1, juce::KeyPress(juce::KeyPress::returnKey));
+        w->addButton("Cancel", 0, juce::KeyPress(juce::KeyPress::escapeKey));
+        juce::Component::SafePointer<TrackRow> safe(this);
+        const std::string clipId = clip.id;
+        w->enterModalState(true, juce::ModalCallbackFunction::create([safe, w, clipId](int result) {
+            const double bpm = w->getTextEditorContents("bpm").getDoubleValue();
+            if (safe && result == 1 && bpm > 10 && bpm < 999) safe->session().setClipStretch(safe->id_, clipId, true, bpm);
+        }), true);
     }
 
     // Finer snapping when zoomed in: beats, then halves, quarters of a beat.
@@ -548,6 +592,9 @@ private:
             m.addItem(5, c.loopLength > 0 ? "Stop looping" : "Loop its first bar");
             m.addItem(6, "Edit notes...");
         } else {
+            m.addItem(9, "Follow the track's tempo", true, c.stretch);
+            m.addItem(10, "Source tempo...", c.stretch);
+            if (c.stretch) m.addItem(5, c.loopLength > 0 ? "Stop looping" : "Loop its first bar");
             m.addItem(7, "Remove fades", c.fadeIn > 0 || c.fadeOut > 0);
             m.addItem(8, "Short fades (10 ms)");
         }
@@ -571,6 +618,8 @@ private:
             }
             if (r == 6) safe->owner_.host_.openPianoRoll(t, clip.id);
             if (r == 7) s.setClipFades(t, clip.id, 0.0, 0.0);
+            if (r == 9) s.setClipStretch(t, clip.id, !clip.stretch);
+            if (r == 10) safe->askSourceTempo(clip);
             if (r == 8) s.setClipFades(t, clip.id, 0.01, 0.01);
         });
     }

@@ -21,6 +21,8 @@
 
 namespace mainspring {
 
+class StretchPool;
+
 // A note in a pattern, positioned in quarters from the pattern start.
 struct Note {
     double start = 0.0;
@@ -104,6 +106,8 @@ public:
     int collectGarbage();
     void setClockIndex(int i) { clockIndex_.store(i, std::memory_order_relaxed); }
     std::atomic<ClipSet*>& clipsPointer() { return clips_; }
+    // Message thread: makes this track's time stretchers if it has none yet.
+    StretchPool* ensureStretch();
     std::atomic<AudioRing*>& audioRecordRing() { return audioRing_; }
     SpscQueue<RecordedMidi>& midiRecordQueue() { return midiRecord_; }
     bool monitoring() const {
@@ -150,6 +154,12 @@ private:
     const ClipSet* lastClips_ = nullptr;
     size_t clipCursor_ = 0;
     bool clipCursorValid_ = false;
+    double sampleRate_ = 48000.0;
+    int maxBlock_ = 512;
+    // Time stretchers, made the first time this track gets a clip that
+    // follows the tempo (message thread), then used by the audio thread.
+    std::unique_ptr<StretchPool> stretchOwned_;
+    std::atomic<StretchPool*> stretch_{nullptr};
 
     std::atomic<AudioRing*> audioRing_{nullptr};
     SpscQueue<RecordedMidi> midiRecord_{4096};

@@ -23,8 +23,12 @@ struct ClipNote {
 // A clip on a track. Clip positions are in quarters of the track's own clock,
 // so a clip stays on its bar when that clock's tempo changes.
 //
-// MIDI clips hold notes. Audio clips play a stretch of an audio source at
-// its own speed (no time stretching yet): only the start moves with tempo.
+// MIDI clips hold notes. Audio clips either play their source at its own
+// speed (only the start moves with tempo; length comes from sourceFrames),
+// or, with `stretch` on, follow the track's tempo: the source was played at
+// `sourceBpm`, and the clip then has a length, offset and loop in quarters
+// exactly like a MIDI clip, with content quarter 0 at source frame
+// `sourceOffset`.
 //
 // A MIDI clip shows a window of its content: content quarter `offset` plays
 // at the clip start. With `loopLength` > 0 the content [0, loopLength)
@@ -38,8 +42,8 @@ struct Clip {
     double start = 0.0;   // quarters on the track's clock
     double length = 4.0;  // quarters (MIDI clips); audio clips derive it from frames
     std::vector<ClipNote> notes;
-    double offset = 0.0;      // MIDI: content quarter heard at the clip start
-    double loopLength = 0.0;  // MIDI: > 0 repeats content [0, loopLength)
+    double offset = 0.0;      // MIDI and stretched audio: content quarter heard at the clip start
+    double loopLength = 0.0;  // MIDI and stretched audio: > 0 repeats content [0, loopLength)
 
     // Audio clips.
     std::shared_ptr<const AudioData> audio;
@@ -49,6 +53,11 @@ struct Clip {
     float gain = 1.0f;
     double fadeIn = 0.0;   // seconds
     double fadeOut = 0.0;  // seconds
+    bool stretch = false;  // follow the track's tempo
+    double sourceBpm = 120.0;
+
+    // Clips measured in quarters: MIDI, and audio that follows the tempo.
+    bool inQuarters() const { return type == Type::Midi || stretch; }
 };
 
 // Everything the audio thread needs to play a track's clips, built on the
@@ -66,8 +75,15 @@ struct ClipSet {
         int64_t sourceOffset;
         int64_t frames;
         float gain;
-        int64_t fadeIn = 0;  // frames
-        int64_t fadeOut = 0;
+        double fadeIn = 0.0;  // seconds
+        double fadeOut = 0.0;
+        // Stretched regions follow the clock instead of `frames`.
+        bool stretch = false;
+        double lengthQuarters = 0.0;
+        double offsetQuarters = 0.0;
+        double loopQuarters = 0.0;
+        double framesPerQuarter = 0.0;  // source frames per content quarter
+        uint64_t key = 0;               // the same while the clip isn't moved
     };
 
     std::vector<Event> events;  // sorted by quarter, note-offs first at a tie

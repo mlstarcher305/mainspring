@@ -9,6 +9,7 @@
 #include <stdexcept>
 
 #include "mainspring/Instruments.h"
+#include "Stretch.h"
 
 namespace mainspring {
 
@@ -55,6 +56,14 @@ Track::~Track() {
 }
 
 void Track::prepare(double sampleRate, int maxBlockSize, int numChannels) {
+    sampleRate_ = sampleRate;
+    maxBlock_ = maxBlockSize;
+    if (stretchOwned_) {
+        // Audio isn't running during prepare: rebuild for the new device.
+        stretch_.store(nullptr);
+        stretchOwned_.reset();
+        ensureStretch();
+    }
     buffers_.assign(numChannels, std::vector<float>(maxBlockSize, 0.0f));
     bufferPtrs_.resize(numChannels);
     for (int c = 0; c < numChannels; ++c) bufferPtrs_[c] = buffers_[c].data();
@@ -178,28 +187,78 @@ inline float fadeCurve(float x) {
 
 void Track::renderAudioClips(const ClipSet& clips, const Clock& clock, int64_t startSample, int numFrames) {
     const int ch = static_cast<int>(bufferPtrs_.size());
+    StretchPool* pool = stretch_.load(std::memory_order_acquire);
+    if (pool) pool->beginBlock();
+    const int64_t blockEnd = startSample + numFrames;
+    // Adds `src` (or one sample of each source channel) into the track
+    // buffers over [a, b), with the clip's gain and fades.
+    auto mix = [&](const ClipSet::AudioRegion& r, int64_t clipStart, int64_t clipEnd, int64_t a, int64_t b,
+                   auto&& sample) {
+        const auto fadeIn = static_cast<int64_t>(r.fadeIn * sampleRate_);
+        const auto fadeOut = static_cast<int64_t>(r.fadeOut * sampleRate_);
+        for (int64_t t = a; t < b; ++t) {
+            const int64_t pos = t - clipStart;
+            float g = r.gain;
+            if (pos < fadeIn) g *= fadeCurve(static_cast<float>(pos) / static_cast<float>(fadeIn));
+            const int64_t left = clipEnd - t;
+            if (left <= fadeOut) g *= fadeCurve(static_cast<float>(left - 1) / static_cast<float>(fadeOut));
+            for (int c = 0; c < ch; ++c) bufferPtrs_[static_cast<size_t>(c)][t - startSample] += sample(c, t) * g;
+        }
+    };
     for (const auto& r : clips.regions) {
-        const int64_t clipStart = clock.sampleAt(r.startQuarter);
-        const int64_t a = std::max(clipStart, startSample);
-        const int64_t b = std::min(clipStart + r.frames, startSample + numFrames);
-        if (a >= b) continue;
         const auto& src = r.audio->channels;
         if (src.empty()) continue;
-        for (int c = 0; c < ch; ++c) {
-            const auto& s = src[static_cast<size_t>(std::min(c, static_cast<int>(src.size()) - 1))];
-            float* dst = bufferPtrs_[static_cast<size_t>(c)];
-            for (int64_t t = a; t < b; ++t) {
-                const int64_t pos = t - clipStart;
-                const int64_t i = r.sourceOffset + pos;
-                if (i < 0 || i >= static_cast<int64_t>(s.size())) continue;
-                float g = r.gain;
-                if (pos < r.fadeIn) g *= fadeCurve(static_cast<float>(pos) / static_cast<float>(r.fadeIn));
-                const int64_t left = r.frames - pos;
-                if (left <= r.fadeOut) g *= fadeCurve(static_cast<float>(left - 1) / static_cast<float>(r.fadeOut));
-                dst[t - startSample] += s[static_cast<size_t>(i)] * g;
+        if (!r.stretch) {
+            const int64_t clipStart = clock.sampleAt(r.startQuarter);
+            const int64_t a = std::max(clipStart, startSample);
+            const int64_t b = std::min(clipStart + r.frames, blockEnd);
+            if (a >= b) continue;
+            const auto n = static_cast<int64_t>(src[0].size());
+            mix(r, clipStart, clipStart + r.frames, a, b, [&](int c, int64_t t) {
+                const int64_t i = r.sourceOffset + (t - clipStart);
+                if (i < 0 || i >= n) return 0.0f;
+                return src[static_cast<size_t>(std::min(c, static_cast<int>(src.size()) - 1))][static_cast<size_t>(i)];
+            });
+            continue;
+        }
+        if (!pool) continue;
+        const int64_t clipStart = clock.sampleAt(r.startQuarter);
+        const int64_t clipEnd = clock.sampleAt(r.startQuarter + r.lengthQuarters);
+        int64_t t = std::max(clipStart, startSample);
+        const int64_t b = std::min(clipEnd, blockEnd);
+        while (t < b) {
+            // Content position at t, and the next loop restart if there is one.
+            const double T = clock.quarterAt(t) - r.startQuarter;
+            double cq = r.offsetQuarters + T;
+            int64_t pieceEnd = b;
+            if (r.loopQuarters > 0) {
+                const double k = std::floor((cq + 1e-9) / r.loopQuarters);
+                const int64_t wrap = clock.sampleAt(r.startQuarter + (k + 1.0) * r.loopQuarters - r.offsetQuarters);
+                if (wrap > t && wrap < pieceEnd) pieceEnd = wrap;
+                cq -= k * r.loopQuarters;
             }
+            const double cqEnd = cq + (clock.quarterAt(pieceEnd) - r.startQuarter - T);
+            const double s0 = static_cast<double>(r.sourceOffset) + cq * r.framesPerQuarter;
+            const double s1 = static_cast<double>(r.sourceOffset) + cqEnd * r.framesPerQuarter;
+            const auto n = static_cast<int>(pieceEnd - t);
+            if (const float* const* out = pool->render(r.key, *r.audio, s0, s1, n)) {
+                const int pc = pool->numChannels();
+                const int64_t base = t;
+                mix(r, clipStart, clipEnd, t, pieceEnd,
+                    [&](int c, int64_t at) { return out[std::min(c, pc - 1)][at - base]; });
+            }
+            t = pieceEnd;
         }
     }
+    if (pool) pool->endBlock();
+}
+
+StretchPool* Track::ensureStretch() {
+    if (!stretchOwned_) {
+        stretchOwned_ = std::make_unique<StretchPool>(sampleRate_, maxBlock_, std::max<int>(1, static_cast<int>(buffers_.size())));
+        stretch_.store(stretchOwned_.get(), std::memory_order_release);
+    }
+    return stretchOwned_.get();
 }
 
 void Track::render(const Clock& clock, int64_t startSample, int numFrames, bool playing, bool stopNotes,
@@ -237,6 +296,7 @@ void Track::render(const Clock& clock, int64_t startSample, int numFrames, bool 
     const int ch = static_cast<int>(bufferPtrs_.size());
     instrument_.process(bufferPtrs_.data(), ch, numFrames, midi_, time);
     if (playing && clips) renderAudioClips(*clips, clock, startSample, numFrames);
+    else if (StretchPool* pool = stretch_.load(std::memory_order_acquire)) pool->releaseAll();
 
     // Live input: recorded dry, heard through the inserts when monitoring.
     const int inL = inputLeft.load(std::memory_order_relaxed);
@@ -300,14 +360,29 @@ std::unique_ptr<ClipSet> ClipSet::build(const std::vector<Clip>& clips) {
                 e.quarter += c.start;
                 set->events.push_back(e);
             }
+        } else if (c.audio && c.stretch) {
+            if (c.length <= 0 || c.sourceBpm <= 0) continue;
+            AudioRegion r{c.start, c.audio.get(), c.sourceOffset, 0, c.gain, c.fadeIn, c.fadeOut};
+            r.stretch = true;
+            r.lengthQuarters = c.length;
+            r.offsetQuarters = c.offset;
+            r.loopQuarters = c.loopLength;
+            r.framesPerQuarter = 60.0 / c.sourceBpm * c.audio->sampleRate;
+            // The key: which source, where the clip sits, and where in the source it starts.
+            uint64_t h = reinterpret_cast<uintptr_t>(c.audio.get());
+            for (double v : {c.start, static_cast<double>(c.sourceOffset)}) {
+                uint64_t bits;
+                std::memcpy(&bits, &v, sizeof bits);
+                h = (h ^ bits) * 0x100000001b3ull;
+            }
+            r.key = h;
+            set->regions.push_back(r);
+            set->sources.push_back(c.audio);
         } else if (c.audio) {
             int64_t frames = c.sourceFrames;
             if (frames <= 0) frames = static_cast<int64_t>(c.audio->numFrames()) - c.sourceOffset;
             if (frames <= 0) continue;
-            const double sr = c.audio->sampleRate;
-            const auto fi = std::clamp<int64_t>(static_cast<int64_t>(c.fadeIn * sr), 0, frames);
-            const auto fo = std::clamp<int64_t>(static_cast<int64_t>(c.fadeOut * sr), 0, frames);
-            set->regions.push_back({c.start, c.audio.get(), c.sourceOffset, frames, c.gain, fi, fo});
+            set->regions.push_back({c.start, c.audio.get(), c.sourceOffset, frames, c.gain, c.fadeIn, c.fadeOut});
             set->sources.push_back(c.audio);
         }
     }
@@ -397,6 +472,11 @@ void Engine::moveTrack(int from, int to) {
 void Engine::setTrackClips(int index, const std::vector<Clip>& clips) {
     if (index < 0 || index >= numTracks()) return;
     auto set = ClipSet::build(clips);
+    for (const auto& r : set->regions)
+        if (r.stretch) {
+            track(index).ensureStretch();
+            break;
+        }
     ClipSet* old = track(index).clipsPointer().exchange(set.release(), std::memory_order_acq_rel);
     retired_.retire(old);
 }

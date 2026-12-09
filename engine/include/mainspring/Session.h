@@ -217,6 +217,12 @@ public:
     bool setClipLoop(const std::string& trackId, const std::string& clipId, double loopLength);  // MIDI; 0 = off
     bool setClipFades(const std::string& trackId, const std::string& clipId, double fadeIn, double fadeOut);  // seconds
     bool setClipGain(const std::string& trackId, const std::string& clipId, float gain);
+    // Audio clips: follow the track's tempo (time-stretched; the source was
+    // played at sourceBpm, 0 = the tempo at the clip now, so nothing changes
+    // until the tempo does), or play at the source's own speed again.
+    bool setClipStretch(const std::string& trackId, const std::string& clipId, bool on, double sourceBpm = 0.0);
+    // The tempo of a clock at a quarter, in quarters per minute.
+    double tempoAt(const std::string& clock, double quarter) const;
     bool renameClip(const std::string& trackId, const std::string& clipId, const std::string& name);
     // Where a clip ends, in quarters on its track's clock.
     double clipEnd(const std::string& trackId, const std::string& clipId) const;
