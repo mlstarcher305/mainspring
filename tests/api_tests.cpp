@@ -316,7 +316,7 @@ TEST_CASE("a WebSocket client can call the engine through a real socket") {
     Session session;
     session.prepare(48000.0, 256, 0, 2);
     std::string error;
-    REQUIRE_MESSAGE(session.open(std::string(MAINSPRING_SCENES_DIR) + "/api-demo.json", error), error);
+    REQUIRE_MESSAGE(session.open(std::string(MAINSPRING_EXAMPLES_DIR) + "/api-demo.json", error), error);
     Api api;
     SessionApi sessionApi(api, session, "test");
     ServerOptions opt;

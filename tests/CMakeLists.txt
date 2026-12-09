@@ -16,7 +16,7 @@ target_link_libraries(mainspring-engine-tests PRIVATE Threads::Threads)
 # Public API server (M5).
 add_executable(mainspring-api-tests main.cpp api_tests.cpp)
 target_link_libraries(mainspring-api-tests PRIVATE mainspring::api doctest::doctest Threads::Threads)
-target_compile_definitions(mainspring-api-tests PRIVATE MAINSPRING_SCENES_DIR="${CMAKE_CURRENT_SOURCE_DIR}/scenes")
+target_compile_definitions(mainspring-api-tests PRIVATE MAINSPRING_EXAMPLES_DIR="${PROJECT_SOURCE_DIR}/examples")
 add_test(NAME api.server COMMAND mainspring-api-tests)
 
 # Each doctest test suite becomes its own CTest entry so failures are easy to read.

@@ -7,7 +7,7 @@
 // API clients, the phone page and the contract tests can be developed and
 // tested on any machine, including CI. The desktop app serves the same API.
 //
-//   mainspringd [PROJECT or SCENE, default tests/scenes/api-demo.json; - for a new project] [--port 7400] [--osc-port 7401] [--allow-remote]
+//   mainspringd [PROJECT or SCENE, default examples/api-demo.json; - for a new project] [--port 7400] [--osc-port 7401] [--allow-remote]
 //               [--token TOKEN] [--www DIR] [--ready-json]
 
 #include <atomic>
@@ -29,7 +29,7 @@
 #endif
 
 #include "mainspring/Session.h"
-#include "mainspring/api/SessionApi.h"
+#include "mainspring/api/ApiHost.h"
 #include "mainspring/api/Protocol.h"
 #include "mainspring/api/Server.h"
 
@@ -40,24 +40,6 @@ namespace {
 
 std::atomic<bool> quit{false};
 void onSignal(int) { quit = true; }
-
-std::string loadOrCreateToken() {
-    const char* home = std::getenv("HOME");
-    if (!home) return api::randomToken();
-    const fs::path dir = fs::path(home) / ".mainspring";
-    const fs::path file = dir / "api-token";
-    std::ifstream in(file);
-    std::string token;
-    if (in && std::getline(in, token) && token.size() >= 16) return token;
-    token = api::randomToken();
-    std::error_code ec;
-    fs::create_directories(dir, ec);
-    std::ofstream out(file);
-    out << token << "\n";
-    out.close();
-    ::chmod(file.c_str(), 0600);
-    return token;
-}
 
 }  // namespace
 
@@ -86,7 +68,6 @@ int main(int argc, char** argv) {
             return 2;
         } else scenePath = a;
     }
-    if (token.empty()) token = loadOrCreateToken();
     if (www.empty()) www = MAINSPRING_SOURCE_DIR;
 
     constexpr int kBlock = 256;
@@ -115,7 +96,7 @@ int main(int argc, char** argv) {
     capabilities.push_back("faust");
 #endif
     session.prepare(kSampleRate, kBlock, 0, 2);
-    if (scenePath.empty()) scenePath = (fs::path(MAINSPRING_SOURCE_DIR) / "tests" / "scenes" / "api-demo.json").string();
+    if (scenePath.empty()) scenePath = (fs::path(MAINSPRING_SOURCE_DIR) / "examples" / "api-demo.json").string();
     if (scenePath != "-") {
         std::string error;
         if (!session.open(scenePath, error)) {
@@ -124,27 +105,22 @@ int main(int argc, char** argv) {
         }
     }
 
-    api::Api apiTable;
-    api::ServerOptions opt;
+    api::ApiHost::Options opt;
     opt.httpPort = port;
     opt.oscPort = oscPort;
     opt.allowRemote = allowRemote;
-    opt.pairingToken = token;
-    opt.mounts = {{"/", (fs::path(www) / "web" / "remote").string()},
-                  {"/sdk/", (fs::path(www) / "sdk" / "dist").string()},
-                  {"/docs/", (fs::path(www) / "docs" / "api").string()}};
+    opt.token = token;
+    opt.mounts = api::ApiHost::mountsUnder(www);
+    opt.appVersion = "0.1.0-headless";
+    opt.capabilities = capabilities;
     opt.log = [](const std::string& line) { std::fprintf(stderr, "%s\n", line.c_str()); };
-    api::SessionApi sessionApi(apiTable, session, "0.1.0-headless", capabilities);
-    api::Server server(apiTable, opt);
-    if (auto missing = apiTable.unimplemented(); !missing.empty()) {
-        for (auto& m : missing) std::fprintf(stderr, "No handler for %s\n", m.c_str());
-        return 1;
-    }
+    api::ApiHost host(session, opt);
     std::string err;
-    if (!server.start(&err)) {
+    if (!host.start(&err)) {
         std::fprintf(stderr, "%s\n", err.c_str());
         return 1;
     }
+    token = host.token();
 
     std::signal(SIGINT, onSignal);
     std::signal(SIGTERM, onSignal);
@@ -165,32 +141,30 @@ int main(int argc, char** argv) {
     });
 
     if (readyJson) {
-        std::printf("{\"httpPort\":%d,\"oscPort\":%d,\"token\":\"%s\"}\n", server.httpPort(), server.oscPort(), token.c_str());
+        std::printf("{\"httpPort\":%d,\"oscPort\":%d,\"token\":\"%s\"}\n", host.httpPort(), host.oscPort(), token.c_str());
     } else {
         std::printf("Mainspring API (headless) running.\n");
-        std::printf("  This computer: http://127.0.0.1:%d/\n", server.httpPort());
+        std::printf("  This computer: http://127.0.0.1:%d/\n", host.httpPort());
         if (allowRemote)
-            for (const auto& ip : api::Server::lanAddresses())
-                std::printf("  Phone (same Wi-Fi): http://%s:%d/?token=%s\n", ip.c_str(), server.httpPort(), token.c_str());
+            for (const auto& link : host.pairingLinks()) std::printf("  Phone (same Wi-Fi): %s\n", link.c_str());
         else
             std::printf("  Other devices: off. Restart with --allow-remote to use your phone.\n");
-        std::printf("  Docs: http://127.0.0.1:%d/docs/   OSC: UDP %d\n", server.httpPort(), server.oscPort());
+        std::printf("  Docs: http://127.0.0.1:%d/docs/   OSC: UDP %d\n", host.httpPort(), host.oscPort());
         std::printf("Press Ctrl-C to quit.\n");
     }
     std::fflush(stdout);
 
-    auto lastPublish = std::chrono::steady_clock::now();
+    auto lastIdle = std::chrono::steady_clock::now();
     while (!quit) {
-        server.pump();
+        host.tick();
         const auto now = std::chrono::steady_clock::now();
-        if (now - lastPublish >= std::chrono::milliseconds(50)) {
+        if (now - lastIdle >= std::chrono::milliseconds(25)) {
             session.idle();
-            sessionApi.publish(server);
-            lastPublish = now;
+            lastIdle = now;
         }
         std::this_thread::sleep_for(std::chrono::milliseconds(5));
     }
-    server.stop();
+    host.stop();
     audioRun = false;
     audio.join();
     return 0;
