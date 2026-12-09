@@ -144,12 +144,14 @@ SessionApi::SessionApi(Api& api, Session& session, std::string appVersion, std::
     api_.on("transport.get", [this](const json&, CallContext&) { return transportJson(session_.state()); });
     api_.on("transport.play", [this](const json&, CallContext&) {
         session_.play();
+        expectPlaying(true);
         json t = transportJson(session_.state());
         t["playing"] = true;
         return t;
     });
     api_.on("transport.stop", [this](const json&, CallContext&) {
         session_.stop();
+        expectPlaying(false);
         json t = transportJson(session_.state());
         t["playing"] = false;
         t["recording"] = false;
@@ -816,10 +818,24 @@ void SessionApi::flushPorts(Server& server) {
 
 void SessionApi::connectionClosed(uint64_t connection) { session_.removeOwned("conn:" + std::to_string(connection)); }
 
+void SessionApi::expectPlaying(bool playing) {
+    expectedPlaying_ = playing ? 1 : 0;
+    expectedSince_ = std::chrono::steady_clock::now();
+}
+
 void SessionApi::publish(Server& server) {
     const SessionState s = session_.state();
 
-    if (transportChanged_ || s.transport.playing != lastPlaying_) {
+    // After play or stop the engine takes a block to start or stop: hold the
+    // event until it has (or half a second passes), so its first
+    // transport.changed already shows the new state.
+    bool holdTransport = false;
+    if (expectedPlaying_ >= 0) {
+        const bool arrived = s.transport.playing == (expectedPlaying_ == 1);
+        holdTransport = !arrived && std::chrono::steady_clock::now() - expectedSince_ < std::chrono::milliseconds(500);
+        if (!holdTransport) expectedPlaying_ = -1;
+    }
+    if (!holdTransport && (transportChanged_ || s.transport.playing != lastPlaying_)) {
         transportChanged_ = false;
         lastPlaying_ = s.transport.playing;
         server.publish("transport.changed", transportJson(s));

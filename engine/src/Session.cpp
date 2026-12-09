@@ -481,7 +481,12 @@ SessionState Session::state() const {
         ci.id = c.id;
         const int idx = engineClock(c.id);
         const auto v = engine_->clockView(idx);
-        ci.bpm = v.bpm;
+        // A free clock at one tempo reports the tempo it was given, so a
+        // setTempo is visible at once (the audio thread may not have run
+        // yet). Linked, ramping and synced clocks report what plays.
+        const bool steady = c.linkedTo.empty() && c.tempoChanges.empty() && !c.baseRamp &&
+                            c.id != sync_.midiClockIn && c.id != sync_.externalClock;
+        ci.bpm = steady ? c.bpm : v.bpm;
         ci.baseBpm = c.bpm;
         ci.baseMeter = c.meter;
         ci.numerator = v.numerator;
