@@ -18,4 +18,5 @@ Where to look next:
 
 - [EXTENSIONS.md](../EXTENSIONS.md): the full rules for extensions (manifest, permissions, lifecycle, panels)
 - [extensions/](../../extensions/README.md): fourteen example extensions, each with a test
+- [WASM.md](../WASM.md): instruments and effects in C, Rust or anything else that compiles to WebAssembly
 - [API.md](../API.md): how the API is built and secured

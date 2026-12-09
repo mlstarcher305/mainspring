@@ -155,4 +155,8 @@ struct SessionExporter {
     int latency = 0;
 };
 
+// Live-coded modules (Faust code, WebAssembly): watched for changes on disk
+// and given a CPU budget, so one that runs too long is bypassed.
+inline bool isLiveModule(const std::string& kind) { return kind == "faust" || kind == "wasm"; }
+
 }  // namespace signalbox

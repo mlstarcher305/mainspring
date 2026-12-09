@@ -2040,7 +2040,7 @@
         },
         {
           "name": "kind",
-          "description": "What to load: \"builtin\" (by name: synth, click, test-tone), \"faust\" (Faust code), \"plugin\" (a VST3 or Audio Unit by pluginId, desktop app only), or \"\" to empty the slot.",
+          "description": "What to load: \"builtin\" (by name: synth, click, test-tone), \"faust\" (Faust code), \"wasm\" (a WebAssembly module, see docs/WASM.md), \"plugin\" (a VST3 or Audio Unit by pluginId, desktop app only), or \"\" to empty the slot.",
           "required": true,
           "schema": {
             "$ref": "#/components/schemas/SlotKind"
@@ -2048,7 +2048,7 @@
         },
         {
           "name": "name",
-          "description": "Built-in instrument name, or a display name for Faust code.",
+          "description": "Built-in instrument name, or a display name for Faust code or a WebAssembly module.",
           "required": false,
           "schema": {
             "type": "string",
@@ -2057,16 +2057,16 @@
         },
         {
           "name": "code",
-          "description": "Faust source code, for kind faust.",
+          "description": "Faust source code, for kind faust; or the module's bytes in base64, for kind wasm.",
           "required": false,
           "schema": {
             "type": "string",
-            "maxLength": 200000
+            "maxLength": 1000000
           }
         },
         {
           "name": "path",
-          "description": "A .dsp file on this computer, for kind faust. Reloaded when the file changes. Only from programs on this computer.",
+          "description": "A .dsp file (kind faust) or .wasm file (kind wasm) on this computer. Reloaded when the file changes. Only from programs on this computer.",
           "required": false,
           "schema": {
             "type": "string",
@@ -2151,6 +2151,43 @@
             "/index",
             "/kind",
             "/name"
+          ]
+        },
+        {
+          "name": "Put a WebAssembly effect on the bells",
+          "params": [
+            {
+              "name": "track",
+              "value": "bells"
+            },
+            {
+              "name": "slot",
+              "value": 1
+            },
+            {
+              "name": "kind",
+              "value": "wasm"
+            },
+            {
+              "name": "path",
+              "value": "{repo}/modules/wasm/gain.wasm"
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "index": 1,
+              "kind": "wasm",
+              "name": "",
+              "loaded": "",
+              "loading": true,
+              "error": "",
+              "bypassedForCpu": false
+            }
+          },
+          "x-check": [
+            "/index",
+            "/kind"
           ]
         }
       ],
@@ -11378,7 +11415,8 @@
           "",
           "builtin",
           "faust",
-          "plugin"
+          "plugin",
+          "wasm"
         ]
       },
       "TrackSummary": {

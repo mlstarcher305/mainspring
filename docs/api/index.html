@@ -1245,10 +1245,10 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 <table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
 <tr><td><code>track</code> <span class="req">required</span></td><td><code>TrackId</code></td><td>The track's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
 <tr><td><code>slot</code> <span class="req">required</span></td><td><code>number</code></td><td>0 is the instrument slot; 1 to 4 are the insert effects, in order. <span style="color:var(--muted)">(≥ 0, ≤ 4)</span></td></tr>
-<tr><td><code>kind</code> <span class="req">required</span></td><td><code>SlotKind</code></td><td>What to load: &quot;builtin&quot; (by name: synth, click, test-tone), &quot;faust&quot; (Faust code), &quot;plugin&quot; (a VST3 or Audio Unit by pluginId, desktop app only), or &quot;&quot; to empty the slot. <span style="color:var(--muted)">(one of &quot;&quot;, &quot;builtin&quot;, &quot;faust&quot;, &quot;plugin&quot;)</span></td></tr>
-<tr><td><code>name</code></td><td><code>string</code></td><td>Built-in instrument name, or a display name for Faust code. <span style="color:var(--muted)">(up to 200 characters)</span></td></tr>
-<tr><td><code>code</code></td><td><code>string</code></td><td>Faust source code, for kind faust. <span style="color:var(--muted)">(up to 200000 characters)</span></td></tr>
-<tr><td><code>path</code></td><td><code>string</code></td><td>A .dsp file on this computer, for kind faust. Reloaded when the file changes. Only from programs on this computer. <span style="color:var(--muted)">(up to 4096 characters)</span></td></tr>
+<tr><td><code>kind</code> <span class="req">required</span></td><td><code>SlotKind</code></td><td>What to load: &quot;builtin&quot; (by name: synth, click, test-tone), &quot;faust&quot; (Faust code), &quot;wasm&quot; (a WebAssembly module, see docs/WASM.md), &quot;plugin&quot; (a VST3 or Audio Unit by pluginId, desktop app only), or &quot;&quot; to empty the slot. <span style="color:var(--muted)">(one of &quot;&quot;, &quot;builtin&quot;, &quot;faust&quot;, &quot;plugin&quot;, &quot;wasm&quot;)</span></td></tr>
+<tr><td><code>name</code></td><td><code>string</code></td><td>Built-in instrument name, or a display name for Faust code or a WebAssembly module. <span style="color:var(--muted)">(up to 200 characters)</span></td></tr>
+<tr><td><code>code</code></td><td><code>string</code></td><td>Faust source code, for kind faust; or the module's bytes in base64, for kind wasm. <span style="color:var(--muted)">(up to 1000000 characters)</span></td></tr>
+<tr><td><code>path</code></td><td><code>string</code></td><td>A .dsp file (kind faust) or .wasm file (kind wasm) on this computer. Reloaded when the file changes. Only from programs on this computer. <span style="color:var(--muted)">(up to 4096 characters)</span></td></tr>
 <tr><td><code>pluginId</code></td><td><code>string</code></td><td>The plugin's identifier, for kind plugin. <span style="color:var(--muted)">(up to 1000 characters)</span></td></tr>
 </table>
 <div>Result: <code><a href="#type-SlotState">SlotState</a></code></div>
@@ -1276,6 +1276,29 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   &quot;bypassedForCpu&quot;: false
 }</pre></div></div>
 <div class="lbl">OSC</div><pre>/signalbox/slots/set &quot;drums&quot; 0 &quot;builtin&quot; &quot;synth&quot;</pre>
+<div class="lbl" style="margin-top:14px;font-weight:600">Put a WebAssembly effect on the bells</div>
+<pre>await ms.slots.set({ track: &quot;bells&quot;, slot: 1, kind: &quot;wasm&quot;, path: &quot;{repo}/modules/wasm/gain.wasm&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;slots.set&quot;,
+  &quot;params&quot;: {
+    &quot;track&quot;: &quot;bells&quot;,
+    &quot;slot&quot;: 1,
+    &quot;kind&quot;: &quot;wasm&quot;,
+    &quot;path&quot;: &quot;{repo}/modules/wasm/gain.wasm&quot;
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;index&quot;: 1,
+  &quot;kind&quot;: &quot;wasm&quot;,
+  &quot;name&quot;: &quot;&quot;,
+  &quot;loaded&quot;: &quot;&quot;,
+  &quot;loading&quot;: true,
+  &quot;error&quot;: &quot;&quot;,
+  &quot;bypassedForCpu&quot;: false
+}</pre></div></div>
+<div class="lbl">OSC</div><pre>/signalbox/slots/set &quot;bells&quot; 1 &quot;wasm&quot;</pre>
 </section>
 <h2 class="sec">clips</h2>
 <section class="m" id="clips.addMidi"><h3>clips.addMidi</h3><p class="sum">Add a MIDI clip to a track.</p>
@@ -2888,7 +2911,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 <table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
 <tr><td><code>bus</code> <span class="req">required</span></td><td><code>BusId</code></td><td>The bus. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
 <tr><td><code>slot</code> <span class="req">required</span></td><td><code>number</code></td><td>0 to 3, in order. <span style="color:var(--muted)">(≥ 0, ≤ 3)</span></td></tr>
-<tr><td><code>kind</code> <span class="req">required</span></td><td><code>SlotKind</code></td><td>&quot;faust&quot;, &quot;plugin&quot;, &quot;builtin&quot;, or &quot;&quot; to empty the slot. <span style="color:var(--muted)">(one of &quot;&quot;, &quot;builtin&quot;, &quot;faust&quot;, &quot;plugin&quot;)</span></td></tr>
+<tr><td><code>kind</code> <span class="req">required</span></td><td><code>SlotKind</code></td><td>&quot;faust&quot;, &quot;plugin&quot;, &quot;builtin&quot;, or &quot;&quot; to empty the slot. <span style="color:var(--muted)">(one of &quot;&quot;, &quot;builtin&quot;, &quot;faust&quot;, &quot;plugin&quot;, &quot;wasm&quot;)</span></td></tr>
 <tr><td><code>name</code></td><td><code>string</code></td><td>A display name, or the built-in name. <span style="color:var(--muted)">(up to 200 characters)</span></td></tr>
 <tr><td><code>code</code></td><td><code>string</code></td><td>Faust source code, for kind faust. <span style="color:var(--muted)">(up to 200000 characters)</span></td></tr>
 <tr><td><code>path</code></td><td><code>string</code></td><td>A .dsp file on this computer, for kind faust. Only from programs on this computer. <span style="color:var(--muted)">(up to 4096 characters)</span></td></tr>
@@ -5556,7 +5579,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 <section class="m" id="type-MonitorMode"><h3>MonitorMode</h3><p class="desc">When a track's input is heard: never, while armed, or always.</p>
 <pre>type MonitorMode = &quot;off&quot; | &quot;auto&quot; | &quot;on&quot;;</pre></section>
 <section class="m" id="type-SlotKind"><h3>SlotKind</h3>
-<pre>type SlotKind = &quot;&quot; | &quot;builtin&quot; | &quot;faust&quot; | &quot;plugin&quot;;</pre></section>
+<pre>type SlotKind = &quot;&quot; | &quot;builtin&quot; | &quot;faust&quot; | &quot;plugin&quot; | &quot;wasm&quot;;</pre></section>
 <section class="m" id="type-TrackSummary"><h3>TrackSummary</h3>
 <pre>type TrackSummary = {
   id: TrackId;

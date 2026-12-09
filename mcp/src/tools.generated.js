@@ -700,24 +700,25 @@ export const tools = [
             "",
             "builtin",
             "faust",
-            "plugin"
+            "plugin",
+            "wasm"
           ],
-          "description": "What to load: \"builtin\" (by name: synth, click, test-tone), \"faust\" (Faust code), \"plugin\" (a VST3 or Audio Unit by pluginId, desktop app only), or \"\" to empty the slot."
+          "description": "What to load: \"builtin\" (by name: synth, click, test-tone), \"faust\" (Faust code), \"wasm\" (a WebAssembly module, see docs/WASM.md), \"plugin\" (a VST3 or Audio Unit by pluginId, desktop app only), or \"\" to empty the slot."
         },
         "name": {
           "type": "string",
           "maxLength": 200,
-          "description": "Built-in instrument name, or a display name for Faust code."
+          "description": "Built-in instrument name, or a display name for Faust code or a WebAssembly module."
         },
         "code": {
           "type": "string",
-          "maxLength": 200000,
-          "description": "Faust source code, for kind faust."
+          "maxLength": 1000000,
+          "description": "Faust source code, for kind faust; or the module's bytes in base64, for kind wasm."
         },
         "path": {
           "type": "string",
           "maxLength": 4096,
-          "description": "A .dsp file on this computer, for kind faust. Reloaded when the file changes. Only from programs on this computer."
+          "description": "A .dsp file (kind faust) or .wasm file (kind wasm) on this computer. Reloaded when the file changes. Only from programs on this computer."
         },
         "pluginId": {
           "type": "string",
@@ -2269,7 +2270,8 @@ export const tools = [
             "",
             "builtin",
             "faust",
-            "plugin"
+            "plugin",
+            "wasm"
           ],
           "description": "\"faust\", \"plugin\", \"builtin\", or \"\" to empty the slot."
         },

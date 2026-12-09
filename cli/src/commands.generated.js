@@ -809,9 +809,10 @@ export const commands = [
           "",
           "builtin",
           "faust",
-          "plugin"
+          "plugin",
+          "wasm"
         ],
-        "description": "What to load: \"builtin\" (by name: synth, click, test-tone), \"faust\" (Faust code), \"plugin\" (a VST3 or Audio Unit by pluginId, desktop app only), or \"\" to empty the slot."
+        "description": "What to load: \"builtin\" (by name: synth, click, test-tone), \"faust\" (Faust code), \"wasm\" (a WebAssembly module, see docs/WASM.md), \"plugin\" (a VST3 or Audio Unit by pluginId, desktop app only), or \"\" to empty the slot."
       },
       {
         "name": "name",
@@ -819,7 +820,7 @@ export const commands = [
         "required": false,
         "positional": false,
         "type": "string",
-        "description": "Built-in instrument name, or a display name for Faust code."
+        "description": "Built-in instrument name, or a display name for Faust code or a WebAssembly module."
       },
       {
         "name": "code",
@@ -827,7 +828,7 @@ export const commands = [
         "required": false,
         "positional": false,
         "type": "string",
-        "description": "Faust source code, for kind faust."
+        "description": "Faust source code, for kind faust; or the module's bytes in base64, for kind wasm."
       },
       {
         "name": "path",
@@ -835,7 +836,7 @@ export const commands = [
         "required": false,
         "positional": false,
         "type": "string",
-        "description": "A .dsp file on this computer, for kind faust. Reloaded when the file changes. Only from programs on this computer."
+        "description": "A .dsp file (kind faust) or .wasm file (kind wasm) on this computer. Reloaded when the file changes. Only from programs on this computer."
       },
       {
         "name": "pluginId",
@@ -2212,7 +2213,8 @@ export const commands = [
           "",
           "builtin",
           "faust",
-          "plugin"
+          "plugin",
+          "wasm"
         ],
         "description": "\"faust\", \"plugin\", \"builtin\", or \"\" to empty the slot."
       },
