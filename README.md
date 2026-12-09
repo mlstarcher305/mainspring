@@ -48,7 +48,16 @@ track's tempo. See the [spike report](docs/spike-report.md).
 | `examples/` | Faust files to live-code with |
 | `tests/` | Automated tests, test scenes and reference renders |
 | `tools/` | Command-line tools, starting with `signalbox-render` |
-| `docs/` | Build and run instructions, formats, the spike report |
+| `api/`, `server/`, `sdk/` | The public API: its schema, the server, and the TypeScript SDK generated from it |
+| `mcp/` | The MCP server that lets AI agents such as Claude Code drive Signalbox |
+| `extensions/` | Example extensions, each with a test |
+| `docs/` | Build and run instructions, formats, guides, the API reference, the spike report |
+
+## Building on Signalbox
+
+Start with the [guides](docs/guides/README.md): a first script, building an extension, connecting an AI
+agent over MCP, phones and OSC, hardware, and Faust instruments. The rules for extensions are in
+[docs/EXTENSIONS.md](docs/EXTENSIONS.md) and the full API in [docs/api/reference.md](docs/api/reference.md).
 
 ## Building and testing
 

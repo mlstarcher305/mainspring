@@ -1,0 +1,10 @@
+{
+  "id": "org.signalbox.midi-import",
+  "name": "MIDI file import",
+  "version": "0.1.0",
+  "description": "Imports a Standard MIDI File into new MIDI tracks, one per track (or channel) in the file.",
+  "licence": "MIT",
+  "api": "^0.1",
+  "entry": "main.js",
+  "permissions": ["tracks", "clips"]
+}

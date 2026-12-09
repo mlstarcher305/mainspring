@@ -1,0 +1,10 @@
+{
+  "id": "org.signalbox.melody-maker",
+  "name": "Melody maker",
+  "version": "0.1.0",
+  "description": "Writes a random but repeatable melody in a chosen scale into a MIDI track. Change the seed for a new one.",
+  "licence": "MIT",
+  "api": "^0.1",
+  "entry": "main.js",
+  "permissions": ["tracks", "clips"]
+}
