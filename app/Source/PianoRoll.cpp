@@ -103,7 +103,7 @@ bool PianoRoll::update(const SessionState& state) {
     }
     for (const auto& c : state.clocks)
         if (c.id == clock_) {
-            const Meter m{c.numerator, c.denominator};
+            const Meter m = c.map ? c.map->meterAt(clip_.start) : Meter{c.numerator, c.denominator};
             barQuarters_ = m.quartersPerBar();
             beatQuarters_ = m.quartersPerMeterBeat();
         }

@@ -116,7 +116,7 @@ public:
         const double dt = seconds - seconds_[i];
         const double b = tempos_[i].bpm;
         const double k = slope(i);
-        if (k == 0.0 || dt < 0.0) return tempos_[i].quarter + dt * b / 60.0;
+        if (!(std::abs(k) > 0.0) || dt < 0.0) return tempos_[i].quarter + dt * b / 60.0;
         return tempos_[i].quarter + b * (std::exp(k * dt / 60.0) - 1.0) / k;
     }
 
@@ -184,7 +184,7 @@ private:
     double segmentSeconds(size_t i, double dq) const {
         const double b = tempos_[i].bpm;
         const double k = slope(i);
-        if (k == 0.0 || dq < 0.0) return dq * 60.0 / b;
+        if (!(std::abs(k) > 0.0) || dq < 0.0) return dq * 60.0 / b;
         return 60.0 / k * std::log((b + k * dq) / b);
     }
 

@@ -7,6 +7,7 @@
 
 #include "BinaryData.h"
 #include "HostedPlugin.h"
+#include "ClockMapEditor.h"
 #include "SlotLoaders.h"
 
 namespace mainspring::app {
@@ -85,13 +86,23 @@ public:
             if (link_.getSelectedId() != 1) applyLink();
         };
         addAndMakeVisible(ratio_);
+        changes_.setTooltip("Tempo and meter changes along this clock: steps, ramps, new meters from a bar on");
+        changes_.onClick = [this] {
+            auto editor = std::make_unique<ClockMapEditor>(*owner_.session_, id_);
+            juce::CallOutBox::launchAsynchronously(std::move(editor), changes_.getScreenBounds(), nullptr);
+        };
+        addAndMakeVisible(changes_);
         addAndMakeVisible(position_);
     }
 
     void update(const ClockInfo& c, const SessionState& st) {
-        if (!bpm_.isMouseButtonDown()) bpm_.setValue(std::round(c.bpm * 10.0) / 10.0, juce::dontSendNotification);
-        num_.setSelectedId(c.numerator, juce::dontSendNotification);
-        den_.setSelectedId(c.denominator, juce::dontSendNotification);
+        // A free clock shows its own base tempo; a linked one the tempo it follows.
+        const double shown = c.linkedTo.empty() ? c.baseBpm : c.bpm;
+        if (!bpm_.isMouseButtonDown()) bpm_.setValue(std::round(shown * 10.0) / 10.0, juce::dontSendNotification);
+        num_.setSelectedId(c.baseMeter.numerator, juce::dontSendNotification);
+        den_.setSelectedId(c.baseMeter.denominator, juce::dontSendNotification);
+        const int changes = static_cast<int>(c.tempos.size() + c.meters.size()) - 2;
+        changes_.setButtonText(changes > 0 ? "Changes (" + juce::String(changes) + ")" : "Changes...");
         std::vector<std::string> others;
         for (const auto& o : st.clocks)
             if (o.id != id_) others.push_back(o.id);
@@ -107,10 +118,21 @@ public:
         link_.setSelectedId(sel, juce::dontSendNotification);
         ratio_.setEnabled(sel != 1);
         const Meter m{c.numerator, c.denominator};
-        const double qpb = m.quartersPerBar();
-        const auto bar = static_cast<int>(std::floor(c.quarter / qpb + 1e-9));
-        const auto beat = static_cast<int>(std::floor((c.quarter - bar * qpb) / m.quartersPerMeterBeat() + 1e-9));
-        position_.setText("bar " + juce::String(bar + 1) + "  beat " + juce::String(beat + 1), juce::dontSendNotification);
+        int bar = 0;
+        double barStart = 0.0;
+        if (c.map) {
+            bar = c.map->barAt(c.quarter);
+            barStart = c.map->barQuarter(bar);
+        } else {
+            bar = static_cast<int>(std::floor(c.quarter / m.quartersPerBar() + 1e-9));
+            barStart = bar * m.quartersPerBar();
+        }
+        const auto beat = static_cast<int>(std::floor((c.quarter - barStart) / m.quartersPerMeterBeat() + 1e-9));
+        juce::String text = "bar " + juce::String(bar + 1) + "  beat " + juce::String(beat + 1);
+        if (std::abs(c.bpm - c.baseBpm) > 0.05 || c.numerator != c.baseMeter.numerator ||
+            c.denominator != c.baseMeter.denominator)
+            text << "   now " << juce::String(c.bpm, 1) << " BPM, " << c.numerator << "/" << c.denominator;
+        position_.setText(text, juce::dontSendNotification);
     }
 
     void resized() override {
@@ -124,6 +146,8 @@ public:
         r.removeFromLeft(8);
         link_.setBounds(r.removeFromLeft(130));
         ratio_.setBounds(r.removeFromLeft(64));
+        r.removeFromLeft(8);
+        changes_.setBounds(r.removeFromLeft(110));
         r.removeFromLeft(8);
         position_.setBounds(r);
     }
@@ -149,6 +173,7 @@ private:
     juce::Label name_, slash_, position_;
     juce::Slider bpm_;
     juce::ComboBox num_, den_, link_, ratio_;
+    juce::TextButton changes_{"Changes..."};
 };
 
 // ------------------------------------------------------------------ setup

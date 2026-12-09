@@ -247,31 +247,53 @@ public:
         g.setColour(rowIndex_ % 2 ? kLaneB : kLaneA);
         g.fillRect(0, 0, w, h);
 
-        // This track's own grid.
-        if (const ClockInfo* c = findClock(st, info_.clock)) {
-            const Meter meter{c->numerator, c->denominator};
-            const double qpb = meter.quartersPerBar();
+        // This track's own grid, following its clock's tempo and meter changes.
+        if (const ClockInfo* c = findClock(st, info_.clock); c && c->map) {
+            const TimeMap& map = *c->map;
             const double q0 = session().quarterAt(info_.clock, owner_.viewStart_);
             const double q1 = session().quarterAt(info_.clock, owner_.xToSeconds(static_cast<float>(w)));
-            const double beatPx = owner_.pixelsPerSecond_ * session().secondsAt(info_.clock, meter.quartersPerMeterBeat());
+            auto xAt = [&](double q) { return owner_.secondsToX(session().secondsAt(info_.clock, q)); };
+            // Beats, when they are far enough apart to see.
+            const double beatPx = xAt(q0 + map.meterAt(q0).quartersPerMeterBeat()) - xAt(q0);
             if (beatPx > 10) {
                 g.setColour(kBeat);
-                const double step = meter.quartersPerMeterBeat();
-                for (double q = std::floor(q0 / step) * step; q <= q1; q += step)
-                    g.drawVerticalLine(static_cast<int>(owner_.secondsToX(session().secondsAt(info_.clock, q))), 0.0f,
-                                       static_cast<float>(h));
+                bool barLine = false;
+                for (double q = map.nextBeat(q0, barLine); q <= q1; q = map.nextBeat(q + 1e-6, barLine))
+                    g.drawVerticalLine(static_cast<int>(xAt(q)), 0.0f, static_cast<float>(h));
             }
-            const double barPx = owner_.pixelsPerSecond_ * session().secondsAt(info_.clock, qpb);
+            const double barPx = xAt(q0 + map.meterAt(q0).quartersPerBar()) - xAt(q0);
             const int barStep = barPx > 30 ? 1 : barPx > 8 ? 4 : 16;
             g.setFont(juce::FontOptions(10.0f));
-            for (auto bar = static_cast<int64_t>(std::floor(q0 / qpb)); bar * qpb <= q1; ++bar) {
+            for (int bar = std::max(0, map.barAt(q0)); map.barQuarter(bar) <= q1; ++bar) {
                 if (bar % barStep) continue;
-                const float x = owner_.secondsToX(session().secondsAt(info_.clock, static_cast<double>(bar) * qpb));
+                const float x = xAt(map.barQuarter(bar));
                 g.setColour(kBar);
                 g.drawVerticalLine(static_cast<int>(x), 0.0f, static_cast<float>(h));
                 g.setColour(juce::Colours::grey);
                 g.drawText(juce::String(bar + 1), static_cast<int>(x) + 2, h - 13, 40, 12, juce::Justification::left);
             }
+            // Where the meter or (free clocks) the tempo changes.
+            g.setFont(juce::FontOptions(9.5f));
+            for (size_t i = 1; i < map.meters().size(); ++i) {
+                const auto& m = map.meters()[i];
+                const float x = xAt(map.barQuarter(m.bar));
+                if (x < -40 || x > w) continue;
+                g.setColour(juce::Colour(0xffc0a0ff));
+                g.drawText(juce::String(m.meter.numerator) + "/" + juce::String(m.meter.denominator), static_cast<int>(x) + 2,
+                           h - 26, 40, 12, juce::Justification::left);
+            }
+            if (c->linkedTo.empty())
+                for (size_t i = 1; i < map.tempos().size(); ++i) {
+                    const auto& t = map.tempos()[i];
+                    const float x = xAt(t.quarter);
+                    if (x < -60 || x > w) continue;
+                    g.setColour(juce::Colour(0xffffb060));
+                    juce::Path tri;
+                    tri.addTriangle(x - 4.0f, 0.0f, x + 4.0f, 0.0f, x, 6.0f);
+                    g.fillPath(tri);
+                    g.drawText((map.tempos()[i - 1].ramp ? "ramp to " : "") + juce::String(t.bpm, 0) + " BPM",
+                               static_cast<int>(x) + 6, 1, 100, 12, juce::Justification::left);
+                }
         }
 
         // Clips.
@@ -467,9 +489,11 @@ public:
         const double delta = q - dragGrabQuarter_;
         auto snap = [&](double v) {
             if (e.mods.isAltDown()) return v;  // hold Alt to move freely
-            if (const ClockInfo* c = findClock(owner_.state_, info_.clock)) {
-                const double step = Meter{c->numerator, c->denominator}.quartersPerMeterBeat() / snapDivision();
-                return std::round(v / step) * step;
+            if (const ClockInfo* c = findClock(owner_.state_, info_.clock); c && c->map) {
+                // Snap within the bar, so odd meters keep their beats.
+                const double barStart = c->map->barStartAtOrBefore(v);
+                const double step = c->map->meterAt(v).quartersPerMeterBeat() / snapDivision();
+                return barStart + std::round((v - barStart) / step) * step;
             }
             return v;
         };
@@ -514,10 +538,10 @@ public:
         if (info_.kind != TrackKind::Midi) return;
         // Double-click an empty spot on a MIDI track: a one-bar clip there.
         const ClockInfo* c = findClock(owner_.state_, info_.clock);
-        if (!c) return;
-        const double qpb = Meter{c->numerator, c->denominator}.quartersPerBar();
+        if (!c || !c->map) return;
         const double q = session().quarterAt(info_.clock, owner_.xToSeconds(e.position.x - static_cast<float>(kHeaderWidth)));
-        owner_.selectedClip_ = session().addMidiClip(id_, std::floor(q / qpb) * qpb, qpb);
+        const double start = c->map->barStartAtOrBefore(q);
+        owner_.selectedClip_ = session().addMidiClip(id_, std::max(0.0, start), c->map->nextBarAtOrAfter(start + 1e-6) - start);
     }
 
     void mouseWheelMove(const juce::MouseEvent& e, const juce::MouseWheelDetails& w) override {
@@ -577,7 +601,7 @@ private:
     double snapDivision() const {
         const ClockInfo* c = findClock(owner_.state_, info_.clock);
         if (!c) return 1.0;
-        const double beatSeconds = 60.0 / std::max(1.0, c->bpm) * Meter{c->numerator, c->denominator}.quartersPerMeterBeat();
+        const double beatSeconds = 60.0 / std::max(1.0, c->bpm) * c->baseMeter.quartersPerMeterBeat();
         const double beatPx = beatSeconds * owner_.pixelsPerSecond_;
         return beatPx > 160 ? 4.0 : beatPx > 80 ? 2.0 : 1.0;
     }
@@ -612,8 +636,8 @@ private:
             if (r == 4) safe->owner_.selectedClip_ = s.duplicateClip(t, clip.id, end);
             if (r == 5) {
                 double bar = 4.0;
-                if (const ClockInfo* ci = findClock(safe->owner_.state_, safe->info_.clock))
-                    bar = Meter{ci->numerator, ci->denominator}.quartersPerBar();
+                if (const ClockInfo* ci = findClock(safe->owner_.state_, safe->info_.clock); ci && ci->map)
+                    bar = ci->map->meterAt(clip.start).quartersPerBar();
                 s.setClipLoop(t, clip.id, clip.loopLength > 0 ? 0.0 : std::min(bar, clip.length));
             }
             if (r == 6) safe->owner_.host_.openPianoRoll(t, clip.id);
