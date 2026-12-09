@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 /** The API version this SDK was generated for. */
 export const API_VERSION = "0.1.0";
-export const METHOD_NAMES = ["session.hello", "transport.play", "transport.stop", "transport.get", "transport.record", "transport.locate", "transport.setLoop", "clocks.list", "clocks.get", "clocks.add", "clocks.setTempo", "clocks.setMeter", "clocks.link", "clocks.unlink", "sync.get", "sync.set", "tracks.list", "tracks.get", "tracks.add", "tracks.remove", "tracks.move", "tracks.update", "tracks.setInput", "slots.set", "clips.addMidi", "clips.addAudio", "clips.setNotes", "clips.move", "clips.setLength", "clips.remove", "ports.register", "ports.unregister", "ports.list", "signals.registerType", "signals.listTypes", "signals.get", "signals.set", "signals.setLane", "mixer.get", "mixer.addBus", "mixer.removeBus", "mixer.updateBus", "mixer.setBusSlot", "mixer.strip", "mixer.setOutput", "mixer.setSend", "mixer.setAutomation", "mixer.setAutomationEnabled", "mixer.parameters", "mixer.setParameter", "export.start", "export.get", "export.cancel", "project.get", "project.new", "project.save", "project.open", "project.preload", "show.get", "show.set", "bus.post", "extensions.list", "extensions.install", "extensions.uninstall", "extensions.setEnabled", "extensions.restart", "events.subscribe", "events.unsubscribe", "theme.list", "theme.get", "theme.set", "theme.save", "theme.remove", "theme.tokens", "theme.check", "clips.setControls", "mixer.controls", "mixer.setControl", "mixer.pinControl", "mixer.unpinControl", "mixer.declareControls", "mixer.groups", "mixer.addGroup", "mixer.updateGroup", "mixer.removeGroup", "mixer.learn", "mixer.unlearn", "mixer.meters", "mixer.resetMeters", "mixer.setSlotBypass", "mixer.setSlotMix", "mixer.moveSlot"];
+export const METHOD_NAMES = ["session.hello", "transport.play", "transport.stop", "transport.get", "transport.record", "transport.locate", "transport.setLoop", "clocks.list", "clocks.get", "clocks.add", "clocks.setTempo", "clocks.setMeter", "clocks.link", "clocks.unlink", "sync.get", "sync.set", "tracks.list", "tracks.get", "tracks.add", "tracks.remove", "tracks.move", "tracks.update", "tracks.setInput", "slots.set", "clips.addMidi", "clips.addAudio", "clips.setNotes", "clips.move", "clips.setLength", "clips.trim", "clips.split", "clips.duplicate", "clips.setLoop", "clips.setFades", "clips.setGain", "clips.setFollowTempo", "clips.rename", "clips.setEnvelope", "clips.reverse", "clips.normalize", "clips.transients", "clips.slice", "clips.peaks", "clips.remove", "ports.register", "ports.unregister", "ports.list", "signals.registerType", "signals.listTypes", "signals.get", "signals.set", "signals.setLane", "mixer.get", "mixer.addBus", "mixer.removeBus", "mixer.updateBus", "mixer.setBusSlot", "mixer.strip", "mixer.setOutput", "mixer.setSend", "mixer.setAutomation", "mixer.setAutomationEnabled", "mixer.parameters", "mixer.setParameter", "export.start", "export.get", "export.cancel", "project.get", "project.new", "project.save", "project.open", "project.preload", "show.get", "show.set", "bus.post", "extensions.list", "extensions.install", "extensions.uninstall", "extensions.setEnabled", "extensions.restart", "events.subscribe", "events.unsubscribe", "theme.list", "theme.get", "theme.set", "theme.save", "theme.remove", "theme.tokens", "theme.check", "clips.setControls", "mixer.controls", "mixer.setControl", "mixer.pinControl", "mixer.unpinControl", "mixer.declareControls", "mixer.groups", "mixer.addGroup", "mixer.updateGroup", "mixer.removeGroup", "mixer.learn", "mixer.unlearn", "mixer.meters", "mixer.resetMeters", "mixer.setSlotBypass", "mixer.setSlotMix", "mixer.moveSlot"];
 export const EVENT_NAMES = ["transport.changed", "clocks.tick", "clocks.changed", "tracks.changed", "track.changed", "clips.changed", "slot.changed", "mixer.changed", "export.progress", "project.changed", "recording.finished", "session.error", "extensions.changed", "extensions.log", "ports.frame", "show.changed", "bus.message", "theme.changed"];
 // ---------------------------------------------------------------- typed facade
 /** Typed methods, grouped by namespace: `api.clocks.setTempo({ clock: "a", bpm: 140 })`. */
@@ -171,6 +171,90 @@ export class GeneratedApi {
          * Errors: NotFound, ShowLocked.
          */
         setLength: (params) => this.caller.call("clips.setLength", params ?? {}),
+        /**
+         * Trim a clip to a new start and end.
+         * Positions are quarters on the track's clock. The sound stays where it was in time: trimming the front cuts it away instead of sliding it. Undoable.
+         * Errors: NotFound, InvalidValue.
+         */
+        trim: (params) => this.caller.call("clips.trim", params ?? {}),
+        /**
+         * Split a clip in two.
+         * The left piece keeps the clip's id. Undoable.
+         * Errors: NotFound, InvalidValue.
+         */
+        split: (params) => this.caller.call("clips.split", params ?? {}),
+        /**
+         * Copy a clip to another place on its track.
+         * Undoable.
+         * Errors: NotFound, InvalidValue.
+         */
+        duplicate: (params) => this.caller.call("clips.duplicate", params ?? {}),
+        /**
+         * Loop the start of a clip's content.
+         * Content [0, loop) repeats for as long as the clip lasts. MIDI clips and audio clips that follow the tempo. Undoable.
+         * Errors: NotFound, InvalidValue.
+         */
+        setLoop: (params) => this.caller.call("clips.setLoop", params ?? {}),
+        /**
+         * Set an audio clip's fade-in and fade-out.
+         * Equal-power fades, in seconds. Undoable.
+         * Errors: NotFound, InvalidValue.
+         */
+        setFades: (params) => this.caller.call("clips.setFades", params ?? {}),
+        /**
+         * Set a clip's gain.
+         * Audio clips. Undoable.
+         * Errors: NotFound, InvalidValue.
+         */
+        setGain: (params) => this.caller.call("clips.setGain", params ?? {}),
+        /**
+         * Make an audio clip follow the track's tempo, or play at its own speed.
+         * Following the tempo time-stretches the sound (pitch stays). The clip then has a length, offset and loop in quarters like a MIDI clip. Undoable.
+         * Errors: NotFound, InvalidValue.
+         */
+        setFollowTempo: (params) => this.caller.call("clips.setFollowTempo", params ?? {}),
+        /**
+         * Rename a clip.
+         * Undoable.
+         * Errors: NotFound, InvalidValue.
+         */
+        rename: (params) => this.caller.call("clips.rename", params ?? {}),
+        /**
+         * Replace an audio clip's gain envelope.
+         * Points are placed by source time, so the shape stays on the sound when the clip is trimmed, split or stretched. An empty list makes the clip flat again. Undoable.
+         * Errors: NotFound, InvalidValue.
+         */
+        setEnvelope: (params) => this.caller.call("clips.setEnvelope", params ?? {}),
+        /**
+         * Play an audio clip backwards.
+         * Writes a reversed copy of the source next to the project's audio and points the clip at it; the same stretch of sound plays in the same place, back to front. The envelope is mirrored with it. Undoable.
+         * Errors: NotFound, InvalidValue.
+         */
+        reverse: (params) => this.caller.call("clips.reverse", params ?? {}),
+        /**
+         * Set an audio clip's gain so its loudest moment reaches a level.
+         * Measures the loudest sample the clip plays (after its envelope) and sets the clip gain. The audio file is not changed. Undoable.
+         * Errors: NotFound, InvalidValue.
+         */
+        normalize: (params) => this.caller.call("clips.normalize", params ?? {}),
+        /**
+         * Find where sounds start inside an audio clip.
+         * Drum hits, plucks and note attacks, as quarters on the track's clock, at least 50 ms apart. Nothing within 10 ms of the clip start is listed. Nothing changes; use clips.slice to cut there.
+         * Errors: NotFound, InvalidValue.
+         */
+        transients: (params) => this.caller.call("clips.transients", params ?? {}),
+        /**
+         * Cut a clip into pieces.
+         * Splits at each position inside the clip, or, with no positions, at the transients clips.transients finds. One undo step for the whole slice.
+         * Errors: NotFound, InvalidValue.
+         */
+        slice: (params) => this.caller.call("clips.slice", params ?? {}),
+        /**
+         * Read an audio clip's waveform for drawing.
+         * The lowest and highest sample of each of `points` equal pieces of the source (all channels together). Nothing changes.
+         * Errors: NotFound, InvalidValue.
+         */
+        peaks: (params) => this.caller.call("clips.peaks", params ?? {}),
         /**
          * Remove a clip.
          * Errors: NotFound, ShowLocked.
