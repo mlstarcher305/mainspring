@@ -728,6 +728,12 @@ SlotSpec SessionApi::slotSpecFrom(const json& p, const CallContext& ctx) const {
         if (!spec.path.empty()) requireLocal(ctx, "Loading Faust from a file");
         if (spec.code.empty() && spec.path.empty()) throw ApiError(errc::InvalidValue, "Faust slots need code or a path");
     }
+    if (spec.kind == "wasm") {
+        if (!has("wasm")) throw ApiError(errc::Unavailable, "This Signalbox was built without WebAssembly modules");
+        if (!spec.path.empty()) requireLocal(ctx, "Loading a WebAssembly module from a file");
+        if (spec.code.empty() && spec.path.empty())
+            throw ApiError(errc::InvalidValue, "WebAssembly slots need a path or code (the module in base64)");
+    }
     if (spec.kind == "plugin" && !has("plugins"))
         throw ApiError(errc::Unavailable, "Plugins are only available in the desktop app");
     if (spec.kind == "builtin" && spec.name.empty())

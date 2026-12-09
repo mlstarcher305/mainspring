@@ -28,6 +28,9 @@
 #include "signalbox/FaustModule.h"
 #endif
 
+#if SIGNALBOX_WITH_WASM
+#include "signalbox/WasmModule.h"
+#endif
 #include "signalbox/Session.h"
 #include "signalbox/api/ApiHost.h"
 #include "signalbox/api/Protocol.h"
@@ -103,6 +106,13 @@ int main(int argc, char** argv) {
         return r;
     });
     capabilities.push_back("faust");
+#endif
+#if SIGNALBOX_WITH_WASM
+    session.registerSlotLoader("wasm", [](const SlotSpec& spec, double sampleRate, int maxBlock) {
+        auto w = loadWasmSlot(spec.path, spec.code, spec.name, sampleRate, maxBlock);
+        return SlotLoadResult{std::move(w.processor), w.error};
+    });
+    capabilities.push_back("wasm");
 #endif
     session.prepare(kSampleRate, kBlock, 0, 2);
     if (scenePath.empty()) scenePath = (fs::path(www) / "examples" / "api-demo.json").string();

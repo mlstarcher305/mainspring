@@ -51,6 +51,10 @@ if(SIGNALBOX_WITH_LINK)
   target_link_libraries(SignalboxApp PRIVATE signalbox::link)
 endif()
 
+if(SIGNALBOX_WITH_WASM)
+  target_link_libraries(SignalboxApp PRIVATE signalbox::wasm)
+endif()
+
 if(SIGNALBOX_WITH_FAUST)
   target_link_libraries(SignalboxApp PRIVATE signalbox::faust)
   target_compile_definitions(SignalboxApp PRIVATE SIGNALBOX_WITH_FAUST=1)

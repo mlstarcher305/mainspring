@@ -24,7 +24,7 @@ target_compile_definitions(signalbox-api-tests PRIVATE SIGNALBOX_EXAMPLES_DIR="$
 add_test(NAME api.server COMMAND signalbox-api-tests)
 
 # Each doctest test suite becomes its own CTest entry so failures are easy to read.
-foreach(suite clock timing render slot session mixer sync signal)
+foreach(suite clock timing render slot session mixer sync signal show)
   add_test(NAME engine.${suite} COMMAND signalbox-engine-tests --test-suite=${suite})
 endforeach()
 
@@ -47,4 +47,11 @@ if(SIGNALBOX_WITH_LINK)
   add_executable(signalbox-link-tests main.cpp link_tests.cpp)
   target_link_libraries(signalbox-link-tests PRIVATE signalbox::link doctest::doctest Threads::Threads)
   add_test(NAME sync.link COMMAND signalbox-link-tests)
+endif()
+
+if(SIGNALBOX_WITH_WASM)
+  add_executable(signalbox-wasm-tests main.cpp wasm_tests.cpp)
+  target_link_libraries(signalbox-wasm-tests PRIVATE signalbox::wasm doctest::doctest Threads::Threads)
+  target_compile_definitions(signalbox-wasm-tests PRIVATE SIGNALBOX_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
+  add_test(NAME wasm.modules COMMAND signalbox-wasm-tests)
 endif()

@@ -80,7 +80,7 @@ export type ClipId = string;
 export type TrackKind = "audio" | "midi" | "signal";
 /** When a track's input is heard: never, while armed, or always. */
 export type MonitorMode = "off" | "auto" | "on";
-export type SlotKind = "" | "builtin" | "faust" | "plugin";
+export type SlotKind = "" | "builtin" | "faust" | "plugin" | "wasm";
 export interface TrackSummary {
     id: TrackId;
     name: string;
@@ -599,13 +599,13 @@ export interface SlotsSetParams {
     track: TrackId;
     /** 0 is the instrument slot; 1 to 4 are the insert effects, in order. */
     slot: number;
-    /** What to load: "builtin" (by name: synth, click, test-tone), "faust" (Faust code), "plugin" (a VST3 or Audio Unit by pluginId, desktop app only), or "" to empty the slot. */
+    /** What to load: "builtin" (by name: synth, click, test-tone), "faust" (Faust code), "wasm" (a WebAssembly module, see docs/WASM.md), "plugin" (a VST3 or Audio Unit by pluginId, desktop app only), or "" to empty the slot. */
     kind: SlotKind;
-    /** Built-in instrument name, or a display name for Faust code. */
+    /** Built-in instrument name, or a display name for Faust code or a WebAssembly module. */
     name?: string;
-    /** Faust source code, for kind faust. */
+    /** Faust source code, for kind faust; or the module's bytes in base64, for kind wasm. */
     code?: string;
-    /** A .dsp file on this computer, for kind faust. Reloaded when the file changes. Only from programs on this computer. */
+    /** A .dsp file (kind faust) or .wasm file (kind wasm) on this computer. Reloaded when the file changes. Only from programs on this computer. */
     path?: string;
     /** The plugin's identifier, for kind plugin. */
     pluginId?: string;

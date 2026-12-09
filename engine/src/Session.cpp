@@ -326,7 +326,7 @@ void Session::watchFiles() {
     for (auto& m : tracks_) {
         for (int s = 0; s < kNumSlots; ++s) {
             const SlotSpec& spec = m.slots[static_cast<size_t>(s)];
-            if (spec.kind != "faust" || spec.path.empty() || !spec.watch) continue;
+            if (!isLiveModule(spec.kind) || spec.path.empty() || !spec.watch) continue;
             const int64_t t = fileTime(spec.path);
             auto& known = m.fileTimes[static_cast<size_t>(s)];
             if (t != 0 && known != 0 && t != known) {
@@ -838,7 +838,7 @@ bool Session::setSlot(const std::string& trackId, int slot, const SlotSpec& spec
     const auto s = static_cast<size_t>(slot);
     m->slots[s] = spec;
     m->slotErrors[s].clear();
-    if (spec.kind == "faust" && !spec.path.empty()) m->fileTimes[s] = fileTime(spec.path);
+    if (isLiveModule(spec.kind) && !spec.path.empty()) m->fileTimes[s] = fileTime(spec.path);
     markDirty();
     if (spec.empty()) {
         installSlot(*m, slot, nullptr);
@@ -907,7 +907,7 @@ void Session::installSlot(TrackModel& m, int slot, std::unique_ptr<Processor> p)
     Slot& target = slot == kInstrumentSlot ? t.instrument() : t.insert(slot - 1);
     // Live-coded modules get a CPU budget; a module that blows it is bypassed
     // instead of taking the whole engine down.
-    target.setCpuBudget(m.slots[s].kind == "faust" ? 0.5 : 0.0);
+    target.setCpuBudget(isLiveModule(m.slots[s].kind) ? 0.5 : 0.0);
     if (p && !m.slots[s].state.empty()) p->loadState(m.slots[s].state);
     Processor* raw = p.get();
     const std::string name = p ? p->name() : "";
@@ -1634,7 +1634,7 @@ std::string Session::toJson() const {
             if (!s.path.empty()) sj["path"] = s.path;
             if (!s.code.empty()) sj["code"] = s.code;
             if (!s.pluginId.empty()) sj["plugin"] = s.pluginId;
-            if (s.kind == "faust") sj["watch"] = s.watch;
+            if (isLiveModule(s.kind)) sj["watch"] = s.watch;
             if (!s.state.empty()) sj["state"] = s.state;
             slots.push_back(sj);
         }

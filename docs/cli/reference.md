@@ -409,10 +409,10 @@ signalbox slots set <track> <slot> <kind> [--name <string>] [--code <string>] [-
 
 - `<track>` (string): The track's id.
 - `<slot>` (integer): 0 is the instrument slot; 1 to 4 are the insert effects, in order.
-- `<kind>` ("" | "builtin" | "faust" | "plugin"): What to load: "builtin" (by name: synth, click, test-tone), "faust" (Faust code), "plugin" (a VST3 or Audio Unit by pluginId, desktop app only), or "" to empty the slot.
-- `--name` (string): Built-in instrument name, or a display name for Faust code.
-- `--code` (string): Faust source code, for kind faust.
-- `--path` (string): A .dsp file on this computer, for kind faust. Reloaded when the file changes. Only from programs on this computer.
+- `<kind>` ("" | "builtin" | "faust" | "plugin" | "wasm"): What to load: "builtin" (by name: synth, click, test-tone), "faust" (Faust code), "wasm" (a WebAssembly module, see docs/WASM.md), "plugin" (a VST3 or Audio Unit by pluginId, desktop app only), or "" to empty the slot.
+- `--name` (string): Built-in instrument name, or a display name for Faust code or a WebAssembly module.
+- `--code` (string): Faust source code, for kind faust; or the module's bytes in base64, for kind wasm.
+- `--path` (string): A .dsp file (kind faust) or .wasm file (kind wasm) on this computer. Reloaded when the file changes. Only from programs on this computer.
 - `--plugin-id` (string): The plugin's identifier, for kind plugin.
 
 Example, put the synth on the drums:
@@ -746,7 +746,7 @@ signalbox mixer set-bus-slot <bus> <slot> <kind> [--name <string>] [--code <stri
 
 - `<bus>` (string): The bus.
 - `<slot>` (integer): 0 to 3, in order.
-- `<kind>` ("" | "builtin" | "faust" | "plugin"): "faust", "plugin", "builtin", or "" to empty the slot.
+- `<kind>` ("" | "builtin" | "faust" | "plugin" | "wasm"): "faust", "plugin", "builtin", or "" to empty the slot.
 - `--name` (string): A display name, or the built-in name.
 - `--code` (string): Faust source code, for kind faust.
 - `--path` (string): A .dsp file on this computer, for kind faust. Only from programs on this computer.

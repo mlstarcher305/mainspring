@@ -1397,10 +1397,10 @@ Put an instrument or effect in a track's slot, or empty it. Loading happens in t
 |---|---|---|---|
 | `track` | `TrackId` | yes | The track's id. (1 to 64 characters) |
 | `slot` | `number` | yes | 0 is the instrument slot; 1 to 4 are the insert effects, in order. (≥ 0, ≤ 4) |
-| `kind` | `SlotKind` | yes | What to load: "builtin" (by name: synth, click, test-tone), "faust" (Faust code), "plugin" (a VST3 or Audio Unit by pluginId, desktop app only), or "" to empty the slot. (one of "", "builtin", "faust", "plugin") |
-| `name` | `string` | no | Built-in instrument name, or a display name for Faust code. (up to 200 characters) |
-| `code` | `string` | no | Faust source code, for kind faust. (up to 200000 characters) |
-| `path` | `string` | no | A .dsp file on this computer, for kind faust. Reloaded when the file changes. Only from programs on this computer. (up to 4096 characters) |
+| `kind` | `SlotKind` | yes | What to load: "builtin" (by name: synth, click, test-tone), "faust" (Faust code), "wasm" (a WebAssembly module, see docs/WASM.md), "plugin" (a VST3 or Audio Unit by pluginId, desktop app only), or "" to empty the slot. (one of "", "builtin", "faust", "plugin", "wasm") |
+| `name` | `string` | no | Built-in instrument name, or a display name for Faust code or a WebAssembly module. (up to 200 characters) |
+| `code` | `string` | no | Faust source code, for kind faust; or the module's bytes in base64, for kind wasm. (up to 1000000 characters) |
+| `path` | `string` | no | A .dsp file (kind faust) or .wasm file (kind wasm) on this computer. Reloaded when the file changes. Only from programs on this computer. (up to 4096 characters) |
 | `pluginId` | `string` | no | The plugin's identifier, for kind plugin. (up to 1000 characters) |
 
 Result: `SlotState`
@@ -1436,6 +1436,38 @@ await ms.slots.set({ track: "drums", slot: 0, kind: "builtin", name: "synth" });
   "index": 0,
   "kind": "builtin",
   "name": "synth",
+  "loaded": "",
+  "loading": true,
+  "error": "",
+  "bypassedForCpu": false
+}
+```
+
+Example, Put a WebAssembly effect on the bells:
+
+```ts
+await ms.slots.set({ track: "bells", slot: 1, kind: "wasm", path: "{repo}/modules/wasm/gain.wasm" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "slots.set",
+  "params": {
+    "track": "bells",
+    "slot": 1,
+    "kind": "wasm",
+    "path": "{repo}/modules/wasm/gain.wasm"
+  }
+}
+```
+
+```json
+{
+  "index": 1,
+  "kind": "wasm",
+  "name": "",
   "loaded": "",
   "loading": true,
   "error": "",
@@ -2493,7 +2525,7 @@ Put an effect in one of a bus's four insert slots, or empty it. Unlike track slo
 |---|---|---|---|
 | `bus` | `BusId` | yes | The bus. (1 to 64 characters) |
 | `slot` | `number` | yes | 0 to 3, in order. (≥ 0, ≤ 3) |
-| `kind` | `SlotKind` | yes | "faust", "plugin", "builtin", or "" to empty the slot. (one of "", "builtin", "faust", "plugin") |
+| `kind` | `SlotKind` | yes | "faust", "plugin", "builtin", or "" to empty the slot. (one of "", "builtin", "faust", "plugin", "wasm") |
 | `name` | `string` | no | A display name, or the built-in name. (up to 200 characters) |
 | `code` | `string` | no | Faust source code, for kind faust. (up to 200000 characters) |
 | `path` | `string` | no | A .dsp file on this computer, for kind faust. Only from programs on this computer. (up to 4096 characters) |
@@ -4619,7 +4651,7 @@ type MonitorMode = "off" | "auto" | "on";
 ### SlotKind
 
 ```ts
-type SlotKind = "" | "builtin" | "faust" | "plugin";
+type SlotKind = "" | "builtin" | "faust" | "plugin" | "wasm";
 ```
 
 ### TrackSummary

@@ -290,6 +290,9 @@ void MainComponent::startApi() {
 #if SIGNALBOX_WITH_FAUST
     opt.capabilities.push_back("faust");
 #endif
+#if SIGNALBOX_WITH_WASM
+    opt.capabilities.push_back("wasm");
+#endif
     opt.log = [this](const std::string& line) {
         // Server logs come from the message thread (pump) and the network thread.
         juce::MessageManager::callAsync([safe = juce::Component::SafePointer<MainComponent>(this), line] {

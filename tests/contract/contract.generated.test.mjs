@@ -5,7 +5,6 @@ import { withServer, expectResult, expectError, expectEvent, expectOscAccepted }
 
 describe("session.hello", () => {
   test("example: Say hello", () => withServer([], (s) => expectResult(s, "session.hello", {"client":"my-script"}, {"app":"Signalbox","appVersion":"0.1.0","apiVersion":"0.1.0","sampleRate":48000,"capabilities":[],"local":true,"extension":null,"permissions":null}, ["/app","/apiVersion","/local"])));
-  test("over OSC: Say hello", () => withServer([], (s) => expectOscAccepted(s, "session.hello", [])));
   test('unknown params are refused', () => withServer([], (s) => expectError(s, "session.hello", { notAParam: 1 }, -32602)));
 });
 
@@ -167,6 +166,8 @@ describe("slots.set", () => {
   test("example: Put the synth on the drums", () => withServer([], (s) => expectResult(s, "slots.set", {"track":"drums","slot":0,"kind":"builtin","name":"synth"}, {"index":0,"kind":"builtin","name":"synth","loaded":"","loading":true,"error":"","bypassedForCpu":false}, ["/index","/kind","/name"])));
   test("emits slot.changed", () => withServer([], (s) => expectEvent(s, "slots.set", {"track":"drums","slot":0,"kind":"builtin","name":"synth"}, "slot.changed")));
   test("over OSC: Put the synth on the drums", () => withServer([], (s) => expectOscAccepted(s, "slots.set", ["drums",0,"builtin","synth"])));
+  test("example: Put a WebAssembly effect on the bells", () => withServer([], (s) => expectResult(s, "slots.set", {"track":"bells","slot":1,"kind":"wasm","path":"{repo}/modules/wasm/gain.wasm"}, {"index":1,"kind":"wasm","name":"","loaded":"","loading":true,"error":"","bypassedForCpu":false}, ["/index","/kind"])));
+  test("emits slot.changed", () => withServer([], (s) => expectEvent(s, "slots.set", {"track":"bells","slot":1,"kind":"wasm","path":"{repo}/modules/wasm/gain.wasm"}, "slot.changed")));
   test('missing required params are refused', () => withServer([], (s) => expectError(s, "slots.set", {}, -32602)));
   test('unknown params are refused', () => withServer([], (s) => expectError(s, "slots.set", { notAParam: 1 }, -32602)));
 });
