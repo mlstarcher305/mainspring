@@ -68,7 +68,12 @@ int main(int argc, char** argv) {
             return 2;
         } else scenePath = a;
     }
-    if (www.empty()) www = MAINSPRING_SOURCE_DIR;
+    if (www.empty()) {
+        // A packaged build keeps the pages next to the binary in www/; a
+        // build from source uses the checkout it was built from.
+        const fs::path packaged = fs::absolute(argv[0]).parent_path() / "www";
+        www = fs::exists(packaged / "web" / "remote" / "index.html") ? packaged.string() : std::string(MAINSPRING_SOURCE_DIR);
+    }
 
     constexpr int kBlock = 256;
     constexpr double kSampleRate = 48000.0;
@@ -96,7 +101,7 @@ int main(int argc, char** argv) {
     capabilities.push_back("faust");
 #endif
     session.prepare(kSampleRate, kBlock, 0, 2);
-    if (scenePath.empty()) scenePath = (fs::path(MAINSPRING_SOURCE_DIR) / "examples" / "api-demo.json").string();
+    if (scenePath.empty()) scenePath = (fs::path(www) / "examples" / "api-demo.json").string();
     if (scenePath != "-") {
         std::string error;
         if (!session.open(scenePath, error)) {

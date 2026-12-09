@@ -106,6 +106,14 @@ jobs:
           cp -R examples dist/Mainspring/examples
           cp tests/scenes/*.json dist/Mainspring/examples/
           cp docs/RUNNING-ON-MAC.md dist/Mainspring/README.md
+          cp build/tools/mainspringd dist/Mainspring/
+          mkdir -p dist/Mainspring/www/web dist/Mainspring/www/sdk dist/Mainspring/www/docs dist/Mainspring/www/examples
+          cp -R web/remote dist/Mainspring/www/web/remote
+          cp -R sdk/dist dist/Mainspring/www/sdk/dist
+          cp -R docs/api dist/Mainspring/www/docs/api
+          cp examples/api-demo.json dist/Mainspring/www/examples/
+          cp docs/API-DEMO.md dist/Mainspring/API-DEMO.md
+          codesign --force --sign - dist/Mainspring/mainspringd
           codesign --force --deep --sign - "dist/Mainspring/Mainspring.app"
           codesign --force --deep --sign - "dist/Mainspring/Mainspring Sync Delay.vst3"
           codesign --force --deep --sign - "dist/Mainspring/Mainspring Sync Delay.component"
