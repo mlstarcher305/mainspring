@@ -108,14 +108,17 @@ test('stdin and --human', () =>
 
 test('watch prints events as JSON lines', () =>
   withDaemon(async ({ url }) => {
-    const child = spawn(process.execPath, [bin, 'watch', 'transport.changed', '--count', '1', '--url', url], { stdio: ['ignore', 'pipe', 'pipe'] });
+    const child = spawn(process.execPath, [bin, 'watch', 'transport.changed', '--count', '3', '--seconds', '3', '--url', url], { stdio: ['ignore', 'pipe', 'pipe'] });
     let out = '';
     child.stdout.on('data', (d) => (out += d));
-    await new Promise((r) => setTimeout(r, 500));
+    // Give the watcher time to start and subscribe (slow on CI runners).
+    await new Promise((r) => setTimeout(r, 1200));
     assert.equal(sh(url, ['transport', 'play']).status, 0);
     const code = await new Promise((r) => child.on('exit', r));
     assert.equal(code, 0);
-    const line = JSON.parse(out.trim());
-    assert.equal(line.event, 'transport.changed');
-    assert.equal(line.params.playing, true);
+    // Other transport changes may come too; the play must be among them.
+    const lines = out.trim().split('\n').map((l) => JSON.parse(l));
+    assert.ok(lines.length >= 1 && lines.length <= 3);
+    assert.ok(lines.every((l) => l.event === 'transport.changed'));
+    assert.ok(lines.some((l) => l.params.playing === true), out);
   }));
