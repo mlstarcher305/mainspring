@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <vector>
 
 namespace signalbox::app {
 
@@ -30,6 +31,61 @@ struct GridChoice {
 const GridChoice kGrids[] = {{"1/4", 1.0},         {"1/8", 0.5},          {"1/16", 0.25}, {"1/32", 0.125},
                              {"1/8 triplet", 1.0 / 3.0}, {"1/16 triplet", 1.0 / 6.0}};
 
+struct LaneChoice {
+    const char* name;
+    int cc;  // -1: velocity
+};
+const LaneChoice kLanes[] = {{"Velocity", -1},
+                             {"Pitch bend", ClipControl::kPitchBend},
+                             {"Mod wheel (CC 1)", 1},
+                             {"Breath (CC 2)", 2},
+                             {"Volume (CC 7)", 7},
+                             {"Pan (CC 10)", 10},
+                             {"Expression (CC 11)", 11},
+                             {"Sustain (CC 64)", 64},
+                             {"Resonance (CC 71)", 71},
+                             {"Release (CC 72)", 72},
+                             {"Attack (CC 73)", 73},
+                             {"Brightness (CC 74)", 74},
+                             {"Pressure", ClipControl::kPressure}};
+
+struct ScaleChoice {
+    const char* name;
+    std::vector<int> steps;  // semitones above the root
+};
+const std::vector<ScaleChoice>& scales() {
+    static const std::vector<ScaleChoice> list = {
+        {"No scale", {}},
+        {"Major", {0, 2, 4, 5, 7, 9, 11}},
+        {"Minor", {0, 2, 3, 5, 7, 8, 10}},
+        {"Harmonic minor", {0, 2, 3, 5, 7, 8, 11}},
+        {"Dorian", {0, 2, 3, 5, 7, 9, 10}},
+        {"Phrygian", {0, 1, 3, 5, 7, 8, 10}},
+        {"Lydian", {0, 2, 4, 6, 7, 9, 11}},
+        {"Mixolydian", {0, 2, 4, 5, 7, 9, 10}},
+        {"Pentatonic major", {0, 2, 4, 7, 9}},
+        {"Pentatonic minor", {0, 3, 5, 7, 10}},
+        {"Blues", {0, 3, 5, 6, 7, 10}},
+        {"Whole tone", {0, 2, 4, 6, 8, 10}},
+    };
+    return list;
+}
+
+const char* const kRoots[] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"};
+
+struct ChordChoice {
+    const char* name;
+    std::vector<int> above;  // semitones added above each note; empty: stack the scale's thirds
+};
+const std::vector<ChordChoice>& chords() {
+    static const std::vector<ChordChoice> list = {
+        {"Triad in the scale", {}},     {"Octave", {12}},          {"Fifth (power chord)", {7}},
+        {"Major triad", {4, 7}},        {"Minor triad", {3, 7}},   {"Sus4", {5, 7}},
+        {"Dominant seventh", {4, 7, 10}}, {"Major seventh", {4, 7, 11}}, {"Minor seventh", {3, 7, 10}},
+    };
+    return list;
+}
+
 }  // namespace
 
 PianoRoll::PianoRoll(Session& session) : session_(session) {
@@ -41,6 +97,26 @@ PianoRoll::PianoRoll(Session& session) : session_(session) {
     grid_.setSelectedId(3, juce::dontSendNotification);
     grid_.onChange = [this] { repaint(); };
     addAndMakeVisible(grid_);
+    int laneId = 1;
+    for (const auto& l : kLanes) lane_.addItem(l.name, laneId++);
+    lane_.setSelectedId(1, juce::dontSendNotification);
+    lane_.setTooltip("What the lane at the bottom shows and draws: velocity, or a controller");
+    lane_.onChange = [this] { repaint(); };
+    addAndMakeVisible(lane_);
+    for (int i = 0; i < 12; ++i) root_.addItem(kRoots[i], i + 1);
+    root_.setSelectedId(1, juce::dontSendNotification);
+    root_.setTooltip("The scale's root");
+    root_.onChange = [this] { repaint(); };
+    addAndMakeVisible(root_);
+    int scaleId = 1;
+    for (const auto& sc : scales()) scale_.addItem(sc.name, scaleId++);
+    scale_.setSelectedId(1, juce::dontSendNotification);
+    scale_.setTooltip("Shade rows outside a scale; new and moved notes land on it");
+    scale_.onChange = [this] { repaint(); };
+    addAndMakeVisible(scale_);
+    tools_.setTooltip("Quantize, humanize, legato, fit to scale, chords (on the selection, or every note)");
+    tools_.onClick = [this] { showTools(); };
+    addAndMakeVisible(tools_);
     loop_.setClickingTogglesState(false);
     loop_.setTooltip("Loop the clip's content: its first bar repeats for as long as the clip lasts");
     loop_.onClick = [this] {
@@ -54,9 +130,11 @@ PianoRoll::PianoRoll(Session& session) : session_(session) {
     addAndMakeVisible(close_);
     hint_.setFont(juce::FontOptions(11.0f));
     hint_.setColour(juce::Label::textColourId, T().textDim);
-    hint_.setText("double-click: add or delete   drag: move   drag right end: length   drag empty: select   Alt: off grid",
-                  juce::dontSendNotification);
+    hint_.setText("double-click: add/delete   drag: move   drag end: length   Alt: off grid", juce::dontSendNotification);
     addAndMakeVisible(hint_);
+    setTooltip("Double-click to add or delete a note. Drag to move, drag a note's end to change its length, drag an "
+               "empty spot to select. Alt ignores the grid. In the lane at the bottom, drag to draw and right-drag "
+               "to erase. Double-click a faint note to edit that clip.");
 }
 
 void PianoRoll::setClip(const std::string& trackId, const std::string& clipId) {
@@ -107,6 +185,20 @@ bool PianoRoll::update(const SessionState& state) {
             beatQuarters_ = m.quartersPerMeterBeat();
         }
     title_.setText(juce::String(clip_.name) + "  (" + juce::String(track->name) + ")", juce::dontSendNotification);
+
+    // The track's other MIDI clips, placed where they sound relative to this one.
+    ghosts_.clear();
+    if (clip_.loopLength <= 0)
+        for (const auto& c : track->clips) {
+            if (c.id == clip_.id || c.type != Clip::Type::Midi || c.loopLength > 0) continue;
+            for (const auto& n : c.notes) {
+                if (n.start < c.offset || n.start >= c.offset + c.length) continue;
+                ClipNote g = n;
+                g.start = c.start + (n.start - c.offset) - clip_.start + clip_.offset;
+                if (g.start + g.length < 0) continue;
+                ghosts_.push_back({c.id, g});
+            }
+        }
     loop_.setButtonText(clip_.loopLength > 0 ? "Looping " + juce::String(clip_.loopLength, 2) + " q" : "Loop");
     loop_.setColour(juce::TextButton::buttonColourId,
                     clip_.loopLength > 0 ? T().accent.darker(0.3f) : getLookAndFeel().findColour(juce::TextButton::buttonColourId));
@@ -129,12 +221,19 @@ bool PianoRoll::update(const SessionState& state) {
 
 void PianoRoll::resized() {
     auto top = getLocalBounds().removeFromTop(kToolbarHeight).reduced(4, 2);
-    close_.setBounds(top.removeFromRight(64));
-    top.removeFromRight(6);
-    loop_.setBounds(top.removeFromRight(110));
-    top.removeFromRight(6);
-    grid_.setBounds(top.removeFromRight(140));
-    title_.setBounds(top.removeFromLeft(260));
+    close_.setBounds(top.removeFromRight(56));
+    top.removeFromRight(4);
+    loop_.setBounds(top.removeFromRight(96));
+    top.removeFromRight(4);
+    grid_.setBounds(top.removeFromRight(120));
+    top.removeFromRight(4);
+    tools_.setBounds(top.removeFromRight(58));
+    top.removeFromRight(4);
+    scale_.setBounds(top.removeFromRight(140));
+    root_.setBounds(top.removeFromRight(56));
+    top.removeFromRight(4);
+    lane_.setBounds(top.removeFromRight(150));
+    title_.setBounds(top.removeFromLeft(std::min(220, top.getWidth())));
     hint_.setBounds(top);
 }
 
@@ -211,7 +310,12 @@ void PianoRoll::paint(juce::Graphics& g) {
     for (int p = topPitch_; p >= lowPitch; --p) {
         const float y = pitchToY(p);
         g.setColour(isBlack(p) ? T().panel : T().panelAlt);
-        g.fillRect(juce::Rectangle<float>(static_cast<float>(area.getX()), y, static_cast<float>(area.getWidth()), rowHeight_));
+        const auto row = juce::Rectangle<float>(static_cast<float>(area.getX()), y, static_cast<float>(area.getWidth()), rowHeight_);
+        g.fillRect(row);
+        if (scale_.getSelectedId() > 1) {
+            g.setColour(inScale(p) ? T().scaleRow : T().window.withAlpha(0.35f));
+            g.fillRect(row);
+        }
         g.setColour(isBlack(p) ? T().keyBlack : T().keyWhite);
         g.fillRect(juce::Rectangle<float>(0.0f, y, kKeysWidth - 2.0f, rowHeight_ - 1.0f));
         if (p % 12 == 0) {
@@ -260,6 +364,10 @@ void PianoRoll::paint(juce::Graphics& g) {
         g.fillRect(juce::Rectangle<float>(xs - 1.0f, static_cast<float>(area.getY()), 2.0f, 8.0f));
     }
 
+    drawGhosts(g);
+    const bool velocityLane = laneController() < 0;
+    if (!velocityLane) drawController(g);
+
     // Notes.
     for (size_t i = 0; i < clip_.notes.size(); ++i) {
         const auto& n = clip_.notes[i];
@@ -269,6 +377,7 @@ void PianoRoll::paint(juce::Graphics& g) {
         g.fillRoundedRectangle(r, 2.0f);
         g.setColour(juce::Colours::black.withAlpha(0.6f));
         g.drawRoundedRectangle(r, 2.0f, 1.0f);
+        if (!velocityLane) continue;
         // Velocity lane.
         const auto v = velocityArea().toFloat().reduced(0, 3);
         const float h = n.velocity * v.getHeight();
@@ -294,7 +403,12 @@ void PianoRoll::paint(juce::Graphics& g) {
     g.drawHorizontalLine(velocityArea().getY(), 0.0f, static_cast<float>(getWidth()));
     g.setColour(T().textDim);
     g.setFont(juce::FontOptions(10.0f));
-    g.drawText("velocity", 2, velocityArea().getY() + 2, kKeysWidth - 4, 12, juce::Justification::left);
+    const int laneIndex = std::clamp(lane_.getSelectedId() - 1, 0, static_cast<int>(std::size(kLanes)) - 1);
+    const juce::String laneName = laneIndex == 0 ? juce::String("velocity")
+                                  : kLanes[laneIndex].cc == ClipControl::kPitchBend ? juce::String("bend")
+                                  : kLanes[laneIndex].cc == ClipControl::kPressure  ? juce::String("press.")
+                                                                                     : "CC " + juce::String(kLanes[laneIndex].cc);
+    g.drawText(laneName, 2, velocityArea().getY() + 2, kKeysWidth - 4, 12, juce::Justification::left);
 }
 
 void PianoRoll::commit(std::vector<ClipNote> notes, const char*) {
@@ -321,7 +435,12 @@ void PianoRoll::mouseDown(const juce::MouseEvent& e) {
     dragFrom_ = e.position;
     dragOriginal_ = clip_.notes;
     if (velocityArea().toFloat().contains(e.position)) {
-        drag_ = Drag::Velocity;
+        if (laneController() >= 0) {
+            drag_ = Drag::Controller;
+            dragControls_ = clip_.controls;
+        } else {
+            drag_ = Drag::Velocity;
+        }
         mouseDrag(e);
         return;
     }
@@ -379,6 +498,33 @@ void PianoRoll::mouseDrag(const juce::MouseEvent& e) {
         }
         return;
     }
+    if (drag_ == Drag::Controller) {
+        beginDrag("Draw controllers");
+        const int cc = laneController();
+        const auto v = velocityArea().toFloat().reduced(0, 3);
+        const double step = free ? 1.0 / 64.0 : gridStep() / 2.0;
+        // Every grid step the mouse has passed since the press gets one point.
+        const double qa = std::max(0.0, std::min(xToQuarter(dragFrom_.x), xToQuarter(e.position.x)));
+        const double qb = std::max(0.0, std::max(xToQuarter(dragFrom_.x), xToQuarter(e.position.x)));
+        const double from = std::floor(qa / step) * step, to = std::floor(qb / step) * step;
+        auto list = dragControls_;
+        list.erase(std::remove_if(list.begin(), list.end(),
+                                  [&](const ClipControl& k) { return k.cc == cc && k.quarter >= from - 1e-9 && k.quarter < to + step - 1e-9; }),
+                   list.end());
+        if (!e.mods.isPopupMenu()) {
+            // A straight line from the press to here.
+            const float va = std::clamp((v.getBottom() - dragFrom_.y) / v.getHeight(), 0.0f, 1.0f);
+            const float vb = std::clamp((v.getBottom() - e.position.y) / v.getHeight(), 0.0f, 1.0f);
+            const bool leftToRight = e.position.x >= dragFrom_.x;
+            for (double q = from; q <= to + 1e-9; q += step) {
+                const double t = to > from ? (q - from) / (to - from) : 1.0;
+                const float val = leftToRight ? va + (vb - va) * static_cast<float>(t) : vb + (va - vb) * static_cast<float>(t);
+                list.push_back({q, cc, val});
+            }
+        }
+        commitControls(list);
+        return;
+    }
     if (drag_ == Drag::Box) {
         box_ = juce::Rectangle<float>(dragFrom_, e.position);
         selected_.clear();
@@ -399,6 +545,7 @@ void PianoRoll::mouseDrag(const juce::MouseEvent& e) {
             auto& n = notes[static_cast<size_t>(i)];
             n.start = std::max(0.0, n.start + shift);
             n.pitch = std::clamp(n.pitch + dp, 0, 127);
+            if (dp != 0) n.pitch = toScale(n.pitch);
         }
     } else {
         beginDrag("Note length");
@@ -425,6 +572,13 @@ void PianoRoll::mouseDoubleClick(const juce::MouseEvent& e) {
     if (!hasClip_ || !gridArea().toFloat().contains(e.position)) return;
     auto notes = clip_.notes;
     const int idx = noteAt(e.position);
+    if (idx < 0) {
+        const int ghost = ghostAt(e.position);
+        if (ghost >= 0) {
+            setClip(trackId_, ghosts_[static_cast<size_t>(ghost)].clip);
+            return;
+        }
+    }
     if (idx >= 0) {
         notes.erase(notes.begin() + idx);
         selected_.clear();
@@ -435,7 +589,7 @@ void PianoRoll::mouseDoubleClick(const juce::MouseEvent& e) {
     const double step = gridStep();
     double at = xToQuarter(e.position.x);
     at = e.mods.isAltDown() ? at : std::floor(at / step) * step;
-    notes.push_back({std::max(0.0, at), std::max(lastLength_, 1.0 / 64.0), yToPitch(e.position.y), lastVelocity_});
+    notes.push_back({std::max(0.0, at), std::max(lastLength_, 1.0 / 64.0), toScale(yToPitch(e.position.y)), lastVelocity_});
     selected_ = {static_cast<int>(notes.size()) - 1};
     commit(notes);
 }
@@ -513,6 +667,175 @@ bool PianoRoll::keyPressed(const juce::KeyPress& key) {
         return true;
     }
     return false;
+}
+
+// ------------------------------------------------------------------ lanes, scales, tools
+
+int PianoRoll::laneController() const {
+    const int i = std::clamp(lane_.getSelectedId() - 1, 0, static_cast<int>(std::size(kLanes)) - 1);
+    return kLanes[i].cc;
+}
+
+bool PianoRoll::inScale(int pitch) const {
+    const int i = scale_.getSelectedId() - 1;
+    if (i <= 0 || i >= static_cast<int>(scales().size())) return true;
+    const int rel = ((pitch - (root_.getSelectedId() - 1)) % 12 + 12) % 12;
+    const auto& steps = scales()[static_cast<size_t>(i)].steps;
+    return std::find(steps.begin(), steps.end(), rel) != steps.end();
+}
+
+int PianoRoll::toScale(int pitch) const {
+    for (int d = 0; d < 7; ++d) {
+        if (pitch - d >= 0 && inScale(pitch - d)) return pitch - d;
+        if (pitch + d <= 127 && inScale(pitch + d)) return pitch + d;
+    }
+    return pitch;
+}
+
+void PianoRoll::commitControls(std::vector<ClipControl> controls) {
+    std::stable_sort(controls.begin(), controls.end(), [](const ClipControl& a, const ClipControl& b) { return a.quarter < b.quarter; });
+    clip_.controls = controls;
+    session_.setClipControls(trackId_, clipId_, std::move(controls));
+    repaint();
+}
+
+void PianoRoll::drawController(juce::Graphics& g) {
+    const int cc = laneController();
+    const auto v = velocityArea().toFloat().reduced(0, 3);
+    auto yOf = [&](float value) { return v.getBottom() - value * v.getHeight(); };
+    if (cc == ClipControl::kPitchBend) {
+        g.setColour(T().gridBeat);
+        g.drawHorizontalLine(static_cast<int>(yOf(0.5f)), v.getX(), v.getRight());
+    }
+    std::vector<ClipControl> pts;
+    for (const auto& k : clip_.controls)
+        if (k.cc == cc) pts.push_back(k);
+    if (pts.empty()) {
+        g.setColour(T().textDim);
+        g.setFont(T().font(T().smallFontSize));
+        g.drawText("drag to draw", v.toNearestInt(), juce::Justification::centred);
+        return;
+    }
+    // A step graph: each value holds until the next point.
+    juce::Path line, fill;
+    const float right = v.getRight();
+    fill.startNewSubPath(quarterToX(pts.front().quarter), v.getBottom());
+    for (size_t i = 0; i < pts.size(); ++i) {
+        const float x = quarterToX(pts[i].quarter);
+        const float xn = i + 1 < pts.size() ? quarterToX(pts[i + 1].quarter) : right;
+        const float y = yOf(pts[i].value);
+        if (i == 0) line.startNewSubPath(x, y);
+        else line.lineTo(x, y);
+        line.lineTo(xn, y);
+        fill.lineTo(x, y);
+        fill.lineTo(xn, y);
+    }
+    fill.lineTo(right, v.getBottom());
+    fill.closeSubPath();
+    g.setColour(T().velocity.withAlpha(0.18f));
+    g.fillPath(fill);
+    g.setColour(T().velocity);
+    g.strokePath(line, juce::PathStrokeType(1.5f));
+    for (const auto& k : pts) g.fillEllipse(quarterToX(k.quarter) - 2.0f, yOf(k.value) - 2.0f, 4.0f, 4.0f);
+}
+
+void PianoRoll::drawGhosts(juce::Graphics& g) {
+    for (const auto& gh : ghosts_) {
+        const auto r = noteBounds(gh.note);
+        g.setColour(T().note.withAlpha(0.18f));
+        g.fillRoundedRectangle(r, 2.0f);
+        g.setColour(T().note.withAlpha(0.35f));
+        g.drawRoundedRectangle(r, 2.0f, 1.0f);
+    }
+}
+
+int PianoRoll::ghostAt(juce::Point<float> p) const {
+    for (int i = static_cast<int>(ghosts_.size()) - 1; i >= 0; --i)
+        if (noteBounds(ghosts_[static_cast<size_t>(i)].note).expanded(1.0f, 0.0f).contains(p)) return i;
+    return -1;
+}
+
+void PianoRoll::showTools() {
+    if (!hasClip_) return;
+    const bool hasScale = scale_.getSelectedId() > 1;
+    juce::PopupMenu m, chordMenu;
+    m.addSectionHeader(selected_.empty() ? "On every note" : "On the " + juce::String(static_cast<int>(selected_.size())) + " selected notes");
+    m.addItem(1, "Quantize starts to the grid");
+    m.addItem(2, "Quantize starts halfway (50%)");
+    m.addItem(3, "Quantize starts and ends");
+    m.addItem(4, "Humanize timing and velocity");
+    m.addItem(5, "Legato: each note lasts until the next");
+    m.addItem(6, "Fit to the scale", hasScale);
+    for (size_t i = 0; i < chords().size(); ++i)
+        chordMenu.addItem(100 + static_cast<int>(i), chords()[i].name, i > 0 || hasScale);
+    m.addSubMenu("Add a chord on each note", chordMenu);
+    m.addSeparator();
+    m.addItem(7, "Clear this lane's controller points", laneController() >= 0);
+    m.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(tools_), [safe = juce::Component::SafePointer<PianoRoll>(this)](int r) {
+        if (!safe || r <= 0 || !safe->hasClip_) return;
+        auto& self = *safe;
+        auto notes = self.clip_.notes;
+        std::vector<size_t> which;
+        for (size_t i = 0; i < notes.size(); ++i)
+            if (self.selected_.empty() || self.selected_.count(static_cast<int>(i))) which.push_back(i);
+        const double step = self.gridStep();
+        auto q = [&](double x) { return std::round(x / step) * step; };
+        if (r == 7) {
+            auto list = self.clip_.controls;
+            const int cc = self.laneController();
+            list.erase(std::remove_if(list.begin(), list.end(), [&](const ClipControl& k) { return k.cc == cc; }), list.end());
+            self.commitControls(list);
+            return;
+        }
+        if (r == 1 || r == 2 || r == 3) {
+            const double strength = r == 2 ? 0.5 : 1.0;
+            for (size_t i : which) {
+                auto& n = notes[i];
+                const double end = n.start + n.length;
+                n.start = std::max(0.0, n.start + (q(n.start) - n.start) * strength);
+                if (r == 3) n.length = std::max(step, q(end) - n.start);
+            }
+        } else if (r == 4) {
+            juce::Random rnd;
+            for (size_t i : which) {
+                auto& n = notes[i];
+                n.start = std::max(0.0, n.start + (rnd.nextDouble() * 2.0 - 1.0) * step * 0.08);
+                n.velocity = std::clamp(n.velocity + (rnd.nextFloat() * 2.0f - 1.0f) * 0.08f, 0.05f, 1.0f);
+            }
+        } else if (r == 5) {
+            std::vector<double> starts;
+            for (size_t i : which) starts.push_back(notes[i].start);
+            std::sort(starts.begin(), starts.end());
+            for (size_t i : which) {
+                auto next = std::upper_bound(starts.begin(), starts.end(), notes[i].start + 1e-9);
+                if (next != starts.end()) notes[i].length = *next - notes[i].start;
+            }
+        } else if (r == 6) {
+            for (size_t i : which) notes[i].pitch = self.toScale(notes[i].pitch);
+        } else if (r >= 100 && r - 100 < static_cast<int>(chords().size())) {
+            const auto& chord = chords()[static_cast<size_t>(r - 100)];
+            std::vector<ClipNote> added;
+            for (size_t i : which) {
+                const auto& n = notes[i];
+                std::vector<int> above = chord.above;
+                if (above.empty()) {
+                    // Stack thirds inside the scale: two and four scale steps up.
+                    int p = n.pitch, steps = 0;
+                    while (steps < 4 && p < 127) {
+                        ++p;
+                        if (self.inScale(p)) {
+                            ++steps;
+                            if (steps == 2 || steps == 4) above.push_back(p - n.pitch);
+                        }
+                    }
+                }
+                for (int a : above)
+                    if (n.pitch + a <= 127) added.push_back({n.start, n.length, n.pitch + a, n.velocity * 0.9f});
+            }
+            notes.insert(notes.end(), added.begin(), added.end());
+        }
+        self.commit(notes);
+    });
 }
 
 }  // namespace signalbox::app

@@ -20,6 +20,19 @@ struct ClipNote {
     float velocity = 0.8f;
 };
 
+// A controller value inside a MIDI clip, in quarters from the clip start:
+// a MIDI control change (cc 0..127, value 0..1 of 0..127), pitch bend
+// (cc = kPitchBend, value 0..1 with 0.5 in the middle) or channel pressure
+// (cc = kPressure). Each point sends one message; the value holds until the
+// next point.
+struct ClipControl {
+    static constexpr int kPitchBend = 128;
+    static constexpr int kPressure = 129;
+    double quarter = 0.0;
+    int cc = 1;
+    float value = 0.0f;
+};
+
 // A clip on a track. Clip positions are in quarters of the track's own clock,
 // so a clip stays on its bar when that clock's tempo changes.
 //
@@ -42,6 +55,7 @@ struct Clip {
     double start = 0.0;   // quarters on the track's clock
     double length = 4.0;  // quarters (MIDI clips); audio clips derive it from frames
     std::vector<ClipNote> notes;
+    std::vector<ClipControl> controls;  // MIDI clips: CC, pitch bend and pressure, by time
     double offset = 0.0;      // MIDI and stretched audio: content quarter heard at the clip start
     double loopLength = 0.0;  // MIDI and stretched audio: > 0 repeats content [0, loopLength)
 

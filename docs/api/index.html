@@ -75,6 +75,7 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#clips.move">clips.move</a>
 <a href="#clips.setLength">clips.setLength</a>
 <a href="#clips.remove">clips.remove</a>
+<a href="#clips.setControls">clips.setControls</a>
 <h2>ports</h2>
 <a href="#ports.register">ports.register</a>
 <a href="#ports.unregister">ports.unregister</a>
@@ -98,6 +99,22 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#mixer.setAutomationEnabled">mixer.setAutomationEnabled</a>
 <a href="#mixer.parameters">mixer.parameters</a>
 <a href="#mixer.setParameter">mixer.setParameter</a>
+<a href="#mixer.controls">mixer.controls</a>
+<a href="#mixer.setControl">mixer.setControl</a>
+<a href="#mixer.pinControl">mixer.pinControl</a>
+<a href="#mixer.unpinControl">mixer.unpinControl</a>
+<a href="#mixer.declareControls">mixer.declareControls</a>
+<a href="#mixer.groups">mixer.groups</a>
+<a href="#mixer.addGroup">mixer.addGroup</a>
+<a href="#mixer.updateGroup">mixer.updateGroup</a>
+<a href="#mixer.removeGroup">mixer.removeGroup</a>
+<a href="#mixer.learn">mixer.learn</a>
+<a href="#mixer.unlearn">mixer.unlearn</a>
+<a href="#mixer.meters">mixer.meters</a>
+<a href="#mixer.resetMeters">mixer.resetMeters</a>
+<a href="#mixer.setSlotBypass">mixer.setSlotBypass</a>
+<a href="#mixer.setSlotMix">mixer.setSlotMix</a>
+<a href="#mixer.moveSlot">mixer.moveSlot</a>
 <h2>export</h2>
 <a href="#export.start">export.start</a>
 <a href="#export.get">export.get</a>
@@ -193,6 +210,13 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#type-Theme">Theme</a>
 <a href="#type-ThemeFile">ThemeFile</a>
 <a href="#type-ThemeSummary">ThemeSummary</a>
+<a href="#type-ControlSpec">ControlSpec</a>
+<a href="#type-Control">Control</a>
+<a href="#type-StripControls">StripControls</a>
+<a href="#type-GroupId">GroupId</a>
+<a href="#type-Group">Group</a>
+<a href="#type-Meters">Meters</a>
+<a href="#type-ControllerPoint">ControllerPoint</a>
 </nav><main>
 <h1 class="title">Signalbox API</h1><p class="lead">Control Signalbox from outside the app. Every call is JSON-RPC 2.0 over a WebSocket at ws://&lt;host&gt;:7400/api, and most calls can also be sent as OSC messages over UDP to port 7401. This file is the single source of truth: the server validates every request against it, and the TypeScript SDK, the reference docs and the contract tests are generated from it.</p>
 <h2 class="sec">Concepts</h2>
@@ -1427,6 +1451,83 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 }</pre></div></div>
 <div class="lbl">OSC</div><pre>/signalbox/clips/remove &quot;drums&quot; &quot;c1&quot;</pre>
 </section>
+<section class="m" id="clips.setControls"><h3>clips.setControls</h3><p class="sum">Replace a MIDI clip's controller points: CCs, pitch bend and pressure.</p>
+<p class="desc">Each point sends one MIDI message when the clip plays it (at the same moment, before any note that starts there). Loops and offsets apply as for notes. Undoable.</p>
+<div class="tags"><span class="tag">WebSocket only</span><span class="tag">sends clips.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>track</code> <span class="req">required</span></td><td><code>TrackId</code></td><td>The track's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>clip</code> <span class="req">required</span></td><td><code>ClipId</code></td><td>The clip's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>controls</code> <span class="req">required</span></td><td><code>ControllerPoint[]</code></td><td>The new points, in any order.</td></tr>
+</table>
+<div>Result: <code><a href="#type-Clip">Clip</a></code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">A mod wheel swell <span style="font-weight:400">(after clips.addMidi)</span></div>
+<pre>await ms.clips.setControls({ track: &quot;bells&quot;, clip: &quot;c1&quot;, controls: [{start: 0, cc: 1, value: 0}, {start: 2, cc: 1, value: 1}, {start: 1, cc: 128, value: 0.5}] });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;clips.setControls&quot;,
+  &quot;params&quot;: {
+    &quot;track&quot;: &quot;bells&quot;,
+    &quot;clip&quot;: &quot;c1&quot;,
+    &quot;controls&quot;: [
+      {
+        &quot;start&quot;: 0,
+        &quot;cc&quot;: 1,
+        &quot;value&quot;: 0
+      },
+      {
+        &quot;start&quot;: 2,
+        &quot;cc&quot;: 1,
+        &quot;value&quot;: 1
+      },
+      {
+        &quot;start&quot;: 1,
+        &quot;cc&quot;: 128,
+        &quot;value&quot;: 0.5
+      }
+    ]
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;id&quot;: &quot;c1&quot;,
+  &quot;type&quot;: &quot;midi&quot;,
+  &quot;name&quot;: &quot;&quot;,
+  &quot;start&quot;: 0,
+  &quot;length&quot;: 4,
+  &quot;notes&quot;: [],
+  &quot;controls&quot;: [
+    {
+      &quot;start&quot;: 0,
+      &quot;cc&quot;: 1,
+      &quot;value&quot;: 0
+    },
+    {
+      &quot;start&quot;: 1,
+      &quot;cc&quot;: 128,
+      &quot;value&quot;: 0.5
+    },
+    {
+      &quot;start&quot;: 2,
+      &quot;cc&quot;: 1,
+      &quot;value&quot;: 1
+    }
+  ]
+}</pre></div></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">An unknown clip is not found</div>
+<pre>await ms.clips.setControls({ track: &quot;bells&quot;, clip: &quot;nope&quot;, controls: [] });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;clips.setControls&quot;,
+  &quot;params&quot;: {
+    &quot;track&quot;: &quot;bells&quot;,
+    &quot;clip&quot;: &quot;nope&quot;,
+    &quot;controls&quot;: []
+  }
+}</pre></div><div><div class="lbl">Error</div><pre>error 1001 (NotFound)</pre></div></div>
+</section>
 <h2 class="sec">ports</h2>
 <section class="m" id="ports.register"><h3>ports.register</h3><p class="sum">Register an output port: this connection then receives a ports.frame event for it about rateHz times a second, ahead of time.</p>
 <p class="desc">For drivers such as DMX lighting. The port goes away when this connection closes. Registering an id again from the same connection updates it.</p>
@@ -2430,6 +2531,952 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 }</pre></div><div><div class="lbl">Error</div><pre>error 1001 (NotFound)</pre></div></div>
 <div class="lbl">OSC</div><pre>/signalbox/mixer/setParameter &quot;bells&quot; 0 &quot;nope&quot; 1</pre>
 </section>
+<section class="m" id="mixer.controls"><h3>mixer.controls</h3><p class="sum">List a strip's controls: its faders, knobs and toggles, with their units and values.</p>
+<p class="desc">Audio and MIDI tracks have gain (dB), pan, mute, solo and a knob per send in use; buses and master gain, pan and mute; VCA groups gain and mute. An extension's track kind declares its own list, and any parameter can be pinned.</p>
+<div class="tags"><span class="tag">OSC /signalbox/mixer/controls strip</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>strip</code> <span class="req">required</span></td><td><code>StripId</code></td><td>The strip. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+</table>
+<div>Result: <code><a href="#type-StripControls">StripControls</a></code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">A synth track's controls</div>
+<pre>await ms.mixer.controls({ strip: &quot;bells&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;mixer.controls&quot;,
+  &quot;params&quot;: {
+    &quot;strip&quot;: &quot;bells&quot;
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;strip&quot;: &quot;bells&quot;,
+  &quot;controls&quot;: [
+    {
+      &quot;id&quot;: &quot;gain&quot;,
+      &quot;label&quot;: &quot;Volume&quot;,
+      &quot;kind&quot;: &quot;fader&quot;,
+      &quot;unit&quot;: &quot;dB&quot;,
+      &quot;min&quot;: 0,
+      &quot;max&quot;: 4,
+      &quot;default&quot;: 0.8,
+      &quot;target&quot;: &quot;gain&quot;,
+      &quot;main&quot;: true,
+      &quot;value&quot;: 0.8,
+      &quot;automated&quot;: false,
+      &quot;source&quot;: &quot;built-in&quot;,
+      &quot;learned&quot;: &quot;&quot;,
+      &quot;mid&quot;: 1
+    },
+    {
+      &quot;id&quot;: &quot;pan&quot;,
+      &quot;label&quot;: &quot;Pan&quot;,
+      &quot;kind&quot;: &quot;knob&quot;,
+      &quot;unit&quot;: &quot;&quot;,
+      &quot;min&quot;: -1,
+      &quot;max&quot;: 1,
+      &quot;default&quot;: 0,
+      &quot;target&quot;: &quot;pan&quot;,
+      &quot;main&quot;: false,
+      &quot;value&quot;: 0,
+      &quot;automated&quot;: false,
+      &quot;source&quot;: &quot;built-in&quot;,
+      &quot;learned&quot;: &quot;&quot;
+    },
+    {
+      &quot;id&quot;: &quot;mute&quot;,
+      &quot;label&quot;: &quot;Mute&quot;,
+      &quot;kind&quot;: &quot;toggle&quot;,
+      &quot;unit&quot;: &quot;&quot;,
+      &quot;min&quot;: 0,
+      &quot;max&quot;: 1,
+      &quot;default&quot;: 0,
+      &quot;target&quot;: &quot;mute&quot;,
+      &quot;main&quot;: false,
+      &quot;value&quot;: 0,
+      &quot;automated&quot;: false,
+      &quot;source&quot;: &quot;built-in&quot;,
+      &quot;learned&quot;: &quot;&quot;
+    },
+    {
+      &quot;id&quot;: &quot;solo&quot;,
+      &quot;label&quot;: &quot;Solo&quot;,
+      &quot;kind&quot;: &quot;toggle&quot;,
+      &quot;unit&quot;: &quot;&quot;,
+      &quot;min&quot;: 0,
+      &quot;max&quot;: 1,
+      &quot;default&quot;: 0,
+      &quot;target&quot;: &quot;solo&quot;,
+      &quot;main&quot;: false,
+      &quot;value&quot;: 0,
+      &quot;automated&quot;: false,
+      &quot;source&quot;: &quot;built-in&quot;,
+      &quot;learned&quot;: &quot;&quot;
+    }
+  ]
+}</pre></div></div>
+<div class="lbl">OSC</div><pre>/signalbox/mixer/controls &quot;bells&quot;</pre>
+<div class="lbl" style="margin-top:14px;font-weight:600">An unknown strip is not found</div>
+<pre>await ms.mixer.controls({ strip: &quot;nope&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;mixer.controls&quot;,
+  &quot;params&quot;: {
+    &quot;strip&quot;: &quot;nope&quot;
+  }
+}</pre></div><div><div class="lbl">Error</div><pre>error 1001 (NotFound)</pre></div></div>
+<div class="lbl">OSC</div><pre>/signalbox/mixer/controls &quot;nope&quot;</pre>
+</section>
+<section class="m" id="mixer.setControl"><h3>mixer.setControl</h3><p class="sum">Move a control. Follows link groups; undoable; values outside the range are clamped.</p>
+<div class="tags"><span class="tag">OSC /signalbox/mixer/setControl strip control value</span><span class="tag">sends mixer.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>strip</code> <span class="req">required</span></td><td><code>StripId</code></td><td>The strip. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>control</code> <span class="req">required</span></td><td><code>string</code></td><td>The control's id, from mixer.controls. <span style="color:var(--muted)">(1 to 200 characters)</span></td></tr>
+<tr><td><code>value</code> <span class="req">required</span></td><td><code>number</code></td><td>The new value, in the control's range (toggles: min or max).</td></tr>
+</table>
+<div>Result: <code><a href="#type-StripControls">StripControls</a></code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Pull the bells down to half</div>
+<pre>await ms.mixer.setControl({ strip: &quot;bells&quot;, control: &quot;gain&quot;, value: 0.5 });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;mixer.setControl&quot;,
+  &quot;params&quot;: {
+    &quot;strip&quot;: &quot;bells&quot;,
+    &quot;control&quot;: &quot;gain&quot;,
+    &quot;value&quot;: 0.5
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;strip&quot;: &quot;bells&quot;,
+  &quot;controls&quot;: [
+    {
+      &quot;id&quot;: &quot;gain&quot;,
+      &quot;label&quot;: &quot;Volume&quot;,
+      &quot;kind&quot;: &quot;fader&quot;,
+      &quot;unit&quot;: &quot;dB&quot;,
+      &quot;min&quot;: 0,
+      &quot;max&quot;: 4,
+      &quot;default&quot;: 0.8,
+      &quot;target&quot;: &quot;gain&quot;,
+      &quot;main&quot;: true,
+      &quot;value&quot;: 0.5,
+      &quot;automated&quot;: false,
+      &quot;source&quot;: &quot;built-in&quot;,
+      &quot;learned&quot;: &quot;&quot;,
+      &quot;mid&quot;: 1
+    },
+    {
+      &quot;id&quot;: &quot;pan&quot;,
+      &quot;label&quot;: &quot;Pan&quot;,
+      &quot;kind&quot;: &quot;knob&quot;,
+      &quot;unit&quot;: &quot;&quot;,
+      &quot;min&quot;: -1,
+      &quot;max&quot;: 1,
+      &quot;default&quot;: 0,
+      &quot;target&quot;: &quot;pan&quot;,
+      &quot;main&quot;: false,
+      &quot;value&quot;: 0,
+      &quot;automated&quot;: false,
+      &quot;source&quot;: &quot;built-in&quot;,
+      &quot;learned&quot;: &quot;&quot;
+    },
+    {
+      &quot;id&quot;: &quot;mute&quot;,
+      &quot;label&quot;: &quot;Mute&quot;,
+      &quot;kind&quot;: &quot;toggle&quot;,
+      &quot;unit&quot;: &quot;&quot;,
+      &quot;min&quot;: 0,
+      &quot;max&quot;: 1,
+      &quot;default&quot;: 0,
+      &quot;target&quot;: &quot;mute&quot;,
+      &quot;main&quot;: false,
+      &quot;value&quot;: 0,
+      &quot;automated&quot;: false,
+      &quot;source&quot;: &quot;built-in&quot;,
+      &quot;learned&quot;: &quot;&quot;
+    },
+    {
+      &quot;id&quot;: &quot;solo&quot;,
+      &quot;label&quot;: &quot;Solo&quot;,
+      &quot;kind&quot;: &quot;toggle&quot;,
+      &quot;unit&quot;: &quot;&quot;,
+      &quot;min&quot;: 0,
+      &quot;max&quot;: 1,
+      &quot;default&quot;: 0,
+      &quot;target&quot;: &quot;solo&quot;,
+      &quot;main&quot;: false,
+      &quot;value&quot;: 0,
+      &quot;automated&quot;: false,
+      &quot;source&quot;: &quot;built-in&quot;,
+      &quot;learned&quot;: &quot;&quot;
+    }
+  ]
+}</pre></div></div>
+<div class="lbl">OSC</div><pre>/signalbox/mixer/setControl &quot;bells&quot; &quot;gain&quot; 0.5</pre>
+<div class="lbl" style="margin-top:14px;font-weight:600">An unknown control is not found</div>
+<pre>await ms.mixer.setControl({ strip: &quot;bells&quot;, control: &quot;wobble&quot;, value: 1 });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;mixer.setControl&quot;,
+  &quot;params&quot;: {
+    &quot;strip&quot;: &quot;bells&quot;,
+    &quot;control&quot;: &quot;wobble&quot;,
+    &quot;value&quot;: 1
+  }
+}</pre></div><div><div class="lbl">Error</div><pre>error 1001 (NotFound)</pre></div></div>
+<div class="lbl">OSC</div><pre>/signalbox/mixer/setControl &quot;bells&quot; &quot;wobble&quot; 1</pre>
+</section>
+<section class="m" id="mixer.pinControl"><h3>mixer.pinControl</h3><p class="sum">Add a control to a strip: a knob for any parameter of its instruments and effects, or any target.</p>
+<div class="tags"><span class="tag">WebSocket only</span><span class="tag">sends mixer.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>strip</code> <span class="req">required</span></td><td><code>StripId</code></td><td>The strip. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>control</code> <span class="req">required</span></td><td><code>ControlSpec</code></td><td>The control.</td></tr>
+</table>
+<div>Result: <code><a href="#type-StripControls">StripControls</a></code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Put the synth's tone on the strip</div>
+<pre>await ms.mixer.pinControl({ strip: &quot;bells&quot;, control: {target: &quot;param:0:tone&quot;} });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;mixer.pinControl&quot;,
+  &quot;params&quot;: {
+    &quot;strip&quot;: &quot;bells&quot;,
+    &quot;control&quot;: {
+      &quot;target&quot;: &quot;param:0:tone&quot;
+    }
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;strip&quot;: &quot;bells&quot;,
+  &quot;controls&quot;: [
+    {
+      &quot;id&quot;: &quot;gain&quot;,
+      &quot;label&quot;: &quot;Volume&quot;,
+      &quot;kind&quot;: &quot;fader&quot;,
+      &quot;unit&quot;: &quot;dB&quot;,
+      &quot;min&quot;: 0,
+      &quot;max&quot;: 4,
+      &quot;default&quot;: 0.8,
+      &quot;target&quot;: &quot;gain&quot;,
+      &quot;main&quot;: true,
+      &quot;value&quot;: 0.8,
+      &quot;automated&quot;: false,
+      &quot;source&quot;: &quot;built-in&quot;,
+      &quot;learned&quot;: &quot;&quot;,
+      &quot;mid&quot;: 1
+    },
+    {
+      &quot;id&quot;: &quot;pan&quot;,
+      &quot;label&quot;: &quot;Pan&quot;,
+      &quot;kind&quot;: &quot;knob&quot;,
+      &quot;unit&quot;: &quot;&quot;,
+      &quot;min&quot;: -1,
+      &quot;max&quot;: 1,
+      &quot;default&quot;: 0,
+      &quot;target&quot;: &quot;pan&quot;,
+      &quot;main&quot;: false,
+      &quot;value&quot;: 0,
+      &quot;automated&quot;: false,
+      &quot;source&quot;: &quot;built-in&quot;,
+      &quot;learned&quot;: &quot;&quot;
+    },
+    {
+      &quot;id&quot;: &quot;mute&quot;,
+      &quot;label&quot;: &quot;Mute&quot;,
+      &quot;kind&quot;: &quot;toggle&quot;,
+      &quot;unit&quot;: &quot;&quot;,
+      &quot;min&quot;: 0,
+      &quot;max&quot;: 1,
+      &quot;default&quot;: 0,
+      &quot;target&quot;: &quot;mute&quot;,
+      &quot;main&quot;: false,
+      &quot;value&quot;: 0,
+      &quot;automated&quot;: false,
+      &quot;source&quot;: &quot;built-in&quot;,
+      &quot;learned&quot;: &quot;&quot;
+    },
+    {
+      &quot;id&quot;: &quot;solo&quot;,
+      &quot;label&quot;: &quot;Solo&quot;,
+      &quot;kind&quot;: &quot;toggle&quot;,
+      &quot;unit&quot;: &quot;&quot;,
+      &quot;min&quot;: 0,
+      &quot;max&quot;: 1,
+      &quot;default&quot;: 0,
+      &quot;target&quot;: &quot;solo&quot;,
+      &quot;main&quot;: false,
+      &quot;value&quot;: 0,
+      &quot;automated&quot;: false,
+      &quot;source&quot;: &quot;built-in&quot;,
+      &quot;learned&quot;: &quot;&quot;
+    },
+    {
+      &quot;id&quot;: &quot;param:0:tone&quot;,
+      &quot;label&quot;: &quot;Tone&quot;,
+      &quot;kind&quot;: &quot;knob&quot;,
+      &quot;unit&quot;: &quot;&quot;,
+      &quot;min&quot;: 0,
+      &quot;max&quot;: 1,
+      &quot;default&quot;: 0.25,
+      &quot;target&quot;: &quot;param:0:tone&quot;,
+      &quot;main&quot;: false,
+      &quot;value&quot;: 0.25,
+      &quot;automated&quot;: false,
+      &quot;source&quot;: &quot;pinned&quot;,
+      &quot;learned&quot;: &quot;&quot;
+    }
+  ]
+}</pre></div></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">A parameter that isn't there</div>
+<pre>await ms.mixer.pinControl({ strip: &quot;bells&quot;, control: {target: &quot;param:0:nope&quot;} });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;mixer.pinControl&quot;,
+  &quot;params&quot;: {
+    &quot;strip&quot;: &quot;bells&quot;,
+    &quot;control&quot;: {
+      &quot;target&quot;: &quot;param:0:nope&quot;
+    }
+  }
+}</pre></div><div><div class="lbl">Error</div><pre>error 1004 (InvalidValue)</pre></div></div>
+</section>
+<section class="m" id="mixer.unpinControl"><h3>mixer.unpinControl</h3><p class="sum">Remove a pinned control.</p>
+<div class="tags"><span class="tag">OSC /signalbox/mixer/unpinControl strip control</span><span class="tag">sends mixer.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>strip</code> <span class="req">required</span></td><td><code>StripId</code></td><td>The strip. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>control</code> <span class="req">required</span></td><td><code>string</code></td><td>The control's id, from mixer.controls. <span style="color:var(--muted)">(1 to 200 characters)</span></td></tr>
+</table>
+<div>Result: <code><a href="#type-StripControls">StripControls</a></code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Take the tone knob off again <span style="font-weight:400">(after mixer.pinControl)</span></div>
+<pre>await ms.mixer.unpinControl({ strip: &quot;bells&quot;, control: &quot;param:0:tone&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;mixer.unpinControl&quot;,
+  &quot;params&quot;: {
+    &quot;strip&quot;: &quot;bells&quot;,
+    &quot;control&quot;: &quot;param:0:tone&quot;
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;strip&quot;: &quot;bells&quot;,
+  &quot;controls&quot;: [
+    {
+      &quot;id&quot;: &quot;gain&quot;,
+      &quot;label&quot;: &quot;Volume&quot;,
+      &quot;kind&quot;: &quot;fader&quot;,
+      &quot;unit&quot;: &quot;dB&quot;,
+      &quot;min&quot;: 0,
+      &quot;max&quot;: 4,
+      &quot;default&quot;: 0.8,
+      &quot;target&quot;: &quot;gain&quot;,
+      &quot;main&quot;: true,
+      &quot;value&quot;: 0.8,
+      &quot;automated&quot;: false,
+      &quot;source&quot;: &quot;built-in&quot;,
+      &quot;learned&quot;: &quot;&quot;,
+      &quot;mid&quot;: 1
+    },
+    {
+      &quot;id&quot;: &quot;pan&quot;,
+      &quot;label&quot;: &quot;Pan&quot;,
+      &quot;kind&quot;: &quot;knob&quot;,
+      &quot;unit&quot;: &quot;&quot;,
+      &quot;min&quot;: -1,
+      &quot;max&quot;: 1,
+      &quot;default&quot;: 0,
+      &quot;target&quot;: &quot;pan&quot;,
+      &quot;main&quot;: false,
+      &quot;value&quot;: 0,
+      &quot;automated&quot;: false,
+      &quot;source&quot;: &quot;built-in&quot;,
+      &quot;learned&quot;: &quot;&quot;
+    },
+    {
+      &quot;id&quot;: &quot;mute&quot;,
+      &quot;label&quot;: &quot;Mute&quot;,
+      &quot;kind&quot;: &quot;toggle&quot;,
+      &quot;unit&quot;: &quot;&quot;,
+      &quot;min&quot;: 0,
+      &quot;max&quot;: 1,
+      &quot;default&quot;: 0,
+      &quot;target&quot;: &quot;mute&quot;,
+      &quot;main&quot;: false,
+      &quot;value&quot;: 0,
+      &quot;automated&quot;: false,
+      &quot;source&quot;: &quot;built-in&quot;,
+      &quot;learned&quot;: &quot;&quot;
+    },
+    {
+      &quot;id&quot;: &quot;solo&quot;,
+      &quot;label&quot;: &quot;Solo&quot;,
+      &quot;kind&quot;: &quot;toggle&quot;,
+      &quot;unit&quot;: &quot;&quot;,
+      &quot;min&quot;: 0,
+      &quot;max&quot;: 1,
+      &quot;default&quot;: 0,
+      &quot;target&quot;: &quot;solo&quot;,
+      &quot;main&quot;: false,
+      &quot;value&quot;: 0,
+      &quot;automated&quot;: false,
+      &quot;source&quot;: &quot;built-in&quot;,
+      &quot;learned&quot;: &quot;&quot;
+    }
+  ]
+}</pre></div></div>
+<div class="lbl">OSC</div><pre>/signalbox/mixer/unpinControl &quot;bells&quot; &quot;param:0:tone&quot;</pre>
+</section>
+<section class="m" id="mixer.declareControls"><h3>mixer.declareControls</h3><p class="sum">Give a track its own controls, replacing the built-in ones: what an extension's track kind uses.</p>
+<p class="desc">Values of port: and value: targets are kept with the project and handed to the extension that owns the port. Not undoable; the declaring extension sets them again when it starts.</p>
+<div class="tags"><span class="tag">WebSocket only</span><span class="tag">sends mixer.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>strip</code> <span class="req">required</span></td><td><code>StripId</code></td><td>The strip. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>controls</code> <span class="req">required</span></td><td><code>ControlSpec[]</code></td><td>The controls, first fader is the main one unless one says main.</td></tr>
+</table>
+<div>Result: <code><a href="#type-StripControls">StripControls</a></code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">A light: intensity in percent</div>
+<pre>await ms.mixer.declareControls({ strip: &quot;bells&quot;, controls: [{id: &quot;intensity&quot;, label: &quot;Intensity&quot;, kind: &quot;fader&quot;, unit: &quot;%&quot;, min: 0, max: 100, target: &quot;port:dmx:1&quot;}] });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;mixer.declareControls&quot;,
+  &quot;params&quot;: {
+    &quot;strip&quot;: &quot;bells&quot;,
+    &quot;controls&quot;: [
+      {
+        &quot;id&quot;: &quot;intensity&quot;,
+        &quot;label&quot;: &quot;Intensity&quot;,
+        &quot;kind&quot;: &quot;fader&quot;,
+        &quot;unit&quot;: &quot;%&quot;,
+        &quot;min&quot;: 0,
+        &quot;max&quot;: 100,
+        &quot;target&quot;: &quot;port:dmx:1&quot;
+      }
+    ]
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;strip&quot;: &quot;bells&quot;,
+  &quot;controls&quot;: [
+    {
+      &quot;id&quot;: &quot;intensity&quot;,
+      &quot;label&quot;: &quot;Intensity&quot;,
+      &quot;kind&quot;: &quot;fader&quot;,
+      &quot;unit&quot;: &quot;%&quot;,
+      &quot;min&quot;: 0,
+      &quot;max&quot;: 100,
+      &quot;default&quot;: 0,
+      &quot;target&quot;: &quot;port:dmx:1&quot;,
+      &quot;main&quot;: true,
+      &quot;value&quot;: 0,
+      &quot;automated&quot;: false,
+      &quot;source&quot;: &quot;declared&quot;,
+      &quot;learned&quot;: &quot;&quot;
+    }
+  ]
+}</pre></div></div>
+</section>
+<section class="m" id="mixer.groups"><h3>mixer.groups</h3><p class="sum">List the VCA and link groups.</p>
+<div class="tags"><span class="tag">OSC /signalbox/mixer/groups</span></div>
+<div>Result: <code>{ groups: Group[]; }</code></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">No groups yet</div>
+<pre>await ms.mixer.groups();</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;mixer.groups&quot;,
+  &quot;params&quot;: {}
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;groups&quot;: []
+}</pre></div></div>
+<div class="lbl">OSC</div><pre>/signalbox/mixer/groups</pre>
+</section>
+<section class="m" id="mixer.addGroup"><h3>mixer.addGroup</h3><p class="sum">Add a VCA group (its own fader scales its members) or a link group (members move together).</p>
+<div class="tags"><span class="tag">WebSocket only</span><span class="tag">sends mixer.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>name</code></td><td><code>string</code></td><td>Shown on its strip. <span style="color:var(--muted)">(up to 200 characters)</span></td></tr>
+<tr><td><code>kind</code></td><td><code>&quot;vca&quot; | &quot;link&quot;</code></td><td>vca (default) or link. <span style="color:var(--muted)">(one of &quot;vca&quot;, &quot;link&quot;)</span></td></tr>
+<tr><td><code>members</code></td><td><code>StripId[]</code></td><td>Tracks and buses in it. <span style="color:var(--muted)">(each 1 to 64 characters)</span></td></tr>
+</table>
+<div>Result: <code><a href="#type-Group">Group</a></code></div>
+<div style="margin-top:6px">Errors: <code>1004</code> Invalid value</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">A VCA for the band</div>
+<pre>await ms.mixer.addGroup({ name: &quot;Band&quot;, kind: &quot;vca&quot;, members: [&quot;drums&quot;, &quot;bells&quot;] });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;mixer.addGroup&quot;,
+  &quot;params&quot;: {
+    &quot;name&quot;: &quot;Band&quot;,
+    &quot;kind&quot;: &quot;vca&quot;,
+    &quot;members&quot;: [
+      &quot;drums&quot;,
+      &quot;bells&quot;
+    ]
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;id&quot;: &quot;g1&quot;,
+  &quot;name&quot;: &quot;Band&quot;,
+  &quot;kind&quot;: &quot;vca&quot;,
+  &quot;members&quot;: [
+    &quot;drums&quot;,
+    &quot;bells&quot;
+  ],
+  &quot;gain&quot;: 1,
+  &quot;muted&quot;: false,
+  &quot;colour&quot;: 0
+}</pre></div></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Members must exist</div>
+<pre>await ms.mixer.addGroup({ members: [&quot;nope&quot;] });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;mixer.addGroup&quot;,
+  &quot;params&quot;: {
+    &quot;members&quot;: [
+      &quot;nope&quot;
+    ]
+  }
+}</pre></div><div><div class="lbl">Error</div><pre>error 1004 (InvalidValue)</pre></div></div>
+</section>
+<section class="m" id="mixer.updateGroup"><h3>mixer.updateGroup</h3><p class="sum">Change a group: name, members, its fader and mute (VCA), colour.</p>
+<div class="tags"><span class="tag">WebSocket only</span><span class="tag">sends mixer.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>group</code> <span class="req">required</span></td><td><code>GroupId</code></td><td>The group. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>name</code></td><td><code>string</code></td><td>New name. <span style="color:var(--muted)">(up to 200 characters)</span></td></tr>
+<tr><td><code>members</code></td><td><code>StripId[]</code></td><td>The new member list. <span style="color:var(--muted)">(each 1 to 64 characters)</span></td></tr>
+<tr><td><code>gain</code></td><td><code>number</code></td><td>VCA fader, linear 0 to 4. <span style="color:var(--muted)">(≥ 0, ≤ 4)</span></td></tr>
+<tr><td><code>muted</code></td><td><code>boolean</code></td><td>Mute every member (VCA).</td></tr>
+<tr><td><code>colour</code></td><td><code>number</code></td><td>0 to 5. <span style="color:var(--muted)">(≥ 0, ≤ 5)</span></td></tr>
+</table>
+<div>Result: <code><a href="#type-Group">Group</a></code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Pull the VCA down <span style="font-weight:400">(after mixer.addGroup)</span></div>
+<pre>await ms.mixer.updateGroup({ group: &quot;g1&quot;, gain: 0.5 });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;mixer.updateGroup&quot;,
+  &quot;params&quot;: {
+    &quot;group&quot;: &quot;g1&quot;,
+    &quot;gain&quot;: 0.5
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;id&quot;: &quot;g1&quot;,
+  &quot;name&quot;: &quot;VCA 1&quot;,
+  &quot;kind&quot;: &quot;vca&quot;,
+  &quot;members&quot;: [
+    &quot;drums&quot;
+  ],
+  &quot;gain&quot;: 0.5,
+  &quot;muted&quot;: false,
+  &quot;colour&quot;: 0
+}</pre></div></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">An unknown group</div>
+<pre>await ms.mixer.updateGroup({ group: &quot;g9&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;mixer.updateGroup&quot;,
+  &quot;params&quot;: {
+    &quot;group&quot;: &quot;g9&quot;
+  }
+}</pre></div><div><div class="lbl">Error</div><pre>error 1001 (NotFound)</pre></div></div>
+</section>
+<section class="m" id="mixer.removeGroup"><h3>mixer.removeGroup</h3><p class="sum">Remove a group. Its members keep their own settings.</p>
+<div class="tags"><span class="tag">OSC /signalbox/mixer/removeGroup group</span><span class="tag">sends mixer.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>group</code> <span class="req">required</span></td><td><code>GroupId</code></td><td>The group. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+</table>
+<div>Result: <code>{ removed: boolean; }</code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Remove a group <span style="font-weight:400">(after mixer.addGroup)</span></div>
+<pre>await ms.mixer.removeGroup({ group: &quot;g1&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;mixer.removeGroup&quot;,
+  &quot;params&quot;: {
+    &quot;group&quot;: &quot;g1&quot;
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;removed&quot;: true
+}</pre></div></div>
+<div class="lbl">OSC</div><pre>/signalbox/mixer/removeGroup &quot;g1&quot;</pre>
+</section>
+<section class="m" id="mixer.learn"><h3>mixer.learn</h3><p class="sum">MIDI learn: the next MIDI control change Signalbox receives will move this control. No strip cancels.</p>
+<div class="tags"><span class="tag">OSC /signalbox/mixer/learn strip control</span><span class="tag">sends mixer.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>strip</code></td><td><code>StripId</code></td><td>The strip; leave out to cancel learning. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>control</code></td><td><code>string</code></td><td>The control's id, from mixer.controls. <span style="color:var(--muted)">(1 to 200 characters)</span></td></tr>
+</table>
+<div>Result: <code>{ learning: boolean; strip?: StripId; control?: string; }</code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Learn the bells' fader</div>
+<pre>await ms.mixer.learn({ strip: &quot;bells&quot;, control: &quot;gain&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;mixer.learn&quot;,
+  &quot;params&quot;: {
+    &quot;strip&quot;: &quot;bells&quot;,
+    &quot;control&quot;: &quot;gain&quot;
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;learning&quot;: true,
+  &quot;strip&quot;: &quot;bells&quot;,
+  &quot;control&quot;: &quot;gain&quot;
+}</pre></div></div>
+<div class="lbl">OSC</div><pre>/signalbox/mixer/learn &quot;bells&quot; &quot;gain&quot;</pre>
+</section>
+<section class="m" id="mixer.unlearn"><h3>mixer.unlearn</h3><p class="sum">Forget the MIDI control learned for a control.</p>
+<div class="tags"><span class="tag">OSC /signalbox/mixer/unlearn strip control</span><span class="tag">sends mixer.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>strip</code> <span class="req">required</span></td><td><code>StripId</code></td><td>The strip. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>control</code> <span class="req">required</span></td><td><code>string</code></td><td>The control's id, from mixer.controls. <span style="color:var(--muted)">(1 to 200 characters)</span></td></tr>
+</table>
+<div>Result: <code><a href="#type-StripControls">StripControls</a></code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Nothing learned</div>
+<pre>await ms.mixer.unlearn({ strip: &quot;bells&quot;, control: &quot;gain&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;mixer.unlearn&quot;,
+  &quot;params&quot;: {
+    &quot;strip&quot;: &quot;bells&quot;,
+    &quot;control&quot;: &quot;gain&quot;
+  }
+}</pre></div><div><div class="lbl">Error</div><pre>error 1001 (NotFound)</pre></div></div>
+<div class="lbl">OSC</div><pre>/signalbox/mixer/unlearn &quot;bells&quot; &quot;gain&quot;</pre>
+</section>
+<section class="m" id="mixer.meters"><h3>mixer.meters</h3><p class="sum">Read every strip's meters and the master's loudness.</p>
+<p class="desc">Poll it 10 to 30 times a second for a live display. Levels are dBFS; loudness is LUFS.</p>
+<div class="tags"><span class="tag">OSC /signalbox/mixer/meters</span></div>
+<div>Result: <code><a href="#type-Meters">Meters</a></code></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Meters before playing</div>
+<pre>await ms.mixer.meters();</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;mixer.meters&quot;,
+  &quot;params&quot;: {}
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;strips&quot;: [
+    {
+      &quot;strip&quot;: &quot;drums&quot;,
+      &quot;peak&quot;: [
+        -144,
+        -144
+      ],
+      &quot;rms&quot;: [
+        -144,
+        -144
+      ],
+      &quot;clipped&quot;: false
+    }
+  ],
+  &quot;loudness&quot;: {
+    &quot;momentary&quot;: -144,
+    &quot;shortTerm&quot;: -144,
+    &quot;integrated&quot;: -144,
+    &quot;maxMomentary&quot;: -144,
+    &quot;maxPeak&quot;: -144
+  }
+}</pre></div></div>
+<div class="lbl">OSC</div><pre>/signalbox/mixer/meters</pre>
+</section>
+<section class="m" id="mixer.resetMeters"><h3>mixer.resetMeters</h3><p class="sum">Clear the clip lights and start the loudness measurement again.</p>
+<div class="tags"><span class="tag">OSC /signalbox/mixer/resetMeters</span></div>
+<div>Result: <code>{ reset: boolean; }</code></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Start measuring again</div>
+<pre>await ms.mixer.resetMeters();</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;mixer.resetMeters&quot;,
+  &quot;params&quot;: {}
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;reset&quot;: true
+}</pre></div></div>
+<div class="lbl">OSC</div><pre>/signalbox/mixer/resetMeters</pre>
+</section>
+<section class="m" id="mixer.setSlotBypass"><h3>mixer.setSlotBypass</h3><p class="sum">Bypass a slot, or bring it back.</p>
+<p class="desc">A bypassed effect passes its input through and is not run; a bypassed instrument goes silent. The change glides over about 10 ms. Undoable.</p>
+<div class="tags"><span class="tag">OSC /signalbox/mixer/setSlotBypass strip slot bypass</span><span class="tag">sends mixer.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>strip</code> <span class="req">required</span></td><td><code>StripId</code></td><td>The track, bus or &quot;master&quot;. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>slot</code> <span class="req">required</span></td><td><code>number</code></td><td>Track slots 0 (instrument) to 4, bus slots 0 to 3. <span style="color:var(--muted)">(≥ 0, ≤ 4)</span></td></tr>
+<tr><td><code>bypass</code> <span class="req">required</span></td><td><code>boolean</code></td><td>True to bypass.</td></tr>
+</table>
+<div>Result: <code><a href="#type-Strip">Strip</a></code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Bypass the bells' instrument</div>
+<pre>await ms.mixer.setSlotBypass({ strip: &quot;bells&quot;, slot: 0, bypass: true });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;mixer.setSlotBypass&quot;,
+  &quot;params&quot;: {
+    &quot;strip&quot;: &quot;bells&quot;,
+    &quot;slot&quot;: 0,
+    &quot;bypass&quot;: true
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;strip&quot;: &quot;bells&quot;,
+  &quot;output&quot;: &quot;master&quot;,
+  &quot;sends&quot;: [
+    {
+      &quot;index&quot;: 0,
+      &quot;bus&quot;: &quot;&quot;,
+      &quot;level&quot;: 0,
+      &quot;preFader&quot;: false
+    },
+    {
+      &quot;index&quot;: 1,
+      &quot;bus&quot;: &quot;&quot;,
+      &quot;level&quot;: 0,
+      &quot;preFader&quot;: false
+    },
+    {
+      &quot;index&quot;: 2,
+      &quot;bus&quot;: &quot;&quot;,
+      &quot;level&quot;: 0,
+      &quot;preFader&quot;: false
+    },
+    {
+      &quot;index&quot;: 3,
+      &quot;bus&quot;: &quot;&quot;,
+      &quot;level&quot;: 0,
+      &quot;preFader&quot;: false
+    }
+  ],
+  &quot;automationEnabled&quot;: true,
+  &quot;automation&quot;: [],
+  &quot;latency&quot;: 0,
+  &quot;slotBypass&quot;: [
+    true,
+    false,
+    false,
+    false,
+    false
+  ],
+  &quot;slotMix&quot;: [
+    1,
+    1,
+    1,
+    1,
+    1
+  ]
+}</pre></div></div>
+<div class="lbl">OSC</div><pre>/signalbox/mixer/setSlotBypass &quot;bells&quot; 0 true</pre>
+<div class="lbl" style="margin-top:14px;font-weight:600">A slot that isn't there</div>
+<pre>await ms.mixer.setSlotBypass({ strip: &quot;master&quot;, slot: 4, bypass: true });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;mixer.setSlotBypass&quot;,
+  &quot;params&quot;: {
+    &quot;strip&quot;: &quot;master&quot;,
+    &quot;slot&quot;: 4,
+    &quot;bypass&quot;: true
+  }
+}</pre></div><div><div class="lbl">Error</div><pre>error 1004 (InvalidValue)</pre></div></div>
+<div class="lbl">OSC</div><pre>/signalbox/mixer/setSlotBypass &quot;master&quot; 4 true</pre>
+</section>
+<section class="m" id="mixer.setSlotMix"><h3>mixer.setSlotMix</h3><p class="sum">Set how much of a slot's effect to hear (wet/dry).</p>
+<p class="desc">Glides over about 10 ms. Has no effect on an instrument slot. Undoable.</p>
+<div class="tags"><span class="tag">OSC /signalbox/mixer/setSlotMix strip slot mix</span><span class="tag">sends mixer.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>strip</code> <span class="req">required</span></td><td><code>StripId</code></td><td>The track, bus or &quot;master&quot;. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>slot</code> <span class="req">required</span></td><td><code>number</code></td><td>Track slots 0 (instrument) to 4, bus slots 0 to 3. <span style="color:var(--muted)">(≥ 0, ≤ 4)</span></td></tr>
+<tr><td><code>mix</code> <span class="req">required</span></td><td><code>number</code></td><td>0 (dry: the effect's input) to 1 (wet: its output, the default). <span style="color:var(--muted)">(≥ 0, ≤ 1)</span></td></tr>
+</table>
+<div>Result: <code><a href="#type-Strip">Strip</a></code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Half wet on the first insert</div>
+<pre>await ms.mixer.setSlotMix({ strip: &quot;bells&quot;, slot: 1, mix: 0.5 });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;mixer.setSlotMix&quot;,
+  &quot;params&quot;: {
+    &quot;strip&quot;: &quot;bells&quot;,
+    &quot;slot&quot;: 1,
+    &quot;mix&quot;: 0.5
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;strip&quot;: &quot;bells&quot;,
+  &quot;output&quot;: &quot;master&quot;,
+  &quot;sends&quot;: [
+    {
+      &quot;index&quot;: 0,
+      &quot;bus&quot;: &quot;&quot;,
+      &quot;level&quot;: 0,
+      &quot;preFader&quot;: false
+    },
+    {
+      &quot;index&quot;: 1,
+      &quot;bus&quot;: &quot;&quot;,
+      &quot;level&quot;: 0,
+      &quot;preFader&quot;: false
+    },
+    {
+      &quot;index&quot;: 2,
+      &quot;bus&quot;: &quot;&quot;,
+      &quot;level&quot;: 0,
+      &quot;preFader&quot;: false
+    },
+    {
+      &quot;index&quot;: 3,
+      &quot;bus&quot;: &quot;&quot;,
+      &quot;level&quot;: 0,
+      &quot;preFader&quot;: false
+    }
+  ],
+  &quot;automationEnabled&quot;: true,
+  &quot;automation&quot;: [],
+  &quot;latency&quot;: 0,
+  &quot;slotBypass&quot;: [
+    false,
+    false,
+    false,
+    false,
+    false
+  ],
+  &quot;slotMix&quot;: [
+    1,
+    0.5,
+    1,
+    1,
+    1
+  ]
+}</pre></div></div>
+<div class="lbl">OSC</div><pre>/signalbox/mixer/setSlotMix &quot;bells&quot; 1 0.5</pre>
+<div class="lbl" style="margin-top:14px;font-weight:600">An unknown strip is not found</div>
+<pre>await ms.mixer.setSlotMix({ strip: &quot;nope&quot;, slot: 1, mix: 0.5 });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;mixer.setSlotMix&quot;,
+  &quot;params&quot;: {
+    &quot;strip&quot;: &quot;nope&quot;,
+    &quot;slot&quot;: 1,
+    &quot;mix&quot;: 0.5
+  }
+}</pre></div><div><div class="lbl">Error</div><pre>error 1001 (NotFound)</pre></div></div>
+<div class="lbl">OSC</div><pre>/signalbox/mixer/setSlotMix &quot;nope&quot; 1 0.5</pre>
+</section>
+<section class="m" id="mixer.moveSlot"><h3>mixer.moveSlot</h3><p class="sum">Move an effect to another position in a strip's chain.</p>
+<p class="desc">Track inserts are slots 1 to 4 (the instrument in slot 0 stays put); bus and master slots are 0 to 3. Bypass, mix, parameter values, automation and pinned controls move with their effect. The effects that move are reloaded. Undoable.</p>
+<div class="tags"><span class="tag">OSC /signalbox/mixer/moveSlot strip from to</span><span class="tag">sends mixer.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>strip</code> <span class="req">required</span></td><td><code>StripId</code></td><td>The track, bus or &quot;master&quot;. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>from</code> <span class="req">required</span></td><td><code>number</code></td><td>The slot to move. <span style="color:var(--muted)">(≥ 0, ≤ 4)</span></td></tr>
+<tr><td><code>to</code> <span class="req">required</span></td><td><code>number</code></td><td>Where it goes; the slots between shift over. <span style="color:var(--muted)">(≥ 0, ≤ 4)</span></td></tr>
+</table>
+<div>Result: <code><a href="#type-Strip">Strip</a></code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Move the first insert to the end <span style="font-weight:400">(after mixer.setSlotBypass)</span></div>
+<pre>await ms.mixer.moveSlot({ strip: &quot;bells&quot;, from: 1, to: 4 });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;mixer.moveSlot&quot;,
+  &quot;params&quot;: {
+    &quot;strip&quot;: &quot;bells&quot;,
+    &quot;from&quot;: 1,
+    &quot;to&quot;: 4
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;strip&quot;: &quot;bells&quot;,
+  &quot;output&quot;: &quot;master&quot;,
+  &quot;sends&quot;: [
+    {
+      &quot;index&quot;: 0,
+      &quot;bus&quot;: &quot;&quot;,
+      &quot;level&quot;: 0,
+      &quot;preFader&quot;: false
+    },
+    {
+      &quot;index&quot;: 1,
+      &quot;bus&quot;: &quot;&quot;,
+      &quot;level&quot;: 0,
+      &quot;preFader&quot;: false
+    },
+    {
+      &quot;index&quot;: 2,
+      &quot;bus&quot;: &quot;&quot;,
+      &quot;level&quot;: 0,
+      &quot;preFader&quot;: false
+    },
+    {
+      &quot;index&quot;: 3,
+      &quot;bus&quot;: &quot;&quot;,
+      &quot;level&quot;: 0,
+      &quot;preFader&quot;: false
+    }
+  ],
+  &quot;automationEnabled&quot;: true,
+  &quot;automation&quot;: [],
+  &quot;latency&quot;: 0,
+  &quot;slotBypass&quot;: [
+    false,
+    false,
+    false,
+    false,
+    true
+  ],
+  &quot;slotMix&quot;: [
+    1,
+    1,
+    1,
+    1,
+    1
+  ]
+}</pre></div></div>
+<div class="lbl">OSC</div><pre>/signalbox/mixer/moveSlot &quot;bells&quot; 1 4</pre>
+<div class="lbl" style="margin-top:14px;font-weight:600">The instrument stays first</div>
+<pre>await ms.mixer.moveSlot({ strip: &quot;bells&quot;, from: 0, to: 2 });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;mixer.moveSlot&quot;,
+  &quot;params&quot;: {
+    &quot;strip&quot;: &quot;bells&quot;,
+    &quot;from&quot;: 0,
+    &quot;to&quot;: 2
+  }
+}</pre></div><div><div class="lbl">Error</div><pre>error 1004 (InvalidValue)</pre></div></div>
+<div class="lbl">OSC</div><pre>/signalbox/mixer/moveSlot &quot;bells&quot; 0 2</pre>
+</section>
 <h2 class="sec">export</h2>
 <section class="m" id="export.start"><h3>export.start</h3><p class="sum">Render the project to audio files: the mix, and optionally one stem per track and bus.</p>
 <p class="desc">Rendering happens offline, in the background, faster than real time, while you keep playing. It renders a copy of the project as it is when you call. export.progress reports progress and the files when it is done. Only from programs on this computer.</p>
@@ -3284,7 +4331,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
     &quot;bypassedForCpu&quot;: false
   }
 }</pre></section>
-<section class="m" id="event-mixer.changed"><h3>mixer.changed</h3><p class="sum">A bus, a strip's routing or automation, or a parameter changed, from the API or the app.</p>
+<section class="m" id="event-mixer.changed"><h3>mixer.changed</h3><p class="sum">A bus, a strip's routing, automation or controls, a group, or a parameter changed, from the API or the app.</p>
 <pre>ms.on('mixer.changed', (data) =&gt; { ... });</pre>
 <pre>{
   &quot;jsonrpc&quot;: &quot;2.0&quot;,
@@ -3622,6 +4669,8 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   notes: Note[];
   /** Audio clips: the source file. */
   file?: string;
+  /** MIDI clips: controller points (CC, pitch bend, pressure), by time. Left out when there are none. */
+  controls?: ControllerPoint[];
 };</pre></section>
 <section class="m" id="type-ProjectState"><h3>ProjectState</h3>
 <pre>type ProjectState = {
@@ -3662,7 +4711,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 };</pre></section>
 <section class="m" id="type-BusId"><h3>BusId</h3><p class="desc">A bus: &quot;master&quot; for the master bus, or the id addBus returned (b1, b2, ...).</p>
 <pre>type BusId = string;</pre></section>
-<section class="m" id="type-StripId"><h3>StripId</h3><p class="desc">A track id, a bus id, or &quot;master&quot;.</p>
+<section class="m" id="type-StripId"><h3>StripId</h3><p class="desc">A track id, a bus id, &quot;master&quot;, or a VCA group id (g1, g2, ...).</p>
 <pre>type StripId = string;</pre></section>
 <section class="m" id="type-BusSlot"><h3>BusSlot</h3>
 <pre>type BusSlot = {
@@ -3732,6 +4781,10 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   automation: AutomationLane[];
   /** Samples of delay its own effects add. */
   latency: number;
+  /** Per slot (a track's slot 0 is its instrument): bypassed. A bypassed effect passes audio through; a bypassed instrument is silent. */
+  slotBypass?: boolean[];
+  /** Per slot: wet/dry mix, 0 dry to 1 wet (the default). */
+  slotMix?: number[];
 };</pre></section>
 <section class="m" id="type-Parameter"><h3>Parameter</h3>
 <pre>type Parameter = {
@@ -3899,6 +4952,92 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   dark: boolean;
   /** Why the theme can't be used (a broken file). */
   error?: string;
+};</pre></section>
+<section class="m" id="type-ControlSpec"><h3>ControlSpec</h3><p class="desc">A control to add to a strip. Only target is needed for a parameter: range and label come from it.</p>
+<pre>type ControlSpec = {
+  /** Unique on the strip; default the target. */
+  id?: string;
+  label?: string;
+  kind?: &quot;fader&quot; | &quot;knob&quot; | &quot;toggle&quot;;
+  /** dB (the value is a linear gain, shown in dB), %, Hz, rpm, ... or empty. */
+  unit?: string;
+  min?: number;
+  max?: number;
+  default?: number;
+  /** The value at the middle of the travel, for skewed ranges. */
+  mid?: number;
+  /** What it moves: gain, pan, mute, solo, send:N, param:SLOT:ID, bypass:SLOT, mix:SLOT, port:PORT:NAME (an extension's output port) or value:NAME (a value kept for the strip). */
+  target: string;
+  /** The strip's main fader. */
+  main?: boolean;
+};</pre></section>
+<section class="m" id="type-Control"><h3>Control</h3><p class="desc">A fader, knob or toggle on a mixer strip.</p>
+<pre>type Control = {
+  id: string;
+  label: string;
+  kind: &quot;fader&quot; | &quot;knob&quot; | &quot;toggle&quot;;
+  unit: string;
+  min: number;
+  max: number;
+  default: number;
+  mid?: number;
+  target: string;
+  main: boolean;
+  /** Now, after automation. */
+  value: number;
+  /** Automation is moving it. */
+  automated: boolean;
+  source: &quot;built-in&quot; | &quot;pinned&quot; | &quot;declared&quot;;
+  /** The MIDI control that moves it (ch1 cc7), or empty. */
+  learned: string;
+};</pre></section>
+<section class="m" id="type-StripControls"><h3>StripControls</h3>
+<pre>type StripControls = {
+  strip: StripId;
+  controls: Control[];
+};</pre></section>
+<section class="m" id="type-GroupId"><h3>GroupId</h3><p class="desc">A group id (g1, g2, ...).</p>
+<pre>type GroupId = string;</pre></section>
+<section class="m" id="type-Group"><h3>Group</h3><p class="desc">A vca group scales and mutes its members with its own fader; a link group moves its members' faders, mutes and solos together.</p>
+<pre>type Group = {
+  id: GroupId;
+  name: string;
+  kind: &quot;vca&quot; | &quot;link&quot;;
+  members: StripId[];
+  gain: number;
+  muted: boolean;
+  /** Which of the theme's six clock colours marks it. */
+  colour: number;
+};</pre></section>
+<section class="m" id="type-Meters"><h3>Meters</h3>
+<pre>type Meters = {
+  strips: {
+    strip: StripId;
+    /** Left and right peak in dBFS, held and falling (-144: silence). */
+    peak: number[];
+    /** Left and right RMS over about 300 ms, dBFS. */
+    rms: number[];
+    /** Went over 0 dBFS since mixer.resetMeters. */
+    clipped: boolean;
+  }[];
+  /** The master output, EBU R128: LUFS (-144 until there is a measurement). */
+  loudness: {
+    momentary: number;
+    shortTerm: number;
+    integrated: number;
+    maxMomentary: number;
+    /** Highest sample peak, dBFS. */
+    maxPeak: number;
+  };
+};</pre></section>
+<section class="m" id="type-ControllerPoint"><h3>ControllerPoint</h3><p class="desc">One controller message in a MIDI clip. The value holds until the next point for the same controller.</p>
+<pre>type ControllerPoint = {
+  /** Quarters from the clip start. */
+  start: number;
+  /** 0 to 127: a MIDI control change (1 is the mod wheel, 64 sustain, 74 brightness). 128: pitch bend. 129: channel pressure. */
+  cc: number;
+  /** 0 to 1. For pitch bend 0.5 is the middle (no bend). */
+  value: number;
 };</pre></section>
 <h2 class="sec">Error codes</h2><table><tr><th>Code</th><th>Name</th><th>Meaning</th></tr>
 <tr><td><code>1001</code></td><td>NotFound</td><td>Not found: Names the clock or track that does not exist.</td></tr>

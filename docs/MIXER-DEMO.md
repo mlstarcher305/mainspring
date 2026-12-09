@@ -6,7 +6,7 @@ window following along.
 
 You need Node.js 22 or newer. Run from the unzipped `Signalbox` folder.
 
-1. Open **Signalbox.app**, then click **Mixer** in the toolbar. Keep the Mixer window where you can see it.
+1. Open **Signalbox.app**, then press **M** (or click the **Mix** tab under the tracks) to open the mix view.
 2. In Terminal:
 
    ```
@@ -19,7 +19,7 @@ You need Node.js 22 or newer. Run from the unzipped `Signalbox` folder.
    meters move.
 3. It then exports to `~/Music/Signalbox mixer demo/`: `mixer-demo.wav` plus one file per track and bus.
    Drag the stems into any DAW at 0:00 together and they add up to the mix.
-4. Try it by hand: in the Mixer window choose a bus on another send, change a bus effect (click a slot on a
+4. Try it by hand: in the mix view pick a bus for another send (the **Sends** button), change a bus effect (click a slot on a
    bus strip: the starter Faust effects are listed), press **Export...** with **Stems** ticked.
 5. Turn off **auto** on the Keys strip: the fade stops and the fader stays where you put it.
 

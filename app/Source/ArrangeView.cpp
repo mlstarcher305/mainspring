@@ -135,7 +135,8 @@ public:
         addAndMakeVisible(monitor_);
 
         instrument_.onClick = [this] { owner_.host_.showInstrumentMenu(id_, instrument_); };
-        effects_.onClick = [this] { owner_.host_.showEffectsMenu(id_, effects_); };
+        effects_.onClick = [this] { owner_.host_.showDevices(id_); };
+        effects_.setTooltip("Show this track's devices: its effects, their knobs, bypass and mix");
         edit_.onClick = [this] { owner_.host_.openEditors(id_); };
         remove_.onClick = [this] {
             const std::string trackId = id_;

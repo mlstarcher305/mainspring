@@ -1,0 +1,210 @@
+// Signalbox - a time-based platform for sending and receiving signals.
+// Copyright (C) 2026 Matthew Starcher and Signalbox contributors.
+// SPDX-License-Identifier: AGPL-3.0-or-later
+//
+// The mixer.* methods for strip controls, groups, MIDI learn and meters.
+#include <cmath>
+
+#include "signalbox/api/Api.h"
+#include "signalbox/api/SessionApi.h"
+
+namespace signalbox::api {
+
+namespace {
+
+json specJson(const ControlSpec& c) {
+    json j = {{"id", c.id},     {"label", c.label}, {"kind", c.kind},           {"unit", c.unit},
+              {"min", c.min},   {"max", c.max},     {"default", c.defaultValue}, {"target", c.target},
+              {"main", c.main}};
+    if (c.mid > c.min) j["mid"] = c.mid;
+    return j;
+}
+
+ControlSpec specFrom(const json& j) {
+    ControlSpec c;
+    c.id = j.value("id", "");
+    c.label = j.value("label", "");
+    c.kind = j.value("kind", "knob");
+    c.unit = j.value("unit", "");
+    c.min = j.value("min", 0.0f);
+    c.max = j.value("max", 1.0f);
+    c.defaultValue = j.value("default", c.min);
+    c.mid = j.value("mid", c.min - 1.0f);
+    c.target = j.value("target", "");
+    c.main = j.value("main", false);
+    return c;
+}
+
+float db(float linear) { return linear <= 1e-7f ? -144.0f : 20.0f * std::log10(linear); }
+
+}  // namespace
+
+bool SessionApi::isGroup(const std::string& id) const {
+    for (const auto& g : session_.groups())
+        if (g.id == id) return true;
+    return false;
+}
+
+json SessionApi::groupJson(const std::string& id) const {
+    for (const auto& g : session_.groups())
+        if (g.id == id)
+            return {{"id", g.id},       {"name", g.name},   {"kind", g.kind},    {"members", g.members},
+                    {"gain", g.gain},   {"muted", g.muted}, {"colour", g.colour}};
+    throw ApiError(errc::NotFound, "No group " + id, json{{"group", id}});
+}
+
+json SessionApi::controlsJson(const std::string& strip) const {
+    const auto list = session_.controls(strip);
+    if (list.empty()) throw ApiError(errc::NotFound, "No strip " + strip, json{{"strip", strip}});
+    json out = json::array();
+    for (const auto& c : list) {
+        json j = specJson(c.spec);
+        j["value"] = c.value;
+        j["automated"] = c.automated;
+        j["source"] = c.source;
+        j["learned"] = c.learned;
+        out.push_back(j);
+    }
+    return {{"strip", strip}, {"controls", out}};
+}
+
+void SessionApi::bindControls() {
+    api_.on("mixer.controls", [this](const json& p, CallContext&) { return controlsJson(p["strip"].get<std::string>()); });
+    // ---- the device chain
+    api_.on("mixer.setSlotBypass", [this](const json& p, CallContext&) {
+        const std::string strip = p["strip"].get<std::string>();
+        stripJson(strip);  // NotFound
+        std::string error;
+        if (!session_.setSlotBypass(strip, p["slot"].get<int>(), p["bypass"].get<bool>(), error))
+            throw ApiError(errc::InvalidValue, error);
+        return stripJson(strip);
+    });
+    api_.on("mixer.setSlotMix", [this](const json& p, CallContext&) {
+        const std::string strip = p["strip"].get<std::string>();
+        stripJson(strip);
+        std::string error;
+        if (!session_.setSlotMix(strip, p["slot"].get<int>(), p["mix"].get<float>(), error))
+            throw ApiError(errc::InvalidValue, error);
+        return stripJson(strip);
+    });
+    api_.on("mixer.moveSlot", [this](const json& p, CallContext&) {
+        const std::string strip = p["strip"].get<std::string>();
+        stripJson(strip);
+        std::string error;
+        if (!session_.moveSlot(strip, p["from"].get<int>(), p["to"].get<int>(), error))
+            throw ApiError(errc::InvalidValue, error);
+        return stripJson(strip);
+    });
+
+    api_.on("mixer.setControl", [this](const json& p, CallContext&) {
+        const std::string strip = p["strip"].get<std::string>();
+        controlsJson(strip);  // NotFound
+        std::string error;
+        if (!session_.setControl(strip, p["control"].get<std::string>(), p["value"].get<float>(), error))
+            throw ApiError(error.find("has no control") != std::string::npos ? errc::NotFound : errc::InvalidValue, error);
+        return controlsJson(strip);
+    });
+    api_.on("mixer.pinControl", [this](const json& p, CallContext&) {
+        const std::string strip = p["strip"].get<std::string>();
+        controlsJson(strip);
+        std::string error;
+        if (!session_.pinControl(strip, specFrom(p["control"]), error)) throw ApiError(errc::InvalidValue, error);
+        return controlsJson(strip);
+    });
+    api_.on("mixer.unpinControl", [this](const json& p, CallContext&) {
+        const std::string strip = p["strip"].get<std::string>();
+        controlsJson(strip);
+        if (!session_.unpinControl(strip, p["control"].get<std::string>()))
+            throw ApiError(errc::NotFound, "No pinned control " + p["control"].get<std::string>() + " on " + strip);
+        return controlsJson(strip);
+    });
+    api_.on("mixer.declareControls", [this](const json& p, CallContext&) {
+        const std::string strip = p["strip"].get<std::string>();
+        track(session_.state(), p["strip"]);  // NotFound
+        std::vector<ControlSpec> list;
+        for (const auto& c : p["controls"]) list.push_back(specFrom(c));
+        std::string error;
+        if (!session_.declareControls(strip, std::move(list), error)) throw ApiError(errc::InvalidValue, error);
+        return controlsJson(strip);
+    });
+    api_.on("mixer.groups", [this](const json&, CallContext&) {
+        json list = json::array();
+        for (const auto& g : session_.groups()) list.push_back(groupJson(g.id));
+        return json{{"groups", list}};
+    });
+    api_.on("mixer.addGroup", [this](const json& p, CallContext&) {
+        std::vector<std::string> members;
+        for (const auto& m : p.value("members", json::array())) members.push_back(m.get<std::string>());
+        std::string error;
+        const std::string id = session_.addGroup(p.value("name", std::string()), p.value("kind", std::string("vca")),
+                                                 members, error);
+        if (id.empty()) throw ApiError(errc::InvalidValue, error);
+        return groupJson(id);
+    });
+    api_.on("mixer.updateGroup", [this](const json& p, CallContext&) {
+        const std::string id = p["group"].get<std::string>();
+        groupJson(id);  // NotFound
+        GroupInfo g;
+        for (const auto& x : session_.groups())
+            if (x.id == id) g = x;
+        if (p.contains("name")) g.name = p["name"].get<std::string>();
+        if (p.contains("members")) {
+            g.members.clear();
+            for (const auto& m : p["members"]) g.members.push_back(m.get<std::string>());
+        }
+        if (p.contains("gain")) g.gain = p["gain"].get<float>();
+        if (p.contains("muted")) g.muted = p["muted"].get<bool>();
+        if (p.contains("colour")) g.colour = p["colour"].get<int>();
+        std::string error;
+        if (!session_.updateGroup(g, error)) throw ApiError(errc::InvalidValue, error);
+        return groupJson(id);
+    });
+    api_.on("mixer.removeGroup", [this](const json& p, CallContext&) {
+        const std::string id = p["group"].get<std::string>();
+        groupJson(id);
+        session_.removeGroup(id);
+        return json{{"removed", true}};
+    });
+    api_.on("mixer.learn", [this](const json& p, CallContext&) {
+        const std::string strip = p.value("strip", std::string());
+        if (strip.empty()) {
+            session_.learnControl({}, {});
+            return json{{"learning", false}};
+        }
+        const auto c = controlsJson(strip);
+        const std::string control = p.value("control", std::string());
+        bool found = false;
+        for (const auto& x : c["controls"]) found = found || x["id"] == control;
+        if (!found) throw ApiError(errc::NotFound, "Strip " + strip + " has no control " + control);
+        session_.learnControl(strip, control);
+        return json{{"learning", true}, {"strip", strip}, {"control", control}};
+    });
+    api_.on("mixer.unlearn", [this](const json& p, CallContext&) {
+        const std::string strip = p["strip"].get<std::string>();
+        if (!session_.unlearnControl(strip, p["control"].get<std::string>()))
+            throw ApiError(errc::NotFound, "That control has no MIDI control learned");
+        return controlsJson(strip);
+    });
+    api_.on("mixer.meters", [this](const json&, CallContext&) {
+        json strips = json::array();
+        for (const auto& m : session_.meters())
+            strips.push_back({{"strip", m.id},
+                              {"peak", {db(m.peak[0]), db(m.peak[1])}},
+                              {"rms", {db(m.rms[0]), db(m.rms[1])}},
+                              {"clipped", m.clipped}});
+        const auto l = session_.loudness();
+        return json{{"strips", strips},
+                    {"loudness",
+                     {{"momentary", l.momentary},
+                      {"shortTerm", l.shortTerm},
+                      {"integrated", l.integrated},
+                      {"maxMomentary", l.maxMomentary},
+                      {"maxPeak", l.maxPeak}}}};
+    });
+    api_.on("mixer.resetMeters", [this](const json&, CallContext&) {
+        session_.resetMeters();
+        return json{{"reset", true}};
+    });
+}
+
+}  // namespace signalbox::api
