@@ -12,6 +12,7 @@
 #include <vector>
 
 #include "signalbox/Clock.h"
+#include "signalbox/Loudness.h"
 #include "signalbox/Retire.h"
 #include "signalbox/Slot.h"
 #include "signalbox/SpscQueue.h"
@@ -106,6 +107,14 @@ public:
     std::atomic<float> gainNow{0.0f};
     std::atomic<float> panNow{0.0f};
     std::atomic<int> latency{0};  // samples this strip's own slots add
+    // Meters of the post-fader signal, per channel: peak (falls back about
+    // 20 dB a second) and RMS over about 300 ms, both linear; and whether it
+    // went over 0 dBFS since the light was last cleared.
+    std::array<std::atomic<float>, 2> meterPeak{};
+    std::array<std::atomic<float>, 2> meterRms{};
+    std::atomic<bool> clipped{false};
+    // Gain from VCA faders and groups this strip belongs to (0 mutes it).
+    std::atomic<float> vcaGain{1.0f};
 
     // Engine internals.
     void prepare(int channels, int maxBlock);
@@ -116,6 +125,7 @@ public:
     DelayLine direct;
     std::array<DelayLine, kMaxSends> sendDelay;
     float lastGain = -1.0f, lastPan = 0.0f;
+    std::array<double, 2> meanSquare{};  // RMS meter state
     std::array<float, kMaxSends> lastSend{};
     std::array<const void*, 5> lastProcessors{};  // to notice a slot's new processor
     const ParameterSet* lastParameters = nullptr;
@@ -182,6 +192,8 @@ public:
     void setAutomation(StripMix& strip, std::unique_ptr<AutomationSet> set);
     void setParameters(StripMix& strip, std::unique_ptr<ParameterSet> set);
     void collectGarbage();
+    // Loudness of the master output (LUFS) since the last reset.
+    Loudness& loudness() { return loudness_; }
     // Samples between the timeline and the master output (largest path).
     int latency() const { return latency_.load(std::memory_order_relaxed); }
     // Offline rendering only: set before rendering, cleared after.
@@ -219,6 +231,7 @@ private:
     int channels_ = 2;
     std::atomic<int> latency_{0};
     std::atomic<MixTap*> tap_{nullptr};
+    Loudness loudness_;
 };
 
 // The value of `target` from a set, or `fallback` when no lane covers it.

@@ -2575,6 +2575,679 @@ export const tools = [
       "destructiveHint": false,
       "openWorldHint": false
     }
+  },
+  {
+    "name": "clips_setControls",
+    "method": "clips.setControls",
+    "description": "Replace a MIDI clip's controller points: CCs, pitch bend and pressure.\n\nEach point sends one MIDI message when the clip plays it (at the same moment, before any note that starts there). Loops and offsets apply as for notes. Undoable.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (A mod wheel swell): {\"track\":\"bells\",\"clip\":\"c1\",\"controls\":[{\"start\":0,\"cc\":1,\"value\":0},{\"start\":2,\"cc\":1,\"value\":1},{\"start\":1,\"cc\":128,\"value\":0.5}]}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "track": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The track's id."
+        },
+        "clip": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The clip's id."
+        },
+        "controls": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "start",
+              "cc",
+              "value"
+            ],
+            "additionalProperties": false,
+            "description": "One controller message in a MIDI clip. The value holds until the next point for the same controller.",
+            "properties": {
+              "start": {
+                "type": "number",
+                "minimum": 0,
+                "description": "Quarters from the clip start."
+              },
+              "cc": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 129,
+                "description": "0 to 127: a MIDI control change (1 is the mod wheel, 64 sustain, 74 brightness). 128: pitch bend. 129: channel pressure."
+              },
+              "value": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1,
+                "description": "0 to 1. For pitch bend 0.5 is the middle (no bend)."
+              }
+            }
+          },
+          "maxItems": 100000,
+          "description": "The new points, in any order."
+        }
+      },
+      "required": [
+        "track",
+        "clip",
+        "controls"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "mixer_controls",
+    "method": "mixer.controls",
+    "description": "List a strip's controls: its faders, knobs and toggles, with their units and values.\n\nAudio and MIDI tracks have gain (dB), pan, mute, solo and a knob per send in use; buses and master gain, pan and mute; VCA groups gain and mute. An extension's track kind declares its own list, and any parameter can be pinned.\n\nCan fail with: 1001 Not found.\n\nExample (A synth track's controls): {\"strip\":\"bells\"}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "strip": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The strip."
+        }
+      },
+      "required": [
+        "strip"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "mixer_setControl",
+    "method": "mixer.setControl",
+    "description": "Move a control. Follows link groups; undoable; values outside the range are clamped.\n\nCan fail with: 1001 Not found; 1004 Invalid value.\n\nExample (Pull the bells down to half): {\"strip\":\"bells\",\"control\":\"gain\",\"value\":0.5}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "strip": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The strip."
+        },
+        "control": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "description": "The control's id, from mixer.controls."
+        },
+        "value": {
+          "type": "number",
+          "description": "The new value, in the control's range (toggles: min or max)."
+        }
+      },
+      "required": [
+        "strip",
+        "control",
+        "value"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "mixer_pinControl",
+    "method": "mixer.pinControl",
+    "description": "Add a control to a strip: a knob for any parameter of its instruments and effects, or any target.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (Put the synth's tone on the strip): {\"strip\":\"bells\",\"control\":{\"target\":\"param:0:tone\"}}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "strip": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The strip."
+        },
+        "control": {
+          "type": "object",
+          "required": [
+            "target"
+          ],
+          "additionalProperties": false,
+          "description": "The control.",
+          "properties": {
+            "id": {
+              "type": "string",
+              "maxLength": 200,
+              "description": "Unique on the strip; default the target."
+            },
+            "label": {
+              "type": "string",
+              "maxLength": 200
+            },
+            "kind": {
+              "type": "string",
+              "enum": [
+                "fader",
+                "knob",
+                "toggle"
+              ]
+            },
+            "unit": {
+              "type": "string",
+              "maxLength": 20,
+              "description": "dB (the value is a linear gain, shown in dB), %, Hz, rpm, ... or empty."
+            },
+            "min": {
+              "type": "number"
+            },
+            "max": {
+              "type": "number"
+            },
+            "default": {
+              "type": "number"
+            },
+            "mid": {
+              "type": "number",
+              "description": "The value at the middle of the travel, for skewed ranges."
+            },
+            "target": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 300,
+              "description": "What it moves: gain, pan, mute, solo, send:N, param:SLOT:ID, bypass:SLOT, mix:SLOT, port:PORT:NAME (an extension's output port) or value:NAME (a value kept for the strip)."
+            },
+            "main": {
+              "type": "boolean",
+              "description": "The strip's main fader."
+            }
+          }
+        }
+      },
+      "required": [
+        "strip",
+        "control"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "mixer_unpinControl",
+    "method": "mixer.unpinControl",
+    "description": "Remove a pinned control.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1010 Show-safe mode is on.\n\nExample (Take the tone knob off again): {\"strip\":\"bells\",\"control\":\"param:0:tone\"}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "strip": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The strip."
+        },
+        "control": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "description": "The control's id, from mixer.controls."
+        }
+      },
+      "required": [
+        "strip",
+        "control"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "mixer_declareControls",
+    "method": "mixer.declareControls",
+    "description": "Give a track its own controls, replacing the built-in ones: what an extension's track kind uses.\n\nValues of port: and value: targets are kept with the project and handed to the extension that owns the port. Not undoable; the declaring extension sets them again when it starts.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (A light: intensity in percent): {\"strip\":\"bells\",\"controls\":[{\"id\":\"intensity\",\"label\":\"Intensity\",\"kind\":\"fader\",\"unit\":\"%\",\"min\":0,\"max\":100,\"target\":\"port:dmx:1\"}]}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "strip": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The strip."
+        },
+        "controls": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "target"
+            ],
+            "additionalProperties": false,
+            "description": "A control to add to a strip. Only target is needed for a parameter: range and label come from it.",
+            "properties": {
+              "id": {
+                "type": "string",
+                "maxLength": 200,
+                "description": "Unique on the strip; default the target."
+              },
+              "label": {
+                "type": "string",
+                "maxLength": 200
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "fader",
+                  "knob",
+                  "toggle"
+                ]
+              },
+              "unit": {
+                "type": "string",
+                "maxLength": 20,
+                "description": "dB (the value is a linear gain, shown in dB), %, Hz, rpm, ... or empty."
+              },
+              "min": {
+                "type": "number"
+              },
+              "max": {
+                "type": "number"
+              },
+              "default": {
+                "type": "number"
+              },
+              "mid": {
+                "type": "number",
+                "description": "The value at the middle of the travel, for skewed ranges."
+              },
+              "target": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 300,
+                "description": "What it moves: gain, pan, mute, solo, send:N, param:SLOT:ID, bypass:SLOT, mix:SLOT, port:PORT:NAME (an extension's output port) or value:NAME (a value kept for the strip)."
+              },
+              "main": {
+                "type": "boolean",
+                "description": "The strip's main fader."
+              }
+            }
+          },
+          "maxItems": 64,
+          "description": "The controls, first fader is the main one unless one says main."
+        }
+      },
+      "required": [
+        "strip",
+        "controls"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "mixer_groups",
+    "method": "mixer.groups",
+    "description": "List the VCA and link groups.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {},
+      "required": [],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "mixer_addGroup",
+    "method": "mixer.addGroup",
+    "description": "Add a VCA group (its own fader scales its members) or a link group (members move together).\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (A VCA for the band): {\"name\":\"Band\",\"kind\":\"vca\",\"members\":[\"drums\",\"bells\"]}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "maxLength": 200,
+          "description": "Shown on its strip."
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "vca",
+            "link"
+          ],
+          "description": "vca (default) or link."
+        },
+        "members": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "A track id, a bus id, \"master\", or a VCA group id (g1, g2, ...)."
+          },
+          "description": "Tracks and buses in it."
+        }
+      },
+      "required": [],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "mixer_updateGroup",
+    "method": "mixer.updateGroup",
+    "description": "Change a group: name, members, its fader and mute (VCA), colour.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (Pull the VCA down): {\"group\":\"g1\",\"gain\":0.5}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "group": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The group."
+        },
+        "name": {
+          "type": "string",
+          "maxLength": 200,
+          "description": "New name."
+        },
+        "members": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "A track id, a bus id, \"master\", or a VCA group id (g1, g2, ...)."
+          },
+          "description": "The new member list."
+        },
+        "gain": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 4,
+          "description": "VCA fader, linear 0 to 4."
+        },
+        "muted": {
+          "type": "boolean",
+          "description": "Mute every member (VCA)."
+        },
+        "colour": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 5,
+          "description": "0 to 5."
+        }
+      },
+      "required": [
+        "group"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "mixer_removeGroup",
+    "method": "mixer.removeGroup",
+    "description": "Remove a group. Its members keep their own settings.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1010 Show-safe mode is on.\n\nExample (Remove a group): {\"group\":\"g1\"}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "group": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The group."
+        }
+      },
+      "required": [
+        "group"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "mixer_learn",
+    "method": "mixer.learn",
+    "description": "MIDI learn: the next MIDI control change Signalbox receives will move this control. No strip cancels.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1010 Show-safe mode is on.\n\nExample (Learn the bells' fader): {\"strip\":\"bells\",\"control\":\"gain\"}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "strip": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The strip; leave out to cancel learning."
+        },
+        "control": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "description": "The control's id, from mixer.controls."
+        }
+      },
+      "required": [],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "mixer_unlearn",
+    "method": "mixer.unlearn",
+    "description": "Forget the MIDI control learned for a control.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1010 Show-safe mode is on.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "strip": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The strip."
+        },
+        "control": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "description": "The control's id, from mixer.controls."
+        }
+      },
+      "required": [
+        "strip",
+        "control"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "mixer_meters",
+    "method": "mixer.meters",
+    "description": "Read every strip's meters and the master's loudness.\n\nPoll it 10 to 30 times a second for a live display. Levels are dBFS; loudness is LUFS.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {},
+      "required": [],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "mixer_resetMeters",
+    "method": "mixer.resetMeters",
+    "description": "Clear the clip lights and start the loudness measurement again.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {},
+      "required": [],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "mixer_setSlotBypass",
+    "method": "mixer.setSlotBypass",
+    "description": "Bypass a slot, or bring it back.\n\nA bypassed effect passes its input through and is not run; a bypassed instrument goes silent. The change glides over about 10 ms. Undoable.\n\nCan fail with: 1001 Not found; 1004 Invalid value.\n\nExample (Bypass the bells' instrument): {\"strip\":\"bells\",\"slot\":0,\"bypass\":true}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "strip": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The track, bus or \"master\"."
+        },
+        "slot": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4,
+          "description": "Track slots 0 (instrument) to 4, bus slots 0 to 3."
+        },
+        "bypass": {
+          "type": "boolean",
+          "description": "True to bypass."
+        }
+      },
+      "required": [
+        "strip",
+        "slot",
+        "bypass"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "mixer_setSlotMix",
+    "method": "mixer.setSlotMix",
+    "description": "Set how much of a slot's effect to hear (wet/dry).\n\nGlides over about 10 ms. Has no effect on an instrument slot. Undoable.\n\nCan fail with: 1001 Not found; 1004 Invalid value.\n\nExample (Half wet on the first insert): {\"strip\":\"bells\",\"slot\":1,\"mix\":0.5}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "strip": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The track, bus or \"master\"."
+        },
+        "slot": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4,
+          "description": "Track slots 0 (instrument) to 4, bus slots 0 to 3."
+        },
+        "mix": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "0 (dry: the effect's input) to 1 (wet: its output, the default)."
+        }
+      },
+      "required": [
+        "strip",
+        "slot",
+        "mix"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "mixer_moveSlot",
+    "method": "mixer.moveSlot",
+    "description": "Move an effect to another position in a strip's chain.\n\nTrack inserts are slots 1 to 4 (the instrument in slot 0 stays put); bus and master slots are 0 to 3. Bypass, mix, parameter values, automation and pinned controls move with their effect. The effects that move are reloaded. Undoable.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (Move the first insert to the end): {\"strip\":\"bells\",\"from\":1,\"to\":4}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "strip": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The track, bus or \"master\"."
+        },
+        "from": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4,
+          "description": "The slot to move."
+        },
+        "to": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4,
+          "description": "Where it goes; the slots between shift over."
+        }
+      },
+      "required": [
+        "strip",
+        "from",
+        "to"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
   }
 ];
 
@@ -2610,7 +3283,7 @@ export const events = [
   },
   {
     "name": "mixer.changed",
-    "summary": "A bus, a strip's routing or automation, or a parameter changed, from the API or the app."
+    "summary": "A bus, a strip's routing, automation or controls, a group, or a parameter changed, from the API or the app."
   },
   {
     "name": "export.progress",

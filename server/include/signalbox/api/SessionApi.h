@@ -64,6 +64,10 @@ private:
     double clockBpm(const SessionState& s, const std::string& clock) const;
     void requireLocal(const CallContext& ctx, const std::string& what) const;
     void onSessionEvent(const SessionEvent& e);
+    void bindControls();  // SessionApiControls.cpp
+    json controlsJson(const std::string& strip) const;  // throws NotFound
+    json groupJson(const std::string& id) const;        // throws NotFound
+    bool isGroup(const std::string& id) const;
 
     Api& api_;
     Session& session_;

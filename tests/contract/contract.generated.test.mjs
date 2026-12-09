@@ -530,6 +530,135 @@ describe("theme.check", () => {
   test('unknown params are refused', () => withServer([], (s) => expectError(s, "theme.check", { notAParam: 1 }, -32602)));
 });
 
+describe("clips.setControls", () => {
+  test("example: A mod wheel swell", () => withServer([{"method":"clips.addMidi","params":{"track":"bells","start":0,"length":4}}], (s) => expectResult(s, "clips.setControls", {"track":"bells","clip":"c1","controls":[{"start":0,"cc":1,"value":0},{"start":2,"cc":1,"value":1},{"start":1,"cc":128,"value":0.5}]}, {"id":"c1","type":"midi","name":"","start":0,"length":4,"notes":[],"controls":[{"start":0,"cc":1,"value":0},{"start":1,"cc":128,"value":0.5},{"start":2,"cc":1,"value":1}]}, ["/controls"])));
+  test("emits clips.changed", () => withServer([{"method":"clips.addMidi","params":{"track":"bells","start":0,"length":4}}], (s) => expectEvent(s, "clips.setControls", {"track":"bells","clip":"c1","controls":[{"start":0,"cc":1,"value":0},{"start":2,"cc":1,"value":1},{"start":1,"cc":128,"value":0.5}]}, "clips.changed")));
+  test("example: An unknown clip is not found", () => withServer([], (s) => expectError(s, "clips.setControls", {"track":"bells","clip":"nope","controls":[]}, 1001)));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "clips.setControls", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "clips.setControls", { notAParam: 1 }, -32602)));
+});
+
+describe("mixer.controls", () => {
+  test("example: A synth track's controls", () => withServer([], (s) => expectResult(s, "mixer.controls", {"strip":"bells"}, {"strip":"bells","controls":[{"id":"gain","label":"Volume","kind":"fader","unit":"dB","min":0,"max":4,"default":0.8,"target":"gain","main":true,"value":0.8,"automated":false,"source":"built-in","learned":"","mid":1},{"id":"pan","label":"Pan","kind":"knob","unit":"","min":-1,"max":1,"default":0,"target":"pan","main":false,"value":0,"automated":false,"source":"built-in","learned":""},{"id":"mute","label":"Mute","kind":"toggle","unit":"","min":0,"max":1,"default":0,"target":"mute","main":false,"value":0,"automated":false,"source":"built-in","learned":""},{"id":"solo","label":"Solo","kind":"toggle","unit":"","min":0,"max":1,"default":0,"target":"solo","main":false,"value":0,"automated":false,"source":"built-in","learned":""}]}, ["/controls/0/id","/controls/0/unit","/controls/0/main","/controls/3/id"])));
+  test("over OSC: A synth track's controls", () => withServer([], (s) => expectOscAccepted(s, "mixer.controls", ["bells"])));
+  test("example: An unknown strip is not found", () => withServer([], (s) => expectError(s, "mixer.controls", {"strip":"nope"}, 1001)));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "mixer.controls", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "mixer.controls", { notAParam: 1 }, -32602)));
+});
+
+describe("mixer.setControl", () => {
+  test("example: Pull the bells down to half", () => withServer([], (s) => expectResult(s, "mixer.setControl", {"strip":"bells","control":"gain","value":0.5}, {"strip":"bells","controls":[{"id":"gain","label":"Volume","kind":"fader","unit":"dB","min":0,"max":4,"default":0.8,"target":"gain","main":true,"value":0.5,"automated":false,"source":"built-in","learned":"","mid":1},{"id":"pan","label":"Pan","kind":"knob","unit":"","min":-1,"max":1,"default":0,"target":"pan","main":false,"value":0,"automated":false,"source":"built-in","learned":""},{"id":"mute","label":"Mute","kind":"toggle","unit":"","min":0,"max":1,"default":0,"target":"mute","main":false,"value":0,"automated":false,"source":"built-in","learned":""},{"id":"solo","label":"Solo","kind":"toggle","unit":"","min":0,"max":1,"default":0,"target":"solo","main":false,"value":0,"automated":false,"source":"built-in","learned":""}]}, ["/controls/0/value"])));
+  test("emits mixer.changed", () => withServer([], (s) => expectEvent(s, "mixer.setControl", {"strip":"bells","control":"gain","value":0.5}, "mixer.changed")));
+  test("over OSC: Pull the bells down to half", () => withServer([], (s) => expectOscAccepted(s, "mixer.setControl", ["bells","gain",0.5])));
+  test("example: An unknown control is not found", () => withServer([], (s) => expectError(s, "mixer.setControl", {"strip":"bells","control":"wobble","value":1}, 1001)));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "mixer.setControl", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "mixer.setControl", { notAParam: 1 }, -32602)));
+});
+
+describe("mixer.pinControl", () => {
+  test("example: Put the synth's tone on the strip", () => withServer([], (s) => expectResult(s, "mixer.pinControl", {"strip":"bells","control":{"target":"param:0:tone"}}, {"strip":"bells","controls":[{"id":"gain","label":"Volume","kind":"fader","unit":"dB","min":0,"max":4,"default":0.8,"target":"gain","main":true,"value":0.8,"automated":false,"source":"built-in","learned":"","mid":1},{"id":"pan","label":"Pan","kind":"knob","unit":"","min":-1,"max":1,"default":0,"target":"pan","main":false,"value":0,"automated":false,"source":"built-in","learned":""},{"id":"mute","label":"Mute","kind":"toggle","unit":"","min":0,"max":1,"default":0,"target":"mute","main":false,"value":0,"automated":false,"source":"built-in","learned":""},{"id":"solo","label":"Solo","kind":"toggle","unit":"","min":0,"max":1,"default":0,"target":"solo","main":false,"value":0,"automated":false,"source":"built-in","learned":""},{"id":"param:0:tone","label":"Tone","kind":"knob","unit":"","min":0,"max":1,"default":0.25,"target":"param:0:tone","main":false,"value":0.25,"automated":false,"source":"pinned","learned":""}]}, ["/controls/4/id","/controls/4/label","/controls/4/source"])));
+  test("emits mixer.changed", () => withServer([], (s) => expectEvent(s, "mixer.pinControl", {"strip":"bells","control":{"target":"param:0:tone"}}, "mixer.changed")));
+  test("example: A parameter that isn't there", () => withServer([], (s) => expectError(s, "mixer.pinControl", {"strip":"bells","control":{"target":"param:0:nope"}}, 1004)));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "mixer.pinControl", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "mixer.pinControl", { notAParam: 1 }, -32602)));
+});
+
+describe("mixer.unpinControl", () => {
+  test("example: Take the tone knob off again", () => withServer([{"method":"mixer.pinControl","params":{"strip":"bells","control":{"target":"param:0:tone"}}}], (s) => expectResult(s, "mixer.unpinControl", {"strip":"bells","control":"param:0:tone"}, {"strip":"bells","controls":[{"id":"gain","label":"Volume","kind":"fader","unit":"dB","min":0,"max":4,"default":0.8,"target":"gain","main":true,"value":0.8,"automated":false,"source":"built-in","learned":"","mid":1},{"id":"pan","label":"Pan","kind":"knob","unit":"","min":-1,"max":1,"default":0,"target":"pan","main":false,"value":0,"automated":false,"source":"built-in","learned":""},{"id":"mute","label":"Mute","kind":"toggle","unit":"","min":0,"max":1,"default":0,"target":"mute","main":false,"value":0,"automated":false,"source":"built-in","learned":""},{"id":"solo","label":"Solo","kind":"toggle","unit":"","min":0,"max":1,"default":0,"target":"solo","main":false,"value":0,"automated":false,"source":"built-in","learned":""}]}, ["/controls/3/id"])));
+  test("emits mixer.changed", () => withServer([{"method":"mixer.pinControl","params":{"strip":"bells","control":{"target":"param:0:tone"}}}], (s) => expectEvent(s, "mixer.unpinControl", {"strip":"bells","control":"param:0:tone"}, "mixer.changed")));
+  test("over OSC: Take the tone knob off again", () => withServer([{"method":"mixer.pinControl","params":{"strip":"bells","control":{"target":"param:0:tone"}}}], (s) => expectOscAccepted(s, "mixer.unpinControl", ["bells","param:0:tone"])));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "mixer.unpinControl", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "mixer.unpinControl", { notAParam: 1 }, -32602)));
+});
+
+describe("mixer.declareControls", () => {
+  test("example: A light: intensity in percent", () => withServer([], (s) => expectResult(s, "mixer.declareControls", {"strip":"bells","controls":[{"id":"intensity","label":"Intensity","kind":"fader","unit":"%","min":0,"max":100,"target":"port:dmx:1"}]}, {"strip":"bells","controls":[{"id":"intensity","label":"Intensity","kind":"fader","unit":"%","min":0,"max":100,"default":0,"target":"port:dmx:1","main":true,"value":0,"automated":false,"source":"declared","learned":""}]}, ["/controls/0/id","/controls/0/unit","/controls/0/main","/controls/0/source"])));
+  test("emits mixer.changed", () => withServer([], (s) => expectEvent(s, "mixer.declareControls", {"strip":"bells","controls":[{"id":"intensity","label":"Intensity","kind":"fader","unit":"%","min":0,"max":100,"target":"port:dmx:1"}]}, "mixer.changed")));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "mixer.declareControls", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "mixer.declareControls", { notAParam: 1 }, -32602)));
+});
+
+describe("mixer.groups", () => {
+  test("example: No groups yet", () => withServer([], (s) => expectResult(s, "mixer.groups", {}, {"groups":[]}, ["/groups"])));
+  test("over OSC: No groups yet", () => withServer([], (s) => expectOscAccepted(s, "mixer.groups", [])));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "mixer.groups", { notAParam: 1 }, -32602)));
+});
+
+describe("mixer.addGroup", () => {
+  test("example: A VCA for the band", () => withServer([], (s) => expectResult(s, "mixer.addGroup", {"name":"Band","kind":"vca","members":["drums","bells"]}, {"id":"g1","name":"Band","kind":"vca","members":["drums","bells"],"gain":1,"muted":false,"colour":0}, ["/id","/kind","/members/1","/gain"])));
+  test("emits mixer.changed", () => withServer([], (s) => expectEvent(s, "mixer.addGroup", {"name":"Band","kind":"vca","members":["drums","bells"]}, "mixer.changed")));
+  test("example: Members must exist", () => withServer([], (s) => expectError(s, "mixer.addGroup", {"members":["nope"]}, 1004)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "mixer.addGroup", { notAParam: 1 }, -32602)));
+});
+
+describe("mixer.updateGroup", () => {
+  test("example: Pull the VCA down", () => withServer([{"method":"mixer.addGroup","params":{"members":["drums"]}}], (s) => expectResult(s, "mixer.updateGroup", {"group":"g1","gain":0.5}, {"id":"g1","name":"VCA 1","kind":"vca","members":["drums"],"gain":0.5,"muted":false,"colour":0}, ["/gain","/members/0"])));
+  test("emits mixer.changed", () => withServer([{"method":"mixer.addGroup","params":{"members":["drums"]}}], (s) => expectEvent(s, "mixer.updateGroup", {"group":"g1","gain":0.5}, "mixer.changed")));
+  test("example: An unknown group", () => withServer([], (s) => expectError(s, "mixer.updateGroup", {"group":"g9"}, 1001)));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "mixer.updateGroup", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "mixer.updateGroup", { notAParam: 1 }, -32602)));
+});
+
+describe("mixer.removeGroup", () => {
+  test("example: Remove a group", () => withServer([{"method":"mixer.addGroup","params":{}}], (s) => expectResult(s, "mixer.removeGroup", {"group":"g1"}, {"removed":true}, ["/removed"])));
+  test("emits mixer.changed", () => withServer([{"method":"mixer.addGroup","params":{}}], (s) => expectEvent(s, "mixer.removeGroup", {"group":"g1"}, "mixer.changed")));
+  test("over OSC: Remove a group", () => withServer([{"method":"mixer.addGroup","params":{}}], (s) => expectOscAccepted(s, "mixer.removeGroup", ["g1"])));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "mixer.removeGroup", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "mixer.removeGroup", { notAParam: 1 }, -32602)));
+});
+
+describe("mixer.learn", () => {
+  test("example: Learn the bells' fader", () => withServer([], (s) => expectResult(s, "mixer.learn", {"strip":"bells","control":"gain"}, {"learning":true,"strip":"bells","control":"gain"}, ["/learning","/control"])));
+  test("emits mixer.changed", () => withServer([], (s) => expectEvent(s, "mixer.learn", {"strip":"bells","control":"gain"}, "mixer.changed")));
+  test("over OSC: Learn the bells' fader", () => withServer([], (s) => expectOscAccepted(s, "mixer.learn", ["bells","gain"])));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "mixer.learn", { notAParam: 1 }, -32602)));
+});
+
+describe("mixer.unlearn", () => {
+  test("example: Nothing learned", () => withServer([], (s) => expectError(s, "mixer.unlearn", {"strip":"bells","control":"gain"}, 1001)));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "mixer.unlearn", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "mixer.unlearn", { notAParam: 1 }, -32602)));
+});
+
+describe("mixer.meters", () => {
+  test("example: Meters before playing", () => withServer([], (s) => expectResult(s, "mixer.meters", {}, {"strips":[{"strip":"drums","peak":[-144,-144],"rms":[-144,-144],"clipped":false}],"loudness":{"momentary":-144,"shortTerm":-144,"integrated":-144,"maxMomentary":-144,"maxPeak":-144}}, ["/strips/0/strip","/strips/0/clipped","/loudness/integrated"])));
+  test("over OSC: Meters before playing", () => withServer([], (s) => expectOscAccepted(s, "mixer.meters", [])));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "mixer.meters", { notAParam: 1 }, -32602)));
+});
+
+describe("mixer.resetMeters", () => {
+  test("example: Start measuring again", () => withServer([], (s) => expectResult(s, "mixer.resetMeters", {}, {"reset":true}, ["/reset"])));
+  test("over OSC: Start measuring again", () => withServer([], (s) => expectOscAccepted(s, "mixer.resetMeters", [])));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "mixer.resetMeters", { notAParam: 1 }, -32602)));
+});
+
+describe("mixer.setSlotBypass", () => {
+  test("example: Bypass the bells' instrument", () => withServer([], (s) => expectResult(s, "mixer.setSlotBypass", {"strip":"bells","slot":0,"bypass":true}, {"strip":"bells","output":"master","sends":[{"index":0,"bus":"","level":0,"preFader":false},{"index":1,"bus":"","level":0,"preFader":false},{"index":2,"bus":"","level":0,"preFader":false},{"index":3,"bus":"","level":0,"preFader":false}],"automationEnabled":true,"automation":[],"latency":0,"slotBypass":[true,false,false,false,false],"slotMix":[1,1,1,1,1]}, ["/slotBypass/0"])));
+  test("emits mixer.changed", () => withServer([], (s) => expectEvent(s, "mixer.setSlotBypass", {"strip":"bells","slot":0,"bypass":true}, "mixer.changed")));
+  test("over OSC: Bypass the bells' instrument", () => withServer([], (s) => expectOscAccepted(s, "mixer.setSlotBypass", ["bells",0,true])));
+  test("example: A slot that isn't there", () => withServer([], (s) => expectError(s, "mixer.setSlotBypass", {"strip":"master","slot":4,"bypass":true}, 1004)));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "mixer.setSlotBypass", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "mixer.setSlotBypass", { notAParam: 1 }, -32602)));
+});
+
+describe("mixer.setSlotMix", () => {
+  test("example: Half wet on the first insert", () => withServer([], (s) => expectResult(s, "mixer.setSlotMix", {"strip":"bells","slot":1,"mix":0.5}, {"strip":"bells","output":"master","sends":[{"index":0,"bus":"","level":0,"preFader":false},{"index":1,"bus":"","level":0,"preFader":false},{"index":2,"bus":"","level":0,"preFader":false},{"index":3,"bus":"","level":0,"preFader":false}],"automationEnabled":true,"automation":[],"latency":0,"slotBypass":[false,false,false,false,false],"slotMix":[1,0.5,1,1,1]}, ["/slotMix/1"])));
+  test("emits mixer.changed", () => withServer([], (s) => expectEvent(s, "mixer.setSlotMix", {"strip":"bells","slot":1,"mix":0.5}, "mixer.changed")));
+  test("over OSC: Half wet on the first insert", () => withServer([], (s) => expectOscAccepted(s, "mixer.setSlotMix", ["bells",1,0.5])));
+  test("example: An unknown strip is not found", () => withServer([], (s) => expectError(s, "mixer.setSlotMix", {"strip":"nope","slot":1,"mix":0.5}, 1001)));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "mixer.setSlotMix", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "mixer.setSlotMix", { notAParam: 1 }, -32602)));
+});
+
+describe("mixer.moveSlot", () => {
+  test("example: Move the first insert to the end", () => withServer([{"method":"mixer.setSlotBypass","params":{"strip":"bells","slot":1,"bypass":true}}], (s) => expectResult(s, "mixer.moveSlot", {"strip":"bells","from":1,"to":4}, {"strip":"bells","output":"master","sends":[{"index":0,"bus":"","level":0,"preFader":false},{"index":1,"bus":"","level":0,"preFader":false},{"index":2,"bus":"","level":0,"preFader":false},{"index":3,"bus":"","level":0,"preFader":false}],"automationEnabled":true,"automation":[],"latency":0,"slotBypass":[false,false,false,false,true],"slotMix":[1,1,1,1,1]}, ["/slotBypass/1","/slotBypass/4"])));
+  test("emits mixer.changed", () => withServer([{"method":"mixer.setSlotBypass","params":{"strip":"bells","slot":1,"bypass":true}}], (s) => expectEvent(s, "mixer.moveSlot", {"strip":"bells","from":1,"to":4}, "mixer.changed")));
+  test("over OSC: Move the first insert to the end", () => withServer([{"method":"mixer.setSlotBypass","params":{"strip":"bells","slot":1,"bypass":true}}], (s) => expectOscAccepted(s, "mixer.moveSlot", ["bells",1,4])));
+  test("example: The instrument stays first", () => withServer([], (s) => expectError(s, "mixer.moveSlot", {"strip":"bells","from":0,"to":2}, 1004)));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "mixer.moveSlot", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "mixer.moveSlot", { notAParam: 1 }, -32602)));
+});
+
 describe('protocol', () => {
   test('unknown methods are refused', () => withServer([], (s) => expectError(s, 'no.suchMethod', {}, -32601)));
 });
