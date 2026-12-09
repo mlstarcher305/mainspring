@@ -104,6 +104,13 @@ Things M4 does not do yet: undo, editing notes inside a MIDI clip, trimming or s
 looping (the loop is ignored while recording), tempo changes inside a project timeline, and audio files at a
 different sample rate from your interface (they play at the wrong speed).
 
+## 7. Starter instruments and effects
+
+The `modules` folder in the download has a synth, a sampler, an EQ, a compressor, a tempo-synced delay and a
+reverb, written in Faust. Load an effect with **FX > Slot N > Faust file...**. Load the synth or sampler with a MIDI track's instrument button > **Faust file...** (or any FX slot: an instrument always goes to the instrument slot), arm the track and play your MIDI keyboard. `modules/README.md` (also
+[faust-modules.md](faust-modules.md)) lists each one's parameters and what to try first, and
+`modules/renders` has a short recording of each.
+
 ## What to send back
 
 For M4: did recordings line up with what you heard, and roughly how far off if not? Did anything glitch when

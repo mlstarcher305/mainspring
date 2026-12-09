@@ -1,0 +1,161 @@
+# Starter instruments and effects
+
+Mainspring ships with six sound modules so the free core can make music on its own. They are plain
+[Faust](https://faust.grame.fr) files in the `modules/` folder: open one in a text editor, change it, save,
+and Mainspring reloads it while it plays. They are meant to be read and taken apart.
+
+| Module | File | What it is |
+| --- | --- | --- |
+| Simple Synth | `modules/instruments/synth.dsp` | Two-oscillator subtractive synth, 8 voices |
+| Simple Sampler | `modules/instruments/sampler.dsp` | Plays a WAV file at the pitch of each note, 8 voices |
+| EQ | `modules/effects/eq.dsp` | Low cut, low shelf, mid bell, high shelf, high cut |
+| Compressor | `modules/effects/compressor.dsp` | Stereo-linked compressor with soft knee and mix |
+| Tempo Delay | `modules/effects/delay.dsp` | Ping-pong echo synced to the track's own clock |
+| Reverb | `modules/effects/reverb.dsp` | Stereo hall/room reverb (zita-rev1 design) |
+
+Want to hear them before opening the app? The Mac download has short renders of each one in
+`modules/renders/` (the same files the automated tests compare against).
+
+## Trying them in today's build
+
+The current build is the spike test bench (see [RUNNING-ON-MAC.md](RUNNING-ON-MAC.md)), so loading is basic:
+
+1. Press **Play**.
+2. On a track, click **Faust...** and pick a file from the `modules` folder next to `Mainspring.app`.
+3. **Instruments** need notes, so use a track that plays a melody: **A-bass** or **B-arp**. Today the track's
+   built-in sound keeps playing underneath; tracks you create yourself (the next milestone) will let the synth
+   or sampler be the only sound.
+4. **Effects** work on any track. Try the Tempo Delay on **A-click** and on **B-click**: the echoes land an
+   eighth note later at 120 BPM on A and at 90 BPM on B. Move B's tempo slider and B's echoes follow.
+5. To change a setting, open the file, edit the **first number** of a parameter's `hslider(...)` (its starting
+   value), and save. For example in `delay.dsp`, change `feedback` from `0.45` to `0.7`. A parameter panel and
+   the public API will move the same parameters live later; the names below are what they will show.
+
+Each track has one Faust slot for now, so one module per track.
+
+## Parameters
+
+### Simple Synth
+
+| Parameter | Range | Start | What it does |
+| --- | --- | --- | --- |
+| shape | 0 to 1 | 0 | 0 = sawtooth (bright), 1 = square (hollow), in between blends |
+| detune | 0 to 50 cents | 7 | Pitch offset of the second oscillator, for a thicker sound |
+| sub | 0 to 1 | 0.3 | Level of a sine one octave below |
+| cutoff | 40 to 16000 Hz | 1200 | Low-pass filter frequency |
+| resonance | 0.7 to 12 | 2 | Filter peak (Q) |
+| filter env | 0 to 6 octaves | 2.5 | How far each note's envelope opens the filter |
+| attack, decay, sustain, release | seconds; sustain 0 to 1 | 0.005, 0.3, 0.6, 0.4 | Amplitude envelope (the filter envelope follows it) |
+| volume | -60 to +6 dB | -12 | Output level; a soft clip after the voices keeps chords in range |
+
+### Simple Sampler
+
+| Parameter | Range | Start | What it does |
+| --- | --- | --- | --- |
+| root note | MIDI 0 to 127 | 60 (middle C) | The note that plays the file at its original speed |
+| tune | -100 to +100 cents | 0 | Fine tuning |
+| one shot | off/on | off | On: play to the end even after the key is released (drums) |
+| start | 0 to 0.99 | 0 | Where in the file to start, as a fraction of its length |
+| attack, release | seconds | 0.002, 0.3 | Fade in, and fade out after the key is released |
+| volume | -60 to +6 dB | -6 | Output level |
+
+The default sample is `modules/samples/bell-c4.wav`, a short bell synthesized for Mainspring. To use your own,
+put a WAV (mono or stereo; 16-bit, 24-bit or 32-bit float) in `modules/samples` or next to `sampler.dsp`, change
+`'bell-c4.wav'` in the `soundfile(...)` line to its name (or a full path), save, and set `root note`.
+
+### EQ
+
+| Parameter | Range | Start | What it does |
+| --- | --- | --- | --- |
+| low cut | 20 to 1000 Hz | 20 (off) | High-pass filter against rumble |
+| low gain / low freq | ±18 dB / 30 to 1000 Hz | 0 / 120 | Low shelf |
+| mid gain / mid freq / mid Q | ±18 dB / 100 to 10000 Hz / 0.2 to 10 | 0 / 1000 / 0.7 | Bell band; higher Q is narrower |
+| high gain / high freq | ±18 dB / 1000 to 16000 Hz | 0 / 6000 | High shelf |
+| high cut | 1000 to 20000 Hz | 20000 (off) | Low-pass filter against fizz |
+
+At its starting values the EQ leaves levels unchanged at every frequency.
+
+### Compressor
+
+| Parameter | Range | Start | What it does |
+| --- | --- | --- | --- |
+| threshold | -60 to 0 dB | -18 | Level above which it starts turning down |
+| ratio | 1 to 20 | 4 | 4 means every 4 dB over the threshold comes out as 1 dB |
+| knee | 0 to 24 dB | 6 | Softens the corner at the threshold |
+| attack / release | 0.1 to 200 ms / 5 to 2000 ms | 10 / 120 | How fast it clamps down and lets go |
+| makeup | 0 to 24 dB | 0 | Turns the result back up |
+| mix | 0 to 1 | 1 | Below 1 blends in the uncompressed sound (parallel compression) |
+| gain reduction | meter | | How much it is turning down right now (shown once there is a panel) |
+
+### Tempo Delay
+
+| Parameter | Range | Start | What it does |
+| --- | --- | --- | --- |
+| sync | 0 or 1 | 1 | 1 = echo time follows the track's clock, 0 = use `time` |
+| division | 0 to 5 | 2 | 0 = 1/4, 1 = dotted 1/8, 2 = 1/8, 3 = 1/8 triplet, 4 = 1/16, 5 = 1/2 |
+| time | 1 to 2000 ms | 350 | Echo time when sync is 0 |
+| feedback | 0 to 0.95 | 0.45 | How many repeats |
+| ping pong | 0 to 1 | 1 | 1 bounces repeats left and right, 0 keeps them in place |
+| tone | 500 to 18000 Hz | 4500 | Each repeat gets darker |
+| mix | 0 to 1 | 0.3 | Echo level added to the dry sound |
+
+### Reverb
+
+| Parameter | Range | Start | What it does |
+| --- | --- | --- | --- |
+| decay | 0.2 to 12 s | 2.2 | Time for the middle frequencies to fade by 60 dB |
+| low decay ratio | 0.3 to 3 | 1.3 | Low end decays this many times longer (or shorter) |
+| damping | 1500 to 20000 Hz | 6000 | Above this the tail dies fast; lower is a softer room |
+| predelay | 20 to 100 ms | 20 | Gap before the reverb starts |
+| mix | 0 to 1 | 0.25 | Wet level; the dry level drops as it rises |
+
+## Writing your own
+
+Any `.dsp` file works with **Faust...**. Three Mainspring conventions turn a Faust program into an instrument
+or a clock-aware effect:
+
+- **Instruments.** Add `declare options "[midi:on][nvoices:8]";` and name three controls `freq` (Hz), `gain`
+  (0 to 1, from velocity) and `gate` (a `button`, 1 while the key is held). Mainspring then plays one copy of
+  `process` per note, mixes them, and runs `effect = ...;` (if you define one) once on the mix. An instrument
+  must have no audio inputs. Notes start on the exact sample they are scheduled for.
+- **The track's clock.** Put a tag in a control's label and Mainspring sets it before every block from the
+  track's own clock: `[mainspring:bpm]` (tempo), `[mainspring:playing]` (0 or 1), `[mainspring:beat]` (position
+  in quarter notes) and `[mainspring:barbeat]` (quarter notes since the last bar line). See `bpm` in
+  `delay.dsp`. Add `[hidden:1]` so it does not show up as a knob.
+- **Samples.** `soundfile("name [url:{'file.wav'}]", 2)` loads WAV files from the `.dsp` file's folder, then
+  from `modules/samples`. A file that cannot be found plays silence; the build will report it once the app
+  shows module warnings.
+
+Two habits from the starter modules worth copying: pass parameters through `glide(...)` (defined at the top of
+each file) so moving them never clicks, and keep heavy things out of instruments, because each voice runs the
+whole `process`.
+
+## How fast are they?
+
+Today's Faust modules run in libfaust's interpreter, which is several times slower than compiled code. On the
+Linux CI machine an 8-note chord on the synth uses about 16% of real time and every other module under 5%. The
+tests fail if any module needs more than half of real time. If a module is too slow on your Mac, the track
+bypasses it and says so, as in the M3 demo.
+
+## Tests
+
+`ctest -R faust.modules` compiles every file in `modules/` and checks each module the way a listener would:
+the synth plays the right pitch, layers chords and releases; the sampler follows the keyboard and stops at the
+end of the file; each EQ band boosts and cuts by the right amount; the compressor follows its ratio; the delay's
+echoes land one note later at 120 and at 90 BPM and ping-pong between sides; the reverb's tail decays at its
+set rate. Each module's render is also compared with `tests/references/modules/<name>.wav`. After changing a
+module's sound on purpose:
+
+```sh
+MAINSPRING_UPDATE_REFERENCES=1 ctest --test-dir build -R faust.modules
+```
+
+then listen to the new files before committing them.
+
+## Licences
+
+The modules are AGPL-3.0-or-later like the rest of Mainspring. They use these Faust library functions, all
+under licences compatible with it: `fi.resonlp`, `fi.lowpass`, `fi.highpass`, `fi.low_shelf`,
+`fi.high_shelf`, `fi.peak_eq_cq` and `re.zita_rev1_stereo` (MIT-style STK-4.3); `os.sawtooth`, `os.square`,
+`os.osc`, `en.adsr`, `en.asr`, `de.fdelay`, `si.smooth`, `ba.*` and `ma.*` (LGPL-2.1-or-later), and the library functions those build on (also STK-4.3 or LGPL). The bell sample
+was synthesized for Mainspring and is covered by the same AGPL licence.

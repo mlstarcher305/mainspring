@@ -25,7 +25,9 @@ void registerSlotLoaders(Session& session, juce::AudioPluginFormatManager& forma
             code = f.loadFileAsString().toStdString();
             name = f.getFileNameWithoutExtension().toStdString();
         }
-        auto compiled = compileFaust(code, name, sampleRate);
+        FaustCompileOptions options;
+        options.sourcePath = spec.path;  // sample files are found next to the .dsp
+        auto compiled = compileFaust(code, name, sampleRate, options);
         r.processor = std::move(compiled.processor);
         r.error = compiled.error;
         return r;
