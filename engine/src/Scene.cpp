@@ -1,7 +1,7 @@
-// Mainspring - a time-based platform for sending and receiving signals.
-// Copyright (C) 2026 Matthew Starcher and Mainspring contributors.
+// Signalbox - a time-based platform for sending and receiving signals.
+// Copyright (C) 2026 Matthew Starcher and Signalbox contributors.
 // SPDX-License-Identifier: AGPL-3.0-or-later
-#include "mainspring/Scene.h"
+#include "signalbox/Scene.h"
 
 #include <algorithm>
 #include <cmath>
@@ -10,9 +10,9 @@
 #include <sstream>
 #include <stdexcept>
 
-#include "mainspring/Instruments.h"
+#include "signalbox/Instruments.h"
 
-namespace mainspring {
+namespace signalbox {
 
 using nlohmann::json;
 
@@ -229,4 +229,4 @@ std::vector<int64_t> findOnsets(const std::vector<float>& signal, float threshol
     return onsets;
 }
 
-}  // namespace mainspring
+}  // namespace signalbox

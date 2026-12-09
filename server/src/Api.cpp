@@ -1,9 +1,9 @@
-// Mainspring - a time-based platform for sending and receiving signals.
-// Copyright (C) 2026 Matthew Starcher and Mainspring contributors.
+// Signalbox - a time-based platform for sending and receiving signals.
+// Copyright (C) 2026 Matthew Starcher and Signalbox contributors.
 // SPDX-License-Identifier: AGPL-3.0-or-later
-#include "mainspring/api/Api.h"
+#include "signalbox/api/Api.h"
 
-namespace mainspring::api {
+namespace signalbox::api {
 
 Api::Api(const Schema& schema) : schema_(schema) {}
 
@@ -102,4 +102,4 @@ json Api::handleMessage(const json& message, CallContext& ctx) {
     return handleOne(message, ctx);
 }
 
-}  // namespace mainspring::api
+}  // namespace signalbox::api

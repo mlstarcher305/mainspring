@@ -1,4 +1,4 @@
-// Mainspring EQ
+// Signalbox EQ
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
 // A stereo tone-shaping EQ: a low cut, a low shelf, one bell-shaped middle

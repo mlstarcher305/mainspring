@@ -21,7 +21,7 @@ const outputs = {
   'sdk/src/generated.ts': generateSdk(doc),
   'docs/api/index.html': generateHtml(doc),
   'docs/api/reference.md': generateMarkdown(doc),
-  'docs/api/mainspring.openrpc.json': readFileSync(schemaPath, 'utf8'),
+  'docs/api/signalbox.openrpc.json': readFileSync(schemaPath, 'utf8'),
   'tests/contract/contract.generated.test.mjs': generateContract(doc),
 };
 

@@ -1,9 +1,9 @@
 # Project format
 
-A Mainspring project is a folder whose name ends in `.mainspring`:
+A Signalbox project is a folder whose name ends in `.signalbox`:
 
 ```
-Song.mainspring/
+Song.signalbox/
   project.json      everything except audio
   audio/            every recording and imported audio file the project uses (WAV)
 ```
@@ -18,7 +18,7 @@ zipped or put in git. `project.json` refers to those files by relative path.
 
 ```json
 {
-  "format": "mainspring-project",
+  "format": "signalbox-project",
   "version": 1,
   "sampleRate": 48000,
   "transport": { "loop": { "enabled": false, "startSeconds": 0, "endSeconds": 8 } },
@@ -52,7 +52,7 @@ zipped or put in git. `project.json` refers to those files by relative path.
 
 ## Fields
 
-**Top level.** `format` is always `"mainspring-project"`; `version` is 1. A file with a higher version is
+**Top level.** `format` is always `"signalbox-project"`; `version` is 1. A file with a higher version is
 refused rather than half-read. `sampleRate` records the rate the project was saved at (informational).
 
 **Clocks.** `id` is a short name tracks refer to. `bpm` is quarter notes per minute. `meter` is
@@ -98,7 +98,7 @@ only their start follows tempo. An audio clip with `stretch: {"bpm": N}` follows
 the file was played at N BPM, and the clip then has `length` (quarters), `contentOffset` and `loop` in
 quarters, exactly like a MIDI clip, with content quarter 0 at frame `offset` of the file; `frames` is ignored.
 
-**Mixer.** Optional; a project without it plays every track straight into the master bus. Saved by Mainspring
+**Mixer.** Optional; a project without it plays every track straight into the master bus. Saved by Signalbox
 0.2 and later:
 
 ```json

@@ -1,16 +1,16 @@
 import type { EventName, Events, MethodName, Methods } from './generated.js';
-/** An error answer from Mainspring. `code` follows JSON-RPC; Mainspring's own codes start at 1000. */
-export declare class MainspringError extends Error {
+/** An error answer from Signalbox. `code` follows JSON-RPC; Signalbox's own codes start at 1000. */
+export declare class SignalboxError extends Error {
     readonly code: number;
     readonly data?: unknown;
     constructor(code: number, message: string, data?: unknown);
 }
 export interface ConnectOptions {
-    /** WebSocket URL. Default: $MAINSPRING_URL under Node, the page's own host when loaded from Mainspring, else ws://127.0.0.1:7400/api. */
+    /** WebSocket URL. Default: $SIGNALBOX_URL under Node, the page's own host when loaded from Signalbox, else ws://127.0.0.1:7400/api. */
     url?: string;
-    /** Pairing token, needed from other devices and from web pages Mainspring did not serve. Default: $MAINSPRING_TOKEN under Node. */
+    /** Pairing token, needed from other devices and from web pages Signalbox did not serve. Default: $SIGNALBOX_TOKEN under Node. */
     token?: string;
-    /** A short name for your program, shown in Mainspring's log. */
+    /** A short name for your program, shown in Signalbox's log. */
     client?: string;
     /** Reconnect after the connection drops. Default true. */
     reconnect?: boolean;
@@ -25,7 +25,7 @@ export interface Caller {
     call<M extends MethodName>(method: M, params: Methods[M]['params']): Promise<Methods[M]['result']>;
 }
 /**
- * A JSON-RPC 2.0 connection to Mainspring over WebSocket. Reconnects on its
+ * A JSON-RPC 2.0 connection to Signalbox over WebSocket. Reconnects on its
  * own and re-subscribes to events after a reconnect.
  */
 export declare class Connection implements Caller {

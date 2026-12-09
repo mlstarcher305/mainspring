@@ -1,0 +1,12 @@
+{
+  "id": "org.signalbox.step-sequencer",
+  "name": "Step sequencer",
+  "version": "0.1.0",
+  "description": "A 16-step drum and note sequencer with its own panel.",
+  "licence": "MIT",
+  "api": "^0.1",
+  "entry": "main.js",
+  "panel": "panel",
+  "permissions": ["transport", "clocks", "tracks", "clips", "slots"],
+  "signature": null
+}

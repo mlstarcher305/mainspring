@@ -1,9 +1,9 @@
-// Mainspring - a time-based platform for sending and receiving signals.
-// Copyright (C) 2026 Matthew Starcher and Mainspring contributors.
+// Signalbox - a time-based platform for sending and receiving signals.
+// Copyright (C) 2026 Matthew Starcher and Signalbox contributors.
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "HostedPlugin.h"
 
-namespace mainspring::app {
+namespace signalbox::app {
 
 HostedPlugin::HostedPlugin(std::unique_ptr<juce::AudioPluginInstance> instance) : plugin_(std::move(instance)) {
     const auto desc = plugin_->getPluginDescription();
@@ -96,4 +96,4 @@ juce::Optional<juce::AudioPlayHead::PositionInfo> HostedPlugin::getPosition() co
     return p;
 }
 
-}  // namespace mainspring::app
+}  // namespace signalbox::app

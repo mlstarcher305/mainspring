@@ -1,5 +1,5 @@
-// Mainspring - a time-based platform for sending and receiving signals.
-// Copyright (C) 2026 Matthew Starcher and Mainspring contributors.
+// Signalbox - a time-based platform for sending and receiving signals.
+// Copyright (C) 2026 Matthew Starcher and Signalbox contributors.
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #pragma once
 
@@ -7,11 +7,11 @@
 #include <functional>
 #include <juce_audio_processors/juce_audio_processors.h>
 
-namespace mainspring::app {
+namespace signalbox::app {
 
 // Finds plugins without letting a bad one crash the app.
 //
-// Plugins are opened by a separate copy of the Mainspring executable started
+// Plugins are opened by a separate copy of the Signalbox executable started
 // with --scan-plugins, which works through a batch and records when it starts
 // and finishes each plugin. If the helper crashes or hangs, the plugin it was
 // on goes on a block list and a fresh helper carries on with the rest. Results
@@ -55,7 +55,7 @@ private:
     juce::KnownPluginList known_;
 };
 
-// Entry point for the helper process: Mainspring --scan-plugins FORMAT LIST.txt OUT.txt
+// Entry point for the helper process: Signalbox --scan-plugins FORMAT LIST.txt OUT.txt
 int runScannerChild(const juce::StringArray& args);
 
-}  // namespace mainspring::app
+}  // namespace signalbox::app

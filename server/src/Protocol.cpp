@@ -1,7 +1,7 @@
-// Mainspring - a time-based platform for sending and receiving signals.
-// Copyright (C) 2026 Matthew Starcher and Mainspring contributors.
+// Signalbox - a time-based platform for sending and receiving signals.
+// Copyright (C) 2026 Matthew Starcher and Signalbox contributors.
 // SPDX-License-Identifier: AGPL-3.0-or-later
-#include "mainspring/api/Protocol.h"
+#include "signalbox/api/Protocol.h"
 
 #include <algorithm>
 #include <array>
@@ -9,7 +9,7 @@
 #include <cstring>
 #include <random>
 
-namespace mainspring::api {
+namespace signalbox::api {
 
 namespace {
 
@@ -446,7 +446,7 @@ Admission admitApiConnection(const ConnectionInfo& c, const std::string& pairing
     if (!isAcceptableHost(c.host)) return Admission::BadHost;
     const bool tokenOk = !pairingToken.empty() && constantTimeEquals(c.token, pairingToken);
     if (!c.origin.empty()) {
-        // A browser page. Pages Mainspring serves itself have the same origin
+        // A browser page. Pages Signalbox serves itself have the same origin
         // as the Host they connect to; any other page must hold the token.
         const std::string own = "http://" + lower(c.host);
         if (lower(c.origin) != own && !tokenOk) return Admission::BadOrigin;
@@ -467,4 +467,4 @@ std::string randomToken(size_t bytes) {
     return out;
 }
 
-}  // namespace mainspring::api
+}  // namespace signalbox::api

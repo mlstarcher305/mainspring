@@ -12,11 +12,11 @@
 #include <thread>
 #include <vector>
 
-#include "mainspring/CpuTime.h"
-#include "mainspring/FaustModule.h"
-#include "mainspring/Slot.h"
+#include "signalbox/CpuTime.h"
+#include "signalbox/FaustModule.h"
+#include "signalbox/Slot.h"
 
-using namespace mainspring;
+using namespace signalbox;
 
 namespace {
 
@@ -47,7 +47,7 @@ TEST_SUITE("faust") {
 
     TEST_CASE("a module's sliders are parameters that change its sound") {
         auto r = compileFaust("level = hslider(\"level\", 0.5, 0, 1, 0.01);\n"
-                              "beat = hslider(\"beat[mainspring:beat]\", 0, 0, 1000, 1);\n"
+                              "beat = hslider(\"beat[signalbox:beat]\", 0, 0, 1000, 1);\n"
                               "process = *(level), *(level + beat * 0);",
                               "level", 48000);
         REQUIRE_MESSAGE(r.processor, r.error);
@@ -204,7 +204,7 @@ TEST_SUITE("faust") {
     TEST_CASE("the example Faust files compile, and the broken one explains its error") {
         const char* names[] = {"lowpass", "wobble", "drone", "too-slow", "broken"};
         for (const char* name : names) {
-            std::ifstream f(std::string(MAINSPRING_EXAMPLES_DIR) + "/faust/" + name + ".dsp");
+            std::ifstream f(std::string(SIGNALBOX_EXAMPLES_DIR) + "/faust/" + name + ".dsp");
             REQUIRE(f);
             std::stringstream ss;
             ss << f.rdbuf();

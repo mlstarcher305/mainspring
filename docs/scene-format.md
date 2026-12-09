@@ -1,7 +1,7 @@
 # Scene files
 
 A scene is a small JSON file describing clocks, tracks and timed commands. It is the spike-stage stand-in for a
-project file: the render tests, `mainspring-render` and the app's **Open scene...** button all read it.
+project file: the render tests, `signalbox-render` and the app's **Open scene...** button all read it.
 
 ```json
 {

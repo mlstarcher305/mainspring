@@ -1,5 +1,5 @@
-// Mainspring - a time-based platform for sending and receiving signals.
-// Copyright (C) 2026 Matthew Starcher and Mainspring contributors.
+// Signalbox - a time-based platform for sending and receiving signals.
+// Copyright (C) 2026 Matthew Starcher and Signalbox contributors.
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #pragma once
 
@@ -8,9 +8,9 @@
 #include <memory>
 #include <vector>
 
-#include "mainspring/Processor.h"
+#include "signalbox/Processor.h"
 
-namespace mainspring::app {
+namespace signalbox::app {
 
 // Wraps a VST3 or AU plugin so it can sit in an engine slot.
 //
@@ -57,4 +57,4 @@ private:
     std::atomic<int64_t> blocks_{0};
 };
 
-}  // namespace mainspring::app
+}  // namespace signalbox::app

@@ -1,14 +1,14 @@
-// Mainspring - a time-based platform for sending and receiving signals.
-// Copyright (C) 2026 Matthew Starcher and Mainspring contributors.
+// Signalbox - a time-based platform for sending and receiving signals.
+// Copyright (C) 2026 Matthew Starcher and Signalbox contributors.
 // SPDX-License-Identifier: AGPL-3.0-or-later
-#include "mainspring/Mixer.h"
+#include "signalbox/Mixer.h"
 
 #include <algorithm>
 #include <cmath>
 
-#include "mainspring/Engine.h"
+#include "signalbox/Engine.h"
 
-namespace mainspring {
+namespace signalbox {
 
 namespace {
 constexpr int kMaxBuses = 128;
@@ -437,4 +437,4 @@ void Mixer::beforeRender(std::span<Track* const> tracks, const Clock* clocks, in
     }
 }
 
-}  // namespace mainspring
+}  // namespace signalbox

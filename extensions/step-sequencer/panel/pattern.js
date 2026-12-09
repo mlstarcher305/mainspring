@@ -13,7 +13,7 @@ export const BARS = 64;
 export const CLIP_QUARTERS = BARS * STEPS * STEP_QUARTERS;
 
 // Rows, top to bottom. `drum` pitches follow General MIDI and match drums.dsp;
-// `note` pitches are used when Mainspring was built without Faust and the
+// `note` pitches are used when Signalbox was built without Faust and the
 // track plays the built-in synth instead.
 export const ROWS = [
   { name: 'Kick', drum: 36, note: 48 },
@@ -76,7 +76,7 @@ export function modeForTrack(track) {
 }
 
 // ---------------------------------------------------------------- shared setup
-// These take a connected Mainspring SDK object, so main.js and the panel
+// These take a connected Signalbox SDK object, so main.js and the panel
 // can both use them.
 
 /** Finds the sequencer's track and clip, creating them if needed. */
@@ -110,7 +110,7 @@ export function writeGrid(ms, track, clip, grid) {
 
 /**
  * Switches the track's sound: 'synth' (built in) or 'drums' (the Faust kit
- * in drums.dsp, when Mainspring was built with Faust), and rewrites the
+ * in drums.dsp, when Signalbox was built with Faust), and rewrites the
  * notes in the pitches that sound understands.
  */
 export async function setSound(ms, track, clip, grid, sound, drumsCode) {

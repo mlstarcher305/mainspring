@@ -1,9 +1,9 @@
-// Mainspring - a time-based platform for sending and receiving signals.
-// Copyright (C) 2026 Matthew Starcher and Mainspring contributors.
+// Signalbox - a time-based platform for sending and receiving signals.
+// Copyright (C) 2026 Matthew Starcher and Signalbox contributors.
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
 // A test plugin that crashes the process that loads it, but only when the
-// environment variable MAINSPRING_CRASH_TEST_PLUGIN is set to 1. Mainspring's
+// environment variable SIGNALBOX_CRASH_TEST_PLUGIN is set to 1. Signalbox's
 // tests set it to prove that a crashing plugin cannot take the app down while
 // plugins are scanned. Without the variable it is a harmless pass-through.
 #include <cstdlib>
@@ -12,7 +12,7 @@
 namespace {
 
 bool crashArmed() {
-    const char* v = std::getenv("MAINSPRING_CRASH_TEST_PLUGIN");
+    const char* v = std::getenv("SIGNALBOX_CRASH_TEST_PLUGIN");
     return v != nullptr && std::string(v) == "1";
 }
 
@@ -29,7 +29,7 @@ public:
         : AudioProcessor(BusesProperties()
                              .withInput("Input", juce::AudioChannelSet::stereo(), true)
                              .withOutput("Output", juce::AudioChannelSet::stereo(), true)) {}
-    const juce::String getName() const override { return "Mainspring Crash On Scan"; }
+    const juce::String getName() const override { return "Signalbox Crash On Scan"; }
     bool acceptsMidi() const override { return false; }
     bool producesMidi() const override { return false; }
     double getTailLengthSeconds() const override { return 0.0; }

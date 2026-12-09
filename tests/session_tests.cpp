@@ -14,11 +14,11 @@
 #include <random>
 #include <thread>
 
-#include "mainspring/Instruments.h"
-#include "mainspring/Scene.h"
-#include "mainspring/Session.h"
+#include "signalbox/Instruments.h"
+#include "signalbox/Scene.h"
+#include "signalbox/Session.h"
 
-using namespace mainspring;
+using namespace signalbox;
 namespace fs = std::filesystem;
 
 namespace {
@@ -59,10 +59,10 @@ std::vector<float> peaks(const std::vector<std::vector<float>>& ch) {
     return s;
 }
 
-std::string scenePath(const char* name) { return std::string(MAINSPRING_SCENES_DIR) + "/" + name + ".json"; }
+std::string scenePath(const char* name) { return std::string(SIGNALBOX_SCENES_DIR) + "/" + name + ".json"; }
 
 fs::path tempDir(const std::string& name) {
-    auto p = fs::temp_directory_path() / ("mainspring-test-" + name + "-" + std::to_string(std::random_device{}()));
+    auto p = fs::temp_directory_path() / ("signalbox-test-" + name + "-" + std::to_string(std::random_device{}()));
     fs::create_directories(p);
     return p;
 }
@@ -70,7 +70,7 @@ fs::path tempDir(const std::string& name) {
 // One clock A at 120 in 4/4 (24000 samples a quarter at 48 kHz), a
 // metronome track playing clicks and an audio track to record into.
 const char* kRecordProject = R"({
-  "format": "mainspring-project", "version": 1,
+  "format": "signalbox-project", "version": 1,
   "clocks": [{"id": "A", "bpm": 120, "meter": [4, 4]}],
   "tracks": [
     {"id": "click", "name": "Click", "kind": "midi", "clock": "A", "pattern": "metronome",
@@ -329,14 +329,14 @@ TEST_SUITE("session") {
             s.stop();
             dev.run(kBlock);
             std::string error;
-            REQUIRE_MESSAGE(s.save((dir / "Song.mainspring").string(), error), error);
+            REQUIRE_MESSAGE(s.save((dir / "Song.signalbox").string(), error), error);
             first = s.toJson();
             CHECK_FALSE(s.state().dirty);
         }
-        CHECK(fs::exists(dir / "Song.mainspring" / "project.json"));
+        CHECK(fs::exists(dir / "Song.signalbox" / "project.json"));
         Session again;
         std::string error;
-        REQUIRE_MESSAGE(again.open((dir / "Song.mainspring").string(), error), error);
+        REQUIRE_MESSAGE(again.open((dir / "Song.signalbox").string(), error), error);
         CHECK(again.toJson() == first);
         const auto st = again.state();
         REQUIRE(st.tracks.size() == 3);
@@ -344,7 +344,7 @@ TEST_SUITE("session") {
         const Clip& audio = st.tracks[1].clips[0];
         REQUIRE(audio.audio);
         CHECK(audio.audio->numFrames() == 48000);
-        CHECK(audio.file.find((dir / "Song.mainspring" / "audio").string()) == 0);
+        CHECK(audio.file.find((dir / "Song.signalbox" / "audio").string()) == 0);
         CHECK(st.clocks[1].linkedTo == "A");
         // The project refers to its audio by relative path, so it can move.
         const auto j = nlohmann::json::parse(first);
@@ -361,8 +361,8 @@ TEST_SUITE("session") {
         CHECK(error.find("at least one clock") != std::string::npos);
         CHECK_FALSE(s.loadJson(R"({"clocks": [{"id": "A"}], "tracks": [{"id": "t", "clock": "Z"}]})", {}, error));
         CHECK(error.find("unknown clock 'Z'") != std::string::npos);
-        CHECK_FALSE(s.loadJson(R"({"format": "mainspring-project", "version": 9, "clocks": [{"id": "A"}]})", {}, error));
-        CHECK(error.find("newer Mainspring") != std::string::npos);
+        CHECK_FALSE(s.loadJson(R"({"format": "signalbox-project", "version": 9, "clocks": [{"id": "A"}]})", {}, error));
+        CHECK(error.find("newer Signalbox") != std::string::npos);
         // The session is untouched by a refused file.
         CHECK(s.state().tracks.size() == 2);
     }
@@ -686,10 +686,10 @@ TEST_SUITE("session") {
         s.trimClip(t, c, 0.5, 6.0);
         const std::string before = s.toJson();
         std::string error;
-        REQUIRE(s.save((dir / "Edits.mainspring").string(), error));
+        REQUIRE(s.save((dir / "Edits.signalbox").string(), error));
         Session o;
         o.prepare(kRate, kBlock, 0, 2);
-        REQUIRE(o.open((dir / "Edits.mainspring").string(), error));
+        REQUIRE(o.open((dir / "Edits.signalbox").string(), error));
         CHECK(nlohmann::json::parse(o.toJson())["tracks"] == nlohmann::json::parse(before)["tracks"]);
 
         CHECK_FALSE(s.splitClip(t, c, 3.0).empty());
@@ -903,10 +903,10 @@ TEST_SUITE("session") {
         CHECK(s.setMeterMap("A", {{0, {4, 4}}, {4, {5, 4}}, {6, {6, 8}}}));
         const std::string after = s.toJson();
         std::string error;
-        REQUIRE(s.save((dir / "Tempo.mainspring").string(), error));
+        REQUIRE(s.save((dir / "Tempo.signalbox").string(), error));
         Session o;
         o.prepare(kRate, kBlock, 0, 2);
-        REQUIRE(o.open((dir / "Tempo.mainspring").string(), error));
+        REQUIRE(o.open((dir / "Tempo.signalbox").string(), error));
         CHECK(nlohmann::json::parse(o.toJson())["clocks"] == nlohmann::json::parse(after)["clocks"]);
         CHECK(o.clockMap("A")->tempos() == s.clockMap("A")->tempos());
         CHECK(o.clockMap("A")->meters() == s.clockMap("A")->meters());

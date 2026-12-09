@@ -1,4 +1,4 @@
-# Running Mainspring on your Mac
+# Running Signalbox on your Mac
 
 This build covers milestones M0 to M4. Since M4 it opens as a small recorder: you add your own tracks, record
 audio and MIDI, arrange clips and save projects. Each section below is one milestone's demo. If something sounds
@@ -8,14 +8,14 @@ Keys: **space** plays and stops, **R** records, **Cmd-S** saves, **Delete** remo
 
 ## 1. Get the build
 
-1. Open the [Actions tab](https://github.com/mlstarcher305/mainspring/actions/workflows/ci.yml) and click the
+1. Open the [Actions tab](https://github.com/mlstarcher305/signalbox/actions/workflows/ci.yml) and click the
    newest green run on `main` (or on the pull request you are testing).
-2. Scroll to **Artifacts** at the bottom and download **Mainspring-macOS**. Unzip it. You get a `Mainspring`
+2. Scroll to **Artifacts** at the bottom and download **Signalbox-macOS**. Unzip it. You get a `Signalbox`
    folder with the app, a test plugin in two formats, and an `examples` folder.
 3. The app is not signed with an Apple developer account, so macOS blocks it the first time. Double-click
-   `Mainspring.app`, dismiss the warning, then open **System Settings > Privacy & Security**, scroll down and
+   `Signalbox.app`, dismiss the warning, then open **System Settings > Privacy & Security**, scroll down and
    click **Open Anyway**. You only do this once per download. (Terminal alternative:
-   `xattr -dr com.apple.quarantine ~/Downloads/Mainspring`.)
+   `xattr -dr com.apple.quarantine ~/Downloads/Signalbox`.)
 
 The build runs on Apple Silicon and Intel Macs with macOS 12 or newer.
 
@@ -40,16 +40,16 @@ track's lane draws its own clock's bar lines, so you can see the two grids drift
    record with, press Play and leave it for an hour. The status line counts **dropouts** (reported by macOS) and
    **late buffers** (our own audio code taking longer than the buffer allows). Both should stay at 0. A line is
    written every minute to the session log; its path is shown in the log panel when the app starts (normally
-   `~/Library/Logs/Mainspring/`).
+   `~/Library/Logs/Signalbox/`).
 
 ## 4. M2: plugins follow their own track's tempo
 
 1. Click **Scan plugins**. Plugins are opened in a separate helper process, so a plugin that crashes is
-   blocked instead of taking Mainspring down. The log shows progress and lists anything blocked. The test
+   blocked instead of taking Signalbox down. The log shows progress and lists anything blocked. The test
    plugin in the download folder is found automatically because it sits next to the app; your installed
    plugins are scanned too. With a large collection the first scan takes a few minutes; after that only new or
    changed plugins are scanned.
-2. In the two-clocks demo, on **A-click** choose **FX > Slot 1 > Plugin effects > Mainspring Sync Delay**. Do
+2. In the two-clocks demo, on **A-click** choose **FX > Slot 1 > Plugin effects > Signalbox Sync Delay**. Do
    the same on **B-click**.
 3. The echoes land an eighth note after each click, at each track's own tempo (120 BPM on A, 90 BPM on B).
    Click **Edit** on the track to open the plugin and raise its mix to hear the echoes clearly.
@@ -78,7 +78,7 @@ track's lane draws its own clock's bar lines, so you can see the two grids drift
 
 1. **Audio settings**: pick your interface for input and output and turn on the inputs you use. (macOS asks
    once for permission to use the microphone; say yes, or recording stays silent.) The log line that starts
-   with "Audio:" shows how much latency Mainspring takes off recordings.
+   with "Audio:" shows how much latency Signalbox takes off recordings.
 2. **Record audio.** On **Audio 1** choose the input your mic or instrument is on (**In 1**, or **In 1+2** for
    stereo). Click **R** to arm it: with **Hear: auto** you now hear the input. Press **Record** (or R), play
    for a bit, press **Stop**. A green clip with the waveform appears where you played. Stop takes you back to
@@ -86,7 +86,7 @@ track's lane draws its own clock's bar lines, so you can see the two grids drift
 3. **Timing check.** **Add track > Click track** adds a metronome on clock A. Play along with it (clap, or tap
    your instrument) while recording on Audio 1, then mute the click and play it back: your hits should sit on
    the beat lines. If everything is consistently early or late, tell me roughly how much.
-4. **Record MIDI.** Plug in a MIDI keyboard before starting Mainspring (it listens to every MIDI input). On
+4. **Record MIDI.** Plug in a MIDI keyboard before starting Signalbox (it listens to every MIDI input). On
    **MIDI 1** (input **MIDI: all devices**), arm and play: you hear the synth. Record, and a blue clip with your
    notes appears, placed on that track's own clock.
 5. **Tracks on different clocks.** **Add track > New clock** makes clock B. Set its tempo and meter in its strip,
@@ -95,7 +95,7 @@ track's lane draws its own clock's bar lines, so you can see the two grids drift
 6. **Arrange.** Drag clips along their lane (they snap to the track's beats; hold Alt to move freely).
    Right-click a clip to delete it. Click a lane or the ruler to move the playhead. Drag in the ruler to set a
    loop range and press **Loop**. Cmd-scroll zooms.
-7. **Save and open.** **Save** asks for a name and makes a `Name.mainspring` folder in `Music/Mainspring`
+7. **Save and open.** **Save** asks for a name and makes a `Name.signalbox` folder in `Music/Signalbox`
    with `project.json` and an `audio` folder holding every recording. Quit, start again, **Open...** that
    folder: everything comes back, including Faust files and plugins in slots. Closing with unsaved changes asks
    first. See [project-format.md](project-format.md) for what is inside.

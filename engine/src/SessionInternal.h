@@ -1,5 +1,5 @@
-// Mainspring - a time-based platform for sending and receiving signals.
-// Copyright (C) 2026 Matthew Starcher and Mainspring contributors.
+// Signalbox - a time-based platform for sending and receiving signals.
+// Copyright (C) 2026 Matthew Starcher and Signalbox contributors.
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
 // Session's mixer and export state, shared by Session.cpp,
@@ -13,10 +13,10 @@
 #include <string>
 #include <vector>
 
-#include "mainspring/Session.h"
-#include "mainspring/Wav.h"
+#include "signalbox/Session.h"
+#include "signalbox/Wav.h"
 
-namespace mainspring {
+namespace signalbox {
 
 // Routing, automation and parameter values of one strip, by name: what is
 // saved in the project and pushed into the engine.
@@ -139,4 +139,4 @@ struct SessionExporter {
     int latency = 0;
 };
 
-}  // namespace mainspring
+}  // namespace signalbox

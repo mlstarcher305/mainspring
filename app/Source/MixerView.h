@@ -1,5 +1,5 @@
-// Mainspring - a time-based platform for sending and receiving signals.
-// Copyright (C) 2026 Matthew Starcher and Mainspring contributors.
+// Signalbox - a time-based platform for sending and receiving signals.
+// Copyright (C) 2026 Matthew Starcher and Signalbox contributors.
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #pragma once
 
@@ -9,9 +9,9 @@
 #include <string>
 #include <vector>
 
-#include "mainspring/Session.h"
+#include "signalbox/Session.h"
 
-namespace mainspring::app {
+namespace signalbox::app {
 
 // The mixer (M8): one strip per track, then one per bus, then the master bus.
 // Each strip has its fader, pan, mute and solo, its meter, and an "auto"
@@ -52,4 +52,4 @@ private:
     bool exportWasRunning_ = false;
 };
 
-}  // namespace mainspring::app
+}  // namespace signalbox::app

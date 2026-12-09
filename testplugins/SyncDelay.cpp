@@ -1,8 +1,8 @@
-// Mainspring - a time-based platform for sending and receiving signals.
-// Copyright (C) 2026 Matthew Starcher and Mainspring contributors.
+// Signalbox - a time-based platform for sending and receiving signals.
+// Copyright (C) 2026 Matthew Starcher and Signalbox contributors.
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
-// Mainspring Sync Delay: a plain tempo-synced delay used to test that each
+// Signalbox Sync Delay: a plain tempo-synced delay used to test that each
 // plugin hears its own track's tempo. Delay time = note division at the
 // host's tempo, rounded to the nearest sample.
 #include <juce_audio_processors/juce_audio_processors.h>
@@ -26,7 +26,7 @@ public:
                          new juce::AudioParameterChoice(juce::ParameterID{"division", 1}, "Division", kDivisionNames, 1));
     }
 
-    const juce::String getName() const override { return "Mainspring Sync Delay"; }
+    const juce::String getName() const override { return "Signalbox Sync Delay"; }
     bool acceptsMidi() const override { return false; }
     bool producesMidi() const override { return false; }
     double getTailLengthSeconds() const override { return 4.0; }

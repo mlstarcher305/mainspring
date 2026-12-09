@@ -1,17 +1,17 @@
-// Mainspring - a time-based platform for sending and receiving signals.
-// Copyright (C) 2026 Matthew Starcher and Mainspring contributors.
+// Signalbox - a time-based platform for sending and receiving signals.
+// Copyright (C) 2026 Matthew Starcher and Signalbox contributors.
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "SlotLoaders.h"
 
 #include "HostedPlugin.h"
-#if MAINSPRING_WITH_FAUST
-#include "mainspring/FaustModule.h"
+#if SIGNALBOX_WITH_FAUST
+#include "signalbox/FaustModule.h"
 #endif
 
-namespace mainspring::app {
+namespace signalbox::app {
 
 void registerSlotLoaders(Session& session, juce::AudioPluginFormatManager& formats, PluginScanner& scanner) {
-#if MAINSPRING_WITH_FAUST
+#if SIGNALBOX_WITH_FAUST
     session.registerSlotLoader("faust", [](const SlotSpec& spec, double sampleRate, int) {
         SlotLoadResult r;
         std::string code = spec.code;
@@ -55,4 +55,4 @@ void registerSlotLoaders(Session& session, juce::AudioPluginFormatManager& forma
         true);
 }
 
-}  // namespace mainspring::app
+}  // namespace signalbox::app

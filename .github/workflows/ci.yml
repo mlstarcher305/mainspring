@@ -23,7 +23,7 @@ jobs:
       - name: Install build tools
         run: sudo apt-get update && sudo apt-get install -y ninja-build
       - name: Configure
-        run: cmake -S . -B build -G Ninja -DMAINSPRING_BUILD_APP=OFF -DMAINSPRING_WITH_FAUST=OFF
+        run: cmake -S . -B build -G Ninja -DSIGNALBOX_BUILD_APP=OFF -DSIGNALBOX_WITH_FAUST=OFF
       - name: Build
         run: cmake --build build
       - name: Test
@@ -32,7 +32,7 @@ jobs:
       # deliberate one-sample error and require the timing and render tests to fail.
       - name: Broken engine must fail the tests
         run: |
-          cmake -S . -B build-broken -G Ninja -DMAINSPRING_BUILD_APP=OFF -DMAINSPRING_WITH_FAUST=OFF -DMAINSPRING_BREAK_ENGINE_FOR_TEST=ON
+          cmake -S . -B build-broken -G Ninja -DSIGNALBOX_BUILD_APP=OFF -DSIGNALBOX_WITH_FAUST=OFF -DSIGNALBOX_BREAK_ENGINE_FOR_TEST=ON
           cmake --build build-broken
           if ctest --test-dir build-broken -R 'engine\.(timing|render)'; then
             echo "The deliberately broken engine passed the tests. The tests are not catching timing errors."; exit 1
@@ -59,10 +59,10 @@ jobs:
           git diff --exit-code -- sdk/dist || { echo "sdk/dist is out of date: run npm run generate and commit"; exit 1; }
       - name: Build the API server and headless host
         run: |
-          cmake -S . -B build -G Ninja -DMAINSPRING_BUILD_APP=OFF -DMAINSPRING_WITH_FAUST=OFF
-          cmake --build build --target mainspringd mainspring-api-tests
+          cmake -S . -B build -G Ninja -DSIGNALBOX_BUILD_APP=OFF -DSIGNALBOX_WITH_FAUST=OFF
+          cmake --build build --target signalboxd signalbox-api-tests
       - name: Server tests
-        run: ./build/tests/mainspring-api-tests
+        run: ./build/tests/signalbox-api-tests
       - name: Contract tests (every method, event and OSC route)
         run: npm run test:contract
 
@@ -99,38 +99,38 @@ jobs:
         run: ctest --test-dir build --output-on-failure
       - name: Package
         run: |
-          mkdir -p dist/Mainspring
-          cp -R build/app/MainspringApp_artefacts/Release/Mainspring.app dist/Mainspring/
-          cp -R "build/testplugins/MainspringSyncDelay_artefacts/Release/VST3/Mainspring Sync Delay.vst3" dist/Mainspring/
-          cp -R "build/testplugins/MainspringSyncDelay_artefacts/Release/AU/Mainspring Sync Delay.component" dist/Mainspring/
-          cp -R examples dist/Mainspring/examples
-          cp tests/scenes/*.json dist/Mainspring/examples/
-          cp -R modules dist/Mainspring/modules
-          cp -R tests/references/modules dist/Mainspring/modules/renders
-          cp docs/faust-modules.md dist/Mainspring/modules/README.md
-          cp docs/RUNNING-ON-MAC.md dist/Mainspring/README.md
-          cp build/tools/mainspringd dist/Mainspring/
-          mkdir -p dist/Mainspring/www/web dist/Mainspring/www/sdk dist/Mainspring/www/docs dist/Mainspring/www/examples
-          cp -R web/remote dist/Mainspring/www/web/remote
-          cp -R sdk/dist dist/Mainspring/www/sdk/dist
-          cp -R docs/api dist/Mainspring/www/docs/api
-          cp examples/api-demo.json dist/Mainspring/www/examples/
-          cp docs/API-DEMO.md dist/Mainspring/API-DEMO.md
-          mkdir -p dist/Mainspring/extensions
-          cp -R extensions/step-sequencer dist/Mainspring/extensions/step-sequencer
-          cp tools/mainspring-ext.mjs dist/Mainspring/
-          cp docs/EXTENSIONS.md docs/EXTENSIONS-DEMO.md dist/Mainspring/
-          mkdir -p dist/Mainspring/sdk
-          cp -R sdk/dist dist/Mainspring/sdk/dist
-          cp docs/MIXING.md docs/MIXER-DEMO.md dist/Mainspring/
-          codesign --force --sign - dist/Mainspring/mainspringd
-          codesign --force --deep --sign - "dist/Mainspring/Mainspring.app"
-          codesign --force --deep --sign - "dist/Mainspring/Mainspring Sync Delay.vst3"
-          codesign --force --deep --sign - "dist/Mainspring/Mainspring Sync Delay.component"
-          cd dist && ditto -c -k --keepParent Mainspring Mainspring-macOS.zip
+          mkdir -p dist/Signalbox
+          cp -R build/app/SignalboxApp_artefacts/Release/Signalbox.app dist/Signalbox/
+          cp -R "build/testplugins/SignalboxSyncDelay_artefacts/Release/VST3/Signalbox Sync Delay.vst3" dist/Signalbox/
+          cp -R "build/testplugins/SignalboxSyncDelay_artefacts/Release/AU/Signalbox Sync Delay.component" dist/Signalbox/
+          cp -R examples dist/Signalbox/examples
+          cp tests/scenes/*.json dist/Signalbox/examples/
+          cp -R modules dist/Signalbox/modules
+          cp -R tests/references/modules dist/Signalbox/modules/renders
+          cp docs/faust-modules.md dist/Signalbox/modules/README.md
+          cp docs/RUNNING-ON-MAC.md dist/Signalbox/README.md
+          cp build/tools/signalboxd dist/Signalbox/
+          mkdir -p dist/Signalbox/www/web dist/Signalbox/www/sdk dist/Signalbox/www/docs dist/Signalbox/www/examples
+          cp -R web/remote dist/Signalbox/www/web/remote
+          cp -R sdk/dist dist/Signalbox/www/sdk/dist
+          cp -R docs/api dist/Signalbox/www/docs/api
+          cp examples/api-demo.json dist/Signalbox/www/examples/
+          cp docs/API-DEMO.md dist/Signalbox/API-DEMO.md
+          mkdir -p dist/Signalbox/extensions
+          cp -R extensions/step-sequencer dist/Signalbox/extensions/step-sequencer
+          cp tools/signalbox-ext.mjs dist/Signalbox/
+          cp docs/EXTENSIONS.md docs/EXTENSIONS-DEMO.md dist/Signalbox/
+          mkdir -p dist/Signalbox/sdk
+          cp -R sdk/dist dist/Signalbox/sdk/dist
+          cp docs/MIXING.md docs/MIXER-DEMO.md dist/Signalbox/
+          codesign --force --sign - dist/Signalbox/signalboxd
+          codesign --force --deep --sign - "dist/Signalbox/Signalbox.app"
+          codesign --force --deep --sign - "dist/Signalbox/Signalbox Sync Delay.vst3"
+          codesign --force --deep --sign - "dist/Signalbox/Signalbox Sync Delay.component"
+          cd dist && ditto -c -k --keepParent Signalbox Signalbox-macOS.zip
       - name: Upload the Mac build
         uses: actions/upload-artifact@v7
         with:
-          name: Mainspring-macOS
-          path: dist/Mainspring-macOS.zip
+          name: Signalbox-macOS
+          path: dist/Signalbox-macOS.zip
           retention-days: 30

@@ -1,4 +1,4 @@
-// Mainspring Tempo Delay
+// Signalbox Tempo Delay
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
 // A stereo echo whose time follows the track's own clock. On a 90 BPM track
@@ -16,9 +16,9 @@ import("stdfaust.lib");
 // (1' is 0 on the very first sample and 1 after that.)
 glide(t) = si.smooth(ba.tau2pole(t) * 1');
 
-// Filled in by Mainspring before every block with the track's tempo. You do
-// not set this one; [mainspring:bpm] is what connects it to the clock.
-bpm = hslider("bpm [mainspring:bpm] [hidden:1]", 120, 20, 400, 0.01);
+// Filled in by Signalbox before every block with the track's tempo. You do
+// not set this one; [signalbox:bpm] is what connects it to the clock.
+bpm = hslider("bpm [signalbox:bpm] [hidden:1]", 120, 20, 400, 0.01);
 
 // 1 = echo time follows the clock, 0 = use `time` in milliseconds.
 sync = nentry("[1]sync", 1, 0, 1, 1);

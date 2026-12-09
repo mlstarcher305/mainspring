@@ -1,5 +1,5 @@
-// Mainspring - a time-based platform for sending and receiving signals.
-// Copyright (C) 2026 Matthew Starcher and Mainspring contributors.
+// Signalbox - a time-based platform for sending and receiving signals.
+// Copyright (C) 2026 Matthew Starcher and Signalbox contributors.
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
 // The mixer: gain and pan, buses and sends, automation, delay compensation,
@@ -11,13 +11,13 @@
 #include <filesystem>
 #include <fstream>
 
-#include "mainspring/Engine.h"
-#include "mainspring/Flac.h"
-#include "mainspring/Mixer.h"
-#include "mainspring/Session.h"
-#include "mainspring/Wav.h"
+#include "signalbox/Engine.h"
+#include "signalbox/Flac.h"
+#include "signalbox/Mixer.h"
+#include "signalbox/Session.h"
+#include "signalbox/Wav.h"
 
-using namespace mainspring;
+using namespace signalbox;
 
 namespace {
 
@@ -219,7 +219,7 @@ TEST_CASE("FLAC files start with a valid stream header") {
     a.sampleRate = 48000;
     a.channels.assign(2, std::vector<float>(10000));
     for (size_t i = 0; i < 10000; ++i) a.channels[0][i] = a.channels[1][i] = 0.5f * std::sin(0.01f * float(i));
-    const auto path = (std::filesystem::temp_directory_path() / "mainspring-test.flac").string();
+    const auto path = (std::filesystem::temp_directory_path() / "signalbox-test.flac").string();
     std::string error;
     REQUIRE_MESSAGE(writeFlac(path, a, 24, error), error);
     std::ifstream f(path, std::ios::binary);
@@ -318,7 +318,7 @@ TEST_CASE("export writes the mix and stems that add up to it") {
     REQUIRE(s.setBusPan(verb, 0.5f));
     std::vector<ClipNote> notes = {{0.0, 1.0, 60, 0.9f}, {1.0, 1.0, 64, 0.9f}, {2.0, 1.0, 67, 0.9f}};
     REQUIRE_FALSE(s.addMidiClip("t2", 0.0, 4.0, notes).empty());
-    const auto dir = std::filesystem::temp_directory_path() / "mainspring-export-test";
+    const auto dir = std::filesystem::temp_directory_path() / "signalbox-export-test";
     std::filesystem::remove_all(dir);
     ExportOptions o;
     o.folder = dir.string();
@@ -359,7 +359,7 @@ TEST_CASE("export writes the mix and stems that add up to it") {
     REQUIRE(s.exportStatus().files.size() == 1);
     CHECK(std::filesystem::exists(dir / "song.flac"));
     for (const auto& e : std::filesystem::directory_iterator(dir))
-        CHECK(e.path().filename().string().rfind(".mainspring-export", 0) != 0);  // spool removed
+        CHECK(e.path().filename().string().rfind(".signalbox-export", 0) != 0);  // spool removed
 
     o.endSeconds = 600;  // long: cancel part way
     REQUIRE(s.startExport(o, error));
@@ -367,7 +367,7 @@ TEST_CASE("export writes the mix and stems that add up to it") {
     s.cancelExport();
     CHECK(s.exportStatus().error == "cancelled");
     for (const auto& e : std::filesystem::directory_iterator(dir))
-        CHECK(e.path().filename().string().rfind(".mainspring-export", 0) != 0);
+        CHECK(e.path().filename().string().rfind(".signalbox-export", 0) != 0);
 
     o.format = "mp3";
     CHECK_FALSE(s.startExport(o, error));

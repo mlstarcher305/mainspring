@@ -1,14 +1,14 @@
-// Mainspring - a time-based platform for sending and receiving signals.
-// Copyright (C) 2026 Matthew Starcher and Mainspring contributors.
+// Signalbox - a time-based platform for sending and receiving signals.
+// Copyright (C) 2026 Matthew Starcher and Signalbox contributors.
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #pragma once
 
 #include <juce_gui_basics/juce_gui_basics.h>
 #include <string>
 
-#include "mainspring/Session.h"
+#include "signalbox/Session.h"
 
-namespace mainspring::app {
+namespace signalbox::app {
 
 // Tempo and meter changes along one clock, as two short lists. Positions are
 // bars and beats as people count them (from 1). Every change goes through
@@ -36,4 +36,4 @@ private:
     std::vector<int> tempoRowY_, meterRowY_;
 };
 
-}  // namespace mainspring::app
+}  // namespace signalbox::app

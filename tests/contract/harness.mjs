@@ -1,4 +1,4 @@
-// Contract test harness: starts mainspringd, talks to it over WebSocket and
+// Contract test harness: starts signalboxd, talks to it over WebSocket and
 // OSC, and checks answers against the schema. The tests themselves are
 // generated (contract.generated.test.mjs).
 // SPDX-License-Identifier: MIT
@@ -11,8 +11,8 @@ import assert from 'node:assert/strict';
 import { loadSchema, repoRoot, validate } from '../../tools/apigen/lib.mjs';
 
 const doc = loadSchema();
-const daemon = process.env.MAINSPRINGD ?? join(repoRoot, 'build', 'tools', 'mainspringd');
-if (!existsSync(daemon)) throw new Error(`mainspringd not found at ${daemon}; build it or set MAINSPRINGD`);
+const daemon = process.env.SIGNALBOXD ?? join(repoRoot, 'build', 'tools', 'signalboxd');
+if (!existsSync(daemon)) throw new Error(`signalboxd not found at ${daemon}; build it or set SIGNALBOXD`);
 
 class Session {
   constructor(proc, ports, stderr) {
@@ -28,7 +28,7 @@ class Session {
     this.ws = new WebSocket(`ws://127.0.0.1:${this.ports.httpPort}/api`);
     await new Promise((resolve, reject) => {
       this.ws.onopen = resolve;
-      this.ws.onerror = () => reject(new Error('cannot connect to mainspringd'));
+      this.ws.onerror = () => reject(new Error('cannot connect to signalboxd'));
     });
     this.ws.onmessage = (e) => {
       const m = JSON.parse(e.data);
@@ -77,7 +77,7 @@ function withTmp(value, tmp) {
 }
 
 export async function withServer(setupIn, fnIn) {
-  const tmp = mkdtempSync(join(tmpdir(), 'mainspring-contract-'));
+  const tmp = mkdtempSync(join(tmpdir(), 'signalbox-contract-'));
   const setup = withTmp(setupIn, tmp);
   const fn = (s) => {
     s.tmp = tmp;
@@ -105,7 +105,7 @@ async function runServer(setup, fn, tmp) {
       const line = buf.split('\n')[0];
       if (buf.includes('\n')) resolve(JSON.parse(line));
     });
-    proc.on('exit', (code) => reject(new Error(`mainspringd exited with ${code}: ${stderr}`)));
+    proc.on('exit', (code) => reject(new Error(`signalboxd exited with ${code}: ${stderr}`)));
   });
   const s = new Session(proc, ports, () => stderr);
   try {
@@ -191,7 +191,7 @@ function oscMessage(address, args) {
 }
 
 export async function expectOscAccepted(s, name, args) {
-  const address = '/mainspring/' + name.replace('.', '/');
+  const address = '/signalbox/' + name.replace('.', '/');
   const sock = createSocket('udp4');
   await new Promise((r) => sock.send(oscMessage(address, args), s.ports.oscPort, '127.0.0.1', r));
   sock.close();

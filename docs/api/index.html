@@ -1,7 +1,7 @@
 <!DOCTYPE html>
-<!-- Generated from api/mainspring.openrpc.json by tools/apigen (gen-docs.mjs). Do not edit: change the schema and run npm run generate. -->
+<!-- Generated from api/signalbox.openrpc.json by tools/apigen (gen-docs.mjs). Do not edit: change the schema and run npm run generate. -->
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Mainspring API 0.1.0 reference</title><style>
+<title>Signalbox API 0.1.0 reference</title><style>
 :root{--bg:#f7f5f0;--fg:#1d1b18;--muted:#6b665d;--line:#e2ddd2;--card:#fff;--accent:#b4501e;--code:#f1ede4;--mono:ui-monospace,SFMono-Regular,Menlo,monospace}
 @media (prefers-color-scheme:dark){:root{--bg:#141311;--fg:#ece8e0;--muted:#9a948a;--line:#2c2a26;--card:#1c1b18;--accent:#e58a55;--code:#23211d}}
 *{box-sizing:border-box}html{scroll-padding-top:16px}
@@ -28,7 +28,7 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 @media (max-width:860px){.layout{grid-template-columns:1fr}nav{position:static;height:auto;border-right:0;border-bottom:1px solid var(--line)}main{padding:20px}.ex{grid-template-columns:1fr}}
 </style></head><body><div class="layout">
 <nav>
-<h1>Mainspring API</h1><div class="v">v0.1.0 · <a style="display:inline" href="mainspring.openrpc.json">schema</a> · <a style="display:inline" href="reference.md">markdown</a></div>
+<h1>Signalbox API</h1><div class="v">v0.1.0 · <a style="display:inline" href="signalbox.openrpc.json">schema</a> · <a style="display:inline" href="reference.md">markdown</a></div>
 <h2>Concepts</h2>
 <a class="c" href="#c-clocks">Clocks</a>
 <a class="c" href="#c-tracks">Tracks</a>
@@ -159,18 +159,18 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#type-ExportFormat">ExportFormat</a>
 <a href="#type-ExportStatus">ExportStatus</a>
 </nav><main>
-<h1 class="title">Mainspring API</h1><p class="lead">Control Mainspring from outside the app. Every call is JSON-RPC 2.0 over a WebSocket at ws://&lt;host&gt;:7400/api, and most calls can also be sent as OSC messages over UDP to port 7401. This file is the single source of truth: the server validates every request against it, and the TypeScript SDK, the reference docs and the contract tests are generated from it.</p>
+<h1 class="title">Signalbox API</h1><p class="lead">Control Signalbox from outside the app. Every call is JSON-RPC 2.0 over a WebSocket at ws://&lt;host&gt;:7400/api, and most calls can also be sent as OSC messages over UDP to port 7401. This file is the single source of truth: the server validates every request against it, and the TypeScript SDK, the reference docs and the contract tests are generated from it.</p>
 <h2 class="sec">Concepts</h2>
 <div class="concept" id="c-clocks"><h3>Clocks</h3><p>A clock maps the engine's sample timeline onto musical time. Every track follows exactly one clock, and any number of clocks run at once, each with its own tempo and meter. A clock is either free (it owns its tempo) or linked to another clock at a tempo ratio, in which case it follows that clock's tempo changes exactly. Positions are measured in quarter notes ('quarters') from the clock's start, so a bar of 7/8 is 3.5 quarters long. Bars and beats are counted from 1.</p></div>
 <div class="concept" id="c-tracks"><h3>Tracks</h3><p>A track has a kind (audio or midi), follows one clock, holds clips, and plays them through an instrument slot (slot 0) and four insert slots (1 to 4). Everything a track's instruments and effects are told about time comes from its own clock. Tracks, clips and clocks are named by string ids that stay the same while the project is open and are saved with it.</p></div>
 <div class="concept" id="c-clips-and-positions"><h3>Clips and positions</h3><p>Clip positions and lengths are in quarters on their track's clock, so a clip stays on its bar when that clock's tempo changes. Note positions are in quarters from the clip start. The transport's position is in seconds and samples on the shared timeline, which every clock maps onto musical time in its own way.</p></div>
-<div class="concept" id="c-connecting-and-pairing"><h3>Connecting and pairing</h3><p>The server listens on the computer itself only (127.0.0.1) unless 'Allow other devices' is switched on. Programs on the same computer connect without a token. Other devices, and web pages served from anywhere other than Mainspring itself, must pass the pairing token as a query parameter: ws://&lt;host&gt;:7400/api?token=&lt;token&gt;. The app shows the token and a ready-made link for your phone. Over OSC, send /mainspring/pair with the token once from each device; the server then accepts OSC from that address until it restarts. File methods (project.save, project.open, clips.addAudio, and Faust from a path) only work for programs on the same computer, never from other devices.</p></div>
+<div class="concept" id="c-connecting-and-pairing"><h3>Connecting and pairing</h3><p>The server listens on the computer itself only (127.0.0.1) unless 'Allow other devices' is switched on. Programs on the same computer connect without a token. Other devices, and web pages served from anywhere other than Signalbox itself, must pass the pairing token as a query parameter: ws://&lt;host&gt;:7400/api?token=&lt;token&gt;. The app shows the token and a ready-made link for your phone. Over OSC, send /signalbox/pair with the token once from each device; the server then accepts OSC from that address until it restarts. File methods (project.save, project.open, clips.addAudio, and Faust from a path) only work for programs on the same computer, never from other devices.</p></div>
 <div class="concept" id="c-events"><h3>Events</h3><p>Call events.subscribe with the names of the events you want. The server then sends JSON-RPC notifications (messages with a method and params but no id) whose method is the event name. clocks.tick arrives about 20 times a second while the transport plays, and once when it stops.</p></div>
-<div class="concept" id="c-osc"><h3>OSC</h3><p>A method's OSC address is /mainspring/ followed by its name with dots turned into slashes, for example /mainspring/clocks/setTempo. Arguments are the method's parameters in the order its 'OSC arguments' line lists them; ints and floats are interchangeable, and an OSC nil skips an optional parameter (so /mainspring/tracks/update &quot;bells&quot; nil nil 1 mutes a track without touching its gain or pan). Methods without parameters ignore a single argument of 0, so a button in a phone OSC app that sends 1 on press and 0 on release triggers once. OSC calls get no reply; use the WebSocket for results.</p></div>
-<div class="concept" id="c-errors"><h3>Errors</h3><p>Errors use JSON-RPC error objects. -32700 means the message was not JSON, -32600 that it was not a JSON-RPC request, -32601 an unknown method, -32602 parameters that do not match this schema (error.data.path names the offending parameter), and -32603 an internal error. Mainspring's own errors start at 1000 and are listed under each method.</p></div>
-<div class="concept" id="c-extensions"><h3>Extensions</h3><p>An extension is a folder with a mainspring-extension.json manifest and a JavaScript entry file. Mainspring runs each extension in its own Node.js process, gives it a token that only allows the permissions its manifest asks for, restarts it if it crashes, and restarts it when its files change. An extension can also have a panel: a web page Mainspring serves at /extensions/&lt;id&gt;/ that uses the same API. See docs/EXTENSIONS.md.</p></div>
+<div class="concept" id="c-osc"><h3>OSC</h3><p>A method's OSC address is /signalbox/ followed by its name with dots turned into slashes, for example /signalbox/clocks/setTempo. Arguments are the method's parameters in the order its 'OSC arguments' line lists them; ints and floats are interchangeable, and an OSC nil skips an optional parameter (so /signalbox/tracks/update &quot;bells&quot; nil nil 1 mutes a track without touching its gain or pan). Methods without parameters ignore a single argument of 0, so a button in a phone OSC app that sends 1 on press and 0 on release triggers once. OSC calls get no reply; use the WebSocket for results.</p></div>
+<div class="concept" id="c-errors"><h3>Errors</h3><p>Errors use JSON-RPC error objects. -32700 means the message was not JSON, -32600 that it was not a JSON-RPC request, -32601 an unknown method, -32602 parameters that do not match this schema (error.data.path names the offending parameter), and -32603 an internal error. Signalbox's own errors start at 1000 and are listed under each method.</p></div>
+<div class="concept" id="c-extensions"><h3>Extensions</h3><p>An extension is a folder with a signalbox-extension.json manifest and a JavaScript entry file. Signalbox runs each extension in its own Node.js process, gives it a token that only allows the permissions its manifest asks for, restarts it if it crashes, and restarts it when its files change. An extension can also have a panel: a web page Signalbox serves at /extensions/&lt;id&gt;/ that uses the same API. See docs/EXTENSIONS.md.</p></div>
 <h2 class="sec">Quick start</h2>
-<pre>import { connect } from '@mainspring/sdk';
+<pre>import { connect } from '@signalbox/sdk';
 
 const ms = await connect();                       // ws://127.0.0.1:7400/api
 await ms.transport.play();
@@ -179,9 +179,9 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 <h2 class="sec">session</h2>
 <section class="m" id="session.hello"><h3>session.hello</h3><p class="sum">Identify the server and list what it can do.</p>
 <p class="desc">Call this first. It reports the app and API versions, the engine's sample rate, and optional capabilities such as 'faust' (live-coded Faust modules).</p>
-<div class="tags"><span class="tag">OSC /mainspring/session/hello</span></div>
+<div class="tags"><span class="tag">OSC /signalbox/session/hello</span></div>
 <table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
-<tr><td><code>client</code></td><td><code>string</code></td><td>A short name for your program, shown in Mainspring's log. <span style="color:var(--muted)">(up to 80 characters)</span></td></tr>
+<tr><td><code>client</code></td><td><code>string</code></td><td>A short name for your program, shown in Signalbox's log. <span style="color:var(--muted)">(up to 80 characters)</span></td></tr>
 </table>
 <div>Result: <code><a href="#type-Hello">Hello</a></code></div>
 <div class="lbl" style="margin-top:14px;font-weight:600">Say hello</div>
@@ -195,7 +195,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
     &quot;client&quot;: &quot;my-script&quot;
   }
 }</pre></div><div><div class="lbl">Result</div><pre>{
-  &quot;app&quot;: &quot;Mainspring&quot;,
+  &quot;app&quot;: &quot;Signalbox&quot;,
   &quot;appVersion&quot;: &quot;0.1.0&quot;,
   &quot;apiVersion&quot;: &quot;0.1.0&quot;,
   &quot;sampleRate&quot;: 48000,
@@ -204,12 +204,12 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   &quot;extension&quot;: null,
   &quot;permissions&quot;: null
 }</pre></div></div>
-<div class="lbl">OSC</div><pre>/mainspring/session/hello</pre>
+<div class="lbl">OSC</div><pre>/signalbox/session/hello</pre>
 </section>
 <h2 class="sec">transport</h2>
 <section class="m" id="transport.play"><h3>transport.play</h3><p class="sum">Start playback.</p>
 <p class="desc">Starts every clock from its current position. Calling it while already playing does nothing.</p>
-<div class="tags"><span class="tag">OSC /mainspring/transport/play</span><span class="tag">sends transport.changed</span><span class="tag">sends clocks.tick</span></div>
+<div class="tags"><span class="tag">OSC /signalbox/transport/play</span><span class="tag">sends transport.changed</span><span class="tag">sends clocks.tick</span></div>
 <div>Result: <code><a href="#type-TransportState">TransportState</a></code></div>
 <div class="lbl" style="margin-top:14px;font-weight:600">Play</div>
 <pre>await ms.transport.play();</pre>
@@ -231,11 +231,11 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
     &quot;endSeconds&quot;: 0
   }
 }</pre></div></div>
-<div class="lbl">OSC</div><pre>/mainspring/transport/play</pre>
+<div class="lbl">OSC</div><pre>/signalbox/transport/play</pre>
 </section>
 <section class="m" id="transport.stop"><h3>transport.stop</h3><p class="sum">Stop playback and return to the start.</p>
 <p class="desc">Stops the transport (and recording), silences held notes and moves every clock back to quarter 0.</p>
-<div class="tags"><span class="tag">OSC /mainspring/transport/stop</span><span class="tag">sends transport.changed</span></div>
+<div class="tags"><span class="tag">OSC /signalbox/transport/stop</span><span class="tag">sends transport.changed</span></div>
 <div>Result: <code><a href="#type-TransportState">TransportState</a></code></div>
 <div class="lbl" style="margin-top:14px;font-weight:600">Stop <span style="font-weight:400">(after transport.play)</span></div>
 <pre>await ms.transport.stop();</pre>
@@ -257,7 +257,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
     &quot;endSeconds&quot;: 0
   }
 }</pre></div></div>
-<div class="lbl">OSC</div><pre>/mainspring/transport/stop</pre>
+<div class="lbl">OSC</div><pre>/signalbox/transport/stop</pre>
 </section>
 <section class="m" id="transport.get"><h3>transport.get</h3><p class="sum">Read the transport state.</p>
 <div class="tags"><span class="tag">WebSocket only</span></div>
@@ -285,7 +285,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 </section>
 <section class="m" id="transport.record"><h3>transport.record</h3><p class="sum">Start or stop recording.</p>
 <p class="desc">Recording starts playback if it is stopped. Each armed track gets a new clip when recording stops; recording.finished reports it.</p>
-<div class="tags"><span class="tag">OSC /mainspring/transport/record on</span><span class="tag">sends transport.changed</span></div>
+<div class="tags"><span class="tag">OSC /signalbox/transport/record on</span><span class="tag">sends transport.changed</span></div>
 <table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
 <tr><td><code>on</code> <span class="req">required</span></td><td><code>boolean</code></td><td>True to record into every armed track, false to stop recording and keep playing.</td></tr>
 </table>
@@ -312,11 +312,11 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
     &quot;endSeconds&quot;: 0
   }
 }</pre></div></div>
-<div class="lbl">OSC</div><pre>/mainspring/transport/record true</pre>
+<div class="lbl">OSC</div><pre>/signalbox/transport/record true</pre>
 </section>
 <section class="m" id="transport.locate"><h3>transport.locate</h3><p class="sum">Move the playhead.</p>
 <p class="desc">Every clock jumps to where it would be at that moment. Works while playing or stopped.</p>
-<div class="tags"><span class="tag">OSC /mainspring/transport/locate seconds</span><span class="tag">sends transport.changed</span></div>
+<div class="tags"><span class="tag">OSC /signalbox/transport/locate seconds</span><span class="tag">sends transport.changed</span></div>
 <table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
 <tr><td><code>seconds</code> <span class="req">required</span></td><td><code>number</code></td><td>Where to go, in seconds from the start of the timeline. <span style="color:var(--muted)">(≥ 0)</span></td></tr>
 </table>
@@ -343,10 +343,10 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
     &quot;endSeconds&quot;: 0
   }
 }</pre></div></div>
-<div class="lbl">OSC</div><pre>/mainspring/transport/locate 2</pre>
+<div class="lbl">OSC</div><pre>/signalbox/transport/locate 2</pre>
 </section>
 <section class="m" id="transport.setLoop"><h3>transport.setLoop</h3><p class="sum">Turn the loop on or off and set its range.</p>
-<div class="tags"><span class="tag">OSC /mainspring/transport/setLoop enabled startSeconds endSeconds</span><span class="tag">sends transport.changed</span></div>
+<div class="tags"><span class="tag">OSC /signalbox/transport/setLoop enabled startSeconds endSeconds</span><span class="tag">sends transport.changed</span></div>
 <table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
 <tr><td><code>enabled</code> <span class="req">required</span></td><td><code>boolean</code></td><td>True to loop.</td></tr>
 <tr><td><code>startSeconds</code></td><td><code>number</code></td><td>Loop start in seconds. Defaults to the current loop start. <span style="color:var(--muted)">(≥ 0)</span></td></tr>
@@ -378,7 +378,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
     &quot;endSeconds&quot;: 4
   }
 }</pre></div></div>
-<div class="lbl">OSC</div><pre>/mainspring/transport/setLoop true 0 4</pre>
+<div class="lbl">OSC</div><pre>/signalbox/transport/setLoop true 0 4</pre>
 </section>
 <h2 class="sec">clocks</h2>
 <section class="m" id="clocks.list"><h3>clocks.list</h3><p class="sum">List every clock with its tempo, meter, link and position.</p>
@@ -458,7 +458,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 <tr><td><code>bpm</code></td><td><code>Bpm</code></td><td>Starting tempo. Default 120. <span style="color:var(--muted)">(≥ 1, ≤ 999)</span></td></tr>
 <tr><td><code>numerator</code></td><td><code>number</code></td><td>Beats per bar. Default 4. <span style="color:var(--muted)">(≥ 1, ≤ 64)</span></td></tr>
 <tr><td><code>denominator</code></td><td><code>1 | 2 | 4 | 8 | 16 | 32</code></td><td>Beat unit. Default 4. <span style="color:var(--muted)">(one of 1, 2, 4, 8, 16, 32)</span></td></tr>
-<tr><td><code>id</code></td><td><code>ClockId</code></td><td>The id you want. If it is taken or left out, Mainspring picks one. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>id</code></td><td><code>ClockId</code></td><td>The id you want. If it is taken or left out, Signalbox picks one. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
 </table>
 <div>Result: <code><a href="#type-ClockState">ClockState</a></code></div>
 <div style="margin-top:6px">Errors: <code>1005</code> Limit reached</div>
@@ -490,7 +490,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 </section>
 <section class="m" id="clocks.setTempo"><h3>clocks.setTempo</h3><p class="sum">Change a clock's tempo.</p>
 <p class="desc">The change applies within one audio block and keeps the clock's position continuous. Setting the tempo of a linked clock unlinks it first. Clocks linked to this one follow the new tempo.</p>
-<div class="tags"><span class="tag">OSC /mainspring/clocks/setTempo clock bpm</span><span class="tag">sends clocks.changed</span></div>
+<div class="tags"><span class="tag">OSC /signalbox/clocks/setTempo clock bpm</span><span class="tag">sends clocks.changed</span></div>
 <table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
 <tr><td><code>clock</code> <span class="req">required</span></td><td><code>ClockId</code></td><td>The clock's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
 <tr><td><code>bpm</code> <span class="req">required</span></td><td><code>Bpm</code></td><td>Quarter notes per minute. <span style="color:var(--muted)">(≥ 1, ≤ 999)</span></td></tr>
@@ -520,11 +520,11 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   &quot;bar&quot;: 1,
   &quot;beat&quot;: 1
 }</pre></div></div>
-<div class="lbl">OSC</div><pre>/mainspring/clocks/setTempo &quot;a&quot; 132</pre>
+<div class="lbl">OSC</div><pre>/signalbox/clocks/setTempo &quot;a&quot; 132</pre>
 </section>
 <section class="m" id="clocks.setMeter"><h3>clocks.setMeter</h3><p class="sum">Change a clock's meter.</p>
 <p class="desc">Applies within one audio block. Metronome tracks on the clock follow the new meter.</p>
-<div class="tags"><span class="tag">OSC /mainspring/clocks/setMeter clock numerator denominator</span><span class="tag">sends clocks.changed</span></div>
+<div class="tags"><span class="tag">OSC /signalbox/clocks/setMeter clock numerator denominator</span><span class="tag">sends clocks.changed</span></div>
 <table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
 <tr><td><code>clock</code> <span class="req">required</span></td><td><code>ClockId</code></td><td>The clock's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
 <tr><td><code>numerator</code> <span class="req">required</span></td><td><code>number</code></td><td>Beats per bar. <span style="color:var(--muted)">(≥ 1, ≤ 64)</span></td></tr>
@@ -556,11 +556,11 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   &quot;bar&quot;: 1,
   &quot;beat&quot;: 1
 }</pre></div></div>
-<div class="lbl">OSC</div><pre>/mainspring/clocks/setMeter &quot;b&quot; 5 8</pre>
+<div class="lbl">OSC</div><pre>/signalbox/clocks/setMeter &quot;b&quot; 5 8</pre>
 </section>
 <section class="m" id="clocks.link"><h3>clocks.link</h3><p class="sum">Make a clock follow another clock's tempo at a ratio.</p>
 <p class="desc">From the parent's next bar line, this clock's tempo is the parent's tempo times the ratio, and it stays in a fixed phase with the parent. At that moment this clock jumps forward to its own next bar line so both start a bar together. The result shows the new link straight away; clocks.get and clocks.tick show the new tempo once the link has taken effect.</p>
-<div class="tags"><span class="tag">OSC /mainspring/clocks/link clock parent ratio</span><span class="tag">sends clocks.changed</span></div>
+<div class="tags"><span class="tag">OSC /signalbox/clocks/link clock parent ratio</span><span class="tag">sends clocks.changed</span></div>
 <table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
 <tr><td><code>clock</code> <span class="req">required</span></td><td><code>ClockId</code></td><td>The clock that will follow. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
 <tr><td><code>parent</code> <span class="req">required</span></td><td><code>ClockId</code></td><td>The clock to follow. It must not be the same clock or one that already follows this clock. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
@@ -595,11 +595,11 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   &quot;bar&quot;: 1,
   &quot;beat&quot;: 1
 }</pre></div></div>
-<div class="lbl">OSC</div><pre>/mainspring/clocks/link &quot;b&quot; &quot;a&quot; 0.75</pre>
+<div class="lbl">OSC</div><pre>/signalbox/clocks/link &quot;b&quot; &quot;a&quot; 0.75</pre>
 </section>
 <section class="m" id="clocks.unlink"><h3>clocks.unlink</h3><p class="sum">Stop following another clock.</p>
 <p class="desc">The clock keeps its current tempo and position and becomes free. Unlinking a free clock does nothing.</p>
-<div class="tags"><span class="tag">OSC /mainspring/clocks/unlink clock</span><span class="tag">sends clocks.changed</span></div>
+<div class="tags"><span class="tag">OSC /signalbox/clocks/unlink clock</span><span class="tag">sends clocks.changed</span></div>
 <table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
 <tr><td><code>clock</code> <span class="req">required</span></td><td><code>ClockId</code></td><td>The clock's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
 </table>
@@ -627,7 +627,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   &quot;bar&quot;: 1,
   &quot;beat&quot;: 1
 }</pre></div></div>
-<div class="lbl">OSC</div><pre>/mainspring/clocks/unlink &quot;b&quot;</pre>
+<div class="lbl">OSC</div><pre>/signalbox/clocks/unlink &quot;b&quot;</pre>
 </section>
 <h2 class="sec">tracks</h2>
 <section class="m" id="tracks.list"><h3>tracks.list</h3><p class="sum">List every track in order, without clips and slots.</p>
@@ -753,7 +753,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 </section>
 <section class="m" id="tracks.add"><h3>tracks.add</h3><p class="sum">Add a track.</p>
 <p class="desc">The new track goes at the end of the list. It can be added while playing. A MIDI track starts with the built-in synth in slot 0; replace it with slots.set.</p>
-<div class="tags"><span class="tag">OSC /mainspring/tracks/add kind name clock</span><span class="tag">sends tracks.changed</span></div>
+<div class="tags"><span class="tag">OSC /signalbox/tracks/add kind name clock</span><span class="tag">sends tracks.changed</span></div>
 <table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
 <tr><td><code>kind</code> <span class="req">required</span></td><td><code>TrackKind</code></td><td>audio for recording and playing audio, midi for notes into an instrument. <span style="color:var(--muted)">(one of &quot;audio&quot;, &quot;midi&quot;)</span></td></tr>
 <tr><td><code>name</code></td><td><code>string</code></td><td>A display name. Default &quot;Audio N&quot; or &quot;MIDI N&quot;. <span style="color:var(--muted)">(up to 200 characters)</span></td></tr>
@@ -838,10 +838,10 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
     }
   ]
 }</pre></div></div>
-<div class="lbl">OSC</div><pre>/mainspring/tracks/add &quot;midi&quot; &quot;Lead&quot; &quot;b&quot;</pre>
+<div class="lbl">OSC</div><pre>/signalbox/tracks/add &quot;midi&quot; &quot;Lead&quot; &quot;b&quot;</pre>
 </section>
 <section class="m" id="tracks.remove"><h3>tracks.remove</h3><p class="sum">Remove a track and its clips.</p>
-<div class="tags"><span class="tag">OSC /mainspring/tracks/remove track</span><span class="tag">sends tracks.changed</span></div>
+<div class="tags"><span class="tag">OSC /signalbox/tracks/remove track</span><span class="tag">sends tracks.changed</span></div>
 <table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
 <tr><td><code>track</code> <span class="req">required</span></td><td><code>TrackId</code></td><td>The track's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
 </table>
@@ -860,10 +860,10 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 }</pre></div><div><div class="lbl">Result</div><pre>{
   &quot;removed&quot;: &quot;bells&quot;
 }</pre></div></div>
-<div class="lbl">OSC</div><pre>/mainspring/tracks/remove &quot;bells&quot;</pre>
+<div class="lbl">OSC</div><pre>/signalbox/tracks/remove &quot;bells&quot;</pre>
 </section>
 <section class="m" id="tracks.move"><h3>tracks.move</h3><p class="sum">Move a track to a new position in the list.</p>
-<div class="tags"><span class="tag">OSC /mainspring/tracks/move track index</span><span class="tag">sends tracks.changed</span></div>
+<div class="tags"><span class="tag">OSC /signalbox/tracks/move track index</span><span class="tag">sends tracks.changed</span></div>
 <table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
 <tr><td><code>track</code> <span class="req">required</span></td><td><code>TrackId</code></td><td>The track's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
 <tr><td><code>index</code> <span class="req">required</span></td><td><code>number</code></td><td>The new position, from 0. <span style="color:var(--muted)">(≥ 0)</span></td></tr>
@@ -907,11 +907,11 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
     }
   ]
 }</pre></div></div>
-<div class="lbl">OSC</div><pre>/mainspring/tracks/move &quot;bells&quot; 0</pre>
+<div class="lbl">OSC</div><pre>/signalbox/tracks/move &quot;bells&quot; 0</pre>
 </section>
 <section class="m" id="tracks.update"><h3>tracks.update</h3><p class="sum">Change a track's settings.</p>
 <p class="desc">Only the settings you pass change.</p>
-<div class="tags"><span class="tag">OSC /mainspring/tracks/update track gain pan muted solo armed</span><span class="tag">sends track.changed</span></div>
+<div class="tags"><span class="tag">OSC /signalbox/tracks/update track gain pan muted solo armed</span><span class="tag">sends track.changed</span></div>
 <table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
 <tr><td><code>track</code> <span class="req">required</span></td><td><code>TrackId</code></td><td>The track's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
 <tr><td><code>name</code></td><td><code>string</code></td><td>Display name. <span style="color:var(--muted)">(1 to 200 characters)</span></td></tr>
@@ -1001,7 +1001,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
     }
   ]
 }</pre></div></div>
-<div class="lbl">OSC</div><pre>/mainspring/tracks/update &quot;bells&quot; nil nil true</pre>
+<div class="lbl">OSC</div><pre>/signalbox/tracks/update &quot;bells&quot; nil nil true</pre>
 </section>
 <section class="m" id="tracks.setInput"><h3>tracks.setInput</h3><p class="sum">Choose a track's inputs.</p>
 <div class="tags"><span class="tag">WebSocket only</span><span class="tag">sends track.changed</span></div>
@@ -1093,7 +1093,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 <h2 class="sec">slots</h2>
 <section class="m" id="slots.set"><h3>slots.set</h3><p class="sum">Put an instrument or effect in a track's slot, or empty it.</p>
 <p class="desc">Loading happens in the background while audio keeps playing; the old processor crossfades into the new one. The result says loading is under way; slot.changed reports when it is done, and session.error if it failed. Faust needs the &quot;faust&quot; capability, plugins the &quot;plugins&quot; capability (see session.hello).</p>
-<div class="tags"><span class="tag">OSC /mainspring/slots/set track slot kind name</span><span class="tag">sends slot.changed</span></div>
+<div class="tags"><span class="tag">OSC /signalbox/slots/set track slot kind name</span><span class="tag">sends slot.changed</span></div>
 <table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
 <tr><td><code>track</code> <span class="req">required</span></td><td><code>TrackId</code></td><td>The track's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
 <tr><td><code>slot</code> <span class="req">required</span></td><td><code>number</code></td><td>0 is the instrument slot; 1 to 4 are the insert effects, in order. <span style="color:var(--muted)">(≥ 0, ≤ 4)</span></td></tr>
@@ -1127,7 +1127,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   &quot;error&quot;: &quot;&quot;,
   &quot;bypassedForCpu&quot;: false
 }</pre></div></div>
-<div class="lbl">OSC</div><pre>/mainspring/slots/set &quot;drums&quot; 0 &quot;builtin&quot; &quot;synth&quot;</pre>
+<div class="lbl">OSC</div><pre>/signalbox/slots/set &quot;drums&quot; 0 &quot;builtin&quot; &quot;synth&quot;</pre>
 </section>
 <h2 class="sec">clips</h2>
 <section class="m" id="clips.addMidi"><h3>clips.addMidi</h3><p class="sum">Add a MIDI clip to a track.</p>
@@ -1257,7 +1257,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 }</pre></div></div>
 </section>
 <section class="m" id="clips.move"><h3>clips.move</h3><p class="sum">Move a clip.</p>
-<div class="tags"><span class="tag">OSC /mainspring/clips/move track clip start</span><span class="tag">sends clips.changed</span></div>
+<div class="tags"><span class="tag">OSC /signalbox/clips/move track clip start</span><span class="tag">sends clips.changed</span></div>
 <table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
 <tr><td><code>track</code> <span class="req">required</span></td><td><code>TrackId</code></td><td>The track's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
 <tr><td><code>clip</code> <span class="req">required</span></td><td><code>ClipId</code></td><td>The clip's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
@@ -1285,10 +1285,10 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   &quot;length&quot;: 4,
   &quot;notes&quot;: []
 }</pre></div></div>
-<div class="lbl">OSC</div><pre>/mainspring/clips/move &quot;drums&quot; &quot;c1&quot; 4</pre>
+<div class="lbl">OSC</div><pre>/signalbox/clips/move &quot;drums&quot; &quot;c1&quot; 4</pre>
 </section>
 <section class="m" id="clips.setLength"><h3>clips.setLength</h3><p class="sum">Change a MIDI clip's length.</p>
-<div class="tags"><span class="tag">OSC /mainspring/clips/setLength track clip length</span><span class="tag">sends clips.changed</span></div>
+<div class="tags"><span class="tag">OSC /signalbox/clips/setLength track clip length</span><span class="tag">sends clips.changed</span></div>
 <table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
 <tr><td><code>track</code> <span class="req">required</span></td><td><code>TrackId</code></td><td>The track's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
 <tr><td><code>clip</code> <span class="req">required</span></td><td><code>ClipId</code></td><td>The clip's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
@@ -1316,10 +1316,10 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   &quot;length&quot;: 8,
   &quot;notes&quot;: []
 }</pre></div></div>
-<div class="lbl">OSC</div><pre>/mainspring/clips/setLength &quot;drums&quot; &quot;c1&quot; 8</pre>
+<div class="lbl">OSC</div><pre>/signalbox/clips/setLength &quot;drums&quot; &quot;c1&quot; 8</pre>
 </section>
 <section class="m" id="clips.remove"><h3>clips.remove</h3><p class="sum">Remove a clip.</p>
-<div class="tags"><span class="tag">OSC /mainspring/clips/remove track clip</span><span class="tag">sends clips.changed</span></div>
+<div class="tags"><span class="tag">OSC /signalbox/clips/remove track clip</span><span class="tag">sends clips.changed</span></div>
 <table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
 <tr><td><code>track</code> <span class="req">required</span></td><td><code>TrackId</code></td><td>The track's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
 <tr><td><code>clip</code> <span class="req">required</span></td><td><code>ClipId</code></td><td>The clip's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
@@ -1340,11 +1340,11 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 }</pre></div><div><div class="lbl">Result</div><pre>{
   &quot;removed&quot;: &quot;c1&quot;
 }</pre></div></div>
-<div class="lbl">OSC</div><pre>/mainspring/clips/remove &quot;drums&quot; &quot;c1&quot;</pre>
+<div class="lbl">OSC</div><pre>/signalbox/clips/remove &quot;drums&quot; &quot;c1&quot;</pre>
 </section>
 <h2 class="sec">mixer</h2>
 <section class="m" id="mixer.get"><h3>mixer.get</h3><p class="sum">Get the buses and the delay the mix adds.</p>
-<div class="tags"><span class="tag">OSC /mainspring/mixer/get</span></div>
+<div class="tags"><span class="tag">OSC /signalbox/mixer/get</span></div>
 <div>Result: <code><a href="#type-MixerState">MixerState</a></code></div>
 <div class="lbl" style="margin-top:14px;font-weight:600">The default mix</div>
 <pre>await ms.mixer.get();</pre>
@@ -1398,10 +1398,10 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
     }
   ]
 }</pre></div></div>
-<div class="lbl">OSC</div><pre>/mainspring/mixer/get</pre>
+<div class="lbl">OSC</div><pre>/signalbox/mixer/get</pre>
 </section>
 <section class="m" id="mixer.addBus"><h3>mixer.addBus</h3><p class="sum">Add a bus: a mix of tracks with its own effects that feeds the master bus.</p>
-<div class="tags"><span class="tag">OSC /mainspring/mixer/addBus name</span><span class="tag">sends mixer.changed</span></div>
+<div class="tags"><span class="tag">OSC /signalbox/mixer/addBus name</span><span class="tag">sends mixer.changed</span></div>
 <table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
 <tr><td><code>name</code></td><td><code>string</code></td><td>Display name. <span style="color:var(--muted)">(up to 200 characters)</span></td></tr>
 </table>
@@ -1456,10 +1456,10 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
     }
   ]
 }</pre></div></div>
-<div class="lbl">OSC</div><pre>/mainspring/mixer/addBus &quot;Reverb&quot;</pre>
+<div class="lbl">OSC</div><pre>/signalbox/mixer/addBus &quot;Reverb&quot;</pre>
 </section>
 <section class="m" id="mixer.removeBus"><h3>mixer.removeBus</h3><p class="sum">Remove a bus. Tracks that went to it go to the master bus; sends to it turn off.</p>
-<div class="tags"><span class="tag">OSC /mainspring/mixer/removeBus bus</span><span class="tag">sends mixer.changed</span></div>
+<div class="tags"><span class="tag">OSC /signalbox/mixer/removeBus bus</span><span class="tag">sends mixer.changed</span></div>
 <table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
 <tr><td><code>bus</code> <span class="req">required</span></td><td><code>BusId</code></td><td>The bus. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
 </table>
@@ -1519,7 +1519,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
     }
   ]
 }</pre></div></div>
-<div class="lbl">OSC</div><pre>/mainspring/mixer/removeBus &quot;b1&quot;</pre>
+<div class="lbl">OSC</div><pre>/signalbox/mixer/removeBus &quot;b1&quot;</pre>
 <div class="lbl" style="margin-top:14px;font-weight:600">The master bus cannot be removed</div>
 <pre>await ms.mixer.removeBus({ bus: &quot;master&quot; });</pre>
 <div class="ex"><div><div class="lbl">Request</div>
@@ -1531,10 +1531,10 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
     &quot;bus&quot;: &quot;master&quot;
   }
 }</pre></div><div><div class="lbl">Error</div><pre>error 1004 (InvalidValue)</pre></div></div>
-<div class="lbl">OSC</div><pre>/mainspring/mixer/removeBus &quot;master&quot;</pre>
+<div class="lbl">OSC</div><pre>/signalbox/mixer/removeBus &quot;master&quot;</pre>
 </section>
 <section class="m" id="mixer.updateBus"><h3>mixer.updateBus</h3><p class="sum">Change a bus's settings. Only the settings you pass change.</p>
-<div class="tags"><span class="tag">OSC /mainspring/mixer/updateBus bus gain pan muted</span><span class="tag">sends mixer.changed</span></div>
+<div class="tags"><span class="tag">OSC /signalbox/mixer/updateBus bus gain pan muted</span><span class="tag">sends mixer.changed</span></div>
 <table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
 <tr><td><code>bus</code> <span class="req">required</span></td><td><code>BusId</code></td><td>The bus. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
 <tr><td><code>name</code></td><td><code>string</code></td><td>Display name. <span style="color:var(--muted)">(1 to 200 characters)</span></td></tr>
@@ -1595,11 +1595,11 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
     }
   ]
 }</pre></div></div>
-<div class="lbl">OSC</div><pre>/mainspring/mixer/updateBus &quot;master&quot; 0.5</pre>
+<div class="lbl">OSC</div><pre>/signalbox/mixer/updateBus &quot;master&quot; 0.5</pre>
 </section>
 <section class="m" id="mixer.setBusSlot"><h3>mixer.setBusSlot</h3><p class="sum">Put an effect in one of a bus's four insert slots, or empty it.</p>
 <p class="desc">Unlike track slots, bus effects load before the call returns. Faust needs the &quot;faust&quot; capability, plugins the &quot;plugins&quot; capability.</p>
-<div class="tags"><span class="tag">OSC /mainspring/mixer/setBusSlot bus slot kind name</span><span class="tag">sends mixer.changed</span></div>
+<div class="tags"><span class="tag">OSC /signalbox/mixer/setBusSlot bus slot kind name</span><span class="tag">sends mixer.changed</span></div>
 <table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
 <tr><td><code>bus</code> <span class="req">required</span></td><td><code>BusId</code></td><td>The bus. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
 <tr><td><code>slot</code> <span class="req">required</span></td><td><code>number</code></td><td>0 to 3, in order. <span style="color:var(--muted)">(≥ 0, ≤ 3)</span></td></tr>
@@ -1662,10 +1662,10 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
     }
   ]
 }</pre></div></div>
-<div class="lbl">OSC</div><pre>/mainspring/mixer/setBusSlot &quot;master&quot; 0 &quot;&quot;</pre>
+<div class="lbl">OSC</div><pre>/signalbox/mixer/setBusSlot &quot;master&quot; 0 &quot;&quot;</pre>
 </section>
 <section class="m" id="mixer.strip"><h3>mixer.strip</h3><p class="sum">Get the routing, sends and automation of a track, a bus or the master bus.</p>
-<div class="tags"><span class="tag">OSC /mainspring/mixer/strip strip</span></div>
+<div class="tags"><span class="tag">OSC /signalbox/mixer/strip strip</span></div>
 <table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
 <tr><td><code>strip</code> <span class="req">required</span></td><td><code>StripId</code></td><td>A track id, a bus id or &quot;master&quot;. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
 </table>
@@ -1714,10 +1714,10 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   &quot;automation&quot;: [],
   &quot;latency&quot;: 0
 }</pre></div></div>
-<div class="lbl">OSC</div><pre>/mainspring/mixer/strip &quot;drums&quot;</pre>
+<div class="lbl">OSC</div><pre>/signalbox/mixer/strip &quot;drums&quot;</pre>
 </section>
 <section class="m" id="mixer.setOutput"><h3>mixer.setOutput</h3><p class="sum">Send a track's output to the master bus or to a bus.</p>
-<div class="tags"><span class="tag">OSC /mainspring/mixer/setOutput track bus</span><span class="tag">sends mixer.changed</span></div>
+<div class="tags"><span class="tag">OSC /signalbox/mixer/setOutput track bus</span><span class="tag">sends mixer.changed</span></div>
 <table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
 <tr><td><code>track</code> <span class="req">required</span></td><td><code>TrackId</code></td><td>The track's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
 <tr><td><code>bus</code> <span class="req">required</span></td><td><code>BusId</code></td><td>&quot;master&quot; or a bus id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
@@ -1768,10 +1768,10 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   &quot;automation&quot;: [],
   &quot;latency&quot;: 0
 }</pre></div></div>
-<div class="lbl">OSC</div><pre>/mainspring/mixer/setOutput &quot;drums&quot; &quot;b1&quot;</pre>
+<div class="lbl">OSC</div><pre>/signalbox/mixer/setOutput &quot;drums&quot; &quot;b1&quot;</pre>
 </section>
 <section class="m" id="mixer.setSend"><h3>mixer.setSend</h3><p class="sum">Set one of a track's four sends: a copy of its audio at some level to a bus.</p>
-<div class="tags"><span class="tag">OSC /mainspring/mixer/setSend track index bus level</span><span class="tag">sends mixer.changed</span></div>
+<div class="tags"><span class="tag">OSC /signalbox/mixer/setSend track index bus level</span><span class="tag">sends mixer.changed</span></div>
 <table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
 <tr><td><code>track</code> <span class="req">required</span></td><td><code>TrackId</code></td><td>The track's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
 <tr><td><code>index</code> <span class="req">required</span></td><td><code>number</code></td><td>0 to 3. <span style="color:var(--muted)">(≥ 0, ≤ 3)</span></td></tr>
@@ -1827,7 +1827,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   &quot;automation&quot;: [],
   &quot;latency&quot;: 0
 }</pre></div></div>
-<div class="lbl">OSC</div><pre>/mainspring/mixer/setSend &quot;bells&quot; 0 &quot;b1&quot; 0.5</pre>
+<div class="lbl">OSC</div><pre>/signalbox/mixer/setSend &quot;bells&quot; 0 &quot;b1&quot; 0.5</pre>
 </section>
 <section class="m" id="mixer.setAutomation"><h3>mixer.setAutomation</h3><p class="sum">Replace one automation lane of a track, a bus or the master bus.</p>
 <p class="desc">Values between points ramp in a straight line unless a point has step true. Before the first point the lane holds the first value, after the last the last value. Positions are quarters on the strip's clock (a track's own clock, or the bus's clock).</p>
@@ -1929,7 +1929,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 }</pre></div><div><div class="lbl">Error</div><pre>error 1004 (InvalidValue)</pre></div></div>
 </section>
 <section class="m" id="mixer.setAutomationEnabled"><h3>mixer.setAutomationEnabled</h3><p class="sum">Turn a strip's automation on or off.</p>
-<div class="tags"><span class="tag">OSC /mainspring/mixer/setAutomationEnabled strip enabled</span><span class="tag">sends mixer.changed</span></div>
+<div class="tags"><span class="tag">OSC /signalbox/mixer/setAutomationEnabled strip enabled</span><span class="tag">sends mixer.changed</span></div>
 <table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
 <tr><td><code>strip</code> <span class="req">required</span></td><td><code>StripId</code></td><td>A track id, a bus id or &quot;master&quot;. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
 <tr><td><code>enabled</code> <span class="req">required</span></td><td><code>boolean</code></td><td>False to ignore the automation.</td></tr>
@@ -1980,11 +1980,11 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   &quot;automation&quot;: [],
   &quot;latency&quot;: 0
 }</pre></div></div>
-<div class="lbl">OSC</div><pre>/mainspring/mixer/setAutomationEnabled &quot;drums&quot; false</pre>
+<div class="lbl">OSC</div><pre>/signalbox/mixer/setAutomationEnabled &quot;drums&quot; false</pre>
 </section>
 <section class="m" id="mixer.parameters"><h3>mixer.parameters</h3><p class="sum">List the parameters of the instrument or effect in a slot, with their values.</p>
 <p class="desc">Built-in instruments, Faust modules (their sliders, knobs and buttons) and plugins have parameters. An empty slot has none.</p>
-<div class="tags"><span class="tag">OSC /mainspring/mixer/parameters strip slot</span></div>
+<div class="tags"><span class="tag">OSC /signalbox/mixer/parameters strip slot</span></div>
 <table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
 <tr><td><code>strip</code> <span class="req">required</span></td><td><code>StripId</code></td><td>A track id, a bus id or &quot;master&quot;. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
 <tr><td><code>slot</code> <span class="req">required</span></td><td><code>number</code></td><td>The slot: 0 to 4 on tracks, 0 to 3 on buses. <span style="color:var(--muted)">(≥ 0, ≤ 4)</span></td></tr>
@@ -2024,11 +2024,11 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
     }
   ]
 }</pre></div></div>
-<div class="lbl">OSC</div><pre>/mainspring/mixer/parameters &quot;bells&quot; 0</pre>
+<div class="lbl">OSC</div><pre>/signalbox/mixer/parameters &quot;bells&quot; 0</pre>
 </section>
 <section class="m" id="mixer.setParameter"><h3>mixer.setParameter</h3><p class="sum">Set a parameter of the instrument or effect in a slot.</p>
 <p class="desc">The value is kept with the project and set again when the slot reloads. An automation lane for the same parameter overrides it while automation is on.</p>
-<div class="tags"><span class="tag">OSC /mainspring/mixer/setParameter strip slot id value</span><span class="tag">sends mixer.changed</span></div>
+<div class="tags"><span class="tag">OSC /signalbox/mixer/setParameter strip slot id value</span><span class="tag">sends mixer.changed</span></div>
 <table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
 <tr><td><code>strip</code> <span class="req">required</span></td><td><code>StripId</code></td><td>A track id, a bus id or &quot;master&quot;. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
 <tr><td><code>slot</code> <span class="req">required</span></td><td><code>number</code></td><td>The slot: 0 to 4 on tracks, 0 to 3 on buses. <span style="color:var(--muted)">(≥ 0, ≤ 4)</span></td></tr>
@@ -2059,7 +2059,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   &quot;default&quot;: 0.25,
   &quot;value&quot;: 0.8
 }</pre></div></div>
-<div class="lbl">OSC</div><pre>/mainspring/mixer/setParameter &quot;bells&quot; 0 &quot;tone&quot; 0.8</pre>
+<div class="lbl">OSC</div><pre>/signalbox/mixer/setParameter &quot;bells&quot; 0 &quot;tone&quot; 0.8</pre>
 <div class="lbl" style="margin-top:14px;font-weight:600">An unknown parameter is not found</div>
 <pre>await ms.mixer.setParameter({ strip: &quot;bells&quot;, slot: 0, id: &quot;nope&quot;, value: 1 });</pre>
 <div class="ex"><div><div class="lbl">Request</div>
@@ -2074,7 +2074,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
     &quot;value&quot;: 1
   }
 }</pre></div><div><div class="lbl">Error</div><pre>error 1001 (NotFound)</pre></div></div>
-<div class="lbl">OSC</div><pre>/mainspring/mixer/setParameter &quot;bells&quot; 0 &quot;nope&quot; 1</pre>
+<div class="lbl">OSC</div><pre>/signalbox/mixer/setParameter &quot;bells&quot; 0 &quot;nope&quot; 1</pre>
 </section>
 <h2 class="sec">export</h2>
 <section class="m" id="export.start"><h3>export.start</h3><p class="sum">Render the project to audio files: the mix, and optionally one stem per track and bus.</p>
@@ -2114,7 +2114,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 }</pre></div></div>
 </section>
 <section class="m" id="export.get"><h3>export.get</h3><p class="sum">Get the progress of the current or last export.</p>
-<div class="tags"><span class="tag">OSC /mainspring/export/get</span></div>
+<div class="tags"><span class="tag">OSC /signalbox/export/get</span></div>
 <div>Result: <code><a href="#type-ExportStatus">ExportStatus</a></code></div>
 <div class="lbl" style="margin-top:14px;font-weight:600">No export yet</div>
 <pre>await ms.export.get();</pre>
@@ -2132,10 +2132,10 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   &quot;files&quot;: [],
   &quot;seconds&quot;: 0
 }</pre></div></div>
-<div class="lbl">OSC</div><pre>/mainspring/export/get</pre>
+<div class="lbl">OSC</div><pre>/signalbox/export/get</pre>
 </section>
 <section class="m" id="export.cancel"><h3>export.cancel</h3><p class="sum">Stop the export that is running. Nothing is written.</p>
-<div class="tags"><span class="tag">OSC /mainspring/export/cancel</span><span class="tag">sends export.progress</span></div>
+<div class="tags"><span class="tag">OSC /signalbox/export/cancel</span><span class="tag">sends export.progress</span></div>
 <div>Result: <code><a href="#type-ExportStatus">ExportStatus</a></code></div>
 <div class="lbl" style="margin-top:14px;font-weight:600">Cancel a long export <span style="font-weight:400">(after export.start)</span></div>
 <pre>await ms.export.cancel();</pre>
@@ -2153,7 +2153,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   &quot;files&quot;: [],
   &quot;seconds&quot;: 600
 }</pre></div></div>
-<div class="lbl">OSC</div><pre>/mainspring/export/cancel</pre>
+<div class="lbl">OSC</div><pre>/signalbox/export/cancel</pre>
 </section>
 <h2 class="sec">project</h2>
 <section class="m" id="project.get"><h3>project.get</h3><p class="sum">Read the project: where it is saved, whether it has unsaved changes, and optionally the whole project document.</p>
@@ -2218,14 +2218,14 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   &quot;sampleRate&quot;: 48000
 }</pre></div></div>
 <div class="lbl" style="margin-top:14px;font-weight:600">A folder that cannot be written is refused</div>
-<pre>await ms.project.save({ folder: &quot;/proc/mainspring-cannot-write-here&quot; });</pre>
+<pre>await ms.project.save({ folder: &quot;/proc/signalbox-cannot-write-here&quot; });</pre>
 <div class="ex"><div><div class="lbl">Request</div>
 <pre>{
   &quot;jsonrpc&quot;: &quot;2.0&quot;,
   &quot;id&quot;: 1,
   &quot;method&quot;: &quot;project.save&quot;,
   &quot;params&quot;: {
-    &quot;folder&quot;: &quot;/proc/mainspring-cannot-write-here&quot;
+    &quot;folder&quot;: &quot;/proc/signalbox-cannot-write-here&quot;
   }
 }</pre></div><div><div class="lbl">Error</div><pre>error 1006 (Failed)</pre></div></div>
 </section>
@@ -2281,10 +2281,10 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 }</pre></div></div>
 </section>
 <section class="m" id="extensions.install"><h3>extensions.install</h3><p class="sum">Install an extension from a folder on this computer and start it.</p>
-<p class="desc">Mainspring keeps a reference to the folder (it does not copy it), checks the manifest, starts the extension in its own process with a token limited to the permissions the manifest asks for, and restarts it if it exits. Installing an id that is already installed replaces it. Only from programs on this computer.</p>
+<p class="desc">Signalbox keeps a reference to the folder (it does not copy it), checks the manifest, starts the extension in its own process with a token limited to the permissions the manifest asks for, and restarts it if it exits. Installing an id that is already installed replaces it. Only from programs on this computer.</p>
 <div class="tags"><span class="tag">this computer only</span><span class="tag">WebSocket only</span><span class="tag">sends extensions.changed</span></div>
 <table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
-<tr><td><code>path</code> <span class="req">required</span></td><td><code>string</code></td><td>The extension's folder, holding mainspring-extension.json. <span style="color:var(--muted)">(1 to 4096 characters)</span></td></tr>
+<tr><td><code>path</code> <span class="req">required</span></td><td><code>string</code></td><td>The extension's folder, holding signalbox-extension.json. <span style="color:var(--muted)">(1 to 4096 characters)</span></td></tr>
 </table>
 <div>Result: <code><a href="#type-Extension">Extension</a></code></div>
 <div style="margin-top:6px">Errors: <code>1008</code> Invalid extension, <code>1007</code> Only from this computer</div>
@@ -2299,7 +2299,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
     &quot;path&quot;: &quot;{repo}/extensions/step-sequencer&quot;
   }
 }</pre></div><div><div class="lbl">Result</div><pre>{
-  &quot;id&quot;: &quot;org.mainspring.step-sequencer&quot;,
+  &quot;id&quot;: &quot;org.signalbox.step-sequencer&quot;,
   &quot;name&quot;: &quot;Step sequencer&quot;,
   &quot;version&quot;: &quot;0.1.0&quot;,
   &quot;description&quot;: &quot;A 16-step drum and note sequencer with its own panel.&quot;,
@@ -2314,7 +2314,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
     &quot;clips&quot;,
     &quot;slots&quot;
   ],
-  &quot;panel&quot;: &quot;/extensions/org.mainspring.step-sequencer/&quot;,
+  &quot;panel&quot;: &quot;/extensions/org.signalbox.step-sequencer/&quot;,
   &quot;error&quot;: &quot;&quot;
 }</pre></div></div>
 <div class="lbl" style="margin-top:14px;font-weight:600">A folder without a manifest is refused</div>
@@ -2337,17 +2337,17 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 <div>Result: <code>{ removed: ExtensionId; }</code></div>
 <div style="margin-top:6px">Errors: <code>1001</code> Not found</div>
 <div class="lbl" style="margin-top:14px;font-weight:600">Uninstall the step sequencer <span style="font-weight:400">(after extensions.install)</span></div>
-<pre>await ms.extensions.uninstall({ extension: &quot;org.mainspring.step-sequencer&quot; });</pre>
+<pre>await ms.extensions.uninstall({ extension: &quot;org.signalbox.step-sequencer&quot; });</pre>
 <div class="ex"><div><div class="lbl">Request</div>
 <pre>{
   &quot;jsonrpc&quot;: &quot;2.0&quot;,
   &quot;id&quot;: 1,
   &quot;method&quot;: &quot;extensions.uninstall&quot;,
   &quot;params&quot;: {
-    &quot;extension&quot;: &quot;org.mainspring.step-sequencer&quot;
+    &quot;extension&quot;: &quot;org.signalbox.step-sequencer&quot;
   }
 }</pre></div><div><div class="lbl">Result</div><pre>{
-  &quot;removed&quot;: &quot;org.mainspring.step-sequencer&quot;
+  &quot;removed&quot;: &quot;org.signalbox.step-sequencer&quot;
 }</pre></div></div>
 </section>
 <section class="m" id="extensions.setEnabled"><h3>extensions.setEnabled</h3><p class="sum">Start or stop an extension, and remember the choice.</p>
@@ -2359,18 +2359,18 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 <div>Result: <code><a href="#type-Extension">Extension</a></code></div>
 <div style="margin-top:6px">Errors: <code>1001</code> Not found</div>
 <div class="lbl" style="margin-top:14px;font-weight:600">Disable the step sequencer <span style="font-weight:400">(after extensions.install)</span></div>
-<pre>await ms.extensions.setEnabled({ extension: &quot;org.mainspring.step-sequencer&quot;, enabled: false });</pre>
+<pre>await ms.extensions.setEnabled({ extension: &quot;org.signalbox.step-sequencer&quot;, enabled: false });</pre>
 <div class="ex"><div><div class="lbl">Request</div>
 <pre>{
   &quot;jsonrpc&quot;: &quot;2.0&quot;,
   &quot;id&quot;: 1,
   &quot;method&quot;: &quot;extensions.setEnabled&quot;,
   &quot;params&quot;: {
-    &quot;extension&quot;: &quot;org.mainspring.step-sequencer&quot;,
+    &quot;extension&quot;: &quot;org.signalbox.step-sequencer&quot;,
     &quot;enabled&quot;: false
   }
 }</pre></div><div><div class="lbl">Result</div><pre>{
-  &quot;id&quot;: &quot;org.mainspring.step-sequencer&quot;,
+  &quot;id&quot;: &quot;org.signalbox.step-sequencer&quot;,
   &quot;name&quot;: &quot;Step sequencer&quot;,
   &quot;version&quot;: &quot;0.1.0&quot;,
   &quot;description&quot;: &quot;A 16-step drum and note sequencer with its own panel.&quot;,
@@ -2385,7 +2385,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
     &quot;clips&quot;,
     &quot;slots&quot;
   ],
-  &quot;panel&quot;: &quot;/extensions/org.mainspring.step-sequencer/&quot;,
+  &quot;panel&quot;: &quot;/extensions/org.signalbox.step-sequencer/&quot;,
   &quot;error&quot;: &quot;&quot;
 }</pre></div></div>
 </section>
@@ -2398,17 +2398,17 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 <div>Result: <code><a href="#type-Extension">Extension</a></code></div>
 <div style="margin-top:6px">Errors: <code>1001</code> Not found</div>
 <div class="lbl" style="margin-top:14px;font-weight:600">Restart the step sequencer <span style="font-weight:400">(after extensions.install)</span></div>
-<pre>await ms.extensions.restart({ extension: &quot;org.mainspring.step-sequencer&quot; });</pre>
+<pre>await ms.extensions.restart({ extension: &quot;org.signalbox.step-sequencer&quot; });</pre>
 <div class="ex"><div><div class="lbl">Request</div>
 <pre>{
   &quot;jsonrpc&quot;: &quot;2.0&quot;,
   &quot;id&quot;: 1,
   &quot;method&quot;: &quot;extensions.restart&quot;,
   &quot;params&quot;: {
-    &quot;extension&quot;: &quot;org.mainspring.step-sequencer&quot;
+    &quot;extension&quot;: &quot;org.signalbox.step-sequencer&quot;
   }
 }</pre></div><div><div class="lbl">Result</div><pre>{
-  &quot;id&quot;: &quot;org.mainspring.step-sequencer&quot;,
+  &quot;id&quot;: &quot;org.signalbox.step-sequencer&quot;,
   &quot;name&quot;: &quot;Step sequencer&quot;,
   &quot;version&quot;: &quot;0.1.0&quot;,
   &quot;description&quot;: &quot;A 16-step drum and note sequencer with its own panel.&quot;,
@@ -2423,7 +2423,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
     &quot;clips&quot;,
     &quot;slots&quot;
   ],
-  &quot;panel&quot;: &quot;/extensions/org.mainspring.step-sequencer/&quot;,
+  &quot;panel&quot;: &quot;/extensions/org.signalbox.step-sequencer/&quot;,
   &quot;error&quot;: &quot;&quot;
 }</pre></div></div>
 </section>
@@ -2784,11 +2784,11 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   &quot;jsonrpc&quot;: &quot;2.0&quot;,
   &quot;method&quot;: &quot;extensions.changed&quot;,
   &quot;params&quot;: {
-    &quot;id&quot;: &quot;org.mainspring.step-sequencer&quot;,
+    &quot;id&quot;: &quot;org.signalbox.step-sequencer&quot;,
     &quot;name&quot;: &quot;Step sequencer&quot;,
     &quot;version&quot;: &quot;0.1.0&quot;,
     &quot;description&quot;: &quot;A 16-step drum and note sequencer with its own panel.&quot;,
-    &quot;path&quot;: &quot;/Users/me/mainspring/extensions/step-sequencer&quot;,
+    &quot;path&quot;: &quot;/Users/me/signalbox/extensions/step-sequencer&quot;,
     &quot;enabled&quot;: true,
     &quot;state&quot;: &quot;running&quot;,
     &quot;restarts&quot;: 0,
@@ -2799,17 +2799,17 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
       &quot;clips&quot;,
       &quot;slots&quot;
     ],
-    &quot;panel&quot;: &quot;/extensions/org.mainspring.step-sequencer/&quot;,
+    &quot;panel&quot;: &quot;/extensions/org.signalbox.step-sequencer/&quot;,
     &quot;error&quot;: &quot;&quot;
   }
 }</pre></section>
-<section class="m" id="event-extensions.log"><h3>extensions.log</h3><p class="sum">A line an extension printed (stdout or stderr), or a note from Mainspring about it (host).</p>
+<section class="m" id="event-extensions.log"><h3>extensions.log</h3><p class="sum">A line an extension printed (stdout or stderr), or a note from Signalbox about it (host).</p>
 <pre>ms.on('extensions.log', (data) =&gt; { ... });</pre>
 <pre>{
   &quot;jsonrpc&quot;: &quot;2.0&quot;,
   &quot;method&quot;: &quot;extensions.log&quot;,
   &quot;params&quot;: {
-    &quot;extension&quot;: &quot;org.mainspring.step-sequencer&quot;,
+    &quot;extension&quot;: &quot;org.signalbox.step-sequencer&quot;,
     &quot;stream&quot;: &quot;stdout&quot;,
     &quot;line&quot;: &quot;Step sequencer ready on track t3&quot;
   }
@@ -2825,7 +2825,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 <pre>type EventName = &quot;transport.changed&quot; | &quot;clocks.tick&quot; | &quot;clocks.changed&quot; | &quot;tracks.changed&quot; | &quot;track.changed&quot; | &quot;clips.changed&quot; | &quot;slot.changed&quot; | &quot;mixer.changed&quot; | &quot;export.progress&quot; | &quot;project.changed&quot; | &quot;recording.finished&quot; | &quot;session.error&quot; | &quot;extensions.changed&quot; | &quot;extensions.log&quot;;</pre></section>
 <section class="m" id="type-Hello"><h3>Hello</h3>
 <pre>type Hello = {
-  app: &quot;Mainspring&quot;;
+  app: &quot;Signalbox&quot;;
   appVersion: string;
   /** This schema's info.version. */
   apiVersion: string;
@@ -3124,7 +3124,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 <tr><td><code>1004</code></td><td>InvalidValue</td><td>Invalid value: A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.</td></tr>
 <tr><td><code>1005</code></td><td>Limit</td><td>Limit reached: Too many clocks or tracks.</td></tr>
 <tr><td><code>1006</code></td><td>Failed</td><td>Failed: A file operation failed; the message says why.</td></tr>
-<tr><td><code>1007</code></td><td>LocalOnly</td><td>Only from this computer: File access is only allowed to programs on the same computer as Mainspring.</td></tr>
-<tr><td><code>1008</code></td><td>InvalidExtension</td><td>Invalid extension: The folder has no valid mainspring-extension.json; the message says what is wrong.</td></tr>
+<tr><td><code>1007</code></td><td>LocalOnly</td><td>Only from this computer: File access is only allowed to programs on the same computer as Signalbox.</td></tr>
+<tr><td><code>1008</code></td><td>InvalidExtension</td><td>Invalid extension: The folder has no valid signalbox-extension.json; the message says what is wrong.</td></tr>
 <tr><td><code>1009</code></td><td>Forbidden</td><td>Not permitted: This extension's manifest does not ask for the permission the method needs.</td></tr>
 </table></main></div></body></html>

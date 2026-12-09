@@ -1,11 +1,11 @@
-// Mainspring - a time-based platform for sending and receiving signals.
-// Copyright (C) 2026 Matthew Starcher and Mainspring contributors.
+// Signalbox - a time-based platform for sending and receiving signals.
+// Copyright (C) 2026 Matthew Starcher and Signalbox contributors.
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "ClockMapEditor.h"
 
 #include <cmath>
 
-namespace mainspring::app {
+namespace signalbox::app {
 
 namespace {
 constexpr int kRow = 26;
@@ -242,4 +242,4 @@ void ClockMapEditor::resized() {
 
 void ClockMapEditor::paint(juce::Graphics& g) { g.fillAll(juce::Colour(0xff26292d)); }
 
-}  // namespace mainspring::app
+}  // namespace signalbox::app

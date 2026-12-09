@@ -1,5 +1,5 @@
-// Mainspring - a time-based platform for sending and receiving signals.
-// Copyright (C) 2026 Matthew Starcher and Mainspring contributors.
+// Signalbox - a time-based platform for sending and receiving signals.
+// Copyright (C) 2026 Matthew Starcher and Signalbox contributors.
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
 // Session: buses, sends, automation and parameters. The model here is what
@@ -10,7 +10,7 @@
 
 #include "SessionInternal.h"
 
-namespace mainspring {
+namespace signalbox {
 
 using nlohmann::json;
 
@@ -677,4 +677,4 @@ bool Session::setParameter(const std::string& strip, int slot, const std::string
 
 int Session::mixLatency() const { return engine_->mixer().latency(); }
 
-}  // namespace mainspring
+}  // namespace signalbox

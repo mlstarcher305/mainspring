@@ -1,5 +1,5 @@
-// Mainspring - a time-based platform for sending and receiving signals.
-// Copyright (C) 2026 Matthew Starcher and Mainspring contributors.
+// Signalbox - a time-based platform for sending and receiving signals.
+// Copyright (C) 2026 Matthew Starcher and Signalbox contributors.
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #pragma once
 
@@ -15,10 +15,10 @@
 #include "MixerView.h"
 #include "PianoRoll.h"
 #include "PluginScanner.h"
-#include "mainspring/Session.h"
-#include "mainspring/api/ApiHost.h"
+#include "signalbox/Session.h"
+#include "signalbox/api/ApiHost.h"
 
-namespace mainspring::app {
+namespace signalbox::app {
 
 // The main window: a toolbar with the transport and project buttons, one
 // strip per clock, the arrange view with the tracks, and a log.
@@ -127,4 +127,4 @@ private:
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(MainComponent)
 };
 
-}  // namespace mainspring::app
+}  // namespace signalbox::app

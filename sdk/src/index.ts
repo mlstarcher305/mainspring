@@ -1,7 +1,7 @@
-// Mainspring SDK for TypeScript and JavaScript.
+// Signalbox SDK for TypeScript and JavaScript.
 // SPDX-License-Identifier: MIT
 //
-//   import { connect } from '@mainspring/sdk';
+//   import { connect } from '@signalbox/sdk';
 //   const ms = await connect();
 //   await ms.transport.play();
 //   await ms.clocks.setTempo({ clock: 'a', bpm: 140 });
@@ -11,10 +11,10 @@ import { Connection, type ConnectOptions } from './client.js';
 import { GeneratedApi } from './generated.js';
 
 export * from './generated.js';
-export { Connection, MainspringError, type ConnectOptions, type ConnectionState, type Caller } from './client.js';
+export { Connection, SignalboxError, type ConnectOptions, type ConnectionState, type Caller } from './client.js';
 
-/** A connection to Mainspring with every API method on it, grouped by namespace. */
-export class Mainspring extends GeneratedApi {
+/** A connection to Signalbox with every API method on it, grouped by namespace. */
+export class Signalbox extends GeneratedApi {
   constructor(readonly connection: Connection) {
     super(connection);
   }
@@ -27,11 +27,11 @@ export class Mainspring extends GeneratedApi {
   }
 }
 
-/** Connects to Mainspring and says hello. */
-export async function connect(options: ConnectOptions = {}): Promise<Mainspring> {
+/** Connects to Signalbox and says hello. */
+export async function connect(options: ConnectOptions = {}): Promise<Signalbox> {
   const connection = new Connection(options);
   await connection.open();
-  const ms = new Mainspring(connection);
+  const ms = new Signalbox(connection);
   await ms.session.hello(options.client ? { client: options.client } : {});
   return ms;
 }

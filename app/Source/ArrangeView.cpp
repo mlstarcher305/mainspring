@@ -1,12 +1,12 @@
-// Mainspring - a time-based platform for sending and receiving signals.
-// Copyright (C) 2026 Matthew Starcher and Mainspring contributors.
+// Signalbox - a time-based platform for sending and receiving signals.
+// Copyright (C) 2026 Matthew Starcher and Signalbox contributors.
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "ArrangeView.h"
 
 #include <cmath>
 #include <set>
 
-namespace mainspring::app {
+namespace signalbox::app {
 
 namespace {
 
@@ -826,4 +826,4 @@ bool ArrangeView::keyPressed(const juce::KeyPress& key) {
     return false;
 }
 
-}  // namespace mainspring::app
+}  // namespace signalbox::app

@@ -1,5 +1,5 @@
-// Mainspring - a time-based platform for sending and receiving signals.
-// Copyright (C) 2026 Matthew Starcher and Mainspring contributors.
+// Signalbox - a time-based platform for sending and receiving signals.
+// Copyright (C) 2026 Matthew Starcher and Signalbox contributors.
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #pragma once
 
@@ -7,9 +7,9 @@
 #include <memory>
 #include <vector>
 
-#include "mainspring/Wav.h"
+#include "signalbox/Wav.h"
 
-namespace mainspring {
+namespace signalbox {
 
 // Time stretchers for one track's audio clips that follow its tempo.
 //
@@ -50,4 +50,4 @@ private:
     std::vector<float*> inPtrs_, outPtrs_;
 };
 
-}  // namespace mainspring
+}  // namespace signalbox

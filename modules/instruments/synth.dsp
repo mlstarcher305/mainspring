@@ -1,4 +1,4 @@
-// Mainspring Simple Synth
+// Signalbox Simple Synth
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
 // A classic subtractive synth: two oscillators, a resonant low-pass filter
@@ -6,7 +6,7 @@
 //
 // Play it from a MIDI track. Every hslider below is a parameter: the first
 // number is the value it starts at, then min, max and step. To change the
-// sound today, edit a starting value and save; Mainspring reloads the file
+// sound today, edit a starting value and save; Signalbox reloads the file
 // while it plays. Later a parameter panel and the public API will move the
 // same sliders live.
 
@@ -20,7 +20,7 @@ import("stdfaust.lib");
 // (1' is 0 on the very first sample and 1 after that.)
 glide(t) = si.smooth(ba.tau2pole(t) * 1');
 
-// ---- Set by each MIDI note (do not rename: Mainspring looks for these) ----
+// ---- Set by each MIDI note (do not rename: Signalbox looks for these) ----
 freq = hslider("freq", 220, 20, 20000, 0.01);   // note pitch in Hz
 gain = hslider("gain", 0.8, 0, 1, 0.01);        // note velocity, 0 to 1
 gate = button("gate");                          // 1 while the key is held

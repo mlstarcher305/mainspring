@@ -1,21 +1,21 @@
 // Step sequencer: the extension's process.
 // SPDX-License-Identifier: MIT
 //
-// Mainspring starts this with Node.js and hands it MAINSPRING_URL,
-// MAINSPRING_TOKEN and MAINSPRING_SDK. It makes sure the sequencer's track
+// Signalbox starts this with Node.js and hands it SIGNALBOX_URL,
+// SIGNALBOX_TOKEN and SIGNALBOX_SDK. It makes sure the sequencer's track
 // and clip exist, then keeps the pattern going: clips do not loop yet, so
 // when a clock gets near the end of the clip it makes the clip longer.
 // Editing happens in the panel (panel/index.html), which writes the clip
-// directly. If this process dies, the music keeps playing; Mainspring
+// directly. If this process dies, the music keeps playing; Signalbox
 // restarts it and it picks up the pattern from the clip.
 
 import { CLIP_QUARTERS, ensureSequencer, notesToGrid, writeGrid } from './panel/pattern.js';
 
-const { connect } = await import(process.env.MAINSPRING_SDK ?? '@mainspring/sdk');
+const { connect } = await import(process.env.SIGNALBOX_SDK ?? '@signalbox/sdk');
 const ms = await connect({ client: 'step-sequencer' });
 
 let { track, clip } = await ensureSequencer(ms);
-console.log(`Step sequencer ready on track ${track.id} (clock ${track.clock}); panel at /extensions/${process.env.MAINSPRING_EXTENSION_ID}/`);
+console.log(`Step sequencer ready on track ${track.id} (clock ${track.clock}); panel at /extensions/${process.env.SIGNALBOX_EXTENSION_ID}/`);
 
 let extending = false;
 

@@ -1,4 +1,4 @@
-// Generated from api/mainspring.openrpc.json by tools/apigen (gen-sdk.mjs). Do not edit: change the schema and run npm run generate.
+// Generated from api/signalbox.openrpc.json by tools/apigen (gen-sdk.mjs). Do not edit: change the schema and run npm run generate.
 // SPDX-License-Identifier: MIT
 /** The API version this SDK was generated for. */
 export const API_VERSION = "0.1.0";
@@ -277,7 +277,7 @@ export class GeneratedApi {
         list: () => this.caller.call("extensions.list", {}),
         /**
          * Install an extension from a folder on this computer and start it.
-         * Mainspring keeps a reference to the folder (it does not copy it), checks the manifest, starts the extension in its own process with a token limited to the permissions the manifest asks for, and restarts it if it exits. Installing an id that is already installed replaces it. Only from programs on this computer.
+         * Signalbox keeps a reference to the folder (it does not copy it), checks the manifest, starts the extension in its own process with a token limited to the permissions the manifest asks for, and restarts it if it exits. Installing an id that is already installed replaces it. Only from programs on this computer.
          * Errors: InvalidExtension, LocalOnly.
          */
         install: (params) => this.caller.call("extensions.install", params ?? {}),

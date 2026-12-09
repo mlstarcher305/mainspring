@@ -1,7 +1,7 @@
-// Mainspring - a time-based platform for sending and receiving signals.
-// Copyright (C) 2026 Matthew Starcher and Mainspring contributors.
+// Signalbox - a time-based platform for sending and receiving signals.
+// Copyright (C) 2026 Matthew Starcher and Signalbox contributors.
 // SPDX-License-Identifier: AGPL-3.0-or-later
-#include "mainspring/Wav.h"
+#include "signalbox/Wav.h"
 
 #include <algorithm>
 #include <cmath>
@@ -9,7 +9,7 @@
 #include <cstring>
 #include <fstream>
 
-namespace mainspring {
+namespace signalbox {
 
 namespace {
 void put16(std::ofstream& f, uint16_t v) { f.put(static_cast<char>(v & 0xFF)); f.put(static_cast<char>(v >> 8)); }
@@ -115,4 +115,4 @@ bool readWav(const std::string& path, AudioData& audio, std::string& error) {
     return true;
 }
 
-}  // namespace mainspring
+}  // namespace signalbox

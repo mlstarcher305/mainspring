@@ -48,7 +48,7 @@ function oscLine(m, ex) {
   if (!m['x-osc']) return null;
   const params = Object.fromEntries(ex.params.map((p) => [p.name, p.value]));
   const args = oscArgsFor(m, params).map((a) => (a === null ? 'nil' : typeof a === 'string' ? `"${a}"` : JSON.stringify(a)));
-  return ['/mainspring/' + m.name.replace('.', '/'), ...args].join(' ');
+  return ['/signalbox/' + m.name.replace('.', '/'), ...args].join(' ');
 }
 
 function sdkLine(m, ex) {
@@ -68,7 +68,7 @@ export function generateMarkdown(doc) {
   L.push('');
   L.push(doc.info.description);
   L.push('');
-  L.push('Machine-readable schema: [`mainspring.openrpc.json`](mainspring.openrpc.json) (OpenRPC 1.3). A running Mainspring also serves it at `/api/schema`.');
+  L.push('Machine-readable schema: [`signalbox.openrpc.json`](signalbox.openrpc.json) (OpenRPC 1.3). A running Signalbox also serves it at `/api/schema`.');
   L.push('');
   for (const c of doc.info['x-concepts']) {
     L.push(`## ${c.title}`);
@@ -101,7 +101,7 @@ export function generateMarkdown(doc) {
       L.push('Errors: ' + errs.map((e) => `${e.code} ${e.message} (${e.data})`).join('; '));
       L.push('');
     }
-    L.push(m['x-osc'] ? `OSC: \`/mainspring/${m.name.replace('.', '/')}\`${m['x-osc'].args.length ? ' with arguments ' + m['x-osc'].args.map((a) => '`' + a + '`').join(', ') : ''}` : 'OSC: not available.');
+    L.push(m['x-osc'] ? `OSC: \`/signalbox/${m.name.replace('.', '/')}\`${m['x-osc'].args.length ? ' with arguments ' + m['x-osc'].args.map((a) => '`' + a + '`').join(', ') : ''}` : 'OSC: not available.');
     L.push('');
     if (m['x-emits']?.length) {
       L.push('Sends: ' + m['x-emits'].map((e) => `\`${e}\``).join(', '));
@@ -203,7 +203,7 @@ export function generateHtml(doc) {
   H.push('<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">');
   H.push(`<title>${esc(doc.info.title)} ${esc(doc.info.version)} reference</title><style>${CSS}</style></head><body><div class="layout">`);
   H.push('<nav>');
-  H.push(`<h1>Mainspring API</h1><div class="v">v${esc(doc.info.version)} · <a style="display:inline" href="mainspring.openrpc.json">schema</a> · <a style="display:inline" href="reference.md">markdown</a></div>`);
+  H.push(`<h1>Signalbox API</h1><div class="v">v${esc(doc.info.version)} · <a style="display:inline" href="signalbox.openrpc.json">schema</a> · <a style="display:inline" href="reference.md">markdown</a></div>`);
   H.push('<h2>Concepts</h2>');
   for (const c of doc.info['x-concepts']) H.push(`<a class="c" href="#c-${esc(c.title.toLowerCase().replace(/\W+/g, '-'))}">${esc(c.title)}</a>`);
   for (const [ns, ms] of byNs) {
@@ -221,7 +221,7 @@ export function generateHtml(doc) {
     H.push(`<div class="concept" id="c-${esc(c.title.toLowerCase().replace(/\W+/g, '-'))}"><h3>${esc(c.title)}</h3><p>${esc(c.body)}</p></div>`);
 
   H.push('<h2 class="sec">Quick start</h2>');
-  H.push(`<pre>import { connect } from '@mainspring/sdk';
+  H.push(`<pre>import { connect } from '@signalbox/sdk';
 
 const ms = await connect();                       // ws://127.0.0.1:7400/api
 await ms.transport.play();
@@ -235,7 +235,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; \`\${c.id} \${
       if (m.description) H.push(`<p class="desc">${esc(m.description)}</p>`);
       const tags = [];
       if (m['x-local-only']) tags.push('this computer only');
-      tags.push(m['x-osc'] ? `OSC /mainspring/${m.name.replace('.', '/')}${m['x-osc'].args.length ? ' ' + m['x-osc'].args.join(' ') : ''}` : 'WebSocket only');
+      tags.push(m['x-osc'] ? `OSC /signalbox/${m.name.replace('.', '/')}${m['x-osc'].args.length ? ' ' + m['x-osc'].args.join(' ') : ''}` : 'WebSocket only');
       for (const e of m['x-emits'] ?? []) tags.push(`sends ${e}`);
       H.push(`<div class="tags">${tags.map((t) => `<span class="tag">${esc(t)}</span>`).join('')}</div>`);
       if (m.params.length) {

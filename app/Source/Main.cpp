@@ -1,21 +1,21 @@
-// Mainspring - a time-based platform for sending and receiving signals.
-// Copyright (C) 2026 Matthew Starcher and Mainspring contributors.
+// Signalbox - a time-based platform for sending and receiving signals.
+// Copyright (C) 2026 Matthew Starcher and Signalbox contributors.
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include <juce_gui_basics/juce_gui_basics.h>
 
 #include "MainComponent.h"
 #include "PluginScanner.h"
 #include "SelfTest.h"
-#if MAINSPRING_WITH_FAUST
-#include "mainspring/FaustModule.h"
+#if SIGNALBOX_WITH_FAUST
+#include "signalbox/FaustModule.h"
 #endif
 
-namespace mainspring::app {
+namespace signalbox::app {
 
 class MainWindow final : public juce::DocumentWindow {
 public:
     MainWindow()
-        : DocumentWindow("Mainspring", juce::Desktop::getInstance().getDefaultLookAndFeel().findColour(
+        : DocumentWindow("Signalbox", juce::Desktop::getInstance().getDefaultLookAndFeel().findColour(
                                            juce::ResizableWindow::backgroundColourId),
                          allButtons) {
         setUsingNativeTitleBar(true);
@@ -29,8 +29,8 @@ public:
 
 class Application final : public juce::JUCEApplication {
 public:
-    const juce::String getApplicationName() override { return "Mainspring"; }
-    const juce::String getApplicationVersion() override { return MAINSPRING_VERSION; }
+    const juce::String getApplicationName() override { return "Signalbox"; }
+    const juce::String getApplicationVersion() override { return SIGNALBOX_VERSION; }
     bool moreThanOneInstanceAllowed() override { return true; }
 
     void initialise(const juce::String&) override {
@@ -46,7 +46,7 @@ public:
             quit();
             return;
         }
-#if MAINSPRING_WITH_FAUST
+#if SIGNALBOX_WITH_FAUST
         // Use the Faust libraries shipped inside the app when present.
         const auto exe = juce::File::getSpecialLocation(juce::File::currentExecutableFile);
         for (const auto& dir : {exe.getParentDirectory().getSiblingFile("Resources").getChildFile("faustlibraries"),
@@ -73,6 +73,6 @@ private:
     std::unique_ptr<MainWindow> window_;
 };
 
-}  // namespace mainspring::app
+}  // namespace signalbox::app
 
-START_JUCE_APPLICATION(mainspring::app::Application)
+START_JUCE_APPLICATION(signalbox::app::Application)

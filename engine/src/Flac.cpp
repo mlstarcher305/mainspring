@@ -1,11 +1,11 @@
-// Mainspring - a time-based platform for sending and receiving signals.
-// Copyright (C) 2026 Matthew Starcher and Mainspring contributors.
+// Signalbox - a time-based platform for sending and receiving signals.
+// Copyright (C) 2026 Matthew Starcher and Signalbox contributors.
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
 // A compact FLAC encoder: STREAMINFO, fixed-blocksize frames, independent
 // channels, fixed predictors of order 0..4 and partitioned Rice coding
 // (method 1, 5-bit parameters). Format reference: RFC 9639.
-#include "mainspring/Flac.h"
+#include "signalbox/Flac.h"
 
 #include <algorithm>
 #include <cmath>
@@ -15,7 +15,7 @@
 #include <random>
 #include <vector>
 
-namespace mainspring {
+namespace signalbox {
 
 namespace {
 
@@ -266,4 +266,4 @@ bool writeFlac(const std::string& path, const AudioData& audio, int bits, std::s
     return true;
 }
 
-}  // namespace mainspring
+}  // namespace signalbox

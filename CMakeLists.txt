@@ -1,12 +1,12 @@
-# Mainspring - a time-based platform for sending and receiving signals.
+# Signalbox - a time-based platform for sending and receiving signals.
 # SPDX-License-Identifier: AGPL-3.0-or-later
 cmake_minimum_required(VERSION 3.24)
 
 if(APPLE)
-  set(CMAKE_OSX_DEPLOYMENT_TARGET "12.0" CACHE STRING "Oldest macOS Mainspring runs on")
+  set(CMAKE_OSX_DEPLOYMENT_TARGET "12.0" CACHE STRING "Oldest macOS Signalbox runs on")
 endif()
 
-project(Mainspring VERSION 0.1.0 LANGUAGES C CXX)
+project(Signalbox VERSION 0.1.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -16,10 +16,10 @@ if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
   set(CMAKE_BUILD_TYPE Release CACHE STRING "" FORCE)
 endif()
 
-option(MAINSPRING_BUILD_APP "Build the desktop app, plugin host and test plugins (needs JUCE)" ON)
-option(MAINSPRING_BUILD_TESTS "Build the automated tests" ON)
-option(MAINSPRING_WITH_FAUST "Build Faust live-coded module support (M3)" ON)
-option(MAINSPRING_BREAK_ENGINE_FOR_TEST "Deliberately break event timing so CI can prove the render tests catch it" OFF)
+option(SIGNALBOX_BUILD_APP "Build the desktop app, plugin host and test plugins (needs JUCE)" ON)
+option(SIGNALBOX_BUILD_TESTS "Build the automated tests" ON)
+option(SIGNALBOX_WITH_FAUST "Build Faust live-coded module support (M3)" ON)
+option(SIGNALBOX_BREAK_ENGINE_FOR_TEST "Deliberately break event timing so CI can prove the render tests catch it" OFF)
 
 include(FetchContent)
 set(FETCHCONTENT_QUIET ON)
@@ -47,11 +47,11 @@ FetchContent_MakeAvailable(signalsmith-linear signalsmith-stretch)
 add_subdirectory(engine)
 add_subdirectory(server)
 add_subdirectory(tools)
-if(MAINSPRING_WITH_FAUST)
+if(SIGNALBOX_WITH_FAUST)
   add_subdirectory(faust)
 endif()
 
-if(MAINSPRING_BUILD_TESTS)
+if(SIGNALBOX_BUILD_TESTS)
   enable_testing()
   FetchContent_Declare(doctest
     GIT_REPOSITORY https://github.com/doctest/doctest.git
@@ -61,7 +61,7 @@ if(MAINSPRING_BUILD_TESTS)
   add_subdirectory(tests)
 endif()
 
-if(MAINSPRING_BUILD_APP)
+if(SIGNALBOX_BUILD_APP)
   FetchContent_Declare(JUCE
     GIT_REPOSITORY https://github.com/juce-framework/JUCE.git
     GIT_TAG 9.0.7

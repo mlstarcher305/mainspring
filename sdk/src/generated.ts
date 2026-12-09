@@ -1,4 +1,4 @@
-// Generated from api/mainspring.openrpc.json by tools/apigen (gen-sdk.mjs). Do not edit: change the schema and run npm run generate.
+// Generated from api/signalbox.openrpc.json by tools/apigen (gen-sdk.mjs). Do not edit: change the schema and run npm run generate.
 // SPDX-License-Identifier: MIT
 
 import type { Caller } from './client.js';
@@ -20,7 +20,7 @@ export type Bpm = number;
 export type EventName = "transport.changed" | "clocks.tick" | "clocks.changed" | "tracks.changed" | "track.changed" | "clips.changed" | "slot.changed" | "mixer.changed" | "export.progress" | "project.changed" | "recording.finished" | "session.error" | "extensions.changed" | "extensions.log";
 
 export interface Hello {
-  app: "Mainspring";
+  app: "Signalbox";
   appVersion: string;
   /** This schema's info.version. */
   apiVersion: string;
@@ -325,7 +325,7 @@ export interface ExportStatus {
 
 /** Parameters of session.hello. */
 export interface SessionHelloParams {
-  /** A short name for your program, shown in Mainspring's log. */
+  /** A short name for your program, shown in Signalbox's log. */
   client?: string;
 }
 
@@ -394,7 +394,7 @@ export interface ClocksAddParams {
   numerator?: number;
   /** Beat unit. Default 4. */
   denominator?: 1 | 2 | 4 | 8 | 16 | 32;
-  /** The id you want. If it is taken or left out, Mainspring picks one. */
+  /** The id you want. If it is taken or left out, Signalbox picks one. */
   id?: ClockId;
 }
 
@@ -855,7 +855,7 @@ export type ExtensionsListResult = {
 
 /** Parameters of extensions.install. */
 export interface ExtensionsInstallParams {
-  /** The extension's folder, holding mainspring-extension.json. */
+  /** The extension's folder, holding signalbox-extension.json. */
   path: string;
 }
 
@@ -1012,10 +1012,10 @@ export interface Events {
 };
   /** An extension was installed, removed, started, stopped, crashed or restarted. */
   "extensions.changed": Extension;
-  /** A line an extension printed (stdout or stderr), or a note from Mainspring about it (host). */
+  /** A line an extension printed (stdout or stderr), or a note from Signalbox about it (host). */
   "extensions.log": {
   extension: ExtensionId;
-  /** host: a line from Mainspring about the extension (started, reloaded, exited). */
+  /** host: a line from Signalbox about the extension (started, reloaded, exited). */
   stream: "stdout" | "stderr" | "host";
   line: string;
 };
@@ -1299,7 +1299,7 @@ export class GeneratedApi {
     list: (): Promise<ExtensionsListResult> => this.caller.call("extensions.list", {}),
     /**
      * Install an extension from a folder on this computer and start it.
-     * Mainspring keeps a reference to the folder (it does not copy it), checks the manifest, starts the extension in its own process with a token limited to the permissions the manifest asks for, and restarts it if it exits. Installing an id that is already installed replaces it. Only from programs on this computer.
+     * Signalbox keeps a reference to the folder (it does not copy it), checks the manifest, starts the extension in its own process with a token limited to the permissions the manifest asks for, and restarts it if it exits. Installing an id that is already installed replaces it. Only from programs on this computer.
      * Errors: InvalidExtension, LocalOnly.
      */
     install: (params: ExtensionsInstallParams): Promise<ExtensionsInstallResult> => this.caller.call("extensions.install", params ?? {}),

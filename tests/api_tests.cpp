@@ -1,11 +1,11 @@
-// Mainspring - a time-based platform for sending and receiving signals.
-// Copyright (C) 2026 Matthew Starcher and Mainspring contributors.
+// Signalbox - a time-based platform for sending and receiving signals.
+// Copyright (C) 2026 Matthew Starcher and Signalbox contributors.
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
 // Tests for the public API server: schema validation, dispatch, the wire
 // formats and the connection policy, plus a socket-level round trip.
 // The per-method contract tests live in tests/contract and run against
-// mainspringd from Node.
+// signalboxd from Node.
 
 #include <arpa/inet.h>
 #include <netinet/in.h>
@@ -21,15 +21,15 @@
 #include <doctest/doctest.h>
 #include <thread>
 
-#include "mainspring/Session.h"
-#include "mainspring/api/Api.h"
-#include "mainspring/api/ExtensionHost.h"
-#include "mainspring/api/SessionApi.h"
-#include "mainspring/api/Protocol.h"
-#include "mainspring/api/Server.h"
+#include "signalbox/Session.h"
+#include "signalbox/api/Api.h"
+#include "signalbox/api/ExtensionHost.h"
+#include "signalbox/api/SessionApi.h"
+#include "signalbox/api/Protocol.h"
+#include "signalbox/api/Server.h"
 
-using namespace mainspring;
-using namespace mainspring::api;
+using namespace signalbox;
+using namespace signalbox::api;
 
 TEST_SUITE("api") {
 
@@ -180,7 +180,7 @@ TEST_CASE("HTTP request heads") {
 }
 
 TEST_CASE("OSC messages and bundles") {
-    OscMessage m{"/mainspring/clocks/setTempo", {std::string("a"), 140.5f, int32_t(3), true}};
+    OscMessage m{"/signalbox/clocks/setTempo", {std::string("a"), 140.5f, int32_t(3), true}};
     const std::string bytes = encodeOscMessage(m);
     CHECK(bytes.size() % 4 == 0);
     std::vector<OscMessage> out;
@@ -220,7 +220,7 @@ TEST_CASE("connection policy") {
     // Programs on this computer need nothing.
     CHECK(admitApiConnection({true, "127.0.0.1:7400", "", ""}, tok) == Admission::Allowed);
     CHECK(admitApiConnection({true, "localhost:7400", "", ""}, tok) == Admission::Allowed);
-    // Mainspring's own page, opened on this computer.
+    // Signalbox's own page, opened on this computer.
     CHECK(admitApiConnection({true, "127.0.0.1:7400", "http://127.0.0.1:7400", ""}, tok) == Admission::Allowed);
     // Some other web page in the user's browser must not drive the app...
     CHECK(admitApiConnection({true, "127.0.0.1:7400", "https://evil.example", ""}, tok) == Admission::BadOrigin);
@@ -228,7 +228,7 @@ TEST_CASE("connection policy") {
     CHECK(admitApiConnection({true, "127.0.0.1:7400", "https://my-tool.example", tok}, tok) == Admission::Allowed);
     // DNS rebinding: a hostile name that resolves to 127.0.0.1.
     CHECK(admitApiConnection({true, "evil.example:7400", "http://evil.example:7400", ""}, tok) == Admission::BadHost);
-    // Another device needs the token, even on Mainspring's own page.
+    // Another device needs the token, even on Signalbox's own page.
     CHECK(admitApiConnection({false, "192.168.1.5:7400", "http://192.168.1.5:7400", ""}, tok) == Admission::NeedsToken);
     CHECK(admitApiConnection({false, "192.168.1.5:7400", "http://192.168.1.5:7400", tok}, tok) == Admission::Allowed);
     CHECK(admitApiConnection({false, "192.168.1.5:7400", "", "wrong-token-xxxxx"}, tok) == Admission::NeedsToken);
@@ -321,7 +321,7 @@ TEST_CASE("a WebSocket client can call the engine through a real socket") {
     Session session;
     session.prepare(48000.0, 256, 0, 2);
     std::string error;
-    REQUIRE_MESSAGE(session.open(std::string(MAINSPRING_EXAMPLES_DIR) + "/api-demo.json", error), error);
+    REQUIRE_MESSAGE(session.open(std::string(SIGNALBOX_EXAMPLES_DIR) + "/api-demo.json", error), error);
     Api api;
     SessionApi sessionApi(api, session, "test");
     ExtensionHost extensions({"-", "", "", nullptr});
@@ -388,10 +388,10 @@ namespace {
 namespace fs = std::filesystem;
 
 fs::path makeExtension(const std::string& name, const json& manifest, const std::string& mainJs) {
-    const fs::path dir = fs::temp_directory_path() / ("mainspring-ext-test-" + name + "-" + std::to_string(::getpid()));
+    const fs::path dir = fs::temp_directory_path() / ("signalbox-ext-test-" + name + "-" + std::to_string(::getpid()));
     fs::remove_all(dir);
     fs::create_directories(dir);
-    std::ofstream(dir / "mainspring-extension.json") << manifest.dump(2);
+    std::ofstream(dir / "signalbox-extension.json") << manifest.dump(2);
     std::ofstream(dir / "main.js") << mainJs;
     return dir;
 }
@@ -417,7 +417,7 @@ TEST_CASE("extension manifests are checked") {
     CHECK(m.id == "org.example.test");
     CHECK(m.permissions == std::vector<std::string>{"clocks"});
 
-    auto write = [&](json j) { std::ofstream(dir / "mainspring-extension.json", std::ios::trunc) << j.dump(); };
+    auto write = [&](json j) { std::ofstream(dir / "signalbox-extension.json", std::ios::trunc) << j.dump(); };
     json bad = manifestFor("Not An Id");
     write(bad);
     CHECK(invalidCode(dir) == errc::InvalidExtension);
@@ -441,7 +441,7 @@ TEST_CASE("extension manifests are checked") {
     good["hashes"] = {{"main.js", "sha256-" + sha256Hex("console.log('hi')\n")}};
     write(good);
     CHECK(invalidCode(dir) == 0);
-    fs::remove(dir / "mainspring-extension.json");
+    fs::remove(dir / "signalbox-extension.json");
     CHECK(invalidCode(dir) == errc::InvalidExtension);
     fs::remove_all(dir);
 }
@@ -519,7 +519,7 @@ TEST_CASE("the extension host restarts a crashed extension and reloads changed f
     host.startAll();
 
     const fs::path dir = makeExtension("life", manifestFor("org.example.life"),
-                                       "console.log('alive ' + process.env.MAINSPRING_EXTENSION_ID);\n"
+                                       "console.log('alive ' + process.env.SIGNALBOX_EXTENSION_ID);\n"
                                        "setInterval(() => {}, 1000);\n");
     CallContext ctx;
     json e = api.call("extensions.install", json{{"path", dir.string()}}, ctx);

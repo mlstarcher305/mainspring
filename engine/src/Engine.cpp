@@ -1,17 +1,17 @@
-// Mainspring - a time-based platform for sending and receiving signals.
-// Copyright (C) 2026 Matthew Starcher and Mainspring contributors.
+// Signalbox - a time-based platform for sending and receiving signals.
+// Copyright (C) 2026 Matthew Starcher and Signalbox contributors.
 // SPDX-License-Identifier: AGPL-3.0-or-later
-#include "mainspring/Engine.h"
+#include "signalbox/Engine.h"
 
 #include <algorithm>
 #include <cmath>
 #include <cstring>
 #include <stdexcept>
 
-#include "mainspring/Instruments.h"
+#include "signalbox/Instruments.h"
 #include "Stretch.h"
 
-namespace mainspring {
+namespace signalbox {
 
 namespace {
 constexpr double kQuarterEpsilon = 1e-9;
@@ -102,7 +102,7 @@ void Track::gatherMetronome(const Clock& clock, int64_t startSample, int numFram
     // One click per meter beat of whatever meter is in force, bar lines accented.
     for (double q = clock.nextBeat(qa, barLine); q <= qb; q = clock.nextBeat(q + 1e-6, barLine)) {
         if (q <= lastQuarter_) continue;
-#ifdef MAINSPRING_BREAK_ENGINE_FOR_TEST
+#ifdef SIGNALBOX_BREAK_ENGINE_FOR_TEST
         const int64_t s = clock.sampleAt(q) + 1;
 #else
         const int64_t s = clock.sampleAt(q);
@@ -134,7 +134,7 @@ void Track::gatherEvents(const Clock& clock, int64_t startSample, int numFrames)
             if (q < qa || q > qb) continue;
             // Never fire an event at or before the last one fired.
             if (q < lastQuarter_ || (q == lastQuarter_ && i <= lastIndex_)) continue;
-#ifdef MAINSPRING_BREAK_ENGINE_FOR_TEST
+#ifdef SIGNALBOX_BREAK_ENGINE_FOR_TEST
             // Deliberate off-by-one used by CI to prove the render tests
             // catch timing mistakes.
             const int64_t s = clock.sampleAt(q) + 1;
@@ -899,4 +899,4 @@ void Engine::process(const float* const* in, int numInputs, float* const* out, i
     epoch_.leave();
 }
 
-}  // namespace mainspring
+}  // namespace signalbox

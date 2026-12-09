@@ -1,15 +1,15 @@
-// Mainspring - a time-based platform for sending and receiving signals.
-// Copyright (C) 2026 Matthew Starcher and Mainspring contributors.
+// Signalbox - a time-based platform for sending and receiving signals.
+// Copyright (C) 2026 Matthew Starcher and Signalbox contributors.
 // SPDX-License-Identifier: AGPL-3.0-or-later
-#include "mainspring/Slot.h"
+#include "signalbox/Slot.h"
 
-#include "mainspring/CpuTime.h"
+#include "signalbox/CpuTime.h"
 
 #include <algorithm>
 #include <chrono>
 #include <cstring>
 
-namespace mainspring {
+namespace signalbox {
 
 Slot::Slot() = default;
 
@@ -177,4 +177,4 @@ void Slot::process(float* const* audio, int numChannels, int numFrames, std::spa
     }
 }
 
-}  // namespace mainspring
+}  // namespace signalbox

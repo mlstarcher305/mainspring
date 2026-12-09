@@ -1,6 +1,9 @@
-# Mainspring
+# Signalbox
 
-Mainspring is a free, open-core desktop app for making music and, more broadly, for sending and receiving
+Signalbox was called Mainspring until December 2026. Old `.mainspring` projects, `~/.mainspring` settings,
+`mainspring-extension.json` manifests and `[mainspring:...]` Faust tags still open and work.
+
+Signalbox is a free, open-core desktop app for making music and, more broadly, for sending and receiving
 signals in time. It starts as a DAW (audio, MIDI, plugins), but its core is built from a few general
 pieces: **clocks**, **signals**, **ports**, **tracks** and **transforms**. Music is the first thing built
 on them; lights, video and machines are meant to follow as extensions.
@@ -44,7 +47,7 @@ track's tempo. See the [spike report](docs/spike-report.md).
 | `testplugins/` | Small plugins used to test hosting: a tempo-synced delay and one that crashes on purpose |
 | `examples/` | Faust files to live-code with |
 | `tests/` | Automated tests, test scenes and reference renders |
-| `tools/` | Command-line tools, starting with `mainspring-render` |
+| `tools/` | Command-line tools, starting with `signalbox-render` |
 | `docs/` | Build and run instructions, formats, the spike report |
 
 ## Building and testing
@@ -53,7 +56,7 @@ You need CMake 3.24 or newer, Ninja and a C++20 compiler (Xcode's command line t
 its tests alone build in about a minute:
 
 ```sh
-cmake -S . -B build -G Ninja -DMAINSPRING_BUILD_APP=OFF -DMAINSPRING_WITH_FAUST=OFF
+cmake -S . -B build -G Ninja -DSIGNALBOX_BUILD_APP=OFF -DSIGNALBOX_WITH_FAUST=OFF
 cmake --build build
 ctest --test-dir build --output-on-failure
 ```
@@ -63,11 +66,11 @@ Leave out the two options to build the full app; see [docs/BUILDING.md](docs/BUI
 Render a scene to a WAV file and listen to it:
 
 ```sh
-./build/tools/mainspring-render tests/scenes/two-clocks.json two-clocks.wav
+./build/tools/signalbox-render tests/scenes/two-clocks.json two-clocks.wav
 ```
 
 ## Licence
 
-Mainspring is licensed under the GNU Affero General Public License v3.0 or later (see `LICENSE`). It uses
+Signalbox is licensed under the GNU Affero General Public License v3.0 or later (see `LICENSE`). It uses
 [JUCE](https://juce.com) under JUCE's AGPLv3 option. Extension SDKs and package formats will be published
 under the MIT licence so extensions can use any licence their authors choose.
