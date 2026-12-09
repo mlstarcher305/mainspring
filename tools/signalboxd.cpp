@@ -44,7 +44,7 @@ void onSignal(int) { quit = true; }
 }  // namespace
 
 int main(int argc, char** argv) {
-    std::string scenePath, token, www, extensionsFile;
+    std::string scenePath, token, www, extensionsFile, themesDir;
     bool extensions = true;
     int port = 7400, oscPort = 7401;
     bool allowRemote = false, readyJson = false;
@@ -62,10 +62,12 @@ int main(int argc, char** argv) {
         else if (a == "--ready-json") readyJson = true;
         else if (a == "--extensions-file") extensionsFile = next();
         else if (a == "--no-extensions") extensions = false;
+        else if (a == "--themes-dir") themesDir = next();
         else if (a == "--help" || a == "-h") {
             std::printf("usage: signalboxd [SCENE.json] [--port 7400] [--osc-port 7401 (-1 for none)] [--allow-remote]\n"
                         "                   [--token TOKEN] [--www DIR] [--ready-json]\n"
-                        "                   [--extensions-file FILE (default ~/.signalbox/extensions.json) | --no-extensions]\n");
+                        "                   [--extensions-file FILE (default ~/.signalbox/extensions.json) | --no-extensions]\n"
+                        "                   [--themes-dir DIR (default ~/.signalbox/themes; - for none)]\n");
             return 0;
         } else if (!a.empty() && a[0] == '-') {
             std::fprintf(stderr, "unknown option %s\n", a.c_str());
@@ -125,6 +127,7 @@ int main(int argc, char** argv) {
     opt.log = [](const std::string& line) { std::fprintf(stderr, "%s\n", line.c_str()); };
     opt.extensions = extensions;
     opt.extensionsFile = extensionsFile;
+    opt.themesDir = themesDir;
     api::ApiHost host(session, opt);
     std::string err;
     if (!host.start(&err)) {

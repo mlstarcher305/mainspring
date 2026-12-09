@@ -27,6 +27,7 @@ struct ExtensionManifest {
     std::string entry;  // JavaScript file run with Node.js, relative to the folder
     std::string panel;  // folder holding the panel's index.html, or empty
     std::vector<std::string> permissions;
+    std::vector<std::string> themes;  // theme JSON files, relative to the folder
     json hashes = json::object();  // file -> "sha256-<hex>", checked when present
     json signature;                // reserved for the marketplace; must be null in v0
 
@@ -75,6 +76,8 @@ public:
 
     json list() const;
     std::string findNode() const;
+    // Theme files of enabled extensions: (extension id, absolute path).
+    std::vector<std::pair<std::string, std::string>> themeFiles() const;
 
 private:
     struct Ext;
