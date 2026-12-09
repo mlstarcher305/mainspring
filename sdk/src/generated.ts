@@ -177,6 +177,8 @@ export interface Clip {
   notes: Note[];
   /** Audio clips: the source file. */
   file?: string;
+  /** MIDI clips: controller points (CC, pitch bend, pressure), by time. Left out when there are none. */
+  controls?: ControllerPoint[];
 }
 
 export interface ProjectState {
@@ -221,7 +223,7 @@ export interface Extension {
 /** A bus: "master" for the master bus, or the id addBus returned (b1, b2, ...). */
 export type BusId = string;
 
-/** A track id, a bus id, or "master". */
+/** A track id, a bus id, "master", or a VCA group id (g1, g2, ...). */
 export type StripId = string;
 
 export interface BusSlot {
@@ -292,6 +294,10 @@ export interface Strip {
   automation: AutomationLane[];
   /** Samples of delay its own effects add. */
   latency: number;
+  /** Per slot (a track's slot 0 is its instrument): bypassed. A bypassed effect passes audio through; a bypassed instrument is silent. */
+  slotBypass?: boolean[];
+  /** Per slot: wet/dry mix, 0 dry to 1 wet (the default). */
+  slotMix?: number[];
 }
 
 export interface Parameter {
@@ -378,6 +384,97 @@ export interface ThemeSummary {
   dark: boolean;
   /** Why the theme can't be used (a broken file). */
   error?: string;
+}
+
+/** A control to add to a strip. Only target is needed for a parameter: range and label come from it. */
+export interface ControlSpec {
+  /** Unique on the strip; default the target. */
+  id?: string;
+  label?: string;
+  kind?: "fader" | "knob" | "toggle";
+  /** dB (the value is a linear gain, shown in dB), %, Hz, rpm, ... or empty. */
+  unit?: string;
+  min?: number;
+  max?: number;
+  default?: number;
+  /** The value at the middle of the travel, for skewed ranges. */
+  mid?: number;
+  /** What it moves: gain, pan, mute, solo, send:N, param:SLOT:ID, bypass:SLOT, mix:SLOT, port:PORT:NAME (an extension's output port) or value:NAME (a value kept for the strip). */
+  target: string;
+  /** The strip's main fader. */
+  main?: boolean;
+}
+
+/** A fader, knob or toggle on a mixer strip. */
+export interface Control {
+  id: string;
+  label: string;
+  kind: "fader" | "knob" | "toggle";
+  unit: string;
+  min: number;
+  max: number;
+  default: number;
+  mid?: number;
+  target: string;
+  main: boolean;
+  /** Now, after automation. */
+  value: number;
+  /** Automation is moving it. */
+  automated: boolean;
+  source: "built-in" | "pinned" | "declared";
+  /** The MIDI control that moves it (ch1 cc7), or empty. */
+  learned: string;
+}
+
+export interface StripControls {
+  strip: StripId;
+  controls: Control[];
+}
+
+/** A group id (g1, g2, ...). */
+export type GroupId = string;
+
+/** A vca group scales and mutes its members with its own fader; a link group moves its members' faders, mutes and solos together. */
+export interface Group {
+  id: GroupId;
+  name: string;
+  kind: "vca" | "link";
+  members: StripId[];
+  gain: number;
+  muted: boolean;
+  /** Which of the theme's six clock colours marks it. */
+  colour: number;
+}
+
+export interface Meters {
+  strips: {
+    strip: StripId;
+    /** Left and right peak in dBFS, held and falling (-144: silence). */
+    peak: number[];
+    /** Left and right RMS over about 300 ms, dBFS. */
+    rms: number[];
+    /** Went over 0 dBFS since mixer.resetMeters. */
+    clipped: boolean;
+  }[];
+  /** The master output, EBU R128: LUFS (-144 until there is a measurement). */
+  loudness: {
+    momentary: number;
+    shortTerm: number;
+    integrated: number;
+    maxMomentary: number;
+    /** Highest sample peak, dBFS. */
+    maxPeak: number;
+  };
+}
+
+/** One controller message in a MIDI clip. The value holds until the next point for the same controller. */
+export interface ControllerPoint {
+  /** Quarters from the clip start. */
+  start: number;
+  /** 0 to 127: a MIDI control change (1 is the mod wheel, 64 sustain, 74 brightness). 128: pitch bend. 129: channel pressure. */
+  cc: number;
+  /** 0 to 1. For pitch bend 0.5 is the middle (no bend). */
+  value: number;
 }
 
 // ---------------------------------------------------------------- methods
@@ -675,6 +772,19 @@ export interface ClipsSetNotesParams {
 /** Result of clips.setNotes. */
 export type ClipsSetNotesResult = Clip;
 
+/** Parameters of clips.setControls. */
+export interface ClipsSetControlsParams {
+  /** The track's id. */
+  track: TrackId;
+  /** The clip's id. */
+  clip: ClipId;
+  /** The new points, in any order. */
+  controls: ControllerPoint[];
+}
+
+/** Result of clips.setControls. */
+export type ClipsSetControlsResult = Clip;
+
 /** Parameters of clips.move. */
 export interface ClipsMoveParams {
   /** The track's id. */
@@ -863,6 +973,143 @@ export interface MixerSetParameterParams {
 
 /** Result of mixer.setParameter. */
 export type MixerSetParameterResult = Parameter;
+
+/** Parameters of mixer.controls. */
+export interface MixerControlsParams {
+  /** The strip. */
+  strip: StripId;
+}
+
+/** Result of mixer.controls. */
+export type MixerControlsResult = StripControls;
+
+/** Parameters of mixer.setControl. */
+export interface MixerSetControlParams {
+  /** The strip. */
+  strip: StripId;
+  /** The control's id, from mixer.controls. */
+  control: string;
+  /** The new value, in the control's range (toggles: min or max). */
+  value: number;
+}
+
+/** Result of mixer.setControl. */
+export type MixerSetControlResult = StripControls;
+
+/** Parameters of mixer.pinControl. */
+export interface MixerPinControlParams {
+  /** The strip. */
+  strip: StripId;
+  /** The control. */
+  control: ControlSpec;
+}
+
+/** Result of mixer.pinControl. */
+export type MixerPinControlResult = StripControls;
+
+/** Parameters of mixer.unpinControl. */
+export interface MixerUnpinControlParams {
+  /** The strip. */
+  strip: StripId;
+  /** The control's id, from mixer.controls. */
+  control: string;
+}
+
+/** Result of mixer.unpinControl. */
+export type MixerUnpinControlResult = StripControls;
+
+/** Parameters of mixer.declareControls. */
+export interface MixerDeclareControlsParams {
+  /** The strip. */
+  strip: StripId;
+  /** The controls, first fader is the main one unless one says main. */
+  controls: ControlSpec[];
+}
+
+/** Result of mixer.declareControls. */
+export type MixerDeclareControlsResult = StripControls;
+
+/** Result of mixer.groups. */
+export type MixerGroupsResult = {
+  groups: Group[];
+};
+
+/** Parameters of mixer.addGroup. */
+export interface MixerAddGroupParams {
+  /** Shown on its strip. */
+  name?: string;
+  /** vca (default) or link. */
+  kind?: "vca" | "link";
+  /** Tracks and buses in it. */
+  members?: StripId[];
+}
+
+/** Result of mixer.addGroup. */
+export type MixerAddGroupResult = Group;
+
+/** Parameters of mixer.updateGroup. */
+export interface MixerUpdateGroupParams {
+  /** The group. */
+  group: GroupId;
+  /** New name. */
+  name?: string;
+  /** The new member list. */
+  members?: StripId[];
+  /** VCA fader, linear 0 to 4. */
+  gain?: number;
+  /** Mute every member (VCA). */
+  muted?: boolean;
+  /** 0 to 5. */
+  colour?: number;
+}
+
+/** Result of mixer.updateGroup. */
+export type MixerUpdateGroupResult = Group;
+
+/** Parameters of mixer.removeGroup. */
+export interface MixerRemoveGroupParams {
+  /** The group. */
+  group: GroupId;
+}
+
+/** Result of mixer.removeGroup. */
+export type MixerRemoveGroupResult = {
+  removed: boolean;
+};
+
+/** Parameters of mixer.learn. */
+export interface MixerLearnParams {
+  /** The strip; leave out to cancel learning. */
+  strip?: StripId;
+  /** The control's id, from mixer.controls. */
+  control?: string;
+}
+
+/** Result of mixer.learn. */
+export type MixerLearnResult = {
+  learning: boolean;
+  strip?: StripId;
+  control?: string;
+};
+
+/** Parameters of mixer.unlearn. */
+export interface MixerUnlearnParams {
+  /** The strip. */
+  strip: StripId;
+  /** The control's id, from mixer.controls. */
+  control: string;
+}
+
+/** Result of mixer.unlearn. */
+export type MixerUnlearnResult = StripControls;
+
+/** Result of mixer.meters. */
+export type MixerMetersResult = Meters;
+
+/** Result of mixer.resetMeters. */
+export type MixerResetMetersResult = {
+  reset: boolean;
+};
 
 /** Parameters of export.start. */
 export interface ExportStartParams {
@@ -1054,6 +1301,45 @@ export interface EventsUnsubscribeParams {
 /** Result of events.unsubscribe. */
 export type EventsUnsubscribeResult = Subscriptions;
 
+/** Parameters of mixer.setSlotBypass. */
+export interface MixerSetSlotBypassParams {
+  /** The track, bus or "master". */
+  strip: StripId;
+  /** Track slots 0 (instrument) to 4, bus slots 0 to 3. */
+  slot: number;
+  /** True to bypass. */
+  bypass: boolean;
+}
+
+/** Result of mixer.setSlotBypass. */
+export type MixerSetSlotBypassResult = Strip;
+
+/** Parameters of mixer.setSlotMix. */
+export interface MixerSetSlotMixParams {
+  /** The track, bus or "master". */
+  strip: StripId;
+  /** Track slots 0 (instrument) to 4, bus slots 0 to 3. */
+  slot: number;
+  /** 0 (dry: the effect's input) to 1 (wet: its output, the default). */
+  mix: number;
+}
+
+/** Result of mixer.setSlotMix. */
+export type MixerSetSlotMixResult = Strip;
+
+/** Parameters of mixer.moveSlot. */
+export interface MixerMoveSlotParams {
+  /** The track, bus or "master". */
+  strip: StripId;
+  /** The slot to move. */
+  from: number;
+  /** Where it goes; the slots between shift over. */
+  to: number;
+}
+
+/** Result of mixer.moveSlot. */
+export type MixerMoveSlotResult = Strip;
+
 /** Every method, by name: its parameters and its result. */
 export interface Methods {
   "session.hello": { params: SessionHelloParams; result: SessionHelloResult };
@@ -1083,6 +1369,7 @@ export interface Methods {
   "clips.addMidi": { params: ClipsAddMidiParams; result: ClipsAddMidiResult };
   "clips.addAudio": { params: ClipsAddAudioParams; result: ClipsAddAudioResult };
   "clips.setNotes": { params: ClipsSetNotesParams; result: ClipsSetNotesResult };
+  "clips.setControls": { params: ClipsSetControlsParams; result: ClipsSetControlsResult };
   "clips.move": { params: ClipsMoveParams; result: ClipsMoveResult };
   "clips.setLength": { params: ClipsSetLengthParams; result: ClipsSetLengthResult };
   "clips.remove": { params: ClipsRemoveParams; result: ClipsRemoveResult };
@@ -1098,6 +1385,19 @@ export interface Methods {
   "mixer.setAutomationEnabled": { params: MixerSetAutomationEnabledParams; result: MixerSetAutomationEnabledResult };
   "mixer.parameters": { params: MixerParametersParams; result: MixerParametersResult };
   "mixer.setParameter": { params: MixerSetParameterParams; result: MixerSetParameterResult };
+  "mixer.controls": { params: MixerControlsParams; result: MixerControlsResult };
+  "mixer.setControl": { params: MixerSetControlParams; result: MixerSetControlResult };
+  "mixer.pinControl": { params: MixerPinControlParams; result: MixerPinControlResult };
+  "mixer.unpinControl": { params: MixerUnpinControlParams; result: MixerUnpinControlResult };
+  "mixer.declareControls": { params: MixerDeclareControlsParams; result: MixerDeclareControlsResult };
+  "mixer.groups": { params: Record<string, never>; result: MixerGroupsResult };
+  "mixer.addGroup": { params: MixerAddGroupParams; result: MixerAddGroupResult };
+  "mixer.updateGroup": { params: MixerUpdateGroupParams; result: MixerUpdateGroupResult };
+  "mixer.removeGroup": { params: MixerRemoveGroupParams; result: MixerRemoveGroupResult };
+  "mixer.learn": { params: MixerLearnParams; result: MixerLearnResult };
+  "mixer.unlearn": { params: MixerUnlearnParams; result: MixerUnlearnResult };
+  "mixer.meters": { params: Record<string, never>; result: MixerMetersResult };
+  "mixer.resetMeters": { params: Record<string, never>; result: MixerResetMetersResult };
   "export.start": { params: ExportStartParams; result: ExportStartResult };
   "export.get": { params: Record<string, never>; result: ExportGetResult };
   "export.cancel": { params: Record<string, never>; result: ExportCancelResult };
@@ -1119,6 +1419,9 @@ export interface Methods {
   "extensions.restart": { params: ExtensionsRestartParams; result: ExtensionsRestartResult };
   "events.subscribe": { params: EventsSubscribeParams; result: EventsSubscribeResult };
   "events.unsubscribe": { params: EventsUnsubscribeParams; result: EventsUnsubscribeResult };
+  "mixer.setSlotBypass": { params: MixerSetSlotBypassParams; result: MixerSetSlotBypassResult };
+  "mixer.setSlotMix": { params: MixerSetSlotMixParams; result: MixerSetSlotMixResult };
+  "mixer.moveSlot": { params: MixerMoveSlotParams; result: MixerMoveSlotResult };
 }
 
 /** Every event, by name: the data it carries. */
@@ -1140,13 +1443,14 @@ export interface Events {
 };
   /** A slot finished loading, was emptied, or was bypassed for CPU. */
   "slot.changed": SlotState;
-  /** A bus, a strip's routing or automation, or a parameter changed, from the API or the app. */
+  /** A bus, a strip's routing, automation or controls, a group, or a parameter changed, from the API or the app. */
   "mixer.changed": {
   strip: StripId;
   /** True when a bus was removed. */
   removed?: boolean;
   bus?: Bus;
   routing?: Strip;
+  group?: Group;
 };
   /** An export started, moved on (about 10 times a second), finished, failed or was cancelled. */
   "export.progress": ExportStatus;
@@ -1179,7 +1483,7 @@ export interface Events {
 
 export type MethodName = keyof Methods;
 
-export const METHOD_NAMES: MethodName[] = ["session.hello","transport.play","transport.stop","transport.get","transport.record","transport.locate","transport.setLoop","clocks.list","clocks.get","clocks.add","clocks.setTempo","clocks.setMeter","clocks.link","clocks.unlink","sync.get","sync.set","tracks.list","tracks.get","tracks.add","tracks.remove","tracks.move","tracks.update","tracks.setInput","slots.set","clips.addMidi","clips.addAudio","clips.setNotes","clips.move","clips.setLength","clips.remove","mixer.get","mixer.addBus","mixer.removeBus","mixer.updateBus","mixer.setBusSlot","mixer.strip","mixer.setOutput","mixer.setSend","mixer.setAutomation","mixer.setAutomationEnabled","mixer.parameters","mixer.setParameter","export.start","export.get","export.cancel","project.get","project.new","project.save","project.open","theme.list","theme.get","theme.set","theme.save","theme.remove","theme.tokens","theme.check","extensions.list","extensions.install","extensions.uninstall","extensions.setEnabled","extensions.restart","events.subscribe","events.unsubscribe"];
+export const METHOD_NAMES: MethodName[] = ["session.hello","transport.play","transport.stop","transport.get","transport.record","transport.locate","transport.setLoop","clocks.list","clocks.get","clocks.add","clocks.setTempo","clocks.setMeter","clocks.link","clocks.unlink","sync.get","sync.set","tracks.list","tracks.get","tracks.add","tracks.remove","tracks.move","tracks.update","tracks.setInput","slots.set","clips.addMidi","clips.addAudio","clips.setNotes","clips.setControls","clips.move","clips.setLength","clips.remove","mixer.get","mixer.addBus","mixer.removeBus","mixer.updateBus","mixer.setBusSlot","mixer.strip","mixer.setOutput","mixer.setSend","mixer.setAutomation","mixer.setAutomationEnabled","mixer.parameters","mixer.setParameter","mixer.controls","mixer.setControl","mixer.pinControl","mixer.unpinControl","mixer.declareControls","mixer.groups","mixer.addGroup","mixer.updateGroup","mixer.removeGroup","mixer.learn","mixer.unlearn","mixer.meters","mixer.resetMeters","export.start","export.get","export.cancel","project.get","project.new","project.save","project.open","theme.list","theme.get","theme.set","theme.save","theme.remove","theme.tokens","theme.check","extensions.list","extensions.install","extensions.uninstall","extensions.setEnabled","extensions.restart","events.subscribe","events.unsubscribe","mixer.setSlotBypass","mixer.setSlotMix","mixer.moveSlot"];
 export const EVENT_NAMES: EventName[] = ["transport.changed","clocks.tick","clocks.changed","tracks.changed","track.changed","clips.changed","slot.changed","mixer.changed","export.progress","project.changed","recording.finished","session.error","extensions.changed","extensions.log","theme.changed"];
 
 // ---------------------------------------------------------------- typed facade
@@ -1340,6 +1644,12 @@ export class GeneratedApi {
      */
     setNotes: (params: ClipsSetNotesParams): Promise<ClipsSetNotesResult> => this.caller.call("clips.setNotes", params ?? {}),
     /**
+     * Replace a MIDI clip's controller points: CCs, pitch bend and pressure.
+     * Each point sends one MIDI message when the clip plays it (at the same moment, before any note that starts there). Loops and offsets apply as for notes. Undoable.
+     * Errors: NotFound, InvalidValue.
+     */
+    setControls: (params: ClipsSetControlsParams): Promise<ClipsSetControlsResult> => this.caller.call("clips.setControls", params ?? {}),
+    /**
      * Move a clip.
      * Errors: NotFound.
      */
@@ -1419,6 +1729,89 @@ export class GeneratedApi {
      * Errors: NotFound.
      */
     setParameter: (params: MixerSetParameterParams): Promise<MixerSetParameterResult> => this.caller.call("mixer.setParameter", params ?? {}),
+    /**
+     * List a strip's controls: its faders, knobs and toggles, with their units and values.
+     * Audio and MIDI tracks have gain (dB), pan, mute, solo and a knob per send in use; buses and master gain, pan and mute; VCA groups gain and mute. An extension's track kind declares its own list, and any parameter can be pinned.
+     * Errors: NotFound.
+     */
+    controls: (params: MixerControlsParams): Promise<MixerControlsResult> => this.caller.call("mixer.controls", params ?? {}),
+    /**
+     * Move a control. Follows link groups; undoable; values outside the range are clamped.
+     * Errors: NotFound, InvalidValue.
+     */
+    setControl: (params: MixerSetControlParams): Promise<MixerSetControlResult> => this.caller.call("mixer.setControl", params ?? {}),
+    /**
+     * Add a control to a strip: a knob for any parameter of its instruments and effects, or any target.
+     * Errors: NotFound, InvalidValue.
+     */
+    pinControl: (params: MixerPinControlParams): Promise<MixerPinControlResult> => this.caller.call("mixer.pinControl", params ?? {}),
+    /**
+     * Remove a pinned control.
+     * Errors: NotFound.
+     */
+    unpinControl: (params: MixerUnpinControlParams): Promise<MixerUnpinControlResult> => this.caller.call("mixer.unpinControl", params ?? {}),
+    /**
+     * Give a track its own controls, replacing the built-in ones: what an extension's track kind uses.
+     * Values of port: and value: targets are kept with the project and handed to the extension that owns the port. Not undoable; the declaring extension sets them again when it starts.
+     * Errors: NotFound, InvalidValue.
+     */
+    declareControls: (params: MixerDeclareControlsParams): Promise<MixerDeclareControlsResult> => this.caller.call("mixer.declareControls", params ?? {}),
+    /**
+     * List the VCA and link groups.
+     */
+    groups: (): Promise<MixerGroupsResult> => this.caller.call("mixer.groups", {}),
+    /**
+     * Add a VCA group (its own fader scales its members) or a link group (members move together).
+     * Errors: InvalidValue.
+     */
+    addGroup: (params?: MixerAddGroupParams): Promise<MixerAddGroupResult> => this.caller.call("mixer.addGroup", params ?? {}),
+    /**
+     * Change a group: name, members, its fader and mute (VCA), colour.
+     * Errors: NotFound, InvalidValue.
+     */
+    updateGroup: (params: MixerUpdateGroupParams): Promise<MixerUpdateGroupResult> => this.caller.call("mixer.updateGroup", params ?? {}),
+    /**
+     * Remove a group. Its members keep their own settings.
+     * Errors: NotFound.
+     */
+    removeGroup: (params: MixerRemoveGroupParams): Promise<MixerRemoveGroupResult> => this.caller.call("mixer.removeGroup", params ?? {}),
+    /**
+     * MIDI learn: the next MIDI control change Signalbox receives will move this control. No strip cancels.
+     * Errors: NotFound.
+     */
+    learn: (params?: MixerLearnParams): Promise<MixerLearnResult> => this.caller.call("mixer.learn", params ?? {}),
+    /**
+     * Forget the MIDI control learned for a control.
+     * Errors: NotFound.
+     */
+    unlearn: (params: MixerUnlearnParams): Promise<MixerUnlearnResult> => this.caller.call("mixer.unlearn", params ?? {}),
+    /**
+     * Read every strip's meters and the master's loudness.
+     * Poll it 10 to 30 times a second for a live display. Levels are dBFS; loudness is LUFS.
+     */
+    meters: (): Promise<MixerMetersResult> => this.caller.call("mixer.meters", {}),
+    /**
+     * Clear the clip lights and start the loudness measurement again.
+     */
+    resetMeters: (): Promise<MixerResetMetersResult> => this.caller.call("mixer.resetMeters", {}),
+    /**
+     * Bypass a slot, or bring it back.
+     * A bypassed effect passes its input through and is not run; a bypassed instrument goes silent. The change glides over about 10 ms. Undoable.
+     * Errors: NotFound, InvalidValue.
+     */
+    setSlotBypass: (params: MixerSetSlotBypassParams): Promise<MixerSetSlotBypassResult> => this.caller.call("mixer.setSlotBypass", params ?? {}),
+    /**
+     * Set how much of a slot's effect to hear (wet/dry).
+     * Glides over about 10 ms. Has no effect on an instrument slot. Undoable.
+     * Errors: NotFound, InvalidValue.
+     */
+    setSlotMix: (params: MixerSetSlotMixParams): Promise<MixerSetSlotMixResult> => this.caller.call("mixer.setSlotMix", params ?? {}),
+    /**
+     * Move an effect to another position in a strip's chain.
+     * Track inserts are slots 1 to 4 (the instrument in slot 0 stays put); bus and master slots are 0 to 3. Bypass, mix, parameter values, automation and pinned controls move with their effect. The effects that move are reloaded. Undoable.
+     * Errors: NotFound, InvalidValue.
+     */
+    moveSlot: (params: MixerMoveSlotParams): Promise<MixerMoveSlotResult> => this.caller.call("mixer.moveSlot", params ?? {}),
   };
   readonly export = {
     /**

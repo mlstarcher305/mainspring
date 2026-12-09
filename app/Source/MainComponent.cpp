@@ -178,6 +178,61 @@ private:
     juce::TextButton changes_{"Changes..."};
 };
 
+// ------------------------------------------------------------------ dock
+
+// The bar on top of the dock: the tabs sit on it, and dragging it changes
+// the dock's height. A double-click folds the dock down to the log.
+class MainComponent::DockGrip final : public juce::Component {
+public:
+    explicit DockGrip(MainComponent& owner) : owner_(owner) { setMouseCursor(juce::MouseCursor::UpDownResizeCursor); }
+    void paint(juce::Graphics& g) override {
+        const auto& t = Theme::current();
+        g.setColour(t.header);
+        g.fillRect(getLocalBounds());
+        g.setColour(t.border);
+        g.drawHorizontalLine(0, 0.0f, static_cast<float>(getWidth()));
+        g.setColour(t.textDim);
+        const float cx = static_cast<float>(getWidth()) * 0.5f, cy = static_cast<float>(getHeight()) * 0.5f;
+        for (int i = -1; i <= 1; ++i) g.fillEllipse(cx + static_cast<float>(i) * 6.0f - 1.5f, cy - 1.5f, 3.0f, 3.0f);
+    }
+    void mouseDown(const juce::MouseEvent&) override {
+        startHeight_ = owner_.dockTab_ == DockTab::Log ? owner_.logHeight_ : owner_.dockHeight_;
+    }
+    void mouseDrag(const juce::MouseEvent& e) override {
+        const int maxH = std::max(120, owner_.getHeight() - 220);
+        const int h = juce::jlimit(60, maxH, startHeight_ - e.getDistanceFromDragStartY());
+        (owner_.dockTab_ == DockTab::Log ? owner_.logHeight_ : owner_.dockHeight_) = h;
+        owner_.resized();
+    }
+    void mouseDoubleClick(const juce::MouseEvent&) override { owner_.setDock(DockTab::Log); }
+
+private:
+    MainComponent& owner_;
+    int startHeight_ = 0;
+};
+
+// Control changes from every MIDI input, passed to the Session on the
+// message thread: MIDI learn and learned mixer controls. (Notes and the
+// rest reach tracks through the audio callback as before.)
+class MainComponent::ControlInput final : public juce::MidiInputCallback {
+public:
+    explicit ControlInput(MainComponent& owner) : owner_(&owner) {}
+    void handleIncomingMidiMessage(juce::MidiInput*, const juce::MidiMessage& m) override {
+        if (!m.isController()) return;
+        juce::MessageManager::callAsync([safe = owner_, ch = m.getChannel(), cc = m.getControllerNumber(),
+                                         v = m.getControllerValue()] {
+            if (!safe) return;
+            const auto learning = safe->session_->learning();
+            if (safe->session_->handleMidiControl(ch, cc, v) && !learning.first.empty())
+                safe->log("MIDI learn: ch" + juce::String(ch) + " cc" + juce::String(cc) + " now moves " +
+                          juce::String(learning.first) + " " + juce::String(learning.second));
+        });
+    }
+
+private:
+    juce::Component::SafePointer<MainComponent> owner_;
+};
+
 // ------------------------------------------------------------------ setup
 
 MainComponent::MainComponent() {
@@ -197,7 +252,8 @@ MainComponent::MainComponent() {
     midiBlock_.ensureSize(4096);
 
     for (auto* b : {&newButton_, &openButton_, &saveButton_, &demoButton_, &undoButton_, &redoButton_, &stopButton_, &playButton_, &recordButton_,
-                    &loopButton_, &addButton_, &audioButton_, &scanButton_, &mixerButton_, &themeButton_})
+                    &loopButton_, &addButton_, &audioButton_, &scanButton_, &themeButton_, &mixTab_,
+                    &devicesTab_, &editorTab_, &logTab_})
         addAndMakeVisible(*b);
     addAndMakeVisible(toneButton_);
     addAndMakeVisible(remoteButton_);
@@ -235,6 +291,21 @@ MainComponent::MainComponent() {
     audioButton_.onClick = [this] { showAudioSettings(); };
     scanButton_.onClick = [this] { scanPlugins(); };
     mixerButton_.onClick = [this] { showMixer(); };
+    mixTab_.onClick = [this] { setDock(DockTab::Mix); };
+    editorTab_.onClick = [this] { setDock(DockTab::Editor); };
+    devicesTab_.onClick = [this] { setDock(DockTab::Devices); };
+    devicesTab_.setTooltip("The device chain of a track or bus: bypass, wet/dry, every knob, drag to reorder (D)");
+    logTab_.onClick = [this] { setDock(DockTab::Log); };
+    mixTab_.setTooltip("The mix view: channel strips, groups, meters and loudness (M)");
+    editorTab_.setTooltip("The clip editor: double-click a MIDI clip to open it");
+    for (auto* b : {&mixTab_, &devicesTab_, &editorTab_, &logTab_}) {
+        b->setRadioGroupId(7001);
+        b->setClickingTogglesState(false);
+        setRole(*b, "accent");
+    }
+    logTab_.setToggleState(true, juce::dontSendNotification);
+    audioButton_.setTooltip("Audio device settings");
+    scanButton_.setTooltip("Scan for plugins (each in its own helper process)");
     themeButton_.onClick = [this] { showThemeMenu(); };
     themeButton_.setTooltip("Choose a theme. Theme files in ~/.signalbox/themes are reloaded as you save them.");
     toneButton_.onClick = [this] { session_->engine().testTone.store(toneButton_.getToggleState()); };
@@ -252,6 +323,24 @@ MainComponent::MainComponent() {
     log_.setScrollbarsShown(true);
     log_.setFont(juce::FontOptions(13.0f));
     addAndMakeVisible(log_);
+    dockGrip_ = std::make_unique<DockGrip>(*this);
+    addAndMakeVisible(*dockGrip_);
+    dockGrip_->toBack();
+    MixerView::Host mixHost;
+    mixHost.busSlotMenu = [this](const std::string& bus, int slot, juce::Component& t) { showBusSlotMenu(bus, slot, t); };
+    mixHost.trackSlotMenu = [this](const std::string& track, int slot, juce::Component& t) { showTrackSlotMenu(track, slot, t); };
+    mixHost.openEditors = [this](const std::string& track) { openEditors(track); };
+    mixHost.log = [this](const juce::String& line) { log(line); };
+    mixHost.showDevices = [this](const std::string& strip) { showDevices(strip); };
+    mixer_ = std::make_unique<MixerView>(*session_, std::move(mixHost));
+    addChildComponent(*mixer_);
+    DeviceView::Host devHost;
+    devHost.busSlotMenu = [this](const std::string& bus, int slot, juce::Component& t) { showBusSlotMenu(bus, slot, t); };
+    devHost.trackSlotMenu = [this](const std::string& track, int slot, juce::Component& t) { showTrackSlotMenu(track, slot, t); };
+    devHost.openEditors = [this](const std::string& track) { openEditors(track); };
+    devHost.log = [this](const juce::String& line) { log(line); };
+    devices_ = std::make_unique<DeviceView>(*session_, std::move(devHost));
+    addChildComponent(*devices_);
 
     sessionLog_.reset(juce::FileLogger::createDateStampedLogger("Signalbox", "session_", ".log",
                                                                 "Signalbox " SIGNALBOX_VERSION " session log"));
@@ -266,6 +355,8 @@ MainComponent::MainComponent() {
         log("MIDI in: " + d.name);
     }
     deviceManager_.addMidiInputDeviceCallback({}, &midiCollector_);
+    controlInput_ = std::make_unique<ControlInput>(*this);
+    deviceManager_.addMidiInputDeviceCallback({}, controlInput_.get());
     deviceManager_.addAudioCallback(this);
     if (sessionLog_) log("Session log: " + sessionLog_->getLogFile().getFullPathName());
     log("New project. Arm a track (R), press Record, play something. Space plays and stops. "
@@ -273,8 +364,18 @@ MainComponent::MainComponent() {
 
     startApi();
 
+    // The dock comes back as it was left.
+    if (auto ui = juce::JSON::parse(appDataDir().getChildFile("dock.json")); ui.isObject()) {
+        dockHeight_ = juce::jlimit(120, 2000, static_cast<int>(ui.getProperty("height", dockHeight_)));
+        logHeight_ = juce::jlimit(60, 2000, static_cast<int>(ui.getProperty("logHeight", logHeight_)));
+        const auto tab = ui.getProperty("tab", "log").toString();
+        if (tab == "mix") dockTab_ = DockTab::Mix;
+        if (tab == "devices") dockTab_ = DockTab::Devices;
+    }
+
     setWantsKeyboardFocus(true);
     setSize(1200, 760);
+    setDock(dockTab_);
     startTimerHz(25);
 }
 
@@ -336,10 +437,19 @@ void MainComponent::setAllowRemote(bool allow) {
 
 MainComponent::~MainComponent() {
     stopTimer();
+    {
+        auto* ui = new juce::DynamicObject();
+        ui->setProperty("tab", dockTab_ == DockTab::Mix ? "mix" : dockTab_ == DockTab::Devices ? "devices" : "log");
+        ui->setProperty("height", dockHeight_);
+        ui->setProperty("logHeight", logHeight_);
+        appDataDir().getChildFile("dock.json").replaceWithText(juce::JSON::toString(juce::var(ui)));
+    }
     editors_.clear();
-    mixerWindow_.reset();
+    mixer_.reset();
+    devices_.reset();
     deviceManager_.removeAudioCallback(this);
     deviceManager_.removeMidiInputDeviceCallback({}, &midiCollector_);
+    deviceManager_.removeMidiInputDeviceCallback({}, controlInput_.get());
     if (auto xml = deviceManager_.createStateXml()) xml->writeTo(appDataDir().getChildFile("audio-device.xml"));
     api_.reset();  // before the Session it serves
     sync_.reset();
@@ -375,11 +485,11 @@ void MainComponent::showThemeMenu() {
     menu.addItem(1001, "New theme from this one...");
     menu.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(themeButton_), [this, ids](int r) {
         if (!api_) return;
-        auto& store = api_->themes();
+        auto& themes = api_->themes();
         const auto dir = juce::File::getSpecialLocation(juce::File::userHomeDirectory).getChildFile(".signalbox/themes");
         if (r >= 1 && r <= static_cast<int>(ids.size())) {
             try {
-                store.setActive(ids[static_cast<size_t>(r - 1)]);
+                themes.setActive(ids[static_cast<size_t>(r - 1)]);
             } catch (const std::exception& e) {
                 log("Can't use that theme: " + juce::String(e.what()));
             }
@@ -388,7 +498,7 @@ void MainComponent::showThemeMenu() {
             dir.revealToUser();
         } else if (r == 1001) {
             // A copy of the theme in use, every token written out, ready to edit.
-            auto theme = store.active();
+            auto theme = themes.active();
             const std::string base = theme["id"].get<std::string>();
             std::string id = "my-" + base.substr(base.find('/') == std::string::npos ? 0 : base.find('/') + 1);
             for (int n = 2; dir.getChildFile(id + ".json").exists(); ++n) id = "my-theme-" + std::to_string(n);
@@ -396,8 +506,8 @@ void MainComponent::showThemeMenu() {
                                    {"dark", theme["dark"]}, {"colors", theme["colors"]}, {"fonts", theme["fonts"]},
                                    {"metrics", theme["metrics"]}};
             try {
-                store.save(file);
-                store.setActive(id);
+                themes.save(file);
+                themes.setActive(id);
                 const auto f = dir.getChildFile(id + ".json");
                 log("Saved " + f.getFullPathName() + ". Edit it and save: Signalbox redraws within a second.");
                 f.revealToUser();
@@ -449,26 +559,34 @@ void MainComponent::resized() {
         b->setBounds(top.removeFromLeft(64).reduced(2, 1));
     positionLabel_.setBounds(top.removeFromLeft(120));
     addButton_.setBounds(top.removeFromLeft(86).reduced(2, 1));
-    mixerButton_.setBounds(top.removeFromLeft(64).reduced(2, 1));
     themeButton_.setBounds(top.removeFromLeft(64).reduced(2, 1));
     top.removeFromLeft(12);
-    audioButton_.setBounds(top.removeFromLeft(104).reduced(2, 1));
-    scanButton_.setBounds(top.removeFromLeft(96).reduced(2, 1));
-    toneButton_.setBounds(top.removeFromLeft(90));
+    audioButton_.setBounds(top.removeFromLeft(60).reduced(2, 1));
+    scanButton_.setBounds(top.removeFromLeft(56).reduced(2, 1));
+    toneButton_.setBounds(top.removeFromLeft(88));
     remoteButton_.setBounds(top.removeFromLeft(70));
     syncButton_.setBounds(top.removeFromLeft(130).reduced(2, 1));
     statusLabel_.setBounds(top);
     r.removeFromTop(4);
     for (auto* row : clockRows_) row->setBounds(r.removeFromTop(kClockRowHeight));
     r.removeFromTop(4);
-    if (pianoRoll_ && pianoRoll_->isVisible()) {
-        pianoRoll_->setBounds(r.removeFromBottom(std::clamp(r.getHeight() / 2, 220, 420)));
-        log_.setVisible(false);
-    } else {
-        log_.setVisible(true);
-        log_.setBounds(r.removeFromBottom(110));
-    }
-    r.removeFromBottom(4);
+    // The dock: its content, with the tab bar (which is also the grip) on top.
+    const int maxDock = std::max(80, r.getHeight() - 140);
+    const int dockH = std::min(maxDock, dockTab_ == DockTab::Log ? logHeight_ : dockHeight_);
+    auto dock = r.removeFromBottom(dockH);
+    auto bar = r.removeFromBottom(24);
+    dockGrip_->setBounds(bar);
+    auto tabs = bar.reduced(4, 2);
+    for (auto* b : {&mixTab_, &devicesTab_, &editorTab_, &logTab_}) b->setBounds(tabs.removeFromLeft(b == &devicesTab_ ? 72 : 64).reduced(1, 0));
+    log_.setVisible(dockTab_ == DockTab::Log);
+    mixer_->setVisible(dockTab_ == DockTab::Mix);
+    devices_->setVisible(dockTab_ == DockTab::Devices);
+    devices_->setBounds(dock);
+    if (pianoRoll_) pianoRoll_->setVisible(dockTab_ == DockTab::Editor);
+    log_.setBounds(dock);
+    mixer_->setBounds(dock);
+    if (pianoRoll_) pianoRoll_->setBounds(dock);
+    r.removeFromBottom(2);
     arrange_.setBounds(r);
 }
 
@@ -481,6 +599,14 @@ void MainComponent::rebuildClockRows() {
 bool MainComponent::keyPressed(const juce::KeyPress& key) {
     if (key == juce::KeyPress::spaceKey) {
         state_.transport.playing ? session_->stop() : session_->play();
+        return true;
+    }
+    if (key.getTextCharacter() == 'd' && !key.getModifiers().isAnyModifierKeyDown()) {
+        setDock(dockTab_ == DockTab::Devices ? DockTab::Log : DockTab::Devices);
+        return true;
+    }
+    if (key.getTextCharacter() == 'm' && !key.getModifiers().isAnyModifierKeyDown()) {
+        showMixer();
         return true;
     }
     if (key.getTextCharacter() == 'r' && !key.getModifiers().isAnyModifierKeyDown()) {
@@ -602,10 +728,8 @@ void MainComponent::timerCallback() {
     }
 
     arrange_.update(state_);
-    if (pianoRoll_ && pianoRoll_->isVisible() && !pianoRoll_->update(state_)) {
-        pianoRoll_->setVisible(false);  // its clip is gone
-        resized();
-    }
+    if (pianoRoll_ && dockTab_ == DockTab::Editor && !pianoRoll_->update(state_))
+        setDock(DockTab::Log);  // its clip is gone
     const auto& t = state_.transport;
     playButton_.setToggleState(t.playing, juce::dontSendNotification);
     recordButton_.setToggleState(t.recording, juce::dontSendNotification);
@@ -765,27 +889,51 @@ void MainComponent::showEffectsMenu(const std::string& trackId, juce::Component&
 
 // ------------------------------------------------------------------ mixer (M8)
 
-namespace {
-class MixerWindow final : public juce::DocumentWindow {
-public:
-    explicit MixerWindow(juce::Component* content)
-        : DocumentWindow("Mixer", Theme::current().window, DocumentWindow::closeButton | DocumentWindow::minimiseButton) {
-        setUsingNativeTitleBar(true);
-        setContentOwned(content, false);
-        setResizable(true, false);
-        setResizeLimits(420, 420, 4000, 1600);
-        centreWithSize(900, 560);
-    }
-    void closeButtonPressed() override { setVisible(false); }
-};
-}  // namespace
+void MainComponent::showMixer() { setDock(dockTab_ == DockTab::Mix ? DockTab::Log : DockTab::Mix); }
 
-void MainComponent::showMixer() {
-    if (!mixerWindow_)
-        mixerWindow_ = std::make_unique<MixerWindow>(new MixerView(
-            *session_, [this](const std::string& bus, int slot, juce::Component& target) { showBusSlotMenu(bus, slot, target); }));
-    mixerWindow_->setVisible(true);
-    mixerWindow_->toFront(true);
+void MainComponent::showDevices(const std::string& trackId) {
+    devices_->showStrip(trackId);
+    setDock(DockTab::Devices);
+}
+
+void MainComponent::setDock(DockTab tab) {
+    if (tab == DockTab::Editor && !pianoRoll_) {
+        log("The editor opens when you double-click a MIDI clip.");
+        tab = DockTab::Log;
+    }
+    dockTab_ = tab;
+    mixTab_.setToggleState(tab == DockTab::Mix, juce::dontSendNotification);
+    devicesTab_.setToggleState(tab == DockTab::Devices, juce::dontSendNotification);
+    editorTab_.setToggleState(tab == DockTab::Editor, juce::dontSendNotification);
+    logTab_.setToggleState(tab == DockTab::Log, juce::dontSendNotification);
+    resized();
+}
+
+void MainComponent::showTrackSlotMenu(const std::string& trackId, int slot, juce::Component& target) {
+    if (slot == 0) {
+        showInstrumentMenu(trackId, target);
+        return;
+    }
+    const TrackInfo* track = nullptr;
+    for (const auto& t : state_.tracks)
+        if (t.id == trackId) track = &t;
+    if (!track || slot >= static_cast<int>(track->slots.size())) return;
+    auto specs = std::make_shared<std::vector<SlotSpec>>();
+    juce::PopupMenu m, plugins;
+    addPluginItems(plugins, false, 1000, *specs);
+    m.addSubMenu("Plugin effects", plugins);
+    m.addItem(1, "Faust file...");
+    m.addItem(2, "Clear", !track->slots[static_cast<size_t>(slot)].spec.empty());
+    if (!track->slots[static_cast<size_t>(slot)].spec.empty()) m.addItem(3, "Open editor");
+    m.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(target),
+                    [safe = juce::Component::SafePointer<MainComponent>(this), trackId, slot, specs](int r) {
+                        if (!safe || r <= 0) return;
+                        if (r == 1) safe->chooseFaustFile(trackId, slot);
+                        else if (r == 2) safe->setSlot(trackId, slot, {});
+                        else if (r == 3) safe->openEditors(trackId);
+                        else if (r >= 1000 && static_cast<size_t>(r - 1000) < specs->size())
+                            safe->setSlot(trackId, slot, (*specs)[static_cast<size_t>(r - 1000)]);
+                    });
 }
 
 void MainComponent::showBusSlotMenu(const std::string& busId, int slot, juce::Component& target) {
@@ -877,15 +1025,11 @@ void MainComponent::chooseFaustFile(const std::string& trackId, int slot) {
 void MainComponent::openPianoRoll(const std::string& trackId, const std::string& clipId) {
     if (!pianoRoll_) {
         pianoRoll_ = std::make_unique<PianoRoll>(*session_);
-        pianoRoll_->onClose = [this] {
-            pianoRoll_->setVisible(false);
-            resized();
-        };
+        pianoRoll_->onClose = [this] { setDock(DockTab::Log); };
         addChildComponent(*pianoRoll_);
     }
-    pianoRoll_->setVisible(true);
-    resized();
     pianoRoll_->setClip(trackId, clipId);
+    setDock(DockTab::Editor);
 }
 
 void MainComponent::openEditors(const std::string& trackId) {

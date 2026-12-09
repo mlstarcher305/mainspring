@@ -1,0 +1,446 @@
+// Signalbox - a time-based platform for sending and receiving signals.
+// Copyright (C) 2026 Matthew Starcher and Signalbox contributors.
+// SPDX-License-Identifier: AGPL-3.0-or-later
+//
+// Mixer strips as control surfaces: controls with units, VCA and link
+// groups, MIDI learn, meters and loudness.
+
+#include <cmath>
+#include <doctest/doctest.h>
+#include <vector>
+
+#include "signalbox/Loudness.h"
+#include "signalbox/Session.h"
+#include "signalbox/Slot.h"
+
+using namespace signalbox;
+
+namespace {
+
+const ControlInfo* find(const std::vector<ControlInfo>& list, const std::string& id) {
+    for (const auto& c : list)
+        if (c.spec.id == id) return &c;
+    return nullptr;
+}
+
+// Runs a session for `seconds` with the transport playing.
+void run(Session& s, double seconds) {
+    std::vector<float> a(256), b(256);
+    float* out[2] = {a.data(), b.data()};
+    for (int done = 0; done < static_cast<int>(seconds * 48000.0); done += 256) {
+        s.process(nullptr, 0, out, 2, 256);
+        s.idle();
+    }
+}
+
+std::vector<float> sine(double hz, double seconds, float amp) {
+    std::vector<float> v(static_cast<size_t>(seconds * 48000.0));
+    for (size_t i = 0; i < v.size(); ++i) v[i] = amp * static_cast<float>(std::sin(2.0 * 3.14159265358979 * hz * i / 48000.0));
+    return v;
+}
+
+// An effect that multiplies by a constant, and counts its blocks.
+struct Scale final : Processor {
+    explicit Scale(float k) : k_(k) {}
+    void prepare(double, int) override {}
+    void process(float* const* audio, int channels, int frames, std::span<const MidiEvent>, const TimeInfo&) override {
+        ++blocks;
+        for (int c = 0; c < channels; ++c)
+            for (int i = 0; i < frames; ++i) audio[c][i] *= k_;
+    }
+    const char* name() const override { return "scale"; }
+    float k_;
+    int blocks = 0;
+};
+
+// An instrument that remembers the MIDI it gets.
+struct Spy final : Processor {
+    void prepare(double, int) override {}
+    void process(float* const*, int, int, std::span<const MidiEvent> midi, const TimeInfo&) override {
+        for (const auto& m : midi) events.push_back(m);
+    }
+    bool isInstrument() const override { return true; }
+    std::vector<MidiEvent> events;
+};
+
+void registerScale(Session& s) {
+    s.registerSlotLoader("scale", [](const SlotSpec& spec, double, int) {
+        SlotLoadResult r;
+        r.processor = std::make_unique<Scale>(static_cast<float>(std::atof(spec.name.c_str())));
+        return r;
+    }, true);
+}
+
+}  // namespace
+
+TEST_SUITE("controls") {
+
+TEST_CASE("a slot can be bypassed and mixed wet/dry, gliding between") {
+    Slot slot;
+    slot.prepare(48000.0, 256, 2);
+    auto owned = std::make_unique<Scale>(0.0f);
+    Scale* scale = owned.get();
+    REQUIRE(slot.requestSwap(std::move(owned), 0.0));
+    std::vector<float> l(256), r(256);
+    float* audio[2] = {l.data(), r.data()};
+    auto block = [&] {
+        std::fill(l.begin(), l.end(), 1.0f);
+        std::fill(r.begin(), r.end(), 1.0f);
+        slot.process(audio, 2, 256, {}, {});
+        return l[255];
+    };
+    CHECK(block() == doctest::Approx(0.0f));  // fully wet: the effect's silence
+    slot.setMix(0.25f);
+    block();
+    for (int i = 0; i < 4; ++i) block();  // 10 ms glide
+    CHECK(block() == doctest::Approx(0.75f));
+    // The glide has no steps: one block in, the output moves by at most ~1/480 a sample.
+    slot.setMix(1.0f);
+    block();
+    float worst = 0.0f;
+    for (int i = 1; i < 256; ++i) worst = std::max(worst, std::abs(l[static_cast<size_t>(i)] - l[static_cast<size_t>(i - 1)]));
+    CHECK(worst < 0.003f);
+    for (int i = 0; i < 4; ++i) block();
+    slot.setBypass(true);
+    for (int i = 0; i < 5; ++i) block();
+    const int before = scale->blocks;
+    CHECK(block() == doctest::Approx(1.0f));  // passes through untouched
+    CHECK(scale->blocks == before);           // and the effect no longer runs
+}
+
+TEST_CASE("the device chain: bypass, mix and moving slots, saved and undoable") {
+    Session s;
+    registerScale(s);
+    s.prepare(48000.0, 256, 0, 2);
+    std::string error;
+    REQUIRE(s.setSlot("t2", 1, {"scale", "0", "", "", ""}));
+    REQUIRE(s.setSlot("t2", 2, {"scale", "0.5", "", "", ""}));
+    REQUIRE(s.setSlotBypass("t2", 1, true, error));
+    REQUIRE(s.setSlotMix("t2", 2, 0.25f, error));
+    StripInfo info;
+    REQUIRE(s.stripInfo("t2", info));
+    REQUIRE(info.slotBypass.size() == 5);
+    CHECK(info.slotBypass[1]);
+    CHECK(info.slotMix[2] == doctest::Approx(0.25f));
+    CHECK_FALSE(s.setSlotBypass("t2", 9, true, error));
+    CHECK_FALSE(s.setSlotMix("nope", 1, 0.5f, error));
+
+    // As controls: pin bypass and mix knobs; mix moves through setControl.
+    ControlSpec by;
+    by.target = "bypass:1";
+    REQUIRE_MESSAGE(s.pinControl("t2", by, error), error);
+    ControlSpec mx;
+    mx.target = "mix:2";
+    REQUIRE_MESSAGE(s.pinControl("t2", mx, error), error);
+    CHECK(find(s.controls("t2"), "bypass:1")->spec.kind == "toggle");
+    CHECK(find(s.controls("t2"), "bypass:1")->value == doctest::Approx(1.0f));
+    CHECK(s.setControl("t2", "mix:2", 0.5f, error));
+    REQUIRE(s.stripInfo("t2", info));
+    CHECK(info.slotMix[2] == doctest::Approx(0.5f));
+    REQUIRE(s.undo());
+    REQUIRE(s.stripInfo("t2", info));
+    CHECK(info.slotMix[2] == doctest::Approx(0.25f));
+
+    // Move slot 1 after slot 2: contents, bypass, mix and pinned controls follow.
+    REQUIRE_MESSAGE(s.moveSlot("t2", 1, 2, error), error);
+    auto slots = s.state().tracks[1].slots;
+    CHECK(slots[1].spec.name == "0.5");
+    CHECK(slots[2].spec.name == "0");
+    REQUIRE(s.stripInfo("t2", info));
+    CHECK(info.slotBypass[2]);
+    CHECK_FALSE(info.slotBypass[1]);
+    CHECK(info.slotMix[1] == doctest::Approx(0.25f));
+    CHECK(find(s.controls("t2"), "bypass:2"));
+    CHECK(find(s.controls("t2"), "mix:1"));
+    CHECK_FALSE(s.moveSlot("t2", 0, 2, error));  // the instrument stays first
+
+    // Saved with the project.
+    Session s2;
+    registerScale(s2);
+    s2.prepare(48000.0, 256, 0, 2);
+    REQUIRE(s2.loadJson(s.toJson(), "", error));
+    REQUIRE(s2.stripInfo("t2", info));
+    CHECK(info.slotBypass[2]);
+    CHECK(info.slotMix[1] == doctest::Approx(0.25f));
+
+    // Undo puts the order back.
+    REQUIRE(s.undo());
+    slots = s.state().tracks[1].slots;
+    CHECK(slots[1].spec.name == "0");
+    REQUIRE(s.stripInfo("t2", info));
+    CHECK(info.slotBypass[1]);
+}
+
+TEST_CASE("loudness matches the BS.1770 reference tones") {
+    // A 997 Hz sine at 0 dBFS in one channel reads -3.01 LUFS.
+    Loudness l;
+    l.prepare(48000.0);
+    const auto tone = sine(997.0, 5.0, 1.0f);
+    const std::vector<float> silence(tone.size(), 0.0f);
+    for (size_t i = 0; i < tone.size(); i += 512) {
+        const int n = static_cast<int>(std::min<size_t>(512, tone.size() - i));
+        l.process(tone.data() + i, silence.data() + i, n);
+    }
+    CHECK(l.momentary() == doctest::Approx(-3.01f).epsilon(0.005));
+    CHECK(l.shortTerm() == doctest::Approx(-3.01f).epsilon(0.005));
+    CHECK(l.integrated() == doctest::Approx(-3.01f).epsilon(0.01));
+    CHECK(l.maxPeakDb() == doctest::Approx(0.0f).epsilon(0.01));
+
+    // Integrated gating: 10 s at -20 LUFS then 10 s of near silence stays at -20.
+    Loudness g;
+    g.prepare(48000.0);
+    // (Mono: the same buffer for both sides counts once.) A sine of peak A
+    // reads -3.01 + 20 log10(A) LUFS, so 0.1 reads -23.01.
+    const auto loud = sine(997.0, 10.0, 0.1f);
+    const auto quiet = sine(997.0, 10.0, 0.0001f);
+    for (const auto* part : {&loud, &quiet})
+        for (size_t i = 0; i < part->size(); i += 480) g.process(part->data() + i, part->data() + i, 480);
+    CHECK(std::abs(g.integrated() - (-23.01f)) < 0.15f);
+    CHECK(g.shortTerm() < -60.0f);  // the last 3 s were quiet
+}
+
+TEST_CASE("tracks, buses and master have controls with units") {
+    Session s;
+    s.prepare(48000.0, 256, 0, 2);
+    auto c = s.controls("t2");
+    REQUIRE(find(c, "gain"));
+    CHECK(find(c, "gain")->spec.unit == "dB");
+    CHECK(find(c, "gain")->spec.main);
+    CHECK(find(c, "pan"));
+    CHECK(find(c, "solo"));
+    CHECK_FALSE(find(c, "send:0"));
+    const std::string bus = s.addBus("Verb");
+    REQUIRE(s.setSend("t2", 0, bus, 0.5f, false));
+    c = s.controls("t2");
+    REQUIRE(find(c, "send:0"));
+    CHECK(find(c, "send:0")->spec.label == "Send Verb");
+    CHECK(find(c, "send:0")->value == doctest::Approx(0.5f));
+    CHECK_FALSE(find(s.controls("master"), "solo"));
+
+    std::string error;
+    CHECK(s.setControl("t2", "gain", 0.5f, error));
+    CHECK(s.state().tracks[1].gain == doctest::Approx(0.5f));
+    CHECK(s.setControl("t2", "gain", 99.0f, error));  // clamped
+    CHECK(s.state().tracks[1].gain == doctest::Approx(4.0f));
+    CHECK(s.setControl("t2", "mute", 0.7f, error));  // toggles snap
+    CHECK(s.state().tracks[1].muted);
+    CHECK(s.setControl(bus, "pan", -0.5f, error));
+    CHECK(s.buses()[1].pan == doctest::Approx(-0.5f));
+    CHECK_FALSE(s.setControl("t2", "wobble", 1.0f, error));
+    CHECK_FALSE(s.setControl("nope", "gain", 1.0f, error));
+
+    // Undo takes back one control move at a time.
+    REQUIRE(s.undo());  // bus pan
+    CHECK(s.buses()[1].pan == doctest::Approx(0.0f));
+}
+
+TEST_CASE("any parameter can be pinned to a strip as a knob") {
+    Session s;
+    s.prepare(48000.0, 256, 0, 2);
+    std::string error;
+    ControlSpec spec;
+    spec.target = "param:0:tone";
+    REQUIRE_MESSAGE(s.pinControl("t2", spec, error), error);
+    const auto c = s.controls("t2");
+    const auto* tone = find(c, "param:0:tone");
+    REQUIRE(tone);
+    CHECK(tone->source == "pinned");
+    CHECK(tone->spec.label == "Tone");
+    CHECK(tone->value == doctest::Approx(0.25f));
+    CHECK(s.setControl("t2", "param:0:tone", 0.9f, error));
+    CHECK(s.parameters("t2", 0)[0].value == doctest::Approx(0.9f));
+    spec.target = "param:0:nope";
+    CHECK_FALSE(s.pinControl("t2", spec, error));
+
+    // Pinned controls are saved with the project.
+    Session s2;
+    s2.prepare(48000.0, 256, 0, 2);
+    REQUIRE(s2.loadJson(s.toJson(), "", error));
+    CHECK(find(s2.controls("t2"), "param:0:tone"));
+    CHECK(s2.unpinControl("t2", "param:0:tone"));
+    CHECK_FALSE(find(s2.controls("t2"), "param:0:tone"));
+}
+
+TEST_CASE("an extension track declares its own controls and gets their values") {
+    Session s;
+    s.prepare(48000.0, 256, 0, 2);
+    std::vector<std::pair<std::string, float>> seen;
+    s.setControlHook([&](const std::string& strip, const std::string& target, float v) {
+        seen.emplace_back(strip + " " + target, v);
+        return target != "port:dmx:locked";
+    });
+    ControlSpec intensity;
+    intensity.id = "intensity";
+    intensity.label = "Intensity";
+    intensity.kind = "fader";
+    intensity.unit = "%";
+    intensity.min = 0;
+    intensity.max = 100;
+    intensity.target = "port:dmx:1";
+    ControlSpec locked = intensity;
+    locked.id = "locked";
+    locked.kind = "knob";
+    locked.target = "port:dmx:locked";
+    std::string error;
+    REQUIRE(s.declareControls("t1", {intensity, locked}, error));
+    const auto c = s.controls("t1");
+    REQUIRE(c.size() == 2);
+    CHECK(c[0].spec.main);  // the first fader becomes the main one
+    CHECK(c[0].source == "declared");
+    CHECK(s.setControl("t1", "intensity", 75.0f, error));
+    REQUIRE(seen.size() == 1);
+    CHECK(seen[0].first == "t1 port:dmx:1");
+    CHECK(seen[0].second == doctest::Approx(75.0f));
+    CHECK(find(s.controls("t1"), "intensity")->value == doctest::Approx(75.0f));
+    CHECK_FALSE(s.setControl("t1", "locked", 3.0f, error));  // the hook said no
+    REQUIRE(s.undo());
+    CHECK(find(s.controls("t1"), "intensity")->value == doctest::Approx(0.0f));
+}
+
+TEST_CASE("VCA groups scale and mute their members; link groups move together") {
+    Session s;
+    s.prepare(48000.0, 256, 0, 2);
+    std::string error;
+    const std::string vca = s.addGroup("Drums", "vca", {"t1", "t2"}, error);
+    REQUIRE_MESSAGE(!vca.empty(), error);
+    CHECK(s.groups().size() == 1);
+    CHECK(find(s.controls(vca), "gain"));
+    CHECK_FALSE(find(s.controls(vca), "pan"));
+    CHECK(s.setControl(vca, "gain", 0.5f, error));
+    CHECK(s.groups()[0].gain == doctest::Approx(0.5f));
+    // The members keep their own faders.
+    CHECK(s.state().tracks[0].gain == doctest::Approx(0.8f));
+
+    // Audible: the synth through the VCA at 0 (muted) is silent.
+    s.play();
+    run(s, 0.2);
+    CHECK(s.setControl(vca, "mute", 1.0f, error));
+    run(s, 0.2);
+    for (const auto& m : s.meters())
+        if (m.id == "t2") CHECK(m.peak[0] < 0.05f);
+
+    const std::string link = s.addGroup("", "link", {"t1", "t2"}, error);
+    REQUIRE(!link.empty());
+    CHECK(s.setControl("t1", "gain", 0.4f, error));  // half of 0.8
+    CHECK(s.state().tracks[1].gain == doctest::Approx(0.4f));
+    CHECK(s.setControl("t2", "solo", 1.0f, error));
+    CHECK(s.state().tracks[0].solo);
+    REQUIRE(s.undo());  // the solo, both tracks in one step
+    CHECK_FALSE(s.state().tracks[0].solo);
+    CHECK_FALSE(s.state().tracks[1].solo);
+
+    // Saved and loaded.
+    Session s2;
+    s2.prepare(48000.0, 256, 0, 2);
+    REQUIRE(s2.loadJson(s.toJson(), "", error));
+    REQUIRE(s2.groups().size() == 2);
+    CHECK(s2.groups()[0].muted);
+    CHECK(s2.removeGroup(vca));
+    CHECK(s2.groups().size() == 1);
+}
+
+TEST_CASE("MIDI learn binds the next controller to a control") {
+    Session s;
+    s.prepare(48000.0, 256, 0, 2);
+    s.learnControl("t2", "gain");
+    CHECK(s.learning().first == "t2");
+    CHECK(s.handleMidiControl(1, 7, 10));  // learned, not moved
+    CHECK(s.learning().first.empty());
+    CHECK(find(s.controls("t2"), "gain")->learned == "ch1 cc7");
+    CHECK(s.handleMidiControl(1, 7, 127));
+    CHECK(s.state().tracks[1].gain == doctest::Approx(4.0f));
+    CHECK(s.handleMidiControl(1, 7, 64));  // the middle of the travel is unity gain
+    CHECK(s.state().tracks[1].gain == doctest::Approx(1.0f).epsilon(0.03));
+    CHECK_FALSE(s.handleMidiControl(2, 7, 64));  // another channel
+    CHECK(s.unlearnControl("t2", "gain"));
+    CHECK_FALSE(s.handleMidiControl(1, 7, 0));
+}
+
+TEST_CASE("meters show peak, RMS and clipping; the master measures loudness") {
+    Session s;
+    s.prepare(48000.0, 256, 0, 2);
+    std::string error;
+    s.addMidiClip("t2", 0.0, 8.0, {{0.0, 8.0, 60, 1.0f}});
+    s.play();
+    run(s, 1.0);
+    float trackPeak = 0, trackRms = 0;
+    for (const auto& m : s.meters())
+        if (m.id == "t2") {
+            trackPeak = m.peak[0];
+            trackRms = m.rms[0];
+        }
+    CHECK(trackPeak > 0.01f);
+    CHECK(trackRms > 0.001f);
+    CHECK(trackRms < trackPeak);
+    run(s, 0.5);
+    const auto l = s.loudness();
+    CHECK(l.momentary > -60.0f);
+    CHECK(l.momentary < 0.0f);
+    CHECK(l.maxPeak > -60.0f);
+
+    // Drive the master over 0 dBFS: the clip light stays until cleared.
+    CHECK(s.setControl("t2", "gain", 4.0f, error));
+    CHECK(s.setControl("master", "gain", 4.0f, error));
+    run(s, 0.3);
+    bool clipped = false;
+    for (const auto& m : s.meters())
+        if (m.id == "master") clipped = m.clipped;
+    CHECK(clipped);
+    s.resetMeters();
+    for (const auto& m : s.meters())
+        if (m.id == "master") CHECK_FALSE(m.clipped);
+}
+
+TEST_CASE("MIDI clips play controller points: CC, pitch bend and pressure, looped") {
+    Session s;
+    Spy* spy = nullptr;
+    s.registerSlotLoader("spy", [&spy](const SlotSpec&, double, int) {
+        SlotLoadResult r;
+        auto p = std::make_unique<Spy>();
+        spy = p.get();
+        r.processor = std::move(p);
+        return r;
+    }, true);
+    s.prepare(48000.0, 256, 0, 2);
+    REQUIRE(s.setSlot("t2", 0, {"spy", "", "", "", ""}));
+    const std::string clip = s.addMidiClip("t2", 0.0, 4.0, {{0.0, 1.0, 60, 1.0f}});
+    REQUIRE_FALSE(clip.empty());
+    REQUIRE(s.setClipControls("t2", clip, {{0.5, 1, 1.0f}, {0.0, ClipControl::kPitchBend, 0.5f}, {1.0, 74, 0.0f},
+                                           {1.5, ClipControl::kPressure, 0.5f}}));
+    CHECK_FALSE(s.setClipControls("t2", clip, {{0.0, 300, 1.0f}}));  // no such controller
+    // Sorted on the way in, and saved with the project.
+    std::string error;
+    Session s2;
+    s2.prepare(48000.0, 256, 0, 2);
+    REQUIRE(s2.loadJson(s.toJson(), "", error));
+    for (const auto& t : s2.state().tracks)
+        for (const auto& c : t.clips)
+            if (c.id == clip) {
+                REQUIRE(c.controls.size() == 4);
+                CHECK(c.controls[0].cc == ClipControl::kPitchBend);
+            }
+
+    s.play();
+    run(s, 1.2);  // 120 BPM: a little over two quarters
+    REQUIRE(spy);
+    std::vector<uint8_t> statuses;
+    for (const auto& e : spy->events)
+        if (e.status != 0x80) statuses.push_back(e.status);
+    // At 0: the bend comes before the note it should shape.
+    REQUIRE(statuses.size() >= 5);
+    CHECK(statuses[0] == 0xE0);
+    CHECK(statuses[1] == 0x90);
+    CHECK(statuses[2] == 0xB0);
+    CHECK(statuses[3] == 0xB0);
+    CHECK(statuses[4] == 0xD0);
+    for (const auto& e : spy->events) {
+        if (e.status == 0xE0) CHECK((e.data1 | (e.data2 << 7)) == 8192);  // centred
+        if (e.status == 0xB0 && e.data1 == 1) CHECK(e.data2 == 127);
+    }
+    CHECK(s.undo());  // the controllers go again
+    for (const auto& t : s.state().tracks)
+        for (const auto& c : t.clips)
+            if (c.id == clip) CHECK(c.controls.empty());
+}
+
+}  // TEST_SUITE

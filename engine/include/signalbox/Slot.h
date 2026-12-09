@@ -46,6 +46,15 @@ public:
     // Zero turns the budget off.
     void setCpuBudget(double fraction) { cpuBudget_.store(fraction); }
 
+    // Message thread. Bypass: an effect passes its input through untouched
+    // (and is not run), an instrument goes silent. Mix: how much of an
+    // effect's output to use, 0 (dry) to 1 (wet, the default). Changes glide
+    // over about 10 ms. Neither applies while a slot is bypassed for CPU.
+    void setBypass(bool bypass) { bypass_.store(bypass, std::memory_order_relaxed); }
+    void setMix(float mix) { mix_.store(mix < 0.0f ? 0.0f : mix > 1.0f ? 1.0f : mix, std::memory_order_relaxed); }
+    bool bypassed() const { return bypass_.load(std::memory_order_relaxed); }
+    float mix() const { return mix_.load(std::memory_order_relaxed); }
+
     bool bypassedForCpu() const { return cpuBypassed_.load(); }
     int cpuBypassCount() const { return cpuBypassCount_.load(); }
     int swapsCompleted() const { return swapsCompleted_.load(); }
@@ -83,6 +92,10 @@ private:
     std::vector<std::vector<float>> scratchB_;
     std::vector<float*> ptrA_;
     std::vector<float*> ptrB_;
+    std::vector<std::vector<float>> scratchDry_;  // the input, for bypass and mix
+    std::atomic<bool> bypass_{false};
+    std::atomic<float> mix_{1.0f};
+    float wet_ = 1.0f;  // audio thread: how wet the output is now, gliding to the target
 
     SpscQueue<Request> incoming_{32};
     SpscQueue<Processor*> retired_{64};

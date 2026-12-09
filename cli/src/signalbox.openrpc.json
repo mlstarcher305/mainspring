@@ -2407,6 +2407,154 @@
       "x-permission": "clips"
     },
     {
+      "name": "clips.setControls",
+      "summary": "Replace a MIDI clip's controller points: CCs, pitch bend and pressure.",
+      "description": "Each point sends one MIDI message when the clip plays it (at the same moment, before any note that starts there). Loops and offsets apply as for notes. Undoable.",
+      "params": [
+        {
+          "name": "track",
+          "description": "The track's id.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/TrackId"
+          }
+        },
+        {
+          "name": "clip",
+          "description": "The clip's id.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/ClipId"
+          }
+        },
+        {
+          "name": "controls",
+          "description": "The new points, in any order.",
+          "required": true,
+          "schema": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ControllerPoint"
+            },
+            "maxItems": 100000
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "$ref": "#/components/schemas/Clip"
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/InvalidValue"
+        }
+      ],
+      "x-osc": null,
+      "x-emits": [
+        "clips.changed"
+      ],
+      "x-permission": "clips",
+      "examples": [
+        {
+          "name": "A mod wheel swell",
+          "params": [
+            {
+              "name": "track",
+              "value": "bells"
+            },
+            {
+              "name": "clip",
+              "value": "c1"
+            },
+            {
+              "name": "controls",
+              "value": [
+                {
+                  "start": 0,
+                  "cc": 1,
+                  "value": 0
+                },
+                {
+                  "start": 2,
+                  "cc": 1,
+                  "value": 1
+                },
+                {
+                  "start": 1,
+                  "cc": 128,
+                  "value": 0.5
+                }
+              ]
+            }
+          ],
+          "x-setup": [
+            {
+              "method": "clips.addMidi",
+              "params": {
+                "track": "bells",
+                "start": 0,
+                "length": 4
+              }
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "id": "c1",
+              "type": "midi",
+              "name": "",
+              "start": 0,
+              "length": 4,
+              "notes": [],
+              "controls": [
+                {
+                  "start": 0,
+                  "cc": 1,
+                  "value": 0
+                },
+                {
+                  "start": 1,
+                  "cc": 128,
+                  "value": 0.5
+                },
+                {
+                  "start": 2,
+                  "cc": 1,
+                  "value": 1
+                }
+              ]
+            }
+          },
+          "x-check": [
+            "/controls"
+          ]
+        },
+        {
+          "name": "An unknown clip is not found",
+          "params": [
+            {
+              "name": "track",
+              "value": "bells"
+            },
+            {
+              "name": "clip",
+              "value": "nope"
+            },
+            {
+              "name": "controls",
+              "value": []
+            }
+          ],
+          "x-error": 1001
+        }
+      ]
+    },
+    {
       "name": "clips.move",
       "summary": "Move a clip.",
       "params": [
@@ -4095,6 +4243,1307 @@
       "x-permission": "mixer"
     },
     {
+      "name": "mixer.controls",
+      "summary": "List a strip's controls: its faders, knobs and toggles, with their units and values.",
+      "params": [
+        {
+          "name": "strip",
+          "description": "The strip.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/StripId"
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "$ref": "#/components/schemas/StripControls"
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        }
+      ],
+      "x-osc": {
+        "args": [
+          "strip"
+        ]
+      },
+      "x-emits": [],
+      "examples": [
+        {
+          "name": "A synth track's controls",
+          "params": [
+            {
+              "name": "strip",
+              "value": "bells"
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "strip": "bells",
+              "controls": [
+                {
+                  "id": "gain",
+                  "label": "Volume",
+                  "kind": "fader",
+                  "unit": "dB",
+                  "min": 0,
+                  "max": 4,
+                  "default": 0.8,
+                  "target": "gain",
+                  "main": true,
+                  "value": 0.8,
+                  "automated": false,
+                  "source": "built-in",
+                  "learned": "",
+                  "mid": 1
+                },
+                {
+                  "id": "pan",
+                  "label": "Pan",
+                  "kind": "knob",
+                  "unit": "",
+                  "min": -1,
+                  "max": 1,
+                  "default": 0,
+                  "target": "pan",
+                  "main": false,
+                  "value": 0,
+                  "automated": false,
+                  "source": "built-in",
+                  "learned": ""
+                },
+                {
+                  "id": "mute",
+                  "label": "Mute",
+                  "kind": "toggle",
+                  "unit": "",
+                  "min": 0,
+                  "max": 1,
+                  "default": 0,
+                  "target": "mute",
+                  "main": false,
+                  "value": 0,
+                  "automated": false,
+                  "source": "built-in",
+                  "learned": ""
+                },
+                {
+                  "id": "solo",
+                  "label": "Solo",
+                  "kind": "toggle",
+                  "unit": "",
+                  "min": 0,
+                  "max": 1,
+                  "default": 0,
+                  "target": "solo",
+                  "main": false,
+                  "value": 0,
+                  "automated": false,
+                  "source": "built-in",
+                  "learned": ""
+                }
+              ]
+            }
+          },
+          "x-check": [
+            "/controls/0/id",
+            "/controls/0/unit",
+            "/controls/0/main",
+            "/controls/3/id"
+          ]
+        },
+        {
+          "name": "An unknown strip is not found",
+          "params": [
+            {
+              "name": "strip",
+              "value": "nope"
+            }
+          ],
+          "x-error": 1001
+        }
+      ],
+      "x-permission": "mixer",
+      "description": "Audio and MIDI tracks have gain (dB), pan, mute, solo and a knob per send in use; buses and master gain, pan and mute; VCA groups gain and mute. An extension's track kind declares its own list, and any parameter can be pinned."
+    },
+    {
+      "name": "mixer.setControl",
+      "summary": "Move a control. Follows link groups; undoable; values outside the range are clamped.",
+      "params": [
+        {
+          "name": "strip",
+          "description": "The strip.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/StripId"
+          }
+        },
+        {
+          "name": "control",
+          "description": "The control's id, from mixer.controls.",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          }
+        },
+        {
+          "name": "value",
+          "description": "The new value, in the control's range (toggles: min or max).",
+          "required": true,
+          "schema": {
+            "type": "number"
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "$ref": "#/components/schemas/StripControls"
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/InvalidValue"
+        }
+      ],
+      "x-osc": {
+        "args": [
+          "strip",
+          "control",
+          "value"
+        ]
+      },
+      "x-emits": [
+        "mixer.changed"
+      ],
+      "examples": [
+        {
+          "name": "Pull the bells down to half",
+          "params": [
+            {
+              "name": "strip",
+              "value": "bells"
+            },
+            {
+              "name": "control",
+              "value": "gain"
+            },
+            {
+              "name": "value",
+              "value": 0.5
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "strip": "bells",
+              "controls": [
+                {
+                  "id": "gain",
+                  "label": "Volume",
+                  "kind": "fader",
+                  "unit": "dB",
+                  "min": 0,
+                  "max": 4,
+                  "default": 0.8,
+                  "target": "gain",
+                  "main": true,
+                  "value": 0.5,
+                  "automated": false,
+                  "source": "built-in",
+                  "learned": "",
+                  "mid": 1
+                },
+                {
+                  "id": "pan",
+                  "label": "Pan",
+                  "kind": "knob",
+                  "unit": "",
+                  "min": -1,
+                  "max": 1,
+                  "default": 0,
+                  "target": "pan",
+                  "main": false,
+                  "value": 0,
+                  "automated": false,
+                  "source": "built-in",
+                  "learned": ""
+                },
+                {
+                  "id": "mute",
+                  "label": "Mute",
+                  "kind": "toggle",
+                  "unit": "",
+                  "min": 0,
+                  "max": 1,
+                  "default": 0,
+                  "target": "mute",
+                  "main": false,
+                  "value": 0,
+                  "automated": false,
+                  "source": "built-in",
+                  "learned": ""
+                },
+                {
+                  "id": "solo",
+                  "label": "Solo",
+                  "kind": "toggle",
+                  "unit": "",
+                  "min": 0,
+                  "max": 1,
+                  "default": 0,
+                  "target": "solo",
+                  "main": false,
+                  "value": 0,
+                  "automated": false,
+                  "source": "built-in",
+                  "learned": ""
+                }
+              ]
+            }
+          },
+          "x-check": [
+            "/controls/0/value"
+          ]
+        },
+        {
+          "name": "An unknown control is not found",
+          "params": [
+            {
+              "name": "strip",
+              "value": "bells"
+            },
+            {
+              "name": "control",
+              "value": "wobble"
+            },
+            {
+              "name": "value",
+              "value": 1
+            }
+          ],
+          "x-error": 1001
+        }
+      ],
+      "x-permission": "mixer"
+    },
+    {
+      "name": "mixer.pinControl",
+      "summary": "Add a control to a strip: a knob for any parameter of its instruments and effects, or any target.",
+      "params": [
+        {
+          "name": "strip",
+          "description": "The strip.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/StripId"
+          }
+        },
+        {
+          "name": "control",
+          "description": "The control.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/ControlSpec"
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "$ref": "#/components/schemas/StripControls"
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/InvalidValue"
+        }
+      ],
+      "x-osc": null,
+      "x-emits": [
+        "mixer.changed"
+      ],
+      "examples": [
+        {
+          "name": "Put the synth's tone on the strip",
+          "params": [
+            {
+              "name": "strip",
+              "value": "bells"
+            },
+            {
+              "name": "control",
+              "value": {
+                "target": "param:0:tone"
+              }
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "strip": "bells",
+              "controls": [
+                {
+                  "id": "gain",
+                  "label": "Volume",
+                  "kind": "fader",
+                  "unit": "dB",
+                  "min": 0,
+                  "max": 4,
+                  "default": 0.8,
+                  "target": "gain",
+                  "main": true,
+                  "value": 0.8,
+                  "automated": false,
+                  "source": "built-in",
+                  "learned": "",
+                  "mid": 1
+                },
+                {
+                  "id": "pan",
+                  "label": "Pan",
+                  "kind": "knob",
+                  "unit": "",
+                  "min": -1,
+                  "max": 1,
+                  "default": 0,
+                  "target": "pan",
+                  "main": false,
+                  "value": 0,
+                  "automated": false,
+                  "source": "built-in",
+                  "learned": ""
+                },
+                {
+                  "id": "mute",
+                  "label": "Mute",
+                  "kind": "toggle",
+                  "unit": "",
+                  "min": 0,
+                  "max": 1,
+                  "default": 0,
+                  "target": "mute",
+                  "main": false,
+                  "value": 0,
+                  "automated": false,
+                  "source": "built-in",
+                  "learned": ""
+                },
+                {
+                  "id": "solo",
+                  "label": "Solo",
+                  "kind": "toggle",
+                  "unit": "",
+                  "min": 0,
+                  "max": 1,
+                  "default": 0,
+                  "target": "solo",
+                  "main": false,
+                  "value": 0,
+                  "automated": false,
+                  "source": "built-in",
+                  "learned": ""
+                },
+                {
+                  "id": "param:0:tone",
+                  "label": "Tone",
+                  "kind": "knob",
+                  "unit": "",
+                  "min": 0,
+                  "max": 1,
+                  "default": 0.25,
+                  "target": "param:0:tone",
+                  "main": false,
+                  "value": 0.25,
+                  "automated": false,
+                  "source": "pinned",
+                  "learned": ""
+                }
+              ]
+            }
+          },
+          "x-check": [
+            "/controls/4/id",
+            "/controls/4/label",
+            "/controls/4/source"
+          ]
+        },
+        {
+          "name": "A parameter that isn't there",
+          "params": [
+            {
+              "name": "strip",
+              "value": "bells"
+            },
+            {
+              "name": "control",
+              "value": {
+                "target": "param:0:nope"
+              }
+            }
+          ],
+          "x-error": 1004
+        }
+      ],
+      "x-permission": "mixer"
+    },
+    {
+      "name": "mixer.unpinControl",
+      "summary": "Remove a pinned control.",
+      "params": [
+        {
+          "name": "strip",
+          "description": "The strip.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/StripId"
+          }
+        },
+        {
+          "name": "control",
+          "description": "The control's id, from mixer.controls.",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "$ref": "#/components/schemas/StripControls"
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        }
+      ],
+      "x-osc": {
+        "args": [
+          "strip",
+          "control"
+        ]
+      },
+      "x-emits": [
+        "mixer.changed"
+      ],
+      "examples": [
+        {
+          "name": "Take the tone knob off again",
+          "params": [
+            {
+              "name": "strip",
+              "value": "bells"
+            },
+            {
+              "name": "control",
+              "value": "param:0:tone"
+            }
+          ],
+          "x-setup": [
+            {
+              "method": "mixer.pinControl",
+              "params": {
+                "strip": "bells",
+                "control": {
+                  "target": "param:0:tone"
+                }
+              }
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "strip": "bells",
+              "controls": [
+                {
+                  "id": "gain",
+                  "label": "Volume",
+                  "kind": "fader",
+                  "unit": "dB",
+                  "min": 0,
+                  "max": 4,
+                  "default": 0.8,
+                  "target": "gain",
+                  "main": true,
+                  "value": 0.8,
+                  "automated": false,
+                  "source": "built-in",
+                  "learned": "",
+                  "mid": 1
+                },
+                {
+                  "id": "pan",
+                  "label": "Pan",
+                  "kind": "knob",
+                  "unit": "",
+                  "min": -1,
+                  "max": 1,
+                  "default": 0,
+                  "target": "pan",
+                  "main": false,
+                  "value": 0,
+                  "automated": false,
+                  "source": "built-in",
+                  "learned": ""
+                },
+                {
+                  "id": "mute",
+                  "label": "Mute",
+                  "kind": "toggle",
+                  "unit": "",
+                  "min": 0,
+                  "max": 1,
+                  "default": 0,
+                  "target": "mute",
+                  "main": false,
+                  "value": 0,
+                  "automated": false,
+                  "source": "built-in",
+                  "learned": ""
+                },
+                {
+                  "id": "solo",
+                  "label": "Solo",
+                  "kind": "toggle",
+                  "unit": "",
+                  "min": 0,
+                  "max": 1,
+                  "default": 0,
+                  "target": "solo",
+                  "main": false,
+                  "value": 0,
+                  "automated": false,
+                  "source": "built-in",
+                  "learned": ""
+                }
+              ]
+            }
+          },
+          "x-check": [
+            "/controls/3/id"
+          ]
+        }
+      ],
+      "x-permission": "mixer"
+    },
+    {
+      "name": "mixer.declareControls",
+      "summary": "Give a track its own controls, replacing the built-in ones: what an extension's track kind uses.",
+      "params": [
+        {
+          "name": "strip",
+          "description": "The strip.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/StripId"
+          }
+        },
+        {
+          "name": "controls",
+          "description": "The controls, first fader is the main one unless one says main.",
+          "required": true,
+          "schema": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ControlSpec"
+            },
+            "maxItems": 64
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "$ref": "#/components/schemas/StripControls"
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/InvalidValue"
+        }
+      ],
+      "x-osc": null,
+      "x-emits": [
+        "mixer.changed"
+      ],
+      "examples": [
+        {
+          "name": "A light: intensity in percent",
+          "params": [
+            {
+              "name": "strip",
+              "value": "bells"
+            },
+            {
+              "name": "controls",
+              "value": [
+                {
+                  "id": "intensity",
+                  "label": "Intensity",
+                  "kind": "fader",
+                  "unit": "%",
+                  "min": 0,
+                  "max": 100,
+                  "target": "port:dmx:1"
+                }
+              ]
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "strip": "bells",
+              "controls": [
+                {
+                  "id": "intensity",
+                  "label": "Intensity",
+                  "kind": "fader",
+                  "unit": "%",
+                  "min": 0,
+                  "max": 100,
+                  "default": 0,
+                  "target": "port:dmx:1",
+                  "main": true,
+                  "value": 0,
+                  "automated": false,
+                  "source": "declared",
+                  "learned": ""
+                }
+              ]
+            }
+          },
+          "x-check": [
+            "/controls/0/id",
+            "/controls/0/unit",
+            "/controls/0/main",
+            "/controls/0/source"
+          ]
+        }
+      ],
+      "x-permission": "mixer",
+      "description": "Values of port: and value: targets are kept with the project and handed to the extension that owns the port. Not undoable; the declaring extension sets them again when it starts."
+    },
+    {
+      "name": "mixer.groups",
+      "summary": "List the VCA and link groups.",
+      "params": [],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "required": [
+            "groups"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "groups": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/Group"
+              }
+            }
+          }
+        }
+      },
+      "errors": [],
+      "x-osc": {
+        "args": []
+      },
+      "x-emits": [],
+      "examples": [
+        {
+          "name": "No groups yet",
+          "params": [],
+          "result": {
+            "name": "result",
+            "value": {
+              "groups": []
+            }
+          },
+          "x-check": [
+            "/groups"
+          ]
+        }
+      ],
+      "x-permission": "mixer"
+    },
+    {
+      "name": "mixer.addGroup",
+      "summary": "Add a VCA group (its own fader scales its members) or a link group (members move together).",
+      "params": [
+        {
+          "name": "name",
+          "description": "Shown on its strip.",
+          "required": false,
+          "schema": {
+            "type": "string",
+            "maxLength": 200
+          }
+        },
+        {
+          "name": "kind",
+          "description": "vca (default) or link.",
+          "required": false,
+          "schema": {
+            "type": "string",
+            "enum": [
+              "vca",
+              "link"
+            ]
+          }
+        },
+        {
+          "name": "members",
+          "description": "Tracks and buses in it.",
+          "required": false,
+          "schema": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StripId"
+            }
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "$ref": "#/components/schemas/Group"
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/InvalidValue"
+        }
+      ],
+      "x-osc": null,
+      "x-emits": [
+        "mixer.changed"
+      ],
+      "examples": [
+        {
+          "name": "A VCA for the band",
+          "params": [
+            {
+              "name": "name",
+              "value": "Band"
+            },
+            {
+              "name": "kind",
+              "value": "vca"
+            },
+            {
+              "name": "members",
+              "value": [
+                "drums",
+                "bells"
+              ]
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "id": "g1",
+              "name": "Band",
+              "kind": "vca",
+              "members": [
+                "drums",
+                "bells"
+              ],
+              "gain": 1,
+              "muted": false,
+              "colour": 0
+            }
+          },
+          "x-check": [
+            "/id",
+            "/kind",
+            "/members/1",
+            "/gain"
+          ]
+        },
+        {
+          "name": "Members must exist",
+          "params": [
+            {
+              "name": "members",
+              "value": [
+                "nope"
+              ]
+            }
+          ],
+          "x-error": 1004
+        }
+      ],
+      "x-permission": "mixer"
+    },
+    {
+      "name": "mixer.updateGroup",
+      "summary": "Change a group: name, members, its fader and mute (VCA), colour.",
+      "params": [
+        {
+          "name": "group",
+          "description": "The group.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/GroupId"
+          }
+        },
+        {
+          "name": "name",
+          "description": "New name.",
+          "required": false,
+          "schema": {
+            "type": "string",
+            "maxLength": 200
+          }
+        },
+        {
+          "name": "members",
+          "description": "The new member list.",
+          "required": false,
+          "schema": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StripId"
+            }
+          }
+        },
+        {
+          "name": "gain",
+          "description": "VCA fader, linear 0 to 4.",
+          "required": false,
+          "schema": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 4
+          }
+        },
+        {
+          "name": "muted",
+          "description": "Mute every member (VCA).",
+          "required": false,
+          "schema": {
+            "type": "boolean"
+          }
+        },
+        {
+          "name": "colour",
+          "description": "0 to 5.",
+          "required": false,
+          "schema": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 5
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "$ref": "#/components/schemas/Group"
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/InvalidValue"
+        }
+      ],
+      "x-osc": null,
+      "x-emits": [
+        "mixer.changed"
+      ],
+      "examples": [
+        {
+          "name": "Pull the VCA down",
+          "params": [
+            {
+              "name": "group",
+              "value": "g1"
+            },
+            {
+              "name": "gain",
+              "value": 0.5
+            }
+          ],
+          "x-setup": [
+            {
+              "method": "mixer.addGroup",
+              "params": {
+                "members": [
+                  "drums"
+                ]
+              }
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "id": "g1",
+              "name": "VCA 1",
+              "kind": "vca",
+              "members": [
+                "drums"
+              ],
+              "gain": 0.5,
+              "muted": false,
+              "colour": 0
+            }
+          },
+          "x-check": [
+            "/gain",
+            "/members/0"
+          ]
+        },
+        {
+          "name": "An unknown group",
+          "params": [
+            {
+              "name": "group",
+              "value": "g9"
+            }
+          ],
+          "x-error": 1001
+        }
+      ],
+      "x-permission": "mixer"
+    },
+    {
+      "name": "mixer.removeGroup",
+      "summary": "Remove a group. Its members keep their own settings.",
+      "params": [
+        {
+          "name": "group",
+          "description": "The group.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/GroupId"
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "required": [
+            "removed"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "removed": {
+              "type": "boolean"
+            }
+          }
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        }
+      ],
+      "x-osc": {
+        "args": [
+          "group"
+        ]
+      },
+      "x-emits": [
+        "mixer.changed"
+      ],
+      "examples": [
+        {
+          "name": "Remove a group",
+          "params": [
+            {
+              "name": "group",
+              "value": "g1"
+            }
+          ],
+          "x-setup": [
+            {
+              "method": "mixer.addGroup",
+              "params": {}
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "removed": true
+            }
+          },
+          "x-check": [
+            "/removed"
+          ]
+        }
+      ],
+      "x-permission": "mixer"
+    },
+    {
+      "name": "mixer.learn",
+      "summary": "MIDI learn: the next MIDI control change Signalbox receives will move this control. No strip cancels.",
+      "params": [
+        {
+          "name": "strip",
+          "description": "The strip; leave out to cancel learning.",
+          "required": false,
+          "schema": {
+            "$ref": "#/components/schemas/StripId"
+          }
+        },
+        {
+          "name": "control",
+          "description": "The control's id, from mixer.controls.",
+          "required": false,
+          "schema": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "required": [
+            "learning"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "learning": {
+              "type": "boolean"
+            },
+            "strip": {
+              "$ref": "#/components/schemas/StripId"
+            },
+            "control": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        }
+      ],
+      "x-osc": {
+        "args": [
+          "strip",
+          "control"
+        ]
+      },
+      "x-emits": [
+        "mixer.changed"
+      ],
+      "examples": [
+        {
+          "name": "Learn the bells' fader",
+          "params": [
+            {
+              "name": "strip",
+              "value": "bells"
+            },
+            {
+              "name": "control",
+              "value": "gain"
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "learning": true,
+              "strip": "bells",
+              "control": "gain"
+            }
+          },
+          "x-check": [
+            "/learning",
+            "/control"
+          ]
+        }
+      ],
+      "x-permission": "mixer"
+    },
+    {
+      "name": "mixer.unlearn",
+      "summary": "Forget the MIDI control learned for a control.",
+      "params": [
+        {
+          "name": "strip",
+          "description": "The strip.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/StripId"
+          }
+        },
+        {
+          "name": "control",
+          "description": "The control's id, from mixer.controls.",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "$ref": "#/components/schemas/StripControls"
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        }
+      ],
+      "x-osc": {
+        "args": [
+          "strip",
+          "control"
+        ]
+      },
+      "x-emits": [
+        "mixer.changed"
+      ],
+      "examples": [
+        {
+          "name": "Nothing learned",
+          "params": [
+            {
+              "name": "strip",
+              "value": "bells"
+            },
+            {
+              "name": "control",
+              "value": "gain"
+            }
+          ],
+          "x-error": 1001
+        }
+      ],
+      "x-permission": "mixer"
+    },
+    {
+      "name": "mixer.meters",
+      "summary": "Read every strip's meters and the master's loudness.",
+      "params": [],
+      "result": {
+        "name": "result",
+        "schema": {
+          "$ref": "#/components/schemas/Meters"
+        }
+      },
+      "errors": [],
+      "x-osc": {
+        "args": []
+      },
+      "x-emits": [],
+      "examples": [
+        {
+          "name": "Meters before playing",
+          "params": [],
+          "result": {
+            "name": "result",
+            "value": {
+              "strips": [
+                {
+                  "strip": "drums",
+                  "peak": [
+                    -144,
+                    -144
+                  ],
+                  "rms": [
+                    -144,
+                    -144
+                  ],
+                  "clipped": false
+                }
+              ],
+              "loudness": {
+                "momentary": -144,
+                "shortTerm": -144,
+                "integrated": -144,
+                "maxMomentary": -144,
+                "maxPeak": -144
+              }
+            }
+          },
+          "x-check": [
+            "/strips/0/strip",
+            "/strips/0/clipped",
+            "/loudness/integrated"
+          ]
+        }
+      ],
+      "x-permission": "mixer",
+      "description": "Poll it 10 to 30 times a second for a live display. Levels are dBFS; loudness is LUFS."
+    },
+    {
+      "name": "mixer.resetMeters",
+      "summary": "Clear the clip lights and start the loudness measurement again.",
+      "params": [],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "required": [
+            "reset"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "reset": {
+              "type": "boolean"
+            }
+          }
+        }
+      },
+      "errors": [],
+      "x-osc": {
+        "args": []
+      },
+      "x-emits": [],
+      "examples": [
+        {
+          "name": "Start measuring again",
+          "params": [],
+          "result": {
+            "name": "result",
+            "value": {
+              "reset": true
+            }
+          },
+          "x-check": [
+            "/reset"
+          ]
+        }
+      ],
+      "x-permission": "mixer"
+    },
+    {
       "name": "export.start",
       "summary": "Render the project to audio files: the mix, and optionally one stem per track and bus.",
       "description": "Rendering happens offline, in the background, faster than real time, while you keep playing. It renders a copy of the project as it is when you call. export.progress reports progress and the files when it is done. Only from programs on this computer.",
@@ -5539,6 +6988,465 @@
           ]
         }
       ]
+    },
+    {
+      "name": "mixer.setSlotBypass",
+      "summary": "Bypass a slot, or bring it back.",
+      "description": "A bypassed effect passes its input through and is not run; a bypassed instrument goes silent. The change glides over about 10 ms. Undoable.",
+      "params": [
+        {
+          "name": "strip",
+          "description": "The track, bus or \"master\".",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/StripId"
+          }
+        },
+        {
+          "name": "slot",
+          "description": "Track slots 0 (instrument) to 4, bus slots 0 to 3.",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 4
+          }
+        },
+        {
+          "name": "bypass",
+          "description": "True to bypass.",
+          "required": true,
+          "schema": {
+            "type": "boolean"
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "$ref": "#/components/schemas/Strip"
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/InvalidValue"
+        }
+      ],
+      "x-osc": {
+        "args": [
+          "strip",
+          "slot",
+          "bypass"
+        ]
+      },
+      "x-emits": [
+        "mixer.changed"
+      ],
+      "examples": [
+        {
+          "name": "Bypass the bells' instrument",
+          "params": [
+            {
+              "name": "strip",
+              "value": "bells"
+            },
+            {
+              "name": "slot",
+              "value": 0
+            },
+            {
+              "name": "bypass",
+              "value": true
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "strip": "bells",
+              "output": "master",
+              "sends": [
+                {
+                  "index": 0,
+                  "bus": "",
+                  "level": 0,
+                  "preFader": false
+                },
+                {
+                  "index": 1,
+                  "bus": "",
+                  "level": 0,
+                  "preFader": false
+                },
+                {
+                  "index": 2,
+                  "bus": "",
+                  "level": 0,
+                  "preFader": false
+                },
+                {
+                  "index": 3,
+                  "bus": "",
+                  "level": 0,
+                  "preFader": false
+                }
+              ],
+              "automationEnabled": true,
+              "automation": [],
+              "latency": 0,
+              "slotBypass": [
+                true,
+                false,
+                false,
+                false,
+                false
+              ],
+              "slotMix": [
+                1,
+                1,
+                1,
+                1,
+                1
+              ]
+            }
+          },
+          "x-check": [
+            "/slotBypass/0"
+          ]
+        },
+        {
+          "name": "A slot that isn't there",
+          "params": [
+            {
+              "name": "strip",
+              "value": "master"
+            },
+            {
+              "name": "slot",
+              "value": 4
+            },
+            {
+              "name": "bypass",
+              "value": true
+            }
+          ],
+          "x-error": 1004
+        }
+      ],
+      "x-permission": "mixer"
+    },
+    {
+      "name": "mixer.setSlotMix",
+      "summary": "Set how much of a slot's effect to hear (wet/dry).",
+      "description": "Glides over about 10 ms. Has no effect on an instrument slot. Undoable.",
+      "params": [
+        {
+          "name": "strip",
+          "description": "The track, bus or \"master\".",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/StripId"
+          }
+        },
+        {
+          "name": "slot",
+          "description": "Track slots 0 (instrument) to 4, bus slots 0 to 3.",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 4
+          }
+        },
+        {
+          "name": "mix",
+          "description": "0 (dry: the effect's input) to 1 (wet: its output, the default).",
+          "required": true,
+          "schema": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "$ref": "#/components/schemas/Strip"
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/InvalidValue"
+        }
+      ],
+      "x-osc": {
+        "args": [
+          "strip",
+          "slot",
+          "mix"
+        ]
+      },
+      "x-emits": [
+        "mixer.changed"
+      ],
+      "examples": [
+        {
+          "name": "Half wet on the first insert",
+          "params": [
+            {
+              "name": "strip",
+              "value": "bells"
+            },
+            {
+              "name": "slot",
+              "value": 1
+            },
+            {
+              "name": "mix",
+              "value": 0.5
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "strip": "bells",
+              "output": "master",
+              "sends": [
+                {
+                  "index": 0,
+                  "bus": "",
+                  "level": 0,
+                  "preFader": false
+                },
+                {
+                  "index": 1,
+                  "bus": "",
+                  "level": 0,
+                  "preFader": false
+                },
+                {
+                  "index": 2,
+                  "bus": "",
+                  "level": 0,
+                  "preFader": false
+                },
+                {
+                  "index": 3,
+                  "bus": "",
+                  "level": 0,
+                  "preFader": false
+                }
+              ],
+              "automationEnabled": true,
+              "automation": [],
+              "latency": 0,
+              "slotBypass": [
+                false,
+                false,
+                false,
+                false,
+                false
+              ],
+              "slotMix": [
+                1,
+                0.5,
+                1,
+                1,
+                1
+              ]
+            }
+          },
+          "x-check": [
+            "/slotMix/1"
+          ]
+        },
+        {
+          "name": "An unknown strip is not found",
+          "params": [
+            {
+              "name": "strip",
+              "value": "nope"
+            },
+            {
+              "name": "slot",
+              "value": 1
+            },
+            {
+              "name": "mix",
+              "value": 0.5
+            }
+          ],
+          "x-error": 1001
+        }
+      ],
+      "x-permission": "mixer"
+    },
+    {
+      "name": "mixer.moveSlot",
+      "summary": "Move an effect to another position in a strip's chain.",
+      "description": "Track inserts are slots 1 to 4 (the instrument in slot 0 stays put); bus and master slots are 0 to 3. Bypass, mix, parameter values, automation and pinned controls move with their effect. The effects that move are reloaded. Undoable.",
+      "params": [
+        {
+          "name": "strip",
+          "description": "The track, bus or \"master\".",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/StripId"
+          }
+        },
+        {
+          "name": "from",
+          "description": "The slot to move.",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 4
+          }
+        },
+        {
+          "name": "to",
+          "description": "Where it goes; the slots between shift over.",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 4
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "$ref": "#/components/schemas/Strip"
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/InvalidValue"
+        }
+      ],
+      "x-osc": {
+        "args": [
+          "strip",
+          "from",
+          "to"
+        ]
+      },
+      "x-emits": [
+        "mixer.changed"
+      ],
+      "examples": [
+        {
+          "name": "Move the first insert to the end",
+          "params": [
+            {
+              "name": "strip",
+              "value": "bells"
+            },
+            {
+              "name": "from",
+              "value": 1
+            },
+            {
+              "name": "to",
+              "value": 4
+            }
+          ],
+          "x-setup": [
+            {
+              "method": "mixer.setSlotBypass",
+              "params": {
+                "strip": "bells",
+                "slot": 1,
+                "bypass": true
+              }
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "strip": "bells",
+              "output": "master",
+              "sends": [
+                {
+                  "index": 0,
+                  "bus": "",
+                  "level": 0,
+                  "preFader": false
+                },
+                {
+                  "index": 1,
+                  "bus": "",
+                  "level": 0,
+                  "preFader": false
+                },
+                {
+                  "index": 2,
+                  "bus": "",
+                  "level": 0,
+                  "preFader": false
+                },
+                {
+                  "index": 3,
+                  "bus": "",
+                  "level": 0,
+                  "preFader": false
+                }
+              ],
+              "automationEnabled": true,
+              "automation": [],
+              "latency": 0,
+              "slotBypass": [
+                false,
+                false,
+                false,
+                false,
+                true
+              ],
+              "slotMix": [
+                1,
+                1,
+                1,
+                1,
+                1
+              ]
+            }
+          },
+          "x-check": [
+            "/slotBypass/1",
+            "/slotBypass/4"
+          ]
+        },
+        {
+          "name": "The instrument stays first",
+          "params": [
+            {
+              "name": "strip",
+              "value": "bells"
+            },
+            {
+              "name": "from",
+              "value": 0
+            },
+            {
+              "name": "to",
+              "value": 2
+            }
+          ],
+          "x-error": 1004
+        }
+      ],
+      "x-permission": "mixer"
     }
   ],
   "x-events": [
@@ -5762,7 +7670,7 @@
     },
     {
       "name": "mixer.changed",
-      "summary": "A bus, a strip's routing or automation, or a parameter changed, from the API or the app.",
+      "summary": "A bus, a strip's routing, automation or controls, a group, or a parameter changed, from the API or the app.",
       "schema": {
         "type": "object",
         "required": [
@@ -5782,6 +7690,9 @@
           },
           "routing": {
             "$ref": "#/components/schemas/Strip"
+          },
+          "group": {
+            "$ref": "#/components/schemas/Group"
           }
         }
       },
@@ -6608,6 +8519,13 @@
           "file": {
             "type": "string",
             "description": "Audio clips: the source file."
+          },
+          "controls": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ControllerPoint"
+            },
+            "description": "MIDI clips: controller points (CC, pitch bend, pressure), by time. Left out when there are none."
           }
         }
       },
@@ -6752,7 +8670,7 @@
         "type": "string",
         "minLength": 1,
         "maxLength": 64,
-        "description": "A track id, a bus id, or \"master\"."
+        "description": "A track id, a bus id, \"master\", or a VCA group id (g1, g2, ...)."
       },
       "BusSlot": {
         "type": "object",
@@ -6976,6 +8894,22 @@
             "type": "integer",
             "minimum": 0,
             "description": "Samples of delay its own effects add."
+          },
+          "slotBypass": {
+            "type": "array",
+            "items": {
+              "type": "boolean"
+            },
+            "description": "Per slot (a track's slot 0 is its instrument): bypassed. A bypassed effect passes audio through; a bypassed instrument is silent."
+          },
+          "slotMix": {
+            "type": "array",
+            "items": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "description": "Per slot: wet/dry mix, 0 dry to 1 wet (the default)."
           }
         }
       },
@@ -7241,6 +9175,321 @@
           "error": {
             "type": "string",
             "description": "Why the theme can't be used (a broken file)."
+          }
+        }
+      },
+      "ControlSpec": {
+        "type": "object",
+        "required": [
+          "target"
+        ],
+        "additionalProperties": false,
+        "description": "A control to add to a strip. Only target is needed for a parameter: range and label come from it.",
+        "properties": {
+          "id": {
+            "type": "string",
+            "maxLength": 200,
+            "description": "Unique on the strip; default the target."
+          },
+          "label": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "fader",
+              "knob",
+              "toggle"
+            ]
+          },
+          "unit": {
+            "type": "string",
+            "maxLength": 20,
+            "description": "dB (the value is a linear gain, shown in dB), %, Hz, rpm, ... or empty."
+          },
+          "min": {
+            "type": "number"
+          },
+          "max": {
+            "type": "number"
+          },
+          "default": {
+            "type": "number"
+          },
+          "mid": {
+            "type": "number",
+            "description": "The value at the middle of the travel, for skewed ranges."
+          },
+          "target": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300,
+            "description": "What it moves: gain, pan, mute, solo, send:N, param:SLOT:ID, bypass:SLOT, mix:SLOT, port:PORT:NAME (an extension's output port) or value:NAME (a value kept for the strip)."
+          },
+          "main": {
+            "type": "boolean",
+            "description": "The strip's main fader."
+          }
+        }
+      },
+      "Control": {
+        "type": "object",
+        "required": [
+          "id",
+          "label",
+          "kind",
+          "unit",
+          "min",
+          "max",
+          "default",
+          "target",
+          "main",
+          "value",
+          "automated",
+          "source",
+          "learned"
+        ],
+        "additionalProperties": false,
+        "description": "A fader, knob or toggle on a mixer strip.",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "fader",
+              "knob",
+              "toggle"
+            ]
+          },
+          "unit": {
+            "type": "string"
+          },
+          "min": {
+            "type": "number"
+          },
+          "max": {
+            "type": "number"
+          },
+          "default": {
+            "type": "number"
+          },
+          "mid": {
+            "type": "number"
+          },
+          "target": {
+            "type": "string"
+          },
+          "main": {
+            "type": "boolean"
+          },
+          "value": {
+            "type": "number",
+            "description": "Now, after automation."
+          },
+          "automated": {
+            "type": "boolean",
+            "description": "Automation is moving it."
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "built-in",
+              "pinned",
+              "declared"
+            ]
+          },
+          "learned": {
+            "type": "string",
+            "description": "The MIDI control that moves it (ch1 cc7), or empty."
+          }
+        }
+      },
+      "StripControls": {
+        "type": "object",
+        "required": [
+          "strip",
+          "controls"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "strip": {
+            "$ref": "#/components/schemas/StripId"
+          },
+          "controls": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Control"
+            }
+          }
+        }
+      },
+      "GroupId": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 64,
+        "description": "A group id (g1, g2, ...)."
+      },
+      "Group": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "kind",
+          "members",
+          "gain",
+          "muted",
+          "colour"
+        ],
+        "additionalProperties": false,
+        "description": "A vca group scales and mutes its members with its own fader; a link group moves its members' faders, mutes and solos together.",
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/GroupId"
+          },
+          "name": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "vca",
+              "link"
+            ]
+          },
+          "members": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StripId"
+            }
+          },
+          "gain": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 4
+          },
+          "muted": {
+            "type": "boolean"
+          },
+          "colour": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 5,
+            "description": "Which of the theme's six clock colours marks it."
+          }
+        }
+      },
+      "Meters": {
+        "type": "object",
+        "required": [
+          "strips",
+          "loudness"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "strips": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "strip",
+                "peak",
+                "rms",
+                "clipped"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "strip": {
+                  "$ref": "#/components/schemas/StripId"
+                },
+                "peak": {
+                  "type": "array",
+                  "items": {
+                    "type": "number"
+                  },
+                  "minItems": 2,
+                  "maxItems": 2,
+                  "description": "Left and right peak in dBFS, held and falling (-144: silence)."
+                },
+                "rms": {
+                  "type": "array",
+                  "items": {
+                    "type": "number"
+                  },
+                  "minItems": 2,
+                  "maxItems": 2,
+                  "description": "Left and right RMS over about 300 ms, dBFS."
+                },
+                "clipped": {
+                  "type": "boolean",
+                  "description": "Went over 0 dBFS since mixer.resetMeters."
+                }
+              }
+            }
+          },
+          "loudness": {
+            "type": "object",
+            "required": [
+              "momentary",
+              "shortTerm",
+              "integrated",
+              "maxMomentary",
+              "maxPeak"
+            ],
+            "additionalProperties": false,
+            "description": "The master output, EBU R128: LUFS (-144 until there is a measurement).",
+            "properties": {
+              "momentary": {
+                "type": "number"
+              },
+              "shortTerm": {
+                "type": "number"
+              },
+              "integrated": {
+                "type": "number"
+              },
+              "maxMomentary": {
+                "type": "number"
+              },
+              "maxPeak": {
+                "type": "number",
+                "description": "Highest sample peak, dBFS."
+              }
+            }
+          }
+        }
+      },
+      "ControllerPoint": {
+        "type": "object",
+        "required": [
+          "start",
+          "cc",
+          "value"
+        ],
+        "additionalProperties": false,
+        "description": "One controller message in a MIDI clip. The value holds until the next point for the same controller.",
+        "properties": {
+          "start": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Quarters from the clip start."
+          },
+          "cc": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 129,
+            "description": "0 to 127: a MIDI control change (1 is the mod wheel, 64 sustain, 74 brightness). 128: pitch bend. 129: channel pressure."
+          },
+          "value": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1,
+            "description": "0 to 1. For pitch bend 0.5 is the middle (no bend)."
           }
         }
       }

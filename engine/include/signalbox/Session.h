@@ -226,6 +226,8 @@ public:
     std::string addAudioClip(const std::string& trackId, const std::string& file, double start, std::string& error);
     bool setClipNotes(const std::string& trackId, const std::string& clipId, const std::vector<ClipNote>& notes);
     bool moveClip(const std::string& trackId, const std::string& clipId, double start);
+    // Replaces a MIDI clip's controller points (CC, pitch bend, pressure).
+    bool setClipControls(const std::string& trackId, const std::string& clipId, std::vector<ClipControl> controls);
     bool setClipLength(const std::string& trackId, const std::string& clipId, double length);
     bool removeClip(const std::string& trackId, const std::string& clipId);
     // Clip editing. Positions are quarters on the track's clock. Trimming
@@ -300,6 +302,13 @@ public:
     bool setAutomation(const std::string& strip, const std::string& target, std::vector<AutomationPoint> points,
                        std::string& error);
     bool setAutomationEnabled(const std::string& strip, bool on);
+    // The device chain: bypass a slot (an effect passes audio through, an
+    // instrument goes silent), set its wet/dry mix (0..1), or move a slot's
+    // contents to another position (track inserts 1..4, bus slots 0..3),
+    // shifting the slots between. Moving reloads the processors that move.
+    bool setSlotBypass(const std::string& strip, int slot, bool bypass, std::string& error);
+    bool setSlotMix(const std::string& strip, int slot, float mix, std::string& error);
+    bool moveSlot(const std::string& strip, int from, int to, std::string& error);
     // Parameters of the processor in a slot (track slots 0..4, bus slots 0..3).
     std::vector<ParameterValueInfo> parameters(const std::string& strip, int slot) const;
     bool setParameter(const std::string& strip, int slot, const std::string& paramId, float value, std::string& error);
@@ -329,6 +338,41 @@ public:
     // block, with sample offsets into it.
     std::span<const MidiEvent> syncOutput() const { return {syncOut_.data(), syncOutSize_}; }
 
+    // ---- controls, groups and meters (SessionControls.cpp)
+    // The controls a strip shows. Strips are tracks, buses, "master" and VCA groups.
+    std::vector<ControlInfo> controls(const std::string& strip) const;
+    // Moves a control (undoable; follows link groups). Values outside the range are clamped.
+    bool setControl(const std::string& strip, const std::string& control, float value, std::string& error);
+    // Adds a control to a strip: a parameter of one of its slots (param:SLOT:ID;
+    // range and label come from the parameter unless given), or any target.
+    bool pinControl(const std::string& strip, ControlSpec spec, std::string& error);
+    bool unpinControl(const std::string& strip, const std::string& control);
+    // The controls an extension's track kind declares; replaces the built-in
+    // list of that strip. Not undoable; the declaring code sets it again on load.
+    bool declareControls(const std::string& strip, std::vector<ControlSpec> controls, std::string& error);
+    // Called for controls whose target the Session does not know itself
+    // ("port:..." and "value:..."), with the new value. Return false to refuse it.
+    void setControlHook(std::function<bool(const std::string& strip, const std::string& target, float value)> hook) {
+        controlHook_ = std::move(hook);
+    }
+    std::vector<GroupInfo> groups() const;
+    std::string addGroup(const std::string& name, const std::string& kind, const std::vector<std::string>& members,
+                         std::string& error);
+    bool removeGroup(const std::string& id);
+    bool updateGroup(const GroupInfo& group, std::string& error);  // name, members, gain, muted, colour
+    // MIDI learn: the next control change that reaches handleMidiControl()
+    // moves this control from then on. An empty strip cancels.
+    void learnControl(const std::string& strip, const std::string& control);
+    bool unlearnControl(const std::string& strip, const std::string& control);
+    std::pair<std::string, std::string> learning() const { return learning_; }
+    // A MIDI control change from any input (channel 1..16, value 0..127).
+    // Returns true when it moved a control or was learned.
+    bool handleMidiControl(int channel, int cc, int value);
+    std::vector<StripMeter> meters() const;
+    LoudnessInfo loudness() const;
+    // Clears clip lights and starts loudness measurement again.
+    void resetMeters();
+
     // ---- export (SessionExport.cpp). Renders offline, a slice per idle().
     bool startExport(const ExportOptions& options, std::string& error);
     ExportStatus exportStatus() const;
@@ -337,10 +381,16 @@ public:
 private:
     friend struct SessionMixer;
     friend struct SessionExporter;
+    friend struct SessionControls;
     // Mixer and export hooks for the rest of Session.
     void onSlotInstalled(const std::string& trackId, int slot, Processor* p);
     std::string mixerJson() const;
     void applyMixerJson(const std::string& text);
+    void controlsToJson(nlohmann::json& mixer) const;
+    void controlsFromJson(const nlohmann::json& mixer);
+    void pushVca();
+    std::function<bool(const std::string&, const std::string&, float)> controlHook_;
+    std::pair<std::string, std::string> learning_;
     void exportIdle();
 
     struct TrackModel {

@@ -969,6 +969,25 @@ bool Session::setClipNotes(const std::string& trackId, const std::string& clipId
     return true;
 }
 
+bool Session::setClipControls(const std::string& trackId, const std::string& clipId,
+                              std::vector<ClipControl> controls) {
+    TrackModel* m = findModel(trackId);
+    Clip* c = m ? findClip(m->clips, clipId) : nullptr;
+    if (!c || c->type != Clip::Type::Midi) return false;
+    for (const auto& k : controls)
+        if (!(k.cc >= 0 && k.cc <= ClipControl::kPressure) || !std::isfinite(k.quarter) || !std::isfinite(k.value))
+            return false;
+    EditScope editScope(*this, "Edit controllers");  // after the checks: a refusal leaves no undo step
+    for (auto& k : controls) k.value = std::clamp(k.value, 0.0f, 1.0f);
+    std::stable_sort(controls.begin(), controls.end(),
+                     [](const ClipControl& a, const ClipControl& b) { return a.quarter < b.quarter; });
+    c->controls = std::move(controls);
+    pushClips(*m);
+    notify(SessionEvent::Kind::Clips, trackId);
+    markDirty();
+    return true;
+}
+
 bool Session::moveClip(const std::string& trackId, const std::string& clipId, double start) {
     EditScope editScope(*this, "Move clip");
     TrackModel* m = findModel(trackId);
@@ -1612,6 +1631,12 @@ std::string Session::toJson() const {
                 for (const auto& n : c.notes)
                     notes.push_back({{"at", n.start}, {"pitch", n.pitch}, {"length", n.length}, {"velocity", n.velocity}});
                 cj["notes"] = notes;
+                if (!c.controls.empty()) {
+                    json controls = json::array();
+                    for (const auto& k : c.controls)
+                        controls.push_back({{"at", k.quarter}, {"cc", k.cc}, {"value", k.value}});
+                    cj["controls"] = controls;
+                }
                 if (c.offset != 0.0) cj["offset"] = c.offset;
                 if (c.loopLength > 0.0) cj["loop"] = c.loopLength;
             } else {
@@ -1823,6 +1848,10 @@ std::vector<Clip> Session::clipsFromJson(const json& t, const std::string& track
             for (const auto& n : c.value("notes", json::array()))
                 clip.notes.push_back({n.at("at").get<double>(), n.value("length", 0.5), n.at("pitch").get<int>(),
                                       n.value("velocity", 0.8f)});
+            for (const auto& k : c.value("controls", json::array()))
+                clip.controls.push_back({k.at("at").get<double>(), k.value("cc", 1), k.value("value", 0.0f)});
+            std::stable_sort(clip.controls.begin(), clip.controls.end(),
+                             [](const ClipControl& a, const ClipControl& b) { return a.quarter < b.quarter; });
         }
         clips.push_back(std::move(clip));
     }
