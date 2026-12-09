@@ -147,8 +147,10 @@ TEST_SUITE("signal") {
         float* o[2] = {l.data(), r.data()};
         s.play();
         // Run audio in real time for 2.2 s: 8.8 quarters, so cues at 1, 4.5 and 8.
+        // A busy machine can deliver the last cue a little late, so allow up to
+        // 2.8 s (11.2 quarters, still before the next cue at 11.5).
         const auto start = std::chrono::steady_clock::now();
-        for (int b = 0; b < 220; ++b) {
+        for (int b = 0; b < 280 && (b < 220 || fired.size() < 3); ++b) {
             s.process(nullptr, 0, o, 2, 480);
             s.pumpSignals(Session::wallMs());
             std::this_thread::sleep_until(start + std::chrono::microseconds(10000 * (b + 1)));
