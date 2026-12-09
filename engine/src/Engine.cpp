@@ -13,7 +13,6 @@
 namespace mainspring {
 
 namespace {
-constexpr int kMaxClocks = 64;
 constexpr double kQuarterEpsilon = 1e-9;
 }  // namespace
 
@@ -50,6 +49,11 @@ Track::Track(std::string id, int clockIndex, Pattern pattern)
     });
 }
 
+Track::~Track() {
+    delete clips_.load();
+    delete audioRing_.load();
+}
+
 void Track::prepare(double sampleRate, int maxBlockSize, int numChannels) {
     buffers_.assign(numChannels, std::vector<float>(maxBlockSize, 0.0f));
     bufferPtrs_.resize(numChannels);
@@ -65,6 +69,7 @@ void Track::prepare(double sampleRate, int maxBlockSize, int numChannels) {
 void Track::resetPosition() {
     lastQuarter_ = -1e300;
     lastIndex_ = -1;
+    clipCursorValid_ = false;
 }
 
 int Track::collectGarbage() {
@@ -140,41 +145,231 @@ void Track::gatherEvents(const Clock& clock, int64_t startSample, int numFrames)
                      [](const MidiEvent& a, const MidiEvent& b) { return a.offset < b.offset; });
 }
 
-void Track::render(const Clock& clock, int64_t startSample, int numFrames, bool playing, bool stopNotes) {
+void Track::gatherClips(const ClipSet& clips, const Clock& clock, int64_t startSample, int numFrames) {
+    const auto& ev = clips.events;
+    if (ev.empty()) return;
+    const int64_t endSample = startSample + numFrames;
+    if (&clips != lastClips_ || !clipCursorValid_) {
+        // New clip set or a jump: start from the first event not yet due.
+        const double q = clock.quarterAt(startSample) - kQuarterEpsilon;
+        clipCursor_ = static_cast<size_t>(
+            std::lower_bound(ev.begin(), ev.end(), q, [](const ClipSet::Event& e, double v) { return e.quarter < v; }) -
+            ev.begin());
+        lastClips_ = &clips;
+        clipCursorValid_ = true;
+    }
+    while (clipCursor_ < ev.size()) {
+        const auto& e = ev[clipCursor_];
+        const int64_t s = clock.sampleAt(e.quarter);
+        if (s >= endSample) break;
+        // Anything already behind (for example after a tempo jump) fires now.
+        emit(std::max(s, startSample), startSample, e.status, e.pitch, e.velocity);
+        ++clipCursor_;
+    }
+}
+
+void Track::renderAudioClips(const ClipSet& clips, const Clock& clock, int64_t startSample, int numFrames) {
+    const int ch = static_cast<int>(bufferPtrs_.size());
+    for (const auto& r : clips.regions) {
+        const int64_t clipStart = clock.sampleAt(r.startQuarter);
+        const int64_t a = std::max(clipStart, startSample);
+        const int64_t b = std::min(clipStart + r.frames, startSample + numFrames);
+        if (a >= b) continue;
+        const auto& src = r.audio->channels;
+        if (src.empty()) continue;
+        for (int c = 0; c < ch; ++c) {
+            const auto& s = src[static_cast<size_t>(std::min(c, static_cast<int>(src.size()) - 1))];
+            float* dst = bufferPtrs_[static_cast<size_t>(c)];
+            for (int64_t t = a; t < b; ++t) {
+                const int64_t i = r.sourceOffset + (t - clipStart);
+                if (i >= 0 && i < static_cast<int64_t>(s.size()))
+                    dst[t - startSample] += s[static_cast<size_t>(i)] * r.gain;
+            }
+        }
+    }
+}
+
+void Track::render(const Clock& clock, int64_t startSample, int numFrames, bool playing, bool stopNotes,
+                   const EngineInput& input, bool recording) {
     for (auto& b : buffers_) std::fill_n(b.data(), numFrames, 0.0f);
     midi_.clear();
+    const int ci = clockIndex();
+    if (ci != lastClock_) {
+        // Moved to another clock: everything is found again on the new one.
+        if (lastClock_ >= 0) stopNotes = true;
+        lastClock_ = ci;
+        resetPosition();
+    }
     if (stopNotes) {
         for (int note = 0; note < 128; ++note) midi_.push_back({0, 0x80, static_cast<uint8_t>(note), 0});
     }
-    if (playing) gatherEvents(clock, startSample, numFrames);
+    const ClipSet* clips = clips_.load(std::memory_order_acquire);
+    if (playing) {
+        gatherEvents(clock, startSample, numFrames);
+        if (clips) gatherClips(*clips, clock, startSample, numFrames);
+    }
+    const bool monitor = monitoring();
+    const bool takesMidi = midiInput.load(std::memory_order_relaxed);
+    if (takesMidi && (monitor || recording)) {
+        for (const auto& m : input.midi) {
+            if (monitor && midi_.size() < midi_.capacity()) midi_.push_back(m);
+            if (recording && (m.status & 0xF0) >= 0x80 && (m.status & 0xF0) <= 0xE0)
+                midiRecord_.push({startSample + m.offset, m.status, m.data1, m.data2});
+        }
+    }
+    std::stable_sort(midi_.begin(), midi_.end(),
+                     [](const MidiEvent& a, const MidiEvent& b) { return a.offset < b.offset; });
 
     const TimeInfo time = TimeInfo::fromClock(clock, startSample, playing);
     const int ch = static_cast<int>(bufferPtrs_.size());
     instrument_.process(bufferPtrs_.data(), ch, numFrames, midi_, time);
+    if (playing && clips) renderAudioClips(*clips, clock, startSample, numFrames);
+
+    // Live input: recorded dry, heard through the inserts when monitoring.
+    const int inL = inputLeft.load(std::memory_order_relaxed);
+    const int inR = inputRight.load(std::memory_order_relaxed);
+    const bool hasInput = input.audio && inL >= 0 && inL < input.numChannels;
+    if (hasInput) {
+        const float* l = input.audio[inL];
+        const float* r = (inR >= 0 && inR < input.numChannels) ? input.audio[inR] : l;
+        if (recording) {
+            if (AudioRing* ring = audioRing_.load(std::memory_order_acquire)) {
+                const float* src[2] = {l, r};
+                if (!ring->write(src, 2, numFrames)) recordOverflows.fetch_add(numFrames, std::memory_order_relaxed);
+            }
+        }
+        if (monitor) {
+            for (int i = 0; i < numFrames; ++i) {
+                bufferPtrs_[0][i] += l[i];
+                if (ch > 1) bufferPtrs_[1][i] += r[i];
+            }
+        }
+    }
     for (auto& s : inserts_) s->process(bufferPtrs_.data(), ch, numFrames, midi_, time);
+}
+// ------------------------------------------------------------------ ClipSet
+
+std::unique_ptr<ClipSet> ClipSet::build(const std::vector<Clip>& clips) {
+    auto set = std::make_unique<ClipSet>();
+    for (const auto& c : clips) {
+        if (c.type == Clip::Type::Midi) {
+            for (const auto& n : c.notes) {
+                if (n.start < 0 || n.start >= c.length) continue;
+                const double on = c.start + n.start;
+                const double off = c.start + std::min(n.start + std::max(n.length, 1e-6), c.length);
+                const auto vel =
+                    static_cast<uint8_t>(std::clamp(static_cast<int>(n.velocity * 127.0f + 0.5f), 1, 127));
+                const auto pitch = static_cast<uint8_t>(std::clamp(n.pitch, 0, 127));
+                set->events.push_back({on, 0x90, pitch, vel});
+                set->events.push_back({off, 0x80, pitch, 0});
+            }
+        } else if (c.audio) {
+            int64_t frames = c.sourceFrames;
+            if (frames <= 0) frames = static_cast<int64_t>(c.audio->numFrames()) - c.sourceOffset;
+            if (frames <= 0) continue;
+            set->regions.push_back({c.start, c.audio.get(), c.sourceOffset, frames, c.gain});
+            set->sources.push_back(c.audio);
+        }
+    }
+    std::stable_sort(set->events.begin(), set->events.end(), [](const Event& a, const Event& b) {
+        if (a.quarter != b.quarter) return a.quarter < b.quarter;
+        return a.status < b.status;  // note-offs (0x80) before note-ons (0x90)
+    });
+    return set;
 }
 
 // ------------------------------------------------------------------ Engine
 
 Engine::Engine() {
-    clocks_.reserve(kMaxClocks);
-    pending_.reserve(256);
+    pending_.reserve(1024);
+    spanMidi_.reserve(1024);
+    clockIds_.reserve(kMaxClocks);
+    live_.store(new TrackList());
 }
 
-Engine::~Engine() = default;
+Engine::~Engine() {
+    retired_.freeAll();
+    delete live_.load();
+}
 
 int Engine::addClock(const std::string& id, Clock clock) {
-    if (static_cast<int>(clocks_.size()) >= kMaxClocks) throw std::runtime_error("too many clocks");
-    clocks_.push_back(clock);
+    std::lock_guard<std::mutex> lock(setupMutex_);
+    if (numClocks() >= kMaxClocks) throw std::runtime_error("too many clocks");
+    const int index = numClocks();
+    clock.resetForSampleRate(sampleRate_);
+    clocks_[static_cast<size_t>(index)] = clock;
     clockIds_.push_back(id);
-    return static_cast<int>(clocks_.size()) - 1;
+    auto& v = views_[static_cast<size_t>(index)];
+    v.bpm.store(clock.bpm());
+    v.numerator.store(clock.meter().numerator);
+    v.denominator.store(clock.meter().denominator);
+    v.parent.store(-1);
+    v.ratio.store(1.0);
+    v.quarter.store(0.0);
+    if (!prepared_) {
+        activeClocks_.store(numClocks());
+    } else {
+        // Running: the audio thread places the new clock on the timeline.
+        Command c;
+        c.type = CommandType::ActivateClock;
+        c.clock = index;
+        send(c);
+    }
+    return index;
+}
+
+void Engine::publishTracks() {
+    auto* next = new TrackList();
+    next->tracks.reserve(owned_.size());
+    for (auto& t : owned_) next->tracks.push_back(t.get());
+    TrackList* old = live_.exchange(next, std::memory_order_acq_rel);
+    retired_.retire(old);
 }
 
 int Engine::addTrack(std::unique_ptr<Track> track) {
+    std::lock_guard<std::mutex> lock(setupMutex_);
     if (track->clockIndex() < 0 || track->clockIndex() >= numClocks())
         throw std::invalid_argument("track refers to a missing clock");
-    tracks_.push_back(std::move(track));
-    return static_cast<int>(tracks_.size()) - 1;
+    if (prepared_) track->prepare(sampleRate_, maxBlock_, channels_);
+    owned_.push_back(std::move(track));
+    publishTracks();
+    return numTracks() - 1;
+}
+
+void Engine::removeTrack(int index) {
+    std::lock_guard<std::mutex> lock(setupMutex_);
+    if (index < 0 || index >= numTracks()) return;
+    Track* t = owned_[static_cast<size_t>(index)].release();
+    owned_.erase(owned_.begin() + index);
+    publishTracks();
+    retired_.retire(t);
+}
+
+void Engine::moveTrack(int from, int to) {
+    std::lock_guard<std::mutex> lock(setupMutex_);
+    if (from < 0 || from >= numTracks() || to < 0 || to >= numTracks() || from == to) return;
+    auto t = std::move(owned_[static_cast<size_t>(from)]);
+    owned_.erase(owned_.begin() + from);
+    owned_.insert(owned_.begin() + to, std::move(t));
+    publishTracks();
+}
+
+void Engine::setTrackClips(int index, const std::vector<Clip>& clips) {
+    if (index < 0 || index >= numTracks()) return;
+    auto set = ClipSet::build(clips);
+    ClipSet* old = track(index).clipsPointer().exchange(set.release(), std::memory_order_acq_rel);
+    retired_.retire(old);
+}
+
+void Engine::setTrackArmed(int index, bool armed) {
+    if (index < 0 || index >= numTracks()) return;
+    Track& t = track(index);
+    if (armed && !t.audioRecordRing().load()) {
+        // Room for 20 seconds of stereo, drained every few tens of milliseconds.
+        const auto frames = static_cast<size_t>(std::max(48000.0, sampleRate_) * 20.0);
+        t.audioRecordRing().store(new AudioRing(2, frames), std::memory_order_release);
+    }
+    t.armed.store(armed);
 }
 
 int Engine::findClock(const std::string& id) const {
@@ -184,34 +379,35 @@ int Engine::findClock(const std::string& id) const {
 }
 
 int Engine::findTrack(const std::string& id) const {
-    for (size_t i = 0; i < tracks_.size(); ++i)
-        if (tracks_[i]->id() == id) return static_cast<int>(i);
+    for (size_t i = 0; i < owned_.size(); ++i)
+        if (owned_[i]->id() == id) return static_cast<int>(i);
     return -1;
 }
 
 void Engine::prepare(double sampleRate, int maxBlockSize, int numChannels) {
+    std::lock_guard<std::mutex> lock(setupMutex_);
     sampleRate_ = sampleRate;
     maxBlock_ = maxBlockSize;
     channels_ = numChannels;
-    // Preparing always happens while stopped: start again from the top.
+    // Preparing always happens while audio is stopped: start again from the top.
     playing_.store(false);
+    recording_.store(false);
     position_.store(0);
-    for (auto& c : clocks_)
-        if (!c.isLinked()) c.resetForSampleRate(sampleRate);
-    for (auto& c : clocks_)
-        if (c.isLinked()) c.resetForSampleRate(sampleRate);
-    for (auto& t : tracks_) t->prepare(sampleRate, maxBlockSize, numChannels);
-    clockQuarters_ = std::make_unique<std::atomic<double>[]>(clocks_.size());
-    clockBpms_ = std::make_unique<std::atomic<double>[]>(clocks_.size());
-    for (size_t i = 0; i < clocks_.size(); ++i) {
-        clockQuarters_[i].store(clocks_[i].quarterAt(position_.load()));
-        clockBpms_[i].store(clocks_[i].bpm());
-    }
+    playStart_ = 0;
+    const int n = numClocks();
+    for (int i = 0; i < n; ++i)
+        if (!clocks_[static_cast<size_t>(i)].isLinked()) clocks_[static_cast<size_t>(i)].resetForSampleRate(sampleRate);
+    for (int i = 0; i < n; ++i)
+        if (clocks_[static_cast<size_t>(i)].isLinked()) clocks_[static_cast<size_t>(i)].resetForSampleRate(sampleRate);
+    activeClocks_.store(n);
+    for (auto& t : owned_) t->prepare(sampleRate, maxBlockSize, numChannels);
+    publishClockViews();
     tone_ = std::make_unique<TestTone>(440.0, 0.2f);
     tone_->prepare(sampleRate, maxBlockSize);
     toneBuf_.assign(numChannels, std::vector<float>(maxBlockSize, 0.0f));
     tonePtrs_.resize(numChannels);
     for (int c = 0; c < numChannels; ++c) tonePtrs_[c] = toneBuf_[c].data();
+    prepared_ = true;
 }
 
 void Engine::setTempo(int clock, double bpm, int64_t atSample) {
@@ -250,40 +446,161 @@ void Engine::setMeter(int clock, int numerator, int denominator) {
     send(c);
 }
 
+void Engine::locate(int64_t sample) {
+    Command c;
+    c.type = CommandType::Locate;
+    c.s0 = std::max<int64_t>(0, sample);
+    send(c);
+}
+
+void Engine::setLoop(bool enabled, int64_t startSample, int64_t endSample) {
+    Command c;
+    c.type = CommandType::SetLoop;
+    c.a = enabled ? 1 : 0;
+    c.s0 = std::max<int64_t>(0, startSample);
+    c.s1 = std::max<int64_t>(c.s0, endSample);
+    send(c);
+}
+
+void Engine::record(bool on) {
+    Command c;
+    c.type = CommandType::Record;
+    c.a = on ? 1 : 0;
+    send(c);
+}
+
 void Engine::collectGarbage() {
-    for (auto& t : tracks_) t->collectGarbage();
+    for (auto& t : owned_) t->collectGarbage();
+    retired_.collect();
+}
+
+Engine::ClockView Engine::clockView(int i) const {
+    ClockView v;
+    if (i < 0 || i >= kMaxClocks) return v;
+    const auto& a = views_[static_cast<size_t>(i)];
+    v.quarter = a.quarter.load(std::memory_order_relaxed);
+    v.bpm = a.bpm.load(std::memory_order_relaxed);
+    v.numerator = a.numerator.load(std::memory_order_relaxed);
+    v.denominator = a.denominator.load(std::memory_order_relaxed);
+    v.parent = a.parent.load(std::memory_order_relaxed);
+    v.ratio = a.ratio.load(std::memory_order_relaxed);
+    return v;
+}
+
+void Engine::publishClockViews() {
+    const int n = activeClocks_.load(std::memory_order_relaxed);
+    const int64_t pos = position_.load(std::memory_order_relaxed);
+    for (int i = 0; i < n; ++i) {
+        const Clock& c = clocks_[static_cast<size_t>(i)];
+        auto& v = views_[static_cast<size_t>(i)];
+        v.quarter.store(c.quarterAt(pos), std::memory_order_relaxed);
+        v.bpm.store(c.bpm(), std::memory_order_relaxed);
+        v.numerator.store(c.meter().numerator, std::memory_order_relaxed);
+        v.denominator.store(c.meter().denominator, std::memory_order_relaxed);
+        v.parent.store(c.parent() ? static_cast<int>(c.parent() - clocks_.data()) : -1, std::memory_order_relaxed);
+        v.ratio.store(c.linkRatio(), std::memory_order_relaxed);
+    }
+}
+
+// Puts every clock at a timeline sample as if it had run at its current
+// tempo from the start: free clocks from quarter 0 at sample 0, linked clocks
+// at their parent's position times the ratio.
+void Engine::relocate(int64_t sample) {
+    // Commands still waiting were meant for the timeline being left: apply
+    // them now rather than at a sample that no longer means the same thing.
+    const int64_t here = position_.load(std::memory_order_relaxed);
+    for (const auto& cmd : pending_) applyCommand(cmd, here);
+    pending_.clear();
+    const int n = activeClocks_.load(std::memory_order_relaxed);
+    for (int i = 0; i < n; ++i) {
+        Clock& c = clocks_[static_cast<size_t>(i)];
+        if (!c.isLinked()) c.locate(static_cast<double>(sample) * c.bpm() / (60.0 * c.sampleRate()), sample);
+    }
+    // Parents before children: repeat until every chain is settled.
+    for (int pass = 0; pass < n; ++pass)
+        for (int i = 0; i < n; ++i) {
+            Clock& c = clocks_[static_cast<size_t>(i)];
+            if (c.isLinked()) c.locate(c.parent()->quarterAt(sample) * c.linkRatio(), sample);
+        }
+    position_.store(sample, std::memory_order_relaxed);
+    if (TrackList* list = live_.load(std::memory_order_acquire))
+        for (Track* t : list->tracks) t->resetPosition();
+    stopNotes_ = true;
 }
 
 void Engine::applyCommand(const Command& c, int64_t at) {
-    const bool validClock = c.clock >= 0 && c.clock < numClocks();
+    const bool validClock = c.clock >= 0 && c.clock < activeClocks_.load(std::memory_order_relaxed);
     switch (c.type) {
         case CommandType::Play:
-            playing_.store(true);
+            if (!playing_.load()) {
+                playStart_ = position_.load(std::memory_order_relaxed);
+                playing_.store(true);
+            }
             break;
         case CommandType::Stop:
-            playing_.store(false);
+            if (recording_.load()) {
+                recordEnd_.store(position_.load(std::memory_order_relaxed));
+                recording_.store(false, std::memory_order_release);
+                recordPasses_.fetch_add(1);
+            }
+            if (playing_.load()) {
+                playing_.store(false);
+                relocate(playStart_);
+            } else {
+                playStart_ = 0;
+                relocate(0);
+            }
             stopNotes_ = true;
-            // Return to the start so the next Play begins at bar 1.
-            position_.store(0);
-            for (auto& clk : clocks_)
-                if (!clk.isLinked()) clk.locate(0.0, 0);
-            for (auto& clk : clocks_)
-                if (clk.isLinked()) clk.locate(0.0, 0);
-            for (auto& t : tracks_) t->resetPosition();
+            break;
+        case CommandType::Locate:
+            relocate(c.s0);
+            if (!playing_.load()) playStart_ = c.s0;
+            break;
+        case CommandType::SetLoop:
+            loopStart_.store(c.s0);
+            loopEnd_.store(c.s1);
+            loopOn_.store(c.a != 0 && c.s1 > c.s0);
+            break;
+        case CommandType::Record:
+            if (c.a && !recording_.load()) {
+                if (!playing_.load()) {
+                    playStart_ = position_.load(std::memory_order_relaxed);
+                    playing_.store(true);
+                }
+                recordStart_.store(position_.load(std::memory_order_relaxed));
+                recording_.store(true, std::memory_order_release);
+            } else if (!c.a && recording_.load()) {
+                recordEnd_.store(at);
+                recording_.store(false, std::memory_order_release);
+                recordPasses_.fetch_add(1);
+            }
+            break;
+        case CommandType::ActivateClock:
+            if (c.clock == activeClocks_.load(std::memory_order_relaxed) && c.clock < kMaxClocks) {
+                Clock& clk = clocks_[static_cast<size_t>(c.clock)];
+                const int64_t pos = position_.load(std::memory_order_relaxed);
+                clk.locate(static_cast<double>(pos) * clk.bpm() / (60.0 * clk.sampleRate()), pos);
+                activeClocks_.store(c.clock + 1);
+            }
             break;
         case CommandType::SetTempo:
             if (validClock && c.value > 0) clocks_[static_cast<size_t>(c.clock)].setTempo(c.value, at);
             break;
         case CommandType::Link:
-            if (validClock && c.other >= 0 && c.other < numClocks() && c.other != c.clock && c.value > 0) {
+            if (validClock && c.other >= 0 && c.other < activeClocks_.load(std::memory_order_relaxed) &&
+                c.other != c.clock && c.value > 0) {
                 // Refuse links that would form a cycle.
                 const Clock* p = &clocks_[static_cast<size_t>(c.other)];
                 bool cycle = false;
                 while (p) {
-                    if (p == &clocks_[static_cast<size_t>(c.clock)]) { cycle = true; break; }
+                    if (p == &clocks_[static_cast<size_t>(c.clock)]) {
+                        cycle = true;
+                        break;
+                    }
                     p = p->parent();
                 }
-                if (!cycle) clocks_[static_cast<size_t>(c.clock)].linkTo(clocks_[static_cast<size_t>(c.other)], c.value, at);
+                if (!cycle)
+                    clocks_[static_cast<size_t>(c.clock)].linkTo(clocks_[static_cast<size_t>(c.other)], c.value, at);
             }
             break;
         case CommandType::Unlink:
@@ -295,29 +612,70 @@ void Engine::applyCommand(const Command& c, int64_t at) {
     }
 }
 
-void Engine::renderSpan(float* const* out, int numChannels, int offset, int numFrames, int64_t start) {
+void Engine::renderSpan(const TrackList& list, float* const* out, int numChannels, int offset, int numFrames,
+                        int64_t start, const float* const* in, int numInputs, std::span<const MidiEvent> midiIn,
+                        int midiOffset) {
+    (void)midiOffset;
     if (numFrames <= 0) return;
     const bool playing = playing_.load(std::memory_order_relaxed);
+    const bool recording = recording_.load(std::memory_order_relaxed);
     const bool stopNotes = stopNotes_;
     stopNotes_ = false;
-    for (auto& t : tracks_) {
-        const Clock& clk = clocks_[static_cast<size_t>(t->clockIndex())];
-        t->render(clk, start, numFrames, playing, stopNotes);
-        if (t->muted.load(std::memory_order_relaxed)) continue;
-        const float g = t->gain.load(std::memory_order_relaxed);
-        const float p = std::clamp(t->pan.load(std::memory_order_relaxed), -1.0f, 1.0f);
-        const float angle = (p + 1.0f) * 0.25f * 3.14159265f;
-        const float gl = g * std::cos(angle) * 1.41421356f;
-        const float gr = g * std::sin(angle) * 1.41421356f;
-        float* const* buf = t->buffer();
-        if (numChannels >= 2) {
-            for (int i = 0; i < numFrames; ++i) {
-                out[0][offset + i] += buf[0][i] * gl;
-                out[1][offset + i] += buf[1][i] * gr;
-            }
-        } else if (numChannels == 1) {
-            for (int i = 0; i < numFrames; ++i) out[0][offset + i] += buf[0][i] * g;
+
+    // Input for this span: audio pointers moved to the span, MIDI rebased.
+    const float* inPtrs[32];
+    const int nIn = std::min(numInputs, 32);
+    for (int c = 0; c < nIn; ++c) inPtrs[c] = in[c] + offset;
+    spanMidi_.clear();
+    for (const auto& m : midiIn) {
+        const int o = m.offset - offset;
+        if (o >= 0 && o < numFrames && spanMidi_.size() < spanMidi_.capacity()) {
+            MidiEvent e = m;
+            e.offset = o;
+            spanMidi_.push_back(e);
         }
+    }
+    EngineInput input;
+    input.audio = nIn > 0 ? inPtrs : nullptr;
+    input.numChannels = nIn;
+    input.midi = spanMidi_;
+
+    bool anySolo = false;
+    for (Track* t : list.tracks) anySolo = anySolo || t->solo.load(std::memory_order_relaxed);
+    const int activeClocks = activeClocks_.load(std::memory_order_relaxed);
+
+    for (Track* t : list.tracks) {
+        const int ci = t->clockIndex();
+        if (ci < 0 || ci >= activeClocks) continue;
+        const Clock& clk = clocks_[static_cast<size_t>(ci)];
+        t->render(clk, start, numFrames, playing, stopNotes, input, recording && t->armed.load(std::memory_order_relaxed));
+        const bool silent = t->muted.load(std::memory_order_relaxed) ||
+                            (anySolo && !t->solo.load(std::memory_order_relaxed));
+        float peak = 0.0f;
+        if (!silent) {
+            const float g = t->gain.load(std::memory_order_relaxed);
+            const float p = std::clamp(t->pan.load(std::memory_order_relaxed), -1.0f, 1.0f);
+            const float angle = (p + 1.0f) * 0.25f * 3.14159265f;
+            const float gl = g * std::cos(angle) * 1.41421356f;
+            const float gr = g * std::sin(angle) * 1.41421356f;
+            float* const* buf = t->buffer();
+            if (numChannels >= 2) {
+                for (int i = 0; i < numFrames; ++i) {
+                    const float l = buf[0][i] * gl;
+                    const float r = buf[1][i] * gr;
+                    out[0][offset + i] += l;
+                    out[1][offset + i] += r;
+                    peak = std::max(peak, std::max(std::abs(l), std::abs(r)));
+                }
+            } else if (numChannels == 1) {
+                for (int i = 0; i < numFrames; ++i) {
+                    const float v = buf[0][i] * g;
+                    out[0][offset + i] += v;
+                    peak = std::max(peak, std::abs(v));
+                }
+            }
+        }
+        t->peak.store(std::max(peak, t->peak.load(std::memory_order_relaxed) * 0.97f), std::memory_order_relaxed);
     }
     if (testTone.load(std::memory_order_relaxed)) {
         for (auto& b : toneBuf_) std::fill_n(b.data(), numFrames, 0.0f);
@@ -328,25 +686,40 @@ void Engine::renderSpan(float* const* out, int numChannels, int offset, int numF
 }
 
 void Engine::process(float* const* out, int numChannels, int numFrames) {
-    for (int c = 0; c < numChannels; ++c) std::fill_n(out[c], numFrames, 0.0f);
+    process(nullptr, 0, out, numChannels, numFrames, {});
+}
+
+void Engine::process(const float* const* in, int numInputs, float* const* out, int numOutputs, int numFrames,
+                     std::span<const MidiEvent> midiIn) {
+    epoch_.enter();
+    const TrackList* list = live_.load(std::memory_order_acquire);
+    for (int c = 0; c < numOutputs; ++c) std::fill_n(out[c], numFrames, 0.0f);
 
     int done = 0;
     while (done < numFrames) {
         const int chunk = std::min(numFrames - done, maxBlock_);
 
-        // Collect new commands. Transport commands apply at the block start;
+        // Collect new commands. Transport commands apply at the chunk start;
         // the rest resolve "as soon as possible" and "next bar" to a sample.
         while (auto c = commands_.pop()) {
             Command cmd = *c;
-            if (cmd.type == CommandType::Play || cmd.type == CommandType::Stop) {
-                applyCommand(cmd, position_.load(std::memory_order_relaxed));
-                continue;
+            switch (cmd.type) {
+                case CommandType::Play:
+                case CommandType::Stop:
+                case CommandType::Locate:
+                case CommandType::SetLoop:
+                case CommandType::Record:
+                case CommandType::ActivateClock:
+                    applyCommand(cmd, position_.load(std::memory_order_relaxed));
+                    continue;
+                default:
+                    break;
             }
             if (pending_.size() >= pending_.capacity()) continue;
             const int64_t now = position_.load(std::memory_order_relaxed);
             if (cmd.atSample < 0) {
-                if (cmd.type == CommandType::Link && cmd.other >= 0 && cmd.other < numClocks() &&
-                    playing_.load(std::memory_order_relaxed))
+                if (cmd.type == CommandType::Link && cmd.other >= 0 &&
+                    cmd.other < activeClocks_.load(std::memory_order_relaxed) && playing_.load(std::memory_order_relaxed))
                     cmd.atSample = clocks_[static_cast<size_t>(cmd.other)].nextBarSample(now);
                 else
                     cmd.atSample = now;
@@ -354,40 +727,57 @@ void Engine::process(float* const* out, int numChannels, int numFrames) {
             pending_.push_back(cmd);
         }
 
-        const int64_t blockStart = position_.load(std::memory_order_relaxed);
-        const int64_t blockEnd = blockStart + chunk;
-
-        // Render in spans split exactly at command times.
-        int64_t cursor = blockStart;
-        while (true) {
-            int64_t nextAt = blockEnd;
+        // `t` walks the timeline through this chunk. When stopped, rendering
+        // stays at the playhead but timed commands still come due.
+        const bool playing = playing_.load(std::memory_order_relaxed);
+        int64_t t = position_.load(std::memory_order_relaxed);
+        int off = done;
+        const int chunkStart = done;
+        int remaining = chunk;
+        while (remaining > 0) {
+            const int64_t spanEnd = t + remaining;
+            int64_t nextAt = spanEnd;
             size_t nextIdx = pending_.size();
             for (size_t i = 0; i < pending_.size(); ++i) {
-                const int64_t at = std::max(pending_[i].atSample, cursor);
-                if (at < blockEnd && (nextIdx == pending_.size() || at < nextAt)) {
+                const int64_t at = std::max(pending_[i].atSample, t);
+                if (at < spanEnd && (nextIdx == pending_.size() || at < nextAt)) {
                     nextAt = at;
                     nextIdx = i;
                 }
             }
-            renderSpan(out, numChannels, done + static_cast<int>(cursor - blockStart),
-                       static_cast<int>(nextAt - cursor), cursor);
-            cursor = nextAt;
-            if (nextIdx == pending_.size()) break;
-            const Command cmd = pending_[nextIdx];
-            pending_.erase(pending_.begin() + static_cast<long>(nextIdx));
-            applyCommand(cmd, cursor);
+            const int64_t le = loopEnd_.load(std::memory_order_relaxed);
+            const bool looping = playing && loopOn_.load(std::memory_order_relaxed) &&
+                                 !recording_.load(std::memory_order_relaxed) && t < le;
+            bool loopHit = false;
+            if (looping && le <= nextAt) {
+                // A command due exactly at the loop end still applies first.
+                if (le < nextAt) nextIdx = pending_.size();
+                nextAt = le;
+                loopHit = true;
+            }
+            const int n = static_cast<int>(nextAt - t);
+            renderSpan(*list, out, numOutputs, off, n, playing ? t : position_.load(std::memory_order_relaxed), in,
+                       numInputs, midiIn, chunkStart);
+            off += n;
+            remaining -= n;
+            t = nextAt;
+            if (playing) position_.store(t, std::memory_order_relaxed);
+            if (nextIdx != pending_.size()) {
+                const Command cmd = pending_[nextIdx];
+                pending_.erase(pending_.begin() + static_cast<long>(nextIdx));
+                applyCommand(cmd, t);
+            }
+            if (loopHit && playing_.load(std::memory_order_relaxed)) {
+                const int64_t ls = loopStart_.load(std::memory_order_relaxed);
+                relocate(ls);
+                t = ls;
+            }
         }
-
-        // The timeline only moves while the transport plays.
-        if (playing_.load(std::memory_order_relaxed)) position_.store(blockEnd, std::memory_order_relaxed);
         done += chunk;
     }
 
-    for (size_t i = 0; i < clocks_.size(); ++i) {
-        clockQuarters_[i].store(clocks_[i].quarterAt(position_.load(std::memory_order_relaxed)),
-                                std::memory_order_relaxed);
-        clockBpms_[i].store(clocks_[i].bpm(), std::memory_order_relaxed);
-    }
+    publishClockViews();
+    epoch_.leave();
 }
 
 }  // namespace mainspring

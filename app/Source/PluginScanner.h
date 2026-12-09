@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #pragma once
 
+#include <atomic>
 #include <functional>
 #include <juce_audio_processors/juce_audio_processors.h>
 
@@ -39,13 +40,15 @@ public:
     int timeoutMs = 30000;
     // How many plugins one helper process scans before a fresh one starts.
     int batchSize = 50;
+    // How many helper processes run at once.
+    int parallelHelpers = juce::jlimit(1, 6, juce::SystemStats::getNumCpus() / 2);
 
 private:
     // Scans `ids` in as few helper processes as possible. Returns the ids that
     // crashed, hung or held no plugins.
     juce::StringArray scanBatch(juce::AudioPluginFormat& format, const juce::StringArray& ids, Result& result,
                                 const std::function<void(const juce::String&)>& progress,
-                                const std::function<bool()>& shouldStop);
+                                const std::function<bool()>& shouldStop, std::atomic<int>& checked, int total);
 
     juce::AudioPluginFormatManager& formats_;
     juce::File cacheFile_;

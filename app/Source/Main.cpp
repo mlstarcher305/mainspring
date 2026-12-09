@@ -60,7 +60,14 @@ public:
     }
 
     void shutdown() override { window_.reset(); }
-    void systemRequestedQuit() override { quit(); }
+    void systemRequestedQuit() override {
+        if (window_ != nullptr)
+            if (auto* main = dynamic_cast<MainComponent*>(window_->getContentComponent())) {
+                main->requestQuit([] { juce::JUCEApplication::getInstance()->quit(); });
+                return;
+            }
+        quit();
+    }
 
 private:
     std::unique_ptr<MainWindow> window_;

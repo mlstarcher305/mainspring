@@ -1,0 +1,590 @@
+// Mainspring - a time-based platform for sending and receiving signals.
+// Copyright (C) 2026 Matthew Starcher and Mainspring contributors.
+// SPDX-License-Identifier: AGPL-3.0-or-later
+#include "ArrangeView.h"
+
+#include <cmath>
+#include <set>
+
+namespace mainspring::app {
+
+namespace {
+
+const juce::Colour kLaneA{0xff2a2d31}, kLaneB{0xff26292d}, kBar{0xff4a4f57}, kBeat{0xff34383e},
+    kMidiClip{0xff3f7fbf}, kAudioClip{0xff4f9f6f}, kSelected{0xfff0c040}, kPlayhead{0xffff5050},
+    kLoop{0x3340a0ff}, kArmed{0xffd03030};
+
+const ClockInfo* findClock(const SessionState& s, const std::string& id) {
+    for (const auto& c : s.clocks)
+        if (c.id == id) return &c;
+    return nullptr;
+}
+
+double clipEndQuarter(const Session& session, const std::string& clock, const Clip& c) {
+    if (c.type == Clip::Type::Midi) return c.start + c.length;
+    const double sr = c.audio ? c.audio->sampleRate : 48000.0;
+    const double startSeconds = session.secondsAt(clock, c.start);
+    return session.quarterAt(clock, startSeconds + static_cast<double>(c.sourceFrames) / sr);
+}
+
+}  // namespace
+
+// ------------------------------------------------------------------ ruler
+
+class ArrangeView::Ruler final : public juce::Component {
+public:
+    explicit Ruler(ArrangeView& owner) : owner_(owner) {}
+
+    void paint(juce::Graphics& g) override {
+        g.fillAll(juce::Colour(0xff1e2023));
+        const auto& st = owner_.state_;
+        // Loop region.
+        if (st.transport.loopEndSeconds > st.transport.loopStartSeconds) {
+            const float a = owner_.secondsToX(st.transport.loopStartSeconds);
+            const float b = owner_.secondsToX(st.transport.loopEndSeconds);
+            g.setColour(st.transport.loopEnabled ? kLoop : kLoop.withAlpha(0.08f));
+            g.fillRect(juce::Rectangle<float>(a, 0, b - a, static_cast<float>(getHeight())));
+        }
+        // Seconds along the bottom.
+        g.setFont(juce::FontOptions(11.0f));
+        const double step = owner_.pixelsPerSecond_ >= 40 ? 1.0 : owner_.pixelsPerSecond_ >= 8 ? 5.0 : 30.0;
+        const double first = std::floor(owner_.viewStart_ / step) * step;
+        for (double s = first; owner_.secondsToX(s) < getWidth(); s += step) {
+            const float x = owner_.secondsToX(s);
+            g.setColour(juce::Colours::grey);
+            g.drawVerticalLine(static_cast<int>(x), getHeight() - 6.0f, static_cast<float>(getHeight()));
+            const int sec = static_cast<int>(std::lround(s));
+            g.drawText(juce::String::formatted("%d:%02d", sec / 60, sec % 60), static_cast<int>(x) + 3,
+                       getHeight() - 15, 50, 13, juce::Justification::left);
+        }
+        g.setColour(juce::Colours::lightgrey);
+        g.drawText("drag here to set the loop", getWidth() - 170, 1, 166, 12, juce::Justification::right);
+        const float px = owner_.secondsToX(st.transport.positionSeconds);
+        g.setColour(kPlayhead);
+        g.fillRect(juce::Rectangle<float>(px - 1, 0, 2, static_cast<float>(getHeight())));
+    }
+
+    void mouseDown(const juce::MouseEvent& e) override { downSeconds_ = owner_.xToSeconds(e.position.x); }
+
+    void mouseDrag(const juce::MouseEvent& e) override {
+        if (e.getDistanceFromDragStart() < 4) return;
+        const double now = std::max(0.0, owner_.xToSeconds(e.position.x));
+        owner_.host_.session().setLoop(true, std::min(downSeconds_, now), std::max(downSeconds_, now));
+    }
+
+    void mouseUp(const juce::MouseEvent& e) override {
+        if (e.getDistanceFromDragStart() < 4) owner_.host_.session().locateSeconds(std::max(0.0, downSeconds_));
+    }
+
+    void mouseWheelMove(const juce::MouseEvent& e, const juce::MouseWheelDetails& w) override {
+        owner_.zoom(w.deltaY > 0 ? 1.25f : 0.8f, e.position.x);
+    }
+
+private:
+    ArrangeView& owner_;
+    double downSeconds_ = 0.0;
+};
+
+// ------------------------------------------------------------------ a track row
+
+class ArrangeView::TrackRow final : public juce::Component {
+public:
+    TrackRow(ArrangeView& owner, std::string id) : owner_(owner), id_(std::move(id)) {
+        name_.setEditable(false, true);
+        name_.setFont(juce::FontOptions(14.0f, juce::Font::bold));
+        name_.onTextChange = [this] { session().renameTrack(id_, name_.getText().toStdString()); };
+        name_.setTooltip("Double-click to rename");
+        addAndMakeVisible(name_);
+
+        clock_.setTooltip("The clock this track follows");
+        clock_.onChange = [this] {
+            if (clock_.getSelectedId() > 0) session().setTrackClock(id_, clock_.getText().toStdString());
+        };
+        addAndMakeVisible(clock_);
+
+        for (auto* b : {&arm_, &mute_, &solo_}) {
+            b->setClickingTogglesState(true);
+            addAndMakeVisible(*b);
+        }
+        arm_.setTooltip("Arm for recording");
+        mute_.setTooltip("Mute");
+        solo_.setTooltip("Solo");
+        arm_.setColour(juce::TextButton::buttonOnColourId, kArmed);
+        mute_.setColour(juce::TextButton::buttonOnColourId, juce::Colours::orange.darker());
+        solo_.setColour(juce::TextButton::buttonOnColourId, juce::Colours::gold.darker());
+        arm_.onClick = [this] { session().setArmed(id_, arm_.getToggleState()); };
+        mute_.onClick = [this] { session().setMuted(id_, mute_.getToggleState()); };
+        solo_.onClick = [this] { session().setSolo(id_, solo_.getToggleState()); };
+
+        gain_.setSliderStyle(juce::Slider::LinearHorizontal);
+        gain_.setTextBoxStyle(juce::Slider::NoTextBox, false, 0, 0);
+        gain_.setRange(0.0, 1.5, 0.01);
+        gain_.setTooltip("Volume");
+        gain_.onValueChange = [this] { session().setGain(id_, static_cast<float>(gain_.getValue())); };
+        addAndMakeVisible(gain_);
+
+        input_.setTooltip("What this track records and hears");
+        input_.onChange = [this] { applyInput(); };
+        addAndMakeVisible(input_);
+        monitor_.addItem("Hear: off", 1);
+        monitor_.addItem("Hear: auto", 2);
+        monitor_.addItem("Hear: on", 3);
+        monitor_.setTooltip("Monitoring. Auto: hear the input while the track is armed");
+        monitor_.onChange = [this] {
+            session().setMonitor(id_, static_cast<MonitorMode>(monitor_.getSelectedId() - 1));
+        };
+        addAndMakeVisible(monitor_);
+
+        instrument_.onClick = [this] { owner_.host_.showInstrumentMenu(id_, instrument_); };
+        effects_.onClick = [this] { owner_.host_.showEffectsMenu(id_, effects_); };
+        edit_.onClick = [this] { owner_.host_.openEditors(id_); };
+        remove_.onClick = [this] {
+            const std::string trackId = id_;
+            auto* s = &session();
+            // Removing deletes this row: do it after the click returns.
+            juce::MessageManager::callAsync([s, trackId] { s->removeTrack(trackId); });
+        };
+        instrument_.setTooltip("Choose the instrument: built-in, a plugin, or a Faust file");
+        effects_.setTooltip("Effects: plugins or live-coded Faust files, in four insert slots");
+        edit_.setTooltip("Open the plugin windows on this track");
+        remove_.setTooltip("Remove this track");
+        for (auto* b : {&instrument_, &effects_, &edit_, &remove_}) addAndMakeVisible(*b);
+    }
+
+    Session& session() { return owner_.host_.session(); }
+
+    void update(const TrackInfo& t, const SessionState& st) {
+        info_ = t;
+        if (!name_.isBeingEdited()) name_.setText(t.name, juce::dontSendNotification);
+        std::vector<std::string> clockIds;
+        for (const auto& c : st.clocks) clockIds.push_back(c.id);
+        if (clockIds != clocksShown_) {
+            clocksShown_ = clockIds;
+            clock_.clear(juce::dontSendNotification);
+            for (size_t i = 0; i < clockIds.size(); ++i) clock_.addItem(clockIds[i], static_cast<int>(i) + 1);
+        }
+        for (size_t i = 0; i < clockIds.size(); ++i)
+            if (clockIds[i] == t.clock) clock_.setSelectedId(static_cast<int>(i) + 1, juce::dontSendNotification);
+        arm_.setToggleState(t.armed, juce::dontSendNotification);
+        mute_.setToggleState(t.muted, juce::dontSendNotification);
+        solo_.setToggleState(t.solo, juce::dontSendNotification);
+        if (!gain_.isMouseButtonDown()) gain_.setValue(t.gain, juce::dontSendNotification);
+        monitor_.setSelectedId(static_cast<int>(t.monitor) + 1, juce::dontSendNotification);
+
+        // Input choices depend on the device; rebuild only when they change.
+        const int n = owner_.host_.numAudioInputs();
+        if (n != inputsShown_ || t.kind != kindShown_) {
+            inputsShown_ = n;
+            kindShown_ = t.kind;
+            input_.clear(juce::dontSendNotification);
+            input_.addItem("No input", 1);
+            if (t.kind == TrackKind::Midi) input_.addItem("MIDI: all devices", 2);
+            for (int i = 0; i < n; ++i) input_.addItem("In " + juce::String(i + 1), 100 + i);
+            for (int i = 0; i + 1 < n; i += 2)
+                input_.addItem("In " + juce::String(i + 1) + "+" + juce::String(i + 2), 200 + i);
+        }
+        int sel = 1;
+        if (t.inputLeft >= 0) sel = t.inputRight >= 0 ? 200 + t.inputLeft : 100 + t.inputLeft;
+        else if (t.midiInput) sel = 2;
+        if (input_.indexOfItemId(sel) < 0) {
+            // The device has fewer inputs than this track was set up with.
+            input_.addItem("In " + juce::String(t.inputLeft + 1) + " (not on this device)", sel);
+            inputsShown_ = -1;  // rebuild next time
+        }
+        input_.setSelectedId(sel, juce::dontSendNotification);
+
+        instrument_.setVisible(t.kind == TrackKind::Midi);
+        const auto& inst = t.slots[0];
+        instrument_.setButtonText(inst.loading ? "loading..." : inst.loadedName.empty() ? "Instrument" : juce::String(inst.loadedName));
+        int fx = 0;
+        for (size_t i = 1; i < t.slots.size(); ++i) fx += t.slots[i].spec.empty() ? 0 : 1;
+        effects_.setButtonText(fx ? "FX " + juce::String(fx) : "FX");
+        bool plugin = false;
+        for (const auto& s : t.slots) plugin = plugin || s.spec.kind == "plugin";
+        edit_.setEnabled(plugin);
+        repaint();
+    }
+
+    void resized() override {
+        auto r = getLocalBounds().removeFromLeft(kHeaderWidth).reduced(6, 5);
+        auto top = r.removeFromTop(28);
+        name_.setBounds(top.removeFromLeft(118));
+        clock_.setBounds(top.removeFromLeft(52).reduced(1, 2));
+        top.removeFromLeft(4);
+        arm_.setBounds(top.removeFromLeft(28).reduced(1, 2));
+        mute_.setBounds(top.removeFromLeft(28).reduced(1, 2));
+        solo_.setBounds(top.removeFromLeft(28).reduced(1, 2));
+        gain_.setBounds(top);
+        r.removeFromTop(4);
+        auto bottom = r.removeFromTop(26);
+        input_.setBounds(bottom.removeFromLeft(104).reduced(1, 1));
+        monitor_.setBounds(bottom.removeFromLeft(88).reduced(1, 1));
+        remove_.setBounds(bottom.removeFromRight(24).reduced(1, 1));
+        edit_.setBounds(bottom.removeFromRight(36).reduced(1, 1));
+        effects_.setBounds(bottom.removeFromRight(40).reduced(1, 1));
+        instrument_.setBounds(bottom.reduced(1, 1));
+    }
+
+    void paint(juce::Graphics& g) override {
+        const auto& st = owner_.state_;
+        const bool selected = owner_.selectedTrack_ == id_;
+        g.setColour(selected ? juce::Colour(0xff34383f) : juce::Colour(0xff2f3237));
+        g.fillRect(0, 0, kHeaderWidth, getHeight());
+        g.setColour(info_.kind == TrackKind::Audio ? kAudioClip : kMidiClip);
+        g.fillRect(0, 0, 4, getHeight());
+        if (info_.peak > 0.001f) {
+            g.setColour(juce::Colours::limegreen.withAlpha(0.8f));
+            const float h = std::min(1.0f, std::sqrt(info_.peak)) * static_cast<float>(getHeight() - 8);
+            g.fillRect(juce::Rectangle<float>(kHeaderWidth - 5.0f, getHeight() - 4.0f - h, 3.0f, h));
+        }
+
+        // Lane.
+        auto lane = getLocalBounds().withTrimmedLeft(kHeaderWidth);
+        g.saveState();
+        g.reduceClipRegion(lane);
+        g.setOrigin(kHeaderWidth, 0);
+        const int w = lane.getWidth(), h = getHeight();
+        g.setColour(rowIndex_ % 2 ? kLaneB : kLaneA);
+        g.fillRect(0, 0, w, h);
+
+        // This track's own grid.
+        if (const ClockInfo* c = findClock(st, info_.clock)) {
+            const Meter meter{c->numerator, c->denominator};
+            const double qpb = meter.quartersPerBar();
+            const double q0 = session().quarterAt(info_.clock, owner_.viewStart_);
+            const double q1 = session().quarterAt(info_.clock, owner_.xToSeconds(static_cast<float>(w)));
+            const double beatPx = owner_.pixelsPerSecond_ * session().secondsAt(info_.clock, meter.quartersPerMeterBeat());
+            if (beatPx > 10) {
+                g.setColour(kBeat);
+                const double step = meter.quartersPerMeterBeat();
+                for (double q = std::floor(q0 / step) * step; q <= q1; q += step)
+                    g.drawVerticalLine(static_cast<int>(owner_.secondsToX(session().secondsAt(info_.clock, q))), 0.0f,
+                                       static_cast<float>(h));
+            }
+            const double barPx = owner_.pixelsPerSecond_ * session().secondsAt(info_.clock, qpb);
+            const int barStep = barPx > 30 ? 1 : barPx > 8 ? 4 : 16;
+            g.setFont(juce::FontOptions(10.0f));
+            for (auto bar = static_cast<int64_t>(std::floor(q0 / qpb)); bar * qpb <= q1; ++bar) {
+                if (bar % barStep) continue;
+                const float x = owner_.secondsToX(session().secondsAt(info_.clock, static_cast<double>(bar) * qpb));
+                g.setColour(kBar);
+                g.drawVerticalLine(static_cast<int>(x), 0.0f, static_cast<float>(h));
+                g.setColour(juce::Colours::grey);
+                g.drawText(juce::String(bar + 1), static_cast<int>(x) + 2, h - 13, 40, 12, juce::Justification::left);
+            }
+        }
+
+        // Clips.
+        for (const auto& c : info_.clips) {
+            const auto r = clipBounds(c);
+            if (r.getRight() < 0 || r.getX() > w) continue;
+            const bool sel = owner_.selectedClip_ == c.id;
+            g.setColour((c.type == Clip::Type::Midi ? kMidiClip : kAudioClip).withAlpha(0.85f));
+            g.fillRoundedRectangle(r, 3.0f);
+            g.setColour(sel ? kSelected : juce::Colours::black.withAlpha(0.5f));
+            g.drawRoundedRectangle(r, 3.0f, sel ? 2.0f : 1.0f);
+            g.setColour(juce::Colours::white.withAlpha(0.9f));
+            g.setFont(juce::FontOptions(11.0f));
+            g.drawText(c.name, r.reduced(4, 1).removeFromTop(13).toNearestInt(), juce::Justification::left, true);
+            const auto body = r.reduced(2, 1).withTrimmedTop(14);
+            if (c.type == Clip::Type::Midi) {
+                int lo = 127, hi = 0;
+                for (const auto& n : c.notes) {
+                    lo = std::min(lo, n.pitch);
+                    hi = std::max(hi, n.pitch);
+                }
+                const int span = std::max(12, hi - lo + 1);
+                g.setColour(juce::Colours::white.withAlpha(0.8f));
+                for (const auto& n : c.notes) {
+                    const float x0 = owner_.secondsToX(session().secondsAt(info_.clock, c.start + n.start));
+                    const float x1 = owner_.secondsToX(session().secondsAt(info_.clock, c.start + n.start + n.length));
+                    const float y = body.getBottom() - (static_cast<float>(n.pitch - lo) + 1.0f) / span * body.getHeight();
+                    g.fillRect(juce::Rectangle<float>(x0, y, std::max(2.0f, x1 - x0), std::max(2.0f, body.getHeight() / span)));
+                }
+            } else if (c.audio) {
+                const auto& pk = owner_.peaksFor(*c.audio);
+                const double framesPerPeak = 256.0;
+                const double sr = c.audio->sampleRate;
+                g.setColour(juce::Colours::white.withAlpha(0.7f));
+                const float mid = body.getCentreY();
+                for (float x = std::max(0.0f, r.getX()); x < std::min(static_cast<float>(w), r.getRight()); x += 1.0f) {
+                    const double t = owner_.xToSeconds(x) - session().secondsAt(info_.clock, c.start);
+                    const auto i = static_cast<int64_t>((t * sr + static_cast<double>(c.sourceOffset)) / framesPerPeak);
+                    if (i < 0 || i >= static_cast<int64_t>(pk.size())) continue;
+                    const float a = std::min(1.0f, pk[static_cast<size_t>(i)]) * body.getHeight() * 0.5f;
+                    g.drawVerticalLine(static_cast<int>(x), mid - a, mid + a);
+                }
+            }
+        }
+
+        // Slot problems, written where they cannot be missed.
+        juce::StringArray notes;
+        for (const auto& s : info_.slots) {
+            if (!s.error.empty()) notes.add("slot " + juce::String(s.index) + ": " + juce::String(s.error).upToFirstOccurrenceOf("\n", false, false));
+            if (s.bypassedForCpu) notes.add(juce::String(s.loadedName) + " BYPASSED: too slow for real time");
+        }
+        if (!notes.isEmpty()) {
+            g.setColour(juce::Colours::orangered);
+            g.setFont(juce::FontOptions(12.0f));
+            g.drawText(notes.joinIntoString("   "), 6, 2, w - 12, 14, juce::Justification::right);
+        }
+
+        const float px = owner_.secondsToX(st.transport.positionSeconds);
+        g.setColour(kPlayhead);
+        g.fillRect(juce::Rectangle<float>(px - 0.5f, 0, 1.5f, static_cast<float>(h)));
+        g.restoreState();
+        g.setColour(juce::Colours::black.withAlpha(0.4f));
+        g.drawHorizontalLine(getHeight() - 1, 0.0f, static_cast<float>(getWidth()));
+    }
+
+    void mouseDown(const juce::MouseEvent& e) override {
+        owner_.selectedTrack_ = id_;
+        owner_.grabKeyboardFocus();
+        dragClip_.clear();
+        if (e.x < kHeaderWidth) {
+            owner_.repaint();
+            return;
+        }
+        const auto p = e.position.translated(-static_cast<float>(kHeaderWidth), 0);
+        for (auto it = info_.clips.rbegin(); it != info_.clips.rend(); ++it) {
+            if (!clipBounds(*it).contains(p)) continue;
+            owner_.selectedClip_ = it->id;
+            if (e.mods.isPopupMenu()) {
+                clipMenu(*it);
+                return;
+            }
+            dragClip_ = it->id;
+            dragStartQuarter_ = it->start;
+            dragGrabQuarter_ = session().quarterAt(info_.clock, owner_.xToSeconds(p.x));
+            owner_.repaint();
+            return;
+        }
+        owner_.selectedClip_.clear();
+        owner_.repaint();
+    }
+
+    void mouseDrag(const juce::MouseEvent& e) override {
+        if (dragClip_.empty() || e.getDistanceFromDragStart() < 3) return;
+        const float x = e.position.x - static_cast<float>(kHeaderWidth);
+        const double q = session().quarterAt(info_.clock, owner_.xToSeconds(x));
+        double start = dragStartQuarter_ + (q - dragGrabQuarter_);
+        if (!e.mods.isAltDown()) {
+            // Snap to this track's meter beats; hold Alt to move freely.
+            if (const ClockInfo* c = findClock(owner_.state_, info_.clock)) {
+                const double step = Meter{c->numerator, c->denominator}.quartersPerMeterBeat();
+                start = std::round(start / step) * step;
+            }
+        }
+        session().moveClip(id_, dragClip_, std::max(0.0, start));
+    }
+
+    void mouseUp(const juce::MouseEvent& e) override {
+        if (e.x >= kHeaderWidth && dragClip_.empty() && !e.mods.isPopupMenu() && e.getDistanceFromDragStart() < 3 &&
+            e.getNumberOfClicks() == 1)
+            session().locateSeconds(std::max(0.0, owner_.xToSeconds(e.position.x - static_cast<float>(kHeaderWidth))));
+        dragClip_.clear();
+    }
+
+    void mouseDoubleClick(const juce::MouseEvent& e) override {
+        if (e.x < kHeaderWidth || info_.kind != TrackKind::Midi || !owner_.selectedClip_.empty()) return;
+        // Double-click an empty spot on a MIDI track: a one-bar clip there.
+        const ClockInfo* c = findClock(owner_.state_, info_.clock);
+        if (!c) return;
+        const double qpb = Meter{c->numerator, c->denominator}.quartersPerBar();
+        const double q = session().quarterAt(info_.clock, owner_.xToSeconds(e.position.x - static_cast<float>(kHeaderWidth)));
+        owner_.selectedClip_ = session().addMidiClip(id_, std::floor(q / qpb) * qpb, qpb);
+    }
+
+    void mouseWheelMove(const juce::MouseEvent& e, const juce::MouseWheelDetails& w) override {
+        if (e.mods.isCommandDown() || e.mods.isCtrlDown()) {
+            owner_.zoom(w.deltaY > 0 ? 1.25f : 0.8f, e.position.x - static_cast<float>(kHeaderWidth));
+        } else if (std::abs(w.deltaX) > std::abs(w.deltaY)) {
+            owner_.hScroll_.setCurrentRangeStart(owner_.viewStart_ - w.deltaX * 400.0 / owner_.pixelsPerSecond_);
+        } else {
+            Component::mouseWheelMove(e, w);  // vertical: let the viewport scroll
+        }
+    }
+
+    int rowIndex_ = 0;
+
+private:
+    juce::Rectangle<float> clipBounds(const Clip& c) {
+        const float x0 = owner_.secondsToX(session().secondsAt(info_.clock, c.start));
+        const float x1 = owner_.secondsToX(session().secondsAt(info_.clock, clipEndQuarter(session(), info_.clock, c)));
+        return {x0, 3.0f, std::max(4.0f, x1 - x0), static_cast<float>(getHeight() - 18)};
+    }
+
+    void clipMenu(const Clip& c) {
+        juce::PopupMenu m;
+        m.addItem(1, "Delete clip");
+        if (c.type == Clip::Type::Audio) m.addItem(2, "Show file: " + juce::String(c.file), false);
+        juce::Component::SafePointer<TrackRow> safe(this);
+        const std::string clip = c.id;
+        m.showMenuAsync({}, [safe, clip](int r) {
+            if (safe && r == 1) safe->session().removeClip(safe->id_, clip);
+        });
+    }
+
+    void applyInput() {
+        const int id = input_.getSelectedId();
+        if (id == 1) session().setInput(id_, -1, -1, false);
+        else if (id == 2) session().setInput(id_, -1, -1, true);
+        else if (id >= 200) session().setInput(id_, id - 200, id - 199, false);
+        else if (id >= 100) session().setInput(id_, id - 100, -1, false);
+    }
+
+    ArrangeView& owner_;
+    std::string id_;
+    TrackInfo info_;
+    int inputsShown_ = -1;
+    std::vector<std::string> clocksShown_;
+    TrackKind kindShown_ = TrackKind::Midi;
+    juce::Label name_;
+    juce::ComboBox clock_, input_, monitor_;
+    juce::TextButton arm_{"R"}, mute_{"M"}, solo_{"S"}, instrument_{"Instrument"}, effects_{"FX"}, edit_{"Edit"},
+        remove_{juce::String::fromUTF8("\xc3\x97")};
+    juce::Slider gain_;
+    std::string dragClip_;
+    double dragStartQuarter_ = 0.0, dragGrabQuarter_ = 0.0;
+};
+
+class ArrangeView::Rows final : public juce::Component {
+public:
+    juce::OwnedArray<TrackRow> rows;
+    void resized() override {
+        int y = 0;
+        for (auto* r : rows) {
+            r->setBounds(0, y, getWidth(), kRowHeight);
+            y += kRowHeight;
+        }
+    }
+};
+
+// ------------------------------------------------------------------ view
+
+ArrangeView::ArrangeView(ArrangeHost& host) : host_(host) {
+    ruler_ = std::make_unique<Ruler>(*this);
+    rows_ = std::make_unique<Rows>();
+    addAndMakeVisible(*ruler_);
+    viewport_.setViewedComponent(rows_.get(), false);
+    viewport_.setScrollBarsShown(true, false);
+    addAndMakeVisible(viewport_);
+    hScroll_.addListener(this);
+    hScroll_.setAutoHide(false);
+    addAndMakeVisible(hScroll_);
+    setWantsKeyboardFocus(true);
+}
+
+ArrangeView::~ArrangeView() { hScroll_.removeListener(this); }
+
+const std::vector<float>& ArrangeView::peaksFor(const AudioData& audio) {
+    auto it = peaks_.find(&audio);
+    if (it != peaks_.end()) return it->second;
+    std::vector<float> pk((audio.numFrames() + 255) / 256, 0.0f);
+    for (const auto& ch : audio.channels)
+        for (size_t i = 0; i < ch.size(); ++i) pk[i / 256] = std::max(pk[i / 256], std::abs(ch[i]));
+    return peaks_[&audio] = std::move(pk);
+}
+
+void ArrangeView::update(const SessionState& state) {
+    state_ = state;
+    std::vector<std::string> ids;
+    for (const auto& t : state_.tracks) ids.push_back(t.id);
+    if (ids != rowIds_) {
+        rowIds_ = ids;
+        rebuildRows();
+    }
+    // Forget waveform caches for audio no longer in the project.
+    std::set<const AudioData*> live;
+    for (const auto& t : state_.tracks)
+        for (const auto& c : t.clips)
+            if (c.audio) live.insert(c.audio.get());
+    for (auto it = peaks_.begin(); it != peaks_.end();)
+        it = live.count(it->first) ? std::next(it) : peaks_.erase(it);
+
+    for (int i = 0; i < rows_->rows.size(); ++i) rows_->rows[i]->update(state_.tracks[static_cast<size_t>(i)], state_);
+
+    // Keep the playhead in view while playing.
+    const double visible = std::max(1, getWidth() - kHeaderWidth) / pixelsPerSecond_;
+    const double pos = state_.transport.positionSeconds;
+    if (state_.transport.playing && (pos > viewStart_ + visible * 0.95 || pos < viewStart_))
+        hScroll_.setCurrentRangeStart(std::max(0.0, pos - visible * 0.05));
+    updateScrollRange();
+    ruler_->repaint();
+}
+
+void ArrangeView::rebuildRows() {
+    rows_->rows.clear();
+    int i = 0;
+    for (const auto& id : rowIds_) {
+        auto* r = rows_->rows.add(new TrackRow(*this, id));
+        r->rowIndex_ = i++;
+        rows_->addAndMakeVisible(r);
+    }
+    resized();
+}
+
+void ArrangeView::updateScrollRange() {
+    double end = 60.0;
+    for (const auto& t : state_.tracks)
+        for (const auto& c : t.clips)
+            end = std::max(end, host_.session().secondsAt(t.clock, clipEndQuarter(host_.session(), t.clock, c)) + 30.0);
+    end = std::max(end, state_.transport.positionSeconds + 30.0);
+    const double visible = std::max(1, getWidth() - kHeaderWidth) / pixelsPerSecond_;
+    hScroll_.setRangeLimits(0.0, std::max(end, viewStart_ + visible), juce::dontSendNotification);
+    hScroll_.setCurrentRange(viewStart_, visible, juce::dontSendNotification);
+}
+
+void ArrangeView::scrollBarMoved(juce::ScrollBar*, double newRangeStart) {
+    viewStart_ = std::max(0.0, newRangeStart);
+    repaint();
+    ruler_->repaint();
+    for (auto* r : rows_->rows) r->repaint();
+}
+
+void ArrangeView::zoom(float factor, float anchorX) {
+    const double anchor = xToSeconds(anchorX);
+    pixelsPerSecond_ = juce::jlimit(2.0, 800.0, pixelsPerSecond_ * factor);
+    viewStart_ = std::max(0.0, anchor - anchorX / pixelsPerSecond_);
+    updateScrollRange();
+    scrollBarMoved(&hScroll_, viewStart_);
+}
+
+void ArrangeView::resized() {
+    auto r = getLocalBounds();
+    auto top = r.removeFromTop(kRulerHeight);
+    ruler_->setBounds(top.withTrimmedLeft(kHeaderWidth));
+    hScroll_.setBounds(r.removeFromBottom(12).withTrimmedLeft(kHeaderWidth));
+    viewport_.setBounds(r);
+    rows_->setSize(r.getWidth() - (rows_->rows.size() * kRowHeight > r.getHeight() ? viewport_.getScrollBarThickness() : 0),
+                   std::max(1, rows_->rows.size() * kRowHeight));
+    rows_->resized();
+    updateScrollRange();
+}
+
+void ArrangeView::paint(juce::Graphics& g) {
+    g.fillAll(juce::Colour(0xff222427));
+    g.setColour(juce::Colours::grey);
+    g.setFont(juce::FontOptions(12.0f));
+    g.drawText("Tracks   (double-click a MIDI lane for a clip, drag clips, right-click to delete)", 8, 0,
+               kHeaderWidth - 8, kRulerHeight, juce::Justification::left, true);
+    if (rows_->rows.isEmpty()) {
+        g.drawText("No tracks yet. Use Add track.", getLocalBounds().withTrimmedTop(kRulerHeight + 20),
+                   juce::Justification::centredTop);
+    }
+}
+
+bool ArrangeView::keyPressed(const juce::KeyPress& key) {
+    if ((key == juce::KeyPress::deleteKey || key == juce::KeyPress::backspaceKey) && !selectedClip_.empty()) {
+        for (const auto& t : state_.tracks)
+            for (const auto& c : t.clips)
+                if (c.id == selectedClip_) {
+                    host_.session().removeClip(t.id, c.id);
+                    selectedClip_.clear();
+                    return true;
+                }
+    }
+    return false;
+}
+
+}  // namespace mainspring::app

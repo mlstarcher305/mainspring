@@ -5,6 +5,7 @@ add_library(mainspring_engine STATIC
   src/Engine.cpp
   src/Instruments.cpp
   src/Scene.cpp
+  src/Session.cpp
   src/Slot.cpp
   src/Wav.cpp)
 add_library(mainspring::engine ALIAS mainspring_engine)

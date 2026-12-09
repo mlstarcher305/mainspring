@@ -14,6 +14,8 @@ juce_add_binary_data(MainspringAppData
 target_sources(MainspringApp PRIVATE
   Source/Main.cpp
   Source/MainComponent.cpp
+  Source/ArrangeView.cpp
+  Source/SlotLoaders.cpp
   Source/HostedPlugin.cpp
   Source/PluginScanner.cpp
   Source/SelfTest.cpp)

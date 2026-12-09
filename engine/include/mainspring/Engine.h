@@ -6,11 +6,16 @@
 #include <array>
 #include <atomic>
 #include <memory>
+#include <mutex>
+#include <span>
 #include <string>
 #include <vector>
 
+#include "mainspring/AudioRing.h"
+#include "mainspring/Clip.h"
 #include "mainspring/Clock.h"
 #include "mainspring/Processor.h"
+#include "mainspring/Retire.h"
 #include "mainspring/Slot.h"
 #include "mainspring/SpscQueue.h"
 
@@ -35,37 +40,77 @@ struct Pattern {
     static Pattern metronome(const Meter& meter);
 };
 
-// One track: a clock to follow, a pattern, an instrument slot and insert
-// slots for effects. Everything a track's processors are told about time
-// comes from its own clock.
+// When a track hears its input: never, only while armed, or always.
+enum class MonitorMode { Off = 0, Auto = 1, On = 2 };
+
+// A MIDI message seen by a recording track, stamped with its timeline sample.
+struct RecordedMidi {
+    int64_t sample = 0;
+    uint8_t status = 0;
+    uint8_t data1 = 0;
+    uint8_t data2 = 0;
+};
+
+// Audio and MIDI arriving from the outside world for one span of frames.
+struct EngineInput {
+    const float* const* audio = nullptr;  // `numChannels` pointers, already offset to the span
+    int numChannels = 0;
+    std::span<const MidiEvent> midi;      // offsets relative to the span start
+};
+
+// One track: a clock to follow, clips and a pattern to play, an input,
+// an instrument slot and insert slots for effects. Everything a track's
+// processors are told about time comes from its own clock.
+//
+// Fields marked atomic may be changed from the message thread at any time.
 class Track {
 public:
     static constexpr int kInsertSlots = 4;
 
-    Track(std::string id, int clockIndex, Pattern pattern);
+    explicit Track(std::string id, int clockIndex = 0, Pattern pattern = {});
+    ~Track();
 
     const std::string& id() const { return id_; }
-    int clockIndex() const { return clockIndex_; }
+    int clockIndex() const { return clockIndex_.load(std::memory_order_relaxed); }
     const Pattern& pattern() const { return pattern_; }
 
     Slot& instrument() { return instrument_; }
     // Setup time only: the instrument to start with. It is prepared and put
-    // in the instrument slot when the engine is prepared.
+    // in the instrument slot when the track is prepared.
     void setInitialInstrument(std::unique_ptr<Processor> p) { initialInstrument_ = std::move(p); }
     Slot& insert(int i) { return *inserts_[static_cast<size_t>(i)]; }
 
     std::atomic<float> gain{0.8f};
     std::atomic<float> pan{0.0f};  // -1 left .. +1 right
     std::atomic<bool> muted{false};
+    std::atomic<bool> solo{false};
+    std::atomic<bool> armed{false};
+    std::atomic<int> monitor{static_cast<int>(MonitorMode::Auto)};
+    std::atomic<int> inputLeft{-1};   // device input channel, -1 for none
+    std::atomic<int> inputRight{-1};  // second channel for stereo input, -1 for mono
+    std::atomic<bool> midiInput{false};
+
+    // Peak level of the last block after inserts and gain (for meters).
+    std::atomic<float> peak{0.0f};
+    // Input frames that did not fit in the record buffer (should stay 0).
+    std::atomic<int64_t> recordOverflows{0};
 
     // Engine internals.
     void prepare(double sampleRate, int maxBlockSize, int numChannels);
     void resetPosition();
-    void render(const Clock& clock, int64_t startSample, int numFrames, bool playing, bool stopNotes);
+    void render(const Clock& clock, int64_t startSample, int numFrames, bool playing, bool stopNotes,
+                const EngineInput& input, bool recording);
     float* const* buffer() { return bufferPtrs_.data(); }
     int collectGarbage();
+    void setClockIndex(int i) { clockIndex_.store(i, std::memory_order_relaxed); }
+    std::atomic<ClipSet*>& clipsPointer() { return clips_; }
+    std::atomic<AudioRing*>& audioRecordRing() { return audioRing_; }
+    SpscQueue<RecordedMidi>& midiRecordQueue() { return midiRecord_; }
+    bool monitoring() const {
+        const auto m = static_cast<MonitorMode>(monitor.load(std::memory_order_relaxed));
+        return m == MonitorMode::On || (m == MonitorMode::Auto && armed.load(std::memory_order_relaxed));
+    }
 
-    // Note-on sample positions fired since the last call (test and debug aid).
     int64_t notesFired() const { return notesFired_.load(); }
 
 private:
@@ -78,10 +123,13 @@ private:
 
     void gatherEvents(const Clock& clock, int64_t startSample, int numFrames);
     void gatherMetronome(const Clock& clock, int64_t startSample, int numFrames);
+    void gatherClips(const ClipSet& clips, const Clock& clock, int64_t startSample, int numFrames);
+    void renderAudioClips(const ClipSet& clips, const Clock& clock, int64_t startSample, int numFrames);
     void emit(int64_t sample, int64_t startSample, uint8_t status, uint8_t pitch, uint8_t velocity);
 
     std::string id_;
-    int clockIndex_;
+    std::atomic<int> clockIndex_;
+    int lastClock_ = -1;
     Pattern pattern_;
     std::vector<FlatEvent> events_;
 
@@ -93,41 +141,65 @@ private:
     std::vector<float*> bufferPtrs_;
     std::vector<MidiEvent> midi_;
 
-    // Last fired event as (absolute quarter, index) so nothing fires twice
-    // when a tempo change shifts the sample mapping.
+    // Last fired pattern event as (absolute quarter, index) so nothing fires
+    // twice when a tempo change shifts the sample mapping.
     double lastQuarter_ = -1e300;
     int lastIndex_ = -1;
+
+    std::atomic<ClipSet*> clips_{nullptr};
+    const ClipSet* lastClips_ = nullptr;
+    size_t clipCursor_ = 0;
+    bool clipCursorValid_ = false;
+
+    std::atomic<AudioRing*> audioRing_{nullptr};
+    SpscQueue<RecordedMidi> midiRecord_{4096};
+
     std::atomic<int64_t> notesFired_{0};
 };
 
 // The engine: clocks, tracks, a transport and a command queue.
 //
-// Setup (addClock, addTrack, prepare) happens on the message thread before
-// audio starts. While audio runs, the message thread talks to the engine only
-// through the command methods, which go through a lock-free queue, and reads
-// state through atomics.
+// Setup calls (addClock, addTrack, prepare) may be made before or while audio
+// runs, from one non-audio thread at a time (normally the message thread).
+// While audio runs, the transport and clocks change only through the command
+// methods, which go through a lock-free queue, and state is read back through
+// atomics. Tracks and clip sets are swapped in as whole objects; the old ones
+// are freed later by collectGarbage(), never on the audio thread.
 class Engine {
 public:
+    static constexpr int kMaxClocks = 64;
+
     Engine();
     ~Engine();
 
-    // ---- setup (not while audio runs)
+    // ---- setup (message thread)
     int addClock(const std::string& id, Clock clock);
     int addTrack(std::unique_ptr<Track> track);
+    // Removes a track; it is freed once the audio thread lets go of it.
+    void removeTrack(int index);
+    // Moves a track to a new position in the track list.
+    void moveTrack(int from, int to);
+    void setTrackClips(int index, const std::vector<Clip>& clips);
+    // Arming allocates the track's record buffer the first time.
+    void setTrackArmed(int index, bool armed);
     void prepare(double sampleRate, int maxBlockSize, int numChannels = 2);
+    bool isPrepared() const { return prepared_; }
 
-    int numClocks() const { return static_cast<int>(clocks_.size()); }
-    int numTracks() const { return static_cast<int>(tracks_.size()); }
+    int numClocks() const { return static_cast<int>(clockIds_.size()); }
+    int numTracks() const { return static_cast<int>(owned_.size()); }
+    // Setup time only (before audio runs); while running use the commands.
     Clock& clock(int i) { return clocks_[static_cast<size_t>(i)]; }
     const std::string& clockId(int i) const { return clockIds_[static_cast<size_t>(i)]; }
     int findClock(const std::string& id) const;
     int findTrack(const std::string& id) const;
-    Track& track(int i) { return *tracks_[static_cast<size_t>(i)]; }
+    Track& track(int i) { return *owned_[static_cast<size_t>(i)]; }
     double sampleRate() const { return sampleRate_; }
+    int maxBlockSize() const { return maxBlock_; }
+    int numChannels() const { return channels_; }
 
     // ---- commands (message thread, any time). `atSample` < 0 means "as soon
     // as possible"; otherwise the command applies on that exact sample.
-    enum class CommandType { Play, Stop, SetTempo, Link, Unlink, SetMeter };
+    enum class CommandType { Play, Stop, SetTempo, Link, Unlink, SetMeter, Locate, SetLoop, Record, ActivateClock };
     struct Command {
         CommandType type = CommandType::Play;
         int clock = -1;
@@ -135,9 +207,11 @@ public:
         double value = 0.0;
         int a = 0, b = 0;
         int64_t atSample = -1;
+        int64_t s0 = 0, s1 = 0;
     };
     bool send(const Command& c) { return commands_.push(c); }
     void play() { send({CommandType::Play}); }
+    // Stops and returns to where play started; stopping while stopped goes to 0.
     void stop() { send({CommandType::Stop}); }
     void setTempo(int clock, double bpm, int64_t atSample = -1);
     // Link `child` to `parent` at tempo ratio `ratio`, starting at the
@@ -145,46 +219,111 @@ public:
     void link(int child, int parent, double ratio, int64_t atSample = -1);
     void unlink(int clock, int64_t atSample = -1);
     void setMeter(int clock, int numerator, int denominator);
+    // Move the playhead to a timeline sample.
+    void locate(int64_t sample);
+    void setLoop(bool enabled, int64_t startSample, int64_t endSample);
+    // Start recording armed tracks (starting playback if needed), or stop
+    // recording while playback continues.
+    void record(bool on);
 
     // ---- audio thread
     void process(float* const* out, int numChannels, int numFrames);
+    void process(const float* const* in, int numInputs, float* const* out, int numOutputs, int numFrames,
+                 std::span<const MidiEvent> midiIn = {});
 
     // ---- state readable from any thread
     bool isPlaying() const { return playing_.load(); }
+    bool isRecording() const { return recording_.load(); }
     int64_t position() const { return position_.load(); }
-    double clockQuarter(int i) const { return clockQuarters_[static_cast<size_t>(i)].load(); }
-    double clockBpm(int i) const { return clockBpms_[static_cast<size_t>(i)].load(); }
+    int64_t recordStartSample() const { return recordStart_.load(); }
+    int64_t recordEndSample() const { return recordEnd_.load(); }
+    // Increments each time a recording pass ends.
+    int recordPasses() const { return recordPasses_.load(); }
+    bool loopEnabled() const { return loopOn_.load(); }
+    int64_t loopStart() const { return loopStart_.load(); }
+    int64_t loopEnd() const { return loopEnd_.load(); }
+
+    struct ClockView {
+        double quarter = 0.0;
+        double bpm = 120.0;
+        int numerator = 4;
+        int denominator = 4;
+        int parent = -1;
+        double ratio = 1.0;
+    };
+    // Last published state of a clock (updated after every audio block).
+    ClockView clockView(int i) const;
+    double clockQuarter(int i) const { return clockView(i).quarter; }
+    double clockBpm(int i) const { return clockView(i).bpm; }
 
     // Master test tone, for checking the audio path (M0 demo).
     std::atomic<bool> testTone{false};
+    // Round-trip latency in samples (input + output) to take off recordings.
+    std::atomic<int> recordLatency{0};
+    // Output latency in samples, taken off recorded MIDI.
+    std::atomic<int> midiRecordLatency{0};
 
     // Message thread: free objects the audio thread is finished with.
     void collectGarbage();
 
 private:
+    struct TrackList {
+        std::vector<Track*> tracks;
+    };
+
     void applyCommand(const Command& c, int64_t at);
-    void renderSpan(float* const* out, int numChannels, int offset, int numFrames, int64_t start);
+    void relocate(int64_t sample);
+    void renderSpan(const TrackList& list, float* const* out, int numChannels, int offset, int numFrames,
+                    int64_t start, const float* const* in, int numInputs, std::span<const MidiEvent> midiIn,
+                    int midiOffset);
+    void publishTracks();
+    void publishClockViews();
 
-    std::vector<Clock> clocks_;
+    std::array<Clock, kMaxClocks> clocks_;
     std::vector<std::string> clockIds_;
-    std::vector<std::unique_ptr<Track>> tracks_;
-    std::unique_ptr<std::atomic<double>[]> clockQuarters_;
-    std::unique_ptr<std::atomic<double>[]> clockBpms_;
+    std::atomic<int> activeClocks_{0};
 
+    std::vector<std::unique_ptr<Track>> owned_;
+    std::atomic<TrackList*> live_{nullptr};
+
+    struct ClockAtomics {
+        std::atomic<double> quarter{0.0};
+        std::atomic<double> bpm{120.0};
+        std::atomic<int> numerator{4};
+        std::atomic<int> denominator{4};
+        std::atomic<int> parent{-1};
+        std::atomic<double> ratio{1.0};
+    };
+    std::array<ClockAtomics, kMaxClocks> views_;
+
+    std::mutex setupMutex_;
+    bool prepared_ = false;
     double sampleRate_ = 48000.0;
     int maxBlock_ = 512;
     int channels_ = 2;
 
-    SpscQueue<Command> commands_{256};
+    SpscQueue<Command> commands_{1024};
     std::vector<Command> pending_;  // reserved, audio thread only
+    std::vector<MidiEvent> spanMidi_;  // reserved, audio thread only
 
     std::atomic<bool> playing_{false};
+    std::atomic<bool> recording_{false};
     std::atomic<int64_t> position_{0};
+    int64_t playStart_ = 0;
+    std::atomic<int64_t> recordStart_{0};
+    std::atomic<int64_t> recordEnd_{0};
+    std::atomic<int> recordPasses_{0};
+    std::atomic<bool> loopOn_{false};
+    std::atomic<int64_t> loopStart_{0};
+    std::atomic<int64_t> loopEnd_{0};
     bool stopNotes_ = false;
 
     std::unique_ptr<Processor> tone_;
     std::vector<std::vector<float>> toneBuf_;
     std::vector<float*> tonePtrs_;
+
+    AudioEpoch epoch_;
+    RetireList retired_{epoch_};
 };
 
 }  // namespace mainspring
