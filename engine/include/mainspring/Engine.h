@@ -14,6 +14,7 @@
 #include "mainspring/AudioRing.h"
 #include "mainspring/Clip.h"
 #include "mainspring/Clock.h"
+#include "mainspring/Mixer.h"
 #include "mainspring/Processor.h"
 #include "mainspring/Retire.h"
 #include "mainspring/Slot.h"
@@ -96,6 +97,9 @@ public:
     std::atomic<float> peak{0.0f};
     // Input frames that did not fit in the record buffer (should stay 0).
     std::atomic<int64_t> recordOverflows{0};
+
+    // Output routing, sends and automation (see Mixer.h).
+    StripMix mix;
 
     // Engine internals.
     void prepare(double sampleRate, int maxBlockSize, int numChannels);
@@ -281,6 +285,9 @@ public:
     // Message thread: free objects the audio thread is finished with.
     void collectGarbage();
 
+    // Buses, sends, automation and delay compensation.
+    Mixer& mixer() { return mixer_; }
+
 private:
     struct TrackList {
         std::vector<Track*> tracks;
@@ -341,6 +348,7 @@ private:
 
     AudioEpoch epoch_;
     RetireList retired_{epoch_};
+    Mixer mixer_{epoch_};
 };
 
 }  // namespace mainspring

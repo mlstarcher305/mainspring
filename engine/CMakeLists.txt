@@ -8,7 +8,11 @@ add_library(mainspring_engine STATIC
   src/Session.cpp
   src/Slot.cpp
   src/Stretch.cpp
-  src/Wav.cpp)
+  src/Wav.cpp
+  src/Flac.cpp
+  src/Mixer.cpp
+  src/SessionMixing.cpp
+  src/SessionExport.cpp)
 add_library(mainspring::engine ALIAS mainspring_engine)
 target_include_directories(mainspring_engine PUBLIC include)
 target_link_libraries(mainspring_engine PUBLIC nlohmann_json::nlohmann_json PRIVATE signalsmith-stretch)

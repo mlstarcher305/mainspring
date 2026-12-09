@@ -46,6 +46,13 @@ private:
     json transportJson(const SessionState& s) const;
     json projectJson(const SessionState& s, bool withDocument) const;
     json clipById(const std::string& track, const std::string& clip) const;
+    SlotSpec slotSpecFrom(const json& params, const CallContext& ctx) const;
+    static json busToJson(const BusInfo& b);
+    json busJson(const std::string& id) const;  // throws NotFound
+    json mixerJson() const;
+    json stripJson(const std::string& id) const;  // throws NotFound
+    static json parameterJson(const ParameterValueInfo& v);
+    static json exportJson(const ExportStatus& s);
     double clockBpm(const SessionState& s, const std::string& clock) const;
     void requireLocal(const CallContext& ctx, const std::string& what) const;
     void onSessionEvent(const SessionEvent& e);
@@ -61,6 +68,8 @@ private:
     std::vector<std::string> changedTracks_, changedClips_;
     std::vector<std::pair<std::string, int>> changedSlots_;
     std::vector<std::string> recorded_;
+    std::vector<std::string> changedStrips_;
+    bool exportChanged_ = false;
     std::vector<json> errors_;
     std::map<std::string, json> lastClocks_;  // to send clocks.changed only for clocks that changed
     bool lastPlaying_ = false;

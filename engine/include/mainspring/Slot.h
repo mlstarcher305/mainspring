@@ -52,6 +52,11 @@ public:
     bool isFading() const { return fadingFlag_.load(); }
     double lastBlockSeconds() const { return lastBlockSeconds_.load(); }
 
+    // Audio thread: the processor now playing (null when empty) and the
+    // delay it adds.
+    Processor* activeProcessor() const { return active_; }
+    int latencySamples() const { return active_ ? active_->latencySamples() : 0; }
+
     // Audio thread.
     void process(float* const* audio, int numChannels, int numFrames, std::span<const MidiEvent> midi,
                  const TimeInfo& time);

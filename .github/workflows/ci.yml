@@ -120,6 +120,9 @@ jobs:
           cp -R extensions/step-sequencer dist/Mainspring/extensions/step-sequencer
           cp tools/mainspring-ext.mjs dist/Mainspring/
           cp docs/EXTENSIONS.md docs/EXTENSIONS-DEMO.md dist/Mainspring/
+          mkdir -p dist/Mainspring/sdk
+          cp -R sdk/dist dist/Mainspring/sdk/dist
+          cp docs/MIXING.md docs/MIXER-DEMO.md dist/Mainspring/
           codesign --force --sign - dist/Mainspring/mainspringd
           codesign --force --deep --sign - "dist/Mainspring/Mainspring.app"
           codesign --force --deep --sign - "dist/Mainspring/Mainspring Sync Delay.vst3"

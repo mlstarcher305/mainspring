@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: MIT
 /** The API version this SDK was generated for. */
 export const API_VERSION = "0.1.0";
-export const METHOD_NAMES = ["session.hello", "transport.play", "transport.stop", "transport.get", "transport.record", "transport.locate", "transport.setLoop", "clocks.list", "clocks.get", "clocks.add", "clocks.setTempo", "clocks.setMeter", "clocks.link", "clocks.unlink", "tracks.list", "tracks.get", "tracks.add", "tracks.remove", "tracks.move", "tracks.update", "tracks.setInput", "slots.set", "clips.addMidi", "clips.addAudio", "clips.setNotes", "clips.move", "clips.setLength", "clips.remove", "project.get", "project.new", "project.save", "project.open", "extensions.list", "extensions.install", "extensions.uninstall", "extensions.setEnabled", "extensions.restart", "events.subscribe", "events.unsubscribe"];
-export const EVENT_NAMES = ["transport.changed", "clocks.tick", "clocks.changed", "tracks.changed", "track.changed", "clips.changed", "slot.changed", "project.changed", "recording.finished", "session.error", "extensions.changed", "extensions.log"];
+export const METHOD_NAMES = ["session.hello", "transport.play", "transport.stop", "transport.get", "transport.record", "transport.locate", "transport.setLoop", "clocks.list", "clocks.get", "clocks.add", "clocks.setTempo", "clocks.setMeter", "clocks.link", "clocks.unlink", "tracks.list", "tracks.get", "tracks.add", "tracks.remove", "tracks.move", "tracks.update", "tracks.setInput", "slots.set", "clips.addMidi", "clips.addAudio", "clips.setNotes", "clips.move", "clips.setLength", "clips.remove", "mixer.get", "mixer.addBus", "mixer.removeBus", "mixer.updateBus", "mixer.setBusSlot", "mixer.strip", "mixer.setOutput", "mixer.setSend", "mixer.setAutomation", "mixer.setAutomationEnabled", "mixer.parameters", "mixer.setParameter", "export.start", "export.get", "export.cancel", "project.get", "project.new", "project.save", "project.open", "extensions.list", "extensions.install", "extensions.uninstall", "extensions.setEnabled", "extensions.restart", "events.subscribe", "events.unsubscribe"];
+export const EVENT_NAMES = ["transport.changed", "clocks.tick", "clocks.changed", "tracks.changed", "track.changed", "clips.changed", "slot.changed", "mixer.changed", "export.progress", "project.changed", "recording.finished", "session.error", "extensions.changed", "extensions.log"];
 // ---------------------------------------------------------------- typed facade
 /** Typed methods, grouped by namespace: `api.clocks.setTempo({ clock: "a", bpm: 140 })`. */
 export class GeneratedApi {
@@ -165,6 +165,87 @@ export class GeneratedApi {
          * Errors: NotFound.
          */
         remove: (params) => this.caller.call("clips.remove", params ?? {}),
+    };
+    mixer = {
+        /**
+         * Get the buses and the delay the mix adds.
+         */
+        get: () => this.caller.call("mixer.get", {}),
+        /**
+         * Add a bus: a mix of tracks with its own effects that feeds the master bus.
+         * Errors: Limit.
+         */
+        addBus: (params) => this.caller.call("mixer.addBus", params ?? {}),
+        /**
+         * Remove a bus. Tracks that went to it go to the master bus; sends to it turn off.
+         * Errors: NotFound, InvalidValue.
+         */
+        removeBus: (params) => this.caller.call("mixer.removeBus", params ?? {}),
+        /**
+         * Change a bus's settings. Only the settings you pass change.
+         * Errors: NotFound.
+         */
+        updateBus: (params) => this.caller.call("mixer.updateBus", params ?? {}),
+        /**
+         * Put an effect in one of a bus's four insert slots, or empty it.
+         * Unlike track slots, bus effects load before the call returns. Faust needs the "faust" capability, plugins the "plugins" capability.
+         * Errors: NotFound, InvalidValue, Unavailable, LocalOnly.
+         */
+        setBusSlot: (params) => this.caller.call("mixer.setBusSlot", params ?? {}),
+        /**
+         * Get the routing, sends and automation of a track, a bus or the master bus.
+         * Errors: NotFound.
+         */
+        strip: (params) => this.caller.call("mixer.strip", params ?? {}),
+        /**
+         * Send a track's output to the master bus or to a bus.
+         * Errors: NotFound.
+         */
+        setOutput: (params) => this.caller.call("mixer.setOutput", params ?? {}),
+        /**
+         * Set one of a track's four sends: a copy of its audio at some level to a bus.
+         * Errors: NotFound.
+         */
+        setSend: (params) => this.caller.call("mixer.setSend", params ?? {}),
+        /**
+         * Replace one automation lane of a track, a bus or the master bus.
+         * Values between points ramp in a straight line unless a point has step true. Before the first point the lane holds the first value, after the last the last value. Positions are quarters on the strip's clock (a track's own clock, or the bus's clock).
+         * Errors: NotFound, InvalidValue.
+         */
+        setAutomation: (params) => this.caller.call("mixer.setAutomation", params ?? {}),
+        /**
+         * Turn a strip's automation on or off.
+         * Errors: NotFound.
+         */
+        setAutomationEnabled: (params) => this.caller.call("mixer.setAutomationEnabled", params ?? {}),
+        /**
+         * List the parameters of the instrument or effect in a slot, with their values.
+         * Built-in instruments, Faust modules (their sliders, knobs and buttons) and plugins have parameters. An empty slot has none.
+         * Errors: NotFound.
+         */
+        parameters: (params) => this.caller.call("mixer.parameters", params ?? {}),
+        /**
+         * Set a parameter of the instrument or effect in a slot.
+         * The value is kept with the project and set again when the slot reloads. An automation lane for the same parameter overrides it while automation is on.
+         * Errors: NotFound.
+         */
+        setParameter: (params) => this.caller.call("mixer.setParameter", params ?? {}),
+    };
+    export = {
+        /**
+         * Render the project to audio files: the mix, and optionally one stem per track and bus.
+         * Rendering happens offline, in the background, faster than real time, while you keep playing. It renders a copy of the project as it is when you call. export.progress reports progress and the files when it is done. Only from programs on this computer.
+         * Errors: InvalidValue, LocalOnly.
+         */
+        start: (params) => this.caller.call("export.start", params ?? {}),
+        /**
+         * Get the progress of the current or last export.
+         */
+        get: () => this.caller.call("export.get", {}),
+        /**
+         * Stop the export that is running. Nothing is written.
+         */
+        cancel: () => this.caller.call("export.cancel", {}),
     };
     project = {
         /**

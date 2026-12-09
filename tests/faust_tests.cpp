@@ -45,6 +45,27 @@ TEST_SUITE("faust") {
         CHECK(s.r[10] == doctest::Approx(0.25f));
     }
 
+    TEST_CASE("a module's sliders are parameters that change its sound") {
+        auto r = compileFaust("level = hslider(\"level\", 0.5, 0, 1, 0.01);\n"
+                              "beat = hslider(\"beat[mainspring:beat]\", 0, 0, 1000, 1);\n"
+                              "process = *(level), *(level + beat * 0);",
+                              "level", 48000);
+        REQUIRE_MESSAGE(r.processor, r.error);
+        const auto params = r.processor->parameters();
+        REQUIRE(params.size() == 1);  // the clock-fed control is not a parameter
+        CHECK(params[0].id == "level");
+        CHECK(params[0].defaultValue == doctest::Approx(0.5f));
+        CHECK(params[0].max == doctest::Approx(1.0f));
+        r.processor->prepare(48000, 64);
+        r.processor->setParameter(0, 0.25f);
+        Stereo s(64);
+        std::fill(s.l.begin(), s.l.end(), 1.0f);
+        std::fill(s.r.begin(), s.r.end(), 1.0f);
+        r.processor->process(s.ptrs.data(), 2, 64, {}, {});
+        CHECK(s.l[10] == doctest::Approx(0.25f));
+        CHECK(s.r[10] == doctest::Approx(0.25f));
+    }
+
     TEST_CASE("the Faust standard libraries are available") {
         auto r = compileFaust(lowpass(800), "lowpass", 48000);
         CHECK_MESSAGE(r.processor, r.error);

@@ -6,6 +6,7 @@
 #include <atomic>
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <memory>
+#include <vector>
 
 #include "mainspring/Processor.h"
 
@@ -26,6 +27,10 @@ public:
     void reset() override;
     bool isInstrument() const override { return instrument_; }
     const char* name() const override { return name_.toRawUTF8(); }
+    // Plugin parameters in their normalised 0..1 range, by the plugin's own id.
+    std::vector<ParameterInfo> parameters() const override;
+    void setParameter(int index, float value) override;
+    int latencySamples() const override { return plugin_->getLatencySamples(); }
 
     juce::AudioPluginInstance& instance() { return *plugin_; }
 
