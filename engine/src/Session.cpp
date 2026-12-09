@@ -811,6 +811,7 @@ void Session::installSlot(TrackModel& m, int slot, std::unique_ptr<Processor> p)
     // Live-coded modules get a CPU budget; a module that blows it is bypassed
     // instead of taking the whole engine down.
     target.setCpuBudget(m.slots[s].kind == "faust" ? 0.5 : 0.0);
+    if (p && !m.slots[s].state.empty()) p->loadState(m.slots[s].state);
     Processor* raw = p.get();
     const std::string name = p ? p->name() : "";
     // Fade only when replacing something that is already sounding.
@@ -1535,6 +1536,7 @@ std::string Session::toJson() const {
             if (!s.code.empty()) sj["code"] = s.code;
             if (!s.pluginId.empty()) sj["plugin"] = s.pluginId;
             if (s.kind == "faust") sj["watch"] = s.watch;
+            if (!s.state.empty()) sj["state"] = s.state;
             slots.push_back(sj);
         }
         tj["slots"] = slots;
@@ -1617,6 +1619,7 @@ bool Session::save(const std::string& folder, std::string& error) {
         }
     }
     projectPath_ = root.string();
+    captureSlotStates();
     const std::string text = toJson();
     const fs::path tmp = root / "project.json.tmp";
     {
@@ -1707,6 +1710,7 @@ Session::TrackModel Session::parseTrackJson(const json& t, const std::vector<Clo
         spec.code = s.value("code", "");
         spec.pluginId = s.value("plugin", "");
         spec.watch = s.value("watch", true);
+        spec.state = s.value("state", "");
         m.slots[static_cast<size_t>(i)] = spec;
     }
     m.clips = clipsFromJson(t, m.name, baseDir);

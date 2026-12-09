@@ -432,6 +432,56 @@ TEST_SUITE("session") {
         CHECK_FALSE(s.setSlot(t, 1, spec));
     }
 
+    TEST_CASE("a processor's own state is saved with the project and given back when it loads") {
+        // Stands in for a plugin whose settings live outside its parameters.
+        struct Stateful final : Processor {
+            std::string st;
+            void prepare(double, int) override {}
+            void process(float* const*, int, int, std::span<const MidiEvent>, const TimeInfo&) override {}
+            const char* name() const override { return "stateful"; }
+            std::string saveState() const override { return st; }
+            void loadState(const std::string& s) override { st = s; }
+        };
+        static Stateful* last = nullptr;
+        auto loader = [](const SlotSpec&, double, int) {
+            SlotLoadResult r;
+            auto p = std::make_unique<Stateful>();
+            last = p.get();
+            r.processor = std::move(p);
+            return r;
+        };
+        const fs::path dir = tempDir("state");
+        auto waitLoaded = [](Session& s, size_t track, int slot) {
+            for (int i = 0; i < 400 && s.state().tracks[track].slots[slot].loading; ++i) {
+                std::this_thread::sleep_for(std::chrono::milliseconds(5));
+                s.idle();
+            }
+        };
+        std::string error;
+        {
+            Session s;
+            s.prepare(kRate, kBlock, 0, 2);
+            s.registerSlotLoader("stateful", loader);
+            const std::string t = s.state().tracks[0].id;
+            SlotSpec spec;
+            spec.kind = "stateful";
+            REQUIRE(s.setSlot(t, 1, spec));
+            waitLoaded(s, 0, 1);
+            REQUIRE(last);
+            last->st = "preset=warm;mix=0.3";  // changed in the plugin's own window
+            REQUIRE_MESSAGE(s.save((dir / "State.signalbox").string(), error), error);
+        }
+        last = nullptr;
+        Session o;
+        o.prepare(kRate, kBlock, 0, 2);
+        o.registerSlotLoader("stateful", loader);
+        REQUIRE_MESSAGE(o.open((dir / "State.signalbox").string(), error), error);
+        waitLoaded(o, 0, 1);
+        REQUIRE(last);
+        CHECK(last->st == "preset=warm;mix=0.3");
+        CHECK(o.state().tracks[0].slots[1].spec.state == "preset=warm;mix=0.3");
+    }
+
     TEST_CASE("undo and redo cover every kind of edit") {
         Session s;
         s.prepare(kRate, kBlock, 0, 2);

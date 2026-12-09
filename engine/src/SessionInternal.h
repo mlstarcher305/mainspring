@@ -40,6 +40,7 @@ struct BusModel {
     std::array<SlotSpec, Bus::kInsertSlots> slots{};
     std::array<std::string, Bus::kInsertSlots> errors{};
     std::array<std::string, Bus::kInsertSlots> loadedNames{};
+    std::array<Processor*, Bus::kInsertSlots> processors{};  // what is in each slot now, for saveState()
     StripModel strip;
 };
 

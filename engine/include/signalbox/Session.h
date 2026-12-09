@@ -39,6 +39,9 @@ struct SlotSpec {
     std::string code;
     std::string pluginId;
     bool watch = true;
+    // Saved internal state (Processor::saveState), applied when it loads.
+    // Not part of what makes two specs "the same" slot contents.
+    std::string state;
 
     bool empty() const { return kind.empty(); }
 };
@@ -395,6 +398,9 @@ private:
     double clipEndQuarter(const TrackModel& m, const Clip& c) const;
     int64_t audioFramesBetween(const TrackModel& m, const Clip& c, double from, double to) const;
     void installSlot(TrackModel& m, int slot, std::unique_ptr<Processor> p);
+    // Asks every loaded processor for its state (Processor::saveState) and
+    // keeps it in the slot specs, so the next toJson() carries it.
+    void captureSlotStates();
     void applyTrackDefaults(Track& t, TrackKind kind);
     void startTakes();
     void drainTakes();

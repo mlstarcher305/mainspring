@@ -51,6 +51,7 @@ json specJson(const SlotSpec& s) {
     if (!s.path.empty()) j["path"] = s.path;
     if (!s.code.empty()) j["code"] = s.code;
     if (!s.pluginId.empty()) j["pluginId"] = s.pluginId;
+    if (!s.state.empty()) j["state"] = s.state;
     return j;
 }
 
@@ -62,6 +63,7 @@ SlotSpec specFrom(const json& j) {
     s.path = j.value("path", "");
     s.code = j.value("code", "");
     s.pluginId = j.value("pluginId", "");
+    s.state = j.value("state", "");
     return s;
 }
 
@@ -258,7 +260,9 @@ bool SessionMixer::loadBusSlot(Session& s, BusModel& b, int slot, const SlotSpec
             return false;
         }
         p = std::move(r.processor);
+        if (!spec.state.empty()) p->loadState(spec.state);
     }
+    Processor* raw = p.get();
     b.slots[i] = spec;
     b.errors[i].clear();
     b.loadedNames[i] = p ? p->name() : "";
@@ -269,6 +273,7 @@ bool SessionMixer::loadBusSlot(Session& s, BusModel& b, int slot, const SlotSpec
         b.errors[i] = error;
         return false;
     }
+    b.processors[i] = raw;
     push(s, b.id);
     return true;
 }
@@ -673,6 +678,24 @@ bool Session::setParameter(const std::string& strip, int slot, const std::string
     markDirty();
     notify(SessionEvent::Kind::Mixer, strip, slot);
     return true;
+}
+
+void Session::captureSlotStates() {
+    for (auto& m : tracks_)
+        for (size_t i = 0; i < m.slots.size(); ++i)
+            if (m.processors[i] && !m.slots[i].empty()) {
+                std::string st = m.processors[i]->saveState();
+                if (!st.empty()) m.slots[i].state = std::move(st);
+            }
+    auto bus = [](BusModel& b) {
+        for (size_t i = 0; i < b.slots.size(); ++i)
+            if (b.processors[i] && !b.slots[i].empty()) {
+                std::string st = b.processors[i]->saveState();
+                if (!st.empty()) b.slots[i].state = std::move(st);
+            }
+    };
+    bus(mixer_->master);
+    for (auto& b : mixer_->buses) bus(b);
 }
 
 int Session::mixLatency() const { return engine_->mixer().latency(); }

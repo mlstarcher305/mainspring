@@ -31,6 +31,9 @@ public:
     std::vector<ParameterInfo> parameters() const override;
     void setParameter(int index, float value) override;
     int latencySamples() const override { return plugin_->getLatencySamples(); }
+    // The plugin's own state blob (getStateInformation), base64 encoded.
+    std::string saveState() const override;
+    void loadState(const std::string& state) override;
 
     juce::AudioPluginInstance& instance() { return *plugin_; }
 
