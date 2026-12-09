@@ -275,6 +275,16 @@ public:
     // with their sample offsets in it.
     std::span<const MidiEvent> syncOutput() const { return clockOut_.messages(); }
 
+    // When the last block was processed (Unix ms) and the playhead at its
+    // end, for scheduling things outside the audio stream. wallMs is 0 until
+    // audio runs.
+    struct Timing {
+        int64_t sample = 0;
+        double wallMs = 0.0;
+        bool playing = false;
+    };
+    Timing timing() const;
+
     bool isPlaying() const { return playing_.load(); }
     bool isRecording() const { return recording_.load(); }
     int64_t position() const { return position_.load(); }
@@ -385,6 +395,11 @@ private:
     int clockInFor_ = -1;
     bool externalPlaying_ = false;
     int64_t deviceSamples_ = 0;  // samples processed since prepare, playing or not
+    // Timing() as a seqlock: odd while being written.
+    std::atomic<uint32_t> timingSeq_{0};
+    std::atomic<int64_t> timingSample_{0};
+    std::atomic<double> timingWall_{0.0};
+    std::atomic<bool> timingPlaying_{false};
 
     AudioEpoch epoch_;
     RetireList retired_{epoch_};

@@ -96,6 +96,9 @@ bool ApiHost::start(std::string* error) {
     so.mounts = options_.mounts;
     so.log = options_.log;
     server_ = std::make_unique<Server>(*api_, so);
+    server_->setOnClosed([this](uint64_t c) {
+        if (sessionApi_) sessionApi_->connectionClosed(c);
+    });
     if (auto missing = api_->unimplemented(); !missing.empty()) {
         if (error) *error = "the API has methods without handlers, starting with " + missing.front();
         return false;
@@ -124,6 +127,7 @@ void ApiHost::stopServer() {
 void ApiHost::tick() {
     if (!server_) return;
     server_->pump();
+    sessionApi_->flushPorts(*server_);
     if (extensions_) extensions_->poll();
     const int64_t now = nowMs();
     if (now - lastPublishMs_ >= 45) {

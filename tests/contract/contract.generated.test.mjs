@@ -214,6 +214,54 @@ describe("clips.remove", () => {
   test('unknown params are refused', () => withServer([], (s) => expectError(s, "clips.remove", { notAParam: 1 }, -32602)));
 });
 
+describe("ports.register", () => {
+  test("example: Register a DMX port", () => withServer([], (s) => expectResult(s, "ports.register", {"id":"dmx","name":"DMX"}, {"id":"dmx","name":"DMX","rateHz":40,"latencyMs":0,"leadMs":120}, ["/id","/rateHz"])));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "ports.register", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "ports.register", { notAParam: 1 }, -32602)));
+});
+
+describe("ports.unregister", () => {
+  test("example: Remove the DMX port", () => withServer([{"method":"ports.register","params":{"id":"dmx"}}], (s) => expectResult(s, "ports.unregister", {"id":"dmx"}, {"removed":"dmx"}, ["/removed"])));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "ports.unregister", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "ports.unregister", { notAParam: 1 }, -32602)));
+});
+
+describe("ports.list", () => {
+  test("example: No ports yet", () => withServer([], (s) => expectResult(s, "ports.list", {}, {"ports":[]}, ["/ports"])));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "ports.list", { notAParam: 1 }, -32602)));
+});
+
+describe("signals.registerType", () => {
+  test("example: Offer a one-channel light", () => withServer([], (s) => expectResult(s, "signals.registerType", {"id":"org.example/light","name":"Light","port":"dmx","lanes":[{"id":"dim","name":"Dimmer","min":0,"max":255,"address":"1/1"}]}, {"id":"org.example/light","name":"Light","port":"dmx","loop":0,"lanes":[{"id":"dim","name":"Dimmer","kind":"curve","min":0,"max":255,"default":0,"address":"1/1","points":[],"cues":[]}]}, ["/id","/lanes/0/address"])));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "signals.registerType", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "signals.registerType", { notAParam: 1 }, -32602)));
+});
+
+describe("signals.listTypes", () => {
+  test("example: No types yet", () => withServer([], (s) => expectResult(s, "signals.listTypes", {}, {"types":[]}, ["/types"])));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "signals.listTypes", { notAParam: 1 }, -32602)));
+});
+
+describe("signals.get", () => {
+  test("example: Read a new signal track", () => withServer([{"method":"tracks.add","params":{"kind":"signal","name":"Lights"}}], (s) => expectResult(s, "signals.get", {"track":"t3"}, {"type":"","port":"","loop":0,"lanes":[{"id":"value","name":"Value","kind":"curve","min":0,"max":1,"default":0,"address":"","points":[],"cues":[]}]}, ["/lanes/0/id"])));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "signals.get", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "signals.get", { notAParam: 1 }, -32602)));
+});
+
+describe("signals.set", () => {
+  test("example: Loop a 7/8 bar on the DMX port", () => withServer([{"method":"tracks.add","params":{"kind":"signal","name":"Lights"}}], (s) => expectResult(s, "signals.set", {"track":"t3","port":"dmx","loop":3.5}, {"type":"","port":"dmx","loop":3.5,"lanes":[{"id":"value","name":"Value","kind":"curve","min":0,"max":1,"default":0,"address":"","points":[],"cues":[]}]}, ["/port","/loop"])));
+  test("emits clips.changed", () => withServer([{"method":"tracks.add","params":{"kind":"signal","name":"Lights"}}], (s) => expectEvent(s, "signals.set", {"track":"t3","port":"dmx","loop":3.5}, "clips.changed")));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "signals.set", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "signals.set", { notAParam: 1 }, -32602)));
+});
+
+describe("signals.setLane", () => {
+  test("example: Fade up over a bar", () => withServer([{"method":"tracks.add","params":{"kind":"signal","name":"Lights"}}], (s) => expectResult(s, "signals.setLane", {"track":"t3","lane":{"id":"value","points":[{"quarter":0,"value":0},{"quarter":4,"value":1}]}}, {"id":"value","name":"value","kind":"curve","min":0,"max":1,"default":0,"address":"","points":[{"quarter":0,"value":0},{"quarter":4,"value":1}],"cues":[]}, ["/points/1/value"])));
+  test("emits clips.changed", () => withServer([{"method":"tracks.add","params":{"kind":"signal","name":"Lights"}}], (s) => expectEvent(s, "signals.setLane", {"track":"t3","lane":{"id":"value","points":[{"quarter":0,"value":0},{"quarter":4,"value":1}]}}, "clips.changed")));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "signals.setLane", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "signals.setLane", { notAParam: 1 }, -32602)));
+});
+
 describe("mixer.get", () => {
   test("example: The default mix", () => withServer([], (s) => expectResult(s, "mixer.get", {}, {"latency":0,"buses":[{"id":"master","name":"Master","gain":1,"pan":0,"muted":false,"clock":"a","peak":0,"slots":[{"index":0,"kind":"","name":"","loaded":"","error":""},{"index":1,"kind":"","name":"","loaded":"","error":""},{"index":2,"kind":"","name":"","loaded":"","error":""},{"index":3,"kind":"","name":"","loaded":"","error":""}]}]}, ["/latency","/buses/0/id"])));
   test("over OSC: The default mix", () => withServer([], (s) => expectOscAccepted(s, "mixer.get", [])));

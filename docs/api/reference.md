@@ -946,13 +946,14 @@ await ms.tracks.get({ track: "drums" });
 
 ### tracks.add
 
-Add a track. The new track goes at the end of the list. It can be added while playing. A MIDI track starts with the built-in synth in slot 0; replace it with slots.set.
+Add a track. The new track goes at the end of the list. It can be added while playing. A MIDI track starts with the built-in synth in slot 0; replace it with slots.set. A signal track starts from a track type (see signals.registerType) or, with no type, with one curve lane called value.
 
 | Parameter | Type | Required | Description |
 |---|---|---|---|
-| `kind` | `TrackKind` | yes | audio for recording and playing audio, midi for notes into an instrument. (one of "audio", "midi") |
+| `kind` | `TrackKind` | yes | audio for recording and playing audio, midi for notes into an instrument. (one of "audio", "midi", "signal") |
 | `name` | `string` | no | A display name. Default "Audio N" or "MIDI N". (up to 200 characters) |
 | `clock` | `ClockId` | no | The clock to follow. Default: the first clock. (1 to 64 characters) |
+| `type` | `string` | no | For kind signal: the track type to start from. |
 
 Result: `Track`
 
@@ -1734,6 +1735,401 @@ await ms.clips.remove({ track: "drums", clip: "c1" });
 ```json
 {
   "removed": "c1"
+}
+```
+
+### ports.register
+
+Register an output port: this connection then receives a ports.frame event for it about rateHz times a second, ahead of time. For drivers such as DMX lighting. The port goes away when this connection closes. Registering an id again from the same connection updates it.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `id` | `string` | yes | The port's id, unique in this session. (1 to 100 characters) |
+| `name` | `string` | no | A display name. Default: the id. (up to 200 characters) |
+| `rateHz` | `number` | no | Default 40. (≥ 1, ≤ 1000) |
+| `latencyMs` | `number` | no | Default 0. (≥ 0, ≤ 2000) |
+| `leadMs` | `number` | no | Default 120. (≥ 10, ≤ 2000) |
+
+Result: `Port`
+
+Errors: 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.)
+
+OSC: not available.
+
+Example, Register a DMX port:
+
+```ts
+await ms.ports.register({ id: "dmx", name: "DMX" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "ports.register",
+  "params": {
+    "id": "dmx",
+    "name": "DMX"
+  }
+}
+```
+
+```json
+{
+  "id": "dmx",
+  "name": "DMX",
+  "rateHz": 40,
+  "latencyMs": 0,
+  "leadMs": 120
+}
+```
+
+### ports.unregister
+
+Remove an output port this connection registered.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `id` | `string` | yes | The port's id. |
+
+Result: `{ removed: string; }`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.)
+
+OSC: not available.
+
+Example, Remove the DMX port (after ports.register):
+
+```ts
+await ms.ports.unregister({ id: "dmx" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "ports.unregister",
+  "params": {
+    "id": "dmx"
+  }
+}
+```
+
+```json
+{
+  "removed": "dmx"
+}
+```
+
+### ports.list
+
+List the output ports registered now.
+
+No parameters.
+
+Result: `{ ports: Port[]; }`
+
+OSC: not available.
+
+Example, No ports yet:
+
+```ts
+await ms.ports.list();
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "ports.list",
+  "params": {}
+}
+```
+
+```json
+{
+  "ports": []
+}
+```
+
+### signals.registerType
+
+Offer a kind of signal track (its lanes, port and mixer controls) that people can add from the app or tracks.add. Goes away when this connection closes; tracks already made from it stay.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `id` | `string` | yes | The type's id; use your extension id as a prefix, e.g. org.example.dmx/light. (1 to 200 characters) |
+| `name` | `string` | yes | A display name, also the base of new tracks' names. (up to 200 characters) |
+| `port` | `string` | no | Port for new tracks. |
+| `loop` | `number` | no | Loop length for new tracks in quarters; 0 for none. (≥ 0) |
+| `lanes` | `SignalLane[]` | yes | Template lanes for new tracks. |
+| `controls` | `unknown[]` | no | Mixer controls for tracks of this type, kept as declared. |
+
+Result: `TrackType`
+
+Errors: 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.)
+
+OSC: not available.
+
+Example, Offer a one-channel light:
+
+```ts
+await ms.signals.registerType({ id: "org.example/light", name: "Light", port: "dmx", lanes: [{id: "dim", name: "Dimmer", min: 0, max: 255, address: "1/1"}] });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "signals.registerType",
+  "params": {
+    "id": "org.example/light",
+    "name": "Light",
+    "port": "dmx",
+    "lanes": [
+      {
+        "id": "dim",
+        "name": "Dimmer",
+        "min": 0,
+        "max": 255,
+        "address": "1/1"
+      }
+    ]
+  }
+}
+```
+
+```json
+{
+  "id": "org.example/light",
+  "name": "Light",
+  "port": "dmx",
+  "loop": 0,
+  "lanes": [
+    {
+      "id": "dim",
+      "name": "Dimmer",
+      "kind": "curve",
+      "min": 0,
+      "max": 255,
+      "default": 0,
+      "address": "1/1",
+      "points": [],
+      "cues": []
+    }
+  ]
+}
+```
+
+### signals.listTypes
+
+List the signal track types offered now.
+
+No parameters.
+
+Result: `{ types: TrackType[]; }`
+
+OSC: not available.
+
+Example, No types yet:
+
+```ts
+await ms.signals.listTypes();
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "signals.listTypes",
+  "params": {}
+}
+```
+
+```json
+{
+  "types": []
+}
+```
+
+### signals.get
+
+A signal track's lanes, loop and port.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `track` | `TrackId` | yes | A signal track's id. (1 to 64 characters) |
+
+Result: `SignalTrack`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.)
+
+OSC: not available.
+
+Example, Read a new signal track (after tracks.add):
+
+```ts
+await ms.signals.get({ track: "t3" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "signals.get",
+  "params": {
+    "track": "t3"
+  }
+}
+```
+
+```json
+{
+  "type": "",
+  "port": "",
+  "loop": 0,
+  "lanes": [
+    {
+      "id": "value",
+      "name": "Value",
+      "kind": "curve",
+      "min": 0,
+      "max": 1,
+      "default": 0,
+      "address": "",
+      "points": [],
+      "cues": []
+    }
+  ]
+}
+```
+
+### signals.set
+
+Change a signal track's port, loop or lanes (all lanes at once). Leave a field out to keep it. One undo step.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `track` | `TrackId` | yes | A signal track's id. (1 to 64 characters) |
+| `port` | `string` | no | Output port id; "" for none. |
+| `loop` | `number` | no | Repeat every this many quarters; 0 plays once. (≥ 0) |
+| `lanes` | `SignalLane[]` | no | Every lane, replacing the current ones. |
+
+Result: `SignalTrack`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.)
+
+OSC: not available.
+
+Sends: `clips.changed`
+
+Example, Loop a 7/8 bar on the DMX port (after tracks.add):
+
+```ts
+await ms.signals.set({ track: "t3", port: "dmx", loop: 3.5 });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "signals.set",
+  "params": {
+    "track": "t3",
+    "port": "dmx",
+    "loop": 3.5
+  }
+}
+```
+
+```json
+{
+  "type": "",
+  "port": "dmx",
+  "loop": 3.5,
+  "lanes": [
+    {
+      "id": "value",
+      "name": "Value",
+      "kind": "curve",
+      "min": 0,
+      "max": 1,
+      "default": 0,
+      "address": "",
+      "points": [],
+      "cues": []
+    }
+  ]
+}
+```
+
+### signals.setLane
+
+Add or replace one lane of a signal track (matched by id). One undo step.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `track` | `TrackId` | yes | A signal track's id. (1 to 64 characters) |
+| `lane` | `SignalLane` | yes | The lane; an existing lane with the same id is replaced. |
+
+Result: `SignalLane`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.)
+
+OSC: not available.
+
+Sends: `clips.changed`
+
+Example, Fade up over a bar (after tracks.add):
+
+```ts
+await ms.signals.setLane({ track: "t3", lane: {id: "value", points: [{quarter: 0, value: 0}, {quarter: 4, value: 1}]} });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "signals.setLane",
+  "params": {
+    "track": "t3",
+    "lane": {
+      "id": "value",
+      "points": [
+        {
+          "quarter": 0,
+          "value": 0
+        },
+        {
+          "quarter": 4,
+          "value": 1
+        }
+      ]
+    }
+  }
+}
+```
+
+```json
+{
+  "id": "value",
+  "name": "value",
+  "kind": "curve",
+  "min": 0,
+  "max": 1,
+  "default": 0,
+  "address": "",
+  "points": [
+    {
+      "quarter": 0,
+      "value": 0
+    },
+    {
+      "quarter": 4,
+      "value": 1
+    }
+  ],
+  "cues": []
 }
 ```
 
@@ -3278,7 +3674,7 @@ Start receiving events. Adds the named events to this connection's subscriptions
 
 | Parameter | Type | Required | Description |
 |---|---|---|---|
-| `events` | `EventName[]` | yes | Event names, from the Events section. (at least 1 item, each one of "transport.changed", "clocks.tick", "clocks.changed", "tracks.changed", "track.changed", "clips.changed", "slot.changed", "mixer.changed", "export.progress", "project.changed", "recording.finished", "session.error", "extensions.changed", "extensions.log") |
+| `events` | `EventName[]` | yes | Event names, from the Events section. (at least 1 item, each one of "transport.changed", "clocks.tick", "clocks.changed", "tracks.changed", "track.changed", "clips.changed", "slot.changed", "mixer.changed", "export.progress", "project.changed", "recording.finished", "session.error", "extensions.changed", "extensions.log", "ports.frame") |
 
 Result: `Subscriptions`
 
@@ -3319,7 +3715,7 @@ Stop receiving events.
 
 | Parameter | Type | Required | Description |
 |---|---|---|---|
-| `events` | `EventName[]` | yes | Event names to drop. (at least 1 item, each one of "transport.changed", "clocks.tick", "clocks.changed", "tracks.changed", "track.changed", "clips.changed", "slot.changed", "mixer.changed", "export.progress", "project.changed", "recording.finished", "session.error", "extensions.changed", "extensions.log") |
+| `events` | `EventName[]` | yes | Event names to drop. (at least 1 item, each one of "transport.changed", "clocks.tick", "clocks.changed", "tracks.changed", "track.changed", "clips.changed", "slot.changed", "mixer.changed", "export.progress", "project.changed", "recording.finished", "session.error", "extensions.changed", "extensions.log", "ports.frame") |
 
 Result: `Subscriptions`
 
@@ -3786,6 +4182,34 @@ Data: `{ extension: ExtensionId; /** host: a line from Signalbox about the exten
 }
 ```
 
+### ports.frame
+
+What an output port should show at atMs: every lane routed to it and the cues since the last frame. Sent only to the connection that registered the port, without subscribing.
+
+Data: `PortFrame`
+
+```json
+{
+  "jsonrpc": "2.0",
+  "method": "ports.frame",
+  "params": {
+    "port": "dmx",
+    "atMs": 1765300000000,
+    "sendAtMs": 1765300000000,
+    "playing": true,
+    "values": [
+      {
+        "track": "t1",
+        "lane": "dim",
+        "address": "1/1",
+        "value": 127.5
+      }
+    ],
+    "cues": []
+  }
+}
+```
+
 ## Types
 
 ### ClockId
@@ -3815,7 +4239,7 @@ type Bpm = number;
 ### EventName
 
 ```ts
-type EventName = "transport.changed" | "clocks.tick" | "clocks.changed" | "tracks.changed" | "track.changed" | "clips.changed" | "slot.changed" | "mixer.changed" | "export.progress" | "project.changed" | "recording.finished" | "session.error" | "extensions.changed" | "extensions.log";
+type EventName = "transport.changed" | "clocks.tick" | "clocks.changed" | "tracks.changed" | "track.changed" | "clips.changed" | "slot.changed" | "mixer.changed" | "export.progress" | "project.changed" | "recording.finished" | "session.error" | "extensions.changed" | "extensions.log" | "ports.frame";
 ```
 
 ### Hello
@@ -3934,8 +4358,10 @@ type ClipId = string;
 
 ### TrackKind
 
+audio and midi tracks make sound; signal tracks hold curve and cue lanes for an output port (lights, machines).
+
 ```ts
-type TrackKind = "audio" | "midi";
+type TrackKind = "audio" | "midi" | "signal";
 ```
 
 ### MonitorMode
@@ -3993,6 +4419,7 @@ type Track = {
   clips: Clip[];
   /** Always 5: the instrument slot, then 4 inserts. */
   slots: SlotState[];
+  signal?: SignalTrack;
 };
 ```
 
@@ -4083,7 +4510,7 @@ type ExtensionId = string;
 A namespace of methods an extension may call. session.* and events.* are always allowed; project includes file access only for extensions, which run on this computer.
 
 ```ts
-type Permission = "transport" | "clocks" | "tracks" | "clips" | "slots" | "mixer" | "export" | "project" | "extensions";
+type Permission = "transport" | "clocks" | "tracks" | "clips" | "slots" | "mixer" | "export" | "project" | "extensions" | "signals";
 ```
 
 ### Extension
@@ -4286,6 +4713,120 @@ type SyncState = {
   linkPeers: number;
   /** Tempo of the MIDI clock arriving now; 0 when none arrives. */
   midiClockInBpm: number;
+};
+```
+
+### SignalPoint
+
+```ts
+type SignalPoint = {
+  /** Position in quarter notes on the track's clock (within the loop, if the track loops). */
+  quarter: number;
+  value: number;
+  /** Hold this value until the next point instead of ramping to it. */
+  step?: boolean;
+};
+```
+
+### SignalCue
+
+```ts
+type SignalCue = {
+  quarter: number;
+  name: string;
+  /** Anything; passed to the port with the cue. */
+  data?: unknown;
+};
+```
+
+### SignalLane
+
+One lane of a signal track: a curve (a value over time) or cues (moments). The core does not interpret address; the port does.
+
+```ts
+type SignalLane = {
+  id: string;
+  name?: string;
+  kind?: "curve" | "cues";
+  min?: number;
+  max?: number;
+  default?: number;
+  /** Where the port sends this lane, e.g. "1/12" for DMX universe 1, channel 12. */
+  address?: string;
+  points?: SignalPoint[];
+  cues?: SignalCue[];
+};
+```
+
+### SignalTrack
+
+```ts
+type SignalTrack = {
+  /** The track type it was made from; "" for a plain signal track. */
+  type: string;
+  /** Output port id; "" for none. */
+  port: string;
+  /** Lanes repeat every this many quarters; 0 plays once. */
+  loop: number;
+  lanes: SignalLane[];
+  /** The track type's mixer controls, kept as declared. */
+  controls?: unknown[];
+};
+```
+
+### Port
+
+```ts
+type Port = {
+  id: string;
+  name: string;
+  /** Frames per second. */
+  rateHz: number;
+  /** How long the device takes to show a frame; frames say to send this much earlier. */
+  latencyMs: number;
+  /** How far ahead frames are computed and delivered. */
+  leadMs: number;
+};
+```
+
+### TrackType
+
+```ts
+type TrackType = {
+  id: string;
+  name: string;
+  port: string;
+  loop: number;
+  lanes: SignalLane[];
+  /** Mixer controls for tracks of this type (see the mixer docs). */
+  controls?: unknown[];
+};
+```
+
+### PortFrame
+
+```ts
+type PortFrame = {
+  port: string;
+  /** Unix time in ms when the frame should be seen or heard (Date.now() clock). */
+  atMs: number;
+  /** atMs minus the port's latency: when to send it to the device. */
+  sendAtMs: number;
+  playing: boolean;
+  values: {
+    track: string;
+    lane: string;
+    address: string;
+    value: number;
+  }[];
+  cues: {
+    track: string;
+    lane: string;
+    address: string;
+    name: string;
+    quarter: number;
+    data?: unknown;
+  }[];
 };
 ```
 

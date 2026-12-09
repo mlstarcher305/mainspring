@@ -12,6 +12,7 @@
 #include <memory>
 #include <string>
 #include <vector>
+#include <nlohmann/json.hpp>
 
 #include "signalbox/Session.h"
 #include "signalbox/Wav.h"

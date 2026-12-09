@@ -75,6 +75,16 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#clips.move">clips.move</a>
 <a href="#clips.setLength">clips.setLength</a>
 <a href="#clips.remove">clips.remove</a>
+<h2>ports</h2>
+<a href="#ports.register">ports.register</a>
+<a href="#ports.unregister">ports.unregister</a>
+<a href="#ports.list">ports.list</a>
+<h2>signals</h2>
+<a href="#signals.registerType">signals.registerType</a>
+<a href="#signals.listTypes">signals.listTypes</a>
+<a href="#signals.get">signals.get</a>
+<a href="#signals.set">signals.set</a>
+<a href="#signals.setLane">signals.setLane</a>
 <h2>mixer</h2>
 <a href="#mixer.get">mixer.get</a>
 <a href="#mixer.addBus">mixer.addBus</a>
@@ -121,6 +131,7 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#event-session.error">session.error</a>
 <a href="#event-extensions.changed">extensions.changed</a>
 <a href="#event-extensions.log">extensions.log</a>
+<a href="#event-ports.frame">ports.frame</a>
 <h2>Types</h2>
 <a href="#type-ClockId">ClockId</a>
 <a href="#type-TrackId">TrackId</a>
@@ -162,6 +173,13 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#type-ExportFormat">ExportFormat</a>
 <a href="#type-ExportStatus">ExportStatus</a>
 <a href="#type-SyncState">SyncState</a>
+<a href="#type-SignalPoint">SignalPoint</a>
+<a href="#type-SignalCue">SignalCue</a>
+<a href="#type-SignalLane">SignalLane</a>
+<a href="#type-SignalTrack">SignalTrack</a>
+<a href="#type-Port">Port</a>
+<a href="#type-TrackType">TrackType</a>
+<a href="#type-PortFrame">PortFrame</a>
 </nav><main>
 <h1 class="title">Signalbox API</h1><p class="lead">Control Signalbox from outside the app. Every call is JSON-RPC 2.0 over a WebSocket at ws://&lt;host&gt;:7400/api, and most calls can also be sent as OSC messages over UDP to port 7401. This file is the single source of truth: the server validates every request against it, and the TypeScript SDK, the reference docs and the contract tests are generated from it.</p>
 <h2 class="sec">Concepts</h2>
@@ -805,12 +823,13 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 }</pre></div></div>
 </section>
 <section class="m" id="tracks.add"><h3>tracks.add</h3><p class="sum">Add a track.</p>
-<p class="desc">The new track goes at the end of the list. It can be added while playing. A MIDI track starts with the built-in synth in slot 0; replace it with slots.set.</p>
+<p class="desc">The new track goes at the end of the list. It can be added while playing. A MIDI track starts with the built-in synth in slot 0; replace it with slots.set. A signal track starts from a track type (see signals.registerType) or, with no type, with one curve lane called value.</p>
 <div class="tags"><span class="tag">OSC /signalbox/tracks/add kind name clock</span><span class="tag">sends tracks.changed</span></div>
 <table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
-<tr><td><code>kind</code> <span class="req">required</span></td><td><code>TrackKind</code></td><td>audio for recording and playing audio, midi for notes into an instrument. <span style="color:var(--muted)">(one of &quot;audio&quot;, &quot;midi&quot;)</span></td></tr>
+<tr><td><code>kind</code> <span class="req">required</span></td><td><code>TrackKind</code></td><td>audio for recording and playing audio, midi for notes into an instrument. <span style="color:var(--muted)">(one of &quot;audio&quot;, &quot;midi&quot;, &quot;signal&quot;)</span></td></tr>
 <tr><td><code>name</code></td><td><code>string</code></td><td>A display name. Default &quot;Audio N&quot; or &quot;MIDI N&quot;. <span style="color:var(--muted)">(up to 200 characters)</span></td></tr>
 <tr><td><code>clock</code></td><td><code>ClockId</code></td><td>The clock to follow. Default: the first clock. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>type</code></td><td><code>string</code></td><td>For kind signal: the track type to start from.</td></tr>
 </table>
 <div>Result: <code><a href="#type-Track">Track</a></code></div>
 <div style="margin-top:6px">Errors: <code>1001</code> Not found</div>
@@ -1394,6 +1413,273 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   &quot;removed&quot;: &quot;c1&quot;
 }</pre></div></div>
 <div class="lbl">OSC</div><pre>/signalbox/clips/remove &quot;drums&quot; &quot;c1&quot;</pre>
+</section>
+<h2 class="sec">ports</h2>
+<section class="m" id="ports.register"><h3>ports.register</h3><p class="sum">Register an output port: this connection then receives a ports.frame event for it about rateHz times a second, ahead of time.</p>
+<p class="desc">For drivers such as DMX lighting. The port goes away when this connection closes. Registering an id again from the same connection updates it.</p>
+<div class="tags"><span class="tag">WebSocket only</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>id</code> <span class="req">required</span></td><td><code>string</code></td><td>The port's id, unique in this session. <span style="color:var(--muted)">(1 to 100 characters)</span></td></tr>
+<tr><td><code>name</code></td><td><code>string</code></td><td>A display name. Default: the id. <span style="color:var(--muted)">(up to 200 characters)</span></td></tr>
+<tr><td><code>rateHz</code></td><td><code>number</code></td><td>Default 40. <span style="color:var(--muted)">(≥ 1, ≤ 1000)</span></td></tr>
+<tr><td><code>latencyMs</code></td><td><code>number</code></td><td>Default 0. <span style="color:var(--muted)">(≥ 0, ≤ 2000)</span></td></tr>
+<tr><td><code>leadMs</code></td><td><code>number</code></td><td>Default 120. <span style="color:var(--muted)">(≥ 10, ≤ 2000)</span></td></tr>
+</table>
+<div>Result: <code><a href="#type-Port">Port</a></code></div>
+<div style="margin-top:6px">Errors: <code>1004</code> Invalid value</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Register a DMX port</div>
+<pre>await ms.ports.register({ id: &quot;dmx&quot;, name: &quot;DMX&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;ports.register&quot;,
+  &quot;params&quot;: {
+    &quot;id&quot;: &quot;dmx&quot;,
+    &quot;name&quot;: &quot;DMX&quot;
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;id&quot;: &quot;dmx&quot;,
+  &quot;name&quot;: &quot;DMX&quot;,
+  &quot;rateHz&quot;: 40,
+  &quot;latencyMs&quot;: 0,
+  &quot;leadMs&quot;: 120
+}</pre></div></div>
+</section>
+<section class="m" id="ports.unregister"><h3>ports.unregister</h3><p class="sum">Remove an output port this connection registered.</p>
+<div class="tags"><span class="tag">WebSocket only</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>id</code> <span class="req">required</span></td><td><code>string</code></td><td>The port's id.</td></tr>
+</table>
+<div>Result: <code>{ removed: string; }</code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Remove the DMX port <span style="font-weight:400">(after ports.register)</span></div>
+<pre>await ms.ports.unregister({ id: &quot;dmx&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;ports.unregister&quot;,
+  &quot;params&quot;: {
+    &quot;id&quot;: &quot;dmx&quot;
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;removed&quot;: &quot;dmx&quot;
+}</pre></div></div>
+</section>
+<section class="m" id="ports.list"><h3>ports.list</h3><p class="sum">List the output ports registered now.</p>
+<div class="tags"><span class="tag">WebSocket only</span></div>
+<div>Result: <code>{ ports: Port[]; }</code></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">No ports yet</div>
+<pre>await ms.ports.list();</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;ports.list&quot;,
+  &quot;params&quot;: {}
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;ports&quot;: []
+}</pre></div></div>
+</section>
+<h2 class="sec">signals</h2>
+<section class="m" id="signals.registerType"><h3>signals.registerType</h3><p class="sum">Offer a kind of signal track (its lanes, port and mixer controls) that people can add from the app or tracks.add.</p>
+<p class="desc">Goes away when this connection closes; tracks already made from it stay.</p>
+<div class="tags"><span class="tag">WebSocket only</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>id</code> <span class="req">required</span></td><td><code>string</code></td><td>The type's id; use your extension id as a prefix, e.g. org.example.dmx/light. <span style="color:var(--muted)">(1 to 200 characters)</span></td></tr>
+<tr><td><code>name</code> <span class="req">required</span></td><td><code>string</code></td><td>A display name, also the base of new tracks' names. <span style="color:var(--muted)">(up to 200 characters)</span></td></tr>
+<tr><td><code>port</code></td><td><code>string</code></td><td>Port for new tracks.</td></tr>
+<tr><td><code>loop</code></td><td><code>number</code></td><td>Loop length for new tracks in quarters; 0 for none. <span style="color:var(--muted)">(≥ 0)</span></td></tr>
+<tr><td><code>lanes</code> <span class="req">required</span></td><td><code>SignalLane[]</code></td><td>Template lanes for new tracks.</td></tr>
+<tr><td><code>controls</code></td><td><code>unknown[]</code></td><td>Mixer controls for tracks of this type, kept as declared.</td></tr>
+</table>
+<div>Result: <code><a href="#type-TrackType">TrackType</a></code></div>
+<div style="margin-top:6px">Errors: <code>1004</code> Invalid value</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Offer a one-channel light</div>
+<pre>await ms.signals.registerType({ id: &quot;org.example/light&quot;, name: &quot;Light&quot;, port: &quot;dmx&quot;, lanes: [{id: &quot;dim&quot;, name: &quot;Dimmer&quot;, min: 0, max: 255, address: &quot;1/1&quot;}] });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;signals.registerType&quot;,
+  &quot;params&quot;: {
+    &quot;id&quot;: &quot;org.example/light&quot;,
+    &quot;name&quot;: &quot;Light&quot;,
+    &quot;port&quot;: &quot;dmx&quot;,
+    &quot;lanes&quot;: [
+      {
+        &quot;id&quot;: &quot;dim&quot;,
+        &quot;name&quot;: &quot;Dimmer&quot;,
+        &quot;min&quot;: 0,
+        &quot;max&quot;: 255,
+        &quot;address&quot;: &quot;1/1&quot;
+      }
+    ]
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;id&quot;: &quot;org.example/light&quot;,
+  &quot;name&quot;: &quot;Light&quot;,
+  &quot;port&quot;: &quot;dmx&quot;,
+  &quot;loop&quot;: 0,
+  &quot;lanes&quot;: [
+    {
+      &quot;id&quot;: &quot;dim&quot;,
+      &quot;name&quot;: &quot;Dimmer&quot;,
+      &quot;kind&quot;: &quot;curve&quot;,
+      &quot;min&quot;: 0,
+      &quot;max&quot;: 255,
+      &quot;default&quot;: 0,
+      &quot;address&quot;: &quot;1/1&quot;,
+      &quot;points&quot;: [],
+      &quot;cues&quot;: []
+    }
+  ]
+}</pre></div></div>
+</section>
+<section class="m" id="signals.listTypes"><h3>signals.listTypes</h3><p class="sum">List the signal track types offered now.</p>
+<div class="tags"><span class="tag">WebSocket only</span></div>
+<div>Result: <code>{ types: TrackType[]; }</code></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">No types yet</div>
+<pre>await ms.signals.listTypes();</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;signals.listTypes&quot;,
+  &quot;params&quot;: {}
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;types&quot;: []
+}</pre></div></div>
+</section>
+<section class="m" id="signals.get"><h3>signals.get</h3><p class="sum">A signal track's lanes, loop and port.</p>
+<div class="tags"><span class="tag">WebSocket only</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>track</code> <span class="req">required</span></td><td><code>TrackId</code></td><td>A signal track's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+</table>
+<div>Result: <code><a href="#type-SignalTrack">SignalTrack</a></code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Read a new signal track <span style="font-weight:400">(after tracks.add)</span></div>
+<pre>await ms.signals.get({ track: &quot;t3&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;signals.get&quot;,
+  &quot;params&quot;: {
+    &quot;track&quot;: &quot;t3&quot;
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;type&quot;: &quot;&quot;,
+  &quot;port&quot;: &quot;&quot;,
+  &quot;loop&quot;: 0,
+  &quot;lanes&quot;: [
+    {
+      &quot;id&quot;: &quot;value&quot;,
+      &quot;name&quot;: &quot;Value&quot;,
+      &quot;kind&quot;: &quot;curve&quot;,
+      &quot;min&quot;: 0,
+      &quot;max&quot;: 1,
+      &quot;default&quot;: 0,
+      &quot;address&quot;: &quot;&quot;,
+      &quot;points&quot;: [],
+      &quot;cues&quot;: []
+    }
+  ]
+}</pre></div></div>
+</section>
+<section class="m" id="signals.set"><h3>signals.set</h3><p class="sum">Change a signal track's port, loop or lanes (all lanes at once). Leave a field out to keep it. One undo step.</p>
+<div class="tags"><span class="tag">WebSocket only</span><span class="tag">sends clips.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>track</code> <span class="req">required</span></td><td><code>TrackId</code></td><td>A signal track's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>port</code></td><td><code>string</code></td><td>Output port id; &quot;&quot; for none.</td></tr>
+<tr><td><code>loop</code></td><td><code>number</code></td><td>Repeat every this many quarters; 0 plays once. <span style="color:var(--muted)">(≥ 0)</span></td></tr>
+<tr><td><code>lanes</code></td><td><code>SignalLane[]</code></td><td>Every lane, replacing the current ones.</td></tr>
+</table>
+<div>Result: <code><a href="#type-SignalTrack">SignalTrack</a></code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Loop a 7/8 bar on the DMX port <span style="font-weight:400">(after tracks.add)</span></div>
+<pre>await ms.signals.set({ track: &quot;t3&quot;, port: &quot;dmx&quot;, loop: 3.5 });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;signals.set&quot;,
+  &quot;params&quot;: {
+    &quot;track&quot;: &quot;t3&quot;,
+    &quot;port&quot;: &quot;dmx&quot;,
+    &quot;loop&quot;: 3.5
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;type&quot;: &quot;&quot;,
+  &quot;port&quot;: &quot;dmx&quot;,
+  &quot;loop&quot;: 3.5,
+  &quot;lanes&quot;: [
+    {
+      &quot;id&quot;: &quot;value&quot;,
+      &quot;name&quot;: &quot;Value&quot;,
+      &quot;kind&quot;: &quot;curve&quot;,
+      &quot;min&quot;: 0,
+      &quot;max&quot;: 1,
+      &quot;default&quot;: 0,
+      &quot;address&quot;: &quot;&quot;,
+      &quot;points&quot;: [],
+      &quot;cues&quot;: []
+    }
+  ]
+}</pre></div></div>
+</section>
+<section class="m" id="signals.setLane"><h3>signals.setLane</h3><p class="sum">Add or replace one lane of a signal track (matched by id). One undo step.</p>
+<div class="tags"><span class="tag">WebSocket only</span><span class="tag">sends clips.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>track</code> <span class="req">required</span></td><td><code>TrackId</code></td><td>A signal track's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>lane</code> <span class="req">required</span></td><td><code>SignalLane</code></td><td>The lane; an existing lane with the same id is replaced.</td></tr>
+</table>
+<div>Result: <code><a href="#type-SignalLane">SignalLane</a></code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Fade up over a bar <span style="font-weight:400">(after tracks.add)</span></div>
+<pre>await ms.signals.setLane({ track: &quot;t3&quot;, lane: {id: &quot;value&quot;, points: [{quarter: 0, value: 0}, {quarter: 4, value: 1}]} });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;signals.setLane&quot;,
+  &quot;params&quot;: {
+    &quot;track&quot;: &quot;t3&quot;,
+    &quot;lane&quot;: {
+      &quot;id&quot;: &quot;value&quot;,
+      &quot;points&quot;: [
+        {
+          &quot;quarter&quot;: 0,
+          &quot;value&quot;: 0
+        },
+        {
+          &quot;quarter&quot;: 4,
+          &quot;value&quot;: 1
+        }
+      ]
+    }
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;id&quot;: &quot;value&quot;,
+  &quot;name&quot;: &quot;value&quot;,
+  &quot;kind&quot;: &quot;curve&quot;,
+  &quot;min&quot;: 0,
+  &quot;max&quot;: 1,
+  &quot;default&quot;: 0,
+  &quot;address&quot;: &quot;&quot;,
+  &quot;points&quot;: [
+    {
+      &quot;quarter&quot;: 0,
+      &quot;value&quot;: 0
+    },
+    {
+      &quot;quarter&quot;: 4,
+      &quot;value&quot;: 1
+    }
+  ],
+  &quot;cues&quot;: []
+}</pre></div></div>
 </section>
 <h2 class="sec">mixer</h2>
 <section class="m" id="mixer.get"><h3>mixer.get</h3><p class="sum">Get the buses and the delay the mix adds.</p>
@@ -2485,7 +2771,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 <p class="desc">Adds the named events to this connection's subscriptions. The server then sends a notification whose method is the event name each time the event happens. Over OSC this method is not available.</p>
 <div class="tags"><span class="tag">WebSocket only</span></div>
 <table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
-<tr><td><code>events</code> <span class="req">required</span></td><td><code>EventName[]</code></td><td>Event names, from the Events section. <span style="color:var(--muted)">(at least 1 item, each one of &quot;transport.changed&quot;, &quot;clocks.tick&quot;, &quot;clocks.changed&quot;, &quot;tracks.changed&quot;, &quot;track.changed&quot;, &quot;clips.changed&quot;, &quot;slot.changed&quot;, &quot;mixer.changed&quot;, &quot;export.progress&quot;, &quot;project.changed&quot;, &quot;recording.finished&quot;, &quot;session.error&quot;, &quot;extensions.changed&quot;, &quot;extensions.log&quot;)</span></td></tr>
+<tr><td><code>events</code> <span class="req">required</span></td><td><code>EventName[]</code></td><td>Event names, from the Events section. <span style="color:var(--muted)">(at least 1 item, each one of &quot;transport.changed&quot;, &quot;clocks.tick&quot;, &quot;clocks.changed&quot;, &quot;tracks.changed&quot;, &quot;track.changed&quot;, &quot;clips.changed&quot;, &quot;slot.changed&quot;, &quot;mixer.changed&quot;, &quot;export.progress&quot;, &quot;project.changed&quot;, &quot;recording.finished&quot;, &quot;session.error&quot;, &quot;extensions.changed&quot;, &quot;extensions.log&quot;, &quot;ports.frame&quot;)</span></td></tr>
 </table>
 <div>Result: <code><a href="#type-Subscriptions">Subscriptions</a></code></div>
 <div class="lbl" style="margin-top:14px;font-weight:600">Follow the clocks</div>
@@ -2511,7 +2797,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 <section class="m" id="events.unsubscribe"><h3>events.unsubscribe</h3><p class="sum">Stop receiving events.</p>
 <div class="tags"><span class="tag">WebSocket only</span></div>
 <table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
-<tr><td><code>events</code> <span class="req">required</span></td><td><code>EventName[]</code></td><td>Event names to drop. <span style="color:var(--muted)">(at least 1 item, each one of &quot;transport.changed&quot;, &quot;clocks.tick&quot;, &quot;clocks.changed&quot;, &quot;tracks.changed&quot;, &quot;track.changed&quot;, &quot;clips.changed&quot;, &quot;slot.changed&quot;, &quot;mixer.changed&quot;, &quot;export.progress&quot;, &quot;project.changed&quot;, &quot;recording.finished&quot;, &quot;session.error&quot;, &quot;extensions.changed&quot;, &quot;extensions.log&quot;)</span></td></tr>
+<tr><td><code>events</code> <span class="req">required</span></td><td><code>EventName[]</code></td><td>Event names to drop. <span style="color:var(--muted)">(at least 1 item, each one of &quot;transport.changed&quot;, &quot;clocks.tick&quot;, &quot;clocks.changed&quot;, &quot;tracks.changed&quot;, &quot;track.changed&quot;, &quot;clips.changed&quot;, &quot;slot.changed&quot;, &quot;mixer.changed&quot;, &quot;export.progress&quot;, &quot;project.changed&quot;, &quot;recording.finished&quot;, &quot;session.error&quot;, &quot;extensions.changed&quot;, &quot;extensions.log&quot;, &quot;ports.frame&quot;)</span></td></tr>
 </table>
 <div>Result: <code><a href="#type-Subscriptions">Subscriptions</a></code></div>
 <div class="lbl" style="margin-top:14px;font-weight:600">Drop clock ticks</div>
@@ -2867,6 +3153,27 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
     &quot;line&quot;: &quot;Step sequencer ready on track t3&quot;
   }
 }</pre></section>
+<section class="m" id="event-ports.frame"><h3>ports.frame</h3><p class="sum">What an output port should show at atMs: every lane routed to it and the cues since the last frame. Sent only to the connection that registered the port, without subscribing.</p>
+<pre>ms.on('ports.frame', (data) =&gt; { ... });</pre>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;method&quot;: &quot;ports.frame&quot;,
+  &quot;params&quot;: {
+    &quot;port&quot;: &quot;dmx&quot;,
+    &quot;atMs&quot;: 1765300000000,
+    &quot;sendAtMs&quot;: 1765300000000,
+    &quot;playing&quot;: true,
+    &quot;values&quot;: [
+      {
+        &quot;track&quot;: &quot;t1&quot;,
+        &quot;lane&quot;: &quot;dim&quot;,
+        &quot;address&quot;: &quot;1/1&quot;,
+        &quot;value&quot;: 127.5
+      }
+    ],
+    &quot;cues&quot;: []
+  }
+}</pre></section>
 <h2 class="sec">Types</h2>
 <section class="m" id="type-ClockId"><h3>ClockId</h3><p class="desc">A clock's id, such as &quot;a&quot;.</p>
 <pre>type ClockId = string;</pre></section>
@@ -2875,7 +3182,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 <section class="m" id="type-Bpm"><h3>Bpm</h3><p class="desc">Tempo in quarter notes per minute.</p>
 <pre>type Bpm = number;</pre></section>
 <section class="m" id="type-EventName"><h3>EventName</h3>
-<pre>type EventName = &quot;transport.changed&quot; | &quot;clocks.tick&quot; | &quot;clocks.changed&quot; | &quot;tracks.changed&quot; | &quot;track.changed&quot; | &quot;clips.changed&quot; | &quot;slot.changed&quot; | &quot;mixer.changed&quot; | &quot;export.progress&quot; | &quot;project.changed&quot; | &quot;recording.finished&quot; | &quot;session.error&quot; | &quot;extensions.changed&quot; | &quot;extensions.log&quot;;</pre></section>
+<pre>type EventName = &quot;transport.changed&quot; | &quot;clocks.tick&quot; | &quot;clocks.changed&quot; | &quot;tracks.changed&quot; | &quot;track.changed&quot; | &quot;clips.changed&quot; | &quot;slot.changed&quot; | &quot;mixer.changed&quot; | &quot;export.progress&quot; | &quot;project.changed&quot; | &quot;recording.finished&quot; | &quot;session.error&quot; | &quot;extensions.changed&quot; | &quot;extensions.log&quot; | &quot;ports.frame&quot;;</pre></section>
 <section class="m" id="type-Hello"><h3>Hello</h3>
 <pre>type Hello = {
   app: &quot;Signalbox&quot;;
@@ -2952,8 +3259,8 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 };</pre></section>
 <section class="m" id="type-ClipId"><h3>ClipId</h3><p class="desc">A clip's id, unique within the project.</p>
 <pre>type ClipId = string;</pre></section>
-<section class="m" id="type-TrackKind"><h3>TrackKind</h3>
-<pre>type TrackKind = &quot;audio&quot; | &quot;midi&quot;;</pre></section>
+<section class="m" id="type-TrackKind"><h3>TrackKind</h3><p class="desc">audio and midi tracks make sound; signal tracks hold curve and cue lanes for an output port (lights, machines).</p>
+<pre>type TrackKind = &quot;audio&quot; | &quot;midi&quot; | &quot;signal&quot;;</pre></section>
 <section class="m" id="type-MonitorMode"><h3>MonitorMode</h3><p class="desc">When a track's input is heard: never, while armed, or always.</p>
 <pre>type MonitorMode = &quot;off&quot; | &quot;auto&quot; | &quot;on&quot;;</pre></section>
 <section class="m" id="type-SlotKind"><h3>SlotKind</h3>
@@ -2993,6 +3300,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   clips: Clip[];
   /** Always 5: the instrument slot, then 4 inserts. */
   slots: SlotState[];
+  signal?: SignalTrack;
 };</pre></section>
 <section class="m" id="type-SlotState"><h3>SlotState</h3>
 <pre>type SlotState = {
@@ -3051,7 +3359,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 <section class="m" id="type-ExtensionId"><h3>ExtensionId</h3><p class="desc">Reverse-domain id such as org.example.my-extension: lowercase letters, digits, dots and hyphens.</p>
 <pre>type ExtensionId = string;</pre></section>
 <section class="m" id="type-Permission"><h3>Permission</h3><p class="desc">A namespace of methods an extension may call. session.* and events.* are always allowed; project includes file access only for extensions, which run on this computer.</p>
-<pre>type Permission = &quot;transport&quot; | &quot;clocks&quot; | &quot;tracks&quot; | &quot;clips&quot; | &quot;slots&quot; | &quot;mixer&quot; | &quot;export&quot; | &quot;project&quot; | &quot;extensions&quot;;</pre></section>
+<pre>type Permission = &quot;transport&quot; | &quot;clocks&quot; | &quot;tracks&quot; | &quot;clips&quot; | &quot;slots&quot; | &quot;mixer&quot; | &quot;export&quot; | &quot;project&quot; | &quot;extensions&quot; | &quot;signals&quot;;</pre></section>
 <section class="m" id="type-Extension"><h3>Extension</h3>
 <pre>type Extension = {
   id: ExtensionId;
@@ -3184,6 +3492,90 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   linkPeers: number;
   /** Tempo of the MIDI clock arriving now; 0 when none arrives. */
   midiClockInBpm: number;
+};</pre></section>
+<section class="m" id="type-SignalPoint"><h3>SignalPoint</h3>
+<pre>type SignalPoint = {
+  /** Position in quarter notes on the track's clock (within the loop, if the track loops). */
+  quarter: number;
+  value: number;
+  /** Hold this value until the next point instead of ramping to it. */
+  step?: boolean;
+};</pre></section>
+<section class="m" id="type-SignalCue"><h3>SignalCue</h3>
+<pre>type SignalCue = {
+  quarter: number;
+  name: string;
+  /** Anything; passed to the port with the cue. */
+  data?: unknown;
+};</pre></section>
+<section class="m" id="type-SignalLane"><h3>SignalLane</h3><p class="desc">One lane of a signal track: a curve (a value over time) or cues (moments). The core does not interpret address; the port does.</p>
+<pre>type SignalLane = {
+  id: string;
+  name?: string;
+  kind?: &quot;curve&quot; | &quot;cues&quot;;
+  min?: number;
+  max?: number;
+  default?: number;
+  /** Where the port sends this lane, e.g. &quot;1/12&quot; for DMX universe 1, channel 12. */
+  address?: string;
+  points?: SignalPoint[];
+  cues?: SignalCue[];
+};</pre></section>
+<section class="m" id="type-SignalTrack"><h3>SignalTrack</h3>
+<pre>type SignalTrack = {
+  /** The track type it was made from; &quot;&quot; for a plain signal track. */
+  type: string;
+  /** Output port id; &quot;&quot; for none. */
+  port: string;
+  /** Lanes repeat every this many quarters; 0 plays once. */
+  loop: number;
+  lanes: SignalLane[];
+  /** The track type's mixer controls, kept as declared. */
+  controls?: unknown[];
+};</pre></section>
+<section class="m" id="type-Port"><h3>Port</h3>
+<pre>type Port = {
+  id: string;
+  name: string;
+  /** Frames per second. */
+  rateHz: number;
+  /** How long the device takes to show a frame; frames say to send this much earlier. */
+  latencyMs: number;
+  /** How far ahead frames are computed and delivered. */
+  leadMs: number;
+};</pre></section>
+<section class="m" id="type-TrackType"><h3>TrackType</h3>
+<pre>type TrackType = {
+  id: string;
+  name: string;
+  port: string;
+  loop: number;
+  lanes: SignalLane[];
+  /** Mixer controls for tracks of this type (see the mixer docs). */
+  controls?: unknown[];
+};</pre></section>
+<section class="m" id="type-PortFrame"><h3>PortFrame</h3>
+<pre>type PortFrame = {
+  port: string;
+  /** Unix time in ms when the frame should be seen or heard (Date.now() clock). */
+  atMs: number;
+  /** atMs minus the port's latency: when to send it to the device. */
+  sendAtMs: number;
+  playing: boolean;
+  values: {
+    track: string;
+    lane: string;
+    address: string;
+    value: number;
+  }[];
+  cues: {
+    track: string;
+    lane: string;
+    address: string;
+    name: string;
+    quarter: number;
+    data?: unknown;
+  }[];
 };</pre></section>
 <h2 class="sec">Error codes</h2><table><tr><th>Code</th><th>Name</th><th>Meaning</th></tr>
 <tr><td><code>1001</code></td><td>NotFound</td><td>Not found: Names the clock or track that does not exist.</td></tr>

@@ -17,7 +17,7 @@ export type TrackId = string;
 /** Tempo in quarter notes per minute. */
 export type Bpm = number;
 
-export type EventName = "transport.changed" | "clocks.tick" | "clocks.changed" | "tracks.changed" | "track.changed" | "clips.changed" | "slot.changed" | "mixer.changed" | "export.progress" | "project.changed" | "recording.finished" | "session.error" | "extensions.changed" | "extensions.log";
+export type EventName = "transport.changed" | "clocks.tick" | "clocks.changed" | "tracks.changed" | "track.changed" | "clips.changed" | "slot.changed" | "mixer.changed" | "export.progress" | "project.changed" | "recording.finished" | "session.error" | "extensions.changed" | "extensions.log" | "ports.frame";
 
 export interface Hello {
   app: "Signalbox";
@@ -96,7 +96,8 @@ export interface Subscriptions {
 /** A clip's id, unique within the project. */
 export type ClipId = string;
 
-export type TrackKind = "audio" | "midi";
+/** audio and midi tracks make sound; signal tracks hold curve and cue lanes for an output port (lights, machines). */
+export type TrackKind = "audio" | "midi" | "signal";
 
 /** When a track's input is heard: never, while armed, or always. */
 export type MonitorMode = "off" | "auto" | "on";
@@ -137,6 +138,7 @@ export interface Track {
   clips: Clip[];
   /** Always 5: the instrument slot, then 4 inserts. */
   slots: SlotState[];
+  signal?: SignalTrack;
 }
 
 export interface SlotState {
@@ -197,7 +199,7 @@ export interface TrackList {
 export type ExtensionId = string;
 
 /** A namespace of methods an extension may call. session.* and events.* are always allowed; project includes file access only for extensions, which run on this computer. */
-export type Permission = "transport" | "clocks" | "tracks" | "clips" | "slots" | "mixer" | "export" | "project" | "extensions";
+export type Permission = "transport" | "clocks" | "tracks" | "clips" | "slots" | "mixer" | "export" | "project" | "extensions" | "signals";
 
 export interface Extension {
   id: ExtensionId;
@@ -335,6 +337,91 @@ export interface SyncState {
   linkPeers: number;
   /** Tempo of the MIDI clock arriving now; 0 when none arrives. */
   midiClockInBpm: number;
+}
+
+export interface SignalPoint {
+  /** Position in quarter notes on the track's clock (within the loop, if the track loops). */
+  quarter: number;
+  value: number;
+  /** Hold this value until the next point instead of ramping to it. */
+  step?: boolean;
+}
+
+export interface SignalCue {
+  quarter: number;
+  name: string;
+  /** Anything; passed to the port with the cue. */
+  data?: unknown;
+}
+
+/** One lane of a signal track: a curve (a value over time) or cues (moments). The core does not interpret address; the port does. */
+export interface SignalLane {
+  id: string;
+  name?: string;
+  kind?: "curve" | "cues";
+  min?: number;
+  max?: number;
+  default?: number;
+  /** Where the port sends this lane, e.g. "1/12" for DMX universe 1, channel 12. */
+  address?: string;
+  points?: SignalPoint[];
+  cues?: SignalCue[];
+}
+
+export interface SignalTrack {
+  /** The track type it was made from; "" for a plain signal track. */
+  type: string;
+  /** Output port id; "" for none. */
+  port: string;
+  /** Lanes repeat every this many quarters; 0 plays once. */
+  loop: number;
+  lanes: SignalLane[];
+  /** The track type's mixer controls, kept as declared. */
+  controls?: unknown[];
+}
+
+export interface Port {
+  id: string;
+  name: string;
+  /** Frames per second. */
+  rateHz: number;
+  /** How long the device takes to show a frame; frames say to send this much earlier. */
+  latencyMs: number;
+  /** How far ahead frames are computed and delivered. */
+  leadMs: number;
+}
+
+export interface TrackType {
+  id: string;
+  name: string;
+  port: string;
+  loop: number;
+  lanes: SignalLane[];
+  /** Mixer controls for tracks of this type (see the mixer docs). */
+  controls?: unknown[];
+}
+
+export interface PortFrame {
+  port: string;
+  /** Unix time in ms when the frame should be seen or heard (Date.now() clock). */
+  atMs: number;
+  /** atMs minus the port's latency: when to send it to the device. */
+  sendAtMs: number;
+  playing: boolean;
+  values: {
+    track: string;
+    lane: string;
+    address: string;
+    value: number;
+  }[];
+  cues: {
+    track: string;
+    lane: string;
+    address: string;
+    name: string;
+    quarter: number;
+    data?: unknown;
+  }[];
 }
 
 // ---------------------------------------------------------------- methods
@@ -501,6 +588,8 @@ export interface TracksAddParams {
   name?: string;
   /** The clock to follow. Default: the first clock. */
   clock?: ClockId;
+  /** For kind signal: the track type to start from. */
+  type?: string;
 }
 
 /** Result of tracks.add. */
@@ -670,6 +759,98 @@ export interface ClipsRemoveParams {
 export type ClipsRemoveResult = {
   removed: ClipId;
 };
+
+/** Parameters of ports.register. */
+export interface PortsRegisterParams {
+  /** The port's id, unique in this session. */
+  id: string;
+  /** A display name. Default: the id. */
+  name?: string;
+  /** Default 40. */
+  rateHz?: number;
+  /** Default 0. */
+  latencyMs?: number;
+  /** Default 120. */
+  leadMs?: number;
+}
+
+/** Result of ports.register. */
+export type PortsRegisterResult = Port;
+
+/** Parameters of ports.unregister. */
+export interface PortsUnregisterParams {
+  /** The port's id. */
+  id: string;
+}
+
+/** Result of ports.unregister. */
+export type PortsUnregisterResult = {
+  removed: string;
+};
+
+/** Result of ports.list. */
+export type PortsListResult = {
+  ports: Port[];
+};
+
+/** Parameters of signals.registerType. */
+export interface SignalsRegisterTypeParams {
+  /** The type's id; use your extension id as a prefix, e.g. org.example.dmx/light. */
+  id: string;
+  /** A display name, also the base of new tracks' names. */
+  name: string;
+  /** Port for new tracks. */
+  port?: string;
+  /** Loop length for new tracks in quarters; 0 for none. */
+  loop?: number;
+  /** Template lanes for new tracks. */
+  lanes: SignalLane[];
+  /** Mixer controls for tracks of this type, kept as declared. */
+  controls?: unknown[];
+}
+
+/** Result of signals.registerType. */
+export type SignalsRegisterTypeResult = TrackType;
+
+/** Result of signals.listTypes. */
+export type SignalsListTypesResult = {
+  types: TrackType[];
+};
+
+/** Parameters of signals.get. */
+export interface SignalsGetParams {
+  /** A signal track's id. */
+  track: TrackId;
+}
+
+/** Result of signals.get. */
+export type SignalsGetResult = SignalTrack;
+
+/** Parameters of signals.set. */
+export interface SignalsSetParams {
+  /** A signal track's id. */
+  track: TrackId;
+  /** Output port id; "" for none. */
+  port?: string;
+  /** Repeat every this many quarters; 0 plays once. */
+  loop?: number;
+  /** Every lane, replacing the current ones. */
+  lanes?: SignalLane[];
+}
+
+/** Result of signals.set. */
+export type SignalsSetResult = SignalTrack;
+
+/** Parameters of signals.setLane. */
+export interface SignalsSetLaneParams {
+  /** A signal track's id. */
+  track: TrackId;
+  /** The lane; an existing lane with the same id is replaced. */
+  lane: SignalLane;
+}
+
+/** Result of signals.setLane. */
+export type SignalsSetLaneResult = SignalLane;
 
 /** Result of mixer.get. */
 export type MixerGetResult = MixerState;
@@ -975,6 +1156,14 @@ export interface Methods {
   "clips.move": { params: ClipsMoveParams; result: ClipsMoveResult };
   "clips.setLength": { params: ClipsSetLengthParams; result: ClipsSetLengthResult };
   "clips.remove": { params: ClipsRemoveParams; result: ClipsRemoveResult };
+  "ports.register": { params: PortsRegisterParams; result: PortsRegisterResult };
+  "ports.unregister": { params: PortsUnregisterParams; result: PortsUnregisterResult };
+  "ports.list": { params: Record<string, never>; result: PortsListResult };
+  "signals.registerType": { params: SignalsRegisterTypeParams; result: SignalsRegisterTypeResult };
+  "signals.listTypes": { params: Record<string, never>; result: SignalsListTypesResult };
+  "signals.get": { params: SignalsGetParams; result: SignalsGetResult };
+  "signals.set": { params: SignalsSetParams; result: SignalsSetResult };
+  "signals.setLane": { params: SignalsSetLaneParams; result: SignalsSetLaneResult };
   "mixer.get": { params: Record<string, never>; result: MixerGetResult };
   "mixer.addBus": { params: MixerAddBusParams; result: MixerAddBusResult };
   "mixer.removeBus": { params: MixerRemoveBusParams; result: MixerRemoveBusResult };
@@ -1053,12 +1242,14 @@ export interface Events {
   stream: "stdout" | "stderr" | "host";
   line: string;
 };
+  /** What an output port should show at atMs: every lane routed to it and the cues since the last frame. Sent only to the connection that registered the port, without subscribing. */
+  "ports.frame": PortFrame;
 }
 
 export type MethodName = keyof Methods;
 
-export const METHOD_NAMES: MethodName[] = ["session.hello","transport.play","transport.stop","transport.get","transport.record","transport.locate","transport.setLoop","clocks.list","clocks.get","clocks.add","clocks.setTempo","clocks.setMeter","clocks.link","clocks.unlink","sync.get","sync.set","tracks.list","tracks.get","tracks.add","tracks.remove","tracks.move","tracks.update","tracks.setInput","slots.set","clips.addMidi","clips.addAudio","clips.setNotes","clips.move","clips.setLength","clips.remove","mixer.get","mixer.addBus","mixer.removeBus","mixer.updateBus","mixer.setBusSlot","mixer.strip","mixer.setOutput","mixer.setSend","mixer.setAutomation","mixer.setAutomationEnabled","mixer.parameters","mixer.setParameter","export.start","export.get","export.cancel","project.get","project.new","project.save","project.open","extensions.list","extensions.install","extensions.uninstall","extensions.setEnabled","extensions.restart","events.subscribe","events.unsubscribe"];
-export const EVENT_NAMES: EventName[] = ["transport.changed","clocks.tick","clocks.changed","tracks.changed","track.changed","clips.changed","slot.changed","mixer.changed","export.progress","project.changed","recording.finished","session.error","extensions.changed","extensions.log"];
+export const METHOD_NAMES: MethodName[] = ["session.hello","transport.play","transport.stop","transport.get","transport.record","transport.locate","transport.setLoop","clocks.list","clocks.get","clocks.add","clocks.setTempo","clocks.setMeter","clocks.link","clocks.unlink","sync.get","sync.set","tracks.list","tracks.get","tracks.add","tracks.remove","tracks.move","tracks.update","tracks.setInput","slots.set","clips.addMidi","clips.addAudio","clips.setNotes","clips.move","clips.setLength","clips.remove","ports.register","ports.unregister","ports.list","signals.registerType","signals.listTypes","signals.get","signals.set","signals.setLane","mixer.get","mixer.addBus","mixer.removeBus","mixer.updateBus","mixer.setBusSlot","mixer.strip","mixer.setOutput","mixer.setSend","mixer.setAutomation","mixer.setAutomationEnabled","mixer.parameters","mixer.setParameter","export.start","export.get","export.cancel","project.get","project.new","project.save","project.open","extensions.list","extensions.install","extensions.uninstall","extensions.setEnabled","extensions.restart","events.subscribe","events.unsubscribe"];
+export const EVENT_NAMES: EventName[] = ["transport.changed","clocks.tick","clocks.changed","tracks.changed","track.changed","clips.changed","slot.changed","mixer.changed","export.progress","project.changed","recording.finished","session.error","extensions.changed","extensions.log","ports.frame"];
 
 // ---------------------------------------------------------------- typed facade
 
@@ -1166,7 +1357,7 @@ export class GeneratedApi {
     get: (params: TracksGetParams): Promise<TracksGetResult> => this.caller.call("tracks.get", params ?? {}),
     /**
      * Add a track.
-     * The new track goes at the end of the list. It can be added while playing. A MIDI track starts with the built-in synth in slot 0; replace it with slots.set.
+     * The new track goes at the end of the list. It can be added while playing. A MIDI track starts with the built-in synth in slot 0; replace it with slots.set. A signal track starts from a track type (see signals.registerType) or, with no type, with one curve lane called value.
      * Errors: NotFound.
      */
     add: (params: TracksAddParams): Promise<TracksAddResult> => this.caller.call("tracks.add", params ?? {}),
@@ -1232,6 +1423,50 @@ export class GeneratedApi {
      * Errors: NotFound.
      */
     remove: (params: ClipsRemoveParams): Promise<ClipsRemoveResult> => this.caller.call("clips.remove", params ?? {}),
+  };
+  readonly ports = {
+    /**
+     * Register an output port: this connection then receives a ports.frame event for it about rateHz times a second, ahead of time.
+     * For drivers such as DMX lighting. The port goes away when this connection closes. Registering an id again from the same connection updates it.
+     * Errors: InvalidValue.
+     */
+    register: (params: PortsRegisterParams): Promise<PortsRegisterResult> => this.caller.call("ports.register", params ?? {}),
+    /**
+     * Remove an output port this connection registered.
+     * Errors: NotFound.
+     */
+    unregister: (params: PortsUnregisterParams): Promise<PortsUnregisterResult> => this.caller.call("ports.unregister", params ?? {}),
+    /**
+     * List the output ports registered now.
+     */
+    list: (): Promise<PortsListResult> => this.caller.call("ports.list", {}),
+  };
+  readonly signals = {
+    /**
+     * Offer a kind of signal track (its lanes, port and mixer controls) that people can add from the app or tracks.add.
+     * Goes away when this connection closes; tracks already made from it stay.
+     * Errors: InvalidValue.
+     */
+    registerType: (params: SignalsRegisterTypeParams): Promise<SignalsRegisterTypeResult> => this.caller.call("signals.registerType", params ?? {}),
+    /**
+     * List the signal track types offered now.
+     */
+    listTypes: (): Promise<SignalsListTypesResult> => this.caller.call("signals.listTypes", {}),
+    /**
+     * A signal track's lanes, loop and port.
+     * Errors: NotFound.
+     */
+    get: (params: SignalsGetParams): Promise<SignalsGetResult> => this.caller.call("signals.get", params ?? {}),
+    /**
+     * Change a signal track's port, loop or lanes (all lanes at once). Leave a field out to keep it. One undo step.
+     * Errors: NotFound, InvalidValue.
+     */
+    set: (params: SignalsSetParams): Promise<SignalsSetResult> => this.caller.call("signals.set", params ?? {}),
+    /**
+     * Add or replace one lane of a signal track (matched by id). One undo step.
+     * Errors: NotFound, InvalidValue.
+     */
+    setLane: (params: SignalsSetLaneParams): Promise<SignalsSetLaneResult> => this.caller.call("signals.setLane", params ?? {}),
   };
   readonly mixer = {
     /**

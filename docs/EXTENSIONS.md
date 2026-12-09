@@ -130,6 +130,9 @@ Each permission unlocks one group of methods:
 | `slots` | `slots.set`: instruments and effects, including Faust code |
 | `project` | `project.*`: new, open, save |
 | `extensions` | `extensions.*`: manage other extensions |
+| `mixer` | `mixer.*`: buses, sends, automation, parameters |
+| `export` | `export.*`: render the mix and stems |
+| `signals` | `ports.*` and `signals.*`: output ports, signal track types and lanes (see SIGNALS.md) |
 
 `session.hello`, `events.subscribe` and `events.unsubscribe` are always
 allowed, and an extension may subscribe to any event. Reading is gated like writing: `clocks.list` needs `clocks`. A call

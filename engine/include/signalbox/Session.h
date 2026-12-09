@@ -22,6 +22,7 @@
 #include "signalbox/Engine.h"
 #include "signalbox/MixerTypes.h"
 #include "signalbox/Retire.h"
+#include "signalbox/Signals.h"
 
 namespace signalbox {
 
@@ -52,7 +53,7 @@ struct SlotLoadResult {
 };
 using SlotLoader = std::function<SlotLoadResult(const SlotSpec&, double sampleRate, int maxBlockSize)>;
 
-enum class TrackKind { Audio, Midi };
+enum class TrackKind { Audio, Midi, Signal };
 
 const char* trackKindName(TrackKind k);
 const char* monitorModeName(MonitorMode m);
@@ -85,6 +86,7 @@ struct TrackInfo {
     float peak = 0.0f;
     std::vector<Clip> clips;  // audio clips share their sample data
     std::vector<SlotInfo> slots;
+    SignalTrack signal;  // lanes, for signal tracks
 };
 
 struct ClockInfo {
@@ -329,6 +331,28 @@ public:
     // block, with sample offsets into it.
     std::span<const MidiEvent> syncOutput() const { return {syncOut_.data(), syncOutSize_}; }
 
+    // ---- signals and ports (SessionSignals.cpp). Signal tracks hold curve
+    // and cue lanes on their clock; output ports (registered at run time by
+    // extensions, not saved) receive frames computed ahead of time.
+    std::string addSignalTrack(const std::string& typeId, const std::string& name = {},
+                               const std::string& clock = {});
+    bool setSignalTrack(const std::string& trackId, SignalTrack signal, std::string& error);
+    bool setSignalLane(const std::string& trackId, SignalLane lane, std::string& error);
+    bool registerPort(PortInfo port, std::string& error);
+    bool unregisterPort(const std::string& id);
+    std::vector<PortInfo> ports() const;
+    bool registerTrackType(TrackTypeInfo type, std::string& error);
+    std::vector<TrackTypeInfo> trackTypes() const;
+    // Drops every port and track type an owner registered (it disconnected).
+    void removeOwned(const std::string& owner);
+    // Where frames go. Called on the message thread from idle().
+    void setPortSink(std::function<void(const PortFrame&)> sink) { portSink_ = std::move(sink); }
+    // Computes and hands over every frame due before nowMs + lead. idle()
+    // calls it with the current time; tests call it directly.
+    void pumpSignals(double nowMs);
+    // Unix time in milliseconds, the clock frames are stamped with.
+    static double wallMs();
+
     // ---- export (SessionExport.cpp). Renders offline, a slice per idle().
     bool startExport(const ExportOptions& options, std::string& error);
     ExportStatus exportStatus() const;
@@ -348,6 +372,7 @@ private:
         std::string name;
         TrackKind kind = TrackKind::Midi;
         std::string clock;
+        SignalTrack signal;
         std::vector<Clip> clips;
         std::array<SlotSpec, kNumSlots> slots;
         std::array<std::string, kNumSlots> slotErrors;
@@ -510,6 +535,21 @@ private:
     ExternalClock* externalSource_ = nullptr;
     std::vector<MidiEvent> syncOut_ = std::vector<MidiEvent>(1024);
     size_t syncOutSize_ = 0;
+
+    // Signals (SessionSignals.cpp).
+    struct PortRun {
+        double nextAtMs = 0.0;
+    };
+    struct LaneRun {
+        double lastQuarter = 0.0;
+        bool valid = false;
+    };
+    std::vector<PortInfo> ports_;
+    std::vector<TrackTypeInfo> trackTypes_;
+    std::map<std::string, PortRun> portRuns_;
+    std::map<std::string, LaneRun> laneRuns_;  // "track/lane"
+    std::function<void(const PortFrame&)> portSink_;
+    double heardQuarter(const std::string& clock, double atMs, bool& playing) const;
 };
 
 }  // namespace signalbox

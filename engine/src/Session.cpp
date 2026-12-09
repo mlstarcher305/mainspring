@@ -22,7 +22,9 @@ namespace signalbox {
 namespace fs = std::filesystem;
 using nlohmann::json;
 
-const char* trackKindName(TrackKind k) { return k == TrackKind::Audio ? "audio" : "midi"; }
+const char* trackKindName(TrackKind k) {
+    return k == TrackKind::Audio ? "audio" : k == TrackKind::Signal ? "signal" : "midi";
+}
 
 const char* monitorModeName(MonitorMode m) {
     switch (m) {
@@ -257,6 +259,7 @@ void Session::markDirty() {
 
 void Session::idle() {
     exportIdle();
+    if (!ports_.empty()) pumpSignals(wallMs());
     engine_->collectGarbage();
     retired_.collect();
 
@@ -513,6 +516,7 @@ SessionState Session::state() const {
         ti.midiInput = tr.midiInput.load();
         ti.peak = tr.peak.load();
         ti.clips = m.clips;
+        ti.signal = m.signal;
         for (int i = 0; i < kNumSlots; ++i) {
             SlotInfo si;
             si.index = i;
@@ -647,7 +651,11 @@ bool Session::unlink(const std::string& clock) {
 // ------------------------------------------------------------------ tracks
 
 void Session::applyTrackDefaults(Track& t, TrackKind kind) {
-    if (kind == TrackKind::Audio) {
+    if (kind == TrackKind::Signal) {
+        t.inputLeft.store(-1);
+        t.inputRight.store(-1);
+        t.midiInput.store(false);
+    } else if (kind == TrackKind::Audio) {
         t.inputLeft.store(numInputs_ > 0 || !devicePrepared_ ? 0 : -1);
         t.inputRight.store(-1);
         t.midiInput.store(false);
@@ -670,7 +678,7 @@ std::string Session::addTrack(TrackKind kind, const std::string& name, const std
     m.clock = clockId;
     if (name.empty()) {
         int n = 1;
-        const std::string base = kind == TrackKind::Audio ? "Audio " : "MIDI ";
+        const std::string base = kind == TrackKind::Audio ? "Audio " : kind == TrackKind::Signal ? "Signal " : "MIDI ";
         auto taken = [&](const std::string& s) {
             return std::any_of(tracks_.begin(), tracks_.end(), [&](const TrackModel& t) { return t.name == s; });
         };
@@ -1491,6 +1499,7 @@ void Session::applyProjectJson(const std::string& text) {
             const int idx = engineTrack(id);
             applySettings(engine_->track(idx), st);
             m->clips = parsed.clips;
+            m->signal = parsed.signal;
             pushClips(*m);
             notify(SessionEvent::Kind::Track, id);
             notify(SessionEvent::Kind::Clips, id);
@@ -1583,6 +1592,7 @@ std::string Session::toJson() const {
                    {"monitor", monitorModeName(static_cast<MonitorMode>(t.monitor.load()))},
                    {"input", {{"audio", {t.inputLeft.load(), t.inputRight.load()}}, {"midi", t.midiInput.load()}}}};
         if (m.hasPattern) tj["pattern"] = patternToJson(m.pattern);
+        if (m.kind == TrackKind::Signal) tj["signal"] = signalTrackToJson(m.signal);
         json slots = json::array();
         for (int i = 0; i < kNumSlots; ++i) {
             const SlotSpec& s = m.slots[static_cast<size_t>(i)];
@@ -1731,7 +1741,11 @@ Session::TrackModel Session::parseTrackJson(const json& t, const std::vector<Clo
     TrackModel m;
     m.id = t.at("id").get<std::string>();
     m.name = t.value("name", m.id);
-    m.kind = t.value("kind", std::string("midi")) == "audio" ? TrackKind::Audio : TrackKind::Midi;
+    {
+        const std::string k = t.value("kind", std::string("midi"));
+        m.kind = k == "audio" ? TrackKind::Audio : k == "signal" ? TrackKind::Signal : TrackKind::Midi;
+    }
+    if (t.contains("signal")) m.signal = signalTrackFromJson(t["signal"]);
     m.clock = t.value("clock", clocks.front().id);
     if (std::none_of(clocks.begin(), clocks.end(), [&](const ClockModel& c) { return c.id == m.clock; }))
         throw std::runtime_error("track '" + m.id + "' uses unknown clock '" + m.clock + "'");

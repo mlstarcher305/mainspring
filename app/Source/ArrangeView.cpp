@@ -296,6 +296,47 @@ public:
                 }
         }
 
+        // Signal lanes: each curve drawn across the lane, cues as ticks.
+        if (info_.kind == TrackKind::Signal) {
+            const auto& lanes = info_.signal.lanes;
+            const juce::Colour colours[] = {juce::Colour(0xffffa040), juce::Colour(0xff60d0ff), juce::Colour(0xffa0ff80),
+                                            juce::Colour(0xffff70c0)};
+            const float top = 16.0f, bottom = static_cast<float>(h) - 4.0f;
+            for (size_t li = 0; li < lanes.size(); ++li) {
+                const SignalLane& lane = lanes[li];
+                g.setColour(colours[li % 4].withAlpha(0.9f));
+                if (lane.kind == SignalLaneKind::Curve) {
+                    const double range = lane.max - lane.min;
+                    juce::Path path;
+                    for (int x = 0; x <= w; x += 3) {
+                        const double q = session().quarterAt(info_.clock, owner_.xToSeconds(static_cast<float>(x)));
+                        const double v = range > 0 ? (lane.valueAt(info_.signal.fold(q)) - lane.min) / range : 0.0;
+                        const float y = bottom - static_cast<float>(v) * (bottom - top);
+                        if (x == 0) path.startNewSubPath(0.0f, y);
+                        else path.lineTo(static_cast<float>(x), y);
+                    }
+                    g.strokePath(path, juce::PathStrokeType(1.5f));
+                } else if (!lane.cues.empty()) {
+                    const double q0 = session().quarterAt(info_.clock, owner_.viewStart_);
+                    const double q1 = session().quarterAt(info_.clock, owner_.xToSeconds(static_cast<float>(w)));
+                    const double loop = info_.signal.loop;
+                    const double k0 = loop > 0 ? std::floor(q0 / loop) : 0.0, k1 = loop > 0 ? std::floor(q1 / loop) : 0.0;
+                    for (double k = k0; k <= k1 && k - k0 < 2000; k += 1.0)
+                        for (const auto& c : lane.cues) {
+                            const double q = k * loop + c.quarter;
+                            if (q < q0 || q > q1) continue;
+                            const float x = owner_.secondsToX(session().secondsAt(info_.clock, q));
+                            g.drawVerticalLine(static_cast<int>(x), top, bottom);
+                        }
+                }
+            }
+            g.setColour(juce::Colours::white.withAlpha(0.7f));
+            g.setFont(juce::FontOptions(11.0f));
+            juce::String label = info_.signal.port.empty() ? juce::String("no output port") : "to " + juce::String(info_.signal.port);
+            if (!info_.signal.lanes.empty()) label << "  (" << static_cast<int>(info_.signal.lanes.size()) << " lanes)";
+            g.drawText(label, 4, 2, w - 8, 12, juce::Justification::right);
+        }
+
         // Clips.
         for (const auto& c : info_.clips) {
             const auto r = clipBounds(c);
