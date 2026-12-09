@@ -36,7 +36,7 @@ public:
     void initialise(const juce::String&) override {
         const auto args = getCommandLineParameterArray();
         // Helper and test modes run without a window and quit when done.
-        if (args.contains("--scan-plugin")) {
+        if (args.contains("--scan-plugins")) {
             setApplicationReturnValue(runScannerChild(args));
             quit();
             return;

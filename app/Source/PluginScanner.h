@@ -10,10 +10,11 @@ namespace mainspring::app {
 
 // Finds plugins without letting a bad one crash the app.
 //
-// Every plugin file is opened by a separate copy of the Mainspring executable
-// started with --scan-plugin. If that helper crashes, hangs or writes nothing,
-// the plugin goes on a block list and is never loaded. Results are cached, so
-// a plugin is only scanned again when its file changes.
+// Plugins are opened by a separate copy of the Mainspring executable started
+// with --scan-plugins, which works through a batch and records when it starts
+// and finishes each plugin. If the helper crashes or hangs, the plugin it was
+// on goes on a block list and a fresh helper carries on with the rest. Results
+// are cached, so a plugin is only scanned again when its file changes.
 class PluginScanner {
 public:
     PluginScanner(juce::AudioPluginFormatManager& formats, juce::File cacheFile);
@@ -24,8 +25,9 @@ public:
         juce::StringArray blocked;  // plugins that crashed, hung or failed
     };
 
-    // Scans default plugin folders (when `useDefaultFolders`) plus any extra
-    // folders or plugin files. Safe to call from a background thread.
+    // Scans the default plugin locations (when `useDefaultFolders`, which for
+    // Audio Units means every installed Audio Unit) plus extra folders or
+    // plugin files. Safe to call from a background thread.
     Result scan(const juce::StringArray& extraPaths, bool useDefaultFolders,
                 const std::function<void(const juce::String&)>& progress = {},
                 const std::function<bool()>& shouldStop = {});
@@ -33,18 +35,24 @@ public:
     juce::KnownPluginList& list() { return known_; }
     void save();
 
-    // Seconds the helper may take for one plugin before it counts as hung.
+    // How long the helper may spend on one plugin before it counts as hung.
     int timeoutMs = 30000;
+    // How many plugins one helper process scans before a fresh one starts.
+    int batchSize = 50;
 
 private:
-    bool scanOne(juce::AudioPluginFormat& format, const juce::String& fileOrId, juce::String& error);
+    // Scans `ids` in as few helper processes as possible. Returns the ids that
+    // crashed, hung or held no plugins.
+    juce::StringArray scanBatch(juce::AudioPluginFormat& format, const juce::StringArray& ids, Result& result,
+                                const std::function<void(const juce::String&)>& progress,
+                                const std::function<bool()>& shouldStop);
 
     juce::AudioPluginFormatManager& formats_;
     juce::File cacheFile_;
     juce::KnownPluginList known_;
 };
 
-// Entry point for the helper process: Mainspring --scan-plugin FORMAT ID OUT.xml
+// Entry point for the helper process: Mainspring --scan-plugins FORMAT LIST.txt OUT.txt
 int runScannerChild(const juce::StringArray& args);
 
 }  // namespace mainspring::app

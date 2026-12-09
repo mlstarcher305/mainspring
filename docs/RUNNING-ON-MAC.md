@@ -41,9 +41,11 @@ A's tracks (a click and a bass line) sit to the left, B's (a click and an arpegg
 
 ## 4. M2: plugins follow their own track's tempo
 
-1. Click **Scan plugins**. Every plugin is opened in a separate helper process, so a plugin that crashes is
-   blocked instead of taking Mainspring down. The log lists anything blocked. The test plugin in the download
-   folder is found automatically because it sits next to the app; your installed plugins are scanned too.
+1. Click **Scan plugins**. Plugins are opened in a separate helper process, so a plugin that crashes is
+   blocked instead of taking Mainspring down. The log shows progress and lists anything blocked. The test
+   plugin in the download folder is found automatically because it sits next to the app; your installed
+   plugins are scanned too. With a large collection the first scan takes a few minutes; after that only new or
+   changed plugins are scanned.
 2. On **A-click** choose **Plugin... > Effects > Mainspring Sync Delay**. Do the same on **B-click**.
 3. The status next to each track says what tempo its plugin hears: 120 BPM on A, 90 BPM on B. The echoes land
    an eighth note after each click, at each track's own tempo. Click **Edit** to open the plugin and raise its

@@ -447,8 +447,8 @@ void MainComponent::showAudioSettings() {
 void MainComponent::scanPlugins() {
     if (scanning_.exchange(true)) return;
     scanButton_.setEnabled(false);
-    log("Scanning plugins. Each one is opened in a separate helper process, so a crashing plugin cannot take "
-        "Mainspring down.");
+    log("Scanning plugins in a separate helper process, so a crashing plugin cannot take Mainspring down. "
+        "The first scan of a large collection takes a few minutes; later scans only check new or changed plugins.");
     juce::Component::SafePointer<MainComponent> safe(this);
     auto* scanner = scanner_.get();
     juce::Thread::launch([safe, scanner] {
