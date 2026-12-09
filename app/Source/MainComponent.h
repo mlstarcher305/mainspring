@@ -35,6 +35,7 @@ public:
 
     void resized() override;
     void paint(juce::Graphics&) override;
+    void lookAndFeelChanged() override;
     bool keyPressed(const juce::KeyPress& key) override;
 
     // Asks about unsaved changes, then calls `quit` unless cancelled.
@@ -78,6 +79,7 @@ private:
     void closeEditorsFor(const std::string& trackId);
     void toggleRecord();
     void showMixer();
+    void showThemeMenu();
     void showBusSlotMenu(const std::string& busId, int slot, juce::Component& target);
     void startApi();
     void setAllowRemote(bool allow);
@@ -94,7 +96,8 @@ private:
 
     juce::TextButton newButton_{"New"}, openButton_{"Open..."}, saveButton_{"Save"}, demoButton_{"Demos"}, undoButton_{"Undo"}, redoButton_{"Redo"},
         stopButton_{"Stop"}, playButton_{"Play"}, recordButton_{"Record"}, loopButton_{"Loop"},
-        addButton_{"Add track"}, audioButton_{"Audio settings"}, scanButton_{"Scan plugins"}, mixerButton_{"Mixer"};
+        addButton_{"Add track"}, audioButton_{"Audio settings"}, scanButton_{"Scan plugins"}, mixerButton_{"Mixer"},
+        themeButton_{"Theme"};
     juce::ToggleButton toneButton_{"Test tone"};
     // The public API (M5): WebSocket and OSC, same calls as the window.
     std::unique_ptr<api::ApiHost> api_;

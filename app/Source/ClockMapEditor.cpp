@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Matthew Starcher and Signalbox contributors.
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "ClockMapEditor.h"
+#include "Theme.h"
 
 #include <cmath>
 
@@ -15,7 +16,7 @@ std::unique_ptr<juce::Label> numberField(const juce::String& text, std::function
     auto l = std::make_unique<juce::Label>();
     l->setText(text, juce::dontSendNotification);
     l->setEditable(true);
-    l->setColour(juce::Label::outlineColourId, juce::Colours::grey.withAlpha(0.5f));
+    l->setColour(juce::Label::outlineColourId, Theme::current().border);
     l->setJustificationType(juce::Justification::centred);
     auto* raw = l.get();
     l->onTextChange = [raw, onSet = std::move(onSet)] { onSet(raw->getText().getDoubleValue()); };
@@ -29,7 +30,7 @@ ClockMapEditor::ClockMapEditor(Session& session, std::string clockId) : session_
     tempoTitle_.setText("Tempo  (bar, beat, BPM; ramp glides to the next point)", juce::dontSendNotification);
     meterTitle_.setText("Meter  (from the start of a bar)", juce::dontSendNotification);
     note_.setFont(juce::FontOptions(12.0f));
-    note_.setColour(juce::Label::textColourId, juce::Colours::grey);
+    note_.setColour(juce::Label::textColourId, Theme::current().textDim);
     addAndMakeVisible(tempoTitle_);
     addAndMakeVisible(meterTitle_);
     addAndMakeVisible(note_);
@@ -240,6 +241,6 @@ void ClockMapEditor::resized() {
     note_.setBounds(r.removeFromTop(22));
 }
 
-void ClockMapEditor::paint(juce::Graphics& g) { g.fillAll(juce::Colour(0xff26292d)); }
+void ClockMapEditor::paint(juce::Graphics& g) { g.fillAll(Theme::current().panel); }
 
 }  // namespace signalbox::app
