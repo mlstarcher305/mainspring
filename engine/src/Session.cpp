@@ -75,6 +75,10 @@ bool sameSource(const SlotSpec& a, const SlotSpec& b) {
 
 Session::Session() {
     mixer_ = std::make_unique<SessionMixer>();
+    // Undo and redo restore the mixer from the project JSON too.
+    setApplyExtraJson([this](const nlohmann::json& j) {
+        applyMixerJson(j.contains("mixer") ? j["mixer"].dump() : std::string("{}"));
+    });
     exporter_ = std::make_unique<SessionExporter>();
     registerSlotLoader(
         "builtin",
@@ -259,7 +263,9 @@ void Session::watchFiles() {
             if (t != 0 && known != 0 && t != known) {
                 const std::string id = m.id;
                 const SlotSpec copy = spec;
+                applying_ = true;  // a reload is not an edit
                 setSlot(id, s, copy);  // reload; records the new time
+                applying_ = false;
                 return;                // models may have moved; pick up the rest next time
             }
             if (known == 0) known = t;
@@ -308,6 +314,7 @@ double Session::secondsAt(const std::string& clock, double quarter) const {
     const ClockModel* c = findClockModel(clock);
     if (!c) return 0.0;
     if (!c->linkedTo.empty() && c->ratio > 0) return secondsAt(c->linkedTo, quarter / c->ratio);
+    if (c->map && !c->map->constantTempo()) return c->map->secondsAt(quarter);
     return quarter * 60.0 / c->bpm;
 }
 
@@ -315,7 +322,84 @@ double Session::quarterAt(const std::string& clock, double seconds) const {
     const ClockModel* c = findClockModel(clock);
     if (!c) return 0.0;
     if (!c->linkedTo.empty()) return quarterAt(c->linkedTo, seconds) * c->ratio;
+    if (c->map && !c->map->constantTempo()) return c->map->quarterAt(seconds);
     return seconds * c->bpm / 60.0;
+}
+
+void Session::ClockModel::rebuildMap() {
+    std::vector<TempoPoint> t{{0.0, bpm, baseRamp}};
+    for (const auto& p : tempoChanges)
+        if (p.quarter > 0) t.push_back(p);
+    std::vector<MeterPoint> m{{0, meter}};
+    for (const auto& p : meterChanges)
+        if (p.bar > 0) m.push_back(p);
+    map = std::make_shared<const TimeMap>(std::move(t), std::move(m));
+}
+
+void Session::pushMap(ClockModel& c) {
+    c.rebuildMap();
+    const int idx = engineClock(c.id);
+    if (idx >= 0) engine_->setClockMap(idx, std::make_unique<TimeMap>(*c.map));
+}
+
+std::shared_ptr<const TimeMap> Session::clockMap(const std::string& clock) const {
+    const ClockModel* c = findClockModel(clock);
+    return c ? c->map : nullptr;
+}
+
+bool Session::setTempoMap(const std::string& clock, std::vector<TempoPoint> points) {
+    EditScope editScope(*this, "Tempo changes");
+    ClockModel* c = findClockModel(clock);
+    if (!c || points.empty()) return false;
+    const TimeMap normal(std::move(points), {});  // sorted and cleaned
+    const auto& t = normal.tempos();
+    if (!c->linkedTo.empty()) unlink(clock);
+    c->bpm = t.front().bpm;
+    c->baseRamp = t.front().ramp;
+    c->tempoChanges.assign(t.begin() + 1, t.end());
+    pushMap(*c);
+    notify(SessionEvent::Kind::Clocks);
+    markDirty();
+    return true;
+}
+
+bool Session::setMeterMap(const std::string& clock, std::vector<MeterPoint> points) {
+    EditScope editScope(*this, "Meter changes");
+    ClockModel* c = findClockModel(clock);
+    if (!c || points.empty()) return false;
+    const TimeMap normal({}, std::move(points));
+    const auto& m = normal.meters();
+    c->meter = m.front().meter;
+    c->meterChanges.assign(m.begin() + 1, m.end());
+    pushMap(*c);
+    notify(SessionEvent::Kind::Clocks);
+    markDirty();
+    return true;
+}
+
+void Session::clockMapsFromJson(const json& c, ClockModel& cm) {
+    cm.tempoChanges.clear();
+    cm.meterChanges.clear();
+    cm.baseRamp = false;
+    for (const auto& p : c.value("tempo", json::array())) {
+        const TempoPoint tp{p.value("at", 0.0), p.value("bpm", cm.bpm), p.value("ramp", false)};
+        if (tp.bpm <= 0) throw std::runtime_error("clock '" + cm.id + "' has a bad tempo change");
+        if (tp.quarter <= 0) {
+            cm.bpm = tp.bpm;
+            cm.baseRamp = tp.ramp;
+        } else {
+            cm.tempoChanges.push_back(tp);
+        }
+    }
+    for (const auto& p : c.value("meters", json::array())) {
+        // Bars are counted from 1 in files, as people count them.
+        const int bar = p.value("bar", 1) - 1;
+        const Meter m{p.at("meter").at(0).get<int>(), p.at("meter").at(1).get<int>()};
+        if (m.numerator <= 0 || m.denominator <= 0) throw std::runtime_error("clock '" + cm.id + "' has a bad meter change");
+        if (bar <= 0) cm.meter = m;
+        else cm.meterChanges.push_back({bar, m});
+    }
+    cm.rebuildMap();
 }
 
 // ------------------------------------------------------------------ state
@@ -340,8 +424,15 @@ SessionState Session::state() const {
         const int idx = engineClock(c.id);
         const auto v = engine_->clockView(idx);
         ci.bpm = v.bpm;
+        ci.baseBpm = c.bpm;
+        ci.baseMeter = c.meter;
         ci.numerator = v.numerator;
         ci.denominator = v.denominator;
+        if (c.map) {
+            ci.map = c.map;
+            ci.tempos = c.map->tempos();
+            ci.meters = c.map->meters();
+        }
         ci.quarter = v.quarter;
         ci.ratio = v.ratio;
         if (v.parent >= 0 && v.parent < engine_->numClocks()) ci.linkedTo = engine_->clockId(v.parent);
@@ -406,6 +497,7 @@ void Session::locateSeconds(double seconds) {
 }
 
 void Session::setLoop(bool enabled, double startSeconds, double endSeconds) {
+    EditScope editScope(*this, "Loop");
     engine_->setLoop(enabled, static_cast<int64_t>(std::llround(std::max(0.0, startSeconds) * sampleRate_)),
                      static_cast<int64_t>(std::llround(std::max(0.0, endSeconds) * sampleRate_)));
     notify(SessionEvent::Kind::Transport);
@@ -416,6 +508,7 @@ void Session::setLoop(bool enabled, double startSeconds, double endSeconds) {
 
 std::string Session::addClock(double bpm, int numerator, int denominator, const std::string& wanted) {
     if (static_cast<int>(clocks_.size()) >= Engine::kMaxClocks) return {};
+    EditScope editScope(*this, "Add clock");
     std::string id = wanted;
     if (id.empty() || findClockModel(id)) {
         // Clocks are lettered A, B, C ... then C1, C2 ...
@@ -426,35 +519,43 @@ std::string Session::addClock(double bpm, int numerator, int denominator, const 
     c.id = id;
     c.bpm = bpm > 0 ? bpm : 120.0;
     c.meter = {std::max(1, numerator), std::max(1, denominator)};
+    c.rebuildMap();
     clocks_.push_back(c);
     engine_->addClock(id, Clock(sampleRate_, c.bpm, c.meter));
+    pushMap(clocks_.back());
     notify(SessionEvent::Kind::Clocks);
     markDirty();
     return id;
 }
 
 bool Session::setTempo(const std::string& clock, double bpm) {
+    EditScope editScope(*this, "Tempo");
     ClockModel* c = findClockModel(clock);
     if (!c || bpm <= 0) return false;
+    if (!c->linkedTo.empty()) {
+        c->linkedTo.clear();  // setting a tempo frees a linked clock
+        engine_->unlink(engineClock(clock));
+    }
     c->bpm = bpm;
-    c->linkedTo.clear();  // setting a tempo frees a linked clock
-    engine_->setTempo(engineClock(clock), bpm);
+    pushMap(*c);
     notify(SessionEvent::Kind::Clocks);
     markDirty();
     return true;
 }
 
 bool Session::setMeter(const std::string& clock, int numerator, int denominator) {
+    EditScope editScope(*this, "Meter");
     ClockModel* c = findClockModel(clock);
     if (!c || numerator <= 0 || denominator <= 0) return false;
     c->meter = {numerator, denominator};
-    engine_->setMeter(engineClock(clock), numerator, denominator);
+    pushMap(*c);
     notify(SessionEvent::Kind::Clocks);
     markDirty();
     return true;
 }
 
 bool Session::link(const std::string& clock, const std::string& parent, double ratio) {
+    EditScope editScope(*this, "Link clocks");
     ClockModel* c = findClockModel(clock);
     if (!c || !findClockModel(parent) || clock == parent || ratio <= 0) return false;
     // Refuse cycles here too so the model matches what the engine does.
@@ -469,12 +570,18 @@ bool Session::link(const std::string& clock, const std::string& parent, double r
 }
 
 bool Session::unlink(const std::string& clock) {
+    EditScope editScope(*this, "Unlink clock");
     ClockModel* c = findClockModel(clock);
     if (!c || c->linkedTo.empty()) return false;
-    c->bpm = engine_->clockBpm(engineClock(clock));
-    if (const ClockModel* p = findClockModel(c->linkedTo)) c->bpm = p->bpm * c->ratio;
+    // Keep the tempo it is following right now.
+    const double now = engine_->clockBpm(engineClock(clock));
+    c->bpm = now > 0 ? now : 120.0;
+    if (const ClockModel* p = findClockModel(c->linkedTo); p && !engine_->isPlaying()) c->bpm = p->bpm * c->ratio;
     c->linkedTo.clear();
+    c->baseRamp = false;
+    c->tempoChanges.clear();
     engine_->unlink(engineClock(clock));
+    pushMap(*c);
     notify(SessionEvent::Kind::Clocks);
     markDirty();
     return true;
@@ -495,6 +602,7 @@ void Session::applyTrackDefaults(Track& t, TrackKind kind) {
 }
 
 std::string Session::addTrack(TrackKind kind, const std::string& name, const std::string& clock) {
+    EditScope editScope(*this, "Add track");
     std::string clockId = clock;
     if (clockId.empty() && !clocks_.empty()) clockId = clocks_.front().id;
     const int ci = engineClock(clockId);
@@ -526,6 +634,7 @@ std::string Session::addTrack(TrackKind kind, const std::string& name, const std
 }
 
 std::string Session::addClickTrack(const std::string& clock) {
+    EditScope editScope(*this, "Add click track");
     std::string clockId = clock;
     if (clockId.empty() && !clocks_.empty()) clockId = clocks_.front().id;
     const ClockModel* cm = findClockModel(clockId);
@@ -550,6 +659,7 @@ std::string Session::addClickTrack(const std::string& clock) {
 }
 
 bool Session::removeTrack(const std::string& id) {
+    EditScope editScope(*this, "Remove track");
     const int idx = engineTrack(id);
     if (idx < 0) return false;
     engine_->removeTrack(idx);
@@ -563,6 +673,7 @@ bool Session::removeTrack(const std::string& id) {
 }
 
 bool Session::moveTrack(const std::string& id, int newIndex) {
+    EditScope editScope(*this, "Move track");
     const int idx = engineTrack(id);
     if (idx < 0 || newIndex < 0 || newIndex >= static_cast<int>(tracks_.size())) return false;
     engine_->moveTrack(idx, newIndex);
@@ -576,6 +687,7 @@ bool Session::moveTrack(const std::string& id, int newIndex) {
 }
 
 bool Session::renameTrack(const std::string& id, const std::string& name) {
+    EditScope editScope(*this, "Rename track");
     TrackModel* m = findModel(id);
     if (!m || name.empty()) return false;
     m->name = name;
@@ -585,6 +697,7 @@ bool Session::renameTrack(const std::string& id, const std::string& name) {
 }
 
 bool Session::setTrackClock(const std::string& id, const std::string& clock) {
+    EditScope editScope(*this, "Change track clock");
     TrackModel* m = findModel(id);
     const int ci = engineClock(clock);
     if (!m || ci < 0) return false;
@@ -595,10 +708,11 @@ bool Session::setTrackClock(const std::string& id, const std::string& clock) {
     return true;
 }
 
-#define MAINSPRING_TRACK_SETTER(fn, type, expr)        \
+#define MAINSPRING_TRACK_SETTER(fn, label, type, expr) \
     bool Session::fn(const std::string& id, type v) {  \
         const int idx = engineTrack(id);               \
         if (idx < 0) return false;                     \
+        EditScope editScope(*this, label);              \
         Track& t = engine_->track(idx);                \
         expr;                                          \
         notify(SessionEvent::Kind::Track, id);         \
@@ -606,11 +720,11 @@ bool Session::setTrackClock(const std::string& id, const std::string& clock) {
         return true;                                   \
     }
 
-MAINSPRING_TRACK_SETTER(setGain, float, t.gain.store(std::clamp(v, 0.0f, 4.0f)))
-MAINSPRING_TRACK_SETTER(setPan, float, t.pan.store(std::clamp(v, -1.0f, 1.0f)))
-MAINSPRING_TRACK_SETTER(setMuted, bool, t.muted.store(v))
-MAINSPRING_TRACK_SETTER(setSolo, bool, t.solo.store(v))
-MAINSPRING_TRACK_SETTER(setMonitor, MonitorMode, t.monitor.store(static_cast<int>(v)))
+MAINSPRING_TRACK_SETTER(setGain, "Volume", float, t.gain.store(std::clamp(v, 0.0f, 4.0f)))
+MAINSPRING_TRACK_SETTER(setPan, "Pan", float, t.pan.store(std::clamp(v, -1.0f, 1.0f)))
+MAINSPRING_TRACK_SETTER(setMuted, "Mute", bool, t.muted.store(v))
+MAINSPRING_TRACK_SETTER(setSolo, "Solo", bool, t.solo.store(v))
+MAINSPRING_TRACK_SETTER(setMonitor, "Monitoring", MonitorMode, t.monitor.store(static_cast<int>(v)))
 #undef MAINSPRING_TRACK_SETTER
 
 bool Session::setArmed(const std::string& id, bool armed) {
@@ -622,6 +736,7 @@ bool Session::setArmed(const std::string& id, bool armed) {
 }
 
 bool Session::setInput(const std::string& id, int left, int right, bool midi) {
+    EditScope editScope(*this, "Change input");
     const int idx = engineTrack(id);
     if (idx < 0) return false;
     Track& t = engine_->track(idx);
@@ -636,6 +751,7 @@ bool Session::setInput(const std::string& id, int left, int right, bool midi) {
 // ------------------------------------------------------------------ slots
 
 bool Session::setSlot(const std::string& trackId, int slot, const SlotSpec& spec) {
+    EditScope editScope(*this, "Change slot");
     TrackModel* m = findModel(trackId);
     if (!m || slot < 0 || slot >= kNumSlots) return false;
     const auto s = static_cast<size_t>(slot);
@@ -727,16 +843,12 @@ void Session::pushClips(TrackModel& m) {
 
 std::string Session::addMidiClip(const std::string& trackId, double start, double length,
                                  const std::vector<ClipNote>& notes) {
+    EditScope editScope(*this, "Add clip");
     TrackModel* m = findModel(trackId);
     if (!m || length <= 0) return {};
     Clip c;
     c.type = Clip::Type::Midi;
-    c.id = newId("c", clipCounter_, [this](const std::string& s) {
-        for (const auto& t : tracks_)
-            for (const auto& cl : t.clips)
-                if (cl.id == s) return true;
-        return false;
-    });
+    c.id = newClipId();
     c.name = m->name;
     c.start = std::max(0.0, start);
     c.length = length;
@@ -750,6 +862,7 @@ std::string Session::addMidiClip(const std::string& trackId, double start, doubl
 
 std::string Session::addAudioClip(const std::string& trackId, const std::string& file, double start,
                                   std::string& error) {
+    EditScope editScope(*this, "Add audio clip");
     TrackModel* m = findModel(trackId);
     if (!m) {
         error = "no track '" + trackId + "'";
@@ -759,15 +872,11 @@ std::string Session::addAudioClip(const std::string& trackId, const std::string&
     if (!readWav(file, *audio, error)) return {};
     Clip c;
     c.type = Clip::Type::Audio;
-    c.id = newId("c", clipCounter_, [this](const std::string& s) {
-        for (const auto& t : tracks_)
-            for (const auto& cl : t.clips)
-                if (cl.id == s) return true;
-        return false;
-    });
+    c.id = newClipId();
     c.name = fs::path(file).stem().string();
     c.start = std::max(0.0, start);
     c.file = fs::absolute(file).string();
+    audioCache_[c.file] = audio;
     c.sourceFrames = static_cast<int64_t>(audio->numFrames());
     c.audio = std::move(audio);
     m->clips.push_back(c);
@@ -786,6 +895,7 @@ Clip* findClip(std::vector<Clip>& clips, const std::string& id) {
 }  // namespace
 
 bool Session::setClipNotes(const std::string& trackId, const std::string& clipId, const std::vector<ClipNote>& notes) {
+    EditScope editScope(*this, "Edit notes");
     TrackModel* m = findModel(trackId);
     Clip* c = m ? findClip(m->clips, clipId) : nullptr;
     if (!c || c->type != Clip::Type::Midi) return false;
@@ -797,6 +907,7 @@ bool Session::setClipNotes(const std::string& trackId, const std::string& clipId
 }
 
 bool Session::moveClip(const std::string& trackId, const std::string& clipId, double start) {
+    EditScope editScope(*this, "Move clip");
     TrackModel* m = findModel(trackId);
     Clip* c = m ? findClip(m->clips, clipId) : nullptr;
     if (!c) return false;
@@ -808,10 +919,18 @@ bool Session::moveClip(const std::string& trackId, const std::string& clipId, do
 }
 
 bool Session::setClipLength(const std::string& trackId, const std::string& clipId, double length) {
+    EditScope editScope(*this, "Clip length");
     TrackModel* m = findModel(trackId);
     Clip* c = m ? findClip(m->clips, clipId) : nullptr;
-    if (!c || c->type != Clip::Type::Midi || length <= 0) return false;
-    c->length = length;
+    if (!c || length <= 0) return false;
+    if (!c->inQuarters()) {
+        if (!c->audio) return false;
+        const int64_t frames = audioFramesBetween(*m, *c, c->start, c->start + length);
+        const auto avail = static_cast<int64_t>(c->audio->numFrames()) - c->sourceOffset;
+        c->sourceFrames = std::clamp<int64_t>(frames, 1, avail);
+    } else {
+        c->length = length;
+    }
     pushClips(*m);
     notify(SessionEvent::Kind::Clips, trackId);
     markDirty();
@@ -819,6 +938,7 @@ bool Session::setClipLength(const std::string& trackId, const std::string& clipI
 }
 
 bool Session::removeClip(const std::string& trackId, const std::string& clipId) {
+    EditScope editScope(*this, "Delete clip");
     TrackModel* m = findModel(trackId);
     if (!m) return false;
     const auto before = m->clips.size();
@@ -828,6 +948,215 @@ bool Session::removeClip(const std::string& trackId, const std::string& clipId) 
     pushClips(*m);
     notify(SessionEvent::Kind::Clips, trackId);
     markDirty();
+    return true;
+}
+
+std::string Session::newClipId() {
+    return newId("c", clipCounter_, [this](const std::string& s) {
+        for (const auto& t : tracks_)
+            for (const auto& cl : t.clips)
+                if (cl.id == s) return true;
+        return false;
+    });
+}
+
+void Session::clipsChanged(TrackModel& m) {
+    pushClips(m);
+    notify(SessionEvent::Kind::Clips, m.id);
+    markDirty();
+}
+
+double Session::clipEndQuarter(const TrackModel& m, const Clip& c) const {
+    if (c.inQuarters() || !c.audio) return c.start + c.length;
+    const double secs = static_cast<double>(c.sourceFrames) / c.audio->sampleRate;
+    return quarterAt(m.clock, secondsAt(m.clock, c.start) + secs);
+}
+
+int64_t Session::audioFramesBetween(const TrackModel& m, const Clip& c, double from, double to) const {
+    const double secs = secondsAt(m.clock, to) - secondsAt(m.clock, from);
+    return static_cast<int64_t>(std::llround(secs * (c.audio ? c.audio->sampleRate : 48000.0)));
+}
+
+double Session::clipEnd(const std::string& trackId, const std::string& clipId) const {
+    const TrackModel* m = findModel(trackId);
+    if (!m) return 0.0;
+    for (const auto& c : m->clips)
+        if (c.id == clipId) return clipEndQuarter(*m, c);
+    return 0.0;
+}
+
+bool Session::trimClip(const std::string& trackId, const std::string& clipId, double start, double end) {
+    EditScope editScope(*this, "Trim clip");
+    TrackModel* m = findModel(trackId);
+    Clip* c = m ? findClip(m->clips, clipId) : nullptr;
+    if (!c) return false;
+    start = std::max(0.0, start);
+    if (end - start < 1.0 / 64.0) return false;
+    if (c->inQuarters()) {
+        c->offset += start - c->start;
+        c->start = start;
+        c->length = end - start;
+        if (c->stretch) {
+            const double len = secondsAt(m->clock, end) - secondsAt(m->clock, start);
+            c->fadeIn = std::min(c->fadeIn, len);
+            c->fadeOut = std::min(c->fadeOut, len - c->fadeIn);
+        }
+    } else {
+        if (!c->audio) return false;
+        const auto total = static_cast<int64_t>(c->audio->numFrames());
+        // Content stays put in time: frame f of the source plays at the same
+        // moment before and after the trim.
+        const int64_t shift = audioFramesBetween(*m, *c, c->start, start);
+        const int64_t newOffset = std::clamp<int64_t>(c->sourceOffset + shift, 0, total - 1);
+        const double newStart = c->start + (newOffset == c->sourceOffset + shift
+                                                ? start - c->start
+                                                : quarterAt(m->clock, secondsAt(m->clock, c->start) +
+                                                                          static_cast<double>(newOffset - c->sourceOffset) /
+                                                                              c->audio->sampleRate) -
+                                                      c->start);
+        const int64_t endFrame = c->sourceOffset + audioFramesBetween(*m, *c, c->start, end);
+        const int64_t newFrames = std::min(endFrame, total) - newOffset;
+        if (newFrames <= 0) return false;
+        c->sourceOffset = newOffset;
+        c->sourceFrames = newFrames;
+        c->start = newStart;
+        const double len = static_cast<double>(newFrames) / c->audio->sampleRate;
+        c->fadeIn = std::min(c->fadeIn, len);
+        c->fadeOut = std::min(c->fadeOut, len - c->fadeIn);
+    }
+    clipsChanged(*m);
+    return true;
+}
+
+std::string Session::splitClip(const std::string& trackId, const std::string& clipId, double at) {
+    EditScope editScope(*this, "Split clip");
+    TrackModel* m = findModel(trackId);
+    Clip* c = m ? findClip(m->clips, clipId) : nullptr;
+    if (!c) return {};
+    const double end = clipEndQuarter(*m, *c);
+    if (at <= c->start + 1e-6 || at >= end - 1e-6) return {};
+    Clip right = *c;
+    right.id = newClipId();
+    right.start = at;
+    if (c->inQuarters()) {
+        right.offset = c->offset + (at - c->start);
+        right.length = end - at;
+        c->length = at - c->start;
+        if (c->stretch) {
+            right.fadeIn = 0.0;
+            c->fadeOut = 0.0;
+        }
+    } else {
+        const int64_t leftFrames = audioFramesBetween(*m, *c, c->start, at);
+        if (leftFrames <= 0 || leftFrames >= c->sourceFrames) return {};
+        right.sourceOffset = c->sourceOffset + leftFrames;
+        right.sourceFrames = c->sourceFrames - leftFrames;
+        c->sourceFrames = leftFrames;
+        right.fadeIn = 0.0;
+        c->fadeOut = 0.0;
+    }
+    const auto pos = static_cast<size_t>(c - m->clips.data()) + 1;
+    m->clips.insert(m->clips.begin() + static_cast<std::ptrdiff_t>(pos), right);
+    clipsChanged(*m);
+    return right.id;
+}
+
+std::string Session::duplicateClip(const std::string& trackId, const std::string& clipId, double start) {
+    EditScope editScope(*this, "Duplicate clip");
+    TrackModel* m = findModel(trackId);
+    Clip* c = m ? findClip(m->clips, clipId) : nullptr;
+    if (!c) return {};
+    Clip copy = *c;
+    copy.id = newClipId();
+    copy.start = std::max(0.0, start);
+    m->clips.push_back(copy);
+    clipsChanged(*m);
+    return copy.id;
+}
+
+bool Session::setClipLoop(const std::string& trackId, const std::string& clipId, double loopLength) {
+    EditScope editScope(*this, "Clip loop");
+    TrackModel* m = findModel(trackId);
+    Clip* c = m ? findClip(m->clips, clipId) : nullptr;
+    if (!c || !c->inQuarters() || loopLength < 0) return false;
+    c->loopLength = loopLength;
+    clipsChanged(*m);
+    return true;
+}
+
+bool Session::setClipFades(const std::string& trackId, const std::string& clipId, double fadeIn, double fadeOut) {
+    EditScope editScope(*this, "Clip fades");
+    TrackModel* m = findModel(trackId);
+    Clip* c = m ? findClip(m->clips, clipId) : nullptr;
+    if (!c || c->type != Clip::Type::Audio || !c->audio) return false;
+    const double len = c->stretch ? secondsAt(m->clock, c->start + c->length) - secondsAt(m->clock, c->start)
+                                  : static_cast<double>(c->sourceFrames) / c->audio->sampleRate;
+    c->fadeIn = std::clamp(fadeIn, 0.0, len);
+    c->fadeOut = std::clamp(fadeOut, 0.0, len - c->fadeIn);
+    clipsChanged(*m);
+    return true;
+}
+
+double Session::tempoAt(const std::string& clock, double quarter) const {
+    const double dt = secondsAt(clock, quarter + 1.0) - secondsAt(clock, quarter);
+    return dt > 0 ? 60.0 / dt : 120.0;
+}
+
+bool Session::setClipStretch(const std::string& trackId, const std::string& clipId, bool on, double sourceBpm) {
+    EditScope editScope(*this, on ? "Follow tempo" : "Own speed");
+    TrackModel* m = findModel(trackId);
+    Clip* c = m ? findClip(m->clips, clipId) : nullptr;
+    if (!c || c->type != Clip::Type::Audio || !c->audio) return false;
+    const double sr = c->audio->sampleRate;
+    if (on) {
+        if (sourceBpm <= 0) sourceBpm = tempoAt(m->clock, c->start);  // sounds the same at today's tempo
+        if (!c->stretch) {
+            // Keep the same stretch of audio: its length in quarters at the source tempo.
+            c->length = static_cast<double>(c->sourceFrames) / sr * sourceBpm / 60.0;
+            c->offset = 0.0;
+            c->loopLength = 0.0;
+        } else {
+            // A new source tempo for the same content: same audio, new quarters.
+            const double scale = sourceBpm / c->sourceBpm;
+            c->length *= scale;
+            c->offset *= scale;
+            c->loopLength *= scale;
+        }
+        c->stretch = true;
+        c->sourceBpm = sourceBpm;
+    } else {
+        if (!c->stretch) return true;
+        const double fpq = 60.0 / c->sourceBpm * sr;
+        const auto total = static_cast<int64_t>(c->audio->numFrames());
+        const double startContent = c->loopLength > 0 ? std::fmod(c->offset, c->loopLength) : c->offset;
+        c->sourceOffset = std::clamp<int64_t>(c->sourceOffset + static_cast<int64_t>(std::llround(startContent * fpq)), 0, total - 1);
+        const double contentLength = c->loopLength > 0 ? std::min(c->length, c->loopLength - startContent) : c->length;
+        c->sourceFrames = std::clamp<int64_t>(static_cast<int64_t>(std::llround(contentLength * fpq)), 1, total - c->sourceOffset);
+        c->stretch = false;
+        c->offset = 0.0;
+        c->loopLength = 0.0;
+    }
+    clipsChanged(*m);
+    return true;
+}
+
+bool Session::setClipGain(const std::string& trackId, const std::string& clipId, float gain) {
+    EditScope editScope(*this, "Clip gain");
+    TrackModel* m = findModel(trackId);
+    Clip* c = m ? findClip(m->clips, clipId) : nullptr;
+    if (!c || !(gain >= 0.0f)) return false;
+    c->gain = std::min(gain, 8.0f);
+    clipsChanged(*m);
+    return true;
+}
+
+bool Session::renameClip(const std::string& trackId, const std::string& clipId, const std::string& name) {
+    EditScope editScope(*this, "Rename clip");
+    TrackModel* m = findModel(trackId);
+    Clip* c = m ? findClip(m->clips, clipId) : nullptr;
+    if (!c) return false;
+    c->name = name;
+    clipsChanged(*m);
     return true;
 }
 
@@ -874,6 +1203,7 @@ void Session::drainTakes() {
 
 void Session::finishTakes() {
     const int64_t endSample = engine_->recordEndSample();
+    EditScope editScope(*this, takes_.empty() ? "" : "Record");
     std::string dir = projectPath_.empty() ? scratchDir_ : (fs::path(projectPath_) / "audio").string();
     for (auto& take : takes_) {
         TrackModel* m = findModel(take.trackId);
@@ -906,15 +1236,11 @@ void Session::finishTakes() {
                     notify(SessionEvent::Kind::Error, m->id, -1, "could not write " + file);
                 Clip c;
                 c.type = Clip::Type::Audio;
-                c.id = newId("c", clipCounter_, [this](const std::string& s) {
-                    for (const auto& t : tracks_)
-                        for (const auto& cl : t.clips)
-                            if (cl.id == s) return true;
-                    return false;
-                });
+                c.id = newClipId();
                 c.name = m->name + " take " + std::to_string(takeCounter_);
                 c.start = quarterAt(m->clock, samplesToSeconds(start));
                 c.file = file;
+                audioCache_[file] = audio;
                 c.sourceOffset = offset;
                 c.sourceFrames = frames - offset;
                 c.audio = std::move(audio);
@@ -959,12 +1285,7 @@ void Session::finishTakes() {
             if (!notes.empty()) {
                 Clip c;
                 c.type = Clip::Type::Midi;
-                c.id = newId("c", clipCounter_, [this](const std::string& s) {
-                    for (const auto& t : tracks_)
-                        for (const auto& cl : t.clips)
-                            if (cl.id == s) return true;
-                    return false;
-                });
+                c.id = newClipId();
                 c.name = m->name;
                 c.start = qs;
                 c.length = qe - qs;
@@ -982,6 +1303,163 @@ void Session::finishTakes() {
     }
     takes_.clear();
     takesActive_ = false;
+    notify(SessionEvent::Kind::Project);
+}
+
+// ------------------------------------------------------------------ undo
+
+void Session::recordEdit(const std::string& label) {
+    if (applying_ || editDepth_ > 0 || groupDepth_ > 0 || label.empty()) return;
+    // A drag or a slider sends many small edits; one undo step covers them.
+    const int64_t now = nowMs();
+    const bool continuous = label == lastEditLabel_ && now - lastEditMs_ < 1000 &&
+                            (label == "Move clip" || label == "Volume" || label == "Pan" || label == "Tempo" ||
+                             label == "Loop" || label == "Edit notes" || label == "Trim clip" || label == "Fade" ||
+                             label == "Send" || label == "Parameter" || label == "Automation");
+    lastEditLabel_ = label;
+    lastEditMs_ = now;
+    if (continuous) return;
+    undo_.push_back({label, toJson()});
+    if (undo_.size() > 200) undo_.erase(undo_.begin());
+    redo_.clear();
+}
+
+void Session::beginEdit(const std::string& label) {
+    if (groupDepth_ == 0) {
+        lastEditLabel_.clear();  // a group never merges with the edit before it
+        recordEdit(label);
+    }
+    ++groupDepth_;
+}
+
+void Session::endEdit() {
+    if (groupDepth_ > 0) --groupDepth_;
+    lastEditLabel_.clear();
+}
+
+bool Session::undo() {
+    if (undo_.empty() || groupDepth_ > 0) return false;
+    UndoStep step = std::move(undo_.back());
+    undo_.pop_back();
+    redo_.push_back({step.label, toJson()});
+    applyProjectJson(step.json);
+    return true;
+}
+
+bool Session::redo() {
+    if (redo_.empty() || groupDepth_ > 0) return false;
+    UndoStep step = std::move(redo_.back());
+    redo_.pop_back();
+    undo_.push_back({step.label, toJson()});
+    applyProjectJson(step.json);
+    return true;
+}
+
+// Brings the open project to the state in `text` by calling the ordinary
+// edit methods for whatever differs, so plugins and Faust modules that did not
+// change keep running and the transport is not disturbed.
+void Session::applyProjectJson(const std::string& text) {
+    const json j = json::parse(text);
+    applying_ = true;
+    lastEditLabel_.clear();
+
+    // Clocks. (Clocks are never removed; one added since stays.)
+    for (const auto& c : j.at("clocks")) {
+        const std::string id = c.at("id").get<std::string>();
+        const double bpm = c.value("bpm", 120.0);
+        const Meter meter{c["meter"].at(0).get<int>(), c["meter"].at(1).get<int>()};
+        if (!findClockModel(id)) addClock(bpm, meter.numerator, meter.denominator, id);
+        ClockModel* cm = findClockModel(id);
+        if (cm->meter.numerator != meter.numerator || cm->meter.denominator != meter.denominator)
+            setMeter(id, meter.numerator, meter.denominator);
+        if (c.contains("link")) {
+            const std::string to = c["link"].at("to").get<std::string>();
+            const double ratio = c["link"].value("ratio", 1.0);
+            if (cm->linkedTo != to || cm->ratio != ratio) link(id, to, ratio);
+        } else {
+            if (!cm->linkedTo.empty()) unlink(id);
+            if (cm->bpm != bpm) setTempo(id, bpm);
+        }
+        ClockModel wanted;
+        wanted.id = id;
+        wanted.bpm = bpm;
+        wanted.meter = meter;
+        clockMapsFromJson(c, wanted);
+        if (wanted.map->meters() != cm->map->meters()) setMeterMap(id, wanted.map->meters());
+        if (c.contains("link")) {
+            cm->tempoChanges = wanted.tempoChanges;  // kept for when it is unlinked
+            cm->baseRamp = wanted.baseRamp;
+            cm->rebuildMap();
+        } else if (wanted.map->tempos() != cm->map->tempos()) {
+            setTempoMap(id, wanted.map->tempos());
+        }
+    }
+
+    // Tracks: remove, add, update, reorder.
+    std::vector<std::string> wanted;
+    for (const auto& t : j.value("tracks", json::array())) wanted.push_back(t.at("id").get<std::string>());
+    std::vector<std::string> existing;
+    for (const auto& m : tracks_) existing.push_back(m.id);
+    for (const auto& id : existing)
+        if (std::find(wanted.begin(), wanted.end(), id) == wanted.end()) removeTrack(id);
+
+    int index = 0;
+    for (const auto& t : j.value("tracks", json::array())) {
+        const std::string id = t.at("id").get<std::string>();
+        TrackSettings st;
+        TrackModel parsed;
+        try {
+            parsed = parseTrackJson(t, clocks_, projectPath_, st);
+        } catch (const std::exception& e) {
+            notify(SessionEvent::Kind::Error, id, -1, std::string("undo: ") + e.what());
+            ++index;
+            continue;
+        }
+        TrackModel* m = findModel(id);
+        if (!m) {
+            // Re-create a removed track with its id, clips and settings.
+            TrackModel fresh = parsed;
+            fresh.slots = {};
+            auto track = std::make_unique<Track>(fresh.id, engineClock(fresh.clock), fresh.hasPattern ? fresh.pattern : Pattern{});
+            applySettings(*track, st);
+            tracks_.push_back(std::move(fresh));
+            engine_->addTrack(std::move(track));
+            m = &tracks_.back();
+            pushClips(*m);
+            notify(SessionEvent::Kind::Tracks, id);
+        } else {
+            if (m->name != parsed.name) renameTrack(id, parsed.name);
+            if (m->clock != parsed.clock) setTrackClock(id, parsed.clock);
+            const int idx = engineTrack(id);
+            applySettings(engine_->track(idx), st);
+            m->clips = parsed.clips;
+            pushClips(*m);
+            notify(SessionEvent::Kind::Track, id);
+            notify(SessionEvent::Kind::Clips, id);
+        }
+        for (int i = 0; i < kNumSlots; ++i) {
+            const SlotSpec& want = parsed.slots[static_cast<size_t>(i)];
+            const SlotSpec& have = m->slots[static_cast<size_t>(i)];
+            if (!sameSource(want, have) || want.watch != have.watch) setSlot(id, i, want);
+            m = findModel(id);
+        }
+        const int at = engineTrack(id);
+        if (at != index) moveTrack(id, index);
+        ++index;
+    }
+
+    if (j.contains("transport") && j["transport"].contains("loop")) {
+        const auto& l = j["transport"]["loop"];
+        engine_->setLoop(l.value("enabled", false),
+                         static_cast<int64_t>(std::llround(l.value("startSeconds", 0.0) * sampleRate_)),
+                         static_cast<int64_t>(std::llround(l.value("endSeconds", 0.0) * sampleRate_)));
+    }
+    if (applyExtraJson_) applyExtraJson_(j);
+    applying_ = false;
+    dirty_ = true;
+    notify(SessionEvent::Kind::Tracks);
+    notify(SessionEvent::Kind::Clocks);
+    notify(SessionEvent::Kind::Transport);
     notify(SessionEvent::Kind::Project);
 }
 
@@ -1015,6 +1493,19 @@ std::string Session::toJson() const {
     for (const auto& c : clocks_) {
         json cj = {{"id", c.id}, {"bpm", c.bpm}, {"meter", {c.meter.numerator, c.meter.denominator}}};
         if (!c.linkedTo.empty()) cj["link"] = {{"to", c.linkedTo}, {"ratio", c.ratio}};
+        if (!c.tempoChanges.empty() || c.baseRamp) {
+            json t = json::array();
+            t.push_back({{"at", 0.0}, {"bpm", c.bpm}, {"ramp", c.baseRamp}});
+            for (const auto& p : c.tempoChanges) t.push_back({{"at", p.quarter}, {"bpm", p.bpm}, {"ramp", p.ramp}});
+            cj["tempo"] = t;
+        }
+        if (!c.meterChanges.empty()) {
+            json m = json::array();
+            m.push_back({{"bar", 1}, {"meter", {c.meter.numerator, c.meter.denominator}}});
+            for (const auto& p : c.meterChanges)
+                m.push_back({{"bar", p.bar + 1}, {"meter", {p.meter.numerator, p.meter.denominator}}});
+            cj["meters"] = m;
+        }
         clocks.push_back(cj);
     }
     j["clocks"] = clocks;
@@ -1057,6 +1548,8 @@ std::string Session::toJson() const {
                 for (const auto& n : c.notes)
                     notes.push_back({{"at", n.start}, {"pitch", n.pitch}, {"length", n.length}, {"velocity", n.velocity}});
                 cj["notes"] = notes;
+                if (c.offset != 0.0) cj["offset"] = c.offset;
+                if (c.loopLength > 0.0) cj["loop"] = c.loopLength;
             } else {
                 cj["type"] = "audio";
                 std::string file = c.file;
@@ -1069,6 +1562,14 @@ std::string Session::toJson() const {
                 cj["offset"] = c.sourceOffset;
                 cj["frames"] = c.sourceFrames;
                 cj["gain"] = c.gain;
+                if (c.stretch) {
+                    cj["stretch"] = {{"bpm", c.sourceBpm}};
+                    cj["length"] = c.length;
+                    if (c.offset != 0.0) cj["contentOffset"] = c.offset;
+                    if (c.loopLength > 0.0) cj["loop"] = c.loopLength;
+                }
+                if (c.fadeIn > 0.0) cj["fadeIn"] = c.fadeIn;
+                if (c.fadeOut > 0.0) cj["fadeOut"] = c.fadeOut;
             }
             clips.push_back(cj);
         }
@@ -1165,6 +1666,112 @@ bool Session::open(const std::string& path, std::string& error) {
     return true;
 }
 
+Session::TrackModel Session::parseTrackJson(const json& t, const std::vector<ClockModel>& clocks,
+                                           const std::string& baseDir, TrackSettings& st) {
+    TrackModel m;
+    m.id = t.at("id").get<std::string>();
+    m.name = t.value("name", m.id);
+    m.kind = t.value("kind", std::string("midi")) == "audio" ? TrackKind::Audio : TrackKind::Midi;
+    m.clock = t.value("clock", clocks.front().id);
+    if (std::none_of(clocks.begin(), clocks.end(), [&](const ClockModel& c) { return c.id == m.clock; }))
+        throw std::runtime_error("track '" + m.id + "' uses unknown clock '" + m.clock + "'");
+    const ClockModel& cm = *std::find_if(clocks.begin(), clocks.end(), [&](const ClockModel& c) { return c.id == m.clock; });
+    if (t.contains("pattern")) {
+        m.pattern = patternFromJson(t["pattern"], cm.meter);
+        m.hasPattern = true;
+    }
+    st.gain = t.value("gain", 0.8f);
+    st.pan = t.value("pan", 0.0f);
+    st.muted = t.value("muted", false);
+    st.solo = t.value("solo", false);
+    st.monitor = monitorFromString(t.value("monitor", std::string("auto")));
+    if (t.contains("input")) {
+        const auto& in = t["input"];
+        if (in.contains("audio") && in["audio"].is_array() && in["audio"].size() == 2) {
+            st.left = in["audio"][0].get<int>();
+            st.right = in["audio"][1].get<int>();
+        }
+        st.midi = in.value("midi", false);
+    } else {
+        st.left = m.kind == TrackKind::Audio ? 0 : -1;
+        st.midi = m.kind == TrackKind::Midi && !m.hasPattern;
+    }
+    if (t.contains("instrument")) m.slots[0] = builtinSpec(t["instrument"].get<std::string>());
+    for (const auto& s : t.value("slots", json::array())) {
+        const int i = s.at("slot").get<int>();
+        if (i < 0 || i >= kNumSlots) throw std::runtime_error("track '" + m.id + "' has a bad slot number");
+        SlotSpec spec;
+        spec.kind = s.at("kind").get<std::string>();
+        spec.name = s.value("name", "");
+        spec.path = s.value("path", "");
+        spec.code = s.value("code", "");
+        spec.pluginId = s.value("plugin", "");
+        spec.watch = s.value("watch", true);
+        m.slots[static_cast<size_t>(i)] = spec;
+    }
+    m.clips = clipsFromJson(t, m.name, baseDir);
+    return m;
+}
+
+void Session::applySettings(Track& t, const TrackSettings& st) {
+    t.gain.store(st.gain);
+    t.pan.store(st.pan);
+    t.muted.store(st.muted);
+    t.solo.store(st.solo);
+    t.monitor.store(static_cast<int>(st.monitor));
+    t.inputLeft.store(st.left);
+    t.inputRight.store(st.right);
+    t.midiInput.store(st.midi);
+}
+
+std::vector<Clip> Session::clipsFromJson(const json& t, const std::string& trackName, const std::string& baseDir) {
+    std::vector<Clip> clips;
+    for (const auto& c : t.value("clips", json::array())) {
+        Clip clip;
+        clip.id = c.value("id", "");
+        clip.name = c.value("name", trackName);
+        clip.start = c.value("start", 0.0);
+        if (c.value("type", std::string("midi")) == "audio") {
+            clip.type = Clip::Type::Audio;
+            fs::path f = c.at("file").get<std::string>();
+            if (f.is_relative() && !baseDir.empty()) f = fs::path(baseDir) / f;
+            clip.file = f.string();
+            clip.sourceOffset = c.value("offset", int64_t{0});
+            clip.sourceFrames = c.value("frames", int64_t{0});
+            clip.gain = c.value("gain", 1.0f);
+            clip.fadeIn = c.value("fadeIn", 0.0);
+            clip.fadeOut = c.value("fadeOut", 0.0);
+            if (c.contains("stretch")) {
+                clip.stretch = true;
+                clip.sourceBpm = c["stretch"].value("bpm", 120.0);
+                clip.length = c.value("length", 4.0);
+                clip.offset = c.value("contentOffset", 0.0);
+                clip.loopLength = c.value("loop", 0.0);
+            }
+            clip.audio = loadAudio(clip.file);
+        } else {
+            clip.type = Clip::Type::Midi;
+            clip.length = c.value("length", 4.0);
+            clip.offset = c.value("offset", 0.0);
+            clip.loopLength = c.value("loop", 0.0);
+            for (const auto& n : c.value("notes", json::array()))
+                clip.notes.push_back({n.at("at").get<double>(), n.value("length", 0.5), n.at("pitch").get<int>(),
+                                      n.value("velocity", 0.8f)});
+        }
+        clips.push_back(std::move(clip));
+    }
+    return clips;
+}
+
+std::shared_ptr<const AudioData> Session::loadAudio(const std::string& file) {
+    if (auto it = audioCache_.find(file); it != audioCache_.end()) return it->second;
+    auto audio = std::make_shared<AudioData>();
+    std::string err;
+    if (!readWav(file, *audio, err)) throw std::runtime_error("clip audio: " + err);
+    audioCache_[file] = audio;
+    return audio;
+}
+
 bool Session::loadJson(const std::string& text, const std::string& baseDir, std::string& error) {
     json j;
     try {
@@ -1176,12 +1783,6 @@ bool Session::loadJson(const std::string& text, const std::string& baseDir, std:
 
     std::vector<ClockModel> clocks;
     std::vector<TrackModel> tracks;
-    struct TrackSettings {
-        float gain = 0.8f, pan = 0.0f;
-        bool muted = false, solo = false, midi = false;
-        int left = -1, right = -1;
-        MonitorMode monitor = MonitorMode::Auto;
-    };
     std::vector<TrackSettings> settings;
     double loopStart = 0, loopEnd = 0;
     bool loopOn = false;
@@ -1200,6 +1801,7 @@ bool Session::loadJson(const std::string& text, const std::string& baseDir, std:
                 cm.linkedTo = c["link"].at("to").get<std::string>();
                 cm.ratio = c["link"].value("ratio", 1.0);
             }
+            clockMapsFromJson(c, cm);
             clocks.push_back(cm);
         }
         if (clocks.empty()) throw std::runtime_error("a project needs at least one clock");
@@ -1211,73 +1813,8 @@ bool Session::loadJson(const std::string& text, const std::string& baseDir, std:
                 throw std::runtime_error("clock '" + c.id + "' links to unknown clock '" + c.linkedTo + "'");
 
         for (const auto& t : j.value("tracks", json::array())) {
-            TrackModel m;
             TrackSettings st;
-            m.id = t.at("id").get<std::string>();
-            m.name = t.value("name", m.id);
-            m.kind = t.value("kind", std::string("midi")) == "audio" ? TrackKind::Audio : TrackKind::Midi;
-            m.clock = t.value("clock", clocks.front().id);
-            if (!hasClock(m.clock)) throw std::runtime_error("track '" + m.id + "' uses unknown clock '" + m.clock + "'");
-            const ClockModel& cm = *std::find_if(clocks.begin(), clocks.end(), [&](const ClockModel& c) { return c.id == m.clock; });
-            if (t.contains("pattern")) {
-                m.pattern = patternFromJson(t["pattern"], cm.meter);
-                m.hasPattern = true;
-            }
-            st.gain = t.value("gain", 0.8f);
-            st.pan = t.value("pan", 0.0f);
-            st.muted = t.value("muted", false);
-            st.solo = t.value("solo", false);
-            st.monitor = monitorFromString(t.value("monitor", std::string("auto")));
-            if (t.contains("input")) {
-                const auto& in = t["input"];
-                if (in.contains("audio") && in["audio"].is_array() && in["audio"].size() == 2) {
-                    st.left = in["audio"][0].get<int>();
-                    st.right = in["audio"][1].get<int>();
-                }
-                st.midi = in.value("midi", false);
-            } else {
-                st.left = m.kind == TrackKind::Audio ? 0 : -1;
-                st.midi = m.kind == TrackKind::Midi && !m.hasPattern;
-            }
-            if (t.contains("instrument")) m.slots[0] = builtinSpec(t["instrument"].get<std::string>());
-            for (const auto& s : t.value("slots", json::array())) {
-                const int i = s.at("slot").get<int>();
-                if (i < 0 || i >= kNumSlots) throw std::runtime_error("track '" + m.id + "' has a bad slot number");
-                SlotSpec spec;
-                spec.kind = s.at("kind").get<std::string>();
-                spec.name = s.value("name", "");
-                spec.path = s.value("path", "");
-                spec.code = s.value("code", "");
-                spec.pluginId = s.value("plugin", "");
-                spec.watch = s.value("watch", true);
-                m.slots[static_cast<size_t>(i)] = spec;
-            }
-            for (const auto& c : t.value("clips", json::array())) {
-                Clip clip;
-                clip.id = c.value("id", "");
-                clip.name = c.value("name", m.name);
-                clip.start = c.value("start", 0.0);
-                if (c.value("type", std::string("midi")) == "audio") {
-                    clip.type = Clip::Type::Audio;
-                    fs::path f = c.at("file").get<std::string>();
-                    if (f.is_relative() && !baseDir.empty()) f = fs::path(baseDir) / f;
-                    clip.file = f.string();
-                    clip.sourceOffset = c.value("offset", int64_t{0});
-                    clip.sourceFrames = c.value("frames", int64_t{0});
-                    clip.gain = c.value("gain", 1.0f);
-                    auto audio = std::make_shared<AudioData>();
-                    std::string err;
-                    if (!readWav(clip.file, *audio, err)) throw std::runtime_error("clip audio: " + err);
-                    clip.audio = std::move(audio);
-                } else {
-                    clip.type = Clip::Type::Midi;
-                    clip.length = c.value("length", 4.0);
-                    for (const auto& n : c.value("notes", json::array()))
-                        clip.notes.push_back({n.at("at").get<double>(), n.value("length", 0.5), n.at("pitch").get<int>(),
-                                              n.value("velocity", 0.8f)});
-                }
-                m.clips.push_back(std::move(clip));
-            }
+            TrackModel m = parseTrackJson(t, clocks, baseDir, st);
             if (std::any_of(tracks.begin(), tracks.end(), [&](const TrackModel& o) { return o.id == m.id; }))
                 throw std::runtime_error("two tracks are called '" + m.id + "'");
             tracks.push_back(std::move(m));
@@ -1296,7 +1833,10 @@ bool Session::loadJson(const std::string& text, const std::string& baseDir, std:
 
     // Build the engine for the new project, then swap it in whole.
     auto next = std::make_unique<Engine>();
-    for (const auto& c : clocks) next->addClock(c.id, Clock(sampleRate_, c.bpm, c.meter));
+    for (const auto& c : clocks) {
+        next->addClock(c.id, Clock(sampleRate_, c.bpm, c.meter));
+        next->setClockMap(next->findClock(c.id), std::make_unique<TimeMap>(*c.map));
+    }
     for (size_t i = 0; i < clocks.size(); ++i)
         if (!clocks[i].linkedTo.empty())
             next->clock(static_cast<int>(i)).linkTo(next->clock(next->findClock(clocks[i].linkedTo)), clocks[i].ratio, 0);
@@ -1306,15 +1846,7 @@ bool Session::loadJson(const std::string& text, const std::string& baseDir, std:
         for (auto& c : m.clips)
             if (c.id.empty()) c.id = "c" + std::to_string(1000 + ++clipNumber);
         auto t = std::make_unique<Track>(m.id, next->findClock(m.clock), m.hasPattern ? m.pattern : Pattern{});
-        const auto& st = settings[i];
-        t->gain.store(st.gain);
-        t->pan.store(st.pan);
-        t->muted.store(st.muted);
-        t->solo.store(st.solo);
-        t->monitor.store(static_cast<int>(st.monitor));
-        t->inputLeft.store(st.left);
-        t->inputRight.store(st.right);
-        t->midiInput.store(st.midi);
+        applySettings(*t, settings[i]);
         next->addTrack(std::move(t));
         next->setTrackClips(static_cast<int>(i), m.clips);
     }
@@ -1331,11 +1863,17 @@ bool Session::loadJson(const std::string& text, const std::string& baseDir, std:
     for (const auto& m : tracks_) clipCounter_ += static_cast<int>(m.clips.size());
 
     // Fill the slots. Built-ins load right away; Faust and plugins follow.
+    applying_ = true;
     for (auto& m : tracks_) {
         const auto specs = m.slots;
         for (int i = 0; i < kNumSlots; ++i)
             if (!specs[static_cast<size_t>(i)].empty()) setSlot(m.id, i, specs[static_cast<size_t>(i)]);
     }
+    applying_ = false;
+    undo_.clear();
+    redo_.clear();
+    lastEditLabel_.clear();
+    if (applyExtraJson_) applyExtraJson_(j);
     dirty_ = false;
     notify(SessionEvent::Kind::Tracks);
     notify(SessionEvent::Kind::Clocks);

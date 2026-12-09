@@ -16,6 +16,8 @@ target_sources(MainspringApp PRIVATE
   Source/MainComponent.cpp
   Source/ArrangeView.cpp
   Source/MixerView.cpp
+  Source/ClockMapEditor.cpp
+  Source/PianoRoll.cpp
   Source/SlotLoaders.cpp
   Source/HostedPlugin.cpp
   Source/PluginScanner.cpp

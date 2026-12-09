@@ -21,7 +21,7 @@ const ClockInfo* findClock(const SessionState& s, const std::string& id) {
 }
 
 double clipEndQuarter(const Session& session, const std::string& clock, const Clip& c) {
-    if (c.type == Clip::Type::Midi) return c.start + c.length;
+    if (c.inQuarters()) return c.start + c.length;
     const double sr = c.audio ? c.audio->sampleRate : 48000.0;
     const double startSeconds = session.secondsAt(clock, c.start);
     return session.quarterAt(clock, startSeconds + static_cast<double>(c.sourceFrames) / sr);
@@ -247,31 +247,53 @@ public:
         g.setColour(rowIndex_ % 2 ? kLaneB : kLaneA);
         g.fillRect(0, 0, w, h);
 
-        // This track's own grid.
-        if (const ClockInfo* c = findClock(st, info_.clock)) {
-            const Meter meter{c->numerator, c->denominator};
-            const double qpb = meter.quartersPerBar();
+        // This track's own grid, following its clock's tempo and meter changes.
+        if (const ClockInfo* c = findClock(st, info_.clock); c && c->map) {
+            const TimeMap& map = *c->map;
             const double q0 = session().quarterAt(info_.clock, owner_.viewStart_);
             const double q1 = session().quarterAt(info_.clock, owner_.xToSeconds(static_cast<float>(w)));
-            const double beatPx = owner_.pixelsPerSecond_ * session().secondsAt(info_.clock, meter.quartersPerMeterBeat());
+            auto xAt = [&](double q) { return owner_.secondsToX(session().secondsAt(info_.clock, q)); };
+            // Beats, when they are far enough apart to see.
+            const double beatPx = xAt(q0 + map.meterAt(q0).quartersPerMeterBeat()) - xAt(q0);
             if (beatPx > 10) {
                 g.setColour(kBeat);
-                const double step = meter.quartersPerMeterBeat();
-                for (double q = std::floor(q0 / step) * step; q <= q1; q += step)
-                    g.drawVerticalLine(static_cast<int>(owner_.secondsToX(session().secondsAt(info_.clock, q))), 0.0f,
-                                       static_cast<float>(h));
+                bool barLine = false;
+                for (double q = map.nextBeat(q0, barLine); q <= q1; q = map.nextBeat(q + 1e-6, barLine))
+                    g.drawVerticalLine(static_cast<int>(xAt(q)), 0.0f, static_cast<float>(h));
             }
-            const double barPx = owner_.pixelsPerSecond_ * session().secondsAt(info_.clock, qpb);
+            const double barPx = xAt(q0 + map.meterAt(q0).quartersPerBar()) - xAt(q0);
             const int barStep = barPx > 30 ? 1 : barPx > 8 ? 4 : 16;
             g.setFont(juce::FontOptions(10.0f));
-            for (auto bar = static_cast<int64_t>(std::floor(q0 / qpb)); bar * qpb <= q1; ++bar) {
+            for (int bar = std::max(0, map.barAt(q0)); map.barQuarter(bar) <= q1; ++bar) {
                 if (bar % barStep) continue;
-                const float x = owner_.secondsToX(session().secondsAt(info_.clock, static_cast<double>(bar) * qpb));
+                const float x = xAt(map.barQuarter(bar));
                 g.setColour(kBar);
                 g.drawVerticalLine(static_cast<int>(x), 0.0f, static_cast<float>(h));
                 g.setColour(juce::Colours::grey);
                 g.drawText(juce::String(bar + 1), static_cast<int>(x) + 2, h - 13, 40, 12, juce::Justification::left);
             }
+            // Where the meter or (free clocks) the tempo changes.
+            g.setFont(juce::FontOptions(9.5f));
+            for (size_t i = 1; i < map.meters().size(); ++i) {
+                const auto& m = map.meters()[i];
+                const float x = xAt(map.barQuarter(m.bar));
+                if (x < -40 || x > w) continue;
+                g.setColour(juce::Colour(0xffc0a0ff));
+                g.drawText(juce::String(m.meter.numerator) + "/" + juce::String(m.meter.denominator), static_cast<int>(x) + 2,
+                           h - 26, 40, 12, juce::Justification::left);
+            }
+            if (c->linkedTo.empty())
+                for (size_t i = 1; i < map.tempos().size(); ++i) {
+                    const auto& t = map.tempos()[i];
+                    const float x = xAt(t.quarter);
+                    if (x < -60 || x > w) continue;
+                    g.setColour(juce::Colour(0xffffb060));
+                    juce::Path tri;
+                    tri.addTriangle(x - 4.0f, 0.0f, x + 4.0f, 0.0f, x, 6.0f);
+                    g.fillPath(tri);
+                    g.drawText((map.tempos()[i - 1].ramp ? "ramp to " : "") + juce::String(t.bpm, 0) + " BPM",
+                               static_cast<int>(x) + 6, 1, 100, 12, juce::Justification::left);
+                }
         }
 
         // Clips.
@@ -294,12 +316,35 @@ public:
                     hi = std::max(hi, n.pitch);
                 }
                 const int span = std::max(12, hi - lo + 1);
+                std::vector<ClipSet::Event> ev;
+                ClipSet::midiEvents(c, ev);
+                std::stable_sort(ev.begin(), ev.end(),
+                                 [](const ClipSet::Event& a, const ClipSet::Event& b) { return a.quarter < b.quarter; });
                 g.setColour(juce::Colours::white.withAlpha(0.8f));
-                for (const auto& n : c.notes) {
-                    const float x0 = owner_.secondsToX(session().secondsAt(info_.clock, c.start + n.start));
-                    const float x1 = owner_.secondsToX(session().secondsAt(info_.clock, c.start + n.start + n.length));
-                    const float y = body.getBottom() - (static_cast<float>(n.pitch - lo) + 1.0f) / span * body.getHeight();
+                // Pair each note-on with the next note-off of the same pitch.
+                for (size_t i = 0; i < ev.size(); ++i) {
+                    if (ev[i].status != 0x90) continue;
+                    double off = c.length;
+                    for (size_t k = i + 1; k < ev.size(); ++k)
+                        if (ev[k].status == 0x80 && ev[k].pitch == ev[i].pitch) {
+                            off = ev[k].quarter;
+                            break;
+                        }
+                    const float x0 = owner_.secondsToX(session().secondsAt(info_.clock, c.start + ev[i].quarter));
+                    const float x1 = owner_.secondsToX(session().secondsAt(info_.clock, c.start + off));
+                    const float y = body.getBottom() - (static_cast<float>(ev[i].pitch - lo) + 1.0f) / span * body.getHeight();
                     g.fillRect(juce::Rectangle<float>(x0, y, std::max(2.0f, x1 - x0), std::max(2.0f, body.getHeight() / span)));
+                }
+                if (c.loopLength > 0) {
+                    // A notch at each loop restart.
+                    g.setColour(juce::Colours::black.withAlpha(0.45f));
+                    double phase = std::fmod(c.offset, c.loopLength);
+                    if (phase < 0) phase += c.loopLength;
+                    for (double q = c.loopLength - phase; q < c.length - 1e-9; q += c.loopLength) {
+                        const float x = owner_.secondsToX(session().secondsAt(info_.clock, c.start + q));
+                        g.drawVerticalLine(static_cast<int>(x), r.getY() + 1, r.getY() + 8);
+                        g.drawVerticalLine(static_cast<int>(x), r.getBottom() - 8, r.getBottom() - 1);
+                    }
                 }
             } else if (c.audio) {
                 const auto& pk = owner_.peaksFor(*c.audio);
@@ -307,13 +352,59 @@ public:
                 const double sr = c.audio->sampleRate;
                 g.setColour(juce::Colours::white.withAlpha(0.7f));
                 const float mid = body.getCentreY();
+                const double fpq = 60.0 / c.sourceBpm * sr;
                 for (float x = std::max(0.0f, r.getX()); x < std::min(static_cast<float>(w), r.getRight()); x += 1.0f) {
-                    const double t = owner_.xToSeconds(x) - session().secondsAt(info_.clock, c.start);
-                    const auto i = static_cast<int64_t>((t * sr + static_cast<double>(c.sourceOffset)) / framesPerPeak);
+                    double frame;
+                    if (c.stretch) {
+                        // Where in the source this moment is, through the clip's offset and loop.
+                        double cq = c.offset + session().quarterAt(info_.clock, owner_.xToSeconds(x)) - c.start;
+                        if (c.loopLength > 0) cq -= std::floor(cq / c.loopLength) * c.loopLength;
+                        frame = static_cast<double>(c.sourceOffset) + cq * fpq;
+                    } else {
+                        frame = (owner_.xToSeconds(x) - session().secondsAt(info_.clock, c.start)) * sr +
+                                static_cast<double>(c.sourceOffset);
+                    }
+                    const auto i = static_cast<int64_t>(frame / framesPerPeak);
                     if (i < 0 || i >= static_cast<int64_t>(pk.size())) continue;
-                    const float a = std::min(1.0f, pk[static_cast<size_t>(i)]) * body.getHeight() * 0.5f;
+                    const float a = std::min(1.0f, pk[static_cast<size_t>(i)] * c.gain) * body.getHeight() * 0.5f;
                     g.drawVerticalLine(static_cast<int>(x), mid - a, mid + a);
                 }
+                // Fades: a line from the corner to where full level starts.
+                const double s0 = session().secondsAt(info_.clock, c.start);
+                const double len = c.stretch ? session().secondsAt(info_.clock, c.start + c.length) - s0
+                                             : static_cast<double>(c.sourceFrames) / sr;
+                if (c.stretch) {
+                    g.setColour(juce::Colours::white.withAlpha(0.8f));
+                    g.setFont(juce::FontOptions(10.0f));
+                    g.drawText(juce::String(c.sourceBpm, 1) + " BPM", r.reduced(4, 1).removeFromTop(13).toNearestInt(),
+                               juce::Justification::right, true);
+                    if (c.loopLength > 0) {
+                        g.setColour(juce::Colours::black.withAlpha(0.45f));
+                        double phase = std::fmod(c.offset, c.loopLength);
+                        if (phase < 0) phase += c.loopLength;
+                        for (double q = c.loopLength - phase; q < c.length - 1e-9; q += c.loopLength) {
+                            const float lx = owner_.secondsToX(session().secondsAt(info_.clock, c.start + q));
+                            g.drawVerticalLine(static_cast<int>(lx), r.getY() + 1, r.getY() + 8);
+                            g.drawVerticalLine(static_cast<int>(lx), r.getBottom() - 8, r.getBottom() - 1);
+                        }
+                    }
+                }
+                g.setColour(juce::Colours::black.withAlpha(0.6f));
+                if (c.fadeIn > 0)
+                    g.drawLine(r.getX(), r.getBottom(), owner_.secondsToX(s0 + c.fadeIn), r.getY(), 1.5f);
+                if (c.fadeOut > 0)
+                    g.drawLine(owner_.secondsToX(s0 + len - c.fadeOut), r.getY(), r.getRight(), r.getBottom(), 1.5f);
+                if (sel) {
+                    g.setColour(kSelected);
+                    g.fillEllipse(owner_.secondsToX(s0 + c.fadeIn) - 3.0f, r.getY() - 1.0f, 6.0f, 6.0f);
+                    g.fillEllipse(owner_.secondsToX(s0 + len - c.fadeOut) - 3.0f, r.getY() - 1.0f, 6.0f, 6.0f);
+                }
+            }
+            if (sel) {
+                // Trim handles at both ends.
+                g.setColour(kSelected.withAlpha(0.7f));
+                g.fillRect(juce::Rectangle<float>(r.getX(), r.getY() + r.getHeight() * 0.3f, 3.0f, r.getHeight() * 0.4f));
+                g.fillRect(juce::Rectangle<float>(r.getRight() - 3.0f, r.getY() + r.getHeight() * 0.3f, 3.0f, r.getHeight() * 0.4f));
             }
         }
 
@@ -347,7 +438,8 @@ public:
         }
         const auto p = e.position.translated(-static_cast<float>(kHeaderWidth), 0);
         for (auto it = info_.clips.rbegin(); it != info_.clips.rend(); ++it) {
-            if (!clipBounds(*it).contains(p)) continue;
+            const auto r = clipBounds(*it);
+            if (!r.expanded(3.0f, 0.0f).contains(p)) continue;
             owner_.selectedClip_ = it->id;
             if (e.mods.isPopupMenu()) {
                 clipMenu(*it);
@@ -355,7 +447,12 @@ public:
             }
             dragClip_ = it->id;
             dragStartQuarter_ = it->start;
+            dragEndQuarter_ = clipEndQuarter(session(), info_.clock, *it);
             dragGrabQuarter_ = session().quarterAt(info_.clock, owner_.xToSeconds(p.x));
+            dragFadeIn_ = it->fadeIn;
+            dragFadeOut_ = it->fadeOut;
+            dragMode_ = hitMode(*it, r, p);
+            dragging_ = false;
             owner_.repaint();
             return;
         }
@@ -363,36 +460,88 @@ public:
         owner_.repaint();
     }
 
-    void mouseDrag(const juce::MouseEvent& e) override {
-        if (dragClip_.empty() || e.getDistanceFromDragStart() < 3) return;
-        const float x = e.position.x - static_cast<float>(kHeaderWidth);
-        const double q = session().quarterAt(info_.clock, owner_.xToSeconds(x));
-        double start = dragStartQuarter_ + (q - dragGrabQuarter_);
-        if (!e.mods.isAltDown()) {
-            // Snap to this track's meter beats; hold Alt to move freely.
-            if (const ClockInfo* c = findClock(owner_.state_, info_.clock)) {
-                const double step = Meter{c->numerator, c->denominator}.quartersPerMeterBeat();
-                start = std::round(start / step) * step;
+    void mouseMove(const juce::MouseEvent& e) override {
+        auto cur = juce::MouseCursor::NormalCursor;
+        if (e.x >= kHeaderWidth) {
+            const auto p = e.position.translated(-static_cast<float>(kHeaderWidth), 0);
+            for (auto it = info_.clips.rbegin(); it != info_.clips.rend(); ++it) {
+                const auto r = clipBounds(*it);
+                if (!r.expanded(3.0f, 0.0f).contains(p)) continue;
+                const auto m = hitMode(*it, r, p);
+                cur = m == DragMode::TrimStart || m == DragMode::TrimEnd ? juce::MouseCursor::LeftRightResizeCursor
+                         : m == DragMode::FadeIn || m == DragMode::FadeOut  ? juce::MouseCursor::PointingHandCursor
+                                                                             : juce::MouseCursor::DraggingHandCursor;
+                break;
             }
         }
-        session().moveClip(id_, dragClip_, std::max(0.0, start));
+        setMouseCursor(cur);
+    }
+
+    void mouseDrag(const juce::MouseEvent& e) override {
+        if (dragClip_.empty() || e.getDistanceFromDragStart() < 3) return;
+        if (!dragging_) {
+            dragging_ = true;
+            // One undo step for the whole drag, however long it takes.
+            session().beginEdit(dragMode_ == DragMode::Move ? "Move clip" : dragMode_ == DragMode::TrimStart || dragMode_ == DragMode::TrimEnd ? "Trim clip" : "Clip fades");
+        }
+        const float x = e.position.x - static_cast<float>(kHeaderWidth);
+        const double q = session().quarterAt(info_.clock, owner_.xToSeconds(x));
+        const double delta = q - dragGrabQuarter_;
+        auto snap = [&](double v) {
+            if (e.mods.isAltDown()) return v;  // hold Alt to move freely
+            if (const ClockInfo* c = findClock(owner_.state_, info_.clock); c && c->map) {
+                // Snap within the bar, so odd meters keep their beats.
+                const double barStart = c->map->barStartAtOrBefore(v);
+                const double step = c->map->meterAt(v).quartersPerMeterBeat() / snapDivision();
+                return barStart + std::round((v - barStart) / step) * step;
+            }
+            return v;
+        };
+        switch (dragMode_) {
+            case DragMode::Move:
+                session().moveClip(id_, dragClip_, std::max(0.0, snap(dragStartQuarter_ + delta)));
+                break;
+            case DragMode::TrimStart:
+                session().trimClip(id_, dragClip_, std::clamp(snap(dragStartQuarter_ + delta), 0.0, dragEndQuarter_ - 1.0 / 16.0),
+                                   dragEndQuarter_);
+                break;
+            case DragMode::TrimEnd:
+                session().trimClip(id_, dragClip_, dragStartQuarter_,
+                                   std::max(dragStartQuarter_ + 1.0 / 16.0, snap(dragEndQuarter_ + delta)));
+                break;
+            case DragMode::FadeIn:
+            case DragMode::FadeOut: {
+                const double ds = owner_.xToSeconds(x) - owner_.xToSeconds(e.mouseDownPosition.x - static_cast<float>(kHeaderWidth));
+                if (dragMode_ == DragMode::FadeIn) session().setClipFades(id_, dragClip_, std::max(0.0, dragFadeIn_ + ds), dragFadeOut_);
+                else session().setClipFades(id_, dragClip_, dragFadeIn_, std::max(0.0, dragFadeOut_ - ds));
+                break;
+            }
+        }
     }
 
     void mouseUp(const juce::MouseEvent& e) override {
         if (e.x >= kHeaderWidth && dragClip_.empty() && !e.mods.isPopupMenu() && e.getDistanceFromDragStart() < 3 &&
             e.getNumberOfClicks() == 1)
             session().locateSeconds(std::max(0.0, owner_.xToSeconds(e.position.x - static_cast<float>(kHeaderWidth))));
+        if (dragging_) session().endEdit();
+        dragging_ = false;
         dragClip_.clear();
     }
 
     void mouseDoubleClick(const juce::MouseEvent& e) override {
-        if (e.x < kHeaderWidth || info_.kind != TrackKind::Midi || !owner_.selectedClip_.empty()) return;
+        if (e.x < kHeaderWidth) return;
+        if (!owner_.selectedClip_.empty()) {
+            for (const auto& c : info_.clips)
+                if (c.id == owner_.selectedClip_ && c.type == Clip::Type::Midi) owner_.host_.openPianoRoll(id_, c.id);
+            return;
+        }
+        if (info_.kind != TrackKind::Midi) return;
         // Double-click an empty spot on a MIDI track: a one-bar clip there.
         const ClockInfo* c = findClock(owner_.state_, info_.clock);
-        if (!c) return;
-        const double qpb = Meter{c->numerator, c->denominator}.quartersPerBar();
+        if (!c || !c->map) return;
         const double q = session().quarterAt(info_.clock, owner_.xToSeconds(e.position.x - static_cast<float>(kHeaderWidth)));
-        owner_.selectedClip_ = session().addMidiClip(id_, std::floor(q / qpb) * qpb, qpb);
+        const double start = c->map->barStartAtOrBefore(q);
+        owner_.selectedClip_ = session().addMidiClip(id_, std::max(0.0, start), c->map->nextBarAtOrAfter(start + 1e-6) - start);
     }
 
     void mouseWheelMove(const juce::MouseEvent& e, const juce::MouseWheelDetails& w) override {
@@ -414,14 +563,88 @@ private:
         return {x0, 3.0f, std::max(4.0f, x1 - x0), static_cast<float>(getHeight() - 18)};
     }
 
+    enum class DragMode { Move, TrimStart, TrimEnd, FadeIn, FadeOut };
+
+    DragMode hitMode(const Clip& c, const juce::Rectangle<float>& r, juce::Point<float> p) const {
+        const float edge = std::min(8.0f, r.getWidth() / 4.0f);
+        if (c.type == Clip::Type::Audio && c.audio && p.y < r.getY() + 10.0f) {
+            // Top corners and the fade handles set fades.
+            const double s0 = owner_.host_.session().secondsAt(info_.clock, c.start);
+            const double len = c.stretch ? owner_.host_.session().secondsAt(info_.clock, c.start + c.length) - s0
+                                         : static_cast<double>(c.sourceFrames) / c.audio->sampleRate;
+            const float fi = owner_.secondsToX(s0 + c.fadeIn), fo = owner_.secondsToX(s0 + len - c.fadeOut);
+            if (std::abs(p.x - fi) < 6.0f || p.x < r.getX() + edge * 1.5f) return DragMode::FadeIn;
+            if (std::abs(p.x - fo) < 6.0f || p.x > r.getRight() - edge * 1.5f) return DragMode::FadeOut;
+        }
+        if (p.x < r.getX() + edge) return DragMode::TrimStart;
+        if (p.x > r.getRight() - edge) return DragMode::TrimEnd;
+        return DragMode::Move;
+    }
+
+    // Asks what tempo the audio was played at, so it follows the track's.
+    void askSourceTempo(const Clip& clip) {
+        auto* w = new juce::AlertWindow("Source tempo",
+                                        "The tempo this audio was played at. It then plays in time with the track's clock.",
+                                        juce::MessageBoxIconType::NoIcon);
+        w->addTextEditor("bpm", juce::String(clip.sourceBpm, 2), "BPM");
+        w->addButton("OK", 1, juce::KeyPress(juce::KeyPress::returnKey));
+        w->addButton("Cancel", 0, juce::KeyPress(juce::KeyPress::escapeKey));
+        juce::Component::SafePointer<TrackRow> safe(this);
+        const std::string clipId = clip.id;
+        w->enterModalState(true, juce::ModalCallbackFunction::create([safe, w, clipId](int result) {
+            const double bpm = w->getTextEditorContents("bpm").getDoubleValue();
+            if (safe && result == 1 && bpm > 10 && bpm < 999) safe->session().setClipStretch(safe->id_, clipId, true, bpm);
+        }), true);
+    }
+
+    // Finer snapping when zoomed in: beats, then halves, quarters of a beat.
+    double snapDivision() const {
+        const ClockInfo* c = findClock(owner_.state_, info_.clock);
+        if (!c) return 1.0;
+        const double beatSeconds = 60.0 / std::max(1.0, c->bpm) * c->baseMeter.quartersPerMeterBeat();
+        const double beatPx = beatSeconds * owner_.pixelsPerSecond_;
+        return beatPx > 160 ? 4.0 : beatPx > 80 ? 2.0 : 1.0;
+    }
+
     void clipMenu(const Clip& c) {
         juce::PopupMenu m;
+        const double playQ = session().quarterAt(info_.clock, owner_.state_.transport.positionSeconds);
+        const double end = clipEndQuarter(session(), info_.clock, c);
+        m.addItem(3, "Split at playhead", playQ > c.start && playQ < end);
+        m.addItem(4, "Duplicate after");
+        if (c.type == Clip::Type::Midi) {
+            m.addItem(5, c.loopLength > 0 ? "Stop looping" : "Loop its first bar");
+            m.addItem(6, "Edit notes...");
+        } else {
+            m.addItem(9, "Follow the track's tempo", true, c.stretch);
+            m.addItem(10, "Source tempo...", c.stretch);
+            if (c.stretch) m.addItem(5, c.loopLength > 0 ? "Stop looping" : "Loop its first bar");
+            m.addItem(7, "Remove fades", c.fadeIn > 0 || c.fadeOut > 0);
+            m.addItem(8, "Short fades (10 ms)");
+        }
+        m.addSeparator();
         m.addItem(1, "Delete clip");
-        if (c.type == Clip::Type::Audio) m.addItem(2, "Show file: " + juce::String(c.file), false);
+        if (c.type == Clip::Type::Audio) m.addItem(2, "File: " + juce::String(c.file), false);
         juce::Component::SafePointer<TrackRow> safe(this);
-        const std::string clip = c.id;
-        m.showMenuAsync({}, [safe, clip](int r) {
-            if (safe && r == 1) safe->session().removeClip(safe->id_, clip);
+        const Clip clip = c;
+        m.showMenuAsync({}, [safe, clip, playQ, end](int r) {
+            if (!safe) return;
+            Session& s = safe->session();
+            const std::string& t = safe->id_;
+            if (r == 1) s.removeClip(t, clip.id);
+            if (r == 3) s.splitClip(t, clip.id, playQ);
+            if (r == 4) safe->owner_.selectedClip_ = s.duplicateClip(t, clip.id, end);
+            if (r == 5) {
+                double bar = 4.0;
+                if (const ClockInfo* ci = findClock(safe->owner_.state_, safe->info_.clock); ci && ci->map)
+                    bar = ci->map->meterAt(clip.start).quartersPerBar();
+                s.setClipLoop(t, clip.id, clip.loopLength > 0 ? 0.0 : std::min(bar, clip.length));
+            }
+            if (r == 6) safe->owner_.host_.openPianoRoll(t, clip.id);
+            if (r == 7) s.setClipFades(t, clip.id, 0.0, 0.0);
+            if (r == 9) s.setClipStretch(t, clip.id, !clip.stretch);
+            if (r == 10) safe->askSourceTempo(clip);
+            if (r == 8) s.setClipFades(t, clip.id, 0.01, 0.01);
         });
     }
 
@@ -445,7 +668,10 @@ private:
         remove_{juce::String::fromUTF8("\xc3\x97")};
     juce::Slider gain_;
     std::string dragClip_;
-    double dragStartQuarter_ = 0.0, dragGrabQuarter_ = 0.0;
+    double dragStartQuarter_ = 0.0, dragEndQuarter_ = 0.0, dragGrabQuarter_ = 0.0;
+    double dragFadeIn_ = 0.0, dragFadeOut_ = 0.0;
+    DragMode dragMode_ = DragMode::Move;
+    bool dragging_ = false;
 };
 
 class ArrangeView::Rows final : public juce::Component {
@@ -575,6 +801,19 @@ void ArrangeView::paint(juce::Graphics& g) {
 }
 
 bool ArrangeView::keyPressed(const juce::KeyPress& key) {
+    const bool cmd = key.getModifiers().isCommandDown();
+    if (cmd && !selectedClip_.empty() && (key.getKeyCode() == 'E' || key.getKeyCode() == 'D')) {
+        Session& s = host_.session();
+        for (const auto& t : state_.tracks)
+            for (const auto& c : t.clips)
+                if (c.id == selectedClip_) {
+                    if (key.getKeyCode() == 'E')
+                        s.splitClip(t.id, c.id, s.quarterAt(t.clock, state_.transport.positionSeconds));
+                    else
+                        selectedClip_ = s.duplicateClip(t.id, c.id, clipEndQuarter(s, t.clock, c));
+                    return true;
+                }
+    }
     if ((key == juce::KeyPress::deleteKey || key == juce::KeyPress::backspaceKey) && !selectedClip_.empty()) {
         for (const auto& t : state_.tracks)
             for (const auto& c : t.clips)

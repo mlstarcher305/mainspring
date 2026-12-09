@@ -59,6 +59,19 @@ refused rather than half-read. `sampleRate` records the rate the project was sav
 `[numerator, denominator]`. A linked clock has `link: {to, ratio}`: its tempo is the other clock's tempo times
 `ratio`, and its bar lines start together with the other clock's.
 
+A clock whose tempo or meter changes along the way also has `tempo` and/or `meters`. Each list is complete,
+its first entry repeating `bpm` or `meter`:
+
+```json
+"tempo":  [{"at": 0, "bpm": 100, "ramp": true}, {"at": 32, "bpm": 140, "ramp": false}],
+"meters": [{"bar": 1, "meter": [4, 4]}, {"bar": 9, "meter": [7, 8]}]
+```
+
+A tempo entry starts at `at` quarters; with `ramp` the tempo moves in a straight line (per quarter) to the
+next entry's tempo, otherwise it holds until then. A meter entry starts at the beginning of bar `bar`,
+counted from 1 as people count bars. A linked clock takes its tempo from the other clock, so its own `tempo`
+list only matters once it is unlinked; its `meters` always apply.
+
 **Tracks.** `kind` is `"audio"` or `"midi"` (it only changes defaults; any track can hold any clip). `clock`
 names the clock the track follows. `monitor` is `"off"`, `"auto"` (hear the input while armed) or `"on"`.
 `input.audio` is `[left, right]` device input channels counted from 0, `-1` for none (right `-1` means mono);
@@ -71,10 +84,19 @@ when it changes if `watch` is true, or inline `code`), `"plugin"` (with `plugin`
 string, and `name`). Plugin settings are not saved yet.
 
 **Clips.** Positions are in quarter notes **on the track's own clock**, so a clip stays on its bar when that
-clock's tempo changes. MIDI clips have `length` (quarters) and `notes`, each with `at` and `length` in
-quarters from the clip start, `pitch` (MIDI note number) and `velocity` (0 to 1). Audio clips have `file`,
-`offset` (first frame of the file to play) and `frames` (how many to play); they play at the file's own speed,
-so only their start follows tempo.
+clock's tempo changes. Every clip has `id`, `name`, `type` and `start`.
+
+MIDI clips have `length` (quarters) and `notes`, each with `at` and `length` in quarters from the start of
+the clip's content, `pitch` (MIDI note number) and `velocity` (0 to 1). Optional: `offset`, the content
+quarter heard at the clip's start (a clip trimmed at the front has one), and `loop`, a length in quarters:
+the content from 0 to `loop` then repeats for as long as the clip lasts. Notes are cut at the clip's end and
+at each loop end.
+
+Audio clips have `file`, `offset` (first frame of the file to play), `frames` (how many to play) and `gain`,
+and optionally `fadeIn` and `fadeOut` in seconds (equal-power curves). They play at the file's own speed, so
+only their start follows tempo. An audio clip with `stretch: {"bpm": N}` follows its track's tempo instead:
+the file was played at N BPM, and the clip then has `length` (quarters), `contentOffset` and `loop` in
+quarters, exactly like a MIDI clip, with content quarter 0 at frame `offset` of the file; `frames` is ignored.
 
 **Mixer.** Optional; a project without it plays every track straight into the master bus. Saved by Mainspring
 0.2 and later:

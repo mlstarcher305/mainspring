@@ -420,6 +420,7 @@ std::vector<BusInfo> Session::buses() const {
 }
 
 std::string Session::addBus(const std::string& name) {
+    EditScope editScope(*this, "Add bus");
     SessionMixer& mx = *mixer_;
     std::string id;
     do {
@@ -439,6 +440,7 @@ std::string Session::addBus(const std::string& name) {
 }
 
 bool Session::removeBus(const std::string& id) {
+    EditScope editScope(*this, "Remove bus");
     SessionMixer& mx = *mixer_;
     auto it = std::find_if(mx.buses.begin(), mx.buses.end(), [&](const auto& b) { return b.id == id; });
     if (it == mx.buses.end()) return false;
@@ -472,6 +474,7 @@ BusModel* findBusModel(SessionMixer& mx, const std::string& id) {
 }  // namespace
 
 bool Session::renameBus(const std::string& id, const std::string& name) {
+    EditScope editScope(*this, "Rename bus");
     BusModel* b = findBusModel(*mixer_, id);
     if (!b || name.empty()) return false;
     b->name = name;
@@ -481,6 +484,7 @@ bool Session::renameBus(const std::string& id, const std::string& name) {
 }
 
 bool Session::setBusGain(const std::string& id, float gain) {
+    EditScope editScope(*this, "Volume");
     BusModel* b = findBusModel(*mixer_, id);
     if (!b || !(gain >= 0.0f && gain <= 4.0f)) return false;
     b->gain = gain;
@@ -491,6 +495,7 @@ bool Session::setBusGain(const std::string& id, float gain) {
 }
 
 bool Session::setBusPan(const std::string& id, float pan) {
+    EditScope editScope(*this, "Pan");
     BusModel* b = findBusModel(*mixer_, id);
     if (!b || !(pan >= -1.0f && pan <= 1.0f)) return false;
     b->pan = pan;
@@ -501,6 +506,7 @@ bool Session::setBusPan(const std::string& id, float pan) {
 }
 
 bool Session::setBusMuted(const std::string& id, bool muted) {
+    EditScope editScope(*this, "Mute");
     BusModel* b = findBusModel(*mixer_, id);
     if (!b) return false;
     b->muted = muted;
@@ -511,6 +517,7 @@ bool Session::setBusMuted(const std::string& id, bool muted) {
 }
 
 bool Session::setBusClock(const std::string& id, const std::string& clock) {
+    EditScope editScope(*this, "Bus clock");
     BusModel* b = findBusModel(*mixer_, id);
     if (!b || engineClock(clock) < 0) return false;
     b->clock = clock;
@@ -521,6 +528,7 @@ bool Session::setBusClock(const std::string& id, const std::string& clock) {
 }
 
 bool Session::setBusSlot(const std::string& id, int slot, const SlotSpec& spec, std::string& error) {
+    EditScope editScope(*this, "Bus effect");
     BusModel* b = findBusModel(*mixer_, id);
     if (!b) {
         error = "no bus " + id;
@@ -533,6 +541,7 @@ bool Session::setBusSlot(const std::string& id, int slot, const SlotSpec& spec, 
 }
 
 bool Session::setOutput(const std::string& trackId, const std::string& bus) {
+    EditScope editScope(*this, "Output");
     if (!findModel(trackId)) return false;
     if (bus != "master" && !findBusModel(*mixer_, bus)) return false;
     mixer_->tracks[trackId].output = bus;
@@ -543,6 +552,7 @@ bool Session::setOutput(const std::string& trackId, const std::string& bus) {
 }
 
 bool Session::setSend(const std::string& trackId, int index, const std::string& bus, float level, bool preFader) {
+    EditScope editScope(*this, "Send");
     if (!findModel(trackId) || index < 0 || index >= kMaxSends) return false;
     if (!bus.empty() && (bus == "master" || !findBusModel(*mixer_, bus))) return false;
     if (!(level >= 0.0f && level <= 4.0f)) return false;
@@ -573,6 +583,7 @@ bool Session::stripInfo(const std::string& id, StripInfo& out) const {
 
 bool Session::setAutomation(const std::string& strip, const std::string& target, std::vector<AutomationPoint> points,
                             std::string& error) {
+    EditScope editScope(*this, "Automation");
     SessionMixer::Ref r = SessionMixer::find(*this, strip);
     if (!r.model) {
         error = "no track or bus " + strip;
@@ -614,6 +625,7 @@ bool Session::setAutomation(const std::string& strip, const std::string& target,
 }
 
 bool Session::setAutomationEnabled(const std::string& strip, bool on) {
+    EditScope editScope(*this, "Automation on/off");
     SessionMixer::Ref r = SessionMixer::find(*this, strip);
     if (!r.model) return false;
     r.model->automationOn = on;
@@ -636,6 +648,7 @@ std::vector<ParameterValueInfo> Session::parameters(const std::string& strip, in
 
 bool Session::setParameter(const std::string& strip, int slot, const std::string& paramId, float value,
                            std::string& error) {
+    EditScope editScope(*this, "Parameter");
     SessionMixer::Ref r = SessionMixer::find(*this, strip);
     if (!r.model) {
         error = "no track or bus " + strip;

@@ -13,6 +13,7 @@
 
 #include "ArrangeView.h"
 #include "MixerView.h"
+#include "PianoRoll.h"
 #include "PluginScanner.h"
 #include "mainspring/Session.h"
 #include "mainspring/api/ApiHost.h"
@@ -46,6 +47,7 @@ public:
     void showInstrumentMenu(const std::string& trackId, juce::Component& target) override;
     void showEffectsMenu(const std::string& trackId, juce::Component& target) override;
     void openEditors(const std::string& trackId) override;
+    void openPianoRoll(const std::string& trackId, const std::string& clipId) override;
     void log(const juce::String& line) override;
 
 private:
@@ -90,7 +92,7 @@ private:
     int listenerId_ = 0;
     SessionState state_;
 
-    juce::TextButton newButton_{"New"}, openButton_{"Open..."}, saveButton_{"Save"}, demoButton_{"Demos"},
+    juce::TextButton newButton_{"New"}, openButton_{"Open..."}, saveButton_{"Save"}, demoButton_{"Demos"}, undoButton_{"Undo"}, redoButton_{"Redo"},
         stopButton_{"Stop"}, playButton_{"Play"}, recordButton_{"Record"}, loopButton_{"Loop"},
         addButton_{"Add track"}, audioButton_{"Audio settings"}, scanButton_{"Scan plugins"}, mixerButton_{"Mixer"};
     juce::ToggleButton toneButton_{"Test tone"};
@@ -102,6 +104,7 @@ private:
     std::vector<std::string> clockIds_;
     ArrangeView arrange_{*this};
     juce::TextEditor log_;
+    std::unique_ptr<PianoRoll> pianoRoll_;  // docked under the arrange view while open
 
     std::map<std::string, std::unique_ptr<juce::DocumentWindow>> editors_;
     std::unique_ptr<juce::DocumentWindow> mixerWindow_;  // M8 mixer, MixerView.cpp

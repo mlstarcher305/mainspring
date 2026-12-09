@@ -18,6 +18,7 @@
 #include <vector>
 
 #include "mainspring/Clip.h"
+#include "mainspring/TimeMap.h"
 #include "mainspring/Engine.h"
 #include "mainspring/MixerTypes.h"
 #include "mainspring/Retire.h"
@@ -85,9 +86,16 @@ struct TrackInfo {
 
 struct ClockInfo {
     std::string id;
-    double bpm = 120.0;
-    int numerator = 4;
+    double bpm = 120.0;      // tempo now (follows tempo changes and links)
+    double baseBpm = 120.0;  // the clock's own first tempo
+    int numerator = 4;       // meter now
     int denominator = 4;
+    Meter baseMeter;
+    // Tempo and meter changes along the clock (the first of each is the base).
+    // A linked clock takes its tempo from its parent; its meters still apply.
+    std::vector<TempoPoint> tempos;
+    std::vector<MeterPoint> meters;
+    std::shared_ptr<const TimeMap> map;  // the same, ready to ask about bars
     std::string linkedTo;  // empty when free
     double ratio = 1.0;
     double quarter = 0.0;  // position now
@@ -177,6 +185,14 @@ public:
     // Links `clock` to `parent` at a tempo ratio from the parent's next bar.
     bool link(const std::string& clock, const std::string& parent, double ratio);
     bool unlink(const std::string& clock);
+    // Tempo and meter changes along a clock. Each list is complete: its
+    // first point is the clock's base tempo (or meter) at quarter 0 (bar 0).
+    // Tempo points may ramp to the next point. Meter points sit on bars,
+    // counted from 0.
+    bool setTempoMap(const std::string& clock, std::vector<TempoPoint> points);
+    bool setMeterMap(const std::string& clock, std::vector<MeterPoint> points);
+    // The map a clock follows for bars and meters (and tempo, when free).
+    std::shared_ptr<const TimeMap> clockMap(const std::string& clock) const;
 
     // ---- tracks
     std::string addTrack(TrackKind kind, const std::string& name = {}, const std::string& clock = {});
@@ -209,11 +225,43 @@ public:
     bool moveClip(const std::string& trackId, const std::string& clipId, double start);
     bool setClipLength(const std::string& trackId, const std::string& clipId, double length);
     bool removeClip(const std::string& trackId, const std::string& clipId);
+    // Clip editing. Positions are quarters on the track's clock. Trimming
+    // keeps the content where it is in time: a new start reveals or hides
+    // content at the front. Split returns the id of the new right-hand clip.
+    bool trimClip(const std::string& trackId, const std::string& clipId, double start, double end);
+    std::string splitClip(const std::string& trackId, const std::string& clipId, double at);
+    std::string duplicateClip(const std::string& trackId, const std::string& clipId, double start);
+    bool setClipLoop(const std::string& trackId, const std::string& clipId, double loopLength);  // MIDI; 0 = off
+    bool setClipFades(const std::string& trackId, const std::string& clipId, double fadeIn, double fadeOut);  // seconds
+    bool setClipGain(const std::string& trackId, const std::string& clipId, float gain);
+    // Audio clips: follow the track's tempo (time-stretched; the source was
+    // played at sourceBpm, 0 = the tempo at the clip now, so nothing changes
+    // until the tempo does), or play at the source's own speed again.
+    bool setClipStretch(const std::string& trackId, const std::string& clipId, bool on, double sourceBpm = 0.0);
+    // The tempo of a clock at a quarter, in quarters per minute.
+    double tempoAt(const std::string& clock, double quarter) const;
+    bool renameClip(const std::string& trackId, const std::string& clipId, const std::string& name);
+    // Where a clip ends, in quarters on its track's clock.
+    double clipEnd(const std::string& trackId, const std::string& clipId) const;
 
     // Seconds from the timeline start to a quarter on a clock, and back,
     // assuming the clock keeps its current tempo (what the arrange view shows).
     double secondsAt(const std::string& clock, double quarter) const;
     double quarterAt(const std::string& clock, double seconds) const;
+
+    // ---- undo. Every edit made through a Session (by the app, the API or a
+    // script) can be undone. Several calls can be grouped into one step.
+    bool undo();
+    bool redo();
+    bool canUndo() const { return !undo_.empty(); }
+    bool canRedo() const { return !redo_.empty(); }
+    std::string undoLabel() const { return undo_.empty() ? std::string() : undo_.back().label; }
+    std::string redoLabel() const { return redo_.empty() ? std::string() : redo_.back().label; }
+    void beginEdit(const std::string& label);
+    void endEdit();
+    // Hook for project state a Session does not know itself (the mixer):
+    // called with the whole project JSON after an undo or redo.
+    void setApplyExtraJson(std::function<void(const nlohmann::json&)> fn) { applyExtraJson_ = std::move(fn); }
 
     // ---- project
     // A new empty project: one clock, one audio track, one MIDI track.
@@ -286,11 +334,29 @@ private:
     };
     struct ClockModel {
         std::string id;
-        double bpm = 120.0;
-        Meter meter;
+        double bpm = 120.0;  // base tempo
+        Meter meter;         // base meter
         std::string linkedTo;
         double ratio = 1.0;
+        bool baseRamp = false;
+        std::vector<TempoPoint> tempoChanges;  // after the base, quarter > 0
+        std::vector<MeterPoint> meterChanges;  // after the base, bar > 0
+        std::shared_ptr<const TimeMap> map;
+        void rebuildMap();
     };
+    void pushMap(ClockModel& c);
+    static void clockMapsFromJson(const nlohmann::json& c, ClockModel& cm);
+    struct TrackSettings {
+        float gain = 0.8f, pan = 0.0f;
+        bool muted = false, solo = false, midi = false;
+        int left = -1, right = -1;
+        MonitorMode monitor = MonitorMode::Auto;
+    };
+    TrackModel parseTrackJson(const nlohmann::json& t, const std::vector<ClockModel>& clocks,
+                              const std::string& baseDir, TrackSettings& settings);
+    static void applySettings(Track& t, const TrackSettings& st);
+    std::vector<Clip> clipsFromJson(const nlohmann::json& t, const std::string& trackName, const std::string& baseDir);
+    std::shared_ptr<const AudioData> loadAudio(const std::string& file);
     struct Take {
         std::string trackId;
         int64_t startSample = 0;
@@ -324,6 +390,10 @@ private:
     std::string newId(const std::string& prefix, int& counter, const std::function<bool(const std::string&)>& taken);
     void notify(SessionEvent::Kind kind, const std::string& trackId = {}, int slot = -1, const std::string& message = {});
     void pushClips(TrackModel& m);
+    std::string newClipId();
+    void clipsChanged(TrackModel& m);
+    double clipEndQuarter(const TrackModel& m, const Clip& c) const;
+    int64_t audioFramesBetween(const TrackModel& m, const Clip& c, double from, double to) const;
     void installSlot(TrackModel& m, int slot, std::unique_ptr<Processor> p);
     void applyTrackDefaults(Track& t, TrackKind kind);
     void startTakes();
@@ -335,6 +405,22 @@ private:
     // Replace the running engine with one built from models (open / new).
     void adoptEngine(std::unique_ptr<Engine> next);
     void markDirty();
+    // Every edit opens an EditScope before changing anything. The outermost
+    // scope takes the undo snapshot; edits made inside it (a new MIDI track
+    // getting its synth) belong to the same step.
+    void recordEdit(const std::string& label);
+    struct EditScope {
+        Session& s;
+        EditScope(Session& session, const char* label) : s(session) {
+            s.recordEdit(label);
+            ++s.editDepth_;
+        }
+        ~EditScope() { --s.editDepth_; }
+        EditScope(const EditScope&) = delete;
+        EditScope& operator=(const EditScope&) = delete;
+    };
+    int editDepth_ = 0;
+    void applyProjectJson(const std::string& text);
 
     std::unique_ptr<struct SessionMixer> mixer_;
     std::unique_ptr<struct SessionExporter> exporter_;
@@ -360,6 +446,19 @@ private:
     std::map<std::string, LoaderEntry> loaders_;
     std::map<int, std::function<void(const SessionEvent&)>> listeners_;
     int nextListener_ = 1;
+
+    // Undo.
+    struct UndoStep {
+        std::string label;
+        std::string json;
+    };
+    std::vector<UndoStep> undo_, redo_;
+    int groupDepth_ = 0;
+    bool applying_ = false;
+    std::string lastEditLabel_;
+    int64_t lastEditMs_ = 0;
+    std::function<void(const nlohmann::json&)> applyExtraJson_;
+    std::map<std::string, std::shared_ptr<const AudioData>> audioCache_;
 
     // Recording.
     std::vector<Take> takes_;

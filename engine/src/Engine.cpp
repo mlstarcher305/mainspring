@@ -9,6 +9,7 @@
 #include <stdexcept>
 
 #include "mainspring/Instruments.h"
+#include "Stretch.h"
 
 namespace mainspring {
 
@@ -55,6 +56,14 @@ Track::~Track() {
 }
 
 void Track::prepare(double sampleRate, int maxBlockSize, int numChannels) {
+    sampleRate_ = sampleRate;
+    maxBlock_ = maxBlockSize;
+    if (stretchOwned_) {
+        // Audio isn't running during prepare: rebuild for the new device.
+        stretch_.store(nullptr);
+        stretchOwned_.reset();
+        ensureStretch();
+    }
     buffers_.assign(numChannels, std::vector<float>(maxBlockSize, 0.0f));
     bufferPtrs_.resize(numChannels);
     for (int c = 0; c < numChannels; ++c) bufferPtrs_[c] = buffers_[c].data();
@@ -86,14 +95,12 @@ void Track::emit(int64_t sample, int64_t startSample, uint8_t status, uint8_t pi
 }
 
 void Track::gatherMetronome(const Clock& clock, int64_t startSample, int numFrames) {
-    const Meter meter = clock.meter();
-    const double step = meter.quartersPerMeterBeat();
-    const double qpb = meter.quartersPerBar();
     const int64_t endSample = startSample + numFrames;
     const double qa = clock.quarterAt(startSample) - kQuarterEpsilon;
     const double qb = clock.quarterAt(endSample) + kQuarterEpsilon;
-    for (auto j = static_cast<int64_t>(std::ceil(qa / step)); static_cast<double>(j) * step <= qb; ++j) {
-        const double q = static_cast<double>(j) * step;
+    bool barLine = false;
+    // One click per meter beat of whatever meter is in force, bar lines accented.
+    for (double q = clock.nextBeat(qa, barLine); q <= qb; q = clock.nextBeat(q + 1e-6, barLine)) {
         if (q <= lastQuarter_) continue;
 #ifdef MAINSPRING_BREAK_ENGINE_FOR_TEST
         const int64_t s = clock.sampleAt(q) + 1;
@@ -101,8 +108,6 @@ void Track::gatherMetronome(const Clock& clock, int64_t startSample, int numFram
         const int64_t s = clock.sampleAt(q);
 #endif
         if (s < startSample || s >= endSample) continue;
-        const double inBar = std::fmod(q, qpb);
-        const bool barLine = inBar < 1e-6 || qpb - inBar < 1e-6;
         emit(s, startSample, 0x90, barLine ? 76 : 64, 127);
         lastQuarter_ = q;
     }
@@ -169,25 +174,88 @@ void Track::gatherClips(const ClipSet& clips, const Clock& clock, int64_t startS
     }
 }
 
+namespace {
+// Equal-power fade: 0 at x = 0, 1 at x = 1.
+inline float fadeCurve(float x) {
+    x = std::clamp(x, 0.0f, 1.0f);
+    return std::sin(x * 1.5707963f);
+}
+}  // namespace
+
 void Track::renderAudioClips(const ClipSet& clips, const Clock& clock, int64_t startSample, int numFrames) {
     const int ch = static_cast<int>(bufferPtrs_.size());
+    StretchPool* pool = stretch_.load(std::memory_order_acquire);
+    if (pool) pool->beginBlock();
+    const int64_t blockEnd = startSample + numFrames;
+    // Adds `src` (or one sample of each source channel) into the track
+    // buffers over [a, b), with the clip's gain and fades.
+    auto mix = [&](const ClipSet::AudioRegion& r, int64_t clipStart, int64_t clipEnd, int64_t a, int64_t b,
+                   auto&& sample) {
+        const auto fadeIn = static_cast<int64_t>(r.fadeIn * sampleRate_);
+        const auto fadeOut = static_cast<int64_t>(r.fadeOut * sampleRate_);
+        for (int64_t t = a; t < b; ++t) {
+            const int64_t pos = t - clipStart;
+            float g = r.gain;
+            if (pos < fadeIn) g *= fadeCurve(static_cast<float>(pos) / static_cast<float>(fadeIn));
+            const int64_t left = clipEnd - t;
+            if (left <= fadeOut) g *= fadeCurve(static_cast<float>(left - 1) / static_cast<float>(fadeOut));
+            for (int c = 0; c < ch; ++c) bufferPtrs_[static_cast<size_t>(c)][t - startSample] += sample(c, t) * g;
+        }
+    };
     for (const auto& r : clips.regions) {
-        const int64_t clipStart = clock.sampleAt(r.startQuarter);
-        const int64_t a = std::max(clipStart, startSample);
-        const int64_t b = std::min(clipStart + r.frames, startSample + numFrames);
-        if (a >= b) continue;
         const auto& src = r.audio->channels;
         if (src.empty()) continue;
-        for (int c = 0; c < ch; ++c) {
-            const auto& s = src[static_cast<size_t>(std::min(c, static_cast<int>(src.size()) - 1))];
-            float* dst = bufferPtrs_[static_cast<size_t>(c)];
-            for (int64_t t = a; t < b; ++t) {
+        if (!r.stretch) {
+            const int64_t clipStart = clock.sampleAt(r.startQuarter);
+            const int64_t a = std::max(clipStart, startSample);
+            const int64_t b = std::min(clipStart + r.frames, blockEnd);
+            if (a >= b) continue;
+            const auto n = static_cast<int64_t>(src[0].size());
+            mix(r, clipStart, clipStart + r.frames, a, b, [&](int c, int64_t t) {
                 const int64_t i = r.sourceOffset + (t - clipStart);
-                if (i >= 0 && i < static_cast<int64_t>(s.size()))
-                    dst[t - startSample] += s[static_cast<size_t>(i)] * r.gain;
+                if (i < 0 || i >= n) return 0.0f;
+                return src[static_cast<size_t>(std::min(c, static_cast<int>(src.size()) - 1))][static_cast<size_t>(i)];
+            });
+            continue;
+        }
+        if (!pool) continue;
+        const int64_t clipStart = clock.sampleAt(r.startQuarter);
+        const int64_t clipEnd = clock.sampleAt(r.startQuarter + r.lengthQuarters);
+        int64_t t = std::max(clipStart, startSample);
+        const int64_t b = std::min(clipEnd, blockEnd);
+        while (t < b) {
+            // Content position at t, and the next loop restart if there is one.
+            const double T = clock.quarterAt(t) - r.startQuarter;
+            double cq = r.offsetQuarters + T;
+            int64_t pieceEnd = b;
+            if (r.loopQuarters > 0) {
+                const double k = std::floor((cq + 1e-9) / r.loopQuarters);
+                const int64_t wrap = clock.sampleAt(r.startQuarter + (k + 1.0) * r.loopQuarters - r.offsetQuarters);
+                if (wrap > t && wrap < pieceEnd) pieceEnd = wrap;
+                cq -= k * r.loopQuarters;
             }
+            const double cqEnd = cq + (clock.quarterAt(pieceEnd) - r.startQuarter - T);
+            const double s0 = static_cast<double>(r.sourceOffset) + cq * r.framesPerQuarter;
+            const double s1 = static_cast<double>(r.sourceOffset) + cqEnd * r.framesPerQuarter;
+            const auto n = static_cast<int>(pieceEnd - t);
+            if (const float* const* out = pool->render(r.key, *r.audio, s0, s1, n)) {
+                const int pc = pool->numChannels();
+                const int64_t base = t;
+                mix(r, clipStart, clipEnd, t, pieceEnd,
+                    [&](int c, int64_t at) { return out[std::min(c, pc - 1)][at - base]; });
+            }
+            t = pieceEnd;
         }
     }
+    if (pool) pool->endBlock();
+}
+
+StretchPool* Track::ensureStretch() {
+    if (!stretchOwned_) {
+        stretchOwned_ = std::make_unique<StretchPool>(sampleRate_, maxBlock_, std::max<int>(1, static_cast<int>(buffers_.size())));
+        stretch_.store(stretchOwned_.get(), std::memory_order_release);
+    }
+    return stretchOwned_.get();
 }
 
 void Track::render(const Clock& clock, int64_t startSample, int numFrames, bool playing, bool stopNotes,
@@ -225,6 +293,7 @@ void Track::render(const Clock& clock, int64_t startSample, int numFrames, bool 
     const int ch = static_cast<int>(bufferPtrs_.size());
     instrument_.process(bufferPtrs_.data(), ch, numFrames, midi_, time);
     if (playing && clips) renderAudioClips(*clips, clock, startSample, numFrames);
+    else if (StretchPool* pool = stretch_.load(std::memory_order_acquire)) pool->releaseAll();
 
     // Live input: recorded dry, heard through the inserts when monitoring.
     const int inL = inputLeft.load(std::memory_order_relaxed);
@@ -250,25 +319,67 @@ void Track::render(const Clock& clock, int64_t startSample, int numFrames, bool 
 }
 // ------------------------------------------------------------------ ClipSet
 
+void ClipSet::midiEvents(const Clip& c, std::vector<Event>& out) {
+    if (c.length <= 0) return;
+    auto add = [&](const ClipNote& n, double on, double limit) {
+        if (on < 0 || on >= c.length) return;
+        const double off = std::min({on + std::max(n.length, 1e-6), limit, c.length});
+        const auto vel = static_cast<uint8_t>(std::clamp(static_cast<int>(n.velocity * 127.0f + 0.5f), 1, 127));
+        const auto pitch = static_cast<uint8_t>(std::clamp(n.pitch, 0, 127));
+        out.push_back({on, 0x90, pitch, vel});
+        out.push_back({off, 0x80, pitch, 0});
+    };
+    if (c.loopLength <= 0) {
+        for (const auto& n : c.notes)
+            if (n.start >= c.offset) add(n, n.start - c.offset, c.length);
+        return;
+    }
+    const double L = std::max(c.loopLength, 1.0 / 64.0);
+    double phase = std::fmod(c.offset, L);
+    if (phase < 0) phase += L;
+    // Repetition k starts at clip time k*L - phase.
+    for (double repStart = -phase; repStart < c.length; repStart += L) {
+        for (const auto& n : c.notes) {
+            if (n.start < 0 || n.start >= L) continue;
+            add(n, repStart + n.start, repStart + L);
+        }
+    }
+}
+
 std::unique_ptr<ClipSet> ClipSet::build(const std::vector<Clip>& clips) {
     auto set = std::make_unique<ClipSet>();
+    std::vector<Event> local;
     for (const auto& c : clips) {
         if (c.type == Clip::Type::Midi) {
-            for (const auto& n : c.notes) {
-                if (n.start < 0 || n.start >= c.length) continue;
-                const double on = c.start + n.start;
-                const double off = c.start + std::min(n.start + std::max(n.length, 1e-6), c.length);
-                const auto vel =
-                    static_cast<uint8_t>(std::clamp(static_cast<int>(n.velocity * 127.0f + 0.5f), 1, 127));
-                const auto pitch = static_cast<uint8_t>(std::clamp(n.pitch, 0, 127));
-                set->events.push_back({on, 0x90, pitch, vel});
-                set->events.push_back({off, 0x80, pitch, 0});
+            local.clear();
+            midiEvents(c, local);
+            for (auto e : local) {
+                e.quarter += c.start;
+                set->events.push_back(e);
             }
+        } else if (c.audio && c.stretch) {
+            if (c.length <= 0 || c.sourceBpm <= 0) continue;
+            AudioRegion r{c.start, c.audio.get(), c.sourceOffset, 0, c.gain, c.fadeIn, c.fadeOut};
+            r.stretch = true;
+            r.lengthQuarters = c.length;
+            r.offsetQuarters = c.offset;
+            r.loopQuarters = c.loopLength;
+            r.framesPerQuarter = 60.0 / c.sourceBpm * c.audio->sampleRate;
+            // The key: which source, where the clip sits, and where in the source it starts.
+            uint64_t h = reinterpret_cast<uintptr_t>(c.audio.get());
+            for (double v : {c.start, static_cast<double>(c.sourceOffset)}) {
+                uint64_t bits;
+                std::memcpy(&bits, &v, sizeof bits);
+                h = (h ^ bits) * 0x100000001b3ull;
+            }
+            r.key = h;
+            set->regions.push_back(r);
+            set->sources.push_back(c.audio);
         } else if (c.audio) {
             int64_t frames = c.sourceFrames;
             if (frames <= 0) frames = static_cast<int64_t>(c.audio->numFrames()) - c.sourceOffset;
             if (frames <= 0) continue;
-            set->regions.push_back({c.start, c.audio.get(), c.sourceOffset, frames, c.gain});
+            set->regions.push_back({c.start, c.audio.get(), c.sourceOffset, frames, c.gain, c.fadeIn, c.fadeOut});
             set->sources.push_back(c.audio);
         }
     }
@@ -302,8 +413,8 @@ int Engine::addClock(const std::string& id, Clock clock) {
     clockIds_.push_back(id);
     auto& v = views_[static_cast<size_t>(index)];
     v.bpm.store(clock.bpm());
-    v.numerator.store(clock.meter().numerator);
-    v.denominator.store(clock.meter().denominator);
+    v.numerator.store(clock.meterAt(0.0).numerator);
+    v.denominator.store(clock.meterAt(0.0).denominator);
     v.parent.store(-1);
     v.ratio.store(1.0);
     v.quarter.store(0.0);
@@ -358,6 +469,11 @@ void Engine::moveTrack(int from, int to) {
 void Engine::setTrackClips(int index, const std::vector<Clip>& clips) {
     if (index < 0 || index >= numTracks()) return;
     auto set = ClipSet::build(clips);
+    for (const auto& r : set->regions)
+        if (r.stretch) {
+            track(index).ensureStretch();
+            break;
+        }
     ClipSet* old = track(index).clipsPointer().exchange(set.release(), std::memory_order_acq_rel);
     retired_.retire(old);
 }
@@ -421,6 +537,16 @@ void Engine::setTempo(int clock, double bpm, int64_t atSample) {
     send(c);
 }
 
+void Engine::setClockMap(int clock, std::unique_ptr<TimeMap> map) {
+    if (clock < 0 || clock >= kMaxClocks || !map) return;
+    Command c;
+    c.type = CommandType::SetMap;
+    c.clock = clock;
+    c.map = map.get();
+    maps_.push_back(std::move(map));
+    if (!send(c)) maps_.pop_back();
+}
+
 void Engine::link(int child, int parent, double ratio, int64_t atSample) {
     Command c;
     c.type = CommandType::Link;
@@ -473,6 +599,8 @@ void Engine::record(bool on) {
 
 void Engine::collectGarbage() {
     for (auto& t : owned_) t->collectGarbage();
+    while (auto m = retiredMaps_.pop())
+        std::erase_if(maps_, [p = *m](const std::unique_ptr<TimeMap>& x) { return x.get() == p; });
     retired_.collect();
     mixer_.collectGarbage();
 }
@@ -496,10 +624,12 @@ void Engine::publishClockViews() {
     for (int i = 0; i < n; ++i) {
         const Clock& c = clocks_[static_cast<size_t>(i)];
         auto& v = views_[static_cast<size_t>(i)];
-        v.quarter.store(c.quarterAt(pos), std::memory_order_relaxed);
-        v.bpm.store(c.bpm(), std::memory_order_relaxed);
-        v.numerator.store(c.meter().numerator, std::memory_order_relaxed);
-        v.denominator.store(c.meter().denominator, std::memory_order_relaxed);
+        const double q = c.quarterAt(pos);
+        const Meter m = c.meterAt(q);
+        v.quarter.store(q, std::memory_order_relaxed);
+        v.bpm.store(c.bpmAt(pos), std::memory_order_relaxed);
+        v.numerator.store(m.numerator, std::memory_order_relaxed);
+        v.denominator.store(m.denominator, std::memory_order_relaxed);
         v.parent.store(c.parent() ? static_cast<int>(c.parent() - clocks_.data()) : -1, std::memory_order_relaxed);
         v.ratio.store(c.linkRatio(), std::memory_order_relaxed);
     }
@@ -517,7 +647,7 @@ void Engine::relocate(int64_t sample) {
     const int n = activeClocks_.load(std::memory_order_relaxed);
     for (int i = 0; i < n; ++i) {
         Clock& c = clocks_[static_cast<size_t>(i)];
-        if (!c.isLinked()) c.locate(static_cast<double>(sample) * c.bpm() / (60.0 * c.sampleRate()), sample);
+        if (!c.isLinked()) c.locate(c.timelineQuarter(sample), sample);
     }
     // Parents before children: repeat until every chain is settled.
     for (int pass = 0; pass < n; ++pass)
@@ -582,7 +712,7 @@ void Engine::applyCommand(const Command& c, int64_t at) {
             if (c.clock == activeClocks_.load(std::memory_order_relaxed) && c.clock < kMaxClocks) {
                 Clock& clk = clocks_[static_cast<size_t>(c.clock)];
                 const int64_t pos = position_.load(std::memory_order_relaxed);
-                clk.locate(static_cast<double>(pos) * clk.bpm() / (60.0 * clk.sampleRate()), pos);
+                clk.locate(clk.timelineQuarter(pos), pos);
                 activeClocks_.store(c.clock + 1);
             }
             break;
@@ -611,6 +741,16 @@ void Engine::applyCommand(const Command& c, int64_t at) {
             break;
         case CommandType::SetMeter:
             if (validClock && c.a > 0 && c.b > 0) clocks_[static_cast<size_t>(c.clock)].setMeter({c.a, c.b});
+            break;
+        case CommandType::SetMap:
+            if (validClock) {
+                Clock& clk = clocks_[static_cast<size_t>(c.clock)];
+                const TimeMap* old = clk.map();
+                clk.setMap(c.map, at);
+                if (old && old != c.map) retiredMaps_.push(old);
+            } else {
+                retiredMaps_.push(c.map);
+            }
             break;
     }
 }

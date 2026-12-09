@@ -274,6 +274,42 @@ TEST_CASE("a session's buses, sends and automation survive a save and load") {
     CHECK(s2.buses().size() == 1);
 }
 
+TEST_CASE("mixer changes undo and redo") {
+    Session s;
+    s.prepare(48000.0, 256, 0, 2);
+    const std::string bus = s.addBus("Echo");
+    CHECK(s.undoLabel() == "Add bus");
+    CHECK(s.setSend("t2", 0, bus, 0.5f, false));
+    CHECK(s.setOutput("t2", bus));
+    std::string error;
+    CHECK(s.setAutomation("t2", "gain", {{0.0, 0.0f, false}, {4.0, 1.0f, false}}, error));
+    CHECK(s.setParameter("t2", 0, "tone", 0.8f, error));
+    StripInfo info;
+
+    REQUIRE(s.undo());  // parameter
+    auto params = s.parameters("t2", 0);
+    REQUIRE_FALSE(params.empty());
+    CHECK(params[0].value == doctest::Approx(0.25f));
+    REQUIRE(s.undo());  // automation
+    REQUIRE(s.stripInfo("t2", info));
+    CHECK(info.automation.empty());
+    REQUIRE(s.undo());  // output
+    REQUIRE(s.stripInfo("t2", info));
+    CHECK(info.output == "master");
+    REQUIRE(s.undo());  // send
+    REQUIRE(s.stripInfo("t2", info));
+    CHECK(info.sends[0].bus.empty());
+    REQUIRE(s.undo());  // bus
+    CHECK(s.buses().size() == 1);
+
+    REQUIRE(s.redo());
+    REQUIRE(s.redo());
+    CHECK(s.buses().size() == 2);
+    REQUIRE(s.stripInfo("t2", info));
+    CHECK(info.sends[0].bus == bus);
+    CHECK(s.parameters("t2", 0)[0].info.id == "tone");  // the slot still knows its parameters
+}
+
 TEST_CASE("export writes the mix and stems that add up to it") {
     Session s;
     s.prepare(48000.0, 256, 0, 2);
