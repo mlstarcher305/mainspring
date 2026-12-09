@@ -17,33 +17,44 @@ A few ideas set it apart:
 
 ## Status
 
-Early spikes (milestones M0 to M3 of the plan). Nothing here is ready for real music yet.
+The opening spikes (milestones M0 to M3) are built and their automated tests pass. Nothing here is ready for
+real music yet. See the [spike report](docs/spike-report.md).
 
 | Milestone | What it proves | State |
 | --- | --- | --- |
-| M0 Foundations | Builds, CI and an automated audio test harness | In progress |
-| M1 Two clocks | Tracks on different clocks stay exactly in time | In progress |
-| M2 Plugins follow their track | Third-party plugins live on tracks with different tempos | Not started |
-| M3 Hot-swapped module | Code edited during playback runs safely on the audio thread | Not started |
+| M0 Foundations | Builds, CI and an automated audio test harness | Done |
+| M1 Two clocks | Tracks on different clocks stay exactly in time | Automated tests pass; one-hour soak on a Mac pending |
+| M2 Plugins follow their track | Third-party plugins live on tracks with different tempos | Automated tests pass; listening test pending |
+| M3 Hot-swapped module | Code edited during playback runs safely on the audio thread | Automated tests pass; listening test pending |
+
+**To try it on a Mac**, follow [docs/RUNNING-ON-MAC.md](docs/RUNNING-ON-MAC.md). To build it yourself, see
+[docs/BUILDING.md](docs/BUILDING.md).
 
 ## Repository layout
 
 | Folder | What it holds |
 | --- | --- |
 | `engine/` | The real-time engine in plain C++20, with no UI or JUCE dependency |
+| `faust/` | Runtime-compiled Faust modules (libfaust, interpreter backend) |
+| `app/` | The desktop app (JUCE): audio devices, plugin hosting, the window |
+| `testplugins/` | Small plugins used to test hosting: a tempo-synced delay and one that crashes on purpose |
+| `examples/` | Faust files to live-code with |
 | `tests/` | Automated tests, test scenes and reference renders |
 | `tools/` | Command-line tools, starting with `mainspring-render` |
-| `docs/` | Build instructions, formats and milestone notes |
+| `docs/` | Build and run instructions, formats, the spike report |
 
-## Building and testing the engine
+## Building and testing
 
-You need CMake 3.24 or newer, Ninja and a C++20 compiler (Xcode's command line tools on a Mac).
+You need CMake 3.24 or newer, Ninja and a C++20 compiler (Xcode's command line tools on a Mac). The engine and
+its tests alone build in about a minute:
 
 ```sh
-cmake -S . -B build -G Ninja -DMAINSPRING_BUILD_APP=OFF
+cmake -S . -B build -G Ninja -DMAINSPRING_BUILD_APP=OFF -DMAINSPRING_WITH_FAUST=OFF
 cmake --build build
 ctest --test-dir build --output-on-failure
 ```
+
+Leave out the two options to build the full app; see [docs/BUILDING.md](docs/BUILDING.md).
 
 Render a scene to a WAV file and listen to it:
 

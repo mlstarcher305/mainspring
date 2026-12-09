@@ -31,6 +31,9 @@ FetchContent_MakeAvailable(nlohmann_json)
 
 add_subdirectory(engine)
 add_subdirectory(tools)
+if(MAINSPRING_WITH_FAUST)
+  add_subdirectory(faust)
+endif()
 
 if(MAINSPRING_BUILD_TESTS)
   enable_testing()
@@ -48,6 +51,6 @@ if(MAINSPRING_BUILD_APP)
     GIT_TAG 9.0.7
     GIT_SHALLOW ON)
   FetchContent_MakeAvailable(JUCE)
-  add_subdirectory(host)
+  add_subdirectory(testplugins)
   add_subdirectory(app)
 endif()

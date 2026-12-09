@@ -35,6 +35,15 @@ public:
     Clock(double sampleRate, double bpm, Meter meter) : sampleRate_(sampleRate), bpm_(bpm), meter_(meter) {}
 
     double sampleRate() const { return sampleRate_; }
+
+    // Change the sample rate while stopped. The clock restarts at quarter 0
+    // on sample 0; links are kept.
+    void resetForSampleRate(double sampleRate) {
+        sampleRate_ = sampleRate;
+        anchorSample_ = 0;
+        anchorQuarter_ = 0.0;
+        linkOffset_ = 0.0;
+    }
     const Meter& meter() const { return meter_; }
     void setMeter(Meter m) { meter_ = m; }
 

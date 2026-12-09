@@ -22,15 +22,7 @@ constexpr double kQuarterEpsilon = 1e-9;
 Pattern Pattern::metronome(const Meter& meter) {
     Pattern p;
     p.lengthQuarters = meter.quartersPerBar();
-    const double step = meter.quartersPerMeterBeat();
-    for (int i = 0; i < meter.numerator; ++i) {
-        Note n;
-        n.start = i * step;
-        n.pitch = i == 0 ? 76 : 64;
-        n.length = step * 0.5;
-        n.velocity = 1.0f;
-        p.notes.push_back(n);
-    }
+    p.followsMeter = true;
     return p;
 }
 
@@ -66,6 +58,7 @@ void Track::prepare(double sampleRate, int maxBlockSize, int numChannels) {
     midi_.reserve(1024);
     instrument_.prepare(sampleRate, maxBlockSize, numChannels);
     for (auto& s : inserts_) s->prepare(sampleRate, maxBlockSize, numChannels);
+    if (initialInstrument_) instrument_.requestSwap(std::move(initialInstrument_), 0.0);
     resetPosition();
 }
 
@@ -80,7 +73,40 @@ int Track::collectGarbage() {
     return n;
 }
 
+void Track::emit(int64_t sample, int64_t startSample, uint8_t status, uint8_t pitch, uint8_t velocity) {
+    if (midi_.size() >= midi_.capacity()) return;
+    midi_.push_back({static_cast<int>(sample - startSample), status, pitch, velocity});
+    if (status == 0x90) notesFired_.fetch_add(1, std::memory_order_relaxed);
+}
+
+void Track::gatherMetronome(const Clock& clock, int64_t startSample, int numFrames) {
+    const Meter meter = clock.meter();
+    const double step = meter.quartersPerMeterBeat();
+    const double qpb = meter.quartersPerBar();
+    const int64_t endSample = startSample + numFrames;
+    const double qa = clock.quarterAt(startSample) - kQuarterEpsilon;
+    const double qb = clock.quarterAt(endSample) + kQuarterEpsilon;
+    for (auto j = static_cast<int64_t>(std::ceil(qa / step)); static_cast<double>(j) * step <= qb; ++j) {
+        const double q = static_cast<double>(j) * step;
+        if (q <= lastQuarter_) continue;
+#ifdef MAINSPRING_BREAK_ENGINE_FOR_TEST
+        const int64_t s = clock.sampleAt(q) + 1;
+#else
+        const int64_t s = clock.sampleAt(q);
+#endif
+        if (s < startSample || s >= endSample) continue;
+        const double inBar = std::fmod(q, qpb);
+        const bool barLine = inBar < 1e-6 || qpb - inBar < 1e-6;
+        emit(s, startSample, 0x90, barLine ? 76 : 64, 127);
+        lastQuarter_ = q;
+    }
+}
+
 void Track::gatherEvents(const Clock& clock, int64_t startSample, int numFrames) {
+    if (pattern_.followsMeter) {
+        gatherMetronome(clock, startSample, numFrames);
+        return;
+    }
     if (events_.empty()) return;
     const double len = pattern_.lengthQuarters;
     const int64_t endSample = startSample + numFrames;
@@ -105,10 +131,7 @@ void Track::gatherEvents(const Clock& clock, int64_t startSample, int numFrames)
             const int64_t s = clock.sampleAt(q);
 #endif
             if (s < startSample || s >= endSample) continue;
-            if (midi_.size() < midi_.capacity()) {
-                midi_.push_back({static_cast<int>(s - startSample), e.status, e.pitch, e.velocity});
-                if (e.status == 0x90) notesFired_.fetch_add(1, std::memory_order_relaxed);
-            }
+            emit(s, startSample, e.status, e.pitch, e.velocity);
             lastQuarter_ = q;
             lastIndex_ = i;
         }
@@ -170,6 +193,13 @@ void Engine::prepare(double sampleRate, int maxBlockSize, int numChannels) {
     sampleRate_ = sampleRate;
     maxBlock_ = maxBlockSize;
     channels_ = numChannels;
+    // Preparing always happens while stopped: start again from the top.
+    playing_.store(false);
+    position_.store(0);
+    for (auto& c : clocks_)
+        if (!c.isLinked()) c.resetForSampleRate(sampleRate);
+    for (auto& c : clocks_)
+        if (c.isLinked()) c.resetForSampleRate(sampleRate);
     for (auto& t : tracks_) t->prepare(sampleRate, maxBlockSize, numChannels);
     clockQuarters_ = std::make_unique<std::atomic<double>[]>(clocks_.size());
     clockBpms_ = std::make_unique<std::atomic<double>[]>(clocks_.size());
