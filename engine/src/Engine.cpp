@@ -330,9 +330,23 @@ void ClipSet::midiEvents(const Clip& c, std::vector<Event>& out) {
         out.push_back({on, 0x90, pitch, vel});
         out.push_back({off, 0x80, pitch, 0});
     };
+    auto addControl = [&](const ClipControl& k, double at) {
+        if (at < 0 || at >= c.length) return;
+        const float v = std::clamp(k.value, 0.0f, 1.0f);
+        if (k.cc == ClipControl::kPitchBend) {
+            const int bend = std::clamp(static_cast<int>(std::lround(v * 16383.0f)), 0, 16383);
+            out.push_back({at, 0xE0, static_cast<uint8_t>(bend & 0x7F), static_cast<uint8_t>(bend >> 7)});
+        } else if (k.cc == ClipControl::kPressure) {
+            out.push_back({at, 0xD0, static_cast<uint8_t>(std::lround(v * 127.0f)), 0});
+        } else if (k.cc >= 0 && k.cc < 128) {
+            out.push_back({at, 0xB0, static_cast<uint8_t>(k.cc), static_cast<uint8_t>(std::lround(v * 127.0f))});
+        }
+    };
     if (c.loopLength <= 0) {
         for (const auto& n : c.notes)
             if (n.start >= c.offset) add(n, n.start - c.offset, c.length);
+        for (const auto& k : c.controls)
+            if (k.quarter >= c.offset) addControl(k, k.quarter - c.offset);
         return;
     }
     const double L = std::max(c.loopLength, 1.0 / 64.0);
@@ -344,6 +358,8 @@ void ClipSet::midiEvents(const Clip& c, std::vector<Event>& out) {
             if (n.start < 0 || n.start >= L) continue;
             add(n, repStart + n.start, repStart + L);
         }
+        for (const auto& k : c.controls)
+            if (k.quarter >= 0 && k.quarter < L) addControl(k, repStart + k.quarter);
     }
 }
 
@@ -384,9 +400,12 @@ std::unique_ptr<ClipSet> ClipSet::build(const std::vector<Clip>& clips) {
             set->sources.push_back(c.audio);
         }
     }
-    std::stable_sort(set->events.begin(), set->events.end(), [](const Event& a, const Event& b) {
+    // At the same moment: note-offs, then controllers (so a new note starts
+    // with the bend or CC set for it), then note-ons.
+    auto order = [](uint8_t status) { return status == 0x80 ? 0 : status == 0x90 ? 2 : 1; };
+    std::stable_sort(set->events.begin(), set->events.end(), [&](const Event& a, const Event& b) {
         if (a.quarter != b.quarter) return a.quarter < b.quarter;
-        return a.status < b.status;  // note-offs (0x80) before note-ons (0x90)
+        return order(a.status) < order(b.status);
     });
     return set;
 }

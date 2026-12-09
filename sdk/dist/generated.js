@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 /** The API version this SDK was generated for. */
 export const API_VERSION = "0.1.0";
-export const METHOD_NAMES = ["session.hello", "transport.play", "transport.stop", "transport.get", "transport.record", "transport.locate", "transport.setLoop", "clocks.list", "clocks.get", "clocks.add", "clocks.setTempo", "clocks.setMeter", "clocks.link", "clocks.unlink", "sync.get", "sync.set", "tracks.list", "tracks.get", "tracks.add", "tracks.remove", "tracks.move", "tracks.update", "tracks.setInput", "slots.set", "clips.addMidi", "clips.addAudio", "clips.setNotes", "clips.move", "clips.setLength", "clips.remove", "mixer.get", "mixer.addBus", "mixer.removeBus", "mixer.updateBus", "mixer.setBusSlot", "mixer.strip", "mixer.setOutput", "mixer.setSend", "mixer.setAutomation", "mixer.setAutomationEnabled", "mixer.parameters", "mixer.setParameter", "export.start", "export.get", "export.cancel", "project.get", "project.new", "project.save", "project.open", "theme.list", "theme.get", "theme.set", "theme.save", "theme.remove", "theme.tokens", "theme.check", "extensions.list", "extensions.install", "extensions.uninstall", "extensions.setEnabled", "extensions.restart", "events.subscribe", "events.unsubscribe"];
+export const METHOD_NAMES = ["session.hello", "transport.play", "transport.stop", "transport.get", "transport.record", "transport.locate", "transport.setLoop", "clocks.list", "clocks.get", "clocks.add", "clocks.setTempo", "clocks.setMeter", "clocks.link", "clocks.unlink", "sync.get", "sync.set", "tracks.list", "tracks.get", "tracks.add", "tracks.remove", "tracks.move", "tracks.update", "tracks.setInput", "slots.set", "clips.addMidi", "clips.addAudio", "clips.setNotes", "clips.setControls", "clips.move", "clips.setLength", "clips.remove", "mixer.get", "mixer.addBus", "mixer.removeBus", "mixer.updateBus", "mixer.setBusSlot", "mixer.strip", "mixer.setOutput", "mixer.setSend", "mixer.setAutomation", "mixer.setAutomationEnabled", "mixer.parameters", "mixer.setParameter", "mixer.controls", "mixer.setControl", "mixer.pinControl", "mixer.unpinControl", "mixer.declareControls", "mixer.groups", "mixer.addGroup", "mixer.updateGroup", "mixer.removeGroup", "mixer.learn", "mixer.unlearn", "mixer.meters", "mixer.resetMeters", "export.start", "export.get", "export.cancel", "project.get", "project.new", "project.save", "project.open", "theme.list", "theme.get", "theme.set", "theme.save", "theme.remove", "theme.tokens", "theme.check", "extensions.list", "extensions.install", "extensions.uninstall", "extensions.setEnabled", "extensions.restart", "events.subscribe", "events.unsubscribe", "mixer.setSlotBypass", "mixer.setSlotMix", "mixer.moveSlot"];
 export const EVENT_NAMES = ["transport.changed", "clocks.tick", "clocks.changed", "tracks.changed", "track.changed", "clips.changed", "slot.changed", "mixer.changed", "export.progress", "project.changed", "recording.finished", "session.error", "extensions.changed", "extensions.log", "theme.changed"];
 // ---------------------------------------------------------------- typed facade
 /** Typed methods, grouped by namespace: `api.clocks.setTempo({ clock: "a", bpm: 140 })`. */
@@ -162,6 +162,12 @@ export class GeneratedApi {
          */
         setNotes: (params) => this.caller.call("clips.setNotes", params ?? {}),
         /**
+         * Replace a MIDI clip's controller points: CCs, pitch bend and pressure.
+         * Each point sends one MIDI message when the clip plays it (at the same moment, before any note that starts there). Loops and offsets apply as for notes. Undoable.
+         * Errors: NotFound, InvalidValue.
+         */
+        setControls: (params) => this.caller.call("clips.setControls", params ?? {}),
+        /**
          * Move a clip.
          * Errors: NotFound.
          */
@@ -241,6 +247,89 @@ export class GeneratedApi {
          * Errors: NotFound.
          */
         setParameter: (params) => this.caller.call("mixer.setParameter", params ?? {}),
+        /**
+         * List a strip's controls: its faders, knobs and toggles, with their units and values.
+         * Audio and MIDI tracks have gain (dB), pan, mute, solo and a knob per send in use; buses and master gain, pan and mute; VCA groups gain and mute. An extension's track kind declares its own list, and any parameter can be pinned.
+         * Errors: NotFound.
+         */
+        controls: (params) => this.caller.call("mixer.controls", params ?? {}),
+        /**
+         * Move a control. Follows link groups; undoable; values outside the range are clamped.
+         * Errors: NotFound, InvalidValue.
+         */
+        setControl: (params) => this.caller.call("mixer.setControl", params ?? {}),
+        /**
+         * Add a control to a strip: a knob for any parameter of its instruments and effects, or any target.
+         * Errors: NotFound, InvalidValue.
+         */
+        pinControl: (params) => this.caller.call("mixer.pinControl", params ?? {}),
+        /**
+         * Remove a pinned control.
+         * Errors: NotFound.
+         */
+        unpinControl: (params) => this.caller.call("mixer.unpinControl", params ?? {}),
+        /**
+         * Give a track its own controls, replacing the built-in ones: what an extension's track kind uses.
+         * Values of port: and value: targets are kept with the project and handed to the extension that owns the port. Not undoable; the declaring extension sets them again when it starts.
+         * Errors: NotFound, InvalidValue.
+         */
+        declareControls: (params) => this.caller.call("mixer.declareControls", params ?? {}),
+        /**
+         * List the VCA and link groups.
+         */
+        groups: () => this.caller.call("mixer.groups", {}),
+        /**
+         * Add a VCA group (its own fader scales its members) or a link group (members move together).
+         * Errors: InvalidValue.
+         */
+        addGroup: (params) => this.caller.call("mixer.addGroup", params ?? {}),
+        /**
+         * Change a group: name, members, its fader and mute (VCA), colour.
+         * Errors: NotFound, InvalidValue.
+         */
+        updateGroup: (params) => this.caller.call("mixer.updateGroup", params ?? {}),
+        /**
+         * Remove a group. Its members keep their own settings.
+         * Errors: NotFound.
+         */
+        removeGroup: (params) => this.caller.call("mixer.removeGroup", params ?? {}),
+        /**
+         * MIDI learn: the next MIDI control change Signalbox receives will move this control. No strip cancels.
+         * Errors: NotFound.
+         */
+        learn: (params) => this.caller.call("mixer.learn", params ?? {}),
+        /**
+         * Forget the MIDI control learned for a control.
+         * Errors: NotFound.
+         */
+        unlearn: (params) => this.caller.call("mixer.unlearn", params ?? {}),
+        /**
+         * Read every strip's meters and the master's loudness.
+         * Poll it 10 to 30 times a second for a live display. Levels are dBFS; loudness is LUFS.
+         */
+        meters: () => this.caller.call("mixer.meters", {}),
+        /**
+         * Clear the clip lights and start the loudness measurement again.
+         */
+        resetMeters: () => this.caller.call("mixer.resetMeters", {}),
+        /**
+         * Bypass a slot, or bring it back.
+         * A bypassed effect passes its input through and is not run; a bypassed instrument goes silent. The change glides over about 10 ms. Undoable.
+         * Errors: NotFound, InvalidValue.
+         */
+        setSlotBypass: (params) => this.caller.call("mixer.setSlotBypass", params ?? {}),
+        /**
+         * Set how much of a slot's effect to hear (wet/dry).
+         * Glides over about 10 ms. Has no effect on an instrument slot. Undoable.
+         * Errors: NotFound, InvalidValue.
+         */
+        setSlotMix: (params) => this.caller.call("mixer.setSlotMix", params ?? {}),
+        /**
+         * Move an effect to another position in a strip's chain.
+         * Track inserts are slots 1 to 4 (the instrument in slot 0 stays put); bus and master slots are 0 to 3. Bypass, mix, parameter values, automation and pinned controls move with their effect. The effects that move are reloaded. Undoable.
+         * Errors: NotFound, InvalidValue.
+         */
+        moveSlot: (params) => this.caller.call("mixer.moveSlot", params ?? {}),
     };
     export = {
         /**

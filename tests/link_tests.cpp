@@ -2,7 +2,9 @@
 // Ableton Link as the engine's external clock, alone on the network.
 #include <doctest/doctest.h>
 
+#include <chrono>
 #include <cmath>
+#include <thread>
 #include <vector>
 
 #include "signalbox/Engine.h"
@@ -27,8 +29,14 @@ TEST_SUITE("link") {
         REQUIRE(s.setTempo(clock, 101.0));
         std::vector<float> l(256), r(256);
         float* o[2] = {l.data(), r.data()};
-        for (int i = 0; i < 8; ++i) s.process(nullptr, 0, o, 2, 256);
-        CHECK(link.read(256, 48000.0).bpm == doctest::Approx(101.0));
+        // Link passes the change between its threads in its own time: give it up to two seconds.
+        double bpm = 0;
+        for (int i = 0; i < 400 && bpm != doctest::Approx(101.0); ++i) {
+            s.process(nullptr, 0, o, 2, 256);
+            bpm = link.read(256, 48000.0).bpm;
+            if (bpm != doctest::Approx(101.0)) std::this_thread::sleep_for(std::chrono::milliseconds(5));
+        }
+        CHECK(bpm == doctest::Approx(101.0));
         CHECK(s.syncInfo().externalClock == clock);
         REQUIRE(s.setExternalClock(""));
         CHECK_FALSE(link.read(256, 48000.0).valid);

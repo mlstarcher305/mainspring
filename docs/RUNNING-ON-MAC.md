@@ -140,9 +140,31 @@ reverb, written in Faust. Load an effect with **FX > Slot N > Faust file...**. L
    that clock redraw their bars, and the click track follows. Try it with two clocks: one speeding up while
    the other holds steady.
 
+## 9. Mix view, devices, themes and the deeper piano roll
+
+1. **Mix view.** Press **M** (or the **Mix** tab under the tracks). Each strip shows its clock colour, its
+   slots, **Sends**, knobs, a fader with a peak/RMS meter, mute/solo and its output. VCAs and Master stay on
+   the right; the master's loudness (LUFS) is in the header, click it to reset. Drag the tab bar to make the
+   dock taller.
+2. **Groups.** Click a strip's name > **Groups > New VCA with this strip**, then add more strips from their
+   own name menus. Move the VCA fader: the members follow while their own faders stay put. Try a **link**
+   group too: moving one fader moves the others by the same amount.
+3. **MIDI learn.** Right-click any fader, knob or button > **MIDI learn**, then move a knob on your MIDI
+   controller. It now moves that control.
+4. **Devices.** Press **D** (or a track's **FX** button). Every effect has a card with on/off, a **Mix**
+   knob (wet/dry) and a knob for each of its parameters: load `modules/effects/delay.dsp` and its panel
+   appears without any UI code. Drag a card by its name onto another slot to reorder the chain.
+5. **Piano roll.** In the lane at the bottom, pick **Mod wheel** or **Pitch bend** and drag to draw
+   (right-drag erases). Choose a scale (for example C Major): rows outside it are shaded and new notes land on
+   it. **Tools** has quantize, humanize, legato, fit to scale and chords. Notes from the track's other clips
+   show faintly; double-click one to edit that clip.
+6. **Themes.** **Theme** in the toolbar switches between Dark, Light and Flare; **New theme from this one...**
+   copies the current one into `~/.signalbox/themes`, and saving the file there restyles the app live.
+
 ## What to send back
 
-For M7: did tempo-following audio sound clean (any warble, clicks at loop points, smeared drums)? Did a
+For the mix view and devices: is the strip layout readable at your screen size, and does MIDI learn work
+with your controller? For M7: did tempo-following audio sound clean (any warble, clicks at loop points, smeared drums)? Did a
 ramp feel smooth? Is the piano roll comfortable? For M4: did recordings line up with what you heard, and
 roughly how far off if not? Did anything glitch when
 adding or removing tracks while playing? Anything that surprised you, sounded wrong, glitched or was confusing, plus the dropout and late-buffer counts

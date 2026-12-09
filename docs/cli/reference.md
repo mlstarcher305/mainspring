@@ -472,6 +472,24 @@ Example, two notes:
 signalbox clips set-notes drums c1 '[{"start":0,"length":1,"pitch":62,"velocity":0.9},{"start":2,"length":1,"pitch":65,"velocity":0.7}]'
 ```
 
+### signalbox clips set-controls
+
+Replace a MIDI clip's controller points: CCs, pitch bend and pressure.
+
+```
+signalbox clips set-controls <track> <clip> <controls>
+```
+
+- `<track>` (string): The track's id.
+- `<clip>` (string): The clip's id.
+- `<controls>` (json): The new points, in any order.
+
+Example, a mod wheel swell:
+
+```sh
+signalbox clips set-controls bells c1 '[{"start":0,"cc":1,"value":0},{"start":2,"cc":1,"value":1},{"start":1,"cc":128,"value":0.5}]'
+```
+
 ### signalbox clips move
 
 Move a clip.
@@ -738,6 +756,216 @@ Example, brighten the bells:
 
 ```sh
 signalbox mixer set-parameter bells 0 tone 0.8
+```
+
+### signalbox mixer controls
+
+List a strip's controls: its faders, knobs and toggles, with their units and values.
+
+```
+signalbox mixer controls <strip>
+```
+
+- `<strip>` (string): The strip.
+
+Example, a synth track's controls:
+
+```sh
+signalbox mixer controls bells
+```
+
+### signalbox mixer set-control
+
+Move a control. Follows link groups; undoable; values outside the range are clamped.
+
+```
+signalbox mixer set-control <strip> <control> <value>
+```
+
+- `<strip>` (string): The strip.
+- `<control>` (string): The control's id, from mixer.controls.
+- `<value>` (number): The new value, in the control's range (toggles: min or max).
+
+Example, pull the bells down to half:
+
+```sh
+signalbox mixer set-control bells gain 0.5
+```
+
+### signalbox mixer pin-control
+
+Add a control to a strip: a knob for any parameter of its instruments and effects, or any target.
+
+```
+signalbox mixer pin-control <strip> <control>
+```
+
+- `<strip>` (string): The strip.
+- `<control>` (json): The control.
+
+Example, put the synth's tone on the strip:
+
+```sh
+signalbox mixer pin-control bells '{"target":"param:0:tone"}'
+```
+
+### signalbox mixer unpin-control
+
+Remove a pinned control.
+
+```
+signalbox mixer unpin-control <strip> <control>
+```
+
+- `<strip>` (string): The strip.
+- `<control>` (string): The control's id, from mixer.controls.
+
+Example, take the tone knob off again:
+
+```sh
+signalbox mixer unpin-control bells param:0:tone
+```
+
+### signalbox mixer declare-controls
+
+Give a track its own controls, replacing the built-in ones: what an extension's track kind uses.
+
+```
+signalbox mixer declare-controls <strip> <controls>
+```
+
+- `<strip>` (string): The strip.
+- `<controls>` (json): The controls, first fader is the main one unless one says main.
+
+Example, a light: intensity in percent:
+
+```sh
+signalbox mixer declare-controls bells '[{"id":"intensity","label":"Intensity","kind":"fader","unit":"%","min":0,"max":100,"target":"port:dmx:1"}]'
+```
+
+### signalbox mixer groups
+
+List the VCA and link groups.
+
+```
+signalbox mixer groups
+```
+
+Example, no groups yet:
+
+```sh
+signalbox mixer groups
+```
+
+### signalbox mixer add-group
+
+Add a VCA group (its own fader scales its members) or a link group (members move together).
+
+```
+signalbox mixer add-group [--name <string>] [--kind <string>] [--members <json>]
+```
+
+- `--name` (string): Shown on its strip.
+- `--kind` ("vca" | "link"): vca (default) or link.
+- `--members` (json): Tracks and buses in it.
+
+Example, a VCA for the band:
+
+```sh
+signalbox mixer add-group --name Band --kind vca --members '["drums","bells"]'
+```
+
+### signalbox mixer update-group
+
+Change a group: name, members, its fader and mute (VCA), colour.
+
+```
+signalbox mixer update-group <group> [--name <string>] [--members <json>] [--gain <number>] [--muted] [--colour <integer>]
+```
+
+- `<group>` (string): The group.
+- `--name` (string): New name.
+- `--members` (json): The new member list.
+- `--gain` (number): VCA fader, linear 0 to 4.
+- `--muted` (boolean): Mute every member (VCA).
+- `--colour` (integer): 0 to 5.
+
+Example, pull the VCA down:
+
+```sh
+signalbox mixer update-group g1 --gain 0.5
+```
+
+### signalbox mixer remove-group
+
+Remove a group. Its members keep their own settings.
+
+```
+signalbox mixer remove-group <group>
+```
+
+- `<group>` (string): The group.
+
+Example, remove a group:
+
+```sh
+signalbox mixer remove-group g1
+```
+
+### signalbox mixer learn
+
+MIDI learn: the next MIDI control change Signalbox receives will move this control. No strip cancels.
+
+```
+signalbox mixer learn [--strip <string>] [--control <string>]
+```
+
+- `--strip` (string): The strip; leave out to cancel learning.
+- `--control` (string): The control's id, from mixer.controls.
+
+Example, learn the bells' fader:
+
+```sh
+signalbox mixer learn --strip bells --control gain
+```
+
+### signalbox mixer unlearn
+
+Forget the MIDI control learned for a control.
+
+```
+signalbox mixer unlearn <strip> <control>
+```
+
+- `<strip>` (string): The strip.
+- `<control>` (string): The control's id, from mixer.controls.
+
+### signalbox mixer meters
+
+Read every strip's meters and the master's loudness.
+
+```
+signalbox mixer meters
+```
+
+Example, meters before playing:
+
+```sh
+signalbox mixer meters
+```
+
+### signalbox mixer reset-meters
+
+Clear the clip lights and start the loudness measurement again.
+
+```
+signalbox mixer reset-meters
+```
+
+Example, start measuring again:
+
+```sh
+signalbox mixer reset-meters
 ```
 
 ## export
@@ -1047,4 +1275,60 @@ Example, restart the step sequencer:
 
 ```sh
 signalbox extensions restart org.signalbox.step-sequencer
+```
+
+## mixer
+
+### signalbox mixer set-slot-bypass
+
+Bypass a slot, or bring it back.
+
+```
+signalbox mixer set-slot-bypass <strip> <slot> <bypass>
+```
+
+- `<strip>` (string): The track, bus or "master".
+- `<slot>` (integer): Track slots 0 (instrument) to 4, bus slots 0 to 3.
+- `<bypass>` (boolean): True to bypass.
+
+Example, bypass the bells' instrument:
+
+```sh
+signalbox mixer set-slot-bypass bells 0 true
+```
+
+### signalbox mixer set-slot-mix
+
+Set how much of a slot's effect to hear (wet/dry).
+
+```
+signalbox mixer set-slot-mix <strip> <slot> <mix>
+```
+
+- `<strip>` (string): The track, bus or "master".
+- `<slot>` (integer): Track slots 0 (instrument) to 4, bus slots 0 to 3.
+- `<mix>` (number): 0 (dry: the effect's input) to 1 (wet: its output, the default).
+
+Example, half wet on the first insert:
+
+```sh
+signalbox mixer set-slot-mix bells 1 0.5
+```
+
+### signalbox mixer move-slot
+
+Move an effect to another position in a strip's chain.
+
+```
+signalbox mixer move-slot <strip> <from> <to>
+```
+
+- `<strip>` (string): The track, bus or "master".
+- `<from>` (integer): The slot to move.
+- `<to>` (integer): Where it goes; the slots between shift over.
+
+Example, move the first insert to the end:
+
+```sh
+signalbox mixer move-slot bells 1 4
 ```

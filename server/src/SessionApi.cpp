@@ -85,6 +85,11 @@ json SessionApi::clipJson(const Clip& c, double sampleRate, double bpm) {
               {"length", std::max(0.0, length)},
               {"notes", notes}};
     if (!c.file.empty()) j["file"] = c.file;
+    if (!c.controls.empty()) {
+        json controls = json::array();
+        for (const auto& k : c.controls) controls.push_back({{"start", k.quarter}, {"cc", k.cc}, {"value", round6(k.value)}});
+        j["controls"] = controls;
+    }
     return j;
 }
 
@@ -360,6 +365,14 @@ SessionApi::SessionApi(Api& api, Session& session, std::string appVersion, std::
             return session_.setClipNotes(t, c, notesFrom(p["notes"]));
         });
     });
+    api_.on("clips.setControls", [this, clipEdit](const json& p, CallContext&) {
+        return clipEdit(p, [&](const std::string& t, const std::string& c) {
+            std::vector<ClipControl> controls;
+            for (const auto& k : p["controls"])
+                controls.push_back({k["start"].get<double>(), k["cc"].get<int>(), k["value"].get<float>()});
+            return session_.setClipControls(t, c, std::move(controls));
+        });
+    });
     api_.on("clips.move", [this, clipEdit](const json& p, CallContext&) {
         return clipEdit(p, [&](const std::string& t, const std::string& c) {
             return session_.moveClip(t, c, p["start"].get<double>());
@@ -497,6 +510,8 @@ SessionApi::SessionApi(Api& api, Session& session, std::string appVersion, std::
         throw ApiError(errc::NotFound, "The parameter went away", json{{"id", id}});
     });
 
+    bindControls();
+
     // ---- export
     api_.on("export.start", [this](const json& p, CallContext& ctx) {
         requireLocal(ctx, "Exporting audio files");
@@ -632,9 +647,11 @@ json SessionApi::stripJson(const std::string& id) const {
             pts.push_back({{"quarter", round6(pt.quarter)}, {"value", round6(pt.value)}, {"step", pt.step}});
         lanes.push_back({{"target", l.target}, {"points", pts}});
     }
+    json mix = json::array();
+    for (float m : info.slotMix) mix.push_back(round6(m));
     return {{"strip", id},          {"output", info.output},     {"sends", sends},
             {"automationEnabled", info.automationOn}, {"automation", lanes},
-            {"latency", std::max(0, info.latency)}};
+            {"latency", std::max(0, info.latency)}, {"slotBypass", info.slotBypass}, {"slotMix", mix}};
 }
 
 json SessionApi::parameterJson(const ParameterValueInfo& v) {
@@ -758,6 +775,10 @@ void SessionApi::publish(Server& server) {
     }
     for (const auto& id : changedStrips_) {
         json j = {{"strip", id}};
+        if (isGroup(id)) {
+            server.publish("mixer.changed", {{"strip", id}, {"group", groupJson(id)}});
+            continue;
+        }
         try {
             j["routing"] = stripJson(id);
             if (id == "master" || !findTrack(id)) j["bus"] = busJson(id);

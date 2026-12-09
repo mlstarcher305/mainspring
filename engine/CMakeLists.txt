@@ -11,6 +11,8 @@ add_library(signalbox_engine STATIC
   src/Wav.cpp
   src/Flac.cpp
   src/Mixer.cpp
+  src/Loudness.cpp
+  src/SessionControls.cpp
   src/SessionMixing.cpp
   src/SessionExport.cpp
   src/Sync.cpp)

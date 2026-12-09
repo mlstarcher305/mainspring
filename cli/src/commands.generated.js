@@ -988,6 +988,49 @@ export const commands = [
   },
   {
     "namespace": "clips",
+    "verb": "set-controls",
+    "method": "clips.setControls",
+    "summary": "Replace a MIDI clip's controller points: CCs, pitch bend and pressure.",
+    "description": "Each point sends one MIDI message when the clip plays it (at the same moment, before any note that starts there). Loops and offsets apply as for notes. Undoable.",
+    "params": [
+      {
+        "name": "track",
+        "flag": "track",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The track's id."
+      },
+      {
+        "name": "clip",
+        "flag": "clip",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The clip's id."
+      },
+      {
+        "name": "controls",
+        "flag": "controls",
+        "required": true,
+        "positional": true,
+        "type": "json",
+        "description": "The new points, in any order."
+      }
+    ],
+    "example": {
+      "name": "A mod wheel swell",
+      "argv": [
+        "clips",
+        "set-controls",
+        "bells",
+        "c1",
+        "[{\"start\":0,\"cc\":1,\"value\":0},{\"start\":2,\"cc\":1,\"value\":1},{\"start\":1,\"cc\":128,\"value\":0.5}]"
+      ]
+    }
+  },
+  {
+    "namespace": "clips",
     "verb": "move",
     "method": "clips.move",
     "summary": "Move a clip.",
@@ -1593,6 +1636,414 @@ export const commands = [
     }
   },
   {
+    "namespace": "mixer",
+    "verb": "controls",
+    "method": "mixer.controls",
+    "summary": "List a strip's controls: its faders, knobs and toggles, with their units and values.",
+    "description": "Audio and MIDI tracks have gain (dB), pan, mute, solo and a knob per send in use; buses and master gain, pan and mute; VCA groups gain and mute. An extension's track kind declares its own list, and any parameter can be pinned.",
+    "params": [
+      {
+        "name": "strip",
+        "flag": "strip",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The strip."
+      }
+    ],
+    "example": {
+      "name": "A synth track's controls",
+      "argv": [
+        "mixer",
+        "controls",
+        "bells"
+      ]
+    }
+  },
+  {
+    "namespace": "mixer",
+    "verb": "set-control",
+    "method": "mixer.setControl",
+    "summary": "Move a control. Follows link groups; undoable; values outside the range are clamped.",
+    "params": [
+      {
+        "name": "strip",
+        "flag": "strip",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The strip."
+      },
+      {
+        "name": "control",
+        "flag": "control",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The control's id, from mixer.controls."
+      },
+      {
+        "name": "value",
+        "flag": "value",
+        "required": true,
+        "positional": true,
+        "type": "number",
+        "description": "The new value, in the control's range (toggles: min or max)."
+      }
+    ],
+    "example": {
+      "name": "Pull the bells down to half",
+      "argv": [
+        "mixer",
+        "set-control",
+        "bells",
+        "gain",
+        "0.5"
+      ]
+    }
+  },
+  {
+    "namespace": "mixer",
+    "verb": "pin-control",
+    "method": "mixer.pinControl",
+    "summary": "Add a control to a strip: a knob for any parameter of its instruments and effects, or any target.",
+    "params": [
+      {
+        "name": "strip",
+        "flag": "strip",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The strip."
+      },
+      {
+        "name": "control",
+        "flag": "control",
+        "required": true,
+        "positional": true,
+        "type": "json",
+        "description": "The control."
+      }
+    ],
+    "example": {
+      "name": "Put the synth's tone on the strip",
+      "argv": [
+        "mixer",
+        "pin-control",
+        "bells",
+        "{\"target\":\"param:0:tone\"}"
+      ]
+    }
+  },
+  {
+    "namespace": "mixer",
+    "verb": "unpin-control",
+    "method": "mixer.unpinControl",
+    "summary": "Remove a pinned control.",
+    "params": [
+      {
+        "name": "strip",
+        "flag": "strip",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The strip."
+      },
+      {
+        "name": "control",
+        "flag": "control",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The control's id, from mixer.controls."
+      }
+    ],
+    "example": {
+      "name": "Take the tone knob off again",
+      "argv": [
+        "mixer",
+        "unpin-control",
+        "bells",
+        "param:0:tone"
+      ]
+    }
+  },
+  {
+    "namespace": "mixer",
+    "verb": "declare-controls",
+    "method": "mixer.declareControls",
+    "summary": "Give a track its own controls, replacing the built-in ones: what an extension's track kind uses.",
+    "description": "Values of port: and value: targets are kept with the project and handed to the extension that owns the port. Not undoable; the declaring extension sets them again when it starts.",
+    "params": [
+      {
+        "name": "strip",
+        "flag": "strip",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The strip."
+      },
+      {
+        "name": "controls",
+        "flag": "controls",
+        "required": true,
+        "positional": true,
+        "type": "json",
+        "description": "The controls, first fader is the main one unless one says main."
+      }
+    ],
+    "example": {
+      "name": "A light: intensity in percent",
+      "argv": [
+        "mixer",
+        "declare-controls",
+        "bells",
+        "[{\"id\":\"intensity\",\"label\":\"Intensity\",\"kind\":\"fader\",\"unit\":\"%\",\"min\":0,\"max\":100,\"target\":\"port:dmx:1\"}]"
+      ]
+    }
+  },
+  {
+    "namespace": "mixer",
+    "verb": "groups",
+    "method": "mixer.groups",
+    "summary": "List the VCA and link groups.",
+    "params": [],
+    "example": {
+      "name": "No groups yet",
+      "argv": [
+        "mixer",
+        "groups"
+      ]
+    }
+  },
+  {
+    "namespace": "mixer",
+    "verb": "add-group",
+    "method": "mixer.addGroup",
+    "summary": "Add a VCA group (its own fader scales its members) or a link group (members move together).",
+    "params": [
+      {
+        "name": "name",
+        "flag": "name",
+        "required": false,
+        "positional": false,
+        "type": "string",
+        "description": "Shown on its strip."
+      },
+      {
+        "name": "kind",
+        "flag": "kind",
+        "required": false,
+        "positional": false,
+        "type": "string",
+        "enum": [
+          "vca",
+          "link"
+        ],
+        "description": "vca (default) or link."
+      },
+      {
+        "name": "members",
+        "flag": "members",
+        "required": false,
+        "positional": false,
+        "type": "json",
+        "description": "Tracks and buses in it."
+      }
+    ],
+    "example": {
+      "name": "A VCA for the band",
+      "argv": [
+        "mixer",
+        "add-group",
+        "--name",
+        "Band",
+        "--kind",
+        "vca",
+        "--members",
+        "[\"drums\",\"bells\"]"
+      ]
+    }
+  },
+  {
+    "namespace": "mixer",
+    "verb": "update-group",
+    "method": "mixer.updateGroup",
+    "summary": "Change a group: name, members, its fader and mute (VCA), colour.",
+    "params": [
+      {
+        "name": "group",
+        "flag": "group",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The group."
+      },
+      {
+        "name": "name",
+        "flag": "name",
+        "required": false,
+        "positional": false,
+        "type": "string",
+        "description": "New name."
+      },
+      {
+        "name": "members",
+        "flag": "members",
+        "required": false,
+        "positional": false,
+        "type": "json",
+        "description": "The new member list."
+      },
+      {
+        "name": "gain",
+        "flag": "gain",
+        "required": false,
+        "positional": false,
+        "type": "number",
+        "description": "VCA fader, linear 0 to 4."
+      },
+      {
+        "name": "muted",
+        "flag": "muted",
+        "required": false,
+        "positional": false,
+        "type": "boolean",
+        "description": "Mute every member (VCA)."
+      },
+      {
+        "name": "colour",
+        "flag": "colour",
+        "required": false,
+        "positional": false,
+        "type": "integer",
+        "description": "0 to 5."
+      }
+    ],
+    "example": {
+      "name": "Pull the VCA down",
+      "argv": [
+        "mixer",
+        "update-group",
+        "g1",
+        "--gain",
+        "0.5"
+      ]
+    }
+  },
+  {
+    "namespace": "mixer",
+    "verb": "remove-group",
+    "method": "mixer.removeGroup",
+    "summary": "Remove a group. Its members keep their own settings.",
+    "params": [
+      {
+        "name": "group",
+        "flag": "group",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The group."
+      }
+    ],
+    "example": {
+      "name": "Remove a group",
+      "argv": [
+        "mixer",
+        "remove-group",
+        "g1"
+      ]
+    }
+  },
+  {
+    "namespace": "mixer",
+    "verb": "learn",
+    "method": "mixer.learn",
+    "summary": "MIDI learn: the next MIDI control change Signalbox receives will move this control. No strip cancels.",
+    "params": [
+      {
+        "name": "strip",
+        "flag": "strip",
+        "required": false,
+        "positional": false,
+        "type": "string",
+        "description": "The strip; leave out to cancel learning."
+      },
+      {
+        "name": "control",
+        "flag": "control",
+        "required": false,
+        "positional": false,
+        "type": "string",
+        "description": "The control's id, from mixer.controls."
+      }
+    ],
+    "example": {
+      "name": "Learn the bells' fader",
+      "argv": [
+        "mixer",
+        "learn",
+        "--strip",
+        "bells",
+        "--control",
+        "gain"
+      ]
+    }
+  },
+  {
+    "namespace": "mixer",
+    "verb": "unlearn",
+    "method": "mixer.unlearn",
+    "summary": "Forget the MIDI control learned for a control.",
+    "params": [
+      {
+        "name": "strip",
+        "flag": "strip",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The strip."
+      },
+      {
+        "name": "control",
+        "flag": "control",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The control's id, from mixer.controls."
+      }
+    ]
+  },
+  {
+    "namespace": "mixer",
+    "verb": "meters",
+    "method": "mixer.meters",
+    "summary": "Read every strip's meters and the master's loudness.",
+    "description": "Poll it 10 to 30 times a second for a live display. Levels are dBFS; loudness is LUFS.",
+    "params": [],
+    "example": {
+      "name": "Meters before playing",
+      "argv": [
+        "mixer",
+        "meters"
+      ]
+    }
+  },
+  {
+    "namespace": "mixer",
+    "verb": "reset-meters",
+    "method": "mixer.resetMeters",
+    "summary": "Clear the clip lights and start the loudness measurement again.",
+    "params": [],
+    "example": {
+      "name": "Start measuring again",
+      "argv": [
+        "mixer",
+        "reset-meters"
+      ]
+    }
+  },
+  {
     "namespace": "export",
     "verb": "start",
     "method": "export.start",
@@ -2083,6 +2534,135 @@ export const commands = [
         "org.signalbox.step-sequencer"
       ]
     }
+  },
+  {
+    "namespace": "mixer",
+    "verb": "set-slot-bypass",
+    "method": "mixer.setSlotBypass",
+    "summary": "Bypass a slot, or bring it back.",
+    "description": "A bypassed effect passes its input through and is not run; a bypassed instrument goes silent. The change glides over about 10 ms. Undoable.",
+    "params": [
+      {
+        "name": "strip",
+        "flag": "strip",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The track, bus or \"master\"."
+      },
+      {
+        "name": "slot",
+        "flag": "slot",
+        "required": true,
+        "positional": true,
+        "type": "integer",
+        "description": "Track slots 0 (instrument) to 4, bus slots 0 to 3."
+      },
+      {
+        "name": "bypass",
+        "flag": "bypass",
+        "required": true,
+        "positional": true,
+        "type": "boolean",
+        "description": "True to bypass."
+      }
+    ],
+    "example": {
+      "name": "Bypass the bells' instrument",
+      "argv": [
+        "mixer",
+        "set-slot-bypass",
+        "bells",
+        "0",
+        "true"
+      ]
+    }
+  },
+  {
+    "namespace": "mixer",
+    "verb": "set-slot-mix",
+    "method": "mixer.setSlotMix",
+    "summary": "Set how much of a slot's effect to hear (wet/dry).",
+    "description": "Glides over about 10 ms. Has no effect on an instrument slot. Undoable.",
+    "params": [
+      {
+        "name": "strip",
+        "flag": "strip",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The track, bus or \"master\"."
+      },
+      {
+        "name": "slot",
+        "flag": "slot",
+        "required": true,
+        "positional": true,
+        "type": "integer",
+        "description": "Track slots 0 (instrument) to 4, bus slots 0 to 3."
+      },
+      {
+        "name": "mix",
+        "flag": "mix",
+        "required": true,
+        "positional": true,
+        "type": "number",
+        "description": "0 (dry: the effect's input) to 1 (wet: its output, the default)."
+      }
+    ],
+    "example": {
+      "name": "Half wet on the first insert",
+      "argv": [
+        "mixer",
+        "set-slot-mix",
+        "bells",
+        "1",
+        "0.5"
+      ]
+    }
+  },
+  {
+    "namespace": "mixer",
+    "verb": "move-slot",
+    "method": "mixer.moveSlot",
+    "summary": "Move an effect to another position in a strip's chain.",
+    "description": "Track inserts are slots 1 to 4 (the instrument in slot 0 stays put); bus and master slots are 0 to 3. Bypass, mix, parameter values, automation and pinned controls move with their effect. The effects that move are reloaded. Undoable.",
+    "params": [
+      {
+        "name": "strip",
+        "flag": "strip",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The track, bus or \"master\"."
+      },
+      {
+        "name": "from",
+        "flag": "from",
+        "required": true,
+        "positional": true,
+        "type": "integer",
+        "description": "The slot to move."
+      },
+      {
+        "name": "to",
+        "flag": "to",
+        "required": true,
+        "positional": true,
+        "type": "integer",
+        "description": "Where it goes; the slots between shift over."
+      }
+    ],
+    "example": {
+      "name": "Move the first insert to the end",
+      "argv": [
+        "mixer",
+        "move-slot",
+        "bells",
+        "1",
+        "4"
+      ]
+    }
   }
 ];
 
@@ -2118,7 +2698,7 @@ export const events = [
   },
   {
     "name": "mixer.changed",
-    "summary": "A bus, a strip's routing or automation, or a parameter changed, from the API or the app."
+    "summary": "A bus, a strip's routing, automation or controls, a group, or a parameter changed, from the API or the app."
   },
   {
     "name": "export.progress",

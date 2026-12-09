@@ -1,0 +1,65 @@
+// Signalbox - a time-based platform for sending and receiving signals.
+// Copyright (C) 2026 Matthew Starcher and Signalbox contributors.
+// SPDX-License-Identifier: AGPL-3.0-or-later
+#pragma once
+
+#include <functional>
+#include <juce_gui_basics/juce_gui_basics.h>
+#include <memory>
+#include <string>
+#include <vector>
+
+#include "signalbox/Session.h"
+
+namespace signalbox::app {
+
+// The device chain of one strip (a track, a bus or the master), docked
+// under the arrange view: one card per slot, left to right in the order the
+// audio flows. Each card has the slot's name, a bypass button, a wet/dry
+// knob, and a knob for every parameter the module offers, so a Faust module
+// gets a panel without writing any UI. Drag a card by its name onto another
+// to move it in the chain. Right-click a knob to put it on the mix strip or
+// MIDI-learn it.
+//
+// Everything goes through the Session (and its undo), like the other views.
+class DeviceView final : public juce::Component, public juce::DragAndDropContainer, private juce::Timer {
+public:
+    struct Host {
+        std::function<void(const std::string& bus, int slot, juce::Component& target)> busSlotMenu;
+        std::function<void(const std::string& track, int slot, juce::Component& target)> trackSlotMenu;
+        std::function<void(const std::string& track)> openEditors;
+        std::function<void(const juce::String&)> log;
+    };
+
+    DeviceView(Session& session, Host host);
+    ~DeviceView() override;
+
+    // Shows this strip's chain (a track id, a bus id or "master").
+    void showStrip(const std::string& strip);
+    const std::string& strip() const { return strip_; }
+
+    void resized() override;
+    void paint(juce::Graphics& g) override;
+
+    class Card;
+
+private:
+    friend class Card;
+    void timerCallback() override;
+    void refresh();
+    void rebuildStripList();
+
+    Session& session_;
+    Host host_;
+    std::string strip_;
+    bool chosen_ = false;  // someone picked strip_ (else it follows the first track)
+    juce::ComboBox stripBox_;
+    std::vector<std::string> stripIds_;
+    juce::Label hint_;
+    juce::Viewport viewport_;
+    juce::Component cards_;
+    std::vector<std::unique_ptr<Card>> cardList_;
+    juce::String signature_;  // what the cards were built for
+};
+
+}  // namespace signalbox::app

@@ -27,6 +27,8 @@ struct StripModel {
     std::vector<AutomationLaneInfo> lanes;
     std::map<std::string, float> params;  // "slot:id" -> value
     std::array<std::vector<ParameterInfo>, 5> paramInfos;  // what each slot's processor offers
+    std::array<bool, 5> bypass{};                          // per slot
+    std::array<float, 5> wet{1.0f, 1.0f, 1.0f, 1.0f, 1.0f};  // per slot, 0 dry .. 1 wet
 };
 
 struct BusModel {
@@ -56,6 +58,18 @@ struct SessionMixer {
     std::vector<BusModel> buses;
     int busCounter = 0;
     const Engine* appliedTo = nullptr;
+
+    // Controls and groups (SessionControls.cpp).
+    std::vector<GroupInfo> groups;
+    int groupCounter = 0;
+    std::map<std::string, std::vector<ControlSpec>> pinned;    // strip -> controls added by hand
+    std::map<std::string, std::vector<ControlSpec>> declared;  // strip -> an extension track kind's list
+    std::map<std::string, std::map<std::string, float>> values;  // strip -> target -> value (port:, value:)
+    struct Learned {
+        std::string strip, control;
+        int channel = 1, cc = 0;
+    };
+    std::vector<Learned> learned;
 
     // A strip resolved against the running engine.
     struct Ref {

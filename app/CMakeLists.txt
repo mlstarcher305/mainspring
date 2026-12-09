@@ -15,8 +15,11 @@ target_sources(SignalboxApp PRIVATE
   Source/Main.cpp
   Source/MainComponent.cpp
   Source/ArrangeView.cpp
+  Source/DeviceView.cpp
   Source/MixerView.cpp
   Source/PluginSandbox.cpp
+
+  Source/Widgets.cpp
   Source/Theme.cpp
   Source/ClockMapEditor.cpp
   Source/PianoRoll.cpp
