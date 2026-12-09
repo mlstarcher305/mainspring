@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Matthew Starcher and Signalbox contributors.
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "PianoRoll.h"
+#include "Theme.h"
 
 #include <algorithm>
 #include <cmath>
@@ -10,9 +11,7 @@ namespace signalbox::app {
 
 namespace {
 
-const juce::Colour kWhiteRow{0xff2b2e33}, kBlackRow{0xff25282c}, kBarLine{0xff545a63}, kBeatLine{0xff3a3e45},
-    kGridLine{0xff303339}, kNote{0xff5a9fe0}, kNoteSelected{0xfff0c040}, kOutside{0x99000000},
-    kPlayhead{0xffff5050}, kLoopBar{0xff40a0ff};
+const Theme& T() { return Theme::current(); }
 
 bool isBlack(int pitch) {
     const int k = ((pitch % 12) + 12) % 12;
@@ -54,7 +53,7 @@ PianoRoll::PianoRoll(Session& session) : session_(session) {
     };
     addAndMakeVisible(close_);
     hint_.setFont(juce::FontOptions(11.0f));
-    hint_.setColour(juce::Label::textColourId, juce::Colours::grey);
+    hint_.setColour(juce::Label::textColourId, T().textDim);
     hint_.setText("double-click: add or delete   drag: move   drag right end: length   drag empty: select   Alt: off grid",
                   juce::dontSendNotification);
     addAndMakeVisible(hint_);
@@ -110,7 +109,7 @@ bool PianoRoll::update(const SessionState& state) {
     title_.setText(juce::String(clip_.name) + "  (" + juce::String(track->name) + ")", juce::dontSendNotification);
     loop_.setButtonText(clip_.loopLength > 0 ? "Looping " + juce::String(clip_.loopLength, 2) + " q" : "Loop");
     loop_.setColour(juce::TextButton::buttonColourId,
-                    clip_.loopLength > 0 ? kLoopBar.darker(0.3f) : getLookAndFeel().findColour(juce::TextButton::buttonColourId));
+                    clip_.loopLength > 0 ? T().accent.darker(0.3f) : getLookAndFeel().findColour(juce::TextButton::buttonColourId));
 
     double play = -1.0;
     if (state.transport.playing) {
@@ -197,10 +196,10 @@ int PianoRoll::noteAt(juce::Point<float> p, bool* onRightEdge) const {
 }
 
 void PianoRoll::paint(juce::Graphics& g) {
-    g.fillAll(juce::Colour(0xff1e2023));
+    g.fillAll(T().panel);
     const auto area = gridArea();
     if (!hasClip_) {
-        g.setColour(juce::Colours::grey);
+        g.setColour(T().textDim);
         g.drawText("No clip", area, juce::Justification::centred);
         return;
     }
@@ -211,15 +210,15 @@ void PianoRoll::paint(juce::Graphics& g) {
     g.reduceClipRegion(0, area.getY(), getWidth(), area.getHeight());
     for (int p = topPitch_; p >= lowPitch; --p) {
         const float y = pitchToY(p);
-        g.setColour(isBlack(p) ? kBlackRow : kWhiteRow);
+        g.setColour(isBlack(p) ? T().panel : T().panelAlt);
         g.fillRect(juce::Rectangle<float>(static_cast<float>(area.getX()), y, static_cast<float>(area.getWidth()), rowHeight_));
-        g.setColour(isBlack(p) ? juce::Colour(0xff222222) : juce::Colour(0xffd8d8d8));
+        g.setColour(isBlack(p) ? T().keyBlack : T().keyWhite);
         g.fillRect(juce::Rectangle<float>(0.0f, y, kKeysWidth - 2.0f, rowHeight_ - 1.0f));
         if (p % 12 == 0) {
             g.setColour(juce::Colours::black);
             g.setFont(juce::FontOptions(std::min(11.0f, rowHeight_)));
             g.drawText(pitchName(p), juce::Rectangle<float>(2.0f, y, kKeysWidth - 6.0f, rowHeight_), juce::Justification::right);
-            g.setColour(kBarLine.withAlpha(0.5f));
+            g.setColour(T().gridBar.withAlpha(0.5f));
             g.drawHorizontalLine(static_cast<int>(y + rowHeight_), static_cast<float>(area.getX()),
                                  static_cast<float>(area.getRight()));
         }
@@ -235,12 +234,12 @@ void PianoRoll::paint(juce::Graphics& g) {
         for (double q = std::floor(q0 / step) * step; q <= q1; q += step) {
             const bool bar = std::abs(std::remainder(q, barQuarters_)) < 1e-6;
             const bool beat = std::abs(std::remainder(q, beatQuarters_)) < 1e-6;
-            g.setColour(bar ? kBarLine : beat ? kBeatLine : kGridLine);
+            g.setColour(bar ? T().gridBar : beat ? T().gridBeat : T().gridSub);
             g.drawVerticalLine(static_cast<int>(quarterToX(q)), static_cast<float>(area.getY()),
                                static_cast<float>(velocityArea().getBottom()));
         }
     for (double q = std::floor(q0 / barQuarters_) * barQuarters_; q <= q1; q += barQuarters_) {
-        g.setColour(kBarLine);
+        g.setColour(T().gridBar);
         g.drawVerticalLine(static_cast<int>(quarterToX(q)), static_cast<float>(area.getY()),
                            static_cast<float>(velocityArea().getBottom()));
     }
@@ -248,16 +247,16 @@ void PianoRoll::paint(juce::Graphics& g) {
     // What the clip actually plays: the loop, or the window from offset.
     const double a = clip_.loopLength > 0 ? 0.0 : clip_.offset;
     const double b = clip_.loopLength > 0 ? clip_.loopLength : clip_.offset + clip_.length;
-    g.setColour(kOutside);
+    g.setColour(T().window.withAlpha(0.6f));
     const float xa = quarterToX(a), xb = quarterToX(b);
     if (xa > area.getX()) g.fillRect(juce::Rectangle<float>(static_cast<float>(area.getX()), static_cast<float>(area.getY()), xa - area.getX(), static_cast<float>(area.getHeight())));
     if (xb < area.getRight()) g.fillRect(juce::Rectangle<float>(xb, static_cast<float>(area.getY()), area.getRight() - xb, static_cast<float>(area.getHeight())));
-    g.setColour(clip_.loopLength > 0 ? kLoopBar : juce::Colours::white.withAlpha(0.6f));
+    g.setColour(clip_.loopLength > 0 ? T().accent : T().text.withAlpha(0.6f));
     g.fillRect(juce::Rectangle<float>(xa, static_cast<float>(area.getY()), xb - xa, 3.0f));
     if (clip_.loopLength > 0 && clip_.offset > 0) {
         // Where the clip starts playing inside the loop.
         const float xs = quarterToX(std::fmod(clip_.offset, clip_.loopLength));
-        g.setColour(juce::Colours::white);
+        g.setColour(T().text);
         g.fillRect(juce::Rectangle<float>(xs - 1.0f, static_cast<float>(area.getY()), 2.0f, 8.0f));
     }
 
@@ -266,34 +265,34 @@ void PianoRoll::paint(juce::Graphics& g) {
         const auto& n = clip_.notes[i];
         const auto r = noteBounds(n);
         const bool sel = selected_.count(static_cast<int>(i)) > 0;
-        g.setColour((sel ? kNoteSelected : kNote).withMultipliedBrightness(0.55f + 0.45f * n.velocity));
+        g.setColour((sel ? T().noteSelected : T().note).withMultipliedBrightness(0.55f + 0.45f * n.velocity));
         g.fillRoundedRectangle(r, 2.0f);
         g.setColour(juce::Colours::black.withAlpha(0.6f));
         g.drawRoundedRectangle(r, 2.0f, 1.0f);
         // Velocity lane.
         const auto v = velocityArea().toFloat().reduced(0, 3);
         const float h = n.velocity * v.getHeight();
-        g.setColour(sel ? kNoteSelected : kNote);
+        g.setColour(sel ? T().noteSelected : T().note);
         g.fillRect(juce::Rectangle<float>(r.getX(), v.getBottom() - h, 3.0f, h));
         g.fillEllipse(r.getX() - 2.0f, v.getBottom() - h - 2.0f, 7.0f, 4.0f);
     }
 
     if (playContent_ >= 0) {
-        g.setColour(kPlayhead);
+        g.setColour(T().playhead);
         g.fillRect(juce::Rectangle<float>(quarterToX(playContent_) - 0.5f, static_cast<float>(area.getY()), 1.5f,
                                           static_cast<float>(velocityArea().getBottom() - area.getY())));
     }
     if (drag_ == Drag::Box) {
-        g.setColour(kNoteSelected.withAlpha(0.15f));
+        g.setColour(T().noteSelected.withAlpha(0.15f));
         g.fillRect(box_);
-        g.setColour(kNoteSelected);
+        g.setColour(T().noteSelected);
         g.drawRect(box_, 1.0f);
     }
     g.restoreState();
 
     g.setColour(juce::Colours::black);
     g.drawHorizontalLine(velocityArea().getY(), 0.0f, static_cast<float>(getWidth()));
-    g.setColour(juce::Colours::grey);
+    g.setColour(T().textDim);
     g.setFont(juce::FontOptions(10.0f));
     g.drawText("velocity", 2, velocityArea().getY() + 2, kKeysWidth - 4, 12, juce::Justification::left);
 }

@@ -59,6 +59,7 @@ std::vector<std::pair<std::string, std::string>> ApiHost::mountsUnder(const std:
 }
 
 ApiHost::ApiHost(Session& session, Options options) : session_(session), options_(std::move(options)) {
+    themes_ = std::make_unique<ThemeStore>(ThemeStore::Options{options_.themesDir});
     if (options_.tokenFile.empty()) options_.tokenFile = defaultTokenFile();
     if (options_.token.empty()) options_.token = loadOrCreateToken(options_.tokenFile);
     if (options_.extensions) {
@@ -88,6 +89,7 @@ bool ApiHost::start(std::string* error) {
                 throw ApiError(errc::Unavailable, "Extensions are turned off in this Signalbox");
             });
     }
+    themes_->bind(*api_);
     ServerOptions so;
     so.httpPort = options_.httpPort;
     so.oscPort = options_.oscPort;
@@ -126,14 +128,19 @@ void ApiHost::stopServer() {
 }
 
 void ApiHost::tick() {
+    themes_->poll();
     if (!server_) return;
     server_->pump();
     sessionApi_->flushPorts(*server_);
-    if (extensions_) extensions_->poll();
+    if (extensions_) {
+        extensions_->poll();
+        themes_->setExtensionThemes(extensions_->themeFiles());
+    }
     const int64_t now = nowMs();
     if (now - lastPublishMs_ >= 45) {
         lastPublishMs_ = now;
         sessionApi_->publish(*server_);
+        if (themes_->takeChanged()) server_->publish("theme.changed", {{"active", themes_->activeId()}});
     }
 }
 

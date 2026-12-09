@@ -13,6 +13,7 @@
 #include "signalbox/api/ExtensionHost.h"
 #include "signalbox/api/Server.h"
 #include "signalbox/api/SessionApi.h"
+#include "signalbox/api/Themes.h"
 
 namespace signalbox::api {
 
@@ -44,6 +45,8 @@ public:
         bool extensions = true;
         std::string extensionsFile;
         std::string node;
+        // User themes folder, see ThemeStore::Options ("-": none).
+        std::string themesDir;
     };
 
     ApiHost(Session& session, Options options);
@@ -79,6 +82,8 @@ public:
 
     Api& api() { return *api_; }
     ExtensionHost* extensions() { return extensions_.get(); }
+    // Themes live as long as the host, across server restarts.
+    ThemeStore& themes() { return *themes_; }
 
     // Default static mounts for a source checkout or an app bundle's
     // resources folder holding web/remote, sdk/dist and docs/api.
@@ -94,6 +99,7 @@ private:
     std::unique_ptr<SessionApi> sessionApi_;
     std::unique_ptr<Server> server_;
     std::unique_ptr<ExtensionHost> extensions_;
+    std::unique_ptr<ThemeStore> themes_;
     int64_t lastPublishMs_ = 0;
 };
 

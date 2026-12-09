@@ -4,6 +4,7 @@
 #include <juce_gui_basics/juce_gui_basics.h>
 
 #include "MainComponent.h"
+#include "Theme.h"
 #include "PluginScanner.h"
 #include "SelfTest.h"
 #if SIGNALBOX_WITH_FAUST
@@ -15,9 +16,7 @@ namespace signalbox::app {
 class MainWindow final : public juce::DocumentWindow {
 public:
     MainWindow()
-        : DocumentWindow("Signalbox", juce::Desktop::getInstance().getDefaultLookAndFeel().findColour(
-                                           juce::ResizableWindow::backgroundColourId),
-                         allButtons) {
+        : DocumentWindow("Signalbox", Theme::current().window, allButtons) {
         setUsingNativeTitleBar(true);
         setContentOwned(new MainComponent(), true);
         setResizable(true, true);
@@ -56,10 +55,14 @@ public:
                 break;
             }
 #endif
+        juce::LookAndFeel::setDefaultLookAndFeel(&ThemeLookAndFeel::instance());
         window_ = std::make_unique<MainWindow>();
     }
 
-    void shutdown() override { window_.reset(); }
+    void shutdown() override {
+        window_.reset();
+        juce::LookAndFeel::setDefaultLookAndFeel(nullptr);
+    }
     void systemRequestedQuit() override {
         if (window_ != nullptr)
             if (auto* main = dynamic_cast<MainComponent*>(window_->getContentComponent())) {

@@ -9,6 +9,8 @@
 #include "HostedPlugin.h"
 #include "ClockMapEditor.h"
 #include "SlotLoaders.h"
+#include "Theme.h"
+#include <nlohmann/json.hpp>
 
 namespace signalbox::app {
 
@@ -40,7 +42,7 @@ std::string slotKey(const std::string& track, int slot) { return track + ":" + s
 class EditorWindow final : public juce::DocumentWindow {
 public:
     explicit EditorWindow(const juce::String& title)
-        : DocumentWindow(title, juce::Colours::darkgrey, juce::DocumentWindow::closeButton) {
+        : DocumentWindow(title, Theme::current().window, juce::DocumentWindow::closeButton) {
         setUsingNativeTitleBar(true);
     }
     void closeButtonPressed() override {
@@ -195,7 +197,7 @@ MainComponent::MainComponent() {
     midiBlock_.ensureSize(4096);
 
     for (auto* b : {&newButton_, &openButton_, &saveButton_, &demoButton_, &undoButton_, &redoButton_, &stopButton_, &playButton_, &recordButton_,
-                    &loopButton_, &addButton_, &audioButton_, &scanButton_, &mixerButton_})
+                    &loopButton_, &addButton_, &audioButton_, &scanButton_, &mixerButton_, &themeButton_})
         addAndMakeVisible(*b);
     addAndMakeVisible(toneButton_);
     addAndMakeVisible(remoteButton_);
@@ -203,10 +205,10 @@ MainComponent::MainComponent() {
     addAndMakeVisible(statusLabel_);
     positionLabel_.setFont(juce::FontOptions(18.0f, juce::Font::bold));
     positionLabel_.setJustificationType(juce::Justification::centred);
-    statusLabel_.setColour(juce::Label::textColourId, juce::Colours::lightgrey);
-    recordButton_.setColour(juce::TextButton::buttonOnColourId, juce::Colour(0xffd03030));
-    loopButton_.setColour(juce::TextButton::buttonOnColourId, juce::Colour(0xff3070c0));
-    playButton_.setColour(juce::TextButton::buttonOnColourId, juce::Colour(0xff308040));
+    setRole(recordButton_, "record");
+    setRole(loopButton_, "accent");
+    setRole(playButton_, "play");
+    lookAndFeelChanged();
 
     newButton_.onClick = [this] { newProject(); };
     openButton_.onClick = [this] { openProject(); };
@@ -233,6 +235,8 @@ MainComponent::MainComponent() {
     audioButton_.onClick = [this] { showAudioSettings(); };
     scanButton_.onClick = [this] { scanPlugins(); };
     mixerButton_.onClick = [this] { showMixer(); };
+    themeButton_.onClick = [this] { showThemeMenu(); };
+    themeButton_.setTooltip("Choose a theme. Theme files in ~/.signalbox/themes are reloaded as you save them.");
     toneButton_.onClick = [this] { session_->engine().testTone.store(toneButton_.getToggleState()); };
     remoteButton_.onClick = [this] { setAllowRemote(remoteButton_.getToggleState()); };
     remoteButton_.setTooltip("Allow your phone and other devices on this network to control Signalbox "
@@ -300,6 +304,13 @@ void MainComponent::startApi() {
         });
     };
     api_ = std::make_unique<api::ApiHost>(*session_, opt);
+    // Themes: draw with the chosen one now, and again whenever it changes
+    // (picked here, set through the API, or its file edited).
+    Theme::apply(api_->themes().active());
+    api_->themes().addListener([this](const nlohmann::json& theme) {
+        Theme::apply(theme);
+        log("Theme: " + juce::String(theme.value("name", std::string())));
+    });
     std::string error;
     if (api_->start(&error))
         log("API ready at " + juce::String(api_->localLink()) + " (docs at /docs/). Tick Phone to allow other devices.");
@@ -339,6 +350,67 @@ MainComponent::~MainComponent() {
     session_.reset();
 }
 
+void MainComponent::lookAndFeelChanged() {
+    const auto& t = Theme::current();
+    statusLabel_.setColour(juce::Label::textColourId, t.textDim);
+    positionLabel_.setFont(t.mono(18.0f, true));
+    log_.applyFontToAllText(t.mono(12.0f));
+    log_.applyColourToAllText(t.textDim);
+}
+
+void MainComponent::showThemeMenu() {
+    if (!api_) return;
+    auto& store = api_->themes();
+    juce::PopupMenu menu;
+    const auto list = store.list();
+    std::vector<std::string> ids;
+    for (const auto& th : list) {
+        ids.push_back(th["id"].get<std::string>());
+        juce::String label = th["name"].get<std::string>();
+        const auto source = th["source"].get<std::string>();
+        if (source.rfind("extension:", 0) == 0) label << "  (" << source.substr(10) << ")";
+        const bool broken = th.contains("error");
+        if (broken) label << "  - " << th["error"].get<std::string>();
+        menu.addItem(static_cast<int>(ids.size()), label, !broken, th["active"].get<bool>());
+    }
+    menu.addSeparator();
+    menu.addItem(1000, "Open themes folder");
+    menu.addItem(1001, "New theme from this one...");
+    menu.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(themeButton_), [this, ids](int r) {
+        if (!api_) return;
+        auto& store = api_->themes();
+        const auto dir = juce::File::getSpecialLocation(juce::File::userHomeDirectory).getChildFile(".signalbox/themes");
+        if (r >= 1 && r <= static_cast<int>(ids.size())) {
+            try {
+                store.setActive(ids[static_cast<size_t>(r - 1)]);
+            } catch (const std::exception& e) {
+                log("Can't use that theme: " + juce::String(e.what()));
+            }
+        } else if (r == 1000) {
+            dir.createDirectory();
+            dir.revealToUser();
+        } else if (r == 1001) {
+            // A copy of the theme in use, every token written out, ready to edit.
+            auto theme = store.active();
+            const std::string base = theme["id"].get<std::string>();
+            std::string id = "my-" + base.substr(base.find('/') == std::string::npos ? 0 : base.find('/') + 1);
+            for (int n = 2; dir.getChildFile(id + ".json").exists(); ++n) id = "my-theme-" + std::to_string(n);
+            nlohmann::json file = {{"id", id}, {"name", "My " + theme["name"].get<std::string>()},
+                                   {"dark", theme["dark"]}, {"colors", theme["colors"]}, {"fonts", theme["fonts"]},
+                                   {"metrics", theme["metrics"]}};
+            try {
+                store.save(file);
+                store.setActive(id);
+                const auto f = dir.getChildFile(id + ".json");
+                log("Saved " + f.getFullPathName() + ". Edit it and save: Signalbox redraws within a second.");
+                f.revealToUser();
+            } catch (const std::exception& e) {
+                log("Can't save the theme: " + juce::String(e.what()));
+            }
+        }
+    });
+}
+
 juce::File MainComponent::appDataDir() const {
     auto dir = juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory).getChildFile("Signalbox");
     dir.createDirectory();
@@ -367,7 +439,7 @@ juce::String MainComponent::windowTitle() const {
 // ------------------------------------------------------------------ layout
 
 void MainComponent::paint(juce::Graphics& g) {
-    g.fillAll(juce::Colour(0xff1b1d20));
+    g.fillAll(Theme::current().window);
 }
 
 void MainComponent::resized() {
@@ -381,9 +453,10 @@ void MainComponent::resized() {
     positionLabel_.setBounds(top.removeFromLeft(120));
     addButton_.setBounds(top.removeFromLeft(86).reduced(2, 1));
     mixerButton_.setBounds(top.removeFromLeft(64).reduced(2, 1));
+    themeButton_.setBounds(top.removeFromLeft(64).reduced(2, 1));
     top.removeFromLeft(12);
-    audioButton_.setBounds(top.removeFromLeft(110).reduced(2, 1));
-    scanButton_.setBounds(top.removeFromLeft(100).reduced(2, 1));
+    audioButton_.setBounds(top.removeFromLeft(104).reduced(2, 1));
+    scanButton_.setBounds(top.removeFromLeft(96).reduced(2, 1));
     toneButton_.setBounds(top.removeFromLeft(90));
     remoteButton_.setBounds(top.removeFromLeft(70));
     syncButton_.setBounds(top.removeFromLeft(130).reduced(2, 1));
@@ -709,7 +782,7 @@ namespace {
 class MixerWindow final : public juce::DocumentWindow {
 public:
     explicit MixerWindow(juce::Component* content)
-        : DocumentWindow("Mixer", juce::Colour(0xff1b1d22), DocumentWindow::closeButton | DocumentWindow::minimiseButton) {
+        : DocumentWindow("Mixer", Theme::current().window, DocumentWindow::closeButton | DocumentWindow::minimiseButton) {
         setUsingNativeTitleBar(true);
         setContentOwned(content, false);
         setResizable(true, false);

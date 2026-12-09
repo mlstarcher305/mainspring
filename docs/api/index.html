@@ -122,6 +122,14 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <h2>events</h2>
 <a href="#events.subscribe">events.subscribe</a>
 <a href="#events.unsubscribe">events.unsubscribe</a>
+<h2>theme</h2>
+<a href="#theme.list">theme.list</a>
+<a href="#theme.get">theme.get</a>
+<a href="#theme.set">theme.set</a>
+<a href="#theme.save">theme.save</a>
+<a href="#theme.remove">theme.remove</a>
+<a href="#theme.tokens">theme.tokens</a>
+<a href="#theme.check">theme.check</a>
 <h2>Event notifications</h2>
 <a href="#event-transport.changed">transport.changed</a>
 <a href="#event-clocks.tick">clocks.tick</a>
@@ -140,6 +148,7 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#event-ports.frame">ports.frame</a>
 <a href="#event-show.changed">show.changed</a>
 <a href="#event-bus.message">bus.message</a>
+<a href="#event-theme.changed">theme.changed</a>
 <h2>Types</h2>
 <a href="#type-ClockId">ClockId</a>
 <a href="#type-TrackId">TrackId</a>
@@ -191,6 +200,10 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#type-PreloadState">PreloadState</a>
 <a href="#type-ShowState">ShowState</a>
 <a href="#type-BusMessage">BusMessage</a>
+<a href="#type-ThemeId">ThemeId</a>
+<a href="#type-Theme">Theme</a>
+<a href="#type-ThemeFile">ThemeFile</a>
+<a href="#type-ThemeSummary">ThemeSummary</a>
 </nav><main>
 <h1 class="title">Signalbox API</h1><p class="lead">Control Signalbox from outside the app. Every call is JSON-RPC 2.0 over a WebSocket at ws://&lt;host&gt;:7400/api, and most calls can also be sent as OSC messages over UDP to port 7401. This file is the single source of truth: the server validates every request against it, and the TypeScript SDK, the reference docs and the contract tests are generated from it.</p>
 <h2 class="sec">Concepts</h2>
@@ -2924,7 +2937,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 <p class="desc">Adds the named events to this connection's subscriptions. The server then sends a notification whose method is the event name each time the event happens. Over OSC this method is not available.</p>
 <div class="tags"><span class="tag">WebSocket only</span></div>
 <table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
-<tr><td><code>events</code> <span class="req">required</span></td><td><code>EventName[]</code></td><td>Event names, from the Events section. <span style="color:var(--muted)">(at least 1 item, each one of &quot;transport.changed&quot;, &quot;clocks.tick&quot;, &quot;clocks.changed&quot;, &quot;tracks.changed&quot;, &quot;track.changed&quot;, &quot;clips.changed&quot;, &quot;slot.changed&quot;, &quot;mixer.changed&quot;, &quot;export.progress&quot;, &quot;project.changed&quot;, &quot;recording.finished&quot;, &quot;session.error&quot;, &quot;extensions.changed&quot;, &quot;extensions.log&quot;, &quot;ports.frame&quot;, &quot;show.changed&quot;, &quot;bus.message&quot;)</span></td></tr>
+<tr><td><code>events</code> <span class="req">required</span></td><td><code>EventName[]</code></td><td>Event names, from the Events section. <span style="color:var(--muted)">(at least 1 item, each one of &quot;transport.changed&quot;, &quot;clocks.tick&quot;, &quot;clocks.changed&quot;, &quot;tracks.changed&quot;, &quot;track.changed&quot;, &quot;clips.changed&quot;, &quot;slot.changed&quot;, &quot;mixer.changed&quot;, &quot;export.progress&quot;, &quot;project.changed&quot;, &quot;recording.finished&quot;, &quot;session.error&quot;, &quot;extensions.changed&quot;, &quot;extensions.log&quot;, &quot;ports.frame&quot;, &quot;show.changed&quot;, &quot;bus.message&quot;, &quot;theme.changed&quot;)</span></td></tr>
 </table>
 <div>Result: <code><a href="#type-Subscriptions">Subscriptions</a></code></div>
 <div class="lbl" style="margin-top:14px;font-weight:600">Follow the clocks</div>
@@ -2950,7 +2963,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 <section class="m" id="events.unsubscribe"><h3>events.unsubscribe</h3><p class="sum">Stop receiving events.</p>
 <div class="tags"><span class="tag">WebSocket only</span></div>
 <table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
-<tr><td><code>events</code> <span class="req">required</span></td><td><code>EventName[]</code></td><td>Event names to drop. <span style="color:var(--muted)">(at least 1 item, each one of &quot;transport.changed&quot;, &quot;clocks.tick&quot;, &quot;clocks.changed&quot;, &quot;tracks.changed&quot;, &quot;track.changed&quot;, &quot;clips.changed&quot;, &quot;slot.changed&quot;, &quot;mixer.changed&quot;, &quot;export.progress&quot;, &quot;project.changed&quot;, &quot;recording.finished&quot;, &quot;session.error&quot;, &quot;extensions.changed&quot;, &quot;extensions.log&quot;, &quot;ports.frame&quot;, &quot;show.changed&quot;, &quot;bus.message&quot;)</span></td></tr>
+<tr><td><code>events</code> <span class="req">required</span></td><td><code>EventName[]</code></td><td>Event names to drop. <span style="color:var(--muted)">(at least 1 item, each one of &quot;transport.changed&quot;, &quot;clocks.tick&quot;, &quot;clocks.changed&quot;, &quot;tracks.changed&quot;, &quot;track.changed&quot;, &quot;clips.changed&quot;, &quot;slot.changed&quot;, &quot;mixer.changed&quot;, &quot;export.progress&quot;, &quot;project.changed&quot;, &quot;recording.finished&quot;, &quot;session.error&quot;, &quot;extensions.changed&quot;, &quot;extensions.log&quot;, &quot;ports.frame&quot;, &quot;show.changed&quot;, &quot;bus.message&quot;, &quot;theme.changed&quot;)</span></td></tr>
 </table>
 <div>Result: <code><a href="#type-Subscriptions">Subscriptions</a></code></div>
 <div class="lbl" style="margin-top:14px;font-weight:600">Drop clock ticks</div>
@@ -2967,6 +2980,263 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   }
 }</pre></div><div><div class="lbl">Result</div><pre>{
   &quot;events&quot;: []
+}</pre></div></div>
+</section>
+<h2 class="sec">theme</h2>
+<section class="m" id="theme.list"><h3>theme.list</h3><p class="sum">List the themes there are and which one is in use.</p>
+<p class="desc">Built-in themes first, then the user's themes folder (~/.signalbox/themes), then themes that extensions ship.</p>
+<div class="tags"><span class="tag">OSC /signalbox/theme/list</span></div>
+<div>Result: <code>{ themes: ThemeSummary[]; active: ThemeId; }</code></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">The built-in themes</div>
+<pre>await ms.theme.list();</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;theme.list&quot;,
+  &quot;params&quot;: {}
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;active&quot;: &quot;dark&quot;,
+  &quot;themes&quot;: [
+    {
+      &quot;id&quot;: &quot;dark&quot;,
+      &quot;name&quot;: &quot;Dark&quot;,
+      &quot;source&quot;: &quot;built-in&quot;,
+      &quot;active&quot;: true,
+      &quot;dark&quot;: true
+    },
+    {
+      &quot;id&quot;: &quot;flare&quot;,
+      &quot;name&quot;: &quot;Flare&quot;,
+      &quot;source&quot;: &quot;built-in&quot;,
+      &quot;active&quot;: false,
+      &quot;dark&quot;: true
+    },
+    {
+      &quot;id&quot;: &quot;light&quot;,
+      &quot;name&quot;: &quot;Light&quot;,
+      &quot;source&quot;: &quot;built-in&quot;,
+      &quot;active&quot;: false,
+      &quot;dark&quot;: false
+    }
+  ]
+}</pre></div></div>
+<div class="lbl">OSC</div><pre>/signalbox/theme/list</pre>
+</section>
+<section class="m" id="theme.get"><h3>theme.get</h3><p class="sum">Get a theme with every token filled in (the one in use when no id is given).</p>
+<div class="tags"><span class="tag">OSC /signalbox/theme/get id</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>id</code></td><td><code>ThemeId</code></td><td>The theme; default the one in use. <span style="color:var(--muted)">(1 to 200 characters)</span></td></tr>
+</table>
+<div>Result: <code><a href="#type-Theme">Theme</a></code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">The light theme's accent colour</div>
+<pre>await ms.theme.get({ id: &quot;light&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;theme.get&quot;,
+  &quot;params&quot;: {
+    &quot;id&quot;: &quot;light&quot;
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;id&quot;: &quot;light&quot;,
+  &quot;name&quot;: &quot;Light&quot;,
+  &quot;source&quot;: &quot;built-in&quot;,
+  &quot;dark&quot;: false,
+  &quot;description&quot;: &quot;Light panels for bright rooms.&quot;,
+  &quot;colors&quot;: {
+    &quot;accent&quot;: &quot;#1f7ae0ff&quot;
+  },
+  &quot;fonts&quot;: {
+    &quot;family&quot;: &quot;&quot;
+  },
+  &quot;metrics&quot;: {
+    &quot;radius&quot;: 4
+  }
+}</pre></div></div>
+<div class="lbl">OSC</div><pre>/signalbox/theme/get &quot;light&quot;</pre>
+<div class="lbl" style="margin-top:14px;font-weight:600">An unknown theme is not found</div>
+<pre>await ms.theme.get({ id: &quot;nope&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;theme.get&quot;,
+  &quot;params&quot;: {
+    &quot;id&quot;: &quot;nope&quot;
+  }
+}</pre></div><div><div class="lbl">Error</div><pre>error 1001 (NotFound)</pre></div></div>
+<div class="lbl">OSC</div><pre>/signalbox/theme/get &quot;nope&quot;</pre>
+</section>
+<section class="m" id="theme.set"><h3>theme.set</h3><p class="sum">Switch to a theme. The app redraws at once and remembers the choice.</p>
+<div class="tags"><span class="tag">OSC /signalbox/theme/set id</span><span class="tag">sends theme.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>id</code> <span class="req">required</span></td><td><code>ThemeId</code></td><td>The theme. <span style="color:var(--muted)">(1 to 200 characters)</span></td></tr>
+</table>
+<div>Result: <code><a href="#type-Theme">Theme</a></code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Switch to the light theme</div>
+<pre>await ms.theme.set({ id: &quot;light&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;theme.set&quot;,
+  &quot;params&quot;: {
+    &quot;id&quot;: &quot;light&quot;
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;id&quot;: &quot;light&quot;,
+  &quot;name&quot;: &quot;Light&quot;,
+  &quot;source&quot;: &quot;built-in&quot;,
+  &quot;dark&quot;: false,
+  &quot;colors&quot;: {},
+  &quot;fonts&quot;: {},
+  &quot;metrics&quot;: {}
+}</pre></div></div>
+<div class="lbl">OSC</div><pre>/signalbox/theme/set &quot;light&quot;</pre>
+</section>
+<section class="m" id="theme.save"><h3>theme.save</h3><p class="sum">Save a theme to the user's themes folder, replacing one with the same id.</p>
+<p class="desc">The theme lists only the tokens it changes; the rest come from its base. Built-in and extension themes cannot be replaced: save under another id.</p>
+<div class="tags"><span class="tag">WebSocket only</span><span class="tag">sends theme.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>theme</code> <span class="req">required</span></td><td><code>ThemeFile</code></td><td>The theme, as in a theme file.</td></tr>
+<tr><td><code>activate</code></td><td><code>boolean</code></td><td>Also switch to it.</td></tr>
+</table>
+<div>Result: <code><a href="#type-Theme">Theme</a></code></div>
+<div style="margin-top:6px">Errors: <code>1004</code> Invalid value, <code>1003</code> Capability unavailable</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">A dark theme with an orange accent</div>
+<pre>await ms.theme.save({ theme: {id: &quot;ember&quot;, name: &quot;Ember&quot;, colors: {accent: &quot;#ff7a1a&quot;, controlFill: &quot;#ff7a1a&quot;}}, activate: true });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;theme.save&quot;,
+  &quot;params&quot;: {
+    &quot;theme&quot;: {
+      &quot;id&quot;: &quot;ember&quot;,
+      &quot;name&quot;: &quot;Ember&quot;,
+      &quot;colors&quot;: {
+        &quot;accent&quot;: &quot;#ff7a1a&quot;,
+        &quot;controlFill&quot;: &quot;#ff7a1a&quot;
+      }
+    },
+    &quot;activate&quot;: true
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;id&quot;: &quot;ember&quot;,
+  &quot;name&quot;: &quot;Ember&quot;,
+  &quot;source&quot;: &quot;user&quot;,
+  &quot;dark&quot;: true,
+  &quot;colors&quot;: {
+    &quot;accent&quot;: &quot;#ff7a1aff&quot;,
+    &quot;panel&quot;: &quot;#1f2125ff&quot;
+  },
+  &quot;fonts&quot;: {},
+  &quot;metrics&quot;: {}
+}</pre></div></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Unknown tokens are refused</div>
+<pre>await ms.theme.save({ theme: {id: &quot;oops&quot;, colors: {acent: &quot;#ff0000&quot;}} });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;theme.save&quot;,
+  &quot;params&quot;: {
+    &quot;theme&quot;: {
+      &quot;id&quot;: &quot;oops&quot;,
+      &quot;colors&quot;: {
+        &quot;acent&quot;: &quot;#ff0000&quot;
+      }
+    }
+  }
+}</pre></div><div><div class="lbl">Error</div><pre>error 1004 (InvalidValue)</pre></div></div>
+</section>
+<section class="m" id="theme.remove"><h3>theme.remove</h3><p class="sum">Remove a theme from the user's themes folder.</p>
+<div class="tags"><span class="tag">OSC /signalbox/theme/remove id</span><span class="tag">sends theme.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>id</code> <span class="req">required</span></td><td><code>ThemeId</code></td><td>The theme. <span style="color:var(--muted)">(1 to 200 characters)</span></td></tr>
+</table>
+<div>Result: <code>{ removed: boolean; }</code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Remove a saved theme <span style="font-weight:400">(after theme.save)</span></div>
+<pre>await ms.theme.remove({ id: &quot;ember&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;theme.remove&quot;,
+  &quot;params&quot;: {
+    &quot;id&quot;: &quot;ember&quot;
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;removed&quot;: true
+}</pre></div></div>
+<div class="lbl">OSC</div><pre>/signalbox/theme/remove &quot;ember&quot;</pre>
+<div class="lbl" style="margin-top:14px;font-weight:600">Built-in themes stay</div>
+<pre>await ms.theme.remove({ id: &quot;dark&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;theme.remove&quot;,
+  &quot;params&quot;: {
+    &quot;id&quot;: &quot;dark&quot;
+  }
+}</pre></div><div><div class="lbl">Error</div><pre>error 1004 (InvalidValue)</pre></div></div>
+<div class="lbl">OSC</div><pre>/signalbox/theme/remove &quot;dark&quot;</pre>
+</section>
+<section class="m" id="theme.tokens"><h3>theme.tokens</h3><p class="sum">List every token a theme can set, with its default and what it colours or sizes.</p>
+<div class="tags"><span class="tag">OSC /signalbox/theme/tokens</span></div>
+<div>Result: <code>{ tokens: Array&lt;{ group: &quot;colors&quot; | &quot;fonts&quot; | &quot;metrics&quot;; name: string; default: string | number; description: string; }&gt;; }</code></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">The first token</div>
+<pre>await ms.theme.tokens();</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;theme.tokens&quot;,
+  &quot;params&quot;: {}
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;tokens&quot;: [
+    {
+      &quot;group&quot;: &quot;colors&quot;,
+      &quot;name&quot;: &quot;window&quot;,
+      &quot;default&quot;: &quot;#16171a&quot;,
+      &quot;description&quot;: &quot;Window background behind everything&quot;
+    }
+  ]
+}</pre></div></div>
+<div class="lbl">OSC</div><pre>/signalbox/theme/tokens</pre>
+</section>
+<section class="m" id="theme.check"><h3>theme.check</h3><p class="sum">Check a theme without saving it.</p>
+<div class="tags"><span class="tag">WebSocket only</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>theme</code> <span class="req">required</span></td><td><code>Record&lt;string, unknown&gt;</code></td><td>The theme, as in a theme file.</td></tr>
+</table>
+<div>Result: <code>{ ok: boolean; problems: string[]; }</code></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">A misspelt token</div>
+<pre>await ms.theme.check({ theme: {id: &quot;oops&quot;, colors: {acent: &quot;#ff0000&quot;}} });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;theme.check&quot;,
+  &quot;params&quot;: {
+    &quot;theme&quot;: {
+      &quot;id&quot;: &quot;oops&quot;,
+      &quot;colors&quot;: {
+        &quot;acent&quot;: &quot;#ff0000&quot;
+      }
+    }
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;ok&quot;: false,
+  &quot;problems&quot;: [
+    &quot;Unknown token colors.acent (see theme.tokens)&quot;
+  ]
 }</pre></div></div>
 </section>
 <h2 class="sec">Events</h2>
@@ -3356,6 +3626,15 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
     }
   }
 }</pre></section>
+<section class="m" id="event-theme.changed"><h3>theme.changed</h3><p class="sum">The theme in use changed: switched, or its file was edited. Also sent when themes were added or removed.</p>
+<pre>ms.on('theme.changed', (data) =&gt; { ... });</pre>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;method&quot;: &quot;theme.changed&quot;,
+  &quot;params&quot;: {
+    &quot;active&quot;: &quot;light&quot;
+  }
+}</pre></section>
 <h2 class="sec">Types</h2>
 <section class="m" id="type-ClockId"><h3>ClockId</h3><p class="desc">A clock's id, such as &quot;a&quot;.</p>
 <pre>type ClockId = string;</pre></section>
@@ -3364,7 +3643,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 <section class="m" id="type-Bpm"><h3>Bpm</h3><p class="desc">Tempo in quarter notes per minute.</p>
 <pre>type Bpm = number;</pre></section>
 <section class="m" id="type-EventName"><h3>EventName</h3>
-<pre>type EventName = &quot;transport.changed&quot; | &quot;clocks.tick&quot; | &quot;clocks.changed&quot; | &quot;tracks.changed&quot; | &quot;track.changed&quot; | &quot;clips.changed&quot; | &quot;slot.changed&quot; | &quot;mixer.changed&quot; | &quot;export.progress&quot; | &quot;project.changed&quot; | &quot;recording.finished&quot; | &quot;session.error&quot; | &quot;extensions.changed&quot; | &quot;extensions.log&quot; | &quot;ports.frame&quot; | &quot;show.changed&quot; | &quot;bus.message&quot;;</pre></section>
+<pre>type EventName = &quot;transport.changed&quot; | &quot;clocks.tick&quot; | &quot;clocks.changed&quot; | &quot;tracks.changed&quot; | &quot;track.changed&quot; | &quot;clips.changed&quot; | &quot;slot.changed&quot; | &quot;mixer.changed&quot; | &quot;export.progress&quot; | &quot;project.changed&quot; | &quot;recording.finished&quot; | &quot;session.error&quot; | &quot;extensions.changed&quot; | &quot;extensions.log&quot; | &quot;ports.frame&quot; | &quot;show.changed&quot; | &quot;bus.message&quot; | &quot;theme.changed&quot;;</pre></section>
 <section class="m" id="type-Hello"><h3>Hello</h3>
 <pre>type Hello = {
   app: &quot;Signalbox&quot;;
@@ -3541,7 +3820,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 <section class="m" id="type-ExtensionId"><h3>ExtensionId</h3><p class="desc">Reverse-domain id such as org.example.my-extension: lowercase letters, digits, dots and hyphens.</p>
 <pre>type ExtensionId = string;</pre></section>
 <section class="m" id="type-Permission"><h3>Permission</h3><p class="desc">A namespace of methods an extension may call. session.* and events.* are always allowed; project includes file access only for extensions, which run on this computer.</p>
-<pre>type Permission = &quot;transport&quot; | &quot;clocks&quot; | &quot;tracks&quot; | &quot;clips&quot; | &quot;slots&quot; | &quot;mixer&quot; | &quot;export&quot; | &quot;project&quot; | &quot;extensions&quot; | &quot;signals&quot; | &quot;show&quot;;</pre></section>
+<pre>type Permission = &quot;transport&quot; | &quot;clocks&quot; | &quot;tracks&quot; | &quot;clips&quot; | &quot;slots&quot; | &quot;mixer&quot; | &quot;export&quot; | &quot;project&quot; | &quot;extensions&quot; | &quot;signals&quot; | &quot;show&quot; | &quot;theme&quot;;</pre></section>
 <section class="m" id="type-Extension"><h3>Extension</h3>
 <pre>type Extension = {
   id: ExtensionId;
@@ -3788,6 +4067,46 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   topic: string;
   /** Anything JSON. */
   data: unknown;
+};</pre></section>
+<section class="m" id="type-ThemeId"><h3>ThemeId</h3><p class="desc">A theme id: dark, light, flare, a user theme's id, or &lt;extension id&gt;/&lt;theme id&gt;.</p>
+<pre>type ThemeId = string;</pre></section>
+<section class="m" id="type-Theme"><h3>Theme</h3><p class="desc">A theme with every token filled in. Colours are #RRGGBBAA.</p>
+<pre>type Theme = {
+  id: ThemeId;
+  name: string;
+  /** built-in, user, or extension:&lt;id&gt;. */
+  source: string;
+  /** True for dark themes (light text on dark panels). */
+  dark: boolean;
+  author?: string;
+  description?: string;
+  colors: Record&lt;string, unknown&gt;;
+  fonts: Record&lt;string, unknown&gt;;
+  metrics: Record&lt;string, unknown&gt;;
+};</pre></section>
+<section class="m" id="type-ThemeFile"><h3>ThemeFile</h3><p class="desc">A theme as written in a file: only the tokens it changes. See theme.tokens for every token, and docs/THEMES.md.</p>
+<pre>type ThemeFile = {
+  /** Lower-case letters, digits and dashes. */
+  id: string;
+  name?: string;
+  /** The theme it starts from (default dark). */
+  base?: string;
+  dark?: boolean;
+  author?: string;
+  description?: string;
+  colors?: Record&lt;string, unknown&gt;;
+  fonts?: Record&lt;string, unknown&gt;;
+  metrics?: Record&lt;string, unknown&gt;;
+};</pre></section>
+<section class="m" id="type-ThemeSummary"><h3>ThemeSummary</h3>
+<pre>type ThemeSummary = {
+  id: ThemeId;
+  name: string;
+  source: string;
+  active: boolean;
+  dark: boolean;
+  /** Why the theme can't be used (a broken file). */
+  error?: string;
 };</pre></section>
 <h2 class="sec">Error codes</h2><table><tr><th>Code</th><th>Name</th><th>Meaning</th></tr>
 <tr><td><code>1001</code></td><td>NotFound</td><td>Not found: Names the clock or track that does not exist.</td></tr>
