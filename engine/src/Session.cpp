@@ -66,7 +66,8 @@ SlotSpec builtinSpec(const std::string& name) {
 }
 
 bool sameSource(const SlotSpec& a, const SlotSpec& b) {
-    return a.kind == b.kind && a.name == b.name && a.path == b.path && a.code == b.code && a.pluginId == b.pluginId;
+    return a.kind == b.kind && a.name == b.name && a.path == b.path && a.code == b.code && a.pluginId == b.pluginId &&
+           a.sandbox == b.sandbox;
 }
 
 }  // namespace
@@ -1597,6 +1598,7 @@ std::string Session::toJson() const {
             if (!s.path.empty()) sj["path"] = s.path;
             if (!s.code.empty()) sj["code"] = s.code;
             if (!s.pluginId.empty()) sj["plugin"] = s.pluginId;
+            if (s.sandbox) sj["sandbox"] = true;
             if (s.kind == "faust") sj["watch"] = s.watch;
             if (!s.state.empty()) sj["state"] = s.state;
             slots.push_back(sj);
@@ -1772,6 +1774,7 @@ Session::TrackModel Session::parseTrackJson(const json& t, const std::vector<Clo
         spec.code = s.value("code", "");
         spec.pluginId = s.value("plugin", "");
         spec.watch = s.value("watch", true);
+        spec.sandbox = s.value("sandbox", false);
         spec.state = s.value("state", "");
         m.slots[static_cast<size_t>(i)] = spec;
     }

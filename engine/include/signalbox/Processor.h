@@ -26,6 +26,18 @@ struct MidiEvent {
 // What a processor on a track is told about time for one block. It always
 // describes the track's own clock, so a tempo-synced plugin on a 90 BPM track
 // hears 90 BPM even when the track next to it runs at 120.
+// True on a thread that is rendering faster than real time (export, scene
+// rendering). Set it with OfflineRenderScope; TimeInfo::fromClock copies it.
+inline thread_local bool offlineRenderThread = false;
+
+struct OfflineRenderScope {
+    bool previous = offlineRenderThread;
+    OfflineRenderScope() { offlineRenderThread = true; }
+    ~OfflineRenderScope() { offlineRenderThread = previous; }
+    OfflineRenderScope(const OfflineRenderScope&) = delete;
+    OfflineRenderScope& operator=(const OfflineRenderScope&) = delete;
+};
+
 struct TimeInfo {
     double sampleRate = 48000.0;
     double bpm = 120.0;
@@ -36,6 +48,8 @@ struct TimeInfo {
     bool playing = false;
     double loopStartQuarter = 0.0;
     double loopEndQuarter = 0.0;  // equal to start when not looping
+    // Rendering offline: take as long as needed, there is no deadline.
+    bool offline = false;
 
     static TimeInfo fromClock(const Clock& clock, int64_t sample, bool playing) {
         TimeInfo t;
@@ -46,6 +60,7 @@ struct TimeInfo {
         t.barStartQuarter = clock.barStartAtOrBefore(t.quarterPosition);
         t.timelineSample = sample;
         t.playing = playing;
+        t.offline = offlineRenderThread;
         if (clock.loopQuarters() > 0) t.loopEndQuarter = clock.loopQuarters();
         return t;
     }

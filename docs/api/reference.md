@@ -1380,6 +1380,7 @@ Put an instrument or effect in a track's slot, or empty it. Loading happens in t
 | `code` | `string` | no | Faust source code, for kind faust. (up to 200000 characters) |
 | `path` | `string` | no | A .dsp file on this computer, for kind faust. Reloaded when the file changes. Only from programs on this computer. (up to 4096 characters) |
 | `pluginId` | `string` | no | The plugin's identifier, for kind plugin. (up to 1000 characters) |
+| `sandbox` | `boolean` | no | For plugins: run it in its own process, so a crash or a hang there cannot take Signalbox down (the slot goes silent, or passes audio through for an effect, until it is loaded again). Adds no latency, a little CPU per block. Desktop app on macOS and Linux. |
 
 Result: `SlotState`
 
@@ -4422,6 +4423,8 @@ type SlotState = {
   bypassedForCpu: boolean;
   /** The track, in slot.changed events. */
   track?: TrackId;
+  /** A plugin running in its own process (see slots.set). */
+  sandbox?: boolean;
 };
 ```
 

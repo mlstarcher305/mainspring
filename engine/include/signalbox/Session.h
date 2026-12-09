@@ -30,7 +30,8 @@ namespace signalbox {
 //   "builtin" a built-in instrument by `name` (synth, click, test-tone)
 //   "faust"   Faust code from `path` (a .dsp file, reloaded when it changes
 //             if `watch` is set) or from `code`
-//   "plugin"  a VST3 or AudioUnit, identified by `pluginId` (the app's loader)
+//   "plugin"  a VST3 or AudioUnit, identified by `pluginId` (the app's loader);
+//             with `sandbox` it runs in its own process (crash-safe)
 // Front ends can register more kinds.
 struct SlotSpec {
     std::string kind;
@@ -39,6 +40,7 @@ struct SlotSpec {
     std::string code;
     std::string pluginId;
     bool watch = true;
+    bool sandbox = false;  // plugins: run in a separate process
     // Saved internal state (Processor::saveState), applied when it loads.
     // Not part of what makes two specs "the same" slot contents.
     std::string state;

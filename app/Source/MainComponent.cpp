@@ -7,6 +7,7 @@
 
 #include "BinaryData.h"
 #include "HostedPlugin.h"
+#include "PluginSandbox.h"
 #include "ClockMapEditor.h"
 #include "SlotLoaders.h"
 #include "Theme.h"
@@ -703,6 +704,19 @@ void MainComponent::addPluginItems(juce::PopupMenu& menu, bool instruments, int 
     if (types.isEmpty()) menu.addItem(-1, "No plugins yet: press Scan plugins", false);
 }
 
+void MainComponent::toggleSandbox(const std::string& trackId, int slot) {
+    for (const auto& t : state_.tracks) {
+        if (t.id != trackId) continue;
+        SlotSpec spec = t.slots[static_cast<size_t>(slot)].spec;
+        if (spec.kind != "plugin") return;
+        spec.sandbox = !spec.sandbox;
+        // Keep the plugin's sound: carry its current state over to the new instance.
+        if (auto* p = session_->slotProcessor(trackId, slot)) spec.state = p->saveState();
+        closeEditor(slotKey(trackId, slot));
+        setSlot(trackId, slot, spec);
+    }
+}
+
 void MainComponent::showInstrumentMenu(const std::string& trackId, juce::Component& target) {
     auto specs = std::make_shared<std::vector<SlotSpec>>();
     juce::PopupMenu m, plugins;
@@ -712,10 +726,20 @@ void MainComponent::showInstrumentMenu(const std::string& trackId, juce::Compone
     m.addSubMenu("Plugin instruments", plugins);
     m.addItem(3, "Faust file...");
     m.addSeparator();
+    {
+        SlotSpec current;
+        for (const auto& t : state_.tracks)
+            if (t.id == trackId) current = t.slots[0].spec;
+        m.addItem(5, "Run the plugin in its own process (crash-safe)", current.kind == "plugin", current.sandbox);
+    }
     m.addItem(4, "None");
     m.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(target),
                     [safe = juce::Component::SafePointer<MainComponent>(this), trackId, specs](int r) {
                         if (!safe || r == 0) return;
+                        if (r == 5) {
+                            safe->toggleSandbox(trackId, 0);
+                            return;
+                        }
                         SlotSpec spec;
                         if (r == 1 || r == 2) {
                             spec.kind = "builtin";
@@ -745,6 +769,7 @@ void MainComponent::showEffectsMenu(const std::string& trackId, juce::Component&
         sub.addSubMenu("Plugin effects", plugins);
         sub.addItem(slot * 100000 + 1, "Faust file...");
         sub.addItem(slot * 100000 + 2, "Clear", !s.spec.empty());
+        sub.addItem(slot * 100000 + 3, "Run in its own process (crash-safe)", s.spec.kind == "plugin", s.spec.sandbox);
         const juce::String label = s.spec.empty() ? juce::String("empty")
                                                   : juce::String(s.loadedName.empty() ? s.spec.name : s.loadedName);
         m.addSubMenu("Slot " + juce::String(slot) + ": " + label, sub);
@@ -755,6 +780,7 @@ void MainComponent::showEffectsMenu(const std::string& trackId, juce::Component&
                         const int slot = r / 100000, code = r % 100000;
                         if (code == 1) safe->chooseFaustFile(trackId, slot);
                         else if (code == 2) safe->setSlot(trackId, slot, {});
+                        else if (code == 3) safe->toggleSandbox(trackId, slot);
                         else if (code >= 1000) {
                             const auto& list = (*specs)[static_cast<size_t>(slot)];
                             const auto i = static_cast<size_t>(code - 1000);
@@ -898,6 +924,11 @@ void MainComponent::openEditors(const std::string& trackId) {
         const auto key = slotKey(trackId, slot);
         if (auto it = editors_.find(key); it != editors_.end()) {
             it->second->toFront(true);
+            continue;
+        }
+        if (auto* sandboxed = dynamic_cast<SandboxedPlugin*>(session_->slotProcessor(trackId, slot))) {
+            // Its window belongs to the helper process.
+            sandboxed->showEditor(juce::String(sandboxed->name()) + " on " + juce::String(track->name));
             continue;
         }
         auto* hosted = dynamic_cast<HostedPlugin*>(session_->slotProcessor(trackId, slot));

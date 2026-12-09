@@ -69,7 +69,7 @@ json SessionApi::clockJson(const ClockInfo& c) {
 json SessionApi::slotJson(const SlotInfo& s) {
     return {{"index", s.index},          {"kind", s.spec.kind},   {"name", s.spec.name},
             {"loaded", s.loadedName},    {"loading", s.loading},  {"error", s.error},
-            {"bypassedForCpu", s.bypassedForCpu}};
+            {"bypassedForCpu", s.bypassedForCpu}, {"sandbox", s.spec.sandbox}};
 }
 
 json SessionApi::clipJson(const Clip& c, double sampleRate, double bpm) {
@@ -580,6 +580,7 @@ SlotSpec SessionApi::slotSpecFrom(const json& p, const CallContext& ctx) const {
     spec.code = p.value("code", std::string());
     spec.path = p.value("path", std::string());
     spec.pluginId = p.value("pluginId", std::string());
+    spec.sandbox = p.value("sandbox", false);
     auto has = [this](const char* cap) {
         return std::find(capabilities_.begin(), capabilities_.end(), cap) != capabilities_.end();
     };

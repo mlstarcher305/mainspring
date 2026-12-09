@@ -403,7 +403,7 @@ signalbox tracks set-input drums 0
 Put an instrument or effect in a track's slot, or empty it.
 
 ```
-signalbox slots set <track> <slot> <kind> [--name <string>] [--code <string>] [--path <string>] [--plugin-id <string>]
+signalbox slots set <track> <slot> <kind> [--name <string>] [--code <string>] [--path <string>] [--plugin-id <string>] [--sandbox]
 ```
 
 - `<track>` (string): The track's id.
@@ -413,6 +413,7 @@ signalbox slots set <track> <slot> <kind> [--name <string>] [--code <string>] [-
 - `--code` (string): Faust source code, for kind faust.
 - `--path` (string): A .dsp file on this computer, for kind faust. Reloaded when the file changes. Only from programs on this computer.
 - `--plugin-id` (string): The plugin's identifier, for kind plugin.
+- `--sandbox` (boolean): For plugins: run it in its own process, so a crash or a hang there cannot take Signalbox down (the slot goes silent, or passes audio through for an effect, until it is loaded again). Adds no latency, a little CPU per block. Desktop app on macOS and Linux.
 
 Example, put the synth on the drums:
 
