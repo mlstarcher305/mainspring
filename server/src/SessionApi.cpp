@@ -541,6 +541,29 @@ SessionApi::SessionApi(Api& api, Session& session, std::string appVersion, std::
             throw ApiError(errc::Failed, "Could not save: " + error);
         return projectJson(session_.state(), false);
     });
+    api_.on("project.preload", [this](const json& p, CallContext& ctx) {
+        requireLocal(ctx, "Opening projects");
+        std::string error;
+        if (!session_.preload(p["path"].get<std::string>(), error))
+            throw ApiError(errc::Failed, "Could not preload: " + error);
+        return preloadJson();
+    });
+
+    // ---- message bus
+    api_.on("bus.post", [this](const json& p, CallContext&) {
+        json msg = {{"topic", p["topic"]}, {"data", p.contains("data") ? p["data"] : json(nullptr)}};
+        if (msg.dump().size() > 64 * 1024) throw ApiError(errc::InvalidValue, "Messages are limited to 64 KB");
+        return json{{"delivered", server_ ? server_->publish("bus.message", msg) : 0}};
+    });
+
+    // ---- performance mode
+    api_.setShowLocked([this] { return session_.showSafe(); });
+    api_.on("show.get", [this](const json&, CallContext&) { return showJson(); });
+    api_.on("show.set", [this](const json& p, CallContext&) {
+        session_.setShowSafe(p["safe"].get<bool>());
+        return showJson();
+    });
+
     api_.on("project.open", [this](const json& p, CallContext& ctx) {
         requireLocal(ctx, "Opening projects");
         std::string error;
@@ -820,6 +843,7 @@ void SessionApi::onSessionEvent(const SessionEvent& e) {
         case K::Recorded: addUnique(recorded_, e.trackId); break;
         case K::Mixer: addUnique(changedStrips_, e.trackId); break;
         case K::Export: exportChanged_ = true; break;
+        case K::Show: break;  // publish() compares the whole show state
         case K::Error: {
             json err = {{"message", e.message}};
             if (!e.trackId.empty()) err["track"] = e.trackId;
@@ -858,6 +882,15 @@ void SessionApi::flushPorts(Server& server) {
 
 void SessionApi::connectionClosed(uint64_t connection) { session_.removeOwned("conn:" + std::to_string(connection)); }
 
+json SessionApi::preloadJson() const {
+    const auto info = session_.preloadInfo();
+    if (info.path.empty()) return nullptr;
+    return {{"path", info.path},           {"ready", info.ready},           {"slots", info.slots},
+            {"slotsReady", info.slotsReady}, {"audioFiles", info.audioFiles}, {"errors", info.errors}};
+}
+
+json SessionApi::showJson() const { return {{"safe", session_.showSafe()}, {"preload", preloadJson()}}; }
+
 void SessionApi::expectPlaying(bool playing) {
     expectedPlaying_ = playing ? 1 : 0;
     expectedSince_ = std::chrono::steady_clock::now();
@@ -883,6 +916,10 @@ void SessionApi::publish(Server& server) {
     if (projectChanged_) {
         projectChanged_ = false;
         server.publish("project.changed", projectJson(s, false));
+    }
+    if (json show = showJson(); show != lastShow_) {
+        lastShow_ = show;
+        server.publish("show.changed", show);
     }
 
     // Clock changes: from the API, the app, and links taking effect (which

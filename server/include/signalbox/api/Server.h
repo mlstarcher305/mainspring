@@ -64,7 +64,8 @@ public:
     int pump();
 
     // Owner thread: sends an event to every connection subscribed to it.
-    void publish(const std::string& event, const json& data);
+    // Returns how many connections it went to.
+    int publish(const std::string& event, const json& data);
     // Owner thread: sends an event to one connection, subscribed or not.
     void sendEvent(uint64_t connection, const std::string& event, const json& data);
     // Owner thread: called from pump() when a connection has closed.

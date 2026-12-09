@@ -30,6 +30,8 @@ public:
     // Sends the events gathered since the last call, and clocks.tick while
     // playing. Call about 20 times a second, after Session::idle().
     void publish(Server& server);
+    // The server bus.post publishes through (none in tests that have no server).
+    void attachServer(Server* server) { server_ = server; }
     // Sends output port frames to the connections that registered the ports.
     // Call on every tick, not throttled like publish().
     void flushPorts(Server& server);
@@ -87,6 +89,10 @@ private:
     bool lastPlaying_ = false;
     // Set by play/stop until the engine shows that state (see publish()).
     void expectPlaying(bool playing);
+    json preloadJson() const;
+    Server* server_ = nullptr;
+    json showJson() const;
+    json lastShow_ = json{{"safe", false}, {"preload", nullptr}};
     int expectedPlaying_ = -1;
     std::chrono::steady_clock::time_point expectedSince_;
     bool sentStopTick_ = true;

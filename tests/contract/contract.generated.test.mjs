@@ -127,6 +127,7 @@ describe("tracks.add", () => {
   test("example: Add a MIDI track on clock b", () => withServer([], (s) => expectResult(s, "tracks.add", {"kind":"midi","name":"Lead","clock":"b"}, {"id":"t1","name":"Lead","kind":"midi","clock":"b","gain":0.8,"pan":0,"muted":false,"solo":false,"armed":false,"monitor":"auto","input":{"left":-1,"right":-1,"midi":false},"clips":[],"slots":[{"index":0,"kind":"builtin","name":"synth","loaded":"synth","loading":false,"error":"","bypassedForCpu":false},{"index":1,"kind":"","name":"","loaded":"","loading":false,"error":"","bypassedForCpu":false},{"index":2,"kind":"","name":"","loaded":"","loading":false,"error":"","bypassedForCpu":false},{"index":3,"kind":"","name":"","loaded":"","loading":false,"error":"","bypassedForCpu":false},{"index":4,"kind":"","name":"","loaded":"","loading":false,"error":"","bypassedForCpu":false}]}, ["/name","/kind","/clock"])));
   test("emits tracks.changed", () => withServer([], (s) => expectEvent(s, "tracks.add", {"kind":"midi","name":"Lead","clock":"b"}, "tracks.changed")));
   test("over OSC: Add a MIDI track on clock b", () => withServer([], (s) => expectOscAccepted(s, "tracks.add", ["midi","Lead","b"])));
+  test("example: Refused in show-safe mode", () => withServer([{"method":"show.set","params":{"safe":true}}], (s) => expectError(s, "tracks.add", {"kind":"midi"}, 1010)));
   test('missing required params are refused', () => withServer([], (s) => expectError(s, "tracks.add", {}, -32602)));
   test('unknown params are refused', () => withServer([], (s) => expectError(s, "tracks.add", { notAParam: 1 }, -32602)));
 });
@@ -518,6 +519,34 @@ describe("project.open", () => {
   test("example: A missing project is refused", () => withServer([], (s) => expectError(s, "project.open", {"path":"/no/such/project"}, 1006)));
   test('missing required params are refused', () => withServer([], (s) => expectError(s, "project.open", {}, -32602)));
   test('unknown params are refused', () => withServer([], (s) => expectError(s, "project.open", { notAParam: 1 }, -32602)));
+});
+
+describe("project.preload", () => {
+  test("example: Preload the next song", () => withServer([{"method":"project.save","params":{"folder":"{tmp}/next-song"}}], (s) => expectResult(s, "project.preload", {"path":"{tmp}/next-song"}, {"path":"{tmp}/next-song","ready":true,"slots":0,"slotsReady":0,"audioFiles":0,"errors":[]}, ["/path","/audioFiles"])));
+  test("emits show.changed", () => withServer([{"method":"project.save","params":{"folder":"{tmp}/next-song"}}], (s) => expectEvent(s, "project.preload", {"path":"{tmp}/next-song"}, "show.changed")));
+  test("example: A missing project", () => withServer([], (s) => expectError(s, "project.preload", {"path":"{tmp}/no-such-song"}, 1006)));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "project.preload", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "project.preload", { notAParam: 1 }, -32602)));
+});
+
+describe("show.get", () => {
+  test("example: Read the show state", () => withServer([], (s) => expectResult(s, "show.get", {}, {"safe":false,"preload":null}, ["/safe","/preload"])));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "show.get", { notAParam: 1 }, -32602)));
+});
+
+describe("show.set", () => {
+  test("example: Lock the show", () => withServer([], (s) => expectResult(s, "show.set", {"safe":true}, {"safe":true,"preload":null}, ["/safe"])));
+  test("emits show.changed", () => withServer([], (s) => expectEvent(s, "show.set", {"safe":true}, "show.changed")));
+  test("over OSC: Lock the show", () => withServer([], (s) => expectOscAccepted(s, "show.set", [true])));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "show.set", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "show.set", { notAParam: 1 }, -32602)));
+});
+
+describe("bus.post", () => {
+  test("example: Ask a setlist for its state", () => withServer([], (s) => expectResult(s, "bus.post", {"topic":"org.example.demo","data":{"want":"state"}}, {"delivered":1}, [])));
+  test("emits bus.message", () => withServer([], (s) => expectEvent(s, "bus.post", {"topic":"org.example.demo","data":{"want":"state"}}, "bus.message")));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "bus.post", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "bus.post", { notAParam: 1 }, -32602)));
 });
 
 describe("extensions.list", () => {

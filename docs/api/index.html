@@ -138,6 +138,12 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#project.new">project.new</a>
 <a href="#project.save">project.save</a>
 <a href="#project.open">project.open</a>
+<a href="#project.preload">project.preload</a>
+<h2>show</h2>
+<a href="#show.get">show.get</a>
+<a href="#show.set">show.set</a>
+<h2>bus</h2>
+<a href="#bus.post">bus.post</a>
 <h2>extensions</h2>
 <a href="#extensions.list">extensions.list</a>
 <a href="#extensions.install">extensions.install</a>
@@ -171,6 +177,8 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#event-extensions.changed">extensions.changed</a>
 <a href="#event-extensions.log">extensions.log</a>
 <a href="#event-ports.frame">ports.frame</a>
+<a href="#event-show.changed">show.changed</a>
+<a href="#event-bus.message">bus.message</a>
 <a href="#event-theme.changed">theme.changed</a>
 <h2>Types</h2>
 <a href="#type-ClockId">ClockId</a>
@@ -220,6 +228,9 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#type-Port">Port</a>
 <a href="#type-TrackType">TrackType</a>
 <a href="#type-PortFrame">PortFrame</a>
+<a href="#type-PreloadState">PreloadState</a>
+<a href="#type-ShowState">ShowState</a>
+<a href="#type-BusMessage">BusMessage</a>
 <a href="#type-ThemeId">ThemeId</a>
 <a href="#type-Theme">Theme</a>
 <a href="#type-ThemeFile">ThemeFile</a>
@@ -528,7 +539,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 </section>
 <section class="m" id="clocks.add"><h3>clocks.add</h3><p class="sum">Add a clock.</p>
 <p class="desc">The new clock starts at the current position of the timeline. Up to 64 clocks.</p>
-<div class="tags"><span class="tag">WebSocket only</span><span class="tag">sends clocks.changed</span></div>
+<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends clocks.changed</span></div>
 <table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
 <tr><td><code>bpm</code></td><td><code>Bpm</code></td><td>Starting tempo. Default 120. <span style="color:var(--muted)">(≥ 1, ≤ 999)</span></td></tr>
 <tr><td><code>numerator</code></td><td><code>number</code></td><td>Beats per bar. Default 4. <span style="color:var(--muted)">(≥ 1, ≤ 64)</span></td></tr>
@@ -536,7 +547,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 <tr><td><code>id</code></td><td><code>ClockId</code></td><td>The id you want. If it is taken or left out, Signalbox picks one. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
 </table>
 <div>Result: <code><a href="#type-ClockState">ClockState</a></code></div>
-<div style="margin-top:6px">Errors: <code>1005</code> Limit reached</div>
+<div style="margin-top:6px">Errors: <code>1005</code> Limit reached, <code>1010</code> Show-safe mode is on</div>
 <div class="lbl" style="margin-top:14px;font-weight:600">Add a 5/4 clock at 100 BPM</div>
 <pre>await ms.clocks.add({ bpm: 100, numerator: 5, denominator: 4, id: &quot;c&quot; });</pre>
 <div class="ex"><div><div class="lbl">Request</div>
@@ -599,14 +610,14 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 </section>
 <section class="m" id="clocks.setMeter"><h3>clocks.setMeter</h3><p class="sum">Change a clock's meter.</p>
 <p class="desc">Applies within one audio block. Metronome tracks on the clock follow the new meter.</p>
-<div class="tags"><span class="tag">OSC /signalbox/clocks/setMeter clock numerator denominator</span><span class="tag">sends clocks.changed</span></div>
+<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">OSC /signalbox/clocks/setMeter clock numerator denominator</span><span class="tag">sends clocks.changed</span></div>
 <table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
 <tr><td><code>clock</code> <span class="req">required</span></td><td><code>ClockId</code></td><td>The clock's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
 <tr><td><code>numerator</code> <span class="req">required</span></td><td><code>number</code></td><td>Beats per bar. <span style="color:var(--muted)">(≥ 1, ≤ 64)</span></td></tr>
 <tr><td><code>denominator</code> <span class="req">required</span></td><td><code>1 | 2 | 4 | 8 | 16 | 32</code></td><td>The note value of one beat: 4 for quarters, 8 for eighths. <span style="color:var(--muted)">(one of 1, 2, 4, 8, 16, 32)</span></td></tr>
 </table>
 <div>Result: <code><a href="#type-ClockState">ClockState</a></code></div>
-<div style="margin-top:6px">Errors: <code>1001</code> Not found</div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1010</code> Show-safe mode is on</div>
 <div class="lbl" style="margin-top:14px;font-weight:600">Put clock b in 5/8</div>
 <pre>await ms.clocks.setMeter({ clock: &quot;b&quot;, numerator: 5, denominator: 8 });</pre>
 <div class="ex"><div><div class="lbl">Request</div>
@@ -635,14 +646,14 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 </section>
 <section class="m" id="clocks.link"><h3>clocks.link</h3><p class="sum">Make a clock follow another clock's tempo at a ratio.</p>
 <p class="desc">From the parent's next bar line, this clock's tempo is the parent's tempo times the ratio, and it stays in a fixed phase with the parent. At that moment this clock jumps forward to its own next bar line so both start a bar together. The result shows the new link straight away; clocks.get and clocks.tick show the new tempo once the link has taken effect.</p>
-<div class="tags"><span class="tag">OSC /signalbox/clocks/link clock parent ratio</span><span class="tag">sends clocks.changed</span></div>
+<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">OSC /signalbox/clocks/link clock parent ratio</span><span class="tag">sends clocks.changed</span></div>
 <table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
 <tr><td><code>clock</code> <span class="req">required</span></td><td><code>ClockId</code></td><td>The clock that will follow. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
 <tr><td><code>parent</code> <span class="req">required</span></td><td><code>ClockId</code></td><td>The clock to follow. It must not be the same clock or one that already follows this clock. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
 <tr><td><code>ratio</code> <span class="req">required</span></td><td><code>number</code></td><td>This clock's tempo divided by the parent's tempo, for example 1.5 for 3:2. <span style="color:var(--muted)">(&gt; 0, ≤ 16)</span></td></tr>
 </table>
 <div>Result: <code><a href="#type-ClockState">ClockState</a></code></div>
-<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1002</code> Invalid link</div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1002</code> Invalid link, <code>1010</code> Show-safe mode is on</div>
 <div class="lbl" style="margin-top:14px;font-weight:600">Lock b to a at 3:4</div>
 <pre>await ms.clocks.link({ clock: &quot;b&quot;, parent: &quot;a&quot;, ratio: 0.75 });</pre>
 <div class="ex"><div><div class="lbl">Request</div>
@@ -674,12 +685,12 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 </section>
 <section class="m" id="clocks.unlink"><h3>clocks.unlink</h3><p class="sum">Stop following another clock.</p>
 <p class="desc">The clock keeps its current tempo and position and becomes free. Unlinking a free clock does nothing.</p>
-<div class="tags"><span class="tag">OSC /signalbox/clocks/unlink clock</span><span class="tag">sends clocks.changed</span></div>
+<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">OSC /signalbox/clocks/unlink clock</span><span class="tag">sends clocks.changed</span></div>
 <table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
 <tr><td><code>clock</code> <span class="req">required</span></td><td><code>ClockId</code></td><td>The clock's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
 </table>
 <div>Result: <code><a href="#type-ClockState">ClockState</a></code></div>
-<div style="margin-top:6px">Errors: <code>1001</code> Not found</div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1010</code> Show-safe mode is on</div>
 <div class="lbl" style="margin-top:14px;font-weight:600">Free clock b <span style="font-weight:400">(after clocks.link)</span></div>
 <pre>await ms.clocks.unlink({ clock: &quot;b&quot; });</pre>
 <div class="ex"><div><div class="lbl">Request</div>
@@ -877,7 +888,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 </section>
 <section class="m" id="tracks.add"><h3>tracks.add</h3><p class="sum">Add a track.</p>
 <p class="desc">The new track goes at the end of the list. It can be added while playing. A MIDI track starts with the built-in synth in slot 0; replace it with slots.set. A signal track starts from a track type (see signals.registerType) or, with no type, with one curve lane called value.</p>
-<div class="tags"><span class="tag">OSC /signalbox/tracks/add kind name clock</span><span class="tag">sends tracks.changed</span></div>
+<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">OSC /signalbox/tracks/add kind name clock</span><span class="tag">sends tracks.changed</span></div>
 <table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
 <tr><td><code>kind</code> <span class="req">required</span></td><td><code>TrackKind</code></td><td>audio for recording and playing audio, midi for notes into an instrument. <span style="color:var(--muted)">(one of &quot;audio&quot;, &quot;midi&quot;, &quot;signal&quot;)</span></td></tr>
 <tr><td><code>name</code></td><td><code>string</code></td><td>A display name. Default &quot;Audio N&quot; or &quot;MIDI N&quot;. <span style="color:var(--muted)">(up to 200 characters)</span></td></tr>
@@ -885,7 +896,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 <tr><td><code>type</code></td><td><code>string</code></td><td>For kind signal: the track type to start from.</td></tr>
 </table>
 <div>Result: <code><a href="#type-Track">Track</a></code></div>
-<div style="margin-top:6px">Errors: <code>1001</code> Not found</div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1010</code> Show-safe mode is on</div>
 <div class="lbl" style="margin-top:14px;font-weight:600">Add a MIDI track on clock b</div>
 <pre>await ms.tracks.add({ kind: &quot;midi&quot;, name: &quot;Lead&quot;, clock: &quot;b&quot; });</pre>
 <div class="ex"><div><div class="lbl">Request</div>
@@ -964,14 +975,26 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   ]
 }</pre></div></div>
 <div class="lbl">OSC</div><pre>/signalbox/tracks/add &quot;midi&quot; &quot;Lead&quot; &quot;b&quot;</pre>
+<div class="lbl" style="margin-top:14px;font-weight:600">Refused in show-safe mode <span style="font-weight:400">(after show.set)</span></div>
+<pre>await ms.tracks.add({ kind: &quot;midi&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;tracks.add&quot;,
+  &quot;params&quot;: {
+    &quot;kind&quot;: &quot;midi&quot;
+  }
+}</pre></div><div><div class="lbl">Error</div><pre>error 1010 (ShowLocked)</pre></div></div>
+<div class="lbl">OSC</div><pre>/signalbox/tracks/add &quot;midi&quot;</pre>
 </section>
 <section class="m" id="tracks.remove"><h3>tracks.remove</h3><p class="sum">Remove a track and its clips.</p>
-<div class="tags"><span class="tag">OSC /signalbox/tracks/remove track</span><span class="tag">sends tracks.changed</span></div>
+<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">OSC /signalbox/tracks/remove track</span><span class="tag">sends tracks.changed</span></div>
 <table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
 <tr><td><code>track</code> <span class="req">required</span></td><td><code>TrackId</code></td><td>The track's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
 </table>
 <div>Result: <code>{ removed: TrackId; }</code></div>
-<div style="margin-top:6px">Errors: <code>1001</code> Not found</div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1010</code> Show-safe mode is on</div>
 <div class="lbl" style="margin-top:14px;font-weight:600">Remove the bells</div>
 <pre>await ms.tracks.remove({ track: &quot;bells&quot; });</pre>
 <div class="ex"><div><div class="lbl">Request</div>
@@ -988,13 +1011,13 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 <div class="lbl">OSC</div><pre>/signalbox/tracks/remove &quot;bells&quot;</pre>
 </section>
 <section class="m" id="tracks.move"><h3>tracks.move</h3><p class="sum">Move a track to a new position in the list.</p>
-<div class="tags"><span class="tag">OSC /signalbox/tracks/move track index</span><span class="tag">sends tracks.changed</span></div>
+<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">OSC /signalbox/tracks/move track index</span><span class="tag">sends tracks.changed</span></div>
 <table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
 <tr><td><code>track</code> <span class="req">required</span></td><td><code>TrackId</code></td><td>The track's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
 <tr><td><code>index</code> <span class="req">required</span></td><td><code>number</code></td><td>The new position, from 0. <span style="color:var(--muted)">(≥ 0)</span></td></tr>
 </table>
 <div>Result: <code>{ tracks: TrackSummary[]; }</code></div>
-<div style="margin-top:6px">Errors: <code>1001</code> Not found</div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1010</code> Show-safe mode is on</div>
 <div class="lbl" style="margin-top:14px;font-weight:600">Put the bells first</div>
 <pre>await ms.tracks.move({ track: &quot;bells&quot;, index: 0 });</pre>
 <div class="ex"><div><div class="lbl">Request</div>
@@ -1129,7 +1152,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 <div class="lbl">OSC</div><pre>/signalbox/tracks/update &quot;bells&quot; nil nil true</pre>
 </section>
 <section class="m" id="tracks.setInput"><h3>tracks.setInput</h3><p class="sum">Choose a track's inputs.</p>
-<div class="tags"><span class="tag">WebSocket only</span><span class="tag">sends track.changed</span></div>
+<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends track.changed</span></div>
 <table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
 <tr><td><code>track</code> <span class="req">required</span></td><td><code>TrackId</code></td><td>The track's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
 <tr><td><code>left</code> <span class="req">required</span></td><td><code>number</code></td><td>Audio input channel from 0, or -1 for none. <span style="color:var(--muted)">(≥ -1, ≤ 255)</span></td></tr>
@@ -1137,7 +1160,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 <tr><td><code>midi</code></td><td><code>boolean</code></td><td>True to take notes from the MIDI inputs. Default false.</td></tr>
 </table>
 <div>Result: <code><a href="#type-Track">Track</a></code></div>
-<div style="margin-top:6px">Errors: <code>1001</code> Not found</div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1010</code> Show-safe mode is on</div>
 <div class="lbl" style="margin-top:14px;font-weight:600">Record from input 1</div>
 <pre>await ms.tracks.setInput({ track: &quot;drums&quot;, left: 0 });</pre>
 <div class="ex"><div><div class="lbl">Request</div>
@@ -1218,7 +1241,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 <h2 class="sec">slots</h2>
 <section class="m" id="slots.set"><h3>slots.set</h3><p class="sum">Put an instrument or effect in a track's slot, or empty it.</p>
 <p class="desc">Loading happens in the background while audio keeps playing; the old processor crossfades into the new one. The result says loading is under way; slot.changed reports when it is done, and session.error if it failed. Faust needs the &quot;faust&quot; capability, plugins the &quot;plugins&quot; capability (see session.hello).</p>
-<div class="tags"><span class="tag">OSC /signalbox/slots/set track slot kind name</span><span class="tag">sends slot.changed</span></div>
+<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">OSC /signalbox/slots/set track slot kind name</span><span class="tag">sends slot.changed</span></div>
 <table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
 <tr><td><code>track</code> <span class="req">required</span></td><td><code>TrackId</code></td><td>The track's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
 <tr><td><code>slot</code> <span class="req">required</span></td><td><code>number</code></td><td>0 is the instrument slot; 1 to 4 are the insert effects, in order. <span style="color:var(--muted)">(≥ 0, ≤ 4)</span></td></tr>
@@ -1229,7 +1252,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 <tr><td><code>pluginId</code></td><td><code>string</code></td><td>The plugin's identifier, for kind plugin. <span style="color:var(--muted)">(up to 1000 characters)</span></td></tr>
 </table>
 <div>Result: <code><a href="#type-SlotState">SlotState</a></code></div>
-<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1003</code> Capability unavailable, <code>1007</code> Only from this computer</div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1003</code> Capability unavailable, <code>1007</code> Only from this computer, <code>1010</code> Show-safe mode is on</div>
 <div class="lbl" style="margin-top:14px;font-weight:600">Put the synth on the drums</div>
 <pre>await ms.slots.set({ track: &quot;drums&quot;, slot: 0, kind: &quot;builtin&quot;, name: &quot;synth&quot; });</pre>
 <div class="ex"><div><div class="lbl">Request</div>
@@ -1256,7 +1279,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 </section>
 <h2 class="sec">clips</h2>
 <section class="m" id="clips.addMidi"><h3>clips.addMidi</h3><p class="sum">Add a MIDI clip to a track.</p>
-<div class="tags"><span class="tag">WebSocket only</span><span class="tag">sends clips.changed</span></div>
+<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends clips.changed</span></div>
 <table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
 <tr><td><code>track</code> <span class="req">required</span></td><td><code>TrackId</code></td><td>The track's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
 <tr><td><code>start</code> <span class="req">required</span></td><td><code>number</code></td><td>Where the clip starts, in quarters on the track's clock. <span style="color:var(--muted)">(≥ 0)</span></td></tr>
@@ -1264,7 +1287,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 <tr><td><code>notes</code></td><td><code>Note[]</code></td><td>The notes. Default none.</td></tr>
 </table>
 <div>Result: <code><a href="#type-Clip">Clip</a></code></div>
-<div style="margin-top:6px">Errors: <code>1001</code> Not found</div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1010</code> Show-safe mode is on</div>
 <div class="lbl" style="margin-top:14px;font-weight:600">A one-bar clip with middle C</div>
 <pre>await ms.clips.addMidi({ track: &quot;drums&quot;, start: 0, length: 4, notes: [{start: 0, length: 0.5, pitch: 60, velocity: 0.8}] });</pre>
 <div class="ex"><div><div class="lbl">Request</div>
@@ -1303,14 +1326,14 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 </section>
 <section class="m" id="clips.addAudio"><h3>clips.addAudio</h3><p class="sum">Add an audio file to a track as a clip.</p>
 <p class="desc">The file is read into memory and copied into the project folder when the project is saved.</p>
-<div class="tags"><span class="tag">this computer only</span><span class="tag">WebSocket only</span><span class="tag">sends clips.changed</span></div>
+<div class="tags"><span class="tag">this computer only</span><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends clips.changed</span></div>
 <table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
 <tr><td><code>track</code> <span class="req">required</span></td><td><code>TrackId</code></td><td>The track's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
 <tr><td><code>file</code> <span class="req">required</span></td><td><code>string</code></td><td>Path to a WAV file on this computer. Only from programs on this computer. <span style="color:var(--muted)">(1 to 4096 characters)</span></td></tr>
 <tr><td><code>start</code> <span class="req">required</span></td><td><code>number</code></td><td>Where the clip starts, in quarters on the track's clock. <span style="color:var(--muted)">(≥ 0)</span></td></tr>
 </table>
 <div>Result: <code><a href="#type-Clip">Clip</a></code></div>
-<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value, <code>1007</code> Only from this computer</div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value, <code>1007</code> Only from this computer, <code>1010</code> Show-safe mode is on</div>
 <div class="lbl" style="margin-top:14px;font-weight:600">A missing file is refused</div>
 <pre>await ms.clips.addAudio({ track: &quot;drums&quot;, file: &quot;/no/such/file.wav&quot;, start: 0 });</pre>
 <div class="ex"><div><div class="lbl">Request</div>
@@ -1326,14 +1349,14 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 }</pre></div><div><div class="lbl">Error</div><pre>error 1004 (InvalidValue)</pre></div></div>
 </section>
 <section class="m" id="clips.setNotes"><h3>clips.setNotes</h3><p class="sum">Replace a MIDI clip's notes.</p>
-<div class="tags"><span class="tag">WebSocket only</span><span class="tag">sends clips.changed</span></div>
+<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends clips.changed</span></div>
 <table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
 <tr><td><code>track</code> <span class="req">required</span></td><td><code>TrackId</code></td><td>The track's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
 <tr><td><code>clip</code> <span class="req">required</span></td><td><code>ClipId</code></td><td>The clip's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
 <tr><td><code>notes</code> <span class="req">required</span></td><td><code>Note[]</code></td><td>The new notes.</td></tr>
 </table>
 <div>Result: <code><a href="#type-Clip">Clip</a></code></div>
-<div style="margin-top:6px">Errors: <code>1001</code> Not found</div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1010</code> Show-safe mode is on</div>
 <div class="lbl" style="margin-top:14px;font-weight:600">Two notes <span style="font-weight:400">(after clips.addMidi)</span></div>
 <pre>await ms.clips.setNotes({ track: &quot;drums&quot;, clip: &quot;c1&quot;, notes: [{start: 0, length: 1, pitch: 62, velocity: 0.9}, {start: 2, length: 1, pitch: 65, velocity: 0.7}] });</pre>
 <div class="ex"><div><div class="lbl">Request</div>
@@ -1382,14 +1405,14 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 }</pre></div></div>
 </section>
 <section class="m" id="clips.move"><h3>clips.move</h3><p class="sum">Move a clip.</p>
-<div class="tags"><span class="tag">OSC /signalbox/clips/move track clip start</span><span class="tag">sends clips.changed</span></div>
+<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">OSC /signalbox/clips/move track clip start</span><span class="tag">sends clips.changed</span></div>
 <table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
 <tr><td><code>track</code> <span class="req">required</span></td><td><code>TrackId</code></td><td>The track's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
 <tr><td><code>clip</code> <span class="req">required</span></td><td><code>ClipId</code></td><td>The clip's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
 <tr><td><code>start</code> <span class="req">required</span></td><td><code>number</code></td><td>New start in quarters on the track's clock. <span style="color:var(--muted)">(≥ 0)</span></td></tr>
 </table>
 <div>Result: <code><a href="#type-Clip">Clip</a></code></div>
-<div style="margin-top:6px">Errors: <code>1001</code> Not found</div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1010</code> Show-safe mode is on</div>
 <div class="lbl" style="margin-top:14px;font-weight:600">Move to bar 2 <span style="font-weight:400">(after clips.addMidi)</span></div>
 <pre>await ms.clips.move({ track: &quot;drums&quot;, clip: &quot;c1&quot;, start: 4 });</pre>
 <div class="ex"><div><div class="lbl">Request</div>
@@ -1413,14 +1436,14 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 <div class="lbl">OSC</div><pre>/signalbox/clips/move &quot;drums&quot; &quot;c1&quot; 4</pre>
 </section>
 <section class="m" id="clips.setLength"><h3>clips.setLength</h3><p class="sum">Change a MIDI clip's length.</p>
-<div class="tags"><span class="tag">OSC /signalbox/clips/setLength track clip length</span><span class="tag">sends clips.changed</span></div>
+<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">OSC /signalbox/clips/setLength track clip length</span><span class="tag">sends clips.changed</span></div>
 <table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
 <tr><td><code>track</code> <span class="req">required</span></td><td><code>TrackId</code></td><td>The track's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
 <tr><td><code>clip</code> <span class="req">required</span></td><td><code>ClipId</code></td><td>The clip's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
 <tr><td><code>length</code> <span class="req">required</span></td><td><code>number</code></td><td>New length in quarters. <span style="color:var(--muted)">(&gt; 0, ≤ 100000)</span></td></tr>
 </table>
 <div>Result: <code><a href="#type-Clip">Clip</a></code></div>
-<div style="margin-top:6px">Errors: <code>1001</code> Not found</div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1010</code> Show-safe mode is on</div>
 <div class="lbl" style="margin-top:14px;font-weight:600">Make it two bars <span style="font-weight:400">(after clips.addMidi)</span></div>
 <pre>await ms.clips.setLength({ track: &quot;drums&quot;, clip: &quot;c1&quot;, length: 8 });</pre>
 <div class="ex"><div><div class="lbl">Request</div>
@@ -1445,7 +1468,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 </section>
 <section class="m" id="clips.trim"><h3>clips.trim</h3><p class="sum">Trim a clip to a new start and end.</p>
 <p class="desc">Positions are quarters on the track's clock. The sound stays where it was in time: trimming the front cuts it away instead of sliding it. Undoable.</p>
-<div class="tags"><span class="tag">WebSocket only</span><span class="tag">sends clips.changed</span></div>
+<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends clips.changed</span></div>
 <table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
 <tr><td><code>track</code> <span class="req">required</span></td><td><code>TrackId</code></td><td>The track's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
 <tr><td><code>clip</code> <span class="req">required</span></td><td><code>ClipId</code></td><td>The clip's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
@@ -1453,7 +1476,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 <tr><td><code>end</code> <span class="req">required</span></td><td><code>number</code></td><td>The new end, in quarters on the track's clock. <span style="color:var(--muted)">(≥ 0)</span></td></tr>
 </table>
 <div>Result: <code><a href="#type-Clip">Clip</a></code></div>
-<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value</div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value, <code>1010</code> Show-safe mode is on</div>
 <div class="lbl" style="margin-top:14px;font-weight:600">Keep the middle of a MIDI clip <span style="font-weight:400">(after clips.addMidi)</span></div>
 <pre>await ms.clips.trim({ track: &quot;bells&quot;, clip: &quot;c1&quot;, start: 1, end: 3 });</pre>
 <div class="ex"><div><div class="lbl">Request</div>
@@ -1493,14 +1516,14 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 </section>
 <section class="m" id="clips.split"><h3>clips.split</h3><p class="sum">Split a clip in two.</p>
 <p class="desc">The left piece keeps the clip's id. Undoable.</p>
-<div class="tags"><span class="tag">WebSocket only</span><span class="tag">sends clips.changed</span></div>
+<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends clips.changed</span></div>
 <table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
 <tr><td><code>track</code> <span class="req">required</span></td><td><code>TrackId</code></td><td>The track's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
 <tr><td><code>clip</code> <span class="req">required</span></td><td><code>ClipId</code></td><td>The clip's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
 <tr><td><code>at</code> <span class="req">required</span></td><td><code>number</code></td><td>Where to cut, in quarters on the track's clock. Must be inside the clip. <span style="color:var(--muted)">(≥ 0)</span></td></tr>
 </table>
 <div>Result: <code>{ /** The pieces, left to right. */ clips: Clip[]; }</code></div>
-<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value</div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value, <code>1010</code> Show-safe mode is on</div>
 <div class="lbl" style="margin-top:14px;font-weight:600">Cut a four-quarter clip in the middle <span style="font-weight:400">(after clips.addMidi)</span></div>
 <pre>await ms.clips.split({ track: &quot;bells&quot;, clip: &quot;c1&quot;, at: 2 });</pre>
 <div class="ex"><div><div class="lbl">Request</div>
@@ -1563,14 +1586,14 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 </section>
 <section class="m" id="clips.duplicate"><h3>clips.duplicate</h3><p class="sum">Copy a clip to another place on its track.</p>
 <p class="desc">Undoable.</p>
-<div class="tags"><span class="tag">WebSocket only</span><span class="tag">sends clips.changed</span></div>
+<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends clips.changed</span></div>
 <table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
 <tr><td><code>track</code> <span class="req">required</span></td><td><code>TrackId</code></td><td>The track's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
 <tr><td><code>clip</code> <span class="req">required</span></td><td><code>ClipId</code></td><td>The clip's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
 <tr><td><code>start</code> <span class="req">required</span></td><td><code>number</code></td><td>Where the copy starts, in quarters on the track's clock. <span style="color:var(--muted)">(≥ 0)</span></td></tr>
 </table>
 <div>Result: <code><a href="#type-Clip">Clip</a></code></div>
-<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value</div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value, <code>1010</code> Show-safe mode is on</div>
 <div class="lbl" style="margin-top:14px;font-weight:600">Copy a clip to quarter 8 <span style="font-weight:400">(after clips.addMidi)</span></div>
 <pre>await ms.clips.duplicate({ track: &quot;bells&quot;, clip: &quot;c1&quot;, start: 8 });</pre>
 <div class="ex"><div><div class="lbl">Request</div>
@@ -1607,14 +1630,14 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 </section>
 <section class="m" id="clips.setLoop"><h3>clips.setLoop</h3><p class="sum">Loop the start of a clip's content.</p>
 <p class="desc">Content [0, loop) repeats for as long as the clip lasts. MIDI clips and audio clips that follow the tempo. Undoable.</p>
-<div class="tags"><span class="tag">WebSocket only</span><span class="tag">sends clips.changed</span></div>
+<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends clips.changed</span></div>
 <table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
 <tr><td><code>track</code> <span class="req">required</span></td><td><code>TrackId</code></td><td>The track's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
 <tr><td><code>clip</code> <span class="req">required</span></td><td><code>ClipId</code></td><td>The clip's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
 <tr><td><code>loop</code> <span class="req">required</span></td><td><code>number</code></td><td>Loop length in quarters; 0 turns looping off. <span style="color:var(--muted)">(≥ 0)</span></td></tr>
 </table>
 <div>Result: <code><a href="#type-Clip">Clip</a></code></div>
-<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value</div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value, <code>1010</code> Show-safe mode is on</div>
 <div class="lbl" style="margin-top:14px;font-weight:600">Loop the first bar <span style="font-weight:400">(after clips.addMidi)</span></div>
 <pre>await ms.clips.setLoop({ track: &quot;bells&quot;, clip: &quot;c1&quot;, loop: 1 });</pre>
 <div class="ex"><div><div class="lbl">Request</div>
@@ -1665,7 +1688,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 </section>
 <section class="m" id="clips.setFades"><h3>clips.setFades</h3><p class="sum">Set an audio clip's fade-in and fade-out.</p>
 <p class="desc">Equal-power fades, in seconds. Undoable.</p>
-<div class="tags"><span class="tag">WebSocket only</span><span class="tag">sends clips.changed</span></div>
+<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends clips.changed</span></div>
 <table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
 <tr><td><code>track</code> <span class="req">required</span></td><td><code>TrackId</code></td><td>The track's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
 <tr><td><code>clip</code> <span class="req">required</span></td><td><code>ClipId</code></td><td>The clip's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
@@ -1673,7 +1696,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 <tr><td><code>fadeOut</code></td><td><code>number</code></td><td>Fade-out in seconds. <span style="color:var(--muted)">(≥ 0)</span></td></tr>
 </table>
 <div>Result: <code><a href="#type-Clip">Clip</a></code></div>
-<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value</div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value, <code>1010</code> Show-safe mode is on</div>
 <div class="lbl" style="margin-top:14px;font-weight:600">Fade a sample in and out <span style="font-weight:400">(after clips.addAudio)</span></div>
 <pre>await ms.clips.setFades({ track: &quot;bells&quot;, clip: &quot;c1&quot;, fadeIn: 0.01, fadeOut: 0.5 });</pre>
 <div class="ex"><div><div class="lbl">Request</div>
@@ -1725,14 +1748,14 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 </section>
 <section class="m" id="clips.setGain"><h3>clips.setGain</h3><p class="sum">Set a clip's gain.</p>
 <p class="desc">Audio clips. Undoable.</p>
-<div class="tags"><span class="tag">WebSocket only</span><span class="tag">sends clips.changed</span></div>
+<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends clips.changed</span></div>
 <table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
 <tr><td><code>track</code> <span class="req">required</span></td><td><code>TrackId</code></td><td>The track's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
 <tr><td><code>clip</code> <span class="req">required</span></td><td><code>ClipId</code></td><td>The clip's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
 <tr><td><code>gain</code> <span class="req">required</span></td><td><code>number</code></td><td>Linear gain, 0 to 8 (1 leaves the sound as it is). <span style="color:var(--muted)">(≥ 0, ≤ 8)</span></td></tr>
 </table>
 <div>Result: <code><a href="#type-Clip">Clip</a></code></div>
-<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value</div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value, <code>1010</code> Show-safe mode is on</div>
 <div class="lbl" style="margin-top:14px;font-weight:600">Halve a sample's level <span style="font-weight:400">(after clips.addAudio)</span></div>
 <pre>await ms.clips.setGain({ track: &quot;bells&quot;, clip: &quot;c1&quot;, gain: 0.5 });</pre>
 <div class="ex"><div><div class="lbl">Request</div>
@@ -1770,7 +1793,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 </section>
 <section class="m" id="clips.setFollowTempo"><h3>clips.setFollowTempo</h3><p class="sum">Make an audio clip follow the track's tempo, or play at its own speed.</p>
 <p class="desc">Following the tempo time-stretches the sound (pitch stays). The clip then has a length, offset and loop in quarters like a MIDI clip. Undoable.</p>
-<div class="tags"><span class="tag">WebSocket only</span><span class="tag">sends clips.changed</span></div>
+<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends clips.changed</span></div>
 <table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
 <tr><td><code>track</code> <span class="req">required</span></td><td><code>TrackId</code></td><td>The track's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
 <tr><td><code>clip</code> <span class="req">required</span></td><td><code>ClipId</code></td><td>The clip's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
@@ -1778,7 +1801,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 <tr><td><code>bpm</code></td><td><code>number</code></td><td>The tempo the source was played at. Left out: the tempo at the clip now, so nothing changes until the tempo does. <span style="color:var(--muted)">(&gt; 0)</span></td></tr>
 </table>
 <div>Result: <code><a href="#type-Clip">Clip</a></code></div>
-<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value</div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value, <code>1010</code> Show-safe mode is on</div>
 <div class="lbl" style="margin-top:14px;font-weight:600">A sample recorded at 100 bpm <span style="font-weight:400">(after clips.addAudio)</span></div>
 <pre>await ms.clips.setFollowTempo({ track: &quot;bells&quot;, clip: &quot;c1&quot;, on: true, bpm: 100 });</pre>
 <div class="ex"><div><div class="lbl">Request</div>
@@ -1819,14 +1842,14 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 </section>
 <section class="m" id="clips.rename"><h3>clips.rename</h3><p class="sum">Rename a clip.</p>
 <p class="desc">Undoable.</p>
-<div class="tags"><span class="tag">WebSocket only</span><span class="tag">sends clips.changed</span></div>
+<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends clips.changed</span></div>
 <table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
 <tr><td><code>track</code> <span class="req">required</span></td><td><code>TrackId</code></td><td>The track's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
 <tr><td><code>clip</code> <span class="req">required</span></td><td><code>ClipId</code></td><td>The clip's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
 <tr><td><code>name</code> <span class="req">required</span></td><td><code>string</code></td><td>The new name. <span style="color:var(--muted)">(up to 200 characters)</span></td></tr>
 </table>
 <div>Result: <code><a href="#type-Clip">Clip</a></code></div>
-<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value</div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value, <code>1010</code> Show-safe mode is on</div>
 <div class="lbl" style="margin-top:14px;font-weight:600">Name a clip <span style="font-weight:400">(after clips.addMidi)</span></div>
 <pre>await ms.clips.rename({ track: &quot;bells&quot;, clip: &quot;c1&quot;, name: &quot;Verse&quot; });</pre>
 <div class="ex"><div><div class="lbl">Request</div>
@@ -1863,14 +1886,14 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 </section>
 <section class="m" id="clips.setEnvelope"><h3>clips.setEnvelope</h3><p class="sum">Replace an audio clip's gain envelope.</p>
 <p class="desc">Points are placed by source time, so the shape stays on the sound when the clip is trimmed, split or stretched. An empty list makes the clip flat again. Undoable.</p>
-<div class="tags"><span class="tag">WebSocket only</span><span class="tag">sends clips.changed</span></div>
+<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends clips.changed</span></div>
 <table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
 <tr><td><code>track</code> <span class="req">required</span></td><td><code>TrackId</code></td><td>The track's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
 <tr><td><code>clip</code> <span class="req">required</span></td><td><code>ClipId</code></td><td>The clip's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
 <tr><td><code>envelope</code> <span class="req">required</span></td><td><code>GainPoint[]</code></td><td>The new points, in any order.</td></tr>
 </table>
 <div>Result: <code><a href="#type-Clip">Clip</a></code></div>
-<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value</div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value, <code>1010</code> Show-safe mode is on</div>
 <div class="lbl" style="margin-top:14px;font-weight:600">Duck the tail of a sample <span style="font-weight:400">(after clips.addAudio)</span></div>
 <pre>await ms.clips.setEnvelope({ track: &quot;bells&quot;, clip: &quot;c1&quot;, envelope: [{at: 0.5, gain: 1}, {at: 0, gain: 1}, {at: 1, gain: 0.25}] });</pre>
 <div class="ex"><div><div class="lbl">Request</div>
@@ -1947,13 +1970,13 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 </section>
 <section class="m" id="clips.reverse"><h3>clips.reverse</h3><p class="sum">Play an audio clip backwards.</p>
 <p class="desc">Writes a reversed copy of the source next to the project's audio and points the clip at it; the same stretch of sound plays in the same place, back to front. The envelope is mirrored with it. Undoable.</p>
-<div class="tags"><span class="tag">WebSocket only</span><span class="tag">sends clips.changed</span></div>
+<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends clips.changed</span></div>
 <table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
 <tr><td><code>track</code> <span class="req">required</span></td><td><code>TrackId</code></td><td>The track's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
 <tr><td><code>clip</code> <span class="req">required</span></td><td><code>ClipId</code></td><td>The clip's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
 </table>
 <div>Result: <code><a href="#type-Clip">Clip</a></code></div>
-<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value</div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value, <code>1010</code> Show-safe mode is on</div>
 <div class="lbl" style="margin-top:14px;font-weight:600">Reverse a sample <span style="font-weight:400">(after clips.addAudio)</span></div>
 <pre>await ms.clips.reverse({ track: &quot;bells&quot;, clip: &quot;c1&quot; });</pre>
 <div class="ex"><div><div class="lbl">Request</div>
@@ -1995,14 +2018,14 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 </section>
 <section class="m" id="clips.normalize"><h3>clips.normalize</h3><p class="sum">Set an audio clip's gain so its loudest moment reaches a level.</p>
 <p class="desc">Measures the loudest sample the clip plays (after its envelope) and sets the clip gain. The audio file is not changed. Undoable.</p>
-<div class="tags"><span class="tag">WebSocket only</span><span class="tag">sends clips.changed</span></div>
+<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends clips.changed</span></div>
 <table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
 <tr><td><code>track</code> <span class="req">required</span></td><td><code>TrackId</code></td><td>The track's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
 <tr><td><code>clip</code> <span class="req">required</span></td><td><code>ClipId</code></td><td>The clip's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
 <tr><td><code>peak</code></td><td><code>number</code></td><td>The level to reach, in dBFS. <span style="color:var(--muted)">(≥ -60, ≤ 6)</span></td></tr>
 </table>
 <div>Result: <code><a href="#type-Clip">Clip</a></code></div>
-<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value</div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value, <code>1010</code> Show-safe mode is on</div>
 <div class="lbl" style="margin-top:14px;font-weight:600">Normalize to -1 dBFS <span style="font-weight:400">(after clips.addAudio)</span></div>
 <pre>await ms.clips.normalize({ track: &quot;bells&quot;, clip: &quot;c1&quot;, peak: -1 });</pre>
 <div class="ex"><div><div class="lbl">Request</div>
@@ -2076,7 +2099,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 </section>
 <section class="m" id="clips.slice"><h3>clips.slice</h3><p class="sum">Cut a clip into pieces.</p>
 <p class="desc">Splits at each position inside the clip, or, with no positions, at the transients clips.transients finds. One undo step for the whole slice.</p>
-<div class="tags"><span class="tag">WebSocket only</span><span class="tag">sends clips.changed</span></div>
+<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends clips.changed</span></div>
 <table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
 <tr><td><code>track</code> <span class="req">required</span></td><td><code>TrackId</code></td><td>The track's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
 <tr><td><code>clip</code> <span class="req">required</span></td><td><code>ClipId</code></td><td>The clip's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
@@ -2084,7 +2107,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 <tr><td><code>sensitivity</code></td><td><code>number</code></td><td>Without `at`: how readily transients are found, 0 to 1. <span style="color:var(--muted)">(≥ 0, ≤ 1)</span></td></tr>
 </table>
 <div>Result: <code>{ /** The pieces, left to right. */ clips: Clip[]; }</code></div>
-<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value</div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value, <code>1010</code> Show-safe mode is on</div>
 <div class="lbl" style="margin-top:14px;font-weight:600">Cut a clip into quarters <span style="font-weight:400">(after clips.addMidi)</span></div>
 <pre>await ms.clips.slice({ track: &quot;bells&quot;, clip: &quot;c1&quot;, at: [3, 1, 2, 7] });</pre>
 <div class="ex"><div><div class="lbl">Request</div>
@@ -2235,13 +2258,13 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 }</pre></div><div><div class="lbl">Error</div><pre>error 1001 (NotFound)</pre></div></div>
 </section>
 <section class="m" id="clips.remove"><h3>clips.remove</h3><p class="sum">Remove a clip.</p>
-<div class="tags"><span class="tag">OSC /signalbox/clips/remove track clip</span><span class="tag">sends clips.changed</span></div>
+<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">OSC /signalbox/clips/remove track clip</span><span class="tag">sends clips.changed</span></div>
 <table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
 <tr><td><code>track</code> <span class="req">required</span></td><td><code>TrackId</code></td><td>The track's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
 <tr><td><code>clip</code> <span class="req">required</span></td><td><code>ClipId</code></td><td>The clip's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
 </table>
 <div>Result: <code>{ removed: ClipId; }</code></div>
-<div style="margin-top:6px">Errors: <code>1001</code> Not found</div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1010</code> Show-safe mode is on</div>
 <div class="lbl" style="margin-top:14px;font-weight:600">Remove clip c1 <span style="font-weight:400">(after clips.addMidi)</span></div>
 <pre>await ms.clips.remove({ track: &quot;drums&quot;, clip: &quot;c1&quot; });</pre>
 <div class="ex"><div><div class="lbl">Request</div>
@@ -2260,14 +2283,14 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 </section>
 <section class="m" id="clips.setControls"><h3>clips.setControls</h3><p class="sum">Replace a MIDI clip's controller points: CCs, pitch bend and pressure.</p>
 <p class="desc">Each point sends one MIDI message when the clip plays it (at the same moment, before any note that starts there). Loops and offsets apply as for notes. Undoable.</p>
-<div class="tags"><span class="tag">WebSocket only</span><span class="tag">sends clips.changed</span></div>
+<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends clips.changed</span></div>
 <table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
 <tr><td><code>track</code> <span class="req">required</span></td><td><code>TrackId</code></td><td>The track's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
 <tr><td><code>clip</code> <span class="req">required</span></td><td><code>ClipId</code></td><td>The clip's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
 <tr><td><code>controls</code> <span class="req">required</span></td><td><code>ControllerPoint[]</code></td><td>The new points, in any order.</td></tr>
 </table>
 <div>Result: <code><a href="#type-Clip">Clip</a></code></div>
-<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value</div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value, <code>1010</code> Show-safe mode is on</div>
 <div class="lbl" style="margin-top:14px;font-weight:600">A mod wheel swell <span style="font-weight:400">(after clips.addMidi)</span></div>
 <pre>await ms.clips.setControls({ track: &quot;bells&quot;, clip: &quot;c1&quot;, controls: [{start: 0, cc: 1, value: 0}, {start: 2, cc: 1, value: 1}, {start: 1, cc: 128, value: 0.5}] });</pre>
 <div class="ex"><div><div class="lbl">Request</div>
@@ -2512,7 +2535,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 }</pre></div></div>
 </section>
 <section class="m" id="signals.set"><h3>signals.set</h3><p class="sum">Change a signal track's port, loop or lanes (all lanes at once). Leave a field out to keep it. One undo step.</p>
-<div class="tags"><span class="tag">WebSocket only</span><span class="tag">sends clips.changed</span></div>
+<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends clips.changed</span></div>
 <table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
 <tr><td><code>track</code> <span class="req">required</span></td><td><code>TrackId</code></td><td>A signal track's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
 <tr><td><code>port</code></td><td><code>string</code></td><td>Output port id; &quot;&quot; for none.</td></tr>
@@ -2520,7 +2543,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 <tr><td><code>lanes</code></td><td><code>SignalLane[]</code></td><td>Every lane, replacing the current ones.</td></tr>
 </table>
 <div>Result: <code><a href="#type-SignalTrack">SignalTrack</a></code></div>
-<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value</div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value, <code>1010</code> Show-safe mode is on</div>
 <div class="lbl" style="margin-top:14px;font-weight:600">Loop a 7/8 bar on the DMX port <span style="font-weight:400">(after tracks.add)</span></div>
 <pre>await ms.signals.set({ track: &quot;t3&quot;, port: &quot;dmx&quot;, loop: 3.5 });</pre>
 <div class="ex"><div><div class="lbl">Request</div>
@@ -2553,13 +2576,13 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 }</pre></div></div>
 </section>
 <section class="m" id="signals.setLane"><h3>signals.setLane</h3><p class="sum">Add or replace one lane of a signal track (matched by id). One undo step.</p>
-<div class="tags"><span class="tag">WebSocket only</span><span class="tag">sends clips.changed</span></div>
+<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends clips.changed</span></div>
 <table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
 <tr><td><code>track</code> <span class="req">required</span></td><td><code>TrackId</code></td><td>A signal track's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
 <tr><td><code>lane</code> <span class="req">required</span></td><td><code>SignalLane</code></td><td>The lane; an existing lane with the same id is replaced.</td></tr>
 </table>
 <div>Result: <code><a href="#type-SignalLane">SignalLane</a></code></div>
-<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value</div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value, <code>1010</code> Show-safe mode is on</div>
 <div class="lbl" style="margin-top:14px;font-weight:600">Fade up over a bar <span style="font-weight:400">(after tracks.add)</span></div>
 <pre>await ms.signals.setLane({ track: &quot;t3&quot;, lane: {id: &quot;value&quot;, points: [{quarter: 0, value: 0}, {quarter: 4, value: 1}]} });</pre>
 <div class="ex"><div><div class="lbl">Request</div>
@@ -2663,12 +2686,12 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 <div class="lbl">OSC</div><pre>/signalbox/mixer/get</pre>
 </section>
 <section class="m" id="mixer.addBus"><h3>mixer.addBus</h3><p class="sum">Add a bus: a mix of tracks with its own effects that feeds the master bus.</p>
-<div class="tags"><span class="tag">OSC /signalbox/mixer/addBus name</span><span class="tag">sends mixer.changed</span></div>
+<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">OSC /signalbox/mixer/addBus name</span><span class="tag">sends mixer.changed</span></div>
 <table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
 <tr><td><code>name</code></td><td><code>string</code></td><td>Display name. <span style="color:var(--muted)">(up to 200 characters)</span></td></tr>
 </table>
 <div>Result: <code><a href="#type-Bus">Bus</a></code></div>
-<div style="margin-top:6px">Errors: <code>1005</code> Limit reached</div>
+<div style="margin-top:6px">Errors: <code>1005</code> Limit reached, <code>1010</code> Show-safe mode is on</div>
 <div class="lbl" style="margin-top:14px;font-weight:600">Add a reverb bus</div>
 <pre>await ms.mixer.addBus({ name: &quot;Reverb&quot; });</pre>
 <div class="ex"><div><div class="lbl">Request</div>
@@ -2721,12 +2744,12 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 <div class="lbl">OSC</div><pre>/signalbox/mixer/addBus &quot;Reverb&quot;</pre>
 </section>
 <section class="m" id="mixer.removeBus"><h3>mixer.removeBus</h3><p class="sum">Remove a bus. Tracks that went to it go to the master bus; sends to it turn off.</p>
-<div class="tags"><span class="tag">OSC /signalbox/mixer/removeBus bus</span><span class="tag">sends mixer.changed</span></div>
+<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">OSC /signalbox/mixer/removeBus bus</span><span class="tag">sends mixer.changed</span></div>
 <table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
 <tr><td><code>bus</code> <span class="req">required</span></td><td><code>BusId</code></td><td>The bus. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
 </table>
 <div>Result: <code><a href="#type-MixerState">MixerState</a></code></div>
-<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value</div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value, <code>1010</code> Show-safe mode is on</div>
 <div class="lbl" style="margin-top:14px;font-weight:600">Remove a bus <span style="font-weight:400">(after mixer.addBus)</span></div>
 <pre>await ms.mixer.removeBus({ bus: &quot;b1&quot; });</pre>
 <div class="ex"><div><div class="lbl">Request</div>
@@ -2861,7 +2884,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 </section>
 <section class="m" id="mixer.setBusSlot"><h3>mixer.setBusSlot</h3><p class="sum">Put an effect in one of a bus's four insert slots, or empty it.</p>
 <p class="desc">Unlike track slots, bus effects load before the call returns. Faust needs the &quot;faust&quot; capability, plugins the &quot;plugins&quot; capability.</p>
-<div class="tags"><span class="tag">OSC /signalbox/mixer/setBusSlot bus slot kind name</span><span class="tag">sends mixer.changed</span></div>
+<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">OSC /signalbox/mixer/setBusSlot bus slot kind name</span><span class="tag">sends mixer.changed</span></div>
 <table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
 <tr><td><code>bus</code> <span class="req">required</span></td><td><code>BusId</code></td><td>The bus. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
 <tr><td><code>slot</code> <span class="req">required</span></td><td><code>number</code></td><td>0 to 3, in order. <span style="color:var(--muted)">(≥ 0, ≤ 3)</span></td></tr>
@@ -2872,7 +2895,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 <tr><td><code>pluginId</code></td><td><code>string</code></td><td>The plugin's identifier, for kind plugin. <span style="color:var(--muted)">(up to 1000 characters)</span></td></tr>
 </table>
 <div>Result: <code><a href="#type-Bus">Bus</a></code></div>
-<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value, <code>1003</code> Capability unavailable, <code>1007</code> Only from this computer</div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value, <code>1003</code> Capability unavailable, <code>1007</code> Only from this computer, <code>1010</code> Show-safe mode is on</div>
 <div class="lbl" style="margin-top:14px;font-weight:600">Empty a slot</div>
 <pre>await ms.mixer.setBusSlot({ bus: &quot;master&quot;, slot: 0, kind: &quot;&quot; });</pre>
 <div class="ex"><div><div class="lbl">Request</div>
@@ -2979,13 +3002,13 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 <div class="lbl">OSC</div><pre>/signalbox/mixer/strip &quot;drums&quot;</pre>
 </section>
 <section class="m" id="mixer.setOutput"><h3>mixer.setOutput</h3><p class="sum">Send a track's output to the master bus or to a bus.</p>
-<div class="tags"><span class="tag">OSC /signalbox/mixer/setOutput track bus</span><span class="tag">sends mixer.changed</span></div>
+<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">OSC /signalbox/mixer/setOutput track bus</span><span class="tag">sends mixer.changed</span></div>
 <table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
 <tr><td><code>track</code> <span class="req">required</span></td><td><code>TrackId</code></td><td>The track's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
 <tr><td><code>bus</code> <span class="req">required</span></td><td><code>BusId</code></td><td>&quot;master&quot; or a bus id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
 </table>
 <div>Result: <code><a href="#type-Strip">Strip</a></code></div>
-<div style="margin-top:6px">Errors: <code>1001</code> Not found</div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1010</code> Show-safe mode is on</div>
 <div class="lbl" style="margin-top:14px;font-weight:600">Route the drums to a bus <span style="font-weight:400">(after mixer.addBus)</span></div>
 <pre>await ms.mixer.setOutput({ track: &quot;drums&quot;, bus: &quot;b1&quot; });</pre>
 <div class="ex"><div><div class="lbl">Request</div>
@@ -3093,14 +3116,14 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 </section>
 <section class="m" id="mixer.setAutomation"><h3>mixer.setAutomation</h3><p class="sum">Replace one automation lane of a track, a bus or the master bus.</p>
 <p class="desc">Values between points ramp in a straight line unless a point has step true. Before the first point the lane holds the first value, after the last the last value. Positions are quarters on the strip's clock (a track's own clock, or the bus's clock).</p>
-<div class="tags"><span class="tag">WebSocket only</span><span class="tag">sends mixer.changed</span></div>
+<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends mixer.changed</span></div>
 <table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
 <tr><td><code>strip</code> <span class="req">required</span></td><td><code>StripId</code></td><td>A track id, a bus id or &quot;master&quot;. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
 <tr><td><code>target</code> <span class="req">required</span></td><td><code>AutomationTarget</code></td><td>What the lane moves. <span style="color:var(--muted)">(1 to 300 characters)</span></td></tr>
 <tr><td><code>points</code> <span class="req">required</span></td><td><code>AutomationPoint[]</code></td><td>The points, in any order. An empty list removes the lane.</td></tr>
 </table>
 <div>Result: <code><a href="#type-Strip">Strip</a></code></div>
-<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value</div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value, <code>1010</code> Show-safe mode is on</div>
 <div class="lbl" style="margin-top:14px;font-weight:600">Fade the drums in over a bar</div>
 <pre>await ms.mixer.setAutomation({ strip: &quot;drums&quot;, target: &quot;gain&quot;, points: [{quarter: 0, value: 0}, {quarter: 4, value: 1}] });</pre>
 <div class="ex"><div><div class="lbl">Request</div>
@@ -3540,13 +3563,13 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 <div class="lbl">OSC</div><pre>/signalbox/mixer/setControl &quot;bells&quot; &quot;wobble&quot; 1</pre>
 </section>
 <section class="m" id="mixer.pinControl"><h3>mixer.pinControl</h3><p class="sum">Add a control to a strip: a knob for any parameter of its instruments and effects, or any target.</p>
-<div class="tags"><span class="tag">WebSocket only</span><span class="tag">sends mixer.changed</span></div>
+<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends mixer.changed</span></div>
 <table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
 <tr><td><code>strip</code> <span class="req">required</span></td><td><code>StripId</code></td><td>The strip. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
 <tr><td><code>control</code> <span class="req">required</span></td><td><code>ControlSpec</code></td><td>The control.</td></tr>
 </table>
 <div>Result: <code><a href="#type-StripControls">StripControls</a></code></div>
-<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value</div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value, <code>1010</code> Show-safe mode is on</div>
 <div class="lbl" style="margin-top:14px;font-weight:600">Put the synth's tone on the strip</div>
 <pre>await ms.mixer.pinControl({ strip: &quot;bells&quot;, control: {target: &quot;param:0:tone&quot;} });</pre>
 <div class="ex"><div><div class="lbl">Request</div>
@@ -3657,13 +3680,13 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 }</pre></div><div><div class="lbl">Error</div><pre>error 1004 (InvalidValue)</pre></div></div>
 </section>
 <section class="m" id="mixer.unpinControl"><h3>mixer.unpinControl</h3><p class="sum">Remove a pinned control.</p>
-<div class="tags"><span class="tag">OSC /signalbox/mixer/unpinControl strip control</span><span class="tag">sends mixer.changed</span></div>
+<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">OSC /signalbox/mixer/unpinControl strip control</span><span class="tag">sends mixer.changed</span></div>
 <table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
 <tr><td><code>strip</code> <span class="req">required</span></td><td><code>StripId</code></td><td>The strip. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
 <tr><td><code>control</code> <span class="req">required</span></td><td><code>string</code></td><td>The control's id, from mixer.controls. <span style="color:var(--muted)">(1 to 200 characters)</span></td></tr>
 </table>
 <div>Result: <code><a href="#type-StripControls">StripControls</a></code></div>
-<div style="margin-top:6px">Errors: <code>1001</code> Not found</div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1010</code> Show-safe mode is on</div>
 <div class="lbl" style="margin-top:14px;font-weight:600">Take the tone knob off again <span style="font-weight:400">(after mixer.pinControl)</span></div>
 <pre>await ms.mixer.unpinControl({ strip: &quot;bells&quot;, control: &quot;param:0:tone&quot; });</pre>
 <div class="ex"><div><div class="lbl">Request</div>
@@ -3745,13 +3768,13 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 </section>
 <section class="m" id="mixer.declareControls"><h3>mixer.declareControls</h3><p class="sum">Give a track its own controls, replacing the built-in ones: what an extension's track kind uses.</p>
 <p class="desc">Values of port: and value: targets are kept with the project and handed to the extension that owns the port. Not undoable; the declaring extension sets them again when it starts.</p>
-<div class="tags"><span class="tag">WebSocket only</span><span class="tag">sends mixer.changed</span></div>
+<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends mixer.changed</span></div>
 <table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
 <tr><td><code>strip</code> <span class="req">required</span></td><td><code>StripId</code></td><td>The strip. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
 <tr><td><code>controls</code> <span class="req">required</span></td><td><code>ControlSpec[]</code></td><td>The controls, first fader is the main one unless one says main.</td></tr>
 </table>
 <div>Result: <code><a href="#type-StripControls">StripControls</a></code></div>
-<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value</div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value, <code>1010</code> Show-safe mode is on</div>
 <div class="lbl" style="margin-top:14px;font-weight:600">A light: intensity in percent</div>
 <pre>await ms.mixer.declareControls({ strip: &quot;bells&quot;, controls: [{id: &quot;intensity&quot;, label: &quot;Intensity&quot;, kind: &quot;fader&quot;, unit: &quot;%&quot;, min: 0, max: 100, target: &quot;port:dmx:1&quot;}] });</pre>
 <div class="ex"><div><div class="lbl">Request</div>
@@ -3811,14 +3834,14 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 <div class="lbl">OSC</div><pre>/signalbox/mixer/groups</pre>
 </section>
 <section class="m" id="mixer.addGroup"><h3>mixer.addGroup</h3><p class="sum">Add a VCA group (its own fader scales its members) or a link group (members move together).</p>
-<div class="tags"><span class="tag">WebSocket only</span><span class="tag">sends mixer.changed</span></div>
+<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends mixer.changed</span></div>
 <table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
 <tr><td><code>name</code></td><td><code>string</code></td><td>Shown on its strip. <span style="color:var(--muted)">(up to 200 characters)</span></td></tr>
 <tr><td><code>kind</code></td><td><code>&quot;vca&quot; | &quot;link&quot;</code></td><td>vca (default) or link. <span style="color:var(--muted)">(one of &quot;vca&quot;, &quot;link&quot;)</span></td></tr>
 <tr><td><code>members</code></td><td><code>StripId[]</code></td><td>Tracks and buses in it. <span style="color:var(--muted)">(each 1 to 64 characters)</span></td></tr>
 </table>
 <div>Result: <code><a href="#type-Group">Group</a></code></div>
-<div style="margin-top:6px">Errors: <code>1004</code> Invalid value</div>
+<div style="margin-top:6px">Errors: <code>1004</code> Invalid value, <code>1010</code> Show-safe mode is on</div>
 <div class="lbl" style="margin-top:14px;font-weight:600">A VCA for the band</div>
 <pre>await ms.mixer.addGroup({ name: &quot;Band&quot;, kind: &quot;vca&quot;, members: [&quot;drums&quot;, &quot;bells&quot;] });</pre>
 <div class="ex"><div><div class="lbl">Request</div>
@@ -3861,7 +3884,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 }</pre></div><div><div class="lbl">Error</div><pre>error 1004 (InvalidValue)</pre></div></div>
 </section>
 <section class="m" id="mixer.updateGroup"><h3>mixer.updateGroup</h3><p class="sum">Change a group: name, members, its fader and mute (VCA), colour.</p>
-<div class="tags"><span class="tag">WebSocket only</span><span class="tag">sends mixer.changed</span></div>
+<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends mixer.changed</span></div>
 <table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
 <tr><td><code>group</code> <span class="req">required</span></td><td><code>GroupId</code></td><td>The group. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
 <tr><td><code>name</code></td><td><code>string</code></td><td>New name. <span style="color:var(--muted)">(up to 200 characters)</span></td></tr>
@@ -3871,7 +3894,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 <tr><td><code>colour</code></td><td><code>number</code></td><td>0 to 5. <span style="color:var(--muted)">(≥ 0, ≤ 5)</span></td></tr>
 </table>
 <div>Result: <code><a href="#type-Group">Group</a></code></div>
-<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value</div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value, <code>1010</code> Show-safe mode is on</div>
 <div class="lbl" style="margin-top:14px;font-weight:600">Pull the VCA down <span style="font-weight:400">(after mixer.addGroup)</span></div>
 <pre>await ms.mixer.updateGroup({ group: &quot;g1&quot;, gain: 0.5 });</pre>
 <div class="ex"><div><div class="lbl">Request</div>
@@ -3907,12 +3930,12 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 }</pre></div><div><div class="lbl">Error</div><pre>error 1001 (NotFound)</pre></div></div>
 </section>
 <section class="m" id="mixer.removeGroup"><h3>mixer.removeGroup</h3><p class="sum">Remove a group. Its members keep their own settings.</p>
-<div class="tags"><span class="tag">OSC /signalbox/mixer/removeGroup group</span><span class="tag">sends mixer.changed</span></div>
+<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">OSC /signalbox/mixer/removeGroup group</span><span class="tag">sends mixer.changed</span></div>
 <table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
 <tr><td><code>group</code> <span class="req">required</span></td><td><code>GroupId</code></td><td>The group. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
 </table>
 <div>Result: <code>{ removed: boolean; }</code></div>
-<div style="margin-top:6px">Errors: <code>1001</code> Not found</div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1010</code> Show-safe mode is on</div>
 <div class="lbl" style="margin-top:14px;font-weight:600">Remove a group <span style="font-weight:400">(after mixer.addGroup)</span></div>
 <pre>await ms.mixer.removeGroup({ group: &quot;g1&quot; });</pre>
 <div class="ex"><div><div class="lbl">Request</div>
@@ -3929,13 +3952,13 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 <div class="lbl">OSC</div><pre>/signalbox/mixer/removeGroup &quot;g1&quot;</pre>
 </section>
 <section class="m" id="mixer.learn"><h3>mixer.learn</h3><p class="sum">MIDI learn: the next MIDI control change Signalbox receives will move this control. No strip cancels.</p>
-<div class="tags"><span class="tag">OSC /signalbox/mixer/learn strip control</span><span class="tag">sends mixer.changed</span></div>
+<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">OSC /signalbox/mixer/learn strip control</span><span class="tag">sends mixer.changed</span></div>
 <table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
 <tr><td><code>strip</code></td><td><code>StripId</code></td><td>The strip; leave out to cancel learning. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
 <tr><td><code>control</code></td><td><code>string</code></td><td>The control's id, from mixer.controls. <span style="color:var(--muted)">(1 to 200 characters)</span></td></tr>
 </table>
 <div>Result: <code>{ learning: boolean; strip?: StripId; control?: string; }</code></div>
-<div style="margin-top:6px">Errors: <code>1001</code> Not found</div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1010</code> Show-safe mode is on</div>
 <div class="lbl" style="margin-top:14px;font-weight:600">Learn the bells' fader</div>
 <pre>await ms.mixer.learn({ strip: &quot;bells&quot;, control: &quot;gain&quot; });</pre>
 <div class="ex"><div><div class="lbl">Request</div>
@@ -3955,13 +3978,13 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 <div class="lbl">OSC</div><pre>/signalbox/mixer/learn &quot;bells&quot; &quot;gain&quot;</pre>
 </section>
 <section class="m" id="mixer.unlearn"><h3>mixer.unlearn</h3><p class="sum">Forget the MIDI control learned for a control.</p>
-<div class="tags"><span class="tag">OSC /signalbox/mixer/unlearn strip control</span><span class="tag">sends mixer.changed</span></div>
+<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">OSC /signalbox/mixer/unlearn strip control</span><span class="tag">sends mixer.changed</span></div>
 <table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
 <tr><td><code>strip</code> <span class="req">required</span></td><td><code>StripId</code></td><td>The strip. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
 <tr><td><code>control</code> <span class="req">required</span></td><td><code>string</code></td><td>The control's id, from mixer.controls. <span style="color:var(--muted)">(1 to 200 characters)</span></td></tr>
 </table>
 <div>Result: <code><a href="#type-StripControls">StripControls</a></code></div>
-<div style="margin-top:6px">Errors: <code>1001</code> Not found</div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1010</code> Show-safe mode is on</div>
 <div class="lbl" style="margin-top:14px;font-weight:600">Nothing learned</div>
 <pre>await ms.mixer.unlearn({ strip: &quot;bells&quot;, control: &quot;gain&quot; });</pre>
 <div class="ex"><div><div class="lbl">Request</div>
@@ -4201,14 +4224,14 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 </section>
 <section class="m" id="mixer.moveSlot"><h3>mixer.moveSlot</h3><p class="sum">Move an effect to another position in a strip's chain.</p>
 <p class="desc">Track inserts are slots 1 to 4 (the instrument in slot 0 stays put); bus and master slots are 0 to 3. Bypass, mix, parameter values, automation and pinned controls move with their effect. The effects that move are reloaded. Undoable.</p>
-<div class="tags"><span class="tag">OSC /signalbox/mixer/moveSlot strip from to</span><span class="tag">sends mixer.changed</span></div>
+<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">OSC /signalbox/mixer/moveSlot strip from to</span><span class="tag">sends mixer.changed</span></div>
 <table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
 <tr><td><code>strip</code> <span class="req">required</span></td><td><code>StripId</code></td><td>The track, bus or &quot;master&quot;. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
 <tr><td><code>from</code> <span class="req">required</span></td><td><code>number</code></td><td>The slot to move. <span style="color:var(--muted)">(≥ 0, ≤ 4)</span></td></tr>
 <tr><td><code>to</code> <span class="req">required</span></td><td><code>number</code></td><td>Where it goes; the slots between shift over. <span style="color:var(--muted)">(≥ 0, ≤ 4)</span></td></tr>
 </table>
 <div>Result: <code><a href="#type-Strip">Strip</a></code></div>
-<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value</div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value, <code>1010</code> Show-safe mode is on</div>
 <div class="lbl" style="margin-top:14px;font-weight:600">Move the first insert to the end <span style="font-weight:400">(after mixer.setSlotBypass)</span></div>
 <pre>await ms.mixer.moveSlot({ strip: &quot;bells&quot;, from: 1, to: 4 });</pre>
 <div class="ex"><div><div class="lbl">Request</div>
@@ -4287,7 +4310,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 <h2 class="sec">export</h2>
 <section class="m" id="export.start"><h3>export.start</h3><p class="sum">Render the project to audio files: the mix, and optionally one stem per track and bus.</p>
 <p class="desc">Rendering happens offline, in the background, faster than real time, while you keep playing. It renders a copy of the project as it is when you call. export.progress reports progress and the files when it is done. Only from programs on this computer.</p>
-<div class="tags"><span class="tag">this computer only</span><span class="tag">WebSocket only</span><span class="tag">sends export.progress</span></div>
+<div class="tags"><span class="tag">this computer only</span><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends export.progress</span></div>
 <table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
 <tr><td><code>folder</code> <span class="req">required</span></td><td><code>string</code></td><td>Where the files go; created if needed. <span style="color:var(--muted)">(1 to 4096 characters)</span></td></tr>
 <tr><td><code>name</code></td><td><code>string</code></td><td>File name for the mix, without extension. Default &quot;mix&quot;. Stems are named after it and the track or bus. <span style="color:var(--muted)">(1 to 200 characters)</span></td></tr>
@@ -4299,7 +4322,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 <tr><td><code>tailSeconds</code></td><td><code>number</code></td><td>Extra time after the last clip, for reverb and delay tails. Default 2. <span style="color:var(--muted)">(≥ 0, ≤ 60)</span></td></tr>
 </table>
 <div>Result: <code><a href="#type-ExportStatus">ExportStatus</a></code></div>
-<div style="margin-top:6px">Errors: <code>1004</code> Invalid value, <code>1007</code> Only from this computer</div>
+<div style="margin-top:6px">Errors: <code>1004</code> Invalid value, <code>1007</code> Only from this computer, <code>1010</code> Show-safe mode is on</div>
 <div class="lbl" style="margin-top:14px;font-weight:600">Export the mix and stems</div>
 <pre>await ms.export.start({ folder: &quot;{tmp}/bounce&quot;, stems: true, endSeconds: 1 });</pre>
 <div class="ex"><div><div class="lbl">Request</div>
@@ -4386,8 +4409,9 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 </section>
 <section class="m" id="project.new"><h3>project.new</h3><p class="sum">Start a new, empty project: one clock, one audio track, one MIDI track.</p>
 <p class="desc">Unsaved changes in the current project are lost.</p>
-<div class="tags"><span class="tag">WebSocket only</span><span class="tag">sends project.changed</span><span class="tag">sends tracks.changed</span></div>
+<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends project.changed</span><span class="tag">sends tracks.changed</span></div>
 <div>Result: <code><a href="#type-ProjectState">ProjectState</a></code></div>
+<div style="margin-top:6px">Errors: <code>1010</code> Show-safe mode is on</div>
 <div class="lbl" style="margin-top:14px;font-weight:600">New project</div>
 <pre>await ms.project.new();</pre>
 <div class="ex"><div><div class="lbl">Request</div>
@@ -4472,6 +4496,110 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   }
 }</pre></div><div><div class="lbl">Error</div><pre>error 1006 (Failed)</pre></div></div>
 </section>
+<section class="m" id="project.preload"><h3>project.preload</h3><p class="sum">Read the next project ahead of time, while this one keeps playing, so project.open of the same path starts at once.</p>
+<p class="desc">Reads the project file, its audio clips and its Faust modules and plugins (in the background; show.get says when they are ready). Only one project is preloaded at a time: preloading another replaces it, and opening a different project drops it. If the file changes before it opens, it is read again. Only from programs on this computer.</p>
+<div class="tags"><span class="tag">this computer only</span><span class="tag">WebSocket only</span><span class="tag">sends show.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>path</code> <span class="req">required</span></td><td><code>string</code></td><td>The folder or file, as for project.open. <span style="color:var(--muted)">(1 to 4096 characters)</span></td></tr>
+</table>
+<div>Result: <code><a href="#type-PreloadState">PreloadState</a></code></div>
+<div style="margin-top:6px">Errors: <code>1006</code> Failed, <code>1007</code> Only from this computer</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Preload the next song <span style="font-weight:400">(after project.save)</span></div>
+<pre>await ms.project.preload({ path: &quot;{tmp}/next-song&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;project.preload&quot;,
+  &quot;params&quot;: {
+    &quot;path&quot;: &quot;{tmp}/next-song&quot;
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;path&quot;: &quot;{tmp}/next-song&quot;,
+  &quot;ready&quot;: true,
+  &quot;slots&quot;: 0,
+  &quot;slotsReady&quot;: 0,
+  &quot;audioFiles&quot;: 0,
+  &quot;errors&quot;: []
+}</pre></div></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">A missing project</div>
+<pre>await ms.project.preload({ path: &quot;{tmp}/no-such-song&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;project.preload&quot;,
+  &quot;params&quot;: {
+    &quot;path&quot;: &quot;{tmp}/no-such-song&quot;
+  }
+}</pre></div><div><div class="lbl">Error</div><pre>error 1006 (Failed)</pre></div></div>
+</section>
+<h2 class="sec">show</h2>
+<section class="m" id="show.get"><h3>show.get</h3><p class="sum">Performance mode: whether show-safe is on, and the preloaded next project.</p>
+<div class="tags"><span class="tag">WebSocket only</span></div>
+<div>Result: <code><a href="#type-ShowState">ShowState</a></code></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Read the show state</div>
+<pre>await ms.show.get();</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;show.get&quot;,
+  &quot;params&quot;: {}
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;safe&quot;: false,
+  &quot;preload&quot;: null
+}</pre></div></div>
+</section>
+<section class="m" id="show.set"><h3>show.set</h3><p class="sum">Turn show-safe mode on or off.</p>
+<p class="desc">While it is on, methods that change the project's structure (adding or removing tracks, clips, buses and slots, changing meters and links, installing extensions, starting an export) are refused with error 1010, from the API and in the app. Playing, stopping, tempo, mixing, muting and opening projects still work. It is not saved in the project.</p>
+<div class="tags"><span class="tag">OSC /signalbox/show/set safe</span><span class="tag">sends show.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>safe</code> <span class="req">required</span></td><td><code>boolean</code></td><td>True to lock structural edits.</td></tr>
+</table>
+<div>Result: <code><a href="#type-ShowState">ShowState</a></code></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Lock the show</div>
+<pre>await ms.show.set({ safe: true });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;show.set&quot;,
+  &quot;params&quot;: {
+    &quot;safe&quot;: true
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;safe&quot;: true,
+  &quot;preload&quot;: null
+}</pre></div></div>
+<div class="lbl">OSC</div><pre>/signalbox/show/set true</pre>
+</section>
+<h2 class="sec">bus</h2>
+<section class="m" id="bus.post"><h3>bus.post</h3><p class="sum">Send a message to every client listening for bus.message: a way for an extension's panel and its process (or two extensions) to talk.</p>
+<p class="desc">Messages are not stored: only connections subscribed at the time get them, the sender included. Keep them small (64 KB at most).</p>
+<div class="tags"><span class="tag">WebSocket only</span><span class="tag">sends bus.message</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>topic</code> <span class="req">required</span></td><td><code>string</code></td><td>What the message is about; use your extension id, or id/something. <span style="color:var(--muted)">(1 to 200 characters)</span></td></tr>
+<tr><td><code>data</code></td><td><code>unknown</code></td><td>Anything JSON.</td></tr>
+</table>
+<div>Result: <code>{ /** How many connections it went to. */ delivered: number; }</code></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Ask a setlist for its state</div>
+<pre>await ms.bus.post({ topic: &quot;org.example.demo&quot;, data: {want: &quot;state&quot;} });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;bus.post&quot;,
+  &quot;params&quot;: {
+    &quot;topic&quot;: &quot;org.example.demo&quot;,
+    &quot;data&quot;: {
+      &quot;want&quot;: &quot;state&quot;
+    }
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;delivered&quot;: 1
+}</pre></div></div>
+</section>
 <h2 class="sec">extensions</h2>
 <section class="m" id="extensions.list"><h3>extensions.list</h3><p class="sum">List installed extensions and whether each is running.</p>
 <div class="tags"><span class="tag">WebSocket only</span></div>
@@ -4490,12 +4618,12 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 </section>
 <section class="m" id="extensions.install"><h3>extensions.install</h3><p class="sum">Install an extension from a folder on this computer and start it.</p>
 <p class="desc">Signalbox keeps a reference to the folder (it does not copy it), checks the manifest, starts the extension in its own process with a token limited to the permissions the manifest asks for, and restarts it if it exits. Installing an id that is already installed replaces it. Only from programs on this computer.</p>
-<div class="tags"><span class="tag">this computer only</span><span class="tag">WebSocket only</span><span class="tag">sends extensions.changed</span></div>
+<div class="tags"><span class="tag">this computer only</span><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends extensions.changed</span></div>
 <table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
 <tr><td><code>path</code> <span class="req">required</span></td><td><code>string</code></td><td>The extension's folder, holding signalbox-extension.json. <span style="color:var(--muted)">(1 to 4096 characters)</span></td></tr>
 </table>
 <div>Result: <code><a href="#type-Extension">Extension</a></code></div>
-<div style="margin-top:6px">Errors: <code>1008</code> Invalid extension, <code>1007</code> Only from this computer</div>
+<div style="margin-top:6px">Errors: <code>1008</code> Invalid extension, <code>1007</code> Only from this computer, <code>1010</code> Show-safe mode is on</div>
 <div class="lbl" style="margin-top:14px;font-weight:600">Install the step sequencer</div>
 <pre>await ms.extensions.install({ path: &quot;{repo}/extensions/step-sequencer&quot; });</pre>
 <div class="ex"><div><div class="lbl">Request</div>
@@ -4538,12 +4666,12 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 }</pre></div><div><div class="lbl">Error</div><pre>error 1008 (InvalidExtension)</pre></div></div>
 </section>
 <section class="m" id="extensions.uninstall"><h3>extensions.uninstall</h3><p class="sum">Stop and forget an extension. Its folder is left alone.</p>
-<div class="tags"><span class="tag">WebSocket only</span><span class="tag">sends extensions.changed</span></div>
+<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends extensions.changed</span></div>
 <table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
 <tr><td><code>extension</code> <span class="req">required</span></td><td><code>ExtensionId</code></td><td>The extension's id. <span style="color:var(--muted)">(3 to 128 characters)</span></td></tr>
 </table>
 <div>Result: <code>{ removed: ExtensionId; }</code></div>
-<div style="margin-top:6px">Errors: <code>1001</code> Not found</div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1010</code> Show-safe mode is on</div>
 <div class="lbl" style="margin-top:14px;font-weight:600">Uninstall the step sequencer <span style="font-weight:400">(after extensions.install)</span></div>
 <pre>await ms.extensions.uninstall({ extension: &quot;org.signalbox.step-sequencer&quot; });</pre>
 <div class="ex"><div><div class="lbl">Request</div>
@@ -4559,13 +4687,13 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 }</pre></div></div>
 </section>
 <section class="m" id="extensions.setEnabled"><h3>extensions.setEnabled</h3><p class="sum">Start or stop an extension, and remember the choice.</p>
-<div class="tags"><span class="tag">WebSocket only</span><span class="tag">sends extensions.changed</span></div>
+<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends extensions.changed</span></div>
 <table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
 <tr><td><code>extension</code> <span class="req">required</span></td><td><code>ExtensionId</code></td><td>The extension's id. <span style="color:var(--muted)">(3 to 128 characters)</span></td></tr>
 <tr><td><code>enabled</code> <span class="req">required</span></td><td><code>boolean</code></td><td>True to run it.</td></tr>
 </table>
 <div>Result: <code><a href="#type-Extension">Extension</a></code></div>
-<div style="margin-top:6px">Errors: <code>1001</code> Not found</div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1010</code> Show-safe mode is on</div>
 <div class="lbl" style="margin-top:14px;font-weight:600">Disable the step sequencer <span style="font-weight:400">(after extensions.install)</span></div>
 <pre>await ms.extensions.setEnabled({ extension: &quot;org.signalbox.step-sequencer&quot;, enabled: false });</pre>
 <div class="ex"><div><div class="lbl">Request</div>
@@ -4640,7 +4768,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 <p class="desc">Adds the named events to this connection's subscriptions. The server then sends a notification whose method is the event name each time the event happens. Over OSC this method is not available.</p>
 <div class="tags"><span class="tag">WebSocket only</span></div>
 <table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
-<tr><td><code>events</code> <span class="req">required</span></td><td><code>EventName[]</code></td><td>Event names, from the Events section. <span style="color:var(--muted)">(at least 1 item, each one of &quot;transport.changed&quot;, &quot;clocks.tick&quot;, &quot;clocks.changed&quot;, &quot;tracks.changed&quot;, &quot;track.changed&quot;, &quot;clips.changed&quot;, &quot;slot.changed&quot;, &quot;mixer.changed&quot;, &quot;export.progress&quot;, &quot;project.changed&quot;, &quot;recording.finished&quot;, &quot;session.error&quot;, &quot;extensions.changed&quot;, &quot;extensions.log&quot;, &quot;ports.frame&quot;, &quot;theme.changed&quot;)</span></td></tr>
+<tr><td><code>events</code> <span class="req">required</span></td><td><code>EventName[]</code></td><td>Event names, from the Events section. <span style="color:var(--muted)">(at least 1 item, each one of &quot;transport.changed&quot;, &quot;clocks.tick&quot;, &quot;clocks.changed&quot;, &quot;tracks.changed&quot;, &quot;track.changed&quot;, &quot;clips.changed&quot;, &quot;slot.changed&quot;, &quot;mixer.changed&quot;, &quot;export.progress&quot;, &quot;project.changed&quot;, &quot;recording.finished&quot;, &quot;session.error&quot;, &quot;extensions.changed&quot;, &quot;extensions.log&quot;, &quot;ports.frame&quot;, &quot;show.changed&quot;, &quot;bus.message&quot;, &quot;theme.changed&quot;)</span></td></tr>
 </table>
 <div>Result: <code><a href="#type-Subscriptions">Subscriptions</a></code></div>
 <div class="lbl" style="margin-top:14px;font-weight:600">Follow the clocks</div>
@@ -4666,7 +4794,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 <section class="m" id="events.unsubscribe"><h3>events.unsubscribe</h3><p class="sum">Stop receiving events.</p>
 <div class="tags"><span class="tag">WebSocket only</span></div>
 <table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
-<tr><td><code>events</code> <span class="req">required</span></td><td><code>EventName[]</code></td><td>Event names to drop. <span style="color:var(--muted)">(at least 1 item, each one of &quot;transport.changed&quot;, &quot;clocks.tick&quot;, &quot;clocks.changed&quot;, &quot;tracks.changed&quot;, &quot;track.changed&quot;, &quot;clips.changed&quot;, &quot;slot.changed&quot;, &quot;mixer.changed&quot;, &quot;export.progress&quot;, &quot;project.changed&quot;, &quot;recording.finished&quot;, &quot;session.error&quot;, &quot;extensions.changed&quot;, &quot;extensions.log&quot;, &quot;ports.frame&quot;, &quot;theme.changed&quot;)</span></td></tr>
+<tr><td><code>events</code> <span class="req">required</span></td><td><code>EventName[]</code></td><td>Event names to drop. <span style="color:var(--muted)">(at least 1 item, each one of &quot;transport.changed&quot;, &quot;clocks.tick&quot;, &quot;clocks.changed&quot;, &quot;tracks.changed&quot;, &quot;track.changed&quot;, &quot;clips.changed&quot;, &quot;slot.changed&quot;, &quot;mixer.changed&quot;, &quot;export.progress&quot;, &quot;project.changed&quot;, &quot;recording.finished&quot;, &quot;session.error&quot;, &quot;extensions.changed&quot;, &quot;extensions.log&quot;, &quot;ports.frame&quot;, &quot;show.changed&quot;, &quot;bus.message&quot;, &quot;theme.changed&quot;)</span></td></tr>
 </table>
 <div>Result: <code><a href="#type-Subscriptions">Subscriptions</a></code></div>
 <div class="lbl" style="margin-top:14px;font-weight:600">Drop clock ticks</div>
@@ -5300,6 +5428,35 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
     &quot;cues&quot;: []
   }
 }</pre></section>
+<section class="m" id="event-show.changed"><h3>show.changed</h3><p class="sum">Show-safe was turned on or off, or the preloaded project changed or finished loading.</p>
+<pre>ms.on('show.changed', (data) =&gt; { ... });</pre>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;method&quot;: &quot;show.changed&quot;,
+  &quot;params&quot;: {
+    &quot;safe&quot;: true,
+    &quot;preload&quot;: {
+      &quot;path&quot;: &quot;/Users/me/Songs/Second&quot;,
+      &quot;ready&quot;: true,
+      &quot;slots&quot;: 2,
+      &quot;slotsReady&quot;: 2,
+      &quot;audioFiles&quot;: 5,
+      &quot;errors&quot;: []
+    }
+  }
+}</pre></section>
+<section class="m" id="event-bus.message"><h3>bus.message</h3><p class="sum">A message someone sent with bus.post.</p>
+<pre>ms.on('bus.message', (data) =&gt; { ... });</pre>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;method&quot;: &quot;bus.message&quot;,
+  &quot;params&quot;: {
+    &quot;topic&quot;: &quot;org.signalbox.setlist&quot;,
+    &quot;data&quot;: {
+      &quot;song&quot;: 2
+    }
+  }
+}</pre></section>
 <section class="m" id="event-theme.changed"><h3>theme.changed</h3><p class="sum">The theme in use changed: switched, or its file was edited. Also sent when themes were added or removed.</p>
 <pre>ms.on('theme.changed', (data) =&gt; { ... });</pre>
 <pre>{
@@ -5317,7 +5474,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 <section class="m" id="type-Bpm"><h3>Bpm</h3><p class="desc">Tempo in quarter notes per minute.</p>
 <pre>type Bpm = number;</pre></section>
 <section class="m" id="type-EventName"><h3>EventName</h3>
-<pre>type EventName = &quot;transport.changed&quot; | &quot;clocks.tick&quot; | &quot;clocks.changed&quot; | &quot;tracks.changed&quot; | &quot;track.changed&quot; | &quot;clips.changed&quot; | &quot;slot.changed&quot; | &quot;mixer.changed&quot; | &quot;export.progress&quot; | &quot;project.changed&quot; | &quot;recording.finished&quot; | &quot;session.error&quot; | &quot;extensions.changed&quot; | &quot;extensions.log&quot; | &quot;ports.frame&quot; | &quot;theme.changed&quot;;</pre></section>
+<pre>type EventName = &quot;transport.changed&quot; | &quot;clocks.tick&quot; | &quot;clocks.changed&quot; | &quot;tracks.changed&quot; | &quot;track.changed&quot; | &quot;clips.changed&quot; | &quot;slot.changed&quot; | &quot;mixer.changed&quot; | &quot;export.progress&quot; | &quot;project.changed&quot; | &quot;recording.finished&quot; | &quot;session.error&quot; | &quot;extensions.changed&quot; | &quot;extensions.log&quot; | &quot;ports.frame&quot; | &quot;show.changed&quot; | &quot;bus.message&quot; | &quot;theme.changed&quot;;</pre></section>
 <section class="m" id="type-Hello"><h3>Hello</h3>
 <pre>type Hello = {
   app: &quot;Signalbox&quot;;
@@ -5514,7 +5671,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 <section class="m" id="type-ExtensionId"><h3>ExtensionId</h3><p class="desc">Reverse-domain id such as org.example.my-extension: lowercase letters, digits, dots and hyphens.</p>
 <pre>type ExtensionId = string;</pre></section>
 <section class="m" id="type-Permission"><h3>Permission</h3><p class="desc">A namespace of methods an extension may call. session.* and events.* are always allowed; project includes file access only for extensions, which run on this computer.</p>
-<pre>type Permission = &quot;transport&quot; | &quot;clocks&quot; | &quot;tracks&quot; | &quot;clips&quot; | &quot;slots&quot; | &quot;mixer&quot; | &quot;export&quot; | &quot;project&quot; | &quot;extensions&quot; | &quot;signals&quot; | &quot;theme&quot;;</pre></section>
+<pre>type Permission = &quot;transport&quot; | &quot;clocks&quot; | &quot;tracks&quot; | &quot;clips&quot; | &quot;slots&quot; | &quot;mixer&quot; | &quot;export&quot; | &quot;project&quot; | &quot;extensions&quot; | &quot;signals&quot; | &quot;show&quot; | &quot;theme&quot;;</pre></section>
 <section class="m" id="type-Extension"><h3>Extension</h3>
 <pre>type Extension = {
   id: ExtensionId;
@@ -5738,6 +5895,34 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
     data?: unknown;
   }[];
 };</pre></section>
+<section class="m" id="type-PreloadState"><h3>PreloadState</h3><p class="desc">The next project, read ahead of time by project.preload.</p>
+<pre>type PreloadState = {
+  /** The project folder (or file). */
+  path: string;
+  /** Every Faust module and plugin has loaded (or failed). */
+  ready: boolean;
+  /** Modules and plugins that load in the background. */
+  slots: number;
+  slotsReady: number;
+  /** Audio clips read into memory. */
+  audioFiles: number;
+  /** Slots that could not load; they will be tried again when the project opens. */
+  errors: string[];
+};</pre></section>
+<section class="m" id="type-ShowState"><h3>ShowState</h3><p class="desc">Performance mode: show-safe and the preloaded next project.</p>
+<pre>type ShowState = {
+  /** Structural edits are refused (error 1010) so nothing can be changed by accident during a show. Transport, tempo, mixing and opening projects still work. */
+  safe: boolean;
+  /** The preloaded next project, or null. */
+  preload: PreloadState | null;
+};</pre></section>
+<section class="m" id="type-BusMessage"><h3>BusMessage</h3><p class="desc">A message on the message bus.</p>
+<pre>type BusMessage = {
+  /** Usually an extension id, so a panel and its process can talk. */
+  topic: string;
+  /** Anything JSON. */
+  data: unknown;
+};</pre></section>
 <section class="m" id="type-ThemeId"><h3>ThemeId</h3><p class="desc">A theme id: dark, light, flare, a user theme's id, or &lt;extension id&gt;/&lt;theme id&gt;.</p>
 <pre>type ThemeId = string;</pre></section>
 <section class="m" id="type-Theme"><h3>Theme</h3><p class="desc">A theme with every token filled in. Colours are #RRGGBBAA.</p>
@@ -5892,4 +6077,5 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 <tr><td><code>1007</code></td><td>LocalOnly</td><td>Only from this computer: File access is only allowed to programs on the same computer as Signalbox.</td></tr>
 <tr><td><code>1008</code></td><td>InvalidExtension</td><td>Invalid extension: The folder has no valid signalbox-extension.json; the message says what is wrong.</td></tr>
 <tr><td><code>1009</code></td><td>Forbidden</td><td>Not permitted: This extension's manifest does not ask for the permission the method needs.</td></tr>
+<tr><td><code>1010</code></td><td>ShowLocked</td><td>Show-safe mode is on: Structural edits are refused while show-safe mode is on; turn it off with show.set.</td></tr>
 </table></main></div></body></html>

@@ -2750,6 +2750,105 @@ export const commands = [
     }
   },
   {
+    "namespace": "project",
+    "verb": "preload",
+    "method": "project.preload",
+    "summary": "Read the next project ahead of time, while this one keeps playing, so project.open of the same path starts at once.",
+    "description": "Reads the project file, its audio clips and its Faust modules and plugins (in the background; show.get says when they are ready). Only one project is preloaded at a time: preloading another replaces it, and opening a different project drops it. If the file changes before it opens, it is read again. Only from programs on this computer.",
+    "localOnly": true,
+    "params": [
+      {
+        "name": "path",
+        "flag": "path",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The folder or file, as for project.open."
+      }
+    ],
+    "example": {
+      "name": "Preload the next song",
+      "argv": [
+        "project",
+        "preload",
+        "{tmp}/next-song"
+      ]
+    }
+  },
+  {
+    "namespace": "show",
+    "verb": "get",
+    "method": "show.get",
+    "summary": "Performance mode: whether show-safe is on, and the preloaded next project.",
+    "params": [],
+    "example": {
+      "name": "Read the show state",
+      "argv": [
+        "show",
+        "get"
+      ]
+    }
+  },
+  {
+    "namespace": "show",
+    "verb": "set",
+    "method": "show.set",
+    "summary": "Turn show-safe mode on or off.",
+    "description": "While it is on, methods that change the project's structure (adding or removing tracks, clips, buses and slots, changing meters and links, installing extensions, starting an export) are refused with error 1010, from the API and in the app. Playing, stopping, tempo, mixing, muting and opening projects still work. It is not saved in the project.",
+    "params": [
+      {
+        "name": "safe",
+        "flag": "safe",
+        "required": true,
+        "positional": true,
+        "type": "boolean",
+        "description": "True to lock structural edits."
+      }
+    ],
+    "example": {
+      "name": "Lock the show",
+      "argv": [
+        "show",
+        "set",
+        "true"
+      ]
+    }
+  },
+  {
+    "namespace": "bus",
+    "verb": "post",
+    "method": "bus.post",
+    "summary": "Send a message to every client listening for bus.message: a way for an extension's panel and its process (or two extensions) to talk.",
+    "description": "Messages are not stored: only connections subscribed at the time get them, the sender included. Keep them small (64 KB at most).",
+    "params": [
+      {
+        "name": "topic",
+        "flag": "topic",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "What the message is about; use your extension id, or id/something."
+      },
+      {
+        "name": "data",
+        "flag": "data",
+        "required": false,
+        "positional": false,
+        "description": "Anything JSON."
+      }
+    ],
+    "example": {
+      "name": "Ask a setlist for its state",
+      "argv": [
+        "bus",
+        "post",
+        "org.example.demo",
+        "--data",
+        "{\"want\":\"state\"}"
+      ]
+    }
+  },
+  {
     "namespace": "extensions",
     "verb": "list",
     "method": "extensions.list",
@@ -3674,6 +3773,14 @@ export const events = [
   {
     "name": "ports.frame",
     "summary": "What an output port should show at atMs: every lane routed to it and the cues since the last frame. Sent only to the connection that registered the port, without subscribing."
+  },
+  {
+    "name": "show.changed",
+    "summary": "Show-safe was turned on or off, or the preloaded project changed or finished loading."
+  },
+  {
+    "name": "bus.message",
+    "summary": "A message someone sent with bus.post."
   },
   {
     "name": "theme.changed",

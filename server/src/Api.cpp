@@ -30,6 +30,8 @@ json Api::call(const std::string& method, const json& paramsIn, CallContext& ctx
     if (!info) throw ApiError(errc::MethodNotFound, "Method not found: " + method);
     if (info->localOnly && !ctx.local)
         throw ApiError(errc::LocalOnly, method + " is only allowed from programs on this computer");
+    if (info->showLock && showLocked_ && showLocked_())
+        throw ApiError(errc::ShowLocked, method + " is refused while show-safe mode is on");
     if (ctx.permissions && !info->permission.empty() && !ctx.permissions->count(info->permission))
         throw ApiError(errc::Forbidden,
                        "Extension " + ctx.extension + " has no \"" + info->permission + "\" permission for " + method,

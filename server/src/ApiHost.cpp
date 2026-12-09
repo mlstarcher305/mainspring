@@ -101,6 +101,7 @@ bool ApiHost::start(std::string* error) {
     server_->setOnClosed([this](uint64_t c) {
         if (sessionApi_) sessionApi_->connectionClosed(c);
     });
+    sessionApi_->attachServer(server_.get());
     if (auto missing = api_->unimplemented(); !missing.empty()) {
         if (error) *error = "the API has methods without handlers, starting with " + missing.front();
         return false;

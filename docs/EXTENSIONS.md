@@ -134,9 +134,10 @@ Each permission unlocks one group of methods:
 | `mixer` | `mixer.*`: buses, sends, automation, parameters |
 | `export` | `export.*`: render the mix and stems |
 | `signals` | `ports.*` and `signals.*`: output ports, signal track types and lanes (see SIGNALS.md) |
+| `show` | `show.*`: show-safe mode and the preloaded next project (see PERFORMANCE.md) |
 | `theme` | `theme.*`: list, switch, save and check themes |
 
-`session.hello`, `events.subscribe` and `events.unsubscribe` are always
+`session.hello`, `events.subscribe`, `events.unsubscribe` and `bus.post` are always
 allowed, and an extension may subscribe to any event. Reading is gated like writing: `clocks.list` needs `clocks`. A call
 outside the permissions fails with error 1009 (Forbidden). `session.hello`
 returns the extension's id and permissions, so code can check them. Ask for
@@ -210,10 +211,16 @@ On this computer no token is needed. From a phone, open the panel through the
 pairing link so `?token=` is in the URL. A panel has the permissions of
 whoever opened it, not the manifest's: it is a page, not the extension.
 
-Panel and process both talk to Signalbox, not to each other. The simplest
-design keeps shared state in the project (a clip, a track name) so either
-side can pick it up after a restart. Code shared by both can live in the
-panel folder and be imported by `main.js` (`import ... from './panel/x.js'`).
+Panel and process both talk to Signalbox. The simplest design keeps shared
+state in the project (a clip, a track name) so either side can pick it up
+after a restart. When they need to talk directly, use the **message bus**:
+`bus.post({ topic, data })` sends `data` to every connection listening for the
+`bus.message` event, the sender included. Use your extension id as the topic.
+Nothing is stored, so a panel asks for the state when it opens and the
+process answers (the setlist extension shows the pattern). This is also how
+a panel on a phone gets things done that only the process may do, such as
+opening files. Code shared by both can live in the panel folder and be
+imported by `main.js` (`import ... from './panel/x.js'`).
 
 ## Checking your work
 

@@ -217,6 +217,7 @@ Schema::Schema(json document) : doc_(std::move(document)) {
         }
         info.permission = m.value("x-permission", std::string());
         info.localOnly = m.value("x-local-only", false);
+        info.showLock = m.value("x-show-lock", false);
         methods_[info.name] = std::move(info);
     }
     for (const auto& e : doc_.value("x-events", json::array())) {
