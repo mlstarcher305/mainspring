@@ -1,0 +1,17 @@
+{
+  "name": "@signalbox/cli",
+  "version": "0.1.0",
+  "description": "The signalbox command: every Signalbox API method as a subcommand, JSON output for scripts and AI agents.",
+  "license": "MIT",
+  "type": "module",
+  "bin": { "signalbox": "bin/signalbox.js" },
+  "files": ["bin", "src"],
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "test": "node --test --test-concurrency=4 test/*.test.mjs"
+  },
+  "dependencies": {
+    "@signalbox/sdk": "file:../sdk"
+  },
+  "repository": { "type": "git", "url": "https://github.com/mlstarcher305/mainspring", "directory": "cli" }
+}
