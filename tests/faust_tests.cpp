@@ -142,6 +142,41 @@ TEST_SUITE("faust") {
         slot.process(s.ptrs.data(), 2, n, {}, {});
         CHECK(std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count() < 0.5 * n / sr);
     }
+
+    TEST_CASE("one slow block from a system pause does not bypass a module; three in a row do") {
+        // A processor that stalls when told to, standing in for the OS
+        // pausing the audio thread for a moment.
+        struct Staller : Processor {
+            std::atomic<double> stall{0.0};
+            void prepare(double, int) override {}
+            void process(float* const*, int, int, std::span<const MidiEvent>, const TimeInfo&) override {
+                if (const double s = stall.load(); s > 0)
+                    std::this_thread::sleep_for(std::chrono::duration<double>(s));
+            }
+        };
+        constexpr double sr = 48000.0;
+        constexpr int n = 2048;  // 42.7 ms blocks, so sleep overshoot stays small
+        const double limit = 0.5 * n / sr;
+        Slot slot;
+        slot.prepare(sr, n, 2);
+        slot.setCpuBudget(0.5);
+        auto owned = std::make_unique<Staller>();
+        Staller* p = owned.get();
+        slot.requestSwap(std::move(owned), 0.0);
+        Stereo s(n);
+        slot.process(s.ptrs.data(), 2, n, {}, {});
+        CHECK_FALSE(slot.bypassedForCpu());
+
+        p->stall = 1.5 * limit;  // over budget, but well under 4x
+        slot.process(s.ptrs.data(), 2, n, {}, {});
+        p->stall = 0.0;
+        slot.process(s.ptrs.data(), 2, n, {}, {});
+        CHECK_FALSE(slot.bypassedForCpu());
+
+        p->stall = 1.5 * limit;
+        for (int i = 0; i < 3; ++i) slot.process(s.ptrs.data(), 2, n, {}, {});
+        CHECK(slot.bypassedForCpu());
+    }
 }
 
 TEST_SUITE("faust") {
