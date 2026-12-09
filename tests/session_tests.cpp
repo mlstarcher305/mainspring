@@ -14,6 +14,7 @@
 #include <random>
 #include <thread>
 
+#include "mainspring/Instruments.h"
 #include "mainspring/Scene.h"
 #include "mainspring/Session.h"
 
@@ -384,6 +385,51 @@ TEST_SUITE("session") {
         again.play();
         dev2.run(static_cast<int64_t>(kRate));
         CHECK(findOnsets(peaks(dev2.out)) == std::vector<int64_t>{0, 16000, 32000});
+    }
+
+    TEST_CASE("slots load in the background; an instrument picked for an effect slot replaces the sound") {
+        Session s;
+        s.prepare(kRate, kBlock, 0, 2);
+        s.registerSlotLoader("slow-instrument", [](const SlotSpec&, double, int) {
+            std::this_thread::sleep_for(std::chrono::milliseconds(50));
+            SlotLoadResult r;
+            r.processor = std::make_unique<ClickInstrument>();
+            return r;
+        });
+        s.registerSlotLoader("broken", [](const SlotSpec&, double, int) {
+            SlotLoadResult r;
+            r.error = "line 3: syntax error";
+            return r;
+        });
+        const std::string t = s.state().tracks[1].id;  // MIDI 1
+        SlotSpec spec;
+        spec.kind = "slow-instrument";
+        REQUIRE(s.setSlot(t, 2, spec));
+        CHECK(s.state().tracks[1].slots[2].loading);
+        for (int i = 0; i < 200 && s.state().tracks[1].slots[2].loading; ++i) {
+            std::this_thread::sleep_for(std::chrono::milliseconds(5));
+            s.idle();
+        }
+        auto st = s.state();
+        CHECK(st.tracks[1].slots[0].spec.kind == "slow-instrument");
+        CHECK(st.tracks[1].slots[0].loadedName == "click");
+        CHECK(st.tracks[1].slots[2].spec.empty());
+
+        std::vector<std::string> errors;
+        s.addListener([&](const SessionEvent& e) {
+            if (e.kind == SessionEvent::Kind::Error) errors.push_back(e.message);
+        });
+        spec.kind = "broken";
+        s.setSlot(t, 1, spec);
+        for (int i = 0; i < 200 && errors.empty(); ++i) {
+            std::this_thread::sleep_for(std::chrono::milliseconds(5));
+            s.idle();
+        }
+        REQUIRE(errors.size() == 1);
+        CHECK(errors[0] == "line 3: syntax error");
+        CHECK(s.state().tracks[1].slots[1].error == "line 3: syntax error");
+        spec.kind = "no-such-kind";
+        CHECK_FALSE(s.setSlot(t, 1, spec));
     }
 
     TEST_CASE("solo silences the other tracks") {

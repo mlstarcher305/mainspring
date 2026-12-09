@@ -210,7 +210,16 @@ void Session::idle() {
         loading = std::max(0, loading - 1);
         if (!sameSource(m->slots[static_cast<size_t>(job->slot)], job->spec)) continue;  // replaced since
         if (job->result.processor) {
-            installSlot(*m, job->slot, std::move(job->result.processor));
+            int slot = job->slot;
+            if (slot != kInstrumentSlot && job->result.processor->isInstrument()) {
+                // An instrument (a polyphonic Faust synth, say) chosen for an
+                // effect slot replaces the track's sound instead of layering.
+                m->slots[static_cast<size_t>(kInstrumentSlot)] = m->slots[static_cast<size_t>(slot)];
+                m->slots[static_cast<size_t>(slot)] = {};
+                installSlot(*m, slot, nullptr);
+                slot = kInstrumentSlot;
+            }
+            installSlot(*m, slot, std::move(job->result.processor));
         } else {
             m->slotErrors[static_cast<size_t>(job->slot)] = job->result.error;
             notify(SessionEvent::Kind::Error, m->id, job->slot, job->result.error);

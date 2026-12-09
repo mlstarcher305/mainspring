@@ -105,6 +105,9 @@ jobs:
           cp -R "build/testplugins/MainspringSyncDelay_artefacts/Release/AU/Mainspring Sync Delay.component" dist/Mainspring/
           cp -R examples dist/Mainspring/examples
           cp tests/scenes/*.json dist/Mainspring/examples/
+          cp -R modules dist/Mainspring/modules
+          cp -R tests/references/modules dist/Mainspring/modules/renders
+          cp docs/faust-modules.md dist/Mainspring/modules/README.md
           cp docs/RUNNING-ON-MAC.md dist/Mainspring/README.md
           cp build/tools/mainspringd dist/Mainspring/
           mkdir -p dist/Mainspring/www/web dist/Mainspring/www/sdk dist/Mainspring/www/docs dist/Mainspring/www/examples
