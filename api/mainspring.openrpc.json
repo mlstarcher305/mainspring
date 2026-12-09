@@ -4,7 +4,9 @@
     "title": "Mainspring API",
     "version": "0.1.0",
     "description": "Control Mainspring from outside the app. Every call is JSON-RPC 2.0 over a WebSocket at ws://<host>:7400/api, and most calls can also be sent as OSC messages over UDP to port 7401. This file is the single source of truth: the server validates every request against it, and the TypeScript SDK, the reference docs and the contract tests are generated from it.",
-    "license": { "name": "MIT (this schema and the SDK); AGPL-3.0-or-later (the Mainspring app)" },
+    "license": {
+      "name": "MIT (this schema and the SDK); AGPL-3.0-or-later (the Mainspring app)"
+    },
     "x-concepts": [
       {
         "title": "Clocks",
@@ -24,7 +26,7 @@
       },
       {
         "title": "OSC",
-        "body": "A method's OSC address is /mainspring/ followed by its name with dots turned into slashes, for example /mainspring/clocks/setTempo. Arguments are the method's parameters in the order its 'OSC arguments' line lists them; ints and floats are interchangeable. Methods without parameters ignore a single argument of 0, so a button in a phone OSC app that sends 1 on press and 0 on release triggers once. OSC calls get no reply; use the WebSocket for results."
+        "body": "A method's OSC address is /mainspring/ followed by its name with dots turned into slashes, for example /mainspring/clocks/setTempo. Arguments are the method's parameters in the order its 'OSC arguments' line lists them; ints and floats are interchangeable, and an OSC nil skips an optional parameter (so /mainspring/tracks/update \"bells\" nil nil 1 mutes a track without touching its gain or pan). Methods without parameters ignore a single argument of 0, so a button in a phone OSC app that sends 1 on press and 0 on release triggers once. OSC calls get no reply; use the WebSocket for results."
       },
       {
         "title": "Errors",
@@ -33,7 +35,10 @@
     ]
   },
   "servers": [
-    { "name": "Local WebSocket", "url": "ws://127.0.0.1:7400/api" }
+    {
+      "name": "Local WebSocket",
+      "url": "ws://127.0.0.1:7400/api"
+    }
   ],
   "methods": [
     {
@@ -41,16 +46,48 @@
       "summary": "Identify the server and list what it can do.",
       "description": "Call this first. It reports the app and API versions, the engine's sample rate, and optional capabilities such as 'faust' (live-coded Faust modules).",
       "params": [
-        { "name": "client", "description": "A short name for your program, shown in Mainspring's log.", "required": false, "schema": { "type": "string", "maxLength": 80 } }
+        {
+          "name": "client",
+          "description": "A short name for your program, shown in Mainspring's log.",
+          "required": false,
+          "schema": {
+            "type": "string",
+            "maxLength": 80
+          }
+        }
       ],
-      "result": { "name": "hello", "schema": { "$ref": "#/components/schemas/Hello" } },
-      "x-osc": { "args": [] },
+      "result": {
+        "name": "hello",
+        "schema": {
+          "$ref": "#/components/schemas/Hello"
+        }
+      },
+      "x-osc": {
+        "args": []
+      },
       "examples": [
         {
           "name": "Say hello",
-          "params": [ { "name": "client", "value": "my-script" } ],
-          "result": { "name": "hello", "value": { "app": "Mainspring", "appVersion": "0.1.0", "apiVersion": "0.1.0", "sampleRate": 48000, "capabilities": [] } },
-          "x-check": [ "/app", "/apiVersion" ]
+          "params": [
+            {
+              "name": "client",
+              "value": "my-script"
+            }
+          ],
+          "result": {
+            "name": "hello",
+            "value": {
+              "app": "Mainspring",
+              "appVersion": "0.1.0",
+              "apiVersion": "0.1.0",
+              "sampleRate": 48000,
+              "capabilities": []
+            }
+          },
+          "x-check": [
+            "/app",
+            "/apiVersion"
+          ]
         }
       ]
     },
@@ -59,15 +96,35 @@
       "summary": "Start playback.",
       "description": "Starts every clock from its current position. Calling it while already playing does nothing.",
       "params": [],
-      "result": { "name": "transport", "schema": { "$ref": "#/components/schemas/TransportState" } },
-      "x-osc": { "args": [] },
-      "x-emits": [ "transport.changed" ],
+      "result": {
+        "name": "transport",
+        "schema": {
+          "$ref": "#/components/schemas/TransportState"
+        }
+      },
+      "x-osc": {
+        "args": []
+      },
+      "x-emits": [
+        "transport.changed",
+        "clocks.tick"
+      ],
       "examples": [
         {
           "name": "Play",
           "params": [],
-          "result": { "name": "transport", "value": { "playing": true, "sampleRate": 48000, "positionSamples": 0, "positionSeconds": 0 } },
-          "x-check": [ "/playing" ]
+          "result": {
+            "name": "transport",
+            "value": {
+              "playing": true,
+              "sampleRate": 48000,
+              "positionSamples": 0,
+              "positionSeconds": 0
+            }
+          },
+          "x-check": [
+            "/playing"
+          ]
         }
       ]
     },
@@ -76,15 +133,40 @@
       "summary": "Stop playback and return to the start.",
       "description": "Stops the transport, silences held notes and moves every clock back to quarter 0.",
       "params": [],
-      "result": { "name": "transport", "schema": { "$ref": "#/components/schemas/TransportState" } },
-      "x-osc": { "args": [] },
-      "x-emits": [ "transport.changed" ],
+      "result": {
+        "name": "transport",
+        "schema": {
+          "$ref": "#/components/schemas/TransportState"
+        }
+      },
+      "x-osc": {
+        "args": []
+      },
+      "x-emits": [
+        "transport.changed"
+      ],
       "examples": [
         {
           "name": "Stop",
           "params": [],
-          "result": { "name": "transport", "value": { "playing": false, "sampleRate": 48000, "positionSamples": 0, "positionSeconds": 0 } },
-          "x-check": [ "/playing" ]
+          "result": {
+            "name": "transport",
+            "value": {
+              "playing": false,
+              "sampleRate": 48000,
+              "positionSamples": 0,
+              "positionSeconds": 0
+            }
+          },
+          "x-check": [
+            "/playing"
+          ],
+          "x-setup": [
+            {
+              "method": "transport.play",
+              "params": {}
+            }
+          ]
         }
       ]
     },
@@ -92,13 +174,26 @@
       "name": "transport.get",
       "summary": "Read the transport state.",
       "params": [],
-      "result": { "name": "transport", "schema": { "$ref": "#/components/schemas/TransportState" } },
+      "result": {
+        "name": "transport",
+        "schema": {
+          "$ref": "#/components/schemas/TransportState"
+        }
+      },
       "x-osc": null,
       "examples": [
         {
           "name": "Read the transport",
           "params": [],
-          "result": { "name": "transport", "value": { "playing": false, "sampleRate": 48000, "positionSamples": 0, "positionSeconds": 0 } }
+          "result": {
+            "name": "transport",
+            "value": {
+              "playing": false,
+              "sampleRate": 48000,
+              "positionSamples": 0,
+              "positionSeconds": 0
+            }
+          }
         }
       ]
     },
@@ -106,16 +201,60 @@
       "name": "clocks.list",
       "summary": "List every clock with its tempo, meter, link and position.",
       "params": [],
-      "result": { "name": "clocks", "schema": { "type": "object", "required": [ "clocks" ], "additionalProperties": false, "properties": { "clocks": { "type": "array", "items": { "$ref": "#/components/schemas/ClockState" } } } } },
+      "result": {
+        "name": "clocks",
+        "schema": {
+          "type": "object",
+          "required": [
+            "clocks"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "clocks": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/ClockState"
+              }
+            }
+          }
+        }
+      },
       "x-osc": null,
       "examples": [
         {
           "name": "List clocks",
           "params": [],
-          "result": { "name": "clocks", "value": { "clocks": [
-            { "id": "a", "bpm": 120, "meter": { "numerator": 4, "denominator": 4 }, "link": null, "quarter": 0, "bar": 1, "beat": 1 },
-            { "id": "b", "bpm": 90, "meter": { "numerator": 7, "denominator": 8 }, "link": null, "quarter": 0, "bar": 1, "beat": 1 }
-          ] } }
+          "result": {
+            "name": "clocks",
+            "value": {
+              "clocks": [
+                {
+                  "id": "a",
+                  "bpm": 120,
+                  "meter": {
+                    "numerator": 4,
+                    "denominator": 4
+                  },
+                  "link": null,
+                  "quarter": 0,
+                  "bar": 1,
+                  "beat": 1
+                },
+                {
+                  "id": "b",
+                  "bpm": 90,
+                  "meter": {
+                    "numerator": 7,
+                    "denominator": 8
+                  },
+                  "link": null,
+                  "quarter": 0,
+                  "bar": 1,
+                  "beat": 1
+                }
+              ]
+            }
+          }
         }
       ]
     },
@@ -123,17 +262,54 @@
       "name": "clocks.get",
       "summary": "Read one clock.",
       "params": [
-        { "name": "clock", "description": "The clock's id.", "required": true, "schema": { "$ref": "#/components/schemas/ClockId" } }
+        {
+          "name": "clock",
+          "description": "The clock's id.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/ClockId"
+          }
+        }
       ],
-      "result": { "name": "clock", "schema": { "$ref": "#/components/schemas/ClockState" } },
-      "errors": [ { "$ref": "#/components/errors/NotFound" } ],
+      "result": {
+        "name": "clock",
+        "schema": {
+          "$ref": "#/components/schemas/ClockState"
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        }
+      ],
       "x-osc": null,
       "examples": [
         {
           "name": "Read clock a",
-          "params": [ { "name": "clock", "value": "a" } ],
-          "result": { "name": "clock", "value": { "id": "a", "bpm": 120, "meter": { "numerator": 4, "denominator": 4 }, "link": null, "quarter": 0, "bar": 1, "beat": 1 } },
-          "x-check": [ "/id" ]
+          "params": [
+            {
+              "name": "clock",
+              "value": "a"
+            }
+          ],
+          "result": {
+            "name": "clock",
+            "value": {
+              "id": "a",
+              "bpm": 120,
+              "meter": {
+                "numerator": 4,
+                "denominator": 4
+              },
+              "link": null,
+              "quarter": 0,
+              "bar": 1,
+              "beat": 1
+            }
+          },
+          "x-check": [
+            "/id"
+          ]
         }
       ]
     },
@@ -142,19 +318,76 @@
       "summary": "Change a clock's tempo.",
       "description": "The change applies within one audio block and keeps the clock's position continuous. Setting the tempo of a linked clock unlinks it first. Clocks linked to this one follow the new tempo.",
       "params": [
-        { "name": "clock", "description": "The clock's id.", "required": true, "schema": { "$ref": "#/components/schemas/ClockId" } },
-        { "name": "bpm", "description": "Quarter notes per minute.", "required": true, "schema": { "$ref": "#/components/schemas/Bpm" } }
+        {
+          "name": "clock",
+          "description": "The clock's id.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/ClockId"
+          }
+        },
+        {
+          "name": "bpm",
+          "description": "Quarter notes per minute.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/Bpm"
+          }
+        }
       ],
-      "result": { "name": "clock", "schema": { "$ref": "#/components/schemas/ClockState" } },
-      "errors": [ { "$ref": "#/components/errors/NotFound" } ],
-      "x-osc": { "args": [ "clock", "bpm" ] },
-      "x-emits": [ "clocks.changed" ],
+      "result": {
+        "name": "clock",
+        "schema": {
+          "$ref": "#/components/schemas/ClockState"
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        }
+      ],
+      "x-osc": {
+        "args": [
+          "clock",
+          "bpm"
+        ]
+      },
+      "x-emits": [
+        "clocks.changed"
+      ],
       "examples": [
         {
           "name": "Set clock a to 132 BPM",
-          "params": [ { "name": "clock", "value": "a" }, { "name": "bpm", "value": 132 } ],
-          "result": { "name": "clock", "value": { "id": "a", "bpm": 132, "meter": { "numerator": 4, "denominator": 4 }, "link": null, "quarter": 0, "bar": 1, "beat": 1 } },
-          "x-check": [ "/id", "/bpm", "/link" ]
+          "params": [
+            {
+              "name": "clock",
+              "value": "a"
+            },
+            {
+              "name": "bpm",
+              "value": 132
+            }
+          ],
+          "result": {
+            "name": "clock",
+            "value": {
+              "id": "a",
+              "bpm": 132,
+              "meter": {
+                "numerator": 4,
+                "denominator": 4
+              },
+              "link": null,
+              "quarter": 0,
+              "bar": 1,
+              "beat": 1
+            }
+          },
+          "x-check": [
+            "/id",
+            "/bpm",
+            "/link"
+          ]
         }
       ]
     },
@@ -163,20 +396,98 @@
       "summary": "Change a clock's meter.",
       "description": "Applies within one audio block. Metronome tracks on the clock follow the new meter.",
       "params": [
-        { "name": "clock", "description": "The clock's id.", "required": true, "schema": { "$ref": "#/components/schemas/ClockId" } },
-        { "name": "numerator", "description": "Beats per bar.", "required": true, "schema": { "type": "integer", "minimum": 1, "maximum": 64 } },
-        { "name": "denominator", "description": "The note value of one beat: 4 for quarters, 8 for eighths.", "required": true, "schema": { "type": "integer", "enum": [ 1, 2, 4, 8, 16, 32 ] } }
+        {
+          "name": "clock",
+          "description": "The clock's id.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/ClockId"
+          }
+        },
+        {
+          "name": "numerator",
+          "description": "Beats per bar.",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 64
+          }
+        },
+        {
+          "name": "denominator",
+          "description": "The note value of one beat: 4 for quarters, 8 for eighths.",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "enum": [
+              1,
+              2,
+              4,
+              8,
+              16,
+              32
+            ]
+          }
+        }
       ],
-      "result": { "name": "clock", "schema": { "$ref": "#/components/schemas/ClockState" } },
-      "errors": [ { "$ref": "#/components/errors/NotFound" } ],
-      "x-osc": { "args": [ "clock", "numerator", "denominator" ] },
-      "x-emits": [ "clocks.changed" ],
+      "result": {
+        "name": "clock",
+        "schema": {
+          "$ref": "#/components/schemas/ClockState"
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        }
+      ],
+      "x-osc": {
+        "args": [
+          "clock",
+          "numerator",
+          "denominator"
+        ]
+      },
+      "x-emits": [
+        "clocks.changed"
+      ],
       "examples": [
         {
           "name": "Put clock b in 5/8",
-          "params": [ { "name": "clock", "value": "b" }, { "name": "numerator", "value": 5 }, { "name": "denominator", "value": 8 } ],
-          "result": { "name": "clock", "value": { "id": "b", "bpm": 90, "meter": { "numerator": 5, "denominator": 8 }, "link": null, "quarter": 0, "bar": 1, "beat": 1 } },
-          "x-check": [ "/id", "/meter" ]
+          "params": [
+            {
+              "name": "clock",
+              "value": "b"
+            },
+            {
+              "name": "numerator",
+              "value": 5
+            },
+            {
+              "name": "denominator",
+              "value": 8
+            }
+          ],
+          "result": {
+            "name": "clock",
+            "value": {
+              "id": "b",
+              "bpm": 90,
+              "meter": {
+                "numerator": 5,
+                "denominator": 8
+              },
+              "link": null,
+              "quarter": 0,
+              "bar": 1,
+              "beat": 1
+            }
+          },
+          "x-check": [
+            "/id",
+            "/meter"
+          ]
         }
       ]
     },
@@ -185,20 +496,92 @@
       "summary": "Make a clock follow another clock's tempo at a ratio.",
       "description": "From the parent's next bar line, this clock's tempo is the parent's tempo times the ratio, and it stays in a fixed phase with the parent. At that moment this clock jumps forward to its own next bar line so both start a bar together. The result describes the clock as it is now; the link shows once it has taken effect (use clocks.changed or clocks.get to see it).",
       "params": [
-        { "name": "clock", "description": "The clock that will follow.", "required": true, "schema": { "$ref": "#/components/schemas/ClockId" } },
-        { "name": "parent", "description": "The clock to follow. It must not be the same clock or one that already follows this clock.", "required": true, "schema": { "$ref": "#/components/schemas/ClockId" } },
-        { "name": "ratio", "description": "This clock's tempo divided by the parent's tempo, for example 1.5 for 3:2.", "required": true, "schema": { "type": "number", "exclusiveMinimum": 0, "maximum": 16 } }
+        {
+          "name": "clock",
+          "description": "The clock that will follow.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/ClockId"
+          }
+        },
+        {
+          "name": "parent",
+          "description": "The clock to follow. It must not be the same clock or one that already follows this clock.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/ClockId"
+          }
+        },
+        {
+          "name": "ratio",
+          "description": "This clock's tempo divided by the parent's tempo, for example 1.5 for 3:2.",
+          "required": true,
+          "schema": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "maximum": 16
+          }
+        }
       ],
-      "result": { "name": "clock", "schema": { "$ref": "#/components/schemas/ClockState" } },
-      "errors": [ { "$ref": "#/components/errors/NotFound" }, { "$ref": "#/components/errors/InvalidLink" } ],
-      "x-osc": { "args": [ "clock", "parent", "ratio" ] },
-      "x-emits": [ "clocks.changed" ],
+      "result": {
+        "name": "clock",
+        "schema": {
+          "$ref": "#/components/schemas/ClockState"
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/InvalidLink"
+        }
+      ],
+      "x-osc": {
+        "args": [
+          "clock",
+          "parent",
+          "ratio"
+        ]
+      },
+      "x-emits": [
+        "clocks.changed"
+      ],
       "examples": [
         {
           "name": "Lock b to a at 3:4",
-          "params": [ { "name": "clock", "value": "b" }, { "name": "parent", "value": "a" }, { "name": "ratio", "value": 0.75 } ],
-          "result": { "name": "clock", "value": { "id": "b", "bpm": 90, "meter": { "numerator": 7, "denominator": 8 }, "link": null, "quarter": 0, "bar": 1, "beat": 1 } },
-          "x-check": [ "/id" ]
+          "params": [
+            {
+              "name": "clock",
+              "value": "b"
+            },
+            {
+              "name": "parent",
+              "value": "a"
+            },
+            {
+              "name": "ratio",
+              "value": 0.75
+            }
+          ],
+          "result": {
+            "name": "clock",
+            "value": {
+              "id": "b",
+              "bpm": 90,
+              "meter": {
+                "numerator": 7,
+                "denominator": 8
+              },
+              "link": null,
+              "quarter": 0,
+              "bar": 1,
+              "beat": 1
+            }
+          },
+          "x-check": [
+            "/id"
+          ]
         }
       ]
     },
@@ -207,18 +590,72 @@
       "summary": "Stop following another clock.",
       "description": "The clock keeps its current tempo and position and becomes free. Unlinking a free clock does nothing.",
       "params": [
-        { "name": "clock", "description": "The clock's id.", "required": true, "schema": { "$ref": "#/components/schemas/ClockId" } }
+        {
+          "name": "clock",
+          "description": "The clock's id.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/ClockId"
+          }
+        }
       ],
-      "result": { "name": "clock", "schema": { "$ref": "#/components/schemas/ClockState" } },
-      "errors": [ { "$ref": "#/components/errors/NotFound" } ],
-      "x-osc": { "args": [ "clock" ] },
-      "x-emits": [ "clocks.changed" ],
+      "result": {
+        "name": "clock",
+        "schema": {
+          "$ref": "#/components/schemas/ClockState"
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        }
+      ],
+      "x-osc": {
+        "args": [
+          "clock"
+        ]
+      },
+      "x-emits": [
+        "clocks.changed"
+      ],
       "examples": [
         {
           "name": "Free clock b",
-          "params": [ { "name": "clock", "value": "b" } ],
-          "result": { "name": "clock", "value": { "id": "b", "bpm": 90, "meter": { "numerator": 7, "denominator": 8 }, "link": null, "quarter": 0, "bar": 1, "beat": 1 } },
-          "x-check": [ "/id", "/link" ]
+          "params": [
+            {
+              "name": "clock",
+              "value": "b"
+            }
+          ],
+          "result": {
+            "name": "clock",
+            "value": {
+              "id": "b",
+              "bpm": 90,
+              "meter": {
+                "numerator": 7,
+                "denominator": 8
+              },
+              "link": null,
+              "quarter": 0,
+              "bar": 1,
+              "beat": 1
+            }
+          },
+          "x-check": [
+            "/id",
+            "/link"
+          ],
+          "x-setup": [
+            {
+              "method": "clocks.link",
+              "params": {
+                "clock": "b",
+                "parent": "a",
+                "ratio": 0.75
+              }
+            }
+          ]
         }
       ]
     },
@@ -226,16 +663,50 @@
       "name": "tracks.list",
       "summary": "List every track.",
       "params": [],
-      "result": { "name": "tracks", "schema": { "type": "object", "required": [ "tracks" ], "additionalProperties": false, "properties": { "tracks": { "type": "array", "items": { "$ref": "#/components/schemas/TrackState" } } } } },
+      "result": {
+        "name": "tracks",
+        "schema": {
+          "type": "object",
+          "required": [
+            "tracks"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "tracks": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/TrackState"
+              }
+            }
+          }
+        }
+      },
       "x-osc": null,
       "examples": [
         {
           "name": "List tracks",
           "params": [],
-          "result": { "name": "tracks", "value": { "tracks": [
-            { "id": "drums", "clock": "a", "gain": 0.8, "pan": 0, "muted": false },
-            { "id": "bells", "clock": "b", "gain": 0.8, "pan": 0, "muted": false }
-          ] } }
+          "result": {
+            "name": "tracks",
+            "value": {
+              "tracks": [
+                {
+                  "id": "drums",
+                  "clock": "a",
+                  "gain": 0.8,
+                  "pan": 0,
+                  "muted": false
+                },
+                {
+                  "id": "bells",
+                  "clock": "b",
+                  "gain": 0.8,
+                  "pan": 0,
+                  "muted": false
+                }
+              ]
+            }
+          }
         }
       ]
     },
@@ -244,21 +715,92 @@
       "summary": "Change a track's gain, pan or mute.",
       "description": "Only the properties you pass change.",
       "params": [
-        { "name": "track", "description": "The track's id.", "required": true, "schema": { "$ref": "#/components/schemas/TrackId" } },
-        { "name": "gain", "description": "Linear gain, 1 for unity.", "required": false, "schema": { "type": "number", "minimum": 0, "maximum": 4 } },
-        { "name": "pan", "description": "-1 for left, 0 for centre, 1 for right.", "required": false, "schema": { "type": "number", "minimum": -1, "maximum": 1 } },
-        { "name": "muted", "description": "True to silence the track.", "required": false, "schema": { "type": "boolean" } }
+        {
+          "name": "track",
+          "description": "The track's id.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/TrackId"
+          }
+        },
+        {
+          "name": "gain",
+          "description": "Linear gain, 1 for unity.",
+          "required": false,
+          "schema": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 4
+          }
+        },
+        {
+          "name": "pan",
+          "description": "-1 for left, 0 for centre, 1 for right.",
+          "required": false,
+          "schema": {
+            "type": "number",
+            "minimum": -1,
+            "maximum": 1
+          }
+        },
+        {
+          "name": "muted",
+          "description": "True to silence the track.",
+          "required": false,
+          "schema": {
+            "type": "boolean"
+          }
+        }
       ],
-      "result": { "name": "track", "schema": { "$ref": "#/components/schemas/TrackState" } },
-      "errors": [ { "$ref": "#/components/errors/NotFound" } ],
-      "x-osc": { "args": [ "track", "gain", "pan", "muted" ] },
-      "x-emits": [ "tracks.changed" ],
+      "result": {
+        "name": "track",
+        "schema": {
+          "$ref": "#/components/schemas/TrackState"
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        }
+      ],
+      "x-osc": {
+        "args": [
+          "track",
+          "gain",
+          "pan",
+          "muted"
+        ]
+      },
+      "x-emits": [
+        "tracks.changed"
+      ],
       "examples": [
         {
           "name": "Mute the bells",
-          "params": [ { "name": "track", "value": "bells" }, { "name": "muted", "value": true } ],
-          "result": { "name": "track", "value": { "id": "bells", "clock": "b", "gain": 0.8, "pan": 0, "muted": true } },
-          "x-check": [ "/id", "/muted" ]
+          "params": [
+            {
+              "name": "track",
+              "value": "bells"
+            },
+            {
+              "name": "muted",
+              "value": true
+            }
+          ],
+          "result": {
+            "name": "track",
+            "value": {
+              "id": "bells",
+              "clock": "b",
+              "gain": 0.8,
+              "pan": 0,
+              "muted": true
+            }
+          },
+          "x-check": [
+            "/id",
+            "/muted"
+          ]
         }
       ]
     },
@@ -267,16 +809,50 @@
       "summary": "Start receiving events.",
       "description": "Adds the named events to this connection's subscriptions. The server then sends a notification whose method is the event name each time the event happens. Over OSC this method is not available.",
       "params": [
-        { "name": "events", "description": "Event names, from the Events section.", "required": true, "schema": { "type": "array", "items": { "$ref": "#/components/schemas/EventName" }, "minItems": 1 } }
+        {
+          "name": "events",
+          "description": "Event names, from the Events section.",
+          "required": true,
+          "schema": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EventName"
+            },
+            "minItems": 1
+          }
+        }
       ],
-      "result": { "name": "subscriptions", "schema": { "$ref": "#/components/schemas/Subscriptions" } },
+      "result": {
+        "name": "subscriptions",
+        "schema": {
+          "$ref": "#/components/schemas/Subscriptions"
+        }
+      },
       "x-osc": null,
       "examples": [
         {
           "name": "Follow the clocks",
-          "params": [ { "name": "events", "value": [ "clocks.tick", "transport.changed" ] } ],
-          "result": { "name": "subscriptions", "value": { "events": [ "clocks.tick", "transport.changed" ] } },
-          "x-check": [ "/events" ]
+          "params": [
+            {
+              "name": "events",
+              "value": [
+                "clocks.tick",
+                "transport.changed"
+              ]
+            }
+          ],
+          "result": {
+            "name": "subscriptions",
+            "value": {
+              "events": [
+                "clocks.tick",
+                "transport.changed"
+              ]
+            }
+          },
+          "x-check": [
+            "/events"
+          ]
         }
       ]
     },
@@ -284,16 +860,46 @@
       "name": "events.unsubscribe",
       "summary": "Stop receiving events.",
       "params": [
-        { "name": "events", "description": "Event names to drop.", "required": true, "schema": { "type": "array", "items": { "$ref": "#/components/schemas/EventName" }, "minItems": 1 } }
+        {
+          "name": "events",
+          "description": "Event names to drop.",
+          "required": true,
+          "schema": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EventName"
+            },
+            "minItems": 1
+          }
+        }
       ],
-      "result": { "name": "subscriptions", "schema": { "$ref": "#/components/schemas/Subscriptions" } },
+      "result": {
+        "name": "subscriptions",
+        "schema": {
+          "$ref": "#/components/schemas/Subscriptions"
+        }
+      },
       "x-osc": null,
       "examples": [
         {
           "name": "Drop clock ticks",
-          "params": [ { "name": "events", "value": [ "clocks.tick" ] } ],
-          "result": { "name": "subscriptions", "value": { "events": [] } },
-          "x-check": [ "/events" ]
+          "params": [
+            {
+              "name": "events",
+              "value": [
+                "clocks.tick"
+              ]
+            }
+          ],
+          "result": {
+            "name": "subscriptions",
+            "value": {
+              "events": []
+            }
+          },
+          "x-check": [
+            "/events"
+          ]
         }
       ]
     }
@@ -302,135 +908,375 @@
     {
       "name": "transport.changed",
       "summary": "The transport started or stopped.",
-      "schema": { "$ref": "#/components/schemas/TransportState" },
-      "example": { "playing": true, "sampleRate": 48000, "positionSamples": 0, "positionSeconds": 0 }
+      "schema": {
+        "$ref": "#/components/schemas/TransportState"
+      },
+      "example": {
+        "playing": true,
+        "sampleRate": 48000,
+        "positionSamples": 0,
+        "positionSeconds": 0
+      }
     },
     {
       "name": "clocks.tick",
       "summary": "Where every clock is now. About 20 times a second while playing, and once on stop.",
-      "schema": { "$ref": "#/components/schemas/ClockTick" },
-      "example": { "positionSamples": 96000, "clocks": [ { "id": "a", "bpm": 120, "quarter": 4, "bar": 2, "beat": 1 }, { "id": "b", "bpm": 90, "quarter": 3, "bar": 1, "beat": 7 } ] }
+      "schema": {
+        "$ref": "#/components/schemas/ClockTick"
+      },
+      "example": {
+        "positionSamples": 96000,
+        "clocks": [
+          {
+            "id": "a",
+            "bpm": 120,
+            "quarter": 4,
+            "bar": 2,
+            "beat": 1
+          },
+          {
+            "id": "b",
+            "bpm": 90,
+            "quarter": 3,
+            "bar": 1,
+            "beat": 7
+          }
+        ]
+      }
     },
     {
       "name": "clocks.changed",
       "summary": "A clock's tempo, meter or link changed, from the API or the app.",
-      "schema": { "$ref": "#/components/schemas/ClockState" },
-      "example": { "id": "a", "bpm": 132, "meter": { "numerator": 4, "denominator": 4 }, "link": null, "quarter": 0, "bar": 1, "beat": 1 }
+      "schema": {
+        "$ref": "#/components/schemas/ClockState"
+      },
+      "example": {
+        "id": "a",
+        "bpm": 132,
+        "meter": {
+          "numerator": 4,
+          "denominator": 4
+        },
+        "link": null,
+        "quarter": 0,
+        "bar": 1,
+        "beat": 1
+      }
     },
     {
       "name": "tracks.changed",
       "summary": "A track's properties changed, from the API or the app.",
-      "schema": { "$ref": "#/components/schemas/TrackState" },
-      "example": { "id": "bells", "clock": "b", "gain": 0.8, "pan": 0, "muted": true }
+      "schema": {
+        "$ref": "#/components/schemas/TrackState"
+      },
+      "example": {
+        "id": "bells",
+        "clock": "b",
+        "gain": 0.8,
+        "pan": 0,
+        "muted": true
+      }
     }
   ],
   "components": {
     "schemas": {
-      "ClockId": { "type": "string", "minLength": 1, "maxLength": 64, "description": "A clock's id, such as \"a\"." },
-      "TrackId": { "type": "string", "minLength": 1, "maxLength": 64, "description": "A track's id, such as \"drums\"." },
-      "Bpm": { "type": "number", "minimum": 1, "maximum": 999, "description": "Tempo in quarter notes per minute." },
-      "EventName": { "type": "string", "enum": [ "transport.changed", "clocks.tick", "clocks.changed", "tracks.changed" ] },
+      "ClockId": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 64,
+        "description": "A clock's id, such as \"a\"."
+      },
+      "TrackId": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 64,
+        "description": "A track's id, such as \"drums\"."
+      },
+      "Bpm": {
+        "type": "number",
+        "minimum": 1,
+        "maximum": 999,
+        "description": "Tempo in quarter notes per minute."
+      },
+      "EventName": {
+        "type": "string",
+        "enum": [
+          "transport.changed",
+          "clocks.tick",
+          "clocks.changed",
+          "tracks.changed"
+        ]
+      },
       "Hello": {
         "type": "object",
-        "required": [ "app", "appVersion", "apiVersion", "sampleRate", "capabilities" ],
+        "required": [
+          "app",
+          "appVersion",
+          "apiVersion",
+          "sampleRate",
+          "capabilities"
+        ],
         "additionalProperties": false,
         "properties": {
-          "app": { "type": "string", "const": "Mainspring" },
-          "appVersion": { "type": "string" },
-          "apiVersion": { "type": "string", "description": "This schema's info.version." },
-          "sampleRate": { "type": "number", "description": "The engine's sample rate in Hz." },
-          "capabilities": { "type": "array", "items": { "type": "string" }, "description": "Optional features this server has, such as \"faust\"." }
+          "app": {
+            "type": "string",
+            "const": "Mainspring"
+          },
+          "appVersion": {
+            "type": "string"
+          },
+          "apiVersion": {
+            "type": "string",
+            "description": "This schema's info.version."
+          },
+          "sampleRate": {
+            "type": "number",
+            "description": "The engine's sample rate in Hz."
+          },
+          "capabilities": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Optional features this server has, such as \"faust\"."
+          }
         }
       },
       "TransportState": {
         "type": "object",
-        "required": [ "playing", "sampleRate", "positionSamples", "positionSeconds" ],
+        "required": [
+          "playing",
+          "sampleRate",
+          "positionSamples",
+          "positionSeconds"
+        ],
         "additionalProperties": false,
         "properties": {
-          "playing": { "type": "boolean" },
-          "sampleRate": { "type": "number" },
-          "positionSamples": { "type": "integer", "minimum": 0, "description": "Samples since playback started." },
-          "positionSeconds": { "type": "number", "minimum": 0 }
+          "playing": {
+            "type": "boolean"
+          },
+          "sampleRate": {
+            "type": "number"
+          },
+          "positionSamples": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Samples since playback started."
+          },
+          "positionSeconds": {
+            "type": "number",
+            "minimum": 0
+          }
         }
       },
       "Meter": {
         "type": "object",
-        "required": [ "numerator", "denominator" ],
+        "required": [
+          "numerator",
+          "denominator"
+        ],
         "additionalProperties": false,
         "properties": {
-          "numerator": { "type": "integer", "minimum": 1, "maximum": 64 },
-          "denominator": { "type": "integer", "enum": [ 1, 2, 4, 8, 16, 32 ] }
+          "numerator": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 64
+          },
+          "denominator": {
+            "type": "integer",
+            "enum": [
+              1,
+              2,
+              4,
+              8,
+              16,
+              32
+            ]
+          }
         }
       },
       "ClockLink": {
         "type": "object",
-        "required": [ "parent", "ratio" ],
+        "required": [
+          "parent",
+          "ratio"
+        ],
         "additionalProperties": false,
         "properties": {
-          "parent": { "$ref": "#/components/schemas/ClockId" },
-          "ratio": { "type": "number", "exclusiveMinimum": 0 }
+          "parent": {
+            "$ref": "#/components/schemas/ClockId"
+          },
+          "ratio": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          }
         }
       },
       "ClockState": {
         "type": "object",
-        "required": [ "id", "bpm", "meter", "link", "quarter", "bar", "beat" ],
+        "required": [
+          "id",
+          "bpm",
+          "meter",
+          "link",
+          "quarter",
+          "bar",
+          "beat"
+        ],
         "additionalProperties": false,
         "properties": {
-          "id": { "$ref": "#/components/schemas/ClockId" },
-          "bpm": { "type": "number", "description": "The tempo in effect, following links." },
-          "meter": { "$ref": "#/components/schemas/Meter" },
-          "link": { "oneOf": [ { "type": "null" }, { "$ref": "#/components/schemas/ClockLink" } ], "description": "null for a free clock." },
-          "quarter": { "type": "number", "description": "Position in quarters from the clock's start." },
-          "bar": { "type": "integer", "minimum": 1, "description": "Bar number, counted from 1 in the current meter." },
-          "beat": { "type": "integer", "minimum": 1, "description": "Beat within the bar, counted from 1 in the meter's beat unit." }
+          "id": {
+            "$ref": "#/components/schemas/ClockId"
+          },
+          "bpm": {
+            "type": "number",
+            "description": "The tempo in effect, following links."
+          },
+          "meter": {
+            "$ref": "#/components/schemas/Meter"
+          },
+          "link": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ClockLink"
+              }
+            ],
+            "description": "null for a free clock."
+          },
+          "quarter": {
+            "type": "number",
+            "description": "Position in quarters from the clock's start."
+          },
+          "bar": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Bar number, counted from 1 in the current meter."
+          },
+          "beat": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Beat within the bar, counted from 1 in the meter's beat unit."
+          }
         }
       },
       "ClockPosition": {
         "type": "object",
-        "required": [ "id", "bpm", "quarter", "bar", "beat" ],
+        "required": [
+          "id",
+          "bpm",
+          "quarter",
+          "bar",
+          "beat"
+        ],
         "additionalProperties": false,
         "properties": {
-          "id": { "$ref": "#/components/schemas/ClockId" },
-          "bpm": { "type": "number" },
-          "quarter": { "type": "number" },
-          "bar": { "type": "integer", "minimum": 1 },
-          "beat": { "type": "integer", "minimum": 1 }
+          "id": {
+            "$ref": "#/components/schemas/ClockId"
+          },
+          "bpm": {
+            "type": "number"
+          },
+          "quarter": {
+            "type": "number"
+          },
+          "bar": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "beat": {
+            "type": "integer",
+            "minimum": 1
+          }
         }
       },
       "ClockTick": {
         "type": "object",
-        "required": [ "positionSamples", "clocks" ],
+        "required": [
+          "positionSamples",
+          "clocks"
+        ],
         "additionalProperties": false,
         "properties": {
-          "positionSamples": { "type": "integer", "minimum": 0 },
-          "clocks": { "type": "array", "items": { "$ref": "#/components/schemas/ClockPosition" } }
+          "positionSamples": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "clocks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ClockPosition"
+            }
+          }
         }
       },
       "TrackState": {
         "type": "object",
-        "required": [ "id", "clock", "gain", "pan", "muted" ],
+        "required": [
+          "id",
+          "clock",
+          "gain",
+          "pan",
+          "muted"
+        ],
         "additionalProperties": false,
         "properties": {
-          "id": { "$ref": "#/components/schemas/TrackId" },
-          "clock": { "$ref": "#/components/schemas/ClockId", "description": "The clock this track follows." },
-          "gain": { "type": "number", "minimum": 0 },
-          "pan": { "type": "number", "minimum": -1, "maximum": 1 },
-          "muted": { "type": "boolean" }
+          "id": {
+            "$ref": "#/components/schemas/TrackId"
+          },
+          "clock": {
+            "$ref": "#/components/schemas/ClockId",
+            "description": "The clock this track follows."
+          },
+          "gain": {
+            "type": "number",
+            "minimum": 0
+          },
+          "pan": {
+            "type": "number",
+            "minimum": -1,
+            "maximum": 1
+          },
+          "muted": {
+            "type": "boolean"
+          }
         }
       },
       "Subscriptions": {
         "type": "object",
-        "required": [ "events" ],
+        "required": [
+          "events"
+        ],
         "additionalProperties": false,
         "properties": {
-          "events": { "type": "array", "items": { "$ref": "#/components/schemas/EventName" }, "description": "Every event this connection is now subscribed to." }
+          "events": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EventName"
+            },
+            "description": "Every event this connection is now subscribed to."
+          }
         }
       }
     },
     "errors": {
-      "NotFound": { "code": 1001, "message": "Not found", "data": "Names the clock or track that does not exist." },
-      "InvalidLink": { "code": 1002, "message": "Invalid link", "data": "The link would make a clock follow itself, directly or through other clocks." },
-      "Unavailable": { "code": 1003, "message": "Capability unavailable", "data": "This server was built without the capability the call needs." }
+      "NotFound": {
+        "code": 1001,
+        "message": "Not found",
+        "data": "Names the clock or track that does not exist."
+      },
+      "InvalidLink": {
+        "code": 1002,
+        "message": "Invalid link",
+        "data": "The link would make a clock follow itself, directly or through other clocks."
+      },
+      "Unavailable": {
+        "code": 1003,
+        "message": "Capability unavailable",
+        "data": "This server was built without the capability the call needs."
+      }
     }
   }
 }

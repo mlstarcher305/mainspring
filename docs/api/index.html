@@ -1,0 +1,653 @@
+<!DOCTYPE html>
+<!-- Generated from api/mainspring.openrpc.json by tools/apigen (gen-docs.mjs). Do not edit: change the schema and run npm run generate. -->
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mainspring API 0.1.0 reference</title><style>
+:root{--bg:#f7f5f0;--fg:#1d1b18;--muted:#6b665d;--line:#e2ddd2;--card:#fff;--accent:#b4501e;--code:#f1ede4;--mono:ui-monospace,SFMono-Regular,Menlo,monospace}
+@media (prefers-color-scheme:dark){:root{--bg:#141311;--fg:#ece8e0;--muted:#9a948a;--line:#2c2a26;--card:#1c1b18;--accent:#e58a55;--code:#23211d}}
+*{box-sizing:border-box}html{scroll-padding-top:16px}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+a{color:var(--accent);text-decoration:none}a:hover{text-decoration:underline}
+.layout{display:grid;grid-template-columns:250px 1fr;max-width:1200px;margin:0 auto}
+nav{position:sticky;top:0;height:100vh;overflow:auto;padding:28px 18px;border-right:1px solid var(--line);font-size:13.5px}
+nav h1{font-size:17px;margin:0 0 2px}nav .v{color:var(--muted);font-size:12px;margin-bottom:18px}
+nav h2{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin:18px 0 6px}
+nav a{display:block;padding:2px 0;color:var(--fg);font-family:var(--mono);font-size:12.5px}nav a.c{font-family:inherit;font-size:13.5px}
+main{padding:32px 44px 80px;min-width:0}
+h1.title{font-size:30px;margin:0 0 8px;letter-spacing:-.01em}.lead{color:var(--muted);max-width:720px;margin-bottom:28px}
+h2.sec{font-size:13px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin:44px 0 12px;border-bottom:1px solid var(--line);padding-bottom:6px}
+.concept{max-width:760px;margin:0 0 18px}.concept h3{margin:0 0 4px;font-size:16px}
+.m{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:20px 22px;margin:0 0 18px}
+.m h3{font-family:var(--mono);font-size:17px;margin:0 0 4px}.m .sum{margin:0 0 8px}.m .desc{color:var(--muted);margin:0 0 12px}
+.tags{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 12px}.tag{font-size:11.5px;padding:2px 8px;border-radius:99px;background:var(--code);color:var(--muted)}
+table{border-collapse:collapse;width:100%;font-size:13.5px;margin:6px 0 12px}th,td{text-align:left;padding:6px 8px;border-top:1px solid var(--line);vertical-align:top}
+th{font-weight:600;color:var(--muted);font-size:12px;border-top:0}
+code,pre{font-family:var(--mono);font-size:12.5px}td code{background:var(--code);padding:1px 5px;border-radius:4px}
+pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;margin:6px 0}
+.ex{display:grid;grid-template-columns:1fr 1fr;gap:10px}.ex .lbl{font-size:11.5px;color:var(--muted);margin-top:8px}
+.req{color:var(--accent);font-size:12px}
+@media (max-width:860px){.layout{grid-template-columns:1fr}nav{position:static;height:auto;border-right:0;border-bottom:1px solid var(--line)}main{padding:20px}.ex{grid-template-columns:1fr}}
+</style></head><body><div class="layout">
+<nav>
+<h1>Mainspring API</h1><div class="v">v0.1.0 · <a href="mainspring.openrpc.json">schema</a> · <a href="reference.md">markdown</a></div>
+<h2>Concepts</h2>
+<a class="c" href="#c-clocks">Clocks</a>
+<a class="c" href="#c-tracks">Tracks</a>
+<a class="c" href="#c-connecting-and-pairing">Connecting and pairing</a>
+<a class="c" href="#c-events">Events</a>
+<a class="c" href="#c-osc">OSC</a>
+<a class="c" href="#c-errors">Errors</a>
+<h2>session</h2>
+<a href="#session.hello">session.hello</a>
+<h2>transport</h2>
+<a href="#transport.play">transport.play</a>
+<a href="#transport.stop">transport.stop</a>
+<a href="#transport.get">transport.get</a>
+<h2>clocks</h2>
+<a href="#clocks.list">clocks.list</a>
+<a href="#clocks.get">clocks.get</a>
+<a href="#clocks.setTempo">clocks.setTempo</a>
+<a href="#clocks.setMeter">clocks.setMeter</a>
+<a href="#clocks.link">clocks.link</a>
+<a href="#clocks.unlink">clocks.unlink</a>
+<h2>tracks</h2>
+<a href="#tracks.list">tracks.list</a>
+<a href="#tracks.update">tracks.update</a>
+<h2>events</h2>
+<a href="#events.subscribe">events.subscribe</a>
+<a href="#events.unsubscribe">events.unsubscribe</a>
+<h2>Events</h2>
+<a href="#event-transport.changed">transport.changed</a>
+<a href="#event-clocks.tick">clocks.tick</a>
+<a href="#event-clocks.changed">clocks.changed</a>
+<a href="#event-tracks.changed">tracks.changed</a>
+<h2>Types</h2>
+<a href="#type-ClockId">ClockId</a>
+<a href="#type-TrackId">TrackId</a>
+<a href="#type-Bpm">Bpm</a>
+<a href="#type-EventName">EventName</a>
+<a href="#type-Hello">Hello</a>
+<a href="#type-TransportState">TransportState</a>
+<a href="#type-Meter">Meter</a>
+<a href="#type-ClockLink">ClockLink</a>
+<a href="#type-ClockState">ClockState</a>
+<a href="#type-ClockPosition">ClockPosition</a>
+<a href="#type-ClockTick">ClockTick</a>
+<a href="#type-TrackState">TrackState</a>
+<a href="#type-Subscriptions">Subscriptions</a>
+</nav><main>
+<h1 class="title">Mainspring API</h1><p class="lead">Control Mainspring from outside the app. Every call is JSON-RPC 2.0 over a WebSocket at ws://&lt;host&gt;:7400/api, and most calls can also be sent as OSC messages over UDP to port 7401. This file is the single source of truth: the server validates every request against it, and the TypeScript SDK, the reference docs and the contract tests are generated from it.</p>
+<h2 class="sec">Concepts</h2>
+<div class="concept" id="c-clocks"><h3>Clocks</h3><p>A clock maps the engine's sample timeline onto musical time. Every track follows exactly one clock, and any number of clocks run at once, each with its own tempo and meter. A clock is either free (it owns its tempo) or linked to another clock at a tempo ratio, in which case it follows that clock's tempo changes exactly. Positions are measured in quarter notes ('quarters') from the clock's start, so a bar of 7/8 is 3.5 quarters long. Bars and beats are counted from 1.</p></div>
+<div class="concept" id="c-tracks"><h3>Tracks</h3><p>A track plays its content through an instrument slot and insert slots, and is told about time only by its own clock. Tracks are identified by a string id that is unique in the project.</p></div>
+<div class="concept" id="c-connecting-and-pairing"><h3>Connecting and pairing</h3><p>The server listens on the computer itself only (127.0.0.1) unless 'Allow other devices' is switched on. Programs on the same computer connect without a token. Other devices, and web pages served from anywhere other than Mainspring itself, must pass the pairing token as a query parameter: ws://&lt;host&gt;:7400/api?token=&lt;token&gt;. The app shows the token and a ready-made link for your phone. Over OSC, send /mainspring/pair with the token once from each device; the server then accepts OSC from that address until it restarts.</p></div>
+<div class="concept" id="c-events"><h3>Events</h3><p>Call events.subscribe with the names of the events you want. The server then sends JSON-RPC notifications (messages with a method and params but no id) whose method is the event name. clocks.tick arrives about 20 times a second while the transport plays, and once when it stops.</p></div>
+<div class="concept" id="c-osc"><h3>OSC</h3><p>A method's OSC address is /mainspring/ followed by its name with dots turned into slashes, for example /mainspring/clocks/setTempo. Arguments are the method's parameters in the order its 'OSC arguments' line lists them; ints and floats are interchangeable, and an OSC nil skips an optional parameter (so /mainspring/tracks/update &quot;bells&quot; nil nil 1 mutes a track without touching its gain or pan). Methods without parameters ignore a single argument of 0, so a button in a phone OSC app that sends 1 on press and 0 on release triggers once. OSC calls get no reply; use the WebSocket for results.</p></div>
+<div class="concept" id="c-errors"><h3>Errors</h3><p>Errors use JSON-RPC error objects. -32700 means the message was not JSON, -32600 that it was not a JSON-RPC request, -32601 an unknown method, -32602 parameters that do not match this schema (error.data.path names the offending parameter), and -32603 an internal error. Mainspring's own errors start at 1000 and are listed under each method.</p></div>
+<h2 class="sec">Quick start</h2>
+<pre>import { connect } from '@mainspring/sdk';
+
+const ms = await connect();                       // ws://127.0.0.1:7400/api
+await ms.transport.play();
+await ms.clocks.setTempo({ clock: 'a', bpm: 140 });
+ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.bar}.${c.beat}`)));</pre>
+<h2 class="sec">session</h2>
+<section class="m" id="session.hello"><h3>session.hello</h3><p class="sum">Identify the server and list what it can do.</p>
+<p class="desc">Call this first. It reports the app and API versions, the engine's sample rate, and optional capabilities such as 'faust' (live-coded Faust modules).</p>
+<div class="tags"><span class="tag">OSC /mainspring/session/hello</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>client</code></td><td><code>string</code></td><td>A short name for your program, shown in Mainspring's log. <span style="color:var(--muted)">(up to 80 characters)</span></td></tr>
+</table>
+<div>Result: <code><a href="#type-Hello">Hello</a></code></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Say hello</div>
+<pre>await ms.session.hello({ client: &quot;my-script&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;session.hello&quot;,
+  &quot;params&quot;: {
+    &quot;client&quot;: &quot;my-script&quot;
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;app&quot;: &quot;Mainspring&quot;,
+  &quot;appVersion&quot;: &quot;0.1.0&quot;,
+  &quot;apiVersion&quot;: &quot;0.1.0&quot;,
+  &quot;sampleRate&quot;: 48000,
+  &quot;capabilities&quot;: []
+}</pre></div></div>
+<div class="lbl">OSC</div><pre>/mainspring/session/hello</pre>
+</section>
+<h2 class="sec">transport</h2>
+<section class="m" id="transport.play"><h3>transport.play</h3><p class="sum">Start playback.</p>
+<p class="desc">Starts every clock from its current position. Calling it while already playing does nothing.</p>
+<div class="tags"><span class="tag">OSC /mainspring/transport/play</span><span class="tag">sends transport.changed</span><span class="tag">sends clocks.tick</span></div>
+<div>Result: <code><a href="#type-TransportState">TransportState</a></code></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Play</div>
+<pre>await ms.transport.play();</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;transport.play&quot;,
+  &quot;params&quot;: {}
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;playing&quot;: true,
+  &quot;sampleRate&quot;: 48000,
+  &quot;positionSamples&quot;: 0,
+  &quot;positionSeconds&quot;: 0
+}</pre></div></div>
+<div class="lbl">OSC</div><pre>/mainspring/transport/play</pre>
+</section>
+<section class="m" id="transport.stop"><h3>transport.stop</h3><p class="sum">Stop playback and return to the start.</p>
+<p class="desc">Stops the transport, silences held notes and moves every clock back to quarter 0.</p>
+<div class="tags"><span class="tag">OSC /mainspring/transport/stop</span><span class="tag">sends transport.changed</span></div>
+<div>Result: <code><a href="#type-TransportState">TransportState</a></code></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Stop <span style="font-weight:400">(after transport.play)</span></div>
+<pre>await ms.transport.stop();</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;transport.stop&quot;,
+  &quot;params&quot;: {}
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;playing&quot;: false,
+  &quot;sampleRate&quot;: 48000,
+  &quot;positionSamples&quot;: 0,
+  &quot;positionSeconds&quot;: 0
+}</pre></div></div>
+<div class="lbl">OSC</div><pre>/mainspring/transport/stop</pre>
+</section>
+<section class="m" id="transport.get"><h3>transport.get</h3><p class="sum">Read the transport state.</p>
+<div class="tags"><span class="tag">WebSocket only</span></div>
+<div>Result: <code><a href="#type-TransportState">TransportState</a></code></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Read the transport</div>
+<pre>await ms.transport.get();</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;transport.get&quot;,
+  &quot;params&quot;: {}
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;playing&quot;: false,
+  &quot;sampleRate&quot;: 48000,
+  &quot;positionSamples&quot;: 0,
+  &quot;positionSeconds&quot;: 0
+}</pre></div></div>
+</section>
+<h2 class="sec">clocks</h2>
+<section class="m" id="clocks.list"><h3>clocks.list</h3><p class="sum">List every clock with its tempo, meter, link and position.</p>
+<div class="tags"><span class="tag">WebSocket only</span></div>
+<div>Result: <code>{ clocks: ClockState[]; }</code></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">List clocks</div>
+<pre>await ms.clocks.list();</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;clocks.list&quot;,
+  &quot;params&quot;: {}
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;clocks&quot;: [
+    {
+      &quot;id&quot;: &quot;a&quot;,
+      &quot;bpm&quot;: 120,
+      &quot;meter&quot;: {
+        &quot;numerator&quot;: 4,
+        &quot;denominator&quot;: 4
+      },
+      &quot;link&quot;: null,
+      &quot;quarter&quot;: 0,
+      &quot;bar&quot;: 1,
+      &quot;beat&quot;: 1
+    },
+    {
+      &quot;id&quot;: &quot;b&quot;,
+      &quot;bpm&quot;: 90,
+      &quot;meter&quot;: {
+        &quot;numerator&quot;: 7,
+        &quot;denominator&quot;: 8
+      },
+      &quot;link&quot;: null,
+      &quot;quarter&quot;: 0,
+      &quot;bar&quot;: 1,
+      &quot;beat&quot;: 1
+    }
+  ]
+}</pre></div></div>
+</section>
+<section class="m" id="clocks.get"><h3>clocks.get</h3><p class="sum">Read one clock.</p>
+<div class="tags"><span class="tag">WebSocket only</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>clock</code> <span class="req">required</span></td><td><code>ClockId</code></td><td>The clock's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+</table>
+<div>Result: <code><a href="#type-ClockState">ClockState</a></code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Read clock a</div>
+<pre>await ms.clocks.get({ clock: &quot;a&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;clocks.get&quot;,
+  &quot;params&quot;: {
+    &quot;clock&quot;: &quot;a&quot;
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;id&quot;: &quot;a&quot;,
+  &quot;bpm&quot;: 120,
+  &quot;meter&quot;: {
+    &quot;numerator&quot;: 4,
+    &quot;denominator&quot;: 4
+  },
+  &quot;link&quot;: null,
+  &quot;quarter&quot;: 0,
+  &quot;bar&quot;: 1,
+  &quot;beat&quot;: 1
+}</pre></div></div>
+</section>
+<section class="m" id="clocks.setTempo"><h3>clocks.setTempo</h3><p class="sum">Change a clock's tempo.</p>
+<p class="desc">The change applies within one audio block and keeps the clock's position continuous. Setting the tempo of a linked clock unlinks it first. Clocks linked to this one follow the new tempo.</p>
+<div class="tags"><span class="tag">OSC /mainspring/clocks/setTempo clock bpm</span><span class="tag">sends clocks.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>clock</code> <span class="req">required</span></td><td><code>ClockId</code></td><td>The clock's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>bpm</code> <span class="req">required</span></td><td><code>Bpm</code></td><td>Quarter notes per minute. <span style="color:var(--muted)">(≥ 1, ≤ 999)</span></td></tr>
+</table>
+<div>Result: <code><a href="#type-ClockState">ClockState</a></code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Set clock a to 132 BPM</div>
+<pre>await ms.clocks.setTempo({ clock: &quot;a&quot;, bpm: 132 });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;clocks.setTempo&quot;,
+  &quot;params&quot;: {
+    &quot;clock&quot;: &quot;a&quot;,
+    &quot;bpm&quot;: 132
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;id&quot;: &quot;a&quot;,
+  &quot;bpm&quot;: 132,
+  &quot;meter&quot;: {
+    &quot;numerator&quot;: 4,
+    &quot;denominator&quot;: 4
+  },
+  &quot;link&quot;: null,
+  &quot;quarter&quot;: 0,
+  &quot;bar&quot;: 1,
+  &quot;beat&quot;: 1
+}</pre></div></div>
+<div class="lbl">OSC</div><pre>/mainspring/clocks/setTempo &quot;a&quot; 132</pre>
+</section>
+<section class="m" id="clocks.setMeter"><h3>clocks.setMeter</h3><p class="sum">Change a clock's meter.</p>
+<p class="desc">Applies within one audio block. Metronome tracks on the clock follow the new meter.</p>
+<div class="tags"><span class="tag">OSC /mainspring/clocks/setMeter clock numerator denominator</span><span class="tag">sends clocks.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>clock</code> <span class="req">required</span></td><td><code>ClockId</code></td><td>The clock's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>numerator</code> <span class="req">required</span></td><td><code>number</code></td><td>Beats per bar. <span style="color:var(--muted)">(≥ 1, ≤ 64)</span></td></tr>
+<tr><td><code>denominator</code> <span class="req">required</span></td><td><code>1 | 2 | 4 | 8 | 16 | 32</code></td><td>The note value of one beat: 4 for quarters, 8 for eighths. <span style="color:var(--muted)">(one of 1, 2, 4, 8, 16, 32)</span></td></tr>
+</table>
+<div>Result: <code><a href="#type-ClockState">ClockState</a></code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Put clock b in 5/8</div>
+<pre>await ms.clocks.setMeter({ clock: &quot;b&quot;, numerator: 5, denominator: 8 });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;clocks.setMeter&quot;,
+  &quot;params&quot;: {
+    &quot;clock&quot;: &quot;b&quot;,
+    &quot;numerator&quot;: 5,
+    &quot;denominator&quot;: 8
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;id&quot;: &quot;b&quot;,
+  &quot;bpm&quot;: 90,
+  &quot;meter&quot;: {
+    &quot;numerator&quot;: 5,
+    &quot;denominator&quot;: 8
+  },
+  &quot;link&quot;: null,
+  &quot;quarter&quot;: 0,
+  &quot;bar&quot;: 1,
+  &quot;beat&quot;: 1
+}</pre></div></div>
+<div class="lbl">OSC</div><pre>/mainspring/clocks/setMeter &quot;b&quot; 5 8</pre>
+</section>
+<section class="m" id="clocks.link"><h3>clocks.link</h3><p class="sum">Make a clock follow another clock's tempo at a ratio.</p>
+<p class="desc">From the parent's next bar line, this clock's tempo is the parent's tempo times the ratio, and it stays in a fixed phase with the parent. At that moment this clock jumps forward to its own next bar line so both start a bar together. The result describes the clock as it is now; the link shows once it has taken effect (use clocks.changed or clocks.get to see it).</p>
+<div class="tags"><span class="tag">OSC /mainspring/clocks/link clock parent ratio</span><span class="tag">sends clocks.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>clock</code> <span class="req">required</span></td><td><code>ClockId</code></td><td>The clock that will follow. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>parent</code> <span class="req">required</span></td><td><code>ClockId</code></td><td>The clock to follow. It must not be the same clock or one that already follows this clock. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>ratio</code> <span class="req">required</span></td><td><code>number</code></td><td>This clock's tempo divided by the parent's tempo, for example 1.5 for 3:2. <span style="color:var(--muted)">(&gt; 0, ≤ 16)</span></td></tr>
+</table>
+<div>Result: <code><a href="#type-ClockState">ClockState</a></code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1002</code> Invalid link</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Lock b to a at 3:4</div>
+<pre>await ms.clocks.link({ clock: &quot;b&quot;, parent: &quot;a&quot;, ratio: 0.75 });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;clocks.link&quot;,
+  &quot;params&quot;: {
+    &quot;clock&quot;: &quot;b&quot;,
+    &quot;parent&quot;: &quot;a&quot;,
+    &quot;ratio&quot;: 0.75
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;id&quot;: &quot;b&quot;,
+  &quot;bpm&quot;: 90,
+  &quot;meter&quot;: {
+    &quot;numerator&quot;: 7,
+    &quot;denominator&quot;: 8
+  },
+  &quot;link&quot;: null,
+  &quot;quarter&quot;: 0,
+  &quot;bar&quot;: 1,
+  &quot;beat&quot;: 1
+}</pre></div></div>
+<div class="lbl">OSC</div><pre>/mainspring/clocks/link &quot;b&quot; &quot;a&quot; 0.75</pre>
+</section>
+<section class="m" id="clocks.unlink"><h3>clocks.unlink</h3><p class="sum">Stop following another clock.</p>
+<p class="desc">The clock keeps its current tempo and position and becomes free. Unlinking a free clock does nothing.</p>
+<div class="tags"><span class="tag">OSC /mainspring/clocks/unlink clock</span><span class="tag">sends clocks.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>clock</code> <span class="req">required</span></td><td><code>ClockId</code></td><td>The clock's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+</table>
+<div>Result: <code><a href="#type-ClockState">ClockState</a></code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Free clock b <span style="font-weight:400">(after clocks.link)</span></div>
+<pre>await ms.clocks.unlink({ clock: &quot;b&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;clocks.unlink&quot;,
+  &quot;params&quot;: {
+    &quot;clock&quot;: &quot;b&quot;
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;id&quot;: &quot;b&quot;,
+  &quot;bpm&quot;: 90,
+  &quot;meter&quot;: {
+    &quot;numerator&quot;: 7,
+    &quot;denominator&quot;: 8
+  },
+  &quot;link&quot;: null,
+  &quot;quarter&quot;: 0,
+  &quot;bar&quot;: 1,
+  &quot;beat&quot;: 1
+}</pre></div></div>
+<div class="lbl">OSC</div><pre>/mainspring/clocks/unlink &quot;b&quot;</pre>
+</section>
+<h2 class="sec">tracks</h2>
+<section class="m" id="tracks.list"><h3>tracks.list</h3><p class="sum">List every track.</p>
+<div class="tags"><span class="tag">WebSocket only</span></div>
+<div>Result: <code>{ tracks: TrackState[]; }</code></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">List tracks</div>
+<pre>await ms.tracks.list();</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;tracks.list&quot;,
+  &quot;params&quot;: {}
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;tracks&quot;: [
+    {
+      &quot;id&quot;: &quot;drums&quot;,
+      &quot;clock&quot;: &quot;a&quot;,
+      &quot;gain&quot;: 0.8,
+      &quot;pan&quot;: 0,
+      &quot;muted&quot;: false
+    },
+    {
+      &quot;id&quot;: &quot;bells&quot;,
+      &quot;clock&quot;: &quot;b&quot;,
+      &quot;gain&quot;: 0.8,
+      &quot;pan&quot;: 0,
+      &quot;muted&quot;: false
+    }
+  ]
+}</pre></div></div>
+</section>
+<section class="m" id="tracks.update"><h3>tracks.update</h3><p class="sum">Change a track's gain, pan or mute.</p>
+<p class="desc">Only the properties you pass change.</p>
+<div class="tags"><span class="tag">OSC /mainspring/tracks/update track gain pan muted</span><span class="tag">sends tracks.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>track</code> <span class="req">required</span></td><td><code>TrackId</code></td><td>The track's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>gain</code></td><td><code>number</code></td><td>Linear gain, 1 for unity. <span style="color:var(--muted)">(≥ 0, ≤ 4)</span></td></tr>
+<tr><td><code>pan</code></td><td><code>number</code></td><td>-1 for left, 0 for centre, 1 for right. <span style="color:var(--muted)">(≥ -1, ≤ 1)</span></td></tr>
+<tr><td><code>muted</code></td><td><code>boolean</code></td><td>True to silence the track.</td></tr>
+</table>
+<div>Result: <code><a href="#type-TrackState">TrackState</a></code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Mute the bells</div>
+<pre>await ms.tracks.update({ track: &quot;bells&quot;, muted: true });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;tracks.update&quot;,
+  &quot;params&quot;: {
+    &quot;track&quot;: &quot;bells&quot;,
+    &quot;muted&quot;: true
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;id&quot;: &quot;bells&quot;,
+  &quot;clock&quot;: &quot;b&quot;,
+  &quot;gain&quot;: 0.8,
+  &quot;pan&quot;: 0,
+  &quot;muted&quot;: true
+}</pre></div></div>
+<div class="lbl">OSC</div><pre>/mainspring/tracks/update &quot;bells&quot; nil nil true</pre>
+</section>
+<h2 class="sec">events</h2>
+<section class="m" id="events.subscribe"><h3>events.subscribe</h3><p class="sum">Start receiving events.</p>
+<p class="desc">Adds the named events to this connection's subscriptions. The server then sends a notification whose method is the event name each time the event happens. Over OSC this method is not available.</p>
+<div class="tags"><span class="tag">WebSocket only</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>events</code> <span class="req">required</span></td><td><code>EventName[]</code></td><td>Event names, from the Events section. <span style="color:var(--muted)">(at least 1 item, each one of &quot;transport.changed&quot;, &quot;clocks.tick&quot;, &quot;clocks.changed&quot;, &quot;tracks.changed&quot;)</span></td></tr>
+</table>
+<div>Result: <code><a href="#type-Subscriptions">Subscriptions</a></code></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Follow the clocks</div>
+<pre>await ms.events.subscribe({ events: [&quot;clocks.tick&quot;, &quot;transport.changed&quot;] });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;events.subscribe&quot;,
+  &quot;params&quot;: {
+    &quot;events&quot;: [
+      &quot;clocks.tick&quot;,
+      &quot;transport.changed&quot;
+    ]
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;events&quot;: [
+    &quot;clocks.tick&quot;,
+    &quot;transport.changed&quot;
+  ]
+}</pre></div></div>
+</section>
+<section class="m" id="events.unsubscribe"><h3>events.unsubscribe</h3><p class="sum">Stop receiving events.</p>
+<div class="tags"><span class="tag">WebSocket only</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>events</code> <span class="req">required</span></td><td><code>EventName[]</code></td><td>Event names to drop. <span style="color:var(--muted)">(at least 1 item, each one of &quot;transport.changed&quot;, &quot;clocks.tick&quot;, &quot;clocks.changed&quot;, &quot;tracks.changed&quot;)</span></td></tr>
+</table>
+<div>Result: <code><a href="#type-Subscriptions">Subscriptions</a></code></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Drop clock ticks</div>
+<pre>await ms.events.unsubscribe({ events: [&quot;clocks.tick&quot;] });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;events.unsubscribe&quot;,
+  &quot;params&quot;: {
+    &quot;events&quot;: [
+      &quot;clocks.tick&quot;
+    ]
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;events&quot;: []
+}</pre></div></div>
+</section>
+<h2 class="sec">Events</h2>
+<section class="m" id="event-transport.changed"><h3>transport.changed</h3><p class="sum">The transport started or stopped.</p>
+<pre>ms.on('transport.changed', (data) =&gt; { ... });</pre>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;method&quot;: &quot;transport.changed&quot;,
+  &quot;params&quot;: {
+    &quot;playing&quot;: true,
+    &quot;sampleRate&quot;: 48000,
+    &quot;positionSamples&quot;: 0,
+    &quot;positionSeconds&quot;: 0
+  }
+}</pre></section>
+<section class="m" id="event-clocks.tick"><h3>clocks.tick</h3><p class="sum">Where every clock is now. About 20 times a second while playing, and once on stop.</p>
+<pre>ms.on('clocks.tick', (data) =&gt; { ... });</pre>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;method&quot;: &quot;clocks.tick&quot;,
+  &quot;params&quot;: {
+    &quot;positionSamples&quot;: 96000,
+    &quot;clocks&quot;: [
+      {
+        &quot;id&quot;: &quot;a&quot;,
+        &quot;bpm&quot;: 120,
+        &quot;quarter&quot;: 4,
+        &quot;bar&quot;: 2,
+        &quot;beat&quot;: 1
+      },
+      {
+        &quot;id&quot;: &quot;b&quot;,
+        &quot;bpm&quot;: 90,
+        &quot;quarter&quot;: 3,
+        &quot;bar&quot;: 1,
+        &quot;beat&quot;: 7
+      }
+    ]
+  }
+}</pre></section>
+<section class="m" id="event-clocks.changed"><h3>clocks.changed</h3><p class="sum">A clock's tempo, meter or link changed, from the API or the app.</p>
+<pre>ms.on('clocks.changed', (data) =&gt; { ... });</pre>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;method&quot;: &quot;clocks.changed&quot;,
+  &quot;params&quot;: {
+    &quot;id&quot;: &quot;a&quot;,
+    &quot;bpm&quot;: 132,
+    &quot;meter&quot;: {
+      &quot;numerator&quot;: 4,
+      &quot;denominator&quot;: 4
+    },
+    &quot;link&quot;: null,
+    &quot;quarter&quot;: 0,
+    &quot;bar&quot;: 1,
+    &quot;beat&quot;: 1
+  }
+}</pre></section>
+<section class="m" id="event-tracks.changed"><h3>tracks.changed</h3><p class="sum">A track's properties changed, from the API or the app.</p>
+<pre>ms.on('tracks.changed', (data) =&gt; { ... });</pre>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;method&quot;: &quot;tracks.changed&quot;,
+  &quot;params&quot;: {
+    &quot;id&quot;: &quot;bells&quot;,
+    &quot;clock&quot;: &quot;b&quot;,
+    &quot;gain&quot;: 0.8,
+    &quot;pan&quot;: 0,
+    &quot;muted&quot;: true
+  }
+}</pre></section>
+<h2 class="sec">Types</h2>
+<section class="m" id="type-ClockId"><h3>ClockId</h3><p class="desc">A clock's id, such as &quot;a&quot;.</p>
+<pre>type ClockId = string;</pre></section>
+<section class="m" id="type-TrackId"><h3>TrackId</h3><p class="desc">A track's id, such as &quot;drums&quot;.</p>
+<pre>type TrackId = string;</pre></section>
+<section class="m" id="type-Bpm"><h3>Bpm</h3><p class="desc">Tempo in quarter notes per minute.</p>
+<pre>type Bpm = number;</pre></section>
+<section class="m" id="type-EventName"><h3>EventName</h3>
+<pre>type EventName = &quot;transport.changed&quot; | &quot;clocks.tick&quot; | &quot;clocks.changed&quot; | &quot;tracks.changed&quot;;</pre></section>
+<section class="m" id="type-Hello"><h3>Hello</h3>
+<pre>type Hello = {
+  app: &quot;Mainspring&quot;;
+  appVersion: string;
+  /** This schema's info.version. */
+  apiVersion: string;
+  /** The engine's sample rate in Hz. */
+  sampleRate: number;
+  /** Optional features this server has, such as &quot;faust&quot;. */
+  capabilities: string[];
+};</pre></section>
+<section class="m" id="type-TransportState"><h3>TransportState</h3>
+<pre>type TransportState = {
+  playing: boolean;
+  sampleRate: number;
+  /** Samples since playback started. */
+  positionSamples: number;
+  positionSeconds: number;
+};</pre></section>
+<section class="m" id="type-Meter"><h3>Meter</h3>
+<pre>type Meter = {
+  numerator: number;
+  denominator: 1 | 2 | 4 | 8 | 16 | 32;
+};</pre></section>
+<section class="m" id="type-ClockLink"><h3>ClockLink</h3>
+<pre>type ClockLink = {
+  parent: ClockId;
+  ratio: number;
+};</pre></section>
+<section class="m" id="type-ClockState"><h3>ClockState</h3>
+<pre>type ClockState = {
+  id: ClockId;
+  /** The tempo in effect, following links. */
+  bpm: number;
+  meter: Meter;
+  /** null for a free clock. */
+  link: null | ClockLink;
+  /** Position in quarters from the clock's start. */
+  quarter: number;
+  /** Bar number, counted from 1 in the current meter. */
+  bar: number;
+  /** Beat within the bar, counted from 1 in the meter's beat unit. */
+  beat: number;
+};</pre></section>
+<section class="m" id="type-ClockPosition"><h3>ClockPosition</h3>
+<pre>type ClockPosition = {
+  id: ClockId;
+  bpm: number;
+  quarter: number;
+  bar: number;
+  beat: number;
+};</pre></section>
+<section class="m" id="type-ClockTick"><h3>ClockTick</h3>
+<pre>type ClockTick = {
+  positionSamples: number;
+  clocks: ClockPosition[];
+};</pre></section>
+<section class="m" id="type-TrackState"><h3>TrackState</h3>
+<pre>type TrackState = {
+  id: TrackId;
+  /** The clock this track follows. */
+  clock: ClockId;
+  gain: number;
+  pan: number;
+  muted: boolean;
+};</pre></section>
+<section class="m" id="type-Subscriptions"><h3>Subscriptions</h3>
+<pre>type Subscriptions = {
+  /** Every event this connection is now subscribed to. */
+  events: EventName[];
+};</pre></section>
+<h2 class="sec">Error codes</h2><table><tr><th>Code</th><th>Name</th><th>Meaning</th></tr>
+<tr><td><code>1001</code></td><td>NotFound</td><td>Not found: Names the clock or track that does not exist.</td></tr>
+<tr><td><code>1002</code></td><td>InvalidLink</td><td>Invalid link: The link would make a clock follow itself, directly or through other clocks.</td></tr>
+<tr><td><code>1003</code></td><td>Unavailable</td><td>Capability unavailable: This server was built without the capability the call needs.</td></tr>
+</table></main></div></body></html>
