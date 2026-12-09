@@ -170,12 +170,18 @@ void runSandboxTests(juce::AudioPluginFormatManager& formats, const juce::Plugin
         auto sb = failing("crash", 10);
         check(sb != nullptr, "a delay armed to crash loads in its own process");
         if (sb) {
+            // Run blocks at about the real-time rate: a crashing helper can
+            // take longer than one block's deadline to exit, and the host
+            // notices on a later block.
             bool passesThrough = false;
-            for (int k = 0; k < 40; ++k) {
+            const int blockMs = std::max(1, static_cast<int>(1000.0 * block / sr));
+            for (int k = 0; k < 400; ++k) {
                 fillInput(k);
                 float* io[2] = {l.data(), r.data()};
                 sb->process(io, 2, block, {}, time);
-                if (k == 39) passesThrough = l == inL && r == inR;
+                passesThrough = l == inL && r == inR;
+                if (k >= 39 && sb->failed()) break;
+                juce::Thread::sleep(blockMs);
             }
             check(sb->failed(), "when the plugin crashes in its own process, Signalbox notices and keeps running");
             check(passesThrough, "after the crash the effect slot passes audio through unchanged");
