@@ -158,6 +158,56 @@ private:
     std::vector<std::string> dirs_;
 };
 
+// A parameter of a compiled module and every copy of it (one per voice).
+struct ModuleParam {
+    ParameterInfo info;
+    std::vector<FAUSTFLOAT*> zones;
+};
+
+// Collects a module's sliders, number entries and buttons as parameters.
+// Controls fed from the clock ([mainspring:...]) and, in an instrument's
+// voices, freq/gain/gate (driven by notes) are left out.
+class ParamUI final : public SoundUIInterface {
+public:
+    ParamUI(std::vector<ModuleParam>& params) : params_(params) {}
+    bool voice = false;
+
+    void declare(FAUSTFLOAT* zone, const char* key, const char* value) override {
+        (void)value;
+        if (zone && std::strcmp(key, "mainspring") == 0) skip_.push_back(zone);
+    }
+    void addButton(const char* label, FAUSTFLOAT* zone) override { add(label, zone, 0, 0, 1); }
+    void addCheckButton(const char* label, FAUSTFLOAT* zone) override { add(label, zone, 0, 0, 1); }
+    void addVerticalSlider(const char* label, FAUSTFLOAT* zone, FAUSTFLOAT init, FAUSTFLOAT min, FAUSTFLOAT max,
+                           FAUSTFLOAT) override {
+        add(label, zone, init, min, max);
+    }
+    void addHorizontalSlider(const char* label, FAUSTFLOAT* zone, FAUSTFLOAT init, FAUSTFLOAT min, FAUSTFLOAT max,
+                             FAUSTFLOAT) override {
+        add(label, zone, init, min, max);
+    }
+    void addNumEntry(const char* label, FAUSTFLOAT* zone, FAUSTFLOAT init, FAUSTFLOAT min, FAUSTFLOAT max,
+                     FAUSTFLOAT) override {
+        add(label, zone, init, min, max);
+    }
+
+private:
+    void add(const char* labelIn, FAUSTFLOAT* zone, float init, float min, float max) {
+        if (std::find(skip_.begin(), skip_.end(), zone) != skip_.end()) return;
+        const std::string label = labelIn ? labelIn : "";
+        if (label.empty()) return;
+        if (voice && (label == "freq" || label == "gain" || label == "gate")) return;
+        for (auto& p : params_)
+            if (p.info.id == label) {
+                p.zones.push_back(zone);
+                return;
+            }
+        params_.push_back({{label, label, min, max, init}, {zone}});
+    }
+    std::vector<ModuleParam>& params_;
+    std::vector<FAUSTFLOAT*> skip_;
+};
+
 // Owns everything one compiled module needs and runs it on the audio thread.
 class FaustModule final : public Processor {
 public:
@@ -190,6 +240,7 @@ public:
     }
 
     std::vector<TimeBinding> bindings;
+    std::vector<ModuleParam> params;
     std::vector<std::unique_ptr<Soundfile>> sounds;
     std::map<std::string, Soundfile*> loadedSounds;
 
@@ -234,6 +285,16 @@ public:
     }
     bool isInstrument() const override { return poly_ != nullptr; }
     const char* name() const override { return name_.c_str(); }
+
+    std::vector<ParameterInfo> parameters() const override {
+        std::vector<ParameterInfo> out;
+        for (const auto& p : params) out.push_back(p.info);
+        return out;
+    }
+    void setParameter(int index, float value) override {
+        if (index < 0 || index >= static_cast<int>(params.size())) return;
+        for (FAUSTFLOAT* z : params[static_cast<size_t>(index)].zones) *z = static_cast<FAUSTFLOAT>(value);
+    }
 
 private:
     void applyTime(const TimeInfo& t) {
@@ -385,6 +446,11 @@ FaustCompileResult compileFaust(const std::string& code, const std::string& name
     for (const auto& d : soundfilePaths()) dirs.push_back(d);
     BindingUI binder(module->bindings, module->sounds, module->loadedSounds, r.warnings, dirs);
     module->forEachControlOwner(effect, [&](::dsp* d) { d->buildUserInterface(&binder); });
+    ParamUI paramUI(module->params);
+    module->forEachControlOwner(effect, [&](::dsp* d) {
+        paramUI.voice = poly != nullptr && d != effect;
+        d->buildUserInterface(&paramUI);
+    });
     // init() resets every parameter to its default, so it runs before
     // starting values are applied (and after samples are in place).
     module->prepare(sampleRate, 512);

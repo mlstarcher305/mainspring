@@ -53,8 +53,21 @@ void SimpleSynth::prepare(double sampleRate, int) {
     sampleRate_ = sampleRate;
     attackStep_ = static_cast<float>(1.0 / (0.004 * sampleRate));
     decayStep_ = static_cast<float>((1.0 - sustain_) / (0.15 * sampleRate));
-    releaseStep_ = static_cast<float>(1.0 / (0.12 * sampleRate));
+    releaseStep_ = static_cast<float>(1.0 / (releaseSeconds_ * sampleRate));
     reset();
+}
+
+std::vector<ParameterInfo> SimpleSynth::parameters() const {
+    return {{"tone", "Tone", 0.0f, 1.0f, 0.25f}, {"release", "Release (s)", 0.01f, 2.0f, 0.12f}};
+}
+
+void SimpleSynth::setParameter(int index, float value) {
+    if (index == 0) {
+        tone_ = std::clamp(value, 0.01f, 1.0f);  // the low-pass coefficient
+    } else if (index == 1) {
+        releaseSeconds_ = std::clamp(value, 0.01f, 2.0f);
+        releaseStep_ = static_cast<float>(1.0 / (releaseSeconds_ * sampleRate_));
+    }
 }
 
 void SimpleSynth::reset() {
@@ -99,7 +112,7 @@ void SimpleSynth::renderVoices(float* const* audio, int numChannels, int start, 
             const float saw = static_cast<float>(2.0 * p - 1.0);
             const float tri = static_cast<float>(1.0 - 4.0 * std::abs(p - 0.5));
             const float raw = 0.35f * saw + 0.65f * tri;
-            v.lp += 0.25f * (raw - v.lp);
+            v.lp += tone_ * (raw - v.lp);
             const float s = v.lp * v.env * v.velocity * 0.25f;
             for (int c = 0; c < numChannels; ++c) audio[c][i] += s;
             v.phase += v.increment;

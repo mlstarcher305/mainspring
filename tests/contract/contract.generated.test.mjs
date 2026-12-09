@@ -204,6 +204,119 @@ describe("clips.remove", () => {
   test('unknown params are refused', () => withServer([], (s) => expectError(s, "clips.remove", { notAParam: 1 }, -32602)));
 });
 
+describe("mixer.get", () => {
+  test("example: The default mix", () => withServer([], (s) => expectResult(s, "mixer.get", {}, {"latency":0,"buses":[{"id":"master","name":"Master","gain":1,"pan":0,"muted":false,"clock":"a","peak":0,"slots":[{"index":0,"kind":"","name":"","loaded":"","error":""},{"index":1,"kind":"","name":"","loaded":"","error":""},{"index":2,"kind":"","name":"","loaded":"","error":""},{"index":3,"kind":"","name":"","loaded":"","error":""}]}]}, ["/latency","/buses/0/id"])));
+  test("over OSC: The default mix", () => withServer([], (s) => expectOscAccepted(s, "mixer.get", [])));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "mixer.get", { notAParam: 1 }, -32602)));
+});
+
+describe("mixer.addBus", () => {
+  test("example: Add a reverb bus", () => withServer([], (s) => expectResult(s, "mixer.addBus", {"name":"Reverb"}, {"id":"b1","name":"Reverb","gain":1,"pan":0,"muted":false,"clock":"a","peak":0,"slots":[{"index":0,"kind":"","name":"","loaded":"","error":""},{"index":1,"kind":"","name":"","loaded":"","error":""},{"index":2,"kind":"","name":"","loaded":"","error":""},{"index":3,"kind":"","name":"","loaded":"","error":""}]}, ["/id","/name"])));
+  test("emits mixer.changed", () => withServer([], (s) => expectEvent(s, "mixer.addBus", {"name":"Reverb"}, "mixer.changed")));
+  test("over OSC: Add a reverb bus", () => withServer([], (s) => expectOscAccepted(s, "mixer.addBus", ["Reverb"])));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "mixer.addBus", { notAParam: 1 }, -32602)));
+});
+
+describe("mixer.removeBus", () => {
+  test("example: Remove a bus", () => withServer([{"method":"mixer.addBus","params":{"name":"Reverb"}}], (s) => expectResult(s, "mixer.removeBus", {"bus":"b1"}, {"latency":0,"buses":[{"id":"master","name":"Master","gain":1,"pan":0,"muted":false,"clock":"a","peak":0,"slots":[{"index":0,"kind":"","name":"","loaded":"","error":""},{"index":1,"kind":"","name":"","loaded":"","error":""},{"index":2,"kind":"","name":"","loaded":"","error":""},{"index":3,"kind":"","name":"","loaded":"","error":""}]}]}, ["/buses/0/id"])));
+  test("emits mixer.changed", () => withServer([{"method":"mixer.addBus","params":{"name":"Reverb"}}], (s) => expectEvent(s, "mixer.removeBus", {"bus":"b1"}, "mixer.changed")));
+  test("over OSC: Remove a bus", () => withServer([{"method":"mixer.addBus","params":{"name":"Reverb"}}], (s) => expectOscAccepted(s, "mixer.removeBus", ["b1"])));
+  test("example: The master bus cannot be removed", () => withServer([], (s) => expectError(s, "mixer.removeBus", {"bus":"master"}, 1004)));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "mixer.removeBus", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "mixer.removeBus", { notAParam: 1 }, -32602)));
+});
+
+describe("mixer.updateBus", () => {
+  test("example: Turn the master down", () => withServer([], (s) => expectResult(s, "mixer.updateBus", {"bus":"master","gain":0.5}, {"id":"master","name":"Master","gain":0.5,"pan":0,"muted":false,"clock":"a","peak":0,"slots":[{"index":0,"kind":"","name":"","loaded":"","error":""},{"index":1,"kind":"","name":"","loaded":"","error":""},{"index":2,"kind":"","name":"","loaded":"","error":""},{"index":3,"kind":"","name":"","loaded":"","error":""}]}, ["/id","/gain"])));
+  test("emits mixer.changed", () => withServer([], (s) => expectEvent(s, "mixer.updateBus", {"bus":"master","gain":0.5}, "mixer.changed")));
+  test("over OSC: Turn the master down", () => withServer([], (s) => expectOscAccepted(s, "mixer.updateBus", ["master",0.5])));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "mixer.updateBus", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "mixer.updateBus", { notAParam: 1 }, -32602)));
+});
+
+describe("mixer.setBusSlot", () => {
+  test("example: Empty a slot", () => withServer([], (s) => expectResult(s, "mixer.setBusSlot", {"bus":"master","slot":0,"kind":""}, {"id":"master","name":"Master","gain":1,"pan":0,"muted":false,"clock":"a","peak":0,"slots":[{"index":0,"kind":"","name":"","loaded":"","error":""},{"index":1,"kind":"","name":"","loaded":"","error":""},{"index":2,"kind":"","name":"","loaded":"","error":""},{"index":3,"kind":"","name":"","loaded":"","error":""}]}, ["/id","/slots/0/kind"])));
+  test("emits mixer.changed", () => withServer([], (s) => expectEvent(s, "mixer.setBusSlot", {"bus":"master","slot":0,"kind":""}, "mixer.changed")));
+  test("over OSC: Empty a slot", () => withServer([], (s) => expectOscAccepted(s, "mixer.setBusSlot", ["master",0,""])));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "mixer.setBusSlot", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "mixer.setBusSlot", { notAParam: 1 }, -32602)));
+});
+
+describe("mixer.strip", () => {
+  test("example: A track's routing", () => withServer([], (s) => expectResult(s, "mixer.strip", {"strip":"drums"}, {"strip":"drums","output":"master","sends":[{"index":0,"bus":"","level":0,"preFader":false},{"index":1,"bus":"","level":0,"preFader":false},{"index":2,"bus":"","level":0,"preFader":false},{"index":3,"bus":"","level":0,"preFader":false}],"automationEnabled":true,"automation":[],"latency":0}, ["/strip","/output"])));
+  test("over OSC: A track's routing", () => withServer([], (s) => expectOscAccepted(s, "mixer.strip", ["drums"])));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "mixer.strip", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "mixer.strip", { notAParam: 1 }, -32602)));
+});
+
+describe("mixer.setOutput", () => {
+  test("example: Route the drums to a bus", () => withServer([{"method":"mixer.addBus","params":{"name":"Reverb"}}], (s) => expectResult(s, "mixer.setOutput", {"track":"drums","bus":"b1"}, {"strip":"drums","output":"b1","sends":[{"index":0,"bus":"","level":0,"preFader":false},{"index":1,"bus":"","level":0,"preFader":false},{"index":2,"bus":"","level":0,"preFader":false},{"index":3,"bus":"","level":0,"preFader":false}],"automationEnabled":true,"automation":[],"latency":0}, ["/output"])));
+  test("emits mixer.changed", () => withServer([{"method":"mixer.addBus","params":{"name":"Reverb"}}], (s) => expectEvent(s, "mixer.setOutput", {"track":"drums","bus":"b1"}, "mixer.changed")));
+  test("over OSC: Route the drums to a bus", () => withServer([{"method":"mixer.addBus","params":{"name":"Reverb"}}], (s) => expectOscAccepted(s, "mixer.setOutput", ["drums","b1"])));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "mixer.setOutput", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "mixer.setOutput", { notAParam: 1 }, -32602)));
+});
+
+describe("mixer.setSend", () => {
+  test("example: Send the bells to the reverb", () => withServer([{"method":"mixer.addBus","params":{"name":"Reverb"}}], (s) => expectResult(s, "mixer.setSend", {"track":"bells","index":0,"bus":"b1","level":0.5}, {"strip":"bells","output":"master","sends":[{"index":0,"bus":"b1","level":0.5,"preFader":false},{"index":1,"bus":"","level":0,"preFader":false},{"index":2,"bus":"","level":0,"preFader":false},{"index":3,"bus":"","level":0,"preFader":false}],"automationEnabled":true,"automation":[],"latency":0}, ["/sends/0/bus","/sends/0/level"])));
+  test("emits mixer.changed", () => withServer([{"method":"mixer.addBus","params":{"name":"Reverb"}}], (s) => expectEvent(s, "mixer.setSend", {"track":"bells","index":0,"bus":"b1","level":0.5}, "mixer.changed")));
+  test("over OSC: Send the bells to the reverb", () => withServer([{"method":"mixer.addBus","params":{"name":"Reverb"}}], (s) => expectOscAccepted(s, "mixer.setSend", ["bells",0,"b1",0.5])));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "mixer.setSend", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "mixer.setSend", { notAParam: 1 }, -32602)));
+});
+
+describe("mixer.setAutomation", () => {
+  test("example: Fade the drums in over a bar", () => withServer([], (s) => expectResult(s, "mixer.setAutomation", {"strip":"drums","target":"gain","points":[{"quarter":0,"value":0},{"quarter":4,"value":1}]}, {"strip":"drums","output":"master","sends":[{"index":0,"bus":"","level":0,"preFader":false},{"index":1,"bus":"","level":0,"preFader":false},{"index":2,"bus":"","level":0,"preFader":false},{"index":3,"bus":"","level":0,"preFader":false}],"automationEnabled":true,"automation":[{"target":"gain","points":[{"quarter":0,"value":0,"step":false},{"quarter":4,"value":1,"step":false}]}],"latency":0}, ["/automation/0/target","/automation/0/points/1/value"])));
+  test("emits mixer.changed", () => withServer([], (s) => expectEvent(s, "mixer.setAutomation", {"strip":"drums","target":"gain","points":[{"quarter":0,"value":0},{"quarter":4,"value":1}]}, "mixer.changed")));
+  test("example: A send that does not exist on a bus is refused", () => withServer([], (s) => expectError(s, "mixer.setAutomation", {"strip":"master","target":"send:0","points":[{"quarter":0,"value":1}]}, 1004)));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "mixer.setAutomation", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "mixer.setAutomation", { notAParam: 1 }, -32602)));
+});
+
+describe("mixer.setAutomationEnabled", () => {
+  test("example: Ignore the drums' automation", () => withServer([], (s) => expectResult(s, "mixer.setAutomationEnabled", {"strip":"drums","enabled":false}, {"strip":"drums","output":"master","sends":[{"index":0,"bus":"","level":0,"preFader":false},{"index":1,"bus":"","level":0,"preFader":false},{"index":2,"bus":"","level":0,"preFader":false},{"index":3,"bus":"","level":0,"preFader":false}],"automationEnabled":false,"automation":[],"latency":0}, ["/automationEnabled"])));
+  test("emits mixer.changed", () => withServer([], (s) => expectEvent(s, "mixer.setAutomationEnabled", {"strip":"drums","enabled":false}, "mixer.changed")));
+  test("over OSC: Ignore the drums' automation", () => withServer([], (s) => expectOscAccepted(s, "mixer.setAutomationEnabled", ["drums",false])));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "mixer.setAutomationEnabled", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "mixer.setAutomationEnabled", { notAParam: 1 }, -32602)));
+});
+
+describe("mixer.parameters", () => {
+  test("example: The bells' synth parameters", () => withServer([], (s) => expectResult(s, "mixer.parameters", {"strip":"bells","slot":0}, {"parameters":[{"slot":0,"id":"tone","name":"Tone","min":0,"max":1,"default":0.25,"value":0.25},{"slot":0,"id":"release","name":"Release (s)","min":0.01,"max":2,"default":0.12,"value":0.12}]}, ["/parameters/0/id"])));
+  test("over OSC: The bells' synth parameters", () => withServer([], (s) => expectOscAccepted(s, "mixer.parameters", ["bells",0])));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "mixer.parameters", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "mixer.parameters", { notAParam: 1 }, -32602)));
+});
+
+describe("mixer.setParameter", () => {
+  test("example: Brighten the bells", () => withServer([], (s) => expectResult(s, "mixer.setParameter", {"strip":"bells","slot":0,"id":"tone","value":0.8}, {"slot":0,"id":"tone","name":"Tone","min":0,"max":1,"default":0.25,"value":0.8}, ["/id","/value"])));
+  test("emits mixer.changed", () => withServer([], (s) => expectEvent(s, "mixer.setParameter", {"strip":"bells","slot":0,"id":"tone","value":0.8}, "mixer.changed")));
+  test("over OSC: Brighten the bells", () => withServer([], (s) => expectOscAccepted(s, "mixer.setParameter", ["bells",0,"tone",0.8])));
+  test("example: An unknown parameter is not found", () => withServer([], (s) => expectError(s, "mixer.setParameter", {"strip":"bells","slot":0,"id":"nope","value":1}, 1001)));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "mixer.setParameter", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "mixer.setParameter", { notAParam: 1 }, -32602)));
+});
+
+describe("export.start", () => {
+  test("example: Export the mix and stems", () => withServer([], (s) => expectResult(s, "export.start", {"folder":"{tmp}/bounce","stems":true,"endSeconds":1}, {"running":true,"finished":false,"progress":0,"error":"","files":[],"seconds":1}, ["/running"])));
+  test("emits export.progress", () => withServer([], (s) => expectEvent(s, "export.start", {"folder":"{tmp}/bounce","stems":true,"endSeconds":1}, "export.progress")));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "export.start", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "export.start", { notAParam: 1 }, -32602)));
+});
+
+describe("export.get", () => {
+  test("example: No export yet", () => withServer([], (s) => expectResult(s, "export.get", {}, {"running":false,"finished":false,"progress":0,"error":"","files":[],"seconds":0}, ["/running"])));
+  test("over OSC: No export yet", () => withServer([], (s) => expectOscAccepted(s, "export.get", [])));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "export.get", { notAParam: 1 }, -32602)));
+});
+
+describe("export.cancel", () => {
+  test("example: Cancel a long export", () => withServer([{"method":"export.start","params":{"folder":"{tmp}/long-bounce","endSeconds":600}}], (s) => expectResult(s, "export.cancel", {}, {"running":false,"finished":true,"progress":0,"error":"cancelled","files":[],"seconds":600}, ["/running"])));
+  test("emits export.progress", () => withServer([{"method":"export.start","params":{"folder":"{tmp}/long-bounce","endSeconds":600}}], (s) => expectEvent(s, "export.cancel", {}, "export.progress")));
+  test("over OSC: Cancel a long export", () => withServer([{"method":"export.start","params":{"folder":"{tmp}/long-bounce","endSeconds":600}}], (s) => expectOscAccepted(s, "export.cancel", [])));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "export.cancel", { notAParam: 1 }, -32602)));
+});
+
 describe("project.get", () => {
   test("example: Read the project", () => withServer([], (s) => expectResult(s, "project.get", {}, {"path":"","dirty":false,"sampleRate":48000}, ["/path"])));
   test('unknown params are refused', () => withServer([], (s) => expectError(s, "project.get", { notAParam: 1 }, -32602)));

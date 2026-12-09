@@ -72,6 +72,23 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#clips.move">clips.move</a>
 <a href="#clips.setLength">clips.setLength</a>
 <a href="#clips.remove">clips.remove</a>
+<h2>mixer</h2>
+<a href="#mixer.get">mixer.get</a>
+<a href="#mixer.addBus">mixer.addBus</a>
+<a href="#mixer.removeBus">mixer.removeBus</a>
+<a href="#mixer.updateBus">mixer.updateBus</a>
+<a href="#mixer.setBusSlot">mixer.setBusSlot</a>
+<a href="#mixer.strip">mixer.strip</a>
+<a href="#mixer.setOutput">mixer.setOutput</a>
+<a href="#mixer.setSend">mixer.setSend</a>
+<a href="#mixer.setAutomation">mixer.setAutomation</a>
+<a href="#mixer.setAutomationEnabled">mixer.setAutomationEnabled</a>
+<a href="#mixer.parameters">mixer.parameters</a>
+<a href="#mixer.setParameter">mixer.setParameter</a>
+<h2>export</h2>
+<a href="#export.start">export.start</a>
+<a href="#export.get">export.get</a>
+<a href="#export.cancel">export.cancel</a>
 <h2>project</h2>
 <a href="#project.get">project.get</a>
 <a href="#project.new">project.new</a>
@@ -94,6 +111,8 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#event-track.changed">track.changed</a>
 <a href="#event-clips.changed">clips.changed</a>
 <a href="#event-slot.changed">slot.changed</a>
+<a href="#event-mixer.changed">mixer.changed</a>
+<a href="#event-export.progress">export.progress</a>
 <a href="#event-project.changed">project.changed</a>
 <a href="#event-recording.finished">recording.finished</a>
 <a href="#event-session.error">session.error</a>
@@ -126,6 +145,19 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#type-ExtensionId">ExtensionId</a>
 <a href="#type-Permission">Permission</a>
 <a href="#type-Extension">Extension</a>
+<a href="#type-BusId">BusId</a>
+<a href="#type-StripId">StripId</a>
+<a href="#type-BusSlot">BusSlot</a>
+<a href="#type-Bus">Bus</a>
+<a href="#type-MixerState">MixerState</a>
+<a href="#type-Send">Send</a>
+<a href="#type-AutomationPoint">AutomationPoint</a>
+<a href="#type-AutomationTarget">AutomationTarget</a>
+<a href="#type-AutomationLane">AutomationLane</a>
+<a href="#type-Strip">Strip</a>
+<a href="#type-Parameter">Parameter</a>
+<a href="#type-ExportFormat">ExportFormat</a>
+<a href="#type-ExportStatus">ExportStatus</a>
 </nav><main>
 <h1 class="title">Mainspring API</h1><p class="lead">Control Mainspring from outside the app. Every call is JSON-RPC 2.0 over a WebSocket at ws://&lt;host&gt;:7400/api, and most calls can also be sent as OSC messages over UDP to port 7401. This file is the single source of truth: the server validates every request against it, and the TypeScript SDK, the reference docs and the contract tests are generated from it.</p>
 <h2 class="sec">Concepts</h2>
@@ -1310,6 +1342,819 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 }</pre></div></div>
 <div class="lbl">OSC</div><pre>/mainspring/clips/remove &quot;drums&quot; &quot;c1&quot;</pre>
 </section>
+<h2 class="sec">mixer</h2>
+<section class="m" id="mixer.get"><h3>mixer.get</h3><p class="sum">Get the buses and the delay the mix adds.</p>
+<div class="tags"><span class="tag">OSC /mainspring/mixer/get</span></div>
+<div>Result: <code><a href="#type-MixerState">MixerState</a></code></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">The default mix</div>
+<pre>await ms.mixer.get();</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;mixer.get&quot;,
+  &quot;params&quot;: {}
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;latency&quot;: 0,
+  &quot;buses&quot;: [
+    {
+      &quot;id&quot;: &quot;master&quot;,
+      &quot;name&quot;: &quot;Master&quot;,
+      &quot;gain&quot;: 1,
+      &quot;pan&quot;: 0,
+      &quot;muted&quot;: false,
+      &quot;clock&quot;: &quot;a&quot;,
+      &quot;peak&quot;: 0,
+      &quot;slots&quot;: [
+        {
+          &quot;index&quot;: 0,
+          &quot;kind&quot;: &quot;&quot;,
+          &quot;name&quot;: &quot;&quot;,
+          &quot;loaded&quot;: &quot;&quot;,
+          &quot;error&quot;: &quot;&quot;
+        },
+        {
+          &quot;index&quot;: 1,
+          &quot;kind&quot;: &quot;&quot;,
+          &quot;name&quot;: &quot;&quot;,
+          &quot;loaded&quot;: &quot;&quot;,
+          &quot;error&quot;: &quot;&quot;
+        },
+        {
+          &quot;index&quot;: 2,
+          &quot;kind&quot;: &quot;&quot;,
+          &quot;name&quot;: &quot;&quot;,
+          &quot;loaded&quot;: &quot;&quot;,
+          &quot;error&quot;: &quot;&quot;
+        },
+        {
+          &quot;index&quot;: 3,
+          &quot;kind&quot;: &quot;&quot;,
+          &quot;name&quot;: &quot;&quot;,
+          &quot;loaded&quot;: &quot;&quot;,
+          &quot;error&quot;: &quot;&quot;
+        }
+      ]
+    }
+  ]
+}</pre></div></div>
+<div class="lbl">OSC</div><pre>/mainspring/mixer/get</pre>
+</section>
+<section class="m" id="mixer.addBus"><h3>mixer.addBus</h3><p class="sum">Add a bus: a mix of tracks with its own effects that feeds the master bus.</p>
+<div class="tags"><span class="tag">OSC /mainspring/mixer/addBus name</span><span class="tag">sends mixer.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>name</code></td><td><code>string</code></td><td>Display name. <span style="color:var(--muted)">(up to 200 characters)</span></td></tr>
+</table>
+<div>Result: <code><a href="#type-Bus">Bus</a></code></div>
+<div style="margin-top:6px">Errors: <code>1005</code> Limit reached</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Add a reverb bus</div>
+<pre>await ms.mixer.addBus({ name: &quot;Reverb&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;mixer.addBus&quot;,
+  &quot;params&quot;: {
+    &quot;name&quot;: &quot;Reverb&quot;
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;id&quot;: &quot;b1&quot;,
+  &quot;name&quot;: &quot;Reverb&quot;,
+  &quot;gain&quot;: 1,
+  &quot;pan&quot;: 0,
+  &quot;muted&quot;: false,
+  &quot;clock&quot;: &quot;a&quot;,
+  &quot;peak&quot;: 0,
+  &quot;slots&quot;: [
+    {
+      &quot;index&quot;: 0,
+      &quot;kind&quot;: &quot;&quot;,
+      &quot;name&quot;: &quot;&quot;,
+      &quot;loaded&quot;: &quot;&quot;,
+      &quot;error&quot;: &quot;&quot;
+    },
+    {
+      &quot;index&quot;: 1,
+      &quot;kind&quot;: &quot;&quot;,
+      &quot;name&quot;: &quot;&quot;,
+      &quot;loaded&quot;: &quot;&quot;,
+      &quot;error&quot;: &quot;&quot;
+    },
+    {
+      &quot;index&quot;: 2,
+      &quot;kind&quot;: &quot;&quot;,
+      &quot;name&quot;: &quot;&quot;,
+      &quot;loaded&quot;: &quot;&quot;,
+      &quot;error&quot;: &quot;&quot;
+    },
+    {
+      &quot;index&quot;: 3,
+      &quot;kind&quot;: &quot;&quot;,
+      &quot;name&quot;: &quot;&quot;,
+      &quot;loaded&quot;: &quot;&quot;,
+      &quot;error&quot;: &quot;&quot;
+    }
+  ]
+}</pre></div></div>
+<div class="lbl">OSC</div><pre>/mainspring/mixer/addBus &quot;Reverb&quot;</pre>
+</section>
+<section class="m" id="mixer.removeBus"><h3>mixer.removeBus</h3><p class="sum">Remove a bus. Tracks that went to it go to the master bus; sends to it turn off.</p>
+<div class="tags"><span class="tag">OSC /mainspring/mixer/removeBus bus</span><span class="tag">sends mixer.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>bus</code> <span class="req">required</span></td><td><code>BusId</code></td><td>The bus. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+</table>
+<div>Result: <code><a href="#type-MixerState">MixerState</a></code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Remove a bus <span style="font-weight:400">(after mixer.addBus)</span></div>
+<pre>await ms.mixer.removeBus({ bus: &quot;b1&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;mixer.removeBus&quot;,
+  &quot;params&quot;: {
+    &quot;bus&quot;: &quot;b1&quot;
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;latency&quot;: 0,
+  &quot;buses&quot;: [
+    {
+      &quot;id&quot;: &quot;master&quot;,
+      &quot;name&quot;: &quot;Master&quot;,
+      &quot;gain&quot;: 1,
+      &quot;pan&quot;: 0,
+      &quot;muted&quot;: false,
+      &quot;clock&quot;: &quot;a&quot;,
+      &quot;peak&quot;: 0,
+      &quot;slots&quot;: [
+        {
+          &quot;index&quot;: 0,
+          &quot;kind&quot;: &quot;&quot;,
+          &quot;name&quot;: &quot;&quot;,
+          &quot;loaded&quot;: &quot;&quot;,
+          &quot;error&quot;: &quot;&quot;
+        },
+        {
+          &quot;index&quot;: 1,
+          &quot;kind&quot;: &quot;&quot;,
+          &quot;name&quot;: &quot;&quot;,
+          &quot;loaded&quot;: &quot;&quot;,
+          &quot;error&quot;: &quot;&quot;
+        },
+        {
+          &quot;index&quot;: 2,
+          &quot;kind&quot;: &quot;&quot;,
+          &quot;name&quot;: &quot;&quot;,
+          &quot;loaded&quot;: &quot;&quot;,
+          &quot;error&quot;: &quot;&quot;
+        },
+        {
+          &quot;index&quot;: 3,
+          &quot;kind&quot;: &quot;&quot;,
+          &quot;name&quot;: &quot;&quot;,
+          &quot;loaded&quot;: &quot;&quot;,
+          &quot;error&quot;: &quot;&quot;
+        }
+      ]
+    }
+  ]
+}</pre></div></div>
+<div class="lbl">OSC</div><pre>/mainspring/mixer/removeBus &quot;b1&quot;</pre>
+<div class="lbl" style="margin-top:14px;font-weight:600">The master bus cannot be removed</div>
+<pre>await ms.mixer.removeBus({ bus: &quot;master&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;mixer.removeBus&quot;,
+  &quot;params&quot;: {
+    &quot;bus&quot;: &quot;master&quot;
+  }
+}</pre></div><div><div class="lbl">Error</div><pre>error 1004 (InvalidValue)</pre></div></div>
+<div class="lbl">OSC</div><pre>/mainspring/mixer/removeBus &quot;master&quot;</pre>
+</section>
+<section class="m" id="mixer.updateBus"><h3>mixer.updateBus</h3><p class="sum">Change a bus's settings. Only the settings you pass change.</p>
+<div class="tags"><span class="tag">OSC /mainspring/mixer/updateBus bus gain pan muted</span><span class="tag">sends mixer.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>bus</code> <span class="req">required</span></td><td><code>BusId</code></td><td>The bus. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>name</code></td><td><code>string</code></td><td>Display name. <span style="color:var(--muted)">(1 to 200 characters)</span></td></tr>
+<tr><td><code>gain</code></td><td><code>number</code></td><td>Linear gain, 1 for unity. <span style="color:var(--muted)">(≥ 0, ≤ 4)</span></td></tr>
+<tr><td><code>pan</code></td><td><code>number</code></td><td>-1 for left, 0 for centre, 1 for right. <span style="color:var(--muted)">(≥ -1, ≤ 1)</span></td></tr>
+<tr><td><code>muted</code></td><td><code>boolean</code></td><td>True to silence it.</td></tr>
+<tr><td><code>clock</code></td><td><code>ClockId</code></td><td>The clock its automation follows. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+</table>
+<div>Result: <code><a href="#type-Bus">Bus</a></code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Turn the master down</div>
+<pre>await ms.mixer.updateBus({ bus: &quot;master&quot;, gain: 0.5 });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;mixer.updateBus&quot;,
+  &quot;params&quot;: {
+    &quot;bus&quot;: &quot;master&quot;,
+    &quot;gain&quot;: 0.5
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;id&quot;: &quot;master&quot;,
+  &quot;name&quot;: &quot;Master&quot;,
+  &quot;gain&quot;: 0.5,
+  &quot;pan&quot;: 0,
+  &quot;muted&quot;: false,
+  &quot;clock&quot;: &quot;a&quot;,
+  &quot;peak&quot;: 0,
+  &quot;slots&quot;: [
+    {
+      &quot;index&quot;: 0,
+      &quot;kind&quot;: &quot;&quot;,
+      &quot;name&quot;: &quot;&quot;,
+      &quot;loaded&quot;: &quot;&quot;,
+      &quot;error&quot;: &quot;&quot;
+    },
+    {
+      &quot;index&quot;: 1,
+      &quot;kind&quot;: &quot;&quot;,
+      &quot;name&quot;: &quot;&quot;,
+      &quot;loaded&quot;: &quot;&quot;,
+      &quot;error&quot;: &quot;&quot;
+    },
+    {
+      &quot;index&quot;: 2,
+      &quot;kind&quot;: &quot;&quot;,
+      &quot;name&quot;: &quot;&quot;,
+      &quot;loaded&quot;: &quot;&quot;,
+      &quot;error&quot;: &quot;&quot;
+    },
+    {
+      &quot;index&quot;: 3,
+      &quot;kind&quot;: &quot;&quot;,
+      &quot;name&quot;: &quot;&quot;,
+      &quot;loaded&quot;: &quot;&quot;,
+      &quot;error&quot;: &quot;&quot;
+    }
+  ]
+}</pre></div></div>
+<div class="lbl">OSC</div><pre>/mainspring/mixer/updateBus &quot;master&quot; 0.5</pre>
+</section>
+<section class="m" id="mixer.setBusSlot"><h3>mixer.setBusSlot</h3><p class="sum">Put an effect in one of a bus's four insert slots, or empty it.</p>
+<p class="desc">Unlike track slots, bus effects load before the call returns. Faust needs the &quot;faust&quot; capability, plugins the &quot;plugins&quot; capability.</p>
+<div class="tags"><span class="tag">OSC /mainspring/mixer/setBusSlot bus slot kind name</span><span class="tag">sends mixer.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>bus</code> <span class="req">required</span></td><td><code>BusId</code></td><td>The bus. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>slot</code> <span class="req">required</span></td><td><code>number</code></td><td>0 to 3, in order. <span style="color:var(--muted)">(≥ 0, ≤ 3)</span></td></tr>
+<tr><td><code>kind</code> <span class="req">required</span></td><td><code>SlotKind</code></td><td>&quot;faust&quot;, &quot;plugin&quot;, &quot;builtin&quot;, or &quot;&quot; to empty the slot. <span style="color:var(--muted)">(one of &quot;&quot;, &quot;builtin&quot;, &quot;faust&quot;, &quot;plugin&quot;)</span></td></tr>
+<tr><td><code>name</code></td><td><code>string</code></td><td>A display name, or the built-in name. <span style="color:var(--muted)">(up to 200 characters)</span></td></tr>
+<tr><td><code>code</code></td><td><code>string</code></td><td>Faust source code, for kind faust. <span style="color:var(--muted)">(up to 200000 characters)</span></td></tr>
+<tr><td><code>path</code></td><td><code>string</code></td><td>A .dsp file on this computer, for kind faust. Only from programs on this computer. <span style="color:var(--muted)">(up to 4096 characters)</span></td></tr>
+<tr><td><code>pluginId</code></td><td><code>string</code></td><td>The plugin's identifier, for kind plugin. <span style="color:var(--muted)">(up to 1000 characters)</span></td></tr>
+</table>
+<div>Result: <code><a href="#type-Bus">Bus</a></code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value, <code>1003</code> Capability unavailable, <code>1007</code> Only from this computer</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Empty a slot</div>
+<pre>await ms.mixer.setBusSlot({ bus: &quot;master&quot;, slot: 0, kind: &quot;&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;mixer.setBusSlot&quot;,
+  &quot;params&quot;: {
+    &quot;bus&quot;: &quot;master&quot;,
+    &quot;slot&quot;: 0,
+    &quot;kind&quot;: &quot;&quot;
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;id&quot;: &quot;master&quot;,
+  &quot;name&quot;: &quot;Master&quot;,
+  &quot;gain&quot;: 1,
+  &quot;pan&quot;: 0,
+  &quot;muted&quot;: false,
+  &quot;clock&quot;: &quot;a&quot;,
+  &quot;peak&quot;: 0,
+  &quot;slots&quot;: [
+    {
+      &quot;index&quot;: 0,
+      &quot;kind&quot;: &quot;&quot;,
+      &quot;name&quot;: &quot;&quot;,
+      &quot;loaded&quot;: &quot;&quot;,
+      &quot;error&quot;: &quot;&quot;
+    },
+    {
+      &quot;index&quot;: 1,
+      &quot;kind&quot;: &quot;&quot;,
+      &quot;name&quot;: &quot;&quot;,
+      &quot;loaded&quot;: &quot;&quot;,
+      &quot;error&quot;: &quot;&quot;
+    },
+    {
+      &quot;index&quot;: 2,
+      &quot;kind&quot;: &quot;&quot;,
+      &quot;name&quot;: &quot;&quot;,
+      &quot;loaded&quot;: &quot;&quot;,
+      &quot;error&quot;: &quot;&quot;
+    },
+    {
+      &quot;index&quot;: 3,
+      &quot;kind&quot;: &quot;&quot;,
+      &quot;name&quot;: &quot;&quot;,
+      &quot;loaded&quot;: &quot;&quot;,
+      &quot;error&quot;: &quot;&quot;
+    }
+  ]
+}</pre></div></div>
+<div class="lbl">OSC</div><pre>/mainspring/mixer/setBusSlot &quot;master&quot; 0 &quot;&quot;</pre>
+</section>
+<section class="m" id="mixer.strip"><h3>mixer.strip</h3><p class="sum">Get the routing, sends and automation of a track, a bus or the master bus.</p>
+<div class="tags"><span class="tag">OSC /mainspring/mixer/strip strip</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>strip</code> <span class="req">required</span></td><td><code>StripId</code></td><td>A track id, a bus id or &quot;master&quot;. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+</table>
+<div>Result: <code><a href="#type-Strip">Strip</a></code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">A track's routing</div>
+<pre>await ms.mixer.strip({ strip: &quot;drums&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;mixer.strip&quot;,
+  &quot;params&quot;: {
+    &quot;strip&quot;: &quot;drums&quot;
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;strip&quot;: &quot;drums&quot;,
+  &quot;output&quot;: &quot;master&quot;,
+  &quot;sends&quot;: [
+    {
+      &quot;index&quot;: 0,
+      &quot;bus&quot;: &quot;&quot;,
+      &quot;level&quot;: 0,
+      &quot;preFader&quot;: false
+    },
+    {
+      &quot;index&quot;: 1,
+      &quot;bus&quot;: &quot;&quot;,
+      &quot;level&quot;: 0,
+      &quot;preFader&quot;: false
+    },
+    {
+      &quot;index&quot;: 2,
+      &quot;bus&quot;: &quot;&quot;,
+      &quot;level&quot;: 0,
+      &quot;preFader&quot;: false
+    },
+    {
+      &quot;index&quot;: 3,
+      &quot;bus&quot;: &quot;&quot;,
+      &quot;level&quot;: 0,
+      &quot;preFader&quot;: false
+    }
+  ],
+  &quot;automationEnabled&quot;: true,
+  &quot;automation&quot;: [],
+  &quot;latency&quot;: 0
+}</pre></div></div>
+<div class="lbl">OSC</div><pre>/mainspring/mixer/strip &quot;drums&quot;</pre>
+</section>
+<section class="m" id="mixer.setOutput"><h3>mixer.setOutput</h3><p class="sum">Send a track's output to the master bus or to a bus.</p>
+<div class="tags"><span class="tag">OSC /mainspring/mixer/setOutput track bus</span><span class="tag">sends mixer.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>track</code> <span class="req">required</span></td><td><code>TrackId</code></td><td>The track's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>bus</code> <span class="req">required</span></td><td><code>BusId</code></td><td>&quot;master&quot; or a bus id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+</table>
+<div>Result: <code><a href="#type-Strip">Strip</a></code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Route the drums to a bus <span style="font-weight:400">(after mixer.addBus)</span></div>
+<pre>await ms.mixer.setOutput({ track: &quot;drums&quot;, bus: &quot;b1&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;mixer.setOutput&quot;,
+  &quot;params&quot;: {
+    &quot;track&quot;: &quot;drums&quot;,
+    &quot;bus&quot;: &quot;b1&quot;
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;strip&quot;: &quot;drums&quot;,
+  &quot;output&quot;: &quot;b1&quot;,
+  &quot;sends&quot;: [
+    {
+      &quot;index&quot;: 0,
+      &quot;bus&quot;: &quot;&quot;,
+      &quot;level&quot;: 0,
+      &quot;preFader&quot;: false
+    },
+    {
+      &quot;index&quot;: 1,
+      &quot;bus&quot;: &quot;&quot;,
+      &quot;level&quot;: 0,
+      &quot;preFader&quot;: false
+    },
+    {
+      &quot;index&quot;: 2,
+      &quot;bus&quot;: &quot;&quot;,
+      &quot;level&quot;: 0,
+      &quot;preFader&quot;: false
+    },
+    {
+      &quot;index&quot;: 3,
+      &quot;bus&quot;: &quot;&quot;,
+      &quot;level&quot;: 0,
+      &quot;preFader&quot;: false
+    }
+  ],
+  &quot;automationEnabled&quot;: true,
+  &quot;automation&quot;: [],
+  &quot;latency&quot;: 0
+}</pre></div></div>
+<div class="lbl">OSC</div><pre>/mainspring/mixer/setOutput &quot;drums&quot; &quot;b1&quot;</pre>
+</section>
+<section class="m" id="mixer.setSend"><h3>mixer.setSend</h3><p class="sum">Set one of a track's four sends: a copy of its audio at some level to a bus.</p>
+<div class="tags"><span class="tag">OSC /mainspring/mixer/setSend track index bus level</span><span class="tag">sends mixer.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>track</code> <span class="req">required</span></td><td><code>TrackId</code></td><td>The track's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>index</code> <span class="req">required</span></td><td><code>number</code></td><td>0 to 3. <span style="color:var(--muted)">(≥ 0, ≤ 3)</span></td></tr>
+<tr><td><code>bus</code> <span class="req">required</span></td><td><code>string</code></td><td>The bus it feeds, or &quot;&quot; to turn the send off. <span style="color:var(--muted)">(up to 64 characters)</span></td></tr>
+<tr><td><code>level</code></td><td><code>number</code></td><td>Linear level, 1 for unity. <span style="color:var(--muted)">(≥ 0, ≤ 4)</span></td></tr>
+<tr><td><code>preFader</code></td><td><code>boolean</code></td><td>True to send before the track's gain, pan and mute. Default false.</td></tr>
+</table>
+<div>Result: <code><a href="#type-Strip">Strip</a></code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Send the bells to the reverb <span style="font-weight:400">(after mixer.addBus)</span></div>
+<pre>await ms.mixer.setSend({ track: &quot;bells&quot;, index: 0, bus: &quot;b1&quot;, level: 0.5 });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;mixer.setSend&quot;,
+  &quot;params&quot;: {
+    &quot;track&quot;: &quot;bells&quot;,
+    &quot;index&quot;: 0,
+    &quot;bus&quot;: &quot;b1&quot;,
+    &quot;level&quot;: 0.5
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;strip&quot;: &quot;bells&quot;,
+  &quot;output&quot;: &quot;master&quot;,
+  &quot;sends&quot;: [
+    {
+      &quot;index&quot;: 0,
+      &quot;bus&quot;: &quot;b1&quot;,
+      &quot;level&quot;: 0.5,
+      &quot;preFader&quot;: false
+    },
+    {
+      &quot;index&quot;: 1,
+      &quot;bus&quot;: &quot;&quot;,
+      &quot;level&quot;: 0,
+      &quot;preFader&quot;: false
+    },
+    {
+      &quot;index&quot;: 2,
+      &quot;bus&quot;: &quot;&quot;,
+      &quot;level&quot;: 0,
+      &quot;preFader&quot;: false
+    },
+    {
+      &quot;index&quot;: 3,
+      &quot;bus&quot;: &quot;&quot;,
+      &quot;level&quot;: 0,
+      &quot;preFader&quot;: false
+    }
+  ],
+  &quot;automationEnabled&quot;: true,
+  &quot;automation&quot;: [],
+  &quot;latency&quot;: 0
+}</pre></div></div>
+<div class="lbl">OSC</div><pre>/mainspring/mixer/setSend &quot;bells&quot; 0 &quot;b1&quot; 0.5</pre>
+</section>
+<section class="m" id="mixer.setAutomation"><h3>mixer.setAutomation</h3><p class="sum">Replace one automation lane of a track, a bus or the master bus.</p>
+<p class="desc">Values between points ramp in a straight line unless a point has step true. Before the first point the lane holds the first value, after the last the last value. Positions are quarters on the strip's clock (a track's own clock, or the bus's clock).</p>
+<div class="tags"><span class="tag">WebSocket only</span><span class="tag">sends mixer.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>strip</code> <span class="req">required</span></td><td><code>StripId</code></td><td>A track id, a bus id or &quot;master&quot;. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>target</code> <span class="req">required</span></td><td><code>AutomationTarget</code></td><td>What the lane moves. <span style="color:var(--muted)">(1 to 300 characters)</span></td></tr>
+<tr><td><code>points</code> <span class="req">required</span></td><td><code>AutomationPoint[]</code></td><td>The points, in any order. An empty list removes the lane.</td></tr>
+</table>
+<div>Result: <code><a href="#type-Strip">Strip</a></code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Fade the drums in over a bar</div>
+<pre>await ms.mixer.setAutomation({ strip: &quot;drums&quot;, target: &quot;gain&quot;, points: [{quarter: 0, value: 0}, {quarter: 4, value: 1}] });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;mixer.setAutomation&quot;,
+  &quot;params&quot;: {
+    &quot;strip&quot;: &quot;drums&quot;,
+    &quot;target&quot;: &quot;gain&quot;,
+    &quot;points&quot;: [
+      {
+        &quot;quarter&quot;: 0,
+        &quot;value&quot;: 0
+      },
+      {
+        &quot;quarter&quot;: 4,
+        &quot;value&quot;: 1
+      }
+    ]
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;strip&quot;: &quot;drums&quot;,
+  &quot;output&quot;: &quot;master&quot;,
+  &quot;sends&quot;: [
+    {
+      &quot;index&quot;: 0,
+      &quot;bus&quot;: &quot;&quot;,
+      &quot;level&quot;: 0,
+      &quot;preFader&quot;: false
+    },
+    {
+      &quot;index&quot;: 1,
+      &quot;bus&quot;: &quot;&quot;,
+      &quot;level&quot;: 0,
+      &quot;preFader&quot;: false
+    },
+    {
+      &quot;index&quot;: 2,
+      &quot;bus&quot;: &quot;&quot;,
+      &quot;level&quot;: 0,
+      &quot;preFader&quot;: false
+    },
+    {
+      &quot;index&quot;: 3,
+      &quot;bus&quot;: &quot;&quot;,
+      &quot;level&quot;: 0,
+      &quot;preFader&quot;: false
+    }
+  ],
+  &quot;automationEnabled&quot;: true,
+  &quot;automation&quot;: [
+    {
+      &quot;target&quot;: &quot;gain&quot;,
+      &quot;points&quot;: [
+        {
+          &quot;quarter&quot;: 0,
+          &quot;value&quot;: 0,
+          &quot;step&quot;: false
+        },
+        {
+          &quot;quarter&quot;: 4,
+          &quot;value&quot;: 1,
+          &quot;step&quot;: false
+        }
+      ]
+    }
+  ],
+  &quot;latency&quot;: 0
+}</pre></div></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">A send that does not exist on a bus is refused</div>
+<pre>await ms.mixer.setAutomation({ strip: &quot;master&quot;, target: &quot;send:0&quot;, points: [{quarter: 0, value: 1}] });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;mixer.setAutomation&quot;,
+  &quot;params&quot;: {
+    &quot;strip&quot;: &quot;master&quot;,
+    &quot;target&quot;: &quot;send:0&quot;,
+    &quot;points&quot;: [
+      {
+        &quot;quarter&quot;: 0,
+        &quot;value&quot;: 1
+      }
+    ]
+  }
+}</pre></div><div><div class="lbl">Error</div><pre>error 1004 (InvalidValue)</pre></div></div>
+</section>
+<section class="m" id="mixer.setAutomationEnabled"><h3>mixer.setAutomationEnabled</h3><p class="sum">Turn a strip's automation on or off.</p>
+<div class="tags"><span class="tag">OSC /mainspring/mixer/setAutomationEnabled strip enabled</span><span class="tag">sends mixer.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>strip</code> <span class="req">required</span></td><td><code>StripId</code></td><td>A track id, a bus id or &quot;master&quot;. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>enabled</code> <span class="req">required</span></td><td><code>boolean</code></td><td>False to ignore the automation.</td></tr>
+</table>
+<div>Result: <code><a href="#type-Strip">Strip</a></code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Ignore the drums' automation</div>
+<pre>await ms.mixer.setAutomationEnabled({ strip: &quot;drums&quot;, enabled: false });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;mixer.setAutomationEnabled&quot;,
+  &quot;params&quot;: {
+    &quot;strip&quot;: &quot;drums&quot;,
+    &quot;enabled&quot;: false
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;strip&quot;: &quot;drums&quot;,
+  &quot;output&quot;: &quot;master&quot;,
+  &quot;sends&quot;: [
+    {
+      &quot;index&quot;: 0,
+      &quot;bus&quot;: &quot;&quot;,
+      &quot;level&quot;: 0,
+      &quot;preFader&quot;: false
+    },
+    {
+      &quot;index&quot;: 1,
+      &quot;bus&quot;: &quot;&quot;,
+      &quot;level&quot;: 0,
+      &quot;preFader&quot;: false
+    },
+    {
+      &quot;index&quot;: 2,
+      &quot;bus&quot;: &quot;&quot;,
+      &quot;level&quot;: 0,
+      &quot;preFader&quot;: false
+    },
+    {
+      &quot;index&quot;: 3,
+      &quot;bus&quot;: &quot;&quot;,
+      &quot;level&quot;: 0,
+      &quot;preFader&quot;: false
+    }
+  ],
+  &quot;automationEnabled&quot;: false,
+  &quot;automation&quot;: [],
+  &quot;latency&quot;: 0
+}</pre></div></div>
+<div class="lbl">OSC</div><pre>/mainspring/mixer/setAutomationEnabled &quot;drums&quot; false</pre>
+</section>
+<section class="m" id="mixer.parameters"><h3>mixer.parameters</h3><p class="sum">List the parameters of the instrument or effect in a slot, with their values.</p>
+<p class="desc">Built-in instruments, Faust modules (their sliders, knobs and buttons) and plugins have parameters. An empty slot has none.</p>
+<div class="tags"><span class="tag">OSC /mainspring/mixer/parameters strip slot</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>strip</code> <span class="req">required</span></td><td><code>StripId</code></td><td>A track id, a bus id or &quot;master&quot;. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>slot</code> <span class="req">required</span></td><td><code>number</code></td><td>The slot: 0 to 4 on tracks, 0 to 3 on buses. <span style="color:var(--muted)">(≥ 0, ≤ 4)</span></td></tr>
+</table>
+<div>Result: <code>{ parameters: Parameter[]; }</code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">The bells' synth parameters</div>
+<pre>await ms.mixer.parameters({ strip: &quot;bells&quot;, slot: 0 });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;mixer.parameters&quot;,
+  &quot;params&quot;: {
+    &quot;strip&quot;: &quot;bells&quot;,
+    &quot;slot&quot;: 0
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;parameters&quot;: [
+    {
+      &quot;slot&quot;: 0,
+      &quot;id&quot;: &quot;tone&quot;,
+      &quot;name&quot;: &quot;Tone&quot;,
+      &quot;min&quot;: 0,
+      &quot;max&quot;: 1,
+      &quot;default&quot;: 0.25,
+      &quot;value&quot;: 0.25
+    },
+    {
+      &quot;slot&quot;: 0,
+      &quot;id&quot;: &quot;release&quot;,
+      &quot;name&quot;: &quot;Release (s)&quot;,
+      &quot;min&quot;: 0.01,
+      &quot;max&quot;: 2,
+      &quot;default&quot;: 0.12,
+      &quot;value&quot;: 0.12
+    }
+  ]
+}</pre></div></div>
+<div class="lbl">OSC</div><pre>/mainspring/mixer/parameters &quot;bells&quot; 0</pre>
+</section>
+<section class="m" id="mixer.setParameter"><h3>mixer.setParameter</h3><p class="sum">Set a parameter of the instrument or effect in a slot.</p>
+<p class="desc">The value is kept with the project and set again when the slot reloads. An automation lane for the same parameter overrides it while automation is on.</p>
+<div class="tags"><span class="tag">OSC /mainspring/mixer/setParameter strip slot id value</span><span class="tag">sends mixer.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>strip</code> <span class="req">required</span></td><td><code>StripId</code></td><td>A track id, a bus id or &quot;master&quot;. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>slot</code> <span class="req">required</span></td><td><code>number</code></td><td>The slot: 0 to 4 on tracks, 0 to 3 on buses. <span style="color:var(--muted)">(≥ 0, ≤ 4)</span></td></tr>
+<tr><td><code>id</code> <span class="req">required</span></td><td><code>string</code></td><td>The parameter's id, from mixer.parameters. <span style="color:var(--muted)">(1 to 200 characters)</span></td></tr>
+<tr><td><code>value</code> <span class="req">required</span></td><td><code>number</code></td><td>The new value, in the parameter's range.</td></tr>
+</table>
+<div>Result: <code><a href="#type-Parameter">Parameter</a></code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Brighten the bells</div>
+<pre>await ms.mixer.setParameter({ strip: &quot;bells&quot;, slot: 0, id: &quot;tone&quot;, value: 0.8 });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;mixer.setParameter&quot;,
+  &quot;params&quot;: {
+    &quot;strip&quot;: &quot;bells&quot;,
+    &quot;slot&quot;: 0,
+    &quot;id&quot;: &quot;tone&quot;,
+    &quot;value&quot;: 0.8
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;slot&quot;: 0,
+  &quot;id&quot;: &quot;tone&quot;,
+  &quot;name&quot;: &quot;Tone&quot;,
+  &quot;min&quot;: 0,
+  &quot;max&quot;: 1,
+  &quot;default&quot;: 0.25,
+  &quot;value&quot;: 0.8
+}</pre></div></div>
+<div class="lbl">OSC</div><pre>/mainspring/mixer/setParameter &quot;bells&quot; 0 &quot;tone&quot; 0.8</pre>
+<div class="lbl" style="margin-top:14px;font-weight:600">An unknown parameter is not found</div>
+<pre>await ms.mixer.setParameter({ strip: &quot;bells&quot;, slot: 0, id: &quot;nope&quot;, value: 1 });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;mixer.setParameter&quot;,
+  &quot;params&quot;: {
+    &quot;strip&quot;: &quot;bells&quot;,
+    &quot;slot&quot;: 0,
+    &quot;id&quot;: &quot;nope&quot;,
+    &quot;value&quot;: 1
+  }
+}</pre></div><div><div class="lbl">Error</div><pre>error 1001 (NotFound)</pre></div></div>
+<div class="lbl">OSC</div><pre>/mainspring/mixer/setParameter &quot;bells&quot; 0 &quot;nope&quot; 1</pre>
+</section>
+<h2 class="sec">export</h2>
+<section class="m" id="export.start"><h3>export.start</h3><p class="sum">Render the project to audio files: the mix, and optionally one stem per track and bus.</p>
+<p class="desc">Rendering happens offline, in the background, faster than real time, while you keep playing. It renders a copy of the project as it is when you call. export.progress reports progress and the files when it is done. Only from programs on this computer.</p>
+<div class="tags"><span class="tag">this computer only</span><span class="tag">WebSocket only</span><span class="tag">sends export.progress</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>folder</code> <span class="req">required</span></td><td><code>string</code></td><td>Where the files go; created if needed. <span style="color:var(--muted)">(1 to 4096 characters)</span></td></tr>
+<tr><td><code>name</code></td><td><code>string</code></td><td>File name for the mix, without extension. Default &quot;mix&quot;. Stems are named after it and the track or bus. <span style="color:var(--muted)">(1 to 200 characters)</span></td></tr>
+<tr><td><code>format</code></td><td><code>ExportFormat</code></td><td>Default wav24. <span style="color:var(--muted)">(one of &quot;wav16&quot;, &quot;wav24&quot;, &quot;wav32f&quot;, &quot;flac16&quot;, &quot;flac24&quot;)</span></td></tr>
+<tr><td><code>mix</code></td><td><code>boolean</code></td><td>Write the master output. Default true.</td></tr>
+<tr><td><code>stems</code></td><td><code>boolean</code></td><td>Write one file per track and bus, lined up with the mix so they sum to it. Default false.</td></tr>
+<tr><td><code>startSeconds</code></td><td><code>number</code></td><td>Where to start. Default 0. <span style="color:var(--muted)">(≥ 0)</span></td></tr>
+<tr><td><code>endSeconds</code></td><td><code>number</code></td><td>Where to stop. Default: the end of the last clip plus the tail. <span style="color:var(--muted)">(≥ 0)</span></td></tr>
+<tr><td><code>tailSeconds</code></td><td><code>number</code></td><td>Extra time after the last clip, for reverb and delay tails. Default 2. <span style="color:var(--muted)">(≥ 0, ≤ 60)</span></td></tr>
+</table>
+<div>Result: <code><a href="#type-ExportStatus">ExportStatus</a></code></div>
+<div style="margin-top:6px">Errors: <code>1004</code> Invalid value, <code>1007</code> Only from this computer</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Export the mix and stems</div>
+<pre>await ms.export.start({ folder: &quot;{tmp}/bounce&quot;, stems: true, endSeconds: 1 });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;export.start&quot;,
+  &quot;params&quot;: {
+    &quot;folder&quot;: &quot;{tmp}/bounce&quot;,
+    &quot;stems&quot;: true,
+    &quot;endSeconds&quot;: 1
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;running&quot;: true,
+  &quot;finished&quot;: false,
+  &quot;progress&quot;: 0,
+  &quot;error&quot;: &quot;&quot;,
+  &quot;files&quot;: [],
+  &quot;seconds&quot;: 1
+}</pre></div></div>
+</section>
+<section class="m" id="export.get"><h3>export.get</h3><p class="sum">Get the progress of the current or last export.</p>
+<div class="tags"><span class="tag">OSC /mainspring/export/get</span></div>
+<div>Result: <code><a href="#type-ExportStatus">ExportStatus</a></code></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">No export yet</div>
+<pre>await ms.export.get();</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;export.get&quot;,
+  &quot;params&quot;: {}
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;running&quot;: false,
+  &quot;finished&quot;: false,
+  &quot;progress&quot;: 0,
+  &quot;error&quot;: &quot;&quot;,
+  &quot;files&quot;: [],
+  &quot;seconds&quot;: 0
+}</pre></div></div>
+<div class="lbl">OSC</div><pre>/mainspring/export/get</pre>
+</section>
+<section class="m" id="export.cancel"><h3>export.cancel</h3><p class="sum">Stop the export that is running. Nothing is written.</p>
+<div class="tags"><span class="tag">OSC /mainspring/export/cancel</span><span class="tag">sends export.progress</span></div>
+<div>Result: <code><a href="#type-ExportStatus">ExportStatus</a></code></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Cancel a long export <span style="font-weight:400">(after export.start)</span></div>
+<pre>await ms.export.cancel();</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;export.cancel&quot;,
+  &quot;params&quot;: {}
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;running&quot;: false,
+  &quot;finished&quot;: true,
+  &quot;progress&quot;: 0,
+  &quot;error&quot;: &quot;cancelled&quot;,
+  &quot;files&quot;: [],
+  &quot;seconds&quot;: 600
+}</pre></div></div>
+<div class="lbl">OSC</div><pre>/mainspring/export/cancel</pre>
+</section>
 <h2 class="sec">project</h2>
 <section class="m" id="project.get"><h3>project.get</h3><p class="sum">Read the project: where it is saved, whether it has unsaved changes, and optionally the whole project document.</p>
 <div class="tags"><span class="tag">WebSocket only</span></div>
@@ -1587,7 +2432,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 <p class="desc">Adds the named events to this connection's subscriptions. The server then sends a notification whose method is the event name each time the event happens. Over OSC this method is not available.</p>
 <div class="tags"><span class="tag">WebSocket only</span></div>
 <table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
-<tr><td><code>events</code> <span class="req">required</span></td><td><code>EventName[]</code></td><td>Event names, from the Events section. <span style="color:var(--muted)">(at least 1 item, each one of &quot;transport.changed&quot;, &quot;clocks.tick&quot;, &quot;clocks.changed&quot;, &quot;tracks.changed&quot;, &quot;track.changed&quot;, &quot;clips.changed&quot;, &quot;slot.changed&quot;, &quot;project.changed&quot;, &quot;recording.finished&quot;, &quot;session.error&quot;, &quot;extensions.changed&quot;, &quot;extensions.log&quot;)</span></td></tr>
+<tr><td><code>events</code> <span class="req">required</span></td><td><code>EventName[]</code></td><td>Event names, from the Events section. <span style="color:var(--muted)">(at least 1 item, each one of &quot;transport.changed&quot;, &quot;clocks.tick&quot;, &quot;clocks.changed&quot;, &quot;tracks.changed&quot;, &quot;track.changed&quot;, &quot;clips.changed&quot;, &quot;slot.changed&quot;, &quot;mixer.changed&quot;, &quot;export.progress&quot;, &quot;project.changed&quot;, &quot;recording.finished&quot;, &quot;session.error&quot;, &quot;extensions.changed&quot;, &quot;extensions.log&quot;)</span></td></tr>
 </table>
 <div>Result: <code><a href="#type-Subscriptions">Subscriptions</a></code></div>
 <div class="lbl" style="margin-top:14px;font-weight:600">Follow the clocks</div>
@@ -1613,7 +2458,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 <section class="m" id="events.unsubscribe"><h3>events.unsubscribe</h3><p class="sum">Stop receiving events.</p>
 <div class="tags"><span class="tag">WebSocket only</span></div>
 <table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
-<tr><td><code>events</code> <span class="req">required</span></td><td><code>EventName[]</code></td><td>Event names to drop. <span style="color:var(--muted)">(at least 1 item, each one of &quot;transport.changed&quot;, &quot;clocks.tick&quot;, &quot;clocks.changed&quot;, &quot;tracks.changed&quot;, &quot;track.changed&quot;, &quot;clips.changed&quot;, &quot;slot.changed&quot;, &quot;project.changed&quot;, &quot;recording.finished&quot;, &quot;session.error&quot;, &quot;extensions.changed&quot;, &quot;extensions.log&quot;)</span></td></tr>
+<tr><td><code>events</code> <span class="req">required</span></td><td><code>EventName[]</code></td><td>Event names to drop. <span style="color:var(--muted)">(at least 1 item, each one of &quot;transport.changed&quot;, &quot;clocks.tick&quot;, &quot;clocks.changed&quot;, &quot;tracks.changed&quot;, &quot;track.changed&quot;, &quot;clips.changed&quot;, &quot;slot.changed&quot;, &quot;mixer.changed&quot;, &quot;export.progress&quot;, &quot;project.changed&quot;, &quot;recording.finished&quot;, &quot;session.error&quot;, &quot;extensions.changed&quot;, &quot;extensions.log&quot;)</span></td></tr>
 </table>
 <div>Result: <code><a href="#type-Subscriptions">Subscriptions</a></code></div>
 <div class="lbl" style="margin-top:14px;font-weight:600">Drop clock ticks</div>
@@ -1828,6 +2673,78 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
     &quot;bypassedForCpu&quot;: false
   }
 }</pre></section>
+<section class="m" id="event-mixer.changed"><h3>mixer.changed</h3><p class="sum">A bus, a strip's routing or automation, or a parameter changed, from the API or the app.</p>
+<pre>ms.on('mixer.changed', (data) =&gt; { ... });</pre>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;method&quot;: &quot;mixer.changed&quot;,
+  &quot;params&quot;: {
+    &quot;strip&quot;: &quot;b1&quot;,
+    &quot;bus&quot;: {
+      &quot;id&quot;: &quot;b1&quot;,
+      &quot;name&quot;: &quot;Reverb&quot;,
+      &quot;gain&quot;: 1,
+      &quot;pan&quot;: 0,
+      &quot;muted&quot;: false,
+      &quot;clock&quot;: &quot;a&quot;,
+      &quot;peak&quot;: 0,
+      &quot;slots&quot;: [
+        {
+          &quot;index&quot;: 0,
+          &quot;kind&quot;: &quot;&quot;,
+          &quot;name&quot;: &quot;&quot;,
+          &quot;loaded&quot;: &quot;&quot;,
+          &quot;error&quot;: &quot;&quot;
+        },
+        {
+          &quot;index&quot;: 1,
+          &quot;kind&quot;: &quot;&quot;,
+          &quot;name&quot;: &quot;&quot;,
+          &quot;loaded&quot;: &quot;&quot;,
+          &quot;error&quot;: &quot;&quot;
+        },
+        {
+          &quot;index&quot;: 2,
+          &quot;kind&quot;: &quot;&quot;,
+          &quot;name&quot;: &quot;&quot;,
+          &quot;loaded&quot;: &quot;&quot;,
+          &quot;error&quot;: &quot;&quot;
+        },
+        {
+          &quot;index&quot;: 3,
+          &quot;kind&quot;: &quot;&quot;,
+          &quot;name&quot;: &quot;&quot;,
+          &quot;loaded&quot;: &quot;&quot;,
+          &quot;error&quot;: &quot;&quot;
+        }
+      ]
+    },
+    &quot;routing&quot;: {
+      &quot;strip&quot;: &quot;b1&quot;,
+      &quot;output&quot;: &quot;master&quot;,
+      &quot;sends&quot;: [],
+      &quot;automationEnabled&quot;: true,
+      &quot;automation&quot;: [],
+      &quot;latency&quot;: 0
+    }
+  }
+}</pre></section>
+<section class="m" id="event-export.progress"><h3>export.progress</h3><p class="sum">An export started, moved on (about 10 times a second), finished, failed or was cancelled.</p>
+<pre>ms.on('export.progress', (data) =&gt; { ... });</pre>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;method&quot;: &quot;export.progress&quot;,
+  &quot;params&quot;: {
+    &quot;running&quot;: false,
+    &quot;finished&quot;: true,
+    &quot;progress&quot;: 1,
+    &quot;error&quot;: &quot;&quot;,
+    &quot;files&quot;: [
+      &quot;/Users/me/bounce/mix.wav&quot;
+    ],
+    &quot;seconds&quot;: 12.5
+  }
+}</pre></section>
 <section class="m" id="event-project.changed"><h3>project.changed</h3><p class="sum">A project was opened, created or saved, or got unsaved changes.</p>
 <pre>ms.on('project.changed', (data) =&gt; { ... });</pre>
 <pre>{
@@ -1905,7 +2822,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 <section class="m" id="type-Bpm"><h3>Bpm</h3><p class="desc">Tempo in quarter notes per minute.</p>
 <pre>type Bpm = number;</pre></section>
 <section class="m" id="type-EventName"><h3>EventName</h3>
-<pre>type EventName = &quot;transport.changed&quot; | &quot;clocks.tick&quot; | &quot;clocks.changed&quot; | &quot;tracks.changed&quot; | &quot;track.changed&quot; | &quot;clips.changed&quot; | &quot;slot.changed&quot; | &quot;project.changed&quot; | &quot;recording.finished&quot; | &quot;session.error&quot; | &quot;extensions.changed&quot; | &quot;extensions.log&quot;;</pre></section>
+<pre>type EventName = &quot;transport.changed&quot; | &quot;clocks.tick&quot; | &quot;clocks.changed&quot; | &quot;tracks.changed&quot; | &quot;track.changed&quot; | &quot;clips.changed&quot; | &quot;slot.changed&quot; | &quot;mixer.changed&quot; | &quot;export.progress&quot; | &quot;project.changed&quot; | &quot;recording.finished&quot; | &quot;session.error&quot; | &quot;extensions.changed&quot; | &quot;extensions.log&quot;;</pre></section>
 <section class="m" id="type-Hello"><h3>Hello</h3>
 <pre>type Hello = {
   app: &quot;Mainspring&quot;;
@@ -2081,7 +2998,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 <section class="m" id="type-ExtensionId"><h3>ExtensionId</h3><p class="desc">Reverse-domain id such as org.example.my-extension: lowercase letters, digits, dots and hyphens.</p>
 <pre>type ExtensionId = string;</pre></section>
 <section class="m" id="type-Permission"><h3>Permission</h3><p class="desc">A namespace of methods an extension may call. session.* and events.* are always allowed; project includes file access only for extensions, which run on this computer.</p>
-<pre>type Permission = &quot;transport&quot; | &quot;clocks&quot; | &quot;tracks&quot; | &quot;clips&quot; | &quot;slots&quot; | &quot;project&quot; | &quot;extensions&quot;;</pre></section>
+<pre>type Permission = &quot;transport&quot; | &quot;clocks&quot; | &quot;tracks&quot; | &quot;clips&quot; | &quot;slots&quot; | &quot;mixer&quot; | &quot;export&quot; | &quot;project&quot; | &quot;extensions&quot;;</pre></section>
 <section class="m" id="type-Extension"><h3>Extension</h3>
 <pre>type Extension = {
   id: ExtensionId;
@@ -2100,6 +3017,105 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   panel: string;
   /** Why it last failed, or empty. */
   error: string;
+};</pre></section>
+<section class="m" id="type-BusId"><h3>BusId</h3><p class="desc">A bus: &quot;master&quot; for the master bus, or the id addBus returned (b1, b2, ...).</p>
+<pre>type BusId = string;</pre></section>
+<section class="m" id="type-StripId"><h3>StripId</h3><p class="desc">A track id, a bus id, or &quot;master&quot;.</p>
+<pre>type StripId = string;</pre></section>
+<section class="m" id="type-BusSlot"><h3>BusSlot</h3>
+<pre>type BusSlot = {
+  index: number;
+  kind: SlotKind;
+  name: string;
+  /** The name of what is running in the slot, or empty. */
+  loaded: string;
+  error: string;
+};</pre></section>
+<section class="m" id="type-Bus"><h3>Bus</h3>
+<pre>type Bus = {
+  id: BusId;
+  name: string;
+  /** Linear gain, 1 for unity. */
+  gain: number;
+  pan: number;
+  muted: boolean;
+  /** The clock its automation and tempo-synced effects follow. */
+  clock: string;
+  /** Recent peak level of its output, linear. */
+  peak?: number;
+  /** Four insert effects, in order. */
+  slots: BusSlot[];
+};</pre></section>
+<section class="m" id="type-MixerState"><h3>MixerState</h3>
+<pre>type MixerState = {
+  /** Samples between the timeline and the master output, added by delay compensation. */
+  latency: number;
+  /** The master bus first. */
+  buses: Bus[];
+};</pre></section>
+<section class="m" id="type-Send"><h3>Send</h3>
+<pre>type Send = {
+  index: number;
+  /** The bus it feeds, or empty when the send is off. */
+  bus: string;
+  level: number;
+  /** True to send before the track's gain, pan and mute. */
+  preFader: boolean;
+};</pre></section>
+<section class="m" id="type-AutomationPoint"><h3>AutomationPoint</h3>
+<pre>type AutomationPoint = {
+  /** Where, in quarter notes on the strip's clock. */
+  quarter: number;
+  /** Gain is linear (0 to 4), pan -1 to 1, mute 0 or 1, send level 0 to 4, parameters in their own range. */
+  value: number;
+  /** True to hold this value until the next point instead of ramping to it. Default false. */
+  step?: boolean;
+};</pre></section>
+<section class="m" id="type-AutomationTarget"><h3>AutomationTarget</h3><p class="desc">What a lane moves: gain, pan, mute, send:N (a send's level), or param:SLOT:ID (a parameter of the processor in a slot, by its id; see mixer.parameters).</p>
+<pre>type AutomationTarget = string;</pre></section>
+<section class="m" id="type-AutomationLane"><h3>AutomationLane</h3>
+<pre>type AutomationLane = {
+  target: AutomationTarget;
+  points: AutomationPoint[];
+};</pre></section>
+<section class="m" id="type-Strip"><h3>Strip</h3>
+<pre>type Strip = {
+  strip: StripId;
+  /** Where its audio goes: &quot;master&quot; or a bus id. Empty for the master bus. */
+  output: string;
+  /** Four sends on tracks; none on buses. */
+  sends: Send[];
+  /** False to ignore its automation and use the fixed settings. */
+  automationEnabled: boolean;
+  automation: AutomationLane[];
+  /** Samples of delay its own effects add. */
+  latency: number;
+};</pre></section>
+<section class="m" id="type-Parameter"><h3>Parameter</h3>
+<pre>type Parameter = {
+  slot: number;
+  /** Stable between loads of the same instrument or effect. */
+  id: string;
+  name: string;
+  min: number;
+  max: number;
+  default: number;
+  value: number;
+};</pre></section>
+<section class="m" id="type-ExportFormat"><h3>ExportFormat</h3><p class="desc">WAV at 16 or 24 bit or 32-bit float, or FLAC at 16 or 24 bit. 16-bit output is dithered.</p>
+<pre>type ExportFormat = &quot;wav16&quot; | &quot;wav24&quot; | &quot;wav32f&quot; | &quot;flac16&quot; | &quot;flac24&quot;;</pre></section>
+<section class="m" id="type-ExportStatus"><h3>ExportStatus</h3>
+<pre>type ExportStatus = {
+  running: boolean;
+  /** The last export ended, successfully or not. */
+  finished: boolean;
+  progress: number;
+  /** Why the last export failed, or empty. */
+  error: string;
+  /** The files written, the mix first. */
+  files: string[];
+  /** Length of the audio being written. */
+  seconds: number;
 };</pre></section>
 <h2 class="sec">Error codes</h2><table><tr><th>Code</th><th>Name</th><th>Meaning</th></tr>
 <tr><td><code>1001</code></td><td>NotFound</td><td>Not found: Names the clock or track that does not exist.</td></tr>

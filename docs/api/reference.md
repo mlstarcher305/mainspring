@@ -1657,6 +1657,1089 @@ await ms.clips.remove({ track: "drums", clip: "c1" });
 }
 ```
 
+### mixer.get
+
+Get the buses and the delay the mix adds.
+
+No parameters.
+
+Result: `MixerState`
+
+OSC: `/mainspring/mixer/get`
+
+Example, The default mix:
+
+```ts
+await ms.mixer.get();
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "mixer.get",
+  "params": {}
+}
+```
+
+```json
+{
+  "latency": 0,
+  "buses": [
+    {
+      "id": "master",
+      "name": "Master",
+      "gain": 1,
+      "pan": 0,
+      "muted": false,
+      "clock": "a",
+      "peak": 0,
+      "slots": [
+        {
+          "index": 0,
+          "kind": "",
+          "name": "",
+          "loaded": "",
+          "error": ""
+        },
+        {
+          "index": 1,
+          "kind": "",
+          "name": "",
+          "loaded": "",
+          "error": ""
+        },
+        {
+          "index": 2,
+          "kind": "",
+          "name": "",
+          "loaded": "",
+          "error": ""
+        },
+        {
+          "index": 3,
+          "kind": "",
+          "name": "",
+          "loaded": "",
+          "error": ""
+        }
+      ]
+    }
+  ]
+}
+```
+
+### mixer.addBus
+
+Add a bus: a mix of tracks with its own effects that feeds the master bus.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `name` | `string` | no | Display name. (up to 200 characters) |
+
+Result: `Bus`
+
+Errors: 1005 Limit reached (Too many clocks or tracks.)
+
+OSC: `/mainspring/mixer/addBus` with arguments `name`
+
+Sends: `mixer.changed`
+
+Example, Add a reverb bus:
+
+```ts
+await ms.mixer.addBus({ name: "Reverb" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "mixer.addBus",
+  "params": {
+    "name": "Reverb"
+  }
+}
+```
+
+```json
+{
+  "id": "b1",
+  "name": "Reverb",
+  "gain": 1,
+  "pan": 0,
+  "muted": false,
+  "clock": "a",
+  "peak": 0,
+  "slots": [
+    {
+      "index": 0,
+      "kind": "",
+      "name": "",
+      "loaded": "",
+      "error": ""
+    },
+    {
+      "index": 1,
+      "kind": "",
+      "name": "",
+      "loaded": "",
+      "error": ""
+    },
+    {
+      "index": 2,
+      "kind": "",
+      "name": "",
+      "loaded": "",
+      "error": ""
+    },
+    {
+      "index": 3,
+      "kind": "",
+      "name": "",
+      "loaded": "",
+      "error": ""
+    }
+  ]
+}
+```
+
+### mixer.removeBus
+
+Remove a bus. Tracks that went to it go to the master bus; sends to it turn off.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `bus` | `BusId` | yes | The bus. (1 to 64 characters) |
+
+Result: `MixerState`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.)
+
+OSC: `/mainspring/mixer/removeBus` with arguments `bus`
+
+Sends: `mixer.changed`
+
+Example, Remove a bus (after mixer.addBus):
+
+```ts
+await ms.mixer.removeBus({ bus: "b1" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "mixer.removeBus",
+  "params": {
+    "bus": "b1"
+  }
+}
+```
+
+```json
+{
+  "latency": 0,
+  "buses": [
+    {
+      "id": "master",
+      "name": "Master",
+      "gain": 1,
+      "pan": 0,
+      "muted": false,
+      "clock": "a",
+      "peak": 0,
+      "slots": [
+        {
+          "index": 0,
+          "kind": "",
+          "name": "",
+          "loaded": "",
+          "error": ""
+        },
+        {
+          "index": 1,
+          "kind": "",
+          "name": "",
+          "loaded": "",
+          "error": ""
+        },
+        {
+          "index": 2,
+          "kind": "",
+          "name": "",
+          "loaded": "",
+          "error": ""
+        },
+        {
+          "index": 3,
+          "kind": "",
+          "name": "",
+          "loaded": "",
+          "error": ""
+        }
+      ]
+    }
+  ]
+}
+```
+
+Example, The master bus cannot be removed:
+
+```ts
+await ms.mixer.removeBus({ bus: "master" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "mixer.removeBus",
+  "params": {
+    "bus": "master"
+  }
+}
+```
+
+```json
+// error 1004
+```
+
+### mixer.updateBus
+
+Change a bus's settings. Only the settings you pass change.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `bus` | `BusId` | yes | The bus. (1 to 64 characters) |
+| `name` | `string` | no | Display name. (1 to 200 characters) |
+| `gain` | `number` | no | Linear gain, 1 for unity. (≥ 0, ≤ 4) |
+| `pan` | `number` | no | -1 for left, 0 for centre, 1 for right. (≥ -1, ≤ 1) |
+| `muted` | `boolean` | no | True to silence it. |
+| `clock` | `ClockId` | no | The clock its automation follows. (1 to 64 characters) |
+
+Result: `Bus`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.)
+
+OSC: `/mainspring/mixer/updateBus` with arguments `bus`, `gain`, `pan`, `muted`
+
+Sends: `mixer.changed`
+
+Example, Turn the master down:
+
+```ts
+await ms.mixer.updateBus({ bus: "master", gain: 0.5 });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "mixer.updateBus",
+  "params": {
+    "bus": "master",
+    "gain": 0.5
+  }
+}
+```
+
+```json
+{
+  "id": "master",
+  "name": "Master",
+  "gain": 0.5,
+  "pan": 0,
+  "muted": false,
+  "clock": "a",
+  "peak": 0,
+  "slots": [
+    {
+      "index": 0,
+      "kind": "",
+      "name": "",
+      "loaded": "",
+      "error": ""
+    },
+    {
+      "index": 1,
+      "kind": "",
+      "name": "",
+      "loaded": "",
+      "error": ""
+    },
+    {
+      "index": 2,
+      "kind": "",
+      "name": "",
+      "loaded": "",
+      "error": ""
+    },
+    {
+      "index": 3,
+      "kind": "",
+      "name": "",
+      "loaded": "",
+      "error": ""
+    }
+  ]
+}
+```
+
+### mixer.setBusSlot
+
+Put an effect in one of a bus's four insert slots, or empty it. Unlike track slots, bus effects load before the call returns. Faust needs the "faust" capability, plugins the "plugins" capability.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `bus` | `BusId` | yes | The bus. (1 to 64 characters) |
+| `slot` | `number` | yes | 0 to 3, in order. (≥ 0, ≤ 3) |
+| `kind` | `SlotKind` | yes | "faust", "plugin", "builtin", or "" to empty the slot. (one of "", "builtin", "faust", "plugin") |
+| `name` | `string` | no | A display name, or the built-in name. (up to 200 characters) |
+| `code` | `string` | no | Faust source code, for kind faust. (up to 200000 characters) |
+| `path` | `string` | no | A .dsp file on this computer, for kind faust. Only from programs on this computer. (up to 4096 characters) |
+| `pluginId` | `string` | no | The plugin's identifier, for kind plugin. (up to 1000 characters) |
+
+Result: `Bus`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1003 Capability unavailable (This server was built without the capability the call needs.); 1007 Only from this computer (File access is only allowed to programs on the same computer as Mainspring.)
+
+OSC: `/mainspring/mixer/setBusSlot` with arguments `bus`, `slot`, `kind`, `name`
+
+Sends: `mixer.changed`
+
+Example, Empty a slot:
+
+```ts
+await ms.mixer.setBusSlot({ bus: "master", slot: 0, kind: "" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "mixer.setBusSlot",
+  "params": {
+    "bus": "master",
+    "slot": 0,
+    "kind": ""
+  }
+}
+```
+
+```json
+{
+  "id": "master",
+  "name": "Master",
+  "gain": 1,
+  "pan": 0,
+  "muted": false,
+  "clock": "a",
+  "peak": 0,
+  "slots": [
+    {
+      "index": 0,
+      "kind": "",
+      "name": "",
+      "loaded": "",
+      "error": ""
+    },
+    {
+      "index": 1,
+      "kind": "",
+      "name": "",
+      "loaded": "",
+      "error": ""
+    },
+    {
+      "index": 2,
+      "kind": "",
+      "name": "",
+      "loaded": "",
+      "error": ""
+    },
+    {
+      "index": 3,
+      "kind": "",
+      "name": "",
+      "loaded": "",
+      "error": ""
+    }
+  ]
+}
+```
+
+### mixer.strip
+
+Get the routing, sends and automation of a track, a bus or the master bus.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `strip` | `StripId` | yes | A track id, a bus id or "master". (1 to 64 characters) |
+
+Result: `Strip`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.)
+
+OSC: `/mainspring/mixer/strip` with arguments `strip`
+
+Example, A track's routing:
+
+```ts
+await ms.mixer.strip({ strip: "drums" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "mixer.strip",
+  "params": {
+    "strip": "drums"
+  }
+}
+```
+
+```json
+{
+  "strip": "drums",
+  "output": "master",
+  "sends": [
+    {
+      "index": 0,
+      "bus": "",
+      "level": 0,
+      "preFader": false
+    },
+    {
+      "index": 1,
+      "bus": "",
+      "level": 0,
+      "preFader": false
+    },
+    {
+      "index": 2,
+      "bus": "",
+      "level": 0,
+      "preFader": false
+    },
+    {
+      "index": 3,
+      "bus": "",
+      "level": 0,
+      "preFader": false
+    }
+  ],
+  "automationEnabled": true,
+  "automation": [],
+  "latency": 0
+}
+```
+
+### mixer.setOutput
+
+Send a track's output to the master bus or to a bus.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `track` | `TrackId` | yes | The track's id. (1 to 64 characters) |
+| `bus` | `BusId` | yes | "master" or a bus id. (1 to 64 characters) |
+
+Result: `Strip`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.)
+
+OSC: `/mainspring/mixer/setOutput` with arguments `track`, `bus`
+
+Sends: `mixer.changed`
+
+Example, Route the drums to a bus (after mixer.addBus):
+
+```ts
+await ms.mixer.setOutput({ track: "drums", bus: "b1" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "mixer.setOutput",
+  "params": {
+    "track": "drums",
+    "bus": "b1"
+  }
+}
+```
+
+```json
+{
+  "strip": "drums",
+  "output": "b1",
+  "sends": [
+    {
+      "index": 0,
+      "bus": "",
+      "level": 0,
+      "preFader": false
+    },
+    {
+      "index": 1,
+      "bus": "",
+      "level": 0,
+      "preFader": false
+    },
+    {
+      "index": 2,
+      "bus": "",
+      "level": 0,
+      "preFader": false
+    },
+    {
+      "index": 3,
+      "bus": "",
+      "level": 0,
+      "preFader": false
+    }
+  ],
+  "automationEnabled": true,
+  "automation": [],
+  "latency": 0
+}
+```
+
+### mixer.setSend
+
+Set one of a track's four sends: a copy of its audio at some level to a bus.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `track` | `TrackId` | yes | The track's id. (1 to 64 characters) |
+| `index` | `number` | yes | 0 to 3. (≥ 0, ≤ 3) |
+| `bus` | `string` | yes | The bus it feeds, or "" to turn the send off. (up to 64 characters) |
+| `level` | `number` | no | Linear level, 1 for unity. (≥ 0, ≤ 4) |
+| `preFader` | `boolean` | no | True to send before the track's gain, pan and mute. Default false. |
+
+Result: `Strip`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.)
+
+OSC: `/mainspring/mixer/setSend` with arguments `track`, `index`, `bus`, `level`
+
+Sends: `mixer.changed`
+
+Example, Send the bells to the reverb (after mixer.addBus):
+
+```ts
+await ms.mixer.setSend({ track: "bells", index: 0, bus: "b1", level: 0.5 });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "mixer.setSend",
+  "params": {
+    "track": "bells",
+    "index": 0,
+    "bus": "b1",
+    "level": 0.5
+  }
+}
+```
+
+```json
+{
+  "strip": "bells",
+  "output": "master",
+  "sends": [
+    {
+      "index": 0,
+      "bus": "b1",
+      "level": 0.5,
+      "preFader": false
+    },
+    {
+      "index": 1,
+      "bus": "",
+      "level": 0,
+      "preFader": false
+    },
+    {
+      "index": 2,
+      "bus": "",
+      "level": 0,
+      "preFader": false
+    },
+    {
+      "index": 3,
+      "bus": "",
+      "level": 0,
+      "preFader": false
+    }
+  ],
+  "automationEnabled": true,
+  "automation": [],
+  "latency": 0
+}
+```
+
+### mixer.setAutomation
+
+Replace one automation lane of a track, a bus or the master bus. Values between points ramp in a straight line unless a point has step true. Before the first point the lane holds the first value, after the last the last value. Positions are quarters on the strip's clock (a track's own clock, or the bus's clock).
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `strip` | `StripId` | yes | A track id, a bus id or "master". (1 to 64 characters) |
+| `target` | `AutomationTarget` | yes | What the lane moves. (1 to 300 characters) |
+| `points` | `AutomationPoint[]` | yes | The points, in any order. An empty list removes the lane. |
+
+Result: `Strip`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.)
+
+OSC: not available.
+
+Sends: `mixer.changed`
+
+Example, Fade the drums in over a bar:
+
+```ts
+await ms.mixer.setAutomation({ strip: "drums", target: "gain", points: [{quarter: 0, value: 0}, {quarter: 4, value: 1}] });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "mixer.setAutomation",
+  "params": {
+    "strip": "drums",
+    "target": "gain",
+    "points": [
+      {
+        "quarter": 0,
+        "value": 0
+      },
+      {
+        "quarter": 4,
+        "value": 1
+      }
+    ]
+  }
+}
+```
+
+```json
+{
+  "strip": "drums",
+  "output": "master",
+  "sends": [
+    {
+      "index": 0,
+      "bus": "",
+      "level": 0,
+      "preFader": false
+    },
+    {
+      "index": 1,
+      "bus": "",
+      "level": 0,
+      "preFader": false
+    },
+    {
+      "index": 2,
+      "bus": "",
+      "level": 0,
+      "preFader": false
+    },
+    {
+      "index": 3,
+      "bus": "",
+      "level": 0,
+      "preFader": false
+    }
+  ],
+  "automationEnabled": true,
+  "automation": [
+    {
+      "target": "gain",
+      "points": [
+        {
+          "quarter": 0,
+          "value": 0,
+          "step": false
+        },
+        {
+          "quarter": 4,
+          "value": 1,
+          "step": false
+        }
+      ]
+    }
+  ],
+  "latency": 0
+}
+```
+
+Example, A send that does not exist on a bus is refused:
+
+```ts
+await ms.mixer.setAutomation({ strip: "master", target: "send:0", points: [{quarter: 0, value: 1}] });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "mixer.setAutomation",
+  "params": {
+    "strip": "master",
+    "target": "send:0",
+    "points": [
+      {
+        "quarter": 0,
+        "value": 1
+      }
+    ]
+  }
+}
+```
+
+```json
+// error 1004
+```
+
+### mixer.setAutomationEnabled
+
+Turn a strip's automation on or off.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `strip` | `StripId` | yes | A track id, a bus id or "master". (1 to 64 characters) |
+| `enabled` | `boolean` | yes | False to ignore the automation. |
+
+Result: `Strip`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.)
+
+OSC: `/mainspring/mixer/setAutomationEnabled` with arguments `strip`, `enabled`
+
+Sends: `mixer.changed`
+
+Example, Ignore the drums' automation:
+
+```ts
+await ms.mixer.setAutomationEnabled({ strip: "drums", enabled: false });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "mixer.setAutomationEnabled",
+  "params": {
+    "strip": "drums",
+    "enabled": false
+  }
+}
+```
+
+```json
+{
+  "strip": "drums",
+  "output": "master",
+  "sends": [
+    {
+      "index": 0,
+      "bus": "",
+      "level": 0,
+      "preFader": false
+    },
+    {
+      "index": 1,
+      "bus": "",
+      "level": 0,
+      "preFader": false
+    },
+    {
+      "index": 2,
+      "bus": "",
+      "level": 0,
+      "preFader": false
+    },
+    {
+      "index": 3,
+      "bus": "",
+      "level": 0,
+      "preFader": false
+    }
+  ],
+  "automationEnabled": false,
+  "automation": [],
+  "latency": 0
+}
+```
+
+### mixer.parameters
+
+List the parameters of the instrument or effect in a slot, with their values. Built-in instruments, Faust modules (their sliders, knobs and buttons) and plugins have parameters. An empty slot has none.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `strip` | `StripId` | yes | A track id, a bus id or "master". (1 to 64 characters) |
+| `slot` | `number` | yes | The slot: 0 to 4 on tracks, 0 to 3 on buses. (≥ 0, ≤ 4) |
+
+Result: `{ parameters: Parameter[]; }`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.)
+
+OSC: `/mainspring/mixer/parameters` with arguments `strip`, `slot`
+
+Example, The bells' synth parameters:
+
+```ts
+await ms.mixer.parameters({ strip: "bells", slot: 0 });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "mixer.parameters",
+  "params": {
+    "strip": "bells",
+    "slot": 0
+  }
+}
+```
+
+```json
+{
+  "parameters": [
+    {
+      "slot": 0,
+      "id": "tone",
+      "name": "Tone",
+      "min": 0,
+      "max": 1,
+      "default": 0.25,
+      "value": 0.25
+    },
+    {
+      "slot": 0,
+      "id": "release",
+      "name": "Release (s)",
+      "min": 0.01,
+      "max": 2,
+      "default": 0.12,
+      "value": 0.12
+    }
+  ]
+}
+```
+
+### mixer.setParameter
+
+Set a parameter of the instrument or effect in a slot. The value is kept with the project and set again when the slot reloads. An automation lane for the same parameter overrides it while automation is on.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `strip` | `StripId` | yes | A track id, a bus id or "master". (1 to 64 characters) |
+| `slot` | `number` | yes | The slot: 0 to 4 on tracks, 0 to 3 on buses. (≥ 0, ≤ 4) |
+| `id` | `string` | yes | The parameter's id, from mixer.parameters. (1 to 200 characters) |
+| `value` | `number` | yes | The new value, in the parameter's range. |
+
+Result: `Parameter`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.)
+
+OSC: `/mainspring/mixer/setParameter` with arguments `strip`, `slot`, `id`, `value`
+
+Sends: `mixer.changed`
+
+Example, Brighten the bells:
+
+```ts
+await ms.mixer.setParameter({ strip: "bells", slot: 0, id: "tone", value: 0.8 });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "mixer.setParameter",
+  "params": {
+    "strip": "bells",
+    "slot": 0,
+    "id": "tone",
+    "value": 0.8
+  }
+}
+```
+
+```json
+{
+  "slot": 0,
+  "id": "tone",
+  "name": "Tone",
+  "min": 0,
+  "max": 1,
+  "default": 0.25,
+  "value": 0.8
+}
+```
+
+Example, An unknown parameter is not found:
+
+```ts
+await ms.mixer.setParameter({ strip: "bells", slot: 0, id: "nope", value: 1 });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "mixer.setParameter",
+  "params": {
+    "strip": "bells",
+    "slot": 0,
+    "id": "nope",
+    "value": 1
+  }
+}
+```
+
+```json
+// error 1001
+```
+
+### export.start
+
+Render the project to audio files: the mix, and optionally one stem per track and bus. Rendering happens offline, in the background, faster than real time, while you keep playing. It renders a copy of the project as it is when you call. export.progress reports progress and the files when it is done. Only from programs on this computer.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `folder` | `string` | yes | Where the files go; created if needed. (1 to 4096 characters) |
+| `name` | `string` | no | File name for the mix, without extension. Default "mix". Stems are named after it and the track or bus. (1 to 200 characters) |
+| `format` | `ExportFormat` | no | Default wav24. (one of "wav16", "wav24", "wav32f", "flac16", "flac24") |
+| `mix` | `boolean` | no | Write the master output. Default true. |
+| `stems` | `boolean` | no | Write one file per track and bus, lined up with the mix so they sum to it. Default false. |
+| `startSeconds` | `number` | no | Where to start. Default 0. (≥ 0) |
+| `endSeconds` | `number` | no | Where to stop. Default: the end of the last clip plus the tail. (≥ 0) |
+| `tailSeconds` | `number` | no | Extra time after the last clip, for reverb and delay tails. Default 2. (≥ 0, ≤ 60) |
+
+Result: `ExportStatus`
+
+Errors: 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1007 Only from this computer (File access is only allowed to programs on the same computer as Mainspring.)
+
+OSC: not available.
+
+Sends: `export.progress`
+
+Example, Export the mix and stems:
+
+```ts
+await ms.export.start({ folder: "{tmp}/bounce", stems: true, endSeconds: 1 });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "export.start",
+  "params": {
+    "folder": "{tmp}/bounce",
+    "stems": true,
+    "endSeconds": 1
+  }
+}
+```
+
+```json
+{
+  "running": true,
+  "finished": false,
+  "progress": 0,
+  "error": "",
+  "files": [],
+  "seconds": 1
+}
+```
+
+### export.get
+
+Get the progress of the current or last export.
+
+No parameters.
+
+Result: `ExportStatus`
+
+OSC: `/mainspring/export/get`
+
+Example, No export yet:
+
+```ts
+await ms.export.get();
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "export.get",
+  "params": {}
+}
+```
+
+```json
+{
+  "running": false,
+  "finished": false,
+  "progress": 0,
+  "error": "",
+  "files": [],
+  "seconds": 0
+}
+```
+
+### export.cancel
+
+Stop the export that is running. Nothing is written.
+
+No parameters.
+
+Result: `ExportStatus`
+
+OSC: `/mainspring/export/cancel`
+
+Sends: `export.progress`
+
+Example, Cancel a long export (after export.start):
+
+```ts
+await ms.export.cancel();
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "export.cancel",
+  "params": {}
+}
+```
+
+```json
+{
+  "running": false,
+  "finished": true,
+  "progress": 0,
+  "error": "cancelled",
+  "files": [],
+  "seconds": 600
+}
+```
+
 ### project.get
 
 Read the project: where it is saved, whether it has unsaved changes, and optionally the whole project document.
@@ -2115,7 +3198,7 @@ Start receiving events. Adds the named events to this connection's subscriptions
 
 | Parameter | Type | Required | Description |
 |---|---|---|---|
-| `events` | `EventName[]` | yes | Event names, from the Events section. (at least 1 item, each one of "transport.changed", "clocks.tick", "clocks.changed", "tracks.changed", "track.changed", "clips.changed", "slot.changed", "project.changed", "recording.finished", "session.error", "extensions.changed", "extensions.log") |
+| `events` | `EventName[]` | yes | Event names, from the Events section. (at least 1 item, each one of "transport.changed", "clocks.tick", "clocks.changed", "tracks.changed", "track.changed", "clips.changed", "slot.changed", "mixer.changed", "export.progress", "project.changed", "recording.finished", "session.error", "extensions.changed", "extensions.log") |
 
 Result: `Subscriptions`
 
@@ -2156,7 +3239,7 @@ Stop receiving events.
 
 | Parameter | Type | Required | Description |
 |---|---|---|---|
-| `events` | `EventName[]` | yes | Event names to drop. (at least 1 item, each one of "transport.changed", "clocks.tick", "clocks.changed", "tracks.changed", "track.changed", "clips.changed", "slot.changed", "project.changed", "recording.finished", "session.error", "extensions.changed", "extensions.log") |
+| `events` | `EventName[]` | yes | Event names to drop. (at least 1 item, each one of "transport.changed", "clocks.tick", "clocks.changed", "tracks.changed", "track.changed", "clips.changed", "slot.changed", "mixer.changed", "export.progress", "project.changed", "recording.finished", "session.error", "extensions.changed", "extensions.log") |
 
 Result: `Subscriptions`
 
@@ -2433,6 +3516,92 @@ Data: `SlotState`
 }
 ```
 
+### mixer.changed
+
+A bus, a strip's routing or automation, or a parameter changed, from the API or the app.
+
+Data: `{ strip: StripId; /** True when a bus was removed. */ removed?: boolean; bus?: Bus; routing?: Strip; }`
+
+```json
+{
+  "jsonrpc": "2.0",
+  "method": "mixer.changed",
+  "params": {
+    "strip": "b1",
+    "bus": {
+      "id": "b1",
+      "name": "Reverb",
+      "gain": 1,
+      "pan": 0,
+      "muted": false,
+      "clock": "a",
+      "peak": 0,
+      "slots": [
+        {
+          "index": 0,
+          "kind": "",
+          "name": "",
+          "loaded": "",
+          "error": ""
+        },
+        {
+          "index": 1,
+          "kind": "",
+          "name": "",
+          "loaded": "",
+          "error": ""
+        },
+        {
+          "index": 2,
+          "kind": "",
+          "name": "",
+          "loaded": "",
+          "error": ""
+        },
+        {
+          "index": 3,
+          "kind": "",
+          "name": "",
+          "loaded": "",
+          "error": ""
+        }
+      ]
+    },
+    "routing": {
+      "strip": "b1",
+      "output": "master",
+      "sends": [],
+      "automationEnabled": true,
+      "automation": [],
+      "latency": 0
+    }
+  }
+}
+```
+
+### export.progress
+
+An export started, moved on (about 10 times a second), finished, failed or was cancelled.
+
+Data: `ExportStatus`
+
+```json
+{
+  "jsonrpc": "2.0",
+  "method": "export.progress",
+  "params": {
+    "running": false,
+    "finished": true,
+    "progress": 1,
+    "error": "",
+    "files": [
+      "/Users/me/bounce/mix.wav"
+    ],
+    "seconds": 12.5
+  }
+}
+```
+
 ### project.changed
 
 A project was opened, created or saved, or got unsaved changes.
@@ -2566,7 +3735,7 @@ type Bpm = number;
 ### EventName
 
 ```ts
-type EventName = "transport.changed" | "clocks.tick" | "clocks.changed" | "tracks.changed" | "track.changed" | "clips.changed" | "slot.changed" | "project.changed" | "recording.finished" | "session.error" | "extensions.changed" | "extensions.log";
+type EventName = "transport.changed" | "clocks.tick" | "clocks.changed" | "tracks.changed" | "track.changed" | "clips.changed" | "slot.changed" | "mixer.changed" | "export.progress" | "project.changed" | "recording.finished" | "session.error" | "extensions.changed" | "extensions.log";
 ```
 
 ### Hello
@@ -2834,7 +4003,7 @@ type ExtensionId = string;
 A namespace of methods an extension may call. session.* and events.* are always allowed; project includes file access only for extensions, which run on this computer.
 
 ```ts
-type Permission = "transport" | "clocks" | "tracks" | "clips" | "slots" | "project" | "extensions";
+type Permission = "transport" | "clocks" | "tracks" | "clips" | "slots" | "mixer" | "export" | "project" | "extensions";
 ```
 
 ### Extension
@@ -2857,6 +4026,165 @@ type Extension = {
   panel: string;
   /** Why it last failed, or empty. */
   error: string;
+};
+```
+
+### BusId
+
+A bus: "master" for the master bus, or the id addBus returned (b1, b2, ...).
+
+```ts
+type BusId = string;
+```
+
+### StripId
+
+A track id, a bus id, or "master".
+
+```ts
+type StripId = string;
+```
+
+### BusSlot
+
+```ts
+type BusSlot = {
+  index: number;
+  kind: SlotKind;
+  name: string;
+  /** The name of what is running in the slot, or empty. */
+  loaded: string;
+  error: string;
+};
+```
+
+### Bus
+
+```ts
+type Bus = {
+  id: BusId;
+  name: string;
+  /** Linear gain, 1 for unity. */
+  gain: number;
+  pan: number;
+  muted: boolean;
+  /** The clock its automation and tempo-synced effects follow. */
+  clock: string;
+  /** Recent peak level of its output, linear. */
+  peak?: number;
+  /** Four insert effects, in order. */
+  slots: BusSlot[];
+};
+```
+
+### MixerState
+
+```ts
+type MixerState = {
+  /** Samples between the timeline and the master output, added by delay compensation. */
+  latency: number;
+  /** The master bus first. */
+  buses: Bus[];
+};
+```
+
+### Send
+
+```ts
+type Send = {
+  index: number;
+  /** The bus it feeds, or empty when the send is off. */
+  bus: string;
+  level: number;
+  /** True to send before the track's gain, pan and mute. */
+  preFader: boolean;
+};
+```
+
+### AutomationPoint
+
+```ts
+type AutomationPoint = {
+  /** Where, in quarter notes on the strip's clock. */
+  quarter: number;
+  /** Gain is linear (0 to 4), pan -1 to 1, mute 0 or 1, send level 0 to 4, parameters in their own range. */
+  value: number;
+  /** True to hold this value until the next point instead of ramping to it. Default false. */
+  step?: boolean;
+};
+```
+
+### AutomationTarget
+
+What a lane moves: gain, pan, mute, send:N (a send's level), or param:SLOT:ID (a parameter of the processor in a slot, by its id; see mixer.parameters).
+
+```ts
+type AutomationTarget = string;
+```
+
+### AutomationLane
+
+```ts
+type AutomationLane = {
+  target: AutomationTarget;
+  points: AutomationPoint[];
+};
+```
+
+### Strip
+
+```ts
+type Strip = {
+  strip: StripId;
+  /** Where its audio goes: "master" or a bus id. Empty for the master bus. */
+  output: string;
+  /** Four sends on tracks; none on buses. */
+  sends: Send[];
+  /** False to ignore its automation and use the fixed settings. */
+  automationEnabled: boolean;
+  automation: AutomationLane[];
+  /** Samples of delay its own effects add. */
+  latency: number;
+};
+```
+
+### Parameter
+
+```ts
+type Parameter = {
+  slot: number;
+  /** Stable between loads of the same instrument or effect. */
+  id: string;
+  name: string;
+  min: number;
+  max: number;
+  default: number;
+  value: number;
+};
+```
+
+### ExportFormat
+
+WAV at 16 or 24 bit or 32-bit float, or FLAC at 16 or 24 bit. 16-bit output is dithered.
+
+```ts
+type ExportFormat = "wav16" | "wav24" | "wav32f" | "flac16" | "flac24";
+```
+
+### ExportStatus
+
+```ts
+type ExportStatus = {
+  running: boolean;
+  /** The last export ended, successfully or not. */
+  finished: boolean;
+  progress: number;
+  /** Why the last export failed, or empty. */
+  error: string;
+  /** The files written, the mix first. */
+  files: string[];
+  /** Length of the audio being written. */
+  seconds: number;
 };
 ```
 
