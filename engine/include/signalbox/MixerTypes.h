@@ -42,6 +42,8 @@ struct StripInfo {
     int latency = 0;      // samples its own slots add
     float gainNow = 0.0f; // after automation
     float panNow = 0.0f;
+    std::vector<bool> slotBypass;  // per slot (tracks: 0 is the instrument)
+    std::vector<float> slotMix;    // per slot, 0 dry .. 1 wet
 };
 
 struct BusSlotInfo {
@@ -60,6 +62,60 @@ struct BusInfo {
     std::string clock;
     float peak = 0.0f;
     std::vector<BusSlotInfo> slots;  // 4 insert slots
+};
+
+// ---- controls: what a mixer strip shows and what MIDI/OSC can move.
+//
+// Every strip (track, bus, master, VCA) has a list of controls. Audio and
+// MIDI tracks start with a gain fader in dB, a pan knob, mute, solo and a
+// knob per send in use; buses and master the same without solo and sends;
+// a VCA its fader and mute. Anyone can pin more (any parameter of a slot),
+// and an extension's own track kind declares its own list, with its own
+// units: intensity in %, speed in rpm.
+
+struct ControlSpec {
+    std::string id;     // unique on the strip; default: the target
+    std::string label;  // default: from the target
+    std::string kind = "knob";  // "fader", "knob" or "toggle"
+    std::string unit;   // "dB" (value is a linear gain shown in dB), "%", "Hz", "rpm", ... or ""
+    float min = 0.0f, max = 1.0f, defaultValue = 0.0f;
+    float mid = -1.0f;  // value at the middle of the travel (for skewed ranges); < min: linear
+    std::string target;  // gain, pan, mute, solo, send:N, param:SLOT:ID, port:PORT:NAME, value:NAME
+    bool main = false;   // the strip's main fader
+};
+
+struct ControlInfo {
+    ControlSpec spec;
+    float value = 0.0f;      // now (after automation, while it plays)
+    bool automated = false;  // automation is moving it
+    std::string source;      // "built-in", "pinned" or "declared"
+    std::string learned;     // the MIDI control that moves it, e.g. "ch1 cc7", or ""
+};
+
+// A group of strips. A "vca" group has its own fader and mute that scale
+// and mute every member (members keep their own faders). A "link" group
+// moves its members together: moving one member's fader moves the others by
+// the same number of dB, and mute and solo follow too.
+struct GroupInfo {
+    std::string id;
+    std::string name;
+    std::string kind = "vca";  // "vca" or "link"
+    std::vector<std::string> members;  // track and bus ids
+    float gain = 1.0f;  // vca only, linear
+    bool muted = false;  // vca only
+    int colour = 0;      // index into the theme's clock colours
+};
+
+struct StripMeter {
+    std::string id;
+    float peak[2] = {0.0f, 0.0f};  // linear, held and falling
+    float rms[2] = {0.0f, 0.0f};   // linear, about 300 ms
+    bool clipped = false;          // went over 0 dBFS since resetMeters()
+};
+
+struct LoudnessInfo {  // the master output, LUFS (-144 = nothing measured yet)
+    float momentary = -144.0f, shortTerm = -144.0f, integrated = -144.0f, maxMomentary = -144.0f;
+    float maxPeak = -144.0f;  // dBFS
 };
 
 struct ExportOptions {

@@ -13,19 +13,32 @@
 
 namespace signalbox::app {
 
-// The mixer (M8): one strip per track, then one per bus, then the master bus.
-// Each strip has its fader, pan, mute and solo, its meter, and an "auto"
-// switch for its automation. Track strips choose their output (master or a
-// bus) and four sends; bus and master strips have four effect slots.
-// A header row adds buses and exports the mix and stems.
+// The mix view, docked under the arrange view. One strip per track, then one
+// per bus; VCA strips and the master stay pinned on the right.
+//
+// A strip draws whatever controls the Session lists for it
+// (Session::controls): an audio track has a gain fader in dB, pan, mute,
+// solo and a knob per send in use, but a track kind from an extension can
+// declare a fader in %, knobs in rpm and its own buttons, and anyone can pin
+// a plugin parameter to a strip. Every control can be MIDI-learned from its
+// right-click menu. Strips also show their clock, groups, slots, sends,
+// output and a peak/RMS meter; the header has groups, export and the
+// master's loudness.
 //
 // Like the arrange view it only draws what the Session says, and changes go
-// through the Session, so the API and the window always agree.
+// through the Session (and its undo), so the API and the window agree.
 class MixerView final : public juce::Component, private juce::Timer {
 public:
-    // `busSlotMenu` shows the effect menu for a bus slot (the window owns the
-    // plugin list and the Faust file chooser).
-    MixerView(Session& session, std::function<void(const std::string& bus, int slot, juce::Component& target)> busSlotMenu);
+    struct Host {
+        // Effect menu for a bus slot, and for a track slot (0 = instrument).
+        std::function<void(const std::string& bus, int slot, juce::Component& target)> busSlotMenu;
+        std::function<void(const std::string& track, int slot, juce::Component& target)> trackSlotMenu;
+        std::function<void(const std::string& track)> openEditors;
+        std::function<void(const std::string& strip)> showDevices;
+        std::function<void(const juce::String&)> log;
+    };
+
+    MixerView(Session& session, Host host);
     ~MixerView() override;
 
     void resized() override;
@@ -34,20 +47,24 @@ public:
     class Strip;
 
 private:
+    friend class Strip;
     void timerCallback() override;
     void refresh();
     void startExport();
+    void showGroupMenu();
+    void layoutStrips();
 
     Session& session_;
-    std::function<void(const std::string&, int, juce::Component&)> busSlotMenu_;
-    juce::TextButton addBusButton_{"Add bus"}, exportButton_{"Export..."};
+    Host host_;
+    juce::TextButton addBusButton_{"+ Bus"}, groupButton_{"+ Group"}, exportButton_{"Export..."};
     juce::ComboBox formatBox_;
     juce::ToggleButton stemsButton_{"Stems"};
     juce::Label statusLabel_;
+    juce::TextButton loudnessButton_;
     juce::Viewport viewport_;
     juce::Component strips_;
-    std::vector<std::unique_ptr<Strip>> stripList_;
-    std::vector<std::string> ids_;  // what stripList_ shows, in order
+    std::vector<std::unique_ptr<Strip>> scrolling_, pinned_;  // tracks + buses; VCAs + master
+    std::vector<std::string> keys_;                           // what the strips show, in order
     std::unique_ptr<juce::FileChooser> chooser_;
     bool exportWasRunning_ = false;
 };

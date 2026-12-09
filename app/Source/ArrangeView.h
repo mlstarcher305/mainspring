@@ -19,6 +19,8 @@ public:
     virtual int numAudioInputs() const = 0;
     virtual void showInstrumentMenu(const std::string& trackId, juce::Component& target) = 0;
     virtual void showEffectsMenu(const std::string& trackId, juce::Component& target) = 0;
+    // Shows the track's device chain (its slots, bypass, mix and knobs).
+    virtual void showDevices(const std::string& trackId) = 0;
     virtual void openEditors(const std::string& trackId) = 0;
     virtual void openPianoRoll(const std::string& trackId, const std::string& clipId) = 0;
     virtual void log(const juce::String& line) = 0;
