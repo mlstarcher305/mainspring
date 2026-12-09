@@ -10,6 +10,7 @@
 #include <thread>
 #include <vector>
 
+#include "mainspring/CpuTime.h"
 #include "mainspring/Slot.h"
 
 using namespace mainspring;
@@ -38,9 +39,7 @@ public:
     explicit Slow(double seconds) : seconds_(seconds) {}
     void prepare(double, int) override {}
     void process(float* const* audio, int ch, int n, std::span<const MidiEvent>, const TimeInfo&) override {
-        const auto until = std::chrono::steady_clock::now() + std::chrono::duration<double>(seconds_);
-        while (std::chrono::steady_clock::now() < until) {
-        }
+        spinCpuSeconds(seconds_);
         for (int c = 0; c < ch; ++c)
             for (int i = 0; i < n; ++i) audio[c][i] = 0.0f;
     }
@@ -111,9 +110,9 @@ TEST_SUITE("slot") {
         CHECK(slot.cpuBypassCount() == 1);
         // Bypassed effect: audio passes through untouched, and it costs nothing.
         b.fill(0.25f);
-        const auto t0 = std::chrono::steady_clock::now();
+        const double t0 = threadCpuSeconds();
         slot.process(b.ptrs.data(), 2, 128, {}, {});
-        const double took = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
+        const double took = threadCpuSeconds() - t0;
         CHECK(b.l[5] == doctest::Approx(0.25f));
         CHECK(took < blockSeconds * 0.5);
         // Swapping in a new module clears the bypass.
@@ -145,9 +144,11 @@ TEST_SUITE("slot") {
                     b.l[i] = b.r[i] = 0.5f * static_cast<float>(std::sin(phase));
                     phase += 2.0 * std::numbers::pi * 220.0 / sr;
                 }
-                const auto t0 = std::chrono::steady_clock::now();
+                // CPU time: shared CI machines pause threads for their own
+                // reasons, which is not lateness this code could cause.
+                const double t0 = threadCpuSeconds();
                 slot.process(b.ptrs.data(), 2, n, {}, {});
-                const double took = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
+                const double took = threadCpuSeconds() - t0;
                 if (took > blockSeconds) ++lateBlocks;
                 for (int i = 0; i < n; ++i) {
                     maxStep = std::max(maxStep, std::abs(b.l[i] - last));
