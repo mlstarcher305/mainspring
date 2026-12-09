@@ -1307,7 +1307,7 @@
     {
       "name": "tracks.add",
       "summary": "Add a track.",
-      "description": "The new track goes at the end of the list. It can be added while playing. A MIDI track starts with the built-in synth in slot 0; replace it with slots.set.",
+      "description": "The new track goes at the end of the list. It can be added while playing. A MIDI track starts with the built-in synth in slot 0; replace it with slots.set. A signal track starts from a track type (see signals.registerType) or, with no type, with one curve lane called value.",
       "params": [
         {
           "name": "kind",
@@ -1332,6 +1332,14 @@
           "required": false,
           "schema": {
             "$ref": "#/components/schemas/ClockId"
+          }
+        },
+        {
+          "name": "type",
+          "required": false,
+          "description": "For kind signal: the track type to start from.",
+          "schema": {
+            "type": "string"
           }
         }
       ],
@@ -2684,6 +2692,677 @@
         }
       ],
       "x-permission": "clips"
+    },
+    {
+      "name": "ports.register",
+      "summary": "Register an output port: this connection then receives a ports.frame event for it about rateHz times a second, ahead of time.",
+      "description": "For drivers such as DMX lighting. The port goes away when this connection closes. Registering an id again from the same connection updates it.",
+      "params": [
+        {
+          "name": "id",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "description": "The port's id, unique in this session."
+        },
+        {
+          "name": "name",
+          "required": false,
+          "schema": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "description": "A display name. Default: the id."
+        },
+        {
+          "name": "rateHz",
+          "required": false,
+          "schema": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 1000
+          },
+          "description": "Default 40."
+        },
+        {
+          "name": "latencyMs",
+          "required": false,
+          "schema": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 2000
+          },
+          "description": "Default 0."
+        },
+        {
+          "name": "leadMs",
+          "required": false,
+          "schema": {
+            "type": "number",
+            "minimum": 10,
+            "maximum": 2000
+          },
+          "description": "Default 120."
+        },
+        {
+          "name": "mirror",
+          "required": false,
+          "schema": {
+            "type": "string"
+          },
+          "description": "Receive the frames of the tracks routed to this other port as well, e.g. a visualizer next to a driver."
+        }
+      ],
+      "result": {
+        "name": "port",
+        "schema": {
+          "$ref": "#/components/schemas/Port"
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/InvalidValue"
+        }
+      ],
+      "x-osc": null,
+      "examples": [
+        {
+          "name": "Register a DMX port",
+          "params": [
+            {
+              "name": "id",
+              "value": "dmx"
+            },
+            {
+              "name": "name",
+              "value": "DMX"
+            }
+          ],
+          "result": {
+            "name": "port",
+            "value": {
+              "id": "dmx",
+              "name": "DMX",
+              "rateHz": 40,
+              "latencyMs": 0,
+              "leadMs": 120,
+              "mirror": ""
+            }
+          },
+          "x-check": [
+            "/id",
+            "/rateHz"
+          ]
+        }
+      ],
+      "x-permission": "signals"
+    },
+    {
+      "name": "ports.unregister",
+      "summary": "Remove an output port this connection registered.",
+      "params": [
+        {
+          "name": "id",
+          "required": true,
+          "schema": {
+            "type": "string"
+          },
+          "description": "The port's id."
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "removed"
+          ],
+          "properties": {
+            "removed": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        }
+      ],
+      "x-osc": null,
+      "examples": [
+        {
+          "name": "Remove the DMX port",
+          "params": [
+            {
+              "name": "id",
+              "value": "dmx"
+            }
+          ],
+          "x-setup": [
+            {
+              "method": "ports.register",
+              "params": {
+                "id": "dmx"
+              }
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "removed": "dmx"
+            }
+          },
+          "x-check": [
+            "/removed"
+          ]
+        }
+      ],
+      "x-permission": "signals"
+    },
+    {
+      "name": "ports.list",
+      "summary": "List the output ports registered now.",
+      "params": [],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "ports"
+          ],
+          "properties": {
+            "ports": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/Port"
+              }
+            }
+          }
+        }
+      },
+      "x-osc": null,
+      "examples": [
+        {
+          "name": "No ports yet",
+          "params": [],
+          "result": {
+            "name": "result",
+            "value": {
+              "ports": []
+            }
+          },
+          "x-check": [
+            "/ports"
+          ]
+        }
+      ],
+      "x-permission": "signals"
+    },
+    {
+      "name": "signals.registerType",
+      "summary": "Offer a kind of signal track (its lanes, port and mixer controls) that people can add from the app or tracks.add.",
+      "description": "Goes away when this connection closes; tracks already made from it stay.",
+      "params": [
+        {
+          "name": "id",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "description": "The type's id; use your extension id as a prefix, e.g. org.example.dmx/light."
+        },
+        {
+          "name": "name",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "description": "A display name, also the base of new tracks' names."
+        },
+        {
+          "name": "port",
+          "required": false,
+          "schema": {
+            "type": "string"
+          },
+          "description": "Port for new tracks."
+        },
+        {
+          "name": "loop",
+          "required": false,
+          "schema": {
+            "type": "number",
+            "minimum": 0
+          },
+          "description": "Loop length for new tracks in quarters; 0 for none."
+        },
+        {
+          "name": "lanes",
+          "required": true,
+          "schema": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SignalLane"
+            }
+          },
+          "description": "Template lanes for new tracks."
+        },
+        {
+          "name": "controls",
+          "required": false,
+          "schema": {
+            "type": "array"
+          },
+          "description": "Mixer controls for tracks of this type, kept as declared."
+        }
+      ],
+      "result": {
+        "name": "type",
+        "schema": {
+          "$ref": "#/components/schemas/TrackType"
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/InvalidValue"
+        }
+      ],
+      "x-osc": null,
+      "examples": [
+        {
+          "name": "Offer a one-channel light",
+          "params": [
+            {
+              "name": "id",
+              "value": "org.example/light"
+            },
+            {
+              "name": "name",
+              "value": "Light"
+            },
+            {
+              "name": "port",
+              "value": "dmx"
+            },
+            {
+              "name": "lanes",
+              "value": [
+                {
+                  "id": "dim",
+                  "name": "Dimmer",
+                  "min": 0,
+                  "max": 255,
+                  "address": "1/1"
+                }
+              ]
+            }
+          ],
+          "result": {
+            "name": "type",
+            "value": {
+              "id": "org.example/light",
+              "name": "Light",
+              "port": "dmx",
+              "loop": 0,
+              "lanes": [
+                {
+                  "id": "dim",
+                  "name": "Dimmer",
+                  "kind": "curve",
+                  "min": 0,
+                  "max": 255,
+                  "default": 0,
+                  "address": "1/1",
+                  "points": [],
+                  "cues": []
+                }
+              ]
+            }
+          },
+          "x-check": [
+            "/id",
+            "/lanes/0/address"
+          ]
+        }
+      ],
+      "x-permission": "signals"
+    },
+    {
+      "name": "signals.listTypes",
+      "summary": "List the signal track types offered now.",
+      "params": [],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "types"
+          ],
+          "properties": {
+            "types": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/TrackType"
+              }
+            }
+          }
+        }
+      },
+      "x-osc": null,
+      "examples": [
+        {
+          "name": "No types yet",
+          "params": [],
+          "result": {
+            "name": "result",
+            "value": {
+              "types": []
+            }
+          },
+          "x-check": [
+            "/types"
+          ]
+        }
+      ],
+      "x-permission": "signals"
+    },
+    {
+      "name": "signals.get",
+      "summary": "A signal track's lanes, loop and port.",
+      "params": [
+        {
+          "name": "track",
+          "description": "A signal track's id.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/TrackId"
+          }
+        }
+      ],
+      "result": {
+        "name": "signal",
+        "schema": {
+          "$ref": "#/components/schemas/SignalTrack"
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        }
+      ],
+      "x-osc": null,
+      "examples": [
+        {
+          "name": "Read a new signal track",
+          "params": [
+            {
+              "name": "track",
+              "value": "t3"
+            }
+          ],
+          "x-setup": [
+            {
+              "method": "tracks.add",
+              "params": {
+                "kind": "signal",
+                "name": "Lights"
+              }
+            }
+          ],
+          "result": {
+            "name": "signal",
+            "value": {
+              "type": "",
+              "port": "",
+              "loop": 0,
+              "lanes": [
+                {
+                  "id": "value",
+                  "name": "Value",
+                  "kind": "curve",
+                  "min": 0,
+                  "max": 1,
+                  "default": 0,
+                  "address": "",
+                  "points": [],
+                  "cues": []
+                }
+              ]
+            }
+          },
+          "x-check": [
+            "/lanes/0/id"
+          ]
+        }
+      ],
+      "x-permission": "signals"
+    },
+    {
+      "name": "signals.set",
+      "summary": "Change a signal track's port, loop or lanes (all lanes at once). Leave a field out to keep it. One undo step.",
+      "params": [
+        {
+          "name": "track",
+          "description": "A signal track's id.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/TrackId"
+          }
+        },
+        {
+          "name": "port",
+          "required": false,
+          "schema": {
+            "type": "string"
+          },
+          "description": "Output port id; \"\" for none."
+        },
+        {
+          "name": "loop",
+          "required": false,
+          "schema": {
+            "type": "number",
+            "minimum": 0
+          },
+          "description": "Repeat every this many quarters; 0 plays once."
+        },
+        {
+          "name": "lanes",
+          "required": false,
+          "schema": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SignalLane"
+            }
+          },
+          "description": "Every lane, replacing the current ones."
+        }
+      ],
+      "result": {
+        "name": "signal",
+        "schema": {
+          "$ref": "#/components/schemas/SignalTrack"
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/InvalidValue"
+        }
+      ],
+      "x-osc": null,
+      "x-emits": [
+        "clips.changed"
+      ],
+      "examples": [
+        {
+          "name": "Loop a 7/8 bar on the DMX port",
+          "params": [
+            {
+              "name": "track",
+              "value": "t3"
+            },
+            {
+              "name": "port",
+              "value": "dmx"
+            },
+            {
+              "name": "loop",
+              "value": 3.5
+            }
+          ],
+          "x-setup": [
+            {
+              "method": "tracks.add",
+              "params": {
+                "kind": "signal",
+                "name": "Lights"
+              }
+            }
+          ],
+          "result": {
+            "name": "signal",
+            "value": {
+              "type": "",
+              "port": "dmx",
+              "loop": 3.5,
+              "lanes": [
+                {
+                  "id": "value",
+                  "name": "Value",
+                  "kind": "curve",
+                  "min": 0,
+                  "max": 1,
+                  "default": 0,
+                  "address": "",
+                  "points": [],
+                  "cues": []
+                }
+              ]
+            }
+          },
+          "x-check": [
+            "/port",
+            "/loop"
+          ]
+        }
+      ],
+      "x-permission": "signals"
+    },
+    {
+      "name": "signals.setLane",
+      "summary": "Add or replace one lane of a signal track (matched by id). One undo step.",
+      "params": [
+        {
+          "name": "track",
+          "description": "A signal track's id.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/TrackId"
+          }
+        },
+        {
+          "name": "lane",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/SignalLane"
+          },
+          "description": "The lane; an existing lane with the same id is replaced."
+        }
+      ],
+      "result": {
+        "name": "lane",
+        "schema": {
+          "$ref": "#/components/schemas/SignalLane"
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/InvalidValue"
+        }
+      ],
+      "x-osc": null,
+      "x-emits": [
+        "clips.changed"
+      ],
+      "examples": [
+        {
+          "name": "Fade up over a bar",
+          "params": [
+            {
+              "name": "track",
+              "value": "t3"
+            },
+            {
+              "name": "lane",
+              "value": {
+                "id": "value",
+                "points": [
+                  {
+                    "quarter": 0,
+                    "value": 0
+                  },
+                  {
+                    "quarter": 4,
+                    "value": 1
+                  }
+                ]
+              }
+            }
+          ],
+          "x-setup": [
+            {
+              "method": "tracks.add",
+              "params": {
+                "kind": "signal",
+                "name": "Lights"
+              }
+            }
+          ],
+          "result": {
+            "name": "lane",
+            "value": {
+              "id": "value",
+              "name": "value",
+              "kind": "curve",
+              "min": 0,
+              "max": 1,
+              "default": 0,
+              "address": "",
+              "points": [
+                {
+                  "quarter": 0,
+                  "value": 0
+                },
+                {
+                  "quarter": 4,
+                  "value": 1
+                }
+              ],
+              "cues": []
+            }
+          },
+          "x-check": [
+            "/points/1/value"
+          ]
+        }
+      ],
+      "x-permission": "signals"
     },
     {
       "name": "mixer.get",
@@ -5424,6 +6103,28 @@
         "stream": "stdout",
         "line": "Step sequencer ready on track t3"
       }
+    },
+    {
+      "name": "ports.frame",
+      "summary": "What an output port should show at atMs: every lane routed to it and the cues since the last frame. Sent only to the connection that registered the port, without subscribing.",
+      "schema": {
+        "$ref": "#/components/schemas/PortFrame"
+      },
+      "example": {
+        "port": "dmx",
+        "atMs": 1765300000000,
+        "sendAtMs": 1765300000000,
+        "playing": true,
+        "values": [
+          {
+            "track": "t1",
+            "lane": "dim",
+            "address": "1/1",
+            "value": 127.5
+          }
+        ],
+        "cues": []
+      }
     }
   ],
   "components": {
@@ -5462,7 +6163,8 @@
           "recording.finished",
           "session.error",
           "extensions.changed",
-          "extensions.log"
+          "extensions.log",
+          "ports.frame"
         ]
       },
       "Hello": {
@@ -5755,8 +6457,10 @@
         "type": "string",
         "enum": [
           "audio",
-          "midi"
-        ]
+          "midi",
+          "signal"
+        ],
+        "description": "audio and midi tracks make sound; signal tracks hold curve and cue lanes for an output port (lights, machines)."
       },
       "MonitorMode": {
         "type": "string",
@@ -5910,6 +6614,9 @@
               "$ref": "#/components/schemas/SlotState"
             },
             "description": "Always 5: the instrument slot, then 4 inserts."
+          },
+          "signal": {
+            "$ref": "#/components/schemas/SignalTrack"
           }
         }
       },
@@ -6097,7 +6804,8 @@
           "mixer",
           "export",
           "project",
-          "extensions"
+          "extensions",
+          "signals"
         ],
         "description": "A namespace of methods an extension may call. session.* and events.* are always allowed; project includes file access only for extensions, which run on this computer."
       },
@@ -6536,6 +7244,305 @@
             "type": "number",
             "minimum": 0,
             "description": "Tempo of the MIDI clock arriving now; 0 when none arrives."
+          }
+        }
+      },
+      "SignalPoint": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "quarter",
+          "value"
+        ],
+        "properties": {
+          "quarter": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Position in quarter notes on the track's clock (within the loop, if the track loops)."
+          },
+          "value": {
+            "type": "number"
+          },
+          "step": {
+            "type": "boolean",
+            "description": "Hold this value until the next point instead of ramping to it."
+          }
+        }
+      },
+      "SignalCue": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "quarter",
+          "name"
+        ],
+        "properties": {
+          "quarter": {
+            "type": "number",
+            "minimum": 0
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "data": {
+            "description": "Anything; passed to the port with the cue."
+          }
+        }
+      },
+      "SignalLane": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id"
+        ],
+        "description": "One lane of a signal track: a curve (a value over time) or cues (moments). The core does not interpret address; the port does.",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "curve",
+              "cues"
+            ]
+          },
+          "min": {
+            "type": "number"
+          },
+          "max": {
+            "type": "number"
+          },
+          "default": {
+            "type": "number"
+          },
+          "address": {
+            "type": "string",
+            "maxLength": 200,
+            "description": "Where the port sends this lane, e.g. \"1/12\" for DMX universe 1, channel 12."
+          },
+          "points": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SignalPoint"
+            }
+          },
+          "cues": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SignalCue"
+            }
+          }
+        }
+      },
+      "SignalTrack": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "type",
+          "port",
+          "loop",
+          "lanes"
+        ],
+        "properties": {
+          "type": {
+            "type": "string",
+            "description": "The track type it was made from; \"\" for a plain signal track."
+          },
+          "port": {
+            "type": "string",
+            "description": "Output port id; \"\" for none."
+          },
+          "loop": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Lanes repeat every this many quarters; 0 plays once."
+          },
+          "lanes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SignalLane"
+            }
+          },
+          "controls": {
+            "type": "array",
+            "description": "The track type's mixer controls, kept as declared."
+          }
+        }
+      },
+      "Port": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "name",
+          "rateHz",
+          "latencyMs",
+          "leadMs",
+          "mirror"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "name": {
+            "type": "string"
+          },
+          "rateHz": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 1000,
+            "description": "Frames per second."
+          },
+          "latencyMs": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 2000,
+            "description": "How long the device takes to show a frame; frames say to send this much earlier."
+          },
+          "leadMs": {
+            "type": "number",
+            "minimum": 10,
+            "maximum": 2000,
+            "description": "How far ahead frames are computed and delivered."
+          },
+          "mirror": {
+            "type": "string",
+            "description": "Another port whose tracks this one also receives (a preview or a logger); \"\" for none."
+          }
+        }
+      },
+      "TrackType": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "name",
+          "port",
+          "loop",
+          "lanes"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "name": {
+            "type": "string"
+          },
+          "port": {
+            "type": "string"
+          },
+          "loop": {
+            "type": "number",
+            "minimum": 0
+          },
+          "lanes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SignalLane"
+            }
+          },
+          "controls": {
+            "type": "array",
+            "description": "Mixer controls for tracks of this type (see the mixer docs)."
+          }
+        }
+      },
+      "PortFrame": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "port",
+          "atMs",
+          "sendAtMs",
+          "playing",
+          "values",
+          "cues"
+        ],
+        "properties": {
+          "port": {
+            "type": "string"
+          },
+          "atMs": {
+            "type": "number",
+            "description": "Unix time in ms when the frame should be seen or heard (Date.now() clock)."
+          },
+          "sendAtMs": {
+            "type": "number",
+            "description": "atMs minus the port's latency: when to send it to the device."
+          },
+          "playing": {
+            "type": "boolean"
+          },
+          "values": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "track",
+                "lane",
+                "address",
+                "value"
+              ],
+              "properties": {
+                "track": {
+                  "type": "string"
+                },
+                "lane": {
+                  "type": "string"
+                },
+                "address": {
+                  "type": "string"
+                },
+                "value": {
+                  "type": "number"
+                }
+              }
+            }
+          },
+          "cues": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "track",
+                "lane",
+                "address",
+                "name",
+                "quarter"
+              ],
+              "properties": {
+                "track": {
+                  "type": "string"
+                },
+                "lane": {
+                  "type": "string"
+                },
+                "address": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "quarter": {
+                  "type": "number"
+                },
+                "data": {}
+              }
+            }
           }
         }
       }

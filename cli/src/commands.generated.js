@@ -522,7 +522,7 @@ export const commands = [
     "verb": "add",
     "method": "tracks.add",
     "summary": "Add a track.",
-    "description": "The new track goes at the end of the list. It can be added while playing. A MIDI track starts with the built-in synth in slot 0; replace it with slots.set.",
+    "description": "The new track goes at the end of the list. It can be added while playing. A MIDI track starts with the built-in synth in slot 0; replace it with slots.set. A signal track starts from a track type (see signals.registerType) or, with no type, with one curve lane called value.",
     "params": [
       {
         "name": "kind",
@@ -532,7 +532,8 @@ export const commands = [
         "type": "string",
         "enum": [
           "audio",
-          "midi"
+          "midi",
+          "signal"
         ],
         "description": "audio for recording and playing audio, midi for notes into an instrument."
       },
@@ -551,6 +552,14 @@ export const commands = [
         "positional": false,
         "type": "string",
         "description": "The clock to follow. Default: the first clock."
+      },
+      {
+        "name": "type",
+        "flag": "type",
+        "required": false,
+        "positional": false,
+        "type": "string",
+        "description": "For kind signal: the track type to start from."
       }
     ],
     "example": {
@@ -1092,6 +1101,303 @@ export const commands = [
         "remove",
         "drums",
         "c1"
+      ]
+    }
+  },
+  {
+    "namespace": "ports",
+    "verb": "register",
+    "method": "ports.register",
+    "summary": "Register an output port: this connection then receives a ports.frame event for it about rateHz times a second, ahead of time.",
+    "description": "For drivers such as DMX lighting. The port goes away when this connection closes. Registering an id again from the same connection updates it.",
+    "params": [
+      {
+        "name": "id",
+        "flag": "id",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The port's id, unique in this session."
+      },
+      {
+        "name": "name",
+        "flag": "name",
+        "required": false,
+        "positional": false,
+        "type": "string",
+        "description": "A display name. Default: the id."
+      },
+      {
+        "name": "rateHz",
+        "flag": "rate-hz",
+        "required": false,
+        "positional": false,
+        "type": "number",
+        "description": "Default 40."
+      },
+      {
+        "name": "latencyMs",
+        "flag": "latency-ms",
+        "required": false,
+        "positional": false,
+        "type": "number",
+        "description": "Default 0."
+      },
+      {
+        "name": "leadMs",
+        "flag": "lead-ms",
+        "required": false,
+        "positional": false,
+        "type": "number",
+        "description": "Default 120."
+      },
+      {
+        "name": "mirror",
+        "flag": "mirror",
+        "required": false,
+        "positional": false,
+        "type": "string",
+        "description": "Receive the frames of the tracks routed to this other port as well, e.g. a visualizer next to a driver."
+      }
+    ],
+    "example": {
+      "name": "Register a DMX port",
+      "argv": [
+        "ports",
+        "register",
+        "dmx",
+        "--name",
+        "DMX"
+      ]
+    }
+  },
+  {
+    "namespace": "ports",
+    "verb": "unregister",
+    "method": "ports.unregister",
+    "summary": "Remove an output port this connection registered.",
+    "params": [
+      {
+        "name": "id",
+        "flag": "id",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The port's id."
+      }
+    ],
+    "example": {
+      "name": "Remove the DMX port",
+      "argv": [
+        "ports",
+        "unregister",
+        "dmx"
+      ]
+    }
+  },
+  {
+    "namespace": "ports",
+    "verb": "list",
+    "method": "ports.list",
+    "summary": "List the output ports registered now.",
+    "params": [],
+    "example": {
+      "name": "No ports yet",
+      "argv": [
+        "ports",
+        "list"
+      ]
+    }
+  },
+  {
+    "namespace": "signals",
+    "verb": "register-type",
+    "method": "signals.registerType",
+    "summary": "Offer a kind of signal track (its lanes, port and mixer controls) that people can add from the app or tracks.add.",
+    "description": "Goes away when this connection closes; tracks already made from it stay.",
+    "params": [
+      {
+        "name": "id",
+        "flag": "id",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The type's id; use your extension id as a prefix, e.g. org.example.dmx/light."
+      },
+      {
+        "name": "name",
+        "flag": "name",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "A display name, also the base of new tracks' names."
+      },
+      {
+        "name": "port",
+        "flag": "port",
+        "required": false,
+        "positional": false,
+        "type": "string",
+        "description": "Port for new tracks."
+      },
+      {
+        "name": "loop",
+        "flag": "loop",
+        "required": false,
+        "positional": false,
+        "type": "number",
+        "description": "Loop length for new tracks in quarters; 0 for none."
+      },
+      {
+        "name": "lanes",
+        "flag": "lanes",
+        "required": true,
+        "positional": true,
+        "type": "json",
+        "description": "Template lanes for new tracks."
+      },
+      {
+        "name": "controls",
+        "flag": "controls",
+        "required": false,
+        "positional": false,
+        "type": "json",
+        "description": "Mixer controls for tracks of this type, kept as declared."
+      }
+    ],
+    "example": {
+      "name": "Offer a one-channel light",
+      "argv": [
+        "signals",
+        "register-type",
+        "org.example/light",
+        "Light",
+        "[{\"id\":\"dim\",\"name\":\"Dimmer\",\"min\":0,\"max\":255,\"address\":\"1/1\"}]",
+        "--port",
+        "dmx"
+      ]
+    }
+  },
+  {
+    "namespace": "signals",
+    "verb": "list-types",
+    "method": "signals.listTypes",
+    "summary": "List the signal track types offered now.",
+    "params": [],
+    "example": {
+      "name": "No types yet",
+      "argv": [
+        "signals",
+        "list-types"
+      ]
+    }
+  },
+  {
+    "namespace": "signals",
+    "verb": "get",
+    "method": "signals.get",
+    "summary": "A signal track's lanes, loop and port.",
+    "params": [
+      {
+        "name": "track",
+        "flag": "track",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "A signal track's id."
+      }
+    ],
+    "example": {
+      "name": "Read a new signal track",
+      "argv": [
+        "signals",
+        "get",
+        "t3"
+      ]
+    }
+  },
+  {
+    "namespace": "signals",
+    "verb": "set",
+    "method": "signals.set",
+    "summary": "Change a signal track's port, loop or lanes (all lanes at once). Leave a field out to keep it. One undo step.",
+    "params": [
+      {
+        "name": "track",
+        "flag": "track",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "A signal track's id."
+      },
+      {
+        "name": "port",
+        "flag": "port",
+        "required": false,
+        "positional": false,
+        "type": "string",
+        "description": "Output port id; \"\" for none."
+      },
+      {
+        "name": "loop",
+        "flag": "loop",
+        "required": false,
+        "positional": false,
+        "type": "number",
+        "description": "Repeat every this many quarters; 0 plays once."
+      },
+      {
+        "name": "lanes",
+        "flag": "lanes",
+        "required": false,
+        "positional": false,
+        "type": "json",
+        "description": "Every lane, replacing the current ones."
+      }
+    ],
+    "example": {
+      "name": "Loop a 7/8 bar on the DMX port",
+      "argv": [
+        "signals",
+        "set",
+        "t3",
+        "--port",
+        "dmx",
+        "--loop",
+        "3.5"
+      ]
+    }
+  },
+  {
+    "namespace": "signals",
+    "verb": "set-lane",
+    "method": "signals.setLane",
+    "summary": "Add or replace one lane of a signal track (matched by id). One undo step.",
+    "params": [
+      {
+        "name": "track",
+        "flag": "track",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "A signal track's id."
+      },
+      {
+        "name": "lane",
+        "flag": "lane",
+        "required": true,
+        "positional": true,
+        "type": "json",
+        "description": "The lane; an existing lane with the same id is replaced."
+      }
+    ],
+    "example": {
+      "name": "Fade up over a bar",
+      "argv": [
+        "signals",
+        "set-lane",
+        "t3",
+        "{\"id\":\"value\",\"points\":[{\"quarter\":0,\"value\":0},{\"quarter\":4,\"value\":1}]}"
       ]
     }
   },
@@ -1975,5 +2281,9 @@ export const events = [
   {
     "name": "extensions.log",
     "summary": "A line an extension printed (stdout or stderr), or a note from Signalbox about it (host)."
+  },
+  {
+    "name": "ports.frame",
+    "summary": "What an output port should show at atMs: every lane routed to it and the cues since the last frame. Sent only to the connection that registered the port, without subscribing."
   }
 ];

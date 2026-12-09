@@ -307,12 +307,13 @@ signalbox tracks get drums
 Add a track.
 
 ```
-signalbox tracks add <kind> [--name <string>] [--clock <string>]
+signalbox tracks add <kind> [--name <string>] [--clock <string>] [--type <string>]
 ```
 
-- `<kind>` ("audio" | "midi"): audio for recording and playing audio, midi for notes into an instrument.
+- `<kind>` ("audio" | "midi" | "signal"): audio for recording and playing audio, midi for notes into an instrument.
 - `--name` (string): A display name. Default "Audio N" or "MIDI N".
 - `--clock` (string): The clock to follow. Default: the first clock.
+- `--type` (string): For kind signal: the track type to start from.
 
 Example, add a MIDI track on clock b:
 
@@ -522,6 +523,148 @@ Example, remove clip c1:
 
 ```sh
 signalbox clips remove drums c1
+```
+
+## ports
+
+### signalbox ports register
+
+Register an output port: this connection then receives a ports.frame event for it about rateHz times a second, ahead of time.
+
+```
+signalbox ports register <id> [--name <string>] [--rate-hz <number>] [--latency-ms <number>] [--lead-ms <number>] [--mirror <string>]
+```
+
+- `<id>` (string): The port's id, unique in this session.
+- `--name` (string): A display name. Default: the id.
+- `--rate-hz` (number): Default 40.
+- `--latency-ms` (number): Default 0.
+- `--lead-ms` (number): Default 120.
+- `--mirror` (string): Receive the frames of the tracks routed to this other port as well, e.g. a visualizer next to a driver.
+
+Example, register a DMX port:
+
+```sh
+signalbox ports register dmx --name DMX
+```
+
+### signalbox ports unregister
+
+Remove an output port this connection registered.
+
+```
+signalbox ports unregister <id>
+```
+
+- `<id>` (string): The port's id.
+
+Example, remove the DMX port:
+
+```sh
+signalbox ports unregister dmx
+```
+
+### signalbox ports list
+
+List the output ports registered now.
+
+```
+signalbox ports list
+```
+
+Example, no ports yet:
+
+```sh
+signalbox ports list
+```
+
+## signals
+
+### signalbox signals register-type
+
+Offer a kind of signal track (its lanes, port and mixer controls) that people can add from the app or tracks.add.
+
+```
+signalbox signals register-type <id> <name> <lanes> [--port <string>] [--loop <number>] [--controls <json>]
+```
+
+- `<id>` (string): The type's id; use your extension id as a prefix, e.g. org.example.dmx/light.
+- `<name>` (string): A display name, also the base of new tracks' names.
+- `--port` (string): Port for new tracks.
+- `--loop` (number): Loop length for new tracks in quarters; 0 for none.
+- `<lanes>` (json): Template lanes for new tracks.
+- `--controls` (json): Mixer controls for tracks of this type, kept as declared.
+
+Example, offer a one-channel light:
+
+```sh
+signalbox signals register-type org.example/light Light '[{"id":"dim","name":"Dimmer","min":0,"max":255,"address":"1/1"}]' --port dmx
+```
+
+### signalbox signals list-types
+
+List the signal track types offered now.
+
+```
+signalbox signals list-types
+```
+
+Example, no types yet:
+
+```sh
+signalbox signals list-types
+```
+
+### signalbox signals get
+
+A signal track's lanes, loop and port.
+
+```
+signalbox signals get <track>
+```
+
+- `<track>` (string): A signal track's id.
+
+Example, read a new signal track:
+
+```sh
+signalbox signals get t3
+```
+
+### signalbox signals set
+
+Change a signal track's port, loop or lanes (all lanes at once). Leave a field out to keep it. One undo step.
+
+```
+signalbox signals set <track> [--port <string>] [--loop <number>] [--lanes <json>]
+```
+
+- `<track>` (string): A signal track's id.
+- `--port` (string): Output port id; "" for none.
+- `--loop` (number): Repeat every this many quarters; 0 plays once.
+- `--lanes` (json): Every lane, replacing the current ones.
+
+Example, loop a 7/8 bar on the DMX port:
+
+```sh
+signalbox signals set t3 --port dmx --loop 3.5
+```
+
+### signalbox signals set-lane
+
+Add or replace one lane of a signal track (matched by id). One undo step.
+
+```
+signalbox signals set-lane <track> <lane>
+```
+
+- `<track>` (string): A signal track's id.
+- `<lane>` (json): The lane; an existing lane with the same id is replaced.
+
+Example, fade up over a bar:
+
+```sh
+signalbox signals set-lane t3 '{"id":"value","points":[{"quarter":0,"value":0},{"quarter":4,"value":1}]}'
 ```
 
 ## mixer
