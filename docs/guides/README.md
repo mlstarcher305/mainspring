@@ -8,6 +8,7 @@ and events, see the [API reference](../api/reference.md).
 |---|---|
 | [Your first script](first-script.md) | Drive Signalbox from a Node script, or from any language that can open a WebSocket |
 | [Build an extension](build-an-extension.md) | Write, install, configure and test an extension, step by step |
+| [The signalbox command](command-line.md) | Drive Signalbox from a terminal or a shell script, with a section for agents |
 | [Use Signalbox with AI agents](use-with-ai-agents.md) | Connect Claude Code, Claude Desktop or any MCP client, and have an agent build for you |
 | [Control it from a phone or OSC app](phone-and-osc.md) | Pair a phone, send OSC from TouchOSC-style apps, build your own control page |
 | [Connect hardware](connect-hardware.md) | Microcontrollers over HTTP or OSC, serial devices, MIDI controllers through a panel |

@@ -2940,7 +2940,8 @@
           ]
         }
       ],
-      "x-permission": "signals"
+      "x-permission": "signals",
+      "x-connection-scoped": true
     },
     {
       "name": "ports.list",
