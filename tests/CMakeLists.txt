@@ -7,6 +7,7 @@ add_executable(signalbox-engine-tests
   slot_tests.cpp
   session_tests.cpp
   mixer_tests.cpp
+  sync_tests.cpp
   controls_tests.cpp)
 target_link_libraries(signalbox-engine-tests PRIVATE signalbox::engine doctest::doctest)
 target_compile_definitions(signalbox-engine-tests PRIVATE
@@ -22,7 +23,7 @@ target_compile_definitions(signalbox-api-tests PRIVATE SIGNALBOX_EXAMPLES_DIR="$
 add_test(NAME api.server COMMAND signalbox-api-tests)
 
 # Each doctest test suite becomes its own CTest entry so failures are easy to read.
-foreach(suite clock timing render slot session mixer controls)
+foreach(suite clock timing render slot session mixer sync controls)
   add_test(NAME engine.${suite} COMMAND signalbox-engine-tests --test-suite=${suite})
 endforeach()
 
@@ -39,4 +40,10 @@ if(SIGNALBOX_WITH_FAUST)
   # The starter instruments and effects in modules/ (see docs/faust-modules.md).
   add_test(NAME faust.modules COMMAND signalbox-faust-tests --test-suite=modules)
   set_tests_properties(faust.modules PROPERTIES TIMEOUT 900)
+endif()
+
+if(SIGNALBOX_WITH_LINK)
+  add_executable(signalbox-link-tests main.cpp link_tests.cpp)
+  target_link_libraries(signalbox-link-tests PRIVATE signalbox::link doctest::doctest Threads::Threads)
+  add_test(NAME sync.link COMMAND signalbox-link-tests)
 endif()

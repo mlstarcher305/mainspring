@@ -167,12 +167,14 @@ SessionApi::SessionApi(Api& api, Session& session, std::string appVersion, std::
     api_.on("transport.get", [this](const json&, CallContext&) { return transportJson(session_.state()); });
     api_.on("transport.play", [this](const json&, CallContext&) {
         session_.play();
+        expectPlaying(true);
         json t = transportJson(session_.state());
         t["playing"] = true;
         return t;
     });
     api_.on("transport.stop", [this](const json&, CallContext&) {
         session_.stop();
+        expectPlaying(false);
         json t = transportJson(session_.state());
         t["playing"] = false;
         t["recording"] = false;
@@ -239,6 +241,30 @@ SessionApi::SessionApi(Api& api, Session& session, std::string appVersion, std::
         c["bpm"] = bpm;
         c["link"] = nullptr;  // setting a tempo unlinks
         return c;
+    });
+    auto syncJson = [this] {
+        const auto s = session_.syncInfo();
+        return json{{"midiClockOut", s.midiClockOut},
+                    {"midiClockIn", s.midiClockIn},
+                    {"link", s.externalClock},
+                    {"linkAvailable", session_.hasExternalClock()},
+                    {"linkPeers", session_.externalClockPeers()},
+                    {"midiClockInBpm", s.midiClockInBpm}};
+    };
+    api_.on("sync.get", [syncJson](const json&, CallContext&) { return syncJson(); });
+    api_.on("sync.set", [this, syncJson](const json& p, CallContext&) {
+        const SessionState st = session_.state();
+        auto clockOrOff = [&](const char* key) {
+            const std::string id = p[key].get<std::string>();
+            if (!id.empty()) clock(st, p[key]);
+            return id;
+        };
+        if (p.contains("link") && !session_.hasExternalClock() && !p["link"].get<std::string>().empty())
+            throw ApiError(errc::Unavailable, "Ableton Link is not available in this host");
+        if (p.contains("midiClockOut")) session_.setMidiClockOut(clockOrOff("midiClockOut"));
+        if (p.contains("midiClockIn")) session_.setMidiClockIn(clockOrOff("midiClockIn"));
+        if (p.contains("link")) session_.setExternalClock(clockOrOff("link"));
+        return syncJson();
     });
     api_.on("clocks.setMeter", [this](const json& p, CallContext&) {
         clock(session_.state(), p["clock"]);
@@ -687,10 +713,24 @@ void SessionApi::onSessionEvent(const SessionEvent& e) {
     }
 }
 
+void SessionApi::expectPlaying(bool playing) {
+    expectedPlaying_ = playing ? 1 : 0;
+    expectedSince_ = std::chrono::steady_clock::now();
+}
+
 void SessionApi::publish(Server& server) {
     const SessionState s = session_.state();
 
-    if (transportChanged_ || s.transport.playing != lastPlaying_) {
+    // After play or stop the engine takes a block to start or stop: hold the
+    // event until it has (or half a second passes), so its first
+    // transport.changed already shows the new state.
+    bool holdTransport = false;
+    if (expectedPlaying_ >= 0) {
+        const bool arrived = s.transport.playing == (expectedPlaying_ == 1);
+        holdTransport = !arrived && std::chrono::steady_clock::now() - expectedSince_ < std::chrono::milliseconds(500);
+        if (!holdTransport) expectedPlaying_ = -1;
+    }
+    if (!holdTransport && (transportChanged_ || s.transport.playing != lastPlaying_)) {
         transportChanged_ = false;
         lastPlaying_ = s.transport.playing;
         server.publish("transport.changed", transportJson(s));

@@ -345,6 +345,22 @@ export interface ExportStatus {
   seconds: number;
 }
 
+/** Which clocks send and follow outside clocks. These are studio settings: they stay when another project opens and are not saved in projects. */
+export interface SyncState {
+  /** Clock whose MIDI clock (24 ticks per quarter, Start, Stop, Song Position) goes to the MIDI clock output device chosen in the app; "" for none. */
+  midiClockOut: string;
+  /** Clock that follows MIDI clock arriving on any enabled MIDI input (tempo, phase and transport); "" for none. */
+  midiClockIn: string;
+  /** Clock that follows the Ableton Link session (tempo, phase within its bar, start and stop); "" when not on Link. */
+  link: string;
+  /** Whether this host has Ableton Link (the desktop app does; the headless signalboxd does not). */
+  linkAvailable: boolean;
+  /** Other apps in the Link session. */
+  linkPeers: number;
+  /** Tempo of the MIDI clock arriving now; 0 when none arrives. */
+  midiClockInBpm: number;
+}
+
 /** A theme id: dark, light, flare, a user theme's id, or <extension id>/<theme id>. */
 export type ThemeId = string;
 
@@ -624,6 +640,22 @@ export interface ClocksUnlinkParams {
 
 /** Result of clocks.unlink. */
 export type ClocksUnlinkResult = ClockState;
+
+/** Result of sync.get. */
+export type SyncGetResult = SyncState;
+
+/** Parameters of sync.set. */
+export interface SyncSetParams {
+  /** Clock to send as MIDI clock. */
+  midiClockOut?: string;
+  /** Clock to follow incoming MIDI clock. */
+  midiClockIn?: string;
+  /** Clock to follow Ableton Link. */
+  link?: string;
+}
+
+/** Result of sync.set. */
+export type SyncSetResult = SyncState;
 
 /** Result of tracks.list. */
 export type TracksListResult = {
@@ -1568,6 +1600,8 @@ export interface Methods {
   "clocks.setMeter": { params: ClocksSetMeterParams; result: ClocksSetMeterResult };
   "clocks.link": { params: ClocksLinkParams; result: ClocksLinkResult };
   "clocks.unlink": { params: ClocksUnlinkParams; result: ClocksUnlinkResult };
+  "sync.get": { params: Record<string, never>; result: SyncGetResult };
+  "sync.set": { params: SyncSetParams; result: SyncSetResult };
   "tracks.list": { params: Record<string, never>; result: TracksListResult };
   "tracks.get": { params: TracksGetParams; result: TracksGetResult };
   "tracks.add": { params: TracksAddParams; result: TracksAddResult };
@@ -1707,7 +1741,7 @@ export interface Events {
 
 export type MethodName = keyof Methods;
 
-export const METHOD_NAMES: MethodName[] = ["session.hello","transport.play","transport.stop","transport.get","transport.record","transport.locate","transport.setLoop","clocks.list","clocks.get","clocks.add","clocks.setTempo","clocks.setMeter","clocks.link","clocks.unlink","tracks.list","tracks.get","tracks.add","tracks.remove","tracks.move","tracks.update","tracks.setInput","slots.set","clips.addMidi","clips.addAudio","clips.setNotes","clips.setControls","clips.move","clips.setLength","clips.trim","clips.split","clips.duplicate","clips.setLoop","clips.setFades","clips.setGain","clips.setFollowTempo","clips.rename","clips.setEnvelope","clips.reverse","clips.normalize","clips.transients","clips.slice","clips.peaks","clips.remove","mixer.get","mixer.addBus","mixer.removeBus","mixer.updateBus","mixer.setBusSlot","mixer.strip","mixer.setOutput","mixer.setSend","mixer.setAutomation","mixer.setAutomationEnabled","mixer.parameters","mixer.setParameter","mixer.controls","mixer.setControl","mixer.pinControl","mixer.unpinControl","mixer.declareControls","mixer.groups","mixer.addGroup","mixer.updateGroup","mixer.removeGroup","mixer.learn","mixer.unlearn","mixer.meters","mixer.resetMeters","export.start","export.get","export.cancel","project.get","project.new","project.save","project.open","theme.list","theme.get","theme.set","theme.save","theme.remove","theme.tokens","theme.check","extensions.list","extensions.install","extensions.uninstall","extensions.setEnabled","extensions.restart","events.subscribe","events.unsubscribe","mixer.setSlotBypass","mixer.setSlotMix","mixer.moveSlot"];
+export const METHOD_NAMES: MethodName[] = ["session.hello","transport.play","transport.stop","transport.get","transport.record","transport.locate","transport.setLoop","clocks.list","clocks.get","clocks.add","clocks.setTempo","clocks.setMeter","clocks.link","clocks.unlink","sync.get","sync.set","tracks.list","tracks.get","tracks.add","tracks.remove","tracks.move","tracks.update","tracks.setInput","slots.set","clips.addMidi","clips.addAudio","clips.setNotes","clips.setControls","clips.move","clips.setLength","clips.trim","clips.split","clips.duplicate","clips.setLoop","clips.setFades","clips.setGain","clips.setFollowTempo","clips.rename","clips.setEnvelope","clips.reverse","clips.normalize","clips.transients","clips.slice","clips.peaks","clips.remove","mixer.get","mixer.addBus","mixer.removeBus","mixer.updateBus","mixer.setBusSlot","mixer.strip","mixer.setOutput","mixer.setSend","mixer.setAutomation","mixer.setAutomationEnabled","mixer.parameters","mixer.setParameter","mixer.controls","mixer.setControl","mixer.pinControl","mixer.unpinControl","mixer.declareControls","mixer.groups","mixer.addGroup","mixer.updateGroup","mixer.removeGroup","mixer.learn","mixer.unlearn","mixer.meters","mixer.resetMeters","export.start","export.get","export.cancel","project.get","project.new","project.save","project.open","theme.list","theme.get","theme.set","theme.save","theme.remove","theme.tokens","theme.check","extensions.list","extensions.install","extensions.uninstall","extensions.setEnabled","extensions.restart","events.subscribe","events.unsubscribe","mixer.setSlotBypass","mixer.setSlotMix","mixer.moveSlot"];
 export const EVENT_NAMES: EventName[] = ["transport.changed","clocks.tick","clocks.changed","tracks.changed","track.changed","clips.changed","slot.changed","mixer.changed","export.progress","project.changed","recording.finished","session.error","extensions.changed","extensions.log","theme.changed"];
 
 // ---------------------------------------------------------------- typed facade
@@ -1792,6 +1826,17 @@ export class GeneratedApi {
      * Errors: NotFound.
      */
     unlink: (params: ClocksUnlinkParams): Promise<ClocksUnlinkResult> => this.caller.call("clocks.unlink", params ?? {}),
+  };
+  readonly sync = {
+    /**
+     * Which clocks send MIDI clock, follow MIDI clock and follow Ableton Link.
+     */
+    get: (): Promise<SyncGetResult> => this.caller.call("sync.get", {}),
+    /**
+     * Choose which clocks send MIDI clock, follow MIDI clock and follow Ableton Link. Leave a field out to keep it.
+     * Errors: NotFound.
+     */
+    set: (params?: SyncSetParams): Promise<SyncSetResult> => this.caller.call("sync.set", params ?? {}),
   };
   readonly tracks = {
     /**

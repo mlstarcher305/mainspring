@@ -382,6 +382,50 @@ export const tools = [
     }
   },
   {
+    "name": "sync_get",
+    "method": "sync.get",
+    "description": "Which clocks send MIDI clock, follow MIDI clock and follow Ableton Link.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {},
+      "required": [],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "sync_set",
+    "method": "sync.set",
+    "description": "Choose which clocks send MIDI clock, follow MIDI clock and follow Ableton Link. Leave a field out to keep it.\n\nCan fail with: 1001 Not found.\n\nExample (Send clock A as MIDI clock): {\"midiClockOut\":\"a\"}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "midiClockOut": {
+          "type": "string",
+          "description": "Clock to send as MIDI clock."
+        },
+        "midiClockIn": {
+          "type": "string",
+          "description": "Clock to follow incoming MIDI clock."
+        },
+        "link": {
+          "type": "string",
+          "description": "Clock to follow Ableton Link."
+        }
+      },
+      "required": [],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
     "name": "tracks_list",
     "method": "tracks.list",
     "description": "List every track in order, without clips and slots.",

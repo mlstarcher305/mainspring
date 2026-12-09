@@ -102,6 +102,16 @@ describe("clocks.unlink", () => {
   test('unknown params are refused', () => withServer([], (s) => expectError(s, "clocks.unlink", { notAParam: 1 }, -32602)));
 });
 
+describe("sync.get", () => {
+  test("example: Read the sync settings", () => withServer([], (s) => expectResult(s, "sync.get", {}, {"midiClockOut":"","midiClockIn":"","link":"","linkAvailable":false,"linkPeers":0,"midiClockInBpm":0}, ["/midiClockOut","/link"])));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "sync.get", { notAParam: 1 }, -32602)));
+});
+
+describe("sync.set", () => {
+  test("example: Send clock A as MIDI clock", () => withServer([], (s) => expectResult(s, "sync.set", {"midiClockOut":"a"}, {"midiClockOut":"a","midiClockIn":"","link":"","linkAvailable":false,"linkPeers":0,"midiClockInBpm":0}, ["/midiClockOut"])));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "sync.set", { notAParam: 1 }, -32602)));
+});
+
 describe("tracks.list", () => {
   test("example: List tracks", () => withServer([], (s) => expectResult(s, "tracks.list", {}, {"tracks":[{"id":"drums","name":"drums","kind":"midi","clock":"a","gain":0.8,"pan":0,"muted":false,"solo":false,"armed":false},{"id":"bells","name":"bells","kind":"midi","clock":"b","gain":0.8,"pan":0,"muted":false,"solo":false,"armed":false}]}, ["/tracks/0/id","/tracks/1/id"])));
   test('unknown params are refused', () => withServer([], (s) => expectError(s, "tracks.list", { notAParam: 1 }, -32602)));

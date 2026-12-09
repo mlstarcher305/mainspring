@@ -17,6 +17,7 @@
 #include "signalbox/Mixer.h"
 #include "signalbox/Processor.h"
 #include "signalbox/Retire.h"
+#include "signalbox/Sync.h"
 #include "signalbox/Slot.h"
 #include "signalbox/SpscQueue.h"
 
@@ -245,12 +246,35 @@ public:
     // recording while playback continues.
     void record(bool on);
 
+    // ---- sync (message thread, any time; -1 turns it off)
+    // Send MIDI clock for this clock; the messages for each block are in
+    // syncOutput() after process().
+    void setMidiClockOut(int clock) { midiClockOut_.store(clock); }
+    int midiClockOut() const { return midiClockOut_.load(); }
+    // Follow incoming MIDI clock (in process()'s MIDI input) on this clock.
+    void setMidiClockIn(int clock) { midiClockIn_.store(clock); }
+    int midiClockIn() const { return midiClockIn_.load(); }
+    // Follow an external tempo and phase source (Ableton Link) on this
+    // clock. The source must outlive the engine or be cleared while no audio
+    // runs.
+    void setExternalClock(ExternalClock* source, int clock) {
+        externalClockIndex_.store(clock);
+        external_.store(source);
+    }
+    int externalClock() const { return external_.load() ? externalClockIndex_.load() : -1; }
+    // Tempo heard on the MIDI clock input (0 when none is arriving).
+    double midiClockInBpm() const { return midiInBpm_.load(); }
+
     // ---- audio thread
     void process(float* const* out, int numChannels, int numFrames);
     void process(const float* const* in, int numInputs, float* const* out, int numOutputs, int numFrames,
                  std::span<const MidiEvent> midiIn = {});
 
     // ---- state readable from any thread
+    // Audio thread, after process(): MIDI clock messages for that block,
+    // with their sample offsets in it.
+    std::span<const MidiEvent> syncOutput() const { return clockOut_.messages(); }
+
     bool isPlaying() const { return playing_.load(); }
     bool isRecording() const { return recording_.load(); }
     int64_t position() const { return position_.load(); }
@@ -300,6 +324,9 @@ private:
                     int midiOffset);
     void publishTracks();
     void publishClockViews();
+    void followMidiClock(std::span<const MidiEvent> midiIn);
+    void followExternalClock(int numFrames);
+    void pauseInPlace();
 
     std::array<Clock, kMaxClocks> clocks_;
     std::vector<std::string> clockIds_;
@@ -345,6 +372,19 @@ private:
     std::unique_ptr<Processor> tone_;
     std::vector<std::vector<float>> toneBuf_;
     std::vector<float*> tonePtrs_;
+
+    // Sync (audio thread state, apart from the atomics).
+    std::atomic<int> midiClockOut_{-1};
+    std::atomic<int> midiClockIn_{-1};
+    std::atomic<int> externalClockIndex_{-1};
+    std::atomic<ExternalClock*> external_{nullptr};
+    std::atomic<double> midiInBpm_{0.0};
+    MidiClockOut clockOut_;
+    int clockOutFor_ = -1;
+    MidiClockFollower clockIn_;
+    int clockInFor_ = -1;
+    bool externalPlaying_ = false;
+    int64_t deviceSamples_ = 0;  // samples processed since prepare, playing or not
 
     AudioEpoch epoch_;
     RetireList retired_{epoch_};

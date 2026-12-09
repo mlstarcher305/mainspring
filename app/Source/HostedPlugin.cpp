@@ -96,4 +96,17 @@ juce::Optional<juce::AudioPlayHead::PositionInfo> HostedPlugin::getPosition() co
     return p;
 }
 
+std::string HostedPlugin::saveState() const {
+    juce::MemoryBlock block;
+    plugin_->getStateInformation(block);
+    if (block.getSize() == 0) return {};
+    return block.toBase64Encoding().toStdString();
+}
+
+void HostedPlugin::loadState(const std::string& state) {
+    juce::MemoryBlock block;
+    if (state.empty() || !block.fromBase64Encoding(juce::String(state))) return;
+    plugin_->setStateInformation(block.getData(), static_cast<int>(block.getSize()));
+}
+
 }  // namespace signalbox::app

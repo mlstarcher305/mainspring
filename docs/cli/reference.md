@@ -236,6 +236,40 @@ Example, free clock b:
 signalbox clocks unlink b
 ```
 
+## sync
+
+### signalbox sync get
+
+Which clocks send MIDI clock, follow MIDI clock and follow Ableton Link.
+
+```
+signalbox sync get
+```
+
+Example, read the sync settings:
+
+```sh
+signalbox sync get
+```
+
+### signalbox sync set
+
+Choose which clocks send MIDI clock, follow MIDI clock and follow Ableton Link. Leave a field out to keep it.
+
+```
+signalbox sync set [--midi-clock-out <string>] [--midi-clock-in <string>] [--link <string>]
+```
+
+- `--midi-clock-out` (string): Clock to send as MIDI clock.
+- `--midi-clock-in` (string): Clock to follow incoming MIDI clock.
+- `--link` (string): Clock to follow Ableton Link.
+
+Example, send clock A as MIDI clock:
+
+```sh
+signalbox sync set --midi-clock-out a
+```
+
 ## tracks
 
 ### signalbox tracks list

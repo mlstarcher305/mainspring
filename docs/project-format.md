@@ -81,7 +81,8 @@ names the clock the track follows. `monitor` is `"off"`, `"auto"` (hear the inpu
 **Slots.** Slot 0 is the instrument, 1 to 4 are effects in order. `kind` picks what loads it:
 `"builtin"` (with `name`: `synth`, `click` or `test-tone`), `"faust"` (with `path` to a `.dsp` file, reloaded
 when it changes if `watch` is true, or inline `code`), `"plugin"` (with `plugin`, the plugin's identifier
-string, and `name`). Plugin settings are not saved yet.
+string, and `name`). A slot may also carry `state`: the processor's own settings as text (for a plugin,
+its state blob in base64), saved on every save and handed back when it loads.
 
 **Clips.** Positions are in quarter notes **on the track's own clock**, so a clip stays on its bar when that
 clock's tempo changes. Every clip has `id`, `name`, `type` and `start`.

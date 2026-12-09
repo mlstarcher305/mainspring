@@ -145,7 +145,11 @@ void Session::process(const float* const* in, int numInputs, float* const* out, 
     epoch_.enter();
     if (Engine* e = live_.load(std::memory_order_acquire)) {
         e->process(in, numInputs, out, numOutputs, numFrames, midiIn);
+        const auto msgs = e->syncOutput();
+        syncOutSize_ = std::min(msgs.size(), syncOut_.size());
+        std::copy_n(msgs.begin(), syncOutSize_, syncOut_.begin());
     } else {
+        syncOutSize_ = 0;
         for (int c = 0; c < numOutputs; ++c) std::fill_n(out[c], numFrames, 0.0f);
     }
     epoch_.leave();
@@ -170,6 +174,57 @@ void Session::adoptEngine(std::unique_ptr<Engine> next) {
     takes_.clear();
     takesActive_ = false;
     handledPasses_ = 0;
+    applySync();
+}
+
+// ------------------------------------------------------------------ sync
+
+void Session::applySync() {
+    engine_->setMidiClockOut(sync_.midiClockOut.empty() ? -1 : engineClock(sync_.midiClockOut));
+    engine_->setMidiClockIn(sync_.midiClockIn.empty() ? -1 : engineClock(sync_.midiClockIn));
+    engine_->setExternalClock(externalSource_,
+                              externalSource_ && !sync_.externalClock.empty() ? engineClock(sync_.externalClock) : -1);
+}
+
+bool Session::setMidiClockOut(const std::string& clock) {
+    if (!clock.empty() && engineClock(clock) < 0) return false;
+    sync_.midiClockOut = clock;
+    applySync();
+    notify(SessionEvent::Kind::Clocks);
+    return true;
+}
+
+bool Session::setMidiClockIn(const std::string& clock) {
+    if (!clock.empty() && engineClock(clock) < 0) return false;
+    sync_.midiClockIn = clock;
+    applySync();
+    notify(SessionEvent::Kind::Clocks);
+    return true;
+}
+
+void Session::registerExternalClock(ExternalClock* source) {
+    if (externalSource_ && externalSource_ != source) externalSource_->setActive(false, 0);
+    externalSource_ = source;
+    if (!source) sync_.externalClock.clear();
+    applySync();
+}
+
+bool Session::setExternalClock(const std::string& clock) {
+    if (!externalSource_) return clock.empty();
+    const ClockModel* c = clock.empty() ? nullptr : findClockModel(clock);
+    if (!clock.empty() && !c) return false;
+    sync_.externalClock = clock;
+    if (c) externalSource_->setQuantum(c->meter.quartersPerBar());
+    externalSource_->setActive(c != nullptr, c ? c->bpm : 0.0);
+    applySync();
+    notify(SessionEvent::Kind::Clocks);
+    return true;
+}
+
+Session::SyncInfo Session::syncInfo() const {
+    SyncInfo s = sync_;
+    s.midiClockInBpm = engine_->midiClockInBpm();
+    return s;
 }
 
 // ------------------------------------------------------------------ housekeeping
@@ -423,7 +478,12 @@ SessionState Session::state() const {
         ci.id = c.id;
         const int idx = engineClock(c.id);
         const auto v = engine_->clockView(idx);
-        ci.bpm = v.bpm;
+        // A free clock at one tempo reports the tempo it was given, so a
+        // setTempo is visible at once (the audio thread may not have run
+        // yet). Linked, ramping and synced clocks report what plays.
+        const bool steady = c.linkedTo.empty() && c.tempoChanges.empty() && !c.baseRamp &&
+                            c.id != sync_.midiClockIn && c.id != sync_.externalClock;
+        ci.bpm = steady ? c.bpm : v.bpm;
         ci.baseBpm = c.bpm;
         ci.baseMeter = c.meter;
         ci.numerator = v.numerator;
@@ -522,6 +582,7 @@ std::string Session::addClock(double bpm, int numerator, int denominator, const 
     c.rebuildMap();
     clocks_.push_back(c);
     engine_->addClock(id, Clock(sampleRate_, c.bpm, c.meter));
+    applySync();
     pushMap(clocks_.back());
     notify(SessionEvent::Kind::Clocks);
     markDirty();
@@ -532,6 +593,7 @@ bool Session::setTempo(const std::string& clock, double bpm) {
     EditScope editScope(*this, "Tempo");
     ClockModel* c = findClockModel(clock);
     if (!c || bpm <= 0) return false;
+    if (externalSource_ && clock == sync_.externalClock) externalSource_->tempoRequested(bpm);
     if (!c->linkedTo.empty()) {
         c->linkedTo.clear();  // setting a tempo frees a linked clock
         engine_->unlink(engineClock(clock));
@@ -811,6 +873,7 @@ void Session::installSlot(TrackModel& m, int slot, std::unique_ptr<Processor> p)
     // Live-coded modules get a CPU budget; a module that blows it is bypassed
     // instead of taking the whole engine down.
     target.setCpuBudget(m.slots[s].kind == "faust" ? 0.5 : 0.0);
+    if (p && !m.slots[s].state.empty()) p->loadState(m.slots[s].state);
     Processor* raw = p.get();
     const std::string name = p ? p->name() : "";
     // Fade only when replacing something that is already sounding.
@@ -1554,6 +1617,7 @@ std::string Session::toJson() const {
             if (!s.code.empty()) sj["code"] = s.code;
             if (!s.pluginId.empty()) sj["plugin"] = s.pluginId;
             if (s.kind == "faust") sj["watch"] = s.watch;
+            if (!s.state.empty()) sj["state"] = s.state;
             slots.push_back(sj);
         }
         tj["slots"] = slots;
@@ -1647,6 +1711,7 @@ bool Session::save(const std::string& folder, std::string& error) {
         }
     }
     projectPath_ = root.string();
+    captureSlotStates();
     const std::string text = toJson();
     const fs::path tmp = root / "project.json.tmp";
     {
@@ -1737,6 +1802,7 @@ Session::TrackModel Session::parseTrackJson(const json& t, const std::vector<Clo
         spec.code = s.value("code", "");
         spec.pluginId = s.value("plugin", "");
         spec.watch = s.value("watch", true);
+        spec.state = s.value("state", "");
         m.slots[static_cast<size_t>(i)] = spec;
     }
     m.clips = clipsFromJson(t, m.name, baseDir);
