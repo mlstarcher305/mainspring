@@ -214,6 +214,20 @@ public:
     double secondsAt(const std::string& clock, double quarter) const;
     double quarterAt(const std::string& clock, double seconds) const;
 
+    // ---- undo. Every edit made through a Session (by the app, the API or a
+    // script) can be undone. Several calls can be grouped into one step.
+    bool undo();
+    bool redo();
+    bool canUndo() const { return !undo_.empty(); }
+    bool canRedo() const { return !redo_.empty(); }
+    std::string undoLabel() const { return undo_.empty() ? std::string() : undo_.back().label; }
+    std::string redoLabel() const { return redo_.empty() ? std::string() : redo_.back().label; }
+    void beginEdit(const std::string& label);
+    void endEdit();
+    // Hook for project state a Session does not know itself (the mixer):
+    // called with the whole project JSON after an undo or redo.
+    void setApplyExtraJson(std::function<void(const nlohmann::json&)> fn) { applyExtraJson_ = std::move(fn); }
+
     // ---- project
     // A new empty project: one clock, one audio track, one MIDI track.
     void newProject();
@@ -250,6 +264,17 @@ private:
         std::string linkedTo;
         double ratio = 1.0;
     };
+    struct TrackSettings {
+        float gain = 0.8f, pan = 0.0f;
+        bool muted = false, solo = false, midi = false;
+        int left = -1, right = -1;
+        MonitorMode monitor = MonitorMode::Auto;
+    };
+    TrackModel parseTrackJson(const nlohmann::json& t, const std::vector<ClockModel>& clocks,
+                              const std::string& baseDir, TrackSettings& settings);
+    static void applySettings(Track& t, const TrackSettings& st);
+    std::vector<Clip> clipsFromJson(const nlohmann::json& t, const std::string& trackName, const std::string& baseDir);
+    std::shared_ptr<const AudioData> loadAudio(const std::string& file);
     struct Take {
         std::string trackId;
         int64_t startSample = 0;
@@ -294,6 +319,22 @@ private:
     // Replace the running engine with one built from models (open / new).
     void adoptEngine(std::unique_ptr<Engine> next);
     void markDirty();
+    // Every edit opens an EditScope before changing anything. The outermost
+    // scope takes the undo snapshot; edits made inside it (a new MIDI track
+    // getting its synth) belong to the same step.
+    void recordEdit(const std::string& label);
+    struct EditScope {
+        Session& s;
+        EditScope(Session& session, const char* label) : s(session) {
+            s.recordEdit(label);
+            ++s.editDepth_;
+        }
+        ~EditScope() { --s.editDepth_; }
+        EditScope(const EditScope&) = delete;
+        EditScope& operator=(const EditScope&) = delete;
+    };
+    int editDepth_ = 0;
+    void applyProjectJson(const std::string& text);
 
     std::unique_ptr<Engine> engine_;
     std::atomic<Engine*> live_{nullptr};
@@ -317,6 +358,19 @@ private:
     std::map<std::string, LoaderEntry> loaders_;
     std::map<int, std::function<void(const SessionEvent&)>> listeners_;
     int nextListener_ = 1;
+
+    // Undo.
+    struct UndoStep {
+        std::string label;
+        std::string json;
+    };
+    std::vector<UndoStep> undo_, redo_;
+    int groupDepth_ = 0;
+    bool applying_ = false;
+    std::string lastEditLabel_;
+    int64_t lastEditMs_ = 0;
+    std::function<void(const nlohmann::json&)> applyExtraJson_;
+    std::map<std::string, std::shared_ptr<const AudioData>> audioCache_;
 
     // Recording.
     std::vector<Take> takes_;

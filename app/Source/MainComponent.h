@@ -84,7 +84,7 @@ private:
     int listenerId_ = 0;
     SessionState state_;
 
-    juce::TextButton newButton_{"New"}, openButton_{"Open..."}, saveButton_{"Save"}, demoButton_{"Demos"},
+    juce::TextButton newButton_{"New"}, openButton_{"Open..."}, saveButton_{"Save"}, demoButton_{"Demos"}, undoButton_{"Undo"}, redoButton_{"Redo"},
         stopButton_{"Stop"}, playButton_{"Play"}, recordButton_{"Record"}, loopButton_{"Loop"},
         addButton_{"Add track"}, audioButton_{"Audio settings"}, scanButton_{"Scan plugins"};
     juce::ToggleButton toneButton_{"Test tone"};

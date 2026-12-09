@@ -163,7 +163,7 @@ MainComponent::MainComponent() {
     midiEvents_.reserve(1024);
     midiBlock_.ensureSize(4096);
 
-    for (auto* b : {&newButton_, &openButton_, &saveButton_, &demoButton_, &stopButton_, &playButton_, &recordButton_,
+    for (auto* b : {&newButton_, &openButton_, &saveButton_, &demoButton_, &undoButton_, &redoButton_, &stopButton_, &playButton_, &recordButton_,
                     &loopButton_, &addButton_, &audioButton_, &scanButton_})
         addAndMakeVisible(*b);
     addAndMakeVisible(toneButton_);
@@ -180,6 +180,8 @@ MainComponent::MainComponent() {
     openButton_.onClick = [this] { openProject(); };
     saveButton_.onClick = [this] { saveProject(false); };
     demoButton_.onClick = [this] { showDemoMenu(); };
+    undoButton_.onClick = [this] { session_->undo(); };
+    redoButton_.onClick = [this] { session_->redo(); };
     playButton_.onClick = [this] { session_->play(); };
     stopButton_.onClick = [this] { session_->stop(); };
     recordButton_.onClick = [this] { toggleRecord(); };
@@ -278,8 +280,8 @@ void MainComponent::paint(juce::Graphics& g) {
 void MainComponent::resized() {
     auto r = getLocalBounds().reduced(6);
     auto top = r.removeFromTop(32);
-    for (auto* b : {&newButton_, &openButton_, &saveButton_, &demoButton_})
-        b->setBounds(top.removeFromLeft(b == &openButton_ ? 70 : 60).reduced(2, 1));
+    for (auto* b : {&newButton_, &openButton_, &saveButton_, &demoButton_, &undoButton_, &redoButton_})
+        b->setBounds(top.removeFromLeft(b == &openButton_ ? 70 : 56).reduced(2, 1));
     top.removeFromLeft(12);
     for (auto* b : {&stopButton_, &playButton_, &recordButton_, &loopButton_})
         b->setBounds(top.removeFromLeft(64).reduced(2, 1));
@@ -311,6 +313,14 @@ bool MainComponent::keyPressed(const juce::KeyPress& key) {
     }
     if (key.getTextCharacter() == 'r' && !key.getModifiers().isAnyModifierKeyDown()) {
         toggleRecord();
+        return true;
+    }
+    if (key == juce::KeyPress('z', juce::ModifierKeys::commandModifier, 0)) {
+        session_->undo();
+        return true;
+    }
+    if (key == juce::KeyPress('z', juce::ModifierKeys::commandModifier | juce::ModifierKeys::shiftModifier, 0)) {
+        session_->redo();
         return true;
     }
     if (key == juce::KeyPress('s', juce::ModifierKeys::commandModifier, 0)) {
@@ -421,6 +431,10 @@ void MainComponent::timerCallback() {
     recordButton_.setToggleState(t.recording, juce::dontSendNotification);
     loopButton_.setToggleState(t.loopEnabled, juce::dontSendNotification);
     positionLabel_.setText(formatPosition(t.positionSeconds), juce::dontSendNotification);
+    undoButton_.setEnabled(session_->canUndo());
+    redoButton_.setEnabled(session_->canRedo());
+    undoButton_.setTooltip(session_->canUndo() ? "Undo " + juce::String(session_->undoLabel()) + " (Cmd-Z)" : "Nothing to undo");
+    redoButton_.setTooltip(session_->canRedo() ? "Redo " + juce::String(session_->redoLabel()) + " (Shift-Cmd-Z)" : "Nothing to redo");
     if (auto* w = findParentComponentOfClass<juce::DocumentWindow>()) {
         const auto title = windowTitle();
         if (w->getName() != title) w->setName(title);

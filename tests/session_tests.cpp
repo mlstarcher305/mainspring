@@ -432,6 +432,90 @@ TEST_SUITE("session") {
         CHECK_FALSE(s.setSlot(t, 1, spec));
     }
 
+    TEST_CASE("undo and redo cover every kind of edit") {
+        Session s;
+        s.prepare(kRate, kBlock, 0, 2);
+        const std::string start = s.toJson();
+        CHECK_FALSE(s.canUndo());
+
+        const std::string t = s.addTrack(TrackKind::Midi, "Keys");
+        const std::string c = s.addMidiClip(t, 4.0, 4.0, {{0, 1, 60, 0.8f}});
+        s.renameTrack(t, "Lead");
+        s.setGain(t, 0.3f);
+        s.addClock(90.0, 7, 8, "B");
+        s.setTrackClock(t, "B");
+        s.link("B", "A", 0.75);
+        const std::string edited = s.toJson();
+        CHECK(s.undoLabel() == "Link clocks");
+
+        int steps = 0;
+        while (s.undo()) ++steps;
+        CHECK(steps == 7);
+        // Clocks are never removed, so B stays; everything else is back.
+        auto j = nlohmann::json::parse(s.toJson());
+        auto j0 = nlohmann::json::parse(start);
+        CHECK(j["tracks"] == j0["tracks"]);
+        CHECK(j["clocks"][0] == j0["clocks"][0]);
+
+        while (s.redo()) {}
+        CHECK(s.toJson() == edited);
+
+        // A new edit after undo clears redo.
+        s.undo();
+        s.removeClip(t, c);
+        CHECK_FALSE(s.canRedo());
+    }
+
+    TEST_CASE("a removed track comes back with its clips and instrument on undo, and still plays") {
+        Session s;
+        s.prepare(kRate, kBlock, 0, 2);
+        loadOrFail(s, kRecordProject);
+        s.setMuted("click", true);
+        const std::string t = s.addTrack(TrackKind::Midi, "Keys");
+        SlotSpec click;
+        click.kind = "builtin";
+        click.name = "click";
+        s.setSlot(t, 0, click);
+        s.addMidiClip(t, 1.0, 1.0, {{0.0, 0.25, 60, 0.9f}});
+        s.removeTrack(t);
+        CHECK(s.undoLabel() == "Remove track");
+        REQUIRE(s.undo());
+        const auto st = s.state();
+        REQUIRE(st.tracks.size() == 3);
+        CHECK(st.tracks[2].id == t);
+        CHECK(st.tracks[2].slots[0].loadedName == "click");
+        OfflineDevice dev{s};
+        s.play();
+        dev.run(kRate);
+        CHECK(findOnsets(peaks(dev.out)) == std::vector<int64_t>{24000});
+    }
+
+    TEST_CASE("a drag is one undo step, and a group is one step") {
+        Session s;
+        const std::string t = s.state().tracks[1].id;
+        const std::string c = s.addMidiClip(t, 0.0, 4.0);
+        for (int i = 1; i <= 20; ++i) s.moveClip(t, c, i * 0.25);
+        s.undo();  // the whole drag
+        CHECK(s.state().tracks[1].clips[0].start == doctest::Approx(0.0));
+        s.beginEdit("Duplicate");
+        s.addMidiClip(t, 8.0, 4.0);
+        s.addMidiClip(t, 12.0, 4.0);
+        s.endEdit();
+        CHECK(s.state().tracks[1].clips.size() == 3);
+        CHECK(s.undoLabel() == "Duplicate");
+        s.undo();
+        CHECK(s.state().tracks[1].clips.size() == 1);
+    }
+
+    TEST_CASE("opening a project starts a fresh undo history") {
+        Session s;
+        s.addTrack(TrackKind::Audio);
+        CHECK(s.canUndo());
+        std::string error;
+        REQUIRE(s.open(scenePath("two-clocks"), error));
+        CHECK_FALSE(s.canUndo());
+    }
+
     TEST_CASE("solo silences the other tracks") {
         Session s;
         s.prepare(kRate, kBlock, 0, 2);
