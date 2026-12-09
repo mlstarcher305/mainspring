@@ -67,6 +67,8 @@ jobs:
         run: npm run test:contract
       - name: MCP server tests
         run: npm run test:mcp
+      - name: CLI tests
+        run: npm run test:cli
       - name: Example extension tests
         run: npm run test:extensions
 

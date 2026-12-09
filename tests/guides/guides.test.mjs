@@ -59,3 +59,20 @@ test('the first-script examples run', () =>
     const b = run(notes);
     assert.equal(b.status, 0, b.stderr);
   }));
+
+test('every signalbox command line in the CLI guide parses', async () => {
+  const { splitArgs, buildParams, findCommand } = await import('../../cli/src/cli.js');
+  const md = guide('command-line.md');
+  const lines = [...md.matchAll(/```sh\n([\s\S]*?)```/g)].flatMap((m) => m[1].split('\n')).filter((l) => l.startsWith('signalbox '));
+  assert.ok(lines.length >= 6);
+  for (const line of lines) {
+    const argv = [...line.matchAll(/'([^']*)'|(\S+)/g)].map((m) => m[1] ?? m[2]).slice(1);
+    const cut = argv.indexOf('|');
+    const args = cut >= 0 ? argv.slice(0, cut) : argv;
+    if (['watch', 'call', 'help', 'daemon', 'render', 'mcp'].includes(args[0])) continue;
+    const cmd = findCommand(args[0], args[1]);
+    assert.ok(cmd, line);
+    const { words, flags } = splitArgs(args.slice(2));
+    buildParams(cmd, words, flags);
+  }
+});
