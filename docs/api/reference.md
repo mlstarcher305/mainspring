@@ -711,6 +711,86 @@ await ms.clocks.unlink({ clock: "b" });
 }
 ```
 
+### sync.get
+
+Which clocks send MIDI clock, follow MIDI clock and follow Ableton Link.
+
+No parameters.
+
+Result: `SyncState`
+
+OSC: not available.
+
+Example, Read the sync settings:
+
+```ts
+await ms.sync.get();
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "sync.get",
+  "params": {}
+}
+```
+
+```json
+{
+  "midiClockOut": "",
+  "midiClockIn": "",
+  "link": "",
+  "linkAvailable": false,
+  "linkPeers": 0,
+  "midiClockInBpm": 0
+}
+```
+
+### sync.set
+
+Choose which clocks send MIDI clock, follow MIDI clock and follow Ableton Link. Leave a field out to keep it.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `midiClockOut` | `string` | no | Clock to send as MIDI clock. |
+| `midiClockIn` | `string` | no | Clock to follow incoming MIDI clock. |
+| `link` | `string` | no | Clock to follow Ableton Link. |
+
+Result: `SyncState`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.)
+
+OSC: not available.
+
+Example, Send clock A as MIDI clock:
+
+```ts
+await ms.sync.set({ midiClockOut: "a" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "sync.set",
+  "params": {
+    "midiClockOut": "a"
+  }
+}
+```
+
+```json
+{
+  "midiClockOut": "a",
+  "midiClockIn": "",
+  "link": "",
+  "linkAvailable": false,
+  "linkPeers": 0,
+  "midiClockInBpm": 0
+}
+```
+
 ### tracks.list
 
 List every track in order, without clips and slots.
@@ -4185,6 +4265,27 @@ type ExportStatus = {
   files: string[];
   /** Length of the audio being written. */
   seconds: number;
+};
+```
+
+### SyncState
+
+Which clocks send and follow outside clocks. These are studio settings: they stay when another project opens and are not saved in projects.
+
+```ts
+type SyncState = {
+  /** Clock whose MIDI clock (24 ticks per quarter, Start, Stop, Song Position) goes to the MIDI clock output device chosen in the app; "" for none. */
+  midiClockOut: string;
+  /** Clock that follows MIDI clock arriving on any enabled MIDI input (tempo, phase and transport); "" for none. */
+  midiClockIn: string;
+  /** Clock that follows the Ableton Link session (tempo, phase within its bar, start and stop); "" when not on Link. */
+  link: string;
+  /** Whether this host has Ableton Link (the desktop app does; the headless signalboxd does not). */
+  linkAvailable: boolean;
+  /** Other apps in the Link session. */
+  linkPeers: number;
+  /** Tempo of the MIDI clock arriving now; 0 when none arrives. */
+  midiClockInBpm: number;
 };
 ```
 

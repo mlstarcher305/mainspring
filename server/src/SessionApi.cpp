@@ -213,6 +213,30 @@ SessionApi::SessionApi(Api& api, Session& session, std::string appVersion, std::
         c["link"] = nullptr;  // setting a tempo unlinks
         return c;
     });
+    auto syncJson = [this] {
+        const auto s = session_.syncInfo();
+        return json{{"midiClockOut", s.midiClockOut},
+                    {"midiClockIn", s.midiClockIn},
+                    {"link", s.externalClock},
+                    {"linkAvailable", session_.hasExternalClock()},
+                    {"linkPeers", session_.externalClockPeers()},
+                    {"midiClockInBpm", s.midiClockInBpm}};
+    };
+    api_.on("sync.get", [syncJson](const json&, CallContext&) { return syncJson(); });
+    api_.on("sync.set", [this, syncJson](const json& p, CallContext&) {
+        const SessionState st = session_.state();
+        auto clockOrOff = [&](const char* key) {
+            const std::string id = p[key].get<std::string>();
+            if (!id.empty()) clock(st, p[key]);
+            return id;
+        };
+        if (p.contains("link") && !session_.hasExternalClock() && !p["link"].get<std::string>().empty())
+            throw ApiError(errc::Unavailable, "Ableton Link is not available in this host");
+        if (p.contains("midiClockOut")) session_.setMidiClockOut(clockOrOff("midiClockOut"));
+        if (p.contains("midiClockIn")) session_.setMidiClockIn(clockOrOff("midiClockIn"));
+        if (p.contains("link")) session_.setExternalClock(clockOrOff("link"));
+        return syncJson();
+    });
     api_.on("clocks.setMeter", [this](const json& p, CallContext&) {
         clock(session_.state(), p["clock"]);
         const int num = p["numerator"].get<int>(), den = p["denominator"].get<int>();

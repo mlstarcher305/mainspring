@@ -275,6 +275,21 @@ export interface ExportStatus {
     /** Length of the audio being written. */
     seconds: number;
 }
+/** Which clocks send and follow outside clocks. These are studio settings: they stay when another project opens and are not saved in projects. */
+export interface SyncState {
+    /** Clock whose MIDI clock (24 ticks per quarter, Start, Stop, Song Position) goes to the MIDI clock output device chosen in the app; "" for none. */
+    midiClockOut: string;
+    /** Clock that follows MIDI clock arriving on any enabled MIDI input (tempo, phase and transport); "" for none. */
+    midiClockIn: string;
+    /** Clock that follows the Ableton Link session (tempo, phase within its bar, start and stop); "" when not on Link. */
+    link: string;
+    /** Whether this host has Ableton Link (the desktop app does; the headless signalboxd does not). */
+    linkAvailable: boolean;
+    /** Other apps in the Link session. */
+    linkPeers: number;
+    /** Tempo of the MIDI clock arriving now; 0 when none arrives. */
+    midiClockInBpm: number;
+}
 /** Parameters of session.hello. */
 export interface SessionHelloParams {
     /** A short name for your program, shown in Signalbox's log. */
@@ -375,6 +390,19 @@ export interface ClocksUnlinkParams {
 }
 /** Result of clocks.unlink. */
 export type ClocksUnlinkResult = ClockState;
+/** Result of sync.get. */
+export type SyncGetResult = SyncState;
+/** Parameters of sync.set. */
+export interface SyncSetParams {
+    /** Clock to send as MIDI clock. */
+    midiClockOut?: string;
+    /** Clock to follow incoming MIDI clock. */
+    midiClockIn?: string;
+    /** Clock to follow Ableton Link. */
+    link?: string;
+}
+/** Result of sync.set. */
+export type SyncSetResult = SyncState;
 /** Result of tracks.list. */
 export type TracksListResult = {
     tracks: TrackSummary[];
@@ -823,6 +851,14 @@ export interface Methods {
         params: ClocksUnlinkParams;
         result: ClocksUnlinkResult;
     };
+    "sync.get": {
+        params: Record<string, never>;
+        result: SyncGetResult;
+    };
+    "sync.set": {
+        params: SyncSetParams;
+        result: SyncSetResult;
+    };
     "tracks.list": {
         params: Record<string, never>;
         result: TracksListResult;
@@ -1119,6 +1155,17 @@ export declare class GeneratedApi {
          * Errors: NotFound.
          */
         unlink: (params: ClocksUnlinkParams) => Promise<ClocksUnlinkResult>;
+    };
+    readonly sync: {
+        /**
+         * Which clocks send MIDI clock, follow MIDI clock and follow Ableton Link.
+         */
+        get: () => Promise<SyncGetResult>;
+        /**
+         * Choose which clocks send MIDI clock, follow MIDI clock and follow Ableton Link. Leave a field out to keep it.
+         * Errors: NotFound.
+         */
+        set: (params?: SyncSetParams) => Promise<SyncSetResult>;
     };
     readonly tracks: {
         /**

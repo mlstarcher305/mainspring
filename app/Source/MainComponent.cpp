@@ -185,6 +185,12 @@ MainComponent::MainComponent() {
     registerSlotLoaders(*session_, formats_, *scanner_);
     session_->setScratchDirectory(defaultProjectsDir().getChildFile("Unsaved recordings").getFullPathName().toStdString());
     listenerId_ = session_->addListener([this](const SessionEvent& e) { onSessionEvent(e); });
+    sync_ = std::make_unique<SyncDevices>(*session_);
+    sync_->restore();
+    addAndMakeVisible(syncButton_);
+    syncButton_.setButtonText(sync_->summary());
+    syncButton_.setTooltip("Ableton Link, MIDI clock in and MIDI clock out");
+    syncButton_.onClick = [this] { sync_->showMenu(syncButton_); };
     midiEvents_.reserve(1024);
     midiBlock_.ensureSize(4096);
 
@@ -325,6 +331,7 @@ MainComponent::~MainComponent() {
     deviceManager_.removeMidiInputDeviceCallback({}, &midiCollector_);
     if (auto xml = deviceManager_.createStateXml()) xml->writeTo(appDataDir().getChildFile("audio-device.xml"));
     api_.reset();  // before the Session it serves
+    sync_.reset();
     session_->removeListener(listenerId_);
     session_.reset();
 }
@@ -376,6 +383,7 @@ void MainComponent::resized() {
     scanButton_.setBounds(top.removeFromLeft(100).reduced(2, 1));
     toneButton_.setBounds(top.removeFromLeft(90));
     remoteButton_.setBounds(top.removeFromLeft(70));
+    syncButton_.setBounds(top.removeFromLeft(130).reduced(2, 1));
     statusLabel_.setBounds(top);
     r.removeFromTop(4);
     for (auto* row : clockRows_) row->setBounds(r.removeFromTop(kClockRowHeight));
@@ -442,6 +450,7 @@ void MainComponent::audioDeviceAboutToStart(juce::AudioIODevice* device) {
     const int inLatency = device->getInputLatencyInSamples();
     const int outLatency = device->getOutputLatencyInSamples();
     session_->setLatency(inLatency + outLatency, outLatency);
+    sync_->setOutputLatency(outLatency / sampleRate_);
     midiCollector_.reset(sampleRate_);
     juce::MessageManager::callAsync([safe = juce::Component::SafePointer<MainComponent>(this), name = device->getName(),
                                      sr = sampleRate_, bs = device->getCurrentBufferSizeSamples(), ins, outs, inLatency,
@@ -470,6 +479,7 @@ void MainComponent::audioDeviceIOCallbackWithContext(const float* const* inputs,
                                meta.numBytes > 1 ? d[1] : uint8_t{0}, meta.numBytes > 2 ? d[2] : uint8_t{0}});
     }
     session_->process(inputs, numInputs, outputs, numOutputs, numSamples, midiEvents_);
+    sync_->afterBlock(numSamples, sampleRate_);
     const double took = juce::Time::highResolutionTicksToSeconds(juce::Time::getHighResolutionTicks() - start);
     const double budget = numSamples / sampleRate_;
     if (took > budget) lateCallbacks_.fetch_add(1, std::memory_order_relaxed);
@@ -480,6 +490,7 @@ void MainComponent::audioDeviceIOCallbackWithContext(const float* const* inputs,
 
 void MainComponent::onSessionEvent(const SessionEvent& e) {
     using K = SessionEvent::Kind;
+    if (e.kind == K::Clocks && sync_) syncButton_.setButtonText(sync_->summary());
     if (e.kind == K::Error) {
         log("Problem on " + juce::String(e.trackId) + (e.slot >= 0 ? " slot " + juce::String(e.slot) : juce::String()) +
             ": " + juce::String(e.message));

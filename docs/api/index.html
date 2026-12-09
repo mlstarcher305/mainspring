@@ -55,6 +55,9 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#clocks.setMeter">clocks.setMeter</a>
 <a href="#clocks.link">clocks.link</a>
 <a href="#clocks.unlink">clocks.unlink</a>
+<h2>sync</h2>
+<a href="#sync.get">sync.get</a>
+<a href="#sync.set">sync.set</a>
 <h2>tracks</h2>
 <a href="#tracks.list">tracks.list</a>
 <a href="#tracks.get">tracks.get</a>
@@ -158,6 +161,7 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#type-Parameter">Parameter</a>
 <a href="#type-ExportFormat">ExportFormat</a>
 <a href="#type-ExportStatus">ExportStatus</a>
+<a href="#type-SyncState">SyncState</a>
 </nav><main>
 <h1 class="title">Signalbox API</h1><p class="lead">Control Signalbox from outside the app. Every call is JSON-RPC 2.0 over a WebSocket at ws://&lt;host&gt;:7400/api, and most calls can also be sent as OSC messages over UDP to port 7401. This file is the single source of truth: the server validates every request against it, and the TypeScript SDK, the reference docs and the contract tests are generated from it.</p>
 <h2 class="sec">Concepts</h2>
@@ -628,6 +632,55 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   &quot;beat&quot;: 1
 }</pre></div></div>
 <div class="lbl">OSC</div><pre>/signalbox/clocks/unlink &quot;b&quot;</pre>
+</section>
+<h2 class="sec">sync</h2>
+<section class="m" id="sync.get"><h3>sync.get</h3><p class="sum">Which clocks send MIDI clock, follow MIDI clock and follow Ableton Link.</p>
+<div class="tags"><span class="tag">WebSocket only</span></div>
+<div>Result: <code><a href="#type-SyncState">SyncState</a></code></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Read the sync settings</div>
+<pre>await ms.sync.get();</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;sync.get&quot;,
+  &quot;params&quot;: {}
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;midiClockOut&quot;: &quot;&quot;,
+  &quot;midiClockIn&quot;: &quot;&quot;,
+  &quot;link&quot;: &quot;&quot;,
+  &quot;linkAvailable&quot;: false,
+  &quot;linkPeers&quot;: 0,
+  &quot;midiClockInBpm&quot;: 0
+}</pre></div></div>
+</section>
+<section class="m" id="sync.set"><h3>sync.set</h3><p class="sum">Choose which clocks send MIDI clock, follow MIDI clock and follow Ableton Link. Leave a field out to keep it.</p>
+<div class="tags"><span class="tag">WebSocket only</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>midiClockOut</code></td><td><code>string</code></td><td>Clock to send as MIDI clock.</td></tr>
+<tr><td><code>midiClockIn</code></td><td><code>string</code></td><td>Clock to follow incoming MIDI clock.</td></tr>
+<tr><td><code>link</code></td><td><code>string</code></td><td>Clock to follow Ableton Link.</td></tr>
+</table>
+<div>Result: <code><a href="#type-SyncState">SyncState</a></code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Send clock A as MIDI clock</div>
+<pre>await ms.sync.set({ midiClockOut: &quot;a&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;sync.set&quot;,
+  &quot;params&quot;: {
+    &quot;midiClockOut&quot;: &quot;a&quot;
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;midiClockOut&quot;: &quot;a&quot;,
+  &quot;midiClockIn&quot;: &quot;&quot;,
+  &quot;link&quot;: &quot;&quot;,
+  &quot;linkAvailable&quot;: false,
+  &quot;linkPeers&quot;: 0,
+  &quot;midiClockInBpm&quot;: 0
+}</pre></div></div>
 </section>
 <h2 class="sec">tracks</h2>
 <section class="m" id="tracks.list"><h3>tracks.list</h3><p class="sum">List every track in order, without clips and slots.</p>
@@ -3116,6 +3169,21 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   files: string[];
   /** Length of the audio being written. */
   seconds: number;
+};</pre></section>
+<section class="m" id="type-SyncState"><h3>SyncState</h3><p class="desc">Which clocks send and follow outside clocks. These are studio settings: they stay when another project opens and are not saved in projects.</p>
+<pre>type SyncState = {
+  /** Clock whose MIDI clock (24 ticks per quarter, Start, Stop, Song Position) goes to the MIDI clock output device chosen in the app; &quot;&quot; for none. */
+  midiClockOut: string;
+  /** Clock that follows MIDI clock arriving on any enabled MIDI input (tempo, phase and transport); &quot;&quot; for none. */
+  midiClockIn: string;
+  /** Clock that follows the Ableton Link session (tempo, phase within its bar, start and stop); &quot;&quot; when not on Link. */
+  link: string;
+  /** Whether this host has Ableton Link (the desktop app does; the headless signalboxd does not). */
+  linkAvailable: boolean;
+  /** Other apps in the Link session. */
+  linkPeers: number;
+  /** Tempo of the MIDI clock arriving now; 0 when none arrives. */
+  midiClockInBpm: number;
 };</pre></section>
 <h2 class="sec">Error codes</h2><table><tr><th>Code</th><th>Name</th><th>Meaning</th></tr>
 <tr><td><code>1001</code></td><td>NotFound</td><td>Not found: Names the clock or track that does not exist.</td></tr>
