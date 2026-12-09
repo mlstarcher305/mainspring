@@ -3,7 +3,7 @@
 // the extension there and hands the test a connected SDK.
 // SPDX-License-Identifier: MIT
 import { cpSync, writeFileSync, mkdirSync } from 'node:fs';
-import { join } from 'node:path';
+import { basename, isAbsolute, join } from 'node:path';
 import { connect } from '../../sdk/dist/index.js';
 import { withDaemon, repoRoot } from './daemon.mjs';
 
@@ -27,7 +27,7 @@ export async function waitFor(fn, ms = 5000, what = 'condition') {
 
 /**
  * Runs fn({ ms, dir, ext, logs, url, tmp }) with the named extension (a folder
- * under extensions/) installed and running.
+ * under extensions/, or an absolute path to one) installed and running.
  *   config: written to config.json in the copy
  *   before(ms): runs before the install, to set up the project
  *   scene: a scene for signalboxd; default '-' (a new, empty project)
@@ -35,9 +35,10 @@ export async function waitFor(fn, ms = 5000, what = 'condition') {
 export async function withExtension(name, { config, before, scene = '-' } = {}, fn) {
   return withDaemon(
     async ({ url, tmp }) => {
-      const dir = join(tmp, name);
+      const source = isAbsolute(name) ? name : join(repoRoot, 'extensions', name);
+      const dir = join(tmp, basename(source));
       mkdirSync(dir, { recursive: true });
-      cpSync(join(repoRoot, 'extensions', name), dir, { recursive: true, filter: (src) => !src.endsWith('.test.mjs') });
+      cpSync(source, dir, { recursive: true, filter: (src) => !src.endsWith('.test.mjs') });
       if (config) writeFileSync(join(dir, 'config.json'), JSON.stringify(config, null, 2));
       const ms = await connect({ url, client: `test ${name}` });
       const logs = [];
