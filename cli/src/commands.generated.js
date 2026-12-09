@@ -425,6 +425,61 @@ export const commands = [
     }
   },
   {
+    "namespace": "sync",
+    "verb": "get",
+    "method": "sync.get",
+    "summary": "Which clocks send MIDI clock, follow MIDI clock and follow Ableton Link.",
+    "params": [],
+    "example": {
+      "name": "Read the sync settings",
+      "argv": [
+        "sync",
+        "get"
+      ]
+    }
+  },
+  {
+    "namespace": "sync",
+    "verb": "set",
+    "method": "sync.set",
+    "summary": "Choose which clocks send MIDI clock, follow MIDI clock and follow Ableton Link. Leave a field out to keep it.",
+    "params": [
+      {
+        "name": "midiClockOut",
+        "flag": "midi-clock-out",
+        "required": false,
+        "positional": false,
+        "type": "string",
+        "description": "Clock to send as MIDI clock."
+      },
+      {
+        "name": "midiClockIn",
+        "flag": "midi-clock-in",
+        "required": false,
+        "positional": false,
+        "type": "string",
+        "description": "Clock to follow incoming MIDI clock."
+      },
+      {
+        "name": "link",
+        "flag": "link",
+        "required": false,
+        "positional": false,
+        "type": "string",
+        "description": "Clock to follow Ableton Link."
+      }
+    ],
+    "example": {
+      "name": "Send clock A as MIDI clock",
+      "argv": [
+        "sync",
+        "set",
+        "--midi-clock-out",
+        "a"
+      ]
+    }
+  },
+  {
     "namespace": "tracks",
     "verb": "list",
     "method": "tracks.list",
