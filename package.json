@@ -1,14 +1,18 @@
 {
   "name": "signalbox-workspace",
   "private": true,
-  "description": "Node tooling for Signalbox: API generators, the TypeScript SDK and the API contract tests. The C++ app builds without any of this.",
+  "description": "Node tooling for Signalbox: API generators, the TypeScript SDK, the MCP server and the API contract tests. The C++ app builds without any of this.",
   "license": "AGPL-3.0-or-later",
   "type": "module",
-  "workspaces": ["sdk"],
+  "workspaces": [
+    "sdk",
+    "mcp"
+  ],
   "scripts": {
     "generate": "node tools/apigen/generate.mjs && npm run build -w @signalbox/sdk",
     "check": "node tools/apigen/generate.mjs --check",
     "test:contract": "node --test --test-concurrency=4 tests/contract/*.test.mjs",
-    "build:sdk": "npm run build -w @signalbox/sdk"
+    "build:sdk": "npm run build -w @signalbox/sdk",
+    "test:mcp": "npm test -w @signalbox/mcp"
   }
 }
