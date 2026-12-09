@@ -24,6 +24,7 @@
 #include "signalbox/Session.h"
 #include "signalbox/api/Api.h"
 #include "signalbox/api/ExtensionHost.h"
+#include "signalbox/api/Themes.h"
 #include "signalbox/api/SessionApi.h"
 #include "signalbox/api/Protocol.h"
 #include "signalbox/api/Server.h"
@@ -326,6 +327,8 @@ TEST_CASE("a WebSocket client can call the engine through a real socket") {
     SessionApi sessionApi(api, session, "test");
     ExtensionHost extensions({"-", "", "", nullptr});
     extensions.bind(api);
+    ThemeStore themes({"-"});
+    themes.bind(api);
     ServerOptions opt;
     opt.httpPort = 0;
     opt.oscPort = -1;
@@ -577,3 +580,76 @@ TEST_CASE("the extension host restarts a crashed extension and reloads changed f
 }
 
 }  // TEST_SUITE
+
+TEST_CASE("themes: built-ins, inheritance, live edits, extension themes") {
+    namespace fs = std::filesystem;
+    const fs::path dir = fs::temp_directory_path() / ("signalbox-themes-" + std::to_string(::getpid()));
+    fs::remove_all(dir);
+    fs::create_directories(dir / "themes");
+    ThemeStore store({(dir / "themes").string()});
+
+    const auto list = store.list();
+    REQUIRE(list.size() == 3);
+    CHECK(list[0]["id"] == "dark");
+    CHECK(store.activeId() == "dark");
+    // Every token is filled in; colours come back as #RRGGBBAA.
+    const auto dark = store.resolved("dark");
+    CHECK(dark["colors"]["window"] == "#16171aff");
+    CHECK(dark["colors"].size() == ThemeStore::tokens().size() - dark["fonts"].size() - dark["metrics"].size());
+    const auto light = store.resolved("light");
+    CHECK(light["dark"] == false);
+    CHECK(light["metrics"]["radius"] == 4.0);  // from dark, the default base
+
+    // Saving and switching tell listeners once each.
+    std::vector<std::string> seen;
+    store.addListener([&](const json& t) { seen.push_back(t["colors"]["accent"].get<std::string>()); });
+    store.save({{"id", "ember"}, {"base", "light"}, {"colors", {{"accent", "#ff7a1a"}}}});
+    CHECK(seen.empty());  // not in use yet
+    store.setActive("ember");
+    REQUIRE(seen.size() == 1);
+    CHECK(seen[0] == "#ff7a1aff");
+    CHECK(store.active()["colors"]["panel"] == light["colors"]["panel"]);  // inherited from light
+
+    // The choice is remembered.
+    CHECK(ThemeStore({(dir / "themes").string()}).activeId() == "ember");
+
+    // Editing the file on disk redraws: poll() notices within a second.
+    std::this_thread::sleep_for(std::chrono::milliseconds(20));
+    {
+        std::ofstream f(dir / "themes" / "ember.json", std::ios::trunc);
+        f << R"({"id": "ember", "base": "light", "colors": {"accent": "#00ff00"}})";
+    }
+    std::this_thread::sleep_for(std::chrono::milliseconds(1100));
+    store.poll();
+    REQUIRE(seen.size() == 2);
+    CHECK(seen[1] == "#00ff00ff");
+
+    // A typo while editing keeps the last good version in use.
+    {
+        std::ofstream f(dir / "themes" / "ember.json", std::ios::trunc);
+        f << R"({"id": "ember", "colors": {"accent": "#00ff0)";
+    }
+    std::this_thread::sleep_for(std::chrono::milliseconds(1100));
+    store.poll();
+    CHECK(seen.size() == 2);
+    bool broken = false;
+    for (const auto& t : store.list())
+        if (t["id"] == "ember") broken = t.contains("error");
+    CHECK(broken);
+
+    // Checks name the problem.
+    const auto problems = ThemeStore::check({{"id", "x"}, {"colors", {{"acent", "#fff"}, {"text", "red"}}}});
+    REQUIRE(problems.size() == 2);
+    CHECK_THROWS_AS(store.save({{"id", "dark"}}), ApiError);  // built-ins stay
+
+    // Extension themes get the extension's id in front and can base on siblings.
+    fs::create_directories(dir / "ext");
+    std::ofstream(dir / "ext" / "a.json") << R"({"id": "a", "colors": {"accent": "#123456"}})";
+    std::ofstream(dir / "ext" / "b.json") << R"({"id": "b", "base": "a", "colors": {"text": "#ffffff"}})";
+    store.setExtensionThemes({{"org.example.neon", (dir / "ext" / "a.json").string()},
+                              {"org.example.neon", (dir / "ext" / "b.json").string()}});
+    const auto b = store.resolved("org.example.neon/b");
+    CHECK(b["colors"]["accent"] == "#123456ff");
+    CHECK(b["source"] == "extension:org.example.neon");
+    fs::remove_all(dir);
+}

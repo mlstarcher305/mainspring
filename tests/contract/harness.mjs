@@ -93,6 +93,7 @@ export async function withServer(setupIn, fnIn) {
 async function runServer(setup, fn, tmp) {
   const args = ['--port', '0', '--osc-port', '0', '--token', 'contract-test-token-0123', '--ready-json'];
   args.push('--extensions-file', join(tmp, 'extensions.json'));
+  args.push('--themes-dir', join(tmp, 'themes'));
   const proc = spawn(daemon, args, {
     stdio: ['ignore', 'pipe', 'pipe'],
   });

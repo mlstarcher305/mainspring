@@ -3676,7 +3676,7 @@ Start receiving events. Adds the named events to this connection's subscriptions
 
 | Parameter | Type | Required | Description |
 |---|---|---|---|
-| `events` | `EventName[]` | yes | Event names, from the Events section. (at least 1 item, each one of "transport.changed", "clocks.tick", "clocks.changed", "tracks.changed", "track.changed", "clips.changed", "slot.changed", "mixer.changed", "export.progress", "project.changed", "recording.finished", "session.error", "extensions.changed", "extensions.log", "ports.frame") |
+| `events` | `EventName[]` | yes | Event names, from the Events section. (at least 1 item, each one of "transport.changed", "clocks.tick", "clocks.changed", "tracks.changed", "track.changed", "clips.changed", "slot.changed", "mixer.changed", "export.progress", "project.changed", "recording.finished", "session.error", "extensions.changed", "extensions.log", "ports.frame", "theme.changed") |
 
 Result: `Subscriptions`
 
@@ -3717,7 +3717,7 @@ Stop receiving events.
 
 | Parameter | Type | Required | Description |
 |---|---|---|---|
-| `events` | `EventName[]` | yes | Event names to drop. (at least 1 item, each one of "transport.changed", "clocks.tick", "clocks.changed", "tracks.changed", "track.changed", "clips.changed", "slot.changed", "mixer.changed", "export.progress", "project.changed", "recording.finished", "session.error", "extensions.changed", "extensions.log", "ports.frame") |
+| `events` | `EventName[]` | yes | Event names to drop. (at least 1 item, each one of "transport.changed", "clocks.tick", "clocks.changed", "tracks.changed", "track.changed", "clips.changed", "slot.changed", "mixer.changed", "export.progress", "project.changed", "recording.finished", "session.error", "extensions.changed", "extensions.log", "ports.frame", "theme.changed") |
 
 Result: `Subscriptions`
 
@@ -3745,6 +3745,400 @@ await ms.events.unsubscribe({ events: ["clocks.tick"] });
 ```json
 {
   "events": []
+}
+```
+
+### theme.list
+
+List the themes there are and which one is in use. Built-in themes first, then the user's themes folder (~/.signalbox/themes), then themes that extensions ship.
+
+No parameters.
+
+Result: `{ themes: ThemeSummary[]; active: ThemeId; }`
+
+OSC: `/signalbox/theme/list`
+
+Example, The built-in themes:
+
+```ts
+await ms.theme.list();
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "theme.list",
+  "params": {}
+}
+```
+
+```json
+{
+  "active": "dark",
+  "themes": [
+    {
+      "id": "dark",
+      "name": "Dark",
+      "source": "built-in",
+      "active": true,
+      "dark": true
+    },
+    {
+      "id": "flare",
+      "name": "Flare",
+      "source": "built-in",
+      "active": false,
+      "dark": true
+    },
+    {
+      "id": "light",
+      "name": "Light",
+      "source": "built-in",
+      "active": false,
+      "dark": false
+    }
+  ]
+}
+```
+
+### theme.get
+
+Get a theme with every token filled in (the one in use when no id is given).
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `id` | `ThemeId` | no | The theme; default the one in use. (1 to 200 characters) |
+
+Result: `Theme`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.)
+
+OSC: `/signalbox/theme/get` with arguments `id`
+
+Example, The light theme's accent colour:
+
+```ts
+await ms.theme.get({ id: "light" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "theme.get",
+  "params": {
+    "id": "light"
+  }
+}
+```
+
+```json
+{
+  "id": "light",
+  "name": "Light",
+  "source": "built-in",
+  "dark": false,
+  "description": "Light panels for bright rooms.",
+  "colors": {
+    "accent": "#1f7ae0ff"
+  },
+  "fonts": {
+    "family": ""
+  },
+  "metrics": {
+    "radius": 4
+  }
+}
+```
+
+Example, An unknown theme is not found:
+
+```ts
+await ms.theme.get({ id: "nope" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "theme.get",
+  "params": {
+    "id": "nope"
+  }
+}
+```
+
+```json
+// error 1001
+```
+
+### theme.set
+
+Switch to a theme. The app redraws at once and remembers the choice.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `id` | `ThemeId` | yes | The theme. (1 to 200 characters) |
+
+Result: `Theme`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.)
+
+OSC: `/signalbox/theme/set` with arguments `id`
+
+Sends: `theme.changed`
+
+Example, Switch to the light theme:
+
+```ts
+await ms.theme.set({ id: "light" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "theme.set",
+  "params": {
+    "id": "light"
+  }
+}
+```
+
+```json
+{
+  "id": "light",
+  "name": "Light",
+  "source": "built-in",
+  "dark": false,
+  "colors": {},
+  "fonts": {},
+  "metrics": {}
+}
+```
+
+### theme.save
+
+Save a theme to the user's themes folder, replacing one with the same id. The theme lists only the tokens it changes; the rest come from its base. Built-in and extension themes cannot be replaced: save under another id.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `theme` | `ThemeFile` | yes | The theme, as in a theme file. |
+| `activate` | `boolean` | no | Also switch to it. |
+
+Result: `Theme`
+
+Errors: 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1003 Capability unavailable (This server was built without the capability the call needs.)
+
+OSC: not available.
+
+Sends: `theme.changed`
+
+Example, A dark theme with an orange accent:
+
+```ts
+await ms.theme.save({ theme: {id: "ember", name: "Ember", colors: {accent: "#ff7a1a", controlFill: "#ff7a1a"}}, activate: true });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "theme.save",
+  "params": {
+    "theme": {
+      "id": "ember",
+      "name": "Ember",
+      "colors": {
+        "accent": "#ff7a1a",
+        "controlFill": "#ff7a1a"
+      }
+    },
+    "activate": true
+  }
+}
+```
+
+```json
+{
+  "id": "ember",
+  "name": "Ember",
+  "source": "user",
+  "dark": true,
+  "colors": {
+    "accent": "#ff7a1aff",
+    "panel": "#1f2125ff"
+  },
+  "fonts": {},
+  "metrics": {}
+}
+```
+
+Example, Unknown tokens are refused:
+
+```ts
+await ms.theme.save({ theme: {id: "oops", colors: {acent: "#ff0000"}} });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "theme.save",
+  "params": {
+    "theme": {
+      "id": "oops",
+      "colors": {
+        "acent": "#ff0000"
+      }
+    }
+  }
+}
+```
+
+```json
+// error 1004
+```
+
+### theme.remove
+
+Remove a theme from the user's themes folder.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `id` | `ThemeId` | yes | The theme. (1 to 200 characters) |
+
+Result: `{ removed: boolean; }`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.)
+
+OSC: `/signalbox/theme/remove` with arguments `id`
+
+Sends: `theme.changed`
+
+Example, Remove a saved theme (after theme.save):
+
+```ts
+await ms.theme.remove({ id: "ember" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "theme.remove",
+  "params": {
+    "id": "ember"
+  }
+}
+```
+
+```json
+{
+  "removed": true
+}
+```
+
+Example, Built-in themes stay:
+
+```ts
+await ms.theme.remove({ id: "dark" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "theme.remove",
+  "params": {
+    "id": "dark"
+  }
+}
+```
+
+```json
+// error 1004
+```
+
+### theme.tokens
+
+List every token a theme can set, with its default and what it colours or sizes.
+
+No parameters.
+
+Result: `{ tokens: Array<{ group: "colors" | "fonts" | "metrics"; name: string; default: string | number; description: string; }>; }`
+
+OSC: `/signalbox/theme/tokens`
+
+Example, The first token:
+
+```ts
+await ms.theme.tokens();
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "theme.tokens",
+  "params": {}
+}
+```
+
+```json
+{
+  "tokens": [
+    {
+      "group": "colors",
+      "name": "window",
+      "default": "#16171a",
+      "description": "Window background behind everything"
+    }
+  ]
+}
+```
+
+### theme.check
+
+Check a theme without saving it.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `theme` | `Record<string, unknown>` | yes | The theme, as in a theme file. |
+
+Result: `{ ok: boolean; problems: string[]; }`
+
+OSC: not available.
+
+Example, A misspelt token:
+
+```ts
+await ms.theme.check({ theme: {id: "oops", colors: {acent: "#ff0000"}} });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "theme.check",
+  "params": {
+    "theme": {
+      "id": "oops",
+      "colors": {
+        "acent": "#ff0000"
+      }
+    }
+  }
+}
+```
+
+```json
+{
+  "ok": false,
+  "problems": [
+    "Unknown token colors.acent (see theme.tokens)"
+  ]
 }
 ```
 
@@ -4212,6 +4606,22 @@ Data: `PortFrame`
 }
 ```
 
+### theme.changed
+
+The theme in use changed: switched, or its file was edited. Also sent when themes were added or removed.
+
+Data: `{ active: ThemeId; }`
+
+```json
+{
+  "jsonrpc": "2.0",
+  "method": "theme.changed",
+  "params": {
+    "active": "light"
+  }
+}
+```
+
 ## Types
 
 ### ClockId
@@ -4241,7 +4651,7 @@ type Bpm = number;
 ### EventName
 
 ```ts
-type EventName = "transport.changed" | "clocks.tick" | "clocks.changed" | "tracks.changed" | "track.changed" | "clips.changed" | "slot.changed" | "mixer.changed" | "export.progress" | "project.changed" | "recording.finished" | "session.error" | "extensions.changed" | "extensions.log" | "ports.frame";
+type EventName = "transport.changed" | "clocks.tick" | "clocks.changed" | "tracks.changed" | "track.changed" | "clips.changed" | "slot.changed" | "mixer.changed" | "export.progress" | "project.changed" | "recording.finished" | "session.error" | "extensions.changed" | "extensions.log" | "ports.frame" | "theme.changed";
 ```
 
 ### Hello
@@ -4512,7 +4922,7 @@ type ExtensionId = string;
 A namespace of methods an extension may call. session.* and events.* are always allowed; project includes file access only for extensions, which run on this computer.
 
 ```ts
-type Permission = "transport" | "clocks" | "tracks" | "clips" | "slots" | "mixer" | "export" | "project" | "extensions" | "signals";
+type Permission = "transport" | "clocks" | "tracks" | "clips" | "slots" | "mixer" | "export" | "project" | "extensions" | "signals" | "theme";
 ```
 
 ### Extension
@@ -4831,6 +5241,68 @@ type PortFrame = {
     quarter: number;
     data?: unknown;
   }[];
+};
+```
+
+### ThemeId
+
+A theme id: dark, light, flare, a user theme's id, or <extension id>/<theme id>.
+
+```ts
+type ThemeId = string;
+```
+
+### Theme
+
+A theme with every token filled in. Colours are #RRGGBBAA.
+
+```ts
+type Theme = {
+  id: ThemeId;
+  name: string;
+  /** built-in, user, or extension:<id>. */
+  source: string;
+  /** True for dark themes (light text on dark panels). */
+  dark: boolean;
+  author?: string;
+  description?: string;
+  colors: Record<string, unknown>;
+  fonts: Record<string, unknown>;
+  metrics: Record<string, unknown>;
+};
+```
+
+### ThemeFile
+
+A theme as written in a file: only the tokens it changes. See theme.tokens for every token, and docs/THEMES.md.
+
+```ts
+type ThemeFile = {
+  /** Lower-case letters, digits and dashes. */
+  id: string;
+  name?: string;
+  /** The theme it starts from (default dark). */
+  base?: string;
+  dark?: boolean;
+  author?: string;
+  description?: string;
+  colors?: Record<string, unknown>;
+  fonts?: Record<string, unknown>;
+  metrics?: Record<string, unknown>;
+};
+```
+
+### ThemeSummary
+
+```ts
+type ThemeSummary = {
+  id: ThemeId;
+  name: string;
+  source: string;
+  active: boolean;
+  dark: boolean;
+  /** Why the theme can't be used (a broken file). */
+  error?: string;
 };
 ```
 

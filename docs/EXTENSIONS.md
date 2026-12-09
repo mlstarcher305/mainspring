@@ -71,6 +71,7 @@ port 7400; add `--url ws://127.0.0.1:<port>/api` for another port.
 | `entry` | yes | The JavaScript file to run, relative to the folder. ES modules (`import`) work. |
 | `panel` | no | A folder holding `index.html`: the extension's web page (see Panels). |
 | `permissions` | no | Which method groups it may call (see Permissions). Default: none. |
+| `themes` | no | Theme files it ships: `["themes/neon.json"]`. They appear in the Theme menu as `<id>/<theme id>`. See [THEMES.md](THEMES.md). |
 | `hashes` | no | `{ "main.js": "sha256-<hex>" }`. When present, every listed file must match, or the install is refused. |
 | `signature` | no | Reserved for signed marketplace packages. Must be `null` or left out. |
 
@@ -133,6 +134,7 @@ Each permission unlocks one group of methods:
 | `mixer` | `mixer.*`: buses, sends, automation, parameters |
 | `export` | `export.*`: render the mix and stems |
 | `signals` | `ports.*` and `signals.*`: output ports, signal track types and lanes (see SIGNALS.md) |
+| `theme` | `theme.*`: list, switch, save and check themes |
 
 `session.hello`, `events.subscribe` and `events.unsubscribe` are always
 allowed, and an extension may subscribe to any event. Reading is gated like writing: `clocks.list` needs `clocks`. A call

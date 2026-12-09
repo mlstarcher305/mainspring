@@ -2221,6 +2221,166 @@ export const commands = [
         "org.signalbox.step-sequencer"
       ]
     }
+  },
+  {
+    "namespace": "theme",
+    "verb": "list",
+    "method": "theme.list",
+    "summary": "List the themes there are and which one is in use.",
+    "description": "Built-in themes first, then the user's themes folder (~/.signalbox/themes), then themes that extensions ship.",
+    "params": [],
+    "example": {
+      "name": "The built-in themes",
+      "argv": [
+        "theme",
+        "list"
+      ]
+    }
+  },
+  {
+    "namespace": "theme",
+    "verb": "get",
+    "method": "theme.get",
+    "summary": "Get a theme with every token filled in (the one in use when no id is given).",
+    "params": [
+      {
+        "name": "id",
+        "flag": "id",
+        "required": false,
+        "positional": false,
+        "type": "string",
+        "description": "The theme; default the one in use."
+      }
+    ],
+    "example": {
+      "name": "The light theme's accent colour",
+      "argv": [
+        "theme",
+        "get",
+        "--id",
+        "light"
+      ]
+    }
+  },
+  {
+    "namespace": "theme",
+    "verb": "set",
+    "method": "theme.set",
+    "summary": "Switch to a theme. The app redraws at once and remembers the choice.",
+    "params": [
+      {
+        "name": "id",
+        "flag": "id",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The theme."
+      }
+    ],
+    "example": {
+      "name": "Switch to the light theme",
+      "argv": [
+        "theme",
+        "set",
+        "light"
+      ]
+    }
+  },
+  {
+    "namespace": "theme",
+    "verb": "save",
+    "method": "theme.save",
+    "summary": "Save a theme to the user's themes folder, replacing one with the same id.",
+    "description": "The theme lists only the tokens it changes; the rest come from its base. Built-in and extension themes cannot be replaced: save under another id.",
+    "params": [
+      {
+        "name": "theme",
+        "flag": "theme",
+        "required": true,
+        "positional": true,
+        "type": "json",
+        "description": "The theme, as in a theme file."
+      },
+      {
+        "name": "activate",
+        "flag": "activate",
+        "required": false,
+        "positional": false,
+        "type": "boolean",
+        "description": "Also switch to it."
+      }
+    ],
+    "example": {
+      "name": "A dark theme with an orange accent",
+      "argv": [
+        "theme",
+        "save",
+        "{\"id\":\"ember\",\"name\":\"Ember\",\"colors\":{\"accent\":\"#ff7a1a\",\"controlFill\":\"#ff7a1a\"}}",
+        "--activate"
+      ]
+    }
+  },
+  {
+    "namespace": "theme",
+    "verb": "remove",
+    "method": "theme.remove",
+    "summary": "Remove a theme from the user's themes folder.",
+    "params": [
+      {
+        "name": "id",
+        "flag": "id",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The theme."
+      }
+    ],
+    "example": {
+      "name": "Remove a saved theme",
+      "argv": [
+        "theme",
+        "remove",
+        "ember"
+      ]
+    }
+  },
+  {
+    "namespace": "theme",
+    "verb": "tokens",
+    "method": "theme.tokens",
+    "summary": "List every token a theme can set, with its default and what it colours or sizes.",
+    "params": [],
+    "example": {
+      "name": "The first token",
+      "argv": [
+        "theme",
+        "tokens"
+      ]
+    }
+  },
+  {
+    "namespace": "theme",
+    "verb": "check",
+    "method": "theme.check",
+    "summary": "Check a theme without saving it.",
+    "params": [
+      {
+        "name": "theme",
+        "flag": "theme",
+        "required": true,
+        "positional": true,
+        "type": "json",
+        "description": "The theme, as in a theme file."
+      }
+    ],
+    "example": {
+      "name": "A misspelt token",
+      "argv": [
+        "theme",
+        "check",
+        "{\"id\":\"oops\",\"colors\":{\"acent\":\"#ff0000\"}}"
+      ]
+    }
   }
 ];
 
@@ -2285,5 +2445,9 @@ export const events = [
   {
     "name": "ports.frame",
     "summary": "What an output port should show at atMs: every lane routed to it and the cues since the last frame. Sent only to the connection that registered the port, without subscribing."
+  },
+  {
+    "name": "theme.changed",
+    "summary": "The theme in use changed: switched, or its file was edited. Also sent when themes were added or removed."
   }
 ];

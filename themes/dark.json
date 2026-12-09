@@ -1,0 +1,6 @@
+{
+  "id": "dark",
+  "name": "Dark",
+  "dark": true,
+  "description": "The default theme. Every token's default is its value here."
+}

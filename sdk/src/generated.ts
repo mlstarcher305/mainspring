@@ -17,7 +17,7 @@ export type TrackId = string;
 /** Tempo in quarter notes per minute. */
 export type Bpm = number;
 
-export type EventName = "transport.changed" | "clocks.tick" | "clocks.changed" | "tracks.changed" | "track.changed" | "clips.changed" | "slot.changed" | "mixer.changed" | "export.progress" | "project.changed" | "recording.finished" | "session.error" | "extensions.changed" | "extensions.log" | "ports.frame";
+export type EventName = "transport.changed" | "clocks.tick" | "clocks.changed" | "tracks.changed" | "track.changed" | "clips.changed" | "slot.changed" | "mixer.changed" | "export.progress" | "project.changed" | "recording.finished" | "session.error" | "extensions.changed" | "extensions.log" | "ports.frame" | "theme.changed";
 
 export interface Hello {
   app: "Signalbox";
@@ -199,7 +199,7 @@ export interface TrackList {
 export type ExtensionId = string;
 
 /** A namespace of methods an extension may call. session.* and events.* are always allowed; project includes file access only for extensions, which run on this computer. */
-export type Permission = "transport" | "clocks" | "tracks" | "clips" | "slots" | "mixer" | "export" | "project" | "extensions" | "signals";
+export type Permission = "transport" | "clocks" | "tracks" | "clips" | "slots" | "mixer" | "export" | "project" | "extensions" | "signals" | "theme";
 
 export interface Extension {
   id: ExtensionId;
@@ -424,6 +424,49 @@ export interface PortFrame {
     quarter: number;
     data?: unknown;
   }[];
+}
+
+/** A theme id: dark, light, flare, a user theme's id, or <extension id>/<theme id>. */
+export type ThemeId = string;
+
+/** A theme with every token filled in. Colours are #RRGGBBAA. */
+export interface Theme {
+  id: ThemeId;
+  name: string;
+  /** built-in, user, or extension:<id>. */
+  source: string;
+  /** True for dark themes (light text on dark panels). */
+  dark: boolean;
+  author?: string;
+  description?: string;
+  colors: Record<string, unknown>;
+  fonts: Record<string, unknown>;
+  metrics: Record<string, unknown>;
+}
+
+/** A theme as written in a file: only the tokens it changes. See theme.tokens for every token, and docs/THEMES.md. */
+export interface ThemeFile {
+  /** Lower-case letters, digits and dashes. */
+  id: string;
+  name?: string;
+  /** The theme it starts from (default dark). */
+  base?: string;
+  dark?: boolean;
+  author?: string;
+  description?: string;
+  colors?: Record<string, unknown>;
+  fonts?: Record<string, unknown>;
+  metrics?: Record<string, unknown>;
+}
+
+export interface ThemeSummary {
+  id: ThemeId;
+  name: string;
+  source: string;
+  active: boolean;
+  dark: boolean;
+  /** Why the theme can't be used (a broken file). */
+  error?: string;
 }
 
 // ---------------------------------------------------------------- methods
@@ -1128,6 +1171,74 @@ export interface EventsUnsubscribeParams {
 /** Result of events.unsubscribe. */
 export type EventsUnsubscribeResult = Subscriptions;
 
+/** Result of theme.list. */
+export type ThemeListResult = {
+  themes: ThemeSummary[];
+  active: ThemeId;
+};
+
+/** Parameters of theme.get. */
+export interface ThemeGetParams {
+  /** The theme; default the one in use. */
+  id?: ThemeId;
+}
+
+/** Result of theme.get. */
+export type ThemeGetResult = Theme;
+
+/** Parameters of theme.set. */
+export interface ThemeSetParams {
+  /** The theme. */
+  id: ThemeId;
+}
+
+/** Result of theme.set. */
+export type ThemeSetResult = Theme;
+
+/** Parameters of theme.save. */
+export interface ThemeSaveParams {
+  /** The theme, as in a theme file. */
+  theme: ThemeFile;
+  /** Also switch to it. */
+  activate?: boolean;
+}
+
+/** Result of theme.save. */
+export type ThemeSaveResult = Theme;
+
+/** Parameters of theme.remove. */
+export interface ThemeRemoveParams {
+  /** The theme. */
+  id: ThemeId;
+}
+
+/** Result of theme.remove. */
+export type ThemeRemoveResult = {
+  removed: boolean;
+};
+
+/** Result of theme.tokens. */
+export type ThemeTokensResult = {
+  tokens: Array<{
+    group: "colors" | "fonts" | "metrics";
+    name: string;
+    default: string | number;
+    description: string;
+  }>;
+};
+
+/** Parameters of theme.check. */
+export interface ThemeCheckParams {
+  /** The theme, as in a theme file. */
+  theme: Record<string, unknown>;
+}
+
+/** Result of theme.check. */
+export type ThemeCheckResult = {
+  ok: boolean;
+  problems: string[];
+};
+
 /** Every method, by name: its parameters and its result. */
 export interface Methods {
   "session.hello": { params: SessionHelloParams; result: SessionHelloResult };
@@ -1194,6 +1305,13 @@ export interface Methods {
   "extensions.restart": { params: ExtensionsRestartParams; result: ExtensionsRestartResult };
   "events.subscribe": { params: EventsSubscribeParams; result: EventsSubscribeResult };
   "events.unsubscribe": { params: EventsUnsubscribeParams; result: EventsUnsubscribeResult };
+  "theme.list": { params: Record<string, never>; result: ThemeListResult };
+  "theme.get": { params: ThemeGetParams; result: ThemeGetResult };
+  "theme.set": { params: ThemeSetParams; result: ThemeSetResult };
+  "theme.save": { params: ThemeSaveParams; result: ThemeSaveResult };
+  "theme.remove": { params: ThemeRemoveParams; result: ThemeRemoveResult };
+  "theme.tokens": { params: Record<string, never>; result: ThemeTokensResult };
+  "theme.check": { params: ThemeCheckParams; result: ThemeCheckResult };
 }
 
 /** Every event, by name: the data it carries. */
@@ -1248,12 +1366,16 @@ export interface Events {
 };
   /** What an output port should show at atMs: every lane routed to it and the cues since the last frame. Sent only to the connection that registered the port, without subscribing. */
   "ports.frame": PortFrame;
+  /** The theme in use changed: switched, or its file was edited. Also sent when themes were added or removed. */
+  "theme.changed": {
+  active: ThemeId;
+};
 }
 
 export type MethodName = keyof Methods;
 
-export const METHOD_NAMES: MethodName[] = ["session.hello","transport.play","transport.stop","transport.get","transport.record","transport.locate","transport.setLoop","clocks.list","clocks.get","clocks.add","clocks.setTempo","clocks.setMeter","clocks.link","clocks.unlink","sync.get","sync.set","tracks.list","tracks.get","tracks.add","tracks.remove","tracks.move","tracks.update","tracks.setInput","slots.set","clips.addMidi","clips.addAudio","clips.setNotes","clips.move","clips.setLength","clips.remove","ports.register","ports.unregister","ports.list","signals.registerType","signals.listTypes","signals.get","signals.set","signals.setLane","mixer.get","mixer.addBus","mixer.removeBus","mixer.updateBus","mixer.setBusSlot","mixer.strip","mixer.setOutput","mixer.setSend","mixer.setAutomation","mixer.setAutomationEnabled","mixer.parameters","mixer.setParameter","export.start","export.get","export.cancel","project.get","project.new","project.save","project.open","extensions.list","extensions.install","extensions.uninstall","extensions.setEnabled","extensions.restart","events.subscribe","events.unsubscribe"];
-export const EVENT_NAMES: EventName[] = ["transport.changed","clocks.tick","clocks.changed","tracks.changed","track.changed","clips.changed","slot.changed","mixer.changed","export.progress","project.changed","recording.finished","session.error","extensions.changed","extensions.log","ports.frame"];
+export const METHOD_NAMES: MethodName[] = ["session.hello","transport.play","transport.stop","transport.get","transport.record","transport.locate","transport.setLoop","clocks.list","clocks.get","clocks.add","clocks.setTempo","clocks.setMeter","clocks.link","clocks.unlink","sync.get","sync.set","tracks.list","tracks.get","tracks.add","tracks.remove","tracks.move","tracks.update","tracks.setInput","slots.set","clips.addMidi","clips.addAudio","clips.setNotes","clips.move","clips.setLength","clips.remove","ports.register","ports.unregister","ports.list","signals.registerType","signals.listTypes","signals.get","signals.set","signals.setLane","mixer.get","mixer.addBus","mixer.removeBus","mixer.updateBus","mixer.setBusSlot","mixer.strip","mixer.setOutput","mixer.setSend","mixer.setAutomation","mixer.setAutomationEnabled","mixer.parameters","mixer.setParameter","export.start","export.get","export.cancel","project.get","project.new","project.save","project.open","extensions.list","extensions.install","extensions.uninstall","extensions.setEnabled","extensions.restart","events.subscribe","events.unsubscribe","theme.list","theme.get","theme.set","theme.save","theme.remove","theme.tokens","theme.check"];
+export const EVENT_NAMES: EventName[] = ["transport.changed","clocks.tick","clocks.changed","tracks.changed","track.changed","clips.changed","slot.changed","mixer.changed","export.progress","project.changed","recording.finished","session.error","extensions.changed","extensions.log","ports.frame","theme.changed"];
 
 // ---------------------------------------------------------------- typed facade
 
@@ -1614,6 +1736,42 @@ export class GeneratedApi {
      * Stop receiving events.
      */
     unsubscribe: (params: EventsUnsubscribeParams): Promise<EventsUnsubscribeResult> => this.caller.call("events.unsubscribe", params ?? {}),
+  };
+  readonly theme = {
+    /**
+     * List the themes there are and which one is in use.
+     * Built-in themes first, then the user's themes folder (~/.signalbox/themes), then themes that extensions ship.
+     */
+    list: (): Promise<ThemeListResult> => this.caller.call("theme.list", {}),
+    /**
+     * Get a theme with every token filled in (the one in use when no id is given).
+     * Errors: NotFound, InvalidValue.
+     */
+    get: (params?: ThemeGetParams): Promise<ThemeGetResult> => this.caller.call("theme.get", params ?? {}),
+    /**
+     * Switch to a theme. The app redraws at once and remembers the choice.
+     * Errors: NotFound, InvalidValue.
+     */
+    set: (params: ThemeSetParams): Promise<ThemeSetResult> => this.caller.call("theme.set", params ?? {}),
+    /**
+     * Save a theme to the user's themes folder, replacing one with the same id.
+     * The theme lists only the tokens it changes; the rest come from its base. Built-in and extension themes cannot be replaced: save under another id.
+     * Errors: InvalidValue, Unavailable.
+     */
+    save: (params: ThemeSaveParams): Promise<ThemeSaveResult> => this.caller.call("theme.save", params ?? {}),
+    /**
+     * Remove a theme from the user's themes folder.
+     * Errors: NotFound, InvalidValue.
+     */
+    remove: (params: ThemeRemoveParams): Promise<ThemeRemoveResult> => this.caller.call("theme.remove", params ?? {}),
+    /**
+     * List every token a theme can set, with its default and what it colours or sizes.
+     */
+    tokens: (): Promise<ThemeTokensResult> => this.caller.call("theme.tokens", {}),
+    /**
+     * Check a theme without saving it.
+     */
+    check: (params: ThemeCheckParams): Promise<ThemeCheckResult> => this.caller.call("theme.check", params ?? {}),
   };
 
   constructor(protected readonly caller: Caller) {}
