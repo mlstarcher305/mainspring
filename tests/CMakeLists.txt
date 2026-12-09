@@ -18,9 +18,15 @@ foreach(suite clock timing render slot)
 endforeach()
 
 if(MAINSPRING_WITH_FAUST)
-  add_executable(mainspring-faust-tests main.cpp faust_tests.cpp)
+  add_executable(mainspring-faust-tests main.cpp faust_tests.cpp module_tests.cpp)
   target_link_libraries(mainspring-faust-tests PRIVATE mainspring::faust doctest::doctest Threads::Threads)
-  target_compile_definitions(mainspring-faust-tests PRIVATE MAINSPRING_EXAMPLES_DIR="${PROJECT_SOURCE_DIR}/examples")
-  add_test(NAME faust.hotswap COMMAND mainspring-faust-tests)
+  target_compile_definitions(mainspring-faust-tests PRIVATE
+    MAINSPRING_EXAMPLES_DIR="${PROJECT_SOURCE_DIR}/examples"
+    MAINSPRING_MODULES_DIR="${PROJECT_SOURCE_DIR}/modules"
+    MAINSPRING_REFERENCES_DIR="${CMAKE_CURRENT_SOURCE_DIR}/references")
+  add_test(NAME faust.hotswap COMMAND mainspring-faust-tests --test-suite=faust)
   set_tests_properties(faust.hotswap PROPERTIES TIMEOUT 600)
+  # The starter instruments and effects in modules/ (see docs/faust-modules.md).
+  add_test(NAME faust.modules COMMAND mainspring-faust-tests --test-suite=modules)
+  set_tests_properties(faust.modules PROPERTIES TIMEOUT 900)
 endif()

@@ -1,0 +1,483 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Offline render tests for the starter Faust modules in modules/: the synth,
+// the sampler and the four effects. Each test compiles the real .dsp file,
+// renders it with MIDI notes or a test signal, and checks what a listener
+// would check (pitch, level, echo timing, decay). Each module's render is also
+// compared with tests/references/modules/<name>.wav, so an accidental change
+// to a module's sound is caught. When a change is intended, regenerate with
+//
+//   MAINSPRING_UPDATE_REFERENCES=1 ctest -R faust.modules
+//
+// and listen to the new files before committing them.
+#include <doctest/doctest.h>
+
+#include <algorithm>
+#include <chrono>
+#include <cmath>
+#include <cstdint>
+#include <cstdlib>
+#include <filesystem>
+#include <fstream>
+#include <numbers>
+#include <sstream>
+#include <string>
+#include <vector>
+
+#include "mainspring/FaustModule.h"
+#include "mainspring/Wav.h"
+
+using namespace mainspring;
+namespace fs = std::filesystem;
+
+namespace {
+
+constexpr double kRate = 48000.0;
+constexpr int kBlock = 256;
+
+std::string modulePath(const std::string& rel) { return std::string(MAINSPRING_MODULES_DIR) + "/" + rel; }
+
+FaustCompileResult load(const std::string& rel, std::map<std::string, float> params = {}) {
+    std::ifstream f(modulePath(rel));
+    REQUIRE_MESSAGE(f, "missing module " << rel);
+    std::stringstream ss;
+    ss << f.rdbuf();
+    FaustCompileOptions opts;
+    opts.sourcePath = modulePath(rel);
+    opts.parameterValues = std::move(params);
+    auto r = compileFaust(ss.str(), fs::path(rel).stem().string(), kRate, opts);
+    REQUIRE_MESSAGE(r.processor, rel << ": " << r.error);
+    for (const auto& w : r.warnings) MESSAGE(rel << " warning: " << w);
+    return r;
+}
+
+struct Note {
+    double start, end;  // seconds
+    int pitch;
+    int velocity = 100;
+};
+
+struct RenderResult {
+    AudioData audio;
+    double seconds = 0.0;  // wall-clock time spent rendering
+};
+
+// Renders `seconds` of a processor in blocks, feeding `input` (may be empty)
+// and note events at their exact sample, on a clock at `bpm`.
+RenderResult render(Processor& p, double seconds, const AudioData* input = nullptr, std::vector<Note> notes = {},
+                    double bpm = 120.0) {
+    const int total = static_cast<int>(seconds * kRate);
+    RenderResult out;
+    out.audio.sampleRate = kRate;
+    out.audio.channels.assign(2, std::vector<float>(static_cast<size_t>(total), 0.0f));
+    p.prepare(kRate, kBlock);
+
+    struct Ev {
+        int64_t at;
+        MidiEvent e;
+    };
+    std::vector<Ev> events;
+    for (const auto& n : notes) {
+        events.push_back({static_cast<int64_t>(n.start * kRate), {0, 0x90, static_cast<uint8_t>(n.pitch), static_cast<uint8_t>(n.velocity)}});
+        events.push_back({static_cast<int64_t>(n.end * kRate), {0, 0x80, static_cast<uint8_t>(n.pitch), 0}});
+    }
+    std::stable_sort(events.begin(), events.end(), [](const Ev& a, const Ev& b) { return a.at < b.at; });
+
+    std::vector<float> l(kBlock), r(kBlock);
+    float* ptrs[2] = {l.data(), r.data()};
+    std::vector<MidiEvent> midi;
+    size_t next = 0;
+    const auto t0 = std::chrono::steady_clock::now();
+    for (int pos = 0; pos < total; pos += kBlock) {
+        const int n = std::min(kBlock, total - pos);
+        for (int i = 0; i < n; ++i) {
+            const size_t s = static_cast<size_t>(pos + i);
+            l[i] = input && s < input->numFrames() ? input->channels[0][s] : 0.0f;
+            r[i] = input && s < input->numFrames() ? input->channels[1][s] : 0.0f;
+        }
+        midi.clear();
+        while (next < events.size() && events[next].at < pos + n) {
+            MidiEvent e = events[next].e;
+            e.offset = static_cast<int>(events[next].at - pos);
+            midi.push_back(e);
+            ++next;
+        }
+        TimeInfo t;
+        t.sampleRate = kRate;
+        t.bpm = bpm;
+        t.playing = true;
+        t.quarterPosition = pos / kRate * bpm / 60.0;
+        p.process(ptrs, 2, n, midi, t);
+        for (int i = 0; i < n; ++i) {
+            out.audio.channels[0][static_cast<size_t>(pos + i)] = l[i];
+            out.audio.channels[1][static_cast<size_t>(pos + i)] = r[i];
+        }
+    }
+    out.seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
+    return out;
+}
+
+double rms(const AudioData& a, double from, double to, int ch = 0) {
+    const size_t s0 = static_cast<size_t>(from * kRate), s1 = std::min(a.numFrames(), static_cast<size_t>(to * kRate));
+    double sum = 0.0;
+    for (size_t i = s0; i < s1; ++i) sum += double(a.channels[ch][i]) * a.channels[ch][i];
+    return s1 > s0 ? std::sqrt(sum / double(s1 - s0)) : 0.0;
+}
+
+double peak(const AudioData& a) {
+    double p = 0.0;
+    for (const auto& ch : a.channels)
+        for (float v : ch) p = std::max(p, double(std::abs(v)));
+    return p;
+}
+
+bool allFinite(const AudioData& a) {
+    for (const auto& ch : a.channels)
+        for (float v : ch)
+            if (!std::isfinite(v)) return false;
+    return true;
+}
+
+// Strongest frequency between lo and hi Hz in a window, by autocorrelation.
+double pitchOf(const AudioData& a, double from, double to, double lo = 50, double hi = 2000) {
+    const size_t s0 = static_cast<size_t>(from * kRate), s1 = static_cast<size_t>(to * kRate);
+    const auto& x = a.channels[0];
+    double best = 0.0;
+    int bestLag = 0;
+    for (int lag = static_cast<int>(kRate / hi); lag <= static_cast<int>(kRate / lo); ++lag) {
+        double c = 0.0;
+        for (size_t i = s0; i + lag < s1; ++i) c += double(x[i]) * x[i + static_cast<size_t>(lag)];
+        if (c > best) {
+            best = c;
+            bestLag = lag;
+        }
+    }
+    // The first strong peak is the period; prefer the shortest lag within 90% of the best.
+    for (int lag = static_cast<int>(kRate / hi); lag < bestLag; ++lag) {
+        double c = 0.0;
+        for (size_t i = s0; i + lag < s1; ++i) c += double(x[i]) * x[i + static_cast<size_t>(lag)];
+        double cPrev = 0.0, cNext = 0.0;
+        for (size_t i = s0; i + lag + 1 < s1; ++i) {
+            cPrev += double(x[i]) * x[i + static_cast<size_t>(lag) - 1];
+            cNext += double(x[i]) * x[i + static_cast<size_t>(lag) + 1];
+        }
+        if (c > 0.9 * best && c >= cPrev && c >= cNext) {
+            bestLag = lag;
+            break;
+        }
+    }
+    return bestLag ? kRate / bestLag : 0.0;
+}
+
+AudioData sine(double hz, double seconds, double level) {
+    AudioData a;
+    a.sampleRate = kRate;
+    const size_t n = static_cast<size_t>(seconds * kRate);
+    a.channels.assign(2, std::vector<float>(n));
+    for (size_t i = 0; i < n; ++i)
+        a.channels[0][i] = a.channels[1][i] = static_cast<float>(level * std::sin(2 * std::numbers::pi * hz * i / kRate));
+    return a;
+}
+
+AudioData impulse(double seconds) {
+    AudioData a;
+    a.sampleRate = kRate;
+    a.channels.assign(2, std::vector<float>(static_cast<size_t>(seconds * kRate), 0.0f));
+    a.channels[0][0] = a.channels[1][0] = 1.0f;
+    return a;
+}
+
+// A short musical test signal: plucked tones and a noise hit, to render the
+// effects with for their reference files.
+AudioData phrase(double seconds) {
+    AudioData a;
+    a.sampleRate = kRate;
+    const size_t n = static_cast<size_t>(seconds * kRate);
+    a.channels.assign(2, std::vector<float>(n, 0.0f));
+    const double hits[][2] = {{0.0, 110.0}, {0.25, 220.0}, {0.5, 330.0}, {0.75, 440.0}};
+    uint32_t seed = 12345;
+    for (size_t i = 0; i < n; ++i) {
+        const double t = i / kRate;
+        double s = 0.0;
+        for (const auto& h : hits)
+            if (t >= h[0]) s += 0.3 * std::exp(-(t - h[0]) * 6) * std::sin(2 * std::numbers::pi * h[1] * (t - h[0]));
+        seed = seed * 1664525u + 1013904223u;
+        const double noise = (seed >> 8) / double(1 << 24) * 2.0 - 1.0;
+        if (t >= 1.0) s += 0.3 * std::exp(-(t - 1.0) * 30) * noise;
+        a.channels[0][i] = static_cast<float>(s);
+        a.channels[1][i] = static_cast<float>(s * 0.8);
+    }
+    return a;
+}
+
+// Compares a render with its reference WAV, or writes the reference when
+// MAINSPRING_UPDATE_REFERENCES is set.
+void checkReference(const std::string& name, const AudioData& audio) {
+    const fs::path dir = fs::path(MAINSPRING_REFERENCES_DIR) / "modules";
+    const fs::path path = dir / (name + ".wav");
+    if (std::getenv("MAINSPRING_UPDATE_REFERENCES")) {
+        fs::create_directories(dir);
+        REQUIRE(writeWav(path.string(), audio, 16));
+        MESSAGE("updated reference " << path.string());
+        return;
+    }
+    AudioData ref;
+    std::string err;
+    REQUIRE_MESSAGE(readWav(path.string(), ref, err),
+                    "no reference for " << name << " (" << err << "); run with MAINSPRING_UPDATE_REFERENCES=1");
+    REQUIRE(ref.channels.size() == audio.channels.size());
+    REQUIRE(ref.numFrames() == audio.numFrames());
+    // 16-bit references are about 3e-5 per step; Faust's math functions can
+    // differ by a few ulps between machines and recursive filters carry that
+    // along, so allow a little more than the engine's render tests.
+    double maxDiff = 0.0;
+    size_t firstOver = 0, over = 0;
+    for (size_t c = 0; c < ref.channels.size(); ++c)
+        for (size_t i = 0; i < ref.numFrames(); ++i) {
+            const double d = std::abs(double(ref.channels[c][i]) - audio.channels[c][i]);
+            maxDiff = std::max(maxDiff, d);
+            if (d > 1e-3 && over++ == 0) firstOver = i;
+        }
+    INFO(name << ": max difference " << maxDiff << ", first over tolerance at " << firstOver / kRate << " s");
+    CHECK(over == 0);
+}
+
+// Interpreted Faust must keep up with real time with room to spare.
+void checkSpeed(const std::string& name, const RenderResult& r) {
+    const double ratio = r.seconds / (r.audio.numFrames() / kRate);
+    MESSAGE(name << " used " << ratio * 100.0 << "% of real time");
+    CHECK(ratio < 0.5);
+}
+
+}  // namespace
+
+TEST_SUITE("modules") {
+    TEST_CASE("every module in modules/ compiles without warnings") {
+        int count = 0;
+        for (const auto& entry : fs::recursive_directory_iterator(MAINSPRING_MODULES_DIR)) {
+            if (entry.path().extension() != ".dsp") continue;
+            ++count;
+            const auto rel = fs::relative(entry.path(), MAINSPRING_MODULES_DIR).string();
+            auto r = load(rel);
+            INFO(rel);
+            CHECK(r.warnings.empty());
+        }
+        CHECK(count >= 6);
+    }
+
+    TEST_CASE("synth: plays MIDI notes at the right pitch, polyphonically, and releases") {
+        // No sub-octave (it would make the true fundamental an octave lower)
+        // and a short release so the gap between notes is clearly silent.
+        auto m = load("instruments/synth.dsp", {{"sub", 0.f}, {"release", 0.1f}});
+        CHECK(m.voices == 8);
+        CHECK(m.processor->isInstrument());
+        // A4 alone, then a C major chord.
+        auto r = render(*m.processor, 3.0, nullptr,
+                        {{0.25, 1.0, 69}, {1.5, 2.2, 60}, {1.5, 2.2, 64}, {1.5, 2.2, 67}});
+        const auto& a = r.audio;
+        CHECK(allFinite(a));
+        CHECK(rms(a, 0.0, 0.24) < 1e-6);               // silent before the first note
+        CHECK(rms(a, 0.3, 0.9) > 0.02);                // sounding while held
+        CHECK(pitchOf(a, 0.4, 0.9) == doctest::Approx(440.0).epsilon(0.02));
+        CHECK(rms(a, 1.3, 1.45) < rms(a, 0.3, 0.9) * 0.05);  // released and faded
+        CHECK(rms(a, 1.6, 2.1) > rms(a, 0.3, 0.9) * 1.2);    // three notes louder than one
+        CHECK(rms(a, 2.9, 3.0) < 1e-4);                // chord released
+        CHECK(peak(a) < 1.0);
+        checkSpeed("synth (4 voices)", r);
+        // The reference uses the starting values, as someone loading the file hears it.
+        auto def = load("instruments/synth.dsp");
+        auto d = render(*def.processor, 3.0, nullptr, {{0.25, 1.0, 45}, {1.5, 2.2, 60}, {1.5, 2.2, 64}, {1.5, 2.2, 67}});
+        checkReference("synth", d.audio);
+    }
+
+    TEST_CASE("synth: a note starts on the exact sample it was scheduled for") {
+        auto m = load("instruments/synth.dsp");
+        // 0.5 s is sample 24000, in the middle of a 256-sample block.
+        auto r = render(*m.processor, 0.6, nullptr, {{0.5, 0.6, 69}});
+        const auto& x = r.audio.channels[0];
+        size_t first = 0;
+        while (first < x.size() && x[first] == 0.0f) ++first;
+        CHECK(first >= 24000);
+        CHECK(first <= 24001);
+    }
+
+    TEST_CASE("synth: 8 voices at once stay within the CPU budget") {
+        auto m = load("instruments/synth.dsp");
+        std::vector<Note> chord;
+        for (int i = 0; i < 8; ++i) chord.push_back({0.0, 2.0, 48 + i * 3});
+        auto r = render(*m.processor, 2.0, nullptr, chord);
+        CHECK(allFinite(r.audio));
+        CHECK(peak(r.audio) < 1.0);  // the soft clip keeps a dense chord in range
+        checkSpeed("synth (8 voices)", r);
+    }
+
+    TEST_CASE("sampler: plays the sample at the root note, an octave up twice as fast") {
+        auto m = load("instruments/sampler.dsp");
+        CHECK(m.warnings.empty());
+        CHECK(m.processor->isInstrument());
+        AudioData bell;
+        std::string err;
+        REQUIRE(readWav(std::string(MAINSPRING_MODULES_DIR) + "/samples/bell-c4.wav", bell, err));
+
+        auto r = render(*m.processor, 4.5, nullptr, {{0.1, 1.9, 60}, {2.5, 4.4, 72}});
+        const auto& a = r.audio;
+        CHECK(allFinite(a));
+        CHECK(pitchOf(a, 0.2, 0.5, 100, 1000) == doctest::Approx(261.63).epsilon(0.02));
+        CHECK(pitchOf(a, 2.6, 2.8, 100, 1000) == doctest::Approx(523.25).epsilon(0.02));
+        // The 1.6 s sample ends after 1.6 s at the root, 0.8 s an octave up.
+        CHECK(rms(a, 1.0, 1.5) > 1e-3);
+        CHECK(rms(a, 1.75, 1.85) < 1e-5);
+        CHECK(rms(a, 3.4, 4.3) < 1e-5);
+        // At the root note it reproduces the file (velocity 100, -6 dB volume).
+        const double expected = rms(bell, 0.1, 0.5) * (100.0 / 127.0) * 0.5012;
+        CHECK(rms(a, 0.2, 0.6) == doctest::Approx(expected).epsilon(0.05));
+        checkReference("sampler", a);
+        checkSpeed("sampler", r);
+    }
+
+    TEST_CASE("sampler: a missing sample loads with a warning and plays silence") {
+        std::ifstream f(modulePath("instruments/sampler.dsp"));
+        std::stringstream ss;
+        ss << f.rdbuf();
+        std::string code = ss.str();
+        const auto at = code.find("bell-c4.wav");
+        REQUIRE(at != std::string::npos);
+        code.replace(at, 11, "no-such-file.wav");
+        auto r = compileFaust(code, "sampler", kRate, {});
+        REQUIRE_MESSAGE(r.processor, r.error);
+        REQUIRE(r.warnings.size() == 1);
+        CHECK(r.warnings[0].find("no-such-file.wav") != std::string::npos);
+        auto out = render(*r.processor, 0.5, nullptr, {{0.0, 0.4, 60}});
+        CHECK(allFinite(out.audio));
+        CHECK(peak(out.audio) == 0.0);
+    }
+
+    TEST_CASE("eq: flat settings leave the level unchanged at every frequency") {
+        // The shelves shift phase slightly even at 0 dB, so this compares
+        // levels, not individual samples.
+        for (double hz : {30.0, 100.0, 300.0, 1000.0, 3000.0, 8000.0, 16000.0}) {
+            auto m = load("effects/eq.dsp");
+            const auto in = sine(hz, 0.5, 0.25);
+            auto r = render(*m.processor, 0.5, &in);
+            const double db = 20 * std::log10(rms(r.audio, 0.25, 0.5) / rms(in, 0.25, 0.5));
+            INFO(hz << " Hz: " << db << " dB");
+            CHECK(std::abs(db) < 0.1);
+        }
+    }
+
+    TEST_CASE("eq: each band boosts and cuts where it should") {
+        struct Case {
+            std::map<std::string, float> params;
+            double hz;
+            double expectDb;
+        };
+        const Case cases[] = {
+            {{{"low gain", 12.f}}, 40.0, 12.0},     {{{"low gain", 12.f}}, 5000.0, 0.0},
+            {{{"mid gain", -12.f}}, 1000.0, -12.0}, {{{"mid gain", -12.f}}, 60.0, 0.0},
+            {{{"high gain", 6.f}}, 15000.0, 6.0},   {{{"low cut", 400.f}}, 50.0, -36.0},
+            {{{"high cut", 2000.f}}, 16000.0, -36.0},
+        };
+        for (const auto& c : cases) {
+            auto m = load("effects/eq.dsp", c.params);
+            const auto in = sine(c.hz, 1.0, 0.25);
+            auto r = render(*m.processor, 1.0, &in);
+            const double db = 20 * std::log10(rms(r.audio, 0.5, 1.0) / rms(in, 0.5, 1.0));
+            INFO(c.params.begin()->first << " = " << c.params.begin()->second << " at " << c.hz << " Hz: " << db << " dB");
+            if (c.expectDb <= -36.0) CHECK(db < -30.0);  // a cut: just "far down"
+            else CHECK(std::abs(db - c.expectDb) < 1.5);
+        }
+        auto m = load("effects/eq.dsp", {{"low gain", 6.f}, {"mid gain", -4.f}, {"high gain", 3.f}, {"low cut", 40.f}});
+        const auto in = phrase(2.0);
+        auto r = render(*m.processor, 2.0, &in);
+        checkReference("eq", r.audio);
+        checkSpeed("eq", r);
+    }
+
+    TEST_CASE("compressor: turns loud signals down by the ratio and leaves quiet ones alone") {
+        auto m = load("effects/compressor.dsp", {{"knee", 0.f}, {"threshold", -20.f}, {"ratio", 4.f}});
+        // A square wave at -2 dBFS (a steady level, so the detector does not
+        // ripple) is 18 dB over the threshold; 4:1 leaves 4.5 dB over.
+        auto loud = sine(1000.0, 1.0, 1.0);
+        for (auto& ch : loud.channels)
+            for (auto& v : ch) v = static_cast<float>((v >= 0 ? 1.0 : -1.0) * std::pow(10.0, -2.0 / 20));
+        auto r = render(*m.processor, 1.0, &loud);
+        double outPeak = 0.0;
+        for (size_t i = static_cast<size_t>(0.8 * kRate); i < r.audio.numFrames(); ++i)
+            outPeak = std::max(outPeak, double(std::abs(r.audio.channels[0][i])));
+        const double outPeakDb = 20 * std::log10(outPeak);
+        INFO("loud sine came out at " << outPeakDb << " dBFS peak");
+        CHECK(std::abs(outPeakDb - (-20.0 + 18.0 / 4.0)) < 0.25);
+
+        auto m2 = load("effects/compressor.dsp", {{"knee", 0.f}, {"threshold", -20.f}, {"ratio", 4.f}});
+        const auto quiet = sine(1000.0, 1.0, std::pow(10.0, -30.0 / 20));
+        auto q = render(*m2.processor, 1.0, &quiet);
+        CHECK(rms(q.audio, 0.5, 1.0) == doctest::Approx(rms(quiet, 0.5, 1.0)).epsilon(0.01));
+
+        auto m3 = load("effects/compressor.dsp", {{"makeup", 6.f}});
+        const auto in = phrase(2.0);
+        auto ref = render(*m3.processor, 2.0, &in);
+        CHECK(allFinite(ref.audio));
+        checkReference("compressor", ref.audio);
+        checkSpeed("compressor", ref);
+    }
+
+    TEST_CASE("delay: echoes land one synced note later at the track's own tempo") {
+        // An eighth note at 120 BPM is 0.25 s; at 90 BPM it is 1/3 s.
+        for (double bpm : {120.0, 90.0}) {
+            auto m = load("effects/delay.dsp", {{"ping pong", 0.f}, {"mix", 1.f}, {"feedback", 0.5f}, {"tone", 18000.f}});
+            const auto in = impulse(1.5);
+            auto r = render(*m.processor, 1.5, &in, {}, bpm);
+            const auto& x = r.audio.channels[0];
+            // Find the loudest sample after the dry impulse.
+            size_t at = 1;
+            for (size_t i = 1; i < x.size() / 2 + static_cast<size_t>(0.2 * kRate); ++i)
+                if (std::abs(x[i]) > std::abs(x[at])) at = i;
+            const double expected = 0.5 * 60.0 / bpm;
+            INFO(bpm << " BPM: first echo at " << at / kRate << " s");
+            CHECK(at / kRate == doctest::Approx(expected).epsilon(0.002));
+            // The second echo is quieter by the feedback amount (tone filter
+            // and interpolation take a little more).
+            size_t at2 = at + 100;
+            for (size_t i = at + 100; i < x.size(); ++i)
+                if (std::abs(x[i]) > std::abs(x[at2])) at2 = i;
+            CHECK(at2 / kRate == doctest::Approx(2 * expected).epsilon(0.002));
+        }
+    }
+
+    TEST_CASE("delay: ping pong alternates the echoes between left and right") {
+        auto m = load("effects/delay.dsp", {{"mix", 1.f}, {"tone", 18000.f}});
+        const auto in = impulse(1.0);
+        auto r = render(*m.processor, 1.0, &in, {}, 120.0);
+        // First echo at 0.25 s on the left, second at 0.5 s on the right.
+        CHECK(rms(r.audio, 0.24, 0.26, 0) > 10 * rms(r.audio, 0.24, 0.26, 1));
+        CHECK(rms(r.audio, 0.49, 0.51, 1) > 10 * rms(r.audio, 0.49, 0.51, 0));
+        const auto ph = phrase(3.0);
+        auto ref = render(*load("effects/delay.dsp").processor, 3.0, &ph, {}, 100.0);
+        CHECK(allFinite(ref.audio));
+        checkReference("delay", ref.audio);
+        checkSpeed("delay", ref);
+    }
+
+    TEST_CASE("reverb: an impulse becomes a tail that decays at the set rate") {
+        auto m = load("effects/reverb.dsp", {{"mix", 1.f}, {"decay", 2.f}, {"low decay ratio", 1.f}});
+        const auto in = impulse(3.0);
+        auto r = render(*m.processor, 3.0, &in);
+        CHECK(allFinite(r.audio));
+        const double early = rms(r.audio, 0.1, 0.3), late = rms(r.audio, 1.1, 1.3);
+        // A 2 s decay time loses 60 dB in 2 s, so about 30 dB in 1 s.
+        const double dropDb = 20 * std::log10(early / late);
+        MESSAGE("tail dropped " << dropDb << " dB in one second");
+        CHECK(early > 1e-4);
+        CHECK(dropDb > 20.0);
+        CHECK(dropDb < 40.0);
+        // Left and right tails differ (a stereo reverb, not a mono one).
+        double diff = 0.0;
+        for (size_t i = 0; i < r.audio.numFrames(); ++i)
+            diff = std::max(diff, double(std::abs(r.audio.channels[0][i] - r.audio.channels[1][i])));
+        CHECK(diff > 1e-3);
+        auto m2 = load("effects/reverb.dsp");
+        const auto ph = phrase(3.0);
+        auto ref = render(*m2.processor, 3.0, &ph);
+        checkReference("reverb", ref.audio);
+        checkSpeed("reverb", ref);
+    }
+}
