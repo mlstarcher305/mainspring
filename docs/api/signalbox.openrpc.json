@@ -2719,6 +2719,1993 @@
       "x-show-lock": true
     },
     {
+      "name": "clips.trim",
+      "summary": "Trim a clip to a new start and end.",
+      "description": "Positions are quarters on the track's clock. The sound stays where it was in time: trimming the front cuts it away instead of sliding it. Undoable.",
+      "params": [
+        {
+          "name": "track",
+          "description": "The track's id.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/TrackId"
+          }
+        },
+        {
+          "name": "clip",
+          "description": "The clip's id.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/ClipId"
+          }
+        },
+        {
+          "name": "start",
+          "description": "The new start, in quarters on the track's clock.",
+          "required": true,
+          "schema": {
+            "type": "number",
+            "minimum": 0
+          }
+        },
+        {
+          "name": "end",
+          "description": "The new end, in quarters on the track's clock.",
+          "required": true,
+          "schema": {
+            "type": "number",
+            "minimum": 0
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "$ref": "#/components/schemas/Clip"
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/InvalidValue"
+        },
+        {
+          "$ref": "#/components/errors/ShowLocked"
+        }
+      ],
+      "x-osc": null,
+      "x-emits": [
+        "clips.changed"
+      ],
+      "x-permission": "clips",
+      "examples": [
+        {
+          "name": "Keep the middle of a MIDI clip",
+          "params": [
+            {
+              "name": "track",
+              "value": "bells"
+            },
+            {
+              "name": "clip",
+              "value": "c1"
+            },
+            {
+              "name": "start",
+              "value": 1
+            },
+            {
+              "name": "end",
+              "value": 3
+            }
+          ],
+          "x-setup": [
+            {
+              "method": "clips.addMidi",
+              "params": {
+                "track": "bells",
+                "start": 0,
+                "length": 4
+              }
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "id": "c1",
+              "type": "midi",
+              "name": "",
+              "start": 1,
+              "length": 2,
+              "notes": [],
+              "offset": 1
+            }
+          },
+          "x-check": [
+            "/start",
+            "/length",
+            "/offset"
+          ]
+        },
+        {
+          "name": "An unknown clip is not found",
+          "params": [
+            {
+              "name": "track",
+              "value": "bells"
+            },
+            {
+              "name": "clip",
+              "value": "nope"
+            },
+            {
+              "name": "start",
+              "value": 0
+            },
+            {
+              "name": "end",
+              "value": 1
+            }
+          ],
+          "x-error": 1001
+        }
+      ],
+      "x-show-lock": true
+    },
+    {
+      "name": "clips.split",
+      "summary": "Split a clip in two.",
+      "description": "The left piece keeps the clip's id. Undoable.",
+      "params": [
+        {
+          "name": "track",
+          "description": "The track's id.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/TrackId"
+          }
+        },
+        {
+          "name": "clip",
+          "description": "The clip's id.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/ClipId"
+          }
+        },
+        {
+          "name": "at",
+          "description": "Where to cut, in quarters on the track's clock. Must be inside the clip.",
+          "required": true,
+          "schema": {
+            "type": "number",
+            "minimum": 0
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "required": [
+            "clips"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "clips": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/Clip"
+              },
+              "description": "The pieces, left to right."
+            }
+          }
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/InvalidValue"
+        },
+        {
+          "$ref": "#/components/errors/ShowLocked"
+        }
+      ],
+      "x-osc": null,
+      "x-emits": [
+        "clips.changed"
+      ],
+      "x-permission": "clips",
+      "examples": [
+        {
+          "name": "Cut a four-quarter clip in the middle",
+          "params": [
+            {
+              "name": "track",
+              "value": "bells"
+            },
+            {
+              "name": "clip",
+              "value": "c1"
+            },
+            {
+              "name": "at",
+              "value": 2
+            }
+          ],
+          "x-setup": [
+            {
+              "method": "clips.addMidi",
+              "params": {
+                "track": "bells",
+                "start": 0,
+                "length": 4
+              }
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "clips": [
+                {
+                  "id": "c1",
+                  "type": "midi",
+                  "name": "",
+                  "start": 0,
+                  "length": 2,
+                  "notes": []
+                },
+                {
+                  "id": "c2",
+                  "type": "midi",
+                  "name": "",
+                  "start": 2,
+                  "length": 2,
+                  "notes": [],
+                  "offset": 2
+                }
+              ]
+            }
+          },
+          "x-check": [
+            "/clips/0/length",
+            "/clips/1/start",
+            "/clips/1/offset"
+          ]
+        },
+        {
+          "name": "A cut outside the clip is refused",
+          "params": [
+            {
+              "name": "track",
+              "value": "bells"
+            },
+            {
+              "name": "clip",
+              "value": "c1"
+            },
+            {
+              "name": "at",
+              "value": 9
+            }
+          ],
+          "x-setup": [
+            {
+              "method": "clips.addMidi",
+              "params": {
+                "track": "bells",
+                "start": 0,
+                "length": 4
+              }
+            }
+          ],
+          "x-error": 1004
+        },
+        {
+          "name": "An unknown clip is not found",
+          "params": [
+            {
+              "name": "track",
+              "value": "bells"
+            },
+            {
+              "name": "clip",
+              "value": "nope"
+            },
+            {
+              "name": "at",
+              "value": 1
+            }
+          ],
+          "x-error": 1001
+        }
+      ],
+      "x-show-lock": true
+    },
+    {
+      "name": "clips.duplicate",
+      "summary": "Copy a clip to another place on its track.",
+      "description": "Undoable.",
+      "params": [
+        {
+          "name": "track",
+          "description": "The track's id.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/TrackId"
+          }
+        },
+        {
+          "name": "clip",
+          "description": "The clip's id.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/ClipId"
+          }
+        },
+        {
+          "name": "start",
+          "description": "Where the copy starts, in quarters on the track's clock.",
+          "required": true,
+          "schema": {
+            "type": "number",
+            "minimum": 0
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "$ref": "#/components/schemas/Clip"
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/InvalidValue"
+        },
+        {
+          "$ref": "#/components/errors/ShowLocked"
+        }
+      ],
+      "x-osc": null,
+      "x-emits": [
+        "clips.changed"
+      ],
+      "x-permission": "clips",
+      "examples": [
+        {
+          "name": "Copy a clip to quarter 8",
+          "params": [
+            {
+              "name": "track",
+              "value": "bells"
+            },
+            {
+              "name": "clip",
+              "value": "c1"
+            },
+            {
+              "name": "start",
+              "value": 8
+            }
+          ],
+          "x-setup": [
+            {
+              "method": "clips.addMidi",
+              "params": {
+                "track": "bells",
+                "start": 0,
+                "length": 4
+              }
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "id": "c2",
+              "type": "midi",
+              "name": "",
+              "start": 8,
+              "length": 4,
+              "notes": []
+            }
+          },
+          "x-check": [
+            "/start",
+            "/length"
+          ]
+        },
+        {
+          "name": "An unknown clip is not found",
+          "params": [
+            {
+              "name": "track",
+              "value": "bells"
+            },
+            {
+              "name": "clip",
+              "value": "nope"
+            },
+            {
+              "name": "start",
+              "value": 0
+            }
+          ],
+          "x-error": 1001
+        }
+      ],
+      "x-show-lock": true
+    },
+    {
+      "name": "clips.setLoop",
+      "summary": "Loop the start of a clip's content.",
+      "description": "Content [0, loop) repeats for as long as the clip lasts. MIDI clips and audio clips that follow the tempo. Undoable.",
+      "params": [
+        {
+          "name": "track",
+          "description": "The track's id.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/TrackId"
+          }
+        },
+        {
+          "name": "clip",
+          "description": "The clip's id.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/ClipId"
+          }
+        },
+        {
+          "name": "loop",
+          "description": "Loop length in quarters; 0 turns looping off.",
+          "required": true,
+          "schema": {
+            "type": "number",
+            "minimum": 0
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "$ref": "#/components/schemas/Clip"
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/InvalidValue"
+        },
+        {
+          "$ref": "#/components/errors/ShowLocked"
+        }
+      ],
+      "x-osc": null,
+      "x-emits": [
+        "clips.changed"
+      ],
+      "x-permission": "clips",
+      "examples": [
+        {
+          "name": "Loop the first bar",
+          "params": [
+            {
+              "name": "track",
+              "value": "bells"
+            },
+            {
+              "name": "clip",
+              "value": "c1"
+            },
+            {
+              "name": "loop",
+              "value": 1
+            }
+          ],
+          "x-setup": [
+            {
+              "method": "clips.addMidi",
+              "params": {
+                "track": "bells",
+                "start": 0,
+                "length": 4
+              }
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "id": "c1",
+              "type": "midi",
+              "name": "",
+              "start": 0,
+              "length": 4,
+              "notes": [],
+              "loop": 1
+            }
+          },
+          "x-check": [
+            "/loop"
+          ]
+        },
+        {
+          "name": "An audio clip at its own speed cannot loop",
+          "params": [
+            {
+              "name": "track",
+              "value": "bells"
+            },
+            {
+              "name": "clip",
+              "value": "c1"
+            },
+            {
+              "name": "loop",
+              "value": 1
+            }
+          ],
+          "x-setup": [
+            {
+              "method": "clips.addAudio",
+              "params": {
+                "track": "bells",
+                "file": "{repo}/modules/samples/bell-c4.wav",
+                "start": 0
+              }
+            }
+          ],
+          "x-error": 1004
+        },
+        {
+          "name": "An unknown clip is not found",
+          "params": [
+            {
+              "name": "track",
+              "value": "bells"
+            },
+            {
+              "name": "clip",
+              "value": "nope"
+            },
+            {
+              "name": "loop",
+              "value": 1
+            }
+          ],
+          "x-error": 1001
+        }
+      ],
+      "x-show-lock": true
+    },
+    {
+      "name": "clips.setFades",
+      "summary": "Set an audio clip's fade-in and fade-out.",
+      "description": "Equal-power fades, in seconds. Undoable.",
+      "params": [
+        {
+          "name": "track",
+          "description": "The track's id.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/TrackId"
+          }
+        },
+        {
+          "name": "clip",
+          "description": "The clip's id.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/ClipId"
+          }
+        },
+        {
+          "name": "fadeIn",
+          "description": "Fade-in in seconds.",
+          "required": false,
+          "schema": {
+            "type": "number",
+            "minimum": 0,
+            "default": 0
+          }
+        },
+        {
+          "name": "fadeOut",
+          "description": "Fade-out in seconds.",
+          "required": false,
+          "schema": {
+            "type": "number",
+            "minimum": 0,
+            "default": 0
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "$ref": "#/components/schemas/Clip"
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/InvalidValue"
+        },
+        {
+          "$ref": "#/components/errors/ShowLocked"
+        }
+      ],
+      "x-osc": null,
+      "x-emits": [
+        "clips.changed"
+      ],
+      "x-permission": "clips",
+      "examples": [
+        {
+          "name": "Fade a sample in and out",
+          "params": [
+            {
+              "name": "track",
+              "value": "bells"
+            },
+            {
+              "name": "clip",
+              "value": "c1"
+            },
+            {
+              "name": "fadeIn",
+              "value": 0.01
+            },
+            {
+              "name": "fadeOut",
+              "value": 0.5
+            }
+          ],
+          "x-setup": [
+            {
+              "method": "clips.addAudio",
+              "params": {
+                "track": "bells",
+                "file": "{repo}/modules/samples/bell-c4.wav",
+                "start": 0
+              }
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "id": "c1",
+              "type": "audio",
+              "name": "",
+              "start": 0,
+              "length": 0,
+              "notes": [],
+              "fadeIn": 0.01,
+              "fadeOut": 0.5
+            }
+          },
+          "x-check": [
+            "/fadeIn",
+            "/fadeOut"
+          ]
+        },
+        {
+          "name": "MIDI clips have no fades",
+          "params": [
+            {
+              "name": "track",
+              "value": "bells"
+            },
+            {
+              "name": "clip",
+              "value": "c1"
+            },
+            {
+              "name": "fadeIn",
+              "value": 1
+            }
+          ],
+          "x-setup": [
+            {
+              "method": "clips.addMidi",
+              "params": {
+                "track": "bells",
+                "start": 0,
+                "length": 4
+              }
+            }
+          ],
+          "x-error": 1004
+        },
+        {
+          "name": "An unknown clip is not found",
+          "params": [
+            {
+              "name": "track",
+              "value": "bells"
+            },
+            {
+              "name": "clip",
+              "value": "nope"
+            }
+          ],
+          "x-error": 1001
+        }
+      ],
+      "x-show-lock": true
+    },
+    {
+      "name": "clips.setGain",
+      "summary": "Set a clip's gain.",
+      "description": "Audio clips. Undoable.",
+      "params": [
+        {
+          "name": "track",
+          "description": "The track's id.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/TrackId"
+          }
+        },
+        {
+          "name": "clip",
+          "description": "The clip's id.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/ClipId"
+          }
+        },
+        {
+          "name": "gain",
+          "description": "Linear gain, 0 to 8 (1 leaves the sound as it is).",
+          "required": true,
+          "schema": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 8
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "$ref": "#/components/schemas/Clip"
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/InvalidValue"
+        },
+        {
+          "$ref": "#/components/errors/ShowLocked"
+        }
+      ],
+      "x-osc": null,
+      "x-emits": [
+        "clips.changed"
+      ],
+      "x-permission": "clips",
+      "examples": [
+        {
+          "name": "Halve a sample's level",
+          "params": [
+            {
+              "name": "track",
+              "value": "bells"
+            },
+            {
+              "name": "clip",
+              "value": "c1"
+            },
+            {
+              "name": "gain",
+              "value": 0.5
+            }
+          ],
+          "x-setup": [
+            {
+              "method": "clips.addAudio",
+              "params": {
+                "track": "bells",
+                "file": "{repo}/modules/samples/bell-c4.wav",
+                "start": 0
+              }
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "id": "c1",
+              "type": "audio",
+              "name": "",
+              "start": 0,
+              "length": 0,
+              "notes": [],
+              "gain": 0.5
+            }
+          },
+          "x-check": [
+            "/gain"
+          ]
+        },
+        {
+          "name": "An unknown clip is not found",
+          "params": [
+            {
+              "name": "track",
+              "value": "bells"
+            },
+            {
+              "name": "clip",
+              "value": "nope"
+            },
+            {
+              "name": "gain",
+              "value": 1
+            }
+          ],
+          "x-error": 1001
+        }
+      ],
+      "x-show-lock": true
+    },
+    {
+      "name": "clips.setFollowTempo",
+      "summary": "Make an audio clip follow the track's tempo, or play at its own speed.",
+      "description": "Following the tempo time-stretches the sound (pitch stays). The clip then has a length, offset and loop in quarters like a MIDI clip. Undoable.",
+      "params": [
+        {
+          "name": "track",
+          "description": "The track's id.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/TrackId"
+          }
+        },
+        {
+          "name": "clip",
+          "description": "The clip's id.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/ClipId"
+          }
+        },
+        {
+          "name": "on",
+          "description": "true to follow the tempo, false for the source's own speed.",
+          "required": true,
+          "schema": {
+            "type": "boolean"
+          }
+        },
+        {
+          "name": "bpm",
+          "description": "The tempo the source was played at. Left out: the tempo at the clip now, so nothing changes until the tempo does.",
+          "required": false,
+          "schema": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "$ref": "#/components/schemas/Clip"
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/InvalidValue"
+        },
+        {
+          "$ref": "#/components/errors/ShowLocked"
+        }
+      ],
+      "x-osc": null,
+      "x-emits": [
+        "clips.changed"
+      ],
+      "x-permission": "clips",
+      "examples": [
+        {
+          "name": "A sample recorded at 100 bpm",
+          "params": [
+            {
+              "name": "track",
+              "value": "bells"
+            },
+            {
+              "name": "clip",
+              "value": "c1"
+            },
+            {
+              "name": "on",
+              "value": true
+            },
+            {
+              "name": "bpm",
+              "value": 100
+            }
+          ],
+          "x-setup": [
+            {
+              "method": "clips.addAudio",
+              "params": {
+                "track": "bells",
+                "file": "{repo}/modules/samples/bell-c4.wav",
+                "start": 0
+              }
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "id": "c1",
+              "type": "audio",
+              "name": "",
+              "start": 0,
+              "length": 0,
+              "notes": [],
+              "followTempo": {
+                "bpm": 100
+              }
+            }
+          },
+          "x-check": [
+            "/followTempo"
+          ]
+        },
+        {
+          "name": "An unknown clip is not found",
+          "params": [
+            {
+              "name": "track",
+              "value": "bells"
+            },
+            {
+              "name": "clip",
+              "value": "nope"
+            },
+            {
+              "name": "on",
+              "value": true
+            }
+          ],
+          "x-error": 1001
+        }
+      ],
+      "x-show-lock": true
+    },
+    {
+      "name": "clips.rename",
+      "summary": "Rename a clip.",
+      "description": "Undoable.",
+      "params": [
+        {
+          "name": "track",
+          "description": "The track's id.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/TrackId"
+          }
+        },
+        {
+          "name": "clip",
+          "description": "The clip's id.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/ClipId"
+          }
+        },
+        {
+          "name": "name",
+          "description": "The new name.",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "maxLength": 200
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "$ref": "#/components/schemas/Clip"
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/InvalidValue"
+        },
+        {
+          "$ref": "#/components/errors/ShowLocked"
+        }
+      ],
+      "x-osc": null,
+      "x-emits": [
+        "clips.changed"
+      ],
+      "x-permission": "clips",
+      "examples": [
+        {
+          "name": "Name a clip",
+          "params": [
+            {
+              "name": "track",
+              "value": "bells"
+            },
+            {
+              "name": "clip",
+              "value": "c1"
+            },
+            {
+              "name": "name",
+              "value": "Verse"
+            }
+          ],
+          "x-setup": [
+            {
+              "method": "clips.addMidi",
+              "params": {
+                "track": "bells",
+                "start": 0,
+                "length": 4
+              }
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "id": "c1",
+              "type": "midi",
+              "name": "Verse",
+              "start": 0,
+              "length": 4,
+              "notes": []
+            }
+          },
+          "x-check": [
+            "/name"
+          ]
+        },
+        {
+          "name": "An unknown clip is not found",
+          "params": [
+            {
+              "name": "track",
+              "value": "bells"
+            },
+            {
+              "name": "clip",
+              "value": "nope"
+            },
+            {
+              "name": "name",
+              "value": "x"
+            }
+          ],
+          "x-error": 1001
+        }
+      ],
+      "x-show-lock": true
+    },
+    {
+      "name": "clips.setEnvelope",
+      "summary": "Replace an audio clip's gain envelope.",
+      "description": "Points are placed by source time, so the shape stays on the sound when the clip is trimmed, split or stretched. An empty list makes the clip flat again. Undoable.",
+      "params": [
+        {
+          "name": "track",
+          "description": "The track's id.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/TrackId"
+          }
+        },
+        {
+          "name": "clip",
+          "description": "The clip's id.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/ClipId"
+          }
+        },
+        {
+          "name": "envelope",
+          "description": "The new points, in any order.",
+          "required": true,
+          "schema": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GainPoint"
+            },
+            "maxItems": 100000
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "$ref": "#/components/schemas/Clip"
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/InvalidValue"
+        },
+        {
+          "$ref": "#/components/errors/ShowLocked"
+        }
+      ],
+      "x-osc": null,
+      "x-emits": [
+        "clips.changed"
+      ],
+      "x-permission": "clips",
+      "examples": [
+        {
+          "name": "Duck the tail of a sample",
+          "params": [
+            {
+              "name": "track",
+              "value": "bells"
+            },
+            {
+              "name": "clip",
+              "value": "c1"
+            },
+            {
+              "name": "envelope",
+              "value": [
+                {
+                  "at": 0.5,
+                  "gain": 1
+                },
+                {
+                  "at": 0,
+                  "gain": 1
+                },
+                {
+                  "at": 1,
+                  "gain": 0.25
+                }
+              ]
+            }
+          ],
+          "x-setup": [
+            {
+              "method": "clips.addAudio",
+              "params": {
+                "track": "bells",
+                "file": "{repo}/modules/samples/bell-c4.wav",
+                "start": 0
+              }
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "id": "c1",
+              "type": "audio",
+              "name": "",
+              "start": 0,
+              "length": 0,
+              "notes": [],
+              "envelope": [
+                {
+                  "at": 0,
+                  "gain": 1
+                },
+                {
+                  "at": 0.5,
+                  "gain": 1
+                },
+                {
+                  "at": 1,
+                  "gain": 0.25
+                }
+              ]
+            }
+          },
+          "x-check": [
+            "/envelope"
+          ]
+        },
+        {
+          "name": "MIDI clips have no envelope",
+          "params": [
+            {
+              "name": "track",
+              "value": "bells"
+            },
+            {
+              "name": "clip",
+              "value": "c1"
+            },
+            {
+              "name": "envelope",
+              "value": []
+            }
+          ],
+          "x-setup": [
+            {
+              "method": "clips.addMidi",
+              "params": {
+                "track": "bells",
+                "start": 0,
+                "length": 4
+              }
+            }
+          ],
+          "x-error": 1004
+        },
+        {
+          "name": "An unknown clip is not found",
+          "params": [
+            {
+              "name": "track",
+              "value": "bells"
+            },
+            {
+              "name": "clip",
+              "value": "nope"
+            },
+            {
+              "name": "envelope",
+              "value": []
+            }
+          ],
+          "x-error": 1001
+        }
+      ],
+      "x-show-lock": true
+    },
+    {
+      "name": "clips.reverse",
+      "summary": "Play an audio clip backwards.",
+      "description": "Writes a reversed copy of the source next to the project's audio and points the clip at it; the same stretch of sound plays in the same place, back to front. The envelope is mirrored with it. Undoable.",
+      "params": [
+        {
+          "name": "track",
+          "description": "The track's id.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/TrackId"
+          }
+        },
+        {
+          "name": "clip",
+          "description": "The clip's id.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/ClipId"
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "$ref": "#/components/schemas/Clip"
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/InvalidValue"
+        },
+        {
+          "$ref": "#/components/errors/ShowLocked"
+        }
+      ],
+      "x-osc": null,
+      "x-emits": [
+        "clips.changed"
+      ],
+      "x-permission": "clips",
+      "examples": [
+        {
+          "name": "Reverse a sample",
+          "params": [
+            {
+              "name": "track",
+              "value": "bells"
+            },
+            {
+              "name": "clip",
+              "value": "c1"
+            }
+          ],
+          "x-setup": [
+            {
+              "method": "clips.addAudio",
+              "params": {
+                "track": "bells",
+                "file": "{repo}/modules/samples/bell-c4.wav",
+                "start": 0
+              }
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "id": "c1",
+              "type": "audio",
+              "name": "",
+              "start": 0,
+              "length": 0,
+              "notes": [],
+              "source": {
+                "offset": 0,
+                "frames": 76800,
+                "length": 76800,
+                "sampleRate": 48000,
+                "channels": 2
+              }
+            }
+          },
+          "x-check": [
+            "/source"
+          ]
+        },
+        {
+          "name": "An unknown clip is not found",
+          "params": [
+            {
+              "name": "track",
+              "value": "bells"
+            },
+            {
+              "name": "clip",
+              "value": "nope"
+            }
+          ],
+          "x-error": 1001
+        }
+      ],
+      "x-show-lock": true
+    },
+    {
+      "name": "clips.normalize",
+      "summary": "Set an audio clip's gain so its loudest moment reaches a level.",
+      "description": "Measures the loudest sample the clip plays (after its envelope) and sets the clip gain. The audio file is not changed. Undoable.",
+      "params": [
+        {
+          "name": "track",
+          "description": "The track's id.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/TrackId"
+          }
+        },
+        {
+          "name": "clip",
+          "description": "The clip's id.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/ClipId"
+          }
+        },
+        {
+          "name": "peak",
+          "description": "The level to reach, in dBFS.",
+          "required": false,
+          "schema": {
+            "type": "number",
+            "minimum": -60,
+            "maximum": 6,
+            "default": 0
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "$ref": "#/components/schemas/Clip"
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/InvalidValue"
+        },
+        {
+          "$ref": "#/components/errors/ShowLocked"
+        }
+      ],
+      "x-osc": null,
+      "x-emits": [
+        "clips.changed"
+      ],
+      "x-permission": "clips",
+      "examples": [
+        {
+          "name": "Normalize to -1 dBFS",
+          "params": [
+            {
+              "name": "track",
+              "value": "bells"
+            },
+            {
+              "name": "clip",
+              "value": "c1"
+            },
+            {
+              "name": "peak",
+              "value": -1
+            }
+          ],
+          "x-setup": [
+            {
+              "method": "clips.addAudio",
+              "params": {
+                "track": "bells",
+                "file": "{repo}/modules/samples/bell-c4.wav",
+                "start": 0
+              }
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "id": "c1",
+              "type": "audio",
+              "name": "",
+              "start": 0,
+              "length": 0,
+              "notes": [],
+              "gain": 1
+            }
+          }
+        },
+        {
+          "name": "An unknown clip is not found",
+          "params": [
+            {
+              "name": "track",
+              "value": "bells"
+            },
+            {
+              "name": "clip",
+              "value": "nope"
+            }
+          ],
+          "x-error": 1001
+        }
+      ],
+      "x-show-lock": true
+    },
+    {
+      "name": "clips.transients",
+      "summary": "Find where sounds start inside an audio clip.",
+      "description": "Drum hits, plucks and note attacks, as quarters on the track's clock, at least 50 ms apart. Nothing within 10 ms of the clip start is listed. Nothing changes; use clips.slice to cut there.",
+      "params": [
+        {
+          "name": "track",
+          "description": "The track's id.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/TrackId"
+          }
+        },
+        {
+          "name": "clip",
+          "description": "The clip's id.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/ClipId"
+          }
+        },
+        {
+          "name": "sensitivity",
+          "description": "0 finds only strong hits, 1 soft attacks too.",
+          "required": false,
+          "schema": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1,
+            "default": 0.5
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "required": [
+            "transients"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "transients": {
+              "type": "array",
+              "items": {
+                "type": "number"
+              },
+              "description": "Quarters on the track's clock, in order."
+            }
+          }
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/InvalidValue"
+        }
+      ],
+      "x-osc": null,
+      "x-permission": "clips",
+      "examples": [
+        {
+          "name": "A single bell has no cut points after its start",
+          "params": [
+            {
+              "name": "track",
+              "value": "bells"
+            },
+            {
+              "name": "clip",
+              "value": "c1"
+            }
+          ],
+          "x-setup": [
+            {
+              "method": "clips.addAudio",
+              "params": {
+                "track": "bells",
+                "file": "{repo}/modules/samples/bell-c4.wav",
+                "start": 0
+              }
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "transients": []
+            }
+          },
+          "x-check": [
+            "/transients"
+          ]
+        },
+        {
+          "name": "An unknown clip is not found",
+          "params": [
+            {
+              "name": "track",
+              "value": "bells"
+            },
+            {
+              "name": "clip",
+              "value": "nope"
+            }
+          ],
+          "x-error": 1001
+        }
+      ]
+    },
+    {
+      "name": "clips.slice",
+      "summary": "Cut a clip into pieces.",
+      "description": "Splits at each position inside the clip, or, with no positions, at the transients clips.transients finds. One undo step for the whole slice.",
+      "params": [
+        {
+          "name": "track",
+          "description": "The track's id.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/TrackId"
+          }
+        },
+        {
+          "name": "clip",
+          "description": "The clip's id.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/ClipId"
+          }
+        },
+        {
+          "name": "at",
+          "description": "Where to cut, in quarters on the track's clock. Positions outside the clip are skipped.",
+          "required": false,
+          "schema": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "maxItems": 4096
+          }
+        },
+        {
+          "name": "sensitivity",
+          "description": "Without `at`: how readily transients are found, 0 to 1.",
+          "required": false,
+          "schema": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1,
+            "default": 0.5
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "required": [
+            "clips"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "clips": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/Clip"
+              },
+              "description": "The pieces, left to right."
+            }
+          }
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/InvalidValue"
+        },
+        {
+          "$ref": "#/components/errors/ShowLocked"
+        }
+      ],
+      "x-osc": null,
+      "x-emits": [
+        "clips.changed"
+      ],
+      "x-permission": "clips",
+      "examples": [
+        {
+          "name": "Cut a clip into quarters",
+          "params": [
+            {
+              "name": "track",
+              "value": "bells"
+            },
+            {
+              "name": "clip",
+              "value": "c1"
+            },
+            {
+              "name": "at",
+              "value": [
+                3,
+                1,
+                2,
+                7
+              ]
+            }
+          ],
+          "x-setup": [
+            {
+              "method": "clips.addMidi",
+              "params": {
+                "track": "bells",
+                "start": 0,
+                "length": 4
+              }
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "clips": [
+                {
+                  "id": "c1",
+                  "type": "midi",
+                  "name": "",
+                  "start": 0,
+                  "length": 1,
+                  "notes": []
+                },
+                {
+                  "id": "c2",
+                  "type": "midi",
+                  "name": "",
+                  "start": 1,
+                  "length": 1,
+                  "notes": [],
+                  "offset": 1
+                },
+                {
+                  "id": "c3",
+                  "type": "midi",
+                  "name": "",
+                  "start": 2,
+                  "length": 1,
+                  "notes": [],
+                  "offset": 2
+                },
+                {
+                  "id": "c4",
+                  "type": "midi",
+                  "name": "",
+                  "start": 3,
+                  "length": 1,
+                  "notes": [],
+                  "offset": 3
+                }
+              ]
+            }
+          },
+          "x-check": [
+            "/clips/3/start",
+            "/clips/3/offset"
+          ]
+        },
+        {
+          "name": "No position inside the clip is refused",
+          "params": [
+            {
+              "name": "track",
+              "value": "bells"
+            },
+            {
+              "name": "clip",
+              "value": "c1"
+            },
+            {
+              "name": "at",
+              "value": [
+                9
+              ]
+            }
+          ],
+          "x-setup": [
+            {
+              "method": "clips.addMidi",
+              "params": {
+                "track": "bells",
+                "start": 0,
+                "length": 4
+              }
+            }
+          ],
+          "x-error": 1004
+        },
+        {
+          "name": "An unknown clip is not found",
+          "params": [
+            {
+              "name": "track",
+              "value": "bells"
+            },
+            {
+              "name": "clip",
+              "value": "nope"
+            }
+          ],
+          "x-error": 1001
+        }
+      ],
+      "x-show-lock": true
+    },
+    {
+      "name": "clips.peaks",
+      "summary": "Read an audio clip's waveform for drawing.",
+      "description": "The lowest and highest sample of each of `points` equal pieces of the source (all channels together). Nothing changes.",
+      "params": [
+        {
+          "name": "track",
+          "description": "The track's id.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/TrackId"
+          }
+        },
+        {
+          "name": "clip",
+          "description": "The clip's id.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/ClipId"
+          }
+        },
+        {
+          "name": "points",
+          "description": "How many pieces.",
+          "required": false,
+          "schema": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 8192,
+            "default": 512
+          }
+        },
+        {
+          "name": "from",
+          "description": "First source frame. Default: the start of the source.",
+          "required": false,
+          "schema": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        {
+          "name": "to",
+          "description": "Source frame to stop before. Default: the end of the source.",
+          "required": false,
+          "schema": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "required": [
+            "from",
+            "to",
+            "min",
+            "max"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "from": {
+              "type": "integer"
+            },
+            "to": {
+              "type": "integer"
+            },
+            "min": {
+              "type": "array",
+              "items": {
+                "type": "number"
+              }
+            },
+            "max": {
+              "type": "array",
+              "items": {
+                "type": "number"
+              }
+            }
+          }
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/InvalidValue"
+        }
+      ],
+      "x-osc": null,
+      "x-permission": "clips",
+      "examples": [
+        {
+          "name": "Four points of a bell",
+          "params": [
+            {
+              "name": "track",
+              "value": "bells"
+            },
+            {
+              "name": "clip",
+              "value": "c1"
+            },
+            {
+              "name": "points",
+              "value": 4
+            }
+          ],
+          "x-setup": [
+            {
+              "method": "clips.addAudio",
+              "params": {
+                "track": "bells",
+                "file": "{repo}/modules/samples/bell-c4.wav",
+                "start": 0
+              }
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "from": 0,
+              "to": 76800,
+              "min": [
+                0,
+                0,
+                0,
+                0
+              ],
+              "max": [
+                0,
+                0,
+                0,
+                0
+              ]
+            }
+          },
+          "x-check": [
+            "/from",
+            "/to"
+          ]
+        },
+        {
+          "name": "MIDI clips have no waveform",
+          "params": [
+            {
+              "name": "track",
+              "value": "bells"
+            },
+            {
+              "name": "clip",
+              "value": "c1"
+            }
+          ],
+          "x-setup": [
+            {
+              "method": "clips.addMidi",
+              "params": {
+                "track": "bells",
+                "start": 0,
+                "length": 4
+              }
+            }
+          ],
+          "x-error": 1004
+        },
+        {
+          "name": "An unknown clip is not found",
+          "params": [
+            {
+              "name": "track",
+              "value": "bells"
+            },
+            {
+              "name": "clip",
+              "value": "nope"
+            }
+          ],
+          "x-error": 1001
+        }
+      ]
+    },
+    {
       "name": "clips.remove",
       "summary": "Remove a clip.",
       "params": [
@@ -9702,6 +11689,55 @@
               "$ref": "#/components/schemas/ControllerPoint"
             },
             "description": "MIDI clips: controller points (CC, pitch bend, pressure), by time. Left out when there are none."
+          },
+          "offset": {
+            "type": "number",
+            "description": "MIDI clips and audio clips that follow the tempo: the content quarter heard at the clip start. Left out when 0."
+          },
+          "loop": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "description": "MIDI clips and audio clips that follow the tempo: content [0, loop) repeats for the clip's length. Left out when off."
+          },
+          "gain": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Audio clips: linear gain."
+          },
+          "fadeIn": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Audio clips: fade-in in seconds. Left out when 0."
+          },
+          "fadeOut": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Audio clips: fade-out in seconds. Left out when 0."
+          },
+          "followTempo": {
+            "type": "object",
+            "required": [
+              "bpm"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "bpm": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "description": "The tempo the source was played at."
+              }
+            },
+            "description": "Audio clips that follow the track's tempo (time-stretched). Left out when the clip plays at the source's own speed."
+          },
+          "envelope": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GainPoint"
+            },
+            "description": "Audio clips: the gain envelope, by source time. Left out when flat."
+          },
+          "source": {
+            "$ref": "#/components/schemas/ClipSource"
           }
         }
       },
@@ -11052,6 +13088,64 @@
             "minimum": 0,
             "maximum": 1,
             "description": "0 to 1. For pitch bend 0.5 is the middle (no bend)."
+          }
+        }
+      },
+      "GainPoint": {
+        "type": "object",
+        "required": [
+          "at",
+          "gain"
+        ],
+        "additionalProperties": false,
+        "description": "A point of an audio clip's gain envelope. The gain moves in a straight line between points; before the first and after the last point the nearest one holds.",
+        "properties": {
+          "at": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Seconds into the source audio (not the clip), so the envelope stays with the sound when the clip is trimmed, split or stretched."
+          },
+          "gain": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 8,
+            "description": "Linear gain: 1 leaves the sound as it is, 0.5 is about -6 dB, 0 is silent."
+          }
+        }
+      },
+      "ClipSource": {
+        "type": "object",
+        "required": [
+          "offset",
+          "frames",
+          "length",
+          "sampleRate",
+          "channels"
+        ],
+        "additionalProperties": false,
+        "description": "Where an audio clip's sound comes from in its file.",
+        "properties": {
+          "offset": {
+            "type": "integer",
+            "description": "The first source frame the clip plays."
+          },
+          "frames": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Frames played, for clips at the source's own speed."
+          },
+          "length": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Frames in the whole source."
+          },
+          "sampleRate": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "channels": {
+            "type": "integer",
+            "minimum": 0
           }
         }
       }

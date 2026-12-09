@@ -394,6 +394,8 @@ public:
                 g.setColour(T().clipText.withAlpha(0.7f));
                 const float mid = body.getCentreY();
                 const double fpq = 60.0 / c.sourceBpm * sr;
+                size_t envCursor = 0;
+                juce::Path envLine;  // the gain envelope, 0 at the bottom, 2 at the top
                 for (float x = std::max(0.0f, r.getX()); x < std::min(static_cast<float>(w), r.getRight()); x += 1.0f) {
                     double frame;
                     if (c.stretch) {
@@ -407,8 +409,19 @@ public:
                     }
                     const auto i = static_cast<int64_t>(frame / framesPerPeak);
                     if (i < 0 || i >= static_cast<int64_t>(pk.size())) continue;
-                    const float a = std::min(1.0f, pk[static_cast<size_t>(i)] * c.gain) * body.getHeight() * 0.5f;
+                    float env = 1.0f;
+                    if (!c.envelope.empty()) {
+                        env = envelopeGain(c.envelope, frame / sr, envCursor);
+                        const float ey = body.getBottom() - std::min(env, 2.0f) * 0.5f * body.getHeight();
+                        if (envLine.isEmpty()) envLine.startNewSubPath(x, ey);
+                        else envLine.lineTo(x, ey);
+                    }
+                    const float a = std::min(1.0f, pk[static_cast<size_t>(i)] * c.gain * env) * body.getHeight() * 0.5f;
                     g.drawVerticalLine(static_cast<int>(x), mid - a, mid + a);
+                }
+                if (!envLine.isEmpty()) {
+                    g.setColour(T().envelope.withAlpha(0.85f));
+                    g.strokePath(envLine, juce::PathStrokeType(1.2f));
                 }
                 // Fades: a line from the corner to where full level starts.
                 const double s0 = session().secondsAt(info_.clock, c.start);
@@ -573,7 +586,10 @@ public:
         if (e.x < kHeaderWidth) return;
         if (!owner_.selectedClip_.empty()) {
             for (const auto& c : info_.clips)
-                if (c.id == owner_.selectedClip_ && c.type == Clip::Type::Midi) owner_.host_.openPianoRoll(id_, c.id);
+                if (c.id == owner_.selectedClip_) {
+                    if (c.type == Clip::Type::Midi) owner_.host_.openPianoRoll(id_, c.id);
+                    else owner_.host_.openAudioEditor(id_, c.id);
+                }
             return;
         }
         if (info_.kind != TrackKind::Midi) return;
@@ -657,6 +673,7 @@ private:
             m.addItem(5, c.loopLength > 0 ? "Stop looping" : "Loop its first bar");
             m.addItem(6, "Edit notes...");
         } else {
+            m.addItem(11, "Edit audio...");
             m.addItem(9, "Follow the track's tempo", true, c.stretch);
             m.addItem(10, "Source tempo...", c.stretch);
             if (c.stretch) m.addItem(5, c.loopLength > 0 ? "Stop looping" : "Loop its first bar");
@@ -682,6 +699,7 @@ private:
                 s.setClipLoop(t, clip.id, clip.loopLength > 0 ? 0.0 : std::min(bar, clip.length));
             }
             if (r == 6) safe->owner_.host_.openPianoRoll(t, clip.id);
+            if (r == 11) safe->owner_.host_.openAudioEditor(t, clip.id);
             if (r == 7) s.setClipFades(t, clip.id, 0.0, 0.0);
             if (r == 9) s.setClipStretch(t, clip.id, !clip.stretch);
             if (r == 10) safe->askSourceTempo(clip);

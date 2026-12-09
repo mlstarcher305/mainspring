@@ -1,0 +1,156 @@
+// Signalbox - a time-based platform for sending and receiving signals.
+// Copyright (C) 2026 Matthew Starcher and Signalbox contributors.
+// SPDX-License-Identifier: AGPL-3.0-or-later
+//
+// The clips.* methods for editing clips: trim, split, duplicate, loop,
+// fades, gain, tempo following, names, and the audio editor's envelope,
+// reverse, normalize, transients, slices and waveform peaks.
+#include <algorithm>
+#include <cmath>
+#include <functional>
+
+#include "signalbox/api/Api.h"
+#include "signalbox/api/SessionApi.h"
+
+namespace signalbox::api {
+
+void SessionApi::bindClips() {
+    // Runs `edit` on an existing clip; NotFound when it doesn't exist,
+    // InvalidValue (with the session's reason when it gives one) when refused.
+    auto edit = [this](const json& p, const std::function<bool(const std::string&, const std::string&, std::string&)>& f) {
+        const std::string t = p["track"].get<std::string>(), c = p["clip"].get<std::string>();
+        clipById(t, c);
+        std::string error;
+        if (!f(t, c, error))
+            throw ApiError(errc::InvalidValue, error.empty() ? "Could not change clip '" + c + "'" : error);
+        return clipById(t, c);
+    };
+    auto pieces = [this](const std::string& t, const std::vector<std::string>& ids) {
+        json list = json::array();
+        for (const auto& id : ids) list.push_back(clipById(t, id));
+        return json{{"clips", list}};
+    };
+
+    api_.on("clips.trim", [this, edit](const json& p, CallContext&) {
+        return edit(p, [&](const std::string& t, const std::string& c, std::string&) {
+            return session_.trimClip(t, c, p["start"].get<double>(), p["end"].get<double>());
+        });
+    });
+    api_.on("clips.split", [this, pieces](const json& p, CallContext&) {
+        const std::string t = p["track"].get<std::string>(), c = p["clip"].get<std::string>();
+        clipById(t, c);
+        const std::string right = session_.splitClip(t, c, p["at"].get<double>());
+        if (right.empty()) throw ApiError(errc::InvalidValue, "The split point must be inside the clip");
+        return pieces(t, {c, right});
+    });
+    api_.on("clips.duplicate", [this](const json& p, CallContext&) {
+        const std::string t = p["track"].get<std::string>(), c = p["clip"].get<std::string>();
+        clipById(t, c);
+        const std::string id = session_.duplicateClip(t, c, p["start"].get<double>());
+        if (id.empty()) throw ApiError(errc::InvalidValue, "Could not duplicate clip '" + c + "'");
+        return clipById(t, id);
+    });
+    api_.on("clips.setLoop", [this, edit](const json& p, CallContext&) {
+        return edit(p, [&](const std::string& t, const std::string& c, std::string& error) {
+            error = "Only MIDI clips and audio clips that follow the tempo can loop";
+            return session_.setClipLoop(t, c, p["loop"].get<double>());
+        });
+    });
+    api_.on("clips.setFades", [this, edit](const json& p, CallContext&) {
+        return edit(p, [&](const std::string& t, const std::string& c, std::string& error) {
+            error = "Only audio clips have fades";
+            return session_.setClipFades(t, c, p.value("fadeIn", 0.0), p.value("fadeOut", 0.0));
+        });
+    });
+    api_.on("clips.setGain", [this, edit](const json& p, CallContext&) {
+        return edit(p, [&](const std::string& t, const std::string& c, std::string&) {
+            return session_.setClipGain(t, c, p["gain"].get<float>());
+        });
+    });
+    api_.on("clips.setFollowTempo", [this, edit](const json& p, CallContext&) {
+        return edit(p, [&](const std::string& t, const std::string& c, std::string& error) {
+            error = "Only audio clips can follow the tempo";
+            return session_.setClipStretch(t, c, p["on"].get<bool>(), p.value("bpm", 0.0));
+        });
+    });
+    api_.on("clips.rename", [this, edit](const json& p, CallContext&) {
+        return edit(p, [&](const std::string& t, const std::string& c, std::string&) {
+            return session_.renameClip(t, c, p["name"].get<std::string>());
+        });
+    });
+
+    // ---- the audio editor
+    api_.on("clips.setEnvelope", [this, edit](const json& p, CallContext&) {
+        return edit(p, [&](const std::string& t, const std::string& c, std::string& error) {
+            std::vector<GainPoint> points;
+            for (const auto& k : p["envelope"]) points.push_back({k["at"].get<double>(), k["gain"].get<float>()});
+            return session_.setClipEnvelope(t, c, std::move(points), error);
+        });
+    });
+    api_.on("clips.reverse", [this, edit](const json& p, CallContext&) {
+        return edit(p, [&](const std::string& t, const std::string& c, std::string& error) {
+            return session_.reverseClip(t, c, error);
+        });
+    });
+    api_.on("clips.normalize", [this, edit](const json& p, CallContext&) {
+        return edit(p, [&](const std::string& t, const std::string& c, std::string& error) {
+            return session_.normalizeClip(t, c, p.value("peak", 0.0), error);
+        });
+    });
+    api_.on("clips.transients", [this](const json& p, CallContext&) {
+        const std::string t = p["track"].get<std::string>(), c = p["clip"].get<std::string>();
+        const json clip = clipById(t, c);
+        if (clip["type"] != "audio") throw ApiError(errc::InvalidValue, "Only audio clips have transients");
+        json list = json::array();
+        for (double q : session_.clipTransients(t, c, p.value("sensitivity", 0.5)))
+            list.push_back(std::round(q * 1e6) / 1e6);
+        return json{{"transients", list}};
+    });
+    api_.on("clips.slice", [this, pieces](const json& p, CallContext&) {
+        const std::string t = p["track"].get<std::string>(), c = p["clip"].get<std::string>();
+        clipById(t, c);
+        std::vector<double> at;
+        if (p.contains("at")) {
+            at = p["at"].get<std::vector<double>>();
+        } else {
+            at = session_.clipTransients(t, c, p.value("sensitivity", 0.5));
+        }
+        std::string error;
+        const auto ids = session_.sliceClip(t, c, at, error);
+        if (ids.empty()) throw ApiError(errc::InvalidValue, error);
+        return pieces(t, ids);
+    });
+    api_.on("clips.peaks", [this](const json& p, CallContext&) {
+        const std::string t = p["track"].get<std::string>(), c = p["clip"].get<std::string>();
+        clipById(t, c);
+        const SessionState s = session_.state();
+        const Clip* clip = nullptr;
+        for (const auto& ti : s.tracks)
+            if (ti.id == t)
+                for (const auto& x : ti.clips)
+                    if (x.id == c) clip = &x;
+        if (!clip || !clip->audio) throw ApiError(errc::InvalidValue, "Only audio clips have a waveform");
+        const AudioData& a = *clip->audio;
+        const auto total = static_cast<int64_t>(a.numFrames());
+        const int64_t from = std::clamp<int64_t>(p.value("from", int64_t{0}), 0, total);
+        const int64_t to = std::clamp<int64_t>(p.value("to", total), from, total);
+        const int points = p.value("points", 512);
+        json mins = json::array(), maxs = json::array();
+        const double per = static_cast<double>(to - from) / points;
+        for (int i = 0; i < points && to > from; ++i) {
+            const auto a0 = from + static_cast<int64_t>(std::floor(i * per));
+            const auto a1 = std::max(a0 + 1, std::min(to, from + static_cast<int64_t>(std::floor((i + 1) * per))));
+            float lo = 0.0f, hi = 0.0f;
+            for (const auto& ch : a.channels)
+                for (int64_t k = a0; k < a1 && k < total; ++k) {
+                    lo = std::min(lo, ch[static_cast<size_t>(k)]);
+                    hi = std::max(hi, ch[static_cast<size_t>(k)]);
+                }
+            mins.push_back(std::round(lo * 1e4) / 1e4);
+            maxs.push_back(std::round(hi * 1e4) / 1e4);
+        }
+        return json{{"from", from}, {"to", to}, {"min", mins}, {"max", maxs}};
+    });
+}
+
+}  // namespace signalbox::api

@@ -181,6 +181,24 @@ export interface Clip {
   file?: string;
   /** MIDI clips: controller points (CC, pitch bend, pressure), by time. Left out when there are none. */
   controls?: ControllerPoint[];
+  /** MIDI clips and audio clips that follow the tempo: the content quarter heard at the clip start. Left out when 0. */
+  offset?: number;
+  /** MIDI clips and audio clips that follow the tempo: content [0, loop) repeats for the clip's length. Left out when off. */
+  loop?: number;
+  /** Audio clips: linear gain. */
+  gain?: number;
+  /** Audio clips: fade-in in seconds. Left out when 0. */
+  fadeIn?: number;
+  /** Audio clips: fade-out in seconds. Left out when 0. */
+  fadeOut?: number;
+  /** Audio clips that follow the track's tempo (time-stretched). Left out when the clip plays at the source's own speed. */
+  followTempo?: {
+    /** The tempo the source was played at. */
+    bpm: number;
+  };
+  /** Audio clips: the gain envelope, by source time. Left out when flat. */
+  envelope?: GainPoint[];
+  source?: ClipSource;
 }
 
 export interface ProjectState {
@@ -597,6 +615,26 @@ export interface ControllerPoint {
   value: number;
 }
 
+/** A point of an audio clip's gain envelope. The gain moves in a straight line between points; before the first and after the last point the nearest one holds. */
+export interface GainPoint {
+  /** Seconds into the source audio (not the clip), so the envelope stays with the sound when the clip is trimmed, split or stretched. */
+  at: number;
+  /** Linear gain: 1 leaves the sound as it is, 0.5 is about -6 dB, 0 is silent. */
+  gain: number;
+}
+
+/** Where an audio clip's sound comes from in its file. */
+export interface ClipSource {
+  /** The first source frame the clip plays. */
+  offset: number;
+  /** Frames played, for clips at the source's own speed. */
+  frames: number;
+  /** Frames in the whole source. */
+  length: number;
+  sampleRate: number;
+  channels: number;
+}
+
 // ---------------------------------------------------------------- methods
 
 /** Parameters of session.hello. */
@@ -919,6 +957,212 @@ export interface ClipsSetLengthParams {
 
 /** Result of clips.setLength. */
 export type ClipsSetLengthResult = Clip;
+
+/** Parameters of clips.trim. */
+export interface ClipsTrimParams {
+  /** The track's id. */
+  track: TrackId;
+  /** The clip's id. */
+  clip: ClipId;
+  /** The new start, in quarters on the track's clock. */
+  start: number;
+  /** The new end, in quarters on the track's clock. */
+  end: number;
+}
+
+/** Result of clips.trim. */
+export type ClipsTrimResult = Clip;
+
+/** Parameters of clips.split. */
+export interface ClipsSplitParams {
+  /** The track's id. */
+  track: TrackId;
+  /** The clip's id. */
+  clip: ClipId;
+  /** Where to cut, in quarters on the track's clock. Must be inside the clip. */
+  at: number;
+}
+
+/** Result of clips.split. */
+export type ClipsSplitResult = {
+  /** The pieces, left to right. */
+  clips: Clip[];
+};
+
+/** Parameters of clips.duplicate. */
+export interface ClipsDuplicateParams {
+  /** The track's id. */
+  track: TrackId;
+  /** The clip's id. */
+  clip: ClipId;
+  /** Where the copy starts, in quarters on the track's clock. */
+  start: number;
+}
+
+/** Result of clips.duplicate. */
+export type ClipsDuplicateResult = Clip;
+
+/** Parameters of clips.setLoop. */
+export interface ClipsSetLoopParams {
+  /** The track's id. */
+  track: TrackId;
+  /** The clip's id. */
+  clip: ClipId;
+  /** Loop length in quarters; 0 turns looping off. */
+  loop: number;
+}
+
+/** Result of clips.setLoop. */
+export type ClipsSetLoopResult = Clip;
+
+/** Parameters of clips.setFades. */
+export interface ClipsSetFadesParams {
+  /** The track's id. */
+  track: TrackId;
+  /** The clip's id. */
+  clip: ClipId;
+  /** Fade-in in seconds. */
+  fadeIn?: number;
+  /** Fade-out in seconds. */
+  fadeOut?: number;
+}
+
+/** Result of clips.setFades. */
+export type ClipsSetFadesResult = Clip;
+
+/** Parameters of clips.setGain. */
+export interface ClipsSetGainParams {
+  /** The track's id. */
+  track: TrackId;
+  /** The clip's id. */
+  clip: ClipId;
+  /** Linear gain, 0 to 8 (1 leaves the sound as it is). */
+  gain: number;
+}
+
+/** Result of clips.setGain. */
+export type ClipsSetGainResult = Clip;
+
+/** Parameters of clips.setFollowTempo. */
+export interface ClipsSetFollowTempoParams {
+  /** The track's id. */
+  track: TrackId;
+  /** The clip's id. */
+  clip: ClipId;
+  /** true to follow the tempo, false for the source's own speed. */
+  on: boolean;
+  /** The tempo the source was played at. Left out: the tempo at the clip now, so nothing changes until the tempo does. */
+  bpm?: number;
+}
+
+/** Result of clips.setFollowTempo. */
+export type ClipsSetFollowTempoResult = Clip;
+
+/** Parameters of clips.rename. */
+export interface ClipsRenameParams {
+  /** The track's id. */
+  track: TrackId;
+  /** The clip's id. */
+  clip: ClipId;
+  /** The new name. */
+  name: string;
+}
+
+/** Result of clips.rename. */
+export type ClipsRenameResult = Clip;
+
+/** Parameters of clips.setEnvelope. */
+export interface ClipsSetEnvelopeParams {
+  /** The track's id. */
+  track: TrackId;
+  /** The clip's id. */
+  clip: ClipId;
+  /** The new points, in any order. */
+  envelope: GainPoint[];
+}
+
+/** Result of clips.setEnvelope. */
+export type ClipsSetEnvelopeResult = Clip;
+
+/** Parameters of clips.reverse. */
+export interface ClipsReverseParams {
+  /** The track's id. */
+  track: TrackId;
+  /** The clip's id. */
+  clip: ClipId;
+}
+
+/** Result of clips.reverse. */
+export type ClipsReverseResult = Clip;
+
+/** Parameters of clips.normalize. */
+export interface ClipsNormalizeParams {
+  /** The track's id. */
+  track: TrackId;
+  /** The clip's id. */
+  clip: ClipId;
+  /** The level to reach, in dBFS. */
+  peak?: number;
+}
+
+/** Result of clips.normalize. */
+export type ClipsNormalizeResult = Clip;
+
+/** Parameters of clips.transients. */
+export interface ClipsTransientsParams {
+  /** The track's id. */
+  track: TrackId;
+  /** The clip's id. */
+  clip: ClipId;
+  /** 0 finds only strong hits, 1 soft attacks too. */
+  sensitivity?: number;
+}
+
+/** Result of clips.transients. */
+export type ClipsTransientsResult = {
+  /** Quarters on the track's clock, in order. */
+  transients: number[];
+};
+
+/** Parameters of clips.slice. */
+export interface ClipsSliceParams {
+  /** The track's id. */
+  track: TrackId;
+  /** The clip's id. */
+  clip: ClipId;
+  /** Where to cut, in quarters on the track's clock. Positions outside the clip are skipped. */
+  at?: number[];
+  /** Without `at`: how readily transients are found, 0 to 1. */
+  sensitivity?: number;
+}
+
+/** Result of clips.slice. */
+export type ClipsSliceResult = {
+  /** The pieces, left to right. */
+  clips: Clip[];
+};
+
+/** Parameters of clips.peaks. */
+export interface ClipsPeaksParams {
+  /** The track's id. */
+  track: TrackId;
+  /** The clip's id. */
+  clip: ClipId;
+  /** How many pieces. */
+  points?: number;
+  /** First source frame. Default: the start of the source. */
+  from?: number;
+  /** Source frame to stop before. Default: the end of the source. */
+  to?: number;
+}
+
+/** Result of clips.peaks. */
+export type ClipsPeaksResult = {
+  from: number;
+  to: number;
+  min: number[];
+  max: number[];
+};
 
 /** Parameters of clips.remove. */
 export interface ClipsRemoveParams {
@@ -1622,6 +1866,20 @@ export interface Methods {
   "clips.setNotes": { params: ClipsSetNotesParams; result: ClipsSetNotesResult };
   "clips.move": { params: ClipsMoveParams; result: ClipsMoveResult };
   "clips.setLength": { params: ClipsSetLengthParams; result: ClipsSetLengthResult };
+  "clips.trim": { params: ClipsTrimParams; result: ClipsTrimResult };
+  "clips.split": { params: ClipsSplitParams; result: ClipsSplitResult };
+  "clips.duplicate": { params: ClipsDuplicateParams; result: ClipsDuplicateResult };
+  "clips.setLoop": { params: ClipsSetLoopParams; result: ClipsSetLoopResult };
+  "clips.setFades": { params: ClipsSetFadesParams; result: ClipsSetFadesResult };
+  "clips.setGain": { params: ClipsSetGainParams; result: ClipsSetGainResult };
+  "clips.setFollowTempo": { params: ClipsSetFollowTempoParams; result: ClipsSetFollowTempoResult };
+  "clips.rename": { params: ClipsRenameParams; result: ClipsRenameResult };
+  "clips.setEnvelope": { params: ClipsSetEnvelopeParams; result: ClipsSetEnvelopeResult };
+  "clips.reverse": { params: ClipsReverseParams; result: ClipsReverseResult };
+  "clips.normalize": { params: ClipsNormalizeParams; result: ClipsNormalizeResult };
+  "clips.transients": { params: ClipsTransientsParams; result: ClipsTransientsResult };
+  "clips.slice": { params: ClipsSliceParams; result: ClipsSliceResult };
+  "clips.peaks": { params: ClipsPeaksParams; result: ClipsPeaksResult };
   "clips.remove": { params: ClipsRemoveParams; result: ClipsRemoveResult };
   "ports.register": { params: PortsRegisterParams; result: PortsRegisterResult };
   "ports.unregister": { params: PortsUnregisterParams; result: PortsUnregisterResult };
@@ -1752,7 +2010,7 @@ export interface Events {
 
 export type MethodName = keyof Methods;
 
-export const METHOD_NAMES: MethodName[] = ["session.hello","transport.play","transport.stop","transport.get","transport.record","transport.locate","transport.setLoop","clocks.list","clocks.get","clocks.add","clocks.setTempo","clocks.setMeter","clocks.link","clocks.unlink","sync.get","sync.set","tracks.list","tracks.get","tracks.add","tracks.remove","tracks.move","tracks.update","tracks.setInput","slots.set","clips.addMidi","clips.addAudio","clips.setNotes","clips.move","clips.setLength","clips.remove","ports.register","ports.unregister","ports.list","signals.registerType","signals.listTypes","signals.get","signals.set","signals.setLane","mixer.get","mixer.addBus","mixer.removeBus","mixer.updateBus","mixer.setBusSlot","mixer.strip","mixer.setOutput","mixer.setSend","mixer.setAutomation","mixer.setAutomationEnabled","mixer.parameters","mixer.setParameter","export.start","export.get","export.cancel","project.get","project.new","project.save","project.open","project.preload","show.get","show.set","bus.post","extensions.list","extensions.install","extensions.uninstall","extensions.setEnabled","extensions.restart","events.subscribe","events.unsubscribe","theme.list","theme.get","theme.set","theme.save","theme.remove","theme.tokens","theme.check","clips.setControls","mixer.controls","mixer.setControl","mixer.pinControl","mixer.unpinControl","mixer.declareControls","mixer.groups","mixer.addGroup","mixer.updateGroup","mixer.removeGroup","mixer.learn","mixer.unlearn","mixer.meters","mixer.resetMeters","mixer.setSlotBypass","mixer.setSlotMix","mixer.moveSlot"];
+export const METHOD_NAMES: MethodName[] = ["session.hello","transport.play","transport.stop","transport.get","transport.record","transport.locate","transport.setLoop","clocks.list","clocks.get","clocks.add","clocks.setTempo","clocks.setMeter","clocks.link","clocks.unlink","sync.get","sync.set","tracks.list","tracks.get","tracks.add","tracks.remove","tracks.move","tracks.update","tracks.setInput","slots.set","clips.addMidi","clips.addAudio","clips.setNotes","clips.move","clips.setLength","clips.trim","clips.split","clips.duplicate","clips.setLoop","clips.setFades","clips.setGain","clips.setFollowTempo","clips.rename","clips.setEnvelope","clips.reverse","clips.normalize","clips.transients","clips.slice","clips.peaks","clips.remove","ports.register","ports.unregister","ports.list","signals.registerType","signals.listTypes","signals.get","signals.set","signals.setLane","mixer.get","mixer.addBus","mixer.removeBus","mixer.updateBus","mixer.setBusSlot","mixer.strip","mixer.setOutput","mixer.setSend","mixer.setAutomation","mixer.setAutomationEnabled","mixer.parameters","mixer.setParameter","export.start","export.get","export.cancel","project.get","project.new","project.save","project.open","project.preload","show.get","show.set","bus.post","extensions.list","extensions.install","extensions.uninstall","extensions.setEnabled","extensions.restart","events.subscribe","events.unsubscribe","theme.list","theme.get","theme.set","theme.save","theme.remove","theme.tokens","theme.check","clips.setControls","mixer.controls","mixer.setControl","mixer.pinControl","mixer.unpinControl","mixer.declareControls","mixer.groups","mixer.addGroup","mixer.updateGroup","mixer.removeGroup","mixer.learn","mixer.unlearn","mixer.meters","mixer.resetMeters","mixer.setSlotBypass","mixer.setSlotMix","mixer.moveSlot"];
 export const EVENT_NAMES: EventName[] = ["transport.changed","clocks.tick","clocks.changed","tracks.changed","track.changed","clips.changed","slot.changed","mixer.changed","export.progress","project.changed","recording.finished","session.error","extensions.changed","extensions.log","ports.frame","show.changed","bus.message","theme.changed"];
 
 // ---------------------------------------------------------------- typed facade
@@ -1922,6 +2180,90 @@ export class GeneratedApi {
      * Errors: NotFound, ShowLocked.
      */
     setLength: (params: ClipsSetLengthParams): Promise<ClipsSetLengthResult> => this.caller.call("clips.setLength", params ?? {}),
+    /**
+     * Trim a clip to a new start and end.
+     * Positions are quarters on the track's clock. The sound stays where it was in time: trimming the front cuts it away instead of sliding it. Undoable.
+     * Errors: NotFound, InvalidValue, ShowLocked.
+     */
+    trim: (params: ClipsTrimParams): Promise<ClipsTrimResult> => this.caller.call("clips.trim", params ?? {}),
+    /**
+     * Split a clip in two.
+     * The left piece keeps the clip's id. Undoable.
+     * Errors: NotFound, InvalidValue, ShowLocked.
+     */
+    split: (params: ClipsSplitParams): Promise<ClipsSplitResult> => this.caller.call("clips.split", params ?? {}),
+    /**
+     * Copy a clip to another place on its track.
+     * Undoable.
+     * Errors: NotFound, InvalidValue, ShowLocked.
+     */
+    duplicate: (params: ClipsDuplicateParams): Promise<ClipsDuplicateResult> => this.caller.call("clips.duplicate", params ?? {}),
+    /**
+     * Loop the start of a clip's content.
+     * Content [0, loop) repeats for as long as the clip lasts. MIDI clips and audio clips that follow the tempo. Undoable.
+     * Errors: NotFound, InvalidValue, ShowLocked.
+     */
+    setLoop: (params: ClipsSetLoopParams): Promise<ClipsSetLoopResult> => this.caller.call("clips.setLoop", params ?? {}),
+    /**
+     * Set an audio clip's fade-in and fade-out.
+     * Equal-power fades, in seconds. Undoable.
+     * Errors: NotFound, InvalidValue, ShowLocked.
+     */
+    setFades: (params: ClipsSetFadesParams): Promise<ClipsSetFadesResult> => this.caller.call("clips.setFades", params ?? {}),
+    /**
+     * Set a clip's gain.
+     * Audio clips. Undoable.
+     * Errors: NotFound, InvalidValue, ShowLocked.
+     */
+    setGain: (params: ClipsSetGainParams): Promise<ClipsSetGainResult> => this.caller.call("clips.setGain", params ?? {}),
+    /**
+     * Make an audio clip follow the track's tempo, or play at its own speed.
+     * Following the tempo time-stretches the sound (pitch stays). The clip then has a length, offset and loop in quarters like a MIDI clip. Undoable.
+     * Errors: NotFound, InvalidValue, ShowLocked.
+     */
+    setFollowTempo: (params: ClipsSetFollowTempoParams): Promise<ClipsSetFollowTempoResult> => this.caller.call("clips.setFollowTempo", params ?? {}),
+    /**
+     * Rename a clip.
+     * Undoable.
+     * Errors: NotFound, InvalidValue, ShowLocked.
+     */
+    rename: (params: ClipsRenameParams): Promise<ClipsRenameResult> => this.caller.call("clips.rename", params ?? {}),
+    /**
+     * Replace an audio clip's gain envelope.
+     * Points are placed by source time, so the shape stays on the sound when the clip is trimmed, split or stretched. An empty list makes the clip flat again. Undoable.
+     * Errors: NotFound, InvalidValue, ShowLocked.
+     */
+    setEnvelope: (params: ClipsSetEnvelopeParams): Promise<ClipsSetEnvelopeResult> => this.caller.call("clips.setEnvelope", params ?? {}),
+    /**
+     * Play an audio clip backwards.
+     * Writes a reversed copy of the source next to the project's audio and points the clip at it; the same stretch of sound plays in the same place, back to front. The envelope is mirrored with it. Undoable.
+     * Errors: NotFound, InvalidValue, ShowLocked.
+     */
+    reverse: (params: ClipsReverseParams): Promise<ClipsReverseResult> => this.caller.call("clips.reverse", params ?? {}),
+    /**
+     * Set an audio clip's gain so its loudest moment reaches a level.
+     * Measures the loudest sample the clip plays (after its envelope) and sets the clip gain. The audio file is not changed. Undoable.
+     * Errors: NotFound, InvalidValue, ShowLocked.
+     */
+    normalize: (params: ClipsNormalizeParams): Promise<ClipsNormalizeResult> => this.caller.call("clips.normalize", params ?? {}),
+    /**
+     * Find where sounds start inside an audio clip.
+     * Drum hits, plucks and note attacks, as quarters on the track's clock, at least 50 ms apart. Nothing within 10 ms of the clip start is listed. Nothing changes; use clips.slice to cut there.
+     * Errors: NotFound, InvalidValue.
+     */
+    transients: (params: ClipsTransientsParams): Promise<ClipsTransientsResult> => this.caller.call("clips.transients", params ?? {}),
+    /**
+     * Cut a clip into pieces.
+     * Splits at each position inside the clip, or, with no positions, at the transients clips.transients finds. One undo step for the whole slice.
+     * Errors: NotFound, InvalidValue, ShowLocked.
+     */
+    slice: (params: ClipsSliceParams): Promise<ClipsSliceResult> => this.caller.call("clips.slice", params ?? {}),
+    /**
+     * Read an audio clip's waveform for drawing.
+     * The lowest and highest sample of each of `points` equal pieces of the source (all channels together). Nothing changes.
+     * Errors: NotFound, InvalidValue.
+     */
+    peaks: (params: ClipsPeaksParams): Promise<ClipsPeaksResult> => this.caller.call("clips.peaks", params ?? {}),
     /**
      * Remove a clip.
      * Errors: NotFound, ShowLocked.
