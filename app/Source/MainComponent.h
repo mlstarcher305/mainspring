@@ -12,6 +12,7 @@
 #include <memory>
 
 #include "ArrangeView.h"
+#include "PianoRoll.h"
 #include "PluginScanner.h"
 #include "mainspring/Session.h"
 
@@ -44,6 +45,7 @@ public:
     void showInstrumentMenu(const std::string& trackId, juce::Component& target) override;
     void showEffectsMenu(const std::string& trackId, juce::Component& target) override;
     void openEditors(const std::string& trackId) override;
+    void openPianoRoll(const std::string& trackId, const std::string& clipId) override;
     void log(const juce::String& line) override;
 
 private:
@@ -93,6 +95,7 @@ private:
     std::vector<std::string> clockIds_;
     ArrangeView arrange_{*this};
     juce::TextEditor log_;
+    std::unique_ptr<PianoRoll> pianoRoll_;  // docked under the arrange view while open
 
     std::map<std::string, std::unique_ptr<juce::DocumentWindow>> editors_;
     std::unique_ptr<juce::FileChooser> chooser_;

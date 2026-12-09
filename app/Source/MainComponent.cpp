@@ -295,7 +295,13 @@ void MainComponent::resized() {
     r.removeFromTop(4);
     for (auto* row : clockRows_) row->setBounds(r.removeFromTop(kClockRowHeight));
     r.removeFromTop(4);
-    log_.setBounds(r.removeFromBottom(110));
+    if (pianoRoll_ && pianoRoll_->isVisible()) {
+        pianoRoll_->setBounds(r.removeFromBottom(std::clamp(r.getHeight() / 2, 220, 420)));
+        log_.setVisible(false);
+    } else {
+        log_.setVisible(true);
+        log_.setBounds(r.removeFromBottom(110));
+    }
     r.removeFromBottom(4);
     arrange_.setBounds(r);
 }
@@ -426,6 +432,10 @@ void MainComponent::timerCallback() {
     }
 
     arrange_.update(state_);
+    if (pianoRoll_ && pianoRoll_->isVisible() && !pianoRoll_->update(state_)) {
+        pianoRoll_->setVisible(false);  // its clip is gone
+        resized();
+    }
     const auto& t = state_.transport;
     playButton_.setToggleState(t.playing, juce::dontSendNotification);
     recordButton_.setToggleState(t.recording, juce::dontSendNotification);
@@ -610,6 +620,20 @@ void MainComponent::chooseFaustFile(const std::string& trackId, int slot) {
 }
 
 // ------------------------------------------------------------------ plugin windows
+
+void MainComponent::openPianoRoll(const std::string& trackId, const std::string& clipId) {
+    if (!pianoRoll_) {
+        pianoRoll_ = std::make_unique<PianoRoll>(*session_);
+        pianoRoll_->onClose = [this] {
+            pianoRoll_->setVisible(false);
+            resized();
+        };
+        addChildComponent(*pianoRoll_);
+    }
+    pianoRoll_->setVisible(true);
+    resized();
+    pianoRoll_->setClip(trackId, clipId);
+}
 
 void MainComponent::openEditors(const std::string& trackId) {
     const TrackInfo* track = nullptr;
