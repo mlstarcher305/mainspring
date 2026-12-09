@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: MIT
 /** The API version this SDK was generated for. */
 export const API_VERSION = "0.1.0";
-export const METHOD_NAMES = ["session.hello", "transport.play", "transport.stop", "transport.get", "transport.record", "transport.locate", "transport.setLoop", "clocks.list", "clocks.get", "clocks.add", "clocks.setTempo", "clocks.setMeter", "clocks.link", "clocks.unlink", "sync.get", "sync.set", "tracks.list", "tracks.get", "tracks.add", "tracks.remove", "tracks.move", "tracks.update", "tracks.setInput", "slots.set", "clips.addMidi", "clips.addAudio", "clips.setNotes", "clips.setControls", "clips.move", "clips.setLength", "clips.trim", "clips.split", "clips.duplicate", "clips.setLoop", "clips.setFades", "clips.setGain", "clips.setFollowTempo", "clips.rename", "clips.setEnvelope", "clips.reverse", "clips.normalize", "clips.transients", "clips.slice", "clips.peaks", "clips.remove", "mixer.get", "mixer.addBus", "mixer.removeBus", "mixer.updateBus", "mixer.setBusSlot", "mixer.strip", "mixer.setOutput", "mixer.setSend", "mixer.setAutomation", "mixer.setAutomationEnabled", "mixer.parameters", "mixer.setParameter", "mixer.controls", "mixer.setControl", "mixer.pinControl", "mixer.unpinControl", "mixer.declareControls", "mixer.groups", "mixer.addGroup", "mixer.updateGroup", "mixer.removeGroup", "mixer.learn", "mixer.unlearn", "mixer.meters", "mixer.resetMeters", "export.start", "export.get", "export.cancel", "project.get", "project.new", "project.save", "project.open", "theme.list", "theme.get", "theme.set", "theme.save", "theme.remove", "theme.tokens", "theme.check", "extensions.list", "extensions.install", "extensions.uninstall", "extensions.setEnabled", "extensions.restart", "events.subscribe", "events.unsubscribe", "mixer.setSlotBypass", "mixer.setSlotMix", "mixer.moveSlot"];
-export const EVENT_NAMES = ["transport.changed", "clocks.tick", "clocks.changed", "tracks.changed", "track.changed", "clips.changed", "slot.changed", "mixer.changed", "export.progress", "project.changed", "recording.finished", "session.error", "extensions.changed", "extensions.log", "theme.changed"];
+export const METHOD_NAMES = ["session.hello", "transport.play", "transport.stop", "transport.get", "transport.record", "transport.locate", "transport.setLoop", "clocks.list", "clocks.get", "clocks.add", "clocks.setTempo", "clocks.setMeter", "clocks.link", "clocks.unlink", "sync.get", "sync.set", "tracks.list", "tracks.get", "tracks.add", "tracks.remove", "tracks.move", "tracks.update", "tracks.setInput", "slots.set", "clips.addMidi", "clips.addAudio", "clips.setNotes", "clips.move", "clips.setLength", "clips.trim", "clips.split", "clips.duplicate", "clips.setLoop", "clips.setFades", "clips.setGain", "clips.setFollowTempo", "clips.rename", "clips.setEnvelope", "clips.reverse", "clips.normalize", "clips.transients", "clips.slice", "clips.peaks", "clips.remove", "ports.register", "ports.unregister", "ports.list", "signals.registerType", "signals.listTypes", "signals.get", "signals.set", "signals.setLane", "mixer.get", "mixer.addBus", "mixer.removeBus", "mixer.updateBus", "mixer.setBusSlot", "mixer.strip", "mixer.setOutput", "mixer.setSend", "mixer.setAutomation", "mixer.setAutomationEnabled", "mixer.parameters", "mixer.setParameter", "export.start", "export.get", "export.cancel", "project.get", "project.new", "project.save", "project.open", "extensions.list", "extensions.install", "extensions.uninstall", "extensions.setEnabled", "extensions.restart", "events.subscribe", "events.unsubscribe", "theme.list", "theme.get", "theme.set", "theme.save", "theme.remove", "theme.tokens", "theme.check", "clips.setControls", "mixer.controls", "mixer.setControl", "mixer.pinControl", "mixer.unpinControl", "mixer.declareControls", "mixer.groups", "mixer.addGroup", "mixer.updateGroup", "mixer.removeGroup", "mixer.learn", "mixer.unlearn", "mixer.meters", "mixer.resetMeters", "mixer.setSlotBypass", "mixer.setSlotMix", "mixer.moveSlot"];
+export const EVENT_NAMES = ["transport.changed", "clocks.tick", "clocks.changed", "tracks.changed", "track.changed", "clips.changed", "slot.changed", "mixer.changed", "export.progress", "project.changed", "recording.finished", "session.error", "extensions.changed", "extensions.log", "ports.frame", "theme.changed"];
 // ---------------------------------------------------------------- typed facade
 /** Typed methods, grouped by namespace: `api.clocks.setTempo({ clock: "a", bpm: 140 })`. */
 export class GeneratedApi {
@@ -110,7 +110,7 @@ export class GeneratedApi {
         get: (params) => this.caller.call("tracks.get", params ?? {}),
         /**
          * Add a track.
-         * The new track goes at the end of the list. It can be added while playing. A MIDI track starts with the built-in synth in slot 0; replace it with slots.set.
+         * The new track goes at the end of the list. It can be added while playing. A MIDI track starts with the built-in synth in slot 0; replace it with slots.set. A signal track starts from a track type (see signals.registerType) or, with no type, with one curve lane called value.
          * Errors: NotFound.
          */
         add: (params) => this.caller.call("tracks.add", params ?? {}),
@@ -161,12 +161,6 @@ export class GeneratedApi {
          * Errors: NotFound.
          */
         setNotes: (params) => this.caller.call("clips.setNotes", params ?? {}),
-        /**
-         * Replace a MIDI clip's controller points: CCs, pitch bend and pressure.
-         * Each point sends one MIDI message when the clip plays it (at the same moment, before any note that starts there). Loops and offsets apply as for notes. Undoable.
-         * Errors: NotFound, InvalidValue.
-         */
-        setControls: (params) => this.caller.call("clips.setControls", params ?? {}),
         /**
          * Move a clip.
          * Errors: NotFound.
@@ -266,6 +260,56 @@ export class GeneratedApi {
          * Errors: NotFound.
          */
         remove: (params) => this.caller.call("clips.remove", params ?? {}),
+        /**
+         * Replace a MIDI clip's controller points: CCs, pitch bend and pressure.
+         * Each point sends one MIDI message when the clip plays it (at the same moment, before any note that starts there). Loops and offsets apply as for notes. Undoable.
+         * Errors: NotFound, InvalidValue.
+         */
+        setControls: (params) => this.caller.call("clips.setControls", params ?? {}),
+    };
+    ports = {
+        /**
+         * Register an output port: this connection then receives a ports.frame event for it about rateHz times a second, ahead of time.
+         * For drivers such as DMX lighting. The port goes away when this connection closes. Registering an id again from the same connection updates it.
+         * Errors: InvalidValue.
+         */
+        register: (params) => this.caller.call("ports.register", params ?? {}),
+        /**
+         * Remove an output port this connection registered.
+         * Errors: NotFound.
+         */
+        unregister: (params) => this.caller.call("ports.unregister", params ?? {}),
+        /**
+         * List the output ports registered now.
+         */
+        list: () => this.caller.call("ports.list", {}),
+    };
+    signals = {
+        /**
+         * Offer a kind of signal track (its lanes, port and mixer controls) that people can add from the app or tracks.add.
+         * Goes away when this connection closes; tracks already made from it stay.
+         * Errors: InvalidValue.
+         */
+        registerType: (params) => this.caller.call("signals.registerType", params ?? {}),
+        /**
+         * List the signal track types offered now.
+         */
+        listTypes: () => this.caller.call("signals.listTypes", {}),
+        /**
+         * A signal track's lanes, loop and port.
+         * Errors: NotFound.
+         */
+        get: (params) => this.caller.call("signals.get", params ?? {}),
+        /**
+         * Change a signal track's port, loop or lanes (all lanes at once). Leave a field out to keep it. One undo step.
+         * Errors: NotFound, InvalidValue.
+         */
+        set: (params) => this.caller.call("signals.set", params ?? {}),
+        /**
+         * Add or replace one lane of a signal track (matched by id). One undo step.
+         * Errors: NotFound, InvalidValue.
+         */
+        setLane: (params) => this.caller.call("signals.setLane", params ?? {}),
     };
     mixer = {
         /**
@@ -454,42 +498,6 @@ export class GeneratedApi {
          */
         open: (params) => this.caller.call("project.open", params ?? {}),
     };
-    theme = {
-        /**
-         * List the themes there are and which one is in use.
-         * Built-in themes first, then the user's themes folder (~/.signalbox/themes), then themes that extensions ship.
-         */
-        list: () => this.caller.call("theme.list", {}),
-        /**
-         * Get a theme with every token filled in (the one in use when no id is given).
-         * Errors: NotFound, InvalidValue.
-         */
-        get: (params) => this.caller.call("theme.get", params ?? {}),
-        /**
-         * Switch to a theme. The app redraws at once and remembers the choice.
-         * Errors: NotFound, InvalidValue.
-         */
-        set: (params) => this.caller.call("theme.set", params ?? {}),
-        /**
-         * Save a theme to the user's themes folder, replacing one with the same id.
-         * The theme lists only the tokens it changes; the rest come from its base. Built-in and extension themes cannot be replaced: save under another id.
-         * Errors: InvalidValue, Unavailable.
-         */
-        save: (params) => this.caller.call("theme.save", params ?? {}),
-        /**
-         * Remove a theme from the user's themes folder.
-         * Errors: NotFound, InvalidValue.
-         */
-        remove: (params) => this.caller.call("theme.remove", params ?? {}),
-        /**
-         * List every token a theme can set, with its default and what it colours or sizes.
-         */
-        tokens: () => this.caller.call("theme.tokens", {}),
-        /**
-         * Check a theme without saving it.
-         */
-        check: (params) => this.caller.call("theme.check", params ?? {}),
-    };
     extensions = {
         /**
          * List installed extensions and whether each is running.
@@ -528,6 +536,42 @@ export class GeneratedApi {
          * Stop receiving events.
          */
         unsubscribe: (params) => this.caller.call("events.unsubscribe", params ?? {}),
+    };
+    theme = {
+        /**
+         * List the themes there are and which one is in use.
+         * Built-in themes first, then the user's themes folder (~/.signalbox/themes), then themes that extensions ship.
+         */
+        list: () => this.caller.call("theme.list", {}),
+        /**
+         * Get a theme with every token filled in (the one in use when no id is given).
+         * Errors: NotFound, InvalidValue.
+         */
+        get: (params) => this.caller.call("theme.get", params ?? {}),
+        /**
+         * Switch to a theme. The app redraws at once and remembers the choice.
+         * Errors: NotFound, InvalidValue.
+         */
+        set: (params) => this.caller.call("theme.set", params ?? {}),
+        /**
+         * Save a theme to the user's themes folder, replacing one with the same id.
+         * The theme lists only the tokens it changes; the rest come from its base. Built-in and extension themes cannot be replaced: save under another id.
+         * Errors: InvalidValue, Unavailable.
+         */
+        save: (params) => this.caller.call("theme.save", params ?? {}),
+        /**
+         * Remove a theme from the user's themes folder.
+         * Errors: NotFound, InvalidValue.
+         */
+        remove: (params) => this.caller.call("theme.remove", params ?? {}),
+        /**
+         * List every token a theme can set, with its default and what it colours or sizes.
+         */
+        tokens: () => this.caller.call("theme.tokens", {}),
+        /**
+         * Check a theme without saving it.
+         */
+        check: (params) => this.caller.call("theme.check", params ?? {}),
     };
     constructor(caller) {
         this.caller = caller;

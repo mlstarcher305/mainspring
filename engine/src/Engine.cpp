@@ -4,6 +4,7 @@
 #include "signalbox/Engine.h"
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <cstring>
 #include <stdexcept>
@@ -935,6 +936,15 @@ void Engine::process(const float* const* in, int numInputs, float* const* out, i
     }
 
     deviceSamples_ += numFrames;
+    {
+        const double wall =
+            std::chrono::duration<double, std::milli>(std::chrono::system_clock::now().time_since_epoch()).count();
+        timingSeq_.fetch_add(1, std::memory_order_acq_rel);
+        timingSample_.store(position_.load(std::memory_order_relaxed), std::memory_order_relaxed);
+        timingWall_.store(wall, std::memory_order_relaxed);
+        timingPlaying_.store(playing_.load(std::memory_order_relaxed), std::memory_order_relaxed);
+        timingSeq_.fetch_add(1, std::memory_order_acq_rel);
+    }
     if (ExternalClock* ext = external_.load(std::memory_order_acquire)) {
         const bool now = playing_.load(std::memory_order_relaxed);
         if (now != externalPlaying_) {
@@ -948,6 +958,19 @@ void Engine::process(const float* const* in, int numInputs, float* const* out, i
     }
     publishClockViews();
     epoch_.leave();
+}
+
+Engine::Timing Engine::timing() const {
+    Timing t;
+    for (int tries = 0; tries < 100; ++tries) {
+        const uint32_t a = timingSeq_.load(std::memory_order_acquire);
+        if (a & 1u) continue;
+        t.sample = timingSample_.load(std::memory_order_relaxed);
+        t.wallMs = timingWall_.load(std::memory_order_relaxed);
+        t.playing = timingPlaying_.load(std::memory_order_relaxed);
+        if (timingSeq_.load(std::memory_order_acquire) == a) break;
+    }
+    return t;
 }
 
 void Engine::pauseInPlace() {

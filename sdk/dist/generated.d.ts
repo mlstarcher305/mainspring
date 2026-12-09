@@ -7,7 +7,7 @@ export type ClockId = string;
 export type TrackId = string;
 /** Tempo in quarter notes per minute. */
 export type Bpm = number;
-export type EventName = "transport.changed" | "clocks.tick" | "clocks.changed" | "tracks.changed" | "track.changed" | "clips.changed" | "slot.changed" | "mixer.changed" | "export.progress" | "project.changed" | "recording.finished" | "session.error" | "extensions.changed" | "extensions.log" | "theme.changed";
+export type EventName = "transport.changed" | "clocks.tick" | "clocks.changed" | "tracks.changed" | "track.changed" | "clips.changed" | "slot.changed" | "mixer.changed" | "export.progress" | "project.changed" | "recording.finished" | "session.error" | "extensions.changed" | "extensions.log" | "ports.frame" | "theme.changed";
 export interface Hello {
     app: "Signalbox";
     appVersion: string;
@@ -76,7 +76,8 @@ export interface Subscriptions {
 }
 /** A clip's id, unique within the project. */
 export type ClipId = string;
-export type TrackKind = "audio" | "midi";
+/** audio and midi tracks make sound; signal tracks hold curve and cue lanes for an output port (lights, machines). */
+export type TrackKind = "audio" | "midi" | "signal";
 /** When a track's input is heard: never, while armed, or always. */
 export type MonitorMode = "off" | "auto" | "on";
 export type SlotKind = "" | "builtin" | "faust" | "plugin";
@@ -113,6 +114,7 @@ export interface Track {
     clips: Clip[];
     /** Always 5: the instrument slot, then 4 inserts. */
     slots: SlotState[];
+    signal?: SignalTrack;
 }
 export interface SlotState {
     index: number;
@@ -186,7 +188,7 @@ export interface TrackList {
 /** Reverse-domain id such as org.example.my-extension: lowercase letters, digits, dots and hyphens. */
 export type ExtensionId = string;
 /** A namespace of methods an extension may call. session.* and events.* are always allowed; project includes file access only for extensions, which run on this computer. */
-export type Permission = "transport" | "clocks" | "tracks" | "clips" | "slots" | "mixer" | "export" | "project" | "extensions" | "theme";
+export type Permission = "transport" | "clocks" | "tracks" | "clips" | "slots" | "mixer" | "export" | "project" | "extensions" | "signals" | "theme";
 export interface Extension {
     id: ExtensionId;
     name: string;
@@ -313,6 +315,86 @@ export interface SyncState {
     linkPeers: number;
     /** Tempo of the MIDI clock arriving now; 0 when none arrives. */
     midiClockInBpm: number;
+}
+export interface SignalPoint {
+    /** Position in quarter notes on the track's clock (within the loop, if the track loops). */
+    quarter: number;
+    value: number;
+    /** Hold this value until the next point instead of ramping to it. */
+    step?: boolean;
+}
+export interface SignalCue {
+    quarter: number;
+    name: string;
+    /** Anything; passed to the port with the cue. */
+    data?: unknown;
+}
+/** One lane of a signal track: a curve (a value over time) or cues (moments). The core does not interpret address; the port does. */
+export interface SignalLane {
+    id: string;
+    name?: string;
+    kind?: "curve" | "cues";
+    min?: number;
+    max?: number;
+    default?: number;
+    /** Where the port sends this lane, e.g. "1/12" for DMX universe 1, channel 12. */
+    address?: string;
+    points?: SignalPoint[];
+    cues?: SignalCue[];
+}
+export interface SignalTrack {
+    /** The track type it was made from; "" for a plain signal track. */
+    type: string;
+    /** Output port id; "" for none. */
+    port: string;
+    /** Lanes repeat every this many quarters; 0 plays once. */
+    loop: number;
+    lanes: SignalLane[];
+    /** The track type's mixer controls, kept as declared. */
+    controls?: unknown[];
+}
+export interface Port {
+    id: string;
+    name: string;
+    /** Frames per second. */
+    rateHz: number;
+    /** How long the device takes to show a frame; frames say to send this much earlier. */
+    latencyMs: number;
+    /** How far ahead frames are computed and delivered. */
+    leadMs: number;
+    /** Another port whose tracks this one also receives (a preview or a logger); "" for none. */
+    mirror: string;
+}
+export interface TrackType {
+    id: string;
+    name: string;
+    port: string;
+    loop: number;
+    lanes: SignalLane[];
+    /** Mixer controls for tracks of this type (see the mixer docs). */
+    controls?: unknown[];
+}
+export interface PortFrame {
+    port: string;
+    /** Unix time in ms when the frame should be seen or heard (Date.now() clock). */
+    atMs: number;
+    /** atMs minus the port's latency: when to send it to the device. */
+    sendAtMs: number;
+    playing: boolean;
+    values: {
+        track: string;
+        lane: string;
+        address: string;
+        value: number;
+    }[];
+    cues: {
+        track: string;
+        lane: string;
+        address: string;
+        name: string;
+        quarter: number;
+        data?: unknown;
+    }[];
 }
 /** A theme id: dark, light, flare, a user theme's id, or <extension id>/<theme id>. */
 export type ThemeId = string;
@@ -587,6 +669,8 @@ export interface TracksAddParams {
     name?: string;
     /** The clock to follow. Default: the first clock. */
     clock?: ClockId;
+    /** For kind signal: the track type to start from. */
+    type?: string;
 }
 /** Result of tracks.add. */
 export type TracksAddResult = Track;
@@ -700,17 +784,6 @@ export interface ClipsSetNotesParams {
 }
 /** Result of clips.setNotes. */
 export type ClipsSetNotesResult = Clip;
-/** Parameters of clips.setControls. */
-export interface ClipsSetControlsParams {
-    /** The track's id. */
-    track: TrackId;
-    /** The clip's id. */
-    clip: ClipId;
-    /** The new points, in any order. */
-    controls: ControllerPoint[];
-}
-/** Result of clips.setControls. */
-export type ClipsSetControlsResult = Clip;
 /** Parameters of clips.move. */
 export interface ClipsMoveParams {
     /** The track's id. */
@@ -922,6 +995,86 @@ export interface ClipsRemoveParams {
 export type ClipsRemoveResult = {
     removed: ClipId;
 };
+/** Parameters of ports.register. */
+export interface PortsRegisterParams {
+    /** The port's id, unique in this session. */
+    id: string;
+    /** A display name. Default: the id. */
+    name?: string;
+    /** Default 40. */
+    rateHz?: number;
+    /** Default 0. */
+    latencyMs?: number;
+    /** Default 120. */
+    leadMs?: number;
+    /** Receive the frames of the tracks routed to this other port as well, e.g. a visualizer next to a driver. */
+    mirror?: string;
+}
+/** Result of ports.register. */
+export type PortsRegisterResult = Port;
+/** Parameters of ports.unregister. */
+export interface PortsUnregisterParams {
+    /** The port's id. */
+    id: string;
+}
+/** Result of ports.unregister. */
+export type PortsUnregisterResult = {
+    removed: string;
+};
+/** Result of ports.list. */
+export type PortsListResult = {
+    ports: Port[];
+};
+/** Parameters of signals.registerType. */
+export interface SignalsRegisterTypeParams {
+    /** The type's id; use your extension id as a prefix, e.g. org.example.dmx/light. */
+    id: string;
+    /** A display name, also the base of new tracks' names. */
+    name: string;
+    /** Port for new tracks. */
+    port?: string;
+    /** Loop length for new tracks in quarters; 0 for none. */
+    loop?: number;
+    /** Template lanes for new tracks. */
+    lanes: SignalLane[];
+    /** Mixer controls for tracks of this type, kept as declared. */
+    controls?: unknown[];
+}
+/** Result of signals.registerType. */
+export type SignalsRegisterTypeResult = TrackType;
+/** Result of signals.listTypes. */
+export type SignalsListTypesResult = {
+    types: TrackType[];
+};
+/** Parameters of signals.get. */
+export interface SignalsGetParams {
+    /** A signal track's id. */
+    track: TrackId;
+}
+/** Result of signals.get. */
+export type SignalsGetResult = SignalTrack;
+/** Parameters of signals.set. */
+export interface SignalsSetParams {
+    /** A signal track's id. */
+    track: TrackId;
+    /** Output port id; "" for none. */
+    port?: string;
+    /** Repeat every this many quarters; 0 plays once. */
+    loop?: number;
+    /** Every lane, replacing the current ones. */
+    lanes?: SignalLane[];
+}
+/** Result of signals.set. */
+export type SignalsSetResult = SignalTrack;
+/** Parameters of signals.setLane. */
+export interface SignalsSetLaneParams {
+    /** A signal track's id. */
+    track: TrackId;
+    /** The lane; an existing lane with the same id is replaced. */
+    lane: SignalLane;
+}
+/** Result of signals.setLane. */
+export type SignalsSetLaneResult = SignalLane;
 /** Result of mixer.get. */
 export type MixerGetResult = MixerState;
 /** Parameters of mixer.addBus. */
@@ -1049,6 +1202,171 @@ export interface MixerSetParameterParams {
 }
 /** Result of mixer.setParameter. */
 export type MixerSetParameterResult = Parameter;
+/** Parameters of export.start. */
+export interface ExportStartParams {
+    /** Where the files go; created if needed. */
+    folder: string;
+    /** File name for the mix, without extension. Default "mix". Stems are named after it and the track or bus. */
+    name?: string;
+    /** Default wav24. */
+    format?: ExportFormat;
+    /** Write the master output. Default true. */
+    mix?: boolean;
+    /** Write one file per track and bus, lined up with the mix so they sum to it. Default false. */
+    stems?: boolean;
+    /** Where to start. Default 0. */
+    startSeconds?: number;
+    /** Where to stop. Default: the end of the last clip plus the tail. */
+    endSeconds?: number;
+    /** Extra time after the last clip, for reverb and delay tails. Default 2. */
+    tailSeconds?: number;
+}
+/** Result of export.start. */
+export type ExportStartResult = ExportStatus;
+/** Result of export.get. */
+export type ExportGetResult = ExportStatus;
+/** Result of export.cancel. */
+export type ExportCancelResult = ExportStatus;
+/** Parameters of project.get. */
+export interface ProjectGetParams {
+    /** True to include the full project document (the same JSON as project.json on disk). Default false. */
+    document?: boolean;
+}
+/** Result of project.get. */
+export type ProjectGetResult = ProjectState;
+/** Result of project.new. */
+export type ProjectNewResult = ProjectState;
+/** Parameters of project.save. */
+export interface ProjectSaveParams {
+    /** The project folder; created if needed. Holds project.json and an audio folder. */
+    folder: string;
+}
+/** Result of project.save. */
+export type ProjectSaveResult = ProjectState;
+/** Parameters of project.open. */
+export interface ProjectOpenParams {
+    /** The folder or file. */
+    path: string;
+}
+/** Result of project.open. */
+export type ProjectOpenResult = ProjectState;
+/** Result of extensions.list. */
+export type ExtensionsListResult = {
+    extensions: Extension[];
+};
+/** Parameters of extensions.install. */
+export interface ExtensionsInstallParams {
+    /** The extension's folder, holding signalbox-extension.json. */
+    path: string;
+}
+/** Result of extensions.install. */
+export type ExtensionsInstallResult = Extension;
+/** Parameters of extensions.uninstall. */
+export interface ExtensionsUninstallParams {
+    /** The extension's id. */
+    extension: ExtensionId;
+}
+/** Result of extensions.uninstall. */
+export type ExtensionsUninstallResult = {
+    removed: ExtensionId;
+};
+/** Parameters of extensions.setEnabled. */
+export interface ExtensionsSetEnabledParams {
+    /** The extension's id. */
+    extension: ExtensionId;
+    /** True to run it. */
+    enabled: boolean;
+}
+/** Result of extensions.setEnabled. */
+export type ExtensionsSetEnabledResult = Extension;
+/** Parameters of extensions.restart. */
+export interface ExtensionsRestartParams {
+    /** The extension's id. */
+    extension: ExtensionId;
+}
+/** Result of extensions.restart. */
+export type ExtensionsRestartResult = Extension;
+/** Parameters of events.subscribe. */
+export interface EventsSubscribeParams {
+    /** Event names, from the Events section. */
+    events: EventName[];
+}
+/** Result of events.subscribe. */
+export type EventsSubscribeResult = Subscriptions;
+/** Parameters of events.unsubscribe. */
+export interface EventsUnsubscribeParams {
+    /** Event names to drop. */
+    events: EventName[];
+}
+/** Result of events.unsubscribe. */
+export type EventsUnsubscribeResult = Subscriptions;
+/** Result of theme.list. */
+export type ThemeListResult = {
+    themes: ThemeSummary[];
+    active: ThemeId;
+};
+/** Parameters of theme.get. */
+export interface ThemeGetParams {
+    /** The theme; default the one in use. */
+    id?: ThemeId;
+}
+/** Result of theme.get. */
+export type ThemeGetResult = Theme;
+/** Parameters of theme.set. */
+export interface ThemeSetParams {
+    /** The theme. */
+    id: ThemeId;
+}
+/** Result of theme.set. */
+export type ThemeSetResult = Theme;
+/** Parameters of theme.save. */
+export interface ThemeSaveParams {
+    /** The theme, as in a theme file. */
+    theme: ThemeFile;
+    /** Also switch to it. */
+    activate?: boolean;
+}
+/** Result of theme.save. */
+export type ThemeSaveResult = Theme;
+/** Parameters of theme.remove. */
+export interface ThemeRemoveParams {
+    /** The theme. */
+    id: ThemeId;
+}
+/** Result of theme.remove. */
+export type ThemeRemoveResult = {
+    removed: boolean;
+};
+/** Result of theme.tokens. */
+export type ThemeTokensResult = {
+    tokens: Array<{
+        group: "colors" | "fonts" | "metrics";
+        name: string;
+        default: string | number;
+        description: string;
+    }>;
+};
+/** Parameters of theme.check. */
+export interface ThemeCheckParams {
+    /** The theme, as in a theme file. */
+    theme: Record<string, unknown>;
+}
+/** Result of theme.check. */
+export type ThemeCheckResult = {
+    ok: boolean;
+    problems: string[];
+};
+/** Parameters of clips.setControls. */
+export interface ClipsSetControlsParams {
+    /** The track's id. */
+    track: TrackId;
+    /** The clip's id. */
+    clip: ClipId;
+    /** The new points, in any order. */
+    controls: ControllerPoint[];
+}
+/** Result of clips.setControls. */
+export type ClipsSetControlsResult = Clip;
 /** Parameters of mixer.controls. */
 export interface MixerControlsParams {
     /** The strip. */
@@ -1163,160 +1481,6 @@ export type MixerMetersResult = Meters;
 export type MixerResetMetersResult = {
     reset: boolean;
 };
-/** Parameters of export.start. */
-export interface ExportStartParams {
-    /** Where the files go; created if needed. */
-    folder: string;
-    /** File name for the mix, without extension. Default "mix". Stems are named after it and the track or bus. */
-    name?: string;
-    /** Default wav24. */
-    format?: ExportFormat;
-    /** Write the master output. Default true. */
-    mix?: boolean;
-    /** Write one file per track and bus, lined up with the mix so they sum to it. Default false. */
-    stems?: boolean;
-    /** Where to start. Default 0. */
-    startSeconds?: number;
-    /** Where to stop. Default: the end of the last clip plus the tail. */
-    endSeconds?: number;
-    /** Extra time after the last clip, for reverb and delay tails. Default 2. */
-    tailSeconds?: number;
-}
-/** Result of export.start. */
-export type ExportStartResult = ExportStatus;
-/** Result of export.get. */
-export type ExportGetResult = ExportStatus;
-/** Result of export.cancel. */
-export type ExportCancelResult = ExportStatus;
-/** Parameters of project.get. */
-export interface ProjectGetParams {
-    /** True to include the full project document (the same JSON as project.json on disk). Default false. */
-    document?: boolean;
-}
-/** Result of project.get. */
-export type ProjectGetResult = ProjectState;
-/** Result of project.new. */
-export type ProjectNewResult = ProjectState;
-/** Parameters of project.save. */
-export interface ProjectSaveParams {
-    /** The project folder; created if needed. Holds project.json and an audio folder. */
-    folder: string;
-}
-/** Result of project.save. */
-export type ProjectSaveResult = ProjectState;
-/** Parameters of project.open. */
-export interface ProjectOpenParams {
-    /** The folder or file. */
-    path: string;
-}
-/** Result of project.open. */
-export type ProjectOpenResult = ProjectState;
-/** Result of theme.list. */
-export type ThemeListResult = {
-    themes: ThemeSummary[];
-    active: ThemeId;
-};
-/** Parameters of theme.get. */
-export interface ThemeGetParams {
-    /** The theme; default the one in use. */
-    id?: ThemeId;
-}
-/** Result of theme.get. */
-export type ThemeGetResult = Theme;
-/** Parameters of theme.set. */
-export interface ThemeSetParams {
-    /** The theme. */
-    id: ThemeId;
-}
-/** Result of theme.set. */
-export type ThemeSetResult = Theme;
-/** Parameters of theme.save. */
-export interface ThemeSaveParams {
-    /** The theme, as in a theme file. */
-    theme: ThemeFile;
-    /** Also switch to it. */
-    activate?: boolean;
-}
-/** Result of theme.save. */
-export type ThemeSaveResult = Theme;
-/** Parameters of theme.remove. */
-export interface ThemeRemoveParams {
-    /** The theme. */
-    id: ThemeId;
-}
-/** Result of theme.remove. */
-export type ThemeRemoveResult = {
-    removed: boolean;
-};
-/** Result of theme.tokens. */
-export type ThemeTokensResult = {
-    tokens: Array<{
-        group: "colors" | "fonts" | "metrics";
-        name: string;
-        default: string | number;
-        description: string;
-    }>;
-};
-/** Parameters of theme.check. */
-export interface ThemeCheckParams {
-    /** The theme, as in a theme file. */
-    theme: Record<string, unknown>;
-}
-/** Result of theme.check. */
-export type ThemeCheckResult = {
-    ok: boolean;
-    problems: string[];
-};
-/** Result of extensions.list. */
-export type ExtensionsListResult = {
-    extensions: Extension[];
-};
-/** Parameters of extensions.install. */
-export interface ExtensionsInstallParams {
-    /** The extension's folder, holding signalbox-extension.json. */
-    path: string;
-}
-/** Result of extensions.install. */
-export type ExtensionsInstallResult = Extension;
-/** Parameters of extensions.uninstall. */
-export interface ExtensionsUninstallParams {
-    /** The extension's id. */
-    extension: ExtensionId;
-}
-/** Result of extensions.uninstall. */
-export type ExtensionsUninstallResult = {
-    removed: ExtensionId;
-};
-/** Parameters of extensions.setEnabled. */
-export interface ExtensionsSetEnabledParams {
-    /** The extension's id. */
-    extension: ExtensionId;
-    /** True to run it. */
-    enabled: boolean;
-}
-/** Result of extensions.setEnabled. */
-export type ExtensionsSetEnabledResult = Extension;
-/** Parameters of extensions.restart. */
-export interface ExtensionsRestartParams {
-    /** The extension's id. */
-    extension: ExtensionId;
-}
-/** Result of extensions.restart. */
-export type ExtensionsRestartResult = Extension;
-/** Parameters of events.subscribe. */
-export interface EventsSubscribeParams {
-    /** Event names, from the Events section. */
-    events: EventName[];
-}
-/** Result of events.subscribe. */
-export type EventsSubscribeResult = Subscriptions;
-/** Parameters of events.unsubscribe. */
-export interface EventsUnsubscribeParams {
-    /** Event names to drop. */
-    events: EventName[];
-}
-/** Result of events.unsubscribe. */
-export type EventsUnsubscribeResult = Subscriptions;
 /** Parameters of mixer.setSlotBypass. */
 export interface MixerSetSlotBypassParams {
     /** The track, bus or "master". */
@@ -1460,10 +1624,6 @@ export interface Methods {
         params: ClipsSetNotesParams;
         result: ClipsSetNotesResult;
     };
-    "clips.setControls": {
-        params: ClipsSetControlsParams;
-        result: ClipsSetControlsResult;
-    };
     "clips.move": {
         params: ClipsMoveParams;
         result: ClipsMoveResult;
@@ -1532,6 +1692,38 @@ export interface Methods {
         params: ClipsRemoveParams;
         result: ClipsRemoveResult;
     };
+    "ports.register": {
+        params: PortsRegisterParams;
+        result: PortsRegisterResult;
+    };
+    "ports.unregister": {
+        params: PortsUnregisterParams;
+        result: PortsUnregisterResult;
+    };
+    "ports.list": {
+        params: Record<string, never>;
+        result: PortsListResult;
+    };
+    "signals.registerType": {
+        params: SignalsRegisterTypeParams;
+        result: SignalsRegisterTypeResult;
+    };
+    "signals.listTypes": {
+        params: Record<string, never>;
+        result: SignalsListTypesResult;
+    };
+    "signals.get": {
+        params: SignalsGetParams;
+        result: SignalsGetResult;
+    };
+    "signals.set": {
+        params: SignalsSetParams;
+        result: SignalsSetResult;
+    };
+    "signals.setLane": {
+        params: SignalsSetLaneParams;
+        result: SignalsSetLaneResult;
+    };
     "mixer.get": {
         params: Record<string, never>;
         result: MixerGetResult;
@@ -1579,6 +1771,94 @@ export interface Methods {
     "mixer.setParameter": {
         params: MixerSetParameterParams;
         result: MixerSetParameterResult;
+    };
+    "export.start": {
+        params: ExportStartParams;
+        result: ExportStartResult;
+    };
+    "export.get": {
+        params: Record<string, never>;
+        result: ExportGetResult;
+    };
+    "export.cancel": {
+        params: Record<string, never>;
+        result: ExportCancelResult;
+    };
+    "project.get": {
+        params: ProjectGetParams;
+        result: ProjectGetResult;
+    };
+    "project.new": {
+        params: Record<string, never>;
+        result: ProjectNewResult;
+    };
+    "project.save": {
+        params: ProjectSaveParams;
+        result: ProjectSaveResult;
+    };
+    "project.open": {
+        params: ProjectOpenParams;
+        result: ProjectOpenResult;
+    };
+    "extensions.list": {
+        params: Record<string, never>;
+        result: ExtensionsListResult;
+    };
+    "extensions.install": {
+        params: ExtensionsInstallParams;
+        result: ExtensionsInstallResult;
+    };
+    "extensions.uninstall": {
+        params: ExtensionsUninstallParams;
+        result: ExtensionsUninstallResult;
+    };
+    "extensions.setEnabled": {
+        params: ExtensionsSetEnabledParams;
+        result: ExtensionsSetEnabledResult;
+    };
+    "extensions.restart": {
+        params: ExtensionsRestartParams;
+        result: ExtensionsRestartResult;
+    };
+    "events.subscribe": {
+        params: EventsSubscribeParams;
+        result: EventsSubscribeResult;
+    };
+    "events.unsubscribe": {
+        params: EventsUnsubscribeParams;
+        result: EventsUnsubscribeResult;
+    };
+    "theme.list": {
+        params: Record<string, never>;
+        result: ThemeListResult;
+    };
+    "theme.get": {
+        params: ThemeGetParams;
+        result: ThemeGetResult;
+    };
+    "theme.set": {
+        params: ThemeSetParams;
+        result: ThemeSetResult;
+    };
+    "theme.save": {
+        params: ThemeSaveParams;
+        result: ThemeSaveResult;
+    };
+    "theme.remove": {
+        params: ThemeRemoveParams;
+        result: ThemeRemoveResult;
+    };
+    "theme.tokens": {
+        params: Record<string, never>;
+        result: ThemeTokensResult;
+    };
+    "theme.check": {
+        params: ThemeCheckParams;
+        result: ThemeCheckResult;
+    };
+    "clips.setControls": {
+        params: ClipsSetControlsParams;
+        result: ClipsSetControlsResult;
     };
     "mixer.controls": {
         params: MixerControlsParams;
@@ -1631,90 +1911,6 @@ export interface Methods {
     "mixer.resetMeters": {
         params: Record<string, never>;
         result: MixerResetMetersResult;
-    };
-    "export.start": {
-        params: ExportStartParams;
-        result: ExportStartResult;
-    };
-    "export.get": {
-        params: Record<string, never>;
-        result: ExportGetResult;
-    };
-    "export.cancel": {
-        params: Record<string, never>;
-        result: ExportCancelResult;
-    };
-    "project.get": {
-        params: ProjectGetParams;
-        result: ProjectGetResult;
-    };
-    "project.new": {
-        params: Record<string, never>;
-        result: ProjectNewResult;
-    };
-    "project.save": {
-        params: ProjectSaveParams;
-        result: ProjectSaveResult;
-    };
-    "project.open": {
-        params: ProjectOpenParams;
-        result: ProjectOpenResult;
-    };
-    "theme.list": {
-        params: Record<string, never>;
-        result: ThemeListResult;
-    };
-    "theme.get": {
-        params: ThemeGetParams;
-        result: ThemeGetResult;
-    };
-    "theme.set": {
-        params: ThemeSetParams;
-        result: ThemeSetResult;
-    };
-    "theme.save": {
-        params: ThemeSaveParams;
-        result: ThemeSaveResult;
-    };
-    "theme.remove": {
-        params: ThemeRemoveParams;
-        result: ThemeRemoveResult;
-    };
-    "theme.tokens": {
-        params: Record<string, never>;
-        result: ThemeTokensResult;
-    };
-    "theme.check": {
-        params: ThemeCheckParams;
-        result: ThemeCheckResult;
-    };
-    "extensions.list": {
-        params: Record<string, never>;
-        result: ExtensionsListResult;
-    };
-    "extensions.install": {
-        params: ExtensionsInstallParams;
-        result: ExtensionsInstallResult;
-    };
-    "extensions.uninstall": {
-        params: ExtensionsUninstallParams;
-        result: ExtensionsUninstallResult;
-    };
-    "extensions.setEnabled": {
-        params: ExtensionsSetEnabledParams;
-        result: ExtensionsSetEnabledResult;
-    };
-    "extensions.restart": {
-        params: ExtensionsRestartParams;
-        result: ExtensionsRestartResult;
-    };
-    "events.subscribe": {
-        params: EventsSubscribeParams;
-        result: EventsSubscribeResult;
-    };
-    "events.unsubscribe": {
-        params: EventsUnsubscribeParams;
-        result: EventsUnsubscribeResult;
     };
     "mixer.setSlotBypass": {
         params: MixerSetSlotBypassParams;
@@ -1780,6 +1976,8 @@ export interface Events {
         stream: "stdout" | "stderr" | "host";
         line: string;
     };
+    /** What an output port should show at atMs: every lane routed to it and the cues since the last frame. Sent only to the connection that registered the port, without subscribing. */
+    "ports.frame": PortFrame;
     /** The theme in use changed: switched, or its file was edited. Also sent when themes were added or removed. */
     "theme.changed": {
         active: ThemeId;
@@ -1893,7 +2091,7 @@ export declare class GeneratedApi {
         get: (params: TracksGetParams) => Promise<TracksGetResult>;
         /**
          * Add a track.
-         * The new track goes at the end of the list. It can be added while playing. A MIDI track starts with the built-in synth in slot 0; replace it with slots.set.
+         * The new track goes at the end of the list. It can be added while playing. A MIDI track starts with the built-in synth in slot 0; replace it with slots.set. A signal track starts from a track type (see signals.registerType) or, with no type, with one curve lane called value.
          * Errors: NotFound.
          */
         add: (params: TracksAddParams) => Promise<TracksAddResult>;
@@ -1944,12 +2142,6 @@ export declare class GeneratedApi {
          * Errors: NotFound.
          */
         setNotes: (params: ClipsSetNotesParams) => Promise<ClipsSetNotesResult>;
-        /**
-         * Replace a MIDI clip's controller points: CCs, pitch bend and pressure.
-         * Each point sends one MIDI message when the clip plays it (at the same moment, before any note that starts there). Loops and offsets apply as for notes. Undoable.
-         * Errors: NotFound, InvalidValue.
-         */
-        setControls: (params: ClipsSetControlsParams) => Promise<ClipsSetControlsResult>;
         /**
          * Move a clip.
          * Errors: NotFound.
@@ -2049,6 +2241,56 @@ export declare class GeneratedApi {
          * Errors: NotFound.
          */
         remove: (params: ClipsRemoveParams) => Promise<ClipsRemoveResult>;
+        /**
+         * Replace a MIDI clip's controller points: CCs, pitch bend and pressure.
+         * Each point sends one MIDI message when the clip plays it (at the same moment, before any note that starts there). Loops and offsets apply as for notes. Undoable.
+         * Errors: NotFound, InvalidValue.
+         */
+        setControls: (params: ClipsSetControlsParams) => Promise<ClipsSetControlsResult>;
+    };
+    readonly ports: {
+        /**
+         * Register an output port: this connection then receives a ports.frame event for it about rateHz times a second, ahead of time.
+         * For drivers such as DMX lighting. The port goes away when this connection closes. Registering an id again from the same connection updates it.
+         * Errors: InvalidValue.
+         */
+        register: (params: PortsRegisterParams) => Promise<PortsRegisterResult>;
+        /**
+         * Remove an output port this connection registered.
+         * Errors: NotFound.
+         */
+        unregister: (params: PortsUnregisterParams) => Promise<PortsUnregisterResult>;
+        /**
+         * List the output ports registered now.
+         */
+        list: () => Promise<PortsListResult>;
+    };
+    readonly signals: {
+        /**
+         * Offer a kind of signal track (its lanes, port and mixer controls) that people can add from the app or tracks.add.
+         * Goes away when this connection closes; tracks already made from it stay.
+         * Errors: InvalidValue.
+         */
+        registerType: (params: SignalsRegisterTypeParams) => Promise<SignalsRegisterTypeResult>;
+        /**
+         * List the signal track types offered now.
+         */
+        listTypes: () => Promise<SignalsListTypesResult>;
+        /**
+         * A signal track's lanes, loop and port.
+         * Errors: NotFound.
+         */
+        get: (params: SignalsGetParams) => Promise<SignalsGetResult>;
+        /**
+         * Change a signal track's port, loop or lanes (all lanes at once). Leave a field out to keep it. One undo step.
+         * Errors: NotFound, InvalidValue.
+         */
+        set: (params: SignalsSetParams) => Promise<SignalsSetResult>;
+        /**
+         * Add or replace one lane of a signal track (matched by id). One undo step.
+         * Errors: NotFound, InvalidValue.
+         */
+        setLane: (params: SignalsSetLaneParams) => Promise<SignalsSetLaneResult>;
     };
     readonly mixer: {
         /**
@@ -2237,42 +2479,6 @@ export declare class GeneratedApi {
          */
         open: (params: ProjectOpenParams) => Promise<ProjectOpenResult>;
     };
-    readonly theme: {
-        /**
-         * List the themes there are and which one is in use.
-         * Built-in themes first, then the user's themes folder (~/.signalbox/themes), then themes that extensions ship.
-         */
-        list: () => Promise<ThemeListResult>;
-        /**
-         * Get a theme with every token filled in (the one in use when no id is given).
-         * Errors: NotFound, InvalidValue.
-         */
-        get: (params?: ThemeGetParams) => Promise<ThemeGetResult>;
-        /**
-         * Switch to a theme. The app redraws at once and remembers the choice.
-         * Errors: NotFound, InvalidValue.
-         */
-        set: (params: ThemeSetParams) => Promise<ThemeSetResult>;
-        /**
-         * Save a theme to the user's themes folder, replacing one with the same id.
-         * The theme lists only the tokens it changes; the rest come from its base. Built-in and extension themes cannot be replaced: save under another id.
-         * Errors: InvalidValue, Unavailable.
-         */
-        save: (params: ThemeSaveParams) => Promise<ThemeSaveResult>;
-        /**
-         * Remove a theme from the user's themes folder.
-         * Errors: NotFound, InvalidValue.
-         */
-        remove: (params: ThemeRemoveParams) => Promise<ThemeRemoveResult>;
-        /**
-         * List every token a theme can set, with its default and what it colours or sizes.
-         */
-        tokens: () => Promise<ThemeTokensResult>;
-        /**
-         * Check a theme without saving it.
-         */
-        check: (params: ThemeCheckParams) => Promise<ThemeCheckResult>;
-    };
     readonly extensions: {
         /**
          * List installed extensions and whether each is running.
@@ -2311,6 +2517,42 @@ export declare class GeneratedApi {
          * Stop receiving events.
          */
         unsubscribe: (params: EventsUnsubscribeParams) => Promise<EventsUnsubscribeResult>;
+    };
+    readonly theme: {
+        /**
+         * List the themes there are and which one is in use.
+         * Built-in themes first, then the user's themes folder (~/.signalbox/themes), then themes that extensions ship.
+         */
+        list: () => Promise<ThemeListResult>;
+        /**
+         * Get a theme with every token filled in (the one in use when no id is given).
+         * Errors: NotFound, InvalidValue.
+         */
+        get: (params?: ThemeGetParams) => Promise<ThemeGetResult>;
+        /**
+         * Switch to a theme. The app redraws at once and remembers the choice.
+         * Errors: NotFound, InvalidValue.
+         */
+        set: (params: ThemeSetParams) => Promise<ThemeSetResult>;
+        /**
+         * Save a theme to the user's themes folder, replacing one with the same id.
+         * The theme lists only the tokens it changes; the rest come from its base. Built-in and extension themes cannot be replaced: save under another id.
+         * Errors: InvalidValue, Unavailable.
+         */
+        save: (params: ThemeSaveParams) => Promise<ThemeSaveResult>;
+        /**
+         * Remove a theme from the user's themes folder.
+         * Errors: NotFound, InvalidValue.
+         */
+        remove: (params: ThemeRemoveParams) => Promise<ThemeRemoveResult>;
+        /**
+         * List every token a theme can set, with its default and what it colours or sizes.
+         */
+        tokens: () => Promise<ThemeTokensResult>;
+        /**
+         * Check a theme without saving it.
+         */
+        check: (params: ThemeCheckParams) => Promise<ThemeCheckResult>;
     };
     constructor(caller: Caller);
 }

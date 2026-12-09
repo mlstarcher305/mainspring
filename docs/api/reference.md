@@ -946,13 +946,14 @@ await ms.tracks.get({ track: "drums" });
 
 ### tracks.add
 
-Add a track. The new track goes at the end of the list. It can be added while playing. A MIDI track starts with the built-in synth in slot 0; replace it with slots.set.
+Add a track. The new track goes at the end of the list. It can be added while playing. A MIDI track starts with the built-in synth in slot 0; replace it with slots.set. A signal track starts from a track type (see signals.registerType) or, with no type, with one curve lane called value.
 
 | Parameter | Type | Required | Description |
 |---|---|---|---|
-| `kind` | `TrackKind` | yes | audio for recording and playing audio, midi for notes into an instrument. (one of "audio", "midi") |
+| `kind` | `TrackKind` | yes | audio for recording and playing audio, midi for notes into an instrument. (one of "audio", "midi", "signal") |
 | `name` | `string` | no | A display name. Default "Audio N" or "MIDI N". (up to 200 characters) |
 | `clock` | `ClockId` | no | The clock to follow. Default: the first clock. (1 to 64 characters) |
+| `type` | `string` | no | For kind signal: the track type to start from. |
 
 Result: `Track`
 
@@ -1598,110 +1599,6 @@ await ms.clips.setNotes({ track: "drums", clip: "c1", notes: [{start: 0, length:
     }
   ]
 }
-```
-
-### clips.setControls
-
-Replace a MIDI clip's controller points: CCs, pitch bend and pressure. Each point sends one MIDI message when the clip plays it (at the same moment, before any note that starts there). Loops and offsets apply as for notes. Undoable.
-
-| Parameter | Type | Required | Description |
-|---|---|---|---|
-| `track` | `TrackId` | yes | The track's id. (1 to 64 characters) |
-| `clip` | `ClipId` | yes | The clip's id. (1 to 64 characters) |
-| `controls` | `ControllerPoint[]` | yes | The new points, in any order. |
-
-Result: `Clip`
-
-Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.)
-
-OSC: not available.
-
-Sends: `clips.changed`
-
-Example, A mod wheel swell (after clips.addMidi):
-
-```ts
-await ms.clips.setControls({ track: "bells", clip: "c1", controls: [{start: 0, cc: 1, value: 0}, {start: 2, cc: 1, value: 1}, {start: 1, cc: 128, value: 0.5}] });
-```
-
-```json
-{
-  "jsonrpc": "2.0",
-  "id": 1,
-  "method": "clips.setControls",
-  "params": {
-    "track": "bells",
-    "clip": "c1",
-    "controls": [
-      {
-        "start": 0,
-        "cc": 1,
-        "value": 0
-      },
-      {
-        "start": 2,
-        "cc": 1,
-        "value": 1
-      },
-      {
-        "start": 1,
-        "cc": 128,
-        "value": 0.5
-      }
-    ]
-  }
-}
-```
-
-```json
-{
-  "id": "c1",
-  "type": "midi",
-  "name": "",
-  "start": 0,
-  "length": 4,
-  "notes": [],
-  "controls": [
-    {
-      "start": 0,
-      "cc": 1,
-      "value": 0
-    },
-    {
-      "start": 1,
-      "cc": 128,
-      "value": 0.5
-    },
-    {
-      "start": 2,
-      "cc": 1,
-      "value": 1
-    }
-  ]
-}
-```
-
-Example, An unknown clip is not found:
-
-```ts
-await ms.clips.setControls({ track: "bells", clip: "nope", controls: [] });
-```
-
-```json
-{
-  "jsonrpc": "2.0",
-  "id": 1,
-  "method": "clips.setControls",
-  "params": {
-    "track": "bells",
-    "clip": "nope",
-    "controls": []
-  }
-}
-```
-
-```json
-// error 1001
 ```
 
 ### clips.move
@@ -3066,6 +2963,403 @@ await ms.clips.remove({ track: "drums", clip: "c1" });
 }
 ```
 
+### ports.register
+
+Register an output port: this connection then receives a ports.frame event for it about rateHz times a second, ahead of time. For drivers such as DMX lighting. The port goes away when this connection closes. Registering an id again from the same connection updates it.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `id` | `string` | yes | The port's id, unique in this session. (1 to 100 characters) |
+| `name` | `string` | no | A display name. Default: the id. (up to 200 characters) |
+| `rateHz` | `number` | no | Default 40. (≥ 1, ≤ 1000) |
+| `latencyMs` | `number` | no | Default 0. (≥ 0, ≤ 2000) |
+| `leadMs` | `number` | no | Default 120. (≥ 10, ≤ 2000) |
+| `mirror` | `string` | no | Receive the frames of the tracks routed to this other port as well, e.g. a visualizer next to a driver. |
+
+Result: `Port`
+
+Errors: 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.)
+
+OSC: not available.
+
+Example, Register a DMX port:
+
+```ts
+await ms.ports.register({ id: "dmx", name: "DMX" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "ports.register",
+  "params": {
+    "id": "dmx",
+    "name": "DMX"
+  }
+}
+```
+
+```json
+{
+  "id": "dmx",
+  "name": "DMX",
+  "rateHz": 40,
+  "latencyMs": 0,
+  "leadMs": 120,
+  "mirror": ""
+}
+```
+
+### ports.unregister
+
+Remove an output port this connection registered.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `id` | `string` | yes | The port's id. |
+
+Result: `{ removed: string; }`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.)
+
+OSC: not available.
+
+Example, Remove the DMX port (after ports.register):
+
+```ts
+await ms.ports.unregister({ id: "dmx" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "ports.unregister",
+  "params": {
+    "id": "dmx"
+  }
+}
+```
+
+```json
+{
+  "removed": "dmx"
+}
+```
+
+### ports.list
+
+List the output ports registered now.
+
+No parameters.
+
+Result: `{ ports: Port[]; }`
+
+OSC: not available.
+
+Example, No ports yet:
+
+```ts
+await ms.ports.list();
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "ports.list",
+  "params": {}
+}
+```
+
+```json
+{
+  "ports": []
+}
+```
+
+### signals.registerType
+
+Offer a kind of signal track (its lanes, port and mixer controls) that people can add from the app or tracks.add. Goes away when this connection closes; tracks already made from it stay.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `id` | `string` | yes | The type's id; use your extension id as a prefix, e.g. org.example.dmx/light. (1 to 200 characters) |
+| `name` | `string` | yes | A display name, also the base of new tracks' names. (up to 200 characters) |
+| `port` | `string` | no | Port for new tracks. |
+| `loop` | `number` | no | Loop length for new tracks in quarters; 0 for none. (≥ 0) |
+| `lanes` | `SignalLane[]` | yes | Template lanes for new tracks. |
+| `controls` | `unknown[]` | no | Mixer controls for tracks of this type, kept as declared. |
+
+Result: `TrackType`
+
+Errors: 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.)
+
+OSC: not available.
+
+Example, Offer a one-channel light:
+
+```ts
+await ms.signals.registerType({ id: "org.example/light", name: "Light", port: "dmx", lanes: [{id: "dim", name: "Dimmer", min: 0, max: 255, address: "1/1"}] });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "signals.registerType",
+  "params": {
+    "id": "org.example/light",
+    "name": "Light",
+    "port": "dmx",
+    "lanes": [
+      {
+        "id": "dim",
+        "name": "Dimmer",
+        "min": 0,
+        "max": 255,
+        "address": "1/1"
+      }
+    ]
+  }
+}
+```
+
+```json
+{
+  "id": "org.example/light",
+  "name": "Light",
+  "port": "dmx",
+  "loop": 0,
+  "lanes": [
+    {
+      "id": "dim",
+      "name": "Dimmer",
+      "kind": "curve",
+      "min": 0,
+      "max": 255,
+      "default": 0,
+      "address": "1/1",
+      "points": [],
+      "cues": []
+    }
+  ]
+}
+```
+
+### signals.listTypes
+
+List the signal track types offered now.
+
+No parameters.
+
+Result: `{ types: TrackType[]; }`
+
+OSC: not available.
+
+Example, No types yet:
+
+```ts
+await ms.signals.listTypes();
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "signals.listTypes",
+  "params": {}
+}
+```
+
+```json
+{
+  "types": []
+}
+```
+
+### signals.get
+
+A signal track's lanes, loop and port.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `track` | `TrackId` | yes | A signal track's id. (1 to 64 characters) |
+
+Result: `SignalTrack`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.)
+
+OSC: not available.
+
+Example, Read a new signal track (after tracks.add):
+
+```ts
+await ms.signals.get({ track: "t3" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "signals.get",
+  "params": {
+    "track": "t3"
+  }
+}
+```
+
+```json
+{
+  "type": "",
+  "port": "",
+  "loop": 0,
+  "lanes": [
+    {
+      "id": "value",
+      "name": "Value",
+      "kind": "curve",
+      "min": 0,
+      "max": 1,
+      "default": 0,
+      "address": "",
+      "points": [],
+      "cues": []
+    }
+  ]
+}
+```
+
+### signals.set
+
+Change a signal track's port, loop or lanes (all lanes at once). Leave a field out to keep it. One undo step.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `track` | `TrackId` | yes | A signal track's id. (1 to 64 characters) |
+| `port` | `string` | no | Output port id; "" for none. |
+| `loop` | `number` | no | Repeat every this many quarters; 0 plays once. (≥ 0) |
+| `lanes` | `SignalLane[]` | no | Every lane, replacing the current ones. |
+
+Result: `SignalTrack`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.)
+
+OSC: not available.
+
+Sends: `clips.changed`
+
+Example, Loop a 7/8 bar on the DMX port (after tracks.add):
+
+```ts
+await ms.signals.set({ track: "t3", port: "dmx", loop: 3.5 });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "signals.set",
+  "params": {
+    "track": "t3",
+    "port": "dmx",
+    "loop": 3.5
+  }
+}
+```
+
+```json
+{
+  "type": "",
+  "port": "dmx",
+  "loop": 3.5,
+  "lanes": [
+    {
+      "id": "value",
+      "name": "Value",
+      "kind": "curve",
+      "min": 0,
+      "max": 1,
+      "default": 0,
+      "address": "",
+      "points": [],
+      "cues": []
+    }
+  ]
+}
+```
+
+### signals.setLane
+
+Add or replace one lane of a signal track (matched by id). One undo step.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `track` | `TrackId` | yes | A signal track's id. (1 to 64 characters) |
+| `lane` | `SignalLane` | yes | The lane; an existing lane with the same id is replaced. |
+
+Result: `SignalLane`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.)
+
+OSC: not available.
+
+Sends: `clips.changed`
+
+Example, Fade up over a bar (after tracks.add):
+
+```ts
+await ms.signals.setLane({ track: "t3", lane: {id: "value", points: [{quarter: 0, value: 0}, {quarter: 4, value: 1}]} });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "signals.setLane",
+  "params": {
+    "track": "t3",
+    "lane": {
+      "id": "value",
+      "points": [
+        {
+          "quarter": 0,
+          "value": 0
+        },
+        {
+          "quarter": 4,
+          "value": 1
+        }
+      ]
+    }
+  }
+}
+```
+
+```json
+{
+  "id": "value",
+  "name": "value",
+  "kind": "curve",
+  "min": 0,
+  "max": 1,
+  "default": 0,
+  "address": "",
+  "points": [
+    {
+      "quarter": 0,
+      "value": 0
+    },
+    {
+      "quarter": 4,
+      "value": 1
+    }
+  ],
+  "cues": []
+}
+```
+
 ### mixer.get
 
 Get the buses and the delay the mix adds.
@@ -4014,6 +4308,1161 @@ await ms.mixer.setParameter({ strip: "bells", slot: 0, id: "nope", value: 1 });
     "slot": 0,
     "id": "nope",
     "value": 1
+  }
+}
+```
+
+```json
+// error 1001
+```
+
+### export.start
+
+Render the project to audio files: the mix, and optionally one stem per track and bus. Rendering happens offline, in the background, faster than real time, while you keep playing. It renders a copy of the project as it is when you call. export.progress reports progress and the files when it is done. Only from programs on this computer.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `folder` | `string` | yes | Where the files go; created if needed. (1 to 4096 characters) |
+| `name` | `string` | no | File name for the mix, without extension. Default "mix". Stems are named after it and the track or bus. (1 to 200 characters) |
+| `format` | `ExportFormat` | no | Default wav24. (one of "wav16", "wav24", "wav32f", "flac16", "flac24") |
+| `mix` | `boolean` | no | Write the master output. Default true. |
+| `stems` | `boolean` | no | Write one file per track and bus, lined up with the mix so they sum to it. Default false. |
+| `startSeconds` | `number` | no | Where to start. Default 0. (≥ 0) |
+| `endSeconds` | `number` | no | Where to stop. Default: the end of the last clip plus the tail. (≥ 0) |
+| `tailSeconds` | `number` | no | Extra time after the last clip, for reverb and delay tails. Default 2. (≥ 0, ≤ 60) |
+
+Result: `ExportStatus`
+
+Errors: 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1007 Only from this computer (File access is only allowed to programs on the same computer as Signalbox.)
+
+OSC: not available.
+
+Sends: `export.progress`
+
+Example, Export the mix and stems:
+
+```ts
+await ms.export.start({ folder: "{tmp}/bounce", stems: true, endSeconds: 1 });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "export.start",
+  "params": {
+    "folder": "{tmp}/bounce",
+    "stems": true,
+    "endSeconds": 1
+  }
+}
+```
+
+```json
+{
+  "running": true,
+  "finished": false,
+  "progress": 0,
+  "error": "",
+  "files": [],
+  "seconds": 1
+}
+```
+
+### export.get
+
+Get the progress of the current or last export.
+
+No parameters.
+
+Result: `ExportStatus`
+
+OSC: `/signalbox/export/get`
+
+Example, No export yet:
+
+```ts
+await ms.export.get();
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "export.get",
+  "params": {}
+}
+```
+
+```json
+{
+  "running": false,
+  "finished": false,
+  "progress": 0,
+  "error": "",
+  "files": [],
+  "seconds": 0
+}
+```
+
+### export.cancel
+
+Stop the export that is running. Nothing is written.
+
+No parameters.
+
+Result: `ExportStatus`
+
+OSC: `/signalbox/export/cancel`
+
+Sends: `export.progress`
+
+Example, Cancel a long export (after export.start):
+
+```ts
+await ms.export.cancel();
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "export.cancel",
+  "params": {}
+}
+```
+
+```json
+{
+  "running": false,
+  "finished": true,
+  "progress": 0,
+  "error": "cancelled",
+  "files": [],
+  "seconds": 600
+}
+```
+
+### project.get
+
+Read the project: where it is saved, whether it has unsaved changes, and optionally the whole project document.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `document` | `boolean` | no | True to include the full project document (the same JSON as project.json on disk). Default false. |
+
+Result: `ProjectState`
+
+OSC: not available.
+
+Example, Read the project:
+
+```ts
+await ms.project.get();
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "project.get",
+  "params": {}
+}
+```
+
+```json
+{
+  "path": "",
+  "dirty": false,
+  "sampleRate": 48000
+}
+```
+
+### project.new
+
+Start a new, empty project: one clock, one audio track, one MIDI track. Unsaved changes in the current project are lost.
+
+No parameters.
+
+Result: `ProjectState`
+
+OSC: not available.
+
+Sends: `project.changed`, `tracks.changed`
+
+Example, New project:
+
+```ts
+await ms.project.new();
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "project.new",
+  "params": {}
+}
+```
+
+```json
+{
+  "path": "",
+  "dirty": false,
+  "sampleRate": 48000
+}
+```
+
+### project.save
+
+Save the project to a folder on this computer. Only from programs on this computer.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `folder` | `string` | yes | The project folder; created if needed. Holds project.json and an audio folder. (1 to 4096 characters) |
+
+Result: `ProjectState`
+
+Errors: 1006 Failed (A file operation failed; the message says why.); 1007 Only from this computer (File access is only allowed to programs on the same computer as Signalbox.)
+
+OSC: not available.
+
+Sends: `project.changed`
+
+Example, Save to a folder:
+
+```ts
+await ms.project.save({ folder: "{tmp}/my-song" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "project.save",
+  "params": {
+    "folder": "{tmp}/my-song"
+  }
+}
+```
+
+```json
+{
+  "path": "{tmp}/my-song",
+  "dirty": false,
+  "sampleRate": 48000
+}
+```
+
+Example, A folder that cannot be written is refused:
+
+```ts
+await ms.project.save({ folder: "/proc/signalbox-cannot-write-here" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "project.save",
+  "params": {
+    "folder": "/proc/signalbox-cannot-write-here"
+  }
+}
+```
+
+```json
+// error 1006
+```
+
+### project.open
+
+Open a project folder, a project.json or a scene file from this computer. Only from programs on this computer. Unsaved changes in the current project are lost.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `path` | `string` | yes | The folder or file. (1 to 4096 characters) |
+
+Result: `ProjectState`
+
+Errors: 1006 Failed (A file operation failed; the message says why.); 1007 Only from this computer (File access is only allowed to programs on the same computer as Signalbox.)
+
+OSC: not available.
+
+Sends: `project.changed`, `tracks.changed`
+
+Example, Open a saved project (after project.save):
+
+```ts
+await ms.project.open({ path: "{tmp}/my-song" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "project.open",
+  "params": {
+    "path": "{tmp}/my-song"
+  }
+}
+```
+
+```json
+{
+  "path": "{tmp}/my-song",
+  "dirty": false,
+  "sampleRate": 48000
+}
+```
+
+Example, A missing project is refused:
+
+```ts
+await ms.project.open({ path: "/no/such/project" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "project.open",
+  "params": {
+    "path": "/no/such/project"
+  }
+}
+```
+
+```json
+// error 1006
+```
+
+### extensions.list
+
+List installed extensions and whether each is running.
+
+No parameters.
+
+Result: `{ extensions: Extension[]; }`
+
+OSC: not available.
+
+Example, List extensions:
+
+```ts
+await ms.extensions.list();
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "extensions.list",
+  "params": {}
+}
+```
+
+```json
+{
+  "extensions": []
+}
+```
+
+### extensions.install
+
+Install an extension from a folder on this computer and start it. Signalbox keeps a reference to the folder (it does not copy it), checks the manifest, starts the extension in its own process with a token limited to the permissions the manifest asks for, and restarts it if it exits. Installing an id that is already installed replaces it. Only from programs on this computer.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `path` | `string` | yes | The extension's folder, holding signalbox-extension.json. (1 to 4096 characters) |
+
+Result: `Extension`
+
+Errors: 1008 Invalid extension (The folder has no valid signalbox-extension.json; the message says what is wrong.); 1007 Only from this computer (File access is only allowed to programs on the same computer as Signalbox.)
+
+OSC: not available.
+
+Sends: `extensions.changed`
+
+Example, Install the step sequencer:
+
+```ts
+await ms.extensions.install({ path: "{repo}/extensions/step-sequencer" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "extensions.install",
+  "params": {
+    "path": "{repo}/extensions/step-sequencer"
+  }
+}
+```
+
+```json
+{
+  "id": "org.signalbox.step-sequencer",
+  "name": "Step sequencer",
+  "version": "0.1.0",
+  "description": "A 16-step drum and note sequencer with its own panel.",
+  "path": "{repo}/extensions/step-sequencer",
+  "enabled": true,
+  "state": "running",
+  "restarts": 0,
+  "permissions": [
+    "transport",
+    "clocks",
+    "tracks",
+    "clips",
+    "slots"
+  ],
+  "panel": "/extensions/org.signalbox.step-sequencer/",
+  "error": ""
+}
+```
+
+Example, A folder without a manifest is refused:
+
+```ts
+await ms.extensions.install({ path: "/no/such/extension" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "extensions.install",
+  "params": {
+    "path": "/no/such/extension"
+  }
+}
+```
+
+```json
+// error 1008
+```
+
+### extensions.uninstall
+
+Stop and forget an extension. Its folder is left alone.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `extension` | `ExtensionId` | yes | The extension's id. (3 to 128 characters) |
+
+Result: `{ removed: ExtensionId; }`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.)
+
+OSC: not available.
+
+Sends: `extensions.changed`
+
+Example, Uninstall the step sequencer (after extensions.install):
+
+```ts
+await ms.extensions.uninstall({ extension: "org.signalbox.step-sequencer" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "extensions.uninstall",
+  "params": {
+    "extension": "org.signalbox.step-sequencer"
+  }
+}
+```
+
+```json
+{
+  "removed": "org.signalbox.step-sequencer"
+}
+```
+
+### extensions.setEnabled
+
+Start or stop an extension, and remember the choice.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `extension` | `ExtensionId` | yes | The extension's id. (3 to 128 characters) |
+| `enabled` | `boolean` | yes | True to run it. |
+
+Result: `Extension`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.)
+
+OSC: not available.
+
+Sends: `extensions.changed`
+
+Example, Disable the step sequencer (after extensions.install):
+
+```ts
+await ms.extensions.setEnabled({ extension: "org.signalbox.step-sequencer", enabled: false });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "extensions.setEnabled",
+  "params": {
+    "extension": "org.signalbox.step-sequencer",
+    "enabled": false
+  }
+}
+```
+
+```json
+{
+  "id": "org.signalbox.step-sequencer",
+  "name": "Step sequencer",
+  "version": "0.1.0",
+  "description": "A 16-step drum and note sequencer with its own panel.",
+  "path": "{repo}/extensions/step-sequencer",
+  "enabled": false,
+  "state": "stopped",
+  "restarts": 0,
+  "permissions": [
+    "transport",
+    "clocks",
+    "tracks",
+    "clips",
+    "slots"
+  ],
+  "panel": "/extensions/org.signalbox.step-sequencer/",
+  "error": ""
+}
+```
+
+### extensions.restart
+
+Restart an extension's process, picking up changed files. Extensions are also restarted on their own when a file in their folder changes (hot reload), and when they exit unexpectedly (with a growing delay if they keep crashing).
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `extension` | `ExtensionId` | yes | The extension's id. (3 to 128 characters) |
+
+Result: `Extension`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.)
+
+OSC: not available.
+
+Sends: `extensions.changed`
+
+Example, Restart the step sequencer (after extensions.install):
+
+```ts
+await ms.extensions.restart({ extension: "org.signalbox.step-sequencer" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "extensions.restart",
+  "params": {
+    "extension": "org.signalbox.step-sequencer"
+  }
+}
+```
+
+```json
+{
+  "id": "org.signalbox.step-sequencer",
+  "name": "Step sequencer",
+  "version": "0.1.0",
+  "description": "A 16-step drum and note sequencer with its own panel.",
+  "path": "{repo}/extensions/step-sequencer",
+  "enabled": true,
+  "state": "running",
+  "restarts": 0,
+  "permissions": [
+    "transport",
+    "clocks",
+    "tracks",
+    "clips",
+    "slots"
+  ],
+  "panel": "/extensions/org.signalbox.step-sequencer/",
+  "error": ""
+}
+```
+
+### events.subscribe
+
+Start receiving events. Adds the named events to this connection's subscriptions. The server then sends a notification whose method is the event name each time the event happens. Over OSC this method is not available.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `events` | `EventName[]` | yes | Event names, from the Events section. (at least 1 item, each one of "transport.changed", "clocks.tick", "clocks.changed", "tracks.changed", "track.changed", "clips.changed", "slot.changed", "mixer.changed", "export.progress", "project.changed", "recording.finished", "session.error", "extensions.changed", "extensions.log", "ports.frame", "theme.changed") |
+
+Result: `Subscriptions`
+
+OSC: not available.
+
+Example, Follow the clocks:
+
+```ts
+await ms.events.subscribe({ events: ["clocks.tick", "transport.changed"] });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "events.subscribe",
+  "params": {
+    "events": [
+      "clocks.tick",
+      "transport.changed"
+    ]
+  }
+}
+```
+
+```json
+{
+  "events": [
+    "clocks.tick",
+    "transport.changed"
+  ]
+}
+```
+
+### events.unsubscribe
+
+Stop receiving events.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `events` | `EventName[]` | yes | Event names to drop. (at least 1 item, each one of "transport.changed", "clocks.tick", "clocks.changed", "tracks.changed", "track.changed", "clips.changed", "slot.changed", "mixer.changed", "export.progress", "project.changed", "recording.finished", "session.error", "extensions.changed", "extensions.log", "ports.frame", "theme.changed") |
+
+Result: `Subscriptions`
+
+OSC: not available.
+
+Example, Drop clock ticks:
+
+```ts
+await ms.events.unsubscribe({ events: ["clocks.tick"] });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "events.unsubscribe",
+  "params": {
+    "events": [
+      "clocks.tick"
+    ]
+  }
+}
+```
+
+```json
+{
+  "events": []
+}
+```
+
+### theme.list
+
+List the themes there are and which one is in use. Built-in themes first, then the user's themes folder (~/.signalbox/themes), then themes that extensions ship.
+
+No parameters.
+
+Result: `{ themes: ThemeSummary[]; active: ThemeId; }`
+
+OSC: `/signalbox/theme/list`
+
+Example, The built-in themes:
+
+```ts
+await ms.theme.list();
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "theme.list",
+  "params": {}
+}
+```
+
+```json
+{
+  "active": "dark",
+  "themes": [
+    {
+      "id": "dark",
+      "name": "Dark",
+      "source": "built-in",
+      "active": true,
+      "dark": true
+    },
+    {
+      "id": "flare",
+      "name": "Flare",
+      "source": "built-in",
+      "active": false,
+      "dark": true
+    },
+    {
+      "id": "light",
+      "name": "Light",
+      "source": "built-in",
+      "active": false,
+      "dark": false
+    }
+  ]
+}
+```
+
+### theme.get
+
+Get a theme with every token filled in (the one in use when no id is given).
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `id` | `ThemeId` | no | The theme; default the one in use. (1 to 200 characters) |
+
+Result: `Theme`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.)
+
+OSC: `/signalbox/theme/get` with arguments `id`
+
+Example, The light theme's accent colour:
+
+```ts
+await ms.theme.get({ id: "light" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "theme.get",
+  "params": {
+    "id": "light"
+  }
+}
+```
+
+```json
+{
+  "id": "light",
+  "name": "Light",
+  "source": "built-in",
+  "dark": false,
+  "description": "Light panels for bright rooms.",
+  "colors": {
+    "accent": "#1f7ae0ff"
+  },
+  "fonts": {
+    "family": ""
+  },
+  "metrics": {
+    "radius": 4
+  }
+}
+```
+
+Example, An unknown theme is not found:
+
+```ts
+await ms.theme.get({ id: "nope" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "theme.get",
+  "params": {
+    "id": "nope"
+  }
+}
+```
+
+```json
+// error 1001
+```
+
+### theme.set
+
+Switch to a theme. The app redraws at once and remembers the choice.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `id` | `ThemeId` | yes | The theme. (1 to 200 characters) |
+
+Result: `Theme`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.)
+
+OSC: `/signalbox/theme/set` with arguments `id`
+
+Sends: `theme.changed`
+
+Example, Switch to the light theme:
+
+```ts
+await ms.theme.set({ id: "light" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "theme.set",
+  "params": {
+    "id": "light"
+  }
+}
+```
+
+```json
+{
+  "id": "light",
+  "name": "Light",
+  "source": "built-in",
+  "dark": false,
+  "colors": {},
+  "fonts": {},
+  "metrics": {}
+}
+```
+
+### theme.save
+
+Save a theme to the user's themes folder, replacing one with the same id. The theme lists only the tokens it changes; the rest come from its base. Built-in and extension themes cannot be replaced: save under another id.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `theme` | `ThemeFile` | yes | The theme, as in a theme file. |
+| `activate` | `boolean` | no | Also switch to it. |
+
+Result: `Theme`
+
+Errors: 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1003 Capability unavailable (This server was built without the capability the call needs.)
+
+OSC: not available.
+
+Sends: `theme.changed`
+
+Example, A dark theme with an orange accent:
+
+```ts
+await ms.theme.save({ theme: {id: "ember", name: "Ember", colors: {accent: "#ff7a1a", controlFill: "#ff7a1a"}}, activate: true });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "theme.save",
+  "params": {
+    "theme": {
+      "id": "ember",
+      "name": "Ember",
+      "colors": {
+        "accent": "#ff7a1a",
+        "controlFill": "#ff7a1a"
+      }
+    },
+    "activate": true
+  }
+}
+```
+
+```json
+{
+  "id": "ember",
+  "name": "Ember",
+  "source": "user",
+  "dark": true,
+  "colors": {
+    "accent": "#ff7a1aff",
+    "panel": "#1f2125ff"
+  },
+  "fonts": {},
+  "metrics": {}
+}
+```
+
+Example, Unknown tokens are refused:
+
+```ts
+await ms.theme.save({ theme: {id: "oops", colors: {acent: "#ff0000"}} });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "theme.save",
+  "params": {
+    "theme": {
+      "id": "oops",
+      "colors": {
+        "acent": "#ff0000"
+      }
+    }
+  }
+}
+```
+
+```json
+// error 1004
+```
+
+### theme.remove
+
+Remove a theme from the user's themes folder.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `id` | `ThemeId` | yes | The theme. (1 to 200 characters) |
+
+Result: `{ removed: boolean; }`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.)
+
+OSC: `/signalbox/theme/remove` with arguments `id`
+
+Sends: `theme.changed`
+
+Example, Remove a saved theme (after theme.save):
+
+```ts
+await ms.theme.remove({ id: "ember" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "theme.remove",
+  "params": {
+    "id": "ember"
+  }
+}
+```
+
+```json
+{
+  "removed": true
+}
+```
+
+Example, Built-in themes stay:
+
+```ts
+await ms.theme.remove({ id: "dark" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "theme.remove",
+  "params": {
+    "id": "dark"
+  }
+}
+```
+
+```json
+// error 1004
+```
+
+### theme.tokens
+
+List every token a theme can set, with its default and what it colours or sizes.
+
+No parameters.
+
+Result: `{ tokens: Array<{ group: "colors" | "fonts" | "metrics"; name: string; default: string | number; description: string; }>; }`
+
+OSC: `/signalbox/theme/tokens`
+
+Example, The first token:
+
+```ts
+await ms.theme.tokens();
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "theme.tokens",
+  "params": {}
+}
+```
+
+```json
+{
+  "tokens": [
+    {
+      "group": "colors",
+      "name": "window",
+      "default": "#16171a",
+      "description": "Window background behind everything"
+    }
+  ]
+}
+```
+
+### theme.check
+
+Check a theme without saving it.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `theme` | `Record<string, unknown>` | yes | The theme, as in a theme file. |
+
+Result: `{ ok: boolean; problems: string[]; }`
+
+OSC: not available.
+
+Example, A misspelt token:
+
+```ts
+await ms.theme.check({ theme: {id: "oops", colors: {acent: "#ff0000"}} });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "theme.check",
+  "params": {
+    "theme": {
+      "id": "oops",
+      "colors": {
+        "acent": "#ff0000"
+      }
+    }
+  }
+}
+```
+
+```json
+{
+  "ok": false,
+  "problems": [
+    "Unknown token colors.acent (see theme.tokens)"
+  ]
+}
+```
+
+### clips.setControls
+
+Replace a MIDI clip's controller points: CCs, pitch bend and pressure. Each point sends one MIDI message when the clip plays it (at the same moment, before any note that starts there). Loops and offsets apply as for notes. Undoable.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `track` | `TrackId` | yes | The track's id. (1 to 64 characters) |
+| `clip` | `ClipId` | yes | The clip's id. (1 to 64 characters) |
+| `controls` | `ControllerPoint[]` | yes | The new points, in any order. |
+
+Result: `Clip`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.)
+
+OSC: not available.
+
+Sends: `clips.changed`
+
+Example, A mod wheel swell (after clips.addMidi):
+
+```ts
+await ms.clips.setControls({ track: "bells", clip: "c1", controls: [{start: 0, cc: 1, value: 0}, {start: 2, cc: 1, value: 1}, {start: 1, cc: 128, value: 0.5}] });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.setControls",
+  "params": {
+    "track": "bells",
+    "clip": "c1",
+    "controls": [
+      {
+        "start": 0,
+        "cc": 1,
+        "value": 0
+      },
+      {
+        "start": 2,
+        "cc": 1,
+        "value": 1
+      },
+      {
+        "start": 1,
+        "cc": 128,
+        "value": 0.5
+      }
+    ]
+  }
+}
+```
+
+```json
+{
+  "id": "c1",
+  "type": "midi",
+  "name": "",
+  "start": 0,
+  "length": 4,
+  "notes": [],
+  "controls": [
+    {
+      "start": 0,
+      "cc": 1,
+      "value": 0
+    },
+    {
+      "start": 1,
+      "cc": 128,
+      "value": 0.5
+    },
+    {
+      "start": 2,
+      "cc": 1,
+      "value": 1
+    }
+  ]
+}
+```
+
+Example, An unknown clip is not found:
+
+```ts
+await ms.clips.setControls({ track: "bells", clip: "nope", controls: [] });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.setControls",
+  "params": {
+    "track": "bells",
+    "clip": "nope",
+    "controls": []
   }
 }
 ```
@@ -4975,1057 +6424,6 @@ await ms.mixer.resetMeters();
 }
 ```
 
-### export.start
-
-Render the project to audio files: the mix, and optionally one stem per track and bus. Rendering happens offline, in the background, faster than real time, while you keep playing. It renders a copy of the project as it is when you call. export.progress reports progress and the files when it is done. Only from programs on this computer.
-
-| Parameter | Type | Required | Description |
-|---|---|---|---|
-| `folder` | `string` | yes | Where the files go; created if needed. (1 to 4096 characters) |
-| `name` | `string` | no | File name for the mix, without extension. Default "mix". Stems are named after it and the track or bus. (1 to 200 characters) |
-| `format` | `ExportFormat` | no | Default wav24. (one of "wav16", "wav24", "wav32f", "flac16", "flac24") |
-| `mix` | `boolean` | no | Write the master output. Default true. |
-| `stems` | `boolean` | no | Write one file per track and bus, lined up with the mix so they sum to it. Default false. |
-| `startSeconds` | `number` | no | Where to start. Default 0. (≥ 0) |
-| `endSeconds` | `number` | no | Where to stop. Default: the end of the last clip plus the tail. (≥ 0) |
-| `tailSeconds` | `number` | no | Extra time after the last clip, for reverb and delay tails. Default 2. (≥ 0, ≤ 60) |
-
-Result: `ExportStatus`
-
-Errors: 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1007 Only from this computer (File access is only allowed to programs on the same computer as Signalbox.)
-
-OSC: not available.
-
-Sends: `export.progress`
-
-Example, Export the mix and stems:
-
-```ts
-await ms.export.start({ folder: "{tmp}/bounce", stems: true, endSeconds: 1 });
-```
-
-```json
-{
-  "jsonrpc": "2.0",
-  "id": 1,
-  "method": "export.start",
-  "params": {
-    "folder": "{tmp}/bounce",
-    "stems": true,
-    "endSeconds": 1
-  }
-}
-```
-
-```json
-{
-  "running": true,
-  "finished": false,
-  "progress": 0,
-  "error": "",
-  "files": [],
-  "seconds": 1
-}
-```
-
-### export.get
-
-Get the progress of the current or last export.
-
-No parameters.
-
-Result: `ExportStatus`
-
-OSC: `/signalbox/export/get`
-
-Example, No export yet:
-
-```ts
-await ms.export.get();
-```
-
-```json
-{
-  "jsonrpc": "2.0",
-  "id": 1,
-  "method": "export.get",
-  "params": {}
-}
-```
-
-```json
-{
-  "running": false,
-  "finished": false,
-  "progress": 0,
-  "error": "",
-  "files": [],
-  "seconds": 0
-}
-```
-
-### export.cancel
-
-Stop the export that is running. Nothing is written.
-
-No parameters.
-
-Result: `ExportStatus`
-
-OSC: `/signalbox/export/cancel`
-
-Sends: `export.progress`
-
-Example, Cancel a long export (after export.start):
-
-```ts
-await ms.export.cancel();
-```
-
-```json
-{
-  "jsonrpc": "2.0",
-  "id": 1,
-  "method": "export.cancel",
-  "params": {}
-}
-```
-
-```json
-{
-  "running": false,
-  "finished": true,
-  "progress": 0,
-  "error": "cancelled",
-  "files": [],
-  "seconds": 600
-}
-```
-
-### project.get
-
-Read the project: where it is saved, whether it has unsaved changes, and optionally the whole project document.
-
-| Parameter | Type | Required | Description |
-|---|---|---|---|
-| `document` | `boolean` | no | True to include the full project document (the same JSON as project.json on disk). Default false. |
-
-Result: `ProjectState`
-
-OSC: not available.
-
-Example, Read the project:
-
-```ts
-await ms.project.get();
-```
-
-```json
-{
-  "jsonrpc": "2.0",
-  "id": 1,
-  "method": "project.get",
-  "params": {}
-}
-```
-
-```json
-{
-  "path": "",
-  "dirty": false,
-  "sampleRate": 48000
-}
-```
-
-### project.new
-
-Start a new, empty project: one clock, one audio track, one MIDI track. Unsaved changes in the current project are lost.
-
-No parameters.
-
-Result: `ProjectState`
-
-OSC: not available.
-
-Sends: `project.changed`, `tracks.changed`
-
-Example, New project:
-
-```ts
-await ms.project.new();
-```
-
-```json
-{
-  "jsonrpc": "2.0",
-  "id": 1,
-  "method": "project.new",
-  "params": {}
-}
-```
-
-```json
-{
-  "path": "",
-  "dirty": false,
-  "sampleRate": 48000
-}
-```
-
-### project.save
-
-Save the project to a folder on this computer. Only from programs on this computer.
-
-| Parameter | Type | Required | Description |
-|---|---|---|---|
-| `folder` | `string` | yes | The project folder; created if needed. Holds project.json and an audio folder. (1 to 4096 characters) |
-
-Result: `ProjectState`
-
-Errors: 1006 Failed (A file operation failed; the message says why.); 1007 Only from this computer (File access is only allowed to programs on the same computer as Signalbox.)
-
-OSC: not available.
-
-Sends: `project.changed`
-
-Example, Save to a folder:
-
-```ts
-await ms.project.save({ folder: "{tmp}/my-song" });
-```
-
-```json
-{
-  "jsonrpc": "2.0",
-  "id": 1,
-  "method": "project.save",
-  "params": {
-    "folder": "{tmp}/my-song"
-  }
-}
-```
-
-```json
-{
-  "path": "{tmp}/my-song",
-  "dirty": false,
-  "sampleRate": 48000
-}
-```
-
-Example, A folder that cannot be written is refused:
-
-```ts
-await ms.project.save({ folder: "/proc/signalbox-cannot-write-here" });
-```
-
-```json
-{
-  "jsonrpc": "2.0",
-  "id": 1,
-  "method": "project.save",
-  "params": {
-    "folder": "/proc/signalbox-cannot-write-here"
-  }
-}
-```
-
-```json
-// error 1006
-```
-
-### project.open
-
-Open a project folder, a project.json or a scene file from this computer. Only from programs on this computer. Unsaved changes in the current project are lost.
-
-| Parameter | Type | Required | Description |
-|---|---|---|---|
-| `path` | `string` | yes | The folder or file. (1 to 4096 characters) |
-
-Result: `ProjectState`
-
-Errors: 1006 Failed (A file operation failed; the message says why.); 1007 Only from this computer (File access is only allowed to programs on the same computer as Signalbox.)
-
-OSC: not available.
-
-Sends: `project.changed`, `tracks.changed`
-
-Example, Open a saved project (after project.save):
-
-```ts
-await ms.project.open({ path: "{tmp}/my-song" });
-```
-
-```json
-{
-  "jsonrpc": "2.0",
-  "id": 1,
-  "method": "project.open",
-  "params": {
-    "path": "{tmp}/my-song"
-  }
-}
-```
-
-```json
-{
-  "path": "{tmp}/my-song",
-  "dirty": false,
-  "sampleRate": 48000
-}
-```
-
-Example, A missing project is refused:
-
-```ts
-await ms.project.open({ path: "/no/such/project" });
-```
-
-```json
-{
-  "jsonrpc": "2.0",
-  "id": 1,
-  "method": "project.open",
-  "params": {
-    "path": "/no/such/project"
-  }
-}
-```
-
-```json
-// error 1006
-```
-
-### theme.list
-
-List the themes there are and which one is in use. Built-in themes first, then the user's themes folder (~/.signalbox/themes), then themes that extensions ship.
-
-No parameters.
-
-Result: `{ themes: ThemeSummary[]; active: ThemeId; }`
-
-OSC: `/signalbox/theme/list`
-
-Example, The built-in themes:
-
-```ts
-await ms.theme.list();
-```
-
-```json
-{
-  "jsonrpc": "2.0",
-  "id": 1,
-  "method": "theme.list",
-  "params": {}
-}
-```
-
-```json
-{
-  "active": "dark",
-  "themes": [
-    {
-      "id": "dark",
-      "name": "Dark",
-      "source": "built-in",
-      "active": true,
-      "dark": true
-    },
-    {
-      "id": "flare",
-      "name": "Flare",
-      "source": "built-in",
-      "active": false,
-      "dark": true
-    },
-    {
-      "id": "light",
-      "name": "Light",
-      "source": "built-in",
-      "active": false,
-      "dark": false
-    }
-  ]
-}
-```
-
-### theme.get
-
-Get a theme with every token filled in (the one in use when no id is given).
-
-| Parameter | Type | Required | Description |
-|---|---|---|---|
-| `id` | `ThemeId` | no | The theme; default the one in use. (1 to 200 characters) |
-
-Result: `Theme`
-
-Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.)
-
-OSC: `/signalbox/theme/get` with arguments `id`
-
-Example, The light theme's accent colour:
-
-```ts
-await ms.theme.get({ id: "light" });
-```
-
-```json
-{
-  "jsonrpc": "2.0",
-  "id": 1,
-  "method": "theme.get",
-  "params": {
-    "id": "light"
-  }
-}
-```
-
-```json
-{
-  "id": "light",
-  "name": "Light",
-  "source": "built-in",
-  "dark": false,
-  "description": "Light panels for bright rooms.",
-  "colors": {
-    "accent": "#1f7ae0ff"
-  },
-  "fonts": {
-    "family": ""
-  },
-  "metrics": {
-    "radius": 4
-  }
-}
-```
-
-Example, An unknown theme is not found:
-
-```ts
-await ms.theme.get({ id: "nope" });
-```
-
-```json
-{
-  "jsonrpc": "2.0",
-  "id": 1,
-  "method": "theme.get",
-  "params": {
-    "id": "nope"
-  }
-}
-```
-
-```json
-// error 1001
-```
-
-### theme.set
-
-Switch to a theme. The app redraws at once and remembers the choice.
-
-| Parameter | Type | Required | Description |
-|---|---|---|---|
-| `id` | `ThemeId` | yes | The theme. (1 to 200 characters) |
-
-Result: `Theme`
-
-Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.)
-
-OSC: `/signalbox/theme/set` with arguments `id`
-
-Sends: `theme.changed`
-
-Example, Switch to the light theme:
-
-```ts
-await ms.theme.set({ id: "light" });
-```
-
-```json
-{
-  "jsonrpc": "2.0",
-  "id": 1,
-  "method": "theme.set",
-  "params": {
-    "id": "light"
-  }
-}
-```
-
-```json
-{
-  "id": "light",
-  "name": "Light",
-  "source": "built-in",
-  "dark": false,
-  "colors": {},
-  "fonts": {},
-  "metrics": {}
-}
-```
-
-### theme.save
-
-Save a theme to the user's themes folder, replacing one with the same id. The theme lists only the tokens it changes; the rest come from its base. Built-in and extension themes cannot be replaced: save under another id.
-
-| Parameter | Type | Required | Description |
-|---|---|---|---|
-| `theme` | `ThemeFile` | yes | The theme, as in a theme file. |
-| `activate` | `boolean` | no | Also switch to it. |
-
-Result: `Theme`
-
-Errors: 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1003 Capability unavailable (This server was built without the capability the call needs.)
-
-OSC: not available.
-
-Sends: `theme.changed`
-
-Example, A dark theme with an orange accent:
-
-```ts
-await ms.theme.save({ theme: {id: "ember", name: "Ember", colors: {accent: "#ff7a1a", controlFill: "#ff7a1a"}}, activate: true });
-```
-
-```json
-{
-  "jsonrpc": "2.0",
-  "id": 1,
-  "method": "theme.save",
-  "params": {
-    "theme": {
-      "id": "ember",
-      "name": "Ember",
-      "colors": {
-        "accent": "#ff7a1a",
-        "controlFill": "#ff7a1a"
-      }
-    },
-    "activate": true
-  }
-}
-```
-
-```json
-{
-  "id": "ember",
-  "name": "Ember",
-  "source": "user",
-  "dark": true,
-  "colors": {
-    "accent": "#ff7a1aff",
-    "panel": "#1f2125ff"
-  },
-  "fonts": {},
-  "metrics": {}
-}
-```
-
-Example, Unknown tokens are refused:
-
-```ts
-await ms.theme.save({ theme: {id: "oops", colors: {acent: "#ff0000"}} });
-```
-
-```json
-{
-  "jsonrpc": "2.0",
-  "id": 1,
-  "method": "theme.save",
-  "params": {
-    "theme": {
-      "id": "oops",
-      "colors": {
-        "acent": "#ff0000"
-      }
-    }
-  }
-}
-```
-
-```json
-// error 1004
-```
-
-### theme.remove
-
-Remove a theme from the user's themes folder.
-
-| Parameter | Type | Required | Description |
-|---|---|---|---|
-| `id` | `ThemeId` | yes | The theme. (1 to 200 characters) |
-
-Result: `{ removed: boolean; }`
-
-Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.)
-
-OSC: `/signalbox/theme/remove` with arguments `id`
-
-Sends: `theme.changed`
-
-Example, Remove a saved theme (after theme.save):
-
-```ts
-await ms.theme.remove({ id: "ember" });
-```
-
-```json
-{
-  "jsonrpc": "2.0",
-  "id": 1,
-  "method": "theme.remove",
-  "params": {
-    "id": "ember"
-  }
-}
-```
-
-```json
-{
-  "removed": true
-}
-```
-
-Example, Built-in themes stay:
-
-```ts
-await ms.theme.remove({ id: "dark" });
-```
-
-```json
-{
-  "jsonrpc": "2.0",
-  "id": 1,
-  "method": "theme.remove",
-  "params": {
-    "id": "dark"
-  }
-}
-```
-
-```json
-// error 1004
-```
-
-### theme.tokens
-
-List every token a theme can set, with its default and what it colours or sizes.
-
-No parameters.
-
-Result: `{ tokens: Array<{ group: "colors" | "fonts" | "metrics"; name: string; default: string | number; description: string; }>; }`
-
-OSC: `/signalbox/theme/tokens`
-
-Example, The first token:
-
-```ts
-await ms.theme.tokens();
-```
-
-```json
-{
-  "jsonrpc": "2.0",
-  "id": 1,
-  "method": "theme.tokens",
-  "params": {}
-}
-```
-
-```json
-{
-  "tokens": [
-    {
-      "group": "colors",
-      "name": "window",
-      "default": "#16171a",
-      "description": "Window background behind everything"
-    }
-  ]
-}
-```
-
-### theme.check
-
-Check a theme without saving it.
-
-| Parameter | Type | Required | Description |
-|---|---|---|---|
-| `theme` | `Record<string, unknown>` | yes | The theme, as in a theme file. |
-
-Result: `{ ok: boolean; problems: string[]; }`
-
-OSC: not available.
-
-Example, A misspelt token:
-
-```ts
-await ms.theme.check({ theme: {id: "oops", colors: {acent: "#ff0000"}} });
-```
-
-```json
-{
-  "jsonrpc": "2.0",
-  "id": 1,
-  "method": "theme.check",
-  "params": {
-    "theme": {
-      "id": "oops",
-      "colors": {
-        "acent": "#ff0000"
-      }
-    }
-  }
-}
-```
-
-```json
-{
-  "ok": false,
-  "problems": [
-    "Unknown token colors.acent (see theme.tokens)"
-  ]
-}
-```
-
-### extensions.list
-
-List installed extensions and whether each is running.
-
-No parameters.
-
-Result: `{ extensions: Extension[]; }`
-
-OSC: not available.
-
-Example, List extensions:
-
-```ts
-await ms.extensions.list();
-```
-
-```json
-{
-  "jsonrpc": "2.0",
-  "id": 1,
-  "method": "extensions.list",
-  "params": {}
-}
-```
-
-```json
-{
-  "extensions": []
-}
-```
-
-### extensions.install
-
-Install an extension from a folder on this computer and start it. Signalbox keeps a reference to the folder (it does not copy it), checks the manifest, starts the extension in its own process with a token limited to the permissions the manifest asks for, and restarts it if it exits. Installing an id that is already installed replaces it. Only from programs on this computer.
-
-| Parameter | Type | Required | Description |
-|---|---|---|---|
-| `path` | `string` | yes | The extension's folder, holding signalbox-extension.json. (1 to 4096 characters) |
-
-Result: `Extension`
-
-Errors: 1008 Invalid extension (The folder has no valid signalbox-extension.json; the message says what is wrong.); 1007 Only from this computer (File access is only allowed to programs on the same computer as Signalbox.)
-
-OSC: not available.
-
-Sends: `extensions.changed`
-
-Example, Install the step sequencer:
-
-```ts
-await ms.extensions.install({ path: "{repo}/extensions/step-sequencer" });
-```
-
-```json
-{
-  "jsonrpc": "2.0",
-  "id": 1,
-  "method": "extensions.install",
-  "params": {
-    "path": "{repo}/extensions/step-sequencer"
-  }
-}
-```
-
-```json
-{
-  "id": "org.signalbox.step-sequencer",
-  "name": "Step sequencer",
-  "version": "0.1.0",
-  "description": "A 16-step drum and note sequencer with its own panel.",
-  "path": "{repo}/extensions/step-sequencer",
-  "enabled": true,
-  "state": "running",
-  "restarts": 0,
-  "permissions": [
-    "transport",
-    "clocks",
-    "tracks",
-    "clips",
-    "slots"
-  ],
-  "panel": "/extensions/org.signalbox.step-sequencer/",
-  "error": ""
-}
-```
-
-Example, A folder without a manifest is refused:
-
-```ts
-await ms.extensions.install({ path: "/no/such/extension" });
-```
-
-```json
-{
-  "jsonrpc": "2.0",
-  "id": 1,
-  "method": "extensions.install",
-  "params": {
-    "path": "/no/such/extension"
-  }
-}
-```
-
-```json
-// error 1008
-```
-
-### extensions.uninstall
-
-Stop and forget an extension. Its folder is left alone.
-
-| Parameter | Type | Required | Description |
-|---|---|---|---|
-| `extension` | `ExtensionId` | yes | The extension's id. (3 to 128 characters) |
-
-Result: `{ removed: ExtensionId; }`
-
-Errors: 1001 Not found (Names the clock or track that does not exist.)
-
-OSC: not available.
-
-Sends: `extensions.changed`
-
-Example, Uninstall the step sequencer (after extensions.install):
-
-```ts
-await ms.extensions.uninstall({ extension: "org.signalbox.step-sequencer" });
-```
-
-```json
-{
-  "jsonrpc": "2.0",
-  "id": 1,
-  "method": "extensions.uninstall",
-  "params": {
-    "extension": "org.signalbox.step-sequencer"
-  }
-}
-```
-
-```json
-{
-  "removed": "org.signalbox.step-sequencer"
-}
-```
-
-### extensions.setEnabled
-
-Start or stop an extension, and remember the choice.
-
-| Parameter | Type | Required | Description |
-|---|---|---|---|
-| `extension` | `ExtensionId` | yes | The extension's id. (3 to 128 characters) |
-| `enabled` | `boolean` | yes | True to run it. |
-
-Result: `Extension`
-
-Errors: 1001 Not found (Names the clock or track that does not exist.)
-
-OSC: not available.
-
-Sends: `extensions.changed`
-
-Example, Disable the step sequencer (after extensions.install):
-
-```ts
-await ms.extensions.setEnabled({ extension: "org.signalbox.step-sequencer", enabled: false });
-```
-
-```json
-{
-  "jsonrpc": "2.0",
-  "id": 1,
-  "method": "extensions.setEnabled",
-  "params": {
-    "extension": "org.signalbox.step-sequencer",
-    "enabled": false
-  }
-}
-```
-
-```json
-{
-  "id": "org.signalbox.step-sequencer",
-  "name": "Step sequencer",
-  "version": "0.1.0",
-  "description": "A 16-step drum and note sequencer with its own panel.",
-  "path": "{repo}/extensions/step-sequencer",
-  "enabled": false,
-  "state": "stopped",
-  "restarts": 0,
-  "permissions": [
-    "transport",
-    "clocks",
-    "tracks",
-    "clips",
-    "slots"
-  ],
-  "panel": "/extensions/org.signalbox.step-sequencer/",
-  "error": ""
-}
-```
-
-### extensions.restart
-
-Restart an extension's process, picking up changed files. Extensions are also restarted on their own when a file in their folder changes (hot reload), and when they exit unexpectedly (with a growing delay if they keep crashing).
-
-| Parameter | Type | Required | Description |
-|---|---|---|---|
-| `extension` | `ExtensionId` | yes | The extension's id. (3 to 128 characters) |
-
-Result: `Extension`
-
-Errors: 1001 Not found (Names the clock or track that does not exist.)
-
-OSC: not available.
-
-Sends: `extensions.changed`
-
-Example, Restart the step sequencer (after extensions.install):
-
-```ts
-await ms.extensions.restart({ extension: "org.signalbox.step-sequencer" });
-```
-
-```json
-{
-  "jsonrpc": "2.0",
-  "id": 1,
-  "method": "extensions.restart",
-  "params": {
-    "extension": "org.signalbox.step-sequencer"
-  }
-}
-```
-
-```json
-{
-  "id": "org.signalbox.step-sequencer",
-  "name": "Step sequencer",
-  "version": "0.1.0",
-  "description": "A 16-step drum and note sequencer with its own panel.",
-  "path": "{repo}/extensions/step-sequencer",
-  "enabled": true,
-  "state": "running",
-  "restarts": 0,
-  "permissions": [
-    "transport",
-    "clocks",
-    "tracks",
-    "clips",
-    "slots"
-  ],
-  "panel": "/extensions/org.signalbox.step-sequencer/",
-  "error": ""
-}
-```
-
-### events.subscribe
-
-Start receiving events. Adds the named events to this connection's subscriptions. The server then sends a notification whose method is the event name each time the event happens. Over OSC this method is not available.
-
-| Parameter | Type | Required | Description |
-|---|---|---|---|
-| `events` | `EventName[]` | yes | Event names, from the Events section. (at least 1 item, each one of "transport.changed", "clocks.tick", "clocks.changed", "tracks.changed", "track.changed", "clips.changed", "slot.changed", "mixer.changed", "export.progress", "project.changed", "recording.finished", "session.error", "extensions.changed", "extensions.log", "theme.changed") |
-
-Result: `Subscriptions`
-
-OSC: not available.
-
-Example, Follow the clocks:
-
-```ts
-await ms.events.subscribe({ events: ["clocks.tick", "transport.changed"] });
-```
-
-```json
-{
-  "jsonrpc": "2.0",
-  "id": 1,
-  "method": "events.subscribe",
-  "params": {
-    "events": [
-      "clocks.tick",
-      "transport.changed"
-    ]
-  }
-}
-```
-
-```json
-{
-  "events": [
-    "clocks.tick",
-    "transport.changed"
-  ]
-}
-```
-
-### events.unsubscribe
-
-Stop receiving events.
-
-| Parameter | Type | Required | Description |
-|---|---|---|---|
-| `events` | `EventName[]` | yes | Event names to drop. (at least 1 item, each one of "transport.changed", "clocks.tick", "clocks.changed", "tracks.changed", "track.changed", "clips.changed", "slot.changed", "mixer.changed", "export.progress", "project.changed", "recording.finished", "session.error", "extensions.changed", "extensions.log", "theme.changed") |
-
-Result: `Subscriptions`
-
-OSC: not available.
-
-Example, Drop clock ticks:
-
-```ts
-await ms.events.unsubscribe({ events: ["clocks.tick"] });
-```
-
-```json
-{
-  "jsonrpc": "2.0",
-  "id": 1,
-  "method": "events.unsubscribe",
-  "params": {
-    "events": [
-      "clocks.tick"
-    ]
-  }
-}
-```
-
-```json
-{
-  "events": []
-}
-```
-
 ### mixer.setSlotBypass
 
 Bypass a slot, or bring it back. A bypassed effect passes its input through and is not run; a bypassed instrument goes silent. The change glides over about 10 ms. Undoable.
@@ -6792,6 +7190,34 @@ Data: `{ extension: ExtensionId; /** host: a line from Signalbox about the exten
 }
 ```
 
+### ports.frame
+
+What an output port should show at atMs: every lane routed to it and the cues since the last frame. Sent only to the connection that registered the port, without subscribing.
+
+Data: `PortFrame`
+
+```json
+{
+  "jsonrpc": "2.0",
+  "method": "ports.frame",
+  "params": {
+    "port": "dmx",
+    "atMs": 1765300000000,
+    "sendAtMs": 1765300000000,
+    "playing": true,
+    "values": [
+      {
+        "track": "t1",
+        "lane": "dim",
+        "address": "1/1",
+        "value": 127.5
+      }
+    ],
+    "cues": []
+  }
+}
+```
+
 ### theme.changed
 
 The theme in use changed: switched, or its file was edited. Also sent when themes were added or removed.
@@ -6837,7 +7263,7 @@ type Bpm = number;
 ### EventName
 
 ```ts
-type EventName = "transport.changed" | "clocks.tick" | "clocks.changed" | "tracks.changed" | "track.changed" | "clips.changed" | "slot.changed" | "mixer.changed" | "export.progress" | "project.changed" | "recording.finished" | "session.error" | "extensions.changed" | "extensions.log" | "theme.changed";
+type EventName = "transport.changed" | "clocks.tick" | "clocks.changed" | "tracks.changed" | "track.changed" | "clips.changed" | "slot.changed" | "mixer.changed" | "export.progress" | "project.changed" | "recording.finished" | "session.error" | "extensions.changed" | "extensions.log" | "ports.frame" | "theme.changed";
 ```
 
 ### Hello
@@ -6956,8 +7382,10 @@ type ClipId = string;
 
 ### TrackKind
 
+audio and midi tracks make sound; signal tracks hold curve and cue lanes for an output port (lights, machines).
+
 ```ts
-type TrackKind = "audio" | "midi";
+type TrackKind = "audio" | "midi" | "signal";
 ```
 
 ### MonitorMode
@@ -7015,6 +7443,7 @@ type Track = {
   clips: Clip[];
   /** Always 5: the instrument slot, then 4 inserts. */
   slots: SlotState[];
+  signal?: SignalTrack;
 };
 ```
 
@@ -7125,7 +7554,7 @@ type ExtensionId = string;
 A namespace of methods an extension may call. session.* and events.* are always allowed; project includes file access only for extensions, which run on this computer.
 
 ```ts
-type Permission = "transport" | "clocks" | "tracks" | "clips" | "slots" | "mixer" | "export" | "project" | "extensions" | "theme";
+type Permission = "transport" | "clocks" | "tracks" | "clips" | "slots" | "mixer" | "export" | "project" | "extensions" | "signals" | "theme";
 ```
 
 ### Extension
@@ -7332,6 +7761,122 @@ type SyncState = {
   linkPeers: number;
   /** Tempo of the MIDI clock arriving now; 0 when none arrives. */
   midiClockInBpm: number;
+};
+```
+
+### SignalPoint
+
+```ts
+type SignalPoint = {
+  /** Position in quarter notes on the track's clock (within the loop, if the track loops). */
+  quarter: number;
+  value: number;
+  /** Hold this value until the next point instead of ramping to it. */
+  step?: boolean;
+};
+```
+
+### SignalCue
+
+```ts
+type SignalCue = {
+  quarter: number;
+  name: string;
+  /** Anything; passed to the port with the cue. */
+  data?: unknown;
+};
+```
+
+### SignalLane
+
+One lane of a signal track: a curve (a value over time) or cues (moments). The core does not interpret address; the port does.
+
+```ts
+type SignalLane = {
+  id: string;
+  name?: string;
+  kind?: "curve" | "cues";
+  min?: number;
+  max?: number;
+  default?: number;
+  /** Where the port sends this lane, e.g. "1/12" for DMX universe 1, channel 12. */
+  address?: string;
+  points?: SignalPoint[];
+  cues?: SignalCue[];
+};
+```
+
+### SignalTrack
+
+```ts
+type SignalTrack = {
+  /** The track type it was made from; "" for a plain signal track. */
+  type: string;
+  /** Output port id; "" for none. */
+  port: string;
+  /** Lanes repeat every this many quarters; 0 plays once. */
+  loop: number;
+  lanes: SignalLane[];
+  /** The track type's mixer controls, kept as declared. */
+  controls?: unknown[];
+};
+```
+
+### Port
+
+```ts
+type Port = {
+  id: string;
+  name: string;
+  /** Frames per second. */
+  rateHz: number;
+  /** How long the device takes to show a frame; frames say to send this much earlier. */
+  latencyMs: number;
+  /** How far ahead frames are computed and delivered. */
+  leadMs: number;
+  /** Another port whose tracks this one also receives (a preview or a logger); "" for none. */
+  mirror: string;
+};
+```
+
+### TrackType
+
+```ts
+type TrackType = {
+  id: string;
+  name: string;
+  port: string;
+  loop: number;
+  lanes: SignalLane[];
+  /** Mixer controls for tracks of this type (see the mixer docs). */
+  controls?: unknown[];
+};
+```
+
+### PortFrame
+
+```ts
+type PortFrame = {
+  port: string;
+  /** Unix time in ms when the frame should be seen or heard (Date.now() clock). */
+  atMs: number;
+  /** atMs minus the port's latency: when to send it to the device. */
+  sendAtMs: number;
+  playing: boolean;
+  values: {
+    track: string;
+    lane: string;
+    address: string;
+    value: number;
+  }[];
+  cues: {
+    track: string;
+    lane: string;
+    address: string;
+    name: string;
+    quarter: number;
+    data?: unknown;
+  }[];
 };
 ```
 

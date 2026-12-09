@@ -131,6 +131,9 @@ Each permission unlocks one group of methods:
 | `slots` | `slots.set`: instruments and effects, including Faust code |
 | `project` | `project.*`: new, open, save |
 | `extensions` | `extensions.*`: manage other extensions |
+| `mixer` | `mixer.*`: buses, sends, automation, parameters |
+| `export` | `export.*`: render the mix and stems |
+| `signals` | `ports.*` and `signals.*`: output ports, signal track types and lanes (see SIGNALS.md) |
 | `theme` | `theme.*`: list, switch, save and check themes |
 
 `session.hello`, `events.subscribe` and `events.unsubscribe` are always

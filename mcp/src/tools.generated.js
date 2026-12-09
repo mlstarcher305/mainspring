@@ -467,7 +467,7 @@ export const tools = [
   {
     "name": "tracks_add",
     "method": "tracks.add",
-    "description": "Add a track.\n\nThe new track goes at the end of the list. It can be added while playing. A MIDI track starts with the built-in synth in slot 0; replace it with slots.set.\n\nCan fail with: 1001 Not found.\n\nExample (Add a MIDI track on clock b): {\"kind\":\"midi\",\"name\":\"Lead\",\"clock\":\"b\"}",
+    "description": "Add a track.\n\nThe new track goes at the end of the list. It can be added while playing. A MIDI track starts with the built-in synth in slot 0; replace it with slots.set. A signal track starts from a track type (see signals.registerType) or, with no type, with one curve lane called value.\n\nCan fail with: 1001 Not found.\n\nExample (Add a MIDI track on clock b): {\"kind\":\"midi\",\"name\":\"Lead\",\"clock\":\"b\"}",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -475,7 +475,8 @@ export const tools = [
           "type": "string",
           "enum": [
             "audio",
-            "midi"
+            "midi",
+            "signal"
           ],
           "description": "audio for recording and playing audio, midi for notes into an instrument."
         },
@@ -489,6 +490,10 @@ export const tools = [
           "minLength": 1,
           "maxLength": 64,
           "description": "The clock to follow. Default: the first clock."
+        },
+        "type": {
+          "type": "string",
+          "description": "For kind signal: the track type to start from."
         }
       },
       "required": [
@@ -909,73 +914,6 @@ export const tools = [
         "track",
         "clip",
         "notes"
-      ],
-      "additionalProperties": false
-    },
-    "annotations": {
-      "readOnlyHint": false,
-      "destructiveHint": false,
-      "openWorldHint": false
-    }
-  },
-  {
-    "name": "clips_setControls",
-    "method": "clips.setControls",
-    "description": "Replace a MIDI clip's controller points: CCs, pitch bend and pressure.\n\nEach point sends one MIDI message when the clip plays it (at the same moment, before any note that starts there). Loops and offsets apply as for notes. Undoable.\n\nCan fail with: 1001 Not found; 1004 Invalid value.\n\nExample (A mod wheel swell): {\"track\":\"bells\",\"clip\":\"c1\",\"controls\":[{\"start\":0,\"cc\":1,\"value\":0},{\"start\":2,\"cc\":1,\"value\":1},{\"start\":1,\"cc\":128,\"value\":0.5}]}",
-    "inputSchema": {
-      "type": "object",
-      "properties": {
-        "track": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 64,
-          "description": "The track's id."
-        },
-        "clip": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 64,
-          "description": "The clip's id."
-        },
-        "controls": {
-          "type": "array",
-          "items": {
-            "type": "object",
-            "required": [
-              "start",
-              "cc",
-              "value"
-            ],
-            "additionalProperties": false,
-            "description": "One controller message in a MIDI clip. The value holds until the next point for the same controller.",
-            "properties": {
-              "start": {
-                "type": "number",
-                "minimum": 0,
-                "description": "Quarters from the clip start."
-              },
-              "cc": {
-                "type": "integer",
-                "minimum": 0,
-                "maximum": 129,
-                "description": "0 to 127: a MIDI control change (1 is the mod wheel, 64 sustain, 74 brightness). 128: pitch bend. 129: channel pressure."
-              },
-              "value": {
-                "type": "number",
-                "minimum": 0,
-                "maximum": 1,
-                "description": "0 to 1. For pitch bend 0.5 is the middle (no bend)."
-              }
-            }
-          },
-          "maxItems": 100000,
-          "description": "The new points, in any order."
-        }
-      },
-      "required": [
-        "track",
-        "clip",
-        "controls"
       ],
       "additionalProperties": false
     },
@@ -1682,6 +1620,516 @@ export const tools = [
     }
   },
   {
+    "name": "ports_register",
+    "method": "ports.register",
+    "description": "Register an output port: this connection then receives a ports.frame event for it about rateHz times a second, ahead of time.\n\nFor drivers such as DMX lighting. The port goes away when this connection closes. Registering an id again from the same connection updates it.\n\nCan fail with: 1004 Invalid value.\n\nExample (Register a DMX port): {\"id\":\"dmx\",\"name\":\"DMX\"}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "description": "The port's id, unique in this session."
+        },
+        "name": {
+          "type": "string",
+          "maxLength": 200,
+          "description": "A display name. Default: the id."
+        },
+        "rateHz": {
+          "type": "number",
+          "minimum": 1,
+          "maximum": 1000,
+          "description": "Default 40."
+        },
+        "latencyMs": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 2000,
+          "description": "Default 0."
+        },
+        "leadMs": {
+          "type": "number",
+          "minimum": 10,
+          "maximum": 2000,
+          "description": "Default 120."
+        },
+        "mirror": {
+          "type": "string",
+          "description": "Receive the frames of the tracks routed to this other port as well, e.g. a visualizer next to a driver."
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "ports_unregister",
+    "method": "ports.unregister",
+    "description": "Remove an output port this connection registered.\n\nCan fail with: 1001 Not found.\n\nExample (Remove the DMX port): {\"id\":\"dmx\"}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "The port's id."
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "ports_list",
+    "method": "ports.list",
+    "description": "List the output ports registered now.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {},
+      "required": [],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "signals_registerType",
+    "method": "signals.registerType",
+    "description": "Offer a kind of signal track (its lanes, port and mixer controls) that people can add from the app or tracks.add.\n\nGoes away when this connection closes; tracks already made from it stay.\n\nCan fail with: 1004 Invalid value.\n\nExample (Offer a one-channel light): {\"id\":\"org.example/light\",\"name\":\"Light\",\"port\":\"dmx\",\"lanes\":[{\"id\":\"dim\",\"name\":\"Dimmer\",\"min\":0,\"max\":255,\"address\":\"1/1\"}]}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "description": "The type's id; use your extension id as a prefix, e.g. org.example.dmx/light."
+        },
+        "name": {
+          "type": "string",
+          "maxLength": 200,
+          "description": "A display name, also the base of new tracks' names."
+        },
+        "port": {
+          "type": "string",
+          "description": "Port for new tracks."
+        },
+        "loop": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Loop length for new tracks in quarters; 0 for none."
+        },
+        "lanes": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id"
+            ],
+            "description": "One lane of a signal track: a curve (a value over time) or cues (moments). The core does not interpret address; the port does.",
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              "name": {
+                "type": "string",
+                "maxLength": 200
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "curve",
+                  "cues"
+                ]
+              },
+              "min": {
+                "type": "number"
+              },
+              "max": {
+                "type": "number"
+              },
+              "default": {
+                "type": "number"
+              },
+              "address": {
+                "type": "string",
+                "maxLength": 200,
+                "description": "Where the port sends this lane, e.g. \"1/12\" for DMX universe 1, channel 12."
+              },
+              "points": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "quarter",
+                    "value"
+                  ],
+                  "properties": {
+                    "quarter": {
+                      "type": "number",
+                      "minimum": 0,
+                      "description": "Position in quarter notes on the track's clock (within the loop, if the track loops)."
+                    },
+                    "value": {
+                      "type": "number"
+                    },
+                    "step": {
+                      "type": "boolean",
+                      "description": "Hold this value until the next point instead of ramping to it."
+                    }
+                  }
+                }
+              },
+              "cues": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "quarter",
+                    "name"
+                  ],
+                  "properties": {
+                    "quarter": {
+                      "type": "number",
+                      "minimum": 0
+                    },
+                    "name": {
+                      "type": "string",
+                      "maxLength": 200
+                    },
+                    "data": {
+                      "description": "Anything; passed to the port with the cue."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "description": "Template lanes for new tracks."
+        },
+        "controls": {
+          "type": "array",
+          "description": "Mixer controls for tracks of this type, kept as declared."
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "lanes"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "signals_listTypes",
+    "method": "signals.listTypes",
+    "description": "List the signal track types offered now.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {},
+      "required": [],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "signals_get",
+    "method": "signals.get",
+    "description": "A signal track's lanes, loop and port.\n\nCan fail with: 1001 Not found.\n\nExample (Read a new signal track): {\"track\":\"t3\"}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "track": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "A signal track's id."
+        }
+      },
+      "required": [
+        "track"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "signals_set",
+    "method": "signals.set",
+    "description": "Change a signal track's port, loop or lanes (all lanes at once). Leave a field out to keep it. One undo step.\n\nCan fail with: 1001 Not found; 1004 Invalid value.\n\nExample (Loop a 7/8 bar on the DMX port): {\"track\":\"t3\",\"port\":\"dmx\",\"loop\":3.5}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "track": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "A signal track's id."
+        },
+        "port": {
+          "type": "string",
+          "description": "Output port id; \"\" for none."
+        },
+        "loop": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Repeat every this many quarters; 0 plays once."
+        },
+        "lanes": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id"
+            ],
+            "description": "One lane of a signal track: a curve (a value over time) or cues (moments). The core does not interpret address; the port does.",
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              "name": {
+                "type": "string",
+                "maxLength": 200
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "curve",
+                  "cues"
+                ]
+              },
+              "min": {
+                "type": "number"
+              },
+              "max": {
+                "type": "number"
+              },
+              "default": {
+                "type": "number"
+              },
+              "address": {
+                "type": "string",
+                "maxLength": 200,
+                "description": "Where the port sends this lane, e.g. \"1/12\" for DMX universe 1, channel 12."
+              },
+              "points": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "quarter",
+                    "value"
+                  ],
+                  "properties": {
+                    "quarter": {
+                      "type": "number",
+                      "minimum": 0,
+                      "description": "Position in quarter notes on the track's clock (within the loop, if the track loops)."
+                    },
+                    "value": {
+                      "type": "number"
+                    },
+                    "step": {
+                      "type": "boolean",
+                      "description": "Hold this value until the next point instead of ramping to it."
+                    }
+                  }
+                }
+              },
+              "cues": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "quarter",
+                    "name"
+                  ],
+                  "properties": {
+                    "quarter": {
+                      "type": "number",
+                      "minimum": 0
+                    },
+                    "name": {
+                      "type": "string",
+                      "maxLength": 200
+                    },
+                    "data": {
+                      "description": "Anything; passed to the port with the cue."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "description": "Every lane, replacing the current ones."
+        }
+      },
+      "required": [
+        "track"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "signals_setLane",
+    "method": "signals.setLane",
+    "description": "Add or replace one lane of a signal track (matched by id). One undo step.\n\nCan fail with: 1001 Not found; 1004 Invalid value.\n\nExample (Fade up over a bar): {\"track\":\"t3\",\"lane\":{\"id\":\"value\",\"points\":[{\"quarter\":0,\"value\":0},{\"quarter\":4,\"value\":1}]}}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "track": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "A signal track's id."
+        },
+        "lane": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "id"
+          ],
+          "description": "The lane; an existing lane with the same id is replaced.",
+          "properties": {
+            "id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            },
+            "name": {
+              "type": "string",
+              "maxLength": 200
+            },
+            "kind": {
+              "type": "string",
+              "enum": [
+                "curve",
+                "cues"
+              ]
+            },
+            "min": {
+              "type": "number"
+            },
+            "max": {
+              "type": "number"
+            },
+            "default": {
+              "type": "number"
+            },
+            "address": {
+              "type": "string",
+              "maxLength": 200,
+              "description": "Where the port sends this lane, e.g. \"1/12\" for DMX universe 1, channel 12."
+            },
+            "points": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "quarter",
+                  "value"
+                ],
+                "properties": {
+                  "quarter": {
+                    "type": "number",
+                    "minimum": 0,
+                    "description": "Position in quarter notes on the track's clock (within the loop, if the track loops)."
+                  },
+                  "value": {
+                    "type": "number"
+                  },
+                  "step": {
+                    "type": "boolean",
+                    "description": "Hold this value until the next point instead of ramping to it."
+                  }
+                }
+              }
+            },
+            "cues": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "quarter",
+                  "name"
+                ],
+                "properties": {
+                  "quarter": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "name": {
+                    "type": "string",
+                    "maxLength": 200
+                  },
+                  "data": {
+                    "description": "Anything; passed to the port with the cue."
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "required": [
+        "track",
+        "lane"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
     "name": "mixer_get",
     "method": "mixer.get",
     "description": "Get the buses and the delay the mix adds.",
@@ -2121,6 +2569,565 @@ export const tools = [
         "slot",
         "id",
         "value"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "export_start",
+    "method": "export.start",
+    "description": "Render the project to audio files: the mix, and optionally one stem per track and bus.\n\nRendering happens offline, in the background, faster than real time, while you keep playing. It renders a copy of the project as it is when you call. export.progress reports progress and the files when it is done. Only from programs on this computer.\n\nOnly works for programs on the same computer as Signalbox (this MCP server normally is).\n\nCan fail with: 1004 Invalid value; 1007 Only from this computer.\n\nExample (Export the mix and stems): {\"folder\":\"{tmp}/bounce\",\"stems\":true,\"endSeconds\":1}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "folder": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096,
+          "description": "Where the files go; created if needed."
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "description": "File name for the mix, without extension. Default \"mix\". Stems are named after it and the track or bus."
+        },
+        "format": {
+          "type": "string",
+          "enum": [
+            "wav16",
+            "wav24",
+            "wav32f",
+            "flac16",
+            "flac24"
+          ],
+          "description": "Default wav24."
+        },
+        "mix": {
+          "type": "boolean",
+          "description": "Write the master output. Default true."
+        },
+        "stems": {
+          "type": "boolean",
+          "description": "Write one file per track and bus, lined up with the mix so they sum to it. Default false."
+        },
+        "startSeconds": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Where to start. Default 0."
+        },
+        "endSeconds": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Where to stop. Default: the end of the last clip plus the tail."
+        },
+        "tailSeconds": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 60,
+          "description": "Extra time after the last clip, for reverb and delay tails. Default 2."
+        }
+      },
+      "required": [
+        "folder"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "export_get",
+    "method": "export.get",
+    "description": "Get the progress of the current or last export.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {},
+      "required": [],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "export_cancel",
+    "method": "export.cancel",
+    "description": "Stop the export that is running. Nothing is written.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {},
+      "required": [],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "project_get",
+    "method": "project.get",
+    "description": "Read the project: where it is saved, whether it has unsaved changes, and optionally the whole project document.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "document": {
+          "type": "boolean",
+          "description": "True to include the full project document (the same JSON as project.json on disk). Default false."
+        }
+      },
+      "required": [],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "project_new",
+    "method": "project.new",
+    "description": "Start a new, empty project: one clock, one audio track, one MIDI track.\n\nUnsaved changes in the current project are lost.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {},
+      "required": [],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "project_save",
+    "method": "project.save",
+    "description": "Save the project to a folder on this computer.\n\nOnly from programs on this computer.\n\nOnly works for programs on the same computer as Signalbox (this MCP server normally is).\n\nCan fail with: 1006 Failed; 1007 Only from this computer.\n\nExample (Save to a folder): {\"folder\":\"{tmp}/my-song\"}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "folder": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096,
+          "description": "The project folder; created if needed. Holds project.json and an audio folder."
+        }
+      },
+      "required": [
+        "folder"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "project_open",
+    "method": "project.open",
+    "description": "Open a project folder, a project.json or a scene file from this computer.\n\nOnly from programs on this computer. Unsaved changes in the current project are lost.\n\nOnly works for programs on the same computer as Signalbox (this MCP server normally is).\n\nCan fail with: 1006 Failed; 1007 Only from this computer.\n\nExample (Open a saved project): {\"path\":\"{tmp}/my-song\"}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096,
+          "description": "The folder or file."
+        }
+      },
+      "required": [
+        "path"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "extensions_list",
+    "method": "extensions.list",
+    "description": "List installed extensions and whether each is running.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {},
+      "required": [],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "extensions_install",
+    "method": "extensions.install",
+    "description": "Install an extension from a folder on this computer and start it.\n\nSignalbox keeps a reference to the folder (it does not copy it), checks the manifest, starts the extension in its own process with a token limited to the permissions the manifest asks for, and restarts it if it exits. Installing an id that is already installed replaces it. Only from programs on this computer.\n\nOnly works for programs on the same computer as Signalbox (this MCP server normally is).\n\nCan fail with: 1008 Invalid extension; 1007 Only from this computer.\n\nExample (Install the step sequencer): {\"path\":\"{repo}/extensions/step-sequencer\"}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096,
+          "description": "The extension's folder, holding signalbox-extension.json."
+        }
+      },
+      "required": [
+        "path"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "extensions_uninstall",
+    "method": "extensions.uninstall",
+    "description": "Stop and forget an extension. Its folder is left alone.\n\nCan fail with: 1001 Not found.\n\nExample (Uninstall the step sequencer): {\"extension\":\"org.signalbox.step-sequencer\"}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "extension": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 128,
+          "description": "The extension's id."
+        }
+      },
+      "required": [
+        "extension"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "extensions_setEnabled",
+    "method": "extensions.setEnabled",
+    "description": "Start or stop an extension, and remember the choice.\n\nCan fail with: 1001 Not found.\n\nExample (Disable the step sequencer): {\"extension\":\"org.signalbox.step-sequencer\",\"enabled\":false}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "extension": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 128,
+          "description": "The extension's id."
+        },
+        "enabled": {
+          "type": "boolean",
+          "description": "True to run it."
+        }
+      },
+      "required": [
+        "extension",
+        "enabled"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "extensions_restart",
+    "method": "extensions.restart",
+    "description": "Restart an extension's process, picking up changed files.\n\nExtensions are also restarted on their own when a file in their folder changes (hot reload), and when they exit unexpectedly (with a growing delay if they keep crashing).\n\nCan fail with: 1001 Not found.\n\nExample (Restart the step sequencer): {\"extension\":\"org.signalbox.step-sequencer\"}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "extension": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 128,
+          "description": "The extension's id."
+        }
+      },
+      "required": [
+        "extension"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "theme_list",
+    "method": "theme.list",
+    "description": "List the themes there are and which one is in use.\n\nBuilt-in themes first, then the user's themes folder (~/.signalbox/themes), then themes that extensions ship.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {},
+      "required": [],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "theme_get",
+    "method": "theme.get",
+    "description": "Get a theme with every token filled in (the one in use when no id is given).\n\nCan fail with: 1001 Not found; 1004 Invalid value.\n\nExample (The light theme's accent colour): {\"id\":\"light\"}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "description": "The theme; default the one in use."
+        }
+      },
+      "required": [],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "theme_set",
+    "method": "theme.set",
+    "description": "Switch to a theme. The app redraws at once and remembers the choice.\n\nCan fail with: 1001 Not found; 1004 Invalid value.\n\nExample (Switch to the light theme): {\"id\":\"light\"}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "description": "The theme."
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "theme_save",
+    "method": "theme.save",
+    "description": "Save a theme to the user's themes folder, replacing one with the same id.\n\nThe theme lists only the tokens it changes; the rest come from its base. Built-in and extension themes cannot be replaced: save under another id.\n\nCan fail with: 1004 Invalid value; 1003 Capability unavailable.\n\nExample (A dark theme with an orange accent): {\"theme\":{\"id\":\"ember\",\"name\":\"Ember\",\"colors\":{\"accent\":\"#ff7a1a\",\"controlFill\":\"#ff7a1a\"}},\"activate\":true}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "theme": {
+          "type": "object",
+          "required": [
+            "id"
+          ],
+          "description": "The theme, as in a theme file.",
+          "properties": {
+            "id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "description": "Lower-case letters, digits and dashes."
+            },
+            "name": {
+              "type": "string"
+            },
+            "base": {
+              "type": "string",
+              "description": "The theme it starts from (default dark)."
+            },
+            "dark": {
+              "type": "boolean"
+            },
+            "author": {
+              "type": "string"
+            },
+            "description": {
+              "type": "string"
+            },
+            "colors": {
+              "type": "object"
+            },
+            "fonts": {
+              "type": "object"
+            },
+            "metrics": {
+              "type": "object"
+            }
+          }
+        },
+        "activate": {
+          "type": "boolean",
+          "description": "Also switch to it."
+        }
+      },
+      "required": [
+        "theme"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "theme_remove",
+    "method": "theme.remove",
+    "description": "Remove a theme from the user's themes folder.\n\nCan fail with: 1001 Not found; 1004 Invalid value.\n\nExample (Remove a saved theme): {\"id\":\"ember\"}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "description": "The theme."
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "theme_tokens",
+    "method": "theme.tokens",
+    "description": "List every token a theme can set, with its default and what it colours or sizes.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {},
+      "required": [],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "theme_check",
+    "method": "theme.check",
+    "description": "Check a theme without saving it.\n\nExample (A misspelt token): {\"theme\":{\"id\":\"oops\",\"colors\":{\"acent\":\"#ff0000\"}}}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "theme": {
+          "type": "object",
+          "description": "The theme, as in a theme file."
+        }
+      },
+      "required": [
+        "theme"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "clips_setControls",
+    "method": "clips.setControls",
+    "description": "Replace a MIDI clip's controller points: CCs, pitch bend and pressure.\n\nEach point sends one MIDI message when the clip plays it (at the same moment, before any note that starts there). Loops and offsets apply as for notes. Undoable.\n\nCan fail with: 1001 Not found; 1004 Invalid value.\n\nExample (A mod wheel swell): {\"track\":\"bells\",\"clip\":\"c1\",\"controls\":[{\"start\":0,\"cc\":1,\"value\":0},{\"start\":2,\"cc\":1,\"value\":1},{\"start\":1,\"cc\":128,\"value\":0.5}]}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "track": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The track's id."
+        },
+        "clip": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The clip's id."
+        },
+        "controls": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "start",
+              "cc",
+              "value"
+            ],
+            "additionalProperties": false,
+            "description": "One controller message in a MIDI clip. The value holds until the next point for the same controller.",
+            "properties": {
+              "start": {
+                "type": "number",
+                "minimum": 0,
+                "description": "Quarters from the clip start."
+              },
+              "cc": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 129,
+                "description": "0 to 127: a MIDI control change (1 is the mod wheel, 64 sustain, 74 brightness). 128: pitch bend. 129: channel pressure."
+              },
+              "value": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1,
+                "description": "0 to 1. For pitch bend 0.5 is the middle (no bend)."
+              }
+            }
+          },
+          "maxItems": 100000,
+          "description": "The new points, in any order."
+        }
+      },
+      "required": [
+        "track",
+        "clip",
+        "controls"
       ],
       "additionalProperties": false
     },
@@ -2622,498 +3629,6 @@ export const tools = [
     }
   },
   {
-    "name": "export_start",
-    "method": "export.start",
-    "description": "Render the project to audio files: the mix, and optionally one stem per track and bus.\n\nRendering happens offline, in the background, faster than real time, while you keep playing. It renders a copy of the project as it is when you call. export.progress reports progress and the files when it is done. Only from programs on this computer.\n\nOnly works for programs on the same computer as Signalbox (this MCP server normally is).\n\nCan fail with: 1004 Invalid value; 1007 Only from this computer.\n\nExample (Export the mix and stems): {\"folder\":\"{tmp}/bounce\",\"stems\":true,\"endSeconds\":1}",
-    "inputSchema": {
-      "type": "object",
-      "properties": {
-        "folder": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 4096,
-          "description": "Where the files go; created if needed."
-        },
-        "name": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 200,
-          "description": "File name for the mix, without extension. Default \"mix\". Stems are named after it and the track or bus."
-        },
-        "format": {
-          "type": "string",
-          "enum": [
-            "wav16",
-            "wav24",
-            "wav32f",
-            "flac16",
-            "flac24"
-          ],
-          "description": "Default wav24."
-        },
-        "mix": {
-          "type": "boolean",
-          "description": "Write the master output. Default true."
-        },
-        "stems": {
-          "type": "boolean",
-          "description": "Write one file per track and bus, lined up with the mix so they sum to it. Default false."
-        },
-        "startSeconds": {
-          "type": "number",
-          "minimum": 0,
-          "description": "Where to start. Default 0."
-        },
-        "endSeconds": {
-          "type": "number",
-          "minimum": 0,
-          "description": "Where to stop. Default: the end of the last clip plus the tail."
-        },
-        "tailSeconds": {
-          "type": "number",
-          "minimum": 0,
-          "maximum": 60,
-          "description": "Extra time after the last clip, for reverb and delay tails. Default 2."
-        }
-      },
-      "required": [
-        "folder"
-      ],
-      "additionalProperties": false
-    },
-    "annotations": {
-      "readOnlyHint": false,
-      "destructiveHint": false,
-      "openWorldHint": false
-    }
-  },
-  {
-    "name": "export_get",
-    "method": "export.get",
-    "description": "Get the progress of the current or last export.",
-    "inputSchema": {
-      "type": "object",
-      "properties": {},
-      "required": [],
-      "additionalProperties": false
-    },
-    "annotations": {
-      "readOnlyHint": true,
-      "openWorldHint": false
-    }
-  },
-  {
-    "name": "export_cancel",
-    "method": "export.cancel",
-    "description": "Stop the export that is running. Nothing is written.",
-    "inputSchema": {
-      "type": "object",
-      "properties": {},
-      "required": [],
-      "additionalProperties": false
-    },
-    "annotations": {
-      "readOnlyHint": false,
-      "destructiveHint": true,
-      "openWorldHint": false
-    }
-  },
-  {
-    "name": "project_get",
-    "method": "project.get",
-    "description": "Read the project: where it is saved, whether it has unsaved changes, and optionally the whole project document.",
-    "inputSchema": {
-      "type": "object",
-      "properties": {
-        "document": {
-          "type": "boolean",
-          "description": "True to include the full project document (the same JSON as project.json on disk). Default false."
-        }
-      },
-      "required": [],
-      "additionalProperties": false
-    },
-    "annotations": {
-      "readOnlyHint": true,
-      "openWorldHint": false
-    }
-  },
-  {
-    "name": "project_new",
-    "method": "project.new",
-    "description": "Start a new, empty project: one clock, one audio track, one MIDI track.\n\nUnsaved changes in the current project are lost.",
-    "inputSchema": {
-      "type": "object",
-      "properties": {},
-      "required": [],
-      "additionalProperties": false
-    },
-    "annotations": {
-      "readOnlyHint": false,
-      "destructiveHint": true,
-      "openWorldHint": false
-    }
-  },
-  {
-    "name": "project_save",
-    "method": "project.save",
-    "description": "Save the project to a folder on this computer.\n\nOnly from programs on this computer.\n\nOnly works for programs on the same computer as Signalbox (this MCP server normally is).\n\nCan fail with: 1006 Failed; 1007 Only from this computer.\n\nExample (Save to a folder): {\"folder\":\"{tmp}/my-song\"}",
-    "inputSchema": {
-      "type": "object",
-      "properties": {
-        "folder": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 4096,
-          "description": "The project folder; created if needed. Holds project.json and an audio folder."
-        }
-      },
-      "required": [
-        "folder"
-      ],
-      "additionalProperties": false
-    },
-    "annotations": {
-      "readOnlyHint": false,
-      "destructiveHint": false,
-      "openWorldHint": false
-    }
-  },
-  {
-    "name": "project_open",
-    "method": "project.open",
-    "description": "Open a project folder, a project.json or a scene file from this computer.\n\nOnly from programs on this computer. Unsaved changes in the current project are lost.\n\nOnly works for programs on the same computer as Signalbox (this MCP server normally is).\n\nCan fail with: 1006 Failed; 1007 Only from this computer.\n\nExample (Open a saved project): {\"path\":\"{tmp}/my-song\"}",
-    "inputSchema": {
-      "type": "object",
-      "properties": {
-        "path": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 4096,
-          "description": "The folder or file."
-        }
-      },
-      "required": [
-        "path"
-      ],
-      "additionalProperties": false
-    },
-    "annotations": {
-      "readOnlyHint": false,
-      "destructiveHint": true,
-      "openWorldHint": false
-    }
-  },
-  {
-    "name": "theme_list",
-    "method": "theme.list",
-    "description": "List the themes there are and which one is in use.\n\nBuilt-in themes first, then the user's themes folder (~/.signalbox/themes), then themes that extensions ship.",
-    "inputSchema": {
-      "type": "object",
-      "properties": {},
-      "required": [],
-      "additionalProperties": false
-    },
-    "annotations": {
-      "readOnlyHint": true,
-      "openWorldHint": false
-    }
-  },
-  {
-    "name": "theme_get",
-    "method": "theme.get",
-    "description": "Get a theme with every token filled in (the one in use when no id is given).\n\nCan fail with: 1001 Not found; 1004 Invalid value.\n\nExample (The light theme's accent colour): {\"id\":\"light\"}",
-    "inputSchema": {
-      "type": "object",
-      "properties": {
-        "id": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 200,
-          "description": "The theme; default the one in use."
-        }
-      },
-      "required": [],
-      "additionalProperties": false
-    },
-    "annotations": {
-      "readOnlyHint": true,
-      "openWorldHint": false
-    }
-  },
-  {
-    "name": "theme_set",
-    "method": "theme.set",
-    "description": "Switch to a theme. The app redraws at once and remembers the choice.\n\nCan fail with: 1001 Not found; 1004 Invalid value.\n\nExample (Switch to the light theme): {\"id\":\"light\"}",
-    "inputSchema": {
-      "type": "object",
-      "properties": {
-        "id": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 200,
-          "description": "The theme."
-        }
-      },
-      "required": [
-        "id"
-      ],
-      "additionalProperties": false
-    },
-    "annotations": {
-      "readOnlyHint": false,
-      "destructiveHint": false,
-      "openWorldHint": false
-    }
-  },
-  {
-    "name": "theme_save",
-    "method": "theme.save",
-    "description": "Save a theme to the user's themes folder, replacing one with the same id.\n\nThe theme lists only the tokens it changes; the rest come from its base. Built-in and extension themes cannot be replaced: save under another id.\n\nCan fail with: 1004 Invalid value; 1003 Capability unavailable.\n\nExample (A dark theme with an orange accent): {\"theme\":{\"id\":\"ember\",\"name\":\"Ember\",\"colors\":{\"accent\":\"#ff7a1a\",\"controlFill\":\"#ff7a1a\"}},\"activate\":true}",
-    "inputSchema": {
-      "type": "object",
-      "properties": {
-        "theme": {
-          "type": "object",
-          "required": [
-            "id"
-          ],
-          "description": "The theme, as in a theme file.",
-          "properties": {
-            "id": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 64,
-              "description": "Lower-case letters, digits and dashes."
-            },
-            "name": {
-              "type": "string"
-            },
-            "base": {
-              "type": "string",
-              "description": "The theme it starts from (default dark)."
-            },
-            "dark": {
-              "type": "boolean"
-            },
-            "author": {
-              "type": "string"
-            },
-            "description": {
-              "type": "string"
-            },
-            "colors": {
-              "type": "object"
-            },
-            "fonts": {
-              "type": "object"
-            },
-            "metrics": {
-              "type": "object"
-            }
-          }
-        },
-        "activate": {
-          "type": "boolean",
-          "description": "Also switch to it."
-        }
-      },
-      "required": [
-        "theme"
-      ],
-      "additionalProperties": false
-    },
-    "annotations": {
-      "readOnlyHint": false,
-      "destructiveHint": false,
-      "openWorldHint": false
-    }
-  },
-  {
-    "name": "theme_remove",
-    "method": "theme.remove",
-    "description": "Remove a theme from the user's themes folder.\n\nCan fail with: 1001 Not found; 1004 Invalid value.\n\nExample (Remove a saved theme): {\"id\":\"ember\"}",
-    "inputSchema": {
-      "type": "object",
-      "properties": {
-        "id": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 200,
-          "description": "The theme."
-        }
-      },
-      "required": [
-        "id"
-      ],
-      "additionalProperties": false
-    },
-    "annotations": {
-      "readOnlyHint": false,
-      "destructiveHint": true,
-      "openWorldHint": false
-    }
-  },
-  {
-    "name": "theme_tokens",
-    "method": "theme.tokens",
-    "description": "List every token a theme can set, with its default and what it colours or sizes.",
-    "inputSchema": {
-      "type": "object",
-      "properties": {},
-      "required": [],
-      "additionalProperties": false
-    },
-    "annotations": {
-      "readOnlyHint": false,
-      "destructiveHint": false,
-      "openWorldHint": false
-    }
-  },
-  {
-    "name": "theme_check",
-    "method": "theme.check",
-    "description": "Check a theme without saving it.\n\nExample (A misspelt token): {\"theme\":{\"id\":\"oops\",\"colors\":{\"acent\":\"#ff0000\"}}}",
-    "inputSchema": {
-      "type": "object",
-      "properties": {
-        "theme": {
-          "type": "object",
-          "description": "The theme, as in a theme file."
-        }
-      },
-      "required": [
-        "theme"
-      ],
-      "additionalProperties": false
-    },
-    "annotations": {
-      "readOnlyHint": false,
-      "destructiveHint": false,
-      "openWorldHint": false
-    }
-  },
-  {
-    "name": "extensions_list",
-    "method": "extensions.list",
-    "description": "List installed extensions and whether each is running.",
-    "inputSchema": {
-      "type": "object",
-      "properties": {},
-      "required": [],
-      "additionalProperties": false
-    },
-    "annotations": {
-      "readOnlyHint": true,
-      "openWorldHint": false
-    }
-  },
-  {
-    "name": "extensions_install",
-    "method": "extensions.install",
-    "description": "Install an extension from a folder on this computer and start it.\n\nSignalbox keeps a reference to the folder (it does not copy it), checks the manifest, starts the extension in its own process with a token limited to the permissions the manifest asks for, and restarts it if it exits. Installing an id that is already installed replaces it. Only from programs on this computer.\n\nOnly works for programs on the same computer as Signalbox (this MCP server normally is).\n\nCan fail with: 1008 Invalid extension; 1007 Only from this computer.\n\nExample (Install the step sequencer): {\"path\":\"{repo}/extensions/step-sequencer\"}",
-    "inputSchema": {
-      "type": "object",
-      "properties": {
-        "path": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 4096,
-          "description": "The extension's folder, holding signalbox-extension.json."
-        }
-      },
-      "required": [
-        "path"
-      ],
-      "additionalProperties": false
-    },
-    "annotations": {
-      "readOnlyHint": false,
-      "destructiveHint": false,
-      "openWorldHint": false
-    }
-  },
-  {
-    "name": "extensions_uninstall",
-    "method": "extensions.uninstall",
-    "description": "Stop and forget an extension. Its folder is left alone.\n\nCan fail with: 1001 Not found.\n\nExample (Uninstall the step sequencer): {\"extension\":\"org.signalbox.step-sequencer\"}",
-    "inputSchema": {
-      "type": "object",
-      "properties": {
-        "extension": {
-          "type": "string",
-          "minLength": 3,
-          "maxLength": 128,
-          "description": "The extension's id."
-        }
-      },
-      "required": [
-        "extension"
-      ],
-      "additionalProperties": false
-    },
-    "annotations": {
-      "readOnlyHint": false,
-      "destructiveHint": true,
-      "openWorldHint": false
-    }
-  },
-  {
-    "name": "extensions_setEnabled",
-    "method": "extensions.setEnabled",
-    "description": "Start or stop an extension, and remember the choice.\n\nCan fail with: 1001 Not found.\n\nExample (Disable the step sequencer): {\"extension\":\"org.signalbox.step-sequencer\",\"enabled\":false}",
-    "inputSchema": {
-      "type": "object",
-      "properties": {
-        "extension": {
-          "type": "string",
-          "minLength": 3,
-          "maxLength": 128,
-          "description": "The extension's id."
-        },
-        "enabled": {
-          "type": "boolean",
-          "description": "True to run it."
-        }
-      },
-      "required": [
-        "extension",
-        "enabled"
-      ],
-      "additionalProperties": false
-    },
-    "annotations": {
-      "readOnlyHint": false,
-      "destructiveHint": false,
-      "openWorldHint": false
-    }
-  },
-  {
-    "name": "extensions_restart",
-    "method": "extensions.restart",
-    "description": "Restart an extension's process, picking up changed files.\n\nExtensions are also restarted on their own when a file in their folder changes (hot reload), and when they exit unexpectedly (with a growing delay if they keep crashing).\n\nCan fail with: 1001 Not found.\n\nExample (Restart the step sequencer): {\"extension\":\"org.signalbox.step-sequencer\"}",
-    "inputSchema": {
-      "type": "object",
-      "properties": {
-        "extension": {
-          "type": "string",
-          "minLength": 3,
-          "maxLength": 128,
-          "description": "The extension's id."
-        }
-      },
-      "required": [
-        "extension"
-      ],
-      "additionalProperties": false
-    },
-    "annotations": {
-      "readOnlyHint": false,
-      "destructiveHint": false,
-      "openWorldHint": false
-    }
-  },
-  {
     "name": "mixer_setSlotBypass",
     "method": "mixer.setSlotBypass",
     "description": "Bypass a slot, or bring it back.\n\nA bypassed effect passes its input through and is not run; a bypassed instrument goes silent. The change glides over about 10 ms. Undoable.\n\nCan fail with: 1001 Not found; 1004 Invalid value.\n\nExample (Bypass the bells' instrument): {\"strip\":\"bells\",\"slot\":0,\"bypass\":true}",
@@ -3287,6 +3802,10 @@ export const events = [
   {
     "name": "extensions.log",
     "summary": "A line an extension printed (stdout or stderr), or a note from Signalbox about it (host)."
+  },
+  {
+    "name": "ports.frame",
+    "summary": "What an output port should show at atMs: every lane routed to it and the cues since the last frame. Sent only to the connection that registered the port, without subscribing."
   },
   {
     "name": "theme.changed",

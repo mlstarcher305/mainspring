@@ -307,12 +307,13 @@ signalbox tracks get drums
 Add a track.
 
 ```
-signalbox tracks add <kind> [--name <string>] [--clock <string>]
+signalbox tracks add <kind> [--name <string>] [--clock <string>] [--type <string>]
 ```
 
-- `<kind>` ("audio" | "midi"): audio for recording and playing audio, midi for notes into an instrument.
+- `<kind>` ("audio" | "midi" | "signal"): audio for recording and playing audio, midi for notes into an instrument.
 - `--name` (string): A display name. Default "Audio N" or "MIDI N".
 - `--clock` (string): The clock to follow. Default: the first clock.
+- `--type` (string): For kind signal: the track type to start from.
 
 Example, add a MIDI track on clock b:
 
@@ -469,24 +470,6 @@ Example, two notes:
 
 ```sh
 signalbox clips set-notes drums c1 '[{"start":0,"length":1,"pitch":62,"velocity":0.9},{"start":2,"length":1,"pitch":65,"velocity":0.7}]'
-```
-
-### signalbox clips set-controls
-
-Replace a MIDI clip's controller points: CCs, pitch bend and pressure.
-
-```
-signalbox clips set-controls <track> <clip> <controls>
-```
-
-- `<track>` (string): The track's id.
-- `<clip>` (string): The clip's id.
-- `<controls>` (json): The new points, in any order.
-
-Example, a mod wheel swell:
-
-```sh
-signalbox clips set-controls bells c1 '[{"start":0,"cc":1,"value":0},{"start":2,"cc":1,"value":1},{"start":1,"cc":128,"value":0.5}]'
 ```
 
 ### signalbox clips move
@@ -799,6 +782,148 @@ Example, remove clip c1:
 signalbox clips remove drums c1
 ```
 
+## ports
+
+### signalbox ports register
+
+Register an output port: this connection then receives a ports.frame event for it about rateHz times a second, ahead of time.
+
+```
+signalbox ports register <id> [--name <string>] [--rate-hz <number>] [--latency-ms <number>] [--lead-ms <number>] [--mirror <string>]
+```
+
+- `<id>` (string): The port's id, unique in this session.
+- `--name` (string): A display name. Default: the id.
+- `--rate-hz` (number): Default 40.
+- `--latency-ms` (number): Default 0.
+- `--lead-ms` (number): Default 120.
+- `--mirror` (string): Receive the frames of the tracks routed to this other port as well, e.g. a visualizer next to a driver.
+
+Example, register a DMX port:
+
+```sh
+signalbox ports register dmx --name DMX
+```
+
+### signalbox ports unregister
+
+Remove an output port this connection registered.
+
+```
+signalbox ports unregister <id>
+```
+
+- `<id>` (string): The port's id.
+
+Example, remove the DMX port:
+
+```sh
+signalbox ports unregister dmx
+```
+
+### signalbox ports list
+
+List the output ports registered now.
+
+```
+signalbox ports list
+```
+
+Example, no ports yet:
+
+```sh
+signalbox ports list
+```
+
+## signals
+
+### signalbox signals register-type
+
+Offer a kind of signal track (its lanes, port and mixer controls) that people can add from the app or tracks.add.
+
+```
+signalbox signals register-type <id> <name> <lanes> [--port <string>] [--loop <number>] [--controls <json>]
+```
+
+- `<id>` (string): The type's id; use your extension id as a prefix, e.g. org.example.dmx/light.
+- `<name>` (string): A display name, also the base of new tracks' names.
+- `--port` (string): Port for new tracks.
+- `--loop` (number): Loop length for new tracks in quarters; 0 for none.
+- `<lanes>` (json): Template lanes for new tracks.
+- `--controls` (json): Mixer controls for tracks of this type, kept as declared.
+
+Example, offer a one-channel light:
+
+```sh
+signalbox signals register-type org.example/light Light '[{"id":"dim","name":"Dimmer","min":0,"max":255,"address":"1/1"}]' --port dmx
+```
+
+### signalbox signals list-types
+
+List the signal track types offered now.
+
+```
+signalbox signals list-types
+```
+
+Example, no types yet:
+
+```sh
+signalbox signals list-types
+```
+
+### signalbox signals get
+
+A signal track's lanes, loop and port.
+
+```
+signalbox signals get <track>
+```
+
+- `<track>` (string): A signal track's id.
+
+Example, read a new signal track:
+
+```sh
+signalbox signals get t3
+```
+
+### signalbox signals set
+
+Change a signal track's port, loop or lanes (all lanes at once). Leave a field out to keep it. One undo step.
+
+```
+signalbox signals set <track> [--port <string>] [--loop <number>] [--lanes <json>]
+```
+
+- `<track>` (string): A signal track's id.
+- `--port` (string): Output port id; "" for none.
+- `--loop` (number): Repeat every this many quarters; 0 plays once.
+- `--lanes` (json): Every lane, replacing the current ones.
+
+Example, loop a 7/8 bar on the DMX port:
+
+```sh
+signalbox signals set t3 --port dmx --loop 3.5
+```
+
+### signalbox signals set-lane
+
+Add or replace one lane of a signal track (matched by id). One undo step.
+
+```
+signalbox signals set-lane <track> <lane>
+```
+
+- `<track>` (string): A signal track's id.
+- `<lane>` (json): The lane; an existing lane with the same id is replaced.
+
+Example, fade up over a bar:
+
+```sh
+signalbox signals set-lane t3 '{"id":"value","points":[{"quarter":0,"value":0},{"quarter":4,"value":1}]}'
+```
+
 ## mixer
 
 ### signalbox mixer get
@@ -1014,6 +1139,337 @@ Example, brighten the bells:
 signalbox mixer set-parameter bells 0 tone 0.8
 ```
 
+## export
+
+### signalbox export start
+
+Render the project to audio files: the mix, and optionally one stem per track and bus. Only from this computer.
+
+```
+signalbox export start <folder> [--name <string>] [--format <string>] [--mix] [--stems] [--start-seconds <number>] [--end-seconds <number>] [--tail-seconds <number>]
+```
+
+- `<folder>` (string): Where the files go; created if needed.
+- `--name` (string): File name for the mix, without extension. Default "mix". Stems are named after it and the track or bus.
+- `--format` ("wav16" | "wav24" | "wav32f" | "flac16" | "flac24"): Default wav24.
+- `--mix` (boolean): Write the master output. Default true.
+- `--stems` (boolean): Write one file per track and bus, lined up with the mix so they sum to it. Default false.
+- `--start-seconds` (number): Where to start. Default 0.
+- `--end-seconds` (number): Where to stop. Default: the end of the last clip plus the tail.
+- `--tail-seconds` (number): Extra time after the last clip, for reverb and delay tails. Default 2.
+
+Example, export the mix and stems:
+
+```sh
+signalbox export start '{tmp}/bounce' --stems --end-seconds 1
+```
+
+### signalbox export get
+
+Get the progress of the current or last export.
+
+```
+signalbox export get
+```
+
+Example, no export yet:
+
+```sh
+signalbox export get
+```
+
+### signalbox export cancel
+
+Stop the export that is running. Nothing is written.
+
+```
+signalbox export cancel
+```
+
+Example, cancel a long export:
+
+```sh
+signalbox export cancel
+```
+
+## project
+
+### signalbox project get
+
+Read the project: where it is saved, whether it has unsaved changes, and optionally the whole project document.
+
+```
+signalbox project get [--document]
+```
+
+- `--document` (boolean): True to include the full project document (the same JSON as project.json on disk). Default false.
+
+Example, read the project:
+
+```sh
+signalbox project get
+```
+
+### signalbox project new
+
+Start a new, empty project: one clock, one audio track, one MIDI track.
+
+```
+signalbox project new
+```
+
+Example, new project:
+
+```sh
+signalbox project new
+```
+
+### signalbox project save
+
+Save the project to a folder on this computer. Only from this computer.
+
+```
+signalbox project save <folder>
+```
+
+- `<folder>` (string): The project folder; created if needed. Holds project.json and an audio folder.
+
+Example, save to a folder:
+
+```sh
+signalbox project save '{tmp}/my-song'
+```
+
+### signalbox project open
+
+Open a project folder, a project.json or a scene file from this computer. Only from this computer.
+
+```
+signalbox project open <path>
+```
+
+- `<path>` (string): The folder or file.
+
+Example, open a saved project:
+
+```sh
+signalbox project open '{tmp}/my-song'
+```
+
+## extensions
+
+### signalbox extensions list
+
+List installed extensions and whether each is running.
+
+```
+signalbox extensions list
+```
+
+Example, list extensions:
+
+```sh
+signalbox extensions list
+```
+
+### signalbox extensions install
+
+Install an extension from a folder on this computer and start it. Only from this computer.
+
+```
+signalbox extensions install <path>
+```
+
+- `<path>` (string): The extension's folder, holding signalbox-extension.json.
+
+Example, install the step sequencer:
+
+```sh
+signalbox extensions install '{repo}/extensions/step-sequencer'
+```
+
+### signalbox extensions uninstall
+
+Stop and forget an extension. Its folder is left alone.
+
+```
+signalbox extensions uninstall <extension>
+```
+
+- `<extension>` (string): The extension's id.
+
+Example, uninstall the step sequencer:
+
+```sh
+signalbox extensions uninstall org.signalbox.step-sequencer
+```
+
+### signalbox extensions set-enabled
+
+Start or stop an extension, and remember the choice.
+
+```
+signalbox extensions set-enabled <extension> <enabled>
+```
+
+- `<extension>` (string): The extension's id.
+- `<enabled>` (boolean): True to run it.
+
+Example, disable the step sequencer:
+
+```sh
+signalbox extensions set-enabled org.signalbox.step-sequencer false
+```
+
+### signalbox extensions restart
+
+Restart an extension's process, picking up changed files.
+
+```
+signalbox extensions restart <extension>
+```
+
+- `<extension>` (string): The extension's id.
+
+Example, restart the step sequencer:
+
+```sh
+signalbox extensions restart org.signalbox.step-sequencer
+```
+
+## theme
+
+### signalbox theme list
+
+List the themes there are and which one is in use.
+
+```
+signalbox theme list
+```
+
+Example, the built-in themes:
+
+```sh
+signalbox theme list
+```
+
+### signalbox theme get
+
+Get a theme with every token filled in (the one in use when no id is given).
+
+```
+signalbox theme get [--id <string>]
+```
+
+- `--id` (string): The theme; default the one in use.
+
+Example, the light theme's accent colour:
+
+```sh
+signalbox theme get --id light
+```
+
+### signalbox theme set
+
+Switch to a theme. The app redraws at once and remembers the choice.
+
+```
+signalbox theme set <id>
+```
+
+- `<id>` (string): The theme.
+
+Example, switch to the light theme:
+
+```sh
+signalbox theme set light
+```
+
+### signalbox theme save
+
+Save a theme to the user's themes folder, replacing one with the same id.
+
+```
+signalbox theme save <theme> [--activate]
+```
+
+- `<theme>` (json): The theme, as in a theme file.
+- `--activate` (boolean): Also switch to it.
+
+Example, a dark theme with an orange accent:
+
+```sh
+signalbox theme save '{"id":"ember","name":"Ember","colors":{"accent":"#ff7a1a","controlFill":"#ff7a1a"}}' --activate
+```
+
+### signalbox theme remove
+
+Remove a theme from the user's themes folder.
+
+```
+signalbox theme remove <id>
+```
+
+- `<id>` (string): The theme.
+
+Example, remove a saved theme:
+
+```sh
+signalbox theme remove ember
+```
+
+### signalbox theme tokens
+
+List every token a theme can set, with its default and what it colours or sizes.
+
+```
+signalbox theme tokens
+```
+
+Example, the first token:
+
+```sh
+signalbox theme tokens
+```
+
+### signalbox theme check
+
+Check a theme without saving it.
+
+```
+signalbox theme check <theme>
+```
+
+- `<theme>` (json): The theme, as in a theme file.
+
+Example, a misspelt token:
+
+```sh
+signalbox theme check '{"id":"oops","colors":{"acent":"#ff0000"}}'
+```
+
+## clips
+
+### signalbox clips set-controls
+
+Replace a MIDI clip's controller points: CCs, pitch bend and pressure.
+
+```
+signalbox clips set-controls <track> <clip> <controls>
+```
+
+- `<track>` (string): The track's id.
+- `<clip>` (string): The clip's id.
+- `<controls>` (json): The new points, in any order.
+
+Example, a mod wheel swell:
+
+```sh
+signalbox clips set-controls bells c1 '[{"start":0,"cc":1,"value":0},{"start":2,"cc":1,"value":1},{"start":1,"cc":128,"value":0.5}]'
+```
+
+## mixer
+
 ### signalbox mixer controls
 
 List a strip's controls: its faders, knobs and toggles, with their units and values.
@@ -1223,317 +1679,6 @@ Example, start measuring again:
 ```sh
 signalbox mixer reset-meters
 ```
-
-## export
-
-### signalbox export start
-
-Render the project to audio files: the mix, and optionally one stem per track and bus. Only from this computer.
-
-```
-signalbox export start <folder> [--name <string>] [--format <string>] [--mix] [--stems] [--start-seconds <number>] [--end-seconds <number>] [--tail-seconds <number>]
-```
-
-- `<folder>` (string): Where the files go; created if needed.
-- `--name` (string): File name for the mix, without extension. Default "mix". Stems are named after it and the track or bus.
-- `--format` ("wav16" | "wav24" | "wav32f" | "flac16" | "flac24"): Default wav24.
-- `--mix` (boolean): Write the master output. Default true.
-- `--stems` (boolean): Write one file per track and bus, lined up with the mix so they sum to it. Default false.
-- `--start-seconds` (number): Where to start. Default 0.
-- `--end-seconds` (number): Where to stop. Default: the end of the last clip plus the tail.
-- `--tail-seconds` (number): Extra time after the last clip, for reverb and delay tails. Default 2.
-
-Example, export the mix and stems:
-
-```sh
-signalbox export start '{tmp}/bounce' --stems --end-seconds 1
-```
-
-### signalbox export get
-
-Get the progress of the current or last export.
-
-```
-signalbox export get
-```
-
-Example, no export yet:
-
-```sh
-signalbox export get
-```
-
-### signalbox export cancel
-
-Stop the export that is running. Nothing is written.
-
-```
-signalbox export cancel
-```
-
-Example, cancel a long export:
-
-```sh
-signalbox export cancel
-```
-
-## project
-
-### signalbox project get
-
-Read the project: where it is saved, whether it has unsaved changes, and optionally the whole project document.
-
-```
-signalbox project get [--document]
-```
-
-- `--document` (boolean): True to include the full project document (the same JSON as project.json on disk). Default false.
-
-Example, read the project:
-
-```sh
-signalbox project get
-```
-
-### signalbox project new
-
-Start a new, empty project: one clock, one audio track, one MIDI track.
-
-```
-signalbox project new
-```
-
-Example, new project:
-
-```sh
-signalbox project new
-```
-
-### signalbox project save
-
-Save the project to a folder on this computer. Only from this computer.
-
-```
-signalbox project save <folder>
-```
-
-- `<folder>` (string): The project folder; created if needed. Holds project.json and an audio folder.
-
-Example, save to a folder:
-
-```sh
-signalbox project save '{tmp}/my-song'
-```
-
-### signalbox project open
-
-Open a project folder, a project.json or a scene file from this computer. Only from this computer.
-
-```
-signalbox project open <path>
-```
-
-- `<path>` (string): The folder or file.
-
-Example, open a saved project:
-
-```sh
-signalbox project open '{tmp}/my-song'
-```
-
-## theme
-
-### signalbox theme list
-
-List the themes there are and which one is in use.
-
-```
-signalbox theme list
-```
-
-Example, the built-in themes:
-
-```sh
-signalbox theme list
-```
-
-### signalbox theme get
-
-Get a theme with every token filled in (the one in use when no id is given).
-
-```
-signalbox theme get [--id <string>]
-```
-
-- `--id` (string): The theme; default the one in use.
-
-Example, the light theme's accent colour:
-
-```sh
-signalbox theme get --id light
-```
-
-### signalbox theme set
-
-Switch to a theme. The app redraws at once and remembers the choice.
-
-```
-signalbox theme set <id>
-```
-
-- `<id>` (string): The theme.
-
-Example, switch to the light theme:
-
-```sh
-signalbox theme set light
-```
-
-### signalbox theme save
-
-Save a theme to the user's themes folder, replacing one with the same id.
-
-```
-signalbox theme save <theme> [--activate]
-```
-
-- `<theme>` (json): The theme, as in a theme file.
-- `--activate` (boolean): Also switch to it.
-
-Example, a dark theme with an orange accent:
-
-```sh
-signalbox theme save '{"id":"ember","name":"Ember","colors":{"accent":"#ff7a1a","controlFill":"#ff7a1a"}}' --activate
-```
-
-### signalbox theme remove
-
-Remove a theme from the user's themes folder.
-
-```
-signalbox theme remove <id>
-```
-
-- `<id>` (string): The theme.
-
-Example, remove a saved theme:
-
-```sh
-signalbox theme remove ember
-```
-
-### signalbox theme tokens
-
-List every token a theme can set, with its default and what it colours or sizes.
-
-```
-signalbox theme tokens
-```
-
-Example, the first token:
-
-```sh
-signalbox theme tokens
-```
-
-### signalbox theme check
-
-Check a theme without saving it.
-
-```
-signalbox theme check <theme>
-```
-
-- `<theme>` (json): The theme, as in a theme file.
-
-Example, a misspelt token:
-
-```sh
-signalbox theme check '{"id":"oops","colors":{"acent":"#ff0000"}}'
-```
-
-## extensions
-
-### signalbox extensions list
-
-List installed extensions and whether each is running.
-
-```
-signalbox extensions list
-```
-
-Example, list extensions:
-
-```sh
-signalbox extensions list
-```
-
-### signalbox extensions install
-
-Install an extension from a folder on this computer and start it. Only from this computer.
-
-```
-signalbox extensions install <path>
-```
-
-- `<path>` (string): The extension's folder, holding signalbox-extension.json.
-
-Example, install the step sequencer:
-
-```sh
-signalbox extensions install '{repo}/extensions/step-sequencer'
-```
-
-### signalbox extensions uninstall
-
-Stop and forget an extension. Its folder is left alone.
-
-```
-signalbox extensions uninstall <extension>
-```
-
-- `<extension>` (string): The extension's id.
-
-Example, uninstall the step sequencer:
-
-```sh
-signalbox extensions uninstall org.signalbox.step-sequencer
-```
-
-### signalbox extensions set-enabled
-
-Start or stop an extension, and remember the choice.
-
-```
-signalbox extensions set-enabled <extension> <enabled>
-```
-
-- `<extension>` (string): The extension's id.
-- `<enabled>` (boolean): True to run it.
-
-Example, disable the step sequencer:
-
-```sh
-signalbox extensions set-enabled org.signalbox.step-sequencer false
-```
-
-### signalbox extensions restart
-
-Restart an extension's process, picking up changed files.
-
-```
-signalbox extensions restart <extension>
-```
-
-- `<extension>` (string): The extension's id.
-
-Example, restart the step sequencer:
-
-```sh
-signalbox extensions restart org.signalbox.step-sequencer
-```
-
-## mixer
 
 ### signalbox mixer set-slot-bypass
 

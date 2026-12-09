@@ -30,6 +30,11 @@ public:
     // Sends the events gathered since the last call, and clocks.tick while
     // playing. Call about 20 times a second, after Session::idle().
     void publish(Server& server);
+    // Sends output port frames to the connections that registered the ports.
+    // Call on every tick, not throttled like publish().
+    void flushPorts(Server& server);
+    // A connection closed: its ports and track types go.
+    void connectionClosed(uint64_t connection);
 
     // Bar and beat (from 1) of a position in quarters under a meter.
     static std::pair<int, int> barAndBeat(double quarter, int numerator, int denominator);
@@ -68,6 +73,7 @@ private:
     std::string appVersion_;
     std::vector<std::string> capabilities_;
     int listener_ = 0;
+    std::vector<PortFrame> pendingFrames_;
 
     // Gathered from Session events, sent by publish().
     bool transportChanged_ = false, clocksChanged_ = false, tracksChanged_ = false, projectChanged_ = false;

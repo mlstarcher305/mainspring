@@ -1,0 +1,12 @@
+{
+  "id": "org.signalbox.dmx",
+  "name": "DMX lights",
+  "version": "0.1.0",
+  "description": "Sends signal tracks to DMX lights over Art-Net or an ENTTEC DMX USB Pro, with a light preview and curve editor.",
+  "licence": "MIT",
+  "api": "^0.1",
+  "entry": "main.js",
+  "panel": "panel",
+  "permissions": ["signals", "tracks", "clocks", "transport"],
+  "signature": null
+}
