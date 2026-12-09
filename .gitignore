@@ -1,0 +1,8 @@
+/build*/
+/out/
+.DS_Store
+.idea/
+.vscode/
+*.xcodeproj/
+compile_commands.json
+/renders/

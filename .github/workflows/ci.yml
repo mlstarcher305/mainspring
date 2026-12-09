@@ -1,0 +1,43 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  engine:
+    name: Engine tests (Linux)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install build tools
+        run: sudo apt-get update && sudo apt-get install -y ninja-build
+      - name: Configure
+        run: cmake -S . -B build -G Ninja -DMAINSPRING_BUILD_APP=OFF -DMAINSPRING_WITH_FAUST=OFF
+      - name: Build
+        run: cmake --build build
+      - name: Test
+        run: ctest --test-dir build --output-on-failure
+      # Proof that the tests can catch a timing bug: build the engine with a
+      # deliberate one-sample error and require the timing and render tests to fail.
+      - name: Broken engine must fail the tests
+        run: |
+          cmake -S . -B build-broken -G Ninja -DMAINSPRING_BUILD_APP=OFF -DMAINSPRING_WITH_FAUST=OFF -DMAINSPRING_BREAK_ENGINE_FOR_TEST=ON
+          cmake --build build-broken
+          if ctest --test-dir build-broken -R 'engine\.(timing|render)'; then
+            echo "The deliberately broken engine passed the tests. The tests are not catching timing errors."; exit 1
+          fi
+          echo "Good: the broken engine failed the timing and render tests."
+      - name: Upload renders on failure
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: engine-test-output
+          path: build/Testing

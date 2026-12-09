@@ -1,0 +1,30 @@
+{
+  "name": "two-clocks",
+  "description": "M1 demo: clock A at 120 BPM in 4/4 and clock B at 90 BPM in 7/8, each with its own click. Their bar lines meet every 14 seconds.",
+  "sampleRate": 48000,
+  "seconds": 14,
+  "clocks": [
+    { "id": "A", "bpm": 120, "meter": [4, 4] },
+    { "id": "B", "bpm": 90, "meter": [7, 8] }
+  ],
+  "tracks": [
+    { "id": "A-click", "clock": "A", "instrument": "click", "pattern": "metronome", "gain": 0.35, "pan": -0.6 },
+    { "id": "A-bass", "clock": "A", "instrument": "synth", "gain": 0.9, "pan": -0.2,
+      "pattern": { "lengthBars": 1, "notes": [
+        { "at": 0, "pitch": 40, "length": 0.9, "velocity": 0.95 },
+        { "at": 1.5, "pitch": 40, "length": 0.4 },
+        { "at": 2, "pitch": 43, "length": 0.9 },
+        { "at": 3, "pitch": 45, "length": 0.4 },
+        { "at": 3.5, "pitch": 47, "length": 0.4 } ] } },
+    { "id": "B-click", "clock": "B", "instrument": "click", "pattern": "metronome", "gain": 0.35, "pan": 0.6 },
+    { "id": "B-arp", "clock": "B", "instrument": "synth", "gain": 0.7, "pan": 0.3,
+      "pattern": { "lengthBars": 1, "notes": [
+        { "at": 0, "pitch": 64, "length": 0.4, "velocity": 0.95 },
+        { "at": 0.5, "pitch": 71, "length": 0.4, "velocity": 0.6 },
+        { "at": 1, "pitch": 67, "length": 0.4, "velocity": 0.85 },
+        { "at": 1.5, "pitch": 64, "length": 0.4, "velocity": 0.6 },
+        { "at": 2, "pitch": 71, "length": 0.4, "velocity": 0.85 },
+        { "at": 2.5, "pitch": 67, "length": 0.4, "velocity": 0.6 },
+        { "at": 3, "pitch": 69, "length": 0.4, "velocity": 0.6 } ] } }
+  ]
+}

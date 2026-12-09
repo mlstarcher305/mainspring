@@ -1,0 +1,149 @@
+{
+  "name": "link-and-follow",
+  "description": "M1 demo: B starts at 100 BPM in 7/8, links to A at a 3:4 tempo ratio at the next bar after 5 s (both bars restart together), then follows when A changes to 100 BPM at 10 s.",
+  "sampleRate": 48000,
+  "seconds": 14,
+  "clocks": [
+    {
+      "id": "A",
+      "bpm": 120,
+      "meter": [
+        4,
+        4
+      ]
+    },
+    {
+      "id": "B",
+      "bpm": 100,
+      "meter": [
+        7,
+        8
+      ]
+    }
+  ],
+  "tracks": [
+    {
+      "id": "A-click",
+      "clock": "A",
+      "instrument": "click",
+      "pattern": "metronome",
+      "gain": 0.35,
+      "pan": -0.6
+    },
+    {
+      "id": "A-bass",
+      "clock": "A",
+      "instrument": "synth",
+      "gain": 0.9,
+      "pan": -0.2,
+      "pattern": {
+        "lengthBars": 1,
+        "notes": [
+          {
+            "at": 0,
+            "pitch": 40,
+            "length": 0.9,
+            "velocity": 0.95
+          },
+          {
+            "at": 1.5,
+            "pitch": 40,
+            "length": 0.4
+          },
+          {
+            "at": 2,
+            "pitch": 43,
+            "length": 0.9
+          },
+          {
+            "at": 3,
+            "pitch": 45,
+            "length": 0.4
+          },
+          {
+            "at": 3.5,
+            "pitch": 47,
+            "length": 0.4
+          }
+        ]
+      }
+    },
+    {
+      "id": "B-click",
+      "clock": "B",
+      "instrument": "click",
+      "pattern": "metronome",
+      "gain": 0.35,
+      "pan": 0.6
+    },
+    {
+      "id": "B-arp",
+      "clock": "B",
+      "instrument": "synth",
+      "gain": 0.7,
+      "pan": 0.3,
+      "pattern": {
+        "lengthBars": 1,
+        "notes": [
+          {
+            "at": 0,
+            "pitch": 64,
+            "length": 0.4,
+            "velocity": 0.95
+          },
+          {
+            "at": 0.5,
+            "pitch": 71,
+            "length": 0.4,
+            "velocity": 0.6
+          },
+          {
+            "at": 1,
+            "pitch": 67,
+            "length": 0.4,
+            "velocity": 0.85
+          },
+          {
+            "at": 1.5,
+            "pitch": 64,
+            "length": 0.4,
+            "velocity": 0.6
+          },
+          {
+            "at": 2,
+            "pitch": 71,
+            "length": 0.4,
+            "velocity": 0.85
+          },
+          {
+            "at": 2.5,
+            "pitch": 67,
+            "length": 0.4,
+            "velocity": 0.6
+          },
+          {
+            "at": 3,
+            "pitch": 69,
+            "length": 0.4,
+            "velocity": 0.6
+          }
+        ]
+      }
+    }
+  ],
+  "commands": [
+    {
+      "at": 5,
+      "type": "link",
+      "clock": "B",
+      "to": "A",
+      "ratio": 0.75
+    },
+    {
+      "at": 10,
+      "type": "tempo",
+      "clock": "A",
+      "bpm": 100
+    }
+  ]
+}

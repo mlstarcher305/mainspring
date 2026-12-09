@@ -1,0 +1,53 @@
+# Mainspring - a time-based platform for sending and receiving signals.
+# SPDX-License-Identifier: AGPL-3.0-or-later
+cmake_minimum_required(VERSION 3.24)
+
+if(APPLE)
+  set(CMAKE_OSX_DEPLOYMENT_TARGET "12.0" CACHE STRING "Oldest macOS Mainspring runs on")
+endif()
+
+project(Mainspring VERSION 0.1.0 LANGUAGES C CXX)
+
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
+if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
+  set(CMAKE_BUILD_TYPE Release CACHE STRING "" FORCE)
+endif()
+
+option(MAINSPRING_BUILD_APP "Build the desktop app, plugin host and test plugins (needs JUCE)" ON)
+option(MAINSPRING_BUILD_TESTS "Build the automated tests" ON)
+option(MAINSPRING_WITH_FAUST "Build Faust live-coded module support (M3)" ON)
+option(MAINSPRING_BREAK_ENGINE_FOR_TEST "Deliberately break event timing so CI can prove the render tests catch it" OFF)
+
+include(FetchContent)
+set(FETCHCONTENT_QUIET ON)
+
+FetchContent_Declare(nlohmann_json
+  URL https://github.com/nlohmann/json/releases/download/v3.12.0/json.tar.xz
+  DOWNLOAD_EXTRACT_TIMESTAMP ON)
+FetchContent_MakeAvailable(nlohmann_json)
+
+add_subdirectory(engine)
+add_subdirectory(tools)
+
+if(MAINSPRING_BUILD_TESTS)
+  enable_testing()
+  FetchContent_Declare(doctest
+    GIT_REPOSITORY https://github.com/doctest/doctest.git
+    GIT_TAG v2.5.3
+    GIT_SHALLOW ON)
+  FetchContent_MakeAvailable(doctest)
+  add_subdirectory(tests)
+endif()
+
+if(MAINSPRING_BUILD_APP)
+  FetchContent_Declare(JUCE
+    GIT_REPOSITORY https://github.com/juce-framework/JUCE.git
+    GIT_TAG 9.0.7
+    GIT_SHALLOW ON)
+  FetchContent_MakeAvailable(JUCE)
+  add_subdirectory(host)
+  add_subdirectory(app)
+endif()
