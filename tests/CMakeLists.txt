@@ -13,6 +13,12 @@ target_compile_definitions(mainspring-engine-tests PRIVATE
 find_package(Threads REQUIRED)
 target_link_libraries(mainspring-engine-tests PRIVATE Threads::Threads)
 
+# Public API server (M5).
+add_executable(mainspring-api-tests main.cpp api_tests.cpp)
+target_link_libraries(mainspring-api-tests PRIVATE mainspring::api doctest::doctest Threads::Threads)
+target_compile_definitions(mainspring-api-tests PRIVATE MAINSPRING_SCENES_DIR="${CMAKE_CURRENT_SOURCE_DIR}/scenes")
+add_test(NAME api.server COMMAND mainspring-api-tests)
+
 # Each doctest test suite becomes its own CTest entry so failures are easy to read.
 foreach(suite clock timing render slot session)
   add_test(NAME engine.${suite} COMMAND mainspring-engine-tests --test-suite=${suite})

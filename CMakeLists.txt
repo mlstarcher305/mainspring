@@ -30,6 +30,7 @@ FetchContent_Declare(nlohmann_json
 FetchContent_MakeAvailable(nlohmann_json)
 
 add_subdirectory(engine)
+add_subdirectory(server)
 add_subdirectory(tools)
 if(MAINSPRING_WITH_FAUST)
   add_subdirectory(faust)
