@@ -1,0 +1,22 @@
+{
+  "name": "@signalbox/mcp",
+  "version": "0.1.0",
+  "description": "MCP server for Signalbox: lets AI agents such as Claude Code drive Signalbox through its public API.",
+  "license": "MIT",
+  "type": "module",
+  "bin": { "signalbox-mcp": "bin/signalbox-mcp.js" },
+  "main": "src/server.js",
+  "files": ["bin", "src"],
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "test": "node --test --test-concurrency=4 test/*.test.mjs"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/server": "^2.5.0",
+    "@signalbox/sdk": "0.1.0"
+  },
+  "devDependencies": {
+    "@modelcontextprotocol/client": "^2.5.0"
+  },
+  "repository": { "type": "git", "url": "https://github.com/mlstarcher305/mainspring", "directory": "mcp" }
+}

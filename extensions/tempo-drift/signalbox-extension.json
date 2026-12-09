@@ -1,0 +1,10 @@
+{
+  "id": "org.signalbox.tempo-drift",
+  "name": "Tempo drift",
+  "version": "0.1.0",
+  "description": "Slowly drifts one clock's tempo up and down around its starting tempo.",
+  "licence": "MIT",
+  "api": "^0.1",
+  "entry": "main.js",
+  "permissions": ["clocks"]
+}

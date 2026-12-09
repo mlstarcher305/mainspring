@@ -67,7 +67,7 @@ int main(int argc, char** argv) {
                         "                   [--token TOKEN] [--www DIR] [--ready-json]\n"
                         "                   [--extensions-file FILE (default ~/.signalbox/extensions.json) | --no-extensions]\n");
             return 0;
-        } else if (!a.empty() && a[0] == '-') {
+        } else if (a.size() > 1 && a[0] == '-') {
             std::fprintf(stderr, "unknown option %s\n", a.c_str());
             return 2;
         } else scenePath = a;

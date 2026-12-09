@@ -1,0 +1,10 @@
+{
+  "id": "org.signalbox.euclid",
+  "name": "Euclidean rhythm",
+  "version": "0.1.0",
+  "description": "Writes a Euclidean rhythm (k pulses spread evenly over n steps) into a MIDI track.",
+  "licence": "MIT",
+  "api": "^0.1",
+  "entry": "main.js",
+  "permissions": ["tracks", "clips"]
+}
