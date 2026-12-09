@@ -167,6 +167,7 @@ MainComponent::MainComponent() {
                     &loopButton_, &addButton_, &audioButton_, &scanButton_})
         addAndMakeVisible(*b);
     addAndMakeVisible(toneButton_);
+    addAndMakeVisible(remoteButton_);
     addAndMakeVisible(positionLabel_);
     addAndMakeVisible(statusLabel_);
     positionLabel_.setFont(juce::FontOptions(18.0f, juce::Font::bold));
@@ -199,6 +200,9 @@ MainComponent::MainComponent() {
     audioButton_.onClick = [this] { showAudioSettings(); };
     scanButton_.onClick = [this] { scanPlugins(); };
     toneButton_.onClick = [this] { session_->engine().testTone.store(toneButton_.getToggleState()); };
+    remoteButton_.onClick = [this] { setAllowRemote(remoteButton_.getToggleState()); };
+    remoteButton_.setTooltip("Allow your phone and other devices on this network to control Mainspring "
+                             "through the public API. The log shows the link to open on your phone.");
     playButton_.setTooltip("Play (space)");
     stopButton_.setTooltip("Stop: back to where play started; press again for the start (space)");
     recordButton_.setTooltip("Record armed tracks (R)");
@@ -229,9 +233,60 @@ MainComponent::MainComponent() {
     log("New project. Arm a track (R), press Record, play something. Space plays and stops. "
         "The Demos menu has the two-clocks scene from the first spikes.");
 
+    startApi();
+
     setWantsKeyboardFocus(true);
     setSize(1200, 760);
     startTimerHz(25);
+}
+
+void MainComponent::startApi() {
+    // The phone page, the SDK and the API docs are copied into the app at
+    // build time (Contents/Resources/www on macOS, www/ next to the binary elsewhere).
+    const auto exe = juce::File::getSpecialLocation(juce::File::currentApplicationFile);
+#if JUCE_MAC
+    const auto www = exe.getChildFile("Contents/Resources/www");
+#else
+    const auto www = exe.getParentDirectory().getChildFile("www");
+#endif
+    api::ApiHost::Options opt;
+    opt.mounts = api::ApiHost::mountsUnder(www.getFullPathName().toStdString());
+    opt.appVersion = MAINSPRING_VERSION;
+    opt.capabilities = {"plugins"};
+#if MAINSPRING_WITH_FAUST
+    opt.capabilities.push_back("faust");
+#endif
+    opt.log = [this](const std::string& line) {
+        // Server logs come from the message thread (pump) and the network thread.
+        juce::MessageManager::callAsync([safe = juce::Component::SafePointer<MainComponent>(this), line] {
+            if (safe) safe->log("API: " + juce::String(line));
+        });
+    };
+    api_ = std::make_unique<api::ApiHost>(*session_, opt);
+    std::string error;
+    if (api_->start(&error))
+        log("API ready at " + juce::String(api_->localLink()) + " (docs at /docs/). Tick Phone to allow other devices.");
+    else
+        log("The API could not start: " + juce::String(error) + ". Everything else works.");
+}
+
+void MainComponent::setAllowRemote(bool allow) {
+    if (!api_) return;
+    std::string error;
+    if (!api_->setAllowRemote(allow, &error)) {
+        log("The API could not restart: " + juce::String(error));
+        remoteButton_.setToggleState(false, juce::dontSendNotification);
+        return;
+    }
+    if (!allow) {
+        log("Other devices can no longer reach the API.");
+        return;
+    }
+    const auto links = api_->pairingLinks();
+    if (links.empty()) log("Other devices are allowed, but this computer has no network address right now.");
+    for (const auto& l : links) log("Open this on your phone (same Wi-Fi): " + juce::String(l));
+    log("OSC from other devices: send /mainspring/pair " + juce::String(api_->token()) + " to UDP port " +
+        juce::String(api_->oscPort()) + " once.");
 }
 
 MainComponent::~MainComponent() {
@@ -240,6 +295,7 @@ MainComponent::~MainComponent() {
     deviceManager_.removeAudioCallback(this);
     deviceManager_.removeMidiInputDeviceCallback({}, &midiCollector_);
     if (auto xml = deviceManager_.createStateXml()) xml->writeTo(appDataDir().getChildFile("audio-device.xml"));
+    api_.reset();  // before the Session it serves
     session_->removeListener(listenerId_);
     session_.reset();
 }
@@ -289,6 +345,7 @@ void MainComponent::resized() {
     audioButton_.setBounds(top.removeFromLeft(110).reduced(2, 1));
     scanButton_.setBounds(top.removeFromLeft(100).reduced(2, 1));
     toneButton_.setBounds(top.removeFromLeft(90));
+    remoteButton_.setBounds(top.removeFromLeft(70));
     statusLabel_.setBounds(top);
     r.removeFromTop(4);
     for (auto* row : clockRows_) row->setBounds(r.removeFromTop(kClockRowHeight));
@@ -398,6 +455,7 @@ void MainComponent::onSessionEvent(const SessionEvent& e) {
 
 void MainComponent::timerCallback() {
     session_->idle();
+    if (api_) api_->tick();
     state_ = session_->state();
 
     std::vector<std::string> ids;

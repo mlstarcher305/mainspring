@@ -38,6 +38,7 @@ target_link_libraries(MainspringApp
     juce::juce_audio_utils
     juce::juce_audio_processors
     juce::juce_gui_extra
+    mainspring::api
   PUBLIC
     juce::juce_recommended_config_flags
     juce::juce_recommended_warning_flags)
@@ -58,6 +59,18 @@ if(MAINSPRING_WITH_FAUST)
 else()
   target_compile_definitions(MainspringApp PRIVATE MAINSPRING_WITH_FAUST=0)
 endif()
+
+# The public API's phone page, SDK and reference docs, served by the app.
+if(APPLE)
+  set(www_dest "$<TARGET_BUNDLE_CONTENT_DIR:MainspringApp>/Resources/www")
+else()
+  set(www_dest "$<TARGET_FILE_DIR:MainspringApp>/www")
+endif()
+add_custom_command(TARGET MainspringApp POST_BUILD
+  COMMAND ${CMAKE_COMMAND} -E copy_directory "${PROJECT_SOURCE_DIR}/web/remote" "${www_dest}/web/remote"
+  COMMAND ${CMAKE_COMMAND} -E copy_directory "${PROJECT_SOURCE_DIR}/sdk/dist" "${www_dest}/sdk/dist"
+  COMMAND ${CMAKE_COMMAND} -E copy_directory "${PROJECT_SOURCE_DIR}/docs/api" "${www_dest}/docs/api"
+  VERBATIM)
 
 if(APPLE)
   # Re-sign ad hoc after resources are added, so the bundle's seal is valid.
