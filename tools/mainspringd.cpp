@@ -7,7 +7,7 @@
 // API clients, the phone page and the contract tests can be developed and
 // tested on any machine, including CI. The desktop app serves the same API.
 //
-//   mainspringd [SCENE.json, default tests/scenes/api-demo.json] [--port 7400] [--osc-port 7401] [--allow-remote]
+//   mainspringd [PROJECT or SCENE, default tests/scenes/api-demo.json; - for a new project] [--port 7400] [--osc-port 7401] [--allow-remote]
 //               [--token TOKEN] [--www DIR] [--ready-json]
 
 #include <atomic>
@@ -23,8 +23,13 @@
 
 #include <sys/stat.h>
 
-#include "mainspring/Scene.h"
-#include "mainspring/api/EngineApi.h"
+#if MAINSPRING_WITH_FAUST
+#include <sstream>
+#include "mainspring/FaustModule.h"
+#endif
+
+#include "mainspring/Session.h"
+#include "mainspring/api/SessionApi.h"
 #include "mainspring/api/Protocol.h"
 #include "mainspring/api/Server.h"
 
@@ -84,17 +89,40 @@ int main(int argc, char** argv) {
     if (token.empty()) token = loadOrCreateToken();
     if (www.empty()) www = MAINSPRING_SOURCE_DIR;
 
-    Scene scene;
-    try {
-        if (scenePath.empty()) scenePath = (fs::path(MAINSPRING_SOURCE_DIR) / "tests" / "scenes" / "api-demo.json").string();
-        scene = loadSceneFile(scenePath);
-    } catch (const std::exception& e) {
-        std::fprintf(stderr, "Cannot load scene: %s\n", e.what());
-        return 1;
-    }
-    Engine& engine = *scene.engine;
     constexpr int kBlock = 256;
-    engine.prepare(scene.sampleRate, kBlock, 2);
+    constexpr double kSampleRate = 48000.0;
+    Session session;
+    std::vector<std::string> capabilities;
+#if MAINSPRING_WITH_FAUST
+    session.registerSlotLoader("faust", [](const SlotSpec& spec, double sampleRate, int) {
+        SlotLoadResult r;
+        std::string code = spec.code;
+        if (code.empty() && !spec.path.empty()) {
+            std::ifstream f(spec.path);
+            if (!f) {
+                r.error = "cannot read " + spec.path;
+                return r;
+            }
+            std::stringstream ss;
+            ss << f.rdbuf();
+            code = ss.str();
+        }
+        auto c = compileFaust(code, spec.name.empty() ? "faust" : spec.name, sampleRate);
+        r.processor = std::move(c.processor);
+        r.error = c.error;
+        return r;
+    });
+    capabilities.push_back("faust");
+#endif
+    session.prepare(kSampleRate, kBlock, 0, 2);
+    if (scenePath.empty()) scenePath = (fs::path(MAINSPRING_SOURCE_DIR) / "tests" / "scenes" / "api-demo.json").string();
+    if (scenePath != "-") {
+        std::string error;
+        if (!session.open(scenePath, error)) {
+            std::fprintf(stderr, "Cannot open %s: %s\n", scenePath.c_str(), error.c_str());
+            return 1;
+        }
+    }
 
     api::Api apiTable;
     api::ServerOptions opt;
@@ -106,7 +134,7 @@ int main(int argc, char** argv) {
                   {"/sdk/", (fs::path(www) / "sdk" / "dist").string()},
                   {"/docs/", (fs::path(www) / "docs" / "api").string()}};
     opt.log = [](const std::string& line) { std::fprintf(stderr, "%s\n", line.c_str()); };
-    api::EngineApi engineApi(apiTable, engine, "0.1.0-headless");
+    api::SessionApi sessionApi(apiTable, session, "0.1.0-headless", capabilities);
     api::Server server(apiTable, opt);
     if (auto missing = apiTable.unimplemented(); !missing.empty()) {
         for (auto& m : missing) std::fprintf(stderr, "No handler for %s\n", m.c_str());
@@ -127,10 +155,10 @@ int main(int argc, char** argv) {
     std::thread audio([&] {
         std::vector<float> l(kBlock), r(kBlock);
         float* out[2] = {l.data(), r.data()};
-        const auto blockTime = std::chrono::duration<double>(kBlock / scene.sampleRate);
+        const auto blockTime = std::chrono::duration<double>(kBlock / kSampleRate);
         auto due = std::chrono::steady_clock::now();
         while (audioRun) {
-            engine.process(out, 2, kBlock);
+            session.process(nullptr, 0, out, 2, kBlock);
             due += std::chrono::duration_cast<std::chrono::steady_clock::duration>(blockTime);
             std::this_thread::sleep_until(due);
         }
@@ -156,8 +184,8 @@ int main(int argc, char** argv) {
         server.pump();
         const auto now = std::chrono::steady_clock::now();
         if (now - lastPublish >= std::chrono::milliseconds(50)) {
-            engineApi.publish(server);
-            engine.collectGarbage();
+            session.idle();
+            sessionApi.publish(server);
             lastPublish = now;
         }
         std::this_thread::sleep_for(std::chrono::milliseconds(5));

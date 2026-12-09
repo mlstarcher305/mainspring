@@ -16,6 +16,10 @@ export function generateContract(doc) {
     for (const ex of m.examples) {
       const params = Object.fromEntries(ex.params.map((p) => [p.name, p.value]));
       const setup = JSON.stringify(ex['x-setup'] ?? []);
+      if (ex['x-error']) {
+        out.push(`  test(${JSON.stringify('example: ' + ex.name)}, () => withServer(${setup}, (s) => expectError(s, ${JSON.stringify(m.name)}, ${JSON.stringify(params)}, ${ex['x-error']})));`);
+        continue;
+      }
       out.push(`  test(${JSON.stringify('example: ' + ex.name)}, () => withServer(${setup}, (s) => expectResult(s, ${JSON.stringify(m.name)}, ${JSON.stringify(params)}, ${JSON.stringify(ex.result.value)}, ${JSON.stringify(ex['x-check'] ?? [])})));`);
       for (const ev of m['x-emits'] ?? [])
         out.push(`  test(${JSON.stringify(`emits ${ev}`)}, () => withServer(${setup}, (s) => expectEvent(s, ${JSON.stringify(m.name)}, ${JSON.stringify(params)}, ${JSON.stringify(ev)})));`);

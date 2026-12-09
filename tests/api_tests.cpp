@@ -17,9 +17,9 @@
 #include <doctest/doctest.h>
 #include <thread>
 
-#include "mainspring/Scene.h"
+#include "mainspring/Session.h"
 #include "mainspring/api/Api.h"
-#include "mainspring/api/EngineApi.h"
+#include "mainspring/api/SessionApi.h"
 #include "mainspring/api/Protocol.h"
 #include "mainspring/api/Server.h"
 
@@ -49,7 +49,7 @@ TEST_CASE("schema examples validate against their own schemas") {
             for (const auto& p : ex["params"]) params[p["name"].get<std::string>()] = p["value"];
             INFO(info->name, " / ", ex["name"].get<std::string>());
             CHECK_FALSE(s.validate(params, info->paramsSchema).has_value());
-            CHECK_FALSE(s.validate(ex["result"]["value"], info->resultSchema).has_value());
+            if (ex.contains("result")) CHECK_FALSE(s.validate(ex["result"]["value"], info->resultSchema).has_value());
         }
     }
     for (const auto& e : s.document()["x-events"]) {
@@ -242,11 +242,33 @@ TEST_CASE("connection policy") {
 }
 
 TEST_CASE("bar and beat") {
-    CHECK(EngineApi::barAndBeat(0.0, {4, 4}) == std::pair{1, 1});
-    CHECK(EngineApi::barAndBeat(3.999, {4, 4}) == std::pair{1, 4});
-    CHECK(EngineApi::barAndBeat(4.0, {4, 4}) == std::pair{2, 1});
-    CHECK(EngineApi::barAndBeat(3.5, {7, 8}) == std::pair{2, 1});
-    CHECK(EngineApi::barAndBeat(3.0, {7, 8}) == std::pair{1, 7});
+    CHECK(SessionApi::barAndBeat(0.0, 4, 4) == std::pair{1, 1});
+    CHECK(SessionApi::barAndBeat(3.999, 4, 4) == std::pair{1, 4});
+    CHECK(SessionApi::barAndBeat(4.0, 4, 4) == std::pair{2, 1});
+    CHECK(SessionApi::barAndBeat(3.5, 7, 8) == std::pair{2, 1});
+    CHECK(SessionApi::barAndBeat(3.0, 7, 8) == std::pair{1, 7});
+}
+
+TEST_CASE("file methods refuse callers on other devices") {
+    Session session;
+    Api api;
+    SessionApi sessionApi(api, session, "test");
+    CallContext remote{1, false, false, "192.168.1.9"};
+    for (const auto& [method, params] : std::vector<std::pair<std::string, json>>{
+             {"project.save", {{"folder", "/tmp/x"}}},
+             {"project.open", {{"path", "/tmp/x"}}},
+             {"clips.addAudio", {{"track", "t1"}, {"file", "/tmp/x.wav"}, {"start", 0}}}}) {
+        INFO(method);
+        try {
+            api.call(method, params, remote);
+            FAIL("should have been refused");
+        } catch (const ApiError& e) {
+            CHECK(e.code == errc::LocalOnly);
+        }
+    }
+    CallContext local{1, false, true, "127.0.0.1"};
+    CHECK(api.call("session.hello", json::object(), local)["local"] == true);
+    CHECK(api.call("session.hello", json::object(), remote)["local"] == false);
 }
 
 // ------------------------------------------------------------------ socket round trip
@@ -291,10 +313,12 @@ std::string masked(const std::string& payload) {
 }  // namespace
 
 TEST_CASE("a WebSocket client can call the engine through a real socket") {
-    Scene scene = loadSceneFile(std::string(MAINSPRING_SCENES_DIR) + "/api-demo.json");
-    scene.engine->prepare(scene.sampleRate, 256, 2);
+    Session session;
+    session.prepare(48000.0, 256, 0, 2);
+    std::string error;
+    REQUIRE_MESSAGE(session.open(std::string(MAINSPRING_SCENES_DIR) + "/api-demo.json", error), error);
     Api api;
-    EngineApi engineApi(api, *scene.engine, "test");
+    SessionApi sessionApi(api, session, "test");
     ServerOptions opt;
     opt.httpPort = 0;
     opt.oscPort = -1;

@@ -257,7 +257,7 @@ int Server::pump() {
             subscriptions_.erase(item.connection);
             continue;
         }
-        CallContext ctx{item.connection, item.kind == Inbound::Osc, item.peer};
+        CallContext ctx{item.connection, item.kind == Inbound::Osc, item.local, item.peer};
         if (item.kind == Inbound::Osc) {
             ++calls;
             try {
@@ -538,7 +538,7 @@ void Server::handleWsFrames(Connection& c) {
                 if (frame.fin) {
                     c.inMessage = false;
                     std::lock_guard lock(mutex_);
-                    inbound_.push_back({Inbound::Message, c.id, std::move(c.partial), c.peer, {}, {}});
+                    inbound_.push_back({Inbound::Message, c.id, c.loopback, std::move(c.partial), c.peer, {}, {}});
                     c.partial.clear();
                 }
                 break;
@@ -590,6 +590,7 @@ void Server::readOsc() {
             std::lock_guard lock(mutex_);
             Inbound in;
             in.kind = Inbound::Osc;
+            in.local = isLoopback(addr);
             in.peer = peer;
             in.oscMethod = method->name;
             in.oscParams = std::move(params);
@@ -644,7 +645,7 @@ void Server::closeConnection(Connection& c) {
     ::close(c.fd);
     {
         std::lock_guard lock(mutex_);
-        inbound_.push_back({Inbound::Closed, id, {}, {}, {}, {}});
+        inbound_.push_back({Inbound::Closed, id, false, {}, {}, {}, {}});
         outbound_.erase(id);
     }
     connections_.erase(id);  // destroys c

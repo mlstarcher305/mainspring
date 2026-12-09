@@ -14,11 +14,15 @@
       },
       {
         "title": "Tracks",
-        "body": "A track plays its content through an instrument slot and insert slots, and is told about time only by its own clock. Tracks are identified by a string id that is unique in the project."
+        "body": "A track has a kind (audio or midi), follows one clock, holds clips, and plays them through an instrument slot (slot 0) and four insert slots (1 to 4). Everything a track's instruments and effects are told about time comes from its own clock. Tracks, clips and clocks are named by string ids that stay the same while the project is open and are saved with it."
+      },
+      {
+        "title": "Clips and positions",
+        "body": "Clip positions and lengths are in quarters on their track's clock, so a clip stays on its bar when that clock's tempo changes. Note positions are in quarters from the clip start. The transport's position is in seconds and samples on the shared timeline, which every clock maps onto musical time in its own way."
       },
       {
         "title": "Connecting and pairing",
-        "body": "The server listens on the computer itself only (127.0.0.1) unless 'Allow other devices' is switched on. Programs on the same computer connect without a token. Other devices, and web pages served from anywhere other than Mainspring itself, must pass the pairing token as a query parameter: ws://<host>:7400/api?token=<token>. The app shows the token and a ready-made link for your phone. Over OSC, send /mainspring/pair with the token once from each device; the server then accepts OSC from that address until it restarts."
+        "body": "The server listens on the computer itself only (127.0.0.1) unless 'Allow other devices' is switched on. Programs on the same computer connect without a token. Other devices, and web pages served from anywhere other than Mainspring itself, must pass the pairing token as a query parameter: ws://<host>:7400/api?token=<token>. The app shows the token and a ready-made link for your phone. Over OSC, send /mainspring/pair with the token once from each device; the server then accepts OSC from that address until it restarts. File methods (project.save, project.open, clips.addAudio, and Faust from a path) only work for programs on the same computer, never from other devices."
       },
       {
         "title": "Events",
@@ -81,12 +85,14 @@
               "appVersion": "0.1.0",
               "apiVersion": "0.1.0",
               "sampleRate": 48000,
-              "capabilities": []
+              "capabilities": [],
+              "local": true
             }
           },
           "x-check": [
             "/app",
-            "/apiVersion"
+            "/apiVersion",
+            "/local"
           ]
         }
       ]
@@ -97,7 +103,7 @@
       "description": "Starts every clock from its current position. Calling it while already playing does nothing.",
       "params": [],
       "result": {
-        "name": "transport",
+        "name": "result",
         "schema": {
           "$ref": "#/components/schemas/TransportState"
         }
@@ -114,12 +120,18 @@
           "name": "Play",
           "params": [],
           "result": {
-            "name": "transport",
+            "name": "result",
             "value": {
               "playing": true,
+              "recording": false,
               "sampleRate": 48000,
               "positionSamples": 0,
-              "positionSeconds": 0
+              "positionSeconds": 0,
+              "loop": {
+                "enabled": false,
+                "startSeconds": 0,
+                "endSeconds": 0
+              }
             }
           },
           "x-check": [
@@ -131,10 +143,10 @@
     {
       "name": "transport.stop",
       "summary": "Stop playback and return to the start.",
-      "description": "Stops the transport, silences held notes and moves every clock back to quarter 0.",
+      "description": "Stops the transport (and recording), silences held notes and moves every clock back to quarter 0.",
       "params": [],
       "result": {
-        "name": "transport",
+        "name": "result",
         "schema": {
           "$ref": "#/components/schemas/TransportState"
         }
@@ -150,12 +162,18 @@
           "name": "Stop",
           "params": [],
           "result": {
-            "name": "transport",
+            "name": "result",
             "value": {
               "playing": false,
+              "recording": false,
               "sampleRate": 48000,
               "positionSamples": 0,
-              "positionSeconds": 0
+              "positionSeconds": 0,
+              "loop": {
+                "enabled": false,
+                "startSeconds": 0,
+                "endSeconds": 0
+              }
             }
           },
           "x-check": [
@@ -175,7 +193,7 @@
       "summary": "Read the transport state.",
       "params": [],
       "result": {
-        "name": "transport",
+        "name": "result",
         "schema": {
           "$ref": "#/components/schemas/TransportState"
         }
@@ -186,14 +204,231 @@
           "name": "Read the transport",
           "params": [],
           "result": {
-            "name": "transport",
+            "name": "result",
             "value": {
               "playing": false,
+              "recording": false,
               "sampleRate": 48000,
               "positionSamples": 0,
-              "positionSeconds": 0
+              "positionSeconds": 0,
+              "loop": {
+                "enabled": false,
+                "startSeconds": 0,
+                "endSeconds": 0
+              }
             }
+          },
+          "x-check": [
+            "/playing",
+            "/loop"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "transport.record",
+      "summary": "Start or stop recording.",
+      "description": "Recording starts playback if it is stopped. Each armed track gets a new clip when recording stops; recording.finished reports it.",
+      "params": [
+        {
+          "name": "on",
+          "description": "True to record into every armed track, false to stop recording and keep playing.",
+          "required": true,
+          "schema": {
+            "type": "boolean"
           }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "$ref": "#/components/schemas/TransportState"
+        }
+      },
+      "x-osc": {
+        "args": [
+          "on"
+        ]
+      },
+      "x-emits": [
+        "transport.changed"
+      ],
+      "examples": [
+        {
+          "name": "Record",
+          "params": [
+            {
+              "name": "on",
+              "value": true
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "playing": true,
+              "recording": true,
+              "sampleRate": 48000,
+              "positionSamples": 0,
+              "positionSeconds": 0,
+              "loop": {
+                "enabled": false,
+                "startSeconds": 0,
+                "endSeconds": 0
+              }
+            }
+          },
+          "x-check": [
+            "/recording"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "transport.locate",
+      "summary": "Move the playhead.",
+      "description": "Every clock jumps to where it would be at that moment. Works while playing or stopped.",
+      "params": [
+        {
+          "name": "seconds",
+          "description": "Where to go, in seconds from the start of the timeline.",
+          "required": true,
+          "schema": {
+            "type": "number",
+            "minimum": 0
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "$ref": "#/components/schemas/TransportState"
+        }
+      },
+      "x-osc": {
+        "args": [
+          "seconds"
+        ]
+      },
+      "x-emits": [
+        "transport.changed"
+      ],
+      "examples": [
+        {
+          "name": "Go to 2 seconds",
+          "params": [
+            {
+              "name": "seconds",
+              "value": 2
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "playing": false,
+              "recording": false,
+              "sampleRate": 48000,
+              "positionSamples": 96000,
+              "positionSeconds": 2,
+              "loop": {
+                "enabled": false,
+                "startSeconds": 0,
+                "endSeconds": 0
+              }
+            }
+          },
+          "x-check": [
+            "/positionSeconds"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "transport.setLoop",
+      "summary": "Turn the loop on or off and set its range.",
+      "params": [
+        {
+          "name": "enabled",
+          "description": "True to loop.",
+          "required": true,
+          "schema": {
+            "type": "boolean"
+          }
+        },
+        {
+          "name": "startSeconds",
+          "description": "Loop start in seconds. Defaults to the current loop start.",
+          "required": false,
+          "schema": {
+            "type": "number",
+            "minimum": 0
+          }
+        },
+        {
+          "name": "endSeconds",
+          "description": "Loop end in seconds; must be after the start. Defaults to the current loop end.",
+          "required": false,
+          "schema": {
+            "type": "number",
+            "minimum": 0
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "$ref": "#/components/schemas/TransportState"
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/InvalidValue"
+        }
+      ],
+      "x-osc": {
+        "args": [
+          "enabled",
+          "startSeconds",
+          "endSeconds"
+        ]
+      },
+      "x-emits": [
+        "transport.changed"
+      ],
+      "examples": [
+        {
+          "name": "Loop the first 4 seconds",
+          "params": [
+            {
+              "name": "enabled",
+              "value": true
+            },
+            {
+              "name": "startSeconds",
+              "value": 0
+            },
+            {
+              "name": "endSeconds",
+              "value": 4
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "playing": false,
+              "recording": false,
+              "sampleRate": 48000,
+              "positionSamples": 0,
+              "positionSeconds": 0,
+              "loop": {
+                "enabled": true,
+                "startSeconds": 0,
+                "endSeconds": 4
+              }
+            }
+          },
+          "x-check": [
+            "/loop"
+          ]
         }
       ]
     },
@@ -309,6 +544,113 @@
           },
           "x-check": [
             "/id"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "clocks.add",
+      "summary": "Add a clock.",
+      "description": "The new clock starts at the current position of the timeline. Up to 64 clocks.",
+      "params": [
+        {
+          "name": "bpm",
+          "description": "Starting tempo. Default 120.",
+          "required": false,
+          "schema": {
+            "$ref": "#/components/schemas/Bpm"
+          }
+        },
+        {
+          "name": "numerator",
+          "description": "Beats per bar. Default 4.",
+          "required": false,
+          "schema": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 64
+          }
+        },
+        {
+          "name": "denominator",
+          "description": "Beat unit. Default 4.",
+          "required": false,
+          "schema": {
+            "type": "integer",
+            "enum": [
+              1,
+              2,
+              4,
+              8,
+              16,
+              32
+            ]
+          }
+        },
+        {
+          "name": "id",
+          "description": "The id you want. If it is taken or left out, Mainspring picks one.",
+          "required": false,
+          "schema": {
+            "$ref": "#/components/schemas/ClockId"
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "$ref": "#/components/schemas/ClockState"
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/Limit"
+        }
+      ],
+      "x-osc": null,
+      "x-emits": [
+        "clocks.changed"
+      ],
+      "examples": [
+        {
+          "name": "Add a 5/4 clock at 100 BPM",
+          "params": [
+            {
+              "name": "bpm",
+              "value": 100
+            },
+            {
+              "name": "numerator",
+              "value": 5
+            },
+            {
+              "name": "denominator",
+              "value": 4
+            },
+            {
+              "name": "id",
+              "value": "c"
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "id": "c",
+              "bpm": 100,
+              "meter": {
+                "numerator": 5,
+                "denominator": 4
+              },
+              "link": null,
+              "quarter": 0,
+              "bar": 1,
+              "beat": 1
+            }
+          },
+          "x-check": [
+            "/id",
+            "/bpm",
+            "/meter"
           ]
         }
       ]
@@ -494,7 +836,7 @@
     {
       "name": "clocks.link",
       "summary": "Make a clock follow another clock's tempo at a ratio.",
-      "description": "From the parent's next bar line, this clock's tempo is the parent's tempo times the ratio, and it stays in a fixed phase with the parent. At that moment this clock jumps forward to its own next bar line so both start a bar together. The result describes the clock as it is now; the link shows once it has taken effect (use clocks.changed or clocks.get to see it).",
+      "description": "From the parent's next bar line, this clock's tempo is the parent's tempo times the ratio, and it stays in a fixed phase with the parent. At that moment this clock jumps forward to its own next bar line so both start a bar together. The result shows the new link straight away; clocks.get and clocks.tick show the new tempo once the link has taken effect.",
       "params": [
         {
           "name": "clock",
@@ -573,14 +915,18 @@
                 "numerator": 7,
                 "denominator": 8
               },
-              "link": null,
+              "link": {
+                "parent": "a",
+                "ratio": 0.75
+              },
               "quarter": 0,
               "bar": 1,
               "beat": 1
             }
           },
           "x-check": [
-            "/id"
+            "/id",
+            "/link"
           ]
         }
       ]
@@ -661,10 +1007,10 @@
     },
     {
       "name": "tracks.list",
-      "summary": "List every track.",
+      "summary": "List every track in order, without clips and slots.",
       "params": [],
       "result": {
-        "name": "tracks",
+        "name": "result",
         "schema": {
           "type": "object",
           "required": [
@@ -675,7 +1021,7 @@
             "tracks": {
               "type": "array",
               "items": {
-                "$ref": "#/components/schemas/TrackState"
+                "$ref": "#/components/schemas/TrackSummary"
               }
             }
           }
@@ -687,33 +1033,44 @@
           "name": "List tracks",
           "params": [],
           "result": {
-            "name": "tracks",
+            "name": "result",
             "value": {
               "tracks": [
                 {
                   "id": "drums",
+                  "name": "drums",
+                  "kind": "midi",
                   "clock": "a",
                   "gain": 0.8,
                   "pan": 0,
-                  "muted": false
+                  "muted": false,
+                  "solo": false,
+                  "armed": false
                 },
                 {
                   "id": "bells",
+                  "name": "bells",
+                  "kind": "midi",
                   "clock": "b",
                   "gain": 0.8,
                   "pan": 0,
-                  "muted": false
+                  "muted": false,
+                  "solo": false,
+                  "armed": false
                 }
               ]
             }
-          }
+          },
+          "x-check": [
+            "/tracks/0/id",
+            "/tracks/1/id"
+          ]
         }
       ]
     },
     {
-      "name": "tracks.update",
-      "summary": "Change a track's gain, pan or mute.",
-      "description": "Only the properties you pass change.",
+      "name": "tracks.get",
+      "summary": "Read one track, with its clips and slots.",
       "params": [
         {
           "name": "track",
@@ -721,6 +1078,444 @@
           "required": true,
           "schema": {
             "$ref": "#/components/schemas/TrackId"
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "$ref": "#/components/schemas/Track"
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        }
+      ],
+      "x-osc": null,
+      "examples": [
+        {
+          "name": "Read the drums",
+          "params": [
+            {
+              "name": "track",
+              "value": "drums"
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "id": "drums",
+              "name": "drums",
+              "kind": "midi",
+              "clock": "a",
+              "gain": 0.8,
+              "pan": 0,
+              "muted": false,
+              "solo": false,
+              "armed": false,
+              "monitor": "auto",
+              "input": {
+                "left": -1,
+                "right": -1,
+                "midi": false
+              },
+              "clips": [],
+              "slots": [
+                {
+                  "index": 0,
+                  "kind": "builtin",
+                  "name": "click",
+                  "loaded": "click",
+                  "loading": false,
+                  "error": "",
+                  "bypassedForCpu": false
+                },
+                {
+                  "index": 1,
+                  "kind": "",
+                  "name": "",
+                  "loaded": "",
+                  "loading": false,
+                  "error": "",
+                  "bypassedForCpu": false
+                },
+                {
+                  "index": 2,
+                  "kind": "",
+                  "name": "",
+                  "loaded": "",
+                  "loading": false,
+                  "error": "",
+                  "bypassedForCpu": false
+                },
+                {
+                  "index": 3,
+                  "kind": "",
+                  "name": "",
+                  "loaded": "",
+                  "loading": false,
+                  "error": "",
+                  "bypassedForCpu": false
+                },
+                {
+                  "index": 4,
+                  "kind": "",
+                  "name": "",
+                  "loaded": "",
+                  "loading": false,
+                  "error": "",
+                  "bypassedForCpu": false
+                }
+              ]
+            }
+          },
+          "x-check": [
+            "/id",
+            "/kind",
+            "/slots/0/kind"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "tracks.add",
+      "summary": "Add a track.",
+      "description": "The new track goes at the end of the list. It can be added while playing. A MIDI track starts with an empty instrument slot; put an instrument in it with slots.set.",
+      "params": [
+        {
+          "name": "kind",
+          "description": "audio for recording and playing audio, midi for notes into an instrument.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/TrackKind"
+          }
+        },
+        {
+          "name": "name",
+          "description": "A display name. Default \"Audio N\" or \"MIDI N\".",
+          "required": false,
+          "schema": {
+            "type": "string",
+            "maxLength": 200
+          }
+        },
+        {
+          "name": "clock",
+          "description": "The clock to follow. Default: the first clock.",
+          "required": false,
+          "schema": {
+            "$ref": "#/components/schemas/ClockId"
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "$ref": "#/components/schemas/Track"
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        }
+      ],
+      "x-osc": {
+        "args": [
+          "kind",
+          "name",
+          "clock"
+        ]
+      },
+      "x-emits": [
+        "tracks.changed"
+      ],
+      "examples": [
+        {
+          "name": "Add a MIDI track on clock b",
+          "params": [
+            {
+              "name": "kind",
+              "value": "midi"
+            },
+            {
+              "name": "name",
+              "value": "Lead"
+            },
+            {
+              "name": "clock",
+              "value": "b"
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "id": "t1",
+              "name": "Lead",
+              "kind": "midi",
+              "clock": "b",
+              "gain": 0.8,
+              "pan": 0,
+              "muted": false,
+              "solo": false,
+              "armed": false,
+              "monitor": "auto",
+              "input": {
+                "left": -1,
+                "right": -1,
+                "midi": false
+              },
+              "clips": [],
+              "slots": [
+                {
+                  "index": 0,
+                  "kind": "",
+                  "name": "",
+                  "loaded": "",
+                  "loading": false,
+                  "error": "",
+                  "bypassedForCpu": false
+                },
+                {
+                  "index": 1,
+                  "kind": "",
+                  "name": "",
+                  "loaded": "",
+                  "loading": false,
+                  "error": "",
+                  "bypassedForCpu": false
+                },
+                {
+                  "index": 2,
+                  "kind": "",
+                  "name": "",
+                  "loaded": "",
+                  "loading": false,
+                  "error": "",
+                  "bypassedForCpu": false
+                },
+                {
+                  "index": 3,
+                  "kind": "",
+                  "name": "",
+                  "loaded": "",
+                  "loading": false,
+                  "error": "",
+                  "bypassedForCpu": false
+                },
+                {
+                  "index": 4,
+                  "kind": "",
+                  "name": "",
+                  "loaded": "",
+                  "loading": false,
+                  "error": "",
+                  "bypassedForCpu": false
+                }
+              ]
+            }
+          },
+          "x-check": [
+            "/name",
+            "/kind",
+            "/clock"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "tracks.remove",
+      "summary": "Remove a track and its clips.",
+      "params": [
+        {
+          "name": "track",
+          "description": "The track's id.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/TrackId"
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "required": [
+            "removed"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "removed": {
+              "$ref": "#/components/schemas/TrackId"
+            }
+          }
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        }
+      ],
+      "x-osc": {
+        "args": [
+          "track"
+        ]
+      },
+      "x-emits": [
+        "tracks.changed"
+      ],
+      "examples": [
+        {
+          "name": "Remove the bells",
+          "params": [
+            {
+              "name": "track",
+              "value": "bells"
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "removed": "bells"
+            }
+          },
+          "x-check": [
+            "/removed"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "tracks.move",
+      "summary": "Move a track to a new position in the list.",
+      "params": [
+        {
+          "name": "track",
+          "description": "The track's id.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/TrackId"
+          }
+        },
+        {
+          "name": "index",
+          "description": "The new position, from 0.",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "required": [
+            "tracks"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "tracks": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/TrackSummary"
+              }
+            }
+          }
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        }
+      ],
+      "x-osc": {
+        "args": [
+          "track",
+          "index"
+        ]
+      },
+      "x-emits": [
+        "tracks.changed"
+      ],
+      "examples": [
+        {
+          "name": "Put the bells first",
+          "params": [
+            {
+              "name": "track",
+              "value": "bells"
+            },
+            {
+              "name": "index",
+              "value": 0
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "tracks": [
+                {
+                  "id": "bells",
+                  "name": "bells",
+                  "kind": "midi",
+                  "clock": "b",
+                  "gain": 0.8,
+                  "pan": 0,
+                  "muted": false,
+                  "solo": false,
+                  "armed": false
+                },
+                {
+                  "id": "drums",
+                  "name": "drums",
+                  "kind": "midi",
+                  "clock": "a",
+                  "gain": 0.8,
+                  "pan": 0,
+                  "muted": false,
+                  "solo": false,
+                  "armed": false
+                }
+              ]
+            }
+          },
+          "x-check": [
+            "/tracks/0/id"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "tracks.update",
+      "summary": "Change a track's settings.",
+      "description": "Only the settings you pass change.",
+      "params": [
+        {
+          "name": "track",
+          "description": "The track's id.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/TrackId"
+          }
+        },
+        {
+          "name": "name",
+          "description": "Display name.",
+          "required": false,
+          "schema": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          }
+        },
+        {
+          "name": "clock",
+          "description": "The clock to follow.",
+          "required": false,
+          "schema": {
+            "$ref": "#/components/schemas/ClockId"
           }
         },
         {
@@ -750,12 +1545,36 @@
           "schema": {
             "type": "boolean"
           }
+        },
+        {
+          "name": "solo",
+          "description": "True to solo the track.",
+          "required": false,
+          "schema": {
+            "type": "boolean"
+          }
+        },
+        {
+          "name": "armed",
+          "description": "True to record into this track when recording starts.",
+          "required": false,
+          "schema": {
+            "type": "boolean"
+          }
+        },
+        {
+          "name": "monitor",
+          "description": "When to hear the track's input: off, auto (while armed) or on.",
+          "required": false,
+          "schema": {
+            "$ref": "#/components/schemas/MonitorMode"
+          }
         }
       ],
       "result": {
-        "name": "track",
+        "name": "result",
         "schema": {
-          "$ref": "#/components/schemas/TrackState"
+          "$ref": "#/components/schemas/Track"
         }
       },
       "errors": [
@@ -768,11 +1587,13 @@
           "track",
           "gain",
           "pan",
-          "muted"
+          "muted",
+          "solo",
+          "armed"
         ]
       },
       "x-emits": [
-        "tracks.changed"
+        "track.changed"
       ],
       "examples": [
         {
@@ -788,13 +1609,71 @@
             }
           ],
           "result": {
-            "name": "track",
+            "name": "result",
             "value": {
               "id": "bells",
+              "name": "bells",
+              "kind": "midi",
               "clock": "b",
               "gain": 0.8,
               "pan": 0,
-              "muted": true
+              "muted": true,
+              "solo": false,
+              "armed": false,
+              "monitor": "auto",
+              "input": {
+                "left": -1,
+                "right": -1,
+                "midi": false
+              },
+              "clips": [],
+              "slots": [
+                {
+                  "index": 0,
+                  "kind": "builtin",
+                  "name": "synth",
+                  "loaded": "synth",
+                  "loading": false,
+                  "error": "",
+                  "bypassedForCpu": false
+                },
+                {
+                  "index": 1,
+                  "kind": "",
+                  "name": "",
+                  "loaded": "",
+                  "loading": false,
+                  "error": "",
+                  "bypassedForCpu": false
+                },
+                {
+                  "index": 2,
+                  "kind": "",
+                  "name": "",
+                  "loaded": "",
+                  "loading": false,
+                  "error": "",
+                  "bypassedForCpu": false
+                },
+                {
+                  "index": 3,
+                  "kind": "",
+                  "name": "",
+                  "loaded": "",
+                  "loading": false,
+                  "error": "",
+                  "bypassedForCpu": false
+                },
+                {
+                  "index": 4,
+                  "kind": "",
+                  "name": "",
+                  "loaded": "",
+                  "loading": false,
+                  "error": "",
+                  "bypassedForCpu": false
+                }
+              ]
             }
           },
           "x-check": [
@@ -803,6 +1682,1089 @@
           ]
         }
       ]
+    },
+    {
+      "name": "tracks.setInput",
+      "summary": "Choose a track's inputs.",
+      "params": [
+        {
+          "name": "track",
+          "description": "The track's id.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/TrackId"
+          }
+        },
+        {
+          "name": "left",
+          "description": "Audio input channel from 0, or -1 for none.",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": -1,
+            "maximum": 255
+          }
+        },
+        {
+          "name": "right",
+          "description": "Second channel for a stereo input, or -1 for mono. Default -1.",
+          "required": false,
+          "schema": {
+            "type": "integer",
+            "minimum": -1,
+            "maximum": 255
+          }
+        },
+        {
+          "name": "midi",
+          "description": "True to take notes from the MIDI inputs. Default false.",
+          "required": false,
+          "schema": {
+            "type": "boolean"
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "$ref": "#/components/schemas/Track"
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        }
+      ],
+      "x-osc": null,
+      "x-emits": [
+        "track.changed"
+      ],
+      "examples": [
+        {
+          "name": "Record from input 1",
+          "params": [
+            {
+              "name": "track",
+              "value": "drums"
+            },
+            {
+              "name": "left",
+              "value": 0
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "id": "drums",
+              "name": "drums",
+              "kind": "midi",
+              "clock": "a",
+              "gain": 0.8,
+              "pan": 0,
+              "muted": false,
+              "solo": false,
+              "armed": false,
+              "monitor": "auto",
+              "input": {
+                "left": 0,
+                "right": -1,
+                "midi": false
+              },
+              "clips": [],
+              "slots": [
+                {
+                  "index": 0,
+                  "kind": "builtin",
+                  "name": "click",
+                  "loaded": "click",
+                  "loading": false,
+                  "error": "",
+                  "bypassedForCpu": false
+                },
+                {
+                  "index": 1,
+                  "kind": "",
+                  "name": "",
+                  "loaded": "",
+                  "loading": false,
+                  "error": "",
+                  "bypassedForCpu": false
+                },
+                {
+                  "index": 2,
+                  "kind": "",
+                  "name": "",
+                  "loaded": "",
+                  "loading": false,
+                  "error": "",
+                  "bypassedForCpu": false
+                },
+                {
+                  "index": 3,
+                  "kind": "",
+                  "name": "",
+                  "loaded": "",
+                  "loading": false,
+                  "error": "",
+                  "bypassedForCpu": false
+                },
+                {
+                  "index": 4,
+                  "kind": "",
+                  "name": "",
+                  "loaded": "",
+                  "loading": false,
+                  "error": "",
+                  "bypassedForCpu": false
+                }
+              ]
+            }
+          },
+          "x-check": [
+            "/input"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "slots.set",
+      "summary": "Put an instrument or effect in a track's slot, or empty it.",
+      "description": "Loading happens in the background while audio keeps playing; the old processor crossfades into the new one. The result says loading is under way; slot.changed reports when it is done, and session.error if it failed. Faust needs the \"faust\" capability, plugins the \"plugins\" capability (see session.hello).",
+      "params": [
+        {
+          "name": "track",
+          "description": "The track's id.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/TrackId"
+          }
+        },
+        {
+          "name": "slot",
+          "description": "0 is the instrument slot; 1 to 4 are the insert effects, in order.",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 4
+          }
+        },
+        {
+          "name": "kind",
+          "description": "What to load: \"builtin\" (by name: synth, click, test-tone), \"faust\" (Faust code), \"plugin\" (a VST3 or Audio Unit by pluginId, desktop app only), or \"\" to empty the slot.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/SlotKind"
+          }
+        },
+        {
+          "name": "name",
+          "description": "Built-in instrument name, or a display name for Faust code.",
+          "required": false,
+          "schema": {
+            "type": "string",
+            "maxLength": 200
+          }
+        },
+        {
+          "name": "code",
+          "description": "Faust source code, for kind faust.",
+          "required": false,
+          "schema": {
+            "type": "string",
+            "maxLength": 200000
+          }
+        },
+        {
+          "name": "path",
+          "description": "A .dsp file on this computer, for kind faust. Reloaded when the file changes. Only from programs on this computer.",
+          "required": false,
+          "schema": {
+            "type": "string",
+            "maxLength": 4096
+          }
+        },
+        {
+          "name": "pluginId",
+          "description": "The plugin's identifier, for kind plugin.",
+          "required": false,
+          "schema": {
+            "type": "string",
+            "maxLength": 1000
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "$ref": "#/components/schemas/SlotState"
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/Unavailable"
+        },
+        {
+          "$ref": "#/components/errors/LocalOnly"
+        }
+      ],
+      "x-osc": {
+        "args": [
+          "track",
+          "slot",
+          "kind",
+          "name"
+        ]
+      },
+      "x-emits": [
+        "slot.changed"
+      ],
+      "examples": [
+        {
+          "name": "Put the synth on the drums",
+          "params": [
+            {
+              "name": "track",
+              "value": "drums"
+            },
+            {
+              "name": "slot",
+              "value": 0
+            },
+            {
+              "name": "kind",
+              "value": "builtin"
+            },
+            {
+              "name": "name",
+              "value": "synth"
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "index": 0,
+              "kind": "builtin",
+              "name": "synth",
+              "loaded": "",
+              "loading": true,
+              "error": "",
+              "bypassedForCpu": false
+            }
+          },
+          "x-check": [
+            "/index",
+            "/kind",
+            "/name"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "clips.addMidi",
+      "summary": "Add a MIDI clip to a track.",
+      "params": [
+        {
+          "name": "track",
+          "description": "The track's id.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/TrackId"
+          }
+        },
+        {
+          "name": "start",
+          "description": "Where the clip starts, in quarters on the track's clock.",
+          "required": true,
+          "schema": {
+            "type": "number",
+            "minimum": 0
+          }
+        },
+        {
+          "name": "length",
+          "description": "Clip length in quarters.",
+          "required": true,
+          "schema": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "maximum": 100000
+          }
+        },
+        {
+          "name": "notes",
+          "description": "The notes. Default none.",
+          "required": false,
+          "schema": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Note"
+            },
+            "maxItems": 100000
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "$ref": "#/components/schemas/Clip"
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        }
+      ],
+      "x-osc": null,
+      "x-emits": [
+        "clips.changed"
+      ],
+      "examples": [
+        {
+          "name": "A one-bar clip with middle C",
+          "params": [
+            {
+              "name": "track",
+              "value": "drums"
+            },
+            {
+              "name": "start",
+              "value": 0
+            },
+            {
+              "name": "length",
+              "value": 4
+            },
+            {
+              "name": "notes",
+              "value": [
+                {
+                  "start": 0,
+                  "length": 0.5,
+                  "pitch": 60,
+                  "velocity": 0.8
+                }
+              ]
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "id": "c1",
+              "type": "midi",
+              "name": "",
+              "start": 0,
+              "length": 4,
+              "notes": [
+                {
+                  "start": 0,
+                  "length": 0.5,
+                  "pitch": 60,
+                  "velocity": 0.8
+                }
+              ]
+            }
+          },
+          "x-check": [
+            "/type",
+            "/start",
+            "/length",
+            "/notes"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "clips.addAudio",
+      "summary": "Add an audio file to a track as a clip.",
+      "description": "The file is read into memory and copied into the project folder when the project is saved.",
+      "params": [
+        {
+          "name": "track",
+          "description": "The track's id.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/TrackId"
+          }
+        },
+        {
+          "name": "file",
+          "description": "Path to a WAV file on this computer. Only from programs on this computer.",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4096
+          }
+        },
+        {
+          "name": "start",
+          "description": "Where the clip starts, in quarters on the track's clock.",
+          "required": true,
+          "schema": {
+            "type": "number",
+            "minimum": 0
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "$ref": "#/components/schemas/Clip"
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/InvalidValue"
+        },
+        {
+          "$ref": "#/components/errors/LocalOnly"
+        }
+      ],
+      "x-osc": null,
+      "x-emits": [
+        "clips.changed"
+      ],
+      "examples": [
+        {
+          "name": "A missing file is refused",
+          "params": [
+            {
+              "name": "track",
+              "value": "drums"
+            },
+            {
+              "name": "file",
+              "value": "/no/such/file.wav"
+            },
+            {
+              "name": "start",
+              "value": 0
+            }
+          ],
+          "x-error": 1004
+        }
+      ],
+      "x-local-only": true
+    },
+    {
+      "name": "clips.setNotes",
+      "summary": "Replace a MIDI clip's notes.",
+      "params": [
+        {
+          "name": "track",
+          "description": "The track's id.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/TrackId"
+          }
+        },
+        {
+          "name": "clip",
+          "description": "The clip's id.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/ClipId"
+          }
+        },
+        {
+          "name": "notes",
+          "description": "The new notes.",
+          "required": true,
+          "schema": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Note"
+            },
+            "maxItems": 100000
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "$ref": "#/components/schemas/Clip"
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        }
+      ],
+      "x-osc": null,
+      "x-emits": [
+        "clips.changed"
+      ],
+      "examples": [
+        {
+          "name": "Two notes",
+          "params": [
+            {
+              "name": "track",
+              "value": "drums"
+            },
+            {
+              "name": "clip",
+              "value": "c1"
+            },
+            {
+              "name": "notes",
+              "value": [
+                {
+                  "start": 0,
+                  "length": 1,
+                  "pitch": 62,
+                  "velocity": 0.9
+                },
+                {
+                  "start": 2,
+                  "length": 1,
+                  "pitch": 65,
+                  "velocity": 0.7
+                }
+              ]
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "id": "c1",
+              "type": "midi",
+              "name": "",
+              "start": 0,
+              "length": 4,
+              "notes": [
+                {
+                  "start": 0,
+                  "length": 1,
+                  "pitch": 62,
+                  "velocity": 0.9
+                },
+                {
+                  "start": 2,
+                  "length": 1,
+                  "pitch": 65,
+                  "velocity": 0.7
+                }
+              ]
+            }
+          },
+          "x-check": [
+            "/notes"
+          ],
+          "x-setup": [
+            {
+              "method": "clips.addMidi",
+              "params": {
+                "track": "drums",
+                "start": 0,
+                "length": 4
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "clips.move",
+      "summary": "Move a clip.",
+      "params": [
+        {
+          "name": "track",
+          "description": "The track's id.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/TrackId"
+          }
+        },
+        {
+          "name": "clip",
+          "description": "The clip's id.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/ClipId"
+          }
+        },
+        {
+          "name": "start",
+          "description": "New start in quarters on the track's clock.",
+          "required": true,
+          "schema": {
+            "type": "number",
+            "minimum": 0
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "$ref": "#/components/schemas/Clip"
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        }
+      ],
+      "x-osc": {
+        "args": [
+          "track",
+          "clip",
+          "start"
+        ]
+      },
+      "x-emits": [
+        "clips.changed"
+      ],
+      "examples": [
+        {
+          "name": "Move to bar 2",
+          "params": [
+            {
+              "name": "track",
+              "value": "drums"
+            },
+            {
+              "name": "clip",
+              "value": "c1"
+            },
+            {
+              "name": "start",
+              "value": 4
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "id": "c1",
+              "type": "midi",
+              "name": "",
+              "start": 4,
+              "length": 4,
+              "notes": []
+            }
+          },
+          "x-check": [
+            "/start"
+          ],
+          "x-setup": [
+            {
+              "method": "clips.addMidi",
+              "params": {
+                "track": "drums",
+                "start": 0,
+                "length": 4
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "clips.setLength",
+      "summary": "Change a MIDI clip's length.",
+      "params": [
+        {
+          "name": "track",
+          "description": "The track's id.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/TrackId"
+          }
+        },
+        {
+          "name": "clip",
+          "description": "The clip's id.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/ClipId"
+          }
+        },
+        {
+          "name": "length",
+          "description": "New length in quarters.",
+          "required": true,
+          "schema": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "maximum": 100000
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "$ref": "#/components/schemas/Clip"
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        }
+      ],
+      "x-osc": {
+        "args": [
+          "track",
+          "clip",
+          "length"
+        ]
+      },
+      "x-emits": [
+        "clips.changed"
+      ],
+      "examples": [
+        {
+          "name": "Make it two bars",
+          "params": [
+            {
+              "name": "track",
+              "value": "drums"
+            },
+            {
+              "name": "clip",
+              "value": "c1"
+            },
+            {
+              "name": "length",
+              "value": 8
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "id": "c1",
+              "type": "midi",
+              "name": "",
+              "start": 0,
+              "length": 8,
+              "notes": []
+            }
+          },
+          "x-check": [
+            "/length"
+          ],
+          "x-setup": [
+            {
+              "method": "clips.addMidi",
+              "params": {
+                "track": "drums",
+                "start": 0,
+                "length": 4
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "clips.remove",
+      "summary": "Remove a clip.",
+      "params": [
+        {
+          "name": "track",
+          "description": "The track's id.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/TrackId"
+          }
+        },
+        {
+          "name": "clip",
+          "description": "The clip's id.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/ClipId"
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "required": [
+            "removed"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "removed": {
+              "$ref": "#/components/schemas/ClipId"
+            }
+          }
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        }
+      ],
+      "x-osc": {
+        "args": [
+          "track",
+          "clip"
+        ]
+      },
+      "x-emits": [
+        "clips.changed"
+      ],
+      "examples": [
+        {
+          "name": "Remove clip c1",
+          "params": [
+            {
+              "name": "track",
+              "value": "drums"
+            },
+            {
+              "name": "clip",
+              "value": "c1"
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "removed": "c1"
+            }
+          },
+          "x-check": [
+            "/removed"
+          ],
+          "x-setup": [
+            {
+              "method": "clips.addMidi",
+              "params": {
+                "track": "drums",
+                "start": 0,
+                "length": 4
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "project.get",
+      "summary": "Read the project: where it is saved, whether it has unsaved changes, and optionally the whole project document.",
+      "params": [
+        {
+          "name": "document",
+          "description": "True to include the full project document (the same JSON as project.json on disk). Default false.",
+          "required": false,
+          "schema": {
+            "type": "boolean"
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "$ref": "#/components/schemas/ProjectState"
+        }
+      },
+      "x-osc": null,
+      "examples": [
+        {
+          "name": "Read the project",
+          "params": [],
+          "result": {
+            "name": "result",
+            "value": {
+              "path": "",
+              "dirty": false,
+              "sampleRate": 48000
+            }
+          },
+          "x-check": [
+            "/path"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "project.new",
+      "summary": "Start a new, empty project: one clock, one audio track, one MIDI track.",
+      "description": "Unsaved changes in the current project are lost.",
+      "params": [],
+      "result": {
+        "name": "result",
+        "schema": {
+          "$ref": "#/components/schemas/ProjectState"
+        }
+      },
+      "x-osc": null,
+      "x-emits": [
+        "project.changed",
+        "tracks.changed"
+      ],
+      "examples": [
+        {
+          "name": "New project",
+          "params": [],
+          "result": {
+            "name": "result",
+            "value": {
+              "path": "",
+              "dirty": false,
+              "sampleRate": 48000
+            }
+          },
+          "x-check": [
+            "/path",
+            "/dirty"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "project.save",
+      "summary": "Save the project to a folder on this computer.",
+      "description": "Only from programs on this computer.",
+      "params": [
+        {
+          "name": "folder",
+          "description": "The project folder; created if needed. Holds project.json and an audio folder.",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4096
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "$ref": "#/components/schemas/ProjectState"
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/Failed"
+        },
+        {
+          "$ref": "#/components/errors/LocalOnly"
+        }
+      ],
+      "x-osc": null,
+      "x-emits": [
+        "project.changed"
+      ],
+      "examples": [
+        {
+          "name": "Save to a folder",
+          "params": [
+            {
+              "name": "folder",
+              "value": "{tmp}/my-song"
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "path": "{tmp}/my-song",
+              "dirty": false,
+              "sampleRate": 48000
+            }
+          },
+          "x-check": [
+            "/path",
+            "/dirty"
+          ]
+        },
+        {
+          "name": "A folder that cannot be written is refused",
+          "params": [
+            {
+              "name": "folder",
+              "value": "/proc/mainspring-cannot-write-here"
+            }
+          ],
+          "x-error": 1006
+        }
+      ],
+      "x-local-only": true
+    },
+    {
+      "name": "project.open",
+      "summary": "Open a project folder, a project.json or a scene file from this computer.",
+      "description": "Only from programs on this computer. Unsaved changes in the current project are lost.",
+      "params": [
+        {
+          "name": "path",
+          "description": "The folder or file.",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4096
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "$ref": "#/components/schemas/ProjectState"
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/Failed"
+        },
+        {
+          "$ref": "#/components/errors/LocalOnly"
+        }
+      ],
+      "x-osc": null,
+      "x-emits": [
+        "project.changed",
+        "tracks.changed"
+      ],
+      "examples": [
+        {
+          "name": "Open a saved project",
+          "params": [
+            {
+              "name": "path",
+              "value": "{tmp}/my-song"
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "path": "{tmp}/my-song",
+              "dirty": false,
+              "sampleRate": 48000
+            }
+          },
+          "x-check": [
+            "/dirty"
+          ],
+          "x-setup": [
+            {
+              "method": "project.save",
+              "params": {
+                "folder": "{tmp}/my-song"
+              }
+            }
+          ]
+        },
+        {
+          "name": "A missing project is refused",
+          "params": [
+            {
+              "name": "path",
+              "value": "/no/such/project"
+            }
+          ],
+          "x-error": 1006
+        }
+      ],
+      "x-local-only": true
     },
     {
       "name": "events.subscribe",
@@ -907,15 +2869,21 @@
   "x-events": [
     {
       "name": "transport.changed",
-      "summary": "The transport started or stopped.",
+      "summary": "The transport started, stopped, started or stopped recording, moved, or its loop changed.",
       "schema": {
         "$ref": "#/components/schemas/TransportState"
       },
       "example": {
         "playing": true,
+        "recording": false,
         "sampleRate": 48000,
         "positionSamples": 0,
-        "positionSeconds": 0
+        "positionSeconds": 0,
+        "loop": {
+          "enabled": false,
+          "startSeconds": 0,
+          "endSeconds": 0
+        }
       }
     },
     {
@@ -965,16 +2933,219 @@
     },
     {
       "name": "tracks.changed",
-      "summary": "A track's properties changed, from the API or the app.",
+      "summary": "Tracks were added, removed or reordered.",
       "schema": {
-        "$ref": "#/components/schemas/TrackState"
+        "$ref": "#/components/schemas/TrackList"
+      },
+      "example": {
+        "tracks": [
+          {
+            "id": "drums",
+            "name": "drums",
+            "kind": "midi",
+            "clock": "a",
+            "gain": 0.8,
+            "pan": 0,
+            "muted": false,
+            "solo": false,
+            "armed": false
+          }
+        ]
+      }
+    },
+    {
+      "name": "track.changed",
+      "summary": "A track's settings changed, from the API or the app.",
+      "schema": {
+        "$ref": "#/components/schemas/Track"
       },
       "example": {
         "id": "bells",
+        "name": "bells",
+        "kind": "midi",
         "clock": "b",
         "gain": 0.8,
         "pan": 0,
-        "muted": true
+        "muted": true,
+        "solo": false,
+        "armed": false,
+        "monitor": "auto",
+        "input": {
+          "left": -1,
+          "right": -1,
+          "midi": false
+        },
+        "clips": [],
+        "slots": [
+          {
+            "index": 0,
+            "kind": "builtin",
+            "name": "synth",
+            "loaded": "synth",
+            "loading": false,
+            "error": "",
+            "bypassedForCpu": false
+          },
+          {
+            "index": 1,
+            "kind": "",
+            "name": "",
+            "loaded": "",
+            "loading": false,
+            "error": "",
+            "bypassedForCpu": false
+          },
+          {
+            "index": 2,
+            "kind": "",
+            "name": "",
+            "loaded": "",
+            "loading": false,
+            "error": "",
+            "bypassedForCpu": false
+          },
+          {
+            "index": 3,
+            "kind": "",
+            "name": "",
+            "loaded": "",
+            "loading": false,
+            "error": "",
+            "bypassedForCpu": false
+          },
+          {
+            "index": 4,
+            "kind": "",
+            "name": "",
+            "loaded": "",
+            "loading": false,
+            "error": "",
+            "bypassedForCpu": false
+          }
+        ]
+      }
+    },
+    {
+      "name": "clips.changed",
+      "summary": "A track's clips changed.",
+      "schema": {
+        "type": "object",
+        "required": [
+          "track",
+          "clips"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "track": {
+            "$ref": "#/components/schemas/TrackId"
+          },
+          "clips": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Clip"
+            }
+          }
+        }
+      },
+      "example": {
+        "track": "drums",
+        "clips": [
+          {
+            "id": "c1",
+            "type": "midi",
+            "name": "",
+            "start": 0,
+            "length": 4,
+            "notes": [
+              {
+                "start": 0,
+                "length": 0.5,
+                "pitch": 60,
+                "velocity": 0.8
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "slot.changed",
+      "summary": "A slot finished loading, was emptied, or was bypassed for CPU.",
+      "schema": {
+        "$ref": "#/components/schemas/SlotState"
+      },
+      "example": {
+        "track": "drums",
+        "index": 0,
+        "kind": "builtin",
+        "name": "synth",
+        "loaded": "synth",
+        "loading": false,
+        "error": "",
+        "bypassedForCpu": false
+      }
+    },
+    {
+      "name": "project.changed",
+      "summary": "A project was opened, created or saved, or got unsaved changes.",
+      "schema": {
+        "$ref": "#/components/schemas/ProjectState"
+      },
+      "example": {
+        "path": "",
+        "dirty": true,
+        "sampleRate": 48000
+      }
+    },
+    {
+      "name": "recording.finished",
+      "summary": "A recording pass ended and its clips are on their tracks.",
+      "schema": {
+        "type": "object",
+        "required": [
+          "tracks"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "tracks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TrackId"
+            }
+          }
+        }
+      },
+      "example": {
+        "tracks": [
+          "t1"
+        ]
+      }
+    },
+    {
+      "name": "session.error",
+      "summary": "Something failed in the background, such as a slot that could not load.",
+      "schema": {
+        "type": "object",
+        "required": [
+          "message"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "message": {
+            "type": "string"
+          },
+          "track": {
+            "$ref": "#/components/schemas/TrackId"
+          },
+          "slot": {
+            "type": "integer"
+          }
+        }
+      },
+      "example": {
+        "message": "Faust: 1 : ERROR : syntax error",
+        "track": "drums",
+        "slot": 1
       }
     }
   ],
@@ -1004,7 +3175,13 @@
           "transport.changed",
           "clocks.tick",
           "clocks.changed",
-          "tracks.changed"
+          "tracks.changed",
+          "track.changed",
+          "clips.changed",
+          "slot.changed",
+          "project.changed",
+          "recording.finished",
+          "session.error"
         ]
       },
       "Hello": {
@@ -1014,7 +3191,8 @@
           "appVersion",
           "apiVersion",
           "sampleRate",
-          "capabilities"
+          "capabilities",
+          "local"
         ],
         "additionalProperties": false,
         "properties": {
@@ -1038,7 +3216,11 @@
             "items": {
               "type": "string"
             },
-            "description": "Optional features this server has, such as \"faust\"."
+            "description": "Optional features this server has: \"faust\" (live-coded Faust in slots) and \"plugins\" (VST3 and Audio Unit hosting)."
+          },
+          "local": {
+            "type": "boolean",
+            "description": "True when you connected from the same computer, so file methods (project.save, project.open, clips.addAudio, Faust from a path) are allowed."
           }
         }
       },
@@ -1046,13 +3228,18 @@
         "type": "object",
         "required": [
           "playing",
+          "recording",
           "sampleRate",
           "positionSamples",
-          "positionSeconds"
+          "positionSeconds",
+          "loop"
         ],
         "additionalProperties": false,
         "properties": {
           "playing": {
+            "type": "boolean"
+          },
+          "recording": {
             "type": "boolean"
           },
           "sampleRate": {
@@ -1061,11 +3248,33 @@
           "positionSamples": {
             "type": "integer",
             "minimum": 0,
-            "description": "Samples since playback started."
+            "description": "The playhead, in samples from the start of the timeline."
           },
           "positionSeconds": {
             "type": "number",
             "minimum": 0
+          },
+          "loop": {
+            "type": "object",
+            "required": [
+              "enabled",
+              "startSeconds",
+              "endSeconds"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "enabled": {
+                "type": "boolean"
+              },
+              "startSeconds": {
+                "type": "number",
+                "minimum": 0
+              },
+              "endSeconds": {
+                "type": "number",
+                "minimum": 0
+              }
+            }
           }
         }
       },
@@ -1144,7 +3353,7 @@
                 "$ref": "#/components/schemas/ClockLink"
               }
             ],
-            "description": "null for a free clock."
+            "description": "null for a free clock. A new link shows here once it takes effect, at the parent's next bar line."
           },
           "quarter": {
             "type": "number",
@@ -1212,38 +3421,6 @@
           }
         }
       },
-      "TrackState": {
-        "type": "object",
-        "required": [
-          "id",
-          "clock",
-          "gain",
-          "pan",
-          "muted"
-        ],
-        "additionalProperties": false,
-        "properties": {
-          "id": {
-            "$ref": "#/components/schemas/TrackId"
-          },
-          "clock": {
-            "$ref": "#/components/schemas/ClockId",
-            "description": "The clock this track follows."
-          },
-          "gain": {
-            "type": "number",
-            "minimum": 0
-          },
-          "pan": {
-            "type": "number",
-            "minimum": -1,
-            "maximum": 1
-          },
-          "muted": {
-            "type": "boolean"
-          }
-        }
-      },
       "Subscriptions": {
         "type": "object",
         "required": [
@@ -1257,6 +3434,341 @@
               "$ref": "#/components/schemas/EventName"
             },
             "description": "Every event this connection is now subscribed to."
+          }
+        }
+      },
+      "ClipId": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 64,
+        "description": "A clip's id, unique within its track."
+      },
+      "TrackKind": {
+        "type": "string",
+        "enum": [
+          "audio",
+          "midi"
+        ]
+      },
+      "MonitorMode": {
+        "type": "string",
+        "enum": [
+          "off",
+          "auto",
+          "on"
+        ],
+        "description": "When a track's input is heard: never, while armed, or always."
+      },
+      "SlotKind": {
+        "type": "string",
+        "enum": [
+          "",
+          "builtin",
+          "faust",
+          "plugin"
+        ]
+      },
+      "TrackSummary": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "kind",
+          "clock",
+          "gain",
+          "pan",
+          "muted",
+          "solo",
+          "armed"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/TrackId"
+          },
+          "name": {
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/TrackKind"
+          },
+          "clock": {
+            "$ref": "#/components/schemas/ClockId"
+          },
+          "gain": {
+            "type": "number",
+            "minimum": 0
+          },
+          "pan": {
+            "type": "number",
+            "minimum": -1,
+            "maximum": 1
+          },
+          "muted": {
+            "type": "boolean"
+          },
+          "solo": {
+            "type": "boolean"
+          },
+          "armed": {
+            "type": "boolean"
+          }
+        }
+      },
+      "Track": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "kind",
+          "clock",
+          "gain",
+          "pan",
+          "muted",
+          "solo",
+          "armed",
+          "monitor",
+          "input",
+          "clips",
+          "slots"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/TrackId"
+          },
+          "name": {
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/TrackKind"
+          },
+          "clock": {
+            "$ref": "#/components/schemas/ClockId"
+          },
+          "gain": {
+            "type": "number",
+            "minimum": 0
+          },
+          "pan": {
+            "type": "number",
+            "minimum": -1,
+            "maximum": 1
+          },
+          "muted": {
+            "type": "boolean"
+          },
+          "solo": {
+            "type": "boolean"
+          },
+          "armed": {
+            "type": "boolean"
+          },
+          "monitor": {
+            "$ref": "#/components/schemas/MonitorMode"
+          },
+          "input": {
+            "type": "object",
+            "required": [
+              "left",
+              "right",
+              "midi"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "left": {
+                "type": "integer",
+                "description": "Audio input channel from 0, -1 for none."
+              },
+              "right": {
+                "type": "integer",
+                "description": "Second channel, -1 for mono."
+              },
+              "midi": {
+                "type": "boolean",
+                "description": "Takes notes from the MIDI inputs."
+              }
+            }
+          },
+          "clips": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Clip"
+            }
+          },
+          "slots": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SlotState"
+            },
+            "description": "Always 5: the instrument slot, then 4 inserts."
+          }
+        }
+      },
+      "SlotState": {
+        "type": "object",
+        "required": [
+          "index",
+          "kind",
+          "name",
+          "loaded",
+          "loading",
+          "error",
+          "bypassedForCpu"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "index": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 4
+          },
+          "kind": {
+            "$ref": "#/components/schemas/SlotKind"
+          },
+          "name": {
+            "type": "string"
+          },
+          "loaded": {
+            "type": "string",
+            "description": "The name of the processor now running, empty while loading or empty."
+          },
+          "loading": {
+            "type": "boolean"
+          },
+          "error": {
+            "type": "string",
+            "description": "Why the last load failed, or empty."
+          },
+          "bypassedForCpu": {
+            "type": "boolean",
+            "description": "True when the processor ran too slowly and is bypassed until it is replaced."
+          },
+          "track": {
+            "$ref": "#/components/schemas/TrackId",
+            "description": "The track, in slot.changed events."
+          }
+        }
+      },
+      "Note": {
+        "type": "object",
+        "required": [
+          "start",
+          "length",
+          "pitch"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "start": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Quarters from the clip start."
+          },
+          "length": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "description": "Quarters."
+          },
+          "pitch": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 127,
+            "description": "MIDI note number; 60 is middle C."
+          },
+          "velocity": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1,
+            "description": "0 to 1. Default 0.8."
+          }
+        }
+      },
+      "Clip": {
+        "type": "object",
+        "required": [
+          "id",
+          "type",
+          "name",
+          "start",
+          "length",
+          "notes"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/ClipId"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "midi",
+              "audio"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "start": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Quarters on the track's clock."
+          },
+          "length": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Quarters. For audio clips, the length at the clock's current tempo."
+          },
+          "notes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Note"
+            },
+            "description": "Empty for audio clips."
+          },
+          "file": {
+            "type": "string",
+            "description": "Audio clips: the source file."
+          }
+        }
+      },
+      "ProjectState": {
+        "type": "object",
+        "required": [
+          "path",
+          "dirty",
+          "sampleRate"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "The project folder, empty if never saved."
+          },
+          "dirty": {
+            "type": "boolean",
+            "description": "True when there are unsaved changes."
+          },
+          "sampleRate": {
+            "type": "number"
+          },
+          "document": {
+            "type": "object",
+            "description": "The project document, when asked for."
+          }
+        }
+      },
+      "TrackList": {
+        "type": "object",
+        "required": [
+          "tracks"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "tracks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TrackSummary"
+            }
           }
         }
       }
@@ -1276,6 +3788,26 @@
         "code": 1003,
         "message": "Capability unavailable",
         "data": "This server was built without the capability the call needs."
+      },
+      "InvalidValue": {
+        "code": 1004,
+        "message": "Invalid value",
+        "data": "A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read."
+      },
+      "Limit": {
+        "code": 1005,
+        "message": "Limit reached",
+        "data": "Too many clocks or tracks."
+      },
+      "Failed": {
+        "code": 1006,
+        "message": "Failed",
+        "data": "A file operation failed; the message says why."
+      },
+      "LocalOnly": {
+        "code": 1007,
+        "message": "Only from this computer",
+        "data": "File access is only allowed to programs on the same computer as Mainspring."
       }
     }
   }

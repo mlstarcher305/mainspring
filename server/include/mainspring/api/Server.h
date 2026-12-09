@@ -72,6 +72,7 @@ private:
     struct Inbound {
         enum Kind { Message, Osc, Closed } kind = Message;
         uint64_t connection = 0;
+        bool local = false;
         std::string text;
         std::string peer;
         json oscParams;

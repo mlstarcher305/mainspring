@@ -17,7 +17,7 @@ export type TrackId = string;
 /** Tempo in quarter notes per minute. */
 export type Bpm = number;
 
-export type EventName = "transport.changed" | "clocks.tick" | "clocks.changed" | "tracks.changed";
+export type EventName = "transport.changed" | "clocks.tick" | "clocks.changed" | "tracks.changed" | "track.changed" | "clips.changed" | "slot.changed" | "project.changed" | "recording.finished" | "session.error";
 
 export interface Hello {
   app: "Mainspring";
@@ -26,16 +26,24 @@ export interface Hello {
   apiVersion: string;
   /** The engine's sample rate in Hz. */
   sampleRate: number;
-  /** Optional features this server has, such as "faust". */
+  /** Optional features this server has: "faust" (live-coded Faust in slots) and "plugins" (VST3 and Audio Unit hosting). */
   capabilities: string[];
+  /** True when you connected from the same computer, so file methods (project.save, project.open, clips.addAudio, Faust from a path) are allowed. */
+  local: boolean;
 }
 
 export interface TransportState {
   playing: boolean;
+  recording: boolean;
   sampleRate: number;
-  /** Samples since playback started. */
+  /** The playhead, in samples from the start of the timeline. */
   positionSamples: number;
   positionSeconds: number;
+  loop: {
+    enabled: boolean;
+    startSeconds: number;
+    endSeconds: number;
+  };
 }
 
 export interface Meter {
@@ -53,7 +61,7 @@ export interface ClockState {
   /** The tempo in effect, following links. */
   bpm: number;
   meter: Meter;
-  /** null for a free clock. */
+  /** null for a free clock. A new link shows here once it takes effect, at the parent's next bar line. */
   link: null | ClockLink;
   /** Position in quarters from the clock's start. */
   quarter: number;
@@ -76,18 +84,109 @@ export interface ClockTick {
   clocks: ClockPosition[];
 }
 
-export interface TrackState {
+export interface Subscriptions {
+  /** Every event this connection is now subscribed to. */
+  events: EventName[];
+}
+
+/** A clip's id, unique within its track. */
+export type ClipId = string;
+
+export type TrackKind = "audio" | "midi";
+
+/** When a track's input is heard: never, while armed, or always. */
+export type MonitorMode = "off" | "auto" | "on";
+
+export type SlotKind = "" | "builtin" | "faust" | "plugin";
+
+export interface TrackSummary {
   id: TrackId;
-  /** The clock this track follows. */
+  name: string;
+  kind: TrackKind;
   clock: ClockId;
   gain: number;
   pan: number;
   muted: boolean;
+  solo: boolean;
+  armed: boolean;
 }
 
-export interface Subscriptions {
-  /** Every event this connection is now subscribed to. */
-  events: EventName[];
+export interface Track {
+  id: TrackId;
+  name: string;
+  kind: TrackKind;
+  clock: ClockId;
+  gain: number;
+  pan: number;
+  muted: boolean;
+  solo: boolean;
+  armed: boolean;
+  monitor: MonitorMode;
+  input: {
+    /** Audio input channel from 0, -1 for none. */
+    left: number;
+    /** Second channel, -1 for mono. */
+    right: number;
+    /** Takes notes from the MIDI inputs. */
+    midi: boolean;
+  };
+  clips: Clip[];
+  /** Always 5: the instrument slot, then 4 inserts. */
+  slots: SlotState[];
+}
+
+export interface SlotState {
+  index: number;
+  kind: SlotKind;
+  name: string;
+  /** The name of the processor now running, empty while loading or empty. */
+  loaded: string;
+  loading: boolean;
+  /** Why the last load failed, or empty. */
+  error: string;
+  /** True when the processor ran too slowly and is bypassed until it is replaced. */
+  bypassedForCpu: boolean;
+  /** The track, in slot.changed events. */
+  track?: TrackId;
+}
+
+export interface Note {
+  /** Quarters from the clip start. */
+  start: number;
+  /** Quarters. */
+  length: number;
+  /** MIDI note number; 60 is middle C. */
+  pitch: number;
+  /** 0 to 1. Default 0.8. */
+  velocity?: number;
+}
+
+export interface Clip {
+  id: ClipId;
+  type: "midi" | "audio";
+  name: string;
+  /** Quarters on the track's clock. */
+  start: number;
+  /** Quarters. For audio clips, the length at the clock's current tempo. */
+  length: number;
+  /** Empty for audio clips. */
+  notes: Note[];
+  /** Audio clips: the source file. */
+  file?: string;
+}
+
+export interface ProjectState {
+  /** The project folder, empty if never saved. */
+  path: string;
+  /** True when there are unsaved changes. */
+  dirty: boolean;
+  sampleRate: number;
+  /** The project document, when asked for. */
+  document?: Record<string, unknown>;
+}
+
+export interface TrackList {
+  tracks: TrackSummary[];
 }
 
 // ---------------------------------------------------------------- methods
@@ -110,6 +209,37 @@ export type TransportStopResult = TransportState;
 /** Result of transport.get. */
 export type TransportGetResult = TransportState;
 
+/** Parameters of transport.record. */
+export interface TransportRecordParams {
+  /** True to record into every armed track, false to stop recording and keep playing. */
+  on: boolean;
+}
+
+/** Result of transport.record. */
+export type TransportRecordResult = TransportState;
+
+/** Parameters of transport.locate. */
+export interface TransportLocateParams {
+  /** Where to go, in seconds from the start of the timeline. */
+  seconds: number;
+}
+
+/** Result of transport.locate. */
+export type TransportLocateResult = TransportState;
+
+/** Parameters of transport.setLoop. */
+export interface TransportSetLoopParams {
+  /** True to loop. */
+  enabled: boolean;
+  /** Loop start in seconds. Defaults to the current loop start. */
+  startSeconds?: number;
+  /** Loop end in seconds; must be after the start. Defaults to the current loop end. */
+  endSeconds?: number;
+}
+
+/** Result of transport.setLoop. */
+export type TransportSetLoopResult = TransportState;
+
 /** Result of clocks.list. */
 export type ClocksListResult = {
   clocks: ClockState[];
@@ -123,6 +253,21 @@ export interface ClocksGetParams {
 
 /** Result of clocks.get. */
 export type ClocksGetResult = ClockState;
+
+/** Parameters of clocks.add. */
+export interface ClocksAddParams {
+  /** Starting tempo. Default 120. */
+  bpm?: Bpm;
+  /** Beats per bar. Default 4. */
+  numerator?: number;
+  /** Beat unit. Default 4. */
+  denominator?: 1 | 2 | 4 | 8 | 16 | 32;
+  /** The id you want. If it is taken or left out, Mainspring picks one. */
+  id?: ClockId;
+}
+
+/** Result of clocks.add. */
+export type ClocksAddResult = ClockState;
 
 /** Parameters of clocks.setTempo. */
 export interface ClocksSetTempoParams {
@@ -172,23 +317,225 @@ export type ClocksUnlinkResult = ClockState;
 
 /** Result of tracks.list. */
 export type TracksListResult = {
-  tracks: TrackState[];
+  tracks: TrackSummary[];
+};
+
+/** Parameters of tracks.get. */
+export interface TracksGetParams {
+  /** The track's id. */
+  track: TrackId;
+}
+
+/** Result of tracks.get. */
+export type TracksGetResult = Track;
+
+/** Parameters of tracks.add. */
+export interface TracksAddParams {
+  /** audio for recording and playing audio, midi for notes into an instrument. */
+  kind: TrackKind;
+  /** A display name. Default "Audio N" or "MIDI N". */
+  name?: string;
+  /** The clock to follow. Default: the first clock. */
+  clock?: ClockId;
+}
+
+/** Result of tracks.add. */
+export type TracksAddResult = Track;
+
+/** Parameters of tracks.remove. */
+export interface TracksRemoveParams {
+  /** The track's id. */
+  track: TrackId;
+}
+
+/** Result of tracks.remove. */
+export type TracksRemoveResult = {
+  removed: TrackId;
+};
+
+/** Parameters of tracks.move. */
+export interface TracksMoveParams {
+  /** The track's id. */
+  track: TrackId;
+  /** The new position, from 0. */
+  index: number;
+}
+
+/** Result of tracks.move. */
+export type TracksMoveResult = {
+  tracks: TrackSummary[];
 };
 
 /** Parameters of tracks.update. */
 export interface TracksUpdateParams {
   /** The track's id. */
   track: TrackId;
+  /** Display name. */
+  name?: string;
+  /** The clock to follow. */
+  clock?: ClockId;
   /** Linear gain, 1 for unity. */
   gain?: number;
   /** -1 for left, 0 for centre, 1 for right. */
   pan?: number;
   /** True to silence the track. */
   muted?: boolean;
+  /** True to solo the track. */
+  solo?: boolean;
+  /** True to record into this track when recording starts. */
+  armed?: boolean;
+  /** When to hear the track's input: off, auto (while armed) or on. */
+  monitor?: MonitorMode;
 }
 
 /** Result of tracks.update. */
-export type TracksUpdateResult = TrackState;
+export type TracksUpdateResult = Track;
+
+/** Parameters of tracks.setInput. */
+export interface TracksSetInputParams {
+  /** The track's id. */
+  track: TrackId;
+  /** Audio input channel from 0, or -1 for none. */
+  left: number;
+  /** Second channel for a stereo input, or -1 for mono. Default -1. */
+  right?: number;
+  /** True to take notes from the MIDI inputs. Default false. */
+  midi?: boolean;
+}
+
+/** Result of tracks.setInput. */
+export type TracksSetInputResult = Track;
+
+/** Parameters of slots.set. */
+export interface SlotsSetParams {
+  /** The track's id. */
+  track: TrackId;
+  /** 0 is the instrument slot; 1 to 4 are the insert effects, in order. */
+  slot: number;
+  /** What to load: "builtin" (by name: synth, click, test-tone), "faust" (Faust code), "plugin" (a VST3 or Audio Unit by pluginId, desktop app only), or "" to empty the slot. */
+  kind: SlotKind;
+  /** Built-in instrument name, or a display name for Faust code. */
+  name?: string;
+  /** Faust source code, for kind faust. */
+  code?: string;
+  /** A .dsp file on this computer, for kind faust. Reloaded when the file changes. Only from programs on this computer. */
+  path?: string;
+  /** The plugin's identifier, for kind plugin. */
+  pluginId?: string;
+}
+
+/** Result of slots.set. */
+export type SlotsSetResult = SlotState;
+
+/** Parameters of clips.addMidi. */
+export interface ClipsAddMidiParams {
+  /** The track's id. */
+  track: TrackId;
+  /** Where the clip starts, in quarters on the track's clock. */
+  start: number;
+  /** Clip length in quarters. */
+  length: number;
+  /** The notes. Default none. */
+  notes?: Note[];
+}
+
+/** Result of clips.addMidi. */
+export type ClipsAddMidiResult = Clip;
+
+/** Parameters of clips.addAudio. */
+export interface ClipsAddAudioParams {
+  /** The track's id. */
+  track: TrackId;
+  /** Path to a WAV file on this computer. Only from programs on this computer. */
+  file: string;
+  /** Where the clip starts, in quarters on the track's clock. */
+  start: number;
+}
+
+/** Result of clips.addAudio. */
+export type ClipsAddAudioResult = Clip;
+
+/** Parameters of clips.setNotes. */
+export interface ClipsSetNotesParams {
+  /** The track's id. */
+  track: TrackId;
+  /** The clip's id. */
+  clip: ClipId;
+  /** The new notes. */
+  notes: Note[];
+}
+
+/** Result of clips.setNotes. */
+export type ClipsSetNotesResult = Clip;
+
+/** Parameters of clips.move. */
+export interface ClipsMoveParams {
+  /** The track's id. */
+  track: TrackId;
+  /** The clip's id. */
+  clip: ClipId;
+  /** New start in quarters on the track's clock. */
+  start: number;
+}
+
+/** Result of clips.move. */
+export type ClipsMoveResult = Clip;
+
+/** Parameters of clips.setLength. */
+export interface ClipsSetLengthParams {
+  /** The track's id. */
+  track: TrackId;
+  /** The clip's id. */
+  clip: ClipId;
+  /** New length in quarters. */
+  length: number;
+}
+
+/** Result of clips.setLength. */
+export type ClipsSetLengthResult = Clip;
+
+/** Parameters of clips.remove. */
+export interface ClipsRemoveParams {
+  /** The track's id. */
+  track: TrackId;
+  /** The clip's id. */
+  clip: ClipId;
+}
+
+/** Result of clips.remove. */
+export type ClipsRemoveResult = {
+  removed: ClipId;
+};
+
+/** Parameters of project.get. */
+export interface ProjectGetParams {
+  /** True to include the full project document (the same JSON as project.json on disk). Default false. */
+  document?: boolean;
+}
+
+/** Result of project.get. */
+export type ProjectGetResult = ProjectState;
+
+/** Result of project.new. */
+export type ProjectNewResult = ProjectState;
+
+/** Parameters of project.save. */
+export interface ProjectSaveParams {
+  /** The project folder; created if needed. Holds project.json and an audio folder. */
+  folder: string;
+}
+
+/** Result of project.save. */
+export type ProjectSaveResult = ProjectState;
+
+/** Parameters of project.open. */
+export interface ProjectOpenParams {
+  /** The folder or file. */
+  path: string;
+}
+
+/** Result of project.open. */
+export type ProjectOpenResult = ProjectState;
 
 /** Parameters of events.subscribe. */
 export interface EventsSubscribeParams {
@@ -214,34 +561,75 @@ export interface Methods {
   "transport.play": { params: Record<string, never>; result: TransportPlayResult };
   "transport.stop": { params: Record<string, never>; result: TransportStopResult };
   "transport.get": { params: Record<string, never>; result: TransportGetResult };
+  "transport.record": { params: TransportRecordParams; result: TransportRecordResult };
+  "transport.locate": { params: TransportLocateParams; result: TransportLocateResult };
+  "transport.setLoop": { params: TransportSetLoopParams; result: TransportSetLoopResult };
   "clocks.list": { params: Record<string, never>; result: ClocksListResult };
   "clocks.get": { params: ClocksGetParams; result: ClocksGetResult };
+  "clocks.add": { params: ClocksAddParams; result: ClocksAddResult };
   "clocks.setTempo": { params: ClocksSetTempoParams; result: ClocksSetTempoResult };
   "clocks.setMeter": { params: ClocksSetMeterParams; result: ClocksSetMeterResult };
   "clocks.link": { params: ClocksLinkParams; result: ClocksLinkResult };
   "clocks.unlink": { params: ClocksUnlinkParams; result: ClocksUnlinkResult };
   "tracks.list": { params: Record<string, never>; result: TracksListResult };
+  "tracks.get": { params: TracksGetParams; result: TracksGetResult };
+  "tracks.add": { params: TracksAddParams; result: TracksAddResult };
+  "tracks.remove": { params: TracksRemoveParams; result: TracksRemoveResult };
+  "tracks.move": { params: TracksMoveParams; result: TracksMoveResult };
   "tracks.update": { params: TracksUpdateParams; result: TracksUpdateResult };
+  "tracks.setInput": { params: TracksSetInputParams; result: TracksSetInputResult };
+  "slots.set": { params: SlotsSetParams; result: SlotsSetResult };
+  "clips.addMidi": { params: ClipsAddMidiParams; result: ClipsAddMidiResult };
+  "clips.addAudio": { params: ClipsAddAudioParams; result: ClipsAddAudioResult };
+  "clips.setNotes": { params: ClipsSetNotesParams; result: ClipsSetNotesResult };
+  "clips.move": { params: ClipsMoveParams; result: ClipsMoveResult };
+  "clips.setLength": { params: ClipsSetLengthParams; result: ClipsSetLengthResult };
+  "clips.remove": { params: ClipsRemoveParams; result: ClipsRemoveResult };
+  "project.get": { params: ProjectGetParams; result: ProjectGetResult };
+  "project.new": { params: Record<string, never>; result: ProjectNewResult };
+  "project.save": { params: ProjectSaveParams; result: ProjectSaveResult };
+  "project.open": { params: ProjectOpenParams; result: ProjectOpenResult };
   "events.subscribe": { params: EventsSubscribeParams; result: EventsSubscribeResult };
   "events.unsubscribe": { params: EventsUnsubscribeParams; result: EventsUnsubscribeResult };
 }
 
 /** Every event, by name: the data it carries. */
 export interface Events {
-  /** The transport started or stopped. */
+  /** The transport started, stopped, started or stopped recording, moved, or its loop changed. */
   "transport.changed": TransportState;
   /** Where every clock is now. About 20 times a second while playing, and once on stop. */
   "clocks.tick": ClockTick;
   /** A clock's tempo, meter or link changed, from the API or the app. */
   "clocks.changed": ClockState;
-  /** A track's properties changed, from the API or the app. */
-  "tracks.changed": TrackState;
+  /** Tracks were added, removed or reordered. */
+  "tracks.changed": TrackList;
+  /** A track's settings changed, from the API or the app. */
+  "track.changed": Track;
+  /** A track's clips changed. */
+  "clips.changed": {
+  track: TrackId;
+  clips: Clip[];
+};
+  /** A slot finished loading, was emptied, or was bypassed for CPU. */
+  "slot.changed": SlotState;
+  /** A project was opened, created or saved, or got unsaved changes. */
+  "project.changed": ProjectState;
+  /** A recording pass ended and its clips are on their tracks. */
+  "recording.finished": {
+  tracks: TrackId[];
+};
+  /** Something failed in the background, such as a slot that could not load. */
+  "session.error": {
+  message: string;
+  track?: TrackId;
+  slot?: number;
+};
 }
 
 export type MethodName = keyof Methods;
 
-export const METHOD_NAMES: MethodName[] = ["session.hello","transport.play","transport.stop","transport.get","clocks.list","clocks.get","clocks.setTempo","clocks.setMeter","clocks.link","clocks.unlink","tracks.list","tracks.update","events.subscribe","events.unsubscribe"];
-export const EVENT_NAMES: EventName[] = ["transport.changed","clocks.tick","clocks.changed","tracks.changed"];
+export const METHOD_NAMES: MethodName[] = ["session.hello","transport.play","transport.stop","transport.get","transport.record","transport.locate","transport.setLoop","clocks.list","clocks.get","clocks.add","clocks.setTempo","clocks.setMeter","clocks.link","clocks.unlink","tracks.list","tracks.get","tracks.add","tracks.remove","tracks.move","tracks.update","tracks.setInput","slots.set","clips.addMidi","clips.addAudio","clips.setNotes","clips.move","clips.setLength","clips.remove","project.get","project.new","project.save","project.open","events.subscribe","events.unsubscribe"];
+export const EVENT_NAMES: EventName[] = ["transport.changed","clocks.tick","clocks.changed","tracks.changed","track.changed","clips.changed","slot.changed","project.changed","recording.finished","session.error"];
 
 // ---------------------------------------------------------------- typed facade
 
@@ -262,13 +650,28 @@ export class GeneratedApi {
     play: (): Promise<TransportPlayResult> => this.caller.call("transport.play", {}),
     /**
      * Stop playback and return to the start.
-     * Stops the transport, silences held notes and moves every clock back to quarter 0.
+     * Stops the transport (and recording), silences held notes and moves every clock back to quarter 0.
      */
     stop: (): Promise<TransportStopResult> => this.caller.call("transport.stop", {}),
     /**
      * Read the transport state.
      */
     get: (): Promise<TransportGetResult> => this.caller.call("transport.get", {}),
+    /**
+     * Start or stop recording.
+     * Recording starts playback if it is stopped. Each armed track gets a new clip when recording stops; recording.finished reports it.
+     */
+    record: (params: TransportRecordParams): Promise<TransportRecordResult> => this.caller.call("transport.record", params ?? {}),
+    /**
+     * Move the playhead.
+     * Every clock jumps to where it would be at that moment. Works while playing or stopped.
+     */
+    locate: (params: TransportLocateParams): Promise<TransportLocateResult> => this.caller.call("transport.locate", params ?? {}),
+    /**
+     * Turn the loop on or off and set its range.
+     * Errors: InvalidValue.
+     */
+    setLoop: (params: TransportSetLoopParams): Promise<TransportSetLoopResult> => this.caller.call("transport.setLoop", params ?? {}),
   };
   readonly clocks = {
     /**
@@ -280,6 +683,12 @@ export class GeneratedApi {
      * Errors: NotFound.
      */
     get: (params: ClocksGetParams): Promise<ClocksGetResult> => this.caller.call("clocks.get", params ?? {}),
+    /**
+     * Add a clock.
+     * The new clock starts at the current position of the timeline. Up to 64 clocks.
+     * Errors: Limit.
+     */
+    add: (params?: ClocksAddParams): Promise<ClocksAddResult> => this.caller.call("clocks.add", params ?? {}),
     /**
      * Change a clock's tempo.
      * The change applies within one audio block and keeps the clock's position continuous. Setting the tempo of a linked clock unlinks it first. Clocks linked to this one follow the new tempo.
@@ -294,7 +703,7 @@ export class GeneratedApi {
     setMeter: (params: ClocksSetMeterParams): Promise<ClocksSetMeterResult> => this.caller.call("clocks.setMeter", params ?? {}),
     /**
      * Make a clock follow another clock's tempo at a ratio.
-     * From the parent's next bar line, this clock's tempo is the parent's tempo times the ratio, and it stays in a fixed phase with the parent. At that moment this clock jumps forward to its own next bar line so both start a bar together. The result describes the clock as it is now; the link shows once it has taken effect (use clocks.changed or clocks.get to see it).
+     * From the parent's next bar line, this clock's tempo is the parent's tempo times the ratio, and it stays in a fixed phase with the parent. At that moment this clock jumps forward to its own next bar line so both start a bar together. The result shows the new link straight away; clocks.get and clocks.tick show the new tempo once the link has taken effect.
      * Errors: NotFound, InvalidLink.
      */
     link: (params: ClocksLinkParams): Promise<ClocksLinkResult> => this.caller.call("clocks.link", params ?? {}),
@@ -307,15 +716,105 @@ export class GeneratedApi {
   };
   readonly tracks = {
     /**
-     * List every track.
+     * List every track in order, without clips and slots.
      */
     list: (): Promise<TracksListResult> => this.caller.call("tracks.list", {}),
     /**
-     * Change a track's gain, pan or mute.
-     * Only the properties you pass change.
+     * Read one track, with its clips and slots.
+     * Errors: NotFound.
+     */
+    get: (params: TracksGetParams): Promise<TracksGetResult> => this.caller.call("tracks.get", params ?? {}),
+    /**
+     * Add a track.
+     * The new track goes at the end of the list. It can be added while playing. A MIDI track starts with an empty instrument slot; put an instrument in it with slots.set.
+     * Errors: NotFound.
+     */
+    add: (params: TracksAddParams): Promise<TracksAddResult> => this.caller.call("tracks.add", params ?? {}),
+    /**
+     * Remove a track and its clips.
+     * Errors: NotFound.
+     */
+    remove: (params: TracksRemoveParams): Promise<TracksRemoveResult> => this.caller.call("tracks.remove", params ?? {}),
+    /**
+     * Move a track to a new position in the list.
+     * Errors: NotFound.
+     */
+    move: (params: TracksMoveParams): Promise<TracksMoveResult> => this.caller.call("tracks.move", params ?? {}),
+    /**
+     * Change a track's settings.
+     * Only the settings you pass change.
      * Errors: NotFound.
      */
     update: (params: TracksUpdateParams): Promise<TracksUpdateResult> => this.caller.call("tracks.update", params ?? {}),
+    /**
+     * Choose a track's inputs.
+     * Errors: NotFound.
+     */
+    setInput: (params: TracksSetInputParams): Promise<TracksSetInputResult> => this.caller.call("tracks.setInput", params ?? {}),
+  };
+  readonly slots = {
+    /**
+     * Put an instrument or effect in a track's slot, or empty it.
+     * Loading happens in the background while audio keeps playing; the old processor crossfades into the new one. The result says loading is under way; slot.changed reports when it is done, and session.error if it failed. Faust needs the "faust" capability, plugins the "plugins" capability (see session.hello).
+     * Errors: NotFound, Unavailable, LocalOnly.
+     */
+    set: (params: SlotsSetParams): Promise<SlotsSetResult> => this.caller.call("slots.set", params ?? {}),
+  };
+  readonly clips = {
+    /**
+     * Add a MIDI clip to a track.
+     * Errors: NotFound.
+     */
+    addMidi: (params: ClipsAddMidiParams): Promise<ClipsAddMidiResult> => this.caller.call("clips.addMidi", params ?? {}),
+    /**
+     * Add an audio file to a track as a clip.
+     * The file is read into memory and copied into the project folder when the project is saved.
+     * Errors: NotFound, InvalidValue, LocalOnly.
+     */
+    addAudio: (params: ClipsAddAudioParams): Promise<ClipsAddAudioResult> => this.caller.call("clips.addAudio", params ?? {}),
+    /**
+     * Replace a MIDI clip's notes.
+     * Errors: NotFound.
+     */
+    setNotes: (params: ClipsSetNotesParams): Promise<ClipsSetNotesResult> => this.caller.call("clips.setNotes", params ?? {}),
+    /**
+     * Move a clip.
+     * Errors: NotFound.
+     */
+    move: (params: ClipsMoveParams): Promise<ClipsMoveResult> => this.caller.call("clips.move", params ?? {}),
+    /**
+     * Change a MIDI clip's length.
+     * Errors: NotFound.
+     */
+    setLength: (params: ClipsSetLengthParams): Promise<ClipsSetLengthResult> => this.caller.call("clips.setLength", params ?? {}),
+    /**
+     * Remove a clip.
+     * Errors: NotFound.
+     */
+    remove: (params: ClipsRemoveParams): Promise<ClipsRemoveResult> => this.caller.call("clips.remove", params ?? {}),
+  };
+  readonly project = {
+    /**
+     * Read the project: where it is saved, whether it has unsaved changes, and optionally the whole project document.
+     */
+    get: (params?: ProjectGetParams): Promise<ProjectGetResult> => this.caller.call("project.get", params ?? {}),
+    /**
+     * Start a new, empty project: one clock, one audio track, one MIDI track.
+     * Unsaved changes in the current project are lost.
+     */
+    new: (): Promise<ProjectNewResult> => this.caller.call("project.new", {}),
+    /**
+     * Save the project to a folder on this computer.
+     * Only from programs on this computer.
+     * Errors: Failed, LocalOnly.
+     */
+    save: (params: ProjectSaveParams): Promise<ProjectSaveResult> => this.caller.call("project.save", params ?? {}),
+    /**
+     * Open a project folder, a project.json or a scene file from this computer.
+     * Only from programs on this computer. Unsaved changes in the current project are lost.
+     * Errors: Failed, LocalOnly.
+     */
+    open: (params: ProjectOpenParams): Promise<ProjectOpenResult> => this.caller.call("project.open", params ?? {}),
   };
   readonly events = {
     /**

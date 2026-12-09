@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: MIT
 /** The API version this SDK was generated for. */
 export const API_VERSION = "0.1.0";
-export const METHOD_NAMES = ["session.hello", "transport.play", "transport.stop", "transport.get", "clocks.list", "clocks.get", "clocks.setTempo", "clocks.setMeter", "clocks.link", "clocks.unlink", "tracks.list", "tracks.update", "events.subscribe", "events.unsubscribe"];
-export const EVENT_NAMES = ["transport.changed", "clocks.tick", "clocks.changed", "tracks.changed"];
+export const METHOD_NAMES = ["session.hello", "transport.play", "transport.stop", "transport.get", "transport.record", "transport.locate", "transport.setLoop", "clocks.list", "clocks.get", "clocks.add", "clocks.setTempo", "clocks.setMeter", "clocks.link", "clocks.unlink", "tracks.list", "tracks.get", "tracks.add", "tracks.remove", "tracks.move", "tracks.update", "tracks.setInput", "slots.set", "clips.addMidi", "clips.addAudio", "clips.setNotes", "clips.move", "clips.setLength", "clips.remove", "project.get", "project.new", "project.save", "project.open", "events.subscribe", "events.unsubscribe"];
+export const EVENT_NAMES = ["transport.changed", "clocks.tick", "clocks.changed", "tracks.changed", "track.changed", "clips.changed", "slot.changed", "project.changed", "recording.finished", "session.error"];
 // ---------------------------------------------------------------- typed facade
 /** Typed methods, grouped by namespace: `api.clocks.setTempo({ clock: "a", bpm: 140 })`. */
 export class GeneratedApi {
@@ -23,13 +23,28 @@ export class GeneratedApi {
         play: () => this.caller.call("transport.play", {}),
         /**
          * Stop playback and return to the start.
-         * Stops the transport, silences held notes and moves every clock back to quarter 0.
+         * Stops the transport (and recording), silences held notes and moves every clock back to quarter 0.
          */
         stop: () => this.caller.call("transport.stop", {}),
         /**
          * Read the transport state.
          */
         get: () => this.caller.call("transport.get", {}),
+        /**
+         * Start or stop recording.
+         * Recording starts playback if it is stopped. Each armed track gets a new clip when recording stops; recording.finished reports it.
+         */
+        record: (params) => this.caller.call("transport.record", params ?? {}),
+        /**
+         * Move the playhead.
+         * Every clock jumps to where it would be at that moment. Works while playing or stopped.
+         */
+        locate: (params) => this.caller.call("transport.locate", params ?? {}),
+        /**
+         * Turn the loop on or off and set its range.
+         * Errors: InvalidValue.
+         */
+        setLoop: (params) => this.caller.call("transport.setLoop", params ?? {}),
     };
     clocks = {
         /**
@@ -41,6 +56,12 @@ export class GeneratedApi {
          * Errors: NotFound.
          */
         get: (params) => this.caller.call("clocks.get", params ?? {}),
+        /**
+         * Add a clock.
+         * The new clock starts at the current position of the timeline. Up to 64 clocks.
+         * Errors: Limit.
+         */
+        add: (params) => this.caller.call("clocks.add", params ?? {}),
         /**
          * Change a clock's tempo.
          * The change applies within one audio block and keeps the clock's position continuous. Setting the tempo of a linked clock unlinks it first. Clocks linked to this one follow the new tempo.
@@ -55,7 +76,7 @@ export class GeneratedApi {
         setMeter: (params) => this.caller.call("clocks.setMeter", params ?? {}),
         /**
          * Make a clock follow another clock's tempo at a ratio.
-         * From the parent's next bar line, this clock's tempo is the parent's tempo times the ratio, and it stays in a fixed phase with the parent. At that moment this clock jumps forward to its own next bar line so both start a bar together. The result describes the clock as it is now; the link shows once it has taken effect (use clocks.changed or clocks.get to see it).
+         * From the parent's next bar line, this clock's tempo is the parent's tempo times the ratio, and it stays in a fixed phase with the parent. At that moment this clock jumps forward to its own next bar line so both start a bar together. The result shows the new link straight away; clocks.get and clocks.tick show the new tempo once the link has taken effect.
          * Errors: NotFound, InvalidLink.
          */
         link: (params) => this.caller.call("clocks.link", params ?? {}),
@@ -68,15 +89,105 @@ export class GeneratedApi {
     };
     tracks = {
         /**
-         * List every track.
+         * List every track in order, without clips and slots.
          */
         list: () => this.caller.call("tracks.list", {}),
         /**
-         * Change a track's gain, pan or mute.
-         * Only the properties you pass change.
+         * Read one track, with its clips and slots.
+         * Errors: NotFound.
+         */
+        get: (params) => this.caller.call("tracks.get", params ?? {}),
+        /**
+         * Add a track.
+         * The new track goes at the end of the list. It can be added while playing. A MIDI track starts with an empty instrument slot; put an instrument in it with slots.set.
+         * Errors: NotFound.
+         */
+        add: (params) => this.caller.call("tracks.add", params ?? {}),
+        /**
+         * Remove a track and its clips.
+         * Errors: NotFound.
+         */
+        remove: (params) => this.caller.call("tracks.remove", params ?? {}),
+        /**
+         * Move a track to a new position in the list.
+         * Errors: NotFound.
+         */
+        move: (params) => this.caller.call("tracks.move", params ?? {}),
+        /**
+         * Change a track's settings.
+         * Only the settings you pass change.
          * Errors: NotFound.
          */
         update: (params) => this.caller.call("tracks.update", params ?? {}),
+        /**
+         * Choose a track's inputs.
+         * Errors: NotFound.
+         */
+        setInput: (params) => this.caller.call("tracks.setInput", params ?? {}),
+    };
+    slots = {
+        /**
+         * Put an instrument or effect in a track's slot, or empty it.
+         * Loading happens in the background while audio keeps playing; the old processor crossfades into the new one. The result says loading is under way; slot.changed reports when it is done, and session.error if it failed. Faust needs the "faust" capability, plugins the "plugins" capability (see session.hello).
+         * Errors: NotFound, Unavailable, LocalOnly.
+         */
+        set: (params) => this.caller.call("slots.set", params ?? {}),
+    };
+    clips = {
+        /**
+         * Add a MIDI clip to a track.
+         * Errors: NotFound.
+         */
+        addMidi: (params) => this.caller.call("clips.addMidi", params ?? {}),
+        /**
+         * Add an audio file to a track as a clip.
+         * The file is read into memory and copied into the project folder when the project is saved.
+         * Errors: NotFound, InvalidValue, LocalOnly.
+         */
+        addAudio: (params) => this.caller.call("clips.addAudio", params ?? {}),
+        /**
+         * Replace a MIDI clip's notes.
+         * Errors: NotFound.
+         */
+        setNotes: (params) => this.caller.call("clips.setNotes", params ?? {}),
+        /**
+         * Move a clip.
+         * Errors: NotFound.
+         */
+        move: (params) => this.caller.call("clips.move", params ?? {}),
+        /**
+         * Change a MIDI clip's length.
+         * Errors: NotFound.
+         */
+        setLength: (params) => this.caller.call("clips.setLength", params ?? {}),
+        /**
+         * Remove a clip.
+         * Errors: NotFound.
+         */
+        remove: (params) => this.caller.call("clips.remove", params ?? {}),
+    };
+    project = {
+        /**
+         * Read the project: where it is saved, whether it has unsaved changes, and optionally the whole project document.
+         */
+        get: (params) => this.caller.call("project.get", params ?? {}),
+        /**
+         * Start a new, empty project: one clock, one audio track, one MIDI track.
+         * Unsaved changes in the current project are lost.
+         */
+        new: () => this.caller.call("project.new", {}),
+        /**
+         * Save the project to a folder on this computer.
+         * Only from programs on this computer.
+         * Errors: Failed, LocalOnly.
+         */
+        save: (params) => this.caller.call("project.save", params ?? {}),
+        /**
+         * Open a project folder, a project.json or a scene file from this computer.
+         * Only from programs on this computer. Unsaved changes in the current project are lost.
+         * Errors: Failed, LocalOnly.
+         */
+        open: (params) => this.caller.call("project.open", params ?? {}),
     };
     events = {
         /**

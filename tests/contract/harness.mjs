@@ -4,7 +4,8 @@
 // SPDX-License-Identifier: MIT
 import { spawn } from 'node:child_process';
 import { createSocket } from 'node:dgram';
-import { existsSync } from 'node:fs';
+import { existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import assert from 'node:assert/strict';
 import { loadSchema, repoRoot, validate } from '../../tools/apigen/lib.mjs';
@@ -65,7 +66,26 @@ class Session {
   }
 }
 
-export async function withServer(setup, fn) {
+// Examples write files under {tmp}; each test gets its own folder.
+function withTmp(value, tmp) {
+  return JSON.parse(JSON.stringify(value).replaceAll('{tmp}', tmp.replaceAll('\\', '/')));
+}
+
+export async function withServer(setupIn, fnIn) {
+  const tmp = mkdtempSync(join(tmpdir(), 'mainspring-contract-'));
+  const setup = withTmp(setupIn, tmp);
+  const fn = (s) => {
+    s.tmp = tmp;
+    return fnIn(s);
+  };
+  try {
+    await runServer(setup, fn);
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
+  }
+}
+
+async function runServer(setup, fn) {
   const proc = spawn(daemon, ['--port', '0', '--osc-port', '0', '--token', 'contract-test-token-0123', '--ready-json'], {
     stdio: ['ignore', 'pipe', 'pipe'],
   });
@@ -106,7 +126,9 @@ function pointer(v, p) {
   return p.split('/').slice(1).reduce((o, k) => o?.[k.replace(/~1/g, '/').replace(/~0/g, '~')], v);
 }
 
-export async function expectResult(s, name, params, example, checks) {
+export async function expectResult(s, name, paramsIn, exampleIn, checks) {
+  const params = withTmp(paramsIn, s.tmp);
+  const example = withTmp(exampleIn, s.tmp);
   const reply = await s.rpc(name, params);
   assert.equal(reply.error, undefined, `${name} failed: ${JSON.stringify(reply.error)}`);
   const err = validate(doc, reply.result, method(name).result.schema);
@@ -114,13 +136,15 @@ export async function expectResult(s, name, params, example, checks) {
   for (const p of checks) assert.deepEqual(pointer(reply.result, p), pointer(example, p), `${name} result ${p}`);
 }
 
-export async function expectError(s, name, params, code) {
+export async function expectError(s, name, paramsIn, code) {
+  const params = withTmp(paramsIn, s.tmp);
   const reply = await s.rpc(name, params);
   assert.ok(reply.error, `${name} should have failed`);
   assert.equal(reply.error.code, code, `${name}: ${reply.error.message}`);
 }
 
-export async function expectEvent(s, name, params, event) {
+export async function expectEvent(s, name, paramsIn, event) {
+  const params = withTmp(paramsIn, s.tmp);
   const sub = await s.rpc('events.subscribe', { events: [event] });
   assert.equal(sub.error, undefined);
   const reply = await s.rpc(name, params);

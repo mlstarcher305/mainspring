@@ -35,6 +35,10 @@ function errorsOf(doc, m) {
   return (m.errors ?? []).map((e) => (e.$ref ? { name: refName(e.$ref), ...resolveRef(doc, e.$ref) } : e));
 }
 
+function errorName(doc, code) {
+  return Object.entries(doc.components.errors).find(([, e]) => e.code === code)?.[0] ?? 'error';
+}
+
 function requestJson(m, ex) {
   const params = Object.fromEntries(ex.params.map((p) => [p.name, p.value]));
   return JSON.stringify({ jsonrpc: '2.0', id: 1, method: m.name, params }, null, 2);
@@ -115,7 +119,7 @@ export function generateMarkdown(doc) {
       L.push('```');
       L.push('');
       L.push('```json');
-      L.push(JSON.stringify(ex.result.value, null, 2));
+      L.push(ex['x-error'] ? `// error ${ex['x-error']}` : JSON.stringify(ex.result.value, null, 2));
       L.push('```');
       L.push('');
     }
@@ -230,6 +234,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; \`\${c.id} \${
       H.push(`<section class="m" id="${esc(m.name)}"><h3>${esc(m.name)}</h3><p class="sum">${esc(m.summary)}</p>`);
       if (m.description) H.push(`<p class="desc">${esc(m.description)}</p>`);
       const tags = [];
+      if (m['x-local-only']) tags.push('this computer only');
       tags.push(m['x-osc'] ? `OSC /mainspring/${m.name.replace('.', '/')}${m['x-osc'].args.length ? ' ' + m['x-osc'].args.join(' ') : ''}` : 'WebSocket only');
       for (const e of m['x-emits'] ?? []) tags.push(`sends ${e}`);
       H.push(`<div class="tags">${tags.map((t) => `<span class="tag">${esc(t)}</span>`).join('')}</div>`);
@@ -249,7 +254,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; \`\${c.id} \${
         H.push(`<div class="lbl" style="margin-top:14px;font-weight:600">${esc(ex.name)}${ex['x-setup']?.length ? ` <span style="font-weight:400">(after ${esc(ex['x-setup'].map((x) => x.method).join(', '))})</span>` : ''}</div>`);
         H.push(`<pre>${esc(sdkLine(m, ex))}</pre>`);
         H.push('<div class="ex"><div><div class="lbl">Request</div>');
-        H.push(`<pre>${esc(requestJson(m, ex))}</pre></div><div><div class="lbl">Result</div><pre>${esc(JSON.stringify(ex.result.value, null, 2))}</pre></div></div>`);
+        H.push(`<pre>${esc(requestJson(m, ex))}</pre></div><div><div class="lbl">${ex['x-error'] ? 'Error' : 'Result'}</div><pre>${esc(ex['x-error'] ? `error ${ex['x-error']} (${errorName(doc, ex['x-error'])})` : JSON.stringify(ex.result.value, null, 2))}</pre></div></div>`);
         const osc = oscLine(m, ex);
         if (osc) H.push(`<div class="lbl">OSC</div><pre>${esc(osc)}</pre>`);
       }

@@ -58,6 +58,7 @@ export function lint(doc) {
     names.add(m.name);
     if (!m.summary) problems.push(`${m.name}: needs a summary`);
     if (!m.examples?.length) problems.push(`${m.name}: needs at least one example (the contract tests run them)`);
+    if (m['x-local-only'] && m['x-osc']) problems.push(`${m.name}: local-only methods cannot be reachable over OSC`);
     if (!('x-osc' in m)) problems.push(`${m.name}: say whether it is reachable over OSC ("x-osc": {"args": [...]} or null)`);
     const paramNames = m.params.map((p) => p.name);
     for (const p of m.params) {
@@ -72,7 +73,10 @@ export function lint(doc) {
       const params = Object.fromEntries(ex.params.map((p) => [p.name, p.value]));
       const err = validate(doc, params, paramsSchema(m));
       if (err) problems.push(`${m.name} example "${ex.name}" params: ${err.path} ${err.message}`);
-      const rerr = validate(doc, ex.result.value, m.result.schema);
+      if (!ex.result && !ex['x-error']) problems.push(`${m.name} example "${ex.name}": needs a result or an x-error code`);
+      if (ex['x-error'] && !Object.values(doc.components.errors).some((e) => e.code === ex['x-error']) && ex['x-error'] > -32000)
+        problems.push(`${m.name} example "${ex.name}": x-error ${ex['x-error']} is not in components.errors`);
+      const rerr = ex.result ? validate(doc, ex.result.value, m.result.schema) : null;
       if (rerr) problems.push(`${m.name} example "${ex.name}" result: ${rerr.path} ${rerr.message}`);
     }
     for (const e of m['x-emits'] ?? []) if (!doc['x-events'].some((x) => x.name === e)) problems.push(`${m.name}: emits unknown event ${e}`);

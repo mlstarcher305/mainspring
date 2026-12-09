@@ -24,6 +24,10 @@ constexpr int Internal = -32603;
 constexpr int NotFound = 1001;
 constexpr int InvalidLink = 1002;
 constexpr int Unavailable = 1003;
+constexpr int InvalidValue = 1004;
+constexpr int Limit = 1005;
+constexpr int Failed = 1006;
+constexpr int LocalOnly = 1007;
 }  // namespace errc
 
 // Thrown by handlers to answer with a JSON-RPC error.
@@ -39,7 +43,8 @@ public:
 struct CallContext {
     uint64_t connection = 0;
     bool viaOsc = false;
-    std::string peer;  // address of the caller, for logs
+    bool local = true;  // the caller is on this computer (file access allowed)
+    std::string peer;   // address of the caller, for logs
 };
 
 // The method table: every method in the schema gets one handler. Calls are

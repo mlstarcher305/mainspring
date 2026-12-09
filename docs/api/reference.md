@@ -12,11 +12,15 @@ A clock maps the engine's sample timeline onto musical time. Every track follows
 
 ## Tracks
 
-A track plays its content through an instrument slot and insert slots, and is told about time only by its own clock. Tracks are identified by a string id that is unique in the project.
+A track has a kind (audio or midi), follows one clock, holds clips, and plays them through an instrument slot (slot 0) and four insert slots (1 to 4). Everything a track's instruments and effects are told about time comes from its own clock. Tracks, clips and clocks are named by string ids that stay the same while the project is open and are saved with it.
+
+## Clips and positions
+
+Clip positions and lengths are in quarters on their track's clock, so a clip stays on its bar when that clock's tempo changes. Note positions are in quarters from the clip start. The transport's position is in seconds and samples on the shared timeline, which every clock maps onto musical time in its own way.
 
 ## Connecting and pairing
 
-The server listens on the computer itself only (127.0.0.1) unless 'Allow other devices' is switched on. Programs on the same computer connect without a token. Other devices, and web pages served from anywhere other than Mainspring itself, must pass the pairing token as a query parameter: ws://<host>:7400/api?token=<token>. The app shows the token and a ready-made link for your phone. Over OSC, send /mainspring/pair with the token once from each device; the server then accepts OSC from that address until it restarts.
+The server listens on the computer itself only (127.0.0.1) unless 'Allow other devices' is switched on. Programs on the same computer connect without a token. Other devices, and web pages served from anywhere other than Mainspring itself, must pass the pairing token as a query parameter: ws://<host>:7400/api?token=<token>. The app shows the token and a ready-made link for your phone. Over OSC, send /mainspring/pair with the token once from each device; the server then accepts OSC from that address until it restarts. File methods (project.save, project.open, clips.addAudio, and Faust from a path) only work for programs on the same computer, never from other devices.
 
 ## Events
 
@@ -67,7 +71,8 @@ await ms.session.hello({ client: "my-script" });
   "appVersion": "0.1.0",
   "apiVersion": "0.1.0",
   "sampleRate": 48000,
-  "capabilities": []
+  "capabilities": [],
+  "local": true
 }
 ```
 
@@ -101,15 +106,21 @@ await ms.transport.play();
 ```json
 {
   "playing": true,
+  "recording": false,
   "sampleRate": 48000,
   "positionSamples": 0,
-  "positionSeconds": 0
+  "positionSeconds": 0,
+  "loop": {
+    "enabled": false,
+    "startSeconds": 0,
+    "endSeconds": 0
+  }
 }
 ```
 
 ### transport.stop
 
-Stop playback and return to the start. Stops the transport, silences held notes and moves every clock back to quarter 0.
+Stop playback and return to the start. Stops the transport (and recording), silences held notes and moves every clock back to quarter 0.
 
 No parameters.
 
@@ -137,9 +148,15 @@ await ms.transport.stop();
 ```json
 {
   "playing": false,
+  "recording": false,
   "sampleRate": 48000,
   "positionSamples": 0,
-  "positionSeconds": 0
+  "positionSeconds": 0,
+  "loop": {
+    "enabled": false,
+    "startSeconds": 0,
+    "endSeconds": 0
+  }
 }
 ```
 
@@ -171,9 +188,159 @@ await ms.transport.get();
 ```json
 {
   "playing": false,
+  "recording": false,
   "sampleRate": 48000,
   "positionSamples": 0,
-  "positionSeconds": 0
+  "positionSeconds": 0,
+  "loop": {
+    "enabled": false,
+    "startSeconds": 0,
+    "endSeconds": 0
+  }
+}
+```
+
+### transport.record
+
+Start or stop recording. Recording starts playback if it is stopped. Each armed track gets a new clip when recording stops; recording.finished reports it.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `on` | `boolean` | yes | True to record into every armed track, false to stop recording and keep playing. |
+
+Result: `TransportState`
+
+OSC: `/mainspring/transport/record` with arguments `on`
+
+Sends: `transport.changed`
+
+Example, Record:
+
+```ts
+await ms.transport.record({ on: true });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "transport.record",
+  "params": {
+    "on": true
+  }
+}
+```
+
+```json
+{
+  "playing": true,
+  "recording": true,
+  "sampleRate": 48000,
+  "positionSamples": 0,
+  "positionSeconds": 0,
+  "loop": {
+    "enabled": false,
+    "startSeconds": 0,
+    "endSeconds": 0
+  }
+}
+```
+
+### transport.locate
+
+Move the playhead. Every clock jumps to where it would be at that moment. Works while playing or stopped.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `seconds` | `number` | yes | Where to go, in seconds from the start of the timeline. (≥ 0) |
+
+Result: `TransportState`
+
+OSC: `/mainspring/transport/locate` with arguments `seconds`
+
+Sends: `transport.changed`
+
+Example, Go to 2 seconds:
+
+```ts
+await ms.transport.locate({ seconds: 2 });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "transport.locate",
+  "params": {
+    "seconds": 2
+  }
+}
+```
+
+```json
+{
+  "playing": false,
+  "recording": false,
+  "sampleRate": 48000,
+  "positionSamples": 96000,
+  "positionSeconds": 2,
+  "loop": {
+    "enabled": false,
+    "startSeconds": 0,
+    "endSeconds": 0
+  }
+}
+```
+
+### transport.setLoop
+
+Turn the loop on or off and set its range.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `enabled` | `boolean` | yes | True to loop. |
+| `startSeconds` | `number` | no | Loop start in seconds. Defaults to the current loop start. (≥ 0) |
+| `endSeconds` | `number` | no | Loop end in seconds; must be after the start. Defaults to the current loop end. (≥ 0) |
+
+Result: `TransportState`
+
+Errors: 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.)
+
+OSC: `/mainspring/transport/setLoop` with arguments `enabled`, `startSeconds`, `endSeconds`
+
+Sends: `transport.changed`
+
+Example, Loop the first 4 seconds:
+
+```ts
+await ms.transport.setLoop({ enabled: true, startSeconds: 0, endSeconds: 4 });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "transport.setLoop",
+  "params": {
+    "enabled": true,
+    "startSeconds": 0,
+    "endSeconds": 4
+  }
+}
+```
+
+```json
+{
+  "playing": false,
+  "recording": false,
+  "sampleRate": 48000,
+  "positionSamples": 0,
+  "positionSeconds": 0,
+  "loop": {
+    "enabled": true,
+    "startSeconds": 0,
+    "endSeconds": 4
+  }
 }
 ```
 
@@ -270,6 +437,60 @@ await ms.clocks.get({ clock: "a" });
   "bpm": 120,
   "meter": {
     "numerator": 4,
+    "denominator": 4
+  },
+  "link": null,
+  "quarter": 0,
+  "bar": 1,
+  "beat": 1
+}
+```
+
+### clocks.add
+
+Add a clock. The new clock starts at the current position of the timeline. Up to 64 clocks.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `bpm` | `Bpm` | no | Starting tempo. Default 120. (≥ 1, ≤ 999) |
+| `numerator` | `number` | no | Beats per bar. Default 4. (≥ 1, ≤ 64) |
+| `denominator` | `1 \| 2 \| 4 \| 8 \| 16 \| 32` | no | Beat unit. Default 4. (one of 1, 2, 4, 8, 16, 32) |
+| `id` | `ClockId` | no | The id you want. If it is taken or left out, Mainspring picks one. (1 to 64 characters) |
+
+Result: `ClockState`
+
+Errors: 1005 Limit reached (Too many clocks or tracks.)
+
+OSC: not available.
+
+Sends: `clocks.changed`
+
+Example, Add a 5/4 clock at 100 BPM:
+
+```ts
+await ms.clocks.add({ bpm: 100, numerator: 5, denominator: 4, id: "c" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clocks.add",
+  "params": {
+    "bpm": 100,
+    "numerator": 5,
+    "denominator": 4,
+    "id": "c"
+  }
+}
+```
+
+```json
+{
+  "id": "c",
+  "bpm": 100,
+  "meter": {
+    "numerator": 5,
     "denominator": 4
   },
   "link": null,
@@ -383,7 +604,7 @@ await ms.clocks.setMeter({ clock: "b", numerator: 5, denominator: 8 });
 
 ### clocks.link
 
-Make a clock follow another clock's tempo at a ratio. From the parent's next bar line, this clock's tempo is the parent's tempo times the ratio, and it stays in a fixed phase with the parent. At that moment this clock jumps forward to its own next bar line so both start a bar together. The result describes the clock as it is now; the link shows once it has taken effect (use clocks.changed or clocks.get to see it).
+Make a clock follow another clock's tempo at a ratio. From the parent's next bar line, this clock's tempo is the parent's tempo times the ratio, and it stays in a fixed phase with the parent. At that moment this clock jumps forward to its own next bar line so both start a bar together. The result shows the new link straight away; clocks.get and clocks.tick show the new tempo once the link has taken effect.
 
 | Parameter | Type | Required | Description |
 |---|---|---|---|
@@ -426,7 +647,10 @@ await ms.clocks.link({ clock: "b", parent: "a", ratio: 0.75 });
     "numerator": 7,
     "denominator": 8
   },
-  "link": null,
+  "link": {
+    "parent": "a",
+    "ratio": 0.75
+  },
   "quarter": 0,
   "bar": 1,
   "beat": 1
@@ -483,11 +707,11 @@ await ms.clocks.unlink({ clock: "b" });
 
 ### tracks.list
 
-List every track.
+List every track in order, without clips and slots.
 
 No parameters.
 
-Result: `{ tracks: TrackState[]; }`
+Result: `{ tracks: TrackSummary[]; }`
 
 OSC: not available.
 
@@ -511,17 +735,332 @@ await ms.tracks.list();
   "tracks": [
     {
       "id": "drums",
+      "name": "drums",
+      "kind": "midi",
       "clock": "a",
       "gain": 0.8,
       "pan": 0,
-      "muted": false
+      "muted": false,
+      "solo": false,
+      "armed": false
     },
     {
       "id": "bells",
+      "name": "bells",
+      "kind": "midi",
       "clock": "b",
       "gain": 0.8,
       "pan": 0,
-      "muted": false
+      "muted": false,
+      "solo": false,
+      "armed": false
+    }
+  ]
+}
+```
+
+### tracks.get
+
+Read one track, with its clips and slots.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `track` | `TrackId` | yes | The track's id. (1 to 64 characters) |
+
+Result: `Track`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.)
+
+OSC: not available.
+
+Example, Read the drums:
+
+```ts
+await ms.tracks.get({ track: "drums" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "tracks.get",
+  "params": {
+    "track": "drums"
+  }
+}
+```
+
+```json
+{
+  "id": "drums",
+  "name": "drums",
+  "kind": "midi",
+  "clock": "a",
+  "gain": 0.8,
+  "pan": 0,
+  "muted": false,
+  "solo": false,
+  "armed": false,
+  "monitor": "auto",
+  "input": {
+    "left": -1,
+    "right": -1,
+    "midi": false
+  },
+  "clips": [],
+  "slots": [
+    {
+      "index": 0,
+      "kind": "builtin",
+      "name": "click",
+      "loaded": "click",
+      "loading": false,
+      "error": "",
+      "bypassedForCpu": false
+    },
+    {
+      "index": 1,
+      "kind": "",
+      "name": "",
+      "loaded": "",
+      "loading": false,
+      "error": "",
+      "bypassedForCpu": false
+    },
+    {
+      "index": 2,
+      "kind": "",
+      "name": "",
+      "loaded": "",
+      "loading": false,
+      "error": "",
+      "bypassedForCpu": false
+    },
+    {
+      "index": 3,
+      "kind": "",
+      "name": "",
+      "loaded": "",
+      "loading": false,
+      "error": "",
+      "bypassedForCpu": false
+    },
+    {
+      "index": 4,
+      "kind": "",
+      "name": "",
+      "loaded": "",
+      "loading": false,
+      "error": "",
+      "bypassedForCpu": false
+    }
+  ]
+}
+```
+
+### tracks.add
+
+Add a track. The new track goes at the end of the list. It can be added while playing. A MIDI track starts with an empty instrument slot; put an instrument in it with slots.set.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `kind` | `TrackKind` | yes | audio for recording and playing audio, midi for notes into an instrument. (one of "audio", "midi") |
+| `name` | `string` | no | A display name. Default "Audio N" or "MIDI N". (up to 200 characters) |
+| `clock` | `ClockId` | no | The clock to follow. Default: the first clock. (1 to 64 characters) |
+
+Result: `Track`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.)
+
+OSC: `/mainspring/tracks/add` with arguments `kind`, `name`, `clock`
+
+Sends: `tracks.changed`
+
+Example, Add a MIDI track on clock b:
+
+```ts
+await ms.tracks.add({ kind: "midi", name: "Lead", clock: "b" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "tracks.add",
+  "params": {
+    "kind": "midi",
+    "name": "Lead",
+    "clock": "b"
+  }
+}
+```
+
+```json
+{
+  "id": "t1",
+  "name": "Lead",
+  "kind": "midi",
+  "clock": "b",
+  "gain": 0.8,
+  "pan": 0,
+  "muted": false,
+  "solo": false,
+  "armed": false,
+  "monitor": "auto",
+  "input": {
+    "left": -1,
+    "right": -1,
+    "midi": false
+  },
+  "clips": [],
+  "slots": [
+    {
+      "index": 0,
+      "kind": "",
+      "name": "",
+      "loaded": "",
+      "loading": false,
+      "error": "",
+      "bypassedForCpu": false
+    },
+    {
+      "index": 1,
+      "kind": "",
+      "name": "",
+      "loaded": "",
+      "loading": false,
+      "error": "",
+      "bypassedForCpu": false
+    },
+    {
+      "index": 2,
+      "kind": "",
+      "name": "",
+      "loaded": "",
+      "loading": false,
+      "error": "",
+      "bypassedForCpu": false
+    },
+    {
+      "index": 3,
+      "kind": "",
+      "name": "",
+      "loaded": "",
+      "loading": false,
+      "error": "",
+      "bypassedForCpu": false
+    },
+    {
+      "index": 4,
+      "kind": "",
+      "name": "",
+      "loaded": "",
+      "loading": false,
+      "error": "",
+      "bypassedForCpu": false
+    }
+  ]
+}
+```
+
+### tracks.remove
+
+Remove a track and its clips.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `track` | `TrackId` | yes | The track's id. (1 to 64 characters) |
+
+Result: `{ removed: TrackId; }`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.)
+
+OSC: `/mainspring/tracks/remove` with arguments `track`
+
+Sends: `tracks.changed`
+
+Example, Remove the bells:
+
+```ts
+await ms.tracks.remove({ track: "bells" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "tracks.remove",
+  "params": {
+    "track": "bells"
+  }
+}
+```
+
+```json
+{
+  "removed": "bells"
+}
+```
+
+### tracks.move
+
+Move a track to a new position in the list.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `track` | `TrackId` | yes | The track's id. (1 to 64 characters) |
+| `index` | `number` | yes | The new position, from 0. (≥ 0) |
+
+Result: `{ tracks: TrackSummary[]; }`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.)
+
+OSC: `/mainspring/tracks/move` with arguments `track`, `index`
+
+Sends: `tracks.changed`
+
+Example, Put the bells first:
+
+```ts
+await ms.tracks.move({ track: "bells", index: 0 });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "tracks.move",
+  "params": {
+    "track": "bells",
+    "index": 0
+  }
+}
+```
+
+```json
+{
+  "tracks": [
+    {
+      "id": "bells",
+      "name": "bells",
+      "kind": "midi",
+      "clock": "b",
+      "gain": 0.8,
+      "pan": 0,
+      "muted": false,
+      "solo": false,
+      "armed": false
+    },
+    {
+      "id": "drums",
+      "name": "drums",
+      "kind": "midi",
+      "clock": "a",
+      "gain": 0.8,
+      "pan": 0,
+      "muted": false,
+      "solo": false,
+      "armed": false
     }
   ]
 }
@@ -529,22 +1068,27 @@ await ms.tracks.list();
 
 ### tracks.update
 
-Change a track's gain, pan or mute. Only the properties you pass change.
+Change a track's settings. Only the settings you pass change.
 
 | Parameter | Type | Required | Description |
 |---|---|---|---|
 | `track` | `TrackId` | yes | The track's id. (1 to 64 characters) |
+| `name` | `string` | no | Display name. (1 to 200 characters) |
+| `clock` | `ClockId` | no | The clock to follow. (1 to 64 characters) |
 | `gain` | `number` | no | Linear gain, 1 for unity. (≥ 0, ≤ 4) |
 | `pan` | `number` | no | -1 for left, 0 for centre, 1 for right. (≥ -1, ≤ 1) |
 | `muted` | `boolean` | no | True to silence the track. |
+| `solo` | `boolean` | no | True to solo the track. |
+| `armed` | `boolean` | no | True to record into this track when recording starts. |
+| `monitor` | `MonitorMode` | no | When to hear the track's input: off, auto (while armed) or on. (one of "off", "auto", "on") |
 
-Result: `TrackState`
+Result: `Track`
 
 Errors: 1001 Not found (Names the clock or track that does not exist.)
 
-OSC: `/mainspring/tracks/update` with arguments `track`, `gain`, `pan`, `muted`
+OSC: `/mainspring/tracks/update` with arguments `track`, `gain`, `pan`, `muted`, `solo`, `armed`
 
-Sends: `tracks.changed`
+Sends: `track.changed`
 
 Example, Mute the bells:
 
@@ -567,11 +1111,738 @@ await ms.tracks.update({ track: "bells", muted: true });
 ```json
 {
   "id": "bells",
+  "name": "bells",
+  "kind": "midi",
   "clock": "b",
   "gain": 0.8,
   "pan": 0,
-  "muted": true
+  "muted": true,
+  "solo": false,
+  "armed": false,
+  "monitor": "auto",
+  "input": {
+    "left": -1,
+    "right": -1,
+    "midi": false
+  },
+  "clips": [],
+  "slots": [
+    {
+      "index": 0,
+      "kind": "builtin",
+      "name": "synth",
+      "loaded": "synth",
+      "loading": false,
+      "error": "",
+      "bypassedForCpu": false
+    },
+    {
+      "index": 1,
+      "kind": "",
+      "name": "",
+      "loaded": "",
+      "loading": false,
+      "error": "",
+      "bypassedForCpu": false
+    },
+    {
+      "index": 2,
+      "kind": "",
+      "name": "",
+      "loaded": "",
+      "loading": false,
+      "error": "",
+      "bypassedForCpu": false
+    },
+    {
+      "index": 3,
+      "kind": "",
+      "name": "",
+      "loaded": "",
+      "loading": false,
+      "error": "",
+      "bypassedForCpu": false
+    },
+    {
+      "index": 4,
+      "kind": "",
+      "name": "",
+      "loaded": "",
+      "loading": false,
+      "error": "",
+      "bypassedForCpu": false
+    }
+  ]
 }
+```
+
+### tracks.setInput
+
+Choose a track's inputs.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `track` | `TrackId` | yes | The track's id. (1 to 64 characters) |
+| `left` | `number` | yes | Audio input channel from 0, or -1 for none. (≥ -1, ≤ 255) |
+| `right` | `number` | no | Second channel for a stereo input, or -1 for mono. Default -1. (≥ -1, ≤ 255) |
+| `midi` | `boolean` | no | True to take notes from the MIDI inputs. Default false. |
+
+Result: `Track`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.)
+
+OSC: not available.
+
+Sends: `track.changed`
+
+Example, Record from input 1:
+
+```ts
+await ms.tracks.setInput({ track: "drums", left: 0 });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "tracks.setInput",
+  "params": {
+    "track": "drums",
+    "left": 0
+  }
+}
+```
+
+```json
+{
+  "id": "drums",
+  "name": "drums",
+  "kind": "midi",
+  "clock": "a",
+  "gain": 0.8,
+  "pan": 0,
+  "muted": false,
+  "solo": false,
+  "armed": false,
+  "monitor": "auto",
+  "input": {
+    "left": 0,
+    "right": -1,
+    "midi": false
+  },
+  "clips": [],
+  "slots": [
+    {
+      "index": 0,
+      "kind": "builtin",
+      "name": "click",
+      "loaded": "click",
+      "loading": false,
+      "error": "",
+      "bypassedForCpu": false
+    },
+    {
+      "index": 1,
+      "kind": "",
+      "name": "",
+      "loaded": "",
+      "loading": false,
+      "error": "",
+      "bypassedForCpu": false
+    },
+    {
+      "index": 2,
+      "kind": "",
+      "name": "",
+      "loaded": "",
+      "loading": false,
+      "error": "",
+      "bypassedForCpu": false
+    },
+    {
+      "index": 3,
+      "kind": "",
+      "name": "",
+      "loaded": "",
+      "loading": false,
+      "error": "",
+      "bypassedForCpu": false
+    },
+    {
+      "index": 4,
+      "kind": "",
+      "name": "",
+      "loaded": "",
+      "loading": false,
+      "error": "",
+      "bypassedForCpu": false
+    }
+  ]
+}
+```
+
+### slots.set
+
+Put an instrument or effect in a track's slot, or empty it. Loading happens in the background while audio keeps playing; the old processor crossfades into the new one. The result says loading is under way; slot.changed reports when it is done, and session.error if it failed. Faust needs the "faust" capability, plugins the "plugins" capability (see session.hello).
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `track` | `TrackId` | yes | The track's id. (1 to 64 characters) |
+| `slot` | `number` | yes | 0 is the instrument slot; 1 to 4 are the insert effects, in order. (≥ 0, ≤ 4) |
+| `kind` | `SlotKind` | yes | What to load: "builtin" (by name: synth, click, test-tone), "faust" (Faust code), "plugin" (a VST3 or Audio Unit by pluginId, desktop app only), or "" to empty the slot. (one of "", "builtin", "faust", "plugin") |
+| `name` | `string` | no | Built-in instrument name, or a display name for Faust code. (up to 200 characters) |
+| `code` | `string` | no | Faust source code, for kind faust. (up to 200000 characters) |
+| `path` | `string` | no | A .dsp file on this computer, for kind faust. Reloaded when the file changes. Only from programs on this computer. (up to 4096 characters) |
+| `pluginId` | `string` | no | The plugin's identifier, for kind plugin. (up to 1000 characters) |
+
+Result: `SlotState`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1003 Capability unavailable (This server was built without the capability the call needs.); 1007 Only from this computer (File access is only allowed to programs on the same computer as Mainspring.)
+
+OSC: `/mainspring/slots/set` with arguments `track`, `slot`, `kind`, `name`
+
+Sends: `slot.changed`
+
+Example, Put the synth on the drums:
+
+```ts
+await ms.slots.set({ track: "drums", slot: 0, kind: "builtin", name: "synth" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "slots.set",
+  "params": {
+    "track": "drums",
+    "slot": 0,
+    "kind": "builtin",
+    "name": "synth"
+  }
+}
+```
+
+```json
+{
+  "index": 0,
+  "kind": "builtin",
+  "name": "synth",
+  "loaded": "",
+  "loading": true,
+  "error": "",
+  "bypassedForCpu": false
+}
+```
+
+### clips.addMidi
+
+Add a MIDI clip to a track.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `track` | `TrackId` | yes | The track's id. (1 to 64 characters) |
+| `start` | `number` | yes | Where the clip starts, in quarters on the track's clock. (≥ 0) |
+| `length` | `number` | yes | Clip length in quarters. (> 0, ≤ 100000) |
+| `notes` | `Note[]` | no | The notes. Default none. |
+
+Result: `Clip`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.)
+
+OSC: not available.
+
+Sends: `clips.changed`
+
+Example, A one-bar clip with middle C:
+
+```ts
+await ms.clips.addMidi({ track: "drums", start: 0, length: 4, notes: [{start: 0, length: 0.5, pitch: 60, velocity: 0.8}] });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.addMidi",
+  "params": {
+    "track": "drums",
+    "start": 0,
+    "length": 4,
+    "notes": [
+      {
+        "start": 0,
+        "length": 0.5,
+        "pitch": 60,
+        "velocity": 0.8
+      }
+    ]
+  }
+}
+```
+
+```json
+{
+  "id": "c1",
+  "type": "midi",
+  "name": "",
+  "start": 0,
+  "length": 4,
+  "notes": [
+    {
+      "start": 0,
+      "length": 0.5,
+      "pitch": 60,
+      "velocity": 0.8
+    }
+  ]
+}
+```
+
+### clips.addAudio
+
+Add an audio file to a track as a clip. The file is read into memory and copied into the project folder when the project is saved.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `track` | `TrackId` | yes | The track's id. (1 to 64 characters) |
+| `file` | `string` | yes | Path to a WAV file on this computer. Only from programs on this computer. (1 to 4096 characters) |
+| `start` | `number` | yes | Where the clip starts, in quarters on the track's clock. (≥ 0) |
+
+Result: `Clip`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1007 Only from this computer (File access is only allowed to programs on the same computer as Mainspring.)
+
+OSC: not available.
+
+Sends: `clips.changed`
+
+Example, A missing file is refused:
+
+```ts
+await ms.clips.addAudio({ track: "drums", file: "/no/such/file.wav", start: 0 });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.addAudio",
+  "params": {
+    "track": "drums",
+    "file": "/no/such/file.wav",
+    "start": 0
+  }
+}
+```
+
+```json
+// error 1004
+```
+
+### clips.setNotes
+
+Replace a MIDI clip's notes.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `track` | `TrackId` | yes | The track's id. (1 to 64 characters) |
+| `clip` | `ClipId` | yes | The clip's id. (1 to 64 characters) |
+| `notes` | `Note[]` | yes | The new notes. |
+
+Result: `Clip`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.)
+
+OSC: not available.
+
+Sends: `clips.changed`
+
+Example, Two notes (after clips.addMidi):
+
+```ts
+await ms.clips.setNotes({ track: "drums", clip: "c1", notes: [{start: 0, length: 1, pitch: 62, velocity: 0.9}, {start: 2, length: 1, pitch: 65, velocity: 0.7}] });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.setNotes",
+  "params": {
+    "track": "drums",
+    "clip": "c1",
+    "notes": [
+      {
+        "start": 0,
+        "length": 1,
+        "pitch": 62,
+        "velocity": 0.9
+      },
+      {
+        "start": 2,
+        "length": 1,
+        "pitch": 65,
+        "velocity": 0.7
+      }
+    ]
+  }
+}
+```
+
+```json
+{
+  "id": "c1",
+  "type": "midi",
+  "name": "",
+  "start": 0,
+  "length": 4,
+  "notes": [
+    {
+      "start": 0,
+      "length": 1,
+      "pitch": 62,
+      "velocity": 0.9
+    },
+    {
+      "start": 2,
+      "length": 1,
+      "pitch": 65,
+      "velocity": 0.7
+    }
+  ]
+}
+```
+
+### clips.move
+
+Move a clip.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `track` | `TrackId` | yes | The track's id. (1 to 64 characters) |
+| `clip` | `ClipId` | yes | The clip's id. (1 to 64 characters) |
+| `start` | `number` | yes | New start in quarters on the track's clock. (≥ 0) |
+
+Result: `Clip`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.)
+
+OSC: `/mainspring/clips/move` with arguments `track`, `clip`, `start`
+
+Sends: `clips.changed`
+
+Example, Move to bar 2 (after clips.addMidi):
+
+```ts
+await ms.clips.move({ track: "drums", clip: "c1", start: 4 });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.move",
+  "params": {
+    "track": "drums",
+    "clip": "c1",
+    "start": 4
+  }
+}
+```
+
+```json
+{
+  "id": "c1",
+  "type": "midi",
+  "name": "",
+  "start": 4,
+  "length": 4,
+  "notes": []
+}
+```
+
+### clips.setLength
+
+Change a MIDI clip's length.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `track` | `TrackId` | yes | The track's id. (1 to 64 characters) |
+| `clip` | `ClipId` | yes | The clip's id. (1 to 64 characters) |
+| `length` | `number` | yes | New length in quarters. (> 0, ≤ 100000) |
+
+Result: `Clip`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.)
+
+OSC: `/mainspring/clips/setLength` with arguments `track`, `clip`, `length`
+
+Sends: `clips.changed`
+
+Example, Make it two bars (after clips.addMidi):
+
+```ts
+await ms.clips.setLength({ track: "drums", clip: "c1", length: 8 });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.setLength",
+  "params": {
+    "track": "drums",
+    "clip": "c1",
+    "length": 8
+  }
+}
+```
+
+```json
+{
+  "id": "c1",
+  "type": "midi",
+  "name": "",
+  "start": 0,
+  "length": 8,
+  "notes": []
+}
+```
+
+### clips.remove
+
+Remove a clip.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `track` | `TrackId` | yes | The track's id. (1 to 64 characters) |
+| `clip` | `ClipId` | yes | The clip's id. (1 to 64 characters) |
+
+Result: `{ removed: ClipId; }`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.)
+
+OSC: `/mainspring/clips/remove` with arguments `track`, `clip`
+
+Sends: `clips.changed`
+
+Example, Remove clip c1 (after clips.addMidi):
+
+```ts
+await ms.clips.remove({ track: "drums", clip: "c1" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.remove",
+  "params": {
+    "track": "drums",
+    "clip": "c1"
+  }
+}
+```
+
+```json
+{
+  "removed": "c1"
+}
+```
+
+### project.get
+
+Read the project: where it is saved, whether it has unsaved changes, and optionally the whole project document.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `document` | `boolean` | no | True to include the full project document (the same JSON as project.json on disk). Default false. |
+
+Result: `ProjectState`
+
+OSC: not available.
+
+Example, Read the project:
+
+```ts
+await ms.project.get();
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "project.get",
+  "params": {}
+}
+```
+
+```json
+{
+  "path": "",
+  "dirty": false,
+  "sampleRate": 48000
+}
+```
+
+### project.new
+
+Start a new, empty project: one clock, one audio track, one MIDI track. Unsaved changes in the current project are lost.
+
+No parameters.
+
+Result: `ProjectState`
+
+OSC: not available.
+
+Sends: `project.changed`, `tracks.changed`
+
+Example, New project:
+
+```ts
+await ms.project.new();
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "project.new",
+  "params": {}
+}
+```
+
+```json
+{
+  "path": "",
+  "dirty": false,
+  "sampleRate": 48000
+}
+```
+
+### project.save
+
+Save the project to a folder on this computer. Only from programs on this computer.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `folder` | `string` | yes | The project folder; created if needed. Holds project.json and an audio folder. (1 to 4096 characters) |
+
+Result: `ProjectState`
+
+Errors: 1006 Failed (A file operation failed; the message says why.); 1007 Only from this computer (File access is only allowed to programs on the same computer as Mainspring.)
+
+OSC: not available.
+
+Sends: `project.changed`
+
+Example, Save to a folder:
+
+```ts
+await ms.project.save({ folder: "{tmp}/my-song" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "project.save",
+  "params": {
+    "folder": "{tmp}/my-song"
+  }
+}
+```
+
+```json
+{
+  "path": "{tmp}/my-song",
+  "dirty": false,
+  "sampleRate": 48000
+}
+```
+
+Example, A folder that cannot be written is refused:
+
+```ts
+await ms.project.save({ folder: "/proc/mainspring-cannot-write-here" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "project.save",
+  "params": {
+    "folder": "/proc/mainspring-cannot-write-here"
+  }
+}
+```
+
+```json
+// error 1006
+```
+
+### project.open
+
+Open a project folder, a project.json or a scene file from this computer. Only from programs on this computer. Unsaved changes in the current project are lost.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `path` | `string` | yes | The folder or file. (1 to 4096 characters) |
+
+Result: `ProjectState`
+
+Errors: 1006 Failed (A file operation failed; the message says why.); 1007 Only from this computer (File access is only allowed to programs on the same computer as Mainspring.)
+
+OSC: not available.
+
+Sends: `project.changed`, `tracks.changed`
+
+Example, Open a saved project (after project.save):
+
+```ts
+await ms.project.open({ path: "{tmp}/my-song" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "project.open",
+  "params": {
+    "path": "{tmp}/my-song"
+  }
+}
+```
+
+```json
+{
+  "path": "{tmp}/my-song",
+  "dirty": false,
+  "sampleRate": 48000
+}
+```
+
+Example, A missing project is refused:
+
+```ts
+await ms.project.open({ path: "/no/such/project" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "project.open",
+  "params": {
+    "path": "/no/such/project"
+  }
+}
+```
+
+```json
+// error 1006
 ```
 
 ### events.subscribe
@@ -580,7 +1851,7 @@ Start receiving events. Adds the named events to this connection's subscriptions
 
 | Parameter | Type | Required | Description |
 |---|---|---|---|
-| `events` | `EventName[]` | yes | Event names, from the Events section. (at least 1 item, each one of "transport.changed", "clocks.tick", "clocks.changed", "tracks.changed") |
+| `events` | `EventName[]` | yes | Event names, from the Events section. (at least 1 item, each one of "transport.changed", "clocks.tick", "clocks.changed", "tracks.changed", "track.changed", "clips.changed", "slot.changed", "project.changed", "recording.finished", "session.error") |
 
 Result: `Subscriptions`
 
@@ -621,7 +1892,7 @@ Stop receiving events.
 
 | Parameter | Type | Required | Description |
 |---|---|---|---|
-| `events` | `EventName[]` | yes | Event names to drop. (at least 1 item, each one of "transport.changed", "clocks.tick", "clocks.changed", "tracks.changed") |
+| `events` | `EventName[]` | yes | Event names to drop. (at least 1 item, each one of "transport.changed", "clocks.tick", "clocks.changed", "tracks.changed", "track.changed", "clips.changed", "slot.changed", "project.changed", "recording.finished", "session.error") |
 
 Result: `Subscriptions`
 
@@ -656,7 +1927,7 @@ await ms.events.unsubscribe({ events: ["clocks.tick"] });
 
 ### transport.changed
 
-The transport started or stopped.
+The transport started, stopped, started or stopped recording, moved, or its loop changed.
 
 Data: `TransportState`
 
@@ -666,9 +1937,15 @@ Data: `TransportState`
   "method": "transport.changed",
   "params": {
     "playing": true,
+    "recording": false,
     "sampleRate": 48000,
     "positionSamples": 0,
-    "positionSeconds": 0
+    "positionSeconds": 0,
+    "loop": {
+      "enabled": false,
+      "startSeconds": 0,
+      "endSeconds": 0
+    }
   }
 }
 ```
@@ -732,20 +2009,216 @@ Data: `ClockState`
 
 ### tracks.changed
 
-A track's properties changed, from the API or the app.
+Tracks were added, removed or reordered.
 
-Data: `TrackState`
+Data: `TrackList`
 
 ```json
 {
   "jsonrpc": "2.0",
   "method": "tracks.changed",
   "params": {
+    "tracks": [
+      {
+        "id": "drums",
+        "name": "drums",
+        "kind": "midi",
+        "clock": "a",
+        "gain": 0.8,
+        "pan": 0,
+        "muted": false,
+        "solo": false,
+        "armed": false
+      }
+    ]
+  }
+}
+```
+
+### track.changed
+
+A track's settings changed, from the API or the app.
+
+Data: `Track`
+
+```json
+{
+  "jsonrpc": "2.0",
+  "method": "track.changed",
+  "params": {
     "id": "bells",
+    "name": "bells",
+    "kind": "midi",
     "clock": "b",
     "gain": 0.8,
     "pan": 0,
-    "muted": true
+    "muted": true,
+    "solo": false,
+    "armed": false,
+    "monitor": "auto",
+    "input": {
+      "left": -1,
+      "right": -1,
+      "midi": false
+    },
+    "clips": [],
+    "slots": [
+      {
+        "index": 0,
+        "kind": "builtin",
+        "name": "synth",
+        "loaded": "synth",
+        "loading": false,
+        "error": "",
+        "bypassedForCpu": false
+      },
+      {
+        "index": 1,
+        "kind": "",
+        "name": "",
+        "loaded": "",
+        "loading": false,
+        "error": "",
+        "bypassedForCpu": false
+      },
+      {
+        "index": 2,
+        "kind": "",
+        "name": "",
+        "loaded": "",
+        "loading": false,
+        "error": "",
+        "bypassedForCpu": false
+      },
+      {
+        "index": 3,
+        "kind": "",
+        "name": "",
+        "loaded": "",
+        "loading": false,
+        "error": "",
+        "bypassedForCpu": false
+      },
+      {
+        "index": 4,
+        "kind": "",
+        "name": "",
+        "loaded": "",
+        "loading": false,
+        "error": "",
+        "bypassedForCpu": false
+      }
+    ]
+  }
+}
+```
+
+### clips.changed
+
+A track's clips changed.
+
+Data: `{ track: TrackId; clips: Clip[]; }`
+
+```json
+{
+  "jsonrpc": "2.0",
+  "method": "clips.changed",
+  "params": {
+    "track": "drums",
+    "clips": [
+      {
+        "id": "c1",
+        "type": "midi",
+        "name": "",
+        "start": 0,
+        "length": 4,
+        "notes": [
+          {
+            "start": 0,
+            "length": 0.5,
+            "pitch": 60,
+            "velocity": 0.8
+          }
+        ]
+      }
+    ]
+  }
+}
+```
+
+### slot.changed
+
+A slot finished loading, was emptied, or was bypassed for CPU.
+
+Data: `SlotState`
+
+```json
+{
+  "jsonrpc": "2.0",
+  "method": "slot.changed",
+  "params": {
+    "track": "drums",
+    "index": 0,
+    "kind": "builtin",
+    "name": "synth",
+    "loaded": "synth",
+    "loading": false,
+    "error": "",
+    "bypassedForCpu": false
+  }
+}
+```
+
+### project.changed
+
+A project was opened, created or saved, or got unsaved changes.
+
+Data: `ProjectState`
+
+```json
+{
+  "jsonrpc": "2.0",
+  "method": "project.changed",
+  "params": {
+    "path": "",
+    "dirty": true,
+    "sampleRate": 48000
+  }
+}
+```
+
+### recording.finished
+
+A recording pass ended and its clips are on their tracks.
+
+Data: `{ tracks: TrackId[]; }`
+
+```json
+{
+  "jsonrpc": "2.0",
+  "method": "recording.finished",
+  "params": {
+    "tracks": [
+      "t1"
+    ]
+  }
+}
+```
+
+### session.error
+
+Something failed in the background, such as a slot that could not load.
+
+Data: `{ message: string; track?: TrackId; slot?: number; }`
+
+```json
+{
+  "jsonrpc": "2.0",
+  "method": "session.error",
+  "params": {
+    "message": "Faust: 1 : ERROR : syntax error",
+    "track": "drums",
+    "slot": 1
   }
 }
 ```
@@ -779,7 +2252,7 @@ type Bpm = number;
 ### EventName
 
 ```ts
-type EventName = "transport.changed" | "clocks.tick" | "clocks.changed" | "tracks.changed";
+type EventName = "transport.changed" | "clocks.tick" | "clocks.changed" | "tracks.changed" | "track.changed" | "clips.changed" | "slot.changed" | "project.changed" | "recording.finished" | "session.error";
 ```
 
 ### Hello
@@ -792,8 +2265,10 @@ type Hello = {
   apiVersion: string;
   /** The engine's sample rate in Hz. */
   sampleRate: number;
-  /** Optional features this server has, such as "faust". */
+  /** Optional features this server has: "faust" (live-coded Faust in slots) and "plugins" (VST3 and Audio Unit hosting). */
   capabilities: string[];
+  /** True when you connected from the same computer, so file methods (project.save, project.open, clips.addAudio, Faust from a path) are allowed. */
+  local: boolean;
 };
 ```
 
@@ -802,10 +2277,16 @@ type Hello = {
 ```ts
 type TransportState = {
   playing: boolean;
+  recording: boolean;
   sampleRate: number;
-  /** Samples since playback started. */
+  /** The playhead, in samples from the start of the timeline. */
   positionSamples: number;
   positionSeconds: number;
+  loop: {
+    enabled: boolean;
+    startSeconds: number;
+    endSeconds: number;
+  };
 };
 ```
 
@@ -835,7 +2316,7 @@ type ClockState = {
   /** The tempo in effect, following links. */
   bpm: number;
   meter: Meter;
-  /** null for a free clock. */
+  /** null for a free clock. A new link shows here once it takes effect, at the parent's next bar line. */
   link: null | ClockLink;
   /** Position in quarters from the clock's start. */
   quarter: number;
@@ -867,25 +2348,158 @@ type ClockTick = {
 };
 ```
 
-### TrackState
-
-```ts
-type TrackState = {
-  id: TrackId;
-  /** The clock this track follows. */
-  clock: ClockId;
-  gain: number;
-  pan: number;
-  muted: boolean;
-};
-```
-
 ### Subscriptions
 
 ```ts
 type Subscriptions = {
   /** Every event this connection is now subscribed to. */
   events: EventName[];
+};
+```
+
+### ClipId
+
+A clip's id, unique within its track.
+
+```ts
+type ClipId = string;
+```
+
+### TrackKind
+
+```ts
+type TrackKind = "audio" | "midi";
+```
+
+### MonitorMode
+
+When a track's input is heard: never, while armed, or always.
+
+```ts
+type MonitorMode = "off" | "auto" | "on";
+```
+
+### SlotKind
+
+```ts
+type SlotKind = "" | "builtin" | "faust" | "plugin";
+```
+
+### TrackSummary
+
+```ts
+type TrackSummary = {
+  id: TrackId;
+  name: string;
+  kind: TrackKind;
+  clock: ClockId;
+  gain: number;
+  pan: number;
+  muted: boolean;
+  solo: boolean;
+  armed: boolean;
+};
+```
+
+### Track
+
+```ts
+type Track = {
+  id: TrackId;
+  name: string;
+  kind: TrackKind;
+  clock: ClockId;
+  gain: number;
+  pan: number;
+  muted: boolean;
+  solo: boolean;
+  armed: boolean;
+  monitor: MonitorMode;
+  input: {
+    /** Audio input channel from 0, -1 for none. */
+    left: number;
+    /** Second channel, -1 for mono. */
+    right: number;
+    /** Takes notes from the MIDI inputs. */
+    midi: boolean;
+  };
+  clips: Clip[];
+  /** Always 5: the instrument slot, then 4 inserts. */
+  slots: SlotState[];
+};
+```
+
+### SlotState
+
+```ts
+type SlotState = {
+  index: number;
+  kind: SlotKind;
+  name: string;
+  /** The name of the processor now running, empty while loading or empty. */
+  loaded: string;
+  loading: boolean;
+  /** Why the last load failed, or empty. */
+  error: string;
+  /** True when the processor ran too slowly and is bypassed until it is replaced. */
+  bypassedForCpu: boolean;
+  /** The track, in slot.changed events. */
+  track?: TrackId;
+};
+```
+
+### Note
+
+```ts
+type Note = {
+  /** Quarters from the clip start. */
+  start: number;
+  /** Quarters. */
+  length: number;
+  /** MIDI note number; 60 is middle C. */
+  pitch: number;
+  /** 0 to 1. Default 0.8. */
+  velocity?: number;
+};
+```
+
+### Clip
+
+```ts
+type Clip = {
+  id: ClipId;
+  type: "midi" | "audio";
+  name: string;
+  /** Quarters on the track's clock. */
+  start: number;
+  /** Quarters. For audio clips, the length at the clock's current tempo. */
+  length: number;
+  /** Empty for audio clips. */
+  notes: Note[];
+  /** Audio clips: the source file. */
+  file?: string;
+};
+```
+
+### ProjectState
+
+```ts
+type ProjectState = {
+  /** The project folder, empty if never saved. */
+  path: string;
+  /** True when there are unsaved changes. */
+  dirty: boolean;
+  sampleRate: number;
+  /** The project document, when asked for. */
+  document?: Record<string, unknown>;
+};
+```
+
+### TrackList
+
+```ts
+type TrackList = {
+  tracks: TrackSummary[];
 };
 ```
 
@@ -896,3 +2510,7 @@ type Subscriptions = {
 | 1001 | NotFound | Not found: Names the clock or track that does not exist. |
 | 1002 | InvalidLink | Invalid link: The link would make a clock follow itself, directly or through other clocks. |
 | 1003 | Unavailable | Capability unavailable: This server was built without the capability the call needs. |
+| 1004 | InvalidValue | Invalid value: A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read. |
+| 1005 | Limit | Limit reached: Too many clocks or tracks. |
+| 1006 | Failed | Failed: A file operation failed; the message says why. |
+| 1007 | LocalOnly | Only from this computer: File access is only allowed to programs on the same computer as Mainspring. |

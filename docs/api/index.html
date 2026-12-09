@@ -28,10 +28,11 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 @media (max-width:860px){.layout{grid-template-columns:1fr}nav{position:static;height:auto;border-right:0;border-bottom:1px solid var(--line)}main{padding:20px}.ex{grid-template-columns:1fr}}
 </style></head><body><div class="layout">
 <nav>
-<h1>Mainspring API</h1><div class="v">v0.1.0 · <a href="mainspring.openrpc.json">schema</a> · <a href="reference.md">markdown</a></div>
+<h1>Mainspring API</h1><div class="v">v0.1.0 · <a style="display:inline" href="mainspring.openrpc.json">schema</a> · <a style="display:inline" href="reference.md">markdown</a></div>
 <h2>Concepts</h2>
 <a class="c" href="#c-clocks">Clocks</a>
 <a class="c" href="#c-tracks">Tracks</a>
+<a class="c" href="#c-clips-and-positions">Clips and positions</a>
 <a class="c" href="#c-connecting-and-pairing">Connecting and pairing</a>
 <a class="c" href="#c-events">Events</a>
 <a class="c" href="#c-osc">OSC</a>
@@ -42,24 +43,53 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#transport.play">transport.play</a>
 <a href="#transport.stop">transport.stop</a>
 <a href="#transport.get">transport.get</a>
+<a href="#transport.record">transport.record</a>
+<a href="#transport.locate">transport.locate</a>
+<a href="#transport.setLoop">transport.setLoop</a>
 <h2>clocks</h2>
 <a href="#clocks.list">clocks.list</a>
 <a href="#clocks.get">clocks.get</a>
+<a href="#clocks.add">clocks.add</a>
 <a href="#clocks.setTempo">clocks.setTempo</a>
 <a href="#clocks.setMeter">clocks.setMeter</a>
 <a href="#clocks.link">clocks.link</a>
 <a href="#clocks.unlink">clocks.unlink</a>
 <h2>tracks</h2>
 <a href="#tracks.list">tracks.list</a>
+<a href="#tracks.get">tracks.get</a>
+<a href="#tracks.add">tracks.add</a>
+<a href="#tracks.remove">tracks.remove</a>
+<a href="#tracks.move">tracks.move</a>
 <a href="#tracks.update">tracks.update</a>
+<a href="#tracks.setInput">tracks.setInput</a>
+<h2>slots</h2>
+<a href="#slots.set">slots.set</a>
+<h2>clips</h2>
+<a href="#clips.addMidi">clips.addMidi</a>
+<a href="#clips.addAudio">clips.addAudio</a>
+<a href="#clips.setNotes">clips.setNotes</a>
+<a href="#clips.move">clips.move</a>
+<a href="#clips.setLength">clips.setLength</a>
+<a href="#clips.remove">clips.remove</a>
+<h2>project</h2>
+<a href="#project.get">project.get</a>
+<a href="#project.new">project.new</a>
+<a href="#project.save">project.save</a>
+<a href="#project.open">project.open</a>
 <h2>events</h2>
 <a href="#events.subscribe">events.subscribe</a>
 <a href="#events.unsubscribe">events.unsubscribe</a>
-<h2>Events</h2>
+<h2>Event notifications</h2>
 <a href="#event-transport.changed">transport.changed</a>
 <a href="#event-clocks.tick">clocks.tick</a>
 <a href="#event-clocks.changed">clocks.changed</a>
 <a href="#event-tracks.changed">tracks.changed</a>
+<a href="#event-track.changed">track.changed</a>
+<a href="#event-clips.changed">clips.changed</a>
+<a href="#event-slot.changed">slot.changed</a>
+<a href="#event-project.changed">project.changed</a>
+<a href="#event-recording.finished">recording.finished</a>
+<a href="#event-session.error">session.error</a>
 <h2>Types</h2>
 <a href="#type-ClockId">ClockId</a>
 <a href="#type-TrackId">TrackId</a>
@@ -72,14 +102,25 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#type-ClockState">ClockState</a>
 <a href="#type-ClockPosition">ClockPosition</a>
 <a href="#type-ClockTick">ClockTick</a>
-<a href="#type-TrackState">TrackState</a>
 <a href="#type-Subscriptions">Subscriptions</a>
+<a href="#type-ClipId">ClipId</a>
+<a href="#type-TrackKind">TrackKind</a>
+<a href="#type-MonitorMode">MonitorMode</a>
+<a href="#type-SlotKind">SlotKind</a>
+<a href="#type-TrackSummary">TrackSummary</a>
+<a href="#type-Track">Track</a>
+<a href="#type-SlotState">SlotState</a>
+<a href="#type-Note">Note</a>
+<a href="#type-Clip">Clip</a>
+<a href="#type-ProjectState">ProjectState</a>
+<a href="#type-TrackList">TrackList</a>
 </nav><main>
 <h1 class="title">Mainspring API</h1><p class="lead">Control Mainspring from outside the app. Every call is JSON-RPC 2.0 over a WebSocket at ws://&lt;host&gt;:7400/api, and most calls can also be sent as OSC messages over UDP to port 7401. This file is the single source of truth: the server validates every request against it, and the TypeScript SDK, the reference docs and the contract tests are generated from it.</p>
 <h2 class="sec">Concepts</h2>
 <div class="concept" id="c-clocks"><h3>Clocks</h3><p>A clock maps the engine's sample timeline onto musical time. Every track follows exactly one clock, and any number of clocks run at once, each with its own tempo and meter. A clock is either free (it owns its tempo) or linked to another clock at a tempo ratio, in which case it follows that clock's tempo changes exactly. Positions are measured in quarter notes ('quarters') from the clock's start, so a bar of 7/8 is 3.5 quarters long. Bars and beats are counted from 1.</p></div>
-<div class="concept" id="c-tracks"><h3>Tracks</h3><p>A track plays its content through an instrument slot and insert slots, and is told about time only by its own clock. Tracks are identified by a string id that is unique in the project.</p></div>
-<div class="concept" id="c-connecting-and-pairing"><h3>Connecting and pairing</h3><p>The server listens on the computer itself only (127.0.0.1) unless 'Allow other devices' is switched on. Programs on the same computer connect without a token. Other devices, and web pages served from anywhere other than Mainspring itself, must pass the pairing token as a query parameter: ws://&lt;host&gt;:7400/api?token=&lt;token&gt;. The app shows the token and a ready-made link for your phone. Over OSC, send /mainspring/pair with the token once from each device; the server then accepts OSC from that address until it restarts.</p></div>
+<div class="concept" id="c-tracks"><h3>Tracks</h3><p>A track has a kind (audio or midi), follows one clock, holds clips, and plays them through an instrument slot (slot 0) and four insert slots (1 to 4). Everything a track's instruments and effects are told about time comes from its own clock. Tracks, clips and clocks are named by string ids that stay the same while the project is open and are saved with it.</p></div>
+<div class="concept" id="c-clips-and-positions"><h3>Clips and positions</h3><p>Clip positions and lengths are in quarters on their track's clock, so a clip stays on its bar when that clock's tempo changes. Note positions are in quarters from the clip start. The transport's position is in seconds and samples on the shared timeline, which every clock maps onto musical time in its own way.</p></div>
+<div class="concept" id="c-connecting-and-pairing"><h3>Connecting and pairing</h3><p>The server listens on the computer itself only (127.0.0.1) unless 'Allow other devices' is switched on. Programs on the same computer connect without a token. Other devices, and web pages served from anywhere other than Mainspring itself, must pass the pairing token as a query parameter: ws://&lt;host&gt;:7400/api?token=&lt;token&gt;. The app shows the token and a ready-made link for your phone. Over OSC, send /mainspring/pair with the token once from each device; the server then accepts OSC from that address until it restarts. File methods (project.save, project.open, clips.addAudio, and Faust from a path) only work for programs on the same computer, never from other devices.</p></div>
 <div class="concept" id="c-events"><h3>Events</h3><p>Call events.subscribe with the names of the events you want. The server then sends JSON-RPC notifications (messages with a method and params but no id) whose method is the event name. clocks.tick arrives about 20 times a second while the transport plays, and once when it stops.</p></div>
 <div class="concept" id="c-osc"><h3>OSC</h3><p>A method's OSC address is /mainspring/ followed by its name with dots turned into slashes, for example /mainspring/clocks/setTempo. Arguments are the method's parameters in the order its 'OSC arguments' line lists them; ints and floats are interchangeable, and an OSC nil skips an optional parameter (so /mainspring/tracks/update &quot;bells&quot; nil nil 1 mutes a track without touching its gain or pan). Methods without parameters ignore a single argument of 0, so a button in a phone OSC app that sends 1 on press and 0 on release triggers once. OSC calls get no reply; use the WebSocket for results.</p></div>
 <div class="concept" id="c-errors"><h3>Errors</h3><p>Errors use JSON-RPC error objects. -32700 means the message was not JSON, -32600 that it was not a JSON-RPC request, -32601 an unknown method, -32602 parameters that do not match this schema (error.data.path names the offending parameter), and -32603 an internal error. Mainspring's own errors start at 1000 and are listed under each method.</p></div>
@@ -113,7 +154,8 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   &quot;appVersion&quot;: &quot;0.1.0&quot;,
   &quot;apiVersion&quot;: &quot;0.1.0&quot;,
   &quot;sampleRate&quot;: 48000,
-  &quot;capabilities&quot;: []
+  &quot;capabilities&quot;: [],
+  &quot;local&quot;: true
 }</pre></div></div>
 <div class="lbl">OSC</div><pre>/mainspring/session/hello</pre>
 </section>
@@ -132,14 +174,20 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   &quot;params&quot;: {}
 }</pre></div><div><div class="lbl">Result</div><pre>{
   &quot;playing&quot;: true,
+  &quot;recording&quot;: false,
   &quot;sampleRate&quot;: 48000,
   &quot;positionSamples&quot;: 0,
-  &quot;positionSeconds&quot;: 0
+  &quot;positionSeconds&quot;: 0,
+  &quot;loop&quot;: {
+    &quot;enabled&quot;: false,
+    &quot;startSeconds&quot;: 0,
+    &quot;endSeconds&quot;: 0
+  }
 }</pre></div></div>
 <div class="lbl">OSC</div><pre>/mainspring/transport/play</pre>
 </section>
 <section class="m" id="transport.stop"><h3>transport.stop</h3><p class="sum">Stop playback and return to the start.</p>
-<p class="desc">Stops the transport, silences held notes and moves every clock back to quarter 0.</p>
+<p class="desc">Stops the transport (and recording), silences held notes and moves every clock back to quarter 0.</p>
 <div class="tags"><span class="tag">OSC /mainspring/transport/stop</span><span class="tag">sends transport.changed</span></div>
 <div>Result: <code><a href="#type-TransportState">TransportState</a></code></div>
 <div class="lbl" style="margin-top:14px;font-weight:600">Stop <span style="font-weight:400">(after transport.play)</span></div>
@@ -152,9 +200,15 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   &quot;params&quot;: {}
 }</pre></div><div><div class="lbl">Result</div><pre>{
   &quot;playing&quot;: false,
+  &quot;recording&quot;: false,
   &quot;sampleRate&quot;: 48000,
   &quot;positionSamples&quot;: 0,
-  &quot;positionSeconds&quot;: 0
+  &quot;positionSeconds&quot;: 0,
+  &quot;loop&quot;: {
+    &quot;enabled&quot;: false,
+    &quot;startSeconds&quot;: 0,
+    &quot;endSeconds&quot;: 0
+  }
 }</pre></div></div>
 <div class="lbl">OSC</div><pre>/mainspring/transport/stop</pre>
 </section>
@@ -171,10 +225,113 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   &quot;params&quot;: {}
 }</pre></div><div><div class="lbl">Result</div><pre>{
   &quot;playing&quot;: false,
+  &quot;recording&quot;: false,
   &quot;sampleRate&quot;: 48000,
   &quot;positionSamples&quot;: 0,
-  &quot;positionSeconds&quot;: 0
+  &quot;positionSeconds&quot;: 0,
+  &quot;loop&quot;: {
+    &quot;enabled&quot;: false,
+    &quot;startSeconds&quot;: 0,
+    &quot;endSeconds&quot;: 0
+  }
 }</pre></div></div>
+</section>
+<section class="m" id="transport.record"><h3>transport.record</h3><p class="sum">Start or stop recording.</p>
+<p class="desc">Recording starts playback if it is stopped. Each armed track gets a new clip when recording stops; recording.finished reports it.</p>
+<div class="tags"><span class="tag">OSC /mainspring/transport/record on</span><span class="tag">sends transport.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>on</code> <span class="req">required</span></td><td><code>boolean</code></td><td>True to record into every armed track, false to stop recording and keep playing.</td></tr>
+</table>
+<div>Result: <code><a href="#type-TransportState">TransportState</a></code></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Record</div>
+<pre>await ms.transport.record({ on: true });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;transport.record&quot;,
+  &quot;params&quot;: {
+    &quot;on&quot;: true
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;playing&quot;: true,
+  &quot;recording&quot;: true,
+  &quot;sampleRate&quot;: 48000,
+  &quot;positionSamples&quot;: 0,
+  &quot;positionSeconds&quot;: 0,
+  &quot;loop&quot;: {
+    &quot;enabled&quot;: false,
+    &quot;startSeconds&quot;: 0,
+    &quot;endSeconds&quot;: 0
+  }
+}</pre></div></div>
+<div class="lbl">OSC</div><pre>/mainspring/transport/record true</pre>
+</section>
+<section class="m" id="transport.locate"><h3>transport.locate</h3><p class="sum">Move the playhead.</p>
+<p class="desc">Every clock jumps to where it would be at that moment. Works while playing or stopped.</p>
+<div class="tags"><span class="tag">OSC /mainspring/transport/locate seconds</span><span class="tag">sends transport.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>seconds</code> <span class="req">required</span></td><td><code>number</code></td><td>Where to go, in seconds from the start of the timeline. <span style="color:var(--muted)">(≥ 0)</span></td></tr>
+</table>
+<div>Result: <code><a href="#type-TransportState">TransportState</a></code></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Go to 2 seconds</div>
+<pre>await ms.transport.locate({ seconds: 2 });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;transport.locate&quot;,
+  &quot;params&quot;: {
+    &quot;seconds&quot;: 2
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;playing&quot;: false,
+  &quot;recording&quot;: false,
+  &quot;sampleRate&quot;: 48000,
+  &quot;positionSamples&quot;: 96000,
+  &quot;positionSeconds&quot;: 2,
+  &quot;loop&quot;: {
+    &quot;enabled&quot;: false,
+    &quot;startSeconds&quot;: 0,
+    &quot;endSeconds&quot;: 0
+  }
+}</pre></div></div>
+<div class="lbl">OSC</div><pre>/mainspring/transport/locate 2</pre>
+</section>
+<section class="m" id="transport.setLoop"><h3>transport.setLoop</h3><p class="sum">Turn the loop on or off and set its range.</p>
+<div class="tags"><span class="tag">OSC /mainspring/transport/setLoop enabled startSeconds endSeconds</span><span class="tag">sends transport.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>enabled</code> <span class="req">required</span></td><td><code>boolean</code></td><td>True to loop.</td></tr>
+<tr><td><code>startSeconds</code></td><td><code>number</code></td><td>Loop start in seconds. Defaults to the current loop start. <span style="color:var(--muted)">(≥ 0)</span></td></tr>
+<tr><td><code>endSeconds</code></td><td><code>number</code></td><td>Loop end in seconds; must be after the start. Defaults to the current loop end. <span style="color:var(--muted)">(≥ 0)</span></td></tr>
+</table>
+<div>Result: <code><a href="#type-TransportState">TransportState</a></code></div>
+<div style="margin-top:6px">Errors: <code>1004</code> Invalid value</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Loop the first 4 seconds</div>
+<pre>await ms.transport.setLoop({ enabled: true, startSeconds: 0, endSeconds: 4 });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;transport.setLoop&quot;,
+  &quot;params&quot;: {
+    &quot;enabled&quot;: true,
+    &quot;startSeconds&quot;: 0,
+    &quot;endSeconds&quot;: 4
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;playing&quot;: false,
+  &quot;recording&quot;: false,
+  &quot;sampleRate&quot;: 48000,
+  &quot;positionSamples&quot;: 0,
+  &quot;positionSeconds&quot;: 0,
+  &quot;loop&quot;: {
+    &quot;enabled&quot;: true,
+    &quot;startSeconds&quot;: 0,
+    &quot;endSeconds&quot;: 4
+  }
+}</pre></div></div>
+<div class="lbl">OSC</div><pre>/mainspring/transport/setLoop true 0 4</pre>
 </section>
 <h2 class="sec">clocks</h2>
 <section class="m" id="clocks.list"><h3>clocks.list</h3><p class="sum">List every clock with its tempo, meter, link and position.</p>
@@ -239,6 +396,43 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   &quot;bpm&quot;: 120,
   &quot;meter&quot;: {
     &quot;numerator&quot;: 4,
+    &quot;denominator&quot;: 4
+  },
+  &quot;link&quot;: null,
+  &quot;quarter&quot;: 0,
+  &quot;bar&quot;: 1,
+  &quot;beat&quot;: 1
+}</pre></div></div>
+</section>
+<section class="m" id="clocks.add"><h3>clocks.add</h3><p class="sum">Add a clock.</p>
+<p class="desc">The new clock starts at the current position of the timeline. Up to 64 clocks.</p>
+<div class="tags"><span class="tag">WebSocket only</span><span class="tag">sends clocks.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>bpm</code></td><td><code>Bpm</code></td><td>Starting tempo. Default 120. <span style="color:var(--muted)">(≥ 1, ≤ 999)</span></td></tr>
+<tr><td><code>numerator</code></td><td><code>number</code></td><td>Beats per bar. Default 4. <span style="color:var(--muted)">(≥ 1, ≤ 64)</span></td></tr>
+<tr><td><code>denominator</code></td><td><code>1 | 2 | 4 | 8 | 16 | 32</code></td><td>Beat unit. Default 4. <span style="color:var(--muted)">(one of 1, 2, 4, 8, 16, 32)</span></td></tr>
+<tr><td><code>id</code></td><td><code>ClockId</code></td><td>The id you want. If it is taken or left out, Mainspring picks one. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+</table>
+<div>Result: <code><a href="#type-ClockState">ClockState</a></code></div>
+<div style="margin-top:6px">Errors: <code>1005</code> Limit reached</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Add a 5/4 clock at 100 BPM</div>
+<pre>await ms.clocks.add({ bpm: 100, numerator: 5, denominator: 4, id: &quot;c&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;clocks.add&quot;,
+  &quot;params&quot;: {
+    &quot;bpm&quot;: 100,
+    &quot;numerator&quot;: 5,
+    &quot;denominator&quot;: 4,
+    &quot;id&quot;: &quot;c&quot;
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;id&quot;: &quot;c&quot;,
+  &quot;bpm&quot;: 100,
+  &quot;meter&quot;: {
+    &quot;numerator&quot;: 5,
     &quot;denominator&quot;: 4
   },
   &quot;link&quot;: null,
@@ -318,7 +512,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 <div class="lbl">OSC</div><pre>/mainspring/clocks/setMeter &quot;b&quot; 5 8</pre>
 </section>
 <section class="m" id="clocks.link"><h3>clocks.link</h3><p class="sum">Make a clock follow another clock's tempo at a ratio.</p>
-<p class="desc">From the parent's next bar line, this clock's tempo is the parent's tempo times the ratio, and it stays in a fixed phase with the parent. At that moment this clock jumps forward to its own next bar line so both start a bar together. The result describes the clock as it is now; the link shows once it has taken effect (use clocks.changed or clocks.get to see it).</p>
+<p class="desc">From the parent's next bar line, this clock's tempo is the parent's tempo times the ratio, and it stays in a fixed phase with the parent. At that moment this clock jumps forward to its own next bar line so both start a bar together. The result shows the new link straight away; clocks.get and clocks.tick show the new tempo once the link has taken effect.</p>
 <div class="tags"><span class="tag">OSC /mainspring/clocks/link clock parent ratio</span><span class="tag">sends clocks.changed</span></div>
 <table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
 <tr><td><code>clock</code> <span class="req">required</span></td><td><code>ClockId</code></td><td>The clock that will follow. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
@@ -346,7 +540,10 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
     &quot;numerator&quot;: 7,
     &quot;denominator&quot;: 8
   },
-  &quot;link&quot;: null,
+  &quot;link&quot;: {
+    &quot;parent&quot;: &quot;a&quot;,
+    &quot;ratio&quot;: 0.75
+  },
   &quot;quarter&quot;: 0,
   &quot;bar&quot;: 1,
   &quot;beat&quot;: 1
@@ -386,9 +583,9 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 <div class="lbl">OSC</div><pre>/mainspring/clocks/unlink &quot;b&quot;</pre>
 </section>
 <h2 class="sec">tracks</h2>
-<section class="m" id="tracks.list"><h3>tracks.list</h3><p class="sum">List every track.</p>
+<section class="m" id="tracks.list"><h3>tracks.list</h3><p class="sum">List every track in order, without clips and slots.</p>
 <div class="tags"><span class="tag">WebSocket only</span></div>
-<div>Result: <code>{ tracks: TrackState[]; }</code></div>
+<div>Result: <code>{ tracks: TrackSummary[]; }</code></div>
 <div class="lbl" style="margin-top:14px;font-weight:600">List tracks</div>
 <pre>await ms.tracks.list();</pre>
 <div class="ex"><div><div class="lbl">Request</div>
@@ -401,31 +598,285 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   &quot;tracks&quot;: [
     {
       &quot;id&quot;: &quot;drums&quot;,
+      &quot;name&quot;: &quot;drums&quot;,
+      &quot;kind&quot;: &quot;midi&quot;,
       &quot;clock&quot;: &quot;a&quot;,
       &quot;gain&quot;: 0.8,
       &quot;pan&quot;: 0,
-      &quot;muted&quot;: false
+      &quot;muted&quot;: false,
+      &quot;solo&quot;: false,
+      &quot;armed&quot;: false
     },
     {
       &quot;id&quot;: &quot;bells&quot;,
+      &quot;name&quot;: &quot;bells&quot;,
+      &quot;kind&quot;: &quot;midi&quot;,
       &quot;clock&quot;: &quot;b&quot;,
       &quot;gain&quot;: 0.8,
       &quot;pan&quot;: 0,
-      &quot;muted&quot;: false
+      &quot;muted&quot;: false,
+      &quot;solo&quot;: false,
+      &quot;armed&quot;: false
     }
   ]
 }</pre></div></div>
 </section>
-<section class="m" id="tracks.update"><h3>tracks.update</h3><p class="sum">Change a track's gain, pan or mute.</p>
-<p class="desc">Only the properties you pass change.</p>
-<div class="tags"><span class="tag">OSC /mainspring/tracks/update track gain pan muted</span><span class="tag">sends tracks.changed</span></div>
+<section class="m" id="tracks.get"><h3>tracks.get</h3><p class="sum">Read one track, with its clips and slots.</p>
+<div class="tags"><span class="tag">WebSocket only</span></div>
 <table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
 <tr><td><code>track</code> <span class="req">required</span></td><td><code>TrackId</code></td><td>The track's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+</table>
+<div>Result: <code><a href="#type-Track">Track</a></code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Read the drums</div>
+<pre>await ms.tracks.get({ track: &quot;drums&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;tracks.get&quot;,
+  &quot;params&quot;: {
+    &quot;track&quot;: &quot;drums&quot;
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;id&quot;: &quot;drums&quot;,
+  &quot;name&quot;: &quot;drums&quot;,
+  &quot;kind&quot;: &quot;midi&quot;,
+  &quot;clock&quot;: &quot;a&quot;,
+  &quot;gain&quot;: 0.8,
+  &quot;pan&quot;: 0,
+  &quot;muted&quot;: false,
+  &quot;solo&quot;: false,
+  &quot;armed&quot;: false,
+  &quot;monitor&quot;: &quot;auto&quot;,
+  &quot;input&quot;: {
+    &quot;left&quot;: -1,
+    &quot;right&quot;: -1,
+    &quot;midi&quot;: false
+  },
+  &quot;clips&quot;: [],
+  &quot;slots&quot;: [
+    {
+      &quot;index&quot;: 0,
+      &quot;kind&quot;: &quot;builtin&quot;,
+      &quot;name&quot;: &quot;click&quot;,
+      &quot;loaded&quot;: &quot;click&quot;,
+      &quot;loading&quot;: false,
+      &quot;error&quot;: &quot;&quot;,
+      &quot;bypassedForCpu&quot;: false
+    },
+    {
+      &quot;index&quot;: 1,
+      &quot;kind&quot;: &quot;&quot;,
+      &quot;name&quot;: &quot;&quot;,
+      &quot;loaded&quot;: &quot;&quot;,
+      &quot;loading&quot;: false,
+      &quot;error&quot;: &quot;&quot;,
+      &quot;bypassedForCpu&quot;: false
+    },
+    {
+      &quot;index&quot;: 2,
+      &quot;kind&quot;: &quot;&quot;,
+      &quot;name&quot;: &quot;&quot;,
+      &quot;loaded&quot;: &quot;&quot;,
+      &quot;loading&quot;: false,
+      &quot;error&quot;: &quot;&quot;,
+      &quot;bypassedForCpu&quot;: false
+    },
+    {
+      &quot;index&quot;: 3,
+      &quot;kind&quot;: &quot;&quot;,
+      &quot;name&quot;: &quot;&quot;,
+      &quot;loaded&quot;: &quot;&quot;,
+      &quot;loading&quot;: false,
+      &quot;error&quot;: &quot;&quot;,
+      &quot;bypassedForCpu&quot;: false
+    },
+    {
+      &quot;index&quot;: 4,
+      &quot;kind&quot;: &quot;&quot;,
+      &quot;name&quot;: &quot;&quot;,
+      &quot;loaded&quot;: &quot;&quot;,
+      &quot;loading&quot;: false,
+      &quot;error&quot;: &quot;&quot;,
+      &quot;bypassedForCpu&quot;: false
+    }
+  ]
+}</pre></div></div>
+</section>
+<section class="m" id="tracks.add"><h3>tracks.add</h3><p class="sum">Add a track.</p>
+<p class="desc">The new track goes at the end of the list. It can be added while playing. A MIDI track starts with an empty instrument slot; put an instrument in it with slots.set.</p>
+<div class="tags"><span class="tag">OSC /mainspring/tracks/add kind name clock</span><span class="tag">sends tracks.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>kind</code> <span class="req">required</span></td><td><code>TrackKind</code></td><td>audio for recording and playing audio, midi for notes into an instrument. <span style="color:var(--muted)">(one of &quot;audio&quot;, &quot;midi&quot;)</span></td></tr>
+<tr><td><code>name</code></td><td><code>string</code></td><td>A display name. Default &quot;Audio N&quot; or &quot;MIDI N&quot;. <span style="color:var(--muted)">(up to 200 characters)</span></td></tr>
+<tr><td><code>clock</code></td><td><code>ClockId</code></td><td>The clock to follow. Default: the first clock. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+</table>
+<div>Result: <code><a href="#type-Track">Track</a></code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Add a MIDI track on clock b</div>
+<pre>await ms.tracks.add({ kind: &quot;midi&quot;, name: &quot;Lead&quot;, clock: &quot;b&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;tracks.add&quot;,
+  &quot;params&quot;: {
+    &quot;kind&quot;: &quot;midi&quot;,
+    &quot;name&quot;: &quot;Lead&quot;,
+    &quot;clock&quot;: &quot;b&quot;
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;id&quot;: &quot;t1&quot;,
+  &quot;name&quot;: &quot;Lead&quot;,
+  &quot;kind&quot;: &quot;midi&quot;,
+  &quot;clock&quot;: &quot;b&quot;,
+  &quot;gain&quot;: 0.8,
+  &quot;pan&quot;: 0,
+  &quot;muted&quot;: false,
+  &quot;solo&quot;: false,
+  &quot;armed&quot;: false,
+  &quot;monitor&quot;: &quot;auto&quot;,
+  &quot;input&quot;: {
+    &quot;left&quot;: -1,
+    &quot;right&quot;: -1,
+    &quot;midi&quot;: false
+  },
+  &quot;clips&quot;: [],
+  &quot;slots&quot;: [
+    {
+      &quot;index&quot;: 0,
+      &quot;kind&quot;: &quot;&quot;,
+      &quot;name&quot;: &quot;&quot;,
+      &quot;loaded&quot;: &quot;&quot;,
+      &quot;loading&quot;: false,
+      &quot;error&quot;: &quot;&quot;,
+      &quot;bypassedForCpu&quot;: false
+    },
+    {
+      &quot;index&quot;: 1,
+      &quot;kind&quot;: &quot;&quot;,
+      &quot;name&quot;: &quot;&quot;,
+      &quot;loaded&quot;: &quot;&quot;,
+      &quot;loading&quot;: false,
+      &quot;error&quot;: &quot;&quot;,
+      &quot;bypassedForCpu&quot;: false
+    },
+    {
+      &quot;index&quot;: 2,
+      &quot;kind&quot;: &quot;&quot;,
+      &quot;name&quot;: &quot;&quot;,
+      &quot;loaded&quot;: &quot;&quot;,
+      &quot;loading&quot;: false,
+      &quot;error&quot;: &quot;&quot;,
+      &quot;bypassedForCpu&quot;: false
+    },
+    {
+      &quot;index&quot;: 3,
+      &quot;kind&quot;: &quot;&quot;,
+      &quot;name&quot;: &quot;&quot;,
+      &quot;loaded&quot;: &quot;&quot;,
+      &quot;loading&quot;: false,
+      &quot;error&quot;: &quot;&quot;,
+      &quot;bypassedForCpu&quot;: false
+    },
+    {
+      &quot;index&quot;: 4,
+      &quot;kind&quot;: &quot;&quot;,
+      &quot;name&quot;: &quot;&quot;,
+      &quot;loaded&quot;: &quot;&quot;,
+      &quot;loading&quot;: false,
+      &quot;error&quot;: &quot;&quot;,
+      &quot;bypassedForCpu&quot;: false
+    }
+  ]
+}</pre></div></div>
+<div class="lbl">OSC</div><pre>/mainspring/tracks/add &quot;midi&quot; &quot;Lead&quot; &quot;b&quot;</pre>
+</section>
+<section class="m" id="tracks.remove"><h3>tracks.remove</h3><p class="sum">Remove a track and its clips.</p>
+<div class="tags"><span class="tag">OSC /mainspring/tracks/remove track</span><span class="tag">sends tracks.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>track</code> <span class="req">required</span></td><td><code>TrackId</code></td><td>The track's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+</table>
+<div>Result: <code>{ removed: TrackId; }</code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Remove the bells</div>
+<pre>await ms.tracks.remove({ track: &quot;bells&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;tracks.remove&quot;,
+  &quot;params&quot;: {
+    &quot;track&quot;: &quot;bells&quot;
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;removed&quot;: &quot;bells&quot;
+}</pre></div></div>
+<div class="lbl">OSC</div><pre>/mainspring/tracks/remove &quot;bells&quot;</pre>
+</section>
+<section class="m" id="tracks.move"><h3>tracks.move</h3><p class="sum">Move a track to a new position in the list.</p>
+<div class="tags"><span class="tag">OSC /mainspring/tracks/move track index</span><span class="tag">sends tracks.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>track</code> <span class="req">required</span></td><td><code>TrackId</code></td><td>The track's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>index</code> <span class="req">required</span></td><td><code>number</code></td><td>The new position, from 0. <span style="color:var(--muted)">(≥ 0)</span></td></tr>
+</table>
+<div>Result: <code>{ tracks: TrackSummary[]; }</code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Put the bells first</div>
+<pre>await ms.tracks.move({ track: &quot;bells&quot;, index: 0 });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;tracks.move&quot;,
+  &quot;params&quot;: {
+    &quot;track&quot;: &quot;bells&quot;,
+    &quot;index&quot;: 0
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;tracks&quot;: [
+    {
+      &quot;id&quot;: &quot;bells&quot;,
+      &quot;name&quot;: &quot;bells&quot;,
+      &quot;kind&quot;: &quot;midi&quot;,
+      &quot;clock&quot;: &quot;b&quot;,
+      &quot;gain&quot;: 0.8,
+      &quot;pan&quot;: 0,
+      &quot;muted&quot;: false,
+      &quot;solo&quot;: false,
+      &quot;armed&quot;: false
+    },
+    {
+      &quot;id&quot;: &quot;drums&quot;,
+      &quot;name&quot;: &quot;drums&quot;,
+      &quot;kind&quot;: &quot;midi&quot;,
+      &quot;clock&quot;: &quot;a&quot;,
+      &quot;gain&quot;: 0.8,
+      &quot;pan&quot;: 0,
+      &quot;muted&quot;: false,
+      &quot;solo&quot;: false,
+      &quot;armed&quot;: false
+    }
+  ]
+}</pre></div></div>
+<div class="lbl">OSC</div><pre>/mainspring/tracks/move &quot;bells&quot; 0</pre>
+</section>
+<section class="m" id="tracks.update"><h3>tracks.update</h3><p class="sum">Change a track's settings.</p>
+<p class="desc">Only the settings you pass change.</p>
+<div class="tags"><span class="tag">OSC /mainspring/tracks/update track gain pan muted solo armed</span><span class="tag">sends track.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>track</code> <span class="req">required</span></td><td><code>TrackId</code></td><td>The track's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>name</code></td><td><code>string</code></td><td>Display name. <span style="color:var(--muted)">(1 to 200 characters)</span></td></tr>
+<tr><td><code>clock</code></td><td><code>ClockId</code></td><td>The clock to follow. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
 <tr><td><code>gain</code></td><td><code>number</code></td><td>Linear gain, 1 for unity. <span style="color:var(--muted)">(≥ 0, ≤ 4)</span></td></tr>
 <tr><td><code>pan</code></td><td><code>number</code></td><td>-1 for left, 0 for centre, 1 for right. <span style="color:var(--muted)">(≥ -1, ≤ 1)</span></td></tr>
 <tr><td><code>muted</code></td><td><code>boolean</code></td><td>True to silence the track.</td></tr>
+<tr><td><code>solo</code></td><td><code>boolean</code></td><td>True to solo the track.</td></tr>
+<tr><td><code>armed</code></td><td><code>boolean</code></td><td>True to record into this track when recording starts.</td></tr>
+<tr><td><code>monitor</code></td><td><code>MonitorMode</code></td><td>When to hear the track's input: off, auto (while armed) or on. <span style="color:var(--muted)">(one of &quot;off&quot;, &quot;auto&quot;, &quot;on&quot;)</span></td></tr>
 </table>
-<div>Result: <code><a href="#type-TrackState">TrackState</a></code></div>
+<div>Result: <code><a href="#type-Track">Track</a></code></div>
 <div style="margin-top:6px">Errors: <code>1001</code> Not found</div>
 <div class="lbl" style="margin-top:14px;font-weight:600">Mute the bells</div>
 <pre>await ms.tracks.update({ track: &quot;bells&quot;, muted: true });</pre>
@@ -440,19 +891,525 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   }
 }</pre></div><div><div class="lbl">Result</div><pre>{
   &quot;id&quot;: &quot;bells&quot;,
+  &quot;name&quot;: &quot;bells&quot;,
+  &quot;kind&quot;: &quot;midi&quot;,
   &quot;clock&quot;: &quot;b&quot;,
   &quot;gain&quot;: 0.8,
   &quot;pan&quot;: 0,
-  &quot;muted&quot;: true
+  &quot;muted&quot;: true,
+  &quot;solo&quot;: false,
+  &quot;armed&quot;: false,
+  &quot;monitor&quot;: &quot;auto&quot;,
+  &quot;input&quot;: {
+    &quot;left&quot;: -1,
+    &quot;right&quot;: -1,
+    &quot;midi&quot;: false
+  },
+  &quot;clips&quot;: [],
+  &quot;slots&quot;: [
+    {
+      &quot;index&quot;: 0,
+      &quot;kind&quot;: &quot;builtin&quot;,
+      &quot;name&quot;: &quot;synth&quot;,
+      &quot;loaded&quot;: &quot;synth&quot;,
+      &quot;loading&quot;: false,
+      &quot;error&quot;: &quot;&quot;,
+      &quot;bypassedForCpu&quot;: false
+    },
+    {
+      &quot;index&quot;: 1,
+      &quot;kind&quot;: &quot;&quot;,
+      &quot;name&quot;: &quot;&quot;,
+      &quot;loaded&quot;: &quot;&quot;,
+      &quot;loading&quot;: false,
+      &quot;error&quot;: &quot;&quot;,
+      &quot;bypassedForCpu&quot;: false
+    },
+    {
+      &quot;index&quot;: 2,
+      &quot;kind&quot;: &quot;&quot;,
+      &quot;name&quot;: &quot;&quot;,
+      &quot;loaded&quot;: &quot;&quot;,
+      &quot;loading&quot;: false,
+      &quot;error&quot;: &quot;&quot;,
+      &quot;bypassedForCpu&quot;: false
+    },
+    {
+      &quot;index&quot;: 3,
+      &quot;kind&quot;: &quot;&quot;,
+      &quot;name&quot;: &quot;&quot;,
+      &quot;loaded&quot;: &quot;&quot;,
+      &quot;loading&quot;: false,
+      &quot;error&quot;: &quot;&quot;,
+      &quot;bypassedForCpu&quot;: false
+    },
+    {
+      &quot;index&quot;: 4,
+      &quot;kind&quot;: &quot;&quot;,
+      &quot;name&quot;: &quot;&quot;,
+      &quot;loaded&quot;: &quot;&quot;,
+      &quot;loading&quot;: false,
+      &quot;error&quot;: &quot;&quot;,
+      &quot;bypassedForCpu&quot;: false
+    }
+  ]
 }</pre></div></div>
 <div class="lbl">OSC</div><pre>/mainspring/tracks/update &quot;bells&quot; nil nil true</pre>
+</section>
+<section class="m" id="tracks.setInput"><h3>tracks.setInput</h3><p class="sum">Choose a track's inputs.</p>
+<div class="tags"><span class="tag">WebSocket only</span><span class="tag">sends track.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>track</code> <span class="req">required</span></td><td><code>TrackId</code></td><td>The track's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>left</code> <span class="req">required</span></td><td><code>number</code></td><td>Audio input channel from 0, or -1 for none. <span style="color:var(--muted)">(≥ -1, ≤ 255)</span></td></tr>
+<tr><td><code>right</code></td><td><code>number</code></td><td>Second channel for a stereo input, or -1 for mono. Default -1. <span style="color:var(--muted)">(≥ -1, ≤ 255)</span></td></tr>
+<tr><td><code>midi</code></td><td><code>boolean</code></td><td>True to take notes from the MIDI inputs. Default false.</td></tr>
+</table>
+<div>Result: <code><a href="#type-Track">Track</a></code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Record from input 1</div>
+<pre>await ms.tracks.setInput({ track: &quot;drums&quot;, left: 0 });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;tracks.setInput&quot;,
+  &quot;params&quot;: {
+    &quot;track&quot;: &quot;drums&quot;,
+    &quot;left&quot;: 0
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;id&quot;: &quot;drums&quot;,
+  &quot;name&quot;: &quot;drums&quot;,
+  &quot;kind&quot;: &quot;midi&quot;,
+  &quot;clock&quot;: &quot;a&quot;,
+  &quot;gain&quot;: 0.8,
+  &quot;pan&quot;: 0,
+  &quot;muted&quot;: false,
+  &quot;solo&quot;: false,
+  &quot;armed&quot;: false,
+  &quot;monitor&quot;: &quot;auto&quot;,
+  &quot;input&quot;: {
+    &quot;left&quot;: 0,
+    &quot;right&quot;: -1,
+    &quot;midi&quot;: false
+  },
+  &quot;clips&quot;: [],
+  &quot;slots&quot;: [
+    {
+      &quot;index&quot;: 0,
+      &quot;kind&quot;: &quot;builtin&quot;,
+      &quot;name&quot;: &quot;click&quot;,
+      &quot;loaded&quot;: &quot;click&quot;,
+      &quot;loading&quot;: false,
+      &quot;error&quot;: &quot;&quot;,
+      &quot;bypassedForCpu&quot;: false
+    },
+    {
+      &quot;index&quot;: 1,
+      &quot;kind&quot;: &quot;&quot;,
+      &quot;name&quot;: &quot;&quot;,
+      &quot;loaded&quot;: &quot;&quot;,
+      &quot;loading&quot;: false,
+      &quot;error&quot;: &quot;&quot;,
+      &quot;bypassedForCpu&quot;: false
+    },
+    {
+      &quot;index&quot;: 2,
+      &quot;kind&quot;: &quot;&quot;,
+      &quot;name&quot;: &quot;&quot;,
+      &quot;loaded&quot;: &quot;&quot;,
+      &quot;loading&quot;: false,
+      &quot;error&quot;: &quot;&quot;,
+      &quot;bypassedForCpu&quot;: false
+    },
+    {
+      &quot;index&quot;: 3,
+      &quot;kind&quot;: &quot;&quot;,
+      &quot;name&quot;: &quot;&quot;,
+      &quot;loaded&quot;: &quot;&quot;,
+      &quot;loading&quot;: false,
+      &quot;error&quot;: &quot;&quot;,
+      &quot;bypassedForCpu&quot;: false
+    },
+    {
+      &quot;index&quot;: 4,
+      &quot;kind&quot;: &quot;&quot;,
+      &quot;name&quot;: &quot;&quot;,
+      &quot;loaded&quot;: &quot;&quot;,
+      &quot;loading&quot;: false,
+      &quot;error&quot;: &quot;&quot;,
+      &quot;bypassedForCpu&quot;: false
+    }
+  ]
+}</pre></div></div>
+</section>
+<h2 class="sec">slots</h2>
+<section class="m" id="slots.set"><h3>slots.set</h3><p class="sum">Put an instrument or effect in a track's slot, or empty it.</p>
+<p class="desc">Loading happens in the background while audio keeps playing; the old processor crossfades into the new one. The result says loading is under way; slot.changed reports when it is done, and session.error if it failed. Faust needs the &quot;faust&quot; capability, plugins the &quot;plugins&quot; capability (see session.hello).</p>
+<div class="tags"><span class="tag">OSC /mainspring/slots/set track slot kind name</span><span class="tag">sends slot.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>track</code> <span class="req">required</span></td><td><code>TrackId</code></td><td>The track's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>slot</code> <span class="req">required</span></td><td><code>number</code></td><td>0 is the instrument slot; 1 to 4 are the insert effects, in order. <span style="color:var(--muted)">(≥ 0, ≤ 4)</span></td></tr>
+<tr><td><code>kind</code> <span class="req">required</span></td><td><code>SlotKind</code></td><td>What to load: &quot;builtin&quot; (by name: synth, click, test-tone), &quot;faust&quot; (Faust code), &quot;plugin&quot; (a VST3 or Audio Unit by pluginId, desktop app only), or &quot;&quot; to empty the slot. <span style="color:var(--muted)">(one of &quot;&quot;, &quot;builtin&quot;, &quot;faust&quot;, &quot;plugin&quot;)</span></td></tr>
+<tr><td><code>name</code></td><td><code>string</code></td><td>Built-in instrument name, or a display name for Faust code. <span style="color:var(--muted)">(up to 200 characters)</span></td></tr>
+<tr><td><code>code</code></td><td><code>string</code></td><td>Faust source code, for kind faust. <span style="color:var(--muted)">(up to 200000 characters)</span></td></tr>
+<tr><td><code>path</code></td><td><code>string</code></td><td>A .dsp file on this computer, for kind faust. Reloaded when the file changes. Only from programs on this computer. <span style="color:var(--muted)">(up to 4096 characters)</span></td></tr>
+<tr><td><code>pluginId</code></td><td><code>string</code></td><td>The plugin's identifier, for kind plugin. <span style="color:var(--muted)">(up to 1000 characters)</span></td></tr>
+</table>
+<div>Result: <code><a href="#type-SlotState">SlotState</a></code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1003</code> Capability unavailable, <code>1007</code> Only from this computer</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Put the synth on the drums</div>
+<pre>await ms.slots.set({ track: &quot;drums&quot;, slot: 0, kind: &quot;builtin&quot;, name: &quot;synth&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;slots.set&quot;,
+  &quot;params&quot;: {
+    &quot;track&quot;: &quot;drums&quot;,
+    &quot;slot&quot;: 0,
+    &quot;kind&quot;: &quot;builtin&quot;,
+    &quot;name&quot;: &quot;synth&quot;
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;index&quot;: 0,
+  &quot;kind&quot;: &quot;builtin&quot;,
+  &quot;name&quot;: &quot;synth&quot;,
+  &quot;loaded&quot;: &quot;&quot;,
+  &quot;loading&quot;: true,
+  &quot;error&quot;: &quot;&quot;,
+  &quot;bypassedForCpu&quot;: false
+}</pre></div></div>
+<div class="lbl">OSC</div><pre>/mainspring/slots/set &quot;drums&quot; 0 &quot;builtin&quot; &quot;synth&quot;</pre>
+</section>
+<h2 class="sec">clips</h2>
+<section class="m" id="clips.addMidi"><h3>clips.addMidi</h3><p class="sum">Add a MIDI clip to a track.</p>
+<div class="tags"><span class="tag">WebSocket only</span><span class="tag">sends clips.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>track</code> <span class="req">required</span></td><td><code>TrackId</code></td><td>The track's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>start</code> <span class="req">required</span></td><td><code>number</code></td><td>Where the clip starts, in quarters on the track's clock. <span style="color:var(--muted)">(≥ 0)</span></td></tr>
+<tr><td><code>length</code> <span class="req">required</span></td><td><code>number</code></td><td>Clip length in quarters. <span style="color:var(--muted)">(&gt; 0, ≤ 100000)</span></td></tr>
+<tr><td><code>notes</code></td><td><code>Note[]</code></td><td>The notes. Default none.</td></tr>
+</table>
+<div>Result: <code><a href="#type-Clip">Clip</a></code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">A one-bar clip with middle C</div>
+<pre>await ms.clips.addMidi({ track: &quot;drums&quot;, start: 0, length: 4, notes: [{start: 0, length: 0.5, pitch: 60, velocity: 0.8}] });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;clips.addMidi&quot;,
+  &quot;params&quot;: {
+    &quot;track&quot;: &quot;drums&quot;,
+    &quot;start&quot;: 0,
+    &quot;length&quot;: 4,
+    &quot;notes&quot;: [
+      {
+        &quot;start&quot;: 0,
+        &quot;length&quot;: 0.5,
+        &quot;pitch&quot;: 60,
+        &quot;velocity&quot;: 0.8
+      }
+    ]
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;id&quot;: &quot;c1&quot;,
+  &quot;type&quot;: &quot;midi&quot;,
+  &quot;name&quot;: &quot;&quot;,
+  &quot;start&quot;: 0,
+  &quot;length&quot;: 4,
+  &quot;notes&quot;: [
+    {
+      &quot;start&quot;: 0,
+      &quot;length&quot;: 0.5,
+      &quot;pitch&quot;: 60,
+      &quot;velocity&quot;: 0.8
+    }
+  ]
+}</pre></div></div>
+</section>
+<section class="m" id="clips.addAudio"><h3>clips.addAudio</h3><p class="sum">Add an audio file to a track as a clip.</p>
+<p class="desc">The file is read into memory and copied into the project folder when the project is saved.</p>
+<div class="tags"><span class="tag">this computer only</span><span class="tag">WebSocket only</span><span class="tag">sends clips.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>track</code> <span class="req">required</span></td><td><code>TrackId</code></td><td>The track's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>file</code> <span class="req">required</span></td><td><code>string</code></td><td>Path to a WAV file on this computer. Only from programs on this computer. <span style="color:var(--muted)">(1 to 4096 characters)</span></td></tr>
+<tr><td><code>start</code> <span class="req">required</span></td><td><code>number</code></td><td>Where the clip starts, in quarters on the track's clock. <span style="color:var(--muted)">(≥ 0)</span></td></tr>
+</table>
+<div>Result: <code><a href="#type-Clip">Clip</a></code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value, <code>1007</code> Only from this computer</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">A missing file is refused</div>
+<pre>await ms.clips.addAudio({ track: &quot;drums&quot;, file: &quot;/no/such/file.wav&quot;, start: 0 });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;clips.addAudio&quot;,
+  &quot;params&quot;: {
+    &quot;track&quot;: &quot;drums&quot;,
+    &quot;file&quot;: &quot;/no/such/file.wav&quot;,
+    &quot;start&quot;: 0
+  }
+}</pre></div><div><div class="lbl">Error</div><pre>error 1004 (InvalidValue)</pre></div></div>
+</section>
+<section class="m" id="clips.setNotes"><h3>clips.setNotes</h3><p class="sum">Replace a MIDI clip's notes.</p>
+<div class="tags"><span class="tag">WebSocket only</span><span class="tag">sends clips.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>track</code> <span class="req">required</span></td><td><code>TrackId</code></td><td>The track's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>clip</code> <span class="req">required</span></td><td><code>ClipId</code></td><td>The clip's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>notes</code> <span class="req">required</span></td><td><code>Note[]</code></td><td>The new notes.</td></tr>
+</table>
+<div>Result: <code><a href="#type-Clip">Clip</a></code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Two notes <span style="font-weight:400">(after clips.addMidi)</span></div>
+<pre>await ms.clips.setNotes({ track: &quot;drums&quot;, clip: &quot;c1&quot;, notes: [{start: 0, length: 1, pitch: 62, velocity: 0.9}, {start: 2, length: 1, pitch: 65, velocity: 0.7}] });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;clips.setNotes&quot;,
+  &quot;params&quot;: {
+    &quot;track&quot;: &quot;drums&quot;,
+    &quot;clip&quot;: &quot;c1&quot;,
+    &quot;notes&quot;: [
+      {
+        &quot;start&quot;: 0,
+        &quot;length&quot;: 1,
+        &quot;pitch&quot;: 62,
+        &quot;velocity&quot;: 0.9
+      },
+      {
+        &quot;start&quot;: 2,
+        &quot;length&quot;: 1,
+        &quot;pitch&quot;: 65,
+        &quot;velocity&quot;: 0.7
+      }
+    ]
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;id&quot;: &quot;c1&quot;,
+  &quot;type&quot;: &quot;midi&quot;,
+  &quot;name&quot;: &quot;&quot;,
+  &quot;start&quot;: 0,
+  &quot;length&quot;: 4,
+  &quot;notes&quot;: [
+    {
+      &quot;start&quot;: 0,
+      &quot;length&quot;: 1,
+      &quot;pitch&quot;: 62,
+      &quot;velocity&quot;: 0.9
+    },
+    {
+      &quot;start&quot;: 2,
+      &quot;length&quot;: 1,
+      &quot;pitch&quot;: 65,
+      &quot;velocity&quot;: 0.7
+    }
+  ]
+}</pre></div></div>
+</section>
+<section class="m" id="clips.move"><h3>clips.move</h3><p class="sum">Move a clip.</p>
+<div class="tags"><span class="tag">OSC /mainspring/clips/move track clip start</span><span class="tag">sends clips.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>track</code> <span class="req">required</span></td><td><code>TrackId</code></td><td>The track's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>clip</code> <span class="req">required</span></td><td><code>ClipId</code></td><td>The clip's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>start</code> <span class="req">required</span></td><td><code>number</code></td><td>New start in quarters on the track's clock. <span style="color:var(--muted)">(≥ 0)</span></td></tr>
+</table>
+<div>Result: <code><a href="#type-Clip">Clip</a></code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Move to bar 2 <span style="font-weight:400">(after clips.addMidi)</span></div>
+<pre>await ms.clips.move({ track: &quot;drums&quot;, clip: &quot;c1&quot;, start: 4 });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;clips.move&quot;,
+  &quot;params&quot;: {
+    &quot;track&quot;: &quot;drums&quot;,
+    &quot;clip&quot;: &quot;c1&quot;,
+    &quot;start&quot;: 4
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;id&quot;: &quot;c1&quot;,
+  &quot;type&quot;: &quot;midi&quot;,
+  &quot;name&quot;: &quot;&quot;,
+  &quot;start&quot;: 4,
+  &quot;length&quot;: 4,
+  &quot;notes&quot;: []
+}</pre></div></div>
+<div class="lbl">OSC</div><pre>/mainspring/clips/move &quot;drums&quot; &quot;c1&quot; 4</pre>
+</section>
+<section class="m" id="clips.setLength"><h3>clips.setLength</h3><p class="sum">Change a MIDI clip's length.</p>
+<div class="tags"><span class="tag">OSC /mainspring/clips/setLength track clip length</span><span class="tag">sends clips.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>track</code> <span class="req">required</span></td><td><code>TrackId</code></td><td>The track's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>clip</code> <span class="req">required</span></td><td><code>ClipId</code></td><td>The clip's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>length</code> <span class="req">required</span></td><td><code>number</code></td><td>New length in quarters. <span style="color:var(--muted)">(&gt; 0, ≤ 100000)</span></td></tr>
+</table>
+<div>Result: <code><a href="#type-Clip">Clip</a></code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Make it two bars <span style="font-weight:400">(after clips.addMidi)</span></div>
+<pre>await ms.clips.setLength({ track: &quot;drums&quot;, clip: &quot;c1&quot;, length: 8 });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;clips.setLength&quot;,
+  &quot;params&quot;: {
+    &quot;track&quot;: &quot;drums&quot;,
+    &quot;clip&quot;: &quot;c1&quot;,
+    &quot;length&quot;: 8
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;id&quot;: &quot;c1&quot;,
+  &quot;type&quot;: &quot;midi&quot;,
+  &quot;name&quot;: &quot;&quot;,
+  &quot;start&quot;: 0,
+  &quot;length&quot;: 8,
+  &quot;notes&quot;: []
+}</pre></div></div>
+<div class="lbl">OSC</div><pre>/mainspring/clips/setLength &quot;drums&quot; &quot;c1&quot; 8</pre>
+</section>
+<section class="m" id="clips.remove"><h3>clips.remove</h3><p class="sum">Remove a clip.</p>
+<div class="tags"><span class="tag">OSC /mainspring/clips/remove track clip</span><span class="tag">sends clips.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>track</code> <span class="req">required</span></td><td><code>TrackId</code></td><td>The track's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>clip</code> <span class="req">required</span></td><td><code>ClipId</code></td><td>The clip's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+</table>
+<div>Result: <code>{ removed: ClipId; }</code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Remove clip c1 <span style="font-weight:400">(after clips.addMidi)</span></div>
+<pre>await ms.clips.remove({ track: &quot;drums&quot;, clip: &quot;c1&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;clips.remove&quot;,
+  &quot;params&quot;: {
+    &quot;track&quot;: &quot;drums&quot;,
+    &quot;clip&quot;: &quot;c1&quot;
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;removed&quot;: &quot;c1&quot;
+}</pre></div></div>
+<div class="lbl">OSC</div><pre>/mainspring/clips/remove &quot;drums&quot; &quot;c1&quot;</pre>
+</section>
+<h2 class="sec">project</h2>
+<section class="m" id="project.get"><h3>project.get</h3><p class="sum">Read the project: where it is saved, whether it has unsaved changes, and optionally the whole project document.</p>
+<div class="tags"><span class="tag">WebSocket only</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>document</code></td><td><code>boolean</code></td><td>True to include the full project document (the same JSON as project.json on disk). Default false.</td></tr>
+</table>
+<div>Result: <code><a href="#type-ProjectState">ProjectState</a></code></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Read the project</div>
+<pre>await ms.project.get();</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;project.get&quot;,
+  &quot;params&quot;: {}
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;path&quot;: &quot;&quot;,
+  &quot;dirty&quot;: false,
+  &quot;sampleRate&quot;: 48000
+}</pre></div></div>
+</section>
+<section class="m" id="project.new"><h3>project.new</h3><p class="sum">Start a new, empty project: one clock, one audio track, one MIDI track.</p>
+<p class="desc">Unsaved changes in the current project are lost.</p>
+<div class="tags"><span class="tag">WebSocket only</span><span class="tag">sends project.changed</span><span class="tag">sends tracks.changed</span></div>
+<div>Result: <code><a href="#type-ProjectState">ProjectState</a></code></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">New project</div>
+<pre>await ms.project.new();</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;project.new&quot;,
+  &quot;params&quot;: {}
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;path&quot;: &quot;&quot;,
+  &quot;dirty&quot;: false,
+  &quot;sampleRate&quot;: 48000
+}</pre></div></div>
+</section>
+<section class="m" id="project.save"><h3>project.save</h3><p class="sum">Save the project to a folder on this computer.</p>
+<p class="desc">Only from programs on this computer.</p>
+<div class="tags"><span class="tag">this computer only</span><span class="tag">WebSocket only</span><span class="tag">sends project.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>folder</code> <span class="req">required</span></td><td><code>string</code></td><td>The project folder; created if needed. Holds project.json and an audio folder. <span style="color:var(--muted)">(1 to 4096 characters)</span></td></tr>
+</table>
+<div>Result: <code><a href="#type-ProjectState">ProjectState</a></code></div>
+<div style="margin-top:6px">Errors: <code>1006</code> Failed, <code>1007</code> Only from this computer</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Save to a folder</div>
+<pre>await ms.project.save({ folder: &quot;{tmp}/my-song&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;project.save&quot;,
+  &quot;params&quot;: {
+    &quot;folder&quot;: &quot;{tmp}/my-song&quot;
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;path&quot;: &quot;{tmp}/my-song&quot;,
+  &quot;dirty&quot;: false,
+  &quot;sampleRate&quot;: 48000
+}</pre></div></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">A folder that cannot be written is refused</div>
+<pre>await ms.project.save({ folder: &quot;/proc/mainspring-cannot-write-here&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;project.save&quot;,
+  &quot;params&quot;: {
+    &quot;folder&quot;: &quot;/proc/mainspring-cannot-write-here&quot;
+  }
+}</pre></div><div><div class="lbl">Error</div><pre>error 1006 (Failed)</pre></div></div>
+</section>
+<section class="m" id="project.open"><h3>project.open</h3><p class="sum">Open a project folder, a project.json or a scene file from this computer.</p>
+<p class="desc">Only from programs on this computer. Unsaved changes in the current project are lost.</p>
+<div class="tags"><span class="tag">this computer only</span><span class="tag">WebSocket only</span><span class="tag">sends project.changed</span><span class="tag">sends tracks.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>path</code> <span class="req">required</span></td><td><code>string</code></td><td>The folder or file. <span style="color:var(--muted)">(1 to 4096 characters)</span></td></tr>
+</table>
+<div>Result: <code><a href="#type-ProjectState">ProjectState</a></code></div>
+<div style="margin-top:6px">Errors: <code>1006</code> Failed, <code>1007</code> Only from this computer</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Open a saved project <span style="font-weight:400">(after project.save)</span></div>
+<pre>await ms.project.open({ path: &quot;{tmp}/my-song&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;project.open&quot;,
+  &quot;params&quot;: {
+    &quot;path&quot;: &quot;{tmp}/my-song&quot;
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;path&quot;: &quot;{tmp}/my-song&quot;,
+  &quot;dirty&quot;: false,
+  &quot;sampleRate&quot;: 48000
+}</pre></div></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">A missing project is refused</div>
+<pre>await ms.project.open({ path: &quot;/no/such/project&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;project.open&quot;,
+  &quot;params&quot;: {
+    &quot;path&quot;: &quot;/no/such/project&quot;
+  }
+}</pre></div><div><div class="lbl">Error</div><pre>error 1006 (Failed)</pre></div></div>
 </section>
 <h2 class="sec">events</h2>
 <section class="m" id="events.subscribe"><h3>events.subscribe</h3><p class="sum">Start receiving events.</p>
 <p class="desc">Adds the named events to this connection's subscriptions. The server then sends a notification whose method is the event name each time the event happens. Over OSC this method is not available.</p>
 <div class="tags"><span class="tag">WebSocket only</span></div>
 <table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
-<tr><td><code>events</code> <span class="req">required</span></td><td><code>EventName[]</code></td><td>Event names, from the Events section. <span style="color:var(--muted)">(at least 1 item, each one of &quot;transport.changed&quot;, &quot;clocks.tick&quot;, &quot;clocks.changed&quot;, &quot;tracks.changed&quot;)</span></td></tr>
+<tr><td><code>events</code> <span class="req">required</span></td><td><code>EventName[]</code></td><td>Event names, from the Events section. <span style="color:var(--muted)">(at least 1 item, each one of &quot;transport.changed&quot;, &quot;clocks.tick&quot;, &quot;clocks.changed&quot;, &quot;tracks.changed&quot;, &quot;track.changed&quot;, &quot;clips.changed&quot;, &quot;slot.changed&quot;, &quot;project.changed&quot;, &quot;recording.finished&quot;, &quot;session.error&quot;)</span></td></tr>
 </table>
 <div>Result: <code><a href="#type-Subscriptions">Subscriptions</a></code></div>
 <div class="lbl" style="margin-top:14px;font-weight:600">Follow the clocks</div>
@@ -478,7 +1435,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 <section class="m" id="events.unsubscribe"><h3>events.unsubscribe</h3><p class="sum">Stop receiving events.</p>
 <div class="tags"><span class="tag">WebSocket only</span></div>
 <table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
-<tr><td><code>events</code> <span class="req">required</span></td><td><code>EventName[]</code></td><td>Event names to drop. <span style="color:var(--muted)">(at least 1 item, each one of &quot;transport.changed&quot;, &quot;clocks.tick&quot;, &quot;clocks.changed&quot;, &quot;tracks.changed&quot;)</span></td></tr>
+<tr><td><code>events</code> <span class="req">required</span></td><td><code>EventName[]</code></td><td>Event names to drop. <span style="color:var(--muted)">(at least 1 item, each one of &quot;transport.changed&quot;, &quot;clocks.tick&quot;, &quot;clocks.changed&quot;, &quot;tracks.changed&quot;, &quot;track.changed&quot;, &quot;clips.changed&quot;, &quot;slot.changed&quot;, &quot;project.changed&quot;, &quot;recording.finished&quot;, &quot;session.error&quot;)</span></td></tr>
 </table>
 <div>Result: <code><a href="#type-Subscriptions">Subscriptions</a></code></div>
 <div class="lbl" style="margin-top:14px;font-weight:600">Drop clock ticks</div>
@@ -498,16 +1455,22 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 }</pre></div></div>
 </section>
 <h2 class="sec">Events</h2>
-<section class="m" id="event-transport.changed"><h3>transport.changed</h3><p class="sum">The transport started or stopped.</p>
+<section class="m" id="event-transport.changed"><h3>transport.changed</h3><p class="sum">The transport started, stopped, started or stopped recording, moved, or its loop changed.</p>
 <pre>ms.on('transport.changed', (data) =&gt; { ... });</pre>
 <pre>{
   &quot;jsonrpc&quot;: &quot;2.0&quot;,
   &quot;method&quot;: &quot;transport.changed&quot;,
   &quot;params&quot;: {
     &quot;playing&quot;: true,
+    &quot;recording&quot;: false,
     &quot;sampleRate&quot;: 48000,
     &quot;positionSamples&quot;: 0,
-    &quot;positionSeconds&quot;: 0
+    &quot;positionSeconds&quot;: 0,
+    &quot;loop&quot;: {
+      &quot;enabled&quot;: false,
+      &quot;startSeconds&quot;: 0,
+      &quot;endSeconds&quot;: 0
+    }
   }
 }</pre></section>
 <section class="m" id="event-clocks.tick"><h3>clocks.tick</h3><p class="sum">Where every clock is now. About 20 times a second while playing, and once on stop.</p>
@@ -553,17 +1516,171 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
     &quot;beat&quot;: 1
   }
 }</pre></section>
-<section class="m" id="event-tracks.changed"><h3>tracks.changed</h3><p class="sum">A track's properties changed, from the API or the app.</p>
+<section class="m" id="event-tracks.changed"><h3>tracks.changed</h3><p class="sum">Tracks were added, removed or reordered.</p>
 <pre>ms.on('tracks.changed', (data) =&gt; { ... });</pre>
 <pre>{
   &quot;jsonrpc&quot;: &quot;2.0&quot;,
   &quot;method&quot;: &quot;tracks.changed&quot;,
   &quot;params&quot;: {
+    &quot;tracks&quot;: [
+      {
+        &quot;id&quot;: &quot;drums&quot;,
+        &quot;name&quot;: &quot;drums&quot;,
+        &quot;kind&quot;: &quot;midi&quot;,
+        &quot;clock&quot;: &quot;a&quot;,
+        &quot;gain&quot;: 0.8,
+        &quot;pan&quot;: 0,
+        &quot;muted&quot;: false,
+        &quot;solo&quot;: false,
+        &quot;armed&quot;: false
+      }
+    ]
+  }
+}</pre></section>
+<section class="m" id="event-track.changed"><h3>track.changed</h3><p class="sum">A track's settings changed, from the API or the app.</p>
+<pre>ms.on('track.changed', (data) =&gt; { ... });</pre>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;method&quot;: &quot;track.changed&quot;,
+  &quot;params&quot;: {
     &quot;id&quot;: &quot;bells&quot;,
+    &quot;name&quot;: &quot;bells&quot;,
+    &quot;kind&quot;: &quot;midi&quot;,
     &quot;clock&quot;: &quot;b&quot;,
     &quot;gain&quot;: 0.8,
     &quot;pan&quot;: 0,
-    &quot;muted&quot;: true
+    &quot;muted&quot;: true,
+    &quot;solo&quot;: false,
+    &quot;armed&quot;: false,
+    &quot;monitor&quot;: &quot;auto&quot;,
+    &quot;input&quot;: {
+      &quot;left&quot;: -1,
+      &quot;right&quot;: -1,
+      &quot;midi&quot;: false
+    },
+    &quot;clips&quot;: [],
+    &quot;slots&quot;: [
+      {
+        &quot;index&quot;: 0,
+        &quot;kind&quot;: &quot;builtin&quot;,
+        &quot;name&quot;: &quot;synth&quot;,
+        &quot;loaded&quot;: &quot;synth&quot;,
+        &quot;loading&quot;: false,
+        &quot;error&quot;: &quot;&quot;,
+        &quot;bypassedForCpu&quot;: false
+      },
+      {
+        &quot;index&quot;: 1,
+        &quot;kind&quot;: &quot;&quot;,
+        &quot;name&quot;: &quot;&quot;,
+        &quot;loaded&quot;: &quot;&quot;,
+        &quot;loading&quot;: false,
+        &quot;error&quot;: &quot;&quot;,
+        &quot;bypassedForCpu&quot;: false
+      },
+      {
+        &quot;index&quot;: 2,
+        &quot;kind&quot;: &quot;&quot;,
+        &quot;name&quot;: &quot;&quot;,
+        &quot;loaded&quot;: &quot;&quot;,
+        &quot;loading&quot;: false,
+        &quot;error&quot;: &quot;&quot;,
+        &quot;bypassedForCpu&quot;: false
+      },
+      {
+        &quot;index&quot;: 3,
+        &quot;kind&quot;: &quot;&quot;,
+        &quot;name&quot;: &quot;&quot;,
+        &quot;loaded&quot;: &quot;&quot;,
+        &quot;loading&quot;: false,
+        &quot;error&quot;: &quot;&quot;,
+        &quot;bypassedForCpu&quot;: false
+      },
+      {
+        &quot;index&quot;: 4,
+        &quot;kind&quot;: &quot;&quot;,
+        &quot;name&quot;: &quot;&quot;,
+        &quot;loaded&quot;: &quot;&quot;,
+        &quot;loading&quot;: false,
+        &quot;error&quot;: &quot;&quot;,
+        &quot;bypassedForCpu&quot;: false
+      }
+    ]
+  }
+}</pre></section>
+<section class="m" id="event-clips.changed"><h3>clips.changed</h3><p class="sum">A track's clips changed.</p>
+<pre>ms.on('clips.changed', (data) =&gt; { ... });</pre>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;method&quot;: &quot;clips.changed&quot;,
+  &quot;params&quot;: {
+    &quot;track&quot;: &quot;drums&quot;,
+    &quot;clips&quot;: [
+      {
+        &quot;id&quot;: &quot;c1&quot;,
+        &quot;type&quot;: &quot;midi&quot;,
+        &quot;name&quot;: &quot;&quot;,
+        &quot;start&quot;: 0,
+        &quot;length&quot;: 4,
+        &quot;notes&quot;: [
+          {
+            &quot;start&quot;: 0,
+            &quot;length&quot;: 0.5,
+            &quot;pitch&quot;: 60,
+            &quot;velocity&quot;: 0.8
+          }
+        ]
+      }
+    ]
+  }
+}</pre></section>
+<section class="m" id="event-slot.changed"><h3>slot.changed</h3><p class="sum">A slot finished loading, was emptied, or was bypassed for CPU.</p>
+<pre>ms.on('slot.changed', (data) =&gt; { ... });</pre>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;method&quot;: &quot;slot.changed&quot;,
+  &quot;params&quot;: {
+    &quot;track&quot;: &quot;drums&quot;,
+    &quot;index&quot;: 0,
+    &quot;kind&quot;: &quot;builtin&quot;,
+    &quot;name&quot;: &quot;synth&quot;,
+    &quot;loaded&quot;: &quot;synth&quot;,
+    &quot;loading&quot;: false,
+    &quot;error&quot;: &quot;&quot;,
+    &quot;bypassedForCpu&quot;: false
+  }
+}</pre></section>
+<section class="m" id="event-project.changed"><h3>project.changed</h3><p class="sum">A project was opened, created or saved, or got unsaved changes.</p>
+<pre>ms.on('project.changed', (data) =&gt; { ... });</pre>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;method&quot;: &quot;project.changed&quot;,
+  &quot;params&quot;: {
+    &quot;path&quot;: &quot;&quot;,
+    &quot;dirty&quot;: true,
+    &quot;sampleRate&quot;: 48000
+  }
+}</pre></section>
+<section class="m" id="event-recording.finished"><h3>recording.finished</h3><p class="sum">A recording pass ended and its clips are on their tracks.</p>
+<pre>ms.on('recording.finished', (data) =&gt; { ... });</pre>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;method&quot;: &quot;recording.finished&quot;,
+  &quot;params&quot;: {
+    &quot;tracks&quot;: [
+      &quot;t1&quot;
+    ]
+  }
+}</pre></section>
+<section class="m" id="event-session.error"><h3>session.error</h3><p class="sum">Something failed in the background, such as a slot that could not load.</p>
+<pre>ms.on('session.error', (data) =&gt; { ... });</pre>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;method&quot;: &quot;session.error&quot;,
+  &quot;params&quot;: {
+    &quot;message&quot;: &quot;Faust: 1 : ERROR : syntax error&quot;,
+    &quot;track&quot;: &quot;drums&quot;,
+    &quot;slot&quot;: 1
   }
 }</pre></section>
 <h2 class="sec">Types</h2>
@@ -574,7 +1691,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 <section class="m" id="type-Bpm"><h3>Bpm</h3><p class="desc">Tempo in quarter notes per minute.</p>
 <pre>type Bpm = number;</pre></section>
 <section class="m" id="type-EventName"><h3>EventName</h3>
-<pre>type EventName = &quot;transport.changed&quot; | &quot;clocks.tick&quot; | &quot;clocks.changed&quot; | &quot;tracks.changed&quot;;</pre></section>
+<pre>type EventName = &quot;transport.changed&quot; | &quot;clocks.tick&quot; | &quot;clocks.changed&quot; | &quot;tracks.changed&quot; | &quot;track.changed&quot; | &quot;clips.changed&quot; | &quot;slot.changed&quot; | &quot;project.changed&quot; | &quot;recording.finished&quot; | &quot;session.error&quot;;</pre></section>
 <section class="m" id="type-Hello"><h3>Hello</h3>
 <pre>type Hello = {
   app: &quot;Mainspring&quot;;
@@ -583,16 +1700,24 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   apiVersion: string;
   /** The engine's sample rate in Hz. */
   sampleRate: number;
-  /** Optional features this server has, such as &quot;faust&quot;. */
+  /** Optional features this server has: &quot;faust&quot; (live-coded Faust in slots) and &quot;plugins&quot; (VST3 and Audio Unit hosting). */
   capabilities: string[];
+  /** True when you connected from the same computer, so file methods (project.save, project.open, clips.addAudio, Faust from a path) are allowed. */
+  local: boolean;
 };</pre></section>
 <section class="m" id="type-TransportState"><h3>TransportState</h3>
 <pre>type TransportState = {
   playing: boolean;
+  recording: boolean;
   sampleRate: number;
-  /** Samples since playback started. */
+  /** The playhead, in samples from the start of the timeline. */
   positionSamples: number;
   positionSeconds: number;
+  loop: {
+    enabled: boolean;
+    startSeconds: number;
+    endSeconds: number;
+  };
 };</pre></section>
 <section class="m" id="type-Meter"><h3>Meter</h3>
 <pre>type Meter = {
@@ -610,7 +1735,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   /** The tempo in effect, following links. */
   bpm: number;
   meter: Meter;
-  /** null for a free clock. */
+  /** null for a free clock. A new link shows here once it takes effect, at the parent's next bar line. */
   link: null | ClockLink;
   /** Position in quarters from the clock's start. */
   quarter: number;
@@ -632,22 +1757,115 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   positionSamples: number;
   clocks: ClockPosition[];
 };</pre></section>
-<section class="m" id="type-TrackState"><h3>TrackState</h3>
-<pre>type TrackState = {
-  id: TrackId;
-  /** The clock this track follows. */
-  clock: ClockId;
-  gain: number;
-  pan: number;
-  muted: boolean;
-};</pre></section>
 <section class="m" id="type-Subscriptions"><h3>Subscriptions</h3>
 <pre>type Subscriptions = {
   /** Every event this connection is now subscribed to. */
   events: EventName[];
 };</pre></section>
+<section class="m" id="type-ClipId"><h3>ClipId</h3><p class="desc">A clip's id, unique within its track.</p>
+<pre>type ClipId = string;</pre></section>
+<section class="m" id="type-TrackKind"><h3>TrackKind</h3>
+<pre>type TrackKind = &quot;audio&quot; | &quot;midi&quot;;</pre></section>
+<section class="m" id="type-MonitorMode"><h3>MonitorMode</h3><p class="desc">When a track's input is heard: never, while armed, or always.</p>
+<pre>type MonitorMode = &quot;off&quot; | &quot;auto&quot; | &quot;on&quot;;</pre></section>
+<section class="m" id="type-SlotKind"><h3>SlotKind</h3>
+<pre>type SlotKind = &quot;&quot; | &quot;builtin&quot; | &quot;faust&quot; | &quot;plugin&quot;;</pre></section>
+<section class="m" id="type-TrackSummary"><h3>TrackSummary</h3>
+<pre>type TrackSummary = {
+  id: TrackId;
+  name: string;
+  kind: TrackKind;
+  clock: ClockId;
+  gain: number;
+  pan: number;
+  muted: boolean;
+  solo: boolean;
+  armed: boolean;
+};</pre></section>
+<section class="m" id="type-Track"><h3>Track</h3>
+<pre>type Track = {
+  id: TrackId;
+  name: string;
+  kind: TrackKind;
+  clock: ClockId;
+  gain: number;
+  pan: number;
+  muted: boolean;
+  solo: boolean;
+  armed: boolean;
+  monitor: MonitorMode;
+  input: {
+    /** Audio input channel from 0, -1 for none. */
+    left: number;
+    /** Second channel, -1 for mono. */
+    right: number;
+    /** Takes notes from the MIDI inputs. */
+    midi: boolean;
+  };
+  clips: Clip[];
+  /** Always 5: the instrument slot, then 4 inserts. */
+  slots: SlotState[];
+};</pre></section>
+<section class="m" id="type-SlotState"><h3>SlotState</h3>
+<pre>type SlotState = {
+  index: number;
+  kind: SlotKind;
+  name: string;
+  /** The name of the processor now running, empty while loading or empty. */
+  loaded: string;
+  loading: boolean;
+  /** Why the last load failed, or empty. */
+  error: string;
+  /** True when the processor ran too slowly and is bypassed until it is replaced. */
+  bypassedForCpu: boolean;
+  /** The track, in slot.changed events. */
+  track?: TrackId;
+};</pre></section>
+<section class="m" id="type-Note"><h3>Note</h3>
+<pre>type Note = {
+  /** Quarters from the clip start. */
+  start: number;
+  /** Quarters. */
+  length: number;
+  /** MIDI note number; 60 is middle C. */
+  pitch: number;
+  /** 0 to 1. Default 0.8. */
+  velocity?: number;
+};</pre></section>
+<section class="m" id="type-Clip"><h3>Clip</h3>
+<pre>type Clip = {
+  id: ClipId;
+  type: &quot;midi&quot; | &quot;audio&quot;;
+  name: string;
+  /** Quarters on the track's clock. */
+  start: number;
+  /** Quarters. For audio clips, the length at the clock's current tempo. */
+  length: number;
+  /** Empty for audio clips. */
+  notes: Note[];
+  /** Audio clips: the source file. */
+  file?: string;
+};</pre></section>
+<section class="m" id="type-ProjectState"><h3>ProjectState</h3>
+<pre>type ProjectState = {
+  /** The project folder, empty if never saved. */
+  path: string;
+  /** True when there are unsaved changes. */
+  dirty: boolean;
+  sampleRate: number;
+  /** The project document, when asked for. */
+  document?: Record&lt;string, unknown&gt;;
+};</pre></section>
+<section class="m" id="type-TrackList"><h3>TrackList</h3>
+<pre>type TrackList = {
+  tracks: TrackSummary[];
+};</pre></section>
 <h2 class="sec">Error codes</h2><table><tr><th>Code</th><th>Name</th><th>Meaning</th></tr>
 <tr><td><code>1001</code></td><td>NotFound</td><td>Not found: Names the clock or track that does not exist.</td></tr>
 <tr><td><code>1002</code></td><td>InvalidLink</td><td>Invalid link: The link would make a clock follow itself, directly or through other clocks.</td></tr>
 <tr><td><code>1003</code></td><td>Unavailable</td><td>Capability unavailable: This server was built without the capability the call needs.</td></tr>
+<tr><td><code>1004</code></td><td>InvalidValue</td><td>Invalid value: A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.</td></tr>
+<tr><td><code>1005</code></td><td>Limit</td><td>Limit reached: Too many clocks or tracks.</td></tr>
+<tr><td><code>1006</code></td><td>Failed</td><td>Failed: A file operation failed; the message says why.</td></tr>
+<tr><td><code>1007</code></td><td>LocalOnly</td><td>Only from this computer: File access is only allowed to programs on the same computer as Mainspring.</td></tr>
 </table></main></div></body></html>
