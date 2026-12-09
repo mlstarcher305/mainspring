@@ -530,4 +530,172 @@ TEST_SUITE("session") {
         REQUIRE_FALSE(onsets.empty());
         CHECK(onsets.front() == 12000);  // the solo track's note, not the click at 0
     }
+
+    // ---- M7 clip editing
+
+    TEST_CASE("MIDI clip windows: offset hides the front, loop repeats, notes cut at each loop end") {
+        Clip c;
+        c.length = 8.0;
+        c.notes = {{0.0, 0.5, 60, 1.0f}, {1.5, 1.0, 62, 1.0f}, {3.0, 2.0, 64, 1.0f}};
+        std::vector<ClipSet::Event> ev;
+        auto ons = [&] {
+            std::vector<double> r;
+            for (const auto& e : ev)
+                if (e.status == 0x90) r.push_back(e.quarter);
+            std::sort(r.begin(), r.end());
+            return r;
+        };
+        ClipSet::midiEvents(c, ev);
+        CHECK(ons() == std::vector<double>{0.0, 1.5, 3.0});
+
+        ev.clear();
+        c.offset = 1.0;  // the note at 0 is hidden; the rest come one quarter early
+        ClipSet::midiEvents(c, ev);
+        CHECK(ons() == std::vector<double>{0.5, 2.0});
+
+        ev.clear();
+        c.offset = 0.0;
+        c.loopLength = 2.0;  // notes at 0 and 1.5 repeat every 2 quarters; 3.0 is outside the loop
+        ClipSet::midiEvents(c, ev);
+        CHECK(ons() == std::vector<double>{0.0, 1.5, 2.0, 3.5, 4.0, 5.5, 6.0, 7.5});
+        // The note at 1.5 lasts 1.0 but is cut at the loop end (2.0), and the
+        // last one at the clip end (8.0).
+        for (const auto& e : ev)
+            if (e.status == 0x80 && e.pitch == 62) CHECK(std::fmod(e.quarter, 2.0) == doctest::Approx(0.0));
+
+        ev.clear();
+        c.offset = 1.5;  // starts mid-loop
+        ClipSet::midiEvents(c, ev);
+        CHECK(ons().front() == doctest::Approx(0.0));   // content 1.5
+        CHECK(ons().at(1) == doctest::Approx(0.5));     // content 0 of the next pass
+    }
+
+    TEST_CASE("splitting a MIDI clip changes nothing you hear; trimming and looping do") {
+        auto render = [](auto&& edit) {
+            Session s;
+            s.prepare(kRate, kBlock, 0, 2);
+            loadOrFail(s, kRecordProject);
+            s.setMuted("click", true);
+            const std::string t = s.addTrack(TrackKind::Midi, "Keys");
+            SlotSpec click;
+            click.kind = "builtin";
+            click.name = "click";
+            s.setSlot(t, 0, click);
+            const std::string c = s.addMidiClip(t, 1.0, 4.0, {{0.0, 0.25, 60, 0.9f}, {1.5, 0.25, 60, 0.9f}, {3.0, 0.25, 60, 0.9f}});
+            edit(s, t, c);
+            OfflineDevice dev{s};
+            s.play();
+            dev.run(static_cast<int64_t>(5 * kRate));
+            return findOnsets(peaks(dev.out));
+        };
+        const auto plain = render([](Session&, const std::string&, const std::string&) {});
+        CHECK(plain == std::vector<int64_t>{24000, 60000, 96000});
+
+        const auto split = render([](Session& s, const std::string& t, const std::string& c) {
+            const std::string right = s.splitClip(t, c, 2.75);
+            REQUIRE_FALSE(right.empty());
+            CHECK(s.clipEnd(t, c) == doctest::Approx(2.75));
+            CHECK(s.clipEnd(t, right) == doctest::Approx(5.0));
+        });
+        CHECK(split == plain);
+
+        const auto trimmed = render([](Session& s, const std::string& t, const std::string& c) {
+            CHECK(s.trimClip(t, c, 2.0, 5.0));  // hides the first note, keeps the others in place
+        });
+        CHECK(trimmed == std::vector<int64_t>{60000, 96000});
+
+        const auto looped = render([](Session& s, const std::string& t, const std::string& c) {
+            CHECK(s.setClipLoop(t, c, 2.0));
+            CHECK(s.setClipLength(t, c, 6.0));
+        });
+        // Notes at clip quarters 0, 1.5, 2, 3.5, 4, 5.5 -> song quarters 1, 2.5, 3, 4.5, 5, 6.5.
+        CHECK(looped == std::vector<int64_t>{24000, 60000, 72000, 108000, 120000, 156000});
+
+        const auto dup = render([](Session& s, const std::string& t, const std::string& c) {
+            CHECK_FALSE(s.duplicateClip(t, c, 6.0).empty());
+        });
+        CHECK(dup == std::vector<int64_t>{24000, 60000, 96000, 144000, 180000, 216000});
+    }
+
+    TEST_CASE("audio clips split, trim and fade sample-accurately") {
+        const fs::path dir = tempDir("audioedit");
+        AudioData src;
+        src.sampleRate = kRate;
+        src.channels.assign(1, std::vector<float>(static_cast<size_t>(kRate), 0.5f));  // 1 s of DC
+        const std::string file = (dir / "dc.wav").string();
+        REQUIRE(writeWav(file, src));
+
+        auto render = [&](auto&& edit) {
+            Session s;
+            s.prepare(kRate, kBlock, 0, 2);
+            loadOrFail(s, kRecordProject);
+            s.setMuted("click", true);
+            std::string error;
+            const std::string c = s.addAudioClip("rec", file, 1.0, error);  // starts at 0.5 s
+            REQUIRE(!c.empty());
+            edit(s, c);
+            OfflineDevice dev{s};
+            s.play();
+            dev.run(static_cast<int64_t>(2 * kRate));
+            return dev.out[0];
+        };
+        auto nonZero = [](const std::vector<float>& v) {
+            int64_t first = -1, last = -1;
+            for (size_t i = 0; i < v.size(); ++i)
+                if (std::abs(v[i]) > 1e-6f) {
+                    if (first < 0) first = static_cast<int64_t>(i);
+                    last = static_cast<int64_t>(i);
+                }
+            return std::pair<int64_t, int64_t>{first, last};
+        };
+        const auto plain = render([](Session&, const std::string&) {});
+        CHECK(nonZero(plain) == std::pair<int64_t, int64_t>{24000, 71999});
+
+        const auto split = render([](Session& s, const std::string& c) {
+            CHECK_FALSE(s.splitClip("rec", c, 2.0).empty());  // at 1.0 s
+        });
+        CHECK(split == plain);
+
+        const auto trimmed = render([](Session& s, const std::string& c) {
+            CHECK(s.trimClip("rec", c, 1.5, 2.5));  // 0.75 s to 1.25 s
+        });
+        CHECK(nonZero(trimmed) == std::pair<int64_t, int64_t>{36000, 59999});
+
+        const auto faded = render([](Session& s, const std::string& c) {
+            CHECK(s.setClipFades("rec", c, 0.25, 0.5));
+        });
+        // Silent at the very start, full level after the fade in, back near
+        // zero at the end, and the middle untouched.
+        const float level = plain[48000];
+        CHECK(std::abs(faded[24000]) < 1e-6f);
+        CHECK(faded[24000 + 6000] == doctest::Approx(level * std::sin(0.5f * 1.5707963f)).epsilon(0.01));
+        CHECK(faded[24000 + 12000] == doctest::Approx(level).epsilon(0.001));
+        CHECK(faded[47000] == doctest::Approx(level).epsilon(0.001));
+        CHECK(std::abs(faded[71999]) < 1e-6f);
+        CHECK(std::abs(faded[71000]) < level * 0.1f);
+    }
+
+    TEST_CASE("clip edits survive save and open, and undo restores them") {
+        const fs::path dir = tempDir("clipsave");
+        Session s;
+        s.prepare(kRate, kBlock, 0, 2);
+        loadOrFail(s, kRecordProject);
+        const std::string t = s.addTrack(TrackKind::Midi, "Keys");
+        const std::string c = s.addMidiClip(t, 0.0, 4.0, {{0.0, 0.5, 60, 0.8f}});
+        s.setClipLoop(t, c, 1.0);
+        s.trimClip(t, c, 0.5, 6.0);
+        const std::string before = s.toJson();
+        std::string error;
+        REQUIRE(s.save((dir / "Edits.mainspring").string(), error));
+        Session o;
+        o.prepare(kRate, kBlock, 0, 2);
+        REQUIRE(o.open((dir / "Edits.mainspring").string(), error));
+        CHECK(nlohmann::json::parse(o.toJson())["tracks"] == nlohmann::json::parse(before)["tracks"]);
+
+        CHECK_FALSE(s.splitClip(t, c, 3.0).empty());
+        CHECK(s.state().tracks.back().clips.size() == 2);
+        s.undo();
+        CHECK(s.state().tracks.back().clips.size() == 1);
+        CHECK(nlohmann::json::parse(s.toJson())["tracks"] == nlohmann::json::parse(before)["tracks"]);
+    }
 }

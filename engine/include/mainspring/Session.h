@@ -208,6 +208,18 @@ public:
     bool moveClip(const std::string& trackId, const std::string& clipId, double start);
     bool setClipLength(const std::string& trackId, const std::string& clipId, double length);
     bool removeClip(const std::string& trackId, const std::string& clipId);
+    // Clip editing. Positions are quarters on the track's clock. Trimming
+    // keeps the content where it is in time: a new start reveals or hides
+    // content at the front. Split returns the id of the new right-hand clip.
+    bool trimClip(const std::string& trackId, const std::string& clipId, double start, double end);
+    std::string splitClip(const std::string& trackId, const std::string& clipId, double at);
+    std::string duplicateClip(const std::string& trackId, const std::string& clipId, double start);
+    bool setClipLoop(const std::string& trackId, const std::string& clipId, double loopLength);  // MIDI; 0 = off
+    bool setClipFades(const std::string& trackId, const std::string& clipId, double fadeIn, double fadeOut);  // seconds
+    bool setClipGain(const std::string& trackId, const std::string& clipId, float gain);
+    bool renameClip(const std::string& trackId, const std::string& clipId, const std::string& name);
+    // Where a clip ends, in quarters on its track's clock.
+    double clipEnd(const std::string& trackId, const std::string& clipId) const;
 
     // Seconds from the timeline start to a quarter on a clock, and back,
     // assuming the clock keeps its current tempo (what the arrange view shows).
@@ -308,6 +320,10 @@ private:
     std::string newId(const std::string& prefix, int& counter, const std::function<bool(const std::string&)>& taken);
     void notify(SessionEvent::Kind kind, const std::string& trackId = {}, int slot = -1, const std::string& message = {});
     void pushClips(TrackModel& m);
+    std::string newClipId();
+    void clipsChanged(TrackModel& m);
+    double clipEndQuarter(const TrackModel& m, const Clip& c) const;
+    int64_t audioFramesBetween(const TrackModel& m, const Clip& c, double from, double to) const;
     void installSlot(TrackModel& m, int slot, std::unique_ptr<Processor> p);
     void applyTrackDefaults(Track& t, TrackKind kind);
     void startTakes();

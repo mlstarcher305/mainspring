@@ -743,12 +743,7 @@ std::string Session::addMidiClip(const std::string& trackId, double start, doubl
     if (!m || length <= 0) return {};
     Clip c;
     c.type = Clip::Type::Midi;
-    c.id = newId("c", clipCounter_, [this](const std::string& s) {
-        for (const auto& t : tracks_)
-            for (const auto& cl : t.clips)
-                if (cl.id == s) return true;
-        return false;
-    });
+    c.id = newClipId();
     c.name = m->name;
     c.start = std::max(0.0, start);
     c.length = length;
@@ -772,12 +767,7 @@ std::string Session::addAudioClip(const std::string& trackId, const std::string&
     if (!readWav(file, *audio, error)) return {};
     Clip c;
     c.type = Clip::Type::Audio;
-    c.id = newId("c", clipCounter_, [this](const std::string& s) {
-        for (const auto& t : tracks_)
-            for (const auto& cl : t.clips)
-                if (cl.id == s) return true;
-        return false;
-    });
+    c.id = newClipId();
     c.name = fs::path(file).stem().string();
     c.start = std::max(0.0, start);
     c.file = fs::absolute(file).string();
@@ -827,8 +817,15 @@ bool Session::setClipLength(const std::string& trackId, const std::string& clipI
     EditScope editScope(*this, "Clip length");
     TrackModel* m = findModel(trackId);
     Clip* c = m ? findClip(m->clips, clipId) : nullptr;
-    if (!c || c->type != Clip::Type::Midi || length <= 0) return false;
-    c->length = length;
+    if (!c || length <= 0) return false;
+    if (c->type == Clip::Type::Audio) {
+        if (!c->audio) return false;
+        const int64_t frames = audioFramesBetween(*m, *c, c->start, c->start + length);
+        const auto avail = static_cast<int64_t>(c->audio->numFrames()) - c->sourceOffset;
+        c->sourceFrames = std::clamp<int64_t>(frames, 1, avail);
+    } else {
+        c->length = length;
+    }
     pushClips(*m);
     notify(SessionEvent::Kind::Clips, trackId);
     markDirty();
@@ -846,6 +843,162 @@ bool Session::removeClip(const std::string& trackId, const std::string& clipId) 
     pushClips(*m);
     notify(SessionEvent::Kind::Clips, trackId);
     markDirty();
+    return true;
+}
+
+std::string Session::newClipId() {
+    return newId("c", clipCounter_, [this](const std::string& s) {
+        for (const auto& t : tracks_)
+            for (const auto& cl : t.clips)
+                if (cl.id == s) return true;
+        return false;
+    });
+}
+
+void Session::clipsChanged(TrackModel& m) {
+    pushClips(m);
+    notify(SessionEvent::Kind::Clips, m.id);
+    markDirty();
+}
+
+double Session::clipEndQuarter(const TrackModel& m, const Clip& c) const {
+    if (c.type == Clip::Type::Midi || !c.audio) return c.start + c.length;
+    const double secs = static_cast<double>(c.sourceFrames) / c.audio->sampleRate;
+    return quarterAt(m.clock, secondsAt(m.clock, c.start) + secs);
+}
+
+int64_t Session::audioFramesBetween(const TrackModel& m, const Clip& c, double from, double to) const {
+    const double secs = secondsAt(m.clock, to) - secondsAt(m.clock, from);
+    return static_cast<int64_t>(std::llround(secs * (c.audio ? c.audio->sampleRate : 48000.0)));
+}
+
+double Session::clipEnd(const std::string& trackId, const std::string& clipId) const {
+    const TrackModel* m = findModel(trackId);
+    if (!m) return 0.0;
+    for (const auto& c : m->clips)
+        if (c.id == clipId) return clipEndQuarter(*m, c);
+    return 0.0;
+}
+
+bool Session::trimClip(const std::string& trackId, const std::string& clipId, double start, double end) {
+    EditScope editScope(*this, "Trim clip");
+    TrackModel* m = findModel(trackId);
+    Clip* c = m ? findClip(m->clips, clipId) : nullptr;
+    if (!c) return false;
+    start = std::max(0.0, start);
+    if (end - start < 1.0 / 64.0) return false;
+    if (c->type == Clip::Type::Midi) {
+        c->offset += start - c->start;
+        c->start = start;
+        c->length = end - start;
+    } else {
+        if (!c->audio) return false;
+        const auto total = static_cast<int64_t>(c->audio->numFrames());
+        // Content stays put in time: frame f of the source plays at the same
+        // moment before and after the trim.
+        const int64_t shift = audioFramesBetween(*m, *c, c->start, start);
+        const int64_t newOffset = std::clamp<int64_t>(c->sourceOffset + shift, 0, total - 1);
+        const double newStart = c->start + (newOffset == c->sourceOffset + shift
+                                                ? start - c->start
+                                                : quarterAt(m->clock, secondsAt(m->clock, c->start) +
+                                                                          static_cast<double>(newOffset - c->sourceOffset) /
+                                                                              c->audio->sampleRate) -
+                                                      c->start);
+        const int64_t endFrame = c->sourceOffset + audioFramesBetween(*m, *c, c->start, end);
+        const int64_t newFrames = std::min(endFrame, total) - newOffset;
+        if (newFrames <= 0) return false;
+        c->sourceOffset = newOffset;
+        c->sourceFrames = newFrames;
+        c->start = newStart;
+        const double len = static_cast<double>(newFrames) / c->audio->sampleRate;
+        c->fadeIn = std::min(c->fadeIn, len);
+        c->fadeOut = std::min(c->fadeOut, len - c->fadeIn);
+    }
+    clipsChanged(*m);
+    return true;
+}
+
+std::string Session::splitClip(const std::string& trackId, const std::string& clipId, double at) {
+    EditScope editScope(*this, "Split clip");
+    TrackModel* m = findModel(trackId);
+    Clip* c = m ? findClip(m->clips, clipId) : nullptr;
+    if (!c) return {};
+    const double end = clipEndQuarter(*m, *c);
+    if (at <= c->start + 1e-6 || at >= end - 1e-6) return {};
+    Clip right = *c;
+    right.id = newClipId();
+    right.start = at;
+    if (c->type == Clip::Type::Midi) {
+        right.offset = c->offset + (at - c->start);
+        right.length = end - at;
+        c->length = at - c->start;
+    } else {
+        const int64_t leftFrames = audioFramesBetween(*m, *c, c->start, at);
+        if (leftFrames <= 0 || leftFrames >= c->sourceFrames) return {};
+        right.sourceOffset = c->sourceOffset + leftFrames;
+        right.sourceFrames = c->sourceFrames - leftFrames;
+        c->sourceFrames = leftFrames;
+        right.fadeIn = 0.0;
+        c->fadeOut = 0.0;
+    }
+    const auto pos = static_cast<size_t>(c - m->clips.data()) + 1;
+    m->clips.insert(m->clips.begin() + static_cast<std::ptrdiff_t>(pos), right);
+    clipsChanged(*m);
+    return right.id;
+}
+
+std::string Session::duplicateClip(const std::string& trackId, const std::string& clipId, double start) {
+    EditScope editScope(*this, "Duplicate clip");
+    TrackModel* m = findModel(trackId);
+    Clip* c = m ? findClip(m->clips, clipId) : nullptr;
+    if (!c) return {};
+    Clip copy = *c;
+    copy.id = newClipId();
+    copy.start = std::max(0.0, start);
+    m->clips.push_back(copy);
+    clipsChanged(*m);
+    return copy.id;
+}
+
+bool Session::setClipLoop(const std::string& trackId, const std::string& clipId, double loopLength) {
+    EditScope editScope(*this, "Clip loop");
+    TrackModel* m = findModel(trackId);
+    Clip* c = m ? findClip(m->clips, clipId) : nullptr;
+    if (!c || c->type != Clip::Type::Midi || loopLength < 0) return false;
+    c->loopLength = loopLength;
+    clipsChanged(*m);
+    return true;
+}
+
+bool Session::setClipFades(const std::string& trackId, const std::string& clipId, double fadeIn, double fadeOut) {
+    EditScope editScope(*this, "Clip fades");
+    TrackModel* m = findModel(trackId);
+    Clip* c = m ? findClip(m->clips, clipId) : nullptr;
+    if (!c || c->type != Clip::Type::Audio || !c->audio) return false;
+    const double len = static_cast<double>(c->sourceFrames) / c->audio->sampleRate;
+    c->fadeIn = std::clamp(fadeIn, 0.0, len);
+    c->fadeOut = std::clamp(fadeOut, 0.0, len - c->fadeIn);
+    clipsChanged(*m);
+    return true;
+}
+
+bool Session::setClipGain(const std::string& trackId, const std::string& clipId, float gain) {
+    EditScope editScope(*this, "Clip gain");
+    TrackModel* m = findModel(trackId);
+    Clip* c = m ? findClip(m->clips, clipId) : nullptr;
+    if (!c || !(gain >= 0.0f)) return false;
+    c->gain = std::min(gain, 8.0f);
+    clipsChanged(*m);
+    return true;
+}
+
+bool Session::renameClip(const std::string& trackId, const std::string& clipId, const std::string& name) {
+    EditScope editScope(*this, "Rename clip");
+    TrackModel* m = findModel(trackId);
+    Clip* c = m ? findClip(m->clips, clipId) : nullptr;
+    if (!c) return false;
+    c->name = name;
+    clipsChanged(*m);
     return true;
 }
 
@@ -925,12 +1078,7 @@ void Session::finishTakes() {
                     notify(SessionEvent::Kind::Error, m->id, -1, "could not write " + file);
                 Clip c;
                 c.type = Clip::Type::Audio;
-                c.id = newId("c", clipCounter_, [this](const std::string& s) {
-                    for (const auto& t : tracks_)
-                        for (const auto& cl : t.clips)
-                            if (cl.id == s) return true;
-                    return false;
-                });
+                c.id = newClipId();
                 c.name = m->name + " take " + std::to_string(takeCounter_);
                 c.start = quarterAt(m->clock, samplesToSeconds(start));
                 c.file = file;
@@ -979,12 +1127,7 @@ void Session::finishTakes() {
             if (!notes.empty()) {
                 Clip c;
                 c.type = Clip::Type::Midi;
-                c.id = newId("c", clipCounter_, [this](const std::string& s) {
-                    for (const auto& t : tracks_)
-                        for (const auto& cl : t.clips)
-                            if (cl.id == s) return true;
-                    return false;
-                });
+                c.id = newClipId();
                 c.name = m->name;
                 c.start = qs;
                 c.length = qe - qs;
@@ -1220,6 +1363,8 @@ std::string Session::toJson() const {
                 for (const auto& n : c.notes)
                     notes.push_back({{"at", n.start}, {"pitch", n.pitch}, {"length", n.length}, {"velocity", n.velocity}});
                 cj["notes"] = notes;
+                if (c.offset != 0.0) cj["offset"] = c.offset;
+                if (c.loopLength > 0.0) cj["loop"] = c.loopLength;
             } else {
                 cj["type"] = "audio";
                 std::string file = c.file;
@@ -1232,6 +1377,8 @@ std::string Session::toJson() const {
                 cj["offset"] = c.sourceOffset;
                 cj["frames"] = c.sourceFrames;
                 cj["gain"] = c.gain;
+                if (c.fadeIn > 0.0) cj["fadeIn"] = c.fadeIn;
+                if (c.fadeOut > 0.0) cj["fadeOut"] = c.fadeOut;
             }
             clips.push_back(cj);
         }
@@ -1400,10 +1547,14 @@ std::vector<Clip> Session::clipsFromJson(const json& t, const std::string& track
             clip.sourceOffset = c.value("offset", int64_t{0});
             clip.sourceFrames = c.value("frames", int64_t{0});
             clip.gain = c.value("gain", 1.0f);
+            clip.fadeIn = c.value("fadeIn", 0.0);
+            clip.fadeOut = c.value("fadeOut", 0.0);
             clip.audio = loadAudio(clip.file);
         } else {
             clip.type = Clip::Type::Midi;
             clip.length = c.value("length", 4.0);
+            clip.offset = c.value("offset", 0.0);
+            clip.loopLength = c.value("loop", 0.0);
             for (const auto& n : c.value("notes", json::array()))
                 clip.notes.push_back({n.at("at").get<double>(), n.value("length", 0.5), n.at("pitch").get<int>(),
                                       n.value("velocity", 0.8f)});

@@ -25,6 +25,11 @@ struct ClipNote {
 //
 // MIDI clips hold notes. Audio clips play a stretch of an audio source at
 // its own speed (no time stretching yet): only the start moves with tempo.
+//
+// A MIDI clip shows a window of its content: content quarter `offset` plays
+// at the clip start. With `loopLength` > 0 the content [0, loopLength)
+// repeats for as long as the clip lasts. Notes are cut at the clip end and at
+// each loop end.
 struct Clip {
     enum class Type { Midi, Audio };
     Type type = Type::Midi;
@@ -33,6 +38,8 @@ struct Clip {
     double start = 0.0;   // quarters on the track's clock
     double length = 4.0;  // quarters (MIDI clips); audio clips derive it from frames
     std::vector<ClipNote> notes;
+    double offset = 0.0;      // MIDI: content quarter heard at the clip start
+    double loopLength = 0.0;  // MIDI: > 0 repeats content [0, loopLength)
 
     // Audio clips.
     std::shared_ptr<const AudioData> audio;
@@ -40,6 +47,8 @@ struct Clip {
     int64_t sourceOffset = 0;  // first source frame played
     int64_t sourceFrames = 0;  // frames played
     float gain = 1.0f;
+    double fadeIn = 0.0;   // seconds
+    double fadeOut = 0.0;  // seconds
 };
 
 // Everything the audio thread needs to play a track's clips, built on the
@@ -57,6 +66,8 @@ struct ClipSet {
         int64_t sourceOffset;
         int64_t frames;
         float gain;
+        int64_t fadeIn = 0;  // frames
+        int64_t fadeOut = 0;
     };
 
     std::vector<Event> events;  // sorted by quarter, note-offs first at a tie
@@ -64,6 +75,9 @@ struct ClipSet {
     std::vector<std::shared_ptr<const AudioData>> sources;
 
     static std::unique_ptr<ClipSet> build(const std::vector<Clip>& clips);
+
+    // The note events one MIDI clip produces, in quarters from the clip start.
+    static void midiEvents(const Clip& clip, std::vector<Event>& out);
 };
 
 }  // namespace mainspring

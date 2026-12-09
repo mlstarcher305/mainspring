@@ -168,6 +168,14 @@ void Track::gatherClips(const ClipSet& clips, const Clock& clock, int64_t startS
     }
 }
 
+namespace {
+// Equal-power fade: 0 at x = 0, 1 at x = 1.
+inline float fadeCurve(float x) {
+    x = std::clamp(x, 0.0f, 1.0f);
+    return std::sin(x * 1.5707963f);
+}
+}  // namespace
+
 void Track::renderAudioClips(const ClipSet& clips, const Clock& clock, int64_t startSample, int numFrames) {
     const int ch = static_cast<int>(bufferPtrs_.size());
     for (const auto& r : clips.regions) {
@@ -181,9 +189,14 @@ void Track::renderAudioClips(const ClipSet& clips, const Clock& clock, int64_t s
             const auto& s = src[static_cast<size_t>(std::min(c, static_cast<int>(src.size()) - 1))];
             float* dst = bufferPtrs_[static_cast<size_t>(c)];
             for (int64_t t = a; t < b; ++t) {
-                const int64_t i = r.sourceOffset + (t - clipStart);
-                if (i >= 0 && i < static_cast<int64_t>(s.size()))
-                    dst[t - startSample] += s[static_cast<size_t>(i)] * r.gain;
+                const int64_t pos = t - clipStart;
+                const int64_t i = r.sourceOffset + pos;
+                if (i < 0 || i >= static_cast<int64_t>(s.size())) continue;
+                float g = r.gain;
+                if (pos < r.fadeIn) g *= fadeCurve(static_cast<float>(pos) / static_cast<float>(r.fadeIn));
+                const int64_t left = r.frames - pos;
+                if (left <= r.fadeOut) g *= fadeCurve(static_cast<float>(left - 1) / static_cast<float>(r.fadeOut));
+                dst[t - startSample] += s[static_cast<size_t>(i)] * g;
             }
         }
     }
@@ -249,25 +262,52 @@ void Track::render(const Clock& clock, int64_t startSample, int numFrames, bool 
 }
 // ------------------------------------------------------------------ ClipSet
 
+void ClipSet::midiEvents(const Clip& c, std::vector<Event>& out) {
+    if (c.length <= 0) return;
+    auto add = [&](const ClipNote& n, double on, double limit) {
+        if (on < 0 || on >= c.length) return;
+        const double off = std::min({on + std::max(n.length, 1e-6), limit, c.length});
+        const auto vel = static_cast<uint8_t>(std::clamp(static_cast<int>(n.velocity * 127.0f + 0.5f), 1, 127));
+        const auto pitch = static_cast<uint8_t>(std::clamp(n.pitch, 0, 127));
+        out.push_back({on, 0x90, pitch, vel});
+        out.push_back({off, 0x80, pitch, 0});
+    };
+    if (c.loopLength <= 0) {
+        for (const auto& n : c.notes)
+            if (n.start >= c.offset) add(n, n.start - c.offset, c.length);
+        return;
+    }
+    const double L = std::max(c.loopLength, 1.0 / 64.0);
+    double phase = std::fmod(c.offset, L);
+    if (phase < 0) phase += L;
+    // Repetition k starts at clip time k*L - phase.
+    for (double repStart = -phase; repStart < c.length; repStart += L) {
+        for (const auto& n : c.notes) {
+            if (n.start < 0 || n.start >= L) continue;
+            add(n, repStart + n.start, repStart + L);
+        }
+    }
+}
+
 std::unique_ptr<ClipSet> ClipSet::build(const std::vector<Clip>& clips) {
     auto set = std::make_unique<ClipSet>();
+    std::vector<Event> local;
     for (const auto& c : clips) {
         if (c.type == Clip::Type::Midi) {
-            for (const auto& n : c.notes) {
-                if (n.start < 0 || n.start >= c.length) continue;
-                const double on = c.start + n.start;
-                const double off = c.start + std::min(n.start + std::max(n.length, 1e-6), c.length);
-                const auto vel =
-                    static_cast<uint8_t>(std::clamp(static_cast<int>(n.velocity * 127.0f + 0.5f), 1, 127));
-                const auto pitch = static_cast<uint8_t>(std::clamp(n.pitch, 0, 127));
-                set->events.push_back({on, 0x90, pitch, vel});
-                set->events.push_back({off, 0x80, pitch, 0});
+            local.clear();
+            midiEvents(c, local);
+            for (auto e : local) {
+                e.quarter += c.start;
+                set->events.push_back(e);
             }
         } else if (c.audio) {
             int64_t frames = c.sourceFrames;
             if (frames <= 0) frames = static_cast<int64_t>(c.audio->numFrames()) - c.sourceOffset;
             if (frames <= 0) continue;
-            set->regions.push_back({c.start, c.audio.get(), c.sourceOffset, frames, c.gain});
+            const double sr = c.audio->sampleRate;
+            const auto fi = std::clamp<int64_t>(static_cast<int64_t>(c.fadeIn * sr), 0, frames);
+            const auto fo = std::clamp<int64_t>(static_cast<int64_t>(c.fadeOut * sr), 0, frames);
+            set->regions.push_back({c.start, c.audio.get(), c.sourceOffset, frames, c.gain, fi, fo});
             set->sources.push_back(c.audio);
         }
     }
