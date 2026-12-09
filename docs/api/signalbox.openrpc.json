@@ -2733,6 +2733,9 @@
         },
         {
           "$ref": "#/components/errors/InvalidValue"
+        },
+        {
+          "$ref": "#/components/errors/ShowLocked"
         }
       ],
       "x-osc": null,
@@ -2811,7 +2814,8 @@
           ],
           "x-error": 1001
         }
-      ]
+      ],
+      "x-show-lock": true
     },
     {
       "name": "clips.split",
@@ -2869,6 +2873,9 @@
         },
         {
           "$ref": "#/components/errors/InvalidValue"
+        },
+        {
+          "$ref": "#/components/errors/ShowLocked"
         }
       ],
       "x-osc": null,
@@ -2979,7 +2986,8 @@
           ],
           "x-error": 1001
         }
-      ]
+      ],
+      "x-show-lock": true
     },
     {
       "name": "clips.duplicate",
@@ -3024,6 +3032,9 @@
         },
         {
           "$ref": "#/components/errors/InvalidValue"
+        },
+        {
+          "$ref": "#/components/errors/ShowLocked"
         }
       ],
       "x-osc": null,
@@ -3092,7 +3103,8 @@
           ],
           "x-error": 1001
         }
-      ]
+      ],
+      "x-show-lock": true
     },
     {
       "name": "clips.setLoop",
@@ -3137,6 +3149,9 @@
         },
         {
           "$ref": "#/components/errors/InvalidValue"
+        },
+        {
+          "$ref": "#/components/errors/ShowLocked"
         }
       ],
       "x-osc": null,
@@ -3233,7 +3248,8 @@
           ],
           "x-error": 1001
         }
-      ]
+      ],
+      "x-show-lock": true
     },
     {
       "name": "clips.setFades",
@@ -3289,6 +3305,9 @@
         },
         {
           "$ref": "#/components/errors/InvalidValue"
+        },
+        {
+          "$ref": "#/components/errors/ShowLocked"
         }
       ],
       "x-osc": null,
@@ -3387,7 +3406,8 @@
           ],
           "x-error": 1001
         }
-      ]
+      ],
+      "x-show-lock": true
     },
     {
       "name": "clips.setGain",
@@ -3433,6 +3453,9 @@
         },
         {
           "$ref": "#/components/errors/InvalidValue"
+        },
+        {
+          "$ref": "#/components/errors/ShowLocked"
         }
       ],
       "x-osc": null,
@@ -3501,7 +3524,8 @@
           ],
           "x-error": 1001
         }
-      ]
+      ],
+      "x-show-lock": true
     },
     {
       "name": "clips.setFollowTempo",
@@ -3554,6 +3578,9 @@
         },
         {
           "$ref": "#/components/errors/InvalidValue"
+        },
+        {
+          "$ref": "#/components/errors/ShowLocked"
         }
       ],
       "x-osc": null,
@@ -3628,7 +3655,8 @@
           ],
           "x-error": 1001
         }
-      ]
+      ],
+      "x-show-lock": true
     },
     {
       "name": "clips.rename",
@@ -3673,6 +3701,9 @@
         },
         {
           "$ref": "#/components/errors/InvalidValue"
+        },
+        {
+          "$ref": "#/components/errors/ShowLocked"
         }
       ],
       "x-osc": null,
@@ -3740,7 +3771,8 @@
           ],
           "x-error": 1001
         }
-      ]
+      ],
+      "x-show-lock": true
     },
     {
       "name": "clips.setEnvelope",
@@ -3788,6 +3820,9 @@
         },
         {
           "$ref": "#/components/errors/InvalidValue"
+        },
+        {
+          "$ref": "#/components/errors/ShowLocked"
         }
       ],
       "x-osc": null,
@@ -3910,7 +3945,8 @@
           ],
           "x-error": 1001
         }
-      ]
+      ],
+      "x-show-lock": true
     },
     {
       "name": "clips.reverse",
@@ -3946,6 +3982,9 @@
         },
         {
           "$ref": "#/components/errors/InvalidValue"
+        },
+        {
+          "$ref": "#/components/errors/ShowLocked"
         }
       ],
       "x-osc": null,
@@ -4012,7 +4051,8 @@
           ],
           "x-error": 1001
         }
-      ]
+      ],
+      "x-show-lock": true
     },
     {
       "name": "clips.normalize",
@@ -4059,6 +4099,9 @@
         },
         {
           "$ref": "#/components/errors/InvalidValue"
+        },
+        {
+          "$ref": "#/components/errors/ShowLocked"
         }
       ],
       "x-osc": null,
@@ -4120,7 +4163,8 @@
           ],
           "x-error": 1001
         }
-      ]
+      ],
+      "x-show-lock": true
     },
     {
       "name": "clips.transients",
@@ -4303,6 +4347,9 @@
         },
         {
           "$ref": "#/components/errors/InvalidValue"
+        },
+        {
+          "$ref": "#/components/errors/ShowLocked"
         }
       ],
       "x-osc": null,
@@ -4433,7 +4480,8 @@
           ],
           "x-error": 1001
         }
-      ]
+      ],
+      "x-show-lock": true
     },
     {
       "name": "clips.peaks",

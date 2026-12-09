@@ -174,67 +174,67 @@ export class GeneratedApi {
         /**
          * Trim a clip to a new start and end.
          * Positions are quarters on the track's clock. The sound stays where it was in time: trimming the front cuts it away instead of sliding it. Undoable.
-         * Errors: NotFound, InvalidValue.
+         * Errors: NotFound, InvalidValue, ShowLocked.
          */
         trim: (params) => this.caller.call("clips.trim", params ?? {}),
         /**
          * Split a clip in two.
          * The left piece keeps the clip's id. Undoable.
-         * Errors: NotFound, InvalidValue.
+         * Errors: NotFound, InvalidValue, ShowLocked.
          */
         split: (params) => this.caller.call("clips.split", params ?? {}),
         /**
          * Copy a clip to another place on its track.
          * Undoable.
-         * Errors: NotFound, InvalidValue.
+         * Errors: NotFound, InvalidValue, ShowLocked.
          */
         duplicate: (params) => this.caller.call("clips.duplicate", params ?? {}),
         /**
          * Loop the start of a clip's content.
          * Content [0, loop) repeats for as long as the clip lasts. MIDI clips and audio clips that follow the tempo. Undoable.
-         * Errors: NotFound, InvalidValue.
+         * Errors: NotFound, InvalidValue, ShowLocked.
          */
         setLoop: (params) => this.caller.call("clips.setLoop", params ?? {}),
         /**
          * Set an audio clip's fade-in and fade-out.
          * Equal-power fades, in seconds. Undoable.
-         * Errors: NotFound, InvalidValue.
+         * Errors: NotFound, InvalidValue, ShowLocked.
          */
         setFades: (params) => this.caller.call("clips.setFades", params ?? {}),
         /**
          * Set a clip's gain.
          * Audio clips. Undoable.
-         * Errors: NotFound, InvalidValue.
+         * Errors: NotFound, InvalidValue, ShowLocked.
          */
         setGain: (params) => this.caller.call("clips.setGain", params ?? {}),
         /**
          * Make an audio clip follow the track's tempo, or play at its own speed.
          * Following the tempo time-stretches the sound (pitch stays). The clip then has a length, offset and loop in quarters like a MIDI clip. Undoable.
-         * Errors: NotFound, InvalidValue.
+         * Errors: NotFound, InvalidValue, ShowLocked.
          */
         setFollowTempo: (params) => this.caller.call("clips.setFollowTempo", params ?? {}),
         /**
          * Rename a clip.
          * Undoable.
-         * Errors: NotFound, InvalidValue.
+         * Errors: NotFound, InvalidValue, ShowLocked.
          */
         rename: (params) => this.caller.call("clips.rename", params ?? {}),
         /**
          * Replace an audio clip's gain envelope.
          * Points are placed by source time, so the shape stays on the sound when the clip is trimmed, split or stretched. An empty list makes the clip flat again. Undoable.
-         * Errors: NotFound, InvalidValue.
+         * Errors: NotFound, InvalidValue, ShowLocked.
          */
         setEnvelope: (params) => this.caller.call("clips.setEnvelope", params ?? {}),
         /**
          * Play an audio clip backwards.
          * Writes a reversed copy of the source next to the project's audio and points the clip at it; the same stretch of sound plays in the same place, back to front. The envelope is mirrored with it. Undoable.
-         * Errors: NotFound, InvalidValue.
+         * Errors: NotFound, InvalidValue, ShowLocked.
          */
         reverse: (params) => this.caller.call("clips.reverse", params ?? {}),
         /**
          * Set an audio clip's gain so its loudest moment reaches a level.
          * Measures the loudest sample the clip plays (after its envelope) and sets the clip gain. The audio file is not changed. Undoable.
-         * Errors: NotFound, InvalidValue.
+         * Errors: NotFound, InvalidValue, ShowLocked.
          */
         normalize: (params) => this.caller.call("clips.normalize", params ?? {}),
         /**
@@ -246,7 +246,7 @@ export class GeneratedApi {
         /**
          * Cut a clip into pieces.
          * Splits at each position inside the clip, or, with no positions, at the transients clips.transients finds. One undo step for the whole slice.
-         * Errors: NotFound, InvalidValue.
+         * Errors: NotFound, InvalidValue, ShowLocked.
          */
         slice: (params) => this.caller.call("clips.slice", params ?? {}),
         /**

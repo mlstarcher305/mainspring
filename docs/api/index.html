@@ -1468,7 +1468,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 </section>
 <section class="m" id="clips.trim"><h3>clips.trim</h3><p class="sum">Trim a clip to a new start and end.</p>
 <p class="desc">Positions are quarters on the track's clock. The sound stays where it was in time: trimming the front cuts it away instead of sliding it. Undoable.</p>
-<div class="tags"><span class="tag">WebSocket only</span><span class="tag">sends clips.changed</span></div>
+<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends clips.changed</span></div>
 <table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
 <tr><td><code>track</code> <span class="req">required</span></td><td><code>TrackId</code></td><td>The track's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
 <tr><td><code>clip</code> <span class="req">required</span></td><td><code>ClipId</code></td><td>The clip's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
@@ -1476,7 +1476,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 <tr><td><code>end</code> <span class="req">required</span></td><td><code>number</code></td><td>The new end, in quarters on the track's clock. <span style="color:var(--muted)">(≥ 0)</span></td></tr>
 </table>
 <div>Result: <code><a href="#type-Clip">Clip</a></code></div>
-<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value</div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value, <code>1010</code> Show-safe mode is on</div>
 <div class="lbl" style="margin-top:14px;font-weight:600">Keep the middle of a MIDI clip <span style="font-weight:400">(after clips.addMidi)</span></div>
 <pre>await ms.clips.trim({ track: &quot;bells&quot;, clip: &quot;c1&quot;, start: 1, end: 3 });</pre>
 <div class="ex"><div><div class="lbl">Request</div>
@@ -1516,14 +1516,14 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 </section>
 <section class="m" id="clips.split"><h3>clips.split</h3><p class="sum">Split a clip in two.</p>
 <p class="desc">The left piece keeps the clip's id. Undoable.</p>
-<div class="tags"><span class="tag">WebSocket only</span><span class="tag">sends clips.changed</span></div>
+<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends clips.changed</span></div>
 <table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
 <tr><td><code>track</code> <span class="req">required</span></td><td><code>TrackId</code></td><td>The track's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
 <tr><td><code>clip</code> <span class="req">required</span></td><td><code>ClipId</code></td><td>The clip's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
 <tr><td><code>at</code> <span class="req">required</span></td><td><code>number</code></td><td>Where to cut, in quarters on the track's clock. Must be inside the clip. <span style="color:var(--muted)">(≥ 0)</span></td></tr>
 </table>
 <div>Result: <code>{ /** The pieces, left to right. */ clips: Clip[]; }</code></div>
-<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value</div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value, <code>1010</code> Show-safe mode is on</div>
 <div class="lbl" style="margin-top:14px;font-weight:600">Cut a four-quarter clip in the middle <span style="font-weight:400">(after clips.addMidi)</span></div>
 <pre>await ms.clips.split({ track: &quot;bells&quot;, clip: &quot;c1&quot;, at: 2 });</pre>
 <div class="ex"><div><div class="lbl">Request</div>
@@ -1586,14 +1586,14 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 </section>
 <section class="m" id="clips.duplicate"><h3>clips.duplicate</h3><p class="sum">Copy a clip to another place on its track.</p>
 <p class="desc">Undoable.</p>
-<div class="tags"><span class="tag">WebSocket only</span><span class="tag">sends clips.changed</span></div>
+<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends clips.changed</span></div>
 <table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
 <tr><td><code>track</code> <span class="req">required</span></td><td><code>TrackId</code></td><td>The track's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
 <tr><td><code>clip</code> <span class="req">required</span></td><td><code>ClipId</code></td><td>The clip's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
 <tr><td><code>start</code> <span class="req">required</span></td><td><code>number</code></td><td>Where the copy starts, in quarters on the track's clock. <span style="color:var(--muted)">(≥ 0)</span></td></tr>
 </table>
 <div>Result: <code><a href="#type-Clip">Clip</a></code></div>
-<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value</div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value, <code>1010</code> Show-safe mode is on</div>
 <div class="lbl" style="margin-top:14px;font-weight:600">Copy a clip to quarter 8 <span style="font-weight:400">(after clips.addMidi)</span></div>
 <pre>await ms.clips.duplicate({ track: &quot;bells&quot;, clip: &quot;c1&quot;, start: 8 });</pre>
 <div class="ex"><div><div class="lbl">Request</div>
@@ -1630,14 +1630,14 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 </section>
 <section class="m" id="clips.setLoop"><h3>clips.setLoop</h3><p class="sum">Loop the start of a clip's content.</p>
 <p class="desc">Content [0, loop) repeats for as long as the clip lasts. MIDI clips and audio clips that follow the tempo. Undoable.</p>
-<div class="tags"><span class="tag">WebSocket only</span><span class="tag">sends clips.changed</span></div>
+<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends clips.changed</span></div>
 <table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
 <tr><td><code>track</code> <span class="req">required</span></td><td><code>TrackId</code></td><td>The track's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
 <tr><td><code>clip</code> <span class="req">required</span></td><td><code>ClipId</code></td><td>The clip's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
 <tr><td><code>loop</code> <span class="req">required</span></td><td><code>number</code></td><td>Loop length in quarters; 0 turns looping off. <span style="color:var(--muted)">(≥ 0)</span></td></tr>
 </table>
 <div>Result: <code><a href="#type-Clip">Clip</a></code></div>
-<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value</div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value, <code>1010</code> Show-safe mode is on</div>
 <div class="lbl" style="margin-top:14px;font-weight:600">Loop the first bar <span style="font-weight:400">(after clips.addMidi)</span></div>
 <pre>await ms.clips.setLoop({ track: &quot;bells&quot;, clip: &quot;c1&quot;, loop: 1 });</pre>
 <div class="ex"><div><div class="lbl">Request</div>
@@ -1688,7 +1688,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 </section>
 <section class="m" id="clips.setFades"><h3>clips.setFades</h3><p class="sum">Set an audio clip's fade-in and fade-out.</p>
 <p class="desc">Equal-power fades, in seconds. Undoable.</p>
-<div class="tags"><span class="tag">WebSocket only</span><span class="tag">sends clips.changed</span></div>
+<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends clips.changed</span></div>
 <table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
 <tr><td><code>track</code> <span class="req">required</span></td><td><code>TrackId</code></td><td>The track's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
 <tr><td><code>clip</code> <span class="req">required</span></td><td><code>ClipId</code></td><td>The clip's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
@@ -1696,7 +1696,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 <tr><td><code>fadeOut</code></td><td><code>number</code></td><td>Fade-out in seconds. <span style="color:var(--muted)">(≥ 0)</span></td></tr>
 </table>
 <div>Result: <code><a href="#type-Clip">Clip</a></code></div>
-<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value</div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value, <code>1010</code> Show-safe mode is on</div>
 <div class="lbl" style="margin-top:14px;font-weight:600">Fade a sample in and out <span style="font-weight:400">(after clips.addAudio)</span></div>
 <pre>await ms.clips.setFades({ track: &quot;bells&quot;, clip: &quot;c1&quot;, fadeIn: 0.01, fadeOut: 0.5 });</pre>
 <div class="ex"><div><div class="lbl">Request</div>
@@ -1748,14 +1748,14 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 </section>
 <section class="m" id="clips.setGain"><h3>clips.setGain</h3><p class="sum">Set a clip's gain.</p>
 <p class="desc">Audio clips. Undoable.</p>
-<div class="tags"><span class="tag">WebSocket only</span><span class="tag">sends clips.changed</span></div>
+<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends clips.changed</span></div>
 <table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
 <tr><td><code>track</code> <span class="req">required</span></td><td><code>TrackId</code></td><td>The track's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
 <tr><td><code>clip</code> <span class="req">required</span></td><td><code>ClipId</code></td><td>The clip's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
 <tr><td><code>gain</code> <span class="req">required</span></td><td><code>number</code></td><td>Linear gain, 0 to 8 (1 leaves the sound as it is). <span style="color:var(--muted)">(≥ 0, ≤ 8)</span></td></tr>
 </table>
 <div>Result: <code><a href="#type-Clip">Clip</a></code></div>
-<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value</div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value, <code>1010</code> Show-safe mode is on</div>
 <div class="lbl" style="margin-top:14px;font-weight:600">Halve a sample's level <span style="font-weight:400">(after clips.addAudio)</span></div>
 <pre>await ms.clips.setGain({ track: &quot;bells&quot;, clip: &quot;c1&quot;, gain: 0.5 });</pre>
 <div class="ex"><div><div class="lbl">Request</div>
@@ -1793,7 +1793,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 </section>
 <section class="m" id="clips.setFollowTempo"><h3>clips.setFollowTempo</h3><p class="sum">Make an audio clip follow the track's tempo, or play at its own speed.</p>
 <p class="desc">Following the tempo time-stretches the sound (pitch stays). The clip then has a length, offset and loop in quarters like a MIDI clip. Undoable.</p>
-<div class="tags"><span class="tag">WebSocket only</span><span class="tag">sends clips.changed</span></div>
+<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends clips.changed</span></div>
 <table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
 <tr><td><code>track</code> <span class="req">required</span></td><td><code>TrackId</code></td><td>The track's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
 <tr><td><code>clip</code> <span class="req">required</span></td><td><code>ClipId</code></td><td>The clip's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
@@ -1801,7 +1801,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 <tr><td><code>bpm</code></td><td><code>number</code></td><td>The tempo the source was played at. Left out: the tempo at the clip now, so nothing changes until the tempo does. <span style="color:var(--muted)">(&gt; 0)</span></td></tr>
 </table>
 <div>Result: <code><a href="#type-Clip">Clip</a></code></div>
-<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value</div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value, <code>1010</code> Show-safe mode is on</div>
 <div class="lbl" style="margin-top:14px;font-weight:600">A sample recorded at 100 bpm <span style="font-weight:400">(after clips.addAudio)</span></div>
 <pre>await ms.clips.setFollowTempo({ track: &quot;bells&quot;, clip: &quot;c1&quot;, on: true, bpm: 100 });</pre>
 <div class="ex"><div><div class="lbl">Request</div>
@@ -1842,14 +1842,14 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 </section>
 <section class="m" id="clips.rename"><h3>clips.rename</h3><p class="sum">Rename a clip.</p>
 <p class="desc">Undoable.</p>
-<div class="tags"><span class="tag">WebSocket only</span><span class="tag">sends clips.changed</span></div>
+<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends clips.changed</span></div>
 <table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
 <tr><td><code>track</code> <span class="req">required</span></td><td><code>TrackId</code></td><td>The track's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
 <tr><td><code>clip</code> <span class="req">required</span></td><td><code>ClipId</code></td><td>The clip's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
 <tr><td><code>name</code> <span class="req">required</span></td><td><code>string</code></td><td>The new name. <span style="color:var(--muted)">(up to 200 characters)</span></td></tr>
 </table>
 <div>Result: <code><a href="#type-Clip">Clip</a></code></div>
-<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value</div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value, <code>1010</code> Show-safe mode is on</div>
 <div class="lbl" style="margin-top:14px;font-weight:600">Name a clip <span style="font-weight:400">(after clips.addMidi)</span></div>
 <pre>await ms.clips.rename({ track: &quot;bells&quot;, clip: &quot;c1&quot;, name: &quot;Verse&quot; });</pre>
 <div class="ex"><div><div class="lbl">Request</div>
@@ -1886,14 +1886,14 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 </section>
 <section class="m" id="clips.setEnvelope"><h3>clips.setEnvelope</h3><p class="sum">Replace an audio clip's gain envelope.</p>
 <p class="desc">Points are placed by source time, so the shape stays on the sound when the clip is trimmed, split or stretched. An empty list makes the clip flat again. Undoable.</p>
-<div class="tags"><span class="tag">WebSocket only</span><span class="tag">sends clips.changed</span></div>
+<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends clips.changed</span></div>
 <table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
 <tr><td><code>track</code> <span class="req">required</span></td><td><code>TrackId</code></td><td>The track's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
 <tr><td><code>clip</code> <span class="req">required</span></td><td><code>ClipId</code></td><td>The clip's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
 <tr><td><code>envelope</code> <span class="req">required</span></td><td><code>GainPoint[]</code></td><td>The new points, in any order.</td></tr>
 </table>
 <div>Result: <code><a href="#type-Clip">Clip</a></code></div>
-<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value</div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value, <code>1010</code> Show-safe mode is on</div>
 <div class="lbl" style="margin-top:14px;font-weight:600">Duck the tail of a sample <span style="font-weight:400">(after clips.addAudio)</span></div>
 <pre>await ms.clips.setEnvelope({ track: &quot;bells&quot;, clip: &quot;c1&quot;, envelope: [{at: 0.5, gain: 1}, {at: 0, gain: 1}, {at: 1, gain: 0.25}] });</pre>
 <div class="ex"><div><div class="lbl">Request</div>
@@ -1970,13 +1970,13 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 </section>
 <section class="m" id="clips.reverse"><h3>clips.reverse</h3><p class="sum">Play an audio clip backwards.</p>
 <p class="desc">Writes a reversed copy of the source next to the project's audio and points the clip at it; the same stretch of sound plays in the same place, back to front. The envelope is mirrored with it. Undoable.</p>
-<div class="tags"><span class="tag">WebSocket only</span><span class="tag">sends clips.changed</span></div>
+<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends clips.changed</span></div>
 <table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
 <tr><td><code>track</code> <span class="req">required</span></td><td><code>TrackId</code></td><td>The track's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
 <tr><td><code>clip</code> <span class="req">required</span></td><td><code>ClipId</code></td><td>The clip's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
 </table>
 <div>Result: <code><a href="#type-Clip">Clip</a></code></div>
-<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value</div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value, <code>1010</code> Show-safe mode is on</div>
 <div class="lbl" style="margin-top:14px;font-weight:600">Reverse a sample <span style="font-weight:400">(after clips.addAudio)</span></div>
 <pre>await ms.clips.reverse({ track: &quot;bells&quot;, clip: &quot;c1&quot; });</pre>
 <div class="ex"><div><div class="lbl">Request</div>
@@ -2018,14 +2018,14 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 </section>
 <section class="m" id="clips.normalize"><h3>clips.normalize</h3><p class="sum">Set an audio clip's gain so its loudest moment reaches a level.</p>
 <p class="desc">Measures the loudest sample the clip plays (after its envelope) and sets the clip gain. The audio file is not changed. Undoable.</p>
-<div class="tags"><span class="tag">WebSocket only</span><span class="tag">sends clips.changed</span></div>
+<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends clips.changed</span></div>
 <table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
 <tr><td><code>track</code> <span class="req">required</span></td><td><code>TrackId</code></td><td>The track's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
 <tr><td><code>clip</code> <span class="req">required</span></td><td><code>ClipId</code></td><td>The clip's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
 <tr><td><code>peak</code></td><td><code>number</code></td><td>The level to reach, in dBFS. <span style="color:var(--muted)">(≥ -60, ≤ 6)</span></td></tr>
 </table>
 <div>Result: <code><a href="#type-Clip">Clip</a></code></div>
-<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value</div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value, <code>1010</code> Show-safe mode is on</div>
 <div class="lbl" style="margin-top:14px;font-weight:600">Normalize to -1 dBFS <span style="font-weight:400">(after clips.addAudio)</span></div>
 <pre>await ms.clips.normalize({ track: &quot;bells&quot;, clip: &quot;c1&quot;, peak: -1 });</pre>
 <div class="ex"><div><div class="lbl">Request</div>
@@ -2099,7 +2099,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 </section>
 <section class="m" id="clips.slice"><h3>clips.slice</h3><p class="sum">Cut a clip into pieces.</p>
 <p class="desc">Splits at each position inside the clip, or, with no positions, at the transients clips.transients finds. One undo step for the whole slice.</p>
-<div class="tags"><span class="tag">WebSocket only</span><span class="tag">sends clips.changed</span></div>
+<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends clips.changed</span></div>
 <table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
 <tr><td><code>track</code> <span class="req">required</span></td><td><code>TrackId</code></td><td>The track's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
 <tr><td><code>clip</code> <span class="req">required</span></td><td><code>ClipId</code></td><td>The clip's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
@@ -2107,7 +2107,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 <tr><td><code>sensitivity</code></td><td><code>number</code></td><td>Without `at`: how readily transients are found, 0 to 1. <span style="color:var(--muted)">(≥ 0, ≤ 1)</span></td></tr>
 </table>
 <div>Result: <code>{ /** The pieces, left to right. */ clips: Clip[]; }</code></div>
-<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value</div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value, <code>1010</code> Show-safe mode is on</div>
 <div class="lbl" style="margin-top:14px;font-weight:600">Cut a clip into quarters <span style="font-weight:400">(after clips.addMidi)</span></div>
 <pre>await ms.clips.slice({ track: &quot;bells&quot;, clip: &quot;c1&quot;, at: [3, 1, 2, 7] });</pre>
 <div class="ex"><div><div class="lbl">Request</div>

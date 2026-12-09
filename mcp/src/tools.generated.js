@@ -1003,7 +1003,7 @@ export const tools = [
   {
     "name": "clips_trim",
     "method": "clips.trim",
-    "description": "Trim a clip to a new start and end.\n\nPositions are quarters on the track's clock. The sound stays where it was in time: trimming the front cuts it away instead of sliding it. Undoable.\n\nCan fail with: 1001 Not found; 1004 Invalid value.\n\nExample (Keep the middle of a MIDI clip): {\"track\":\"bells\",\"clip\":\"c1\",\"start\":1,\"end\":3}",
+    "description": "Trim a clip to a new start and end.\n\nPositions are quarters on the track's clock. The sound stays where it was in time: trimming the front cuts it away instead of sliding it. Undoable.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (Keep the middle of a MIDI clip): {\"track\":\"bells\",\"clip\":\"c1\",\"start\":1,\"end\":3}",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -1047,7 +1047,7 @@ export const tools = [
   {
     "name": "clips_split",
     "method": "clips.split",
-    "description": "Split a clip in two.\n\nThe left piece keeps the clip's id. Undoable.\n\nCan fail with: 1001 Not found; 1004 Invalid value.\n\nExample (Cut a four-quarter clip in the middle): {\"track\":\"bells\",\"clip\":\"c1\",\"at\":2}",
+    "description": "Split a clip in two.\n\nThe left piece keeps the clip's id. Undoable.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (Cut a four-quarter clip in the middle): {\"track\":\"bells\",\"clip\":\"c1\",\"at\":2}",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -1085,7 +1085,7 @@ export const tools = [
   {
     "name": "clips_duplicate",
     "method": "clips.duplicate",
-    "description": "Copy a clip to another place on its track.\n\nUndoable.\n\nCan fail with: 1001 Not found; 1004 Invalid value.\n\nExample (Copy a clip to quarter 8): {\"track\":\"bells\",\"clip\":\"c1\",\"start\":8}",
+    "description": "Copy a clip to another place on its track.\n\nUndoable.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (Copy a clip to quarter 8): {\"track\":\"bells\",\"clip\":\"c1\",\"start\":8}",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -1123,7 +1123,7 @@ export const tools = [
   {
     "name": "clips_setLoop",
     "method": "clips.setLoop",
-    "description": "Loop the start of a clip's content.\n\nContent [0, loop) repeats for as long as the clip lasts. MIDI clips and audio clips that follow the tempo. Undoable.\n\nCan fail with: 1001 Not found; 1004 Invalid value.\n\nExample (Loop the first bar): {\"track\":\"bells\",\"clip\":\"c1\",\"loop\":1}",
+    "description": "Loop the start of a clip's content.\n\nContent [0, loop) repeats for as long as the clip lasts. MIDI clips and audio clips that follow the tempo. Undoable.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (Loop the first bar): {\"track\":\"bells\",\"clip\":\"c1\",\"loop\":1}",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -1161,7 +1161,7 @@ export const tools = [
   {
     "name": "clips_setFades",
     "method": "clips.setFades",
-    "description": "Set an audio clip's fade-in and fade-out.\n\nEqual-power fades, in seconds. Undoable.\n\nCan fail with: 1001 Not found; 1004 Invalid value.\n\nExample (Fade a sample in and out): {\"track\":\"bells\",\"clip\":\"c1\",\"fadeIn\":0.01,\"fadeOut\":0.5}",
+    "description": "Set an audio clip's fade-in and fade-out.\n\nEqual-power fades, in seconds. Undoable.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (Fade a sample in and out): {\"track\":\"bells\",\"clip\":\"c1\",\"fadeIn\":0.01,\"fadeOut\":0.5}",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -1205,7 +1205,7 @@ export const tools = [
   {
     "name": "clips_setGain",
     "method": "clips.setGain",
-    "description": "Set a clip's gain.\n\nAudio clips. Undoable.\n\nCan fail with: 1001 Not found; 1004 Invalid value.\n\nExample (Halve a sample's level): {\"track\":\"bells\",\"clip\":\"c1\",\"gain\":0.5}",
+    "description": "Set a clip's gain.\n\nAudio clips. Undoable.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (Halve a sample's level): {\"track\":\"bells\",\"clip\":\"c1\",\"gain\":0.5}",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -1244,7 +1244,7 @@ export const tools = [
   {
     "name": "clips_setFollowTempo",
     "method": "clips.setFollowTempo",
-    "description": "Make an audio clip follow the track's tempo, or play at its own speed.\n\nFollowing the tempo time-stretches the sound (pitch stays). The clip then has a length, offset and loop in quarters like a MIDI clip. Undoable.\n\nCan fail with: 1001 Not found; 1004 Invalid value.\n\nExample (A sample recorded at 100 bpm): {\"track\":\"bells\",\"clip\":\"c1\",\"on\":true,\"bpm\":100}",
+    "description": "Make an audio clip follow the track's tempo, or play at its own speed.\n\nFollowing the tempo time-stretches the sound (pitch stays). The clip then has a length, offset and loop in quarters like a MIDI clip. Undoable.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (A sample recorded at 100 bpm): {\"track\":\"bells\",\"clip\":\"c1\",\"on\":true,\"bpm\":100}",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -1286,7 +1286,7 @@ export const tools = [
   {
     "name": "clips_rename",
     "method": "clips.rename",
-    "description": "Rename a clip.\n\nUndoable.\n\nCan fail with: 1001 Not found; 1004 Invalid value.\n\nExample (Name a clip): {\"track\":\"bells\",\"clip\":\"c1\",\"name\":\"Verse\"}",
+    "description": "Rename a clip.\n\nUndoable.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (Name a clip): {\"track\":\"bells\",\"clip\":\"c1\",\"name\":\"Verse\"}",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -1324,7 +1324,7 @@ export const tools = [
   {
     "name": "clips_setEnvelope",
     "method": "clips.setEnvelope",
-    "description": "Replace an audio clip's gain envelope.\n\nPoints are placed by source time, so the shape stays on the sound when the clip is trimmed, split or stretched. An empty list makes the clip flat again. Undoable.\n\nCan fail with: 1001 Not found; 1004 Invalid value.\n\nExample (Duck the tail of a sample): {\"track\":\"bells\",\"clip\":\"c1\",\"envelope\":[{\"at\":0.5,\"gain\":1},{\"at\":0,\"gain\":1},{\"at\":1,\"gain\":0.25}]}",
+    "description": "Replace an audio clip's gain envelope.\n\nPoints are placed by source time, so the shape stays on the sound when the clip is trimmed, split or stretched. An empty list makes the clip flat again. Undoable.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (Duck the tail of a sample): {\"track\":\"bells\",\"clip\":\"c1\",\"envelope\":[{\"at\":0.5,\"gain\":1},{\"at\":0,\"gain\":1},{\"at\":1,\"gain\":0.25}]}",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -1384,7 +1384,7 @@ export const tools = [
   {
     "name": "clips_reverse",
     "method": "clips.reverse",
-    "description": "Play an audio clip backwards.\n\nWrites a reversed copy of the source next to the project's audio and points the clip at it; the same stretch of sound plays in the same place, back to front. The envelope is mirrored with it. Undoable.\n\nCan fail with: 1001 Not found; 1004 Invalid value.\n\nExample (Reverse a sample): {\"track\":\"bells\",\"clip\":\"c1\"}",
+    "description": "Play an audio clip backwards.\n\nWrites a reversed copy of the source next to the project's audio and points the clip at it; the same stretch of sound plays in the same place, back to front. The envelope is mirrored with it. Undoable.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (Reverse a sample): {\"track\":\"bells\",\"clip\":\"c1\"}",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -1416,7 +1416,7 @@ export const tools = [
   {
     "name": "clips_normalize",
     "method": "clips.normalize",
-    "description": "Set an audio clip's gain so its loudest moment reaches a level.\n\nMeasures the loudest sample the clip plays (after its envelope) and sets the clip gain. The audio file is not changed. Undoable.\n\nCan fail with: 1001 Not found; 1004 Invalid value.\n\nExample (Normalize to -1 dBFS): {\"track\":\"bells\",\"clip\":\"c1\",\"peak\":-1}",
+    "description": "Set an audio clip's gain so its loudest moment reaches a level.\n\nMeasures the loudest sample the clip plays (after its envelope) and sets the clip gain. The audio file is not changed. Undoable.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (Normalize to -1 dBFS): {\"track\":\"bells\",\"clip\":\"c1\",\"peak\":-1}",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -1494,7 +1494,7 @@ export const tools = [
   {
     "name": "clips_slice",
     "method": "clips.slice",
-    "description": "Cut a clip into pieces.\n\nSplits at each position inside the clip, or, with no positions, at the transients clips.transients finds. One undo step for the whole slice.\n\nCan fail with: 1001 Not found; 1004 Invalid value.\n\nExample (Cut a clip into quarters): {\"track\":\"bells\",\"clip\":\"c1\",\"at\":[3,1,2,7]}",
+    "description": "Cut a clip into pieces.\n\nSplits at each position inside the clip, or, with no positions, at the transients clips.transients finds. One undo step for the whole slice.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (Cut a clip into quarters): {\"track\":\"bells\",\"clip\":\"c1\",\"at\":[3,1,2,7]}",
     "inputSchema": {
       "type": "object",
       "properties": {
