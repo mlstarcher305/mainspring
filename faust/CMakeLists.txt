@@ -61,5 +61,6 @@ target_include_directories(mainspring_faust PUBLIC include PRIVATE "${faust_src}
 target_link_libraries(mainspring_faust PUBLIC mainspring::engine PRIVATE libfaust_static)
 find_package(Threads REQUIRED)
 target_link_libraries(mainspring_faust PRIVATE Threads::Threads)
-target_compile_definitions(mainspring_faust PRIVATE MAINSPRING_FAUST_LIBRARIES_DIR="${faustlibraries_SOURCE_DIR}")
+target_compile_definitions(mainspring_faust PRIVATE MAINSPRING_FAUST_LIBRARIES_DIR="${faustlibraries_SOURCE_DIR}"
+  MAINSPRING_FAUST_SOUNDS_DIR="${PROJECT_SOURCE_DIR}/modules/samples")
 set_target_properties(mainspring_faust PROPERTIES POSITION_INDEPENDENT_CODE ON)

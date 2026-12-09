@@ -29,6 +29,21 @@ FetchContent_Declare(nlohmann_json
   DOWNLOAD_EXTRACT_TIMESTAMP ON)
 FetchContent_MakeAvailable(nlohmann_json)
 
+# Time stretching for audio clips that follow their track's tempo (MIT).
+# linear is declared first so Stretch uses this pinned copy, and both are
+# SYSTEM so their headers don't trip our warnings.
+FetchContent_Declare(signalsmith-linear
+  GIT_REPOSITORY https://github.com/Signalsmith-Audio/linear.git
+  GIT_TAG 0.6.4
+  GIT_SHALLOW ON
+  SYSTEM)
+FetchContent_Declare(signalsmith-stretch
+  GIT_REPOSITORY https://github.com/Signalsmith-Audio/signalsmith-stretch.git
+  GIT_TAG 1.4.0
+  GIT_SHALLOW ON
+  SYSTEM)
+FetchContent_MakeAvailable(signalsmith-linear signalsmith-stretch)
+
 add_subdirectory(engine)
 add_subdirectory(server)
 add_subdirectory(tools)

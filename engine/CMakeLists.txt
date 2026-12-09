@@ -7,10 +7,11 @@ add_library(mainspring_engine STATIC
   src/Scene.cpp
   src/Session.cpp
   src/Slot.cpp
+  src/Stretch.cpp
   src/Wav.cpp)
 add_library(mainspring::engine ALIAS mainspring_engine)
 target_include_directories(mainspring_engine PUBLIC include)
-target_link_libraries(mainspring_engine PUBLIC nlohmann_json::nlohmann_json)
+target_link_libraries(mainspring_engine PUBLIC nlohmann_json::nlohmann_json PRIVATE signalsmith-stretch)
 set_target_properties(mainspring_engine PROPERTIES POSITION_INDEPENDENT_CODE ON)
 if(MSVC)
   target_compile_options(mainspring_engine PRIVATE /W4)

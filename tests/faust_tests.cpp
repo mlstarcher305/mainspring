@@ -12,6 +12,7 @@
 #include <thread>
 #include <vector>
 
+#include "mainspring/CpuTime.h"
 #include "mainspring/FaustModule.h"
 #include "mainspring/Slot.h"
 
@@ -83,10 +84,11 @@ TEST_SUITE("faust") {
                     s.l[i] = s.r[i] = 0.5f * static_cast<float>(std::sin(phase));
                     phase += 2.0 * std::numbers::pi * 110.0 / sr;
                 }
-                const auto t0 = std::chrono::steady_clock::now();
+                // CPU time: shared CI machines pause threads for their own
+                // reasons, which is not lateness this code could cause.
+                const double t0 = threadCpuSeconds();
                 slot.process(s.ptrs.data(), 2, n, {}, {});
-                if (std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count() > blockSeconds)
-                    ++lateBlocks;
+                if (threadCpuSeconds() - t0 > blockSeconds) ++lateBlocks;
                 for (int i = 0; i < n; ++i) {
                     maxStep = std::max(maxStep, std::abs(s.l[i] - last));
                     last = s.l[i];
@@ -138,9 +140,42 @@ TEST_SUITE("faust") {
         MESSAGE("one block took " << slot.lastBlockSeconds() * 1000.0 << " ms; the budget is "
                                   << 0.5 * n / sr * 1000.0 << " ms");
         CHECK(slot.bypassedForCpu());
-        const auto t0 = std::chrono::steady_clock::now();
+        const double t0 = threadCpuSeconds();
         slot.process(s.ptrs.data(), 2, n, {}, {});
-        CHECK(std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count() < 0.5 * n / sr);
+        CHECK(threadCpuSeconds() - t0 < 0.5 * n / sr);
+    }
+
+    TEST_CASE("one slightly slow block does not bypass a module; three in a row do") {
+        // A processor that uses extra CPU when told to.
+        struct Staller : Processor {
+            std::atomic<double> stall{0.0};
+            void prepare(double, int) override {}
+            void process(float* const*, int, int, std::span<const MidiEvent>, const TimeInfo&) override {
+                if (const double s = stall.load(); s > 0) spinCpuSeconds(s);
+            }
+        };
+        constexpr double sr = 48000.0;
+        constexpr int n = 2048;
+        const double limit = 0.5 * n / sr;
+        Slot slot;
+        slot.prepare(sr, n, 2);
+        slot.setCpuBudget(0.5);
+        auto owned = std::make_unique<Staller>();
+        Staller* p = owned.get();
+        slot.requestSwap(std::move(owned), 0.0);
+        Stereo s(n);
+        slot.process(s.ptrs.data(), 2, n, {}, {});
+        CHECK_FALSE(slot.bypassedForCpu());
+
+        p->stall = 1.4 * limit;  // over budget, but under twice it
+        slot.process(s.ptrs.data(), 2, n, {}, {});
+        p->stall = 0.0;
+        slot.process(s.ptrs.data(), 2, n, {}, {});
+        CHECK_FALSE(slot.bypassedForCpu());
+
+        p->stall = 1.4 * limit;
+        for (int i = 0; i < 3; ++i) slot.process(s.ptrs.data(), 2, n, {}, {});
+        CHECK(slot.bypassedForCpu());
     }
 }
 

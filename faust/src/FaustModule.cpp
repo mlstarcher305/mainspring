@@ -6,14 +6,32 @@
 #include <algorithm>
 #include <chrono>
 #include <cstring>
+#include <filesystem>
 #include <mutex>
 #include <vector>
 
+#if defined(__APPLE__)
+#include <mach-o/dyld.h>
+#endif
+
 #include "faust/dsp/interpreter-dsp.h"
+#include "faust/dsp/poly-dsp.h"
+#include "faust/gui/MapUI.h"
+#include "faust/gui/MidiUI.h"
+#include "faust/gui/Soundfile.h"
+
+#include "mainspring/Wav.h"
+
+// Faust's GUI base class keeps a global list of live GUIs; the program that
+// uses it must define it once. Only touched under faustMutex() here.
+std::list<GUI*> GUI::fGuiList;
+ztimedmap GUI::gTimedZoneMap;
 
 namespace mainspring {
 
 namespace {
+
+namespace fs = std::filesystem;
 
 // libfaust's compiler and factory cache are not thread safe.
 std::mutex& faustMutex() {
@@ -26,19 +44,154 @@ std::string& librariesPath() {
     return p;
 }
 
+fs::path executableDir() {
+    std::error_code ec;
+#if defined(__APPLE__)
+    char buf[4096];
+    uint32_t size = sizeof(buf);
+    if (_NSGetExecutablePath(buf, &size) == 0) return fs::weakly_canonical(buf, ec).parent_path();
+#elif defined(__linux__)
+    if (auto p = fs::read_symlink("/proc/self/exe", ec); !ec) return p.parent_path();
+#endif
+    return {};
+}
+
+// Where samples are looked for when the .dsp file's own folder does not have
+// them: the modules/samples folder that ships next to the app (in the Mac
+// download, beside Mainspring.app), then the source tree's copy.
+std::vector<std::string> defaultSoundfilePaths() {
+    std::vector<std::string> dirs;
+    const fs::path exe = executableDir();
+    if (!exe.empty()) {
+        // Mainspring.app/Contents/MacOS -> the folder holding Mainspring.app
+        dirs.push_back((exe / "../../../modules/samples").lexically_normal().string());
+        dirs.push_back((exe / "modules/samples").lexically_normal().string());
+    }
+    dirs.push_back(MAINSPRING_FAUST_SOUNDS_DIR);
+    return dirs;
+}
+
+std::vector<std::string>& soundfilePaths() {
+    static std::vector<std::string> p = defaultSoundfilePaths();
+    return p;
+}
+
+// What a [mainspring:...] parameter is fed from.
+enum class TimeSource { bpm, playing, beat, barBeat };
+
+struct TimeBinding {
+    FAUSTFLOAT* zone;
+    TimeSource source;
+};
+
+// Walks a DSP's controls once, after compiling: finds the parameters fed from
+// the track's clock and loads the sample files named in soundfile().
+class BindingUI final : public SoundUIInterface {
+public:
+    BindingUI(std::vector<TimeBinding>& bindings, std::vector<std::unique_ptr<Soundfile>>& sounds,
+              std::map<std::string, Soundfile*>& loaded, std::vector<std::string>& warnings,
+              std::vector<std::string> searchDirs)
+        : bindings_(bindings), sounds_(sounds), loaded_(loaded), warnings_(warnings), dirs_(std::move(searchDirs)) {}
+
+    void declare(FAUSTFLOAT* zone, const char* key, const char* value) override {
+        if (!zone || std::strcmp(key, "mainspring") != 0) return;
+        const std::string v = value;
+        if (v == "bpm") bindings_.push_back({zone, TimeSource::bpm});
+        else if (v == "playing") bindings_.push_back({zone, TimeSource::playing});
+        else if (v == "beat") bindings_.push_back({zone, TimeSource::beat});
+        else if (v == "barbeat") bindings_.push_back({zone, TimeSource::barBeat});
+        else warnings_.push_back("unknown [mainspring:" + v + "] tag ignored");
+    }
+
+    void addSoundfile(const char* label, const char* url, Soundfile** zone) override {
+        *zone = load(label, url ? url : "");
+    }
+
+private:
+    Soundfile* load(const std::string& label, const std::string& url) {
+        if (auto it = loaded_.find(url); it != loaded_.end()) return it->second;
+        // url looks like {'a.wav';'b.wav'}: each file becomes one part.
+        std::vector<std::string> names;
+        for (size_t i = 0; (i = url.find('\'', i)) != std::string::npos;) {
+            const size_t end = url.find('\'', i + 1);
+            if (end == std::string::npos) break;
+            names.push_back(url.substr(i + 1, end - i - 1));
+            i = end + 1;
+        }
+        if (names.empty()) warnings_.push_back("soundfile \"" + label + "\" names no file; it plays silence");
+        std::vector<AudioData> audio(names.size());
+        std::vector<SoundfilePart> parts(names.size());
+        for (size_t p = 0; p < names.size(); ++p) {
+            const std::string path = resolve(names[p]);
+            std::string err;
+            if (path.empty()) {
+                warnings_.push_back("sample \"" + names[p] + "\" not found; it plays silence");
+            } else if (!readWav(path, audio[p], err)) {
+                warnings_.push_back("could not read sample " + path + ": " + err);
+                audio[p] = {};
+            }
+            parts[p].fLength = static_cast<int>(audio[p].numFrames());
+            parts[p].fSampleRate = static_cast<int>(audio[p].sampleRate);
+            for (const auto& ch : audio[p].channels) parts[p].fChannels.push_back(ch.data());
+            // A mono file plays on both sides of a stereo soundfile().
+            if (parts[p].fChannels.size() == 1) parts[p].fChannels.push_back(parts[p].fChannels[0]);
+        }
+        sounds_.emplace_back(createSoundfileFromParts(parts));
+        return loaded_[url] = sounds_.back().get();
+    }
+
+    std::string resolve(const std::string& name) const {
+        const fs::path p(name);
+        std::error_code ec;
+        if (p.is_absolute()) return fs::is_regular_file(p, ec) ? name : std::string();
+        for (const auto& dir : dirs_) {
+            const fs::path candidate = fs::path(dir) / p;
+            if (fs::is_regular_file(candidate, ec)) return candidate.string();
+        }
+        return {};
+    }
+
+    std::vector<TimeBinding>& bindings_;
+    std::vector<std::unique_ptr<Soundfile>>& sounds_;
+    std::map<std::string, Soundfile*>& loaded_;
+    std::vector<std::string>& warnings_;
+    std::vector<std::string> dirs_;
+};
+
+// Owns everything one compiled module needs and runs it on the audio thread.
 class FaustModule final : public Processor {
 public:
-    FaustModule(interpreter_dsp_factory* factory, interpreter_dsp* dsp, std::string name)
-        : factory_(factory), dsp_(dsp), name_(std::move(name)) {
+    // `top` is what gets computed: the plain DSP, or for an instrument the
+    // voice mixer, possibly followed by the module's effect. `poly` points at
+    // the voice mixer inside it (null for a plain module).
+    FaustModule(std::vector<interpreter_dsp_factory*> factories, std::unique_ptr<::dsp> top, mydsp_poly* poly,
+                std::string name)
+        : factories_(std::move(factories)), dsp_(std::move(top)), poly_(poly), name_(std::move(name)) {
         inputs_ = dsp_->getNumInputs();
         outputs_ = dsp_->getNumOutputs();
     }
 
     ~FaustModule() override {
         std::lock_guard<std::mutex> lock(faustMutex());
-        delete dsp_;
-        deleteInterpreterDSPFactory(factory_);
+        dsp_.reset();
+        for (auto* f : factories_) deleteInterpreterDSPFactory(f);
     }
+
+    // Each DSP whose controls should be scanned: every voice and the effect
+    // for an instrument, otherwise the DSP itself.
+    template <typename Fn>
+    void forEachControlOwner(::dsp* effect, Fn fn) {
+        if (poly_) {
+            for (auto* v : poly_->fVoiceTable) fn(static_cast<::dsp*>(v));
+            if (effect) fn(effect);
+        } else {
+            fn(dsp_.get());
+        }
+    }
+
+    std::vector<TimeBinding> bindings;
+    std::vector<std::unique_ptr<Soundfile>> sounds;
+    std::map<std::string, Soundfile*> loadedSounds;
 
     void prepare(double sampleRate, int maxBlockSize) override {
         if (sampleRate != sampleRate_) {
@@ -48,43 +201,100 @@ public:
         const int n = std::max(1, maxBlockSize);
         inBufs_.assign(static_cast<size_t>(std::max(inputs_, 1)), std::vector<float>(n, 0.0f));
         outBufs_.assign(static_cast<size_t>(std::max(outputs_, 1)), std::vector<float>(n, 0.0f));
-        inPtrs_.clear();
-        outPtrs_.clear();
-        for (auto& b : inBufs_) inPtrs_.push_back(b.data());
-        for (auto& b : outBufs_) outPtrs_.push_back(b.data());
+        inPtrs_.assign(inBufs_.size(), nullptr);
+        outPtrs_.assign(outBufs_.size(), nullptr);
         maxBlock_ = n;
     }
 
-    void process(float* const* audio, int numChannels, int numFrames, std::span<const MidiEvent>,
-                 const TimeInfo&) override {
+    void process(float* const* audio, int numChannels, int numFrames, std::span<const MidiEvent> midi,
+                 const TimeInfo& time) override {
         const int n = std::min(numFrames, maxBlock_);
-        // Feed inputs: channel by channel, or a mono mix for a mono module.
-        for (int i = 0; i < inputs_; ++i) {
-            float* dst = inPtrs_[static_cast<size_t>(i)];
-            if (inputs_ == 1 && numChannels >= 2) {
-                for (int s = 0; s < n; ++s) dst[s] = 0.5f * (audio[0][s] + audio[1][s]);
-            } else {
-                std::memcpy(dst, audio[std::min(i, numChannels - 1)], sizeof(float) * static_cast<size_t>(n));
-            }
+        applyTime(time);
+        if (!poly_) {
+            computeRange(audio, numChannels, 0, n);
+            return;
         }
-        dsp_->compute(n, inPtrs_.data(), outPtrs_.data());
-        if (outputs_ == 0) return;
-        for (int c = 0; c < numChannels; ++c) {
-            const float* src = outPtrs_[static_cast<size_t>(std::min(c, outputs_ - 1))];
-            if (inputs_ == 0) {
-                for (int s = 0; s < n; ++s) audio[c][s] += src[s];
-            } else {
-                std::memcpy(audio[c], src, sizeof(float) * static_cast<size_t>(n));
+        // Instruments: split the block at each MIDI event so notes start on
+        // the exact sample they were scheduled for.
+        int pos = 0;
+        for (const auto& e : midi) {
+            const int at = std::clamp(e.offset, 0, n);
+            if (at > pos) {
+                computeRange(audio, numChannels, pos, at - pos);
+                pos = at;
+            }
+            handleMidi(e);
+        }
+        if (pos < n) computeRange(audio, numChannels, pos, n - pos);
+    }
+
+    void reset() override {
+        if (poly_) poly_->allNotesOff(true);
+        dsp_->instanceClear();
+    }
+    bool isInstrument() const override { return poly_ != nullptr; }
+    const char* name() const override { return name_.c_str(); }
+
+private:
+    void applyTime(const TimeInfo& t) {
+        for (const auto& b : bindings) {
+            switch (b.source) {
+                case TimeSource::bpm: *b.zone = static_cast<FAUSTFLOAT>(t.bpm); break;
+                case TimeSource::playing: *b.zone = t.playing ? 1.0f : 0.0f; break;
+                case TimeSource::beat: *b.zone = static_cast<FAUSTFLOAT>(t.quarterPosition); break;
+                case TimeSource::barBeat:
+                    *b.zone = static_cast<FAUSTFLOAT>(t.quarterPosition - t.barStartQuarter);
+                    break;
             }
         }
     }
 
-    void reset() override { dsp_->instanceClear(); }
-    const char* name() const override { return name_.c_str(); }
+    void handleMidi(const MidiEvent& e) {
+        const int channel = e.status & 0x0F;
+        if (e.isNoteOn()) {
+            poly_->keyOn(channel, e.data1, e.data2);
+        } else if (e.isNoteOff()) {
+            poly_->keyOff(channel, e.data1, e.data2);
+        } else if ((e.status & 0xF0) == 0xB0 && (e.data1 == 120 || e.data1 == 123)) {
+            poly_->allNotesOff(e.data1 == 120);
+        }
+    }
 
-private:
-    interpreter_dsp_factory* factory_;
-    interpreter_dsp* dsp_;
+    void computeRange(float* const* audio, int numChannels, int start, int count) {
+        if (count <= 0 || numChannels <= 0) return;
+        // Faust's voice mixer works on at most MIX_BUFFER_SIZE frames at once.
+        if (poly_ && count > MIX_BUFFER_SIZE) {
+            for (int done = 0; done < count; done += MIX_BUFFER_SIZE)
+                computeRange(audio, numChannels, start + done, std::min(MIX_BUFFER_SIZE, count - done));
+            return;
+        }
+        // Feed inputs: channel by channel, or a mono mix for a mono module.
+        for (int i = 0; i < inputs_; ++i) {
+            float* dst = inBufs_[static_cast<size_t>(i)].data();
+            if (inputs_ == 1 && numChannels >= 2) {
+                for (int s = 0; s < count; ++s) dst[s] = 0.5f * (audio[0][start + s] + audio[1][start + s]);
+            } else {
+                std::memcpy(dst, audio[std::min(i, numChannels - 1)] + start, sizeof(float) * static_cast<size_t>(count));
+            }
+        }
+        for (size_t i = 0; i < inBufs_.size(); ++i) inPtrs_[i] = inBufs_[i].data();
+        for (size_t i = 0; i < outBufs_.size(); ++i) outPtrs_[i] = outBufs_[i].data();
+        dsp_->compute(count, inPtrs_.data(), outPtrs_.data());
+        if (outputs_ == 0) return;
+        for (int c = 0; c < numChannels; ++c) {
+            const float* src = outBufs_[static_cast<size_t>(std::min(c, outputs_ - 1))].data();
+            float* dst = audio[c] + start;
+            if (inputs_ == 0) {
+                for (int s = 0; s < count; ++s) dst[s] += src[s];
+            } else {
+                std::memcpy(dst, src, sizeof(float) * static_cast<size_t>(count));
+            }
+        }
+    }
+
+    std::vector<interpreter_dsp_factory*> factories_;
+    std::unique_ptr<::dsp> dsp_;
+    mydsp_poly* poly_;
     std::string name_;
     int inputs_ = 0, outputs_ = 0;
     double sampleRate_ = 0.0;
@@ -93,6 +303,13 @@ private:
     std::vector<float*> inPtrs_, outPtrs_;
 };
 
+// The code Faust's own architectures use to run `effect` after the voices.
+std::string effectCode(const std::string& code) {
+    return "adaptor(F,G) = adapt(outputs(F),inputs(G));\n"
+           "dsp_code = environment{\n" + code + "\n};\n"
+           "process = adaptor(dsp_code.process, dsp_code.effect) : dsp_code.effect;\n";
+}
+
 }  // namespace
 
 void setFaustLibrariesPath(const std::string& path) {
@@ -100,7 +317,17 @@ void setFaustLibrariesPath(const std::string& path) {
     librariesPath() = path;
 }
 
+void setFaustSoundfilePaths(const std::vector<std::string>& paths) {
+    std::lock_guard<std::mutex> lock(faustMutex());
+    soundfilePaths() = paths;
+}
+
 FaustCompileResult compileFaust(const std::string& code, const std::string& name, double sampleRate) {
+    return compileFaust(code, name, sampleRate, {});
+}
+
+FaustCompileResult compileFaust(const std::string& code, const std::string& name, double sampleRate,
+                                const FaustCompileOptions& options) {
     FaustCompileResult r;
     const auto t0 = std::chrono::steady_clock::now();
     std::lock_guard<std::mutex> lock(faustMutex());
@@ -112,14 +339,75 @@ FaustCompileResult compileFaust(const std::string& code, const std::string& name
         r.error = error.empty() ? "Faust compile failed" : error;
         return r;
     }
-    interpreter_dsp* dsp = factory->createDSPInstance();
-    if (!dsp) {
+    std::unique_ptr<::dsp> voice(factory->createDSPInstance());
+    if (!voice) {
         deleteInterpreterDSPFactory(factory);
         r.error = "could not create a Faust DSP instance";
         return r;
     }
-    dsp->init(static_cast<int>(sampleRate));
-    r.processor = std::make_unique<FaustModule>(factory, dsp, name);
+
+    // An instrument declares how many voices it wants.
+    bool midiOn = false, midiSync = false;
+    int nvoices = 0;
+    MidiMeta::analyse(voice.get(), midiOn, midiSync, nvoices);
+    nvoices = std::min(nvoices, 64);
+
+    std::vector<interpreter_dsp_factory*> factories{factory};
+    std::unique_ptr<::dsp> top;
+    mydsp_poly* poly = nullptr;
+    ::dsp* effect = nullptr;
+    if (nvoices > 0) {
+        if (voice->getNumInputs() != 0) {
+            deleteInterpreterDSPFactory(factory);
+            r.error = "an instrument (nvoices > 0) must have no audio inputs";
+            return r;
+        }
+        poly = new mydsp_poly(voice.release(), nvoices, true, true);
+        top.reset(poly);
+        // `effect = ...;` is optional; Faust's own architectures treat a
+        // failed compile of it as "no effect", and so do we.
+        if (code.find("effect") != std::string::npos) {
+            std::string effectError;
+            if (auto* ef = createInterpreterDSPFactoryFromString(name + "-effect", effectCode(code), 2, argv, effectError)) {
+                factories.push_back(ef);
+                effect = ef->createDSPInstance();
+                if (effect) top.reset(new dsp_sequencer(top.release(), effect));
+            }
+        }
+    } else {
+        top = std::move(voice);
+    }
+
+    auto module = std::make_unique<FaustModule>(factories, std::move(top), poly, name);
+
+    std::vector<std::string> dirs;
+    if (!options.sourcePath.empty()) dirs.push_back(fs::path(options.sourcePath).parent_path().string());
+    for (const auto& d : soundfilePaths()) dirs.push_back(d);
+    BindingUI binder(module->bindings, module->sounds, module->loadedSounds, r.warnings, dirs);
+    module->forEachControlOwner(effect, [&](::dsp* d) { d->buildUserInterface(&binder); });
+    // init() resets every parameter to its default, so it runs before
+    // starting values are applied (and after samples are in place).
+    module->prepare(sampleRate, 512);
+
+    // Starting parameter values go to every voice.
+    if (!options.parameterValues.empty()) {
+        std::map<std::string, bool> found;
+        module->forEachControlOwner(effect, [&](::dsp* d) {
+            MapUI map;
+            d->buildUserInterface(&map);
+            for (const auto& [label, value] : options.parameterValues) {
+                if (FAUSTFLOAT* zone = map.getParamZone(label)) {
+                    *zone = value;
+                    found[label] = true;
+                }
+            }
+        });
+        for (const auto& [label, value] : options.parameterValues)
+            if (!found.count(label)) r.warnings.push_back("no parameter named \"" + label + "\"");
+    }
+
+    r.voices = nvoices;
+    r.processor = std::move(module);
     r.compileSeconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
     return r;
 }

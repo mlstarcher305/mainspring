@@ -3,6 +3,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "mainspring/Slot.h"
 
+#include "mainspring/CpuTime.h"
+
 #include <algorithm>
 #include <chrono>
 #include <cstring>
@@ -86,6 +88,7 @@ void Slot::process(float* const* audio, int numChannels, int numFrames, std::spa
             fadePos_ = 0;
             fadeLen_ = r->fadeSamples;
             cpuBypassed_.store(false);
+            cpuStrikes_ = 0;
             fadingFlag_.store(true);
             if (fadeLen_ == 0) {
                 // Instant swap requested.
@@ -109,7 +112,7 @@ void Slot::process(float* const* audio, int numChannels, int numFrames, std::spa
         return;
     }
 
-    const auto start = std::chrono::steady_clock::now();
+    const double start = threadCpuSeconds();
 
     if (fadeLen_ == 0) {
         if (active_) active_->process(audio, ch, n, midi, time);
@@ -145,12 +148,20 @@ void Slot::process(float* const* audio, int numChannels, int numFrames, std::spa
         }
     }
 
-    const double elapsed = std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
+    const double elapsed = threadCpuSeconds() - start;
     lastBlockSeconds_.store(elapsed, std::memory_order_relaxed);
     const double budget = cpuBudget_.load(std::memory_order_relaxed);
     if (budget > 0.0 && n > 0) {
         const double blockSeconds = static_cast<double>(n) / sampleRate_;
-        if (elapsed > budget * blockSeconds) {
+        // CPU time, not wall time: the OS pausing this thread isn't the
+        // module's doing. A block over twice the budget means the module
+        // can't keep up: bypass at once. A block a little over can be a cache
+        // miss or a page fault, so that only counts after three in a row.
+        const double limit = budget * blockSeconds;
+        if (elapsed > limit) ++cpuStrikes_;
+        else cpuStrikes_ = 0;
+        if (elapsed > 2.0 * limit || cpuStrikes_ >= 3) {
+            cpuStrikes_ = 0;
             cpuBypassed_.store(true);
             cpuBypassCount_.fetch_add(1);
             // Finish any crossfade now so the old processor is released.
