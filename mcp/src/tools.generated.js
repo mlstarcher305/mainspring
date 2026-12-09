@@ -467,7 +467,7 @@ export const tools = [
   {
     "name": "tracks_add",
     "method": "tracks.add",
-    "description": "Add a track.\n\nThe new track goes at the end of the list. It can be added while playing. A MIDI track starts with the built-in synth in slot 0; replace it with slots.set.\n\nCan fail with: 1001 Not found.\n\nExample (Add a MIDI track on clock b): {\"kind\":\"midi\",\"name\":\"Lead\",\"clock\":\"b\"}",
+    "description": "Add a track.\n\nThe new track goes at the end of the list. It can be added while playing. A MIDI track starts with the built-in synth in slot 0; replace it with slots.set. A signal track starts from a track type (see signals.registerType) or, with no type, with one curve lane called value.\n\nCan fail with: 1001 Not found.\n\nExample (Add a MIDI track on clock b): {\"kind\":\"midi\",\"name\":\"Lead\",\"clock\":\"b\"}",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -475,7 +475,8 @@ export const tools = [
           "type": "string",
           "enum": [
             "audio",
-            "midi"
+            "midi",
+            "signal"
           ],
           "description": "audio for recording and playing audio, midi for notes into an instrument."
         },
@@ -489,6 +490,10 @@ export const tools = [
           "minLength": 1,
           "maxLength": 64,
           "description": "The clock to follow. Default: the first clock."
+        },
+        "type": {
+          "type": "string",
+          "description": "For kind signal: the track type to start from."
         }
       },
       "required": [
@@ -1024,6 +1029,516 @@ export const tools = [
     "annotations": {
       "readOnlyHint": false,
       "destructiveHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "ports_register",
+    "method": "ports.register",
+    "description": "Register an output port: this connection then receives a ports.frame event for it about rateHz times a second, ahead of time.\n\nFor drivers such as DMX lighting. The port goes away when this connection closes. Registering an id again from the same connection updates it.\n\nCan fail with: 1004 Invalid value.\n\nExample (Register a DMX port): {\"id\":\"dmx\",\"name\":\"DMX\"}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "description": "The port's id, unique in this session."
+        },
+        "name": {
+          "type": "string",
+          "maxLength": 200,
+          "description": "A display name. Default: the id."
+        },
+        "rateHz": {
+          "type": "number",
+          "minimum": 1,
+          "maximum": 1000,
+          "description": "Default 40."
+        },
+        "latencyMs": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 2000,
+          "description": "Default 0."
+        },
+        "leadMs": {
+          "type": "number",
+          "minimum": 10,
+          "maximum": 2000,
+          "description": "Default 120."
+        },
+        "mirror": {
+          "type": "string",
+          "description": "Receive the frames of the tracks routed to this other port as well, e.g. a visualizer next to a driver."
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "ports_unregister",
+    "method": "ports.unregister",
+    "description": "Remove an output port this connection registered.\n\nCan fail with: 1001 Not found.\n\nExample (Remove the DMX port): {\"id\":\"dmx\"}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "The port's id."
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "ports_list",
+    "method": "ports.list",
+    "description": "List the output ports registered now.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {},
+      "required": [],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "signals_registerType",
+    "method": "signals.registerType",
+    "description": "Offer a kind of signal track (its lanes, port and mixer controls) that people can add from the app or tracks.add.\n\nGoes away when this connection closes; tracks already made from it stay.\n\nCan fail with: 1004 Invalid value.\n\nExample (Offer a one-channel light): {\"id\":\"org.example/light\",\"name\":\"Light\",\"port\":\"dmx\",\"lanes\":[{\"id\":\"dim\",\"name\":\"Dimmer\",\"min\":0,\"max\":255,\"address\":\"1/1\"}]}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "description": "The type's id; use your extension id as a prefix, e.g. org.example.dmx/light."
+        },
+        "name": {
+          "type": "string",
+          "maxLength": 200,
+          "description": "A display name, also the base of new tracks' names."
+        },
+        "port": {
+          "type": "string",
+          "description": "Port for new tracks."
+        },
+        "loop": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Loop length for new tracks in quarters; 0 for none."
+        },
+        "lanes": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id"
+            ],
+            "description": "One lane of a signal track: a curve (a value over time) or cues (moments). The core does not interpret address; the port does.",
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              "name": {
+                "type": "string",
+                "maxLength": 200
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "curve",
+                  "cues"
+                ]
+              },
+              "min": {
+                "type": "number"
+              },
+              "max": {
+                "type": "number"
+              },
+              "default": {
+                "type": "number"
+              },
+              "address": {
+                "type": "string",
+                "maxLength": 200,
+                "description": "Where the port sends this lane, e.g. \"1/12\" for DMX universe 1, channel 12."
+              },
+              "points": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "quarter",
+                    "value"
+                  ],
+                  "properties": {
+                    "quarter": {
+                      "type": "number",
+                      "minimum": 0,
+                      "description": "Position in quarter notes on the track's clock (within the loop, if the track loops)."
+                    },
+                    "value": {
+                      "type": "number"
+                    },
+                    "step": {
+                      "type": "boolean",
+                      "description": "Hold this value until the next point instead of ramping to it."
+                    }
+                  }
+                }
+              },
+              "cues": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "quarter",
+                    "name"
+                  ],
+                  "properties": {
+                    "quarter": {
+                      "type": "number",
+                      "minimum": 0
+                    },
+                    "name": {
+                      "type": "string",
+                      "maxLength": 200
+                    },
+                    "data": {
+                      "description": "Anything; passed to the port with the cue."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "description": "Template lanes for new tracks."
+        },
+        "controls": {
+          "type": "array",
+          "description": "Mixer controls for tracks of this type, kept as declared."
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "lanes"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "signals_listTypes",
+    "method": "signals.listTypes",
+    "description": "List the signal track types offered now.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {},
+      "required": [],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "signals_get",
+    "method": "signals.get",
+    "description": "A signal track's lanes, loop and port.\n\nCan fail with: 1001 Not found.\n\nExample (Read a new signal track): {\"track\":\"t3\"}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "track": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "A signal track's id."
+        }
+      },
+      "required": [
+        "track"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "signals_set",
+    "method": "signals.set",
+    "description": "Change a signal track's port, loop or lanes (all lanes at once). Leave a field out to keep it. One undo step.\n\nCan fail with: 1001 Not found; 1004 Invalid value.\n\nExample (Loop a 7/8 bar on the DMX port): {\"track\":\"t3\",\"port\":\"dmx\",\"loop\":3.5}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "track": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "A signal track's id."
+        },
+        "port": {
+          "type": "string",
+          "description": "Output port id; \"\" for none."
+        },
+        "loop": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Repeat every this many quarters; 0 plays once."
+        },
+        "lanes": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id"
+            ],
+            "description": "One lane of a signal track: a curve (a value over time) or cues (moments). The core does not interpret address; the port does.",
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              "name": {
+                "type": "string",
+                "maxLength": 200
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "curve",
+                  "cues"
+                ]
+              },
+              "min": {
+                "type": "number"
+              },
+              "max": {
+                "type": "number"
+              },
+              "default": {
+                "type": "number"
+              },
+              "address": {
+                "type": "string",
+                "maxLength": 200,
+                "description": "Where the port sends this lane, e.g. \"1/12\" for DMX universe 1, channel 12."
+              },
+              "points": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "quarter",
+                    "value"
+                  ],
+                  "properties": {
+                    "quarter": {
+                      "type": "number",
+                      "minimum": 0,
+                      "description": "Position in quarter notes on the track's clock (within the loop, if the track loops)."
+                    },
+                    "value": {
+                      "type": "number"
+                    },
+                    "step": {
+                      "type": "boolean",
+                      "description": "Hold this value until the next point instead of ramping to it."
+                    }
+                  }
+                }
+              },
+              "cues": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "quarter",
+                    "name"
+                  ],
+                  "properties": {
+                    "quarter": {
+                      "type": "number",
+                      "minimum": 0
+                    },
+                    "name": {
+                      "type": "string",
+                      "maxLength": 200
+                    },
+                    "data": {
+                      "description": "Anything; passed to the port with the cue."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "description": "Every lane, replacing the current ones."
+        }
+      },
+      "required": [
+        "track"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "signals_setLane",
+    "method": "signals.setLane",
+    "description": "Add or replace one lane of a signal track (matched by id). One undo step.\n\nCan fail with: 1001 Not found; 1004 Invalid value.\n\nExample (Fade up over a bar): {\"track\":\"t3\",\"lane\":{\"id\":\"value\",\"points\":[{\"quarter\":0,\"value\":0},{\"quarter\":4,\"value\":1}]}}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "track": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "A signal track's id."
+        },
+        "lane": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "id"
+          ],
+          "description": "The lane; an existing lane with the same id is replaced.",
+          "properties": {
+            "id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            },
+            "name": {
+              "type": "string",
+              "maxLength": 200
+            },
+            "kind": {
+              "type": "string",
+              "enum": [
+                "curve",
+                "cues"
+              ]
+            },
+            "min": {
+              "type": "number"
+            },
+            "max": {
+              "type": "number"
+            },
+            "default": {
+              "type": "number"
+            },
+            "address": {
+              "type": "string",
+              "maxLength": 200,
+              "description": "Where the port sends this lane, e.g. \"1/12\" for DMX universe 1, channel 12."
+            },
+            "points": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "quarter",
+                  "value"
+                ],
+                "properties": {
+                  "quarter": {
+                    "type": "number",
+                    "minimum": 0,
+                    "description": "Position in quarter notes on the track's clock (within the loop, if the track loops)."
+                  },
+                  "value": {
+                    "type": "number"
+                  },
+                  "step": {
+                    "type": "boolean",
+                    "description": "Hold this value until the next point instead of ramping to it."
+                  }
+                }
+              }
+            },
+            "cues": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "quarter",
+                  "name"
+                ],
+                "properties": {
+                  "quarter": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "name": {
+                    "type": "string",
+                    "maxLength": 200
+                  },
+                  "data": {
+                    "description": "Anything; passed to the port with the cue."
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "required": [
+        "track",
+        "lane"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
       "openWorldHint": false
     }
   },
@@ -1838,5 +2353,9 @@ export const events = [
   {
     "name": "extensions.log",
     "summary": "A line an extension printed (stdout or stderr), or a note from Signalbox about it (host)."
+  },
+  {
+    "name": "ports.frame",
+    "summary": "What an output port should show at atMs: every lane routed to it and the cues since the last frame. Sent only to the connection that registered the port, without subscribing."
   }
 ];
