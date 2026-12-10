@@ -10528,6 +10528,332 @@
       "x-show-lock": true
     },
     {
+      "name": "markers.list",
+      "summary": "List the markers, in time order.",
+      "params": [],
+      "result": {
+        "name": "result",
+        "schema": {
+          "$ref": "#/components/schemas/MarkerList"
+        }
+      },
+      "x-osc": null,
+      "x-permission": "clips",
+      "examples": [
+        {
+          "name": "No markers yet",
+          "params": [],
+          "result": {
+            "name": "result",
+            "value": {
+              "markers": []
+            }
+          },
+          "x-check": [
+            "/markers"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "markers.add",
+      "summary": "Add a marker at a time on the timeline.",
+      "description": "Undoable. Without a name it gets the next free letter (A, B, ...).",
+      "params": [
+        {
+          "name": "seconds",
+          "description": "Seconds from the start.",
+          "required": true,
+          "schema": {
+            "type": "number",
+            "minimum": 0
+          }
+        },
+        {
+          "name": "name",
+          "description": "Shown in the markers lane.",
+          "required": false,
+          "schema": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          }
+        },
+        {
+          "name": "colour",
+          "description": "Index into the theme's clock colours; null or left out for the default.",
+          "required": false,
+          "schema": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 63
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "$ref": "#/components/schemas/Marker"
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/ShowLocked"
+        }
+      ],
+      "x-osc": null,
+      "x-emits": [
+        "markers.changed"
+      ],
+      "x-permission": "clips",
+      "x-show-lock": true,
+      "examples": [
+        {
+          "name": "Mark the chorus",
+          "params": [
+            {
+              "name": "seconds",
+              "value": 32
+            },
+            {
+              "name": "name",
+              "value": "Chorus"
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "id": "m1",
+              "name": "Chorus",
+              "seconds": 32,
+              "colour": null
+            }
+          },
+          "x-check": [
+            "/name",
+            "/seconds"
+          ]
+        },
+        {
+          "name": "Unnamed markers get letters",
+          "params": [
+            {
+              "name": "seconds",
+              "value": 8
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "id": "m1",
+              "name": "A",
+              "seconds": 8,
+              "colour": null
+            }
+          },
+          "x-check": [
+            "/name"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "markers.update",
+      "summary": "Rename, move or recolour a marker.",
+      "description": "Undoable. Only the fields given change.",
+      "params": [
+        {
+          "name": "id",
+          "description": "The marker.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/MarkerId"
+          }
+        },
+        {
+          "name": "name",
+          "description": "New name.",
+          "required": false,
+          "schema": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          }
+        },
+        {
+          "name": "seconds",
+          "description": "New time, seconds from the start.",
+          "required": false,
+          "schema": {
+            "type": "number",
+            "minimum": 0
+          }
+        },
+        {
+          "name": "colour",
+          "description": "Index into the theme's clock colours; null for the default.",
+          "required": false,
+          "schema": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 63
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "$ref": "#/components/schemas/Marker"
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/InvalidValue"
+        },
+        {
+          "$ref": "#/components/errors/ShowLocked"
+        }
+      ],
+      "x-osc": null,
+      "x-emits": [
+        "markers.changed"
+      ],
+      "x-permission": "clips",
+      "x-show-lock": true,
+      "examples": [
+        {
+          "name": "Move a marker",
+          "params": [
+            {
+              "name": "id",
+              "value": "m1"
+            },
+            {
+              "name": "seconds",
+              "value": 40
+            }
+          ],
+          "x-setup": [
+            {
+              "method": "markers.add",
+              "params": {
+                "seconds": 32,
+                "name": "Chorus"
+              }
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "id": "m1",
+              "name": "Chorus",
+              "seconds": 40,
+              "colour": null
+            }
+          },
+          "x-check": [
+            "/seconds",
+            "/name"
+          ]
+        },
+        {
+          "name": "An unknown marker is not found",
+          "params": [
+            {
+              "name": "id",
+              "value": "nope"
+            },
+            {
+              "name": "name",
+              "value": "x"
+            }
+          ],
+          "x-error": 1001
+        }
+      ]
+    },
+    {
+      "name": "markers.remove",
+      "summary": "Remove a marker.",
+      "description": "Undoable.",
+      "params": [
+        {
+          "name": "id",
+          "description": "The marker.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/MarkerId"
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "removed"
+          ],
+          "properties": {
+            "removed": {
+              "$ref": "#/components/schemas/MarkerId"
+            }
+          }
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/ShowLocked"
+        }
+      ],
+      "x-osc": null,
+      "x-emits": [
+        "markers.changed"
+      ],
+      "x-permission": "clips",
+      "x-show-lock": true,
+      "examples": [
+        {
+          "name": "Remove a marker",
+          "params": [
+            {
+              "name": "id",
+              "value": "m1"
+            }
+          ],
+          "x-setup": [
+            {
+              "method": "markers.add",
+              "params": {
+                "seconds": 4
+              }
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "removed": "m1"
+            }
+          },
+          "x-check": [
+            "/removed"
+          ]
+        }
+      ]
+    },
+    {
       "name": "mixer.controls",
       "summary": "List a strip's controls: its faders, knobs and toggles, with their units and values.",
       "params": [
@@ -14201,6 +14527,29 @@
       }
     },
     {
+      "name": "markers.changed",
+      "summary": "Markers were added, removed, renamed or moved, from the API, the app or an undo.",
+      "schema": {
+        "$ref": "#/components/schemas/MarkerList"
+      },
+      "example": {
+        "markers": [
+          {
+            "id": "m1",
+            "name": "Verse",
+            "seconds": 0,
+            "colour": null
+          },
+          {
+            "id": "m2",
+            "name": "Chorus",
+            "seconds": 32,
+            "colour": 2
+          }
+        ]
+      }
+    },
+    {
       "name": "performance.dropout",
       "summary": "The audio ran late or the device dropped out. Sent at most once a second while it keeps happening.",
       "schema": {
@@ -14266,6 +14615,7 @@
           "bus.message",
           "theme.changed",
           "layout.changed",
+          "markers.changed",
           "performance.dropout"
         ]
       },
@@ -16999,6 +17349,60 @@
               "type": "string"
             },
             "description": "Devices it works with: an extension's, from its manifest, and the same list on the track types and kinds it registered."
+          }
+        }
+      },
+      "MarkerId": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 64,
+        "description": "A marker's id, such as m1."
+      },
+      "Marker": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "name",
+          "seconds",
+          "colour"
+        ],
+        "description": "A named place on the timeline, in seconds from the start (the same on every clock).",
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/MarkerId"
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "seconds": {
+            "type": "number",
+            "minimum": 0
+          },
+          "colour": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 63,
+            "description": "Index into the theme's clock colours; null for the default."
+          }
+        }
+      },
+      "MarkerList": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "markers"
+        ],
+        "properties": {
+          "markers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Marker"
+            }
           }
         }
       },

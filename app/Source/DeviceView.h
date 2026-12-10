@@ -15,7 +15,8 @@ namespace signalbox::app {
 
 // The device chain of one strip (a track, a bus or the master), docked
 // under the arrange view: one card per slot, left to right in the order the
-// audio flows. Each card has the slot's name, a bypass button, a wet/dry
+// audio flows. In a side rail (narrow and tall) the cards stack top to bottom
+// instead. Each card has the slot's name, a bypass button, a wet/dry
 // knob, and a knob for every parameter the module offers, so a Faust module
 // gets a panel without writing any UI. Drag a card by its name onto another
 // to move it in the chain. Right-click a knob to put it on the mix strip or
@@ -67,6 +68,7 @@ private:
     std::vector<std::unique_ptr<Card>> cardList_;
     juce::String signature_;  // what the cards were built for
     bool locked_ = false;
+    bool stacked_ = false;  // narrow and tall: cards top to bottom
 };
 
 }  // namespace signalbox::app

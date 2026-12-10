@@ -17,7 +17,7 @@ export type TrackId = string;
 /** Tempo in quarter notes per minute. */
 export type Bpm = number;
 
-export type EventName = "transport.changed" | "clocks.tick" | "clocks.changed" | "tracks.changed" | "track.changed" | "clips.changed" | "slot.changed" | "mixer.changed" | "export.progress" | "project.changed" | "recording.finished" | "session.error" | "extensions.changed" | "extensions.log" | "ports.frame" | "show.changed" | "bus.message" | "theme.changed" | "layout.changed" | "performance.dropout";
+export type EventName = "transport.changed" | "clocks.tick" | "clocks.changed" | "tracks.changed" | "track.changed" | "clips.changed" | "slot.changed" | "mixer.changed" | "export.progress" | "project.changed" | "recording.finished" | "session.error" | "extensions.changed" | "extensions.log" | "ports.frame" | "show.changed" | "bus.message" | "theme.changed" | "layout.changed" | "markers.changed" | "performance.dropout";
 
 export interface Hello {
   app: "Signalbox";
@@ -861,6 +861,22 @@ export interface LibraryItem {
   permissions: Permission[];
   /** Devices it works with: an extension's, from its manifest, and the same list on the track types and kinds it registered. */
   hardware: string[];
+}
+
+/** A marker's id, such as m1. */
+export type MarkerId = string;
+
+/** A named place on the timeline, in seconds from the start (the same on every clock). */
+export interface Marker {
+  id: MarkerId;
+  name: string;
+  seconds: number;
+  /** Index into the theme's clock colours; null for the default. */
+  colour: number | null;
+}
+
+export interface MarkerList {
+  markers: Marker[];
 }
 
 /** How hard the audio callback is working. Loads are fractions of the time one block of audio lasts: 0.25 means a quarter of it, and above 1 the audio can't keep up. */
@@ -2151,6 +2167,48 @@ export interface ClipsSetControlsParams {
 /** Result of clips.setControls. */
 export type ClipsSetControlsResult = Clip;
 
+/** Result of markers.list. */
+export type MarkersListResult = MarkerList;
+
+/** Parameters of markers.add. */
+export interface MarkersAddParams {
+  /** Seconds from the start. */
+  seconds: number;
+  /** Shown in the markers lane. */
+  name?: string;
+  /** Index into the theme's clock colours; null or left out for the default. */
+  colour?: number | null;
+}
+
+/** Result of markers.add. */
+export type MarkersAddResult = Marker;
+
+/** Parameters of markers.update. */
+export interface MarkersUpdateParams {
+  /** The marker. */
+  id: MarkerId;
+  /** New name. */
+  name?: string;
+  /** New time, seconds from the start. */
+  seconds?: number;
+  /** Index into the theme's clock colours; null for the default. */
+  colour?: number | null;
+}
+
+/** Result of markers.update. */
+export type MarkersUpdateResult = Marker;
+
+/** Parameters of markers.remove. */
+export interface MarkersRemoveParams {
+  /** The marker. */
+  id: MarkerId;
+}
+
+/** Result of markers.remove. */
+export type MarkersRemoveResult = {
+  removed: MarkerId;
+};
+
 /** Parameters of mixer.controls. */
 export interface MixerControlsParams {
   /** The strip. */
@@ -2577,6 +2635,10 @@ export interface Methods {
   "show.set": { params: ShowSetParams; result: ShowSetResult };
   "bus.post": { params: BusPostParams; result: BusPostResult };
   "clips.setControls": { params: ClipsSetControlsParams; result: ClipsSetControlsResult };
+  "markers.list": { params: Record<string, never>; result: MarkersListResult };
+  "markers.add": { params: MarkersAddParams; result: MarkersAddResult };
+  "markers.update": { params: MarkersUpdateParams; result: MarkersUpdateResult };
+  "markers.remove": { params: MarkersRemoveParams; result: MarkersRemoveResult };
   "mixer.controls": { params: MixerControlsParams; result: MixerControlsResult };
   "mixer.setControl": { params: MixerSetControlParams; result: MixerSetControlResult };
   "mixer.pinControl": { params: MixerPinControlParams; result: MixerPinControlResult };
@@ -2674,14 +2736,16 @@ export interface Events {
   "layout.changed": {
   active: LayoutId;
 };
+  /** Markers were added, removed, renamed or moved, from the API, the app or an undo. */
+  "markers.changed": MarkerList;
   /** The audio ran late or the device dropped out. Sent at most once a second while it keeps happening. */
   "performance.dropout": Performance;
 }
 
 export type MethodName = keyof Methods;
 
-export const METHOD_NAMES: MethodName[] = ["session.hello","transport.play","transport.stop","transport.get","transport.record","transport.locate","transport.setLoop","clocks.list","clocks.get","clocks.add","clocks.setTempo","clocks.setMeter","clocks.setTempoChanges","clocks.setMeterChanges","clocks.link","clocks.unlink","tracks.list","tracks.get","tracks.add","tracks.remove","tracks.move","tracks.freeze","tracks.bounce","tracks.unfreeze","tracks.update","tracks.setInput","slots.set","clips.addMidi","clips.addAudio","clips.setNotes","clips.move","clips.setLength","clips.remove","mixer.get","mixer.addBus","mixer.removeBus","mixer.updateBus","mixer.setBusSlot","mixer.strip","mixer.setOutput","mixer.setMixTarget","mixer.setSend","mixer.setAutomation","mixer.setAutomationEnabled","mixer.parameters","mixer.setParameter","export.start","export.get","export.cancel","project.get","project.new","project.save","project.open","theme.list","theme.get","theme.set","theme.save","theme.remove","theme.tokens","theme.check","layout.list","layout.get","layout.set","layout.save","layout.remove","layout.check","extensions.list","extensions.install","extensions.uninstall","extensions.setEnabled","extensions.restart","extensions.logs","events.subscribe","events.unsubscribe","sync.get","sync.set","clips.trim","clips.split","clips.duplicate","clips.setLoop","clips.setFades","clips.setGain","clips.setFollowTempo","clips.rename","clips.setMuted","clips.setLane","clips.comp","clips.setEnvelope","clips.reverse","clips.normalize","clips.transients","clips.slice","clips.peaks","ports.register","ports.unregister","ports.list","signals.registerType","signals.listTypes","signals.get","signals.set","signals.setLane","project.preload","show.get","show.set","bus.post","clips.setControls","mixer.controls","mixer.setControl","mixer.pinControl","mixer.unpinControl","mixer.declareControls","mixer.groups","mixer.addGroup","mixer.updateGroup","mixer.removeGroup","mixer.learn","mixer.unlearn","mixer.meters","mixer.resetMeters","mixer.setSlotBypass","mixer.setSlotMix","mixer.moveSlot","kinds.list","kinds.get","kinds.register","kinds.unregister","kinds.setEnabled","kinds.reload","library.list","library.setEnabled","library.reload","library.remove","performance.get","performance.reset","tracks.setMidiOutput"];
-export const EVENT_NAMES: EventName[] = ["transport.changed","clocks.tick","clocks.changed","tracks.changed","track.changed","clips.changed","slot.changed","mixer.changed","export.progress","project.changed","recording.finished","session.error","extensions.changed","extensions.log","ports.frame","show.changed","bus.message","theme.changed","layout.changed","performance.dropout"];
+export const METHOD_NAMES: MethodName[] = ["session.hello","transport.play","transport.stop","transport.get","transport.record","transport.locate","transport.setLoop","clocks.list","clocks.get","clocks.add","clocks.setTempo","clocks.setMeter","clocks.setTempoChanges","clocks.setMeterChanges","clocks.link","clocks.unlink","tracks.list","tracks.get","tracks.add","tracks.remove","tracks.move","tracks.freeze","tracks.bounce","tracks.unfreeze","tracks.update","tracks.setInput","slots.set","clips.addMidi","clips.addAudio","clips.setNotes","clips.move","clips.setLength","clips.remove","mixer.get","mixer.addBus","mixer.removeBus","mixer.updateBus","mixer.setBusSlot","mixer.strip","mixer.setOutput","mixer.setMixTarget","mixer.setSend","mixer.setAutomation","mixer.setAutomationEnabled","mixer.parameters","mixer.setParameter","export.start","export.get","export.cancel","project.get","project.new","project.save","project.open","theme.list","theme.get","theme.set","theme.save","theme.remove","theme.tokens","theme.check","layout.list","layout.get","layout.set","layout.save","layout.remove","layout.check","extensions.list","extensions.install","extensions.uninstall","extensions.setEnabled","extensions.restart","extensions.logs","events.subscribe","events.unsubscribe","sync.get","sync.set","clips.trim","clips.split","clips.duplicate","clips.setLoop","clips.setFades","clips.setGain","clips.setFollowTempo","clips.rename","clips.setMuted","clips.setLane","clips.comp","clips.setEnvelope","clips.reverse","clips.normalize","clips.transients","clips.slice","clips.peaks","ports.register","ports.unregister","ports.list","signals.registerType","signals.listTypes","signals.get","signals.set","signals.setLane","project.preload","show.get","show.set","bus.post","clips.setControls","markers.list","markers.add","markers.update","markers.remove","mixer.controls","mixer.setControl","mixer.pinControl","mixer.unpinControl","mixer.declareControls","mixer.groups","mixer.addGroup","mixer.updateGroup","mixer.removeGroup","mixer.learn","mixer.unlearn","mixer.meters","mixer.resetMeters","mixer.setSlotBypass","mixer.setSlotMix","mixer.moveSlot","kinds.list","kinds.get","kinds.register","kinds.unregister","kinds.setEnabled","kinds.reload","library.list","library.setEnabled","library.reload","library.remove","performance.get","performance.reset","tracks.setMidiOutput"];
+export const EVENT_NAMES: EventName[] = ["transport.changed","clocks.tick","clocks.changed","tracks.changed","track.changed","clips.changed","slot.changed","mixer.changed","export.progress","project.changed","recording.finished","session.error","extensions.changed","extensions.log","ports.frame","show.changed","bus.message","theme.changed","layout.changed","markers.changed","performance.dropout"];
 
 // ---------------------------------------------------------------- typed facade
 
@@ -3376,6 +3440,30 @@ export class GeneratedApi {
      * Messages are not stored: only connections subscribed at the time get them, the sender included. Keep them small (64 KB at most).
      */
     post: (params: BusPostParams): Promise<BusPostResult> => this.caller.call("bus.post", params ?? {}),
+  };
+  readonly markers = {
+    /**
+     * List the markers, in time order.
+     */
+    list: (): Promise<MarkersListResult> => this.caller.call("markers.list", {}),
+    /**
+     * Add a marker at a time on the timeline.
+     * Undoable. Without a name it gets the next free letter (A, B, ...).
+     * Errors: ShowLocked.
+     */
+    add: (params: MarkersAddParams): Promise<MarkersAddResult> => this.caller.call("markers.add", params ?? {}),
+    /**
+     * Rename, move or recolour a marker.
+     * Undoable. Only the fields given change.
+     * Errors: NotFound, InvalidValue, ShowLocked.
+     */
+    update: (params: MarkersUpdateParams): Promise<MarkersUpdateResult> => this.caller.call("markers.update", params ?? {}),
+    /**
+     * Remove a marker.
+     * Undoable.
+     * Errors: NotFound, ShowLocked.
+     */
+    remove: (params: MarkersRemoveParams): Promise<MarkersRemoveResult> => this.caller.call("markers.remove", params ?? {}),
   };
   readonly kinds = {
     /**

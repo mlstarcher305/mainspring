@@ -34,7 +34,9 @@ target_sources(SignalboxApp PRIVATE
   Source/Icons.cpp
   Source/FloatingPanel.cpp
   Source/SettingsPanel.cpp
-  Source/Workbench.cpp)
+  Source/Workbench.cpp
+  Source/BrowserView.cpp
+  Source/Importer.cpp)
 
 target_compile_definitions(SignalboxApp PRIVATE
   SIGNALBOX_VERSION="${PROJECT_VERSION}"

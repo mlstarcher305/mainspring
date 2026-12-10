@@ -774,6 +774,35 @@ describe("clips.setControls", () => {
   test('unknown params are refused', () => withServer([], (s) => expectError(s, "clips.setControls", { notAParam: 1 }, -32602)));
 });
 
+describe("markers.list", () => {
+  test("example: No markers yet", () => withServer([], (s) => expectResult(s, "markers.list", {}, {"markers":[]}, ["/markers"])));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "markers.list", { notAParam: 1 }, -32602)));
+});
+
+describe("markers.add", () => {
+  test("example: Mark the chorus", () => withServer([], (s) => expectResult(s, "markers.add", {"seconds":32,"name":"Chorus"}, {"id":"m1","name":"Chorus","seconds":32,"colour":null}, ["/name","/seconds"])));
+  test("emits markers.changed", () => withServer([], (s) => expectEvent(s, "markers.add", {"seconds":32,"name":"Chorus"}, "markers.changed")));
+  test("example: Unnamed markers get letters", () => withServer([], (s) => expectResult(s, "markers.add", {"seconds":8}, {"id":"m1","name":"A","seconds":8,"colour":null}, ["/name"])));
+  test("emits markers.changed", () => withServer([], (s) => expectEvent(s, "markers.add", {"seconds":8}, "markers.changed")));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "markers.add", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "markers.add", { notAParam: 1 }, -32602)));
+});
+
+describe("markers.update", () => {
+  test("example: Move a marker", () => withServer([{"method":"markers.add","params":{"seconds":32,"name":"Chorus"}}], (s) => expectResult(s, "markers.update", {"id":"m1","seconds":40}, {"id":"m1","name":"Chorus","seconds":40,"colour":null}, ["/seconds","/name"])));
+  test("emits markers.changed", () => withServer([{"method":"markers.add","params":{"seconds":32,"name":"Chorus"}}], (s) => expectEvent(s, "markers.update", {"id":"m1","seconds":40}, "markers.changed")));
+  test("example: An unknown marker is not found", () => withServer([], (s) => expectError(s, "markers.update", {"id":"nope","name":"x"}, 1001)));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "markers.update", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "markers.update", { notAParam: 1 }, -32602)));
+});
+
+describe("markers.remove", () => {
+  test("example: Remove a marker", () => withServer([{"method":"markers.add","params":{"seconds":4}}], (s) => expectResult(s, "markers.remove", {"id":"m1"}, {"removed":"m1"}, ["/removed"])));
+  test("emits markers.changed", () => withServer([{"method":"markers.add","params":{"seconds":4}}], (s) => expectEvent(s, "markers.remove", {"id":"m1"}, "markers.changed")));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "markers.remove", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "markers.remove", { notAParam: 1 }, -32602)));
+});
+
 describe("mixer.controls", () => {
   test("example: A synth track's controls", () => withServer([], (s) => expectResult(s, "mixer.controls", {"strip":"bells"}, {"strip":"bells","controls":[{"id":"gain","label":"Volume","kind":"fader","unit":"dB","min":0,"max":4,"default":0.8,"target":"gain","main":true,"value":0.8,"automated":false,"source":"built-in","learned":"","mid":1},{"id":"pan","label":"Pan","kind":"knob","unit":"","min":-1,"max":1,"default":0,"target":"pan","main":false,"value":0,"automated":false,"source":"built-in","learned":""},{"id":"mute","label":"Mute","kind":"toggle","unit":"","min":0,"max":1,"default":0,"target":"mute","main":false,"value":0,"automated":false,"source":"built-in","learned":""},{"id":"solo","label":"Solo","kind":"toggle","unit":"","min":0,"max":1,"default":0,"target":"solo","main":false,"value":0,"automated":false,"source":"built-in","learned":""}]}, ["/controls/0/id","/controls/0/unit","/controls/0/main","/controls/3/id"])));
   test("over OSC: A synth track's controls", () => withServer([], (s) => expectOscAccepted(s, "mixer.controls", ["bells"])));
