@@ -1,0 +1,12 @@
+{
+  "id": "org.signalbox.osc-out",
+  "name": "OSC out",
+  "version": "0.1.0",
+  "description": "Sends signal tracks as OSC messages to any app or device on the network: curves as float values, cues as messages.",
+  "licence": "MIT",
+  "api": "^0.1",
+  "entry": "main.js",
+  "permissions": ["signals", "tracks"],
+  "hardware": ["OSC receivers (TouchDesigner, Max, Pure Data, QLab, microcontrollers ...)"],
+  "signature": null
+}
