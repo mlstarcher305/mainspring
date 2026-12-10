@@ -138,6 +138,9 @@ heard) and `lane` (the row it is drawn in within the track). They work the same 
 - Recording over a clip puts the new take on a lane above everything it overlaps. An audio take replaces
   what was under it: the older takes are split at its edges and muted where it plays. A MIDI take layers,
   like an overdub, and nothing is muted.
+- Loop recording: with the loop on, recording goes round the loop like playback, and each pass becomes an
+  audio take on its own lane, the last one heard (all reading one file). MIDI passes are layered into one
+  clip over the loop, as an overdub.
 - `clips.comp {track, clip, start, end}` makes one clip the one heard over a range. Clips of the same type
   that overlap the range are split at its edges and muted inside it; the chosen clip is unmuted there. This
   is how you build one performance out of the best parts of several takes. It's one undo step.

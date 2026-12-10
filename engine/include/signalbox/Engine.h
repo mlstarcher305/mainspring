@@ -300,6 +300,9 @@ public:
     int64_t position() const { return position_.load(); }
     int64_t recordStartSample() const { return recordStart_.load(); }
     int64_t recordEndSample() const { return recordEnd_.load(); }
+    // How many times the loop jumped back while recording (loop recording:
+    // each pass becomes a take). Starts again at 0 with each recording.
+    int recordWraps() const { return recordWraps_.load(); }
     // Increments each time a recording pass ends.
     int recordPasses() const { return recordPasses_.load(); }
     bool loopEnabled() const { return loopOn_.load(); }
@@ -383,6 +386,7 @@ private:
     int64_t playStart_ = 0;
     std::atomic<int64_t> recordStart_{0};
     std::atomic<int64_t> recordEnd_{0};
+    std::atomic<int> recordWraps_{0};
     std::atomic<int> recordPasses_{0};
     std::atomic<bool> loopOn_{false};
     std::atomic<int64_t> loopStart_{0};
