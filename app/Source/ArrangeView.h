@@ -8,6 +8,8 @@
 #include <map>
 #include <nlohmann/json.hpp>
 #include <optional>
+#include <set>
+#include <vector>
 #include <string>
 
 #include "signalbox/Session.h"
@@ -31,7 +33,10 @@ public:
 };
 
 // The arrange view: a ruler, then one row per track: a header with the
-// track's controls and a lane with its clips on a timeline.
+// track's controls and a lane with its clips on a timeline. Groups show as
+// folder rows above the tracks inside them, with the group's strip in the
+// header and an overview of its clips in the lane; folding one hides what is
+// inside (kept in the project, "ui".foldedGroups).
 //
 // The row's structure is fixed (a header beside a lane), and the layout's
 // "tracks" part (api/Layouts.h) decides the rest: which side the header is
@@ -86,8 +91,22 @@ private:
     class Ruler;
     class TrackRow;
     class Rows;
+    class GroupRow;
     friend class Ruler;
     friend class TrackRow;
+    friend class GroupRow;
+
+    // One row of the arrangement: a track, or a group shown as a folder.
+    struct Entry {
+        bool group = false;
+        std::string id;
+        int depth = 0;                    // groups (shown as folders) it sits in
+        std::vector<int> guides;          // their colours, outermost first
+        std::vector<std::string> tracks;  // a folder: every track inside, at any depth
+    };
+    void toggleFolded(const std::string& group);
+    void foldAll(bool fold);
+    void saveFolded();
 
     void scrollBarMoved(juce::ScrollBar*, double newRangeStart) override;
     // Where the lanes start in a row and how wide they are.
@@ -114,7 +133,10 @@ private:
 
     ArrangeHost& host_;
     SessionState state_;
-    std::vector<std::string> rowIds_;
+    std::vector<std::string> rowIds_;  // every track
+    std::vector<Entry> entries_;       // the rows showing
+    juce::String rowKey_;              // what entries_ was built from
+    std::set<std::string> folded_;     // groups folded away (project "ui".foldedGroups)
     double pixelsPerSecond_ = 60.0;
     double viewStart_ = 0.0;
     std::string selectedTrack_, selectedClip_;

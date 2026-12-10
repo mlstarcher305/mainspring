@@ -3,10 +3,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "ArrangeView.h"
 #include "Theme.h"
+#include "Widgets.h"
 #include "signalbox/api/Layouts.h"
 
 #include <algorithm>
 #include <cmath>
+#include <map>
 #include <set>
 
 namespace signalbox::app {
@@ -374,9 +376,11 @@ public:
                                      "monitor", "instrument", "fx", "edit", "remove", "kind"};
         std::set<juce::Component*> placed, shown;
         auto area = headerRect();
-        // The kind's colour bar on the outer edge, the meter where the layout puts it.
-        if (owner_.headerRight_) area.removeFromRight(4);
-        else area.removeFromLeft(4);
+        // The kind's colour bar on the outer edge (inside the guides of the
+        // groups the track sits in), the meter where the layout puts it.
+        const int indent = 4 + depth_ * kGuide;
+        if (owner_.headerRight_) area.removeFromRight(indent);
+        else area.removeFromLeft(indent);
         const auto& els = owner_.trackLayout_.contains("elements") ? owner_.trackLayout_["elements"] : nlohmann::json::array();
         meterLeft_ = false;
         meterShown_ = false;
@@ -453,8 +457,15 @@ public:
         const auto head = headerRect();
         g.setColour(selected ? T().header.brighter(0.08f) : T().header);
         g.fillRect(head);
+        for (size_t i = 0; i < guides_.size(); ++i) {
+            g.setColour(T().clockColour(guides_[i]).withAlpha(0.8f));
+            const int x = owner_.headerRight_ ? head.getRight() - 3 - static_cast<int>(i) * kGuide
+                                              : head.getX() + static_cast<int>(i) * kGuide;
+            g.fillRect(x, 0, 3, getHeight());
+        }
+        const int indent = depth_ * kGuide;
         g.setColour(kindColour(info_));
-        g.fillRect(owner_.headerRight_ ? head.getRight() - 4 : head.getX(), 0, 4, getHeight());
+        g.fillRect(owner_.headerRight_ ? head.getRight() - indent - 4 : head.getX() + indent, 0, 4, getHeight());
         if (meterShown_ && info_.peak > 0.001f) {
             g.setColour(T().meterLow);
             const float h = std::min(1.0f, std::sqrt(info_.peak)) * static_cast<float>(getHeight() - 8);
@@ -883,8 +894,19 @@ public:
     }
 
     int rowIndex_ = 0;
+    // How deep in groups the track sits, and those groups' colours, outermost first.
+    void setPlace(int depth, std::vector<int> guides) {
+        if (depth == depth_ && guides == guides_) return;
+        depth_ = depth;
+        guides_ = std::move(guides);
+        resized();
+        repaint();
+    }
+    static constexpr int kGuide = 6;
 
 private:
+    int depth_ = 0;
+    std::vector<int> guides_;
     double selDown_ = 0.0;
     juce::Rectangle<float> clipBounds(const Clip& c) {
         const float x0 = owner_.secondsToX(session().secondsAt(info_.clock, c.start));
@@ -1009,23 +1031,314 @@ private:
     bool dragging_ = false;
 };
 
+// ------------------------------------------------------------------ a group's folder row
+
+// A group as a folder in the arrangement: the group's strip in the header
+// (its arrow, name, toggles, main fader and meter, all from
+// Session::controls, so a group shows what the mixer shows) and, in the
+// lane, an overview of the clips of every track inside it. Click the arrow
+// (or double-click the lane) to fold the tracks inside away.
+class ArrangeView::GroupRow final : public juce::Component {
+public:
+    GroupRow(ArrangeView& owner, std::string id) : owner_(owner), id_(std::move(id)) {
+        name_.setFont(juce::FontOptions(13.0f, juce::Font::bold));
+        name_.setEditable(false, true);
+        name_.setTooltip("A group. Double-click to rename; right-click for more");
+        name_.onTextChange = [this] {
+            GroupInfo g;
+            std::string error;
+            if (!session().group(id_, g)) return;
+            g.name = name_.getText().toStdString();
+            if (!session().updateGroup(g, error)) owner_.host_.log("Group: " + juce::String(error));
+        };
+        addAndMakeVisible(name_);
+        meter_.setTooltip("The group's level");
+        meter_.onClipClicked = [this] { session().resetMeters(); };
+        addAndMakeVisible(meter_);
+    }
+
+    Session& session() { return owner_.host_.session(); }
+    const std::string& groupId() const { return id_; }
+
+    void setPlace(int depth, std::vector<int> guides, std::vector<std::string> tracks) {
+        depth_ = depth;
+        guides_ = std::move(guides);
+        tracks_ = std::move(tracks);
+        resized();
+        repaint();
+    }
+
+    void update(const GroupInfo& g, const std::map<std::string, StripMeter>& meters) {
+        info_ = g;
+        if (!name_.isBeingEdited()) name_.setText(g.name, juce::dontSendNotification);
+        name_.setEditable(false, !owner_.locked_);
+        // Controls: rebuild when the list changes, else just move them.
+        const auto list = session().controls(id_);
+        juce::String sig;
+        for (const auto& c : list) sig << c.spec.id << '|' << c.spec.kind << '|' << (c.spec.main ? 1 : 0) << ';';
+        if (sig != signature_) {
+            signature_ = sig;
+            build(list);
+        }
+        updating_ = true;
+        for (size_t i = 0; i < list.size() && i < controls_.size(); ++i) {
+            auto& c = controls_[i];
+            if (c.slider && !c.slider->isMouseButtonDown()) c.slider->setValue(list[i].value, juce::dontSendNotification);
+            if (c.button)
+                c.button->setToggleState(list[i].value >= (list[i].spec.min + list[i].spec.max) * 0.5f, juce::dontSendNotification);
+        }
+        updating_ = false;
+        auto it = meters.find(id_);
+        if (it != meters.end()) meter_.setLevels(it->second.peak, it->second.rms, it->second.clipped);
+        repaint();
+    }
+
+    juce::Rectangle<int> headerRect() const {
+        return owner_.headerRight_ ? getLocalBounds().removeFromRight(owner_.headerWidth_)
+                                   : getLocalBounds().removeFromLeft(owner_.headerWidth_);
+    }
+
+    void resized() override {
+        auto area = headerRect();
+        const int indent = depth_ * kGuide + 4;
+        if (owner_.headerRight_) area.removeFromRight(indent);
+        else area.removeFromLeft(indent);
+        area = area.reduced(4, 4);
+        twist_ = area.removeFromLeft(16);
+        // Toggles (mute, solo) right, then the fader and its meter, then the name.
+        std::vector<Control*> toggles;
+        Control* main = nullptr;
+        for (auto& c : controls_) {
+            if (c.button) toggles.push_back(&c);
+            else if (c.spec.main && !main) main = &c;
+            else c.slider->setVisible(false);  // pan and the rest live in the mixer
+        }
+        for (auto it = toggles.rbegin(); it != toggles.rend(); ++it) {
+            const bool fits = area.getWidth() > 120;
+            (*it)->button->setVisible(fits);
+            if (fits) (*it)->button->setBounds(area.removeFromRight(26).reduced(1, 2));
+        }
+        const int faderW = juce::jlimit(0, 140, area.getWidth() - 90);
+        if (main) {
+            main->slider->setVisible(faderW >= 40);
+            auto f = area.removeFromRight(faderW);
+            meter_.setVisible(faderW >= 40);
+            meter_.setBounds(f.removeFromBottom(5).reduced(4, 0));
+            main->slider->setBounds(f);
+        } else {
+            meter_.setVisible(false);
+        }
+        name_.setBounds(area);
+    }
+
+    void paint(juce::Graphics& g) override {
+        const auto& t = T();
+        const auto head = headerRect();
+        const auto colour = t.clockColour(info_.colour);
+        g.setColour(t.header.interpolatedWith(colour, 0.12f));
+        g.fillRect(head);
+        // Guides: one thin line per group this one sits in, then its own colour.
+        for (size_t i = 0; i < guides_.size(); ++i) {
+            g.setColour(t.clockColour(guides_[i]).withAlpha(0.8f));
+            const int x = owner_.headerRight_ ? head.getRight() - 3 - static_cast<int>(i) * kGuide
+                                              : head.getX() + static_cast<int>(i) * kGuide;
+            g.fillRect(x, 0, 3, getHeight());
+        }
+        g.setColour(colour);
+        const int indent = depth_ * kGuide;
+        g.fillRect(owner_.headerRight_ ? head.getRight() - indent - 4 : head.getX() + indent, 0, 4, getHeight());
+        // The folder arrow: down when open, right when folded.
+        const bool folded = owner_.folded_.count(id_) > 0;
+        auto a = twist_.toFloat().withSizeKeepingCentre(9.0f, 9.0f);
+        juce::Path p;
+        if (folded) p.addTriangle(a.getX(), a.getY(), a.getRight(), a.getCentreY(), a.getX(), a.getBottom());
+        else p.addTriangle(a.getX(), a.getY(), a.getRight(), a.getY(), a.getCentreX(), a.getBottom());
+        g.setColour(info_.members.empty() ? t.textDim : t.text);
+        g.fillPath(p);
+        g.setColour(t.border);
+        g.drawVerticalLine(owner_.headerRight_ ? head.getX() : head.getRight() - 1, 0.0f, static_cast<float>(getHeight()));
+
+        // Lane: a tint of the group's colour and every clip inside it.
+        auto lane = getLocalBounds().withTrimmedLeft(owner_.laneLeft()).withWidth(owner_.laneWidth());
+        g.saveState();
+        g.reduceClipRegion(lane);
+        g.setOrigin(owner_.laneLeft(), 0);
+        g.setColour(t.panelAlt.interpolatedWith(colour, 0.08f));
+        g.fillRect(0, 0, lane.getWidth(), getHeight());
+        const auto& st = owner_.state_;
+        const float top = 5.0f, height = static_cast<float>(getHeight()) - 10.0f;
+        for (const auto& tr : st.tracks) {
+            if (std::find(tracks_.begin(), tracks_.end(), tr.id) == tracks_.end()) continue;
+            g.setColour(kindColour(tr).withAlpha(folded ? 0.55f : 0.35f));
+            for (const auto& c : tr.clips) {
+                const float x0 = owner_.secondsToX(session().secondsAt(tr.clock, c.start));
+                const float x1 = owner_.secondsToX(session().secondsAt(tr.clock, clipEndQuarter(session(), tr.clock, c)));
+                if (x1 < 0 || x0 > lane.getWidth()) continue;
+                g.fillRoundedRectangle(juce::Rectangle<float>(x0, top, std::max(2.0f, x1 - x0), height), 3.0f);
+            }
+        }
+        if (folded && !info_.members.empty()) {
+            g.setColour(t.textDim);
+            g.setFont(juce::FontOptions(11.0f));
+            g.drawText(juce::String(static_cast<int>(tracks_.size())) + " track" + (tracks_.size() == 1 ? "" : "s") +
+                           " folded inside",
+                       6, 0, 220, getHeight(), juce::Justification::centredLeft);
+        }
+        const float px = owner_.secondsToX(st.transport.positionSeconds);
+        g.setColour(t.playhead);
+        g.fillRect(juce::Rectangle<float>(px - 0.5f, 0, 1.5f, static_cast<float>(getHeight())));
+        g.restoreState();
+        g.setColour(juce::Colours::black.withAlpha(0.4f));
+        g.drawHorizontalLine(getHeight() - 1, 0.0f, static_cast<float>(getWidth()));
+    }
+
+    void mouseDown(const juce::MouseEvent& e) override {
+        if (twist_.expanded(4).contains(e.getPosition())) {
+            owner_.toggleFolded(id_);
+            return;
+        }
+        if (e.mods.isPopupMenu()) showMenu();
+    }
+
+    void mouseDoubleClick(const juce::MouseEvent& e) override {
+        if (!headerRect().contains(e.getPosition())) owner_.toggleFolded(id_);
+    }
+
+    void mouseWheelMove(const juce::MouseEvent& e, const juce::MouseWheelDetails& w) override {
+        if (e.mods.isCommandDown() || e.mods.isCtrlDown())
+            owner_.zoom(w.deltaY > 0 ? 1.25f : 0.8f, e.position.x - static_cast<float>(owner_.laneLeft()));
+        else if (std::abs(w.deltaX) > std::abs(w.deltaY))
+            owner_.hScroll_.setCurrentRangeStart(owner_.viewStart_ - w.deltaX * 400.0 / owner_.pixelsPerSecond_);
+        else
+            Component::mouseWheelMove(e, w);
+    }
+
+    static constexpr int kGuide = 6;
+
+private:
+    struct Control {
+        ControlSpec spec;
+        std::unique_ptr<ControlSlider> slider;
+        std::unique_ptr<ControlButton> button;
+    };
+
+    void build(const std::vector<ControlInfo>& list) {
+        controls_.clear();
+        for (const auto& ci : list) {
+            Control c;
+            c.spec = ci.spec;
+            const std::string cid = ci.spec.id;
+            if (ci.spec.kind == "toggle") {
+                c.button = std::make_unique<ControlButton>();
+                const auto& tgt = ci.spec.target;
+                c.button->setButtonText(tgt == "mute" ? "M" : tgt == "solo" ? "S" : juce::String(ci.spec.label).substring(0, 2));
+                c.button->setClickingTogglesState(true);
+                setRole(*c.button, tgt == "mute" ? "mute" : tgt == "solo" ? "solo" : "accent");
+                c.button->setTooltip(juce::String(ci.spec.label));
+                auto* b = c.button.get();
+                const float on = ci.spec.max, off = ci.spec.min;
+                c.button->onClick = [this, cid, b, on, off] {
+                    if (!updating_) set(cid, b->getToggleState() ? on : off);
+                };
+                addAndMakeVisible(*c.button);
+            } else {
+                c.slider = std::make_unique<ControlSlider>();
+                c.slider->configure(ci.spec, false);
+                c.slider->setSliderStyle(juce::Slider::LinearHorizontal);
+                auto* s = c.slider.get();
+                c.slider->onValueChange = [this, cid, s] {
+                    if (!updating_) set(cid, static_cast<float>(s->getValue()));
+                };
+                addChildComponent(*c.slider);
+            }
+            controls_.push_back(std::move(c));
+        }
+        // The first fader stands in when nothing is marked main.
+        bool hasMain = false;
+        for (const auto& c : controls_) hasMain = hasMain || (c.spec.main && c.slider);
+        if (!hasMain)
+            for (auto& c : controls_)
+                if (c.slider && c.spec.kind == "fader") {
+                    c.spec.main = true;
+                    break;
+                }
+        resized();
+    }
+
+    void set(const std::string& control, float value) {
+        std::string error;
+        if (!session().setControl(id_, control, value, error)) owner_.host_.log("Group: " + juce::String(error));
+    }
+
+    void showMenu() {
+        juce::PopupMenu m;
+        m.addSectionHeader(juce::String(info_.name));
+        const bool open = !owner_.locked_;
+        const bool folded = owner_.folded_.count(id_) > 0;
+        auto safe = juce::Component::SafePointer<GroupRow>(this);
+        m.addItem(folded ? "Unfold (show the tracks inside)" : "Fold (hide the tracks inside)", [safe] {
+            if (safe) safe->owner_.toggleFolded(safe->id_);
+        });
+        m.addItem("Fold every group", [safe] {
+            if (safe) safe->owner_.foldAll(true);
+        });
+        m.addItem("Unfold every group", [safe] {
+            if (safe) safe->owner_.foldAll(false);
+        });
+        m.addSeparator();
+        m.addItem("Rename", open, false, [safe] {
+            if (safe) safe->name_.showEditor();
+        });
+        m.addItem("Show its devices", [safe] {
+            if (safe) safe->owner_.host_.showDevices(safe->id_);
+        });
+        m.addItem("Ungroup (the tracks inside stay)", open, false, [safe] {
+            if (!safe) return;
+            auto* s = &safe->session();
+            const std::string id = safe->id_;
+            juce::MessageManager::callAsync([s, id] { s->removeGroup(id); });
+        });
+        m.showMenuAsync(juce::PopupMenu::Options().withMousePosition());
+    }
+
+    ArrangeView& owner_;
+    std::string id_;
+    GroupInfo info_;
+    int depth_ = 0;
+    std::vector<int> guides_;
+    std::vector<std::string> tracks_;  // every track inside, at any depth
+    juce::Label name_;
+    LevelMeter meter_;
+    std::vector<Control> controls_;
+    juce::String signature_;
+    juce::Rectangle<int> twist_;
+    bool updating_ = false;
+};
+
 class ArrangeView::Rows final : public juce::Component {
 public:
     explicit Rows(ArrangeView& owner) : owner_(owner) {}
-    juce::OwnedArray<TrackRow> rows;
+    juce::OwnedArray<TrackRow> rows;     // the tracks showing (not folded away)
+    juce::OwnedArray<GroupRow> groups;   // folder rows
+    std::vector<juce::Component*> order;  // both, top to bottom
+    int heightOf(juce::Component* c) const {
+        if (auto* t = dynamic_cast<TrackRow*>(c)) return owner_.rowHeightOf(t->trackId());
+        return kGroupRowHeight;
+    }
     int totalHeight() const {
         int h = 0;
-        for (auto* r : rows) h += owner_.rowHeightOf(r->trackId());
+        for (auto* c : order) h += heightOf(c);
         return h;
     }
     void resized() override {
         int y = 0;
-        for (auto* r : rows) {
-            const int h = owner_.rowHeightOf(r->trackId());
-            r->setBounds(0, y, getWidth(), h);
+        for (auto* c : order) {
+            const int h = heightOf(c);
+            c->setBounds(0, y, getWidth(), h);
             y += h;
         }
     }
+    static constexpr int kGroupRowHeight = 34;
 
 private:
     ArrangeView& owner_;
@@ -1062,9 +1375,80 @@ void ArrangeView::update(const SessionState& state) {
     state_ = state;
     std::vector<std::string> ids;
     for (const auto& t : state_.tracks) ids.push_back(t.id);
-    if (ids != rowIds_) {
-        rowIds_ = ids;
+    rowIds_ = ids;
+    readHeights();
+
+    // Rows, top to bottom: the group tree as folders. Groups going straight
+    // to the mix outputs (Main) are the mix itself, not folders: what is in
+    // them shows at the top level. Tracks in no group come first.
+    auto& session = host_.session();
+    const auto groups = session.groups();
+    std::map<std::string, const GroupInfo*> byId;
+    for (const auto& g : groups) byId[g.id] = &g;
+    const std::string target = session.mixTarget();
+    std::vector<Entry> entries;
+    std::set<std::string> placed;
+    std::function<void(const std::string&, int, std::vector<int>, bool)> walk;
+    // Every track inside a group, at any depth.
+    std::function<void(const GroupInfo&, std::vector<std::string>&)> tracksIn = [&](const GroupInfo& g, std::vector<std::string>& out) {
+        for (const auto& m : g.members) {
+            auto it = byId.find(m);
+            if (it != byId.end()) tracksIn(*it->second, out);
+            else out.push_back(m);
+        }
+    };
+    walk = [&](const std::string& id, int depth, std::vector<int> guides, bool hidden) {
+        auto it = byId.find(id);
+        if (it == byId.end()) {
+            if (placed.insert(id).second && !hidden) entries.push_back({false, id, depth, guides, {}});
+            return;
+        }
+        const GroupInfo& g = *it->second;
+        const bool folder = byId.count(g.output) || g.output != target;
+        if (folder) {
+            Entry e{true, g.id, depth, guides, {}};
+            tracksIn(g, e.tracks);
+            if (!hidden) entries.push_back(e);
+            guides.push_back(g.colour);
+        }
+        const bool inner = hidden || (folder && folded_.count(g.id) > 0);
+        for (const auto& m : g.members) walk(m, folder ? depth + 1 : depth, guides, inner);
+    };
+    std::set<std::string> inAny;
+    for (const auto& g : groups)
+        for (const auto& m : g.members) inAny.insert(m);
+    for (const auto& t : state_.tracks)
+        if (!inAny.count(t.id)) walk(t.id, 0, {}, false);
+    for (const auto& g : groups)
+        if (!byId.count(g.output)) walk(g.id, 0, {}, false);
+    // Tracks the tree missed (shouldn't happen) still show.
+    for (const auto& t : state_.tracks)
+        if (!placed.count(t.id)) entries.push_back({false, t.id, 0, {}, {}});
+
+    juce::String key;
+    for (const auto& e : entries) key << (e.group ? "g:" : "t:") << e.id << ";";
+    if (key != rowKey_) {
+        rowKey_ = key;
+        entries_ = entries;
         rebuildRows();
+    } else {
+        entries_ = entries;
+    }
+    std::map<std::string, StripMeter> meters;
+    for (auto& m : session.meters()) meters[m.id] = m;
+    std::map<std::string, const TrackInfo*> trackById;
+    for (const auto& t : state_.tracks) trackById[t.id] = &t;
+    size_t ti = 0, gi = 0;
+    for (const auto& e : entries_) {
+        if (e.group) {
+            auto* row = rows_->groups[static_cast<int>(gi++)];
+            row->setPlace(e.depth, e.guides, e.tracks);
+            if (auto it = byId.find(e.id); it != byId.end()) row->update(*it->second, meters);
+        } else {
+            auto* row = rows_->rows[static_cast<int>(ti++)];
+            row->setPlace(e.depth, e.guides);
+            if (auto it = trackById.find(e.id); it != trackById.end()) row->update(*it->second, state_);
+        }
     }
     // Forget waveform caches for audio no longer in the project.
     std::set<const AudioData*> live;
@@ -1074,8 +1458,6 @@ void ArrangeView::update(const SessionState& state) {
     for (auto it = peaks_.begin(); it != peaks_.end();)
         it = live.count(it->first) ? std::next(it) : peaks_.erase(it);
 
-    readHeights();
-    for (int i = 0; i < rows_->rows.size(); ++i) rows_->rows[i]->update(state_.tracks[static_cast<size_t>(i)], state_);
 
     // Keep the playhead in view while playing.
     const double visible = std::max(1, laneWidth()) / pixelsPerSecond_;
@@ -1087,14 +1469,46 @@ void ArrangeView::update(const SessionState& state) {
 }
 
 void ArrangeView::rebuildRows() {
+    rows_->order.clear();
     rows_->rows.clear();
+    rows_->groups.clear();
     int i = 0;
-    for (const auto& id : rowIds_) {
-        auto* r = rows_->rows.add(new TrackRow(*this, id));
-        r->rowIndex_ = i++;
-        rows_->addAndMakeVisible(r);
+    for (const auto& e : entries_) {
+        juce::Component* c = nullptr;
+        if (e.group) {
+            c = rows_->groups.add(new GroupRow(*this, e.id));
+        } else {
+            auto* r = rows_->rows.add(new TrackRow(*this, e.id));
+            r->rowIndex_ = i++;
+            c = r;
+        }
+        rows_->addAndMakeVisible(c);
+        rows_->order.push_back(c);
     }
     resized();
+}
+
+void ArrangeView::toggleFolded(const std::string& group) {
+    if (!folded_.erase(group)) folded_.insert(group);
+    saveFolded();
+}
+
+void ArrangeView::foldAll(bool fold) {
+    folded_.clear();
+    if (fold)
+        for (const auto& g : host_.session().groups()) folded_.insert(g.id);
+    saveFolded();
+}
+
+void ArrangeView::saveFolded() {
+    // Kept in the project beside the track heights, so a folded group stays folded.
+    auto j = nlohmann::json::parse(host_.session().uiJson(), nullptr, false);
+    if (!j.is_object()) j = nlohmann::json::object();
+    if (folded_.empty()) j.erase("foldedGroups");
+    else j["foldedGroups"] = std::vector<std::string>(folded_.begin(), folded_.end());
+    host_.session().setUiJson(j.dump());
+    rowKey_.clear();  // rebuild on the next update
+    update(state_);
 }
 
 void ArrangeView::updateScrollRange() {
@@ -1112,7 +1526,7 @@ void ArrangeView::scrollBarMoved(juce::ScrollBar*, double newRangeStart) {
     viewStart_ = std::max(0.0, newRangeStart);
     repaint();
     ruler_->repaint();
-    for (auto* r : rows_->rows) r->repaint();
+    for (auto* r : rows_->order) r->repaint();
 }
 
 void ArrangeView::zoom(float factor, float anchorX) {
@@ -1167,7 +1581,7 @@ void ArrangeView::setTrackLayout(const nlohmann::json& tracks) {
     headerWidth_ = juce::jlimit(120, 900, trackLayout_.value("width", 380));
     defaultHeight_ = juce::jlimit(kMinRowHeight, kMaxRowHeight, trackLayout_.value("height", 72));
     resized();
-    for (auto* r : rows_->rows) {
+    for (auto* r : rows_->order) {
         r->resized();
         r->repaint();
     }
@@ -1195,6 +1609,10 @@ void ArrangeView::readHeights() {
     if (j.is_object() && j.contains("trackHeights") && j["trackHeights"].is_object())
         for (const auto& [id, h] : j["trackHeights"].items())
             if (h.is_number()) heights_[id] = juce::jlimit(kMinRowHeight, kMaxRowHeight, h.get<int>());
+    folded_.clear();
+    if (j.is_object() && j.contains("foldedGroups") && j["foldedGroups"].is_array())
+        for (const auto& id : j["foldedGroups"])
+            if (id.is_string()) folded_.insert(id.get<std::string>());
     resized();
 }
 
@@ -1333,7 +1751,7 @@ void ArrangeView::setTimeSelection(double a, double b) {
     selEnd_ = std::max(a, b);
     repaint();
     ruler_->repaint();
-    for (auto* r : rows_->rows) r->repaint();
+    for (auto* r : rows_->order) r->repaint();
 }
 
 void ArrangeView::clearTimeSelection() {

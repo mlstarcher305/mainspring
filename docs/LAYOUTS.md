@@ -53,10 +53,17 @@ installed, the layout keeps its place and the view simply isn't shown.
 | `default` | Mixer, devices and editors share the bottom dock; the log floats. |
 | `mixing` | A tall mixer in the bottom dock. |
 | `studio` | The bottom dock open on the mixer, the log docked in the right rail. |
+| `rails` | The mixer as rows in the left rail, the device chain stacked in the right rail; the tracks keep the full height. |
 | `stage` | Nothing but the tracks, for playing live. Pair it with show-safe mode. |
 | `compact` | Short rows with one line of controls, so many tracks fit. |
 | `headers-right` | Track controls to the right of the lanes; the timeline starts at the window's edge. |
 | `tall` | Big rows with every control, the track's kind and clock on their own line. |
+
+The mixer and the device chain fit whichever region holds them. Narrow and tall (a side rail), the
+mixer lies its strips down as rows, one per track or group, with groups as folders that open and
+close; the slots, sends, output and automation of a row are in the menu on its name. The device
+chain stacks its cards top to bottom there. In the bottom dock or a wide floating panel both go back
+to side-by-side columns.
 
 ## The file format
 
