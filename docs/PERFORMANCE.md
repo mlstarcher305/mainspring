@@ -59,6 +59,29 @@ locked:
   name menu, MIDI learn and pins;
 - in Devices: loading, clearing and reordering devices, MIDI learn and pins.
 
+## Freezing and bouncing tracks
+
+A track whose instrument or effects cost a lot of CPU can be **frozen**: Signalbox renders it offline,
+faster than real time and without touching the live engine, from its start to `tail` seconds (default 2)
+past its last clip, before its fader and pan. From then on the track plays that render, and its instrument,
+inserts and inputs stop running. They stay loaded, so unfreezing is instant, and the fader, pan, sends and
+routing keep working on the frozen sound. Edits to a frozen track's clips or slots are kept, and its
+`freeze.stale` flag says that the render no longer matches them; freeze it again to hear them.
+
+**Bounce in place** renders the same way, then puts the render on a new audio track right after the source,
+with the same fader, pan and output, and mutes the source. Both are one undo step, and renders are written
+to the project's `audio` folder (a scratch folder until the project is saved).
+
+```js
+await sb.tracks.freeze({ track: "pads", tail: 4 });   // returns at once
+// watch track.changed: freeze.rendering goes 0..1, then freeze.frozen is true
+await sb.tracks.unfreeze({ track: "pads" });          // also stops a render in progress
+await sb.tracks.bounce({ track: "pads" });
+```
+
+Signal tracks make no audio, so they cannot be frozen. A track that only drones (no clips) takes
+`seconds` for the length to render.
+
 ## The Setlist extension
 
 Install it like any extension (`node tools/signalbox-ext.mjs install

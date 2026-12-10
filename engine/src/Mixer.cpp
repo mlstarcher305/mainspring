@@ -344,8 +344,11 @@ void Mixer::mix(std::span<Track* const> tracks, const Clock* clocks, int activeC
     bool anySolo = false;
     for (Track* t : tracks) {
         anySolo = anySolo || t->solo.load(std::memory_order_relaxed);
-        int l = t->instrument().latencySamples();
-        for (int i = 0; i < Track::kInsertSlots; ++i) l += t->insert(i).latencySamples();
+        int l = 0;
+        if (!t->frozen.load(std::memory_order_relaxed)) {
+            l = t->instrument().latencySamples();
+            for (int i = 0; i < Track::kInsertSlots; ++i) l += t->insert(i).latencySamples();
+        }
         t->mix.latency.store(l, std::memory_order_relaxed);
         const int dest = indexOf(t->mix.output.load(std::memory_order_relaxed));
         if (dest >= 0) inputLat[static_cast<size_t>(dest)] = std::max(inputLat[static_cast<size_t>(dest)], l);
@@ -395,6 +398,7 @@ void Mixer::mix(std::span<Track* const> tracks, const Clock* clocks, int activeC
         float* const* buf = t->buffer();
         float* pre[2] = {buf[0], channels_ > 1 ? buf[1] : buf[0]};
         float peak = 0.0f;
+        if (tap) tap->strip(3, trackIndex, pre, 2, numFrames, m.latency.load(std::memory_order_relaxed));
         applyFader(m, pre, numFrames, g1, g1, p1, p1, &peak);
         t->peak.store(std::max(peak, t->peak.load(std::memory_order_relaxed) * 0.97f), std::memory_order_relaxed);
         const int lat = m.latency.load(std::memory_order_relaxed);

@@ -1094,6 +1094,132 @@ await ms.tracks.move({ track: "bells", index: 0 });
 }
 ```
 
+### tracks.freeze
+
+Freeze a track: play a render of it in place of its instrument and inserts. Renders the track offline from its start, before its fader and pan, in the background (watch the track's freeze.rendering). When done the track plays the render and its instrument and inserts stop using CPU; its clips and slots are kept, and freeze.stale says when they have changed since. Signal tracks make no audio and cannot be frozen. One undo step.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `track` | `TrackId` | yes | The track's id. (1 to 64 characters) |
+| `tail` | `number` | no | Seconds rendered past the end of the last clip, for reverb and release tails. Default 2. (≥ 0, ≤ 60) |
+| `seconds` | `number` | no | Render this many seconds from the start instead (for a track without clips, such as a drone). (> 0, ≤ 1800) |
+
+Result: `{ track: TrackId; rendering: true; }`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: `/signalbox/tracks/freeze` with arguments `track`
+
+Sends: `track.changed`
+
+Example, Freeze the bells:
+
+```ts
+await ms.tracks.freeze({ track: "bells", seconds: 2 });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "tracks.freeze",
+  "params": {
+    "track": "bells",
+    "seconds": 2
+  }
+}
+```
+
+```json
+{
+  "track": "bells",
+  "rendering": true
+}
+```
+
+### tracks.bounce
+
+Bounce a track in place: render it onto a new audio track and mute this one. Renders like tracks.freeze, then adds an audio track right after this one holding the render, with this track's fader, pan and output, and mutes this track. One undo step.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `track` | `TrackId` | yes | The track's id. (1 to 64 characters) |
+| `tail` | `number` | no | Seconds rendered past the end of the last clip, for reverb and release tails. Default 2. (≥ 0, ≤ 60) |
+| `seconds` | `number` | no | Render this many seconds from the start instead (for a track without clips, such as a drone). (> 0, ≤ 1800) |
+
+Result: `{ track: TrackId; rendering: true; }`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: `/signalbox/tracks/bounce` with arguments `track`
+
+Sends: `track.changed`
+
+Example, Bounce the bells:
+
+```ts
+await ms.tracks.bounce({ track: "bells", seconds: 2 });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "tracks.bounce",
+  "params": {
+    "track": "bells",
+    "seconds": 2
+  }
+}
+```
+
+```json
+{
+  "track": "bells",
+  "rendering": true
+}
+```
+
+### tracks.unfreeze
+
+Unfreeze a track, or stop a freeze or bounce that is rendering. The track plays its own clips through its instrument and inserts again. The render's file stays in the project's audio folder, so undo can bring it back. One undo step.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `track` | `TrackId` | yes | The track's id. (1 to 64 characters) |
+
+Result: `{ track: TrackId; frozen: false; }`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: `/signalbox/tracks/unfreeze` with arguments `track`
+
+Sends: `track.changed`
+
+Example, Unfreeze the bells:
+
+```ts
+await ms.tracks.unfreeze({ track: "bells" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "tracks.unfreeze",
+  "params": {
+    "track": "bells"
+  }
+}
+```
+
+```json
+{
+  "track": "bells",
+  "frozen": false
+}
+```
+
 ### tracks.update
 
 Change a track's settings. Only the settings you pass change.
@@ -9341,6 +9467,7 @@ type Track = {
     lane: string;
     colour: string;
   };
+  freeze?: TrackFreeze;
 };
 ```
 
@@ -10298,6 +10425,21 @@ type LibraryItem = {
   permissions: Permission[];
   /** Devices it works with: an extension's, from its manifest, and the same list on the track types and kinds it registered. */
   hardware: string[];
+};
+```
+
+### TrackFreeze
+
+Present when the track is frozen or rendering. A frozen track plays a render of itself in place of its instrument and inserts, which stay loaded so unfreezing is instant.
+
+```ts
+type TrackFreeze = {
+  /** The track plays its render. */
+  frozen: boolean;
+  /** Its clips or slots changed since it was frozen: freeze it again to hear them. */
+  stale: boolean;
+  /** Progress of a freeze or bounce being rendered, or null. */
+  rendering: number | null;
 };
 ```
 

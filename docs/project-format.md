@@ -105,6 +105,12 @@ only their start follows tempo. An audio clip with `stretch: {"bpm": N}` follows
 the file was played at N BPM, and the clip then has `length` (quarters), `contentOffset` and `loop` in
 quarters, exactly like a MIDI clip, with content quarter 0 at frame `offset` of the file; `frames` is ignored.
 
+**Frozen tracks.** A frozen track also has `frozen`: an audio clip (same fields as above) holding a render of
+the track from its start, before its fader and pan, which plays in place of the track's clips, instrument and
+inserts. The track's own `clips` and `slots` are kept as they were. `frozen.source` is a fingerprint of the
+clips and slots the render was made from, so a front end can tell when they have changed since. Remove
+`frozen` and the track plays normally again.
+
 **Mixer.** Optional; a project without it gets one group, Main, going to outputs 1-2, with every track in
 it. Saved by Signalbox since nested groups (`"routing": 2`):
 
