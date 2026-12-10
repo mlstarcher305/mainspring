@@ -82,3 +82,8 @@ sb.on("ports.frame", (f) => {
 
 `extensions/dmx` is the full example: an Art-Net driver with a light
 visualizer and a curve editor in its panel.
+`extensions/osc-out` is a smaller one for anything that speaks OSC: each
+lane's address is an OSC path (`/robot/arm/x`), curves go out as float
+messages when they change and cues as messages carrying their data. Point its
+`config.json` `targets` at TouchDesigner, Max, Pure Data, QLab or a
+microcontroller.

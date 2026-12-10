@@ -183,6 +183,25 @@ inline float fadeCurve(float x) {
 }
 }  // namespace
 
+namespace {
+
+// 4-point, 3rd-order Hermite interpolation of a source channel at a
+// fractional frame; silence outside the source.
+inline float hermite(const std::vector<float>& x, double pos) {
+    const auto n = static_cast<int64_t>(x.size());
+    const double fl = std::floor(pos);
+    const auto i = static_cast<int64_t>(fl);
+    const auto f = static_cast<float>(pos - fl);
+    auto at = [&](int64_t k) { return k < 0 || k >= n ? 0.0f : x[static_cast<size_t>(k)]; };
+    const float xm1 = at(i - 1), x0 = at(i), x1 = at(i + 1), x2 = at(i + 2);
+    const float c1 = 0.5f * (x1 - xm1);
+    const float c2 = xm1 - 2.5f * x0 + 2.0f * x1 - 0.5f * x2;
+    const float c3 = 0.5f * (x2 - xm1) + 1.5f * (x0 - x1);
+    return ((c3 * f + c2) * f + c1) * f + x0;
+}
+
+}  // namespace
+
 void Track::renderAudioClips(const ClipSet& clips, const Clock& clock, int64_t startSample, int numFrames) {
     const int ch = static_cast<int>(bufferPtrs_.size());
     StretchPool* pool = stretch_.load(std::memory_order_acquire);
@@ -210,6 +229,22 @@ void Track::renderAudioClips(const ClipSet& clips, const Clock& clock, int64_t s
     for (const auto& r : clips.regions) {
         const auto& src = r.audio->channels;
         if (src.empty()) continue;
+        if (!r.stretch && r.audio->sampleRate != sampleRate_) {
+            // A file at another sample rate plays at its own speed: read it
+            // at the ratio of the rates (pitch and length as recorded).
+            const double ratio = r.audio->sampleRate / sampleRate_;
+            const int64_t clipStart = clock.sampleAt(r.startQuarter);
+            const auto outFrames = static_cast<int64_t>(std::ceil(static_cast<double>(r.frames) / ratio));
+            const int64_t a = std::max(clipStart, startSample);
+            const int64_t b = std::min(clipStart + outFrames, blockEnd);
+            if (a >= b) continue;
+            const int sc = static_cast<int>(src.size());
+            auto pos = [&](int64_t t) { return static_cast<double>(r.sourceOffset) + static_cast<double>(t - clipStart) * ratio; };
+            mix(r, clipStart, clipStart + outFrames, a, b, [&](int c, int64_t t) {
+                return hermite(src[static_cast<size_t>(std::min(c, sc - 1))], pos(t));
+            }, pos);
+            continue;
+        }
         if (!r.stretch) {
             const int64_t clipStart = clock.sampleAt(r.startQuarter);
             const int64_t a = std::max(clipStart, startSample);
@@ -260,24 +295,6 @@ void Track::renderAudioClips(const ClipSet& clips, const Clock& clock, int64_t s
     if (pool) pool->endBlock();
 }
 
-namespace {
-
-// 4-point, 3rd-order Hermite interpolation of a source channel at a
-// fractional frame; silence outside the source.
-inline float hermite(const std::vector<float>& x, double pos) {
-    const auto n = static_cast<int64_t>(x.size());
-    const double fl = std::floor(pos);
-    const auto i = static_cast<int64_t>(fl);
-    const auto f = static_cast<float>(pos - fl);
-    auto at = [&](int64_t k) { return k < 0 || k >= n ? 0.0f : x[static_cast<size_t>(k)]; };
-    const float xm1 = at(i - 1), x0 = at(i), x1 = at(i + 1), x2 = at(i + 2);
-    const float c1 = 0.5f * (x1 - xm1);
-    const float c2 = xm1 - 2.5f * x0 + 2.0f * x1 - 0.5f * x2;
-    const float c3 = 0.5f * (x2 - xm1) + 1.5f * (x0 - x1);
-    return ((c3 * f + c2) * f + c1) * f + x0;
-}
-
-}  // namespace
 
 // Varispeed: reads the source straight through at the speed the clock asks
 // for, so the pitch moves with the tempo. Nothing is kept between blocks:
@@ -333,6 +350,19 @@ void Track::render(const Clock& clock, int64_t startSample, int numFrames, bool 
         for (int note = 0; note < 128; ++note) midi_.push_back({0, 0x80, static_cast<uint8_t>(note), 0});
     }
     const ClipSet* clips = clips_.load(std::memory_order_acquire);
+    if (frozen.load(std::memory_order_relaxed)) {
+        // The frozen render is plain audio: nothing else runs.
+        wasFrozen_ = true;
+        if (playing && clips) renderAudioClips(*clips, clock, startSample, numFrames);
+        else if (StretchPool* pool = stretch_.load(std::memory_order_acquire)) pool->releaseAll();
+        return;
+    }
+    if (wasFrozen_) {
+        // Back from frozen: the instrument may still hold notes from before.
+        wasFrozen_ = false;
+        if (!stopNotes)
+            for (int note = 0; note < 128; ++note) midi_.push_back({0, 0x80, static_cast<uint8_t>(note), 0});
+    }
     if (playing) {
         gatherEvents(clock, startSample, numFrames);
         if (clips) gatherClips(*clips, clock, startSample, numFrames);

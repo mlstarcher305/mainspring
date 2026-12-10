@@ -126,6 +126,7 @@ export interface Track {
         lane: string;
         colour: string;
     };
+    freeze?: TrackFreeze;
 }
 export interface SlotState {
     index: number;
@@ -775,6 +776,15 @@ export interface LibraryItem {
     /** Devices it works with: an extension's, from its manifest, and the same list on the track types and kinds it registered. */
     hardware: string[];
 }
+/** Present when the track is frozen or rendering. A frozen track plays a render of itself in place of its instrument and inserts, which stay loaded so unfreezing is instant. */
+export interface TrackFreeze {
+    /** The track plays its render. */
+    frozen: boolean;
+    /** Its clips or slots changed since it was frozen: freeze it again to hear them. */
+    stale: boolean;
+    /** Progress of a freeze or bounce being rendered, or null. */
+    rendering: number | null;
+}
 /** Parameters of session.hello. */
 export interface SessionHelloParams {
     /** A short name for your program, shown in Signalbox's log. */
@@ -918,6 +928,44 @@ export interface TracksMoveParams {
 /** Result of tracks.move. */
 export type TracksMoveResult = {
     tracks: TrackSummary[];
+};
+/** Parameters of tracks.freeze. */
+export interface TracksFreezeParams {
+    /** The track's id. */
+    track: TrackId;
+    /** Seconds rendered past the end of the last clip, for reverb and release tails. Default 2. */
+    tail?: number;
+    /** Render this many seconds from the start instead (for a track without clips, such as a drone). */
+    seconds?: number;
+}
+/** Result of tracks.freeze. */
+export type TracksFreezeResult = {
+    track: TrackId;
+    rendering: true;
+};
+/** Parameters of tracks.bounce. */
+export interface TracksBounceParams {
+    /** The track's id. */
+    track: TrackId;
+    /** Seconds rendered past the end of the last clip, for reverb and release tails. Default 2. */
+    tail?: number;
+    /** Render this many seconds from the start instead (for a track without clips, such as a drone). */
+    seconds?: number;
+}
+/** Result of tracks.bounce. */
+export type TracksBounceResult = {
+    track: TrackId;
+    rendering: true;
+};
+/** Parameters of tracks.unfreeze. */
+export interface TracksUnfreezeParams {
+    /** The track's id. */
+    track: TrackId;
+}
+/** Result of tracks.unfreeze. */
+export type TracksUnfreezeResult = {
+    track: TrackId;
+    frozen: false;
 };
 /** Parameters of tracks.update. */
 export interface TracksUpdateParams {
@@ -2081,6 +2129,18 @@ export interface Methods {
         params: TracksMoveParams;
         result: TracksMoveResult;
     };
+    "tracks.freeze": {
+        params: TracksFreezeParams;
+        result: TracksFreezeResult;
+    };
+    "tracks.bounce": {
+        params: TracksBounceParams;
+        result: TracksBounceResult;
+    };
+    "tracks.unfreeze": {
+        params: TracksUnfreezeParams;
+        result: TracksUnfreezeResult;
+    };
     "tracks.update": {
         params: TracksUpdateParams;
         result: TracksUpdateResult;
@@ -2692,6 +2752,24 @@ export declare class GeneratedApi {
          * Errors: NotFound, ShowLocked.
          */
         move: (params: TracksMoveParams) => Promise<TracksMoveResult>;
+        /**
+         * Freeze a track: play a render of it in place of its instrument and inserts.
+         * Renders the track offline from its start, before its fader and pan, in the background (watch the track's freeze.rendering). When done the track plays the render and its instrument and inserts stop using CPU; its clips and slots are kept, and freeze.stale says when they have changed since. Signal tracks make no audio and cannot be frozen. One undo step.
+         * Errors: NotFound, InvalidValue, ShowLocked.
+         */
+        freeze: (params: TracksFreezeParams) => Promise<TracksFreezeResult>;
+        /**
+         * Bounce a track in place: render it onto a new audio track and mute this one.
+         * Renders like tracks.freeze, then adds an audio track right after this one holding the render, with this track's fader, pan and output, and mutes this track. One undo step.
+         * Errors: NotFound, InvalidValue, ShowLocked.
+         */
+        bounce: (params: TracksBounceParams) => Promise<TracksBounceResult>;
+        /**
+         * Unfreeze a track, or stop a freeze or bounce that is rendering.
+         * The track plays its own clips through its instrument and inserts again. The render's file stays in the project's audio folder, so undo can bring it back. One undo step.
+         * Errors: NotFound, InvalidValue, ShowLocked.
+         */
+        unfreeze: (params: TracksUnfreezeParams) => Promise<TracksUnfreezeResult>;
         /**
          * Change a track's settings.
          * Only the settings you pass change.
