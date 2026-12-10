@@ -130,6 +130,9 @@ TEST_SUITE("freeze") {
         CHECK(find(s.state(), "keys")->frozenStale);
         CHECK(maxDiff(live, render(s, 3.5)) < 1e-4f);
 
+        // A frozen track hears no input, so it cannot be armed.
+        CHECK_FALSE(s.setArmed("keys", true));
+
         // Unfrozen, the new instrument plays; undo freezes it again.
         REQUIRE(s.unfreezeTrack("keys", error));
         CHECK_FALSE(find(s.state(), "keys")->frozen);

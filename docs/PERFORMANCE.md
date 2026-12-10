@@ -85,7 +85,7 @@ routing keep working on the frozen sound. Edits to a frozen track's clips or slo
 `freeze.stale` flag says that the render no longer matches them; freeze it again to hear them.
 
 **Bounce in place** renders the same way, then puts the render on a new audio track right after the source,
-with the same fader, pan and output, and mutes the source. Both are one undo step, and renders are written
+with the same fader, pan and output, and mutes the source. A frozen track hears no input, so it cannot be armed for recording. Both are one undo step, and renders are written
 to the project's `audio` folder (a scratch folder until the project is saved).
 
 ```js
