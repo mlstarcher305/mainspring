@@ -77,6 +77,11 @@ struct Clip {
     Type type = Type::Midi;
     std::string id;
     std::string name;
+    // Takes: a muted clip stays on its track but isn't heard. `lane` is the
+    // row front ends draw it in (0 the first); clips on different lanes may
+    // overlap, and recording over a clip puts the new take on a lane of its own.
+    bool muted = false;
+    int lane = 0;
     double start = 0.0;   // quarters on the track's clock
     double length = 4.0;  // quarters (MIDI clips); audio clips derive it from frames
     std::vector<ClipNote> notes;

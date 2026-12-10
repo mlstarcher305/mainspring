@@ -82,6 +82,14 @@ signalbox kinds reload
 signalbox tracks add org.signalbox.examples.tape
 ```
 
+Two example packages are in [examples/kinds/](../examples/kinds/):
+
+- **Tape** (`tape`): an audio track with a Faust tape insert (drive, wow, tone) and the varispeed clip
+  player.
+- **Drum machine** (`drums`): a MIDI track whose instrument is eight synthesized drums on the General MIDI
+  drum notes (36 kick, 37 rim, 38 snare, 39 clap, 42 and 46 hats, 45 and 48 toms), with a knob per drum on
+  its strip. No samples: each drum is a few lines of Faust in `drums.dsp` you can change while it plays.
+
 An extension can also offer kinds while it runs, with `kinds.register`. They go away when it stops, and
 tracks made from them stay.
 
@@ -129,6 +137,19 @@ follows.
 
 Varispeed reads the source with 4-point Hermite interpolation and keeps no state between blocks, so a locate
 or a loop lands cleanly and every render of a project gives the same samples.
+
+## Takes and comping
+
+Takes are another core part every kind gets, built from two fields every clip has: `muted` (kept but not
+heard) and `lane` (the row it is drawn in within the track). They work the same for audio and MIDI clips.
+
+- Recording over a clip puts the new take on a lane above everything it overlaps. An audio take replaces
+  what was under it: the older takes are split at its edges and muted where it plays. A MIDI take layers,
+  like an overdub, and nothing is muted.
+- `clips.comp {track, clip, start, end}` makes one clip the one heard over a range. Clips of the same type
+  that overlap the range are split at its edges and muted inside it; the chosen clip is unmuted there. This
+  is how you build one performance out of the best parts of several takes. It's one undo step.
+- `clips.setMuted` and `clips.setLane` change a clip by hand.
 
 ## What a kind cannot change (yet)
 

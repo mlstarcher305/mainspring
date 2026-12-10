@@ -1464,7 +1464,9 @@ void Session::finishTakes() {
                 c.sourceFrames = frames - offset;
                 c.audio = std::move(audio);
                 followTempoIfVarispeed(*m, c);
+                const std::string takeId = c.id;
                 m->clips.push_back(std::move(c));
+                placeTake(*m, takeId);
                 added = true;
             }
         }
@@ -1510,7 +1512,9 @@ void Session::finishTakes() {
                 c.start = qs;
                 c.length = qe - qs;
                 c.notes = std::move(notes);
+                const std::string takeId = c.id;
                 m->clips.push_back(std::move(c));
+                placeTake(*m, takeId);
                 added = true;
             }
         }
@@ -1810,6 +1814,8 @@ std::string Session::toJson() const {
                     cj["envelope"] = env;
                 }
             }
+            if (c.muted) cj["muted"] = true;
+            if (c.lane != 0) cj["lane"] = c.lane;
             clips.push_back(cj);
         }
         tj["clips"] = clips;
@@ -2004,6 +2010,8 @@ std::vector<Clip> Session::clipsFromJson(const json& t, const std::string& track
         clip.id = c.value("id", "");
         clip.name = c.value("name", trackName);
         clip.start = c.value("start", 0.0);
+        clip.muted = c.value("muted", false);
+        clip.lane = std::clamp(c.value("lane", 0), 0, kMaxLanes - 1);
         if (c.value("type", std::string("midi")) == "audio") {
             clip.type = Clip::Type::Audio;
             fs::path f = c.at("file").get<std::string>();

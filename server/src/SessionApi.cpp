@@ -84,6 +84,8 @@ json SessionApi::clipJson(const Clip& c, double sampleRate, double bpm) {
     json j = {{"id", c.id},
               {"type", c.type == Clip::Type::Audio ? "audio" : "midi"},
               {"name", c.name},
+              {"muted", c.muted},
+              {"lane", c.lane},
               {"start", std::max(0.0, c.start)},
               {"length", std::max(0.0, length)},
               {"notes", notes}};

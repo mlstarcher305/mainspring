@@ -444,6 +444,7 @@ std::unique_ptr<ClipSet> ClipSet::build(const std::vector<Clip>& clips) {
     auto set = std::make_unique<ClipSet>();
     std::vector<Event> local;
     for (const auto& c : clips) {
+        if (c.muted) continue;
         if (c.type == Clip::Type::Midi) {
             local.clear();
             midiEvents(c, local);
