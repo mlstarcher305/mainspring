@@ -65,6 +65,13 @@ close; the slots, sends, output and automation of a row are in the menu on its n
 chain stacks its cards top to bottom there. In the bottom dock or a wide floating panel both go back
 to side-by-side columns.
 
+The browser (view id `browser`, the left rail by default, key B) lists audio files and Faust modules
+in your Music, Desktop and Documents folders, the project's audio, the bundled modules and any folder
+you add. Drag a file onto a track's lane to put it there (snapped to the beat), or below the tracks for
+a new track; files from the desktop drop the same way, and File > Import Audio (Cmd-I) does it from a
+file dialog. Audio other than WAV is converted to a WAV in the project's audio folder. A Faust module
+becomes the instrument of a MIDI track when it is an instrument, else the track's next free effect.
+
 ## The file format
 
 ```json

@@ -30,6 +30,9 @@ public:
     virtual void openPianoRoll(const std::string& trackId, const std::string& clipId) = 0;
     virtual void openAudioEditor(const std::string& trackId, const std::string& clipId) = 0;
     virtual void log(const juce::String& line) = 0;
+    // Brings files (audio, Faust) into the project: onto `trackId` at
+    // `seconds`, or onto new tracks when `trackId` is empty.
+    virtual void importFiles(const juce::Array<juce::File>& files, const std::string& trackId, double seconds) = 0;
 };
 
 // The arrange view: a ruler, then one row per track: a header with the
@@ -50,7 +53,10 @@ public:
 // draws the bar lines of its own clock, so tracks on different clocks show
 // different grids side by side. Clips are placed in quarters of their track's
 // clock and drawn where that clock puts them at its current tempo.
-class ArrangeView final : public juce::Component, private juce::ScrollBar::Listener {
+class ArrangeView final : public juce::Component,
+                          public juce::DragAndDropTarget,
+                          public juce::FileDragAndDropTarget,
+                          private juce::ScrollBar::Listener {
 public:
     explicit ArrangeView(ArrangeHost& host);
     ~ArrangeView() override;
@@ -60,7 +66,20 @@ public:
 
     void resized() override;
     void paint(juce::Graphics& g) override;
+    void paintOverChildren(juce::Graphics& g) override;
     bool keyPressed(const juce::KeyPress& key) override;
+
+    // Files dragged from the browser or the desktop: onto a track's lane to
+    // put them there, below the tracks for new ones.
+    bool isInterestedInDragSource(const SourceDetails& d) override;
+    void itemDragMove(const SourceDetails& d) override;
+    void itemDragExit(const SourceDetails& d) override;
+    void itemDropped(const SourceDetails& d) override;
+    bool isInterestedInFileDrag(const juce::StringArray& files) override;
+    void fileDragMove(const juce::StringArray& files, int x, int y) override;
+    void fileDragExit(const juce::StringArray& files) override;
+    void filesDropped(const juce::StringArray& files, int x, int y) override;
+    std::string selectedTrack() const { return selectedTrack_; }
 
     // Show-safe: clips can be selected but not moved, trimmed, deleted or
     // edited, and track structure (clock, input, arm, instrument, removal,
@@ -125,6 +144,11 @@ private:
         std::vector<std::string> tracks;  // a folder: every track inside, at any depth
     };
     void toggleFolded(const std::string& group);
+    // Where a drop at (x, y) lands: a track id ("" below the tracks) and seconds.
+    std::pair<std::string, double> dropTarget(juce::Point<int> p) const;
+    void showDropAt(juce::Point<int> p);
+    void dropFiles(const juce::Array<juce::File>& files, juce::Point<int> p);
+    std::optional<juce::Point<int>> dropAt_;
     void saveFolded();
 
     void scrollBarMoved(juce::ScrollBar*, double newRangeStart) override;

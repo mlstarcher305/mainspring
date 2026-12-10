@@ -2,6 +2,8 @@
 // Copyright (C) 2026 Matthew Starcher and Signalbox contributors.
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "ArrangeView.h"
+#include "BrowserView.h"
+#include "Importer.h"
 #include "Theme.h"
 #include "Widgets.h"
 #include "signalbox/api/Layouts.h"
@@ -2074,6 +2076,83 @@ void ArrangeView::zoomToFit() {
     viewStart_ = 0.0;
     updateScrollRange();
     scrollBarMoved(&hScroll_, 0.0);
+}
+
+// ------------------------------------------------------------------ dropping files
+
+std::pair<std::string, double> ArrangeView::dropTarget(juce::Point<int> p) const {
+    const double seconds = snapSeconds(std::max(0.0, xToSeconds(static_cast<float>(p.x - laneLeft()))), false);
+    const auto inRows = rows_->getLocalPoint(this, p);
+    for (auto* c : rows_->order)
+        if (c->getBounds().contains(0, inRows.y) && c->isVisible())
+            if (auto* t = dynamic_cast<TrackRow*>(c)) return {t->trackId(), seconds};
+    return {std::string(), seconds};
+}
+
+void ArrangeView::showDropAt(juce::Point<int> p) {
+    dropAt_ = p;
+    repaint();
+}
+
+void ArrangeView::paintOverChildren(juce::Graphics& g) {
+    if (!dropAt_) return;
+    const auto [track, seconds] = dropTarget(*dropAt_);
+    const float x = static_cast<float>(laneLeft()) + secondsToX(seconds);
+    g.setColour(T().accent);
+    if (!track.empty()) {
+        for (auto* c : rows_->order)
+            if (auto* t = dynamic_cast<TrackRow*>(c); t && t->trackId() == track) {
+                const auto b = getLocalArea(rows_.get(), t->getBounds());
+                g.drawRect(b, 2);
+                g.fillRect(juce::Rectangle<float>(x - 1.0f, static_cast<float>(b.getY()), 2.0f, static_cast<float>(b.getHeight())));
+            }
+    } else {
+        const int y = getLocalArea(rows_.get(), juce::Rectangle<int>(0, rows_->totalHeight(), 1, 1)).getY();
+        g.drawText("Drop for a new track", getLocalBounds().withTop(std::min(y + 6, getHeight() - 30)).withHeight(24),
+                   juce::Justification::centred);
+        g.fillRect(juce::Rectangle<float>(x - 1.0f, static_cast<float>(y), 2.0f, 24.0f));
+    }
+}
+
+void ArrangeView::dropFiles(const juce::Array<juce::File>& files, juce::Point<int> p) {
+    dropAt_.reset();
+    repaint();
+    if (locked_) {
+        host_.log("Show-safe is on: nothing can be added now.");
+        return;
+    }
+    const auto [track, seconds] = dropTarget(p);
+    host_.importFiles(files, track, seconds);
+}
+
+bool ArrangeView::isInterestedInDragSource(const SourceDetails& d) {
+    return !locked_ && Importer::canImport(BrowserView::fileBeingDragged(d));
+}
+void ArrangeView::itemDragMove(const SourceDetails& d) { showDropAt(d.localPosition.toInt()); }
+void ArrangeView::itemDragExit(const SourceDetails&) {
+    dropAt_.reset();
+    repaint();
+}
+void ArrangeView::itemDropped(const SourceDetails& d) {
+    dropFiles({BrowserView::fileBeingDragged(d)}, d.localPosition.toInt());
+}
+
+bool ArrangeView::isInterestedInFileDrag(const juce::StringArray& files) {
+    if (locked_) return false;
+    for (const auto& f : files)
+        if (Importer::canImport(juce::File(f))) return true;
+    return false;
+}
+void ArrangeView::fileDragMove(const juce::StringArray&, int x, int y) { showDropAt({x, y}); }
+void ArrangeView::fileDragExit(const juce::StringArray&) {
+    dropAt_.reset();
+    repaint();
+}
+void ArrangeView::filesDropped(const juce::StringArray& files, int x, int y) {
+    juce::Array<juce::File> list;
+    for (const auto& f : files)
+        if (Importer::canImport(juce::File(f))) list.add(juce::File(f));
+    dropFiles(list, {x, y});
 }
 
 }  // namespace signalbox::app

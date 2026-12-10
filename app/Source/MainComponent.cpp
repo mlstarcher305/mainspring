@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Matthew Starcher and Signalbox contributors.
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "MainComponent.h"
+#include "Importer.h"
 #include "ExtensionManager.h"
 
 #include <cmath>
@@ -354,6 +355,24 @@ MainComponent::MainComponent() {
     devHost.openEditors = [this](const std::string& track) { openEditors(track); };
     devHost.log = [this](const juce::String& line) { log(line); };
     devices_ = std::make_unique<DeviceView>(*session_, std::move(devHost));
+    BrowserView::Host browserHost;
+    browserHost.projectAudio = [this] {
+        const juce::File project(session_->state().projectPath);
+        return project == juce::File() ? juce::File() : project.getChildFile("audio");
+    };
+    browserHost.modules = [] {
+        const auto exe = juce::File::getSpecialLocation(juce::File::currentApplicationFile);
+#if JUCE_MAC
+        auto m = exe.getChildFile("Contents/Resources/modules");
+#else
+        auto m = exe.getParentDirectory().getChildFile("modules");
+#endif
+        return m.isDirectory() ? m : juce::File::getCurrentWorkingDirectory().getChildFile("modules");
+    };
+    browserHost.importToSelected = [this](const juce::File& f) {
+        importFiles({f}, arrange_.selectedTrack(), state_.transport.positionSeconds);
+    };
+    browser_ = std::make_unique<BrowserView>(std::move(browserHost));
     editorHost_ = std::make_unique<EditorHost>();
 
     sessionLog_.reset(juce::FileLogger::createDateStampedLogger("Signalbox", "session_", ".log",
@@ -499,6 +518,36 @@ juce::File MainComponent::defaultProjectsDir() const {
     auto dir = juce::File::getSpecialLocation(juce::File::userMusicDirectory).getChildFile("Signalbox");
     dir.createDirectory();
     return dir;
+}
+
+juce::File MainComponent::importFolder() const {
+    const juce::File project(session_->state().projectPath);
+    return project == juce::File() ? defaultProjectsDir().getChildFile("Unsaved recordings") : project.getChildFile("audio");
+}
+
+void MainComponent::importFiles(const juce::Array<juce::File>& files, const std::string& trackId, double seconds) {
+    if (showShown_) {
+        log("Show-safe is on: nothing can be added now.");
+        return;
+    }
+    Importer importer{*session_, importFolder(), [this](const std::string& t, int s, const SlotSpec& spec) { setSlot(t, s, spec); },
+                      [this](const juce::String& line) { log(line); }};
+    // Several files at once: one after another on the same track, or one new track each.
+    std::string track = trackId;
+    double at = seconds;
+    for (const auto& f : files) {
+        const auto used = importer.import(f, track, at);
+        if (used.empty() || !Importer::isAudio(f) || files.size() == 1) continue;
+        if (trackId.empty()) continue;  // each gets its own new track
+        // Next file starts where this one ends.
+        for (const auto& t : session_->state().tracks)
+            if (t.id == used && !t.clips.empty()) {
+                const auto& c = t.clips.back();
+                const double sr = c.audio ? c.audio->sampleRate : 48000.0;
+                at = session_->secondsAt(t.clock, c.start) + static_cast<double>(c.sourceFrames) / sr;
+                track = used;
+            }
+    }
 }
 
 void MainComponent::log(const juce::String& line) {
@@ -1029,6 +1078,7 @@ void MainComponent::registerViews() {
                                  return juce::String(editor_ == pianoRoll_.get() ? "Piano roll" : "Audio editor");
                              },
                              [this] { return editor_ != nullptr && !showShown_; }});
+    workbench_.registerView({"browser", "Browser", "left", [this] { return static_cast<juce::Component*>(browser_.get()); }, {}, {}});
     workbench_.registerView({"log", "Log", "floating", [this] { return static_cast<juce::Component*>(&log_); }, {}, {}});
 }
 
@@ -1539,7 +1589,7 @@ void MainComponent::getAllCommands(juce::Array<juce::CommandID>& ids) {
                   cmdViewDevices, cmdViewLog, cmdCloseDock, cmdSettings, cmdExtensions, cmdScanPlugins,
                   cmdAudioSettings, cmdGoToStart, cmdGoToEnd, cmdZoomIn, cmdZoomOut, cmdZoomFit, cmdSplit,
                   cmdDuplicate, cmdDelete, cmdFoldGroups, cmdUnfoldGroups, cmdShortcuts,
-                  cmdAddMarker, cmdPrevMarker, cmdNextMarker});
+                  cmdAddMarker, cmdPrevMarker, cmdNextMarker, cmdViewBrowser, cmdImport});
 }
 
 void MainComponent::getCommandInfo(juce::CommandID id, juce::ApplicationCommandInfo& info) {
@@ -1662,6 +1712,16 @@ void MainComponent::getCommandInfo(juce::CommandID id, juce::ApplicationCommandI
             info.addDefaultKeypress(K::returnKey, 0);
             info.addDefaultKeypress(K::homeKey, 0);
             break;
+        case cmdViewBrowser:
+            info.setInfo("Browser", "Audio files and Faust modules to drag onto tracks", "View", 0);
+            info.addDefaultKeypress('b', 0);
+            info.setTicked(workbench_.isShowing("browser"));
+            break;
+        case cmdImport:
+            info.setInfo("Import Audio...", "Put audio files on the selected track at the playhead (or new tracks)", "File", 0);
+            info.addDefaultKeypress('i', cmd);
+            info.setActive(editable);
+            break;
         case cmdAddMarker:
             info.setInfo("Add Marker", "Put a marker where the playhead is", "Transport", 0);
             info.addDefaultKeypress('m', shift);
@@ -1761,6 +1821,19 @@ bool MainComponent::perform(const InvocationInfo& info) {
         case cmdShortcuts: showSettings("shortcuts"); break;
         case cmdGoToStart: s.locateSeconds(0.0); break;
         case cmdAddMarker: arrange_.addMarkerAtPlayhead(); break;
+        case cmdViewBrowser: workbench_.toggleView("browser"); break;
+        case cmdImport: {
+            chooser_ = std::make_unique<juce::FileChooser>("Import audio or Faust files", juce::File(),
+                                                           Importer::audioPattern() + ";*.dsp");
+            chooser_->launchAsync(juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles |
+                                      juce::FileBrowserComponent::canSelectMultipleItems,
+                                  [safe = juce::Component::SafePointer<MainComponent>(this)](const juce::FileChooser& fc) {
+                                      if (!safe || fc.getResults().isEmpty()) return;
+                                      safe->importFiles(fc.getResults(), safe->arrange_.selectedTrack(),
+                                                        safe->state_.transport.positionSeconds);
+                                  });
+            break;
+        }
         case cmdPrevMarker: arrange_.jumpToMarker(-1); break;
         case cmdNextMarker: arrange_.jumpToMarker(1); break;
         case cmdGoToEnd: s.locateSeconds(arrange_.contentEndSeconds()); break;
@@ -1783,6 +1856,7 @@ juce::String MainComponent::commandStatus() const {
     out << static_cast<int>(t.playing) << static_cast<int>(t.recording) << static_cast<int>(t.loopEnabled)
         << static_cast<int>(showShown_) << static_cast<int>(workbench_.isShowing("mix"))
         << static_cast<int>(workbench_.isShowing("devices")) << static_cast<int>(workbench_.isShowing("log"))
+        << static_cast<int>(workbench_.isShowing("browser"))
         << static_cast<int>(workbench_.regionShowing("bottom"))
         << static_cast<int>(scanning_.load()) << static_cast<int>(session_->canUndo())
         << static_cast<int>(session_->canRedo()) << static_cast<int>(arrange_.hasSelectedClip())
@@ -1807,6 +1881,8 @@ juce::PopupMenu MainComponent::menuNamed(const juce::String& name) {
         m.addSeparator();
         m.addCommandItem(c, cmdSave);
         m.addCommandItem(c, cmdSaveAs);
+        m.addSeparator();
+        m.addCommandItem(c, cmdImport);
         m.addSeparator();
         m.addCommandItem(c, cmdDemoTwoClocks);
     } else if (name == "Edit") {
@@ -1844,6 +1920,7 @@ juce::PopupMenu MainComponent::menuNamed(const juce::String& name) {
     } else if (name == "View") {
         m.addCommandItem(c, cmdViewMix);
         m.addCommandItem(c, cmdViewDevices);
+        m.addCommandItem(c, cmdViewBrowser);
         m.addCommandItem(c, cmdCloseDock);
         m.addSeparator();
         m.addCommandItem(c, cmdZoomIn);
