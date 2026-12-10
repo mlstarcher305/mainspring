@@ -574,6 +574,117 @@ export const commands = [
   },
   {
     "namespace": "tracks",
+    "verb": "freeze",
+    "method": "tracks.freeze",
+    "summary": "Freeze a track: play a render of it in place of its instrument and inserts.",
+    "description": "Renders the track offline from its start, before its fader and pan, in the background (watch the track's freeze.rendering). When done the track plays the render and its instrument and inserts stop using CPU; its clips and slots are kept, and freeze.stale says when they have changed since. Signal tracks make no audio and cannot be frozen. One undo step.",
+    "params": [
+      {
+        "name": "track",
+        "flag": "track",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The track's id."
+      },
+      {
+        "name": "tail",
+        "flag": "tail",
+        "required": false,
+        "positional": false,
+        "type": "number",
+        "description": "Seconds rendered past the end of the last clip, for reverb and release tails. Default 2."
+      },
+      {
+        "name": "seconds",
+        "flag": "seconds",
+        "required": false,
+        "positional": false,
+        "type": "number",
+        "description": "Render this many seconds from the start instead (for a track without clips, such as a drone)."
+      }
+    ],
+    "example": {
+      "name": "Freeze the bells",
+      "argv": [
+        "tracks",
+        "freeze",
+        "bells",
+        "--seconds",
+        "2"
+      ]
+    }
+  },
+  {
+    "namespace": "tracks",
+    "verb": "bounce",
+    "method": "tracks.bounce",
+    "summary": "Bounce a track in place: render it onto a new audio track and mute this one.",
+    "description": "Renders like tracks.freeze, then adds an audio track right after this one holding the render, with this track's fader, pan and output, and mutes this track. One undo step.",
+    "params": [
+      {
+        "name": "track",
+        "flag": "track",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The track's id."
+      },
+      {
+        "name": "tail",
+        "flag": "tail",
+        "required": false,
+        "positional": false,
+        "type": "number",
+        "description": "Seconds rendered past the end of the last clip, for reverb and release tails. Default 2."
+      },
+      {
+        "name": "seconds",
+        "flag": "seconds",
+        "required": false,
+        "positional": false,
+        "type": "number",
+        "description": "Render this many seconds from the start instead (for a track without clips, such as a drone)."
+      }
+    ],
+    "example": {
+      "name": "Bounce the bells",
+      "argv": [
+        "tracks",
+        "bounce",
+        "bells",
+        "--seconds",
+        "2"
+      ]
+    }
+  },
+  {
+    "namespace": "tracks",
+    "verb": "unfreeze",
+    "method": "tracks.unfreeze",
+    "summary": "Unfreeze a track, or stop a freeze or bounce that is rendering.",
+    "description": "The track plays its own clips through its instrument and inserts again. The render's file stays in the project's audio folder, so undo can bring it back. One undo step.",
+    "params": [
+      {
+        "name": "track",
+        "flag": "track",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The track's id."
+      }
+    ],
+    "example": {
+      "name": "Unfreeze the bells",
+      "argv": [
+        "tracks",
+        "unfreeze",
+        "bells"
+      ]
+    }
+  },
+  {
+    "namespace": "tracks",
     "verb": "update",
     "method": "tracks.update",
     "summary": "Change a track's settings.",

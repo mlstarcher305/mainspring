@@ -131,6 +131,10 @@ json SessionApi::trackJson(const TrackInfo& t) {
     j["slots"] = slots;
     if (t.holdsSignal) j["signal"] = signalTrackToJson(t.signal);
     j["look"] = {{"kindName", t.kindName}, {"holds", t.holds}, {"editor", t.editor}, {"lane", t.lane}, {"colour", t.colour}};
+    if (t.frozen || t.freezing >= 0.0)
+        j["freeze"] = {{"frozen", t.frozen},
+                       {"stale", t.frozenStale},
+                       {"rendering", t.freezing >= 0.0 ? json(std::round(t.freezing * 1000.0) / 1000.0) : json(nullptr)}};
     return j;
 }
 
@@ -432,6 +436,29 @@ SessionApi::SessionApi(Api& api, Session& session, std::string appVersion, std::
         track(session_.state(), p["track"]);
         session_.removeTrack(p["track"].get<std::string>());
         return json{{"removed", p["track"]}};
+    });
+    // Freeze and bounce in place: renders run in the background; the track's
+    // "freeze" object shows progress and the result.
+    auto startRender = [this](const json& p, bool bounce) {
+        track(session_.state(), p["track"]);
+        const std::string id = p["track"].get<std::string>();
+        std::string error;
+        const double tail = p.value("tail", 2.0);
+        const double seconds = p.value("seconds", 0.0);
+        const bool ok = bounce ? session_.bounceTrack(id, tail, seconds, error)
+                               : session_.freezeTrack(id, tail, seconds, error);
+        if (!ok) throw ApiError(errc::InvalidValue, error, json{{"track", id}});
+        return json{{"track", id}, {"rendering", true}};
+    };
+    api_.on("tracks.freeze", [startRender](const json& p, CallContext&) { return startRender(p, false); });
+    api_.on("tracks.bounce", [startRender](const json& p, CallContext&) { return startRender(p, true); });
+    api_.on("tracks.unfreeze", [this](const json& p, CallContext&) {
+        track(session_.state(), p["track"]);
+        const std::string id = p["track"].get<std::string>();
+        session_.cancelFreeze(id);
+        std::string error;
+        if (!session_.unfreezeTrack(id, error)) throw ApiError(errc::InvalidValue, error);
+        return json{{"track", id}, {"frozen", false}};
     });
     api_.on("tracks.move", [trackList, this](const json& p, CallContext&) {
         track(session_.state(), p["track"]);

@@ -320,6 +320,58 @@ Example, put the bells first:
 signalbox tracks move bells 0
 ```
 
+### signalbox tracks freeze
+
+Freeze a track: play a render of it in place of its instrument and inserts.
+
+```
+signalbox tracks freeze <track> [--tail <number>] [--seconds <number>]
+```
+
+- `<track>` (string): The track's id.
+- `--tail` (number): Seconds rendered past the end of the last clip, for reverb and release tails. Default 2.
+- `--seconds` (number): Render this many seconds from the start instead (for a track without clips, such as a drone).
+
+Example, freeze the bells:
+
+```sh
+signalbox tracks freeze bells --seconds 2
+```
+
+### signalbox tracks bounce
+
+Bounce a track in place: render it onto a new audio track and mute this one.
+
+```
+signalbox tracks bounce <track> [--tail <number>] [--seconds <number>]
+```
+
+- `<track>` (string): The track's id.
+- `--tail` (number): Seconds rendered past the end of the last clip, for reverb and release tails. Default 2.
+- `--seconds` (number): Render this many seconds from the start instead (for a track without clips, such as a drone).
+
+Example, bounce the bells:
+
+```sh
+signalbox tracks bounce bells --seconds 2
+```
+
+### signalbox tracks unfreeze
+
+Unfreeze a track, or stop a freeze or bounce that is rendering.
+
+```
+signalbox tracks unfreeze <track>
+```
+
+- `<track>` (string): The track's id.
+
+Example, unfreeze the bells:
+
+```sh
+signalbox tracks unfreeze bells
+```
+
 ### signalbox tracks update
 
 Change a track's settings.

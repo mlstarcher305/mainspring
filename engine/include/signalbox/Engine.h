@@ -93,6 +93,9 @@ public:
     std::atomic<int> inputLeft{-1};   // device input channel, -1 for none
     std::atomic<int> inputRight{-1};  // second channel for stereo input, -1 for mono
     std::atomic<bool> midiInput{false};
+    // Frozen: the track plays its clip set (the frozen render) and skips its
+    // instrument, inserts and inputs, which stay loaded for unfreezing.
+    std::atomic<bool> frozen{false};
 
     // Peak level of the last block after inserts and gain (for meters).
     std::atomic<float> peak{0.0f};
@@ -139,6 +142,7 @@ private:
     std::string id_;
     std::atomic<int> clockIndex_;
     int lastClock_ = -1;
+    bool wasFrozen_ = false;
     Pattern pattern_;
     std::vector<FlatEvent> events_;
 

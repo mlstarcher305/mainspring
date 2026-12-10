@@ -137,6 +137,28 @@ describe("tracks.move", () => {
   test('unknown params are refused', () => withServer([], (s) => expectError(s, "tracks.move", { notAParam: 1 }, -32602)));
 });
 
+describe("tracks.freeze", () => {
+  test("example: Freeze the bells", () => withServer([], (s) => expectResult(s, "tracks.freeze", {"track":"bells","seconds":2}, {"track":"bells","rendering":true}, ["/track","/rendering"])));
+  test("emits track.changed", () => withServer([], (s) => expectEvent(s, "tracks.freeze", {"track":"bells","seconds":2}, "track.changed")));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "tracks.freeze", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "tracks.freeze", { notAParam: 1 }, -32602)));
+});
+
+describe("tracks.bounce", () => {
+  test("example: Bounce the bells", () => withServer([], (s) => expectResult(s, "tracks.bounce", {"track":"bells","seconds":2}, {"track":"bells","rendering":true}, ["/track","/rendering"])));
+  test("emits track.changed", () => withServer([], (s) => expectEvent(s, "tracks.bounce", {"track":"bells","seconds":2}, "track.changed")));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "tracks.bounce", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "tracks.bounce", { notAParam: 1 }, -32602)));
+});
+
+describe("tracks.unfreeze", () => {
+  test("example: Unfreeze the bells", () => withServer([], (s) => expectResult(s, "tracks.unfreeze", {"track":"bells"}, {"track":"bells","frozen":false}, ["/frozen"])));
+  test("emits track.changed", () => withServer([], (s) => expectEvent(s, "tracks.unfreeze", {"track":"bells"}, "track.changed")));
+  test("over OSC: Unfreeze the bells", () => withServer([], (s) => expectOscAccepted(s, "tracks.unfreeze", ["bells"])));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "tracks.unfreeze", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "tracks.unfreeze", { notAParam: 1 }, -32602)));
+});
+
 describe("tracks.update", () => {
   test("example: Mute the bells", () => withServer([], (s) => expectResult(s, "tracks.update", {"track":"bells","muted":true}, {"id":"bells","name":"bells","kind":"midi","clock":"b","gain":0.8,"pan":0,"muted":true,"solo":false,"armed":false,"monitor":"auto","input":{"left":-1,"right":-1,"midi":false},"clips":[],"slots":[{"index":0,"kind":"builtin","name":"synth","loaded":"synth","loading":false,"error":"","bypassedForCpu":false},{"index":1,"kind":"","name":"","loaded":"","loading":false,"error":"","bypassedForCpu":false},{"index":2,"kind":"","name":"","loaded":"","loading":false,"error":"","bypassedForCpu":false},{"index":3,"kind":"","name":"","loaded":"","loading":false,"error":"","bypassedForCpu":false},{"index":4,"kind":"","name":"","loaded":"","loading":false,"error":"","bypassedForCpu":false}]}, ["/id","/muted"])));
   test("emits track.changed", () => withServer([], (s) => expectEvent(s, "tracks.update", {"track":"bells","muted":true}, "track.changed")));
