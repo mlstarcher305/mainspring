@@ -26,6 +26,7 @@
     "bypass": "#a3a9b2",
     "selection": "#d98a00",
     "playhead": "#e03030",
+    "show": "#e8701a",
     "loopRegion": "#1f7ae026",
     "ruler": "#e9ebef",
     "gridBar": "#00000030",

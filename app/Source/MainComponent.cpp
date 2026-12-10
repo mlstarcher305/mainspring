@@ -103,6 +103,12 @@ public:
         // A free clock shows its own base tempo; a linked one the tempo it follows.
         const double shown = c.linkedTo.empty() ? c.baseBpm : c.bpm;
         if (!bpm_.isMouseButtonDown()) bpm_.setValue(std::round(shown * 10.0) / 10.0, juce::dontSendNotification);
+        // Show-safe: tempo stays live; meters, links and tempo maps don't.
+        const bool open = !owner_.session_->showSafe();
+        for (juce::Component* w : {static_cast<juce::Component*>(&num_), static_cast<juce::Component*>(&den_),
+                                   static_cast<juce::Component*>(&link_), static_cast<juce::Component*>(&ratio_),
+                                   static_cast<juce::Component*>(&changes_)})
+            w->setEnabled(open);
         num_.setSelectedId(c.baseMeter.numerator, juce::dontSendNotification);
         den_.setSelectedId(c.baseMeter.denominator, juce::dontSendNotification);
         const int changes = static_cast<int>(c.tempos.size() + c.meters.size()) - 2;
@@ -266,6 +272,11 @@ MainComponent::MainComponent() {
     setRole(recordButton_, "record");
     setRole(loopButton_, "accent");
     setRole(playButton_, "play");
+    addAndMakeVisible(showButton_);
+    setRole(showButton_, "show");
+    showButton_.setTooltip("Show-safe mode for playing live: the project's structure is locked (no editing, adding or "
+                           "removing) while transport, tempo, faders, mutes and knobs stay live. The API follows it too.");
+    showButton_.onClick = [this] { session_->setShowSafe(!session_->showSafe()); };
     lookAndFeelChanged();
 
     newButton_.onClick = [this] { newProject(); };
@@ -556,6 +567,27 @@ void MainComponent::paint(juce::Graphics& g) {
     g.fillAll(Theme::current().window);
 }
 
+void MainComponent::paintOverChildren(juce::Graphics& g) {
+    // Show-safe: a frame in the show colour, visible from across a stage.
+    if (!showShown_) return;
+    g.setColour(Theme::current().show);
+    g.drawRect(getLocalBounds(), 3);
+}
+
+void MainComponent::applyShowSafe(bool on) {
+    showShown_ = on;
+    showButton_.setToggleState(on, juce::dontSendNotification);
+    showButton_.setButtonText(on ? "SHOW" : "Show");
+    for (auto* b : {&newButton_, &undoButton_, &redoButton_, &addButton_}) b->setEnabled(!on);
+    arrange_.setLocked(on);
+    mixer_->setLocked(on);
+    devices_->setLocked(on);
+    if (on && dockTab_ == DockTab::Editor) setDock(DockTab::Log);
+    log(on ? "Show-safe on: editing is locked. Transport, tempo, faders, mutes and knobs stay live."
+           : "Show-safe off: editing is back.");
+    repaint();
+}
+
 void MainComponent::resized() {
     auto r = getLocalBounds().reduced(6);
     auto top = r.removeFromTop(32);
@@ -568,6 +600,7 @@ void MainComponent::resized() {
     addButton_.setBounds(top.removeFromLeft(86).reduced(2, 1));
     themeButton_.setBounds(top.removeFromLeft(64).reduced(2, 1));
     extensionsButton_.setBounds(top.removeFromLeft(86).reduced(2, 1));
+    showButton_.setBounds(top.removeFromLeft(60).reduced(2, 1));
     top.removeFromLeft(12);
     audioButton_.setBounds(top.removeFromLeft(60).reduced(2, 1));
     scanButton_.setBounds(top.removeFromLeft(56).reduced(2, 1));
@@ -625,11 +658,11 @@ bool MainComponent::keyPressed(const juce::KeyPress& key) {
         return true;
     }
     if (key == juce::KeyPress('z', juce::ModifierKeys::commandModifier, 0)) {
-        session_->undo();
+        if (!showShown_) session_->undo();
         return true;
     }
     if (key == juce::KeyPress('z', juce::ModifierKeys::commandModifier | juce::ModifierKeys::shiftModifier, 0)) {
-        session_->redo();
+        if (!showShown_) session_->redo();
         return true;
     }
     if (key == juce::KeyPress('s', juce::ModifierKeys::commandModifier, 0)) {
@@ -722,6 +755,7 @@ void MainComponent::timerCallback() {
     session_->idle();
     if (api_) api_->tick();
     state_ = session_->state();
+    if (session_->showSafe() != showShown_) applyShowSafe(session_->showSafe());
 
     std::vector<std::string> ids;
     for (const auto& c : state_.clocks) ids.push_back(c.id);
@@ -750,8 +784,8 @@ void MainComponent::timerCallback() {
     recordButton_.setToggleState(t.recording, juce::dontSendNotification);
     loopButton_.setToggleState(t.loopEnabled, juce::dontSendNotification);
     positionLabel_.setText(formatPosition(t.positionSeconds), juce::dontSendNotification);
-    undoButton_.setEnabled(session_->canUndo());
-    redoButton_.setEnabled(session_->canRedo());
+    undoButton_.setEnabled(!showShown_ && session_->canUndo());
+    redoButton_.setEnabled(!showShown_ && session_->canRedo());
     undoButton_.setTooltip(session_->canUndo() ? "Undo " + juce::String(session_->undoLabel()) + " (Cmd-Z)" : "Nothing to undo");
     redoButton_.setTooltip(session_->canRedo() ? "Redo " + juce::String(session_->redoLabel()) + " (Shift-Cmd-Z)" : "Nothing to redo");
     if (auto* w = findParentComponentOfClass<juce::DocumentWindow>()) {
@@ -1108,6 +1142,10 @@ void MainComponent::chooseFaustFile(const std::string& trackId, int slot) {
 // ------------------------------------------------------------------ plugin windows
 
 void MainComponent::openPianoRoll(const std::string& trackId, const std::string& clipId) {
+    if (showShown_) {
+        log("Editors are closed while show-safe is on.");
+        return;
+    }
     if (!pianoRoll_) {
         pianoRoll_ = std::make_unique<PianoRoll>(*session_);
         pianoRoll_->onClose = [this] { setDock(DockTab::Log); };
@@ -1119,6 +1157,10 @@ void MainComponent::openPianoRoll(const std::string& trackId, const std::string&
 }
 
 void MainComponent::openAudioEditor(const std::string& trackId, const std::string& clipId) {
+    if (showShown_) {
+        log("Editors are closed while show-safe is on.");
+        return;
+    }
     if (!audioEditor_) {
         audioEditor_ = std::make_unique<AudioEditor>(*session_);
         audioEditor_->onClose = [this] { setDock(DockTab::Log); };

@@ -58,6 +58,7 @@ public:
     void openEditors(const std::string& trackId) override;
     void openPianoRoll(const std::string& trackId, const std::string& clipId) override;
     void openAudioEditor(const std::string& trackId, const std::string& clipId) override;
+    void paintOverChildren(juce::Graphics& g) override;
     void log(const juce::String& line) override;
 
 private:
@@ -106,6 +107,10 @@ private:
     std::unique_ptr<Session> session_;
     std::unique_ptr<SyncDevices> sync_;  // MIDI clock out and Ableton Link
     juce::TextButton syncButton_{"Sync"};
+    // Show-safe mode (performance): the button, and what the window last applied.
+    juce::TextButton showButton_{"Show"};
+    bool showShown_ = false;
+    void applyShowSafe(bool on);
     int listenerId_ = 0;
     SessionState state_;
 
