@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Matthew Starcher and Signalbox contributors.
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "MainComponent.h"
+#include "Importer.h"
 #include "ExtensionManager.h"
 
 #include <cmath>
@@ -281,6 +282,7 @@ MainComponent::MainComponent() {
     // Menus and shortcuts.
     commands_.registerAllCommandsForTarget(this);
     commands_.setFirstCommandTarget(this);
+    loadShortcuts();
     addKeyListener(commands_.getKeyMappings());
     setApplicationCommandManagerToWatch(&commands_);
 #if JUCE_MAC
@@ -353,6 +355,24 @@ MainComponent::MainComponent() {
     devHost.openEditors = [this](const std::string& track) { openEditors(track); };
     devHost.log = [this](const juce::String& line) { log(line); };
     devices_ = std::make_unique<DeviceView>(*session_, std::move(devHost));
+    BrowserView::Host browserHost;
+    browserHost.projectAudio = [this] {
+        const juce::File project(session_->state().projectPath);
+        return project == juce::File() ? juce::File() : project.getChildFile("audio");
+    };
+    browserHost.modules = [] {
+        const auto exe = juce::File::getSpecialLocation(juce::File::currentApplicationFile);
+#if JUCE_MAC
+        auto m = exe.getChildFile("Contents/Resources/modules");
+#else
+        auto m = exe.getParentDirectory().getChildFile("modules");
+#endif
+        return m.isDirectory() ? m : juce::File::getCurrentWorkingDirectory().getChildFile("modules");
+    };
+    browserHost.importToSelected = [this](const juce::File& f) {
+        importFiles({f}, arrange_.selectedTrack(), state_.transport.positionSeconds);
+    };
+    browser_ = std::make_unique<BrowserView>(std::move(browserHost));
     editorHost_ = std::make_unique<EditorHost>();
 
     sessionLog_.reset(juce::FileLogger::createDateStampedLogger("Signalbox", "session_", ".log",
@@ -461,6 +481,7 @@ MainComponent::~MainComponent() {
     juce::MenuBarModel::setMacMainMenu(nullptr);
 #endif
     setApplicationCommandManagerToWatch(nullptr);
+    shortcutSaver_.reset();
     removeKeyListener(commands_.getKeyMappings());
     editors_.clear();
     workbench_.closeModal(true);
@@ -497,6 +518,36 @@ juce::File MainComponent::defaultProjectsDir() const {
     auto dir = juce::File::getSpecialLocation(juce::File::userMusicDirectory).getChildFile("Signalbox");
     dir.createDirectory();
     return dir;
+}
+
+juce::File MainComponent::importFolder() const {
+    const juce::File project(session_->state().projectPath);
+    return project == juce::File() ? defaultProjectsDir().getChildFile("Unsaved recordings") : project.getChildFile("audio");
+}
+
+void MainComponent::importFiles(const juce::Array<juce::File>& files, const std::string& trackId, double seconds) {
+    if (showShown_) {
+        log("Show-safe is on: nothing can be added now.");
+        return;
+    }
+    Importer importer{*session_, importFolder(), [this](const std::string& t, int s, const SlotSpec& spec) { setSlot(t, s, spec); },
+                      [this](const juce::String& line) { log(line); }};
+    // Several files at once: one after another on the same track, or one new track each.
+    std::string track = trackId;
+    double at = seconds;
+    for (const auto& f : files) {
+        const auto used = importer.import(f, track, at);
+        if (used.empty() || !Importer::isAudio(f) || files.size() == 1) continue;
+        if (trackId.empty()) continue;  // each gets its own new track
+        // Next file starts where this one ends.
+        for (const auto& t : session_->state().tracks)
+            if (t.id == used && !t.clips.empty()) {
+                const auto& c = t.clips.back();
+                const double sr = c.audio ? c.audio->sampleRate : 48000.0;
+                at = session_->secondsAt(t.clock, c.start) + static_cast<double>(c.sourceFrames) / sr;
+                track = used;
+            }
+    }
 }
 
 void MainComponent::log(const juce::String& line) {
@@ -723,6 +774,7 @@ void MainComponent::timerCallback() {
     if (api_) api_->tick();
     state_ = session_->state();
     if (session_->showSafe() != showShown_) applyShowSafe(session_->showSafe());
+    if (state_.projectPath != recentSeen_) rememberProject(state_.projectPath);
 
     std::vector<std::string> ids;
     for (const auto& c : state_.clocks) ids.push_back(c.id);
@@ -1028,6 +1080,7 @@ void MainComponent::registerViews() {
                                  return juce::String(editor_ == pianoRoll_.get() ? "Piano roll" : "Audio editor");
                              },
                              [this] { return editor_ != nullptr && !showShown_; }});
+    workbench_.registerView({"browser", "Browser", "left", [this] { return static_cast<juce::Component*>(browser_.get()); }, {}, {}});
     workbench_.registerView({"log", "Log", "floating", [this] { return static_cast<juce::Component*>(&log_); }, {}, {}});
 }
 
@@ -1214,6 +1267,7 @@ void MainComponent::showSettings(const juce::String& page) {
         host.setTestTone = [this](bool on) { session_->engine().testTone.store(on); };
         host.setAllowRemote = [this](bool allow) { setAllowRemote(allow); };
         host.log = [this](const juce::String& line) { log(line); };
+        host.commands = &commands_;
         host.makeExtensionManager = [this]() -> std::unique_ptr<juce::Component> {
             if (!api_) return {};
             // The examples are copied into the app at build time, next to www/;
@@ -1390,6 +1444,78 @@ void MainComponent::closeEditorsFor(const std::string& trackId) {
 
 // ------------------------------------------------------------------ project files
 
+namespace {
+juce::File recentFile() {
+    return juce::File::getSpecialLocation(juce::File::userHomeDirectory).getChildFile(".signalbox").getChildFile("recent.json");
+}
+}  // namespace
+
+void MainComponent::rememberProject(const std::string& path) {
+    if (recentSeen_ == "\x01") {
+        // First call: read the saved list.
+        try {
+            const auto j = nlohmann::json::parse(recentFile().loadFileAsString().toStdString());
+            for (const auto& p : j.value("projects", nlohmann::json::array()))
+                if (p.is_string()) recent_.add(juce::String(p.get<std::string>()));
+        } catch (...) {
+        }
+    }
+    recentSeen_ = path;
+    if (!path.empty()) {
+        recent_.removeString(juce::String(path));
+        recent_.insert(0, juce::String(path));
+    }
+    // Projects that moved or were deleted drop out.
+    for (int i = recent_.size(); --i >= 0;)
+        if (!juce::File(recent_[i]).exists()) recent_.remove(i);
+    while (recent_.size() > 10) recent_.remove(recent_.size() - 1);
+    nlohmann::json j = {{"projects", nlohmann::json::array()}};
+    for (const auto& p : recent_) j["projects"].push_back(p.toStdString());
+    recentFile().getParentDirectory().createDirectory();
+    recentFile().replaceWithText(juce::String(j.dump(2)));
+}
+
+void MainComponent::openRecent(const juce::File& project) {
+    if (showShown_) return;
+    auto go = [safe = juce::Component::SafePointer<MainComponent>(this), project] {
+        if (!safe) return;
+        safe->editors_.clear();
+        std::string error;
+        if (safe->session_->open(project.getFullPathName().toStdString(), error))
+            safe->log("Opened " + project.getFullPathName());
+        else
+            safe->log("Could not open " + project.getFullPathName() + ": " + juce::String(error));
+    };
+    if (state_.dirty) saveProject(false, go);
+    else go();
+}
+
+namespace {
+int commandForAction(const juce::String& action) {
+    if (action == "audio") return MainComponent::cmdAddAudio;
+    if (action == "midi") return MainComponent::cmdAddMidi;
+    if (action == "import") return MainComponent::cmdImport;
+    if (action == "open") return MainComponent::cmdOpen;
+    if (action == "demo") return MainComponent::cmdDemoTwoClocks;
+    if (action == "play") return MainComponent::cmdPlayStop;
+    if (action == "browser") return MainComponent::cmdViewBrowser;
+    if (action == "marker") return MainComponent::cmdAddMarker;
+    if (action == "settings") return MainComponent::cmdSettings;
+    return 0;
+}
+}  // namespace
+
+void MainComponent::startAction(const juce::String& action) {
+    if (const int id = commandForAction(action)) commands_.invokeDirectly(id, true);
+}
+
+juce::String MainComponent::keyFor(const juce::String& action) {
+    const int id = commandForAction(action);
+    if (id == 0) return {};
+    const auto keys = commands_.getKeyMappings()->getKeyPressesAssignedToCommand(id);
+    return keys.isEmpty() ? juce::String() : keys.getFirst().getTextDescriptionWithIcons();
+}
+
 void MainComponent::newProject() {
     auto go = [safe = juce::Component::SafePointer<MainComponent>(this)] {
         if (!safe) return;
@@ -1502,11 +1628,42 @@ void MainComponent::scanPlugins() {
 
 // ------------------------------------------------------------------ commands and menus
 
+// Saves the shortcuts whenever Settings > Shortcuts changes one.
+struct MainComponent::ShortcutSaver final : juce::ChangeListener {
+    explicit ShortcutSaver(MainComponent& m) : main(m) { main.commands_.getKeyMappings()->addChangeListener(this); }
+    ~ShortcutSaver() override { main.commands_.getKeyMappings()->removeChangeListener(this); }
+    void changeListenerCallback(juce::ChangeBroadcaster*) override { main.saveShortcuts(); }
+    MainComponent& main;
+};
+
+namespace {
+juce::File shortcutsFile() {
+    return juce::File::getSpecialLocation(juce::File::userHomeDirectory).getChildFile(".signalbox/shortcuts.xml");
+}
+}  // namespace
+
+void MainComponent::loadShortcuts() {
+    if (const auto f = shortcutsFile(); f.existsAsFile())
+        if (auto xml = juce::XmlDocument::parse(f)) commands_.getKeyMappings()->restoreFromXml(*xml);
+    shortcutSaver_ = std::make_unique<ShortcutSaver>(*this);
+}
+
+void MainComponent::saveShortcuts() {
+    // Only what differs from the defaults, so new default keys still arrive.
+    if (auto xml = commands_.getKeyMappings()->createXml(true)) {
+        const auto f = shortcutsFile();
+        f.getParentDirectory().createDirectory();
+        if (!xml->writeTo(f)) log("Could not save shortcuts to " + f.getFullPathName());
+    }
+}
+
 void MainComponent::getAllCommands(juce::Array<juce::CommandID>& ids) {
     ids.addArray({cmdNew, cmdOpen, cmdSave, cmdSaveAs, cmdDemoTwoClocks, cmdUndo, cmdRedo, cmdAddAudio, cmdAddMidi,
                   cmdAddClick, cmdAddSignal, cmdAddClock, cmdPlayStop, cmdRecord, cmdLoop, cmdShowSafe, cmdViewMix,
                   cmdViewDevices, cmdViewLog, cmdCloseDock, cmdSettings, cmdExtensions, cmdScanPlugins,
-                  cmdAudioSettings});
+                  cmdAudioSettings, cmdGoToStart, cmdGoToEnd, cmdZoomIn, cmdZoomOut, cmdZoomFit, cmdSplit,
+                  cmdDuplicate, cmdDelete, cmdFoldGroups, cmdUnfoldGroups, cmdShortcuts,
+                  cmdAddMarker, cmdPrevMarker, cmdNextMarker, cmdViewBrowser, cmdImport});
 }
 
 void MainComponent::getCommandInfo(juce::CommandID id, juce::ApplicationCommandInfo& info) {
@@ -1621,6 +1778,77 @@ void MainComponent::getCommandInfo(juce::CommandID id, juce::ApplicationCommandI
         case cmdAudioSettings:
             info.setInfo("Audio and MIDI Settings...", "Audio interface and MIDI inputs", "App", 0);
             break;
+        case cmdShortcuts:
+            info.setInfo("Keyboard Shortcuts...", "See and change every command's keys", "App", 0);
+            break;
+        case cmdGoToStart:
+            info.setInfo("Go to Start", "Move the playhead to the start", "Transport", 0);
+            info.addDefaultKeypress(K::returnKey, 0);
+            info.addDefaultKeypress(K::homeKey, 0);
+            break;
+        case cmdViewBrowser:
+            info.setInfo("Browser", "Audio files and Faust modules to drag onto tracks", "View", 0);
+            info.addDefaultKeypress('b', 0);
+            info.setTicked(workbench_.isShowing("browser"));
+            break;
+        case cmdImport:
+            info.setInfo("Import Audio...", "Put audio files on the selected track at the playhead (or new tracks)", "File", 0);
+            info.addDefaultKeypress('i', cmd);
+            info.setActive(editable);
+            break;
+        case cmdAddMarker:
+            info.setInfo("Add Marker", "Put a marker where the playhead is", "Transport", 0);
+            info.addDefaultKeypress('m', shift);
+            info.setActive(editable);
+            break;
+        case cmdPrevMarker:
+            info.setInfo("Previous Marker", "Jump to the marker before the playhead", "Transport", 0);
+            info.addDefaultKeypress(K::leftKey, juce::ModifierKeys::altModifier);
+            info.setActive(!session_->markers().empty());
+            break;
+        case cmdNextMarker:
+            info.setInfo("Next Marker", "Jump to the marker after the playhead", "Transport", 0);
+            info.addDefaultKeypress(K::rightKey, juce::ModifierKeys::altModifier);
+            info.setActive(!session_->markers().empty());
+            break;
+        case cmdGoToEnd:
+            info.setInfo("Go to End", "Move the playhead to where the last clip ends", "Transport", 0);
+            info.addDefaultKeypress(K::endKey, 0);
+            break;
+        case cmdZoomIn:
+            info.setInfo("Zoom In", "Zoom in on the timeline, around the playhead", "View", 0);
+            info.addDefaultKeypress('=', cmd);
+            break;
+        case cmdZoomOut:
+            info.setInfo("Zoom Out", "Zoom out on the timeline", "View", 0);
+            info.addDefaultKeypress('-', cmd);
+            break;
+        case cmdZoomFit:
+            info.setInfo("Zoom to Fit", "Show the whole song", "View", 0);
+            info.addDefaultKeypress('0', cmd);
+            break;
+        case cmdFoldGroups:
+            info.setInfo("Fold All Groups", "Hide the tracks inside every group", "View", 0);
+            break;
+        case cmdUnfoldGroups:
+            info.setInfo("Unfold All Groups", "Show the tracks inside every group", "View", 0);
+            break;
+        case cmdSplit:
+            info.setInfo("Split Clip at Playhead", "Cut the selected clip in two where the playhead is", "Edit", 0);
+            info.addDefaultKeypress('e', cmd);
+            info.setActive(editable && arrange_.hasSelectedClip());
+            break;
+        case cmdDuplicate:
+            info.setInfo("Duplicate Clip", "Put a copy of the selected clip right after it", "Edit", 0);
+            info.addDefaultKeypress('d', cmd);
+            info.setActive(editable && arrange_.hasSelectedClip());
+            break;
+        case cmdDelete:
+            info.setInfo("Delete Clip", "Remove the selected clip", "Edit", 0);
+            info.addDefaultKeypress(K::deleteKey, 0);
+            info.addDefaultKeypress(K::backspaceKey, 0);
+            info.setActive(editable && arrange_.hasSelectedClip());
+            break;
         default:
             break;
     }
@@ -1664,6 +1892,33 @@ bool MainComponent::perform(const InvocationInfo& info) {
             showSettings("plugins");
             break;
         case cmdAudioSettings: showSettings("audio"); break;
+        case cmdShortcuts: showSettings("shortcuts"); break;
+        case cmdGoToStart: s.locateSeconds(0.0); break;
+        case cmdAddMarker: arrange_.addMarkerAtPlayhead(); break;
+        case cmdViewBrowser: workbench_.toggleView("browser"); break;
+        case cmdImport: {
+            chooser_ = std::make_unique<juce::FileChooser>("Import audio or Faust files", juce::File(),
+                                                           Importer::audioPattern() + ";*.dsp");
+            chooser_->launchAsync(juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles |
+                                      juce::FileBrowserComponent::canSelectMultipleItems,
+                                  [safe = juce::Component::SafePointer<MainComponent>(this)](const juce::FileChooser& fc) {
+                                      if (!safe || fc.getResults().isEmpty()) return;
+                                      safe->importFiles(fc.getResults(), safe->arrange_.selectedTrack(),
+                                                        safe->state_.transport.positionSeconds);
+                                  });
+            break;
+        }
+        case cmdPrevMarker: arrange_.jumpToMarker(-1); break;
+        case cmdNextMarker: arrange_.jumpToMarker(1); break;
+        case cmdGoToEnd: s.locateSeconds(arrange_.contentEndSeconds()); break;
+        case cmdZoomIn: arrange_.zoomBy(1.4f); break;
+        case cmdZoomOut: arrange_.zoomBy(1.0f / 1.4f); break;
+        case cmdZoomFit: arrange_.zoomToFit(); break;
+        case cmdFoldGroups: arrange_.foldAll(true); break;
+        case cmdUnfoldGroups: arrange_.foldAll(false); break;
+        case cmdSplit: arrange_.editSelectedClip(ArrangeView::ClipEdit::Split); break;
+        case cmdDuplicate: arrange_.editSelectedClip(ArrangeView::ClipEdit::Duplicate); break;
+        case cmdDelete: arrange_.editSelectedClip(ArrangeView::ClipEdit::Delete); break;
         default: return false;
     }
     return true;
@@ -1675,9 +1930,12 @@ juce::String MainComponent::commandStatus() const {
     out << static_cast<int>(t.playing) << static_cast<int>(t.recording) << static_cast<int>(t.loopEnabled)
         << static_cast<int>(showShown_) << static_cast<int>(workbench_.isShowing("mix"))
         << static_cast<int>(workbench_.isShowing("devices")) << static_cast<int>(workbench_.isShowing("log"))
+        << static_cast<int>(workbench_.isShowing("browser"))
         << static_cast<int>(workbench_.regionShowing("bottom"))
         << static_cast<int>(scanning_.load()) << static_cast<int>(session_->canUndo())
-        << static_cast<int>(session_->canRedo()) << juce::String(session_->undoLabel()) << "|"
+        << static_cast<int>(session_->canRedo()) << static_cast<int>(arrange_.hasSelectedClip())
+        << static_cast<int>(session_->markers().empty())
+        << juce::String(session_->undoLabel()) << "|"
         << juce::String(session_->redoLabel());
     return out;
 }
@@ -1694,14 +1952,32 @@ juce::PopupMenu MainComponent::menuNamed(const juce::String& name) {
     if (name == "File") {
         m.addCommandItem(c, cmdNew);
         m.addCommandItem(c, cmdOpen);
+        juce::PopupMenu recent;
+        for (const auto& path : recent_)
+            recent.addItem(juce::File(path).getFileNameWithoutExtension(), !showShown_,
+                           false, [this, path] { openRecent(juce::File(path)); });
+        if (!recent_.isEmpty()) {
+            recent.addSeparator();
+            recent.addItem("Clear the list", [this] {
+                recent_.clear();
+                rememberProject({});
+            });
+        }
+        m.addSubMenu("Open Recent", recent, !recent_.isEmpty());
         m.addSeparator();
         m.addCommandItem(c, cmdSave);
         m.addCommandItem(c, cmdSaveAs);
+        m.addSeparator();
+        m.addCommandItem(c, cmdImport);
         m.addSeparator();
         m.addCommandItem(c, cmdDemoTwoClocks);
     } else if (name == "Edit") {
         m.addCommandItem(c, cmdUndo);
         m.addCommandItem(c, cmdRedo);
+        m.addSeparator();
+        m.addCommandItem(c, cmdSplit);
+        m.addCommandItem(c, cmdDuplicate);
+        m.addCommandItem(c, cmdDelete);
     } else if (name == "Track") {
         m.addCommandItem(c, cmdAddAudio);
         m.addCommandItem(c, cmdAddMidi);
@@ -1717,13 +1993,27 @@ juce::PopupMenu MainComponent::menuNamed(const juce::String& name) {
         m.addCommandItem(c, cmdRecord);
         m.addCommandItem(c, cmdLoop);
         m.addSeparator();
+        m.addCommandItem(c, cmdGoToStart);
+        m.addCommandItem(c, cmdGoToEnd);
+        m.addSeparator();
+        m.addCommandItem(c, cmdAddMarker);
+        m.addCommandItem(c, cmdPrevMarker);
+        m.addCommandItem(c, cmdNextMarker);
+        m.addSeparator();
         m.addCommandItem(c, cmdShowSafe);
         m.addSeparator();
         m.addItem("Sync (Link, MIDI clock)...", [this] { sync_->showMenu(syncButton_); });
     } else if (name == "View") {
         m.addCommandItem(c, cmdViewMix);
         m.addCommandItem(c, cmdViewDevices);
+        m.addCommandItem(c, cmdViewBrowser);
         m.addCommandItem(c, cmdCloseDock);
+        m.addSeparator();
+        m.addCommandItem(c, cmdZoomIn);
+        m.addCommandItem(c, cmdZoomOut);
+        m.addCommandItem(c, cmdZoomFit);
+        m.addCommandItem(c, cmdFoldGroups);
+        m.addCommandItem(c, cmdUnfoldGroups);
         m.addSeparator();
         m.addCommandItem(c, cmdViewLog);
         m.addSubMenu("Panels", viewsMenu());
@@ -1732,6 +2022,7 @@ juce::PopupMenu MainComponent::menuNamed(const juce::String& name) {
         m.addCommandItem(c, cmdExtensions);
         m.addCommandItem(c, cmdScanPlugins);
         m.addCommandItem(c, cmdAudioSettings);
+        m.addCommandItem(c, cmdShortcuts);
 #if !JUCE_MAC
         m.addCommandItem(c, cmdSettings);
 #endif

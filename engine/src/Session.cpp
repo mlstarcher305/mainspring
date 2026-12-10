@@ -15,6 +15,7 @@
 #include <sstream>
 
 #include "signalbox/Instruments.h"
+#include "signalbox/Sampler.h"
 #include "signalbox/Scene.h"
 #include "signalbox/Wav.h"
 
@@ -98,6 +99,10 @@ Session::Session() {
         "builtin",
         [](const SlotSpec& spec, double, int) {
             SlotLoadResult r;
+            if (spec.name == "sampler") {
+                r.processor = Sampler::load(spec.path, r.error);
+                return r;
+            }
             r.processor = makeBuiltinInstrument(spec.name);
             if (!r.processor) r.error = "no built-in instrument called '" + spec.name + "'";
             return r;
@@ -163,8 +168,14 @@ void Session::process(const float* const* in, int numInputs, float* const* out, 
         const auto msgs = e->syncOutput();
         syncOutSize_ = std::min(msgs.size(), syncOut_.size());
         std::copy_n(msgs.begin(), syncOutSize_, syncOut_.begin());
+        const auto out = e->midiOutput();
+        midiOutSize_ = std::min(out.size(), midiOut_.size());
+        std::copy_n(out.begin(), midiOutSize_, midiOut_.begin());
+        std::stable_sort(midiOut_.begin(), midiOut_.begin() + static_cast<std::ptrdiff_t>(midiOutSize_),
+                         [](const OutgoingMidi& a, const OutgoingMidi& b) { return a.event.offset < b.event.offset; });
     } else {
         syncOutSize_ = 0;
+        midiOutSize_ = 0;
         for (int c = 0; c < numOutputs; ++c) std::fill_n(out[c], numFrames, 0.0f);
     }
     epoch_.leave();
@@ -607,6 +618,9 @@ SessionState Session::state() const {
         ti.inputRight = tr.inputRight.load();
         ti.midiInput = tr.midiInput.load();
         ti.player = static_cast<ClipPlayer>(tr.player.load());
+        ti.groove = m.groove;
+        ti.midiOutput = m.midiOut;
+        ti.midiOutputChannel = m.midiOutChannel;
         ti.peak = tr.peak.load();
         ti.clips = m.clips;
         ti.signal = m.signal;
@@ -943,6 +957,17 @@ SIGNALBOX_TRACK_SETTER(setMonitor, "Monitoring", MonitorMode, t.monitor.store(st
 SIGNALBOX_TRACK_SETTER(setPlayer, "Clip player", ClipPlayer, t.player.store(static_cast<int>(v)))
 #undef SIGNALBOX_TRACK_SETTER
 
+bool Session::setSwing(const std::string& id, double swing, double grid) {
+    TrackModel* m = findModel(id);
+    if (!m || !(swing >= 0.0 && swing <= Groove::kMaxSwing) || (grid != 0.5 && grid != 0.25)) return false;
+    EditScope editScope(*this, "Swing");
+    m->groove = {swing, grid};
+    pushClips(*m);
+    notify(SessionEvent::Kind::Track, id);
+    markDirty();
+    return true;
+}
+
 bool Session::setArmed(const std::string& id, bool armed) {
     const int idx = engineTrack(id);
     if (idx < 0) return false;
@@ -1072,12 +1097,50 @@ Processor* Session::slotProcessor(const std::string& trackId, int slot) const {
 
 // ------------------------------------------------------------------ clips
 
+int Session::midiPort(const std::string& device) {
+    if (device.empty()) return -1;
+    for (size_t i = 0; i < midiPorts_.size(); ++i)
+        if (midiPorts_[i] == device) return static_cast<int>(i);
+    midiPorts_.push_back(device);
+    return static_cast<int>(midiPorts_.size()) - 1;
+}
+
+void Session::pushMidiOut(const TrackModel& m, Track& t) {
+    t.midiOutChannel.store(m.midiOutChannel);
+    t.midiOut.store(midiPort(m.midiOut));
+}
+
+std::string Session::midiOutputName(int port) const {
+    return port >= 0 && port < static_cast<int>(midiPorts_.size()) ? midiPorts_[static_cast<size_t>(port)] : std::string();
+}
+
+std::vector<std::string> Session::midiOutputsInUse() const {
+    std::vector<std::string> out;
+    for (const auto& m : tracks_)
+        if (!m.midiOut.empty() && std::find(out.begin(), out.end(), m.midiOut) == out.end()) out.push_back(m.midiOut);
+    return out;
+}
+
+bool Session::setMidiOutput(const std::string& id, const std::string& device, int channel) {
+    TrackModel* m = findModel(id);
+    const int idx = engineTrack(id);
+    if (!m || idx < 0 || channel < 0 || channel > 16) return false;
+    if (m->midiOut == device && m->midiOutChannel == channel) return true;
+    EditScope editScope(*this, "MIDI output");
+    m->midiOut = device;
+    m->midiOutChannel = channel;
+    pushMidiOut(*m, engine_->track(idx));
+    notify(SessionEvent::Kind::Track, id);
+    markDirty();
+    return true;
+}
+
 void Session::pushClips(TrackModel& m) {
     const int idx = engineTrack(m.id);
     if (idx < 0) return;
     // A frozen track plays its render; its own clips wait in the model.
     engine_->track(idx).frozen.store(m.frozen.has_value());
-    engine_->setTrackClips(idx, m.frozen ? std::vector<Clip>{*m.frozen} : m.clips);
+    engine_->setTrackClips(idx, m.frozen ? std::vector<Clip>{*m.frozen} : m.clips, m.frozen ? Groove{} : m.groove);
 }
 
 std::string Session::addMidiClip(const std::string& trackId, double start, double length,
@@ -1741,6 +1804,7 @@ void Session::applyProjectJson(const std::string& text) {
             fresh.slots = {};
             auto track = std::make_unique<Track>(fresh.id, engineClock(fresh.clock), fresh.hasPattern ? fresh.pattern : Pattern{});
             applySettings(*track, st);
+            pushMidiOut(fresh, *track);
             tracks_.push_back(std::move(fresh));
             engine_->addTrack(std::move(track));
             SessionMixer::push(*this, id);
@@ -1753,9 +1817,13 @@ void Session::applyProjectJson(const std::string& text) {
             const int idx = engineTrack(id);
             applySettings(engine_->track(idx), st);
             m->clips = parsed.clips;
+            m->groove = parsed.groove;
             m->signal = parsed.signal;
             m->frozen = parsed.frozen;
             m->frozenSource = parsed.frozenSource;
+            m->midiOut = parsed.midiOut;
+            m->midiOutChannel = parsed.midiOutChannel;
+            pushMidiOut(*m, engine_->track(idx));
             pushClips(*m);
             notify(SessionEvent::Kind::Track, id);
             notify(SessionEvent::Kind::Clips, id);
@@ -1778,6 +1846,7 @@ void Session::applyProjectJson(const std::string& text) {
                          static_cast<int64_t>(std::llround(l.value("endSeconds", 0.0) * sampleRate_)));
     }
     if (applyExtraJson_) applyExtraJson_(j);
+    markersFromJson(j);
     applying_ = false;
     dirty_ = true;
     notify(SessionEvent::Kind::Tracks);
@@ -1898,6 +1967,8 @@ std::string Session::toJson() const {
         // Written only when it isn't the default, so older files stay as they were.
         if (t.player.load() != static_cast<int>(ClipPlayer::Stretch))
             tj["player"] = clipPlayerName(static_cast<ClipPlayer>(t.player.load()));
+        if (m.groove.active()) tj["groove"] = {{"swing", m.groove.swing}, {"grid", m.groove.grid}};
+        if (!m.midiOut.empty()) tj["midiOut"] = {{"device", m.midiOut}, {"channel", m.midiOutChannel}};
         if (m.hasPattern) tj["pattern"] = patternToJson(m.pattern);
         if (m.holdsSignal) tj["signal"] = signalTrackToJson(m.signal);
         json slots = json::array();
@@ -1927,6 +1998,7 @@ std::string Session::toJson() const {
     }
     j["tracks"] = tracks;
     j["mixer"] = json::parse(mixerJson());
+    if (!markers_.empty()) j["markers"] = markersToJson();
     if (const json ui = json::parse(uiJson_, nullptr, false); ui.is_object() && !ui.empty()) j["ui"] = ui;
     return j.dump(2);
 }
@@ -2096,6 +2168,14 @@ Session::TrackModel Session::parseTrackJson(const json& t, const std::vector<Clo
         m.slots[static_cast<size_t>(i)] = spec;
     }
     m.clips = clipsFromJson(t, m.name, baseDir);
+    if (t.contains("groove") && t["groove"].is_object()) {
+        m.groove.swing = std::clamp(t["groove"].value("swing", 0.0), 0.0, Groove::kMaxSwing);
+        m.groove.grid = t["groove"].value("grid", 0.5) == 0.25 ? 0.25 : 0.5;
+    }
+    if (t.contains("midiOut") && t["midiOut"].is_object()) {
+        m.midiOut = t["midiOut"].value("device", std::string());
+        m.midiOutChannel = std::clamp(t["midiOut"].value("channel", 0), 0, 16);
+    }
     if (t.contains("frozen") && t["frozen"].is_object()) {
         auto frozen = clipsFromJson(json{{"clips", json::array({t["frozen"]})}}, m.name, baseDir);
         if (!frozen.empty() && frozen[0].type == Clip::Type::Audio) {
@@ -2283,12 +2363,13 @@ bool Session::loadJson(const std::string& text, const std::string& baseDir, std:
             if (c.id.empty()) c.id = "c" + std::to_string(1000 + ++clipNumber);
         auto t = std::make_unique<Track>(m.id, next->findClock(m.clock), m.hasPattern ? m.pattern : Pattern{});
         applySettings(*t, settings[i]);
+        pushMidiOut(m, *t);
         next->addTrack(std::move(t));
         if (m.frozen) {
             next->track(static_cast<int>(i)).frozen.store(true);
             next->setTrackClips(static_cast<int>(i), {*m.frozen});
         } else {
-            next->setTrackClips(static_cast<int>(i), m.clips);
+            next->setTrackClips(static_cast<int>(i), m.clips, m.groove);
         }
     }
     if (loopEnd > loopStart)
@@ -2300,6 +2381,7 @@ bool Session::loadJson(const std::string& text, const std::string& baseDir, std:
     adoptEngine(std::move(next));
     applyMixerJson(j.contains("mixer") ? j["mixer"].dump() : std::string("{}"));
     uiJson_ = j.contains("ui") && j["ui"].is_object() ? j["ui"].dump() : std::string("{}");
+    markersFromJson(j);
     trackCounter_ = static_cast<int>(tracks_.size());
     clipCounter_ = 0;
     for (const auto& m : tracks_) clipCounter_ += static_cast<int>(m.clips.size());

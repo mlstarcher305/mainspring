@@ -802,6 +802,20 @@ export const tools = [
             "varispeed"
           ],
           "description": "How the track plays audio clips that follow the tempo: stretch (pitch kept) or varispeed (pitch follows speed, like tape)."
+        },
+        "swing": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 0.75,
+          "description": "Swing on the track's MIDI clips: every second step of swingGrid plays late. 0 is straight, 0.333 puts the late step on the triplet, 0.75 is the most."
+        },
+        "swingGrid": {
+          "type": "number",
+          "enum": [
+            0.5,
+            0.25
+          ],
+          "description": "The step swing works on, in quarters: 0.5 (eighths, the default) or 0.25 (sixteenths)."
         }
       },
       "required": [
@@ -885,12 +899,12 @@ export const tools = [
             "plugin",
             "wasm"
           ],
-          "description": "What to load: \"builtin\" (by name: synth, click, test-tone), \"faust\" (Faust code), \"wasm\" (a WebAssembly module, see docs/WASM.md), \"plugin\" (a VST3 or Audio Unit by pluginId, desktop app only), or \"\" to empty the slot."
+          "description": "What to load: \"builtin\" (by name: synth, sampler, click, tone), \"faust\" (Faust code), \"wasm\" (a WebAssembly module, see docs/WASM.md), \"plugin\" (a VST3 or Audio Unit by pluginId, desktop app only), or \"\" to empty the slot."
         },
         "name": {
           "type": "string",
           "maxLength": 200,
-          "description": "Built-in instrument name, or a display name for Faust code or a WebAssembly module."
+          "description": "Built-in instrument name (synth, sampler, click, tone), or a display name for Faust code or a WebAssembly module."
         },
         "code": {
           "type": "string",
@@ -900,7 +914,7 @@ export const tools = [
         "path": {
           "type": "string",
           "maxLength": 4096,
-          "description": "A .dsp file (kind faust) or .wasm file (kind wasm) on this computer. Reloaded when the file changes. Only from programs on this computer."
+          "description": "A .dsp file (kind faust), a .wasm file (kind wasm), or for the built-in sampler a WAV file (played at the pitch of each note) or a folder of WAV files (a kit, one file per note from 36 up; a name starting with a note number or name such as \"38 snare\" or \"D2 snare\" picks the note). Faust and WebAssembly files are reloaded when they change. Only from programs on this computer."
         },
         "pluginId": {
           "type": "string",
@@ -3796,6 +3810,130 @@ export const tools = [
     }
   },
   {
+    "name": "markers_list",
+    "method": "markers.list",
+    "description": "List the markers, in time order.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {},
+      "required": [],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "markers_add",
+    "method": "markers.add",
+    "description": "Add a marker at a time on the timeline.\n\nUndoable. Without a name it gets the next free letter (A, B, ...).\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1010 Show-safe mode is on.\n\nExample (Mark the chorus): {\"seconds\":32,\"name\":\"Chorus\"}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "seconds": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Seconds from the start."
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "description": "Shown in the markers lane."
+        },
+        "colour": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 63,
+          "description": "Index into the theme's clock colours; null or left out for the default."
+        }
+      },
+      "required": [
+        "seconds"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "markers_update",
+    "method": "markers.update",
+    "description": "Rename, move or recolour a marker.\n\nUndoable. Only the fields given change.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (Move a marker): {\"id\":\"m1\",\"seconds\":40}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The marker."
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "description": "New name."
+        },
+        "seconds": {
+          "type": "number",
+          "minimum": 0,
+          "description": "New time, seconds from the start."
+        },
+        "colour": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 63,
+          "description": "Index into the theme's clock colours; null for the default."
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "markers_remove",
+    "method": "markers.remove",
+    "description": "Remove a marker.\n\nUndoable.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1010 Show-safe mode is on.\n\nExample (Remove a marker): {\"id\":\"m1\"}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The marker."
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
     "name": "mixer_controls",
     "method": "mixer.controls",
     "description": "List a strip's controls: its faders, knobs and toggles, with their units and values.\n\nAudio and MIDI tracks have gain (dB), pan, mute, solo and a knob per send in use; buses and master gain, pan and mute; VCA groups gain and mute. An extension's track kind declares its own list, and any parameter can be pinned.\n\nCan fail with: 1001 Not found.\n\nExample (A synth track's controls): {\"strip\":\"bells\"}",
@@ -4958,6 +5096,45 @@ export const tools = [
       "destructiveHint": false,
       "openWorldHint": false
     }
+  },
+  {
+    "name": "tracks_setMidiOutput",
+    "method": "tracks.setMidiOutput",
+    "description": "Send a track's MIDI to an external synth or another program.\n\nThe track's notes and controllers (from its clips and the live input it monitors) go to the named MIDI output as well as to its instrument, sample-accurate within each audio block. Empty its instrument slot to hear only the external synth. A note-off goes out only for a note that was sent, and changing or clearing the output ends notes left sounding on the old one. The host opens the output by name; when no output has that name nothing is sent. One undo step.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1010 Show-safe mode is on.\n\nExample (Play the bells on an external synth, channel 2): {\"track\":\"bells\",\"device\":\"IAC Driver Bus 1\",\"channel\":2}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "track": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The track's id."
+        },
+        "device": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "The MIDI output's name, or null to stop sending."
+        },
+        "channel": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 16,
+          "description": "1-16 to put everything on one channel; 0 (the default) keeps each message's own."
+        }
+      },
+      "required": [
+        "track",
+        "device"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
   }
 ];
 
@@ -5038,6 +5215,10 @@ export const events = [
   {
     "name": "layout.changed",
     "summary": "The window layout in use changed: switched, saved, removed, or rearranged by the user."
+  },
+  {
+    "name": "markers.changed",
+    "summary": "Markers were added, removed, renamed or moved, from the API, the app or an undo."
   },
   {
     "name": "performance.dropout",

@@ -1493,4 +1493,47 @@ TEST_SUITE("session") {
         again.newProject();
         CHECK(again.uiJson() == "{}");
     }
+
+    TEST_CASE("markers are kept sorted, saved with the project and undone like other edits") {
+        Session s;
+        s.prepare(kRate, kBlock, 0, 2);
+        const std::string chorus = s.addMarker(32.0, "Chorus");
+        const std::string a = s.addMarker(4.0);
+        CHECK(s.undoLabel() == "Add marker");
+        REQUIRE(s.markers().size() == 2);
+        CHECK(s.markers()[0].id == a);
+        CHECK(s.markers()[0].name == "A");
+        CHECK(s.markers()[1].name == "Chorus");
+
+        MarkerInfo m = s.markers()[1];
+        m.seconds = 2.0;
+        std::string error;
+        REQUIRE(s.updateMarker(m, error));
+        CHECK(s.markers()[0].id == chorus);  // moved before A
+        m.name = "";
+        CHECK_FALSE(s.updateMarker(m, error));
+
+        // Saved and read back.
+        const std::string saved = s.toJson();
+        Session again;
+        again.prepare(kRate, kBlock, 0, 2);
+        REQUIRE_MESSAGE(again.loadJson(saved, {}, error), error);
+        REQUIRE(again.markers().size() == 2);
+        CHECK(again.markers()[0].name == "Chorus");
+        CHECK(again.addMarker(1.0) == "m3");  // ids keep counting
+
+        // Undo the move, then both adds.
+        const auto gen = s.markersGeneration();
+        REQUIRE(s.undo());
+        CHECK(s.markersGeneration() != gen);
+        CHECK(s.markers()[1].id == chorus);
+        REQUIRE(s.undo());
+        REQUIRE(s.undo());
+        CHECK(s.markers().empty());
+        REQUIRE(s.redo());
+        CHECK(s.markers().size() == 1);
+        CHECK(s.removeMarker(chorus));
+        CHECK(s.markers().empty());
+        CHECK_FALSE(s.removeMarker("nope"));
+    }
 }

@@ -98,6 +98,15 @@ public:
         return std::max(150, cols * kKnobW + 12);
     }
 
+    // The height this card needs when it is `width` wide (stacked in a rail).
+    int preferredHeight(int width) const {
+        if (!error_.isEmpty() && knobs_.empty()) return kCardHeader + 58;
+        if (empty_ || knobs_.empty()) return kCardHeader + 34;
+        const int cols = std::max(1, (width - 10) / kKnobW);
+        const int rows = (static_cast<int>(knobs_.size()) + cols - 1) / cols;
+        return kCardHeader + 14 + rows * kKnobH;
+    }
+
     void update(const SlotView& sv) {
         if (empty_) return;
         bypass_.setToggleState(!sv.bypass, juce::dontSendNotification);
@@ -157,9 +166,13 @@ public:
         menu_.setBounds(hb.removeFromRight(26));
         if (!empty_) bypass_.setBounds(hb.removeFromRight(40).reduced(1, 0));
         r.removeFromTop(4);
+        // Side by side (in the bottom dock) the knobs fill columns top to
+        // bottom; stacked in a rail they fill rows left to right.
         const int rows = std::max(1, r.getHeight() / kKnobH);
+        const int cols = std::max(1, r.getWidth() / kKnobW);
         for (size_t i = 0; i < knobs_.size(); ++i) {
-            const int col = static_cast<int>(i) / rows, row = static_cast<int>(i) % rows;
+            const int n = static_cast<int>(i);
+            const int col = view_.stacked_ ? n % cols : n / rows, row = view_.stacked_ ? n / cols : n % rows;
             auto cell = juce::Rectangle<int>(r.getX() + col * kKnobW, r.getY() + row * kKnobH, kKnobW, kKnobH);
             knobs_[i].labelArea = cell.removeFromBottom(14);
             knobs_[i].slider->setBounds(cell.reduced(6, 2));
@@ -337,7 +350,33 @@ void DeviceView::paint(juce::Graphics& g) {
 
 void DeviceView::resized() {
     auto r = getLocalBounds();
+    // Narrow and tall (a side rail): the cards stack top to bottom, in the
+    // order the audio flows, and scroll up and down.
+    const bool stacked = getWidth() < 420 && getHeight() > getWidth();
+    if (stacked != stacked_) {
+        stacked_ = stacked;
+        viewport_.setScrollBarsShown(stacked_, !stacked_);
+        hint_.setText(stacked_ ? juce::String("Audio flows top to bottom. Drag a card by its name to reorder.")
+                               : juce::String("Signal flows left to right. Drag a card by its name to move it; "
+                                              "right-click a knob to put it on the mix strip or MIDI-learn it."),
+                      juce::dontSendNotification);
+    }
     auto top = r.removeFromTop(kTopBar).reduced(6, 4);
+    if (stacked_) {
+        stripBox_.setBounds(top);
+        hint_.setBounds(r.removeFromBottom(24).reduced(6, 2));
+        hint_.setMinimumHorizontalScale(0.6f);
+        viewport_.setBounds(r);
+        const int w = r.getWidth() - viewport_.getScrollBarThickness();
+        int y = 4;
+        for (auto& c : cardList_) {
+            const int h = c->preferredHeight(w - 8);
+            c->setBounds(2, y, w - 4, h);
+            y += h + 2;
+        }
+        cards_.setSize(w, std::max(r.getHeight(), y));
+        return;
+    }
     stripBox_.setBounds(top.removeFromLeft(200));
     top.removeFromLeft(10);
     hint_.setBounds(top);

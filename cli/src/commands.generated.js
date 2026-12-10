@@ -846,6 +846,26 @@ export const commands = [
           "varispeed"
         ],
         "description": "How the track plays audio clips that follow the tempo: stretch (pitch kept) or varispeed (pitch follows speed, like tape)."
+      },
+      {
+        "name": "swing",
+        "flag": "swing",
+        "required": false,
+        "positional": false,
+        "type": "number",
+        "description": "Swing on the track's MIDI clips: every second step of swingGrid plays late. 0 is straight, 0.333 puts the late step on the triplet, 0.75 is the most."
+      },
+      {
+        "name": "swingGrid",
+        "flag": "swing-grid",
+        "required": false,
+        "positional": false,
+        "type": "number",
+        "enum": [
+          0.5,
+          0.25
+        ],
+        "description": "The step swing works on, in quarters: 0.5 (eighths, the default) or 0.25 (sixteenths)."
       }
     ],
     "example": {
@@ -943,7 +963,7 @@ export const commands = [
           "plugin",
           "wasm"
         ],
-        "description": "What to load: \"builtin\" (by name: synth, click, test-tone), \"faust\" (Faust code), \"wasm\" (a WebAssembly module, see docs/WASM.md), \"plugin\" (a VST3 or Audio Unit by pluginId, desktop app only), or \"\" to empty the slot."
+        "description": "What to load: \"builtin\" (by name: synth, sampler, click, tone), \"faust\" (Faust code), \"wasm\" (a WebAssembly module, see docs/WASM.md), \"plugin\" (a VST3 or Audio Unit by pluginId, desktop app only), or \"\" to empty the slot."
       },
       {
         "name": "name",
@@ -951,7 +971,7 @@ export const commands = [
         "required": false,
         "positional": false,
         "type": "string",
-        "description": "Built-in instrument name, or a display name for Faust code or a WebAssembly module."
+        "description": "Built-in instrument name (synth, sampler, click, tone), or a display name for Faust code or a WebAssembly module."
       },
       {
         "name": "code",
@@ -967,7 +987,7 @@ export const commands = [
         "required": false,
         "positional": false,
         "type": "string",
-        "description": "A .dsp file (kind faust) or .wasm file (kind wasm) on this computer. Reloaded when the file changes. Only from programs on this computer."
+        "description": "A .dsp file (kind faust), a .wasm file (kind wasm), or for the built-in sampler a WAV file (played at the pitch of each note) or a folder of WAV files (a kit, one file per note from 36 up; a name starting with a note number or name such as \"38 snare\" or \"D2 snare\" picks the note). Faust and WebAssembly files are reloaded when they change. Only from programs on this computer."
       },
       {
         "name": "pluginId",
@@ -3725,6 +3745,139 @@ export const commands = [
     }
   },
   {
+    "namespace": "markers",
+    "verb": "list",
+    "method": "markers.list",
+    "summary": "List the markers, in time order.",
+    "params": [],
+    "example": {
+      "name": "No markers yet",
+      "argv": [
+        "markers",
+        "list"
+      ]
+    }
+  },
+  {
+    "namespace": "markers",
+    "verb": "add",
+    "method": "markers.add",
+    "summary": "Add a marker at a time on the timeline.",
+    "description": "Undoable. Without a name it gets the next free letter (A, B, ...).",
+    "params": [
+      {
+        "name": "seconds",
+        "flag": "seconds",
+        "required": true,
+        "positional": true,
+        "type": "number",
+        "description": "Seconds from the start."
+      },
+      {
+        "name": "name",
+        "flag": "name",
+        "required": false,
+        "positional": false,
+        "type": "string",
+        "description": "Shown in the markers lane."
+      },
+      {
+        "name": "colour",
+        "flag": "colour",
+        "required": false,
+        "positional": false,
+        "type": "json",
+        "description": "Index into the theme's clock colours; null or left out for the default."
+      }
+    ],
+    "example": {
+      "name": "Mark the chorus",
+      "argv": [
+        "markers",
+        "add",
+        "32",
+        "--name",
+        "Chorus"
+      ]
+    }
+  },
+  {
+    "namespace": "markers",
+    "verb": "update",
+    "method": "markers.update",
+    "summary": "Rename, move or recolour a marker.",
+    "description": "Undoable. Only the fields given change.",
+    "params": [
+      {
+        "name": "id",
+        "flag": "id",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The marker."
+      },
+      {
+        "name": "name",
+        "flag": "name",
+        "required": false,
+        "positional": false,
+        "type": "string",
+        "description": "New name."
+      },
+      {
+        "name": "seconds",
+        "flag": "seconds",
+        "required": false,
+        "positional": false,
+        "type": "number",
+        "description": "New time, seconds from the start."
+      },
+      {
+        "name": "colour",
+        "flag": "colour",
+        "required": false,
+        "positional": false,
+        "type": "json",
+        "description": "Index into the theme's clock colours; null for the default."
+      }
+    ],
+    "example": {
+      "name": "Move a marker",
+      "argv": [
+        "markers",
+        "update",
+        "m1",
+        "--seconds",
+        "40"
+      ]
+    }
+  },
+  {
+    "namespace": "markers",
+    "verb": "remove",
+    "method": "markers.remove",
+    "summary": "Remove a marker.",
+    "description": "Undoable.",
+    "params": [
+      {
+        "name": "id",
+        "flag": "id",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The marker."
+      }
+    ],
+    "example": {
+      "name": "Remove a marker",
+      "argv": [
+        "markers",
+        "remove",
+        "m1"
+      ]
+    }
+  },
+  {
     "namespace": "mixer",
     "verb": "controls",
     "method": "mixer.controls",
@@ -4591,6 +4744,50 @@ export const commands = [
         "reset"
       ]
     }
+  },
+  {
+    "namespace": "tracks",
+    "verb": "set-midi-output",
+    "method": "tracks.setMidiOutput",
+    "summary": "Send a track's MIDI to an external synth or another program.",
+    "description": "The track's notes and controllers (from its clips and the live input it monitors) go to the named MIDI output as well as to its instrument, sample-accurate within each audio block. Empty its instrument slot to hear only the external synth. A note-off goes out only for a note that was sent, and changing or clearing the output ends notes left sounding on the old one. The host opens the output by name; when no output has that name nothing is sent. One undo step.",
+    "params": [
+      {
+        "name": "track",
+        "flag": "track",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The track's id."
+      },
+      {
+        "name": "device",
+        "flag": "device",
+        "required": true,
+        "positional": true,
+        "type": "json",
+        "description": "The MIDI output's name, or null to stop sending."
+      },
+      {
+        "name": "channel",
+        "flag": "channel",
+        "required": false,
+        "positional": false,
+        "type": "integer",
+        "description": "1-16 to put everything on one channel; 0 (the default) keeps each message's own."
+      }
+    ],
+    "example": {
+      "name": "Play the bells on an external synth, channel 2",
+      "argv": [
+        "tracks",
+        "set-midi-output",
+        "bells",
+        "IAC Driver Bus 1",
+        "--channel",
+        "2"
+      ]
+    }
   }
 ];
 
@@ -4671,6 +4868,10 @@ export const events = [
   {
     "name": "layout.changed",
     "summary": "The window layout in use changed: switched, saved, removed, or rearranged by the user."
+  },
+  {
+    "name": "markers.changed",
+    "summary": "Markers were added, removed, renamed or moved, from the API, the app or an undo."
   },
   {
     "name": "performance.dropout",

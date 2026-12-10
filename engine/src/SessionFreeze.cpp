@@ -59,7 +59,9 @@ std::string Session::freezeSource(const TrackModel& m) const {
     }
     json slots = json::array();
     for (const auto& s : m.slots) slots.push_back({s.kind, s.name, s.path, s.code, s.pluginId});
-    return fingerprint(json{{"clips", src}, {"slots", slots}, {"clock", m.clock}}.dump());
+    json j{{"clips", src}, {"slots", slots}, {"clock", m.clock}};
+    if (m.groove.active()) j["groove"] = {m.groove.swing, m.groove.grid};  // older renders stay fresh
+    return fingerprint(j.dump());
 }
 
 bool Session::freezeTrack(const std::string& id, double tail, double seconds, std::string& error) {

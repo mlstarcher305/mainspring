@@ -1,0 +1,54 @@
+// Signalbox - a time-based platform for sending and receiving signals.
+// Copyright (C) 2026 Matthew Starcher and Signalbox contributors.
+// SPDX-License-Identifier: AGPL-3.0-or-later
+//
+// The markers.* methods: named places on the timeline.
+#include <algorithm>
+
+#include "signalbox/api/Api.h"
+#include "signalbox/api/SessionApi.h"
+
+namespace signalbox::api {
+
+namespace {
+json markerJson(const MarkerInfo& m) {
+    return {{"id", m.id}, {"name", m.name}, {"seconds", m.seconds}, {"colour", m.colour < 0 ? json(nullptr) : json(m.colour)}};
+}
+}  // namespace
+
+json SessionApi::markersJson() const {
+    json out = json::array();
+    for (const auto& m : session_.markers()) out.push_back(markerJson(m));
+    return out;
+}
+
+void SessionApi::bindMarkers() {
+    auto find = [this](const std::string& id) -> MarkerInfo {
+        for (const auto& m : session_.markers())
+            if (m.id == id) return m;
+        throw ApiError(errc::NotFound, "No marker " + id);
+    };
+    api_.on("markers.list", [this](const json&, CallContext&) { return json{{"markers", markersJson()}}; });
+    api_.on("markers.add", [this, find](const json& p, CallContext&) {
+        const int colour = p.contains("colour") && p["colour"].is_number_integer() ? p["colour"].get<int>() : -1;
+        const auto id = session_.addMarker(p["seconds"].get<double>(), p.value("name", std::string()), colour);
+        return markerJson(find(id));
+    });
+    api_.on("markers.update", [this, find](const json& p, CallContext&) {
+        MarkerInfo m = find(p["id"].get<std::string>());
+        if (p.contains("name")) m.name = p["name"].get<std::string>();
+        if (p.contains("seconds")) m.seconds = p["seconds"].get<double>();
+        if (p.contains("colour")) m.colour = p["colour"].is_number_integer() ? p["colour"].get<int>() : -1;
+        std::string error;
+        if (!session_.updateMarker(m, error)) throw ApiError(errc::InvalidValue, error);
+        return markerJson(find(m.id));
+    });
+    api_.on("markers.remove", [this, find](const json& p, CallContext&) {
+        const std::string id = p["id"].get<std::string>();
+        find(id);
+        session_.removeMarker(id);
+        return json{{"removed", id}};
+    });
+}
+
+}  // namespace signalbox::api

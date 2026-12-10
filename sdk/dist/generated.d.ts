@@ -7,7 +7,7 @@ export type ClockId = string;
 export type TrackId = string;
 /** Tempo in quarter notes per minute. */
 export type Bpm = number;
-export type EventName = "transport.changed" | "clocks.tick" | "clocks.changed" | "tracks.changed" | "track.changed" | "clips.changed" | "slot.changed" | "mixer.changed" | "export.progress" | "project.changed" | "recording.finished" | "session.error" | "extensions.changed" | "extensions.log" | "ports.frame" | "show.changed" | "bus.message" | "theme.changed" | "layout.changed" | "performance.dropout";
+export type EventName = "transport.changed" | "clocks.tick" | "clocks.changed" | "tracks.changed" | "track.changed" | "clips.changed" | "slot.changed" | "mixer.changed" | "export.progress" | "project.changed" | "recording.finished" | "session.error" | "extensions.changed" | "extensions.log" | "ports.frame" | "show.changed" | "bus.message" | "theme.changed" | "layout.changed" | "markers.changed" | "performance.dropout";
 export interface Hello {
     app: "Signalbox";
     appVersion: string;
@@ -131,6 +131,11 @@ export interface Track {
         colour: string;
     };
     freeze?: TrackFreeze;
+    /** Swing on the track's MIDI (see tracks.update). Present only when the track swings. */
+    swing?: number;
+    /** The step swing works on, in quarters (0.5 or 0.25). Present only when the track swings. */
+    swingGrid?: number;
+    midiOutput?: MidiOutput;
 }
 export interface SlotState {
     index: number;
@@ -813,6 +818,26 @@ export interface TrackFreeze {
     /** Progress of a freeze or bounce being rendered, or null. */
     rendering: number | null;
 }
+/** A marker's id, such as m1. */
+export type MarkerId = string;
+/** A named place on the timeline, in seconds from the start (the same on every clock). */
+export interface Marker {
+    id: MarkerId;
+    name: string;
+    seconds: number;
+    /** Index into the theme's clock colours; null for the default. */
+    colour: number | null;
+}
+export interface MarkerList {
+    markers: Marker[];
+}
+/** Where a track also sends its MIDI: its clip notes and controllers and the live input it monitors. */
+export interface MidiOutput {
+    /** The MIDI output's name, as the computer shows it (for example "IAC Driver Bus 1"). */
+    device: string;
+    /** 1-16 puts every message on that channel; 0 keeps each message's own. */
+    channel: number;
+}
 /** A tempo from a quarter on. With ramp, the tempo moves in a straight line (per quarter) to the next change's tempo. */
 export interface TempoChange {
     /** Quarter on the clock where this tempo starts. */
@@ -1049,6 +1074,10 @@ export interface TracksUpdateParams {
     monitor?: MonitorMode;
     /** How the track plays audio clips that follow the tempo: stretch (pitch kept) or varispeed (pitch follows speed, like tape). */
     player?: ClipPlayer;
+    /** Swing on the track's MIDI clips: every second step of swingGrid plays late. 0 is straight, 0.333 puts the late step on the triplet, 0.75 is the most. */
+    swing?: number;
+    /** The step swing works on, in quarters: 0.5 (eighths, the default) or 0.25 (sixteenths). */
+    swingGrid?: 0.5 | 0.25;
 }
 /** Result of tracks.update. */
 export type TracksUpdateResult = Track;
@@ -1071,13 +1100,13 @@ export interface SlotsSetParams {
     track: TrackId;
     /** 0 is the instrument slot; 1 to 4 are the insert effects, in order. */
     slot: number;
-    /** What to load: "builtin" (by name: synth, click, test-tone), "faust" (Faust code), "wasm" (a WebAssembly module, see docs/WASM.md), "plugin" (a VST3 or Audio Unit by pluginId, desktop app only), or "" to empty the slot. */
+    /** What to load: "builtin" (by name: synth, sampler, click, tone), "faust" (Faust code), "wasm" (a WebAssembly module, see docs/WASM.md), "plugin" (a VST3 or Audio Unit by pluginId, desktop app only), or "" to empty the slot. */
     kind: SlotKind;
-    /** Built-in instrument name, or a display name for Faust code or a WebAssembly module. */
+    /** Built-in instrument name (synth, sampler, click, tone), or a display name for Faust code or a WebAssembly module. */
     name?: string;
     /** Faust source code, for kind faust; or the module's bytes in base64, for kind wasm. */
     code?: string;
-    /** A .dsp file (kind faust) or .wasm file (kind wasm) on this computer. Reloaded when the file changes. Only from programs on this computer. */
+    /** A .dsp file (kind faust), a .wasm file (kind wasm), or for the built-in sampler a WAV file (played at the pitch of each note) or a folder of WAV files (a kit, one file per note from 36 up; a name starting with a note number or name such as "38 snare" or "D2 snare" picks the note). Faust and WebAssembly files are reloaded when they change. Only from programs on this computer. */
     path?: string;
     /** The plugin's identifier, for kind plugin. */
     pluginId?: string;
@@ -1859,6 +1888,41 @@ export interface ClipsSetControlsParams {
 }
 /** Result of clips.setControls. */
 export type ClipsSetControlsResult = Clip;
+/** Result of markers.list. */
+export type MarkersListResult = MarkerList;
+/** Parameters of markers.add. */
+export interface MarkersAddParams {
+    /** Seconds from the start. */
+    seconds: number;
+    /** Shown in the markers lane. */
+    name?: string;
+    /** Index into the theme's clock colours; null or left out for the default. */
+    colour?: number | null;
+}
+/** Result of markers.add. */
+export type MarkersAddResult = Marker;
+/** Parameters of markers.update. */
+export interface MarkersUpdateParams {
+    /** The marker. */
+    id: MarkerId;
+    /** New name. */
+    name?: string;
+    /** New time, seconds from the start. */
+    seconds?: number;
+    /** Index into the theme's clock colours; null for the default. */
+    colour?: number | null;
+}
+/** Result of markers.update. */
+export type MarkersUpdateResult = Marker;
+/** Parameters of markers.remove. */
+export interface MarkersRemoveParams {
+    /** The marker. */
+    id: MarkerId;
+}
+/** Result of markers.remove. */
+export type MarkersRemoveResult = {
+    removed: MarkerId;
+};
 /** Parameters of mixer.controls. */
 export interface MixerControlsParams {
     /** The strip. */
@@ -2115,6 +2179,17 @@ export type LibraryRemoveResult = {
 export type PerformanceGetResult = Performance;
 /** Result of performance.reset. */
 export type PerformanceResetResult = Performance;
+/** Parameters of tracks.setMidiOutput. */
+export interface TracksSetMidiOutputParams {
+    /** The track's id. */
+    track: TrackId;
+    /** The MIDI output's name, or null to stop sending. */
+    device: string | null;
+    /** 1-16 to put everything on one channel; 0 (the default) keeps each message's own. */
+    channel?: number;
+}
+/** Result of tracks.setMidiOutput. */
+export type TracksSetMidiOutputResult = Track;
 /** Every method, by name: its parameters and its result. */
 export interface Methods {
     "session.hello": {
@@ -2541,6 +2616,22 @@ export interface Methods {
         params: ClipsSetControlsParams;
         result: ClipsSetControlsResult;
     };
+    "markers.list": {
+        params: Record<string, never>;
+        result: MarkersListResult;
+    };
+    "markers.add": {
+        params: MarkersAddParams;
+        result: MarkersAddResult;
+    };
+    "markers.update": {
+        params: MarkersUpdateParams;
+        result: MarkersUpdateResult;
+    };
+    "markers.remove": {
+        params: MarkersRemoveParams;
+        result: MarkersRemoveResult;
+    };
     "mixer.controls": {
         params: MixerControlsParams;
         result: MixerControlsResult;
@@ -2653,6 +2744,10 @@ export interface Methods {
         params: Record<string, never>;
         result: PerformanceResetResult;
     };
+    "tracks.setMidiOutput": {
+        params: TracksSetMidiOutputParams;
+        result: TracksSetMidiOutputResult;
+    };
 }
 /** Every event, by name: the data it carries. */
 export interface Events {
@@ -2720,6 +2815,8 @@ export interface Events {
     "layout.changed": {
         active: LayoutId;
     };
+    /** Markers were added, removed, renamed or moved, from the API, the app or an undo. */
+    "markers.changed": MarkerList;
     /** The audio ran late or the device dropped out. Sent at most once a second while it keeps happening. */
     "performance.dropout": Performance;
 }
@@ -2875,6 +2972,12 @@ export declare class GeneratedApi {
          * Errors: NotFound, ShowLocked.
          */
         setInput: (params: TracksSetInputParams) => Promise<TracksSetInputResult>;
+        /**
+         * Send a track's MIDI to an external synth or another program.
+         * The track's notes and controllers (from its clips and the live input it monitors) go to the named MIDI output as well as to its instrument, sample-accurate within each audio block. Empty its instrument slot to hear only the external synth. A note-off goes out only for a note that was sent, and changing or clearing the output ends notes left sounding on the old one. The host opens the output by name; when no output has that name nothing is sent. One undo step.
+         * Errors: NotFound, ShowLocked.
+         */
+        setMidiOutput: (params: TracksSetMidiOutputParams) => Promise<TracksSetMidiOutputResult>;
     };
     readonly slots: {
         /**
@@ -3412,6 +3515,30 @@ export declare class GeneratedApi {
          * Messages are not stored: only connections subscribed at the time get them, the sender included. Keep them small (64 KB at most).
          */
         post: (params: BusPostParams) => Promise<BusPostResult>;
+    };
+    readonly markers: {
+        /**
+         * List the markers, in time order.
+         */
+        list: () => Promise<MarkersListResult>;
+        /**
+         * Add a marker at a time on the timeline.
+         * Undoable. Without a name it gets the next free letter (A, B, ...).
+         * Errors: ShowLocked.
+         */
+        add: (params: MarkersAddParams) => Promise<MarkersAddResult>;
+        /**
+         * Rename, move or recolour a marker.
+         * Undoable. Only the fields given change.
+         * Errors: NotFound, InvalidValue, ShowLocked.
+         */
+        update: (params: MarkersUpdateParams) => Promise<MarkersUpdateResult>;
+        /**
+         * Remove a marker.
+         * Undoable.
+         * Errors: NotFound, ShowLocked.
+         */
+        remove: (params: MarkersRemoveParams) => Promise<MarkersRemoveResult>;
     };
     readonly kinds: {
         /**

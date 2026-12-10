@@ -13,6 +13,7 @@
 
 #include "SyncDevices.h"
 #include "ArrangeView.h"
+#include "BrowserView.h"
 #include "DeviceView.h"
 #include "ExtensionPage.h"
 #include "MixerView.h"
@@ -78,6 +79,11 @@ public:
     void openAudioEditor(const std::string& trackId, const std::string& clipId) override;
     void paintOverChildren(juce::Graphics& g) override;
     void log(const juce::String& line) override;
+    void importFiles(const juce::Array<juce::File>& files, const std::string& trackId, double seconds) override;
+    void startAction(const juce::String& action) override;
+    juce::String keyFor(const juce::String& action) override;
+    juce::StringArray recentProjects() override { return recent_; }
+    void openRecent(const juce::File& project) override;
 
     // Commands: the menu items and their shortcuts. Every command is also a
     // menu item, so everything stays reachable from the keyboard and the menus.
@@ -88,6 +94,9 @@ public:
         cmdPlayStop, cmdRecord, cmdLoop, cmdShowSafe,
         cmdViewMix, cmdViewDevices, cmdViewLog, cmdCloseDock,
         cmdSettings, cmdExtensions, cmdScanPlugins, cmdAudioSettings,
+        cmdGoToStart, cmdGoToEnd, cmdZoomIn, cmdZoomOut, cmdZoomFit,
+        cmdSplit, cmdDuplicate, cmdDelete, cmdFoldGroups, cmdUnfoldGroups,
+        cmdShortcuts, cmdAddMarker, cmdPrevMarker, cmdNextMarker, cmdViewBrowser, cmdImport,
     };
     juce::ApplicationCommandManager& commands() { return commands_; }
 
@@ -104,6 +113,15 @@ public:
 
 private:
     class ClockRow;
+    // Shortcuts the user changed, kept in ~/.signalbox/shortcuts.xml.
+    void loadShortcuts();
+    // Projects opened or saved lately, newest first (~/.signalbox/recent.json).
+    void rememberProject(const std::string& path);
+    juce::StringArray recent_;
+    std::string recentSeen_ = "\x01";  // forces a first read
+    void saveShortcuts();
+    struct ShortcutSaver;
+    std::unique_ptr<ShortcutSaver> shortcutSaver_;
 
     // Audio thread.
     void audioDeviceIOCallbackWithContext(const float* const* inputs, int numInputs, float* const* outputs,
@@ -216,6 +234,8 @@ private:
     std::unique_ptr<SettingsPanel> settings_;  // shown in the modal
     std::unique_ptr<MixerView> mixer_;  // docked, MixerView.cpp
     std::unique_ptr<DeviceView> devices_;  // docked, DeviceView.cpp
+    std::unique_ptr<BrowserView> browser_;  // left rail by default, BrowserView.cpp
+    juce::File importFolder() const;  // where converted audio goes
     // Control changes for MIDI learn and learned controls (message thread).
     class ControlInput;
     std::unique_ptr<ControlInput> controlInput_;

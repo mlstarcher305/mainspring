@@ -1391,6 +1391,8 @@ Change a track's settings. Only the settings you pass change.
 | `armed` | `boolean` | no | True to record into this track when recording starts. |
 | `monitor` | `MonitorMode` | no | When to hear the track's input: off, auto (while armed) or on. (one of "off", "auto", "on") |
 | `player` | `ClipPlayer` | no | How the track plays audio clips that follow the tempo: stretch (pitch kept) or varispeed (pitch follows speed, like tape). (one of "stretch", "varispeed") |
+| `swing` | `number` | no | Swing on the track's MIDI clips: every second step of swingGrid plays late. 0 is straight, 0.333 puts the late step on the triplet, 0.75 is the most. (≥ 0, ≤ 0.75) |
+| `swingGrid` | `0.5 \| 0.25` | no | The step swing works on, in quarters: 0.5 (eighths, the default) or 0.25 (sixteenths). (one of 0.5, 0.25) |
 
 Result: `Track`
 
@@ -1483,6 +1485,95 @@ await ms.tracks.update({ track: "bells", muted: true });
       "bypassedForCpu": false
     }
   ]
+}
+```
+
+Example, Swing the bells by sixteenths:
+
+```ts
+await ms.tracks.update({ track: "bells", swing: 0.333, swingGrid: 0.25 });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "tracks.update",
+  "params": {
+    "track": "bells",
+    "swing": 0.333,
+    "swingGrid": 0.25
+  }
+}
+```
+
+```json
+{
+  "id": "bells",
+  "name": "bells",
+  "kind": "midi",
+  "clock": "b",
+  "gain": 0.8,
+  "pan": 0,
+  "muted": false,
+  "solo": false,
+  "armed": false,
+  "monitor": "auto",
+  "input": {
+    "left": -1,
+    "right": -1,
+    "midi": false
+  },
+  "clips": [],
+  "slots": [
+    {
+      "index": 0,
+      "kind": "builtin",
+      "name": "synth",
+      "loaded": "synth",
+      "loading": false,
+      "error": "",
+      "bypassedForCpu": false
+    },
+    {
+      "index": 1,
+      "kind": "",
+      "name": "",
+      "loaded": "",
+      "loading": false,
+      "error": "",
+      "bypassedForCpu": false
+    },
+    {
+      "index": 2,
+      "kind": "",
+      "name": "",
+      "loaded": "",
+      "loading": false,
+      "error": "",
+      "bypassedForCpu": false
+    },
+    {
+      "index": 3,
+      "kind": "",
+      "name": "",
+      "loaded": "",
+      "loading": false,
+      "error": "",
+      "bypassedForCpu": false
+    },
+    {
+      "index": 4,
+      "kind": "",
+      "name": "",
+      "loaded": "",
+      "loading": false,
+      "error": "",
+      "bypassedForCpu": false
+    }
+  ],
+  "swing": 0.333,
+  "swingGrid": 0.25
 }
 ```
 
@@ -1599,10 +1690,10 @@ Put an instrument or effect in a track's slot, or empty it. Loading happens in t
 |---|---|---|---|
 | `track` | `TrackId` | yes | The track's id. (1 to 64 characters) |
 | `slot` | `number` | yes | 0 is the instrument slot; 1 to 4 are the insert effects, in order. (≥ 0, ≤ 4) |
-| `kind` | `SlotKind` | yes | What to load: "builtin" (by name: synth, click, test-tone), "faust" (Faust code), "wasm" (a WebAssembly module, see docs/WASM.md), "plugin" (a VST3 or Audio Unit by pluginId, desktop app only), or "" to empty the slot. (one of "", "builtin", "faust", "plugin", "wasm") |
-| `name` | `string` | no | Built-in instrument name, or a display name for Faust code or a WebAssembly module. (up to 200 characters) |
+| `kind` | `SlotKind` | yes | What to load: "builtin" (by name: synth, sampler, click, tone), "faust" (Faust code), "wasm" (a WebAssembly module, see docs/WASM.md), "plugin" (a VST3 or Audio Unit by pluginId, desktop app only), or "" to empty the slot. (one of "", "builtin", "faust", "plugin", "wasm") |
+| `name` | `string` | no | Built-in instrument name (synth, sampler, click, tone), or a display name for Faust code or a WebAssembly module. (up to 200 characters) |
 | `code` | `string` | no | Faust source code, for kind faust; or the module's bytes in base64, for kind wasm. (up to 1000000 characters) |
-| `path` | `string` | no | A .dsp file (kind faust) or .wasm file (kind wasm) on this computer. Reloaded when the file changes. Only from programs on this computer. (up to 4096 characters) |
+| `path` | `string` | no | A .dsp file (kind faust), a .wasm file (kind wasm), or for the built-in sampler a WAV file (played at the pitch of each note) or a folder of WAV files (a kit, one file per note from 36 up; a name starting with a note number or name such as "38 snare" or "D2 snare" picks the note). Faust and WebAssembly files are reloaded when they change. Only from programs on this computer. (up to 4096 characters) |
 | `pluginId` | `string` | no | The plugin's identifier, for kind plugin. (up to 1000 characters) |
 | `sandbox` | `boolean` | no | For plugins: run it in its own process, so a crash or a hang there cannot take Signalbox down (the slot goes silent, or passes audio through for an effect, until it is loaded again). Adds no latency, a little CPU per block. Desktop app on macOS and Linux. |
 
@@ -1671,6 +1762,39 @@ await ms.slots.set({ track: "bells", slot: 1, kind: "wasm", path: "{repo}/module
   "index": 1,
   "kind": "wasm",
   "name": "",
+  "loaded": "",
+  "loading": true,
+  "error": "",
+  "bypassedForCpu": false
+}
+```
+
+Example, Play a sample on the bells:
+
+```ts
+await ms.slots.set({ track: "bells", slot: 0, kind: "builtin", name: "sampler", path: "{repo}/modules/samples/bell-c4.wav" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "slots.set",
+  "params": {
+    "track": "bells",
+    "slot": 0,
+    "kind": "builtin",
+    "name": "sampler",
+    "path": "{repo}/modules/samples/bell-c4.wav"
+  }
+}
+```
+
+```json
+{
+  "index": 0,
+  "kind": "builtin",
+  "name": "sampler",
   "loaded": "",
   "loading": true,
   "error": "",
@@ -4634,7 +4758,7 @@ Start receiving events. Adds the named events to this connection's subscriptions
 
 | Parameter | Type | Required | Description |
 |---|---|---|---|
-| `events` | `EventName[]` | yes | Event names, from the Events section. (at least 1 item, each one of "transport.changed", "clocks.tick", "clocks.changed", "tracks.changed", "track.changed", "clips.changed", "slot.changed", "mixer.changed", "export.progress", "project.changed", "recording.finished", "session.error", "extensions.changed", "extensions.log", "ports.frame", "show.changed", "bus.message", "theme.changed", "layout.changed", "performance.dropout") |
+| `events` | `EventName[]` | yes | Event names, from the Events section. (at least 1 item, each one of "transport.changed", "clocks.tick", "clocks.changed", "tracks.changed", "track.changed", "clips.changed", "slot.changed", "mixer.changed", "export.progress", "project.changed", "recording.finished", "session.error", "extensions.changed", "extensions.log", "ports.frame", "show.changed", "bus.message", "theme.changed", "layout.changed", "markers.changed", "performance.dropout") |
 
 Result: `Subscriptions`
 
@@ -4675,7 +4799,7 @@ Stop receiving events.
 
 | Parameter | Type | Required | Description |
 |---|---|---|---|
-| `events` | `EventName[]` | yes | Event names to drop. (at least 1 item, each one of "transport.changed", "clocks.tick", "clocks.changed", "tracks.changed", "track.changed", "clips.changed", "slot.changed", "mixer.changed", "export.progress", "project.changed", "recording.finished", "session.error", "extensions.changed", "extensions.log", "ports.frame", "show.changed", "bus.message", "theme.changed", "layout.changed", "performance.dropout") |
+| `events` | `EventName[]` | yes | Event names to drop. (at least 1 item, each one of "transport.changed", "clocks.tick", "clocks.changed", "tracks.changed", "track.changed", "clips.changed", "slot.changed", "mixer.changed", "export.progress", "project.changed", "recording.finished", "session.error", "extensions.changed", "extensions.log", "ports.frame", "show.changed", "bus.message", "theme.changed", "layout.changed", "markers.changed", "performance.dropout") |
 
 Result: `Subscriptions`
 
@@ -6844,6 +6968,215 @@ await ms.clips.setControls({ track: "bells", clip: "nope", controls: [] });
 // error 1001
 ```
 
+### markers.list
+
+List the markers, in time order.
+
+No parameters.
+
+Result: `MarkerList`
+
+OSC: not available.
+
+Example, No markers yet:
+
+```ts
+await ms.markers.list();
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "markers.list",
+  "params": {}
+}
+```
+
+```json
+{
+  "markers": []
+}
+```
+
+### markers.add
+
+Add a marker at a time on the timeline. Undoable. Without a name it gets the next free letter (A, B, ...).
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `seconds` | `number` | yes | Seconds from the start. (≥ 0) |
+| `name` | `string` | no | Shown in the markers lane. (1 to 200 characters) |
+| `colour` | `number \| null` | no | Index into the theme's clock colours; null or left out for the default. (≥ 0, ≤ 63) |
+
+Result: `Marker`
+
+Errors: 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `markers.changed`
+
+Example, Mark the chorus:
+
+```ts
+await ms.markers.add({ seconds: 32, name: "Chorus" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "markers.add",
+  "params": {
+    "seconds": 32,
+    "name": "Chorus"
+  }
+}
+```
+
+```json
+{
+  "id": "m1",
+  "name": "Chorus",
+  "seconds": 32,
+  "colour": null
+}
+```
+
+Example, Unnamed markers get letters:
+
+```ts
+await ms.markers.add({ seconds: 8 });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "markers.add",
+  "params": {
+    "seconds": 8
+  }
+}
+```
+
+```json
+{
+  "id": "m1",
+  "name": "A",
+  "seconds": 8,
+  "colour": null
+}
+```
+
+### markers.update
+
+Rename, move or recolour a marker. Undoable. Only the fields given change.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `id` | `MarkerId` | yes | The marker. (1 to 64 characters) |
+| `name` | `string` | no | New name. (1 to 200 characters) |
+| `seconds` | `number` | no | New time, seconds from the start. (≥ 0) |
+| `colour` | `number \| null` | no | Index into the theme's clock colours; null for the default. (≥ 0, ≤ 63) |
+
+Result: `Marker`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `markers.changed`
+
+Example, Move a marker (after markers.add):
+
+```ts
+await ms.markers.update({ id: "m1", seconds: 40 });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "markers.update",
+  "params": {
+    "id": "m1",
+    "seconds": 40
+  }
+}
+```
+
+```json
+{
+  "id": "m1",
+  "name": "Chorus",
+  "seconds": 40,
+  "colour": null
+}
+```
+
+Example, An unknown marker is not found:
+
+```ts
+await ms.markers.update({ id: "nope", name: "x" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "markers.update",
+  "params": {
+    "id": "nope",
+    "name": "x"
+  }
+}
+```
+
+```json
+// error 1001
+```
+
+### markers.remove
+
+Remove a marker. Undoable.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `id` | `MarkerId` | yes | The marker. (1 to 64 characters) |
+
+Result: `{ removed: MarkerId; }`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `markers.changed`
+
+Example, Remove a marker (after markers.add):
+
+```ts
+await ms.markers.remove({ id: "m1" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "markers.remove",
+  "params": {
+    "id": "m1"
+  }
+}
+```
+
+```json
+{
+  "removed": "m1"
+}
+```
+
 ### mixer.controls
 
 List a strip's controls: its faders, knobs and toggles, with their units and values. Audio and MIDI tracks have gain (dB), pan, mute, solo and a knob per send in use; buses and master gain, pan and mute; VCA groups gain and mute. An extension's track kind declares its own list, and any parameter can be pinned.
@@ -8935,6 +9268,115 @@ await ms.performance.reset();
 }
 ```
 
+### tracks.setMidiOutput
+
+Send a track's MIDI to an external synth or another program. The track's notes and controllers (from its clips and the live input it monitors) go to the named MIDI output as well as to its instrument, sample-accurate within each audio block. Empty its instrument slot to hear only the external synth. A note-off goes out only for a note that was sent, and changing or clearing the output ends notes left sounding on the old one. The host opens the output by name; when no output has that name nothing is sent. One undo step.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `track` | `TrackId` | yes | The track's id. (1 to 64 characters) |
+| `device` | `string \| null` | yes | The MIDI output's name, or null to stop sending. |
+| `channel` | `number` | no | 1-16 to put everything on one channel; 0 (the default) keeps each message's own. (≥ 0, ≤ 16) |
+
+Result: `Track`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `track.changed`
+
+Example, Play the bells on an external synth, channel 2:
+
+```ts
+await ms.tracks.setMidiOutput({ track: "bells", device: "IAC Driver Bus 1", channel: 2 });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "tracks.setMidiOutput",
+  "params": {
+    "track": "bells",
+    "device": "IAC Driver Bus 1",
+    "channel": 2
+  }
+}
+```
+
+```json
+{
+  "id": "bells",
+  "name": "bells",
+  "kind": "midi",
+  "clock": "b",
+  "gain": 0.8,
+  "pan": 0,
+  "muted": false,
+  "solo": false,
+  "armed": false,
+  "monitor": "auto",
+  "input": {
+    "left": -1,
+    "right": -1,
+    "midi": false
+  },
+  "clips": [],
+  "slots": [
+    {
+      "index": 0,
+      "kind": "builtin",
+      "name": "synth",
+      "loaded": "synth",
+      "loading": false,
+      "error": "",
+      "bypassedForCpu": false
+    },
+    {
+      "index": 1,
+      "kind": "",
+      "name": "",
+      "loaded": "",
+      "loading": false,
+      "error": "",
+      "bypassedForCpu": false
+    },
+    {
+      "index": 2,
+      "kind": "",
+      "name": "",
+      "loaded": "",
+      "loading": false,
+      "error": "",
+      "bypassedForCpu": false
+    },
+    {
+      "index": 3,
+      "kind": "",
+      "name": "",
+      "loaded": "",
+      "loading": false,
+      "error": "",
+      "bypassedForCpu": false
+    },
+    {
+      "index": 4,
+      "kind": "",
+      "name": "",
+      "loaded": "",
+      "loading": false,
+      "error": "",
+      "bypassedForCpu": false
+    }
+  ],
+  "midiOutput": {
+    "device": "IAC Driver Bus 1",
+    "channel": 2
+  }
+}
+```
+
 ## Events
 
 ### transport.changed
@@ -9483,6 +9925,35 @@ Data: `{ active: LayoutId; }`
 }
 ```
 
+### markers.changed
+
+Markers were added, removed, renamed or moved, from the API, the app or an undo.
+
+Data: `MarkerList`
+
+```json
+{
+  "jsonrpc": "2.0",
+  "method": "markers.changed",
+  "params": {
+    "markers": [
+      {
+        "id": "m1",
+        "name": "Verse",
+        "seconds": 0,
+        "colour": null
+      },
+      {
+        "id": "m2",
+        "name": "Chorus",
+        "seconds": 32,
+        "colour": 2
+      }
+    ]
+  }
+}
+```
+
 ### performance.dropout
 
 The audio ran late or the device dropped out. Sent at most once a second while it keeps happening.
@@ -9541,7 +10012,7 @@ type Bpm = number;
 ### EventName
 
 ```ts
-type EventName = "transport.changed" | "clocks.tick" | "clocks.changed" | "tracks.changed" | "track.changed" | "clips.changed" | "slot.changed" | "mixer.changed" | "export.progress" | "project.changed" | "recording.finished" | "session.error" | "extensions.changed" | "extensions.log" | "ports.frame" | "show.changed" | "bus.message" | "theme.changed" | "layout.changed" | "performance.dropout";
+type EventName = "transport.changed" | "clocks.tick" | "clocks.changed" | "tracks.changed" | "track.changed" | "clips.changed" | "slot.changed" | "mixer.changed" | "export.progress" | "project.changed" | "recording.finished" | "session.error" | "extensions.changed" | "extensions.log" | "ports.frame" | "show.changed" | "bus.message" | "theme.changed" | "layout.changed" | "markers.changed" | "performance.dropout";
 ```
 
 ### Hello
@@ -9744,6 +10215,11 @@ type Track = {
     colour: string;
   };
   freeze?: TrackFreeze;
+  /** Swing on the track's MIDI (see tracks.update). Present only when the track swings. */
+  swing?: number;
+  /** The step swing works on, in quarters (0.5 or 0.25). Present only when the track swings. */
+  swingGrid?: number;
+  midiOutput?: MidiOutput;
 };
 ```
 
@@ -10746,6 +11222,49 @@ type TrackFreeze = {
   stale: boolean;
   /** Progress of a freeze or bounce being rendered, or null. */
   rendering: number | null;
+};
+```
+
+### MarkerId
+
+A marker's id, such as m1.
+
+```ts
+type MarkerId = string;
+```
+
+### Marker
+
+A named place on the timeline, in seconds from the start (the same on every clock).
+
+```ts
+type Marker = {
+  id: MarkerId;
+  name: string;
+  seconds: number;
+  /** Index into the theme's clock colours; null for the default. */
+  colour: number | null;
+};
+```
+
+### MarkerList
+
+```ts
+type MarkerList = {
+  markers: Marker[];
+};
+```
+
+### MidiOutput
+
+Where a track also sends its MIDI: its clip notes and controllers and the live input it monitors.
+
+```ts
+type MidiOutput = {
+  /** The MIDI output's name, as the computer shows it (for example "IAC Driver Bus 1"). */
+  device: string;
+  /** 1-16 puts every message on that channel; 0 keeps each message's own. */
+  channel: number;
 };
 ```
 
