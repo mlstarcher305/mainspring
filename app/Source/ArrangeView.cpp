@@ -1782,30 +1782,58 @@ bool ArrangeView::keyPressed(const juce::KeyPress& key) {
         clearTimeSelection();
         return true;
     }
-    if (locked_) return false;
-    const bool cmd = key.getModifiers().isCommandDown();
-    if (cmd && !selectedClip_.empty() && (key.getKeyCode() == 'E' || key.getKeyCode() == 'D')) {
-        Session& s = host_.session();
-        for (const auto& t : state_.tracks)
-            for (const auto& c : t.clips)
-                if (c.id == selectedClip_) {
-                    if (key.getKeyCode() == 'E')
-                        s.splitClip(t.id, c.id, s.quarterAt(t.clock, state_.transport.positionSeconds));
-                    else
-                        selectedClip_ = s.duplicateClip(t.id, c.id, clipEndQuarter(s, t.clock, c));
-                    return true;
-                }
-    }
-    if ((key == juce::KeyPress::deleteKey || key == juce::KeyPress::backspaceKey) && !selectedClip_.empty()) {
-        for (const auto& t : state_.tracks)
-            for (const auto& c : t.clips)
-                if (c.id == selectedClip_) {
-                    host_.session().removeClip(t.id, c.id);
-                    selectedClip_.clear();
-                    return true;
-                }
-    }
+    // Split, duplicate and delete are window commands (editable in
+    // Settings > Shortcuts); they call the functions below.
     return false;
+}
+
+bool ArrangeView::hasSelectedClip() const {
+    for (const auto& t : state_.tracks)
+        for (const auto& c : t.clips)
+            if (c.id == selectedClip_) return true;
+    return false;
+}
+
+bool ArrangeView::editSelectedClip(ClipEdit edit) {
+    if (locked_ || selectedClip_.empty()) return false;
+    Session& s = host_.session();
+    for (const auto& t : state_.tracks)
+        for (const auto& c : t.clips) {
+            if (c.id != selectedClip_) continue;
+            if (edit == ClipEdit::Split) {
+                s.splitClip(t.id, c.id, s.quarterAt(t.clock, state_.transport.positionSeconds));
+            } else if (edit == ClipEdit::Duplicate) {
+                selectedClip_ = s.duplicateClip(t.id, c.id, clipEndQuarter(s, t.clock, c));
+            } else {
+                s.removeClip(t.id, c.id);
+                selectedClip_.clear();
+            }
+            repaint();
+            return true;
+        }
+    return false;
+}
+
+double ArrangeView::contentEndSeconds() const {
+    double end = 0.0;
+    for (const auto& t : state_.tracks)
+        for (const auto& c : t.clips)
+            end = std::max(end, host_.session().secondsAt(t.clock, clipEndQuarter(host_.session(), t.clock, c)));
+    return end;
+}
+
+void ArrangeView::zoomBy(float factor) {
+    // Around the playhead when it is in view, else the left edge.
+    const float px = secondsToX(state_.transport.positionSeconds);
+    zoom(factor, px >= 0.0f && px <= static_cast<float>(laneWidth()) ? px : 0.0f);
+}
+
+void ArrangeView::zoomToFit() {
+    const double end = std::max(8.0, contentEndSeconds() * 1.05);
+    pixelsPerSecond_ = juce::jlimit(2.0, 800.0, static_cast<double>(laneWidth()) / end);
+    viewStart_ = 0.0;
+    updateScrollRange();
+    scrollBarMoved(&hScroll_, 0.0);
 }
 
 }  // namespace signalbox::app

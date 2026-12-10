@@ -25,11 +25,13 @@ struct SettingsHost {
     std::function<void(bool)> setAllowRemote;
     std::function<std::unique_ptr<juce::Component>()> makeExtensionManager;
     std::function<void(const juce::String&)> log;
+    // Every menu command and its shortcuts (Settings > Shortcuts edits them).
+    juce::ApplicationCommandManager* commands = nullptr;
 };
 
 // Settings (Cmd-comma), shown in the window's modal: a list of pages on the
 // left, the page on the right. Pages: Audio & MIDI, Plugins, Extensions,
-// Appearance, Remote control. A new page is a component and one line in
+// Appearance, Shortcuts, Remote control. A new page is a component and one line in
 // SettingsPanel.cpp.
 //
 // Everything here that the public API already offers (themes, extensions,
@@ -40,7 +42,7 @@ public:
     explicit SettingsPanel(SettingsHost host);
     ~SettingsPanel() override;
 
-    // Opens a page by id: "audio", "plugins", "extensions", "appearance", "remote".
+    // Opens a page by id: "audio", "plugins", "extensions", "appearance", "shortcuts", "remote".
     // "extensions:<group>" opens Extensions showing one group: extensions,
     // tracks, sounds or looks.
     void showPage(const juce::String& id);

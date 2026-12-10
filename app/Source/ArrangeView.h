@@ -74,6 +74,18 @@ public:
     void clearTimeSelection();
     bool hasTimeSelection() const { return selEnd_ - selStart_ > 1e-3; }
 
+    // Commands on the selected clip (the window's Edit menu and shortcuts).
+    enum class ClipEdit { Split, Duplicate, Delete };
+    bool hasSelectedClip() const;
+    bool editSelectedClip(ClipEdit edit);  // false when nothing was selected or show-safe is on
+    // Zoom (the View menu): by a factor around the playhead, or the whole song.
+    void zoomBy(float factor);
+    void zoomToFit();
+    // Where the last clip ends, in seconds.
+    double contentEndSeconds() const;
+    // Folds or unfolds every group's folder row.
+    void foldAll(bool fold);
+
     static constexpr int kRulerHeight = 34;
     static constexpr int kMinRowHeight = 28, kMaxRowHeight = 480;
 
@@ -105,7 +117,6 @@ private:
         std::vector<std::string> tracks;  // a folder: every track inside, at any depth
     };
     void toggleFolded(const std::string& group);
-    void foldAll(bool fold);
     void saveFolded();
 
     void scrollBarMoved(juce::ScrollBar*, double newRangeStart) override;

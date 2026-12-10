@@ -88,6 +88,9 @@ public:
         cmdPlayStop, cmdRecord, cmdLoop, cmdShowSafe,
         cmdViewMix, cmdViewDevices, cmdViewLog, cmdCloseDock,
         cmdSettings, cmdExtensions, cmdScanPlugins, cmdAudioSettings,
+        cmdGoToStart, cmdGoToEnd, cmdZoomIn, cmdZoomOut, cmdZoomFit,
+        cmdSplit, cmdDuplicate, cmdDelete, cmdFoldGroups, cmdUnfoldGroups,
+        cmdShortcuts,
     };
     juce::ApplicationCommandManager& commands() { return commands_; }
 
@@ -104,6 +107,11 @@ public:
 
 private:
     class ClockRow;
+    // Shortcuts the user changed, kept in ~/.signalbox/shortcuts.xml.
+    void loadShortcuts();
+    void saveShortcuts();
+    struct ShortcutSaver;
+    std::unique_ptr<ShortcutSaver> shortcutSaver_;
 
     // Audio thread.
     void audioDeviceIOCallbackWithContext(const float* const* inputs, int numInputs, float* const* outputs,
