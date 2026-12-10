@@ -12,6 +12,7 @@
 #include <memory>
 
 #include "SyncDevices.h"
+#include "TrackMidiOut.h"
 #include "ArrangeView.h"
 #include "BrowserView.h"
 #include "DeviceView.h"
@@ -181,6 +182,7 @@ private:
     std::atomic<bool> scanning_{false};
     std::unique_ptr<Session> session_;
     std::unique_ptr<SyncDevices> sync_;  // MIDI clock out and Ableton Link
+    std::unique_ptr<TrackMidiOut> trackMidiOut_;  // MIDI tracks play into outputs
     juce::ApplicationCommandManager commands_;
     juce::String lastCommandStatus_;
     // The toolbar. Icons with tooltips; rarely used things live in the menus

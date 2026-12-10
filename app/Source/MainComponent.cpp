@@ -268,6 +268,7 @@ MainComponent::MainComponent() {
     session_->setScratchDirectory(defaultProjectsDir().getChildFile("Unsaved recordings").getFullPathName().toStdString());
     listenerId_ = session_->addListener([this](const SessionEvent& e) { onSessionEvent(e); });
     sync_ = std::make_unique<SyncDevices>(*session_);
+    trackMidiOut_ = std::make_unique<TrackMidiOut>(*session_);
     sync_->restore();
     syncButton_.setLabel(sync_->summary());
     syncButton_.onClick = [this] { sync_->showMenu(syncButton_); };
@@ -495,6 +496,7 @@ MainComponent::~MainComponent() {
     deviceManager_.removeMidiInputDeviceCallback({}, controlInput_.get());
     if (auto xml = deviceManager_.createStateXml()) xml->writeTo(appDataDir().getChildFile("audio-device.xml"));
     api_.reset();  // before the Session it serves
+    trackMidiOut_.reset();
     sync_.reset();
     session_->removeListener(listenerId_);
     session_.reset();
@@ -713,6 +715,7 @@ void MainComponent::audioDeviceAboutToStart(juce::AudioIODevice* device) {
     const int outLatency = device->getOutputLatencyInSamples();
     session_->setLatency(inLatency + outLatency, outLatency);
     sync_->setOutputLatency(outLatency / sampleRate_);
+    if (trackMidiOut_) trackMidiOut_->setOutputLatency(outLatency / sampleRate_);
     midiCollector_.reset(sampleRate_);
     juce::MessageManager::callAsync([safe = juce::Component::SafePointer<MainComponent>(this), name = device->getName(),
                                      sr = sampleRate_, bs = device->getCurrentBufferSizeSamples(), ins, outs, inLatency,
@@ -742,6 +745,7 @@ void MainComponent::audioDeviceIOCallbackWithContext(const float* const* inputs,
     }
     session_->process(inputs, numInputs, outputs, numOutputs, numSamples, midiEvents_);
     sync_->afterBlock(numSamples, sampleRate_);
+    trackMidiOut_->afterBlock(numSamples, sampleRate_);
     const double took = juce::Time::highResolutionTicksToSeconds(juce::Time::getHighResolutionTicks() - start);
     const double budget = numSamples / sampleRate_;
     if (took > budget) lateCallbacks_.fetch_add(1, std::memory_order_relaxed);
@@ -793,7 +797,10 @@ void MainComponent::timerCallback() {
 
     // A layout switched or saved through the API.
     if (api_ && api_->layouts().generation() != layoutGen_) reloadLayout();
-    if (++extensionViewsTick_ % 10 == 0) syncExtensionViews();
+    if (++extensionViewsTick_ % 10 == 0) {
+        syncExtensionViews();
+        trackMidiOut_->refresh();
+    }
     arrange_.update(state_);
     if (editor_ && workbench_.isShowing("editor")) {
         const bool alive = editor_ == pianoRoll_.get() ? pianoRoll_->update(state_)
