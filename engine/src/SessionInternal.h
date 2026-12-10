@@ -23,15 +23,39 @@ namespace signalbox {
 
 // Routing, automation and parameter values of one strip, by name: what is
 // saved in the project and pushed into the engine.
+// How one list of slots became another by a single slot going in or coming
+// out (an undo or redo of adding or removing one), so the slots around it can
+// keep running instead of being loaded again. `from` is the list now, `to` the
+// list wanted; trailing empty slots don't count. Returns {+1, k} when a slot
+// goes in at k, {-1, k} when slot k comes out, {0, 0} otherwise. Slots before
+// `first` never move.
+std::pair<int, int> slotListChange(const std::vector<SlotSpec>& from, const std::vector<SlotSpec>& to, int first);
+
+// The most slots a track or group may have (instrument and inserts).
+inline constexpr size_t kMaxStripSlots = 128;
+
 struct StripModel {
     std::string output;  // a group id, "out:N-M", "none"; "" goes to the main group
     std::array<SendInfo, kMaxSends> sends{};
     bool automationOn = true;
     std::vector<AutomationLaneInfo> lanes;
     std::map<std::string, float> params;  // "slot:id" -> value
-    std::array<std::vector<ParameterInfo>, 5> paramInfos;  // what each slot's processor offers
-    std::array<bool, 5> bypass{};                          // per slot
-    std::array<float, 5> wet{1.0f, 1.0f, 1.0f, 1.0f, 1.0f};  // per slot, 0 dry .. 1 wet
+    // Per slot (as many as the strip has; see fit()).
+    std::vector<std::vector<ParameterInfo>> paramInfos;  // what each slot's processor offers
+    std::vector<char> bypass;                            // 1 when bypassed
+    std::vector<float> wet;                              // 0 dry .. 1 wet
+    // Makes the per-slot lists `n` long (new slots: not bypassed, fully wet).
+    void fit(size_t n) {
+        paramInfos.resize(n);
+        bypass.resize(n, 0);
+        wet.resize(n, 1.0f);
+    }
+    // Takes slot `i` out of the per-slot lists.
+    void eraseSlot(size_t i) {
+        if (i < paramInfos.size()) paramInfos.erase(paramInfos.begin() + static_cast<long>(i));
+        if (i < bypass.size()) bypass.erase(bypass.begin() + static_cast<long>(i));
+        if (i < wet.size()) wet.erase(wet.begin() + static_cast<long>(i));
+    }
 };
 
 // A group (see GroupInfo). Sum groups have a bus in the engine's mixer.
@@ -48,10 +72,17 @@ struct BusModel {
     float pan = 0.0f;
     bool muted = false;
     std::string clock;  // empty: the first clock
-    std::array<SlotSpec, Bus::kInsertSlots> slots{};
-    std::array<std::string, Bus::kInsertSlots> errors{};
-    std::array<std::string, Bus::kInsertSlots> loadedNames{};
-    std::array<Processor*, Bus::kInsertSlots> processors{};  // what is in each slot now, for saveState()
+    // Per insert slot; as long as the bus's slot chain (see fitSlots()).
+    std::vector<SlotSpec> slots = std::vector<SlotSpec>(Bus::kInsertSlots);
+    std::vector<std::string> errors = std::vector<std::string>(Bus::kInsertSlots);
+    std::vector<std::string> loadedNames = std::vector<std::string>(Bus::kInsertSlots);
+    std::vector<Processor*> processors = std::vector<Processor*>(Bus::kInsertSlots);  // for saveState()
+    void fitSlots(size_t n) {
+        slots.resize(n);
+        errors.resize(n);
+        loadedNames.resize(n);
+        processors.resize(n, nullptr);
+    }
     StripModel strip;
 };
 
@@ -104,6 +135,8 @@ struct SessionMixer {
     // of their own) to the first sum group, a pair of outputs, or nowhere;
     // and the gain of the vca groups on the way.
     static void routeOne(Session& s, const std::string& id, StripMix& mix);
+    // Makes a bus `n` insert slots long, in the engine and the model.
+    static void fitBusSlots(Session& s, BusModel& b, int n);
     static bool loadBusSlot(Session& s, BusModel& b, int slot, const SlotSpec& spec, std::string& error);
 };
 

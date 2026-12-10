@@ -31,7 +31,6 @@ Pattern Pattern::metronome(const Meter& meter) {
 
 Track::Track(std::string id, int clockIndex, Pattern pattern)
     : id_(std::move(id)), clockIndex_(clockIndex), pattern_(std::move(pattern)) {
-    for (auto& s : inserts_) s = std::make_unique<Slot>();
 
     const double len = pattern_.lengthQuarters;
     if (len <= 0.0) throw std::invalid_argument("pattern length must be positive");
@@ -71,7 +70,7 @@ void Track::prepare(double sampleRate, int maxBlockSize, int numChannels) {
     midi_.clear();
     midi_.reserve(1024);
     instrument_.prepare(sampleRate, maxBlockSize, numChannels);
-    for (auto& s : inserts_) s->prepare(sampleRate, maxBlockSize, numChannels);
+    inserts_.prepare(sampleRate, maxBlockSize, numChannels);
     mix.prepare(2, maxBlockSize);
     if (initialInstrument_) instrument_.requestSwap(std::move(initialInstrument_), 0.0);
     resetPosition();
@@ -85,7 +84,7 @@ void Track::resetPosition() {
 
 int Track::collectGarbage() {
     int n = instrument_.collectGarbage();
-    for (auto& s : inserts_) n += s->collectGarbage();
+    n += inserts_.collectGarbage();
     return n;
 }
 
@@ -406,7 +405,7 @@ void Track::render(const Clock& clock, int64_t startSample, int numFrames, bool 
             }
         }
     }
-    for (auto& s : inserts_) s->process(bufferPtrs_.data(), ch, numFrames, midi_, time);
+    for (Slot* s : inserts_.live()) s->process(bufferPtrs_.data(), ch, numFrames, midi_, time);
 }
 // ------------------------------------------------------------------ ClipSet
 
@@ -556,6 +555,7 @@ int Engine::addTrack(std::unique_ptr<Track> track) {
     std::lock_guard<std::mutex> lock(setupMutex_);
     if (track->clockIndex() < 0 || track->clockIndex() >= numClocks())
         throw std::invalid_argument("track refers to a missing clock");
+    track->inserts().setEpoch(&epoch_);
     if (prepared_) track->prepare(sampleRate_, maxBlock_, channels_);
     owned_.push_back(std::move(track));
     publishTracks();
