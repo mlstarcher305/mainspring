@@ -1436,6 +1436,115 @@ await ms.tracks.setInput({ track: "drums", left: 0 });
 }
 ```
 
+### tracks.setMidiOutput
+
+Send a track's MIDI to an external synth or another program. The track's notes and controllers (from its clips and the live input it monitors) go to the named MIDI output as well as to its instrument, sample-accurate within each audio block. Empty its instrument slot to hear only the external synth. A note-off goes out only for a note that was sent, and changing or clearing the output ends notes left sounding on the old one. The host opens the output by name; when no output has that name nothing is sent. One undo step.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `track` | `TrackId` | yes | The track's id. (1 to 64 characters) |
+| `device` | `string \| null` | yes | The MIDI output's name, or null to stop sending. |
+| `channel` | `number` | no | 1-16 to put everything on one channel; 0 (the default) keeps each message's own. (≥ 0, ≤ 16) |
+
+Result: `Track`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `track.changed`
+
+Example, Play the bells on an external synth, channel 2:
+
+```ts
+await ms.tracks.setMidiOutput({ track: "bells", device: "IAC Driver Bus 1", channel: 2 });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "tracks.setMidiOutput",
+  "params": {
+    "track": "bells",
+    "device": "IAC Driver Bus 1",
+    "channel": 2
+  }
+}
+```
+
+```json
+{
+  "id": "bells",
+  "name": "bells",
+  "kind": "midi",
+  "clock": "b",
+  "gain": 0.8,
+  "pan": 0,
+  "muted": false,
+  "solo": false,
+  "armed": false,
+  "monitor": "auto",
+  "input": {
+    "left": -1,
+    "right": -1,
+    "midi": false
+  },
+  "clips": [],
+  "slots": [
+    {
+      "index": 0,
+      "kind": "builtin",
+      "name": "synth",
+      "loaded": "synth",
+      "loading": false,
+      "error": "",
+      "bypassedForCpu": false
+    },
+    {
+      "index": 1,
+      "kind": "",
+      "name": "",
+      "loaded": "",
+      "loading": false,
+      "error": "",
+      "bypassedForCpu": false
+    },
+    {
+      "index": 2,
+      "kind": "",
+      "name": "",
+      "loaded": "",
+      "loading": false,
+      "error": "",
+      "bypassedForCpu": false
+    },
+    {
+      "index": 3,
+      "kind": "",
+      "name": "",
+      "loaded": "",
+      "loading": false,
+      "error": "",
+      "bypassedForCpu": false
+    },
+    {
+      "index": 4,
+      "kind": "",
+      "name": "",
+      "loaded": "",
+      "loading": false,
+      "error": "",
+      "bypassedForCpu": false
+    }
+  ],
+  "midiOutput": {
+    "device": "IAC Driver Bus 1",
+    "channel": 2
+  }
+}
+```
+
 ### slots.set
 
 Put an instrument or effect in a track's slot, or empty it. Loading happens in the background while audio keeps playing; the old processor crossfades into the new one. The result says loading is under way; slot.changed reports when it is done, and session.error if it failed. Faust needs the "faust" capability, plugins the "plugins" capability (see session.hello).
@@ -9585,6 +9694,7 @@ type Track = {
     colour: string;
   };
   freeze?: TrackFreeze;
+  midiOutput?: MidiOutput;
 };
 ```
 
@@ -10587,6 +10697,19 @@ type TrackFreeze = {
   stale: boolean;
   /** Progress of a freeze or bounce being rendered, or null. */
   rendering: number | null;
+};
+```
+
+### MidiOutput
+
+Where a track also sends its MIDI: its clip notes and controllers and the live input it monitors.
+
+```ts
+type MidiOutput = {
+  /** The MIDI output's name, as the computer shows it (for example "IAC Driver Bus 1"). */
+  device: string;
+  /** 1-16 puts every message on that channel; 0 keeps each message's own. */
+  channel: number;
 };
 ```
 

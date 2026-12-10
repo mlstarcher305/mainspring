@@ -127,6 +127,7 @@ export interface Track {
         colour: string;
     };
     freeze?: TrackFreeze;
+    midiOutput?: MidiOutput;
 }
 export interface SlotState {
     index: number;
@@ -809,6 +810,13 @@ export interface TrackFreeze {
     /** Progress of a freeze or bounce being rendered, or null. */
     rendering: number | null;
 }
+/** Where a track also sends its MIDI: its clip notes and controllers and the live input it monitors. */
+export interface MidiOutput {
+    /** The MIDI output's name, as the computer shows it (for example "IAC Driver Bus 1"). */
+    device: string;
+    /** 1-16 puts every message on that channel; 0 keeps each message's own. */
+    channel: number;
+}
 /** Parameters of session.hello. */
 export interface SessionHelloParams {
     /** A short name for your program, shown in Signalbox's log. */
@@ -1029,6 +1037,17 @@ export interface TracksSetInputParams {
 }
 /** Result of tracks.setInput. */
 export type TracksSetInputResult = Track;
+/** Parameters of tracks.setMidiOutput. */
+export interface TracksSetMidiOutputParams {
+    /** The track's id. */
+    track: TrackId;
+    /** The MIDI output's name, or null to stop sending. */
+    device: string | null;
+    /** 1-16 to put everything on one channel; 0 (the default) keeps each message's own. */
+    channel?: number;
+}
+/** Result of tracks.setMidiOutput. */
+export type TracksSetMidiOutputResult = Track;
 /** Parameters of slots.set. */
 export interface SlotsSetParams {
     /** The track's id. */
@@ -2177,6 +2196,10 @@ export interface Methods {
         params: TracksSetInputParams;
         result: TracksSetInputResult;
     };
+    "tracks.setMidiOutput": {
+        params: TracksSetMidiOutputParams;
+        result: TracksSetMidiOutputResult;
+    };
     "slots.set": {
         params: SlotsSetParams;
         result: SlotsSetResult;
@@ -2819,6 +2842,12 @@ export declare class GeneratedApi {
          * Errors: NotFound, ShowLocked.
          */
         setInput: (params: TracksSetInputParams) => Promise<TracksSetInputResult>;
+        /**
+         * Send a track's MIDI to an external synth or another program.
+         * The track's notes and controllers (from its clips and the live input it monitors) go to the named MIDI output as well as to its instrument, sample-accurate within each audio block. Empty its instrument slot to hear only the external synth. A note-off goes out only for a note that was sent, and changing or clearing the output ends notes left sounding on the old one. The host opens the output by name; when no output has that name nothing is sent. One undo step.
+         * Errors: NotFound, ShowLocked.
+         */
+        setMidiOutput: (params: TracksSetMidiOutputParams) => Promise<TracksSetMidiOutputResult>;
     };
     readonly slots: {
         /**

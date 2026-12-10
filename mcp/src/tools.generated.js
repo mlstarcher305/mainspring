@@ -736,6 +736,45 @@ export const tools = [
     }
   },
   {
+    "name": "tracks_setMidiOutput",
+    "method": "tracks.setMidiOutput",
+    "description": "Send a track's MIDI to an external synth or another program.\n\nThe track's notes and controllers (from its clips and the live input it monitors) go to the named MIDI output as well as to its instrument, sample-accurate within each audio block. Empty its instrument slot to hear only the external synth. A note-off goes out only for a note that was sent, and changing or clearing the output ends notes left sounding on the old one. The host opens the output by name; when no output has that name nothing is sent. One undo step.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1010 Show-safe mode is on.\n\nExample (Play the bells on an external synth, channel 2): {\"track\":\"bells\",\"device\":\"IAC Driver Bus 1\",\"channel\":2}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "track": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The track's id."
+        },
+        "device": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "The MIDI output's name, or null to stop sending."
+        },
+        "channel": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 16,
+          "description": "1-16 to put everything on one channel; 0 (the default) keeps each message's own."
+        }
+      },
+      "required": [
+        "track",
+        "device"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
     "name": "slots_set",
     "method": "slots.set",
     "description": "Put an instrument or effect in a track's slot, or empty it.\n\nLoading happens in the background while audio keeps playing; the old processor crossfades into the new one. The result says loading is under way; slot.changed reports when it is done, and session.error if it failed. Faust needs the \"faust\" capability, plugins the \"plugins\" capability (see session.hello).\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1003 Capability unavailable; 1007 Only from this computer; 1010 Show-safe mode is on.\n\nExample (Put the synth on the drums): {\"track\":\"drums\",\"slot\":0,\"kind\":\"builtin\",\"name\":\"synth\"}",

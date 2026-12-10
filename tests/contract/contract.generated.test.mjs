@@ -174,6 +174,13 @@ describe("tracks.setInput", () => {
   test('unknown params are refused', () => withServer([], (s) => expectError(s, "tracks.setInput", { notAParam: 1 }, -32602)));
 });
 
+describe("tracks.setMidiOutput", () => {
+  test("example: Play the bells on an external synth, channel 2", () => withServer([], (s) => expectResult(s, "tracks.setMidiOutput", {"track":"bells","device":"IAC Driver Bus 1","channel":2}, {"id":"bells","name":"bells","kind":"midi","clock":"b","gain":0.8,"pan":0,"muted":false,"solo":false,"armed":false,"monitor":"auto","input":{"left":-1,"right":-1,"midi":false},"clips":[],"slots":[{"index":0,"kind":"builtin","name":"synth","loaded":"synth","loading":false,"error":"","bypassedForCpu":false},{"index":1,"kind":"","name":"","loaded":"","loading":false,"error":"","bypassedForCpu":false},{"index":2,"kind":"","name":"","loaded":"","loading":false,"error":"","bypassedForCpu":false},{"index":3,"kind":"","name":"","loaded":"","loading":false,"error":"","bypassedForCpu":false},{"index":4,"kind":"","name":"","loaded":"","loading":false,"error":"","bypassedForCpu":false}],"midiOutput":{"device":"IAC Driver Bus 1","channel":2}}, ["/id","/midiOutput"])));
+  test("emits track.changed", () => withServer([], (s) => expectEvent(s, "tracks.setMidiOutput", {"track":"bells","device":"IAC Driver Bus 1","channel":2}, "track.changed")));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "tracks.setMidiOutput", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "tracks.setMidiOutput", { notAParam: 1 }, -32602)));
+});
+
 describe("slots.set", () => {
   test("example: Put the synth on the drums", () => withServer([], (s) => expectResult(s, "slots.set", {"track":"drums","slot":0,"kind":"builtin","name":"synth"}, {"index":0,"kind":"builtin","name":"synth","loaded":"","loading":true,"error":"","bypassedForCpu":false}, ["/index","/kind","/name"])));
   test("emits slot.changed", () => withServer([], (s) => expectEvent(s, "slots.set", {"track":"drums","slot":0,"kind":"builtin","name":"synth"}, "slot.changed")));
