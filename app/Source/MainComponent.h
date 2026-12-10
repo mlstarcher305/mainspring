@@ -16,6 +16,9 @@
 #include "DeviceView.h"
 #include "MixerView.h"
 #include "AudioEditor.h"
+#include "FloatingPanel.h"
+#include "Icons.h"
+#include "SettingsWindow.h"
 #include "PianoRoll.h"
 #include "PluginScanner.h"
 #include "signalbox/Session.h"
@@ -23,19 +26,29 @@
 
 namespace signalbox::app {
 
-// The main window: a toolbar with the transport and project buttons, one
-// strip per clock, the arrange view with the tracks, and a log.
+// The main window: a toolbar (add, undo, transport, sync, views, settings),
+// one strip per clock, the arrange view with the tracks, and a dock under it
+// for the mix view, the device chain or the clip editor. The log floats in
+// its own panel. Menus (the Mac menu bar, or the menu button elsewhere) hold
+// the rest: files, demos, track types, settings.
 //
 // Everything goes through a Session, the same interface the public API and
 // the tests use. The window only draws what Session::state() says.
 class MainComponent final : public juce::Component,
                             public ArrangeHost,
+                            public juce::ApplicationCommandTarget,
+                            public juce::MenuBarModel,
                             private juce::AudioIODeviceCallback,
                             private juce::Timer {
 public:
-    // Open (or bring to the front) the mixer and extension windows.
+    // Shows or hides the mix view in the dock (M).
     void showMixer();
-    void showExtensions();
+    // Opens the Settings window at a page ("audio", "plugins", "extensions",
+    // "appearance", "remote").
+    void showSettings(const juce::String& page = {});
+    void showExtensions() { showSettings("extensions"); }
+    // Opens or closes the floating log panel.
+    void toggleLog();
     MainComponent();
     ~MainComponent() override;
 
@@ -61,6 +74,29 @@ public:
     void paintOverChildren(juce::Graphics& g) override;
     void log(const juce::String& line) override;
 
+    // Commands: the menu items and their shortcuts. Every command is also a
+    // menu item, so everything stays reachable from the keyboard and the menus.
+    enum Command : juce::CommandID {
+        cmdNew = 0x2001, cmdOpen, cmdSave, cmdSaveAs, cmdDemoTwoClocks,
+        cmdUndo, cmdRedo,
+        cmdAddAudio, cmdAddMidi, cmdAddClick, cmdAddSignal, cmdAddClock,
+        cmdPlayStop, cmdRecord, cmdLoop, cmdShowSafe,
+        cmdViewMix, cmdViewDevices, cmdViewLog, cmdCloseDock,
+        cmdSettings, cmdExtensions, cmdScanPlugins, cmdAudioSettings,
+    };
+    juce::ApplicationCommandManager& commands() { return commands_; }
+
+    // ApplicationCommandTarget.
+    ApplicationCommandTarget* getNextCommandTarget() override { return nullptr; }
+    void getAllCommands(juce::Array<juce::CommandID>& ids) override;
+    void getCommandInfo(juce::CommandID id, juce::ApplicationCommandInfo& info) override;
+    bool perform(const InvocationInfo& info) override;
+
+    // MenuBarModel.
+    juce::StringArray getMenuBarNames() override;
+    juce::PopupMenu getMenuForIndex(int index, const juce::String& name) override;
+    void menuItemSelected(int, int) override {}
+
 private:
     class ClockRow;
 
@@ -78,7 +114,11 @@ private:
     void showAudioSettings();
     void scanPlugins();
     void showAddMenu();
-    void showDemoMenu();
+    void openDemo();
+    void toggleLoop();
+    void layoutToolbar(juce::Rectangle<int> bar);
+    juce::PopupMenu menuNamed(const juce::String& name);
+    juce::String commandStatus() const;  // changes whenever a menu tick or enable changes
     void newProject();
     void openProject();
     void saveProject(bool saveAs, std::function<void()> then = {});
@@ -88,12 +128,12 @@ private:
     void closeEditor(const std::string& key);
     void closeEditorsFor(const std::string& trackId);
     void toggleRecord();
-    // The dock under the arrange view shows one of: the mix view, the piano
-    // roll, or the log.
-    enum class DockTab { Mix, Devices, Editor, Log };
+    // The dock under the arrange view shows one of: nothing, the mix view,
+    // the device chain, or the clip editor (opened by double-clicking a clip).
+    enum class DockTab { None, Mix, Devices, Editor };
     void setDock(DockTab tab);
+    juce::String dockTitle() const;
     void showTrackSlotMenu(const std::string& trackId, int slot, juce::Component& target);
-    void showThemeMenu();
     void showBusSlotMenu(const std::string& busId, int slot, juce::Component& target);
     void startApi();
     void setAllowRemote(bool allow);
@@ -106,39 +146,60 @@ private:
     std::atomic<bool> scanning_{false};
     std::unique_ptr<Session> session_;
     std::unique_ptr<SyncDevices> sync_;  // MIDI clock out and Ableton Link
-    juce::TextButton syncButton_{"Sync"};
+    juce::ApplicationCommandManager commands_;
+    juce::String lastCommandStatus_;
+    // The toolbar. Icons with tooltips; rarely used things live in the menus
+    // and the Settings window.
+    IconButton menuButton_{"menu", "Menu: files, demos, tracks, transport, view, settings"};
+    IconButton addButton_{"add", "Add a track or a clock"};
+    IconButton undoButton_{"undo", "Undo (Cmd-Z)"}, redoButton_{"redo", "Redo (Shift-Cmd-Z)"};
+    IconButton stopButton_{"stop", "Stop: back to where play started; press again for the start (Space)"};
+    IconButton playButton_{"play", "Play (Space)"};
+    IconButton recordButton_{"record", "Record armed tracks (R)"};
+    IconButton loopButton_{"loop", "Loop on or off (Cmd-L). Drag in the top of the ruler to set the loop; drag across "
+                                   "the lanes and press Cmd-L to loop that range."};
+    IconButton syncButton_{"sync", "Ableton Link, MIDI clock in and MIDI clock out"};
     // Show-safe mode (performance): the button, and what the window last applied.
-    juce::TextButton showButton_{"Show"};
+    IconButton showButton_{"show", "Show-safe mode for playing live: the project's structure is locked (no editing, "
+                                   "adding or removing) while transport, tempo, faders, mutes and knobs stay live. "
+                                   "The API follows it too."};
+    IconButton mixButton_{"mixer", "Mix view: channel strips, groups, meters and loudness (M)"};
+    IconButton devicesButton_{"devices", "Device chain of the selected track: bypass, wet/dry, every knob (D)"};
+    IconButton logButton_{"log", "Log: what Signalbox has been doing, problems, links"};
+    IconButton settingsButton_{"settings", "Settings: audio and MIDI, plugins, extensions, appearance, remote control (Cmd-,)"};
     bool showShown_ = false;
     void applyShowSafe(bool on);
     int listenerId_ = 0;
     SessionState state_;
 
-    juce::TextButton newButton_{"New"}, openButton_{"Open..."}, saveButton_{"Save"}, demoButton_{"Demos"}, undoButton_{"Undo"}, redoButton_{"Redo"},
-        stopButton_{"Stop"}, playButton_{"Play"}, recordButton_{"Record"}, loopButton_{"Loop"},
-        addButton_{"Add track"}, audioButton_{"Audio"}, scanButton_{"Scan"}, mixerButton_{"Mixer"},
-        themeButton_{"Theme"}, mixTab_{"Mix"}, devicesTab_{"Devices"}, editorTab_{"Editor"}, logTab_{"Log"}, extensionsButton_{"Extensions"};
-    juce::ToggleButton toneButton_{"Test tone"};
     // The public API (M5): WebSocket and OSC, same calls as the window.
     std::unique_ptr<api::ApiHost> api_;
-    juce::ToggleButton remoteButton_{"Phone"};
-    juce::Label positionLabel_, statusLabel_;
+    class StatusLabel;
+    juce::Label positionLabel_;
+    std::unique_ptr<StatusLabel> statusLabel_;
+    // The last thing logged, shown in the toolbar for a few seconds.
+    juce::String flash_;
+    juce::uint32 flashMs_ = 0;
+    juce::String scanStatus_;
     juce::OwnedArray<ClockRow> clockRows_;
     std::vector<std::string> clockIds_;
     ArrangeView arrange_{*this};
     juce::TextEditor log_;
+    std::unique_ptr<FloatingPanel> logPanel_;
+    juce::Rectangle<int> logBounds_;  // where the log panel was last
     std::unique_ptr<PianoRoll> pianoRoll_;  // docked under the arrange view while open
     std::unique_ptr<AudioEditor> audioEditor_;
     juce::Component* editor_ = nullptr;  // the one the Editor tab shows
 
     std::map<std::string, std::unique_ptr<juce::DocumentWindow>> editors_;
-    std::unique_ptr<juce::DocumentWindow> extensionsWindow_;  // M11, ExtensionBrowser.cpp
+    std::unique_ptr<SettingsWindow> settings_;
     std::unique_ptr<MixerView> mixer_;  // docked, MixerView.cpp
     std::unique_ptr<DeviceView> devices_;  // docked, DeviceView.cpp
     class DockGrip;
     std::unique_ptr<DockGrip> dockGrip_;
-    DockTab dockTab_ = DockTab::Log;
-    int dockHeight_ = 360, logHeight_ = 110;
+    DockTab dockTab_ = DockTab::None;
+    int dockHeight_ = 360;
+    IconButton dockClose_{"close", "Close (double-click the bar too)"};
     // Control changes for MIDI learn and learned controls (message thread).
     class ControlInput;
     std::unique_ptr<ControlInput> controlInput_;

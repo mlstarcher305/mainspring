@@ -28,7 +28,10 @@ target_sources(SignalboxApp PRIVATE
   Source/HostedPlugin.cpp
   Source/PluginScanner.cpp
   Source/SelfTest.cpp
-  Source/SyncDevices.cpp)
+  Source/SyncDevices.cpp
+  Source/Icons.cpp
+  Source/FloatingPanel.cpp
+  Source/SettingsWindow.cpp)
 
 target_compile_definitions(SignalboxApp PRIVATE
   SIGNALBOX_VERSION="${PROJECT_VERSION}"

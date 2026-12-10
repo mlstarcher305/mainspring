@@ -50,7 +50,7 @@ colour. What stays live: play, stop, record, loop, tempo, every fader, pan,
 mute, solo, knob and effect on/off or wet/dry, and opening projects. What is
 locked:
 
-- the toolbar's New, Undo, Redo and Add track (Cmd-Z does nothing);
+- New Project, undo, redo and adding tracks (the toolbar's + and the Track menu; Cmd-Z does nothing);
 - in the tracks: moving, trimming, deleting or editing clips (clicking only
   selects), a track's clock, input, instrument, name and removal;
 - clock meters, links and tempo changes (the BPM itself stays live);
@@ -62,7 +62,7 @@ locked:
 ## The Setlist extension
 
 Install it like any extension (`node tools/signalbox-ext.mjs install
-extensions/setlist`) and open its panel: **Extensions** in the toolbar > Setlist > Panel, or
+extensions/setlist`) and open its panel: **Settings > Extensions** > Setlist > Panel, or
 `/extensions/org.signalbox.setlist/` on a phone or tablet through the pairing
 link.
 
