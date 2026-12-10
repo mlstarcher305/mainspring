@@ -879,6 +879,30 @@ describe("kinds.reload", () => {
   test('unknown params are refused', () => withServer([], (s) => expectError(s, "kinds.reload", { notAParam: 1 }, -32602)));
 });
 
+describe("library.list", () => {
+  test("example: The track kinds", () => withServer([], (s) => expectResult(s, "library.list", {"type":"kind"}, {"items":[{"id":"kind:audio","type":"kind","name":"Audio","description":"Records and plays audio clips. Listens to the first audio input.","version":"","source":"built-in","from":"","fromName":"","path":"","enabled":true,"active":false,"status":"on","problem":"","inUse":0,"can":{"toggle":true,"reload":false,"reveal":false,"remove":false,"use":false},"adds":[{"type":"track kind","name":"Audio track","detail":"holds audio clips"}],"permissions":[],"hardware":[]}],"folders":{"kinds":"{tmp}/kinds","modules":"{tmp}/modules","themes":"{tmp}/themes","layouts":"{tmp}/layouts"}}, ["/items/0/id","/items/0/type","/items/0/source","/items/0/can"])));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "library.list", { notAParam: 1 }, -32602)));
+});
+
+describe("library.setEnabled", () => {
+  test("example: Turn off the signal track kind", () => withServer([], (s) => expectResult(s, "library.setEnabled", {"item":"kind:signal","enabled":false}, {"item":{"id":"kind:signal","type":"kind","name":"Signal","description":"Records and plays audio clips. Listens to the first audio input.","version":"","source":"built-in","from":"","fromName":"","path":"","enabled":false,"active":false,"status":"off","problem":"","inUse":0,"can":{"toggle":true,"reload":false,"reveal":false,"remove":false,"use":false},"adds":[{"type":"track kind","name":"Audio track","detail":"holds audio clips"}],"permissions":[],"hardware":[]}}, ["/item/id","/item/enabled","/item/status"])));
+  test("emits tracks.changed", () => withServer([], (s) => expectEvent(s, "library.setEnabled", {"item":"kind:signal","enabled":false}, "tracks.changed")));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "library.setEnabled", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "library.setEnabled", { notAParam: 1 }, -32602)));
+});
+
+describe("library.reload", () => {
+  test("example: Read every folder again", () => withServer([], (s) => expectResult(s, "library.reload", {}, {"item":null,"errors":[]}, ["/item","/errors"])));
+  test("emits tracks.changed", () => withServer([], (s) => expectEvent(s, "library.reload", {}, "tracks.changed")));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "library.reload", { notAParam: 1 }, -32602)));
+});
+
+describe("library.remove", () => {
+  test("example: Built-ins stay", () => withServer([], (s) => expectError(s, "library.remove", {"item":"kind:audio"}, 1004)));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "library.remove", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "library.remove", { notAParam: 1 }, -32602)));
+});
+
 describe('protocol', () => {
   test('unknown methods are refused', () => withServer([], (s) => expectError(s, 'no.suchMethod', {}, -32601)));
 });

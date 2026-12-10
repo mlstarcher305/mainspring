@@ -23,7 +23,7 @@ struct SettingsHost {
     std::function<bool()> testTone;
     std::function<void(bool)> setTestTone;
     std::function<void(bool)> setAllowRemote;
-    std::function<std::unique_ptr<juce::Component>()> makeExtensionBrowser;
+    std::function<std::unique_ptr<juce::Component>()> makeExtensionManager;
     std::function<void(const juce::String&)> log;
 };
 
@@ -41,13 +41,15 @@ public:
     ~SettingsPanel() override;
 
     // Opens a page by id: "audio", "plugins", "extensions", "appearance", "remote".
+    // "extensions:<group>" opens Extensions showing one group: extensions,
+    // tracks, sounds or looks.
     void showPage(const juce::String& id);
 
     void paint(juce::Graphics& g) override;
     void resized() override;
     void lookAndFeelChanged() override;
 
-    static constexpr int kWidth = 860, kHeight = 600;
+    static constexpr int kWidth = 1060, kHeight = 680;
 
 private:
     static constexpr int kSidebar = 170;

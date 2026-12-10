@@ -56,6 +56,13 @@ public:
     std::string save(const json& theme);
     // Removes a user theme. Throws NotFound, or InvalidValue for built-ins.
     void remove(const std::string& id);
+    // The user themes folder ("" when there is none), and a theme's file
+    // ("" for built-ins and unknown ids).
+    const std::string& userDir() const { return options_.userDir; }
+    std::string fileOf(const std::string& id) const {
+        const Entry* e = find(id);
+        return e && e->source != "built-in" ? e->file : std::string();
+    }
 
     // Every token: [{group, name, default, description}].
     static json tokens();

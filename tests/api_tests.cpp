@@ -332,6 +332,9 @@ TEST_CASE("a WebSocket client can call the engine through a real socket") {
     themes.bind(api);
     LayoutStore layouts({"-"});
     layouts.bind(api);
+    // library.* belongs to ApiHost, which this test does without.
+    for (const char* m : {"library.list", "library.setEnabled", "library.reload", "library.remove"})
+        api.on(m, [](const json&, CallContext&) -> json { return json::object(); });
     ServerOptions opt;
     opt.httpPort = 0;
     opt.oscPort = -1;

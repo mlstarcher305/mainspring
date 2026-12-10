@@ -218,6 +218,8 @@ export interface Extension {
     views: ExtensionView[];
     /** Why it last failed, or empty. */
     error: string;
+    /** Devices it works with, from its manifest ("ENTTEC DMX USB Pro"). */
+    hardware?: string[];
 }
 export interface ExtensionView {
     /** The view's id in the app: <extension id>/<view id>. Layouts place it by this id. */
@@ -712,6 +714,57 @@ export interface Layout {
     floating: Record<string, unknown>[];
     /** Track headers: {header, width, height, elements}. */
     tracks: Record<string, unknown>;
+}
+/** <type>:<id>, as library.list gives it: extension:org.signalbox.dmx, kind:audio, signal-type:dmx-rgb, module:built-in/effects/reverb.dsp, theme:dark, layout:studio. */
+export type LibraryItemId = string;
+/** One thing an item adds to Signalbox. */
+export interface LibraryAdd {
+    /** track kind, track type, instrument, effect, mixer controls, panel, view, output, hardware, theme or layout. */
+    type: string;
+    name: string;
+    /** A few words more, or empty. */
+    detail: string;
+}
+/** One thing installed on this computer, described for people who don't write code. */
+export interface LibraryItem {
+    id: LibraryItemId;
+    /** extension: a program that adds features; kind: a kind of track; signal-type: a ready-made signal track (lights, motors) an extension offers; module: a Faust or WebAssembly instrument or effect; theme: colours and fonts; layout: an arrangement of the window. */
+    type: "extension" | "kind" | "signal-type" | "module" | "theme" | "layout";
+    name: string;
+    /** One plain sentence on what it is. */
+    description: string;
+    /** Extensions only; empty otherwise. */
+    version: string;
+    /** Where it came from: it ships with Signalbox, it is in one of the user's folders (or an installed extension), an extension registered it, or another API client registered it. */
+    source: "built-in" | "user" | "extension" | "client";
+    /** The extension it came with, or empty. */
+    from: string;
+    /** That extension's name, or empty. */
+    fromName: string;
+    /** Its folder or file on this computer, or empty when it has none (built-ins, registered ones). */
+    path: string;
+    enabled: boolean;
+    /** Themes and layouts: the one in use. */
+    active: boolean;
+    /** on, off, in use, error, or an extension's state (running, starting, waiting, crashed, stopped). */
+    status: string;
+    /** What is wrong, or empty. */
+    problem: string;
+    /** How many tracks (kinds) or slots (modules) of the open project use it. */
+    inUse: number;
+    /** What can be done with it: library.setEnabled, library.reload, show its folder, library.remove, and switch to it (theme.set / layout.set). */
+    can: {
+        toggle: boolean;
+        reload: boolean;
+        reveal: boolean;
+        remove: boolean;
+        use: boolean;
+    };
+    adds: LibraryAdd[];
+    /** Extensions: what it may do. */
+    permissions: Permission[];
+    /** Devices it works with: an extension's, from its manifest, and the same list on the track types and kinds it registered. */
+    hardware: string[];
 }
 /** Parameters of session.hello. */
 export interface SessionHelloParams {
@@ -1850,6 +1903,55 @@ export type KindsReloadResult = {
     /** Packages that could not be read, and why. */
     errors: string[];
 };
+/** Parameters of library.list. */
+export interface LibraryListParams {
+    /** Only items of this type. */
+    type?: "extension" | "kind" | "signal-type" | "module" | "theme" | "layout";
+}
+/** Result of library.list. */
+export type LibraryListResult = {
+    items: LibraryItem[];
+    /** The user's folders for each, empty when there is none. */
+    folders: {
+        kinds: string;
+        modules: string;
+        themes: string;
+        layouts: string;
+    };
+};
+/** Parameters of library.setEnabled. */
+export interface LibrarySetEnabledParams {
+    /** The item's id from library.list. */
+    item: LibraryItemId;
+    /** True to turn it on. */
+    enabled: boolean;
+}
+/** Result of library.setEnabled. */
+export type LibrarySetEnabledResult = {
+    item: LibraryItem | null;
+};
+/** Parameters of library.reload. */
+export interface LibraryReloadParams {
+    /** The item's id from library.list; leave out for every folder. */
+    item?: LibraryItemId;
+}
+/** Result of library.reload. */
+export type LibraryReloadResult = {
+    item: LibraryItem | null;
+    /** Packages that could not be read, and why. */
+    errors: string[];
+};
+/** Parameters of library.remove. */
+export interface LibraryRemoveParams {
+    /** The item's id from library.list. */
+    item: LibraryItemId;
+}
+/** Result of library.remove. */
+export type LibraryRemoveResult = {
+    removed: LibraryItemId;
+    /** Where the files went, or empty. */
+    movedTo: string;
+};
 /** Every method, by name: its parameters and its result. */
 export interface Methods {
     "session.hello": {
@@ -2331,6 +2433,22 @@ export interface Methods {
     "kinds.reload": {
         params: Record<string, never>;
         result: KindsReloadResult;
+    };
+    "library.list": {
+        params: LibraryListParams;
+        result: LibraryListResult;
+    };
+    "library.setEnabled": {
+        params: LibrarySetEnabledParams;
+        result: LibrarySetEnabledResult;
+    };
+    "library.reload": {
+        params: LibraryReloadParams;
+        result: LibraryReloadResult;
+    };
+    "library.remove": {
+        params: LibraryRemoveParams;
+        result: LibraryRemoveResult;
     };
 }
 /** Every event, by name: the data it carries. */
@@ -3075,6 +3193,32 @@ export declare class GeneratedApi {
          * Errors: LocalOnly.
          */
         reload: () => Promise<KindsReloadResult>;
+    };
+    readonly library: {
+        /**
+         * List everything installed on this computer: extensions, track kinds, signal track types, sound modules, themes and layouts.
+         * One list for Settings > Extensions, with what each item adds, where it came from, whether it is on and what can be done with it. Extensions come first, then the rest; things an extension registered (track types, outputs, themes) appear both under the extension's adds and as items of their own with from set.
+         * Errors: LocalOnly.
+         */
+        list: (params?: LibraryListParams) => Promise<LibraryListResult>;
+        /**
+         * Turn an extension, track kind or sound module on or off, and remember the choice.
+         * Extensions start or stop; kinds and modules stop being offered in menus. Tracks and slots that already use them keep working. Things an extension registered go with the extension: turn the extension off instead. Turning an extension on or off, or restarting it, sends extensions.changed instead.
+         * Errors: NotFound, InvalidValue, ShowLocked, LocalOnly.
+         */
+        setEnabled: (params: LibrarySetEnabledParams) => Promise<LibrarySetEnabledResult>;
+        /**
+         * Read an item's files again: restart an extension, or read the kinds folder again.
+         * Without item, reads the user's folders again (track kinds; themes, layouts and modules are read again on every look anyway). Turning an extension on or off, or restarting it, sends extensions.changed instead.
+         * Errors: NotFound, InvalidValue, LocalOnly.
+         */
+        reload: (params?: LibraryReloadParams) => Promise<LibraryReloadResult>;
+        /**
+         * Remove something installed: forget an extension, or move a theme, layout, kind package or module out of the user's folders.
+         * Extensions are stopped and forgotten; their folder stays. Kind packages and module files move to ~/.signalbox/removed (movedTo says where), so they can be put back. Built-in items and things an extension registered can't be removed; turn them or the extension off instead.
+         * Errors: NotFound, InvalidValue, ShowLocked, LocalOnly.
+         */
+        remove: (params: LibraryRemoveParams) => Promise<LibraryRemoveResult>;
     };
     constructor(caller: Caller);
 }

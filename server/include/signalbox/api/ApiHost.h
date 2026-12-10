@@ -51,6 +51,12 @@ public:
         // Track kind packages, one folder each, plus settings.json for kinds
         // turned off. Empty: ~/.signalbox/kinds; "-": none.
         std::string kindsDir;
+        // Faust (.dsp) and WebAssembly (.wasm) modules: the ones that ship
+        // with the app (instruments/, effects/, wasm/ under it; empty: none),
+        // and the user's own (empty: ~/.signalbox/modules; "-": none). Which
+        // are turned off is kept in the user folder's settings.json.
+        std::string bundledModulesDir;
+        std::string modulesDir;
     };
 
     ApiHost(Session& session, Options options);
@@ -90,6 +96,15 @@ public:
     bool setKindEnabled(const std::string& id, bool on);
     const std::string& kindsFolder() const { return options_.kindsDir; }
 
+    // Everything installed, in one list (library.list): extensions, track
+    // kinds, signal track types, sound modules, themes and layouts. See
+    // docs/EXTENSIONS.md, "Managing what's installed".
+    json library();
+    // Faust and Wasm modules that are turned on, for instrument and effect
+    // menus: [{name, path, kind ("faust"|"wasm"), instrument, source}].
+    json enabledModules();
+    const std::string& modulesFolder() const { return options_.modulesDir; }
+
     Api& api() { return *api_; }
     ExtensionHost* extensions() { return extensions_.get(); }
     // Themes live as long as the host, across server restarts.
@@ -104,6 +119,11 @@ public:
 
 private:
     void stopServer();
+    void bindLibrary();
+    json moduleItems();
+    std::vector<std::string> disabledModules() const;
+    void setModuleEnabled(const std::string& id, bool on);
+    std::string removeToTrash(const std::string& path);
 
     Session& session_;
     Options options_;

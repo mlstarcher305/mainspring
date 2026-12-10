@@ -8,5 +8,6 @@
   "entry": "main.js",
   "panel": "panel",
   "permissions": ["signals", "tracks", "clocks", "transport"],
+  "hardware": ["Art-Net lighting nodes", "ENTTEC DMX USB Pro"],
   "signature": null
 }

@@ -43,6 +43,7 @@ add_library(signalbox_api STATIC
   src/SessionApiClips.cpp
   src/ExtensionHost.cpp
   src/ApiHost.cpp
+  src/ApiHostLibrary.cpp
   src/Themes.cpp
   src/Layouts.cpp
   "${schema_header}"

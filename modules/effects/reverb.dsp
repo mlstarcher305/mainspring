@@ -8,6 +8,7 @@
 // high end sounds like a soft, furnished room.
 
 declare name "Reverb";
+declare description "A stereo room or hall reverb whose low, middle and high parts can fade at different speeds.";
 
 import("stdfaust.lib");
 

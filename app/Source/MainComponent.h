@@ -119,7 +119,6 @@ private:
     void showAudioSettings();
     void scanPlugins();
     void showAddMenu();
-    juce::PopupMenu kindsMenu();
     void openDemo();
     void toggleLoop();
     void layoutToolbar(juce::Rectangle<int> bar);
@@ -131,6 +130,7 @@ private:
     void chooseFaustFile(const std::string& trackId, int slot);
     void setSlot(const std::string& trackId, int slot, const SlotSpec& spec);
     void addPluginItems(juce::PopupMenu& menu, bool instruments, int baseId, std::vector<SlotSpec>& specs);
+    void addModuleItems(juce::PopupMenu& menu, bool instruments, int baseId, std::vector<SlotSpec>& specs);
     void closeEditor(const std::string& key);
     void closeEditorsFor(const std::string& trackId);
     void toggleRecord();

@@ -84,6 +84,12 @@ public:
     void setExtraMounts(std::vector<std::pair<std::string, std::string>> mounts);
     // Owner thread: closes every connection made with this extension's tokens.
     void disconnectExtension(const std::string& extension);
+    // Owner thread: the extension a connection belongs to, or "" for other
+    // clients (and for connections that have not called anything yet).
+    std::string extensionOf(uint64_t connection) const {
+        auto it = connectionExtension_.find(connection);
+        return it == connectionExtension_.end() ? std::string() : it->second;
+    }
 
     // Addresses other devices can reach this computer at (IPv4, no loopback).
     static std::vector<std::string> lanAddresses();

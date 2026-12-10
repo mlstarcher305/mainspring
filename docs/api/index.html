@@ -177,6 +177,11 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#kinds.unregister">kinds.unregister</a>
 <a href="#kinds.setEnabled">kinds.setEnabled</a>
 <a href="#kinds.reload">kinds.reload</a>
+<h2>library</h2>
+<a href="#library.list">library.list</a>
+<a href="#library.setEnabled">library.setEnabled</a>
+<a href="#library.reload">library.reload</a>
+<a href="#library.remove">library.remove</a>
 <h2>Event notifications</h2>
 <a href="#event-transport.changed">transport.changed</a>
 <a href="#event-clocks.tick">clocks.tick</a>
@@ -269,6 +274,9 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#type-LayoutId">LayoutId</a>
 <a href="#type-LayoutSummary">LayoutSummary</a>
 <a href="#type-Layout">Layout</a>
+<a href="#type-LibraryItemId">LibraryItemId</a>
+<a href="#type-LibraryAdd">LibraryAdd</a>
+<a href="#type-LibraryItem">LibraryItem</a>
 </nav><main>
 <h1 class="title">Signalbox API</h1><p class="lead">Control Signalbox from outside the app. Every call is JSON-RPC 2.0 over a WebSocket at ws://&lt;host&gt;:7400/api, and most calls can also be sent as OSC messages over UDP to port 7401. This file is the single source of truth: the server validates every request against it, and the TypeScript SDK, the reference docs and the contract tests are generated from it.</p>
 <h2 class="sec">Concepts</h2>
@@ -6015,6 +6023,164 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   &quot;errors&quot;: []
 }</pre></div></div>
 </section>
+<h2 class="sec">library</h2>
+<section class="m" id="library.list"><h3>library.list</h3><p class="sum">List everything installed on this computer: extensions, track kinds, signal track types, sound modules, themes and layouts.</p>
+<p class="desc">One list for Settings &gt; Extensions, with what each item adds, where it came from, whether it is on and what can be done with it. Extensions come first, then the rest; things an extension registered (track types, outputs, themes) appear both under the extension's adds and as items of their own with from set.</p>
+<div class="tags"><span class="tag">this computer only</span><span class="tag">WebSocket only</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>type</code></td><td><code>&quot;extension&quot; | &quot;kind&quot; | &quot;signal-type&quot; | &quot;module&quot; | &quot;theme&quot; | &quot;layout&quot;</code></td><td>Only items of this type. <span style="color:var(--muted)">(one of &quot;extension&quot;, &quot;kind&quot;, &quot;signal-type&quot;, &quot;module&quot;, &quot;theme&quot;, &quot;layout&quot;)</span></td></tr>
+</table>
+<div>Result: <code>{ items: LibraryItem[]; /** The user's folders for each, empty when there is none. */ folders: { kinds: string; modules: string; themes: string; layouts: string; }; }</code></div>
+<div style="margin-top:6px">Errors: <code>1007</code> Only from this computer</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">The track kinds</div>
+<pre>await ms.library.list({ type: &quot;kind&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;library.list&quot;,
+  &quot;params&quot;: {
+    &quot;type&quot;: &quot;kind&quot;
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;items&quot;: [
+    {
+      &quot;id&quot;: &quot;kind:audio&quot;,
+      &quot;type&quot;: &quot;kind&quot;,
+      &quot;name&quot;: &quot;Audio&quot;,
+      &quot;description&quot;: &quot;Records and plays audio clips. Listens to the first audio input.&quot;,
+      &quot;version&quot;: &quot;&quot;,
+      &quot;source&quot;: &quot;built-in&quot;,
+      &quot;from&quot;: &quot;&quot;,
+      &quot;fromName&quot;: &quot;&quot;,
+      &quot;path&quot;: &quot;&quot;,
+      &quot;enabled&quot;: true,
+      &quot;active&quot;: false,
+      &quot;status&quot;: &quot;on&quot;,
+      &quot;problem&quot;: &quot;&quot;,
+      &quot;inUse&quot;: 0,
+      &quot;can&quot;: {
+        &quot;toggle&quot;: true,
+        &quot;reload&quot;: false,
+        &quot;reveal&quot;: false,
+        &quot;remove&quot;: false,
+        &quot;use&quot;: false
+      },
+      &quot;adds&quot;: [
+        {
+          &quot;type&quot;: &quot;track kind&quot;,
+          &quot;name&quot;: &quot;Audio track&quot;,
+          &quot;detail&quot;: &quot;holds audio clips&quot;
+        }
+      ],
+      &quot;permissions&quot;: [],
+      &quot;hardware&quot;: []
+    }
+  ],
+  &quot;folders&quot;: {
+    &quot;kinds&quot;: &quot;{tmp}/kinds&quot;,
+    &quot;modules&quot;: &quot;{tmp}/modules&quot;,
+    &quot;themes&quot;: &quot;{tmp}/themes&quot;,
+    &quot;layouts&quot;: &quot;{tmp}/layouts&quot;
+  }
+}</pre></div></div>
+</section>
+<section class="m" id="library.setEnabled"><h3>library.setEnabled</h3><p class="sum">Turn an extension, track kind or sound module on or off, and remember the choice.</p>
+<p class="desc">Extensions start or stop; kinds and modules stop being offered in menus. Tracks and slots that already use them keep working. Things an extension registered go with the extension: turn the extension off instead. Turning an extension on or off, or restarting it, sends extensions.changed instead.</p>
+<div class="tags"><span class="tag">this computer only</span><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends tracks.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>item</code> <span class="req">required</span></td><td><code>LibraryItemId</code></td><td>The item's id from library.list. <span style="color:var(--muted)">(3 to ∞ characters)</span></td></tr>
+<tr><td><code>enabled</code> <span class="req">required</span></td><td><code>boolean</code></td><td>True to turn it on.</td></tr>
+</table>
+<div>Result: <code>{ item: LibraryItem | null; }</code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value, <code>1010</code> Show-safe mode is on, <code>1007</code> Only from this computer</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Turn off the signal track kind</div>
+<pre>await ms.library.setEnabled({ item: &quot;kind:signal&quot;, enabled: false });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;library.setEnabled&quot;,
+  &quot;params&quot;: {
+    &quot;item&quot;: &quot;kind:signal&quot;,
+    &quot;enabled&quot;: false
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;item&quot;: {
+    &quot;id&quot;: &quot;kind:signal&quot;,
+    &quot;type&quot;: &quot;kind&quot;,
+    &quot;name&quot;: &quot;Signal&quot;,
+    &quot;description&quot;: &quot;Records and plays audio clips. Listens to the first audio input.&quot;,
+    &quot;version&quot;: &quot;&quot;,
+    &quot;source&quot;: &quot;built-in&quot;,
+    &quot;from&quot;: &quot;&quot;,
+    &quot;fromName&quot;: &quot;&quot;,
+    &quot;path&quot;: &quot;&quot;,
+    &quot;enabled&quot;: false,
+    &quot;active&quot;: false,
+    &quot;status&quot;: &quot;off&quot;,
+    &quot;problem&quot;: &quot;&quot;,
+    &quot;inUse&quot;: 0,
+    &quot;can&quot;: {
+      &quot;toggle&quot;: true,
+      &quot;reload&quot;: false,
+      &quot;reveal&quot;: false,
+      &quot;remove&quot;: false,
+      &quot;use&quot;: false
+    },
+    &quot;adds&quot;: [
+      {
+        &quot;type&quot;: &quot;track kind&quot;,
+        &quot;name&quot;: &quot;Audio track&quot;,
+        &quot;detail&quot;: &quot;holds audio clips&quot;
+      }
+    ],
+    &quot;permissions&quot;: [],
+    &quot;hardware&quot;: []
+  }
+}</pre></div></div>
+</section>
+<section class="m" id="library.reload"><h3>library.reload</h3><p class="sum">Read an item's files again: restart an extension, or read the kinds folder again.</p>
+<p class="desc">Without item, reads the user's folders again (track kinds; themes, layouts and modules are read again on every look anyway). Turning an extension on or off, or restarting it, sends extensions.changed instead.</p>
+<div class="tags"><span class="tag">this computer only</span><span class="tag">WebSocket only</span><span class="tag">sends tracks.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>item</code></td><td><code>LibraryItemId</code></td><td>The item's id from library.list; leave out for every folder. <span style="color:var(--muted)">(3 to ∞ characters)</span></td></tr>
+</table>
+<div>Result: <code>{ item: LibraryItem | null; /** Packages that could not be read, and why. */ errors: string[]; }</code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value, <code>1007</code> Only from this computer</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Read every folder again</div>
+<pre>await ms.library.reload();</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;library.reload&quot;,
+  &quot;params&quot;: {}
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;item&quot;: null,
+  &quot;errors&quot;: []
+}</pre></div></div>
+</section>
+<section class="m" id="library.remove"><h3>library.remove</h3><p class="sum">Remove something installed: forget an extension, or move a theme, layout, kind package or module out of the user's folders.</p>
+<p class="desc">Extensions are stopped and forgotten; their folder stays. Kind packages and module files move to ~/.signalbox/removed (movedTo says where), so they can be put back. Built-in items and things an extension registered can't be removed; turn them or the extension off instead.</p>
+<div class="tags"><span class="tag">this computer only</span><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends tracks.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>item</code> <span class="req">required</span></td><td><code>LibraryItemId</code></td><td>The item's id from library.list. <span style="color:var(--muted)">(3 to ∞ characters)</span></td></tr>
+</table>
+<div>Result: <code>{ removed: LibraryItemId; /** Where the files went, or empty. */ movedTo: string; }</code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value, <code>1010</code> Show-safe mode is on, <code>1007</code> Only from this computer</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Built-ins stay</div>
+<pre>await ms.library.remove({ item: &quot;kind:audio&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;library.remove&quot;,
+  &quot;params&quot;: {
+    &quot;item&quot;: &quot;kind:audio&quot;
+  }
+}</pre></div><div><div class="lbl">Error</div><pre>error 1004 (InvalidValue)</pre></div></div>
+</section>
 <h2 class="sec">Events</h2>
 <section class="m" id="event-transport.changed"><h3>transport.changed</h3><p class="sum">The transport started, stopped, started or stopped recording, moved, or its loop changed.</p>
 <pre>ms.on('transport.changed', (data) =&gt; { ... });</pre>
@@ -6665,6 +6831,8 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   views: ExtensionView[];
   /** Why it last failed, or empty. */
   error: string;
+  /** Devices it works with, from its manifest (&quot;ENTTEC DMX USB Pro&quot;). */
+  hardware?: string[];
 };</pre></section>
 <section class="m" id="type-ExtensionView"><h3>ExtensionView</h3>
 <pre>type ExtensionView = {
@@ -7180,6 +7348,57 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   floating: Record&lt;string, unknown&gt;[];
   /** Track headers: {header, width, height, elements}. */
   tracks: Record&lt;string, unknown&gt;;
+};</pre></section>
+<section class="m" id="type-LibraryItemId"><h3>LibraryItemId</h3><p class="desc">&lt;type&gt;:&lt;id&gt;, as library.list gives it: extension:org.signalbox.dmx, kind:audio, signal-type:dmx-rgb, module:built-in/effects/reverb.dsp, theme:dark, layout:studio.</p>
+<pre>type LibraryItemId = string;</pre></section>
+<section class="m" id="type-LibraryAdd"><h3>LibraryAdd</h3><p class="desc">One thing an item adds to Signalbox.</p>
+<pre>type LibraryAdd = {
+  /** track kind, track type, instrument, effect, mixer controls, panel, view, output, hardware, theme or layout. */
+  type: string;
+  name: string;
+  /** A few words more, or empty. */
+  detail: string;
+};</pre></section>
+<section class="m" id="type-LibraryItem"><h3>LibraryItem</h3><p class="desc">One thing installed on this computer, described for people who don't write code.</p>
+<pre>type LibraryItem = {
+  id: LibraryItemId;
+  /** extension: a program that adds features; kind: a kind of track; signal-type: a ready-made signal track (lights, motors) an extension offers; module: a Faust or WebAssembly instrument or effect; theme: colours and fonts; layout: an arrangement of the window. */
+  type: &quot;extension&quot; | &quot;kind&quot; | &quot;signal-type&quot; | &quot;module&quot; | &quot;theme&quot; | &quot;layout&quot;;
+  name: string;
+  /** One plain sentence on what it is. */
+  description: string;
+  /** Extensions only; empty otherwise. */
+  version: string;
+  /** Where it came from: it ships with Signalbox, it is in one of the user's folders (or an installed extension), an extension registered it, or another API client registered it. */
+  source: &quot;built-in&quot; | &quot;user&quot; | &quot;extension&quot; | &quot;client&quot;;
+  /** The extension it came with, or empty. */
+  from: string;
+  /** That extension's name, or empty. */
+  fromName: string;
+  /** Its folder or file on this computer, or empty when it has none (built-ins, registered ones). */
+  path: string;
+  enabled: boolean;
+  /** Themes and layouts: the one in use. */
+  active: boolean;
+  /** on, off, in use, error, or an extension's state (running, starting, waiting, crashed, stopped). */
+  status: string;
+  /** What is wrong, or empty. */
+  problem: string;
+  /** How many tracks (kinds) or slots (modules) of the open project use it. */
+  inUse: number;
+  /** What can be done with it: library.setEnabled, library.reload, show its folder, library.remove, and switch to it (theme.set / layout.set). */
+  can: {
+    toggle: boolean;
+    reload: boolean;
+    reveal: boolean;
+    remove: boolean;
+    use: boolean;
+  };
+  adds: LibraryAdd[];
+  /** Extensions: what it may do. */
+  permissions: Permission[];
+  /** Devices it works with: an extension's, from its manifest, and the same list on the track types and kinds it registered. */
+  hardware: string[];
 };</pre></section>
 <h2 class="sec">Error codes</h2><table><tr><th>Code</th><th>Name</th><th>Meaning</th></tr>
 <tr><td><code>1001</code></td><td>NotFound</td><td>Not found: Names the clock or track that does not exist.</td></tr>

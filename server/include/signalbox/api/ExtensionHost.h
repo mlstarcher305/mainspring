@@ -29,6 +29,9 @@ struct ExtensionManifest {
     std::vector<std::string> permissions;
     std::vector<std::string> themes;  // theme JSON files, relative to the folder
     std::vector<std::string> layouts;  // layout JSON files, relative to the folder
+    // Devices it works with, in words people know ("ENTTEC DMX USB Pro"),
+    // shown in Settings > Extensions. Optional.
+    std::vector<std::string> hardware;
     // Pages of the panel that the app shows as views in its regions.
     struct View {
         std::string id;      // [a-z0-9-]+, unique in the extension; the app's view id is "<ext>/<id>"
