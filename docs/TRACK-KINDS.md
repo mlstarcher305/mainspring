@@ -130,6 +130,19 @@ follows.
 Varispeed reads the source with 4-point Hermite interpolation and keeps no state between blocks, so a locate
 or a loop lands cleanly and every render of a project gives the same samples.
 
+## Takes and comping
+
+Takes are another core part every kind gets, built from two fields every clip has: `muted` (kept but not
+heard) and `lane` (the row it is drawn in within the track). They work the same for audio and MIDI clips.
+
+- Recording over a clip puts the new take on a lane above everything it overlaps. An audio take replaces
+  what was under it: the older takes are split at its edges and muted where it plays. A MIDI take layers,
+  like an overdub, and nothing is muted.
+- `clips.comp {track, clip, start, end}` makes one clip the one heard over a range. Clips of the same type
+  that overlap the range are split at its edges and muted inside it; the chosen clip is unmuted there. This
+  is how you build one performance out of the best parts of several takes. It's one undo step.
+- `clips.setMuted` and `clips.setLane` change a clip by hand.
+
 ## What a kind cannot change (yet)
 
 A kind picks a clip player from the ones the core has; it can't bring its own playback code. New players
