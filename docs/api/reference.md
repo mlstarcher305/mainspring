@@ -1235,6 +1235,7 @@ Change a track's settings. Only the settings you pass change.
 | `solo` | `boolean` | no | True to solo the track. |
 | `armed` | `boolean` | no | True to record into this track when recording starts. |
 | `monitor` | `MonitorMode` | no | When to hear the track's input: off, auto (while armed) or on. (one of "off", "auto", "on") |
+| `player` | `ClipPlayer` | no | How the track plays audio clips that follow the tempo: stretch (pitch kept) or varispeed (pitch follows speed, like tape). (one of "stretch", "varispeed") |
 
 Result: `Track`
 
@@ -5294,6 +5295,162 @@ await ms.clips.rename({ track: "bells", clip: "nope", name: "x" });
 // error 1001
 ```
 
+### clips.setMuted
+
+Mute or unmute a clip. A muted clip stays where it is but isn't heard, like an unused take. Undoable.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `track` | `TrackId` | yes | The track's id. (1 to 64 characters) |
+| `clip` | `ClipId` | yes | The clip's id. (1 to 64 characters) |
+| `muted` | `boolean` | yes | True to silence the clip. |
+
+Result: `Clip`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `clips.changed`
+
+Example, Mute a clip (after clips.addMidi):
+
+```ts
+await ms.clips.setMuted({ track: "bells", clip: "c1", muted: true });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.setMuted",
+  "params": {
+    "track": "bells",
+    "clip": "c1",
+    "muted": true
+  }
+}
+```
+
+```json
+{
+  "id": "c1",
+  "type": "midi",
+  "name": "",
+  "muted": true,
+  "lane": 0,
+  "start": 0,
+  "length": 4,
+  "notes": []
+}
+```
+
+### clips.setLane
+
+Move a clip to another lane. Lanes are rows within one track, so takes can sit above each other. Only how it is drawn changes; muting decides what is heard. Undoable.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `track` | `TrackId` | yes | The track's id. (1 to 64 characters) |
+| `clip` | `ClipId` | yes | The clip's id. (1 to 64 characters) |
+| `lane` | `number` | yes | 0 for the first lane. (≥ 0, ≤ 63) |
+
+Result: `Clip`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `clips.changed`
+
+Example, Put a clip on the second lane (after clips.addMidi):
+
+```ts
+await ms.clips.setLane({ track: "bells", clip: "c1", lane: 1 });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.setLane",
+  "params": {
+    "track": "bells",
+    "clip": "c1",
+    "lane": 1
+  }
+}
+```
+
+```json
+{
+  "id": "c1",
+  "type": "midi",
+  "name": "",
+  "muted": false,
+  "lane": 1,
+  "start": 0,
+  "length": 4,
+  "notes": []
+}
+```
+
+### clips.comp
+
+Choose which take is heard over a range (comping). Makes the clip the one heard from start to end. Other clips of the same type (audio or MIDI) that overlap the range are split at its edges and their pieces inside are muted; the chosen clip is split the same way and its piece inside is unmuted. Leave out start and end for the whole clip. One undo step.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `track` | `TrackId` | yes | The track's id. (1 to 64 characters) |
+| `clip` | `ClipId` | yes | The clip's id. (1 to 64 characters) |
+| `start` | `number` | no | Quarters on the track's clock. Left out: the clip's start. (≥ 0) |
+| `end` | `number` | no | Quarters on the track's clock. Left out: the clip's end. (≥ 0) |
+
+Result: `{ /** The piece of the chosen clip now heard over the range. */ clip: Clip; /** Every clip on the track after the edit. */ clips: Clip[]; }`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `clips.changed`
+
+Example, Use the second take for quarters 1 to 3 (after clips.addMidi, clips.addMidi):
+
+```ts
+await ms.clips.comp({ track: "bells", clip: "c2", start: 1, end: 3 });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.comp",
+  "params": {
+    "track": "bells",
+    "clip": "c2",
+    "start": 1,
+    "end": 3
+  }
+}
+```
+
+```json
+{
+  "clip": {
+    "id": "c4",
+    "type": "midi",
+    "name": "",
+    "muted": false,
+    "lane": 0,
+    "start": 1,
+    "length": 2,
+    "notes": [],
+    "offset": 1
+  },
+  "clips": []
+}
+```
+
 ### clips.setEnvelope
 
 Replace an audio clip's gain envelope. Points are placed by source time, so the shape stays on the sound when the clip is trimmed, split or stretched. An empty list makes the clip flat again. Undoable.
@@ -7963,6 +8120,7 @@ await ms.kinds.list();
       },
       "monitor": "auto",
       "gain": 0.8,
+      "player": "stretch",
       "slots": [],
       "signal": null,
       "editor": "audio",
@@ -8023,6 +8181,7 @@ await ms.kinds.get({ kind: "audio" });
   },
   "monitor": "auto",
   "gain": 0.8,
+  "player": "stretch",
   "slots": [],
   "signal": null,
   "editor": "audio",
@@ -8114,6 +8273,7 @@ await ms.kinds.register({ kind: {id: "org.example.tape", name: "Tape", holds: ["
   },
   "monitor": "auto",
   "gain": 0.8,
+  "player": "stretch",
   "slots": [
     {
       "slot": 1,
@@ -8232,6 +8392,7 @@ await ms.kinds.setEnabled({ kind: "signal", enabled: false });
   },
   "monitor": "auto",
   "gain": 0.8,
+  "player": "stretch",
   "slots": [],
   "signal": null,
   "editor": "audio",
@@ -8291,6 +8452,7 @@ await ms.kinds.reload();
       },
       "monitor": "auto",
       "gain": 0.8,
+      "player": "stretch",
       "slots": [],
       "signal": null,
       "editor": "audio",
@@ -9240,6 +9402,14 @@ When a track's input is heard: never, while armed, or always.
 type MonitorMode = "off" | "auto" | "on";
 ```
 
+### ClipPlayer
+
+How a track plays audio clips that follow the tempo. stretch keeps their pitch while the tempo moves (the time stretcher). varispeed plays them faster or slower like tape, so pitch follows speed; on a varispeed track new audio clips follow the tempo from the start. Clips at their own speed play the same either way.
+
+```ts
+type ClipPlayer = "stretch" | "varispeed";
+```
+
 ### SlotKind
 
 ```ts
@@ -9276,6 +9446,7 @@ type Track = {
   solo: boolean;
   armed: boolean;
   monitor: MonitorMode;
+  player?: ClipPlayer;
   input: {
     /** Audio input channel from 0, -1 for none. */
     left: number;
@@ -9343,6 +9514,10 @@ type Clip = {
   id: ClipId;
   type: "midi" | "audio";
   name: string;
+  /** A muted clip stays on the track but isn't heard: an unused take. */
+  muted?: boolean;
+  /** The row front ends draw it in, 0 the first. Clips on different lanes may overlap; recording over a clip puts the new take on a lane of its own. */
+  lane?: number;
   /** Quarters on the track's clock. */
   start: number;
   /** Quarters. For audio clips, the length at the clock's current tempo. */
@@ -10076,6 +10251,7 @@ type TrackKindPackage = {
   monitor?: MonitorMode;
   /** Starting fader, linear (default 0.8). */
   gain?: number;
+  player?: ClipPlayer;
   /** What new tracks start with in their slots. */
   slots?: TrackKindSlot[];
   /** For kinds that hold signal: the lanes, port and loop new tracks start with. */
@@ -10111,6 +10287,7 @@ type TrackKindInfo = {
   monitor: MonitorMode;
   /** Starting fader, linear (default 0.8). */
   gain: number;
+  player: ClipPlayer;
   /** What new tracks start with in their slots. */
   slots: TrackKindSlot[];
   /** For kinds that hold signal: the lanes, port and loop new tracks start with. */

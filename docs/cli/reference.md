@@ -377,7 +377,7 @@ signalbox tracks unfreeze bells
 Change a track's settings.
 
 ```
-signalbox tracks update <track> [--name <string>] [--clock <string>] [--gain <number>] [--pan <number>] [--muted] [--solo] [--armed] [--monitor <string>]
+signalbox tracks update <track> [--name <string>] [--clock <string>] [--gain <number>] [--pan <number>] [--muted] [--solo] [--armed] [--monitor <string>] [--player <string>]
 ```
 
 - `<track>` (string): The track's id.
@@ -389,6 +389,7 @@ signalbox tracks update <track> [--name <string>] [--clock <string>] [--gain <nu
 - `--solo` (boolean): True to solo the track.
 - `--armed` (boolean): True to record into this track when recording starts.
 - `--monitor` ("off" | "auto" | "on"): When to hear the track's input: off, auto (while armed) or on.
+- `--player` ("stretch" | "varispeed"): How the track plays audio clips that follow the tempo: stretch (pitch kept) or varispeed (pitch follows speed, like tape).
 
 Example, mute the bells:
 
@@ -1380,6 +1381,61 @@ Example, name a clip:
 
 ```sh
 signalbox clips rename bells c1 Verse
+```
+
+### signalbox clips set-muted
+
+Mute or unmute a clip.
+
+```
+signalbox clips set-muted <track> <clip> <muted>
+```
+
+- `<track>` (string): The track's id.
+- `<clip>` (string): The clip's id.
+- `<muted>` (boolean): True to silence the clip.
+
+Example, mute a clip:
+
+```sh
+signalbox clips set-muted bells c1 true
+```
+
+### signalbox clips set-lane
+
+Move a clip to another lane.
+
+```
+signalbox clips set-lane <track> <clip> <lane>
+```
+
+- `<track>` (string): The track's id.
+- `<clip>` (string): The clip's id.
+- `<lane>` (integer): 0 for the first lane.
+
+Example, put a clip on the second lane:
+
+```sh
+signalbox clips set-lane bells c1 1
+```
+
+### signalbox clips comp
+
+Choose which take is heard over a range (comping).
+
+```
+signalbox clips comp <track> <clip> [--start <number>] [--end <number>]
+```
+
+- `<track>` (string): The track's id.
+- `<clip>` (string): The clip's id.
+- `--start` (number): Quarters on the track's clock. Left out: the clip's start.
+- `--end` (number): Quarters on the track's clock. Left out: the clip's end.
+
+Example, use the second take for quarters 1 to 3:
+
+```sh
+signalbox clips comp bells c2 --start 1 --end 3
 ```
 
 ### signalbox clips set-envelope

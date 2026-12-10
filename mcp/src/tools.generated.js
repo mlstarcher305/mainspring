@@ -672,6 +672,14 @@ export const tools = [
             "on"
           ],
           "description": "When to hear the track's input: off, auto (while armed) or on."
+        },
+        "player": {
+          "type": "string",
+          "enum": [
+            "stretch",
+            "varispeed"
+          ],
+          "description": "How the track plays audio clips that follow the tempo: stretch (pitch kept) or varispeed (pitch follows speed, like tape)."
         }
       },
       "required": [
@@ -2602,6 +2610,124 @@ export const tools = [
     }
   },
   {
+    "name": "clips_setMuted",
+    "method": "clips.setMuted",
+    "description": "Mute or unmute a clip.\n\nA muted clip stays where it is but isn't heard, like an unused take. Undoable.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (Mute a clip): {\"track\":\"bells\",\"clip\":\"c1\",\"muted\":true}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "track": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The track's id."
+        },
+        "clip": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The clip's id."
+        },
+        "muted": {
+          "type": "boolean",
+          "description": "True to silence the clip."
+        }
+      },
+      "required": [
+        "track",
+        "clip",
+        "muted"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "clips_setLane",
+    "method": "clips.setLane",
+    "description": "Move a clip to another lane.\n\nLanes are rows within one track, so takes can sit above each other. Only how it is drawn changes; muting decides what is heard. Undoable.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (Put a clip on the second lane): {\"track\":\"bells\",\"clip\":\"c1\",\"lane\":1}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "track": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The track's id."
+        },
+        "clip": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The clip's id."
+        },
+        "lane": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 63,
+          "description": "0 for the first lane."
+        }
+      },
+      "required": [
+        "track",
+        "clip",
+        "lane"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "clips_comp",
+    "method": "clips.comp",
+    "description": "Choose which take is heard over a range (comping).\n\nMakes the clip the one heard from start to end. Other clips of the same type (audio or MIDI) that overlap the range are split at its edges and their pieces inside are muted; the chosen clip is split the same way and its piece inside is unmuted. Leave out start and end for the whole clip. One undo step.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (Use the second take for quarters 1 to 3): {\"track\":\"bells\",\"clip\":\"c2\",\"start\":1,\"end\":3}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "track": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The track's id."
+        },
+        "clip": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The clip's id."
+        },
+        "start": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Quarters on the track's clock. Left out: the clip's start."
+        },
+        "end": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Quarters on the track's clock. Left out: the clip's end."
+        }
+      },
+      "required": [
+        "track",
+        "clip"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
     "name": "clips_setEnvelope",
     "method": "clips.setEnvelope",
     "description": "Replace an audio clip's gain envelope.\n\nPoints are placed by source time, so the shape stays on the sound when the clip is trimmed, split or stretched. An empty list makes the clip flat again. Undoable.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (Duck the tail of a sample): {\"track\":\"bells\",\"clip\":\"c1\",\"envelope\":[{\"at\":0.5,\"gain\":1},{\"at\":0,\"gain\":1},{\"at\":1,\"gain\":0.25}]}",
@@ -4296,6 +4422,14 @@ export const tools = [
               "minimum": 0,
               "maximum": 4,
               "description": "Starting fader, linear (default 0.8)."
+            },
+            "player": {
+              "type": "string",
+              "enum": [
+                "stretch",
+                "varispeed"
+              ],
+              "description": "How a track plays audio clips that follow the tempo. stretch keeps their pitch while the tempo moves (the time stretcher). varispeed plays them faster or slower like tape, so pitch follows speed; on a varispeed track new audio clips follow the tempo from the start. Clips at their own speed play the same either way."
             },
             "slots": {
               "type": "array",

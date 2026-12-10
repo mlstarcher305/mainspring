@@ -39,6 +39,10 @@ struct TrackKindDef {
     bool midiInput = false;
     std::string monitor = "auto";  // "off", "auto" or "on"
     float gain = 0.8f;             // starting fader, linear
+    // How its tracks play audio clips that follow the tempo: "stretch"
+    // (pitch kept) or "varispeed" (pitch follows speed, like tape). A part
+    // of the core every kind can pick, as it picks slots and inputs.
+    std::string player = "stretch";
 
     // What a new track starts with in its slots (0 the instrument, 1..4 the
     // inserts). A relative `path` is inside the kind's folder.

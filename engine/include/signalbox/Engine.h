@@ -47,6 +47,13 @@ struct Pattern {
 // When a track hears its input: never, only while armed, or always.
 enum class MonitorMode { Off = 0, Auto = 1, On = 2 };
 
+// How a track turns its audio clips into sound when they follow the tempo
+// (clips at their own speed play the same in every player):
+//  - Stretch: the time stretcher keeps the pitch while the tempo moves.
+//  - Varispeed: the clip is played faster or slower, like tape or a record,
+//    so its pitch follows the tempo. Track kinds choose one; tracks can swap.
+enum class ClipPlayer { Stretch = 0, Varispeed = 1 };
+
 // A MIDI message seen by a recording track, stamped with its timeline sample.
 struct RecordedMidi {
     int64_t sample = 0;
@@ -96,6 +103,7 @@ public:
     // Frozen: the track plays its clip set (the frozen render) and skips its
     // instrument, inserts and inputs, which stay loaded for unfreezing.
     std::atomic<bool> frozen{false};
+    std::atomic<int> player{static_cast<int>(ClipPlayer::Stretch)};
 
     // Peak level of the last block after inserts and gain (for meters).
     std::atomic<float> peak{0.0f};
@@ -137,6 +145,8 @@ private:
     void gatherMetronome(const Clock& clock, int64_t startSample, int numFrames);
     void gatherClips(const ClipSet& clips, const Clock& clock, int64_t startSample, int numFrames);
     void renderAudioClips(const ClipSet& clips, const Clock& clock, int64_t startSample, int numFrames);
+    void renderVarispeed(const ClipSet::AudioRegion& r, double s0, double s1, int64_t t, int64_t pieceEnd,
+                         int64_t clipStart, int64_t clipEnd, int64_t startSample);
     void emit(int64_t sample, int64_t startSample, uint8_t status, uint8_t pitch, uint8_t velocity);
 
     std::string id_;

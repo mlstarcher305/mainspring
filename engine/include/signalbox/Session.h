@@ -64,6 +64,9 @@ enum class TrackKind { Audio, Midi, Signal };
 
 const char* trackKindName(TrackKind k);
 const char* monitorModeName(MonitorMode m);
+const char* clipPlayerName(ClipPlayer p);
+// "stretch" or "varispeed"; false for anything else.
+bool clipPlayerFromString(const std::string& s, ClipPlayer& out);
 
 // ---- State snapshot. Plain values, safe to copy and keep.
 
@@ -99,6 +102,7 @@ struct TrackInfo {
     int inputLeft = -1;
     int inputRight = -1;
     bool midiInput = false;
+    ClipPlayer player = ClipPlayer::Stretch;  // how tempo-following audio clips play
     float peak = 0.0f;
     std::vector<Clip> clips;  // audio clips share their sample data
     std::vector<SlotInfo> slots;
@@ -240,6 +244,10 @@ public:
     bool setSolo(const std::string& id, bool solo);
     bool setArmed(const std::string& id, bool armed);
     bool setMonitor(const std::string& id, MonitorMode mode);
+    // How the track plays audio clips that follow the tempo (see ClipPlayer).
+    // On a varispeed track new audio clips (recorded or added) follow the
+    // tempo from the start.
+    bool setPlayer(const std::string& id, ClipPlayer player);
     // Audio input channels (-1 for none; right -1 for mono) and MIDI input.
     bool setInput(const std::string& id, int left, int right, bool midi);
 
@@ -275,6 +283,18 @@ public:
     // The tempo of a clock at a quarter, in quarters per minute.
     double tempoAt(const std::string& clock, double quarter) const;
     bool renameClip(const std::string& trackId, const std::string& clipId, const std::string& name);
+
+    // ---- takes and comping (SessionTakes.cpp). Each is one undo step.
+    bool setClipMuted(const std::string& trackId, const std::string& clipId, bool muted);
+    bool setClipLane(const std::string& trackId, const std::string& clipId, int lane);  // 0..63
+    // Comping: makes `clipId` the one heard over [start, end) (quarters;
+    // end <= start means the whole clip). Clips of the same type that
+    // overlap it are split at the range's edges and the pieces inside are
+    // muted; the chosen clip is split the same way and its piece inside is
+    // unmuted. Returns the id of the piece now heard, "" when refused.
+    std::string compClip(const std::string& trackId, const std::string& clipId, double start, double end,
+                         std::string& error);
+    static constexpr int kMaxLanes = 64;
 
     // ---- audio clip editing (the audio editor). Each is one undo step.
     // Replaces an audio clip's gain envelope (points by source seconds,
@@ -579,10 +599,12 @@ private:
         bool muted = false, solo = false, midi = false;
         int left = -1, right = -1;
         MonitorMode monitor = MonitorMode::Auto;
+        ClipPlayer player = ClipPlayer::Stretch;
     };
     TrackModel parseTrackJson(const nlohmann::json& t, const std::vector<ClockModel>& clocks,
                               const std::string& baseDir, TrackSettings& settings);
     static void applySettings(Track& t, const TrackSettings& st);
+    void followTempoIfVarispeed(const TrackModel& m, Clip& c);
     std::vector<Clip> clipsFromJson(const nlohmann::json& t, const std::string& trackName, const std::string& baseDir);
     std::shared_ptr<const AudioData> loadAudio(const std::string& file);
     struct Take {
@@ -622,6 +644,9 @@ private:
     std::string newClipId();
     void clipsChanged(TrackModel& m);
     double clipEndQuarter(const TrackModel& m, const Clip& c) const;
+    // A new take: on a lane above every clip it overlaps; for audio, older
+    // takes under it are muted where it plays.
+    void placeTake(TrackModel& m, const std::string& clipId);
     int64_t audioFramesBetween(const TrackModel& m, const Clip& c, double from, double to) const;
     void installSlot(TrackModel& m, int slot, std::unique_ptr<Processor> p);
     void applySync();
