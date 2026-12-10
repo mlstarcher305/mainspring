@@ -66,6 +66,22 @@ json SessionApi::clockJson(const ClockInfo& c) {
             {"beat", beat}};
 }
 
+// Tempo and meter changes along a clock, as lists that start with the base.
+// Only a clock that has changes carries them.
+static void addClockMaps(json& j, const ClockInfo& c) {
+    if (c.tempos.size() > 1 || (!c.tempos.empty() && c.tempos.front().ramp)) {
+        json t = json::array();
+        for (const auto& p : c.tempos) t.push_back({{"at", p.quarter}, {"bpm", round6(p.bpm)}, {"ramp", p.ramp}});
+        j["tempos"] = t;
+    }
+    if (c.meters.size() > 1) {
+        json m = json::array();
+        for (const auto& p : c.meters)
+            m.push_back({{"bar", p.bar + 1}, {"numerator", p.meter.numerator}, {"denominator", p.meter.denominator}});
+        j["meters"] = m;
+    }
+}
+
 json SessionApi::slotJson(const SlotInfo& s) {
     return {{"index", s.index},          {"kind", s.spec.kind},   {"name", s.spec.name},
             {"loaded", s.loadedName},    {"loading", s.loading},  {"error", s.error},
@@ -138,6 +154,7 @@ json SessionApi::trackJson(const TrackInfo& t) {
     j["slots"] = slots;
     if (t.holdsSignal) j["signal"] = signalTrackToJson(t.signal);
     j["look"] = {{"kindName", t.kindName}, {"holds", t.holds}, {"editor", t.editor}, {"lane", t.lane}, {"colour", t.colour}};
+    if (!t.midiOutput.empty()) j["midiOutput"] = {{"device", t.midiOutput}, {"channel", t.midiOutputChannel}};
     if (t.frozen || t.freezing >= 0.0)
         j["freeze"] = {{"frozen", t.frozen},
                        {"stale", t.frozenStale},
@@ -235,7 +252,9 @@ SessionApi::SessionApi(Api& api, Session& session, std::string appVersion, std::
     });
     api_.on("clocks.get", [this](const json& p, CallContext&) {
         const SessionState s = session_.state();
-        return clockJson(clock(s, p["clock"]));
+        json j = clockJson(clock(s, p["clock"]));
+        addClockMaps(j, clock(s, p["clock"]));
+        return j;
     });
     api_.on("clocks.add", [this](const json& p, CallContext&) {
         const double bpm = p.value("bpm", 120.0);
@@ -388,6 +407,36 @@ SessionApi::SessionApi(Api& api, Session& session, std::string appVersion, std::
         c["meter"] = {{"numerator", num}, {"denominator", den}};
         return c;
     });
+    api_.on("clocks.setTempoChanges", [this](const json& p, CallContext&) {
+        const SessionState before = session_.state();
+        const ClockInfo& c = clock(before, p["clock"]);
+        const std::string id = c.id;
+        if (!c.linkedTo.empty())
+            throw ApiError(errc::InvalidValue, "Clock " + id + " is linked and takes its tempo from " + c.linkedTo +
+                                                   ": unlink it first", json{{"clock", id}});
+        std::vector<TempoPoint> points;
+        for (const auto& t : p["tempos"]) points.push_back({t["at"].get<double>(), t["bpm"].get<double>(), t.value("ramp", false)});
+        if (points.empty() || points.front().quarter != 0.0)
+            throw ApiError(errc::InvalidValue, "The first tempo must be at quarter 0 (it is the clock's base tempo)");
+        session_.setTempoMap(id, std::move(points));
+        const SessionState s = session_.state();
+        json j = clockJson(clock(s, json(id)));
+        addClockMaps(j, clock(s, json(id)));
+        return j;
+    });
+    api_.on("clocks.setMeterChanges", [this](const json& p, CallContext&) {
+        const std::string id = clock(session_.state(), p["clock"]).id;
+        std::vector<MeterPoint> points;
+        for (const auto& m : p["meters"])
+            points.push_back({m["bar"].get<int>() - 1, Meter{m["numerator"].get<int>(), m["denominator"].get<int>()}});
+        if (points.empty() || points.front().bar != 0)
+            throw ApiError(errc::InvalidValue, "The first meter must be at bar 1 (it is the clock's base meter)");
+        session_.setMeterMap(id, std::move(points));
+        const SessionState s = session_.state();
+        json j = clockJson(clock(s, json(id)));
+        addClockMaps(j, clock(s, json(id)));
+        return j;
+    });
     api_.on("clocks.link", [this](const json& p, CallContext&) {
         const SessionState s = session_.state();
         clock(s, p["clock"]);
@@ -466,6 +515,14 @@ SessionApi::SessionApi(Api& api, Session& session, std::string appVersion, std::
         std::string error;
         if (!session_.unfreezeTrack(id, error)) throw ApiError(errc::InvalidValue, error);
         return json{{"track", id}, {"frozen", false}};
+    });
+    api_.on("tracks.setMidiOutput", [fullTrack, this](const json& p, CallContext&) {
+        track(session_.state(), p["track"]);
+        const std::string id = p["track"].get<std::string>();
+        const std::string device = p["device"].is_null() ? std::string() : p["device"].get<std::string>();
+        session_.setMidiOutput(id, device, p.value("channel", 0));
+        const SessionState s = session_.state();
+        return fullTrack(s, track(s, p["track"]));
     });
     api_.on("tracks.move", [trackList, this](const json& p, CallContext&) {
         track(session_.state(), p["track"]);
@@ -721,6 +778,7 @@ SessionApi::SessionApi(Api& api, Session& session, std::string appVersion, std::
     bindControls();
     bindClips();
     bindKinds();
+    bindMarkers();
 
     // ---- export
     api_.on("export.start", [this](const json& p, CallContext& ctx) {
@@ -980,6 +1038,10 @@ void SessionApi::publish(Server& server) {
         projectChanged_ = false;
         server.publish("project.changed", projectJson(s, false));
     }
+    if (session_.markersGeneration() != markersSent_) {
+        markersSent_ = session_.markersGeneration();
+        server.publish("markers.changed", {{"markers", markersJson()}});
+    }
     // Late callbacks or device dropouts: at most one event a second.
     {
         const PerformanceInfo p = session_.performance();
@@ -1005,6 +1067,7 @@ void SessionApi::publish(Server& server) {
     std::map<std::string, json> now;
     for (const auto& c : s.clocks) {
         json j = clockJson(c);
+        addClockMaps(j, c);
         json cmp = j;
         cmp.erase("quarter");
         cmp.erase("bar");

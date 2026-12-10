@@ -1,0 +1,118 @@
+// Signalbox - a time-based platform for sending and receiving signals.
+// Copyright (C) 2026 Matthew Starcher and Signalbox contributors.
+// SPDX-License-Identifier: AGPL-3.0-or-later
+#include "Importer.h"
+
+namespace signalbox::app {
+
+namespace {
+
+const TrackInfo* findTrack(const SessionState& st, const std::string& id) {
+    for (const auto& t : st.tracks)
+        if (t.id == id) return &t;
+    return nullptr;
+}
+
+// Decodes any format JUCE reads into a 24-bit WAV next to the project.
+juce::File toWav(const juce::File& source, const juce::File& folder, juce::String& error) {
+    juce::AudioFormatManager formats;
+    formats.registerBasicFormats();
+    std::unique_ptr<juce::AudioFormatReader> reader(formats.createReaderFor(source));
+    if (!reader) {
+        error = "can't read " + source.getFileName();
+        return {};
+    }
+    folder.createDirectory();
+    auto out = folder.getNonexistentChildFile(source.getFileNameWithoutExtension(), ".wav", false);
+    juce::WavAudioFormat wav;
+    std::unique_ptr<juce::OutputStream> stream = std::make_unique<juce::FileOutputStream>(out);
+    if (static_cast<juce::FileOutputStream*>(stream.get())->failedToOpen()) {
+        error = "can't write " + out.getFullPathName();
+        return {};
+    }
+    const int channels = static_cast<int>(juce::jlimit(1u, 2u, reader->numChannels));
+    std::unique_ptr<juce::AudioFormatWriter> writer(
+        wav.createWriterFor(stream, juce::AudioFormatWriterOptions{}
+                                        .withSampleRate(reader->sampleRate)
+                                        .withNumChannels(channels)
+                                        .withBitsPerSample(24)));
+    if (!writer || !writer->writeFromAudioReader(*reader, 0, reader->lengthInSamples)) {
+        error = "can't convert " + source.getFileName();
+        return {};
+    }
+    return out;
+}
+
+bool faustIsInstrument(const juce::File& f) {
+    const auto text = f.loadFileAsString();
+    return text.contains("[midi:on]") || text.contains("nvoices");
+}
+
+}  // namespace
+
+bool Importer::isAudio(const juce::File& f) {
+    return f.hasFileExtension("wav;aif;aiff;flac;ogg;mp3");
+}
+
+std::string Importer::import(const juce::File& file, const std::string& trackId, double seconds) {
+    const auto st = session.state();
+    const TrackInfo* track = findTrack(st, trackId);
+    if (isFaust(file)) {
+        const bool instrument = faustIsInstrument(file);
+        std::string target = trackId;
+        int slot = -1;
+        if (track) {
+            if (instrument && track->holdsType("midi")) {
+                slot = Session::kInstrumentSlot;
+            } else if (!instrument) {
+                for (int s = 1; s < static_cast<int>(track->slots.size()); ++s)
+                    if (track->slots[static_cast<size_t>(s)].spec.empty()) {
+                        slot = s;
+                        break;
+                    }
+            }
+        }
+        if (slot < 0) {
+            // No fitting place on that track: a new track that suits the module.
+            target = session.addTrack(instrument ? "midi" : "audio", file.getFileNameWithoutExtension().toStdString());
+            slot = instrument ? Session::kInstrumentSlot : 1;
+        }
+        SlotSpec spec;
+        spec.kind = "faust";
+        spec.name = file.getFileNameWithoutExtension().toStdString();
+        spec.path = file.getFullPathName().toStdString();
+        setSlot(target, slot, spec);
+        if (log) log("Loaded " + file.getFileName() + (instrument ? " as the instrument" : " as an effect") + ".");
+        return target;
+    }
+    if (!isAudio(file)) {
+        if (log) log("Signalbox can't import " + file.getFileName() + " (audio files and Faust .dsp files only).");
+        return {};
+    }
+    juce::File wav = file;
+    if (!file.hasFileExtension("wav")) {
+        juce::String error;
+        wav = toWav(file, folder, error);
+        if (wav == juce::File()) {
+            if (log) log("Import: " + error);
+            return {};
+        }
+    }
+    session.beginEdit("Import audio");
+    std::string target = trackId;
+    if (!track || !track->holdsType("audio"))
+        target = session.addTrack("audio", file.getFileNameWithoutExtension().toStdString(), track ? track->clock : std::string());
+    const auto st2 = session.state();
+    const TrackInfo* t = findTrack(st2, target);
+    std::string error;
+    const double quarter = t ? session.quarterAt(t->clock, std::max(0.0, seconds)) : 0.0;
+    const auto clip = session.addAudioClip(target, wav.getFullPathName().toStdString(), quarter, error);
+    session.endEdit();
+    if (clip.empty()) {
+        if (log) log("Import: " + juce::String(error));
+        return {};
+    }
+    return target;
+}
+
+}  // namespace signalbox::app

@@ -335,6 +335,36 @@ StretchPool* Track::ensureStretch() {
     return stretchOwned_.get();
 }
 
+void Track::collectOutgoing(int offset, std::vector<OutgoingMidi>& out) {
+    const int port = midiOut.load(std::memory_order_relaxed);
+    if (port != outPort_) {
+        // Moved to another output (or none): end the notes left on the old one.
+        if (outPort_ >= 0)
+            for (int pitch = 0; pitch < 128; ++pitch)
+                for (int ch = 0; ch < 16; ++ch)
+                    if ((outHeld_[static_cast<size_t>(pitch)] >> ch & 1) && out.size() < out.capacity())
+                        out.push_back({outPort_, {offset, static_cast<uint8_t>(0x80 | ch), static_cast<uint8_t>(pitch), 0}});
+        outHeld_.fill(0);
+        outPort_ = port;
+    }
+    if (port < 0) return;
+    const int channel = midiOutChannel.load(std::memory_order_relaxed);
+    for (MidiEvent e : midi_) {
+        if (e.status >= 0xF0 || out.size() >= out.capacity()) continue;
+        if (channel >= 1 && channel <= 16) e.status = static_cast<uint8_t>((e.status & 0xF0) | (channel - 1));
+        const uint16_t bit = static_cast<uint16_t>(1u << (e.status & 0x0F));
+        uint16_t& held = outHeld_[e.data1 & 0x7F];
+        if (e.isNoteOn()) {
+            held |= bit;
+        } else if (e.isNoteOff()) {
+            if (!(held & bit)) continue;
+            held &= static_cast<uint16_t>(~bit);
+        }
+        e.offset += offset;
+        out.push_back({port, e});
+    }
+}
+
 void Track::render(const Clock& clock, int64_t startSample, int numFrames, bool playing, bool stopNotes,
                    const EngineInput& input, bool recording) {
     for (auto& b : buffers_) std::fill_n(b.data(), numFrames, 0.0f);
@@ -518,6 +548,7 @@ std::unique_ptr<ClipSet> ClipSet::build(const std::vector<Clip>& clips, const Gr
 Engine::Engine() {
     pending_.reserve(1024);
     spanMidi_.reserve(1024);
+    midiOut_.reserve(4096);
     clockIds_.reserve(kMaxClocks);
     live_.store(new TrackList());
 }
@@ -923,6 +954,7 @@ void Engine::renderSpan(const TrackList& list, float* const* out, int numChannel
         const auto began = std::chrono::steady_clock::now();
         t->render(clk, start, numFrames, playing, stopNotes, input, recording && t->armed.load(std::memory_order_relaxed));
         t->addRenderSeconds(std::chrono::duration<double>(std::chrono::steady_clock::now() - began).count());
+        t->collectOutgoing(offset, midiOut_);
     }
     // Gain, pan, mute and solo, sends, buses, automation and delay compensation.
     float* outAt[32];
@@ -947,6 +979,7 @@ void Engine::process(const float* const* in, int numInputs, float* const* out, i
     const TrackList* list = live_.load(std::memory_order_acquire);
     for (int c = 0; c < numOutputs; ++c) std::fill_n(out[c], numFrames, 0.0f);
     clockOut_.beginBlock();
+    midiOut_.clear();
     followMidiClock(midiIn);
     followExternalClock(numFrames);
 

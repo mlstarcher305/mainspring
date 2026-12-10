@@ -303,6 +303,32 @@ private:
     juce::TextEditor info_;
 };
 
+// ------------------------------------------------------------------ shortcuts
+
+// Every command in the menus with its keys, grouped like the menus. Click a
+// key to change or remove it, + to add one. Changes save themselves
+// (~/.signalbox/shortcuts.xml, only what differs from the defaults).
+class ShortcutsPage final : public Page {
+public:
+    explicit ShortcutsPage(SettingsHost& host)
+        : Page("Shortcuts", "Every command and its keys. Click a key to change or remove it, + to add another. "
+                            "Changes are kept for next time."),
+          host_(host) {
+        if (host_.commands) {
+            editor_ = std::make_unique<juce::KeyMappingEditorComponent>(*host_.commands->getKeyMappings(), true);
+            editor_->setColours(T().window, T().text);
+            addAndMakeVisible(*editor_);
+        }
+    }
+    void resized() override {
+        if (editor_) editor_->setBounds(body());
+    }
+
+private:
+    SettingsHost& host_;
+    std::unique_ptr<juce::KeyMappingEditorComponent> editor_;
+};
+
 // A page that wraps a component made elsewhere (the extension manager).
 class WrapperPage final : public Page {
 public:
@@ -324,7 +350,7 @@ struct PageInfo {
     const char* name;
 };
 const PageInfo kPages[] = {{"audio", "Audio & MIDI"},     {"plugins", "Plugins"}, {"extensions", "Extensions"},
-                           {"appearance", "Appearance"}, {"remote", "Remote control"}};
+                           {"appearance", "Appearance"}, {"shortcuts", "Shortcuts"}, {"remote", "Remote control"}};
 
 }  // namespace
 
@@ -369,6 +395,7 @@ void SettingsPanel::showPage(const juce::String& idAndGroup) {
     else if (chosen == "plugins") page_ = std::make_unique<PluginsPage>(host_);
     else if (chosen == "appearance") page_ = std::make_unique<AppearancePage>(host_);
     else if (chosen == "remote") page_ = std::make_unique<RemotePage>(host_);
+    else if (chosen == "shortcuts") page_ = std::make_unique<ShortcutsPage>(host_);
     else
         page_ = std::make_unique<WrapperPage>(
             "", "", host_.makeExtensionManager ? host_.makeExtensionManager() : std::unique_ptr<juce::Component>());

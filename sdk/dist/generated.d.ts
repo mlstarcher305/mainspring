@@ -7,7 +7,7 @@ export type ClockId = string;
 export type TrackId = string;
 /** Tempo in quarter notes per minute. */
 export type Bpm = number;
-export type EventName = "transport.changed" | "clocks.tick" | "clocks.changed" | "tracks.changed" | "track.changed" | "clips.changed" | "slot.changed" | "mixer.changed" | "export.progress" | "project.changed" | "recording.finished" | "session.error" | "extensions.changed" | "extensions.log" | "ports.frame" | "show.changed" | "bus.message" | "theme.changed" | "layout.changed" | "performance.dropout";
+export type EventName = "transport.changed" | "clocks.tick" | "clocks.changed" | "tracks.changed" | "track.changed" | "clips.changed" | "slot.changed" | "mixer.changed" | "export.progress" | "project.changed" | "recording.finished" | "session.error" | "extensions.changed" | "extensions.log" | "ports.frame" | "show.changed" | "bus.message" | "theme.changed" | "layout.changed" | "markers.changed" | "performance.dropout";
 export interface Hello {
     app: "Signalbox";
     appVersion: string;
@@ -58,6 +58,10 @@ export interface ClockState {
     bar: number;
     /** Beat within the bar, counted from 1 in the meter's beat unit. */
     beat: number;
+    /** Present when the tempo changes along the clock: every tempo, the base first. */
+    tempos?: TempoChange[];
+    /** Present when the meter changes along the clock: every meter, the base first. */
+    meters?: MeterChange[];
 }
 export interface ClockPosition {
     id: ClockId;
@@ -131,6 +135,7 @@ export interface Track {
     swing?: number;
     /** The step swing works on, in quarters (0.5 or 0.25). Present only when the track swings. */
     swingGrid?: number;
+    midiOutput?: MidiOutput;
 }
 export interface SlotState {
     index: number;
@@ -813,6 +818,40 @@ export interface TrackFreeze {
     /** Progress of a freeze or bounce being rendered, or null. */
     rendering: number | null;
 }
+/** A marker's id, such as m1. */
+export type MarkerId = string;
+/** A named place on the timeline, in seconds from the start (the same on every clock). */
+export interface Marker {
+    id: MarkerId;
+    name: string;
+    seconds: number;
+    /** Index into the theme's clock colours; null for the default. */
+    colour: number | null;
+}
+export interface MarkerList {
+    markers: Marker[];
+}
+/** Where a track also sends its MIDI: its clip notes and controllers and the live input it monitors. */
+export interface MidiOutput {
+    /** The MIDI output's name, as the computer shows it (for example "IAC Driver Bus 1"). */
+    device: string;
+    /** 1-16 puts every message on that channel; 0 keeps each message's own. */
+    channel: number;
+}
+/** A tempo from a quarter on. With ramp, the tempo moves in a straight line (per quarter) to the next change's tempo. */
+export interface TempoChange {
+    /** Quarter on the clock where this tempo starts. */
+    at: number;
+    bpm: number;
+    ramp?: boolean;
+}
+/** A meter from the start of a bar on. */
+export interface MeterChange {
+    /** Bar where this meter starts, counted from 1. */
+    bar: number;
+    numerator: number;
+    denominator: 1 | 2 | 4 | 8 | 16 | 32;
+}
 /** Parameters of session.hello. */
 export interface SessionHelloParams {
     /** A short name for your program, shown in Signalbox's log. */
@@ -895,6 +934,24 @@ export interface ClocksSetMeterParams {
 }
 /** Result of clocks.setMeter. */
 export type ClocksSetMeterResult = ClockState;
+/** Parameters of clocks.setTempoChanges. */
+export interface ClocksSetTempoChangesParams {
+    /** The clock's id. */
+    clock: ClockId;
+    /** Every tempo, the first at quarter 0. */
+    tempos: TempoChange[];
+}
+/** Result of clocks.setTempoChanges. */
+export type ClocksSetTempoChangesResult = ClockState;
+/** Parameters of clocks.setMeterChanges. */
+export interface ClocksSetMeterChangesParams {
+    /** The clock's id. */
+    clock: ClockId;
+    /** Every meter, the first at bar 1. */
+    meters: MeterChange[];
+}
+/** Result of clocks.setMeterChanges. */
+export type ClocksSetMeterChangesResult = ClockState;
 /** Parameters of clocks.link. */
 export interface ClocksLinkParams {
     /** The clock that will follow. */
@@ -1831,6 +1888,41 @@ export interface ClipsSetControlsParams {
 }
 /** Result of clips.setControls. */
 export type ClipsSetControlsResult = Clip;
+/** Result of markers.list. */
+export type MarkersListResult = MarkerList;
+/** Parameters of markers.add. */
+export interface MarkersAddParams {
+    /** Seconds from the start. */
+    seconds: number;
+    /** Shown in the markers lane. */
+    name?: string;
+    /** Index into the theme's clock colours; null or left out for the default. */
+    colour?: number | null;
+}
+/** Result of markers.add. */
+export type MarkersAddResult = Marker;
+/** Parameters of markers.update. */
+export interface MarkersUpdateParams {
+    /** The marker. */
+    id: MarkerId;
+    /** New name. */
+    name?: string;
+    /** New time, seconds from the start. */
+    seconds?: number;
+    /** Index into the theme's clock colours; null for the default. */
+    colour?: number | null;
+}
+/** Result of markers.update. */
+export type MarkersUpdateResult = Marker;
+/** Parameters of markers.remove. */
+export interface MarkersRemoveParams {
+    /** The marker. */
+    id: MarkerId;
+}
+/** Result of markers.remove. */
+export type MarkersRemoveResult = {
+    removed: MarkerId;
+};
 /** Parameters of mixer.controls. */
 export interface MixerControlsParams {
     /** The strip. */
@@ -2087,6 +2179,17 @@ export type LibraryRemoveResult = {
 export type PerformanceGetResult = Performance;
 /** Result of performance.reset. */
 export type PerformanceResetResult = Performance;
+/** Parameters of tracks.setMidiOutput. */
+export interface TracksSetMidiOutputParams {
+    /** The track's id. */
+    track: TrackId;
+    /** The MIDI output's name, or null to stop sending. */
+    device: string | null;
+    /** 1-16 to put everything on one channel; 0 (the default) keeps each message's own. */
+    channel?: number;
+}
+/** Result of tracks.setMidiOutput. */
+export type TracksSetMidiOutputResult = Track;
 /** Every method, by name: its parameters and its result. */
 export interface Methods {
     "session.hello": {
@@ -2136,6 +2239,14 @@ export interface Methods {
     "clocks.setMeter": {
         params: ClocksSetMeterParams;
         result: ClocksSetMeterResult;
+    };
+    "clocks.setTempoChanges": {
+        params: ClocksSetTempoChangesParams;
+        result: ClocksSetTempoChangesResult;
+    };
+    "clocks.setMeterChanges": {
+        params: ClocksSetMeterChangesParams;
+        result: ClocksSetMeterChangesResult;
     };
     "clocks.link": {
         params: ClocksLinkParams;
@@ -2505,6 +2616,22 @@ export interface Methods {
         params: ClipsSetControlsParams;
         result: ClipsSetControlsResult;
     };
+    "markers.list": {
+        params: Record<string, never>;
+        result: MarkersListResult;
+    };
+    "markers.add": {
+        params: MarkersAddParams;
+        result: MarkersAddResult;
+    };
+    "markers.update": {
+        params: MarkersUpdateParams;
+        result: MarkersUpdateResult;
+    };
+    "markers.remove": {
+        params: MarkersRemoveParams;
+        result: MarkersRemoveResult;
+    };
     "mixer.controls": {
         params: MixerControlsParams;
         result: MixerControlsResult;
@@ -2617,6 +2744,10 @@ export interface Methods {
         params: Record<string, never>;
         result: PerformanceResetResult;
     };
+    "tracks.setMidiOutput": {
+        params: TracksSetMidiOutputParams;
+        result: TracksSetMidiOutputResult;
+    };
 }
 /** Every event, by name: the data it carries. */
 export interface Events {
@@ -2684,6 +2815,8 @@ export interface Events {
     "layout.changed": {
         active: LayoutId;
     };
+    /** Markers were added, removed, renamed or moved, from the API, the app or an undo. */
+    "markers.changed": MarkerList;
     /** The audio ran late or the device dropped out. Sent at most once a second while it keeps happening. */
     "performance.dropout": Performance;
 }
@@ -2760,6 +2893,18 @@ export declare class GeneratedApi {
          */
         setMeter: (params: ClocksSetMeterParams) => Promise<ClocksSetMeterResult>;
         /**
+         * Set every tempo along a clock: speed-ups, slow-downs and ramps.
+         * The list is complete and starts at quarter 0 with the clock's base tempo; send one entry to remove all changes. Clips stay on their quarters, so they move in time with the tempo. A linked clock takes its tempo from its parent, so it is refused until unlinked. One undo step.
+         * Errors: NotFound, InvalidValue, ShowLocked.
+         */
+        setTempoChanges: (params: ClocksSetTempoChangesParams) => Promise<ClocksSetTempoChangesResult>;
+        /**
+         * Set every meter along a clock, for odd bars and changing time signatures.
+         * The list is complete and starts at bar 1 with the clock's base meter; send one entry to remove all changes. Metronome tracks and bar numbers follow it. One undo step.
+         * Errors: NotFound, InvalidValue, ShowLocked.
+         */
+        setMeterChanges: (params: ClocksSetMeterChangesParams) => Promise<ClocksSetMeterChangesResult>;
+        /**
          * Make a clock follow another clock's tempo at a ratio.
          * From the parent's next bar line, this clock's tempo is the parent's tempo times the ratio, and it stays in a fixed phase with the parent. At that moment this clock jumps forward to its own next bar line so both start a bar together. The result shows the new link straight away; clocks.get and clocks.tick show the new tempo once the link has taken effect.
          * Errors: NotFound, InvalidLink, ShowLocked.
@@ -2827,6 +2972,12 @@ export declare class GeneratedApi {
          * Errors: NotFound, ShowLocked.
          */
         setInput: (params: TracksSetInputParams) => Promise<TracksSetInputResult>;
+        /**
+         * Send a track's MIDI to an external synth or another program.
+         * The track's notes and controllers (from its clips and the live input it monitors) go to the named MIDI output as well as to its instrument, sample-accurate within each audio block. Empty its instrument slot to hear only the external synth. A note-off goes out only for a note that was sent, and changing or clearing the output ends notes left sounding on the old one. The host opens the output by name; when no output has that name nothing is sent. One undo step.
+         * Errors: NotFound, ShowLocked.
+         */
+        setMidiOutput: (params: TracksSetMidiOutputParams) => Promise<TracksSetMidiOutputResult>;
     };
     readonly slots: {
         /**
@@ -3364,6 +3515,30 @@ export declare class GeneratedApi {
          * Messages are not stored: only connections subscribed at the time get them, the sender included. Keep them small (64 KB at most).
          */
         post: (params: BusPostParams) => Promise<BusPostResult>;
+    };
+    readonly markers: {
+        /**
+         * List the markers, in time order.
+         */
+        list: () => Promise<MarkersListResult>;
+        /**
+         * Add a marker at a time on the timeline.
+         * Undoable. Without a name it gets the next free letter (A, B, ...).
+         * Errors: ShowLocked.
+         */
+        add: (params: MarkersAddParams) => Promise<MarkersAddResult>;
+        /**
+         * Rename, move or recolour a marker.
+         * Undoable. Only the fields given change.
+         * Errors: NotFound, InvalidValue, ShowLocked.
+         */
+        update: (params: MarkersUpdateParams) => Promise<MarkersUpdateResult>;
+        /**
+         * Remove a marker.
+         * Undoable.
+         * Errors: NotFound, ShowLocked.
+         */
+        remove: (params: MarkersRemoveParams) => Promise<MarkersRemoveResult>;
     };
     readonly kinds: {
         /**

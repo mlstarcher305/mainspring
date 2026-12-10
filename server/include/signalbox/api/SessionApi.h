@@ -76,6 +76,9 @@ private:
     void bindControls();  // SessionApiControls.cpp
     void bindClips();     // SessionApiClips.cpp: clip editing and the audio editor
     void bindKinds();     // SessionApiKinds.cpp: track kinds
+    void bindMarkers();   // SessionApiMarkers.cpp: markers on the timeline
+    json markersJson() const;
+    uint64_t markersSent_ = 0;  // Session::markersGeneration() last announced
     json kindJson(const TrackKindDef& d) const;
     std::string kindsFolder_;
     json controlsJson(const std::string& strip) const;  // throws NotFound

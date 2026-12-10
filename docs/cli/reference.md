@@ -202,6 +202,40 @@ Example, put clock b in 5/8:
 signalbox clocks set-meter b 5 8
 ```
 
+### signalbox clocks set-tempo-changes
+
+Set every tempo along a clock: speed-ups, slow-downs and ramps.
+
+```
+signalbox clocks set-tempo-changes <clock> <tempos>
+```
+
+- `<clock>` (string): The clock's id.
+- `<tempos>` (json): Every tempo, the first at quarter 0.
+
+Example, ramp clock a from 120 to 140 over eight bars:
+
+```sh
+signalbox clocks set-tempo-changes a '[{"at":0,"bpm":120,"ramp":true},{"at":32,"bpm":140}]'
+```
+
+### signalbox clocks set-meter-changes
+
+Set every meter along a clock, for odd bars and changing time signatures.
+
+```
+signalbox clocks set-meter-changes <clock> <meters>
+```
+
+- `<clock>` (string): The clock's id.
+- `<meters>` (json): Every meter, the first at bar 1.
+
+Example, clock b in 4/4, with a bar of 7/8 at bar 9:
+
+```sh
+signalbox clocks set-meter-changes b '[{"bar":1,"numerator":4,"denominator":4},{"bar":9,"numerator":7,"denominator":8},{"bar":10,"numerator":4,"denominator":4}]'
+```
+
 ### signalbox clocks link
 
 Make a clock follow another clock's tempo at a ratio.
@@ -1781,6 +1815,75 @@ Example, a mod wheel swell:
 signalbox clips set-controls bells c1 '[{"start":0,"cc":1,"value":0},{"start":2,"cc":1,"value":1},{"start":1,"cc":128,"value":0.5}]'
 ```
 
+## markers
+
+### signalbox markers list
+
+List the markers, in time order.
+
+```
+signalbox markers list
+```
+
+Example, no markers yet:
+
+```sh
+signalbox markers list
+```
+
+### signalbox markers add
+
+Add a marker at a time on the timeline.
+
+```
+signalbox markers add <seconds> [--name <string>] [--colour <json>]
+```
+
+- `<seconds>` (number): Seconds from the start.
+- `--name` (string): Shown in the markers lane.
+- `--colour` (json): Index into the theme's clock colours; null or left out for the default.
+
+Example, mark the chorus:
+
+```sh
+signalbox markers add 32 --name Chorus
+```
+
+### signalbox markers update
+
+Rename, move or recolour a marker.
+
+```
+signalbox markers update <id> [--name <string>] [--seconds <number>] [--colour <json>]
+```
+
+- `<id>` (string): The marker.
+- `--name` (string): New name.
+- `--seconds` (number): New time, seconds from the start.
+- `--colour` (json): Index into the theme's clock colours; null for the default.
+
+Example, move a marker:
+
+```sh
+signalbox markers update m1 --seconds 40
+```
+
+### signalbox markers remove
+
+Remove a marker.
+
+```
+signalbox markers remove <id>
+```
+
+- `<id>` (string): The marker.
+
+Example, remove a marker:
+
+```sh
+signalbox markers remove m1
+```
+
 ## mixer
 
 ### signalbox mixer controls
@@ -2237,4 +2340,24 @@ Example, start counting again:
 
 ```sh
 signalbox performance reset
+```
+
+## tracks
+
+### signalbox tracks set-midi-output
+
+Send a track's MIDI to an external synth or another program.
+
+```
+signalbox tracks set-midi-output <track> <device> [--channel <integer>]
+```
+
+- `<track>` (string): The track's id.
+- `<device>` (json): The MIDI output's name, or null to stop sending.
+- `--channel` (integer): 1-16 to put everything on one channel; 0 (the default) keeps each message's own.
+
+Example, play the bells on an external synth, channel 2:
+
+```sh
+signalbox tracks set-midi-output bells 'IAC Driver Bus 1' --channel 2
 ```
