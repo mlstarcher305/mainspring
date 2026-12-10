@@ -23,6 +23,7 @@
 #include "signalbox/TimeMap.h"
 #include "signalbox/Engine.h"
 #include "signalbox/MixerTypes.h"
+#include "signalbox/Preview.h"
 #include "signalbox/Retire.h"
 #include "signalbox/Signals.h"
 #include "signalbox/TrackKinds.h"
@@ -351,6 +352,22 @@ public:
     // falls inside it. Returns the ids of every piece, left to right.
     std::vector<std::string> sliceClip(const std::string& trackId, const std::string& clipId, std::vector<double> at,
                                        std::string& error);
+    // ---- missing audio. A project whose audio files have moved still opens:
+    // their clips play silence and are listed here until relinked.
+    struct MissingAudio {
+        std::string file;  // the path the project expects
+        int64_t frames = 0;  // what the clips need, to tell candidates apart
+        std::vector<std::pair<std::string, std::string>> clips;  // (track, clip)
+    };
+    std::vector<MissingAudio> missingAudio() const;
+    // Points every clip that uses `from` at `to` (a WAV file), keeping where
+    // each clip starts and which part of the source it plays. One undo step.
+    // Returns how many clips changed, or -1 with `error`.
+    int relinkAudio(const std::string& from, const std::string& to, std::string& error);
+
+    // ---- auditioning (the sample browser), mixed after everything else.
+    Preview& preview() { return *preview_; }
+
     // Where a clip ends, in quarters on its track's clock.
     double clipEnd(const std::string& trackId, const std::string& clipId) const;
 
@@ -654,7 +671,9 @@ private:
     static void applySettings(Track& t, const TrackSettings& st);
     void followTempoIfVarispeed(const TrackModel& m, Clip& c);
     std::vector<Clip> clipsFromJson(const nlohmann::json& t, const std::string& trackName, const std::string& baseDir);
-    std::shared_ptr<const AudioData> loadAudio(const std::string& file);
+    // A missing file gives `missingFrames` of silence (a second when 0) instead of an error.
+    std::shared_ptr<const AudioData> loadAudio(const std::string& file, int64_t missingFrames = 0);
+    std::unique_ptr<Preview> preview_;
     struct Take {
         std::string trackId;
         int64_t startSample = 0;
