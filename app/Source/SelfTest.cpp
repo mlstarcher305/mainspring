@@ -8,11 +8,14 @@
 // crash-safe scanner (with the crash test plugin armed), then put the same
 // tempo-synced delay on two tracks with different clocks and check that each
 // echo lands one eighth note later at its own track's tempo.
+#include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <optional>
 
 #include "HostedPlugin.h"
+#include "PluginSandbox.h"
 #include "PluginScanner.h"
 #include "SelfTest.h"
 #include "signalbox/Engine.h"
@@ -42,7 +45,7 @@ struct SoloResult {
 };
 
 SoloResult renderSolo(juce::AudioPluginFormatManager& formats, const juce::PluginDescription& delay,
-                      const char* soloTrack) {
+                      const char* soloTrack, bool sandboxed = false) {
     constexpr double sr = 48000.0;
     constexpr int block = 512;
     Engine engine;
@@ -54,22 +57,37 @@ SoloResult renderSolo(juce::AudioPluginFormatManager& formats, const juce::Plugi
         t->setInitialInstrument(std::make_unique<ClickInstrument>());
         t->pan.store(0.0f);
         t->muted.store(juce::String(id) != soloTrack);
-        juce::String err;
-        auto instance = formats.createPluginInstance(delay, sr, block, err);
-        if (!instance) {
-            check(false, "load " + delay.name + ": " + err);
-            return {};
+        std::unique_ptr<Processor> plugin;
+        if (sandboxed) {
+            std::string err;
+            auto sb = SandboxedPlugin::create(delay, sr, block, err);
+            if (!sb) {
+                check(false, "load " + delay.name + " in its own process: " + juce::String(err));
+                return {};
+            }
+            sb->setParameter(0, 1.0f);  // Mix: wet only
+            sb->setParameter(1, 0.0f);  // Feedback: one echo per click
+            plugin = std::move(sb);
+        } else {
+            juce::String err;
+            auto instance = formats.createPluginInstance(delay, sr, block, err);
+            if (!instance) {
+                check(false, "load " + delay.name + ": " + err);
+                return {};
+            }
+            setParameter(*instance, "Mix", 1.0f);       // wet only: we hear just the echo
+            setParameter(*instance, "Feedback", 0.0f);  // one echo per click
+            auto hostedPlugin = std::make_unique<HostedPlugin>(std::move(instance));
+            if (juce::String(id) == soloTrack) hosted = hostedPlugin.get();
+            plugin = std::move(hostedPlugin);
         }
-        setParameter(*instance, "Mix", 1.0f);       // wet only: we hear just the echo
-        setParameter(*instance, "Feedback", 0.0f);  // one echo per click
-        auto plugin = std::make_unique<HostedPlugin>(std::move(instance));
-        if (juce::String(id) == soloTrack) hosted = plugin.get();
         Track& added = engine.track(engine.addTrack(std::move(t)));
         added.insert(0).prepare(sr, block, 2);
         added.insert(0).requestSwap(std::move(plugin), 0.0);
     }
     engine.prepare(sr, block, 2);
     engine.play();
+    OfflineRenderScope offline;  // faster than real time: no deadlines (and no flaky CI)
 
     const int total = static_cast<int>(4 * sr);
     std::vector<float> left(total), right(total);
@@ -95,6 +113,99 @@ std::vector<int64_t> grid(int64_t start, int64_t step, int64_t end) {
     std::vector<int64_t> v;
     for (int64_t s = start; s < end; s += step) v.push_back(s);
     return v;
+}
+
+// Plugins in their own process (M11): same sound as in-process, state goes
+// both ways, and a plugin that crashes or hangs costs only its own slot.
+void runSandboxTests(juce::AudioPluginFormatManager& formats, const juce::PluginDescription& delay,
+                     const std::vector<int64_t>& inProcessOnsets) {
+#if JUCE_WINDOWS
+    (void)formats;
+    (void)delay;
+    (void)inProcessOnsets;
+#else
+    std::printf("Plugins in their own process (M11)\n");
+    const auto a = renderSolo(formats, delay, "A-click", true);
+    check(!a.onsets.empty() && a.onsets == inProcessOnsets,
+          "in its own process the delay sounds the same: echoes at the same samples as in-process");
+
+    constexpr double sr = 48000.0;
+    constexpr int block = 512;
+    TimeInfo time;
+    time.sampleRate = sr;
+    time.playing = true;
+    std::vector<float> l(block), r(block), inL(block), inR(block);
+    auto fillInput = [&](int k) {
+        for (int i = 0; i < block; ++i) inL[i] = inR[i] = std::sin(0.01f * static_cast<float>(i + k * block));
+        l = inL;
+        r = inR;
+    };
+
+    {
+        std::string err;
+        auto sb = SandboxedPlugin::create(delay, sr, block, err);
+        check(sb != nullptr, "the delay loads in its own process" + (err.empty() ? juce::String() : ": " + juce::String(err)));
+        if (sb) {
+            juce::String loadError;
+            HostedPlugin local(formats.createPluginInstance(delay, sr, block, loadError));
+            local.setParameter(0, 0.25f);
+            local.setParameter(1, 0.5f);
+            const auto state = local.saveState();
+            sb->loadState(state);
+            check(!state.empty() && sb->saveState() == state, "plugin state set in its own process comes back unchanged");
+            check(sb->parameters().size() == local.parameters().size() && sb->parameters()[0].id == local.parameters()[0].id,
+                  "its parameters are listed the same way as in-process");
+        }
+    }
+
+    auto failing = [&](const char* mode, int after) {
+        setenv("SIGNALBOX_SYNC_DELAY_FAIL", (juce::String(mode) + ":" + juce::String(after)).toRawUTF8(), 1);
+        std::string err;
+        auto sb = SandboxedPlugin::create(delay, sr, block, err);
+        unsetenv("SIGNALBOX_SYNC_DELAY_FAIL");
+        return sb;
+    };
+
+    {
+        auto sb = failing("crash", 10);
+        check(sb != nullptr, "a delay armed to crash loads in its own process");
+        if (sb) {
+            // Run blocks at about the real-time rate: a crashing helper can
+            // take longer than one block's deadline to exit, and the host
+            // notices on a later block.
+            bool passesThrough = false;
+            const int blockMs = std::max(1, static_cast<int>(1000.0 * block / sr));
+            for (int k = 0; k < 400; ++k) {
+                fillInput(k);
+                float* io[2] = {l.data(), r.data()};
+                sb->process(io, 2, block, {}, time);
+                passesThrough = l == inL && r == inR;
+                if (k >= 39 && sb->failed()) break;
+                juce::Thread::sleep(blockMs);
+            }
+            check(sb->failed(), "when the plugin crashes in its own process, Signalbox notices and keeps running");
+            check(passesThrough, "after the crash the effect slot passes audio through unchanged");
+        }
+    }
+    {
+        auto sb = failing("hang", 5);
+        check(sb != nullptr, "a delay armed to stall loads in its own process");
+        if (sb) {
+            double worstMs = 0;
+            for (int k = 0; k < 200; ++k) {
+                fillInput(k);
+                float* io[2] = {l.data(), r.data()};
+                const auto b0 = juce::Time::getMillisecondCounterHiRes();
+                sb->process(io, 2, block, {}, time);
+                worstMs = std::max(worstMs, juce::Time::getMillisecondCounterHiRes() - b0);
+                if (k > 100 && sb->lateBlocks() > 0) break;
+                juce::Thread::sleep(10);
+            }
+            check(sb->lateBlocks() > 0 && !sb->failed(), "a block the plugin answers late is skipped, and the plugin carries on");
+            check(worstMs < 15.0, "a stalled plugin holds up a block by at most its deadline (worst " + juce::String(worstMs, 1) + " ms)");
+        }
+    }
+#endif
 }
 
 }  // namespace
@@ -141,6 +252,8 @@ int runSelfTest(const juce::StringArray& args) {
     check(b.minBpm == 90.0 && b.maxBpm == 90.0,
           "the plugin on track B was told 90 BPM in every block (saw " + juce::String(b.minBpm) + " to " +
               juce::String(b.maxBpm) + ")");
+
+    runSandboxTests(formats, delayDesc, a.onsets);
 
     std::printf("%s (%d failure%s)\n", failures ? "SELF-TEST FAILED" : "SELF-TEST PASSED", failures,
                 failures == 1 ? "" : "s");

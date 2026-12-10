@@ -6,6 +6,7 @@
 #include "MainComponent.h"
 #include "Theme.h"
 #include "PluginScanner.h"
+#include "PluginSandbox.h"
 #include "SelfTest.h"
 #if SIGNALBOX_WITH_FAUST
 #include "signalbox/FaustModule.h"
@@ -40,6 +41,12 @@ public:
             quit();
             return;
         }
+        if (args.contains("--plugin-sandbox")) {
+            // A helper that runs one plugin for a Signalbox app (PluginSandbox.cpp).
+            sandbox_ = startPluginSandbox(args);
+            if (!sandbox_) quit();
+            return;
+        }
         if (args.contains("--self-test")) {
             setApplicationReturnValue(runSelfTest(args));
             quit();
@@ -66,6 +73,7 @@ public:
     }
 
     void shutdown() override {
+        sandbox_.reset();
         window_.reset();
         juce::LookAndFeel::setDefaultLookAndFeel(nullptr);
     }
@@ -80,6 +88,7 @@ public:
 
 private:
     std::unique_ptr<MainWindow> window_;
+    std::unique_ptr<PluginSandboxHelper> sandbox_;
 };
 
 }  // namespace signalbox::app

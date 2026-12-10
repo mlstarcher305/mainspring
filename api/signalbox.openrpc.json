@@ -1976,6 +1976,15 @@
             "type": "string",
             "maxLength": 1000
           }
+        },
+        {
+          "name": "sandbox",
+          "description": "For plugins: run it in its own process, so a crash or a hang there cannot take Signalbox down (the slot goes silent, or passes audio through for an effect, until it is loaded again). Adds no latency, a little CPU per block. Desktop app on macOS and Linux.",
+          "required": false,
+          "schema": {
+            "type": "boolean",
+            "default": false
+          }
         }
       ],
       "result": {
@@ -11717,6 +11726,10 @@
           "track": {
             "$ref": "#/components/schemas/TrackId",
             "description": "The track, in slot.changed events."
+          },
+          "sandbox": {
+            "type": "boolean",
+            "description": "A plugin running in its own process (see slots.set)."
           }
         }
       },

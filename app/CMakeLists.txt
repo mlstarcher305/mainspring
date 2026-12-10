@@ -19,6 +19,7 @@ target_sources(SignalboxApp PRIVATE
   Source/AudioEditor.cpp
   Source/MixerView.cpp
   Source/ExtensionBrowser.cpp
+  Source/PluginSandbox.cpp
   Source/Widgets.cpp
   Source/Theme.cpp
   Source/ClockMapEditor.cpp

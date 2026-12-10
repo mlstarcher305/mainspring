@@ -4,6 +4,7 @@
 #include "SlotLoaders.h"
 
 #include "HostedPlugin.h"
+#include "PluginSandbox.h"
 #if SIGNALBOX_WITH_FAUST
 #include "signalbox/FaustModule.h"
 #endif
@@ -49,6 +50,10 @@ void registerSlotLoaders(Session& session, juce::AudioPluginFormatManager& forma
             const auto types = scanner.list().getTypes();
             for (const auto& d : types) {
                 if (d.createIdentifierString() != juce::String(spec.pluginId)) continue;
+                if (spec.sandbox) {
+                    r.processor = SandboxedPlugin::create(d, sampleRate, maxBlock, r.error);
+                    return r;
+                }
                 juce::String err;
                 auto instance = formats.createPluginInstance(d, sampleRate, maxBlock, err);
                 if (!instance) {

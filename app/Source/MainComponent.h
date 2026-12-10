@@ -51,6 +51,7 @@ public:
     // ArrangeHost.
     Session& session() override { return *session_; }
     int numAudioInputs() const override { return numInputs_.load(); }
+    void toggleSandbox(const std::string& trackId, int slot);
     void showInstrumentMenu(const std::string& trackId, juce::Component& target) override;
     void showEffectsMenu(const std::string& trackId, juce::Component& target) override;
     void showDevices(const std::string& trackId) override;

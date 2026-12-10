@@ -154,6 +154,8 @@ export interface SlotState {
   bypassedForCpu: boolean;
   /** The track, in slot.changed events. */
   track?: TrackId;
+  /** A plugin running in its own process (see slots.set). */
+  sandbox?: boolean;
 }
 
 export interface Note {
@@ -870,6 +872,8 @@ export interface SlotsSetParams {
   path?: string;
   /** The plugin's identifier, for kind plugin. */
   pluginId?: string;
+  /** For plugins: run it in its own process, so a crash or a hang there cannot take Signalbox down (the slot goes silent, or passes audio through for an effect, until it is loaded again). Adds no latency, a little CPU per block. Desktop app on macOS and Linux. */
+  sandbox?: boolean;
 }
 
 /** Result of slots.set. */

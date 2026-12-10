@@ -213,6 +213,7 @@ void Session::exportIdle() {
     const auto deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(30);
     double lastReported = ex.status.progress;
     while (std::chrono::steady_clock::now() < deadline) {
+        OfflineRenderScope offline;
         off.process(nullptr, 0, out, 2, kExportBlock);
         ex.rendered += kExportBlock;
         ex.latency = std::max(ex.latency, off.engine().mixer().latency());

@@ -1202,6 +1202,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 <tr><td><code>code</code></td><td><code>string</code></td><td>Faust source code, for kind faust; or the module's bytes in base64, for kind wasm. <span style="color:var(--muted)">(up to 1000000 characters)</span></td></tr>
 <tr><td><code>path</code></td><td><code>string</code></td><td>A .dsp file (kind faust) or .wasm file (kind wasm) on this computer. Reloaded when the file changes. Only from programs on this computer. <span style="color:var(--muted)">(up to 4096 characters)</span></td></tr>
 <tr><td><code>pluginId</code></td><td><code>string</code></td><td>The plugin's identifier, for kind plugin. <span style="color:var(--muted)">(up to 1000 characters)</span></td></tr>
+<tr><td><code>sandbox</code></td><td><code>boolean</code></td><td>For plugins: run it in its own process, so a crash or a hang there cannot take Signalbox down (the slot goes silent, or passes audio through for an effect, until it is loaded again). Adds no latency, a little CPU per block. Desktop app on macOS and Linux.</td></tr>
 </table>
 <div>Result: <code><a href="#type-SlotState">SlotState</a></code></div>
 <div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1003</code> Capability unavailable, <code>1007</code> Only from this computer, <code>1010</code> Show-safe mode is on</div>
@@ -5663,6 +5664,8 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   bypassedForCpu: boolean;
   /** The track, in slot.changed events. */
   track?: TrackId;
+  /** A plugin running in its own process (see slots.set). */
+  sandbox?: boolean;
 };</pre></section>
 <section class="m" id="type-Note"><h3>Note</h3>
 <pre>type Note = {
