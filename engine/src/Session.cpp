@@ -946,6 +946,9 @@ SIGNALBOX_TRACK_SETTER(setPlayer, "Clip player", ClipPlayer, t.player.store(stat
 bool Session::setArmed(const std::string& id, bool armed) {
     const int idx = engineTrack(id);
     if (idx < 0) return false;
+    // A frozen track hears no input, so it would record silence: refuse.
+    if (armed)
+        if (const TrackModel* m = findModel(id); m && m->frozen) return false;
     engine_->setTrackArmed(idx, armed);
     notify(SessionEvent::Kind::Track, id);
     return true;
