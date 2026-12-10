@@ -496,7 +496,7 @@ signalbox clips remove drums c1
 
 ### signalbox mixer get
 
-Get the buses and the delay the mix adds.
+Get the groups, the mix outputs and the delay the mix adds.
 
 ```
 signalbox mixer get
@@ -510,7 +510,7 @@ signalbox mixer get
 
 ### signalbox mixer add-bus
 
-Add a bus: a mix of tracks with its own effects that feeds the master bus.
+Add a group with no children (a return for sends): it sums whatever is routed or sent to it and goes to the main group. Same as mixer.addGroup with kind sum.
 
 ```
 signalbox mixer add-bus [--name <string>]
@@ -526,7 +526,7 @@ signalbox mixer add-bus --name Reverb
 
 ### signalbox mixer remove-bus
 
-Remove a bus. Tracks that went to it go to the master bus; sends to it turn off.
+Remove a group (same as mixer.removeGroup): its children move to where it went; sends to it turn off.
 
 ```
 signalbox mixer remove-bus <bus>
@@ -537,7 +537,7 @@ signalbox mixer remove-bus <bus>
 Example, remove a bus:
 
 ```sh
-signalbox mixer remove-bus b1
+signalbox mixer remove-bus g1
 ```
 
 ### signalbox mixer update-bus
@@ -555,7 +555,7 @@ signalbox mixer update-bus <bus> [--name <string>] [--gain <number>] [--pan <num
 - `--muted` (boolean): True to silence it.
 - `--clock` (string): The clock its automation follows.
 
-Example, turn the master down:
+Example, turn the main group down ("master" still names it):
 
 ```sh
 signalbox mixer update-bus master --gain 0.5
@@ -601,19 +601,35 @@ signalbox mixer strip drums
 
 ### signalbox mixer set-output
 
-Send a track's output to the master bus or to a bus.
+Send a track or group somewhere: into a group, to a pair of outputs, or nowhere. This is how strips move between groups.
 
 ```
 signalbox mixer set-output <track> <bus>
 ```
 
-- `<track>` (string): The track's id.
-- `<bus>` (string): "master" or a bus id.
+- `<track>` (string): The track or group. (Called track for older clients; any strip id works.)
+- `<bus>` (string): Where it goes: a group id, out:1-2, out:3-4, ..., or none. (Called bus for older clients.)
 
 Example, route the drums to a bus:
 
 ```sh
-signalbox mixer set-output drums b1
+signalbox mixer set-output drums g1
+```
+
+### signalbox mixer set-mix-target
+
+Choose which pair of outputs is "the mix": what the loudness meter measures and what export renders as the mix.
+
+```
+signalbox mixer set-mix-target <output>
+```
+
+- `<output>` (string): out:1-2, out:3-4, ...
+
+Example, measure outputs 3-4:
+
+```sh
+signalbox mixer set-mix-target out:3-4
 ```
 
 ### signalbox mixer set-send
@@ -626,14 +642,14 @@ signalbox mixer set-send <track> <index> <bus> [--level <number>] [--pre-fader]
 
 - `<track>` (string): The track's id.
 - `<index>` (integer): 0 to 3.
-- `<bus>` (string): The bus it feeds, or "" to turn the send off.
+- `<bus>` (string): A sum group, or empty to turn the send off.
 - `--level` (number): Linear level, 1 for unity.
 - `--pre-fader` (boolean): True to send before the track's gain, pan and mute. Default false.
 
 Example, send the bells to the reverb:
 
 ```sh
-signalbox mixer set-send bells 0 b1 --level 0.5
+signalbox mixer set-send bells 0 g1 --level 0.5
 ```
 
 ### signalbox mixer set-automation
@@ -711,17 +727,18 @@ signalbox mixer set-parameter bells 0 tone 0.8
 
 ### signalbox export start
 
-Render the project to audio files: the mix, and optionally one stem per track and bus. Only from this computer.
+Render the project to audio files: the mix, and optionally stems and chosen groups. Only from this computer.
 
 ```
-signalbox export start <folder> [--name <string>] [--format <string>] [--mix] [--stems] [--start-seconds <number>] [--end-seconds <number>] [--tail-seconds <number>]
+signalbox export start <folder> [--name <string>] [--format <string>] [--mix] [--stems] [--groups <json>] [--start-seconds <number>] [--end-seconds <number>] [--tail-seconds <number>]
 ```
 
 - `<folder>` (string): Where the files go; created if needed.
-- `--name` (string): File name for the mix, without extension. Default "mix". Stems are named after it and the track or bus.
+- `--name` (string): File name for the mix, without extension. Default "mix". Stems are named after it and the track or group.
 - `--format` ("wav16" | "wav24" | "wav32f" | "flac16" | "flac24"): Default wav24.
-- `--mix` (boolean): Write the master output. Default true.
-- `--stems` (boolean): Write one file per track and bus, lined up with the mix so they sum to it. Default false.
+- `--mix` (boolean): Write the mix outputs (mixer.setMixTarget, default out:1-2). Default true.
+- `--stems` (boolean): Write one file per track and group, lined up with the mix. A group that is the only thing reaching the mix outputs is the mix, so it gets no stem. Default false.
+- `--groups` (json): Groups to bounce, one file each, with or without stems.
 - `--start-seconds` (number): Where to start. Default 0.
 - `--end-seconds` (number): Where to stop. Default: the end of the last clip plus the tail.
 - `--tail-seconds` (number): Extra time after the last clip, for reverb and delay tails. Default 2.
@@ -1743,13 +1760,13 @@ signalbox mixer declare-controls bells '[{"id":"intensity","label":"Intensity","
 
 ### signalbox mixer groups
 
-List the VCA and link groups.
+List every group, parents before their children.
 
 ```
 signalbox mixer groups
 ```
 
-Example, no groups yet:
+Example, a new project's Main group:
 
 ```sh
 signalbox mixer groups
@@ -1757,38 +1774,44 @@ signalbox mixer groups
 
 ### signalbox mixer add-group
 
-Add a VCA group (its own fader scales its members) or a link group (members move together).
+Group tracks and groups: a new group goes where its members went (if they agree, else into the main group) and they move into it.
 
 ```
 signalbox mixer add-group [--name <string>] [--kind <string>] [--members <json>]
 ```
 
 - `--name` (string): Shown on its strip.
-- `--kind` ("vca" | "link"): vca (default) or link.
-- `--members` (json): Tracks and buses in it.
+- `--kind` ("sum" | "vca" | "link"): sum (default): the children's audio runs through the group's effects and fader. vca: no audio of its own; its fader scales the children. link: a vca group with link on, so the children move together.
+- `--members` (json): Tracks and groups to put in it.
 
-Example, a VCA for the band:
+Example, a drum group:
 
 ```sh
-signalbox mixer add-group --name Band --kind vca --members '["drums","bells"]'
+signalbox mixer add-group --name Drums --members '["drums","bells"]'
 ```
 
 ### signalbox mixer update-group
 
-Change a group: name, members, its fader and mute (VCA), colour.
+Change a group: name, kind, link, members, where it goes, its port, fader, pan, mute, intensity and colour.
 
 ```
-signalbox mixer update-group <group> [--name <string>] [--members <json>] [--gain <number>] [--muted] [--colour <integer>]
+signalbox mixer update-group <group> [--name <string>] [--members <json>] [--gain <number>] [--muted] [--colour <integer>] [--kind <string>] [--link] [--output <string>] [--port <string>] [--pan <number>] [--intensity <number>]
 ```
 
 - `<group>` (string): The group.
 - `--name` (string): New name.
-- `--members` (json): The new member list.
-- `--gain` (number): VCA fader, linear 0 to 4.
-- `--muted` (boolean): Mute every member (VCA).
+- `--members` (json): Its children: listed strips move in, others move out to where the group goes.
+- `--gain` (number): Fader, linear 0 to 4.
+- `--muted` (boolean): Mute the group (and so everything inside).
 - `--colour` (integer): 0 to 5.
+- `--kind` ("sum" | "vca"): sum or vca.
+- `--link` (boolean): Children move together.
+- `--output` (string): Where it goes.
+- `--port` (string): Signal port for signal tracks inside that have none; empty for none.
+- `--pan` (number): -1 to 1 (sum groups).
+- `--intensity` (number): 0 to 1: scales the level lanes of signal tracks inside.
 
-Example, pull the VCA down:
+Example, pull a group down:
 
 ```sh
 signalbox mixer update-group g1 --gain 0.5
@@ -1796,7 +1819,7 @@ signalbox mixer update-group g1 --gain 0.5
 
 ### signalbox mixer remove-group
 
-Remove a group. Its members keep their own settings.
+Remove a group: its children move to where it went; sends to it turn off.
 
 ```
 signalbox mixer remove-group <group>

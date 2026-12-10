@@ -137,30 +137,95 @@ void stripFrom(StripModel& m, const json& j, bool track) {
 
 }  // namespace
 
+// ------------------------------------------------------------------ the group tree
+
+namespace {
+// "out:1-2" -> 0, "out:3-4" -> 1, ...; -1 for anything else.
+int outputPair(const std::string& o) {
+    if (o.rfind("out:", 0) != 0) return -1;
+    const std::string rest = o.substr(4);
+    const auto dash = rest.find('-');
+    const std::string first = rest.substr(0, dash);
+    if (first.empty() || first.find_first_not_of("0123456789") != std::string::npos) return -1;
+    const int n = std::atoi(first.c_str());
+    if (n < 1 || n % 2 == 0 || (n - 1) / 2 >= kMaxOutputPairs) return -1;
+    if (dash != std::string::npos && rest.substr(dash + 1) != std::to_string(n + 1)) return -1;
+    return (n - 1) / 2;
+}
+std::string pairName(int pair) { return "out:" + std::to_string(pair * 2 + 1) + "-" + std::to_string(pair * 2 + 2); }
+}  // namespace
+
+BusModel* SessionMixer::group(const std::string& id) {
+    return const_cast<BusModel*>(static_cast<const SessionMixer&>(*this).group(id));
+}
+
+const BusModel* SessionMixer::group(const std::string& id) const {
+    const std::string want = id == "master" ? mainGroup() : id;
+    for (const auto& b : buses)
+        if (b.id == want) return &b;
+    return nullptr;
+}
+
+std::string SessionMixer::mainGroup() const {
+    for (const auto& b : buses)
+        if (b.strip.output == mixTarget) return b.id;
+    for (const auto& b : buses)
+        if (outputPair(b.strip.output) >= 0) return b.id;
+    return {};
+}
+
+std::string SessionMixer::resolvedOutput(const std::string& output) const {
+    if (output.empty() || output == "master") {
+        const std::string m = mainGroup();
+        return m.empty() ? mixTarget : m;
+    }
+    return output;
+}
+
+std::string SessionMixer::outputOf(const std::string& strip) const {
+    if (const BusModel* b = group(strip)) return b->strip.output;
+    auto it = tracks.find(strip);
+    return resolvedOutput(it == tracks.end() ? std::string() : it->second.output);
+}
+
+bool SessionMixer::inside(const std::string& child, const std::string& g) const {
+    std::string at = outputOf(child);
+    for (size_t hops = 0; hops <= buses.size(); ++hops) {
+        if (at == g) return true;
+        const BusModel* b = group(at);
+        if (!b) return false;
+        at = b->strip.output;
+    }
+    return false;
+}
+
+std::vector<std::string> SessionMixer::children(const Session& s, const std::string& g) const {
+    const BusModel* b = group(g);
+    std::vector<std::string> out;
+    if (!b) return out;
+    for (const auto& t : s.tracks_)
+        if (outputOf(t.id) == b->id) out.push_back(t.id);
+    for (const auto& c : buses)
+        if (c.strip.output == b->id) out.push_back(c.id);
+    return out;
+}
+
 // ------------------------------------------------------------------ resolving and pushing
 
 SessionMixer::Ref SessionMixer::find(Session& s, const std::string& id) {
     Ref r;
     SessionMixer& mx = *s.mixer_;
     Mixer& engineMixer = s.engine_->mixer();
-    auto busRef = [&](BusModel& b) {
-        Bus* bus = engineMixer.bus(b.key);
-        if (!bus) return;
-        r.bus = &b;
-        r.model = &b.strip;
-        r.mix = &bus->mix;
-        for (int i = 0; i < Bus::kInsertSlots; ++i) r.slots.push_back(&bus->insert(i));
-        r.clockIndex = b.clock.empty() ? 0 : std::max(0, s.engineClock(b.clock));
-    };
-    if (id == "master") {
-        busRef(mx.master);
+    if (BusModel* b = mx.group(id)) {
+        r.bus = b;
+        r.model = &b->strip;
+        r.clockIndex = b->clock.empty() ? 0 : std::max(0, s.engineClock(b->clock));
+        if (Bus* bus = b->key >= 0 ? engineMixer.bus(b->key) : nullptr) {  // vca groups have no audio
+            r.mix = &bus->mix;
+            for (int i = 0; i < Bus::kInsertSlots; ++i) r.slots.push_back(&bus->insert(i));
+        }
         return r;
     }
-    for (auto& b : mx.buses)
-        if (b.id == id) {
-            busRef(b);
-            return r;
-        }
     const int idx = s.engineTrack(id);
     if (idx < 0) return r;
     Track& t = s.engine_->track(idx);
@@ -179,17 +244,15 @@ void SessionMixer::push(Session& s, const std::string& id) {
     SessionMixer& mx = *s.mixer_;
     Mixer& engineMixer = s.engine_->mixer();
     auto keyOf = [&](const std::string& bus) {
-        if (bus == "master" || bus.empty()) return bus.empty() ? -1 : kMasterBus;
-        for (const auto& b : mx.buses)
-            if (b.id == bus) return b.key;
-        return -1;
+        const BusModel* b = bus.empty() ? nullptr : mx.group(bus);
+        return b ? b->key : -1;
     };
     StripModel& m = *r.model;
+    SessionMixer::routeOne(s, id, *r.mix);
     if (r.isTrack) {
-        r.mix->output.store(std::max(kMasterBus, keyOf(m.output)));
         for (int i = 0; i < kMaxSends; ++i) {
             const auto& send = m.sends[static_cast<size_t>(i)];
-            const int key = send.bus.empty() || send.bus == "master" ? -1 : keyOf(send.bus);
+            const int key = keyOf(send.bus);
             r.mix->sends[static_cast<size_t>(i)].bus.store(key);
             r.mix->sends[static_cast<size_t>(i)].level.store(send.level);
             r.mix->sends[static_cast<size_t>(i)].preFader.store(send.preFader);
@@ -242,9 +305,43 @@ void SessionMixer::push(Session& s, const std::string& id) {
 }
 
 void SessionMixer::pushAll(Session& s) {
-    push(s, "master");
     for (const auto& b : s.mixer_->buses) push(s, b.id);
     for (const auto& t : s.tracks_) push(s, t.id);
+    pushRouting(s);
+}
+
+void SessionMixer::routeOne(Session& s, const std::string& id, StripMix& mix) {
+    const SessionMixer& mx = *s.mixer_;
+    std::string at = mx.outputOf(id);
+    float vca = 1.0f;
+    int key = -1, pair = -1;
+    for (size_t hops = 0; hops <= mx.buses.size(); ++hops) {
+        const BusModel* b = mx.group(at);
+        if (!b) {
+            pair = outputPair(at);
+            break;
+        }
+        if (b->mode != "vca") {
+            key = b->key;
+            break;
+        }
+        vca *= b->muted ? 0.0f : b->gain;
+        at = b->strip.output;
+    }
+    mix.output.store(key);
+    mix.hwOut.store(key >= 0 ? -1 : pair);
+    mix.vcaGain.store(vca);
+}
+
+void SessionMixer::pushRouting(Session& s) {
+    SessionMixer& mx = *s.mixer_;
+    for (const auto& t : s.tracks_) {
+        const int idx = s.engineTrack(t.id);
+        if (idx >= 0) routeOne(s, t.id, s.engine_->track(idx).mix);
+    }
+    for (const auto& b : mx.buses)
+        if (Bus* bus = b.key >= 0 ? s.engine_->mixer().bus(b.key) : nullptr) routeOne(s, b.id, bus->mix);
+    s.engine_->mixer().setMixPair(std::max(0, outputPair(mx.mixTarget)));
 }
 
 bool SessionMixer::loadBusSlot(Session& s, BusModel& b, int slot, const SlotSpec& spec, std::string& error) {
@@ -301,74 +398,152 @@ void Session::onSlotInstalled(const std::string& trackId, int slot, Processor* p
     SessionMixer::push(*this, trackId);
 }
 
-std::string Session::mixerJson() const {
-    json j;
-    auto busJson = [&](const BusModel& b) {
-        json bj = stripJson(b.strip, false);
-        bj["id"] = b.id;
-        bj["name"] = b.name;
-        bj["gain"] = b.gain;
-        bj["pan"] = b.pan;
-        bj["muted"] = b.muted;
-        if (!b.clock.empty()) bj["clock"] = b.clock;
+namespace {
+
+json groupJson(const BusModel& b) {
+    json bj = stripJson(b.strip, false);
+    bj["id"] = b.id;
+    bj["name"] = b.name;
+    bj["mode"] = b.mode;
+    if (b.link) bj["link"] = true;
+    bj["output"] = b.strip.output.empty() ? "none" : b.strip.output;
+    if (!b.port.empty()) bj["port"] = b.port;
+    bj["gain"] = b.gain;
+    bj["pan"] = b.pan;
+    bj["muted"] = b.muted;
+    if (b.intensity != 1.0f) bj["intensity"] = b.intensity;
+    bj["colour"] = b.colour;
+    if (!b.clock.empty()) bj["clock"] = b.clock;
+    if (b.mode == "sum") {
         json slots = json::array();
         for (const auto& s : b.slots) slots.push_back(specJson(s));
         bj["slots"] = slots;
-        return bj;
+    }
+    return bj;
+}
+
+// Projects saved before nested groups had a master bus, buses feeding it and
+// separate vca/link groups. They become: a group "Main" (the old master)
+// going to outputs 1-2, groups feeding Main (the old buses), and groups with
+// mode vca (link on for old link groups) holding the old members.
+json migrateMixer(json j) {
+    json out = json::object();
+    out["routing"] = 2;
+    out["mixTarget"] = "out:1-2";
+    json groups = json::array();
+    json master = j.contains("master") && j["master"].is_object() ? j["master"] : json::object();
+    master["id"] = "main";
+    master["name"] = "Main";
+    master["mode"] = "sum";
+    master["output"] = "out:1-2";
+    groups.push_back(master);
+    std::map<std::string, size_t> groupAt;  // id -> index in groups
+    if (j.contains("buses") && j["buses"].is_array())
+        for (auto b : j["buses"]) {
+            const std::string id = b.value("id", "");
+            if (id.empty() || id == "master" || id == "main" || groupAt.count(id)) continue;
+            b["mode"] = "sum";
+            b["output"] = "main";
+            groupAt[id] = groups.size();
+            groups.push_back(b);
+        }
+    json tracks = j.contains("tracks") && j["tracks"].is_object() ? j["tracks"] : json::object();
+    for (auto& [id, t] : tracks.items()) {
+        const std::string o = t.value("output", "master");
+        t["output"] = o == "master" || !groupAt.count(o) ? "main" : o;
+    }
+    auto outputOf = [&](const std::string& m) -> std::string {
+        if (tracks.contains(m)) return tracks[m].value("output", "main");
+        if (groupAt.count(m)) return groups[groupAt[m]].value("output", "main");
+        return {};
     };
-    j["master"] = busJson(mixer_->master);
-    j["buses"] = json::array();
-    for (const auto& b : mixer_->buses) j["buses"].push_back(busJson(b));
+    if (j.contains("groups") && j["groups"].is_array())
+        for (const auto& g : j["groups"]) {
+            const std::string id = g.value("id", "");
+            if (id.empty() || id == "main" || groupAt.count(id)) continue;
+            std::vector<std::string> members;
+            if (g.contains("members") && g["members"].is_array())
+                for (const auto& m : g["members"])
+                    if (m.is_string() && !outputOf(m.get<std::string>()).empty()) members.push_back(m.get<std::string>());
+            const bool link = g.value("kind", "vca") == "link";
+            json ng = {{"id", id},
+                       {"name", g.value("name", id)},
+                       {"mode", "vca"},
+                       {"link", link},
+                       {"gain", link ? 1.0f : g.value("gain", 1.0f)},
+                       {"muted", link ? false : g.value("muted", false)},
+                       {"colour", g.value("colour", 0)},
+                       {"output", members.empty() ? std::string("main") : outputOf(members.front())}};
+            groupAt[id] = groups.size();
+            groups.push_back(ng);
+            for (const auto& m : members) {
+                if (tracks.contains(m)) tracks[m]["output"] = id;
+                else groups[groupAt[m]]["output"] = id;
+            }
+        }
+    out["groups"] = groups;
+    out["tracks"] = tracks;
+    // Controls, values and MIDI learn kept on the old master.
+    auto rename = [](json& obj) {
+        if (obj.is_object() && obj.contains("master")) {
+            obj["main"] = obj["master"];
+            obj.erase("master");
+        }
+    };
+    for (const char* k : {"controls", "values"})
+        if (j.contains(k)) {
+            out[k] = j[k];
+            rename(out[k]);
+        }
+    if (j.contains("learn") && j["learn"].is_array()) {
+        out["learn"] = j["learn"];
+        for (auto& l : out["learn"])
+            if (l.value("strip", "") == "master") l["strip"] = "main";
+    }
+    return out;
+}
+
+}  // namespace
+
+std::string Session::mixerJson() const {
+    json j;
+    j["routing"] = 2;
+    j["mixTarget"] = mixer_->mixTarget;
+    j["groups"] = json::array();
+    for (const auto& b : mixer_->buses) j["groups"].push_back(groupJson(b));
     j["tracks"] = json::object();
     for (const auto& t : tracks_) {
         auto it = mixer_->tracks.find(t.id);
-        if (it != mixer_->tracks.end()) j["tracks"][t.id] = stripJson(it->second, true);
+        if (it == mixer_->tracks.end()) continue;
+        StripModel m = it->second;
+        m.output = mixer_->resolvedOutput(m.output);
+        j["tracks"][t.id] = stripJson(m, true);
     }
     controlsToJson(j);
     return j.dump();
 }
 
 void Session::applyMixerJson(const std::string& text) {
-    const json j = json::parse(text, nullptr, false);
+    json j = json::parse(text, nullptr, false);
+    if (!j.is_object()) j = json::object();
+    if (j.value("routing", 0) < 2) j = migrateMixer(std::move(j));
     SessionMixer& mx = *mixer_;
     Mixer& engineMixer = engine_->mixer();
     const bool freshEngine = mx.appliedTo != engine_.get();
     mx.appliedTo = engine_.get();
     if (freshEngine)
         for (auto& b : mx.buses) b.key = -1;
+    mx.mixTarget = j.value("mixTarget", "out:1-2");
+    if (outputPair(mx.mixTarget) < 0) mx.mixTarget = "out:1-2";
 
-    auto applyBus = [&](BusModel& b, const json& bj, bool isMaster) {
-        b.name = bj.value("name", b.name.empty() ? b.id : b.name);
-        b.gain = bj.value("gain", 1.0f);
-        b.pan = bj.value("pan", 0.0f);
-        b.muted = bj.value("muted", false);
-        b.clock = bj.value("clock", "");
-        auto keepInfos = b.strip.paramInfos;
-        stripFrom(b.strip, bj, false);
-        b.strip.paramInfos = keepInfos;
-        if (!isMaster) b.strip.output = "master";
-        for (int i = 0; i < Bus::kInsertSlots; ++i) {
-            SlotSpec spec;
-            if (bj.contains("slots") && bj["slots"].is_array() && static_cast<size_t>(i) < bj["slots"].size())
-                spec = specFrom(bj["slots"][static_cast<size_t>(i)]);
-            if (freshEngine || !sameSpec(spec, b.slots[static_cast<size_t>(i)])) {
-                std::string error;
-                if (!spec.empty() || !b.slots[static_cast<size_t>(i)].empty()) {
-                    if (!SessionMixer::loadBusSlot(*this, b, i, spec, error)) {
-                        b.slots[static_cast<size_t>(i)] = spec;  // keep it, with its error
-                        notify(SessionEvent::Kind::Error, b.id, i, error);
-                    }
-                }
-            }
-        }
-    };
-
-    // Buses: keep those still listed, add new ones, drop the rest.
+    // Groups: keep those still listed, add new ones, drop the rest.
     std::vector<BusModel> next;
-    if (j.is_object() && j.contains("buses") && j["buses"].is_array()) {
-        for (const auto& bj : j["buses"]) {
-            const std::string id = bj.value("id", "");
-            if (id.empty() || id == "master") continue;
+    if (j.contains("groups") && j["groups"].is_array()) {
+        for (const auto& gj : j["groups"]) {
+            const std::string id = gj.value("id", "");
+            if (id.empty() || id == "master" || findModel(id) ||
+                std::any_of(next.begin(), next.end(), [&](const BusModel& b) { return b.id == id; }))
+                continue;
             auto it = std::find_if(mx.buses.begin(), mx.buses.end(), [&](const BusModel& b) { return b.id == id; });
             BusModel b;
             if (it != mx.buses.end()) {
@@ -377,28 +552,72 @@ void Session::applyMixerJson(const std::string& text) {
             } else {
                 b.id = id;
             }
+            b.mode = gj.value("mode", "sum") == "vca" ? "vca" : "sum";
             next.push_back(std::move(b));
         }
     }
     for (auto& gone : mx.buses)
-        if (gone.key > 0) engineMixer.removeBus(gone.key);
+        if (gone.key >= 0) engineMixer.removeBus(gone.key);
     mx.buses = std::move(next);
     for (auto& b : mx.buses) {
-        if (b.key < 0 || !engineMixer.bus(b.key)) {
+        const bool wantsBus = b.mode == "sum";
+        if (!wantsBus && b.key >= 0) {
+            engineMixer.removeBus(b.key);
+            b.key = -1;
+            b.slots = {};
+        } else if (wantsBus && (b.key < 0 || !engineMixer.bus(b.key))) {
             b.key = engineMixer.addBus(b.id);
             b.slots = {};
         }
     }
-    // Ids like b3: continue numbering after the highest.
-    for (const auto& b : mx.buses)
-        if (b.id.size() > 1 && b.id[0] == 'b' && std::all_of(b.id.begin() + 1, b.id.end(), ::isdigit))
-            mx.busCounter = std::max(mx.busCounter, std::atoi(b.id.c_str() + 1));
-    if (freshEngine) mx.master.slots = {};
-    applyBus(mx.master, j.is_object() && j.contains("master") ? j["master"] : json::object(), true);
-    if (j.is_object() && j.contains("buses") && j["buses"].is_array())
-        for (const auto& bj : j["buses"])
-            for (auto& b : mx.buses)
-                if (b.id == bj.value("id", "")) applyBus(b, bj, false);
+    // Ids like b3 and g3: continue numbering after the highest.
+    for (const auto& b : mx.buses) {
+        if (b.id.size() < 2 || !std::all_of(b.id.begin() + 1, b.id.end(), ::isdigit)) continue;
+        if (b.id[0] == 'b') mx.busCounter = std::max(mx.busCounter, std::atoi(b.id.c_str() + 1));
+        if (b.id[0] == 'g') mx.groupCounter = std::max(mx.groupCounter, std::atoi(b.id.c_str() + 1));
+    }
+    for (const auto& gj : j.value("groups", json::array())) {
+        BusModel* b = nullptr;
+        for (auto& x : mx.buses)
+            if (x.id == gj.value("id", "")) b = &x;
+        if (!b) continue;
+        b->name = gj.value("name", b->name.empty() ? b->id : b->name);
+        b->link = gj.value("link", false);
+        b->gain = std::clamp(gj.value("gain", 1.0f), 0.0f, 4.0f);
+        b->pan = std::clamp(gj.value("pan", 0.0f), -1.0f, 1.0f);
+        b->muted = gj.value("muted", false);
+        b->intensity = std::clamp(gj.value("intensity", 1.0f), 0.0f, 1.0f);
+        b->colour = std::clamp(gj.value("colour", 0), 0, 5);
+        b->port = gj.value("port", "");
+        b->clock = gj.value("clock", "");
+        auto keepInfos = b->strip.paramInfos;
+        stripFrom(b->strip, gj, false);
+        b->strip.paramInfos = keepInfos;
+        b->strip.output = gj.value("output", "none");
+        if (b->mode != "sum") continue;
+        for (int i = 0; i < Bus::kInsertSlots; ++i) {
+            SlotSpec spec;
+            if (gj.contains("slots") && gj["slots"].is_array() && static_cast<size_t>(i) < gj["slots"].size())
+                spec = specFrom(gj["slots"][static_cast<size_t>(i)]);
+            if (freshEngine || !sameSpec(spec, b->slots[static_cast<size_t>(i)])) {
+                std::string error;
+                if (!spec.empty() || !b->slots[static_cast<size_t>(i)].empty()) {
+                    if (!SessionMixer::loadBusSlot(*this, *b, i, spec, error)) {
+                        b->slots[static_cast<size_t>(i)] = spec;  // keep it, with its error
+                        notify(SessionEvent::Kind::Error, b->id, i, error);
+                    }
+                }
+            }
+        }
+    }
+    // Outputs must name a group, a pair of outputs or nothing, and never loop.
+    for (auto& b : mx.buses) {
+        std::string& o = b.strip.output;
+        if (o == "master") o = mx.mainGroup();
+        if (o != "none" && outputPair(o) < 0 && (!mx.group(o) || o == b.id)) o = "none";
+    }
+    for (auto& b : mx.buses)
+        if (mx.group(b.strip.output) && mx.inside(b.strip.output, b.id)) b.strip.output = "none";
 
     // Tracks.
     std::map<std::string, StripModel> tracks;
@@ -406,12 +625,13 @@ void Session::applyMixerJson(const std::string& text) {
         StripModel m;
         auto old = mx.tracks.find(t.id);
         if (old != mx.tracks.end() && !freshEngine) m.paramInfos = old->second.paramInfos;
-        if (j.is_object() && j.contains("tracks") && j["tracks"].contains(t.id)) stripFrom(m, j["tracks"][t.id], true);
+        if (j.contains("tracks") && j["tracks"].contains(t.id)) stripFrom(m, j["tracks"][t.id], true);
+        if (m.output != "none" && outputPair(m.output) < 0 && !mx.group(m.output)) m.output.clear();
         tracks[t.id] = std::move(m);
     }
     mx.tracks = std::move(tracks);
     SessionMixer::pushAll(*this);
-    controlsFromJson(j.is_object() ? j : json::object());
+    controlsFromJson(j);
 }
 
 // ------------------------------------------------------------------ public mixer methods
@@ -419,165 +639,168 @@ void Session::applyMixerJson(const std::string& text) {
 std::vector<BusInfo> Session::buses() const {
     std::vector<BusInfo> out;
     auto& self = const_cast<Session&>(*this);
-    auto info = [&](const BusModel& b) {
+    for (const auto& b : mixer_->buses) {
+        if (b.mode != "sum") continue;
         BusInfo i;
         i.id = b.id;
         i.name = b.name;
+        i.output = b.strip.output;
         i.gain = b.gain;
         i.pan = b.pan;
         i.muted = b.muted;
         i.clock = b.clock.empty() && !clocks_.empty() ? clocks_.front().id : b.clock;
-        if (Bus* bus = self.engine_->mixer().bus(b.key)) i.peak = bus->peak.load();
+        if (Bus* bus = b.key >= 0 ? self.engine_->mixer().bus(b.key) : nullptr) i.peak = bus->peak.load();
         for (int s = 0; s < Bus::kInsertSlots; ++s) {
             const auto& spec = b.slots[static_cast<size_t>(s)];
             i.slots.push_back({s, spec.kind, spec.name, spec.path, spec.code, spec.pluginId,
                                b.loadedNames[static_cast<size_t>(s)], b.errors[static_cast<size_t>(s)]});
         }
-        return i;
-    };
-    out.push_back(info(mixer_->master));
-    for (const auto& b : mixer_->buses) out.push_back(info(b));
+        out.push_back(std::move(i));
+    }
     return out;
 }
 
 std::string Session::addBus(const std::string& name) {
-    EditScope editScope(*this, "Add bus");
-    SessionMixer& mx = *mixer_;
-    std::string id;
-    do {
-        id = "b" + std::to_string(++mx.busCounter);
-    } while (findModel(id) || std::any_of(mx.buses.begin(), mx.buses.end(), [&](const auto& b) { return b.id == id; }));
-    const int key = engine_->mixer().addBus(id);
-    if (key < 0) return {};
-    BusModel b;
-    b.id = id;
-    b.name = name.empty() ? "Bus " + std::to_string(mx.busCounter) : name;
-    b.key = key;
-    mx.buses.push_back(std::move(b));
-    SessionMixer::push(*this, id);
-    markDirty();
-    notify(SessionEvent::Kind::Mixer, id);
-    return id;
+    std::string error;
+    return addGroup(name, "sum", {}, error);
 }
 
-bool Session::removeBus(const std::string& id) {
-    EditScope editScope(*this, "Remove bus");
-    SessionMixer& mx = *mixer_;
-    auto it = std::find_if(mx.buses.begin(), mx.buses.end(), [&](const auto& b) { return b.id == id; });
-    if (it == mx.buses.end()) return false;
-    engine_->mixer().removeBus(it->key);
-    mx.buses.erase(it);
-    for (auto& [tid, m] : mx.tracks) {
-        bool changed = false;
-        if (m.output == id) {
-            m.output = "master";
-            changed = true;
-        }
-        for (auto& s : m.sends)
-            if (s.bus == id) {
-                s = {};
-                changed = true;
-            }
-        if (changed) SessionMixer::push(*this, tid);
-    }
-    markDirty();
-    notify(SessionEvent::Kind::Mixer, id);
-    return true;
-}
-
-namespace {
-BusModel* findBusModel(SessionMixer& mx, const std::string& id) {
-    if (id == "master") return &mx.master;
-    for (auto& b : mx.buses)
-        if (b.id == id) return &b;
-    return nullptr;
-}
-}  // namespace
+bool Session::removeBus(const std::string& id) { return removeGroup(id); }
 
 bool Session::renameBus(const std::string& id, const std::string& name) {
-    EditScope editScope(*this, "Rename bus");
-    BusModel* b = findBusModel(*mixer_, id);
+    EditScope editScope(*this, "Rename group");
+    BusModel* b = mixer_->group(id);
     if (!b || name.empty()) return false;
     b->name = name;
     markDirty();
-    notify(SessionEvent::Kind::Mixer, id);
+    notify(SessionEvent::Kind::Mixer, b->id);
     return true;
 }
 
 bool Session::setBusGain(const std::string& id, float gain) {
     EditScope editScope(*this, "Volume");
-    BusModel* b = findBusModel(*mixer_, id);
+    BusModel* b = mixer_->group(id);
     if (!b || !(gain >= 0.0f && gain <= 4.0f)) return false;
     b->gain = gain;
-    SessionMixer::push(*this, id);
+    SessionMixer::push(*this, b->id);
+    SessionMixer::pushRouting(*this);
     markDirty();
-    notify(SessionEvent::Kind::Mixer, id);
+    notify(SessionEvent::Kind::Mixer, b->id);
     return true;
 }
 
 bool Session::setBusPan(const std::string& id, float pan) {
     EditScope editScope(*this, "Pan");
-    BusModel* b = findBusModel(*mixer_, id);
+    BusModel* b = mixer_->group(id);
     if (!b || !(pan >= -1.0f && pan <= 1.0f)) return false;
     b->pan = pan;
-    SessionMixer::push(*this, id);
+    SessionMixer::push(*this, b->id);
     markDirty();
-    notify(SessionEvent::Kind::Mixer, id);
+    notify(SessionEvent::Kind::Mixer, b->id);
     return true;
 }
 
 bool Session::setBusMuted(const std::string& id, bool muted) {
     EditScope editScope(*this, "Mute");
-    BusModel* b = findBusModel(*mixer_, id);
+    BusModel* b = mixer_->group(id);
     if (!b) return false;
     b->muted = muted;
-    SessionMixer::push(*this, id);
+    SessionMixer::push(*this, b->id);
+    SessionMixer::pushRouting(*this);
     markDirty();
-    notify(SessionEvent::Kind::Mixer, id);
+    notify(SessionEvent::Kind::Mixer, b->id);
     return true;
 }
 
 bool Session::setBusClock(const std::string& id, const std::string& clock) {
-    EditScope editScope(*this, "Bus clock");
-    BusModel* b = findBusModel(*mixer_, id);
+    EditScope editScope(*this, "Group clock");
+    BusModel* b = mixer_->group(id);
     if (!b || engineClock(clock) < 0) return false;
     b->clock = clock;
-    SessionMixer::push(*this, id);
+    SessionMixer::push(*this, b->id);
     markDirty();
-    notify(SessionEvent::Kind::Mixer, id);
+    notify(SessionEvent::Kind::Mixer, b->id);
     return true;
 }
 
 bool Session::setBusSlot(const std::string& id, int slot, const SlotSpec& spec, std::string& error) {
-    EditScope editScope(*this, "Bus effect");
-    BusModel* b = findBusModel(*mixer_, id);
+    EditScope editScope(*this, "Group effect");
+    BusModel* b = mixer_->group(id);
     if (!b) {
-        error = "no bus " + id;
+        error = "no group " + id;
+        return false;
+    }
+    if (b->mode != "sum") {
+        error = "a vca group has no audio of its own, so no effects";
         return false;
     }
     if (!SessionMixer::loadBusSlot(*this, *b, slot, spec, error)) return false;
     markDirty();
-    notify(SessionEvent::Kind::Mixer, id, slot);
+    notify(SessionEvent::Kind::Mixer, b->id, slot);
     return true;
 }
 
-bool Session::setOutput(const std::string& trackId, const std::string& bus) {
-    EditScope editScope(*this, "Output");
-    if (!findModel(trackId)) return false;
-    if (bus != "master" && !findBusModel(*mixer_, bus)) return false;
-    mixer_->tracks[trackId].output = bus;
-    SessionMixer::push(*this, trackId);
-    markDirty();
-    notify(SessionEvent::Kind::Mixer, trackId);
+bool Session::checkOutput(const std::string& strip, const std::string& output, std::string& error) const {
+    const SessionMixer& mx = *mixer_;
+    const BusModel* self = mx.group(strip);
+    if (!self && !findModel(strip)) {
+        error = "no track or group " + strip;
+        return false;
+    }
+    if (output == "none" || outputPair(output) >= 0) return true;
+    const BusModel* g = mx.group(output);
+    if (!g) {
+        error = "no group " + output + " (outputs are a group id, out:1-2, out:3-4, ... or none)";
+        return false;
+    }
+    if (self && (g == self || mx.inside(g->id, self->id))) {
+        error = g->id + " is inside " + self->id + "; a group cannot go into itself";
+        return false;
+    }
     return true;
 }
+
+bool Session::setOutput(const std::string& strip, const std::string& output) {
+    std::string error;
+    return setOutput(strip, output, error);
+}
+
+bool Session::setOutput(const std::string& strip, const std::string& output, std::string& error) {
+    if (!checkOutput(strip, output, error)) return false;
+    EditScope editScope(*this, "Output");
+    SessionMixer& mx = *mixer_;
+    const std::string o = mx.group(output) ? mx.group(output)->id : output;
+    if (BusModel* b = mx.group(strip)) b->strip.output = o;
+    else mx.tracks[strip].output = o;
+    SessionMixer::pushRouting(*this);
+    markDirty();
+    notify(SessionEvent::Kind::Mixer, mx.group(strip) ? mx.group(strip)->id : strip);
+    return true;
+}
+
+bool Session::setMixTarget(const std::string& output, std::string& error) {
+    if (outputPair(output) < 0) {
+        error = "the mix target is a pair of outputs: out:1-2, out:3-4, ...";
+        return false;
+    }
+    EditScope editScope(*this, "Mix outputs");
+    mixer_->mixTarget = output;
+    SessionMixer::pushRouting(*this);
+    engine_->mixer().loudness().reset();
+    markDirty();
+    notify(SessionEvent::Kind::Mixer);
+    return true;
+}
+
+std::string Session::mixTarget() const { return mixer_->mixTarget; }
 
 bool Session::setSend(const std::string& trackId, int index, const std::string& bus, float level, bool preFader) {
     EditScope editScope(*this, "Send");
     if (!findModel(trackId) || index < 0 || index >= kMaxSends) return false;
-    if (!bus.empty() && (bus == "master" || !findBusModel(*mixer_, bus))) return false;
+    const BusModel* b = bus.empty() ? nullptr : mixer_->group(bus);
+    if (!bus.empty() && (!b || b->mode != "sum")) return false;
     if (!(level >= 0.0f && level <= 4.0f)) return false;
-    mixer_->tracks[trackId].sends[static_cast<size_t>(index)] = {bus, level, preFader};
+    mixer_->tracks[trackId].sends[static_cast<size_t>(index)] = {b ? b->id : std::string(), level, preFader};
     SessionMixer::push(*this, trackId);
     markDirty();
     notify(SessionEvent::Kind::Mixer, trackId);
@@ -589,8 +812,8 @@ bool Session::stripInfo(const std::string& id, StripInfo& out) const {
     SessionMixer::Ref r = SessionMixer::find(self, id);
     if (!r.model) return false;
     out = {};
-    out.id = id;
-    out.output = r.isTrack ? r.model->output : (id == "master" ? "" : "master");
+    out.id = r.bus ? r.bus->id : id;
+    out.output = mixer_->outputOf(out.id);
     if (r.isTrack) out.sends.assign(r.model->sends.begin(), r.model->sends.end());
     out.automationOn = r.model->automationOn;
     out.automation = r.model->lanes;
@@ -845,7 +1068,6 @@ void Session::captureSlotStates() {
                 if (!st.empty()) b.slots[i].state = std::move(st);
             }
     };
-    bus(mixer_->master);
     for (auto& b : mixer_->buses) bus(b);
 }
 

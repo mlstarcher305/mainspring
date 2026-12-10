@@ -735,6 +735,7 @@ std::string Session::addKindTrack(const TrackKindDef& kind, const std::string& n
     const std::string id = m.id;
     tracks_.push_back(std::move(m));
     engine_->addTrack(std::move(t));
+    SessionMixer::push(*this, id);  // into the main group
     for (const auto& ss : kind.slots) {
         SlotSpec spec;
         spec.kind = ss.kind;
@@ -802,6 +803,7 @@ std::string Session::addClickTrack(const std::string& clock) {
     const std::string id = m.id;
     tracks_.push_back(std::move(m));
     engine_->addTrack(std::move(t));
+    SessionMixer::push(*this, id);  // into the main group
     setSlot(id, kInstrumentSlot, builtinSpec("click"));
     notify(SessionEvent::Kind::Tracks, id);
     markDirty();
@@ -1610,6 +1612,7 @@ void Session::applyProjectJson(const std::string& text) {
             applySettings(*track, st);
             tracks_.push_back(std::move(fresh));
             engine_->addTrack(std::move(track));
+            SessionMixer::push(*this, id);
             m = &tracks_.back();
             pushClips(*m);
             notify(SessionEvent::Kind::Tracks, id);

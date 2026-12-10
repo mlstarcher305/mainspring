@@ -40,17 +40,36 @@ float db(float linear) { return linear <= 1e-7f ? -144.0f : 20.0f * std::log10(l
 }  // namespace
 
 bool SessionApi::isGroup(const std::string& id) const {
-    for (const auto& g : session_.groups())
-        if (g.id == id) return true;
-    return false;
+    GroupInfo g;
+    return session_.group(id, g);
+}
+
+namespace {
+double roundTo6(double v) { return std::round(v * 1e6) / 1e6; }
+}  // namespace
+
+json SessionApi::groupToJson(const GroupInfo& g) {
+    return {{"id", g.id},
+            {"name", g.name},
+            {"kind", g.kind},
+            {"link", g.link},
+            {"members", g.members},
+            {"output", g.output},
+            {"port", g.port},
+            {"gain", roundTo6(g.gain)},
+            {"pan", roundTo6(g.pan)},
+            {"muted", g.muted},
+            {"intensity", roundTo6(g.intensity)},
+            {"colour", g.colour},
+            {"holdsAudio", g.holdsAudio},
+            {"holdsSignal", g.holdsSignal},
+            {"clock", g.clock}};
 }
 
 json SessionApi::groupJson(const std::string& id) const {
-    for (const auto& g : session_.groups())
-        if (g.id == id)
-            return {{"id", g.id},       {"name", g.name},   {"kind", g.kind},    {"members", g.members},
-                    {"gain", g.gain},   {"muted", g.muted}, {"colour", g.colour}};
-    throw ApiError(errc::NotFound, "No group " + id, json{{"group", id}});
+    GroupInfo g;
+    if (!session_.group(id, g)) throw ApiError(errc::NotFound, "No group " + id, json{{"group", id}});
+    return groupToJson(g);
 }
 
 json SessionApi::controlsJson(const std::string& strip) const {
@@ -136,18 +155,22 @@ void SessionApi::bindControls() {
         std::vector<std::string> members;
         for (const auto& m : p.value("members", json::array())) members.push_back(m.get<std::string>());
         std::string error;
-        const std::string id = session_.addGroup(p.value("name", std::string()), p.value("kind", std::string("vca")),
+        const std::string id = session_.addGroup(p.value("name", std::string()), p.value("kind", std::string("sum")),
                                                  members, error);
         if (id.empty()) throw ApiError(errc::InvalidValue, error);
         return groupJson(id);
     });
     api_.on("mixer.updateGroup", [this](const json& p, CallContext&) {
-        const std::string id = p["group"].get<std::string>();
-        groupJson(id);  // NotFound
+        const std::string id = groupJson(p["group"].get<std::string>())["id"].get<std::string>();  // NotFound
         GroupInfo g;
-        for (const auto& x : session_.groups())
-            if (x.id == id) g = x;
+        session_.group(id, g);
         if (p.contains("name")) g.name = p["name"].get<std::string>();
+        if (p.contains("kind")) g.kind = p["kind"].get<std::string>();
+        if (p.contains("link")) g.link = p["link"].get<bool>();
+        if (p.contains("output")) g.output = p["output"].get<std::string>();
+        if (p.contains("port")) g.port = p["port"].get<std::string>();
+        if (p.contains("pan")) g.pan = p["pan"].get<float>();
+        if (p.contains("intensity")) g.intensity = p["intensity"].get<float>();
         if (p.contains("members")) {
             g.members.clear();
             for (const auto& m : p["members"]) g.members.push_back(m.get<std::string>());
@@ -160,8 +183,7 @@ void SessionApi::bindControls() {
         return groupJson(id);
     });
     api_.on("mixer.removeGroup", [this](const json& p, CallContext&) {
-        const std::string id = p["group"].get<std::string>();
-        groupJson(id);
+        const std::string id = groupJson(p["group"].get<std::string>())["id"].get<std::string>();
         session_.removeGroup(id);
         return json{{"removed", true}};
     });

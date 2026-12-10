@@ -5,7 +5,9 @@
 
 #include <algorithm>
 #include <cmath>
+#include <functional>
 #include <map>
+#include <set>
 
 #include "Theme.h"
 #include "Widgets.h"
@@ -32,6 +34,31 @@ struct Snapshot {
     std::pair<std::string, std::string> learning;
 };
 
+// "out:3-4" -> "Out 3-4", a group id -> its name, "none" -> "None".
+juce::String outputLabel(const std::string& o, const std::vector<GroupInfo>& groups) {
+    if (o.rfind("out:", 0) == 0) return "Out " + juce::String(o.substr(4));
+    if (o == "none" || o.empty()) return "None";
+    for (const auto& g : groups)
+        if (g.id == o) return juce::String(g.name);
+    return juce::String(o);
+}
+
+// Whether `id` sits inside group `g`, at any depth.
+bool insideGroup(const std::string& id, const std::string& g, const std::vector<GroupInfo>& groups) {
+    std::string at = id;
+    for (size_t hops = 0; hops <= groups.size(); ++hops) {
+        const GroupInfo* parent = nullptr;
+        for (const auto& x : groups)
+            if (std::find(x.members.begin(), x.members.end(), at) != x.members.end()) parent = &x;
+        if (!parent) return false;
+        if (parent->id == g) return true;
+        at = parent->id;
+    }
+    return false;
+}
+
+constexpr int kOutputPairs = 8;  // offered in the output menus
+
 juce::String controlSignature(const std::vector<ControlInfo>& list) {
     juce::String s;
     for (const auto& c : list)
@@ -46,7 +73,7 @@ juce::String controlSignature(const std::vector<ControlInfo>& list) {
 
 class MixerView::Strip final : public juce::Component {
 public:
-    enum class Kind { Track, Bus, Master, Vca };
+    enum class Kind { Track, Group, Vca };
 
     Strip(MixerView& view, Kind kind, std::string id) : view_(view), kind_(kind), id_(std::move(id)) {
         const int numSlots = kind_ == Kind::Track ? Session::kNumSlots : kind_ == Kind::Vca ? 0 : 4;
@@ -61,25 +88,31 @@ public:
             slots_.push_back(std::move(b));
         }
         if (kind_ == Kind::Track) {
-            sends_.setTooltip("Choose the buses this track sends a copy to");
+            sends_.setTooltip("Choose the groups this track sends a copy to");
             sends_.onClick = [this] { showSendMenu(); };
             addAndMakeVisible(sends_);
-            output_.setTooltip("Where this track's audio goes");
-            output_.onChange = [this] {
-                if (updating_) return;
-                const int i = output_.getSelectedId() - 2;
-                session().setOutput(id_, i >= 0 && i < static_cast<int>(busIds_.size()) ? busIds_[static_cast<size_t>(i)]
-                                                                                       : std::string("master"));
-            };
-            addAndMakeVisible(output_);
+        } else {
+            collapse_.setTooltip("Hide or show what is inside this group");
+            collapse_.onClick = [this] { view_.toggleCollapsed(id_); };
+            addAndMakeVisible(collapse_);
         }
+        output_.setTooltip("Where this strip goes: into a group, to a pair of outputs, or nowhere");
+        output_.onChange = [this] {
+            if (updating_) return;
+            const int i = output_.getSelectedId() - 1;
+            if (i < 0 || i >= static_cast<int>(outputIds_.size())) return;
+            std::string error;
+            if (!session().setOutput(id_, outputIds_[static_cast<size_t>(i)], error) && view_.host_.log)
+                view_.host_.log("Mixer: " + juce::String(error));
+        };
+        addAndMakeVisible(output_);
         if (kind_ != Kind::Vca) {
             auto_.setClickingTogglesState(true);
             auto_.setTooltip("Play this strip's automation (lanes are set from the API: mixer.setAutomation)");
             setRole(auto_, "automation");
             auto_.onClick = [this] { session().setAutomationEnabled(id_, auto_.getToggleState()); };
             addAndMakeVisible(auto_);
-            meter_.setShowScale(kind_ == Kind::Master);
+            meter_.setShowScale(false);
             meter_.onClipClicked = [this] { session().resetMeters(); };
             meter_.setTooltip("Peak and RMS. The light on top shows clipping; click it to clear.");
             addAndMakeVisible(meter_);
@@ -103,19 +136,18 @@ public:
         if (kind_ == Kind::Track)
             for (const auto& t : snap.state.tracks)
                 if (t.id == id_) track = &t;
-        if (kind_ == Kind::Bus || kind_ == Kind::Master)
+        if (kind_ == Kind::Group)
             for (const auto& b : snap.buses)
                 if (b.id == id_) bus = &b;
-        if (kind_ == Kind::Vca)
+        if (kind_ != Kind::Track)
             for (const auto& g : snap.groups)
                 if (g.id == id_) group = &g;
 
         // Name, clock and groups (painted).
         juce::String name = track ? juce::String(track->name.empty() ? track->id : track->name)
-                            : bus ? juce::String(bus->id == "master" ? "Master" : bus->name.empty() ? bus->id : bus->name)
                             : group ? juce::String(group->name)
                                     : juce::String(id_);
-        std::string clock = track ? track->clock : bus ? bus->clock : std::string();
+        std::string clock = track ? track->clock : group ? group->clock : std::string();
         int clockIndex = -1;
         for (size_t i = 0; i < snap.state.clocks.size(); ++i)
             if (snap.state.clocks[i].id == clock) clockIndex = static_cast<int>(i);
@@ -123,14 +155,23 @@ public:
         for (const auto& g : snap.groups)
             if (std::find(g.members.begin(), g.members.end(), id_) != g.members.end()) chips.push_back({g.name, g.colour});
         const int colour = group ? group->colour : -1;
-        if (name != name_ || clock != clock_ || clockIndex != clockIndex_ || chips != chips_ || colour != colour_) {
+        const int members = group ? static_cast<int>(group->members.size()) : 0;
+        const bool link = group && group->link;
+        if (name != name_ || clock != clock_ || clockIndex != clockIndex_ || chips != chips_ || colour != colour_ ||
+            members != memberCount_ || link != link_) {
             name_ = name;
             clock_ = clock;
             clockIndex_ = clockIndex;
             chips_ = chips;
             colour_ = colour;
-            memberCount_ = group ? static_cast<int>(group->members.size()) : 0;
+            memberCount_ = members;
+            link_ = link;
             repaint();
+        }
+        if (kind_ != Kind::Track) {
+            const bool hidden = view_.collapsed_.count(id_) > 0;
+            collapse_.setButtonText(hidden ? "show " + juce::String(memberCount_) : juce::String("hide"));
+            collapse_.setEnabled(memberCount_ > 0);
         }
 
         // Slots.
@@ -161,32 +202,46 @@ public:
 
         // Routing and automation.
         StripInfo info;
-        const bool haveInfo = kind_ != Kind::Vca && session().stripInfo(id_, info);
+        const bool haveInfo = session().stripInfo(id_, info);
+        if (haveInfo) {
+            // Outputs: groups (not this one or any inside it), output pairs, none.
+            std::vector<std::string> ids;
+            juce::StringArray labels;
+            for (const auto& g : snap.groups) {
+                if (g.id == id_ || (kind_ != Kind::Track && insideGroup(g.id, id_, snap.groups))) continue;
+                ids.push_back(g.id);
+                labels.add("> " + juce::String(g.name));
+            }
+            for (int p = 0; p < kOutputPairs; ++p) {
+                ids.push_back("out:" + std::to_string(p * 2 + 1) + "-" + std::to_string(p * 2 + 2));
+                labels.add("Out " + juce::String(p * 2 + 1) + "-" + juce::String(p * 2 + 2));
+            }
+            ids.push_back("none");
+            labels.add("None");
+            if (ids != outputIds_ || labels != outputLabels_ || output_.getNumItems() == 0) {
+                outputIds_ = ids;
+                outputLabels_ = labels;
+                output_.clear(juce::dontSendNotification);
+                for (int i = 0; i < labels.size(); ++i) output_.addItem(labels[i], i + 1);
+            }
+            for (size_t i = 0; i < outputIds_.size(); ++i)
+                if (outputIds_[i] == info.output) output_.setSelectedId(static_cast<int>(i) + 1, juce::dontSendNotification);
+        }
         if (kind_ == Kind::Track && haveInfo) {
             std::vector<std::string> ids, names;
-            for (const auto& b : snap.buses)
-                if (b.id != "master") {
-                    ids.push_back(b.id);
-                    names.push_back(b.name.empty() ? b.id : b.name);
-                }
-            if (ids != busIds_ || names != busNames_ || output_.getNumItems() == 0) {
-                busIds_ = ids;
-                busNames_ = names;
-                output_.clear(juce::dontSendNotification);
-                output_.addItem("Master", 1);
-                for (size_t i = 0; i < names.size(); ++i) output_.addItem("> " + juce::String(names[i]), static_cast<int>(i) + 2);
+            for (const auto& b : snap.buses) {
+                ids.push_back(b.id);
+                names.push_back(b.name.empty() ? b.id : b.name);
             }
-            int item = 1;
-            for (size_t i = 0; i < busIds_.size(); ++i)
-                if (busIds_[i] == info.output) item = static_cast<int>(i) + 2;
-            output_.setSelectedId(item, juce::dontSendNotification);
+            busIds_ = ids;
+            busNames_ = names;
             int used = 0;
             for (const auto& s : info.sends)
                 if (!s.bus.empty()) ++used;
             sends_.setButtonText(used ? "Sends " + juce::String(used) : juce::String("Sends"));
             sendInfo_ = info.sends;
         }
-        if (haveInfo) {
+        if (haveInfo && kind_ != Kind::Vca) {
             auto_.setToggleState(info.automationOn, juce::dontSendNotification);
             auto_.setButtonText(info.automation.empty() ? "auto" : "auto *");
             latency_ = info.latency;
@@ -236,7 +291,7 @@ public:
 
     void paint(juce::Graphics& g) override {
         const auto& t = T();
-        const auto bg = kind_ == Kind::Master ? t.header : kind_ == Kind::Track ? t.panel : t.panelAlt;
+        const auto bg = kind_ == Kind::Track ? t.panel : topLevel_ ? t.header : t.panelAlt;
         auto r = getLocalBounds().reduced(2).toFloat();
         g.setColour(bg);
         g.fillRoundedRectangle(r, t.radius);
@@ -264,10 +319,11 @@ public:
             g.setColour(c.getPerceivedBrightness() > 0.55f ? juce::Colours::black : juce::Colours::white);
             g.drawText(text, b, juce::Justification::centred, true);
         };
-        if (kind_ == Kind::Vca) {
+        if (kind_ != Kind::Track) {
             g.setColour(t.textDim);
-            g.drawText("VCA, " + juce::String(memberCount_) + " strip" + (memberCount_ == 1 ? "" : "s"), badges,
-                       juce::Justification::centred, true);
+            juce::String what = kind_ == Kind::Vca ? "VCA" : "Group";
+            if (link_) what << " (link)";
+            g.drawText(what + ", " + juce::String(memberCount_) + " inside", badges, juce::Justification::centred, true);
         } else {
             if (!clock_.empty()) badge(juce::String(clock_), clockIndex_ >= 0 ? t.clockColour(clockIndex_) : t.textDim);
             for (const auto& [chip, c] : chips_) badge(chip, t.clockColour(c));
@@ -293,13 +349,12 @@ public:
         r.removeFromTop(3);
         for (auto& s : slots_) s->setBounds(r.removeFromTop(kRow).reduced(0, 1));
         if (!slots_.empty()) r.removeFromTop(3);
-        if (kind_ == Kind::Track) {
+        {
             auto row = r.removeFromTop(kRow + 2);
             const int w = row.getWidth() / 2;
-            sends_.setBounds(row.removeFromLeft(w).reduced(1, 1));
-            auto_.setBounds(row.reduced(1, 1));
-        } else if (kind_ != Kind::Vca) {
-            auto_.setBounds(r.removeFromTop(kRow + 2).reduced(1, 1));
+            if (kind_ == Kind::Track) sends_.setBounds(row.removeFromLeft(w).reduced(1, 1));
+            else collapse_.setBounds((kind_ == Kind::Vca ? row : row.removeFromLeft(w)).reduced(1, 1));
+            if (kind_ != Kind::Vca) auto_.setBounds(row.reduced(1, 1));
         }
         r.removeFromTop(2);
 
@@ -322,7 +377,7 @@ public:
             }
         }
         // Toggles, three to a row, then the output at the bottom.
-        if (kind_ == Kind::Track) output_.setBounds(r.removeFromBottom(kRow + 2).reduced(0, 1));
+        output_.setBounds(r.removeFromBottom(kRow + 2).reduced(0, 1));
         latencyArea_ = latency_ > 0 ? r.removeFromBottom(12) : juce::Rectangle<int>();
         for (size_t i = 0; i < toggles.size(); i += 3) {
             auto row = r.removeFromBottom(kRow + 4);
@@ -334,7 +389,7 @@ public:
 
         // The main fader and the meter share what is left.
         if (kind_ != Kind::Vca) {
-            const int mw = kind_ == Kind::Master ? 12 + LevelMeter::kScaleWidth : 12;
+            const int mw = 12;
             meter_.setBounds(r.removeFromRight(mw).withTrimmedBottom(12));
             r.removeFromRight(2);
         }
@@ -473,7 +528,7 @@ private:
                 if (busIds_[b] == si.bus) target = busNames_[b];
             m.addSubMenu(label + target, sub);
         }
-        if (busIds_.empty()) m.addItem(-1, "Add a bus first (+ Bus above)", false);
+        if (busIds_.empty()) m.addItem(-1, "Add a group first (+ Group above)", false);
         m.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(sends_),
                         [safe = juce::Component::SafePointer<Strip>(this)](int r) {
                             if (!safe || r <= 0) return;
@@ -491,44 +546,37 @@ private:
     }
 
     void showStripMenu() {
-        if (view_.locked_) return;  // show-safe: groups, pins and buses stay as they are
+        if (view_.locked_) return;  // show-safe: groups, pins and routing stay as they are
         auto& s = session();
         juce::PopupMenu m;
         m.addSectionHeader(name_);
         const auto groups = s.groups();
-        // Ids: 10+ group toggles, 200 new VCA, 201 new link, 300+ members, 400 remove group,
-        // 500 remove bus, 600 editors, 1000+ parameters to pin.
-        if (kind_ == Kind::Vca) {
-            juce::PopupMenu members;
-            const auto state = s.state();
-            const GroupInfo* g = nullptr;
-            for (const auto& x : groups)
-                if (x.id == id_) g = &x;
-            std::vector<std::string> ids;
-            for (const auto& t : state.tracks) ids.push_back(t.id);
-            for (const auto& b : s.buses())
-                if (b.id != "master") ids.push_back(b.id);
-            for (size_t i = 0; i < ids.size(); ++i)
-                members.addItem(300 + static_cast<int>(i), ids[i], true,
-                                g && std::find(g->members.begin(), g->members.end(), ids[i]) != g->members.end());
-            m.addSubMenu("Members", members);
-            m.addItem(400, "Remove this VCA");
-            memberIds_ = ids;
-        } else if (kind_ != Kind::Master) {
-            juce::PopupMenu gm;
-            for (size_t i = 0; i < groups.size(); ++i) {
-                const auto& g = groups[i];
-                gm.addItem(10 + static_cast<int>(i), juce::String(g.name) + (g.kind == "vca" ? " (VCA)" : " (link)"), true,
-                           std::find(g.members.begin(), g.members.end(), id_) != g.members.end());
-            }
-            if (!groups.empty()) gm.addSeparator();
-            gm.addItem(200, "New VCA with this strip");
-            gm.addItem(201, "New link group with this strip");
-            m.addSubMenu("Groups", gm);
+        GroupInfo self;
+        const bool isGroup = s.group(id_, self);
+        // Ids: 10+ move into a group, 200 new group around it, 201 new VCA,
+        // 210 sum, 211 vca, 212 link, 400 ungroup, 600 editors, 601 devices,
+        // 1000+ parameters to pin.
+        juce::PopupMenu into;
+        for (size_t i = 0; i < groups.size(); ++i) {
+            const auto& g = groups[i];
+            if (g.id == id_ || (isGroup && insideGroup(g.id, id_, groups))) continue;
+            into.addItem(10 + static_cast<int>(i), juce::String(g.name), true,
+                         std::find(g.members.begin(), g.members.end(), id_) != g.members.end());
+        }
+        m.addSubMenu("Move into group", into);
+        m.addItem(200, "New group around this strip");
+        m.addItem(201, "New VCA around this strip");
+        if (isGroup) {
+            m.addSeparator();
+            m.addItem(210, "Sum: its own effects and fader", true, self.kind == "sum");
+            m.addItem(211, "VCA: scales what is inside", true, self.kind == "vca");
+            m.addItem(212, "Link: what is inside moves together", true, self.link);
+            m.addItem(400, "Ungroup (remove this group)");
         }
         // Pin any parameter of a slot as a knob on this strip.
         std::vector<std::pair<int, std::string>> params;  // slot, parameter id
         if (kind_ != Kind::Vca) {
+            m.addSeparator();
             juce::PopupMenu pin;
             const int numSlots = static_cast<int>(slots_.size());
             for (int slot = 0; slot < numSlots; ++slot) {
@@ -544,12 +592,11 @@ private:
             }
             if (params.empty()) pin.addItem(-1, "Load a plugin or Faust module first", false);
             m.addSubMenu("Add a knob for a parameter", pin);
+            m.addItem(601, "Show devices");
         }
-        if (kind_ != Kind::Vca) m.addItem(601, "Show devices");
         if (kind_ == Kind::Track) m.addItem(600, "Open plugin editors");
-        if (kind_ == Kind::Bus) m.addItem(500, "Remove this bus");
-        m.showMenuAsync(juce::PopupMenu::Options(), [safe = juce::Component::SafePointer<Strip>(this), groups,
-                                                     params](int r) {
+        m.showMenuAsync(juce::PopupMenu::Options(), [safe = juce::Component::SafePointer<Strip>(this), groups, params,
+                                                     self](int r) {
             if (!safe || r <= 0) return;
             auto& ses = safe->session();
             std::string error;
@@ -557,33 +604,23 @@ private:
                 const auto& [slot, pid] = params[static_cast<size_t>(r - 1000)];
                 ControlSpec spec;
                 spec.target = "param:" + std::to_string(slot) + ":" + pid;
-                if (!ses.pinControl(safe->id_, spec, error) && safe->view_.host_.log)
-                    safe->view_.host_.log("Mixer: " + juce::String(error));
+                ses.pinControl(safe->id_, spec, error);
             } else if (r == 601) {
                 if (safe->view_.host_.showDevices) safe->view_.host_.showDevices(safe->id_);
             } else if (r == 600) {
                 safe->view_.host_.openEditors(safe->id_);
-            } else if (r == 500) {
-                ses.removeBus(safe->id_);
             } else if (r == 400) {
                 ses.removeGroup(safe->id_);
-            } else if (r >= 300) {
-                for (auto g : groups)
-                    if (g.id == safe->id_) {
-                        const auto& who = safe->memberIds_[static_cast<size_t>(r - 300)];
-                        auto it = std::find(g.members.begin(), g.members.end(), who);
-                        if (it == g.members.end()) g.members.push_back(who);
-                        else g.members.erase(it);
-                        ses.updateGroup(g, error);
-                    }
-            } else if (r == 200 || r == 201) {
-                ses.addGroup({}, r == 200 ? "vca" : "link", {safe->id_}, error);
-            } else if (r >= 10 && r - 10 < static_cast<int>(groups.size())) {
-                auto g = groups[static_cast<size_t>(r - 10)];
-                auto it = std::find(g.members.begin(), g.members.end(), safe->id_);
-                if (it == g.members.end()) g.members.push_back(safe->id_);
-                else g.members.erase(it);
+            } else if (r >= 210 && r <= 212) {
+                GroupInfo g = self;
+                if (r == 210) g.kind = "sum";
+                if (r == 211) g.kind = "vca";
+                if (r == 212) g.link = !g.link;
                 ses.updateGroup(g, error);
+            } else if (r == 200 || r == 201) {
+                ses.addGroup({}, r == 200 ? "sum" : "vca", {safe->id_}, error);
+            } else if (r >= 10 && r - 10 < static_cast<int>(groups.size())) {
+                ses.setOutput(safe->id_, groups[static_cast<size_t>(r - 10)].id, error);
             }
             if (!error.empty() && safe->view_.host_.log) safe->view_.host_.log("Mixer: " + juce::String(error));
         });
@@ -596,30 +633,38 @@ private:
     juce::String name_;
     std::string clock_;
     int clockIndex_ = -1, colour_ = -1, memberCount_ = 0, latency_ = 0;
+    bool link_ = false;
+
+public:
+    bool topLevel_ = false;  // a group going straight to outputs: pinned on the right
+
+private:
     std::vector<std::pair<juce::String, int>> chips_;
     juce::Rectangle<int> header_, latencyArea_;
     std::vector<std::unique_ptr<juce::TextButton>> slots_;
-    juce::TextButton sends_{"Sends"}, auto_{"auto"};
+    juce::TextButton sends_{"Sends"}, auto_{"auto"}, collapse_{"hide"};
     juce::ComboBox output_;
     LevelMeter meter_;
     std::vector<Control> controls_;
     juce::String signature_;
-    std::vector<std::string> busIds_, busNames_, memberIds_;
+    std::vector<std::string> busIds_, busNames_, outputIds_;
+    juce::StringArray outputLabels_;
     std::vector<SendInfo> sendInfo_;
 };
 
 // ------------------------------------------------------------------ MixerView
 
 MixerView::MixerView(Session& session, Host host) : session_(session), host_(std::move(host)) {
-    addBusButton_.setTooltip("Add a bus: tracks can send to it or output to it");
+    addBusButton_.setTooltip("Add an empty group: tracks and groups can go into it, and tracks can send to it");
     addBusButton_.onClick = [this] { session_.addBus(); };
-    groupButton_.setTooltip("VCA groups scale their members' levels from one fader; link groups move their faders together");
+    groupButton_.setTooltip("Groups: the mix outputs, groups to bounce when exporting, removing groups. Put a strip in "
+                            "a group from the menu on its name, or with its output.");
     groupButton_.onClick = [this] { showGroupMenu(); };
     exportButton_.onClick = [this] { startExport(); };
     formatBox_.addItemList({"WAV 24-bit", "WAV 16-bit", "WAV 32-bit float", "FLAC 24-bit", "FLAC 16-bit"}, 1);
     formatBox_.setSelectedId(1, juce::dontSendNotification);
-    stemsButton_.setTooltip("Also write one file per track and bus, lined up with the mix");
-    loudnessButton_.setTooltip("Loudness of the master output (EBU R128): momentary, short-term and integrated LUFS, and "
+    stemsButton_.setTooltip("Also write one file per track and group, lined up with the mix");
+    loudnessButton_.setTooltip("Loudness of the mix outputs (EBU R128): momentary, short-term and integrated LUFS, and "
                                "the highest peak. Click to start measuring again and clear the clip lights.");
     loudnessButton_.onClick = [this] { session_.resetMeters(); };
     for (auto* c : std::initializer_list<juce::Component*>{&addBusButton_, &groupButton_, &exportButton_, &formatBox_,
@@ -663,8 +708,8 @@ void MixerView::layoutStrips() {
     const int w = stripWidth();
     const int h = std::max(kMinStripHeight, r.getHeight());
     const bool scroll = h > r.getHeight();
-    // Pinned strips on the right; if the view is short they shrink to fit
-    // rather than scroll, so master is always whole.
+    // Pinned strips (groups going straight to outputs) on the right; if the
+    // view is short they shrink to fit rather than scroll, so they are always whole.
     auto pinnedArea = r.removeFromRight(static_cast<int>(pinned_.size()) * w);
     for (size_t i = 0; i < pinned_.size(); ++i)
         pinned_[i]->setBounds(pinnedArea.removeFromLeft(w).withHeight(std::max(r.getHeight(), 200)));
@@ -679,27 +724,53 @@ void MixerView::timerCallback() { refresh(); }
 
 void MixerView::showGroupMenu() {
     juce::PopupMenu m;
-    m.addItem(1, "New VCA");
-    m.addItem(2, "New link group");
     const auto groups = session_.groups();
+    const std::string target = session_.mixTarget();
+    // Ids: 1+ mix outputs, 100+ remove, 300+ bounce.
+    juce::PopupMenu mix;
+    for (int p = 0; p < kOutputPairs; ++p) {
+        const std::string o = "out:" + std::to_string(p * 2 + 1) + "-" + std::to_string(p * 2 + 2);
+        mix.addItem(1 + p, "Out " + juce::String(p * 2 + 1) + "-" + juce::String(p * 2 + 2), !locked_, o == target);
+    }
+    m.addSubMenu("Mix outputs (loudness, export): " + outputLabel(target, groups), mix);
     if (!groups.empty()) {
-        juce::PopupMenu remove;
-        for (size_t i = 0; i < groups.size(); ++i)
-            remove.addItem(100 + static_cast<int>(i), juce::String(groups[i].name) + " (" +
-                                                          juce::String(static_cast<int>(groups[i].members.size())) + ")");
-        m.addSubMenu("Remove", remove);
+        juce::PopupMenu bounce, remove;
+        for (size_t i = 0; i < groups.size(); ++i) {
+            const auto& g = groups[i];
+            const bool picked = std::find(bounce_.begin(), bounce_.end(), g.id) != bounce_.end();
+            bounce.addItem(300 + static_cast<int>(i), juce::String(g.name), g.kind == "sum", picked);
+            remove.addItem(100 + static_cast<int>(i), juce::String(g.name) + " (" +
+                                                          juce::String(static_cast<int>(g.members.size())) + " inside)",
+                           !locked_);
+        }
+        m.addSubMenu("Bounce when exporting", bounce);
+        m.addSubMenu("Ungroup", remove);
     }
     m.addSeparator();
-    m.addItem(-1, "Add strips to a group from their name's menu", false);
+    m.addItem(-1, "Move strips into groups from the menu on their name, or with their output", false);
     m.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(groupButton_),
                     [safe = juce::Component::SafePointer<MixerView>(this), groups](int r) {
                         if (!safe || r <= 0) return;
                         std::string error;
-                        if (r == 1 || r == 2) safe->session_.addGroup({}, r == 1 ? "vca" : "link", {}, error);
-                        else if (r >= 100 && r - 100 < static_cast<int>(groups.size()))
+                        if (r >= 300 && r - 300 < static_cast<int>(groups.size())) {
+                            const auto& id = groups[static_cast<size_t>(r - 300)].id;
+                            auto& b = safe->bounce_;
+                            auto it = std::find(b.begin(), b.end(), id);
+                            if (it == b.end()) b.push_back(id);
+                            else b.erase(it);
+                        } else if (r >= 100 && r - 100 < static_cast<int>(groups.size())) {
                             safe->session_.removeGroup(groups[static_cast<size_t>(r - 100)].id);
+                        } else if (r >= 1 && r <= kOutputPairs) {
+                            safe->session_.setMixTarget("out:" + std::to_string(r * 2 - 1) + "-" + std::to_string(r * 2), error);
+                        }
                         if (!error.empty() && safe->host_.log) safe->host_.log("Mixer: " + juce::String(error));
                     });
+}
+
+void MixerView::toggleCollapsed(const std::string& group) {
+    if (!collapsed_.erase(group)) collapsed_.insert(group);
+    keys_.clear();  // rebuild
+    refresh();
 }
 
 void MixerView::setLocked(bool locked) {
@@ -719,29 +790,49 @@ void MixerView::refresh() {
     for (auto& m : session_.meters()) snap.meters[m.id] = m;
     snap.learning = session_.learning();
 
-    // Tracks, then buses (scrolling); VCAs, then master (pinned).
-    std::vector<std::string> keys;
-    for (const auto& t : snap.state.tracks) keys.push_back("t:" + t.id);
-    for (const auto& b : snap.buses)
-        if (b.id != "master") keys.push_back("b:" + b.id);
+    // The group tree, flattened: what is inside a group comes just before
+    // the group's own strip. Tracks outside any group first. Groups going
+    // straight to outputs (like Main) are pinned on the right; the rest
+    // scrolls. A collapsed group hides what is inside it.
+    std::vector<std::string> keys;  // "t:" track, "g:" sum group, "v:" vca group; "P" prefix: pinned
+    std::map<std::string, const GroupInfo*> byId;
+    for (const auto& g : snap.groups) byId[g.id] = &g;
+    std::vector<std::string> pinnedKeys;
+    std::function<void(const GroupInfo&, bool)> emit = [&](const GroupInfo& g, bool pinned) {
+        if (!collapsed_.count(g.id))
+            for (const auto& c : g.members) {
+                auto it = byId.find(c);
+                if (it != byId.end()) emit(*it->second, false);
+                else keys.push_back("t:" + c);
+            }
+        const std::string key = (g.kind == "vca" ? "v:" : "g:") + g.id;
+        if (pinned) pinnedKeys.push_back(key);
+        else keys.push_back(key);
+    };
+    for (const auto& t : snap.state.tracks) {
+        bool inGroup = false;
+        for (const auto& g : snap.groups)
+            inGroup = inGroup || std::find(g.members.begin(), g.members.end(), t.id) != g.members.end();
+        if (!inGroup) keys.push_back("t:" + t.id);
+    }
     for (const auto& g : snap.groups)
-        if (g.kind == "vca") keys.push_back("v:" + g.id);
-    keys.push_back("m:master");
+        if (!byId.count(g.output)) emit(g, true);
+    const size_t numScrolling = keys.size();
+    keys.insert(keys.end(), pinnedKeys.begin(), pinnedKeys.end());
     if (keys != keys_) {
         keys_ = keys;
         scrolling_.clear();
         pinned_.clear();
-        for (const auto& key : keys_) {
+        for (size_t i = 0; i < keys_.size(); ++i) {
+            const std::string& key = keys_[i];
             const std::string id = key.substr(2);
-            const auto kind = key[0] == 't'   ? Strip::Kind::Track
-                              : key[0] == 'b' ? Strip::Kind::Bus
-                              : key[0] == 'v' ? Strip::Kind::Vca
-                                              : Strip::Kind::Master;
+            const auto kind = key[0] == 't' ? Strip::Kind::Track : key[0] == 'v' ? Strip::Kind::Vca : Strip::Kind::Group;
             auto s = std::make_unique<Strip>(*this, kind, id);
-            if (kind == Strip::Kind::Track || kind == Strip::Kind::Bus) {
+            if (i < numScrolling) {
                 strips_.addAndMakeVisible(*s);
                 scrolling_.push_back(std::move(s));
             } else {
+                s->topLevel_ = true;
                 addAndMakeVisible(*s);
                 pinned_.push_back(std::move(s));
             }
@@ -796,6 +887,9 @@ void MixerView::startExport() {
                               o.name = project == juce::File() ? "mix" : project.getFileNameWithoutExtension().toStdString();
                               o.format = formats[juce::jlimit(0, 4, safe->formatBox_.getSelectedId() - 1)];
                               o.stems = safe->stemsButton_.getToggleState();
+                              GroupInfo g;
+                              for (const auto& id : safe->bounce_)
+                                  if (safe->session_.group(id, g)) o.groups.push_back(g.id);
                               std::string error;
                               if (!safe->session_.startExport(o, error))
                                   safe->statusLabel_.setText("Export failed: " + juce::String(error),

@@ -32,8 +32,12 @@ export function formatAddress(universe, channel) {
 export function lanesFor(typeId, universe = 1, start = 1) {
   const t = LIGHT_TYPES.find((x) => x.id === typeId);
   if (!t) throw new Error(`unknown light type ${typeId}`);
+  // Lanes marked level follow a signal group's intensity: the dimmer channel when the
+  // light has one, otherwise every colour channel (they carry the brightness).
+  const hasDimmer = t.lanes.some(([id]) => id === 'level' || id === 'dim');
   return t.lanes.map(([id, name], i) => ({
     id, name, kind: 'curve', min: 0, max: 255, default: 0,
+    level: hasDimmer ? id === 'level' || id === 'dim' : true,
     address: formatAddress(universe, Math.min(512, start + i)), points: [],
   }));
 }

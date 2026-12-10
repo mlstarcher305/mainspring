@@ -32,10 +32,12 @@ struct ParameterValueInfo {
     float value = 0.0f;
 };
 
-// Routing and automation of a track, a bus or the master bus.
+// Routing and automation of a track or a group.
 struct StripInfo {
     std::string id;
-    std::string output;  // "master" for tracks and buses that feed it; empty for the master bus
+    // Where it goes: a group id, a pair of hardware outputs ("out:1-2",
+    // "out:3-4", ...) or "none".
+    std::string output;
     std::vector<SendInfo> sends;  // tracks only, kMaxSends entries
     bool automationOn = true;
     std::vector<AutomationLaneInfo> automation;
@@ -53,9 +55,12 @@ struct BusSlotInfo {
     std::string error;
 };
 
+// The audio side of a group that sums its children (mode "sum"). Kept for
+// the mixer.get answer; GroupInfo describes every group.
 struct BusInfo {
-    std::string id;  // "master" for the master bus
+    std::string id;
     std::string name;
+    std::string output;  // a group id, "out:N-M" or "none"
     float gain = 1.0f;
     float pan = 0.0f;
     bool muted = false;
@@ -66,10 +71,11 @@ struct BusInfo {
 
 // ---- controls: what a mixer strip shows and what MIDI/OSC can move.
 //
-// Every strip (track, bus, master, VCA) has a list of controls. Audio and
+// Every strip (track or group) has a list of controls. Audio and
 // MIDI tracks start with a gain fader in dB, a pan knob, mute, solo and a
-// knob per send in use; buses and master the same without solo and sends;
-// a VCA its fader and mute. Anyone can pin more (any parameter of a slot),
+// knob per send in use; sum groups the same without solo and sends; vca
+// groups their fader and mute; groups holding signal tracks an intensity
+// (a group of lights only: intensity and mute). Anyone can pin more (any parameter of a slot),
 // and an extension's own track kind declares its own list, with its own
 // units: intensity in %, speed in rpm.
 
@@ -80,7 +86,7 @@ struct ControlSpec {
     std::string unit;   // "dB" (value is a linear gain shown in dB), "%", "Hz", "rpm", ... or ""
     float min = 0.0f, max = 1.0f, defaultValue = 0.0f;
     float mid = -1.0f;  // value at the middle of the travel (for skewed ranges); < min: linear
-    std::string target;  // gain, pan, mute, solo, send:N, param:SLOT:ID, port:PORT:NAME, value:NAME
+    std::string target;  // gain, pan, mute, solo, intensity, send:N, param:SLOT:ID, port:PORT:NAME, value:NAME
     bool main = false;   // the strip's main fader
 };
 
@@ -92,18 +98,32 @@ struct ControlInfo {
     std::string learned;     // the MIDI control that moves it, e.g. "ch1 cc7", or ""
 };
 
-// A group of strips. A "vca" group has its own fader and mute that scale
-// and mute every member (members keep their own faders). A "link" group
-// moves its members together: moving one member's fader moves the others by
-// the same number of dB, and mute and solo follow too.
+// A group: a strip that holds tracks and other groups. Groups nest, and the
+// tree is the routing: a track or group sits in the group its output goes to.
+// Mode "sum" (the default) runs the children's audio through the group's own
+// effects and fader. Mode "vca" has no audio of its own: its fader scales the
+// children, whose audio passes on to wherever the group goes. With `link`,
+// moving one child's fader moves the others by the same number of dB, and
+// mute and solo follow too. A group holding signal tracks (lights, motors)
+// has an intensity that scales their level lanes, and mute sends their
+// defaults. There is no built-in master: new projects start with one group,
+// "Main", going to outputs 1-2.
 struct GroupInfo {
     std::string id;
     std::string name;
-    std::string kind = "vca";  // "vca" or "link"
-    std::vector<std::string> members;  // track and bus ids
-    float gain = 1.0f;  // vca only, linear
-    bool muted = false;  // vca only
-    int colour = 0;      // index into the theme's clock colours
+    std::string kind = "sum";  // "sum" or "vca" ("link" when adding: a vca group with link on)
+    bool link = false;
+    std::vector<std::string> members;  // its children, tracks and groups, in order
+    std::string output = "out:1-2";    // a group id, "out:N-M" or "none"
+    std::string port;                  // signal port for children that have none of their own
+    float gain = 1.0f;  // linear
+    float pan = 0.0f;   // sum groups
+    bool muted = false;
+    float intensity = 1.0f;  // 0..1, scales the level lanes of signal tracks inside
+    int colour = 0;          // index into the theme's clock colours
+    bool holdsAudio = false;   // something inside makes sound
+    bool holdsSignal = false;  // something inside is a signal track
+    std::string clock;         // the clock its automation and effects follow
 };
 
 struct StripMeter {
@@ -113,7 +133,7 @@ struct StripMeter {
     bool clipped = false;          // went over 0 dBFS since resetMeters()
 };
 
-struct LoudnessInfo {  // the master output, LUFS (-144 = nothing measured yet)
+struct LoudnessInfo {  // the mix (the project's mix outputs), LUFS (-144 = nothing measured yet)
     float momentary = -144.0f, shortTerm = -144.0f, integrated = -144.0f, maxMomentary = -144.0f;
     float maxPeak = -144.0f;  // dBFS
 };
@@ -122,8 +142,9 @@ struct ExportOptions {
     std::string folder;              // where the files go (created if needed)
     std::string name = "mix";        // file name stem
     std::string format = "wav24";    // wav16, wav24, wav32f, flac16, flac24
-    bool mix = true;                 // the master output
-    bool stems = false;              // one file per track and bus, lined up with the mix
+    bool mix = true;                 // the mix outputs (the project's mix target)
+    bool stems = false;              // one file per track and group, lined up with the mix
+    std::vector<std::string> groups; // groups to bounce, one file each (with or without stems)
     double startSeconds = 0.0;
     double endSeconds = -1.0;        // < 0: the end of the last clip, plus the tail
     double tailSeconds = 2.0;

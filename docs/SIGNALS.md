@@ -12,7 +12,12 @@ knows nothing about lights or motors: an extension does.
 - An **output port** is registered by an extension (a DMX driver, a serial
   motor controller, an OSC bridge). Signal tracks route to a port by id. Each
   lane has an `address`, text that only the port understands (`"1/12"` could be
-  DMX universe 1, channel 12).
+  DMX universe 1, channel 12). A track with no port of its own uses the port of
+  the nearest group it sits in.
+- **Groups** hold signal tracks just as they hold audio tracks (see
+  MIXING.md). A group's **intensity** scales every curve lane marked
+  `"level": true` (a dimmer) toward the lane's minimum, leaving pan, tilt and
+  colour lanes alone, and muting a group sends its tracks' defaults.
 - A **track type** is a template an extension offers ("RGB light", "Stepper
   axis"): its lanes, its port, its loop and its mixer controls. It is a preset
   of the `signal` [track kind](TRACK-KINDS.md); a whole new kind of track is a
