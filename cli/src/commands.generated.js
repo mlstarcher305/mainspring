@@ -3995,6 +3995,35 @@ export const commands = [
     }
   },
   {
+    "namespace": "performance",
+    "verb": "get",
+    "method": "performance.get",
+    "summary": "Read the CPU load, late audio callbacks and dropouts, overall and per track.",
+    "description": "Find what is heavy before it clicks: each track's share of the audio callback, the worst moment since the last reset, and how many callbacks ran late. Poll it once or twice a second for a meter, or wait for performance.dropout.",
+    "params": [],
+    "example": {
+      "name": "Read the load",
+      "argv": [
+        "performance",
+        "get"
+      ]
+    }
+  },
+  {
+    "namespace": "performance",
+    "verb": "reset",
+    "method": "performance.reset",
+    "summary": "Start the peaks and the late and dropout counts again.",
+    "params": [],
+    "example": {
+      "name": "Start counting again",
+      "argv": [
+        "performance",
+        "reset"
+      ]
+    }
+  },
+  {
     "namespace": "kinds",
     "verb": "list",
     "method": "kinds.list",
@@ -4323,5 +4352,9 @@ export const events = [
   {
     "name": "layout.changed",
     "summary": "The window layout in use changed: switched, saved, removed, or rearranged by the user."
+  },
+  {
+    "name": "performance.dropout",
+    "summary": "The audio ran late or the device dropped out. Sent at most once a second while it keeps happening."
   }
 ];

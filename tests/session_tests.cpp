@@ -1140,6 +1140,71 @@ TEST_SUITE("session") {
         }
     }
 
+    TEST_CASE("performance: load per track, late callbacks and dropouts, and a reset") {
+        // An effect that sleeps through 8 ms on every other block: the callback
+        // runs late (a block of 256 lasts 5.3 ms) without using CPU, so the
+        // slot's CPU guard leaves it alone.
+        struct Sleepy final : Processor {
+            int n = 0;
+            void prepare(double, int) override {}
+            void process(float* const*, int, int, std::span<const MidiEvent>, const TimeInfo&) override {
+                if (n++ % 2 == 1) std::this_thread::sleep_for(std::chrono::milliseconds(8));
+            }
+            const char* name() const override { return "sleepy"; }
+        };
+        Session s;
+        s.prepare(kRate, kBlock, 0, 2);
+        loadOrFail(s, kRecordProject);
+        s.registerSlotLoader("sleepy", [](const SlotSpec&, double, int) {
+            SlotLoadResult r;
+            r.processor = std::make_unique<Sleepy>();
+            return r;
+        });
+        PerformanceInfo p = s.performance();
+        CHECK(p.blocks == 0);
+        CHECK(p.dropouts == -1);
+        REQUIRE(p.tracks.size() == 2);
+
+        OfflineDevice dev{s};
+        s.play();
+        dev.run(kBlock * 20);
+        p = s.performance();
+        CHECK(p.blocks == 20);
+        CHECK(p.blockSize == kBlock);
+        // (No check that nothing ran late yet: CI machines pause threads.)
+        const int64_t lateBefore = p.lateBlocks;
+
+        SlotSpec spec;
+        spec.kind = "sleepy";
+        REQUIRE(s.setSlot("rec", 1, spec));
+        for (int i = 0; i < 200 && s.state().tracks[1].slots[1].loadedName.empty(); ++i) {
+            std::this_thread::sleep_for(std::chrono::milliseconds(5));
+            s.idle();
+        }
+        REQUIRE(s.state().tracks[1].slots[1].loadedName == "sleepy");
+        dev.run(kBlock * 20);
+        p = s.performance();
+        CHECK(p.lateBlocks - lateBefore >= 8);
+        CHECK(p.peakLoad > 1.4);
+        double rec = 0;
+        for (const auto& t : p.tracks)
+            if (t.id == "rec") rec = t.peakLoad;
+        CHECK(rec > 1.4);
+
+        // The device's dropout count is reported from the last reset on.
+        s.setDeviceDropouts(5);
+        CHECK(s.performance().dropouts == 5);
+        s.resetPerformance();
+        p = s.performance();
+        CHECK(p.blocks == 0);
+        CHECK(p.lateBlocks == 0);
+        CHECK(p.peakLoad == 0.0);
+        CHECK(p.dropouts == 0);
+        for (const auto& t : p.tracks) CHECK(t.peakLoad == 0.0);
+        s.setDeviceDropouts(7);
+        CHECK(s.performance().dropouts == 2);
+    }
+
     // ---- M7 tempo and meter changes
 
     TEST_CASE("tempo changes and ramps along a clock move the notes with them") {

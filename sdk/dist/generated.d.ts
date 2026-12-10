@@ -7,7 +7,7 @@ export type ClockId = string;
 export type TrackId = string;
 /** Tempo in quarter notes per minute. */
 export type Bpm = number;
-export type EventName = "transport.changed" | "clocks.tick" | "clocks.changed" | "tracks.changed" | "track.changed" | "clips.changed" | "slot.changed" | "mixer.changed" | "export.progress" | "project.changed" | "recording.finished" | "session.error" | "extensions.changed" | "extensions.log" | "ports.frame" | "show.changed" | "bus.message" | "theme.changed" | "layout.changed";
+export type EventName = "transport.changed" | "clocks.tick" | "clocks.changed" | "tracks.changed" | "track.changed" | "clips.changed" | "slot.changed" | "mixer.changed" | "export.progress" | "project.changed" | "recording.finished" | "session.error" | "extensions.changed" | "extensions.log" | "ports.frame" | "show.changed" | "bus.message" | "theme.changed" | "layout.changed" | "performance.dropout";
 export interface Hello {
     app: "Signalbox";
     appVersion: string;
@@ -770,6 +770,30 @@ export interface LibraryItem {
     permissions: Permission[];
     /** Devices it works with: an extension's, from its manifest, and the same list on the track types and kinds it registered. */
     hardware: string[];
+}
+/** How hard the audio callback is working. Loads are fractions of the time one block of audio lasts: 0.25 means a quarter of it, and above 1 the audio can't keep up. */
+export interface Performance {
+    sampleRate: number;
+    /** Frames in the last audio callback. */
+    blockSize: number;
+    /** Whole callback, smoothed over about a tenth of a second. */
+    load: number;
+    /** The worst single callback since the last reset. */
+    peakLoad: number;
+    /** Callbacks since the last reset. */
+    blocks: number;
+    /** Callbacks that took longer than the audio they made: each one can be heard as a click. */
+    lateBlocks: number;
+    /** Dropouts the audio device reported since the last reset, -1 when it doesn't report them (or no device is open). */
+    dropouts: number;
+    /** Each track's own work (clips, instrument and inserts), heaviest first. */
+    tracks: {
+        track: TrackId;
+        /** Smoothed. */
+        load: number;
+        /** Worst block since the last reset. */
+        peakLoad: number;
+    }[];
 }
 /** Parameters of session.hello. */
 export interface SessionHelloParams {
@@ -1866,6 +1890,10 @@ export interface MixerMoveSlotParams {
 }
 /** Result of mixer.moveSlot. */
 export type MixerMoveSlotResult = Strip;
+/** Result of performance.get. */
+export type PerformanceGetResult = Performance;
+/** Result of performance.reset. */
+export type PerformanceResetResult = Performance;
 /** Result of kinds.list. */
 export type KindsListResult = {
     kinds: TrackKindInfo[];
@@ -2417,6 +2445,14 @@ export interface Methods {
         params: MixerMoveSlotParams;
         result: MixerMoveSlotResult;
     };
+    "performance.get": {
+        params: Record<string, never>;
+        result: PerformanceGetResult;
+    };
+    "performance.reset": {
+        params: Record<string, never>;
+        result: PerformanceResetResult;
+    };
     "kinds.list": {
         params: Record<string, never>;
         result: KindsListResult;
@@ -2524,6 +2560,8 @@ export interface Events {
     "layout.changed": {
         active: LayoutId;
     };
+    /** The audio ran late or the device dropped out. Sent at most once a second while it keeps happening. */
+    "performance.dropout": Performance;
 }
 export type MethodName = keyof Methods;
 export declare const METHOD_NAMES: MethodName[];
@@ -3166,6 +3204,17 @@ export declare class GeneratedApi {
          * Messages are not stored: only connections subscribed at the time get them, the sender included. Keep them small (64 KB at most).
          */
         post: (params: BusPostParams) => Promise<BusPostResult>;
+    };
+    readonly performance: {
+        /**
+         * Read the CPU load, late audio callbacks and dropouts, overall and per track.
+         * Find what is heavy before it clicks: each track's share of the audio callback, the worst moment since the last reset, and how many callbacks ran late. Poll it once or twice a second for a meter, or wait for performance.dropout.
+         */
+        get: () => Promise<PerformanceGetResult>;
+        /**
+         * Start the peaks and the late and dropout counts again.
+         */
+        reset: () => Promise<PerformanceResetResult>;
     };
     readonly kinds: {
         /**

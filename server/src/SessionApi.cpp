@@ -941,6 +941,21 @@ void SessionApi::publish(Server& server) {
         projectChanged_ = false;
         server.publish("project.changed", projectJson(s, false));
     }
+    // Late callbacks or device dropouts: at most one event a second.
+    {
+        const PerformanceInfo p = session_.performance();
+        const int64_t dropouts = std::max<int64_t>(0, p.dropouts);
+        const auto now = std::chrono::steady_clock::now();
+        if ((p.lateBlocks > lastLate_ || dropouts > lastDropouts_) && now - lastDropoutEvent_ >= std::chrono::seconds(1)) {
+            lastLate_ = p.lateBlocks;
+            lastDropouts_ = dropouts;
+            lastDropoutEvent_ = now;
+            server.publish("performance.dropout", performanceJson());
+        } else if (p.lateBlocks < lastLate_ || dropouts < lastDropouts_) {  // reset from elsewhere
+            lastLate_ = p.lateBlocks;
+            lastDropouts_ = dropouts;
+        }
+    }
     if (json show = showJson(); show != lastShow_) {
         lastShow_ = show;
         server.publish("show.changed", show);

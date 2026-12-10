@@ -4099,6 +4099,37 @@ export const tools = [
     }
   },
   {
+    "name": "performance_get",
+    "method": "performance.get",
+    "description": "Read the CPU load, late audio callbacks and dropouts, overall and per track.\n\nFind what is heavy before it clicks: each track's share of the audio callback, the worst moment since the last reset, and how many callbacks ran late. Poll it once or twice a second for a meter, or wait for performance.dropout.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {},
+      "required": [],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "performance_reset",
+    "method": "performance.reset",
+    "description": "Start the peaks and the late and dropout counts again.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {},
+      "required": [],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
     "name": "kinds_list",
     "method": "kinds.list",
     "description": "List the track kinds: bundled ones (audio, midi, signal), packages from the kinds folder and ones registered by extensions.\n\nA kind says what a track holds, what it starts with, and how it is shown and mixed. Turned-off kinds are listed with enabled false.",
@@ -4668,5 +4699,9 @@ export const events = [
   {
     "name": "layout.changed",
     "summary": "The window layout in use changed: switched, saved, removed, or rearranged by the user."
+  },
+  {
+    "name": "performance.dropout",
+    "summary": "The audio ran late or the device dropped out. Sent at most once a second while it keeps happening."
   }
 ];

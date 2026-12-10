@@ -1944,6 +1944,36 @@ Example, move the first insert to the end:
 signalbox mixer move-slot bells 1 4
 ```
 
+## performance
+
+### signalbox performance get
+
+Read the CPU load, late audio callbacks and dropouts, overall and per track.
+
+```
+signalbox performance get
+```
+
+Example, read the load:
+
+```sh
+signalbox performance get
+```
+
+### signalbox performance reset
+
+Start the peaks and the late and dropout counts again.
+
+```
+signalbox performance reset
+```
+
+Example, start counting again:
+
+```sh
+signalbox performance reset
+```
+
 ## kinds
 
 ### signalbox kinds list

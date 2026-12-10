@@ -17,7 +17,7 @@ export type TrackId = string;
 /** Tempo in quarter notes per minute. */
 export type Bpm = number;
 
-export type EventName = "transport.changed" | "clocks.tick" | "clocks.changed" | "tracks.changed" | "track.changed" | "clips.changed" | "slot.changed" | "mixer.changed" | "export.progress" | "project.changed" | "recording.finished" | "session.error" | "extensions.changed" | "extensions.log" | "ports.frame" | "show.changed" | "bus.message" | "theme.changed" | "layout.changed";
+export type EventName = "transport.changed" | "clocks.tick" | "clocks.changed" | "tracks.changed" | "track.changed" | "clips.changed" | "slot.changed" | "mixer.changed" | "export.progress" | "project.changed" | "recording.finished" | "session.error" | "extensions.changed" | "extensions.log" | "ports.frame" | "show.changed" | "bus.message" | "theme.changed" | "layout.changed" | "performance.dropout";
 
 export interface Hello {
   app: "Signalbox";
@@ -851,6 +851,31 @@ export interface LibraryItem {
   permissions: Permission[];
   /** Devices it works with: an extension's, from its manifest, and the same list on the track types and kinds it registered. */
   hardware: string[];
+}
+
+/** How hard the audio callback is working. Loads are fractions of the time one block of audio lasts: 0.25 means a quarter of it, and above 1 the audio can't keep up. */
+export interface Performance {
+  sampleRate: number;
+  /** Frames in the last audio callback. */
+  blockSize: number;
+  /** Whole callback, smoothed over about a tenth of a second. */
+  load: number;
+  /** The worst single callback since the last reset. */
+  peakLoad: number;
+  /** Callbacks since the last reset. */
+  blocks: number;
+  /** Callbacks that took longer than the audio they made: each one can be heard as a click. */
+  lateBlocks: number;
+  /** Dropouts the audio device reported since the last reset, -1 when it doesn't report them (or no device is open). */
+  dropouts: number;
+  /** Each track's own work (clips, instrument and inserts), heaviest first. */
+  tracks: {
+    track: TrackId;
+    /** Smoothed. */
+    load: number;
+    /** Worst block since the last reset. */
+    peakLoad: number;
+  }[];
 }
 
 // ---------------------------------------------------------------- methods
@@ -2158,6 +2183,12 @@ export interface MixerMoveSlotParams {
 /** Result of mixer.moveSlot. */
 export type MixerMoveSlotResult = Strip;
 
+/** Result of performance.get. */
+export type PerformanceGetResult = Performance;
+
+/** Result of performance.reset. */
+export type PerformanceResetResult = Performance;
+
 /** Result of kinds.list. */
 export type KindsListResult = {
   kinds: TrackKindInfo[];
@@ -2385,6 +2416,8 @@ export interface Methods {
   "mixer.setSlotBypass": { params: MixerSetSlotBypassParams; result: MixerSetSlotBypassResult };
   "mixer.setSlotMix": { params: MixerSetSlotMixParams; result: MixerSetSlotMixResult };
   "mixer.moveSlot": { params: MixerMoveSlotParams; result: MixerMoveSlotResult };
+  "performance.get": { params: Record<string, never>; result: PerformanceGetResult };
+  "performance.reset": { params: Record<string, never>; result: PerformanceResetResult };
   "kinds.list": { params: Record<string, never>; result: KindsListResult };
   "kinds.get": { params: KindsGetParams; result: KindsGetResult };
   "kinds.register": { params: KindsRegisterParams; result: KindsRegisterResult };
@@ -2463,12 +2496,14 @@ export interface Events {
   "layout.changed": {
   active: LayoutId;
 };
+  /** The audio ran late or the device dropped out. Sent at most once a second while it keeps happening. */
+  "performance.dropout": Performance;
 }
 
 export type MethodName = keyof Methods;
 
-export const METHOD_NAMES: MethodName[] = ["session.hello","transport.play","transport.stop","transport.get","transport.record","transport.locate","transport.setLoop","clocks.list","clocks.get","clocks.add","clocks.setTempo","clocks.setMeter","clocks.link","clocks.unlink","tracks.list","tracks.get","tracks.add","tracks.remove","tracks.move","tracks.update","tracks.setInput","slots.set","clips.addMidi","clips.addAudio","clips.setNotes","clips.move","clips.setLength","clips.remove","mixer.get","mixer.addBus","mixer.removeBus","mixer.updateBus","mixer.setBusSlot","mixer.strip","mixer.setOutput","mixer.setMixTarget","mixer.setSend","mixer.setAutomation","mixer.setAutomationEnabled","mixer.parameters","mixer.setParameter","export.start","export.get","export.cancel","project.get","project.new","project.save","project.open","theme.list","theme.get","theme.set","theme.save","theme.remove","theme.tokens","theme.check","layout.list","layout.get","layout.set","layout.save","layout.remove","layout.check","extensions.list","extensions.install","extensions.uninstall","extensions.setEnabled","extensions.restart","extensions.logs","events.subscribe","events.unsubscribe","sync.get","sync.set","clips.trim","clips.split","clips.duplicate","clips.setLoop","clips.setFades","clips.setGain","clips.setFollowTempo","clips.rename","clips.setEnvelope","clips.reverse","clips.normalize","clips.transients","clips.slice","clips.peaks","ports.register","ports.unregister","ports.list","signals.registerType","signals.listTypes","signals.get","signals.set","signals.setLane","project.preload","show.get","show.set","bus.post","clips.setControls","mixer.controls","mixer.setControl","mixer.pinControl","mixer.unpinControl","mixer.declareControls","mixer.groups","mixer.addGroup","mixer.updateGroup","mixer.removeGroup","mixer.learn","mixer.unlearn","mixer.meters","mixer.resetMeters","mixer.setSlotBypass","mixer.setSlotMix","mixer.moveSlot","kinds.list","kinds.get","kinds.register","kinds.unregister","kinds.setEnabled","kinds.reload","library.list","library.setEnabled","library.reload","library.remove"];
-export const EVENT_NAMES: EventName[] = ["transport.changed","clocks.tick","clocks.changed","tracks.changed","track.changed","clips.changed","slot.changed","mixer.changed","export.progress","project.changed","recording.finished","session.error","extensions.changed","extensions.log","ports.frame","show.changed","bus.message","theme.changed","layout.changed"];
+export const METHOD_NAMES: MethodName[] = ["session.hello","transport.play","transport.stop","transport.get","transport.record","transport.locate","transport.setLoop","clocks.list","clocks.get","clocks.add","clocks.setTempo","clocks.setMeter","clocks.link","clocks.unlink","tracks.list","tracks.get","tracks.add","tracks.remove","tracks.move","tracks.update","tracks.setInput","slots.set","clips.addMidi","clips.addAudio","clips.setNotes","clips.move","clips.setLength","clips.remove","mixer.get","mixer.addBus","mixer.removeBus","mixer.updateBus","mixer.setBusSlot","mixer.strip","mixer.setOutput","mixer.setMixTarget","mixer.setSend","mixer.setAutomation","mixer.setAutomationEnabled","mixer.parameters","mixer.setParameter","export.start","export.get","export.cancel","project.get","project.new","project.save","project.open","theme.list","theme.get","theme.set","theme.save","theme.remove","theme.tokens","theme.check","layout.list","layout.get","layout.set","layout.save","layout.remove","layout.check","extensions.list","extensions.install","extensions.uninstall","extensions.setEnabled","extensions.restart","extensions.logs","events.subscribe","events.unsubscribe","sync.get","sync.set","clips.trim","clips.split","clips.duplicate","clips.setLoop","clips.setFades","clips.setGain","clips.setFollowTempo","clips.rename","clips.setEnvelope","clips.reverse","clips.normalize","clips.transients","clips.slice","clips.peaks","ports.register","ports.unregister","ports.list","signals.registerType","signals.listTypes","signals.get","signals.set","signals.setLane","project.preload","show.get","show.set","bus.post","clips.setControls","mixer.controls","mixer.setControl","mixer.pinControl","mixer.unpinControl","mixer.declareControls","mixer.groups","mixer.addGroup","mixer.updateGroup","mixer.removeGroup","mixer.learn","mixer.unlearn","mixer.meters","mixer.resetMeters","mixer.setSlotBypass","mixer.setSlotMix","mixer.moveSlot","performance.get","performance.reset","kinds.list","kinds.get","kinds.register","kinds.unregister","kinds.setEnabled","kinds.reload","library.list","library.setEnabled","library.reload","library.remove"];
+export const EVENT_NAMES: EventName[] = ["transport.changed","clocks.tick","clocks.changed","tracks.changed","track.changed","clips.changed","slot.changed","mixer.changed","export.progress","project.changed","recording.finished","session.error","extensions.changed","extensions.log","ports.frame","show.changed","bus.message","theme.changed","layout.changed","performance.dropout"];
 
 // ---------------------------------------------------------------- typed facade
 
@@ -3109,6 +3144,17 @@ export class GeneratedApi {
      * Messages are not stored: only connections subscribed at the time get them, the sender included. Keep them small (64 KB at most).
      */
     post: (params: BusPostParams): Promise<BusPostResult> => this.caller.call("bus.post", params ?? {}),
+  };
+  readonly performance = {
+    /**
+     * Read the CPU load, late audio callbacks and dropouts, overall and per track.
+     * Find what is heavy before it clicks: each track's share of the audio callback, the worst moment since the last reset, and how many callbacks ran late. Poll it once or twice a second for a meter, or wait for performance.dropout.
+     */
+    get: (): Promise<PerformanceGetResult> => this.caller.call("performance.get", {}),
+    /**
+     * Start the peaks and the late and dropout counts again.
+     */
+    reset: (): Promise<PerformanceResetResult> => this.caller.call("performance.reset", {}),
   };
   readonly kinds = {
     /**

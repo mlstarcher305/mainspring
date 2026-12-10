@@ -879,7 +879,9 @@ void Engine::renderSpan(const TrackList& list, float* const* out, int numChannel
         const int ci = t->clockIndex();
         if (ci < 0 || ci >= activeClocks) continue;
         const Clock& clk = clocks_[static_cast<size_t>(ci)];
+        const auto began = std::chrono::steady_clock::now();
         t->render(clk, start, numFrames, playing, stopNotes, input, recording && t->armed.load(std::memory_order_relaxed));
+        t->addRenderSeconds(std::chrono::duration<double>(std::chrono::steady_clock::now() - began).count());
     }
     // Gain, pan, mute and solo, sends, buses, automation and delay compensation.
     float* outAt[32];
@@ -1010,7 +1012,20 @@ void Engine::process(const float* const* in, int numInputs, float* const* out, i
         }
     }
     publishClockViews();
+    if (numFrames > 0) {
+        const double budget = static_cast<double>(numFrames) / sampleRate_;
+        // About a tenth of a second of blocks, whatever the block size.
+        const auto smoothing = static_cast<float>(std::exp(-budget / 0.1));
+        for (Track* tr : list->tracks) tr->finishLoad(budget, smoothing);
+    }
     epoch_.leave();
+}
+
+void Track::finishLoad(double budgetSeconds, float smoothing) {
+    const auto l = static_cast<float>(renderSeconds_ / budgetSeconds);
+    renderSeconds_ = 0.0;
+    load.store(load.load(std::memory_order_relaxed) * smoothing + l * (1.0f - smoothing), std::memory_order_relaxed);
+    if (l > peakLoad.load(std::memory_order_relaxed)) peakLoad.store(l, std::memory_order_relaxed);
 }
 
 Engine::Timing Engine::timing() const {
