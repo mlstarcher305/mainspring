@@ -410,10 +410,11 @@ void Track::render(const Clock& clock, int64_t startSample, int numFrames, bool 
 }
 // ------------------------------------------------------------------ ClipSet
 
-void ClipSet::midiEvents(const Clip& c, std::vector<Event>& out) {
-    if (c.length <= 0) return;
+void ClipSet::midiEvents(const Clip& c, std::vector<Event>& out, size_t maxEvents) {
+    if (!(c.length > 0) || !std::isfinite(c.length)) return;
+    auto full = [&] { return out.size() + 2 > maxEvents; };
     auto add = [&](const ClipNote& n, double on, double limit) {
-        if (on < 0 || on >= c.length) return;
+        if (!(on >= 0 && on < c.length) || full()) return;
         const double off = std::min({on + std::max(n.length, 1e-6), limit, c.length});
         const auto vel = static_cast<uint8_t>(std::clamp(static_cast<int>(n.velocity * 127.0f + 0.5f), 1, 127));
         const auto pitch = static_cast<uint8_t>(std::clamp(n.pitch, 0, 127));
@@ -421,7 +422,7 @@ void ClipSet::midiEvents(const Clip& c, std::vector<Event>& out) {
         out.push_back({off, 0x80, pitch, 0});
     };
     auto addControl = [&](const ClipControl& k, double at) {
-        if (at < 0 || at >= c.length) return;
+        if (!(at >= 0 && at < c.length) || full()) return;
         const float v = std::clamp(k.value, 0.0f, 1.0f);
         if (k.cc == ClipControl::kPitchBend) {
             const int bend = std::clamp(static_cast<int>(std::lround(v * 16383.0f)), 0, 16383);
@@ -443,7 +444,8 @@ void ClipSet::midiEvents(const Clip& c, std::vector<Event>& out) {
     double phase = std::fmod(c.offset, L);
     if (phase < 0) phase += L;
     // Repetition k starts at clip time k*L - phase.
-    for (double repStart = -phase; repStart < c.length; repStart += L) {
+    if (!std::isfinite(phase)) return;
+    for (double repStart = -phase; repStart < c.length && !full(); repStart += L) {
         for (const auto& n : c.notes) {
             if (n.start < 0 || n.start >= L) continue;
             add(n, repStart + n.start, repStart + L);
@@ -460,7 +462,8 @@ std::unique_ptr<ClipSet> ClipSet::build(const std::vector<Clip>& clips) {
         if (c.muted) continue;
         if (c.type == Clip::Type::Midi) {
             local.clear();
-            midiEvents(c, local);
+            if (set->events.size() >= kMaxEvents) continue;
+            midiEvents(c, local, kMaxEvents - set->events.size());
             for (auto e : local) {
                 e.quarter += c.start;
                 set->events.push_back(e);
