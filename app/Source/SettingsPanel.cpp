@@ -1,7 +1,7 @@
 // Signalbox - a time-based platform for sending and receiving signals.
 // Copyright (C) 2026 Matthew Starcher and Signalbox contributors.
 // SPDX-License-Identifier: AGPL-3.0-or-later
-#include "SettingsWindow.h"
+#include "SettingsPanel.h"
 
 #include <nlohmann/json.hpp>
 
@@ -326,102 +326,65 @@ const PageInfo kPages[] = {{"audio", "Audio & MIDI"},     {"plugins", "Plugins"}
 
 }  // namespace
 
-// ------------------------------------------------------------------ window content
+// ------------------------------------------------------------------ the panel
 
-class SettingsWindow::Content final : public juce::Component {
-public:
-    explicit Content(SettingsHost host) : host_(std::move(host)) {
-        for (const auto& p : kPages) {
-            auto* b = tabs_.add(new juce::TextButton(p.name));
-            b->setRadioGroupId(9001);
-            b->setClickingTogglesState(false);
-            b->setWantsKeyboardFocus(false);
-            const juce::String id = p.id;
-            b->onClick = [this, id] { show(id); };
-            addAndMakeVisible(b);
-        }
-        setSize(860, 600);
+SettingsPanel::SettingsPanel(SettingsHost host) : host_(std::move(host)) {
+    for (const auto& p : kPages) {
+        auto* b = tabs_.add(new juce::TextButton(p.name));
+        b->setRadioGroupId(9001);
+        b->setClickingTogglesState(false);
+        b->setWantsKeyboardFocus(false);
+        const juce::String id = p.id;
+        b->onClick = [this, id] { showPage(id); };
+        addAndMakeVisible(b);
     }
-
-    void show(const juce::String& id) {
-        int index = 0;
-        for (int i = 0; i < static_cast<int>(std::size(kPages)); ++i)
-            if (id == kPages[i].id) index = i;
-        const juce::String chosen = kPages[index].id;
-        if (chosen == current_ && page_) return;
-        current_ = chosen;
-        for (int i = 0; i < tabs_.size(); ++i) tabs_[i]->setToggleState(i == index, juce::dontSendNotification);
-        page_.reset();
-        if (chosen == "audio") page_ = std::make_unique<AudioPage>(host_);
-        else if (chosen == "plugins") page_ = std::make_unique<PluginsPage>(host_);
-        else if (chosen == "appearance") page_ = std::make_unique<AppearancePage>(host_);
-        else if (chosen == "remote") page_ = std::make_unique<RemotePage>(host_);
-        else
-            page_ = std::make_unique<WrapperPage>(
-                "", "",
-                host_.makeExtensionBrowser ? host_.makeExtensionBrowser() : std::unique_ptr<juce::Component>());
-        addAndMakeVisible(*page_);
-        resized();
-    }
-
-    void paint(juce::Graphics& g) override {
-        g.fillAll(T().window);
-        g.setColour(T().panel);
-        g.fillRect(getLocalBounds().removeFromLeft(kSidebar));
-        g.setColour(T().border);
-        g.drawVerticalLine(kSidebar, 0.0f, static_cast<float>(getHeight()));
-    }
-
-    void resized() override {
-        auto r = getLocalBounds();
-        auto side = r.removeFromLeft(kSidebar).reduced(8, 12);
-        for (auto* b : tabs_) {
-            b->setBounds(side.removeFromTop(30));
-            side.removeFromTop(4);
-        }
-        if (page_) page_->setBounds(r.reduced(18, 14));
-    }
-
-    void lookAndFeelChanged() override {
-        for (auto* b : tabs_) setRole(*b, "accent");
-        repaint();
-    }
-
-private:
-    static constexpr int kSidebar = 170;
-    SettingsHost host_;
-    juce::OwnedArray<juce::TextButton> tabs_;
-    std::unique_ptr<juce::Component> page_;
-    juce::String current_;
-};
-
-SettingsWindow::SettingsWindow(SettingsHost host)
-    : DocumentWindow("Settings", Theme::current().window, DocumentWindow::closeButton) {
-    setUsingNativeTitleBar(true);
-    content_ = new Content(std::move(host));
-    setContentOwned(content_, true);
-    setResizable(true, false);
-    setResizeLimits(640, 420, 1600, 1200);
-    centreWithSize(getWidth(), getHeight());
-    content_->lookAndFeelChanged();
+    setSize(kWidth, kHeight);
+    lookAndFeelChanged();
 }
 
-SettingsWindow::~SettingsWindow() = default;
+SettingsPanel::~SettingsPanel() = default;
 
-void SettingsWindow::showPage(const juce::String& id) {
-    content_->show(id);
-    setVisible(true);
-    toFront(true);
+void SettingsPanel::showPage(const juce::String& id) {
+    int index = 0;
+    for (int i = 0; i < static_cast<int>(std::size(kPages)); ++i)
+        if (id == kPages[i].id) index = i;
+    const juce::String chosen = kPages[index].id;
+    if (chosen == current_ && page_) return;
+    current_ = chosen;
+    for (int i = 0; i < tabs_.size(); ++i) tabs_[i]->setToggleState(i == index, juce::dontSendNotification);
+    page_.reset();
+    if (chosen == "audio") page_ = std::make_unique<AudioPage>(host_);
+    else if (chosen == "plugins") page_ = std::make_unique<PluginsPage>(host_);
+    else if (chosen == "appearance") page_ = std::make_unique<AppearancePage>(host_);
+    else if (chosen == "remote") page_ = std::make_unique<RemotePage>(host_);
+    else
+        page_ = std::make_unique<WrapperPage>(
+            "", "", host_.makeExtensionBrowser ? host_.makeExtensionBrowser() : std::unique_ptr<juce::Component>());
+    addAndMakeVisible(*page_);
+    resized();
 }
 
-void SettingsWindow::closeButtonPressed() { setVisible(false); }
+void SettingsPanel::paint(juce::Graphics& g) {
+    g.fillAll(T().window);
+    g.setColour(T().panel);
+    g.fillRect(getLocalBounds().removeFromLeft(kSidebar));
+    g.setColour(T().border);
+    g.drawVerticalLine(kSidebar, 0.0f, static_cast<float>(getHeight()));
+}
 
-bool SettingsWindow::keyPressed(const juce::KeyPress& key) {
-    if (key == juce::KeyPress::escapeKey || key == juce::KeyPress('w', juce::ModifierKeys::commandModifier, 0)) {
-        setVisible(false);
-        return true;
+void SettingsPanel::resized() {
+    auto r = getLocalBounds();
+    auto side = r.removeFromLeft(kSidebar).reduced(8, 12);
+    for (auto* b : tabs_) {
+        b->setBounds(side.removeFromTop(30));
+        side.removeFromTop(4);
     }
-    return DocumentWindow::keyPressed(key);
+    if (page_) page_->setBounds(r.reduced(18, 14));
+}
+
+void SettingsPanel::lookAndFeelChanged() {
+    for (auto* b : tabs_) setRole(*b, "accent");
+    repaint();
 }
 
 }  // namespace signalbox::app

@@ -25,6 +25,7 @@
 #include "signalbox/api/Api.h"
 #include "signalbox/api/ExtensionHost.h"
 #include "signalbox/api/Themes.h"
+#include "signalbox/api/Layouts.h"
 #include "signalbox/api/SessionApi.h"
 #include "signalbox/api/Protocol.h"
 #include "signalbox/api/Server.h"
@@ -651,5 +652,66 @@ TEST_CASE("themes: built-ins, inheritance, live edits, extension themes") {
     const auto b = store.resolved("org.example.neon/b");
     CHECK(b["colors"]["accent"] == "#123456ff");
     CHECK(b["source"] == "extension:org.example.neon");
+    fs::remove_all(dir);
+}
+
+TEST_CASE("layouts: presets, the layout in use, saving, checks") {
+    namespace fs = std::filesystem;
+    const fs::path dir = fs::temp_directory_path() / ("signalbox-layouts-" + std::to_string(::getpid()));
+    fs::remove_all(dir);
+    fs::create_directories(dir / "layouts");
+    {
+        LayoutStore store({(dir / "layouts").string()});
+        const auto list = store.list();
+        REQUIRE(list.size() >= 3);
+        CHECK(store.baseId() == "default");
+        CHECK_FALSE(store.modified());
+        // Every region is filled in, and the default keeps the mixer in the bottom dock.
+        const auto& cur = store.current();
+        for (const auto& r : LayoutStore::regions()) CHECK(cur["regions"].contains(r));
+        CHECK(cur["regions"]["bottom"]["views"][0] == "mix");
+
+        // Moving the mixer to the right rail is a change to the layout in use.
+        json moved = cur;
+        moved["regions"]["bottom"]["views"] = json::array({"devices", "editor"});
+        moved["regions"]["right"]["views"] = json::array({"mix"});
+        moved["regions"]["right"]["open"] = true;
+        store.setCurrent(moved);
+        CHECK(store.modified());
+        CHECK(store.current()["regions"]["right"]["active"] == "mix");
+        // Saved as a preset, it becomes the base and is listed as the user's.
+        CHECK(store.saveCurrentAs("My Mix!") == "my-mix");
+        CHECK(store.baseId() == "my-mix");
+        CHECK_FALSE(store.modified());
+        CHECK(fs::exists(dir / "layouts" / "my-mix.json"));
+        // A name that clashes with a built-in gets a free id instead.
+        CHECK(store.saveCurrentAs("Default") == "default-2");
+        CHECK_THROWS_AS(store.remove("default"), ApiError);
+        store.remove("default-2");
+        CHECK(store.baseId() == "default");
+        store.apply("my-mix");
+    }
+    // The layout in use and its base come back after a restart.
+    {
+        LayoutStore again({(dir / "layouts").string()});
+        CHECK(again.baseId() == "my-mix");
+        CHECK(again.current()["regions"]["right"]["views"][0] == "mix");
+        again.apply("stage");
+        CHECK(again.current()["regions"]["right"]["views"].empty());
+    }
+    // A view listed twice keeps its first place.
+    const auto n = LayoutStore::normalized(
+        {{"id", "x"}, {"regions", {{"left", {{"views", {"mix"}}}}, {"bottom", {{"views", {"mix", "devices"}}}}}},
+         {"floating", json::array({{{"view", "devices"}}})}});
+    CHECK(n["regions"]["bottom"]["views"] == json::array({"devices"}));
+    CHECK(n["floating"].empty());
+    // Checks name the problem.
+    const auto problems = LayoutStore::check({{"id", "x"}, {"regions", {{"top", json::object()}, {"left", {{"size", 2}}}}}});
+    REQUIRE(problems.size() == 2);
+    const auto all = problems[0] + " | " + problems[1];
+    CHECK(all.find("Unknown region \"top\"") != std::string::npos);
+    CHECK(all.find("regions.left.size") != std::string::npos);
+    CHECK_THROWS_AS(LayoutStore({"-"}).setCurrent({{"regions", 3}}), ApiError);
+    CHECK(LayoutStore::idFromName("  Pro  Mix 2 ") == "pro-mix-2");
     fs::remove_all(dir);
 }

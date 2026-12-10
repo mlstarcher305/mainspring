@@ -65,6 +65,12 @@ std::vector<std::pair<std::string, std::string>> ApiHost::mountsUnder(const std:
 
 ApiHost::ApiHost(Session& session, Options options) : session_(session), options_(std::move(options)) {
     themes_ = std::make_unique<ThemeStore>(ThemeStore::Options{options_.themesDir});
+    // Layouts sit beside the themes: <themes>/../layouts.
+    std::string layoutsDir;
+    if (options_.themesDir == "-") layoutsDir = "-";
+    else if (!options_.themesDir.empty())
+        layoutsDir = (std::filesystem::path(options_.themesDir).parent_path() / "layouts").string();
+    layouts_ = std::make_unique<LayoutStore>(LayoutStore::Options{layoutsDir});
     if (options_.tokenFile.empty()) options_.tokenFile = defaultTokenFile();
     if (options_.kindsDir.empty()) options_.kindsDir = defaultKindsDir();
     if (options_.kindsDir == "-") options_.kindsDir.clear();
