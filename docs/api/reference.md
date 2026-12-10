@@ -7032,6 +7032,391 @@ await ms.mixer.moveSlot({ strip: "bells", from: 0, to: 2 });
 // error 1004
 ```
 
+### kinds.list
+
+List the track kinds: bundled ones (audio, midi, signal), packages from the kinds folder and ones registered by extensions. A kind says what a track holds, what it starts with, and how it is shown and mixed. Turned-off kinds are listed with enabled false.
+
+No parameters.
+
+Result: `{ kinds: TrackKindInfo[]; }`
+
+OSC: not available.
+
+Example, The bundled kinds:
+
+```ts
+await ms.kinds.list();
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "kinds.list",
+  "params": {}
+}
+```
+
+```json
+{
+  "kinds": [
+    {
+      "id": "audio",
+      "name": "Audio",
+      "description": "Records and plays audio clips. Listens to the first audio input.",
+      "holds": [
+        "audio"
+      ],
+      "inputs": {
+        "audio": true,
+        "midi": false
+      },
+      "monitor": "auto",
+      "gain": 0.8,
+      "slots": [],
+      "signal": null,
+      "editor": "audio",
+      "lane": "waveform",
+      "colour": "",
+      "controls": [],
+      "owner": "bundled",
+      "folder": "",
+      "enabled": true,
+      "replaces": false
+    }
+  ]
+}
+```
+
+### kinds.get
+
+One track kind.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `kind` | `TrackKind` | yes | The kind's id. (1 to 200 characters) |
+
+Result: `TrackKindInfo`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.)
+
+OSC: not available.
+
+Example, The audio kind:
+
+```ts
+await ms.kinds.get({ kind: "audio" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "kinds.get",
+  "params": {
+    "kind": "audio"
+  }
+}
+```
+
+```json
+{
+  "id": "audio",
+  "name": "Audio",
+  "description": "Records and plays audio clips. Listens to the first audio input.",
+  "holds": [
+    "audio"
+  ],
+  "inputs": {
+    "audio": true,
+    "midi": false
+  },
+  "monitor": "auto",
+  "gain": 0.8,
+  "slots": [],
+  "signal": null,
+  "editor": "audio",
+  "lane": "waveform",
+  "colour": "",
+  "controls": [],
+  "owner": "bundled",
+  "folder": "",
+  "enabled": true,
+  "replaces": false
+}
+```
+
+### kinds.register
+
+Offer a track kind, or replace one with the same id while this connection is open. Goes away when this connection closes; tracks already made from it stay, with everything they hold. A kind with an id that is taken (even audio or midi) covers it until then. Slot files must be absolute paths and follow slots.set's rules; a kind folder (~/.signalbox/kinds) is the way to ship files with a kind.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `kind` | `TrackKindPackage` | yes | The kind, as in a package's signalbox-kind.json. |
+
+Result: `TrackKindInfo`
+
+Errors: 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1007 Only from this computer (File access is only allowed to programs on the same computer as Signalbox.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `tracks.changed`
+
+Example, Offer a tape track:
+
+```ts
+await ms.kinds.register({ kind: {id: "org.example.tape", name: "Tape", holds: ["audio"], inputs: {audio: true}, slots: [{slot: 1, kind: "builtin", name: "test-tone"}], colour: "#c2410c", editor: "audio", lane: "waveform", controls: [{id: "level", label: "Level", kind: "fader", unit: "dB", min: 0, max: 4, default: 0.8, target: "gain"}]} });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "kinds.register",
+  "params": {
+    "kind": {
+      "id": "org.example.tape",
+      "name": "Tape",
+      "holds": [
+        "audio"
+      ],
+      "inputs": {
+        "audio": true
+      },
+      "slots": [
+        {
+          "slot": 1,
+          "kind": "builtin",
+          "name": "test-tone"
+        }
+      ],
+      "colour": "#c2410c",
+      "editor": "audio",
+      "lane": "waveform",
+      "controls": [
+        {
+          "id": "level",
+          "label": "Level",
+          "kind": "fader",
+          "unit": "dB",
+          "min": 0,
+          "max": 4,
+          "default": 0.8,
+          "target": "gain"
+        }
+      ]
+    }
+  }
+}
+```
+
+```json
+{
+  "id": "org.example.tape",
+  "name": "Tape",
+  "description": "",
+  "holds": [
+    "audio"
+  ],
+  "inputs": {
+    "audio": true,
+    "midi": false
+  },
+  "monitor": "auto",
+  "gain": 0.8,
+  "slots": [
+    {
+      "slot": 1,
+      "kind": "builtin",
+      "name": "test-tone"
+    }
+  ],
+  "signal": null,
+  "editor": "audio",
+  "lane": "waveform",
+  "colour": "#c2410c",
+  "controls": [
+    {
+      "id": "level",
+      "label": "Level",
+      "kind": "fader",
+      "unit": "dB",
+      "min": 0,
+      "max": 4,
+      "default": 0.8,
+      "target": "gain"
+    }
+  ],
+  "owner": "client",
+  "folder": "",
+  "enabled": true,
+  "replaces": false
+}
+```
+
+### kinds.unregister
+
+Take back a track kind this connection registered.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `kind` | `TrackKind` | yes | The kind's id. (1 to 200 characters) |
+
+Result: `{ removed: string; }`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `tracks.changed`
+
+Example, Take back the tape kind (after kinds.register):
+
+```ts
+await ms.kinds.unregister({ kind: "org.example.tape" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "kinds.unregister",
+  "params": {
+    "kind": "org.example.tape"
+  }
+}
+```
+
+```json
+{
+  "removed": "org.example.tape"
+}
+```
+
+### kinds.setEnabled
+
+Turn a track kind on or off, and remember the choice. A kind that is off is not offered by Add track or tracks.add. Tracks that already use it keep working. Bundled kinds can be turned off too.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `kind` | `TrackKind` | yes | The kind's id. (1 to 200 characters) |
+| `enabled` | `boolean` | yes | True to offer it. |
+
+Result: `TrackKindInfo`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `tracks.changed`
+
+Example, Turn off signal tracks:
+
+```ts
+await ms.kinds.setEnabled({ kind: "signal", enabled: false });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "kinds.setEnabled",
+  "params": {
+    "kind": "signal",
+    "enabled": false
+  }
+}
+```
+
+```json
+{
+  "id": "signal",
+  "name": "Audio",
+  "description": "Records and plays audio clips. Listens to the first audio input.",
+  "holds": [
+    "audio"
+  ],
+  "inputs": {
+    "audio": true,
+    "midi": false
+  },
+  "monitor": "auto",
+  "gain": 0.8,
+  "slots": [],
+  "signal": null,
+  "editor": "audio",
+  "lane": "waveform",
+  "colour": "",
+  "controls": [],
+  "owner": "bundled",
+  "folder": "",
+  "enabled": false,
+  "replaces": false
+}
+```
+
+### kinds.reload
+
+Read the kinds folder again (~/.signalbox/kinds), after adding, changing or removing a package.
+
+No parameters.
+
+Result: `{ /** The folder read, empty when there is none. */ folder: string; kinds: TrackKindInfo[]; /** Packages that could not be read, and why. */ errors: string[]; }`
+
+Errors: 1007 Only from this computer (File access is only allowed to programs on the same computer as Signalbox.)
+
+OSC: not available.
+
+Sends: `tracks.changed`
+
+Example, Nothing in the folder yet:
+
+```ts
+await ms.kinds.reload();
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "kinds.reload",
+  "params": {}
+}
+```
+
+```json
+{
+  "folder": "{tmp}/kinds",
+  "kinds": [
+    {
+      "id": "audio",
+      "name": "Audio",
+      "description": "Records and plays audio clips. Listens to the first audio input.",
+      "holds": [
+        "audio"
+      ],
+      "inputs": {
+        "audio": true,
+        "midi": false
+      },
+      "monitor": "auto",
+      "gain": 0.8,
+      "slots": [],
+      "signal": null,
+      "editor": "audio",
+      "lane": "waveform",
+      "colour": "",
+      "controls": [],
+      "owner": "bundled",
+      "folder": "",
+      "enabled": true,
+      "replaces": false
+    }
+  ],
+  "errors": []
+}
+```
+
 ## Events
 
 ### transport.changed
@@ -7765,6 +8150,14 @@ type Track = {
   /** Always 5: the instrument slot, then 4 inserts. */
   slots: SlotState[];
   signal?: SignalTrack;
+  /** How front ends show it, from its kind (or worked out from what it holds when the kind is not installed). */
+  look?: {
+    kindName: string;
+    holds: string[];
+    editor: string;
+    lane: string;
+    colour: string;
+  };
 };
 ```
 
@@ -8462,6 +8855,102 @@ type ClipSource = {
   length: number;
   sampleRate: number;
   channels: number;
+};
+```
+
+### TrackKindSlot
+
+```ts
+type TrackKindSlot = {
+  /** 0 the instrument slot, 1 to 4 the inserts. */
+  slot: number;
+  /** builtin, faust, wasm or plugin, as slots.set. */
+  kind: string;
+  name?: string;
+  /** A file; relative paths are inside the kind's folder. */
+  path?: string;
+  code?: string;
+  pluginId?: string;
+};
+```
+
+### TrackKindPackage
+
+A track kind as written in a package's signalbox-kind.json. Unknown keys are ignored.
+
+```ts
+type TrackKindPackage = {
+  id: TrackKind;
+  /** Display name, also the base of new tracks' names ("Tape 1"). */
+  name?: string;
+  /** One sentence for menus. */
+  description?: string;
+  /** What its tracks hold: audio and midi clips, or signal lanes (not both). */
+  holds?: Array<"audio" | "midi" | "signal">;
+  inputs?: {
+    /** New tracks listen to the first audio input. */
+    audio?: boolean;
+    /** New tracks take notes from every MIDI input. */
+    midi?: boolean;
+  };
+  monitor?: MonitorMode;
+  /** Starting fader, linear (default 0.8). */
+  gain?: number;
+  /** What new tracks start with in their slots. */
+  slots?: TrackKindSlot[];
+  /** For kinds that hold signal: the lanes, port and loop new tracks start with. */
+  signal?: SignalTrack | null;
+  /** What opens on a clip or lane: piano-roll, audio, signal-lanes, none, or panel:<extension id>. */
+  editor?: string;
+  /** How the arrange lane is drawn: notes, waveform, signal or blocks. */
+  lane?: string;
+  /** #rrggbb, or empty for the theme's colour. */
+  colour?: string;
+  /** The mixer strip's controls, as mixer.declareControls takes them; empty for the standard set. */
+  controls?: unknown[];
+};
+```
+
+### TrackKindInfo
+
+```ts
+type TrackKindInfo = {
+  id: TrackKind;
+  /** Display name, also the base of new tracks' names ("Tape 1"). */
+  name: string;
+  /** One sentence for menus. */
+  description: string;
+  /** What its tracks hold: audio and midi clips, or signal lanes (not both). */
+  holds: Array<"audio" | "midi" | "signal">;
+  inputs: {
+    /** New tracks listen to the first audio input. */
+    audio?: boolean;
+    /** New tracks take notes from every MIDI input. */
+    midi?: boolean;
+  };
+  monitor: MonitorMode;
+  /** Starting fader, linear (default 0.8). */
+  gain: number;
+  /** What new tracks start with in their slots. */
+  slots: TrackKindSlot[];
+  /** For kinds that hold signal: the lanes, port and loop new tracks start with. */
+  signal: SignalTrack | null;
+  /** What opens on a clip or lane: piano-roll, audio, signal-lanes, none, or panel:<extension id>. */
+  editor: string;
+  /** How the arrange lane is drawn: notes, waveform, signal or blocks. */
+  lane: string;
+  /** #rrggbb, or empty for the theme's colour. */
+  colour: string;
+  /** The mixer strip's controls, as mixer.declareControls takes them; empty for the standard set. */
+  controls: unknown[];
+  /** bundled, folder, client (registered over the API) or the extension's id. */
+  owner: string;
+  /** The package folder, or empty. */
+  folder: string;
+  /** Offered by Add track and tracks.add. Tracks of a kind that is off keep working. */
+  enabled: boolean;
+  /** It covers another kind with the same id (such as a bundled one), which comes back when it goes. */
+  replaces: boolean;
 };
 ```
 

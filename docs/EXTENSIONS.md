@@ -133,7 +133,7 @@ Each permission unlocks one group of methods:
 |---|---|
 | `transport` | `transport.*`: play, stop, record, locate, loop |
 | `clocks` | `clocks.*`: list, add, tempo, meter, link |
-| `tracks` | `tracks.*`: add, remove, update, inputs |
+| `tracks` | `tracks.*`: add, remove, update, inputs; `kinds.*`: list, register and turn track kinds on and off (see TRACK-KINDS.md) |
 | `clips` | `clips.*`: add, edit, move, remove |
 | `slots` | `slots.set`: instruments and effects, including Faust code |
 | `project` | `project.*`: new, open, save |

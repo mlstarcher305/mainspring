@@ -760,6 +760,12 @@ bool Session::registerKind(TrackKindDef def, std::string& error) {
     return true;
 }
 
+bool Session::unregisterKind(const std::string& id, const std::string& owner) {
+    if (!kinds_.remove(id, owner)) return false;
+    notify(SessionEvent::Kind::Tracks);
+    return true;
+}
+
 int Session::loadKindFolder(const std::string& dir, std::vector<std::string>& errors) {
     const int n = kinds_.loadFolder(dir, errors);
     notify(SessionEvent::Kind::Tracks);

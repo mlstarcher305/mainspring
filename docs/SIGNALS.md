@@ -14,7 +14,9 @@ knows nothing about lights or motors: an extension does.
   lane has an `address`, text that only the port understands (`"1/12"` could be
   DMX universe 1, channel 12).
 - A **track type** is a template an extension offers ("RGB light", "Stepper
-  axis"): its lanes, its port, its loop and its mixer controls. It shows up in
+  axis"): its lanes, its port, its loop and its mixer controls. It is a preset
+  of the `signal` [track kind](TRACK-KINDS.md); a whole new kind of track is a
+  kind package instead. It shows up in
   **Add track > Signal track** in the app and in `tracks.add {kind: "signal", type}`.
 
 Ports and track types exist while their extension is connected and are not saved.

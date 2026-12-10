@@ -130,6 +130,7 @@ json SessionApi::trackJson(const TrackInfo& t) {
     for (const auto& s : t.slots) slots.push_back(slotJson(s));
     j["slots"] = slots;
     if (t.holdsSignal) j["signal"] = signalTrackToJson(t.signal);
+    j["look"] = {{"kindName", t.kindName}, {"holds", t.holds}, {"editor", t.editor}, {"lane", t.lane}, {"colour", t.colour}};
     return j;
 }
 
@@ -674,6 +675,7 @@ SessionApi::SessionApi(Api& api, Session& session, std::string appVersion, std::
 
     bindControls();
     bindClips();
+    bindKinds();
 
     // ---- export
     api_.on("export.start", [this](const json& p, CallContext& ctx) {

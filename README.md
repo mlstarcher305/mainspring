@@ -58,7 +58,8 @@ track's tempo. See the [spike report](docs/spike-report.md).
 
 Start with the [guides](docs/guides/README.md): a first script, building an extension, the `signalbox`
 command, connecting an AI agent over MCP, phones and OSC, hardware, and Faust instruments. Instruments and effects can also be
-WebAssembly modules written in C or Rust ([docs/WASM.md](docs/WASM.md)). The rules for extensions are in
+WebAssembly modules written in C or Rust ([docs/WASM.md](docs/WASM.md)). Audio, MIDI and signal tracks are
+[track kind packages](docs/TRACK-KINDS.md), and you can write your own or replace them. The rules for extensions are in
 [docs/EXTENSIONS.md](docs/EXTENSIONS.md) and the full API in [docs/api/reference.md](docs/api/reference.md).
 
 ## Building and testing

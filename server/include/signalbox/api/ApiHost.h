@@ -47,6 +47,9 @@ public:
         std::string node;
         // User themes folder, see ThemeStore::Options ("-": none).
         std::string themesDir;
+        // Track kind packages, one folder each, plus settings.json for kinds
+        // turned off. Empty: ~/.signalbox/kinds; "-": none.
+        std::string kindsDir;
     };
 
     ApiHost(Session& session, Options options);

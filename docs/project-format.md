@@ -72,7 +72,7 @@ next entry's tempo, otherwise it holds until then. A meter entry starts at the b
 counted from 1 as people count bars. A linked clock takes its tempo from the other clock, so its own `tempo`
 list only matters once it is unlinked; its `meters` always apply.
 
-**Tracks.** `kind` is `"audio"`, `"midi"` or `"signal"` (it only changes defaults; any track can hold any clip). `clock`
+**Tracks.** `kind` is the id of the track's [kind](TRACK-KINDS.md): `"audio"`, `"midi"`, `"signal"` or any installed kind's id. It sets what a new track starts with and how front ends show it; the track's contents are all saved here, so the project opens even where the kind is not installed. `clock`
 names the clock the track follows. `monitor` is `"off"`, `"auto"` (hear the input while armed) or `"on"`.
 `input.audio` is `[left, right]` device input channels counted from 0, `-1` for none (right `-1` means mono);
 `input.midi` means the track takes notes from every MIDI input. A track may also have a looping `pattern`

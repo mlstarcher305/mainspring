@@ -3749,6 +3749,143 @@ export const commands = [
         "4"
       ]
     }
+  },
+  {
+    "namespace": "kinds",
+    "verb": "list",
+    "method": "kinds.list",
+    "summary": "List the track kinds: bundled ones (audio, midi, signal), packages from the kinds folder and ones registered by extensions.",
+    "description": "A kind says what a track holds, what it starts with, and how it is shown and mixed. Turned-off kinds are listed with enabled false.",
+    "params": [],
+    "example": {
+      "name": "The bundled kinds",
+      "argv": [
+        "kinds",
+        "list"
+      ]
+    }
+  },
+  {
+    "namespace": "kinds",
+    "verb": "get",
+    "method": "kinds.get",
+    "summary": "One track kind.",
+    "params": [
+      {
+        "name": "kind",
+        "flag": "kind",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The kind's id."
+      }
+    ],
+    "example": {
+      "name": "The audio kind",
+      "argv": [
+        "kinds",
+        "get",
+        "audio"
+      ]
+    }
+  },
+  {
+    "namespace": "kinds",
+    "verb": "register",
+    "method": "kinds.register",
+    "summary": "Offer a track kind, or replace one with the same id while this connection is open.",
+    "description": "Goes away when this connection closes; tracks already made from it stay, with everything they hold. A kind with an id that is taken (even audio or midi) covers it until then. Slot files must be absolute paths and follow slots.set's rules; a kind folder (~/.signalbox/kinds) is the way to ship files with a kind.",
+    "params": [
+      {
+        "name": "kind",
+        "flag": "kind",
+        "required": true,
+        "positional": true,
+        "type": "json",
+        "description": "The kind, as in a package's signalbox-kind.json."
+      }
+    ],
+    "example": {
+      "name": "Offer a tape track",
+      "argv": [
+        "kinds",
+        "register",
+        "{\"id\":\"org.example.tape\",\"name\":\"Tape\",\"holds\":[\"audio\"],\"inputs\":{\"audio\":true},\"slots\":[{\"slot\":1,\"kind\":\"builtin\",\"name\":\"test-tone\"}],\"colour\":\"#c2410c\",\"editor\":\"audio\",\"lane\":\"waveform\",\"controls\":[{\"id\":\"level\",\"label\":\"Level\",\"kind\":\"fader\",\"unit\":\"dB\",\"min\":0,\"max\":4,\"default\":0.8,\"target\":\"gain\"}]}"
+      ]
+    }
+  },
+  {
+    "namespace": "kinds",
+    "verb": "unregister",
+    "method": "kinds.unregister",
+    "summary": "Take back a track kind this connection registered.",
+    "params": [
+      {
+        "name": "kind",
+        "flag": "kind",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The kind's id."
+      }
+    ],
+    "example": {
+      "name": "Take back the tape kind",
+      "argv": [
+        "kinds",
+        "unregister",
+        "org.example.tape"
+      ]
+    }
+  },
+  {
+    "namespace": "kinds",
+    "verb": "set-enabled",
+    "method": "kinds.setEnabled",
+    "summary": "Turn a track kind on or off, and remember the choice.",
+    "description": "A kind that is off is not offered by Add track or tracks.add. Tracks that already use it keep working. Bundled kinds can be turned off too.",
+    "params": [
+      {
+        "name": "kind",
+        "flag": "kind",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The kind's id."
+      },
+      {
+        "name": "enabled",
+        "flag": "enabled",
+        "required": true,
+        "positional": true,
+        "type": "boolean",
+        "description": "True to offer it."
+      }
+    ],
+    "example": {
+      "name": "Turn off signal tracks",
+      "argv": [
+        "kinds",
+        "set-enabled",
+        "signal",
+        "false"
+      ]
+    }
+  },
+  {
+    "namespace": "kinds",
+    "verb": "reload",
+    "method": "kinds.reload",
+    "summary": "Read the kinds folder again (~/.signalbox/kinds), after adding, changing or removing a package.",
+    "localOnly": true,
+    "params": [],
+    "example": {
+      "name": "Nothing in the folder yet",
+      "argv": [
+        "kinds",
+        "reload"
+      ]
+    }
   }
 ];
 

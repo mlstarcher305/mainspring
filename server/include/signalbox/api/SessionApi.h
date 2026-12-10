@@ -35,8 +35,12 @@ public:
     // Sends output port frames to the connections that registered the ports.
     // Call on every tick, not throttled like publish().
     void flushPorts(Server& server);
-    // A connection closed: its ports and track types go.
+    // A connection closed: its ports, track types and track kinds go.
     void connectionClosed(uint64_t connection);
+    // The folder of kind packages (~/.signalbox/kinds) and its settings.json
+    // (kinds turned off). Loads them now; kinds.reload reads the folder again.
+    void setKindsFolder(std::string folder);
+    const std::vector<std::string>& kindErrors() const { return kindErrors_; }
 
     // Bar and beat (from 1) of a position in quarters under a meter.
     static std::pair<int, int> barAndBeat(double quarter, int numerator, int denominator);
@@ -66,6 +70,11 @@ private:
     void onSessionEvent(const SessionEvent& e);
     void bindControls();  // SessionApiControls.cpp
     void bindClips();     // SessionApiClips.cpp: clip editing and the audio editor
+    void bindKinds();     // SessionApiKinds.cpp: track kinds
+    json kindJson(const TrackKindDef& d) const;
+    void saveKindSettings() const;
+    std::string kindsFolder_;
+    std::vector<std::string> kindErrors_;
     json controlsJson(const std::string& strip) const;  // throws NotFound
     json groupJson(const std::string& id) const;        // throws NotFound
     bool isGroup(const std::string& id) const;

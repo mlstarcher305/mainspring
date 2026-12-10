@@ -3868,6 +3868,382 @@ export const tools = [
       "destructiveHint": false,
       "openWorldHint": false
     }
+  },
+  {
+    "name": "kinds_list",
+    "method": "kinds.list",
+    "description": "List the track kinds: bundled ones (audio, midi, signal), packages from the kinds folder and ones registered by extensions.\n\nA kind says what a track holds, what it starts with, and how it is shown and mixed. Turned-off kinds are listed with enabled false.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {},
+      "required": [],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "kinds_get",
+    "method": "kinds.get",
+    "description": "One track kind.\n\nCan fail with: 1001 Not found.\n\nExample (The audio kind): {\"kind\":\"audio\"}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "description": "The kind's id."
+        }
+      },
+      "required": [
+        "kind"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "kinds_register",
+    "method": "kinds.register",
+    "description": "Offer a track kind, or replace one with the same id while this connection is open.\n\nGoes away when this connection closes; tracks already made from it stay, with everything they hold. A kind with an id that is taken (even audio or midi) covers it until then. Slot files must be absolute paths and follow slots.set's rules; a kind folder (~/.signalbox/kinds) is the way to ship files with a kind.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1004 Invalid value; 1007 Only from this computer; 1010 Show-safe mode is on.\n\nExample (Offer a tape track): {\"kind\":{\"id\":\"org.example.tape\",\"name\":\"Tape\",\"holds\":[\"audio\"],\"inputs\":{\"audio\":true},\"slots\":[{\"slot\":1,\"kind\":\"builtin\",\"name\":\"test-tone\"}],\"colour\":\"#c2410c\",\"editor\":\"audio\",\"lane\":\"waveform\",\"controls\":[{\"id\":\"level\",\"label\":\"Level\",\"kind\":\"fader\",\"unit\":\"dB\",\"min\":0,\"max\":4,\"default\":0.8,\"target\":\"gain\"}]}}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "object",
+          "required": [
+            "id"
+          ],
+          "properties": {
+            "id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "description": "A track kind's id (letters, digits and . - _ /). Bundled: audio (records and plays audio), midi (notes into an instrument) and signal (curve and cue lanes for an output port such as lights). Kind packages and extensions add more."
+            },
+            "name": {
+              "type": "string",
+              "maxLength": 200,
+              "description": "Display name, also the base of new tracks' names (\"Tape 1\")."
+            },
+            "description": {
+              "type": "string",
+              "description": "One sentence for menus."
+            },
+            "holds": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "audio",
+                  "midi",
+                  "signal"
+                ]
+              },
+              "description": "What its tracks hold: audio and midi clips, or signal lanes (not both)."
+            },
+            "inputs": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "audio": {
+                  "type": "boolean",
+                  "description": "New tracks listen to the first audio input."
+                },
+                "midi": {
+                  "type": "boolean",
+                  "description": "New tracks take notes from every MIDI input."
+                }
+              }
+            },
+            "monitor": {
+              "type": "string",
+              "enum": [
+                "off",
+                "auto",
+                "on"
+              ],
+              "description": "When a track's input is heard: never, while armed, or always."
+            },
+            "gain": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 4,
+              "description": "Starting fader, linear (default 0.8)."
+            },
+            "slots": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "slot",
+                  "kind"
+                ],
+                "properties": {
+                  "slot": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 4,
+                    "description": "0 the instrument slot, 1 to 4 the inserts."
+                  },
+                  "kind": {
+                    "type": "string",
+                    "description": "builtin, faust, wasm or plugin, as slots.set."
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "path": {
+                    "type": "string",
+                    "description": "A file; relative paths are inside the kind's folder."
+                  },
+                  "code": {
+                    "type": "string"
+                  },
+                  "pluginId": {
+                    "type": "string"
+                  }
+                }
+              },
+              "description": "What new tracks start with in their slots."
+            },
+            "signal": {
+              "description": "For kinds that hold signal: the lanes, port and loop new tracks start with.",
+              "oneOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "type",
+                    "port",
+                    "loop",
+                    "lanes"
+                  ],
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "description": "The track type it was made from; \"\" for a plain signal track."
+                    },
+                    "port": {
+                      "type": "string",
+                      "description": "Output port id; \"\" for none."
+                    },
+                    "loop": {
+                      "type": "number",
+                      "minimum": 0,
+                      "description": "Lanes repeat every this many quarters; 0 plays once."
+                    },
+                    "lanes": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "id"
+                        ],
+                        "description": "One lane of a signal track: a curve (a value over time) or cues (moments). The core does not interpret address; the port does.",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 100
+                          },
+                          "name": {
+                            "type": "string",
+                            "maxLength": 200
+                          },
+                          "kind": {
+                            "type": "string",
+                            "enum": [
+                              "curve",
+                              "cues"
+                            ]
+                          },
+                          "min": {
+                            "type": "number"
+                          },
+                          "max": {
+                            "type": "number"
+                          },
+                          "default": {
+                            "type": "number"
+                          },
+                          "address": {
+                            "type": "string",
+                            "maxLength": 200,
+                            "description": "Where the port sends this lane, e.g. \"1/12\" for DMX universe 1, channel 12."
+                          },
+                          "points": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "additionalProperties": false,
+                              "required": [
+                                "quarter",
+                                "value"
+                              ],
+                              "properties": {
+                                "quarter": {
+                                  "type": "number",
+                                  "minimum": 0,
+                                  "description": "Position in quarter notes on the track's clock (within the loop, if the track loops)."
+                                },
+                                "value": {
+                                  "type": "number"
+                                },
+                                "step": {
+                                  "type": "boolean",
+                                  "description": "Hold this value until the next point instead of ramping to it."
+                                }
+                              }
+                            }
+                          },
+                          "cues": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "additionalProperties": false,
+                              "required": [
+                                "quarter",
+                                "name"
+                              ],
+                              "properties": {
+                                "quarter": {
+                                  "type": "number",
+                                  "minimum": 0
+                                },
+                                "name": {
+                                  "type": "string",
+                                  "maxLength": 200
+                                },
+                                "data": {
+                                  "description": "Anything; passed to the port with the cue."
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    },
+                    "controls": {
+                      "type": "array",
+                      "description": "The track type's mixer controls, kept as declared."
+                    }
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "editor": {
+              "type": "string",
+              "description": "What opens on a clip or lane: piano-roll, audio, signal-lanes, none, or panel:<extension id>."
+            },
+            "lane": {
+              "type": "string",
+              "description": "How the arrange lane is drawn: notes, waveform, signal or blocks."
+            },
+            "colour": {
+              "type": "string",
+              "description": "#rrggbb, or empty for the theme's colour."
+            },
+            "controls": {
+              "type": "array",
+              "description": "The mixer strip's controls, as mixer.declareControls takes them; empty for the standard set."
+            }
+          },
+          "description": "The kind, as in a package's signalbox-kind.json."
+        }
+      },
+      "required": [
+        "kind"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "kinds_unregister",
+    "method": "kinds.unregister",
+    "description": "Take back a track kind this connection registered.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1010 Show-safe mode is on.\n\nExample (Take back the tape kind): {\"kind\":\"org.example.tape\"}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "description": "The kind's id."
+        }
+      },
+      "required": [
+        "kind"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "kinds_setEnabled",
+    "method": "kinds.setEnabled",
+    "description": "Turn a track kind on or off, and remember the choice.\n\nA kind that is off is not offered by Add track or tracks.add. Tracks that already use it keep working. Bundled kinds can be turned off too.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1010 Show-safe mode is on.\n\nExample (Turn off signal tracks): {\"kind\":\"signal\",\"enabled\":false}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "description": "The kind's id."
+        },
+        "enabled": {
+          "type": "boolean",
+          "description": "True to offer it."
+        }
+      },
+      "required": [
+        "kind",
+        "enabled"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "kinds_reload",
+    "method": "kinds.reload",
+    "description": "Read the kinds folder again (~/.signalbox/kinds), after adding, changing or removing a package.\n\nOnly works for programs on the same computer as Signalbox (this MCP server normally is).\n\nCan fail with: 1007 Only from this computer.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {},
+      "required": [],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
   }
 ];
 

@@ -98,6 +98,8 @@ public:
     // Removes every kind an owner added; anything it covered shows again.
     // Returns true if anything changed.
     bool removeOwned(const std::string& owner);
+    // Removes one owner's layer of one kind.
+    bool remove(const std::string& id, const std::string& owner);
     // Reads each subfolder of `dir` that has a signalbox-kind.json. Kinds
     // from an earlier call with the same folder are replaced. Problems go in
     // `errors`; good packages still load.
