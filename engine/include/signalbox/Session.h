@@ -613,6 +613,8 @@ private:
         int latency = 0;
         int midiLatency = 0;
         bool audio = false;
+        // The loop when recording started; with wraps > 0 each pass is a take.
+        int64_t loopStart = 0, loopEnd = 0;
         std::vector<std::vector<float>> data;
         std::vector<RecordedMidi> midi;
     };

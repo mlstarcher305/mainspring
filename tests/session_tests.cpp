@@ -1283,6 +1283,52 @@ TEST_SUITE("session") {
         CHECK(s.compClip("click", a, 9.0, 10.0, error).empty());  // outside the clip
     }
 
+    TEST_CASE("loop recording: each pass is a take on its own lane, and the last pass is heard") {
+        Session s;
+        s.prepare(kRate, kBlock, 2, 2);
+        s.setScratchDirectory(tempDir("looprec").string());
+        loadOrFail(s, kRecordProject);
+        const int latency = 300;
+        s.setLatency(latency, 0);
+        s.setMuted("click", true);
+        s.setArmed("rec", true);
+        s.setLoop(true, 0.0, 1.0);
+        OfflineDevice dev{s};
+        // Pass k (as heard on the timeline) records a steady 0.1 * (k + 1).
+        dev.input = [&](int64_t frame, int n, float* l, float*) {
+            for (int i = 0; i < n; ++i) {
+                const int64_t heard = frame + i - latency;
+                l[i] = heard < 0 ? 0.0f : 0.1f * static_cast<float>(1 + heard / static_cast<int64_t>(kRate));
+            }
+        };
+        s.record(true);
+        dev.run(static_cast<int64_t>(2.5 * kRate));
+        s.stop();
+        dev.run(kBlock);
+
+        const SessionState st = s.state();
+        const auto& clips = st.tracks[1].clips;
+        // Three passes on lanes 0, 1, 2 (the second is split where the third covers it).
+        int maxLane = 0;
+        for (const auto& c : clips) maxLane = std::max(maxLane, c.lane);
+        CHECK(maxLane == 2);
+        for (const auto& c : clips) CHECK(c.start < 2.0 + 1e-6);  // all inside the 1 s (2 quarter) loop
+
+        // Playback of the loop: the third pass where it exists, the second after it.
+        s.setArmed("rec", false);
+        s.setLoop(false, 0.0, 1.0);
+        dev.input = nullptr;
+        dev.clear();
+        s.locateSeconds(0.0);
+        s.play();
+        dev.run(static_cast<int64_t>(1.0 * kRate));
+        const float late = dev.out[0][static_cast<size_t>(0.75 * kRate)];
+        const float early = dev.out[0][static_cast<size_t>(0.25 * kRate)];
+        CHECK(late > 0.0f);
+        CHECK(early / late == doctest::Approx(1.5f).epsilon(0.01));  // pass 3 (0.3) over pass 2 (0.2)
+        CHECK(dev.out[0][static_cast<size_t>(0.45 * kRate)] == doctest::Approx(early).epsilon(0.01));
+    }
+
     // ---- M7 tempo and meter changes
 
     TEST_CASE("tempo changes and ramps along a clock move the notes with them") {

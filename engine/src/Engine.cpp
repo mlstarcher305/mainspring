@@ -815,6 +815,7 @@ void Engine::applyCommand(const Command& c, int64_t at) {
                     playing_.store(true);
                 }
                 recordStart_.store(position_.load(std::memory_order_relaxed));
+                recordWraps_.store(0, std::memory_order_relaxed);
                 recording_.store(true, std::memory_order_release);
             } else if (!c.a && recording_.load()) {
                 recordEnd_.store(at);
@@ -989,8 +990,8 @@ void Engine::process(const float* const* in, int numInputs, float* const* out, i
                 }
             }
             const int64_t le = loopEnd_.load(std::memory_order_relaxed);
-            const bool looping = playing && loopOn_.load(std::memory_order_relaxed) &&
-                                 !recording_.load(std::memory_order_relaxed) && t < le;
+            // Recording loops too: each pass becomes a take (see Session::finishTakes).
+            const bool looping = playing && loopOn_.load(std::memory_order_relaxed) && t < le;
             bool loopHit = false;
             if (looping && le <= nextAt) {
                 // A command due exactly at the loop end still applies first.
@@ -1012,6 +1013,7 @@ void Engine::process(const float* const* in, int numInputs, float* const* out, i
             }
             if (loopHit && playing_.load(std::memory_order_relaxed)) {
                 const int64_t ls = loopStart_.load(std::memory_order_relaxed);
+                if (recording_.load(std::memory_order_relaxed)) recordWraps_.fetch_add(1, std::memory_order_relaxed);
                 relocate(ls);
                 t = ls;
             }

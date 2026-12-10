@@ -136,8 +136,9 @@ track's lane draws its own clock's bar lines, so you can see the two grids drift
    folder: everything comes back, including Faust files and plugins in slots. Closing with unsaved changes asks
    first. See [project-format.md](project-format.md) for what is inside.
 
-Things M4 does not do: recording while looping (the loop is ignored while recording). Audio files at a
-different sample rate from your interface play at their own pitch and length (read at the ratio of the rates). Undo, note editing, clip editing and
+Recording with the loop on records one take per pass (see
+[Takes and comping](TRACK-KINDS.md#takes-and-comping)). Audio files at a different sample rate from your
+interface play at their own pitch and length (read at the ratio of the rates). Undo, note editing, clip editing and
 tempo changes came in M7, below.
 
 ## 7. Starter instruments and effects

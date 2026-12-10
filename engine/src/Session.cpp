@@ -1405,6 +1405,10 @@ void Session::startTakes() {
         take.latency = engine_->recordLatency.load();
         take.midiLatency = engine_->midiRecordLatency.load();
         take.audio = t.inputLeft.load() >= 0;
+        if (engine_->loopEnabled()) {
+            take.loopStart = engine_->loopStart();
+            take.loopEnd = engine_->loopEnd();
+        }
         takes_.push_back(std::move(take));
     }
     takesActive_ = true;
@@ -1440,6 +1444,11 @@ void Session::finishTakes() {
         if (!m) continue;
         bool added = false;
 
+        // Loop recording: the transport jumped back `wraps` times, so the
+        // recording holds wraps + 1 passes, each a take of its own.
+        const int wraps = engine_->recordWraps();
+        const bool looped = wraps > 0 && take.loopEnd > take.loopStart && take.loopEnd > take.startSample;
+
         // Audio: the first recorded frame was heard `latency` samples before
         // it arrived, so the clip starts that much earlier.
         if (take.audio && !take.data.empty() && !take.data[0].empty()) {
@@ -1456,36 +1465,66 @@ void Session::finishTakes() {
             if (frames > offset) {
                 std::error_code ec;
                 fs::create_directories(dir, ec);
-                const int n = ++takeCounter_;
+                ++takeCounter_;
                 std::string file;
                 do {
                     file = (fs::path(dir) / (safeFileName(m->name) + " take " + std::to_string(takeCounter_) + ".wav")).string();
                 } while (fs::exists(file) && ++takeCounter_);
-                (void)n;
                 if (!writeWav(file, *audio, 32))
                     notify(SessionEvent::Kind::Error, m->id, -1, "could not write " + file);
-                Clip c;
-                c.type = Clip::Type::Audio;
-                c.id = newClipId();
-                c.name = m->name + " take " + std::to_string(takeCounter_);
-                c.start = quarterAt(m->clock, samplesToSeconds(start));
-                c.file = file;
                 audioCache_[file] = audio;
-                c.sourceOffset = offset;
-                c.sourceFrames = frames - offset;
-                c.audio = std::move(audio);
-                followTempoIfVarispeed(*m, c);
-                const std::string takeId = c.id;
-                m->clips.push_back(std::move(c));
-                placeTake(*m, takeId);
-                added = true;
+                // One clip per pass, all reading the same file.
+                struct Pass {
+                    int64_t at, offset, frames;
+                };
+                std::vector<Pass> passes;
+                if (!looped) {
+                    passes.push_back({start, offset, frames - offset});
+                } else {
+                    // Device frame d was played at timeline sample (pass start + d) and
+                    // arrived `latency` frames later in the recording.
+                    const int64_t lat = take.latency;
+                    const int64_t first = take.loopEnd - take.startSample;
+                    const int64_t len = take.loopEnd - take.loopStart;
+                    passes.push_back({take.startSample, lat, first});
+                    for (int k = 0; k < wraps; ++k) passes.push_back({take.loopStart, lat + first + k * len, len});
+                    for (auto& p : passes) p.frames = std::min(p.frames, frames - p.offset);
+                    passes.erase(std::remove_if(passes.begin(), passes.end(),
+                                                [&](const Pass& p) { return p.frames < static_cast<int64_t>(sampleRate_ * 0.01); }),
+                                 passes.end());
+                }
+                int n = 0;
+                for (const auto& p : passes) {
+                    Clip c;
+                    c.type = Clip::Type::Audio;
+                    c.id = newClipId();
+                    c.name = m->name + " take " + std::to_string(takeCounter_);
+                    if (passes.size() > 1) c.name += "." + std::to_string(++n);
+                    c.start = quarterAt(m->clock, samplesToSeconds(p.at));
+                    c.file = file;
+                    c.sourceOffset = p.offset;
+                    c.sourceFrames = p.frames;
+                    c.audio = audio;
+                    followTempoIfVarispeed(*m, c);
+                    const std::string takeId = c.id;
+                    m->clips.push_back(std::move(c));
+                    placeTake(*m, takeId);
+                    added = true;
+                }
             }
         }
 
         // MIDI: notes are paired up and placed on the track's clock.
         if (!take.midi.empty()) {
-            const double qs = quarterAt(m->clock, samplesToSeconds(take.startSample));
-            const double qe = std::max(qs + 1e-3, quarterAt(m->clock, samplesToSeconds(endSample)));
+            // Loop recording layers every pass into one clip over the loop (an
+            // overdub); a note held across the loop end is cut there.
+            double qs = quarterAt(m->clock, samplesToSeconds(take.startSample));
+            double qe = std::max(qs + 1e-3, quarterAt(m->clock, samplesToSeconds(endSample)));
+            if (looped) {
+                qs = std::min(qs, quarterAt(m->clock, samplesToSeconds(take.loopStart)));
+                qe = quarterAt(m->clock, samplesToSeconds(take.loopEnd));
+            }
+            auto span = [&](double on, double off) { return off > on ? off - on : (looped ? qe - qs - on : 1e-3); };
             std::array<double, 128> onAt{};
             std::array<float, 128> onVel{};
             onAt.fill(-1.0);
@@ -1497,14 +1536,14 @@ void Session::finishTakes() {
                 const int pitch = ev.data1 & 0x7F;
                 if (type == 0x90 && ev.data2 > 0) {
                     if (onAt[static_cast<size_t>(pitch)] >= 0)
-                        notes.push_back({onAt[static_cast<size_t>(pitch)], q - onAt[static_cast<size_t>(pitch)], pitch,
+                        notes.push_back({onAt[static_cast<size_t>(pitch)], span(onAt[static_cast<size_t>(pitch)], q), pitch,
                                          onVel[static_cast<size_t>(pitch)]});
                     onAt[static_cast<size_t>(pitch)] = q;
                     onVel[static_cast<size_t>(pitch)] = static_cast<float>(ev.data2) / 127.0f;
                 } else if (type == 0x80 || type == 0x90) {
                     if (onAt[static_cast<size_t>(pitch)] >= 0) {
                         notes.push_back({onAt[static_cast<size_t>(pitch)],
-                                         std::max(1e-3, q - onAt[static_cast<size_t>(pitch)]), pitch,
+                                         std::max(1e-3, span(onAt[static_cast<size_t>(pitch)], q)), pitch,
                                          onVel[static_cast<size_t>(pitch)]});
                         onAt[static_cast<size_t>(pitch)] = -1.0;
                     }
