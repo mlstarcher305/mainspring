@@ -196,7 +196,7 @@ export const tools = [
   {
     "name": "clocks_add",
     "method": "clocks.add",
-    "description": "Add a clock.\n\nThe new clock starts at the current position of the timeline. Up to 64 clocks.\n\nCan fail with: 1005 Limit reached.\n\nExample (Add a 5/4 clock at 100 BPM): {\"bpm\":100,\"numerator\":5,\"denominator\":4,\"id\":\"c\"}",
+    "description": "Add a clock.\n\nThe new clock starts at the current position of the timeline. Up to 64 clocks.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1005 Limit reached; 1010 Show-safe mode is on.\n\nExample (Add a 5/4 clock at 100 BPM): {\"bpm\":100,\"numerator\":5,\"denominator\":4,\"id\":\"c\"}",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -275,7 +275,7 @@ export const tools = [
   {
     "name": "clocks_setMeter",
     "method": "clocks.setMeter",
-    "description": "Change a clock's meter.\n\nApplies within one audio block. Metronome tracks on the clock follow the new meter.\n\nCan fail with: 1001 Not found.\n\nExample (Put clock b in 5/8): {\"clock\":\"b\",\"numerator\":5,\"denominator\":8}",
+    "description": "Change a clock's meter.\n\nApplies within one audio block. Metronome tracks on the clock follow the new meter.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1010 Show-safe mode is on.\n\nExample (Put clock b in 5/8): {\"clock\":\"b\",\"numerator\":5,\"denominator\":8}",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -320,7 +320,7 @@ export const tools = [
   {
     "name": "clocks_link",
     "method": "clocks.link",
-    "description": "Make a clock follow another clock's tempo at a ratio.\n\nFrom the parent's next bar line, this clock's tempo is the parent's tempo times the ratio, and it stays in a fixed phase with the parent. At that moment this clock jumps forward to its own next bar line so both start a bar together. The result shows the new link straight away; clocks.get and clocks.tick show the new tempo once the link has taken effect.\n\nCan fail with: 1001 Not found; 1002 Invalid link.\n\nExample (Lock b to a at 3:4): {\"clock\":\"b\",\"parent\":\"a\",\"ratio\":0.75}",
+    "description": "Make a clock follow another clock's tempo at a ratio.\n\nFrom the parent's next bar line, this clock's tempo is the parent's tempo times the ratio, and it stays in a fixed phase with the parent. At that moment this clock jumps forward to its own next bar line so both start a bar together. The result shows the new link straight away; clocks.get and clocks.tick show the new tempo once the link has taken effect.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1002 Invalid link; 1010 Show-safe mode is on.\n\nExample (Lock b to a at 3:4): {\"clock\":\"b\",\"parent\":\"a\",\"ratio\":0.75}",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -359,7 +359,7 @@ export const tools = [
   {
     "name": "clocks_unlink",
     "method": "clocks.unlink",
-    "description": "Stop following another clock.\n\nThe clock keeps its current tempo and position and becomes free. Unlinking a free clock does nothing.\n\nCan fail with: 1001 Not found.\n\nExample (Free clock b): {\"clock\":\"b\"}",
+    "description": "Stop following another clock.\n\nThe clock keeps its current tempo and position and becomes free. Unlinking a free clock does nothing.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1010 Show-safe mode is on.\n\nExample (Free clock b): {\"clock\":\"b\"}",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -423,7 +423,7 @@ export const tools = [
   {
     "name": "tracks_add",
     "method": "tracks.add",
-    "description": "Add a track.\n\nThe new track goes at the end of the list. It can be added while playing. A MIDI track starts with the built-in synth in slot 0; replace it with slots.set.\n\nCan fail with: 1001 Not found.\n\nExample (Add a MIDI track on clock b): {\"kind\":\"midi\",\"name\":\"Lead\",\"clock\":\"b\"}",
+    "description": "Add a track.\n\nThe new track goes at the end of the list. It can be added while playing. A MIDI track starts with the built-in synth in slot 0; replace it with slots.set. A signal track starts from a track type (see signals.registerType) or, with no type, with one curve lane called value.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1010 Show-safe mode is on.\n\nExample (Add a MIDI track on clock b): {\"kind\":\"midi\",\"name\":\"Lead\",\"clock\":\"b\"}",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -431,7 +431,8 @@ export const tools = [
           "type": "string",
           "enum": [
             "audio",
-            "midi"
+            "midi",
+            "signal"
           ],
           "description": "audio for recording and playing audio, midi for notes into an instrument."
         },
@@ -445,6 +446,10 @@ export const tools = [
           "minLength": 1,
           "maxLength": 64,
           "description": "The clock to follow. Default: the first clock."
+        },
+        "type": {
+          "type": "string",
+          "description": "For kind signal: the track type to start from."
         }
       },
       "required": [
@@ -461,7 +466,7 @@ export const tools = [
   {
     "name": "tracks_remove",
     "method": "tracks.remove",
-    "description": "Remove a track and its clips.\n\nCan fail with: 1001 Not found.\n\nExample (Remove the bells): {\"track\":\"bells\"}",
+    "description": "Remove a track and its clips.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1010 Show-safe mode is on.\n\nExample (Remove the bells): {\"track\":\"bells\"}",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -486,7 +491,7 @@ export const tools = [
   {
     "name": "tracks_move",
     "method": "tracks.move",
-    "description": "Move a track to a new position in the list.\n\nCan fail with: 1001 Not found.\n\nExample (Put the bells first): {\"track\":\"bells\",\"index\":0}",
+    "description": "Move a track to a new position in the list.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1010 Show-safe mode is on.\n\nExample (Put the bells first): {\"track\":\"bells\",\"index\":0}",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -587,7 +592,7 @@ export const tools = [
   {
     "name": "tracks_setInput",
     "method": "tracks.setInput",
-    "description": "Choose a track's inputs.\n\nCan fail with: 1001 Not found.\n\nExample (Record from input 1): {\"track\":\"drums\",\"left\":0}",
+    "description": "Choose a track's inputs.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1010 Show-safe mode is on.\n\nExample (Record from input 1): {\"track\":\"drums\",\"left\":0}",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -629,7 +634,7 @@ export const tools = [
   {
     "name": "slots_set",
     "method": "slots.set",
-    "description": "Put an instrument or effect in a track's slot, or empty it.\n\nLoading happens in the background while audio keeps playing; the old processor crossfades into the new one. The result says loading is under way; slot.changed reports when it is done, and session.error if it failed. Faust needs the \"faust\" capability, plugins the \"plugins\" capability (see session.hello).\n\nCan fail with: 1001 Not found; 1003 Capability unavailable; 1007 Only from this computer.\n\nExample (Put the synth on the drums): {\"track\":\"drums\",\"slot\":0,\"kind\":\"builtin\",\"name\":\"synth\"}",
+    "description": "Put an instrument or effect in a track's slot, or empty it.\n\nLoading happens in the background while audio keeps playing; the old processor crossfades into the new one. The result says loading is under way; slot.changed reports when it is done, and session.error if it failed. Faust needs the \"faust\" capability, plugins the \"plugins\" capability (see session.hello).\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1003 Capability unavailable; 1007 Only from this computer; 1010 Show-safe mode is on.\n\nExample (Put the synth on the drums): {\"track\":\"drums\",\"slot\":0,\"kind\":\"builtin\",\"name\":\"synth\"}",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -651,24 +656,25 @@ export const tools = [
             "",
             "builtin",
             "faust",
-            "plugin"
+            "plugin",
+            "wasm"
           ],
-          "description": "What to load: \"builtin\" (by name: synth, click, test-tone), \"faust\" (Faust code), \"plugin\" (a VST3 or Audio Unit by pluginId, desktop app only), or \"\" to empty the slot."
+          "description": "What to load: \"builtin\" (by name: synth, click, test-tone), \"faust\" (Faust code), \"wasm\" (a WebAssembly module, see docs/WASM.md), \"plugin\" (a VST3 or Audio Unit by pluginId, desktop app only), or \"\" to empty the slot."
         },
         "name": {
           "type": "string",
           "maxLength": 200,
-          "description": "Built-in instrument name, or a display name for Faust code."
+          "description": "Built-in instrument name, or a display name for Faust code or a WebAssembly module."
         },
         "code": {
           "type": "string",
-          "maxLength": 200000,
-          "description": "Faust source code, for kind faust."
+          "maxLength": 1000000,
+          "description": "Faust source code, for kind faust; or the module's bytes in base64, for kind wasm."
         },
         "path": {
           "type": "string",
           "maxLength": 4096,
-          "description": "A .dsp file on this computer, for kind faust. Reloaded when the file changes. Only from programs on this computer."
+          "description": "A .dsp file (kind faust) or .wasm file (kind wasm) on this computer. Reloaded when the file changes. Only from programs on this computer."
         },
         "pluginId": {
           "type": "string",
@@ -692,7 +698,7 @@ export const tools = [
   {
     "name": "clips_addMidi",
     "method": "clips.addMidi",
-    "description": "Add a MIDI clip to a track.\n\nCan fail with: 1001 Not found.\n\nExample (A one-bar clip with middle C): {\"track\":\"drums\",\"start\":0,\"length\":4,\"notes\":[{\"start\":0,\"length\":0.5,\"pitch\":60,\"velocity\":0.8}]}",
+    "description": "Add a MIDI clip to a track.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1010 Show-safe mode is on.\n\nExample (A one-bar clip with middle C): {\"track\":\"drums\",\"start\":0,\"length\":4,\"notes\":[{\"start\":0,\"length\":0.5,\"pitch\":60,\"velocity\":0.8}]}",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -768,7 +774,7 @@ export const tools = [
   {
     "name": "clips_addAudio",
     "method": "clips.addAudio",
-    "description": "Add an audio file to a track as a clip.\n\nThe file is read into memory and copied into the project folder when the project is saved.\n\nOnly works for programs on the same computer as Signalbox (this MCP server normally is).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1007 Only from this computer.",
+    "description": "Add an audio file to a track as a clip.\n\nThe file is read into memory and copied into the project folder when the project is saved.\n\nOnly works for programs on the same computer as Signalbox (this MCP server normally is).\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1007 Only from this computer; 1010 Show-safe mode is on.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -806,7 +812,7 @@ export const tools = [
   {
     "name": "clips_setNotes",
     "method": "clips.setNotes",
-    "description": "Replace a MIDI clip's notes.\n\nCan fail with: 1001 Not found.\n\nExample (Two notes): {\"track\":\"drums\",\"clip\":\"c1\",\"notes\":[{\"start\":0,\"length\":1,\"pitch\":62,\"velocity\":0.9},{\"start\":2,\"length\":1,\"pitch\":65,\"velocity\":0.7}]}",
+    "description": "Replace a MIDI clip's notes.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1010 Show-safe mode is on.\n\nExample (Two notes): {\"track\":\"drums\",\"clip\":\"c1\",\"notes\":[{\"start\":0,\"length\":1,\"pitch\":62,\"velocity\":0.9},{\"start\":2,\"length\":1,\"pitch\":65,\"velocity\":0.7}]}",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -877,7 +883,7 @@ export const tools = [
   {
     "name": "clips_move",
     "method": "clips.move",
-    "description": "Move a clip.\n\nCan fail with: 1001 Not found.\n\nExample (Move to bar 2): {\"track\":\"drums\",\"clip\":\"c1\",\"start\":4}",
+    "description": "Move a clip.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1010 Show-safe mode is on.\n\nExample (Move to bar 2): {\"track\":\"drums\",\"clip\":\"c1\",\"start\":4}",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -915,7 +921,7 @@ export const tools = [
   {
     "name": "clips_setLength",
     "method": "clips.setLength",
-    "description": "Change a MIDI clip's length.\n\nCan fail with: 1001 Not found.\n\nExample (Make it two bars): {\"track\":\"drums\",\"clip\":\"c1\",\"length\":8}",
+    "description": "Change a MIDI clip's length.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1010 Show-safe mode is on.\n\nExample (Make it two bars): {\"track\":\"drums\",\"clip\":\"c1\",\"length\":8}",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -954,7 +960,7 @@ export const tools = [
   {
     "name": "clips_remove",
     "method": "clips.remove",
-    "description": "Remove a clip.\n\nCan fail with: 1001 Not found.\n\nExample (Remove clip c1): {\"track\":\"drums\",\"clip\":\"c1\"}",
+    "description": "Remove a clip.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1010 Show-safe mode is on.\n\nExample (Remove clip c1): {\"track\":\"drums\",\"clip\":\"c1\"}",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -1001,7 +1007,7 @@ export const tools = [
   {
     "name": "mixer_addBus",
     "method": "mixer.addBus",
-    "description": "Add a bus: a mix of tracks with its own effects that feeds the master bus.\n\nCan fail with: 1005 Limit reached.\n\nExample (Add a reverb bus): {\"name\":\"Reverb\"}",
+    "description": "Add a bus: a mix of tracks with its own effects that feeds the master bus.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1005 Limit reached; 1010 Show-safe mode is on.\n\nExample (Add a reverb bus): {\"name\":\"Reverb\"}",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -1023,7 +1029,7 @@ export const tools = [
   {
     "name": "mixer_removeBus",
     "method": "mixer.removeBus",
-    "description": "Remove a bus. Tracks that went to it go to the master bus; sends to it turn off.\n\nCan fail with: 1001 Not found; 1004 Invalid value.\n\nExample (Remove a bus): {\"bus\":\"b1\"}",
+    "description": "Remove a bus. Tracks that went to it go to the master bus; sends to it turn off.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (Remove a bus): {\"bus\":\"b1\"}",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -1101,7 +1107,7 @@ export const tools = [
   {
     "name": "mixer_setBusSlot",
     "method": "mixer.setBusSlot",
-    "description": "Put an effect in one of a bus's four insert slots, or empty it.\n\nUnlike track slots, bus effects load before the call returns. Faust needs the \"faust\" capability, plugins the \"plugins\" capability.\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1003 Capability unavailable; 1007 Only from this computer.\n\nExample (Empty a slot): {\"bus\":\"master\",\"slot\":0,\"kind\":\"\"}",
+    "description": "Put an effect in one of a bus's four insert slots, or empty it.\n\nUnlike track slots, bus effects load before the call returns. Faust needs the \"faust\" capability, plugins the \"plugins\" capability.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1003 Capability unavailable; 1007 Only from this computer; 1010 Show-safe mode is on.\n\nExample (Empty a slot): {\"bus\":\"master\",\"slot\":0,\"kind\":\"\"}",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -1123,7 +1129,8 @@ export const tools = [
             "",
             "builtin",
             "faust",
-            "plugin"
+            "plugin",
+            "wasm"
           ],
           "description": "\"faust\", \"plugin\", \"builtin\", or \"\" to empty the slot."
         },
@@ -1189,7 +1196,7 @@ export const tools = [
   {
     "name": "mixer_setOutput",
     "method": "mixer.setOutput",
-    "description": "Send a track's output to the master bus or to a bus.\n\nCan fail with: 1001 Not found.\n\nExample (Route the drums to a bus): {\"track\":\"drums\",\"bus\":\"b1\"}",
+    "description": "Send a track's output to the master bus or to a bus.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1010 Show-safe mode is on.\n\nExample (Route the drums to a bus): {\"track\":\"drums\",\"bus\":\"b1\"}",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -1269,7 +1276,7 @@ export const tools = [
   {
     "name": "mixer_setAutomation",
     "method": "mixer.setAutomation",
-    "description": "Replace one automation lane of a track, a bus or the master bus.\n\nValues between points ramp in a straight line unless a point has step true. Before the first point the lane holds the first value, after the last the last value. Positions are quarters on the strip's clock (a track's own clock, or the bus's clock).\n\nCan fail with: 1001 Not found; 1004 Invalid value.\n\nExample (Fade the drums in over a bar): {\"strip\":\"drums\",\"target\":\"gain\",\"points\":[{\"quarter\":0,\"value\":0},{\"quarter\":4,\"value\":1}]}",
+    "description": "Replace one automation lane of a track, a bus or the master bus.\n\nValues between points ramp in a straight line unless a point has step true. Before the first point the lane holds the first value, after the last the last value. Positions are quarters on the strip's clock (a track's own clock, or the bus's clock).\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (Fade the drums in over a bar): {\"strip\":\"drums\",\"target\":\"gain\",\"points\":[{\"quarter\":0,\"value\":0},{\"quarter\":4,\"value\":1}]}",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -1435,7 +1442,7 @@ export const tools = [
   {
     "name": "export_start",
     "method": "export.start",
-    "description": "Render the project to audio files: the mix, and optionally one stem per track and bus.\n\nRendering happens offline, in the background, faster than real time, while you keep playing. It renders a copy of the project as it is when you call. export.progress reports progress and the files when it is done. Only from programs on this computer.\n\nOnly works for programs on the same computer as Signalbox (this MCP server normally is).\n\nCan fail with: 1004 Invalid value; 1007 Only from this computer.\n\nExample (Export the mix and stems): {\"folder\":\"{tmp}/bounce\",\"stems\":true,\"endSeconds\":1}",
+    "description": "Render the project to audio files: the mix, and optionally one stem per track and bus.\n\nRendering happens offline, in the background, faster than real time, while you keep playing. It renders a copy of the project as it is when you call. export.progress reports progress and the files when it is done. Only from programs on this computer.\n\nOnly works for programs on the same computer as Signalbox (this MCP server normally is).\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1004 Invalid value; 1007 Only from this computer; 1010 Show-safe mode is on.\n\nExample (Export the mix and stems): {\"folder\":\"{tmp}/bounce\",\"stems\":true,\"endSeconds\":1}",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -1552,7 +1559,7 @@ export const tools = [
   {
     "name": "project_new",
     "method": "project.new",
-    "description": "Start a new, empty project: one clock, one audio track, one MIDI track.\n\nUnsaved changes in the current project are lost.",
+    "description": "Start a new, empty project: one clock, one audio track, one MIDI track.\n\nUnsaved changes in the current project are lost.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1010 Show-safe mode is on.",
     "inputSchema": {
       "type": "object",
       "properties": {},
@@ -1822,7 +1829,7 @@ export const tools = [
   {
     "name": "extensions_install",
     "method": "extensions.install",
-    "description": "Install an extension from a folder on this computer and start it.\n\nSignalbox keeps a reference to the folder (it does not copy it), checks the manifest, starts the extension in its own process with a token limited to the permissions the manifest asks for, and restarts it if it exits. Installing an id that is already installed replaces it. Only from programs on this computer.\n\nOnly works for programs on the same computer as Signalbox (this MCP server normally is).\n\nCan fail with: 1008 Invalid extension; 1007 Only from this computer.\n\nExample (Install the step sequencer): {\"path\":\"{repo}/extensions/step-sequencer\"}",
+    "description": "Install an extension from a folder on this computer and start it.\n\nSignalbox keeps a reference to the folder (it does not copy it), checks the manifest, starts the extension in its own process with a token limited to the permissions the manifest asks for, and restarts it if it exits. Installing an id that is already installed replaces it. Only from programs on this computer.\n\nOnly works for programs on the same computer as Signalbox (this MCP server normally is).\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1008 Invalid extension; 1007 Only from this computer; 1010 Show-safe mode is on.\n\nExample (Install the step sequencer): {\"path\":\"{repo}/extensions/step-sequencer\"}",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -1847,7 +1854,7 @@ export const tools = [
   {
     "name": "extensions_uninstall",
     "method": "extensions.uninstall",
-    "description": "Stop and forget an extension. Its folder is left alone.\n\nCan fail with: 1001 Not found.\n\nExample (Uninstall the step sequencer): {\"extension\":\"org.signalbox.step-sequencer\"}",
+    "description": "Stop and forget an extension. Its folder is left alone.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1010 Show-safe mode is on.\n\nExample (Uninstall the step sequencer): {\"extension\":\"org.signalbox.step-sequencer\"}",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -1872,7 +1879,7 @@ export const tools = [
   {
     "name": "extensions_setEnabled",
     "method": "extensions.setEnabled",
-    "description": "Start or stop an extension, and remember the choice.\n\nCan fail with: 1001 Not found.\n\nExample (Disable the step sequencer): {\"extension\":\"org.signalbox.step-sequencer\",\"enabled\":false}",
+    "description": "Start or stop an extension, and remember the choice.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1010 Show-safe mode is on.\n\nExample (Disable the step sequencer): {\"extension\":\"org.signalbox.step-sequencer\",\"enabled\":false}",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -1954,6 +1961,1911 @@ export const tools = [
       "destructiveHint": false,
       "openWorldHint": false
     }
+  },
+  {
+    "name": "sync_get",
+    "method": "sync.get",
+    "description": "Which clocks send MIDI clock, follow MIDI clock and follow Ableton Link.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {},
+      "required": [],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "sync_set",
+    "method": "sync.set",
+    "description": "Choose which clocks send MIDI clock, follow MIDI clock and follow Ableton Link. Leave a field out to keep it.\n\nCan fail with: 1001 Not found.\n\nExample (Send clock A as MIDI clock): {\"midiClockOut\":\"a\"}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "midiClockOut": {
+          "type": "string",
+          "description": "Clock to send as MIDI clock."
+        },
+        "midiClockIn": {
+          "type": "string",
+          "description": "Clock to follow incoming MIDI clock."
+        },
+        "link": {
+          "type": "string",
+          "description": "Clock to follow Ableton Link."
+        }
+      },
+      "required": [],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "clips_trim",
+    "method": "clips.trim",
+    "description": "Trim a clip to a new start and end.\n\nPositions are quarters on the track's clock. The sound stays where it was in time: trimming the front cuts it away instead of sliding it. Undoable.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (Keep the middle of a MIDI clip): {\"track\":\"bells\",\"clip\":\"c1\",\"start\":1,\"end\":3}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "track": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The track's id."
+        },
+        "clip": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The clip's id."
+        },
+        "start": {
+          "type": "number",
+          "minimum": 0,
+          "description": "The new start, in quarters on the track's clock."
+        },
+        "end": {
+          "type": "number",
+          "minimum": 0,
+          "description": "The new end, in quarters on the track's clock."
+        }
+      },
+      "required": [
+        "track",
+        "clip",
+        "start",
+        "end"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "clips_split",
+    "method": "clips.split",
+    "description": "Split a clip in two.\n\nThe left piece keeps the clip's id. Undoable.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (Cut a four-quarter clip in the middle): {\"track\":\"bells\",\"clip\":\"c1\",\"at\":2}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "track": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The track's id."
+        },
+        "clip": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The clip's id."
+        },
+        "at": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Where to cut, in quarters on the track's clock. Must be inside the clip."
+        }
+      },
+      "required": [
+        "track",
+        "clip",
+        "at"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "clips_duplicate",
+    "method": "clips.duplicate",
+    "description": "Copy a clip to another place on its track.\n\nUndoable.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (Copy a clip to quarter 8): {\"track\":\"bells\",\"clip\":\"c1\",\"start\":8}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "track": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The track's id."
+        },
+        "clip": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The clip's id."
+        },
+        "start": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Where the copy starts, in quarters on the track's clock."
+        }
+      },
+      "required": [
+        "track",
+        "clip",
+        "start"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "clips_setLoop",
+    "method": "clips.setLoop",
+    "description": "Loop the start of a clip's content.\n\nContent [0, loop) repeats for as long as the clip lasts. MIDI clips and audio clips that follow the tempo. Undoable.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (Loop the first bar): {\"track\":\"bells\",\"clip\":\"c1\",\"loop\":1}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "track": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The track's id."
+        },
+        "clip": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The clip's id."
+        },
+        "loop": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Loop length in quarters; 0 turns looping off."
+        }
+      },
+      "required": [
+        "track",
+        "clip",
+        "loop"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "clips_setFades",
+    "method": "clips.setFades",
+    "description": "Set an audio clip's fade-in and fade-out.\n\nEqual-power fades, in seconds. Undoable.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (Fade a sample in and out): {\"track\":\"bells\",\"clip\":\"c1\",\"fadeIn\":0.01,\"fadeOut\":0.5}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "track": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The track's id."
+        },
+        "clip": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The clip's id."
+        },
+        "fadeIn": {
+          "type": "number",
+          "minimum": 0,
+          "default": 0,
+          "description": "Fade-in in seconds."
+        },
+        "fadeOut": {
+          "type": "number",
+          "minimum": 0,
+          "default": 0,
+          "description": "Fade-out in seconds."
+        }
+      },
+      "required": [
+        "track",
+        "clip"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "clips_setGain",
+    "method": "clips.setGain",
+    "description": "Set a clip's gain.\n\nAudio clips. Undoable.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (Halve a sample's level): {\"track\":\"bells\",\"clip\":\"c1\",\"gain\":0.5}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "track": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The track's id."
+        },
+        "clip": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The clip's id."
+        },
+        "gain": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 8,
+          "description": "Linear gain, 0 to 8 (1 leaves the sound as it is)."
+        }
+      },
+      "required": [
+        "track",
+        "clip",
+        "gain"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "clips_setFollowTempo",
+    "method": "clips.setFollowTempo",
+    "description": "Make an audio clip follow the track's tempo, or play at its own speed.\n\nFollowing the tempo time-stretches the sound (pitch stays). The clip then has a length, offset and loop in quarters like a MIDI clip. Undoable.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (A sample recorded at 100 bpm): {\"track\":\"bells\",\"clip\":\"c1\",\"on\":true,\"bpm\":100}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "track": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The track's id."
+        },
+        "clip": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The clip's id."
+        },
+        "on": {
+          "type": "boolean",
+          "description": "true to follow the tempo, false for the source's own speed."
+        },
+        "bpm": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "The tempo the source was played at. Left out: the tempo at the clip now, so nothing changes until the tempo does."
+        }
+      },
+      "required": [
+        "track",
+        "clip",
+        "on"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "clips_rename",
+    "method": "clips.rename",
+    "description": "Rename a clip.\n\nUndoable.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (Name a clip): {\"track\":\"bells\",\"clip\":\"c1\",\"name\":\"Verse\"}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "track": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The track's id."
+        },
+        "clip": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The clip's id."
+        },
+        "name": {
+          "type": "string",
+          "maxLength": 200,
+          "description": "The new name."
+        }
+      },
+      "required": [
+        "track",
+        "clip",
+        "name"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "clips_setEnvelope",
+    "method": "clips.setEnvelope",
+    "description": "Replace an audio clip's gain envelope.\n\nPoints are placed by source time, so the shape stays on the sound when the clip is trimmed, split or stretched. An empty list makes the clip flat again. Undoable.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (Duck the tail of a sample): {\"track\":\"bells\",\"clip\":\"c1\",\"envelope\":[{\"at\":0.5,\"gain\":1},{\"at\":0,\"gain\":1},{\"at\":1,\"gain\":0.25}]}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "track": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The track's id."
+        },
+        "clip": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The clip's id."
+        },
+        "envelope": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "at",
+              "gain"
+            ],
+            "additionalProperties": false,
+            "description": "A point of an audio clip's gain envelope. The gain moves in a straight line between points; before the first and after the last point the nearest one holds.",
+            "properties": {
+              "at": {
+                "type": "number",
+                "minimum": 0,
+                "description": "Seconds into the source audio (not the clip), so the envelope stays with the sound when the clip is trimmed, split or stretched."
+              },
+              "gain": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 8,
+                "description": "Linear gain: 1 leaves the sound as it is, 0.5 is about -6 dB, 0 is silent."
+              }
+            }
+          },
+          "maxItems": 100000,
+          "description": "The new points, in any order."
+        }
+      },
+      "required": [
+        "track",
+        "clip",
+        "envelope"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "clips_reverse",
+    "method": "clips.reverse",
+    "description": "Play an audio clip backwards.\n\nWrites a reversed copy of the source next to the project's audio and points the clip at it; the same stretch of sound plays in the same place, back to front. The envelope is mirrored with it. Undoable.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (Reverse a sample): {\"track\":\"bells\",\"clip\":\"c1\"}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "track": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The track's id."
+        },
+        "clip": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The clip's id."
+        }
+      },
+      "required": [
+        "track",
+        "clip"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "clips_normalize",
+    "method": "clips.normalize",
+    "description": "Set an audio clip's gain so its loudest moment reaches a level.\n\nMeasures the loudest sample the clip plays (after its envelope) and sets the clip gain. The audio file is not changed. Undoable.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (Normalize to -1 dBFS): {\"track\":\"bells\",\"clip\":\"c1\",\"peak\":-1}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "track": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The track's id."
+        },
+        "clip": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The clip's id."
+        },
+        "peak": {
+          "type": "number",
+          "minimum": -60,
+          "maximum": 6,
+          "default": 0,
+          "description": "The level to reach, in dBFS."
+        }
+      },
+      "required": [
+        "track",
+        "clip"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "clips_transients",
+    "method": "clips.transients",
+    "description": "Find where sounds start inside an audio clip.\n\nDrum hits, plucks and note attacks, as quarters on the track's clock, at least 50 ms apart. Nothing within 10 ms of the clip start is listed. Nothing changes; use clips.slice to cut there.\n\nCan fail with: 1001 Not found; 1004 Invalid value.\n\nExample (A single bell has no cut points after its start): {\"track\":\"bells\",\"clip\":\"c1\"}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "track": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The track's id."
+        },
+        "clip": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The clip's id."
+        },
+        "sensitivity": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "default": 0.5,
+          "description": "0 finds only strong hits, 1 soft attacks too."
+        }
+      },
+      "required": [
+        "track",
+        "clip"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "clips_slice",
+    "method": "clips.slice",
+    "description": "Cut a clip into pieces.\n\nSplits at each position inside the clip, or, with no positions, at the transients clips.transients finds. One undo step for the whole slice.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (Cut a clip into quarters): {\"track\":\"bells\",\"clip\":\"c1\",\"at\":[3,1,2,7]}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "track": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The track's id."
+        },
+        "clip": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The clip's id."
+        },
+        "at": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "maxItems": 4096,
+          "description": "Where to cut, in quarters on the track's clock. Positions outside the clip are skipped."
+        },
+        "sensitivity": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "default": 0.5,
+          "description": "Without `at`: how readily transients are found, 0 to 1."
+        }
+      },
+      "required": [
+        "track",
+        "clip"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "clips_peaks",
+    "method": "clips.peaks",
+    "description": "Read an audio clip's waveform for drawing.\n\nThe lowest and highest sample of each of `points` equal pieces of the source (all channels together). Nothing changes.\n\nCan fail with: 1001 Not found; 1004 Invalid value.\n\nExample (Four points of a bell): {\"track\":\"bells\",\"clip\":\"c1\",\"points\":4}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "track": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The track's id."
+        },
+        "clip": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The clip's id."
+        },
+        "points": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 8192,
+          "default": 512,
+          "description": "How many pieces."
+        },
+        "from": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "First source frame. Default: the start of the source."
+        },
+        "to": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Source frame to stop before. Default: the end of the source."
+        }
+      },
+      "required": [
+        "track",
+        "clip"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "ports_register",
+    "method": "ports.register",
+    "description": "Register an output port: this connection then receives a ports.frame event for it about rateHz times a second, ahead of time.\n\nFor drivers such as DMX lighting. The port goes away when this connection closes. Registering an id again from the same connection updates it.\n\nCan fail with: 1004 Invalid value.\n\nExample (Register a DMX port): {\"id\":\"dmx\",\"name\":\"DMX\"}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "description": "The port's id, unique in this session."
+        },
+        "name": {
+          "type": "string",
+          "maxLength": 200,
+          "description": "A display name. Default: the id."
+        },
+        "rateHz": {
+          "type": "number",
+          "minimum": 1,
+          "maximum": 1000,
+          "description": "Default 40."
+        },
+        "latencyMs": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 2000,
+          "description": "Default 0."
+        },
+        "leadMs": {
+          "type": "number",
+          "minimum": 10,
+          "maximum": 2000,
+          "description": "Default 120."
+        },
+        "mirror": {
+          "type": "string",
+          "description": "Receive the frames of the tracks routed to this other port as well, e.g. a visualizer next to a driver."
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "ports_unregister",
+    "method": "ports.unregister",
+    "description": "Remove an output port this connection registered.\n\nCan fail with: 1001 Not found.\n\nExample (Remove the DMX port): {\"id\":\"dmx\"}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "The port's id."
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "ports_list",
+    "method": "ports.list",
+    "description": "List the output ports registered now.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {},
+      "required": [],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "signals_registerType",
+    "method": "signals.registerType",
+    "description": "Offer a kind of signal track (its lanes, port and mixer controls) that people can add from the app or tracks.add.\n\nGoes away when this connection closes; tracks already made from it stay.\n\nCan fail with: 1004 Invalid value.\n\nExample (Offer a one-channel light): {\"id\":\"org.example/light\",\"name\":\"Light\",\"port\":\"dmx\",\"lanes\":[{\"id\":\"dim\",\"name\":\"Dimmer\",\"min\":0,\"max\":255,\"address\":\"1/1\"}]}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "description": "The type's id; use your extension id as a prefix, e.g. org.example.dmx/light."
+        },
+        "name": {
+          "type": "string",
+          "maxLength": 200,
+          "description": "A display name, also the base of new tracks' names."
+        },
+        "port": {
+          "type": "string",
+          "description": "Port for new tracks."
+        },
+        "loop": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Loop length for new tracks in quarters; 0 for none."
+        },
+        "lanes": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id"
+            ],
+            "description": "One lane of a signal track: a curve (a value over time) or cues (moments). The core does not interpret address; the port does.",
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              "name": {
+                "type": "string",
+                "maxLength": 200
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "curve",
+                  "cues"
+                ]
+              },
+              "min": {
+                "type": "number"
+              },
+              "max": {
+                "type": "number"
+              },
+              "default": {
+                "type": "number"
+              },
+              "address": {
+                "type": "string",
+                "maxLength": 200,
+                "description": "Where the port sends this lane, e.g. \"1/12\" for DMX universe 1, channel 12."
+              },
+              "points": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "quarter",
+                    "value"
+                  ],
+                  "properties": {
+                    "quarter": {
+                      "type": "number",
+                      "minimum": 0,
+                      "description": "Position in quarter notes on the track's clock (within the loop, if the track loops)."
+                    },
+                    "value": {
+                      "type": "number"
+                    },
+                    "step": {
+                      "type": "boolean",
+                      "description": "Hold this value until the next point instead of ramping to it."
+                    }
+                  }
+                }
+              },
+              "cues": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "quarter",
+                    "name"
+                  ],
+                  "properties": {
+                    "quarter": {
+                      "type": "number",
+                      "minimum": 0
+                    },
+                    "name": {
+                      "type": "string",
+                      "maxLength": 200
+                    },
+                    "data": {
+                      "description": "Anything; passed to the port with the cue."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "description": "Template lanes for new tracks."
+        },
+        "controls": {
+          "type": "array",
+          "description": "Mixer controls for tracks of this type, kept as declared."
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "lanes"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "signals_listTypes",
+    "method": "signals.listTypes",
+    "description": "List the signal track types offered now.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {},
+      "required": [],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "signals_get",
+    "method": "signals.get",
+    "description": "A signal track's lanes, loop and port.\n\nCan fail with: 1001 Not found.\n\nExample (Read a new signal track): {\"track\":\"t3\"}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "track": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "A signal track's id."
+        }
+      },
+      "required": [
+        "track"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "signals_set",
+    "method": "signals.set",
+    "description": "Change a signal track's port, loop or lanes (all lanes at once). Leave a field out to keep it. One undo step.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (Loop a 7/8 bar on the DMX port): {\"track\":\"t3\",\"port\":\"dmx\",\"loop\":3.5}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "track": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "A signal track's id."
+        },
+        "port": {
+          "type": "string",
+          "description": "Output port id; \"\" for none."
+        },
+        "loop": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Repeat every this many quarters; 0 plays once."
+        },
+        "lanes": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id"
+            ],
+            "description": "One lane of a signal track: a curve (a value over time) or cues (moments). The core does not interpret address; the port does.",
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              "name": {
+                "type": "string",
+                "maxLength": 200
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "curve",
+                  "cues"
+                ]
+              },
+              "min": {
+                "type": "number"
+              },
+              "max": {
+                "type": "number"
+              },
+              "default": {
+                "type": "number"
+              },
+              "address": {
+                "type": "string",
+                "maxLength": 200,
+                "description": "Where the port sends this lane, e.g. \"1/12\" for DMX universe 1, channel 12."
+              },
+              "points": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "quarter",
+                    "value"
+                  ],
+                  "properties": {
+                    "quarter": {
+                      "type": "number",
+                      "minimum": 0,
+                      "description": "Position in quarter notes on the track's clock (within the loop, if the track loops)."
+                    },
+                    "value": {
+                      "type": "number"
+                    },
+                    "step": {
+                      "type": "boolean",
+                      "description": "Hold this value until the next point instead of ramping to it."
+                    }
+                  }
+                }
+              },
+              "cues": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "quarter",
+                    "name"
+                  ],
+                  "properties": {
+                    "quarter": {
+                      "type": "number",
+                      "minimum": 0
+                    },
+                    "name": {
+                      "type": "string",
+                      "maxLength": 200
+                    },
+                    "data": {
+                      "description": "Anything; passed to the port with the cue."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "description": "Every lane, replacing the current ones."
+        }
+      },
+      "required": [
+        "track"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "signals_setLane",
+    "method": "signals.setLane",
+    "description": "Add or replace one lane of a signal track (matched by id). One undo step.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (Fade up over a bar): {\"track\":\"t3\",\"lane\":{\"id\":\"value\",\"points\":[{\"quarter\":0,\"value\":0},{\"quarter\":4,\"value\":1}]}}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "track": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "A signal track's id."
+        },
+        "lane": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "id"
+          ],
+          "description": "The lane; an existing lane with the same id is replaced.",
+          "properties": {
+            "id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            },
+            "name": {
+              "type": "string",
+              "maxLength": 200
+            },
+            "kind": {
+              "type": "string",
+              "enum": [
+                "curve",
+                "cues"
+              ]
+            },
+            "min": {
+              "type": "number"
+            },
+            "max": {
+              "type": "number"
+            },
+            "default": {
+              "type": "number"
+            },
+            "address": {
+              "type": "string",
+              "maxLength": 200,
+              "description": "Where the port sends this lane, e.g. \"1/12\" for DMX universe 1, channel 12."
+            },
+            "points": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "quarter",
+                  "value"
+                ],
+                "properties": {
+                  "quarter": {
+                    "type": "number",
+                    "minimum": 0,
+                    "description": "Position in quarter notes on the track's clock (within the loop, if the track loops)."
+                  },
+                  "value": {
+                    "type": "number"
+                  },
+                  "step": {
+                    "type": "boolean",
+                    "description": "Hold this value until the next point instead of ramping to it."
+                  }
+                }
+              }
+            },
+            "cues": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "quarter",
+                  "name"
+                ],
+                "properties": {
+                  "quarter": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "name": {
+                    "type": "string",
+                    "maxLength": 200
+                  },
+                  "data": {
+                    "description": "Anything; passed to the port with the cue."
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "required": [
+        "track",
+        "lane"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "project_preload",
+    "method": "project.preload",
+    "description": "Read the next project ahead of time, while this one keeps playing, so project.open of the same path starts at once.\n\nReads the project file, its audio clips and its Faust modules and plugins (in the background; show.get says when they are ready). Only one project is preloaded at a time: preloading another replaces it, and opening a different project drops it. If the file changes before it opens, it is read again. Only from programs on this computer.\n\nOnly works for programs on the same computer as Signalbox (this MCP server normally is).\n\nCan fail with: 1006 Failed; 1007 Only from this computer.\n\nExample (Preload the next song): {\"path\":\"{tmp}/next-song\"}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096,
+          "description": "The folder or file, as for project.open."
+        }
+      },
+      "required": [
+        "path"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "show_get",
+    "method": "show.get",
+    "description": "Performance mode: whether show-safe is on, and the preloaded next project.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {},
+      "required": [],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "show_set",
+    "method": "show.set",
+    "description": "Turn show-safe mode on or off.\n\nWhile it is on, methods that change the project's structure (adding or removing tracks, clips, buses and slots, changing meters and links, installing extensions, starting an export) are refused with error 1010, from the API and in the app. Playing, stopping, tempo, mixing, muting and opening projects still work. It is not saved in the project.\n\nExample (Lock the show): {\"safe\":true}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "safe": {
+          "type": "boolean",
+          "description": "True to lock structural edits."
+        }
+      },
+      "required": [
+        "safe"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "bus_post",
+    "method": "bus.post",
+    "description": "Send a message to every client listening for bus.message: a way for an extension's panel and its process (or two extensions) to talk.\n\nMessages are not stored: only connections subscribed at the time get them, the sender included. Keep them small (64 KB at most).\n\nExample (Ask a setlist for its state): {\"topic\":\"org.example.demo\",\"data\":{\"want\":\"state\"}}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "topic": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "description": "What the message is about; use your extension id, or id/something."
+        },
+        "data": {
+          "description": "Anything JSON."
+        }
+      },
+      "required": [
+        "topic"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "clips_setControls",
+    "method": "clips.setControls",
+    "description": "Replace a MIDI clip's controller points: CCs, pitch bend and pressure.\n\nEach point sends one MIDI message when the clip plays it (at the same moment, before any note that starts there). Loops and offsets apply as for notes. Undoable.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (A mod wheel swell): {\"track\":\"bells\",\"clip\":\"c1\",\"controls\":[{\"start\":0,\"cc\":1,\"value\":0},{\"start\":2,\"cc\":1,\"value\":1},{\"start\":1,\"cc\":128,\"value\":0.5}]}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "track": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The track's id."
+        },
+        "clip": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The clip's id."
+        },
+        "controls": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "start",
+              "cc",
+              "value"
+            ],
+            "additionalProperties": false,
+            "description": "One controller message in a MIDI clip. The value holds until the next point for the same controller.",
+            "properties": {
+              "start": {
+                "type": "number",
+                "minimum": 0,
+                "description": "Quarters from the clip start."
+              },
+              "cc": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 129,
+                "description": "0 to 127: a MIDI control change (1 is the mod wheel, 64 sustain, 74 brightness). 128: pitch bend. 129: channel pressure."
+              },
+              "value": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1,
+                "description": "0 to 1. For pitch bend 0.5 is the middle (no bend)."
+              }
+            }
+          },
+          "maxItems": 100000,
+          "description": "The new points, in any order."
+        }
+      },
+      "required": [
+        "track",
+        "clip",
+        "controls"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "mixer_controls",
+    "method": "mixer.controls",
+    "description": "List a strip's controls: its faders, knobs and toggles, with their units and values.\n\nAudio and MIDI tracks have gain (dB), pan, mute, solo and a knob per send in use; buses and master gain, pan and mute; VCA groups gain and mute. An extension's track kind declares its own list, and any parameter can be pinned.\n\nCan fail with: 1001 Not found.\n\nExample (A synth track's controls): {\"strip\":\"bells\"}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "strip": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The strip."
+        }
+      },
+      "required": [
+        "strip"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "mixer_setControl",
+    "method": "mixer.setControl",
+    "description": "Move a control. Follows link groups; undoable; values outside the range are clamped.\n\nCan fail with: 1001 Not found; 1004 Invalid value.\n\nExample (Pull the bells down to half): {\"strip\":\"bells\",\"control\":\"gain\",\"value\":0.5}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "strip": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The strip."
+        },
+        "control": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "description": "The control's id, from mixer.controls."
+        },
+        "value": {
+          "type": "number",
+          "description": "The new value, in the control's range (toggles: min or max)."
+        }
+      },
+      "required": [
+        "strip",
+        "control",
+        "value"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "mixer_pinControl",
+    "method": "mixer.pinControl",
+    "description": "Add a control to a strip: a knob for any parameter of its instruments and effects, or any target.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (Put the synth's tone on the strip): {\"strip\":\"bells\",\"control\":{\"target\":\"param:0:tone\"}}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "strip": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The strip."
+        },
+        "control": {
+          "type": "object",
+          "required": [
+            "target"
+          ],
+          "additionalProperties": false,
+          "description": "The control.",
+          "properties": {
+            "id": {
+              "type": "string",
+              "maxLength": 200,
+              "description": "Unique on the strip; default the target."
+            },
+            "label": {
+              "type": "string",
+              "maxLength": 200
+            },
+            "kind": {
+              "type": "string",
+              "enum": [
+                "fader",
+                "knob",
+                "toggle"
+              ]
+            },
+            "unit": {
+              "type": "string",
+              "maxLength": 20,
+              "description": "dB (the value is a linear gain, shown in dB), %, Hz, rpm, ... or empty."
+            },
+            "min": {
+              "type": "number"
+            },
+            "max": {
+              "type": "number"
+            },
+            "default": {
+              "type": "number"
+            },
+            "mid": {
+              "type": "number",
+              "description": "The value at the middle of the travel, for skewed ranges."
+            },
+            "target": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 300,
+              "description": "What it moves: gain, pan, mute, solo, send:N, param:SLOT:ID, bypass:SLOT, mix:SLOT, port:PORT:NAME (an extension's output port) or value:NAME (a value kept for the strip)."
+            },
+            "main": {
+              "type": "boolean",
+              "description": "The strip's main fader."
+            }
+          }
+        }
+      },
+      "required": [
+        "strip",
+        "control"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "mixer_unpinControl",
+    "method": "mixer.unpinControl",
+    "description": "Remove a pinned control.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1010 Show-safe mode is on.\n\nExample (Take the tone knob off again): {\"strip\":\"bells\",\"control\":\"param:0:tone\"}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "strip": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The strip."
+        },
+        "control": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "description": "The control's id, from mixer.controls."
+        }
+      },
+      "required": [
+        "strip",
+        "control"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "mixer_declareControls",
+    "method": "mixer.declareControls",
+    "description": "Give a track its own controls, replacing the built-in ones: what an extension's track kind uses.\n\nValues of port: and value: targets are kept with the project and handed to the extension that owns the port. Not undoable; the declaring extension sets them again when it starts.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (A light: intensity in percent): {\"strip\":\"bells\",\"controls\":[{\"id\":\"intensity\",\"label\":\"Intensity\",\"kind\":\"fader\",\"unit\":\"%\",\"min\":0,\"max\":100,\"target\":\"port:dmx:1\"}]}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "strip": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The strip."
+        },
+        "controls": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "target"
+            ],
+            "additionalProperties": false,
+            "description": "A control to add to a strip. Only target is needed for a parameter: range and label come from it.",
+            "properties": {
+              "id": {
+                "type": "string",
+                "maxLength": 200,
+                "description": "Unique on the strip; default the target."
+              },
+              "label": {
+                "type": "string",
+                "maxLength": 200
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "fader",
+                  "knob",
+                  "toggle"
+                ]
+              },
+              "unit": {
+                "type": "string",
+                "maxLength": 20,
+                "description": "dB (the value is a linear gain, shown in dB), %, Hz, rpm, ... or empty."
+              },
+              "min": {
+                "type": "number"
+              },
+              "max": {
+                "type": "number"
+              },
+              "default": {
+                "type": "number"
+              },
+              "mid": {
+                "type": "number",
+                "description": "The value at the middle of the travel, for skewed ranges."
+              },
+              "target": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 300,
+                "description": "What it moves: gain, pan, mute, solo, send:N, param:SLOT:ID, bypass:SLOT, mix:SLOT, port:PORT:NAME (an extension's output port) or value:NAME (a value kept for the strip)."
+              },
+              "main": {
+                "type": "boolean",
+                "description": "The strip's main fader."
+              }
+            }
+          },
+          "maxItems": 64,
+          "description": "The controls, first fader is the main one unless one says main."
+        }
+      },
+      "required": [
+        "strip",
+        "controls"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "mixer_groups",
+    "method": "mixer.groups",
+    "description": "List the VCA and link groups.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {},
+      "required": [],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "mixer_addGroup",
+    "method": "mixer.addGroup",
+    "description": "Add a VCA group (its own fader scales its members) or a link group (members move together).\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (A VCA for the band): {\"name\":\"Band\",\"kind\":\"vca\",\"members\":[\"drums\",\"bells\"]}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "maxLength": 200,
+          "description": "Shown on its strip."
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "vca",
+            "link"
+          ],
+          "description": "vca (default) or link."
+        },
+        "members": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "A track id, a bus id, \"master\", or a VCA group id (g1, g2, ...)."
+          },
+          "description": "Tracks and buses in it."
+        }
+      },
+      "required": [],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "mixer_updateGroup",
+    "method": "mixer.updateGroup",
+    "description": "Change a group: name, members, its fader and mute (VCA), colour.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (Pull the VCA down): {\"group\":\"g1\",\"gain\":0.5}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "group": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The group."
+        },
+        "name": {
+          "type": "string",
+          "maxLength": 200,
+          "description": "New name."
+        },
+        "members": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "A track id, a bus id, \"master\", or a VCA group id (g1, g2, ...)."
+          },
+          "description": "The new member list."
+        },
+        "gain": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 4,
+          "description": "VCA fader, linear 0 to 4."
+        },
+        "muted": {
+          "type": "boolean",
+          "description": "Mute every member (VCA)."
+        },
+        "colour": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 5,
+          "description": "0 to 5."
+        }
+      },
+      "required": [
+        "group"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "mixer_removeGroup",
+    "method": "mixer.removeGroup",
+    "description": "Remove a group. Its members keep their own settings.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1010 Show-safe mode is on.\n\nExample (Remove a group): {\"group\":\"g1\"}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "group": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The group."
+        }
+      },
+      "required": [
+        "group"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "mixer_learn",
+    "method": "mixer.learn",
+    "description": "MIDI learn: the next MIDI control change Signalbox receives will move this control. No strip cancels.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1010 Show-safe mode is on.\n\nExample (Learn the bells' fader): {\"strip\":\"bells\",\"control\":\"gain\"}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "strip": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The strip; leave out to cancel learning."
+        },
+        "control": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "description": "The control's id, from mixer.controls."
+        }
+      },
+      "required": [],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "mixer_unlearn",
+    "method": "mixer.unlearn",
+    "description": "Forget the MIDI control learned for a control.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1010 Show-safe mode is on.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "strip": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The strip."
+        },
+        "control": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "description": "The control's id, from mixer.controls."
+        }
+      },
+      "required": [
+        "strip",
+        "control"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "mixer_meters",
+    "method": "mixer.meters",
+    "description": "Read every strip's meters and the master's loudness.\n\nPoll it 10 to 30 times a second for a live display. Levels are dBFS; loudness is LUFS.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {},
+      "required": [],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "mixer_resetMeters",
+    "method": "mixer.resetMeters",
+    "description": "Clear the clip lights and start the loudness measurement again.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {},
+      "required": [],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "mixer_setSlotBypass",
+    "method": "mixer.setSlotBypass",
+    "description": "Bypass a slot, or bring it back.\n\nA bypassed effect passes its input through and is not run; a bypassed instrument goes silent. The change glides over about 10 ms. Undoable.\n\nCan fail with: 1001 Not found; 1004 Invalid value.\n\nExample (Bypass the bells' instrument): {\"strip\":\"bells\",\"slot\":0,\"bypass\":true}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "strip": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The track, bus or \"master\"."
+        },
+        "slot": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4,
+          "description": "Track slots 0 (instrument) to 4, bus slots 0 to 3."
+        },
+        "bypass": {
+          "type": "boolean",
+          "description": "True to bypass."
+        }
+      },
+      "required": [
+        "strip",
+        "slot",
+        "bypass"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "mixer_setSlotMix",
+    "method": "mixer.setSlotMix",
+    "description": "Set how much of a slot's effect to hear (wet/dry).\n\nGlides over about 10 ms. Has no effect on an instrument slot. Undoable.\n\nCan fail with: 1001 Not found; 1004 Invalid value.\n\nExample (Half wet on the first insert): {\"strip\":\"bells\",\"slot\":1,\"mix\":0.5}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "strip": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The track, bus or \"master\"."
+        },
+        "slot": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4,
+          "description": "Track slots 0 (instrument) to 4, bus slots 0 to 3."
+        },
+        "mix": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "0 (dry: the effect's input) to 1 (wet: its output, the default)."
+        }
+      },
+      "required": [
+        "strip",
+        "slot",
+        "mix"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "mixer_moveSlot",
+    "method": "mixer.moveSlot",
+    "description": "Move an effect to another position in a strip's chain.\n\nTrack inserts are slots 1 to 4 (the instrument in slot 0 stays put); bus and master slots are 0 to 3. Bypass, mix, parameter values, automation and pinned controls move with their effect. The effects that move are reloaded. Undoable.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (Move the first insert to the end): {\"strip\":\"bells\",\"from\":1,\"to\":4}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "strip": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The track, bus or \"master\"."
+        },
+        "from": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4,
+          "description": "The slot to move."
+        },
+        "to": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4,
+          "description": "Where it goes; the slots between shift over."
+        }
+      },
+      "required": [
+        "strip",
+        "from",
+        "to"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
   }
 ];
 
@@ -1989,7 +3901,7 @@ export const events = [
   },
   {
     "name": "mixer.changed",
-    "summary": "A bus, a strip's routing or automation, or a parameter changed, from the API or the app."
+    "summary": "A bus, a strip's routing, automation or controls, a group, or a parameter changed, from the API or the app."
   },
   {
     "name": "export.progress",
@@ -2014,6 +3926,18 @@ export const events = [
   {
     "name": "extensions.log",
     "summary": "A line an extension printed (stdout or stderr), or a note from Signalbox about it (host)."
+  },
+  {
+    "name": "ports.frame",
+    "summary": "What an output port should show at atMs: every lane routed to it and the cues since the last frame. Sent only to the connection that registered the port, without subscribing."
+  },
+  {
+    "name": "show.changed",
+    "summary": "Show-safe was turned on or off, or the preloaded project changed or finished loading."
+  },
+  {
+    "name": "bus.message",
+    "summary": "A message someone sent with bus.post."
   },
   {
     "name": "theme.changed",

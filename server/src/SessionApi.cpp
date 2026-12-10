@@ -77,7 +77,10 @@ json SessionApi::clipJson(const Clip& c, double sampleRate, double bpm) {
     for (const auto& n : c.notes)
         notes.push_back({{"start", n.start}, {"length", n.length}, {"pitch", n.pitch}, {"velocity", round6(n.velocity)}});
     double length = c.length;
-    if (c.type == Clip::Type::Audio) length = static_cast<double>(c.sourceFrames) / sampleRate * bpm / 60.0;
+    if (c.type == Clip::Type::Audio && !c.stretch) {
+        const double rate = c.audio ? c.audio->sampleRate : sampleRate;
+        length = static_cast<double>(c.sourceFrames) / rate * bpm / 60.0;
+    }
     json j = {{"id", c.id},
               {"type", c.type == Clip::Type::Audio ? "audio" : "midi"},
               {"name", c.name},
@@ -85,6 +88,30 @@ json SessionApi::clipJson(const Clip& c, double sampleRate, double bpm) {
               {"length", std::max(0.0, length)},
               {"notes", notes}};
     if (!c.file.empty()) j["file"] = c.file;
+    if (c.inQuarters() && c.offset != 0.0) j["offset"] = c.offset;
+    if (c.inQuarters() && c.loopLength > 0.0) j["loop"] = c.loopLength;
+    if (c.type == Clip::Type::Audio) {
+        j["gain"] = round6(c.gain);
+        if (c.fadeIn > 0.0) j["fadeIn"] = c.fadeIn;
+        if (c.fadeOut > 0.0) j["fadeOut"] = c.fadeOut;
+        if (c.stretch) j["followTempo"] = {{"bpm", c.sourceBpm}};
+        if (!c.envelope.empty()) {
+            json env = json::array();
+            for (const auto& p : c.envelope) env.push_back({{"at", p.time}, {"gain", round6(p.gain)}});
+            j["envelope"] = env;
+        }
+        if (c.audio)
+            j["source"] = {{"offset", c.sourceOffset},
+                           {"frames", c.sourceFrames},
+                           {"length", static_cast<int64_t>(c.audio->numFrames())},
+                           {"sampleRate", c.audio->sampleRate},
+                           {"channels", static_cast<int>(c.audio->channels.size())}};
+    }
+    if (!c.controls.empty()) {
+        json controls = json::array();
+        for (const auto& k : c.controls) controls.push_back({{"start", k.quarter}, {"cc", k.cc}, {"value", round6(k.value)}});
+        j["controls"] = controls;
+    }
     return j;
 }
 
@@ -102,12 +129,16 @@ json SessionApi::trackJson(const TrackInfo& t) {
     json slots = json::array();
     for (const auto& s : t.slots) slots.push_back(slotJson(s));
     j["slots"] = slots;
+    if (t.kind == TrackKind::Signal) j["signal"] = signalTrackToJson(t.signal);
     return j;
 }
 
 SessionApi::SessionApi(Api& api, Session& session, std::string appVersion, std::vector<std::string> capabilities)
     : api_(api), session_(session), appVersion_(std::move(appVersion)), capabilities_(std::move(capabilities)) {
     listener_ = session_.addListener([this](const SessionEvent& e) { onSessionEvent(e); });
+    session_.setPortSink([this](const PortFrame& f) {
+        if (pendingFrames_.size() < 4096) pendingFrames_.push_back(f);
+    });
     for (const auto& c : session_.state().clocks) lastClocks_[c.id] = clockJson(c);
 
     auto fullTrack = [this](const SessionState& s, const TrackInfo& t) {
@@ -140,12 +171,14 @@ SessionApi::SessionApi(Api& api, Session& session, std::string appVersion, std::
     api_.on("transport.get", [this](const json&, CallContext&) { return transportJson(session_.state()); });
     api_.on("transport.play", [this](const json&, CallContext&) {
         session_.play();
+        expectPlaying(true);
         json t = transportJson(session_.state());
         t["playing"] = true;
         return t;
     });
     api_.on("transport.stop", [this](const json&, CallContext&) {
         session_.stop();
+        expectPlaying(false);
         json t = transportJson(session_.state());
         t["playing"] = false;
         t["recording"] = false;
@@ -213,6 +246,128 @@ SessionApi::SessionApi(Api& api, Session& session, std::string appVersion, std::
         c["link"] = nullptr;  // setting a tempo unlinks
         return c;
     });
+    auto syncJson = [this] {
+        const auto s = session_.syncInfo();
+        return json{{"midiClockOut", s.midiClockOut},
+                    {"midiClockIn", s.midiClockIn},
+                    {"link", s.externalClock},
+                    {"linkAvailable", session_.hasExternalClock()},
+                    {"linkPeers", session_.externalClockPeers()},
+                    {"midiClockInBpm", s.midiClockInBpm}};
+    };
+    api_.on("sync.get", [syncJson](const json&, CallContext&) { return syncJson(); });
+    api_.on("sync.set", [this, syncJson](const json& p, CallContext&) {
+        const SessionState st = session_.state();
+        auto clockOrOff = [&](const char* key) {
+            const std::string id = p[key].get<std::string>();
+            if (!id.empty()) clock(st, p[key]);
+            return id;
+        };
+        if (p.contains("link") && !session_.hasExternalClock() && !p["link"].get<std::string>().empty())
+            throw ApiError(errc::Unavailable, "Ableton Link is not available in this host");
+        if (p.contains("midiClockOut")) session_.setMidiClockOut(clockOrOff("midiClockOut"));
+        if (p.contains("midiClockIn")) session_.setMidiClockIn(clockOrOff("midiClockIn"));
+        if (p.contains("link")) session_.setExternalClock(clockOrOff("link"));
+        return syncJson();
+    });
+    // ---- output ports, track types and signal tracks (M9)
+    auto ownerOf = [](const CallContext& ctx) { return "conn:" + std::to_string(ctx.connection); };
+    auto portJson = [](const PortInfo& p) {
+        return json{{"id", p.id},         {"name", p.name},     {"rateHz", p.rateHz},
+                    {"latencyMs", p.latencyMs}, {"leadMs", p.leadMs}, {"mirror", p.mirror}};
+    };
+    auto typeJson = [](const TrackTypeInfo& t) {
+        json lanes = json::array();
+        for (const auto& l : t.lanes) lanes.push_back(signalLaneToJson(l));
+        json j = {{"id", t.id}, {"name", t.name}, {"port", t.port}, {"loop", t.loop}, {"lanes", lanes}};
+        if (!t.controls.empty()) j["controls"] = json::parse(t.controls, nullptr, false);
+        return j;
+    };
+    auto laneFrom = [](const json& j) {
+        try {
+            return signalLaneFromJson(j);
+        } catch (const std::exception& e) {
+            throw ApiError(errc::InvalidValue, std::string("Bad lane: ") + e.what());
+        }
+    };
+    auto signalTrack = [this](const json& id) -> TrackInfo {
+        const SessionState st = session_.state();
+        TrackInfo t = track(st, id);
+        if (t.kind != TrackKind::Signal) throw ApiError(errc::InvalidValue, "Track " + t.id + " is not a signal track");
+        return t;
+    };
+    api_.on("ports.register", [this, ownerOf, portJson](const json& p, CallContext& ctx) {
+        PortInfo port;
+        port.id = p["id"].get<std::string>();
+        port.name = p.value("name", std::string());
+        port.rateHz = p.value("rateHz", 40.0);
+        port.latencyMs = p.value("latencyMs", 0.0);
+        port.leadMs = p.value("leadMs", 120.0);
+        port.mirror = p.value("mirror", std::string());
+        port.owner = ownerOf(ctx);
+        std::string error;
+        if (!session_.registerPort(port, error)) throw ApiError(errc::InvalidValue, error);
+        for (const auto& q : session_.ports())
+            if (q.id == port.id) return portJson(q);
+        return portJson(port);
+    });
+    api_.on("ports.unregister", [this, ownerOf](const json& p, CallContext& ctx) {
+        const std::string id = p["id"].get<std::string>();
+        const auto ports = session_.ports();
+        auto it = std::find_if(ports.begin(), ports.end(), [&](const PortInfo& q) { return q.id == id; });
+        if (it == ports.end() || it->owner != ownerOf(ctx)) throw ApiError(errc::NotFound, "You have no port " + id);
+        session_.unregisterPort(id);
+        return json{{"removed", id}};
+    });
+    api_.on("ports.list", [this, portJson](const json&, CallContext&) {
+        json list = json::array();
+        for (const auto& q : session_.ports()) list.push_back(portJson(q));
+        return json{{"ports", list}};
+    });
+    api_.on("signals.registerType", [this, ownerOf, typeJson, laneFrom](const json& p, CallContext& ctx) {
+        TrackTypeInfo t;
+        t.id = p["id"].get<std::string>();
+        t.name = p["name"].get<std::string>();
+        t.port = p.value("port", std::string());
+        t.loop = p.value("loop", 0.0);
+        for (const auto& l : p["lanes"]) t.lanes.push_back(laneFrom(l));
+        if (p.contains("controls")) t.controls = p["controls"].dump();
+        t.owner = ownerOf(ctx);
+        std::string error;
+        if (!session_.registerTrackType(t, error)) throw ApiError(errc::InvalidValue, error);
+        for (const auto& q : session_.trackTypes())
+            if (q.id == t.id) return typeJson(q);
+        return typeJson(t);
+    });
+    api_.on("signals.listTypes", [this, typeJson](const json&, CallContext&) {
+        json list = json::array();
+        for (const auto& t : session_.trackTypes()) list.push_back(typeJson(t));
+        return json{{"types", list}};
+    });
+    api_.on("signals.get", [signalTrack](const json& p, CallContext&) { return signalTrackToJson(signalTrack(p["track"]).signal); });
+    api_.on("signals.set", [this, signalTrack, laneFrom](const json& p, CallContext&) {
+        SignalTrack sig = signalTrack(p["track"]).signal;
+        if (p.contains("port")) sig.port = p["port"].get<std::string>();
+        if (p.contains("loop")) sig.loop = p["loop"].get<double>();
+        if (p.contains("lanes")) {
+            sig.lanes.clear();
+            for (const auto& l : p["lanes"]) sig.lanes.push_back(laneFrom(l));
+        }
+        std::string error;
+        if (!session_.setSignalTrack(p["track"].get<std::string>(), sig, error)) throw ApiError(errc::InvalidValue, error);
+        return signalTrackToJson(signalTrack(p["track"]).signal);
+    });
+    api_.on("signals.setLane", [this, signalTrack, laneFrom](const json& p, CallContext&) {
+        signalTrack(p["track"]);
+        SignalLane lane = laneFrom(p["lane"]);
+        std::string error;
+        if (!session_.setSignalLane(p["track"].get<std::string>(), lane, error)) throw ApiError(errc::InvalidValue, error);
+        const TrackInfo after = signalTrack(p["track"]);
+        for (const auto& l : after.signal.lanes)
+            if (l.id == lane.id) return signalLaneToJson(l);
+        throw ApiError(errc::Internal, "lane vanished");
+    });
+
     api_.on("clocks.setMeter", [this](const json& p, CallContext&) {
         clock(session_.state(), p["clock"]);
         const int num = p["numerator"].get<int>(), den = p["denominator"].get<int>();
@@ -251,8 +406,20 @@ SessionApi::SessionApi(Api& api, Session& session, std::string appVersion, std::
     api_.on("tracks.add", [fullTrack, this](const json& p, CallContext&) {
         const std::string clockId = p.value("clock", std::string());
         if (!clockId.empty()) clock(session_.state(), json(clockId));
-        const TrackKind kind = p["kind"] == "audio" ? TrackKind::Audio : TrackKind::Midi;
-        const std::string id = session_.addTrack(kind, p.value("name", std::string()), clockId);
+        const TrackKind kind = p["kind"] == "audio" ? TrackKind::Audio : p["kind"] == "signal" ? TrackKind::Signal : TrackKind::Midi;
+        std::string id;
+        if (kind == TrackKind::Signal) {
+            const std::string type = p.value("type", std::string());
+            if (!type.empty()) {
+                const auto types = session_.trackTypes();
+                if (std::none_of(types.begin(), types.end(), [&](const TrackTypeInfo& t) { return t.id == type; }))
+                    throw ApiError(errc::NotFound, "No track type " + type);
+            }
+            id = session_.addSignalTrack(type, p.value("name", std::string()), clockId);
+        } else {
+            if (p.contains("type")) throw ApiError(errc::InvalidValue, "Only signal tracks have a type");
+            id = session_.addTrack(kind, p.value("name", std::string()), clockId);
+        }
         if (id.empty()) throw ApiError(errc::Limit, "No more tracks can be added");
         const SessionState s = session_.state();
         return fullTrack(s, track(s, json(id)));
@@ -334,6 +501,14 @@ SessionApi::SessionApi(Api& api, Session& session, std::string appVersion, std::
             return session_.setClipNotes(t, c, notesFrom(p["notes"]));
         });
     });
+    api_.on("clips.setControls", [this, clipEdit](const json& p, CallContext&) {
+        return clipEdit(p, [&](const std::string& t, const std::string& c) {
+            std::vector<ClipControl> controls;
+            for (const auto& k : p["controls"])
+                controls.push_back({k["start"].get<double>(), k["cc"].get<int>(), k["value"].get<float>()});
+            return session_.setClipControls(t, c, std::move(controls));
+        });
+    });
     api_.on("clips.move", [this, clipEdit](const json& p, CallContext&) {
         return clipEdit(p, [&](const std::string& t, const std::string& c) {
             return session_.moveClip(t, c, p["start"].get<double>());
@@ -366,6 +541,29 @@ SessionApi::SessionApi(Api& api, Session& session, std::string appVersion, std::
             throw ApiError(errc::Failed, "Could not save: " + error);
         return projectJson(session_.state(), false);
     });
+    api_.on("project.preload", [this](const json& p, CallContext& ctx) {
+        requireLocal(ctx, "Opening projects");
+        std::string error;
+        if (!session_.preload(p["path"].get<std::string>(), error))
+            throw ApiError(errc::Failed, "Could not preload: " + error);
+        return preloadJson();
+    });
+
+    // ---- message bus
+    api_.on("bus.post", [this](const json& p, CallContext&) {
+        json msg = {{"topic", p["topic"]}, {"data", p.contains("data") ? p["data"] : json(nullptr)}};
+        if (msg.dump().size() > 64 * 1024) throw ApiError(errc::InvalidValue, "Messages are limited to 64 KB");
+        return json{{"delivered", server_ ? server_->publish("bus.message", msg) : 0}};
+    });
+
+    // ---- performance mode
+    api_.setShowLocked([this] { return session_.showSafe(); });
+    api_.on("show.get", [this](const json&, CallContext&) { return showJson(); });
+    api_.on("show.set", [this](const json& p, CallContext&) {
+        session_.setShowSafe(p["safe"].get<bool>());
+        return showJson();
+    });
+
     api_.on("project.open", [this](const json& p, CallContext& ctx) {
         requireLocal(ctx, "Opening projects");
         std::string error;
@@ -471,6 +669,9 @@ SessionApi::SessionApi(Api& api, Session& session, std::string appVersion, std::
         throw ApiError(errc::NotFound, "The parameter went away", json{{"id", id}});
     });
 
+    bindControls();
+    bindClips();
+
     // ---- export
     api_.on("export.start", [this](const json& p, CallContext& ctx) {
         requireLocal(ctx, "Exporting audio files");
@@ -494,7 +695,10 @@ SessionApi::SessionApi(Api& api, Session& session, std::string appVersion, std::
     });
 }
 
-SessionApi::~SessionApi() { session_.removeListener(listener_); }
+SessionApi::~SessionApi() {
+    session_.setPortSink(nullptr);
+    session_.removeListener(listener_);
+}
 
 void SessionApi::requireLocal(const CallContext& ctx, const std::string& what) const {
     if (!ctx.local) throw ApiError(errc::LocalOnly, what + " is only allowed from programs on this computer");
@@ -562,6 +766,12 @@ SlotSpec SessionApi::slotSpecFrom(const json& p, const CallContext& ctx) const {
         if (!spec.path.empty()) requireLocal(ctx, "Loading Faust from a file");
         if (spec.code.empty() && spec.path.empty()) throw ApiError(errc::InvalidValue, "Faust slots need code or a path");
     }
+    if (spec.kind == "wasm") {
+        if (!has("wasm")) throw ApiError(errc::Unavailable, "This Signalbox was built without WebAssembly modules");
+        if (!spec.path.empty()) requireLocal(ctx, "Loading a WebAssembly module from a file");
+        if (spec.code.empty() && spec.path.empty())
+            throw ApiError(errc::InvalidValue, "WebAssembly slots need a path or code (the module in base64)");
+    }
     if (spec.kind == "plugin" && !has("plugins"))
         throw ApiError(errc::Unavailable, "Plugins are only available in the desktop app");
     if (spec.kind == "builtin" && spec.name.empty())
@@ -605,9 +815,11 @@ json SessionApi::stripJson(const std::string& id) const {
             pts.push_back({{"quarter", round6(pt.quarter)}, {"value", round6(pt.value)}, {"step", pt.step}});
         lanes.push_back({{"target", l.target}, {"points", pts}});
     }
+    json mix = json::array();
+    for (float m : info.slotMix) mix.push_back(round6(m));
     return {{"strip", id},          {"output", info.output},     {"sends", sends},
             {"automationEnabled", info.automationOn}, {"automation", lanes},
-            {"latency", std::max(0, info.latency)}};
+            {"latency", std::max(0, info.latency)}, {"slotBypass", info.slotBypass}, {"slotMix", mix}};
 }
 
 json SessionApi::parameterJson(const ParameterValueInfo& v) {
@@ -637,6 +849,7 @@ void SessionApi::onSessionEvent(const SessionEvent& e) {
         case K::Recorded: addUnique(recorded_, e.trackId); break;
         case K::Mixer: addUnique(changedStrips_, e.trackId); break;
         case K::Export: exportChanged_ = true; break;
+        case K::Show: break;  // publish() compares the whole show state
         case K::Error: {
             json err = {{"message", e.message}};
             if (!e.trackId.empty()) err["track"] = e.trackId;
@@ -647,10 +860,61 @@ void SessionApi::onSessionEvent(const SessionEvent& e) {
     }
 }
 
+void SessionApi::flushPorts(Server& server) {
+    if (pendingFrames_.empty()) return;
+    const auto ports = session_.ports();
+    for (const PortFrame& f : pendingFrames_) {
+        auto it = std::find_if(ports.begin(), ports.end(), [&](const PortInfo& p) { return p.id == f.port; });
+        if (it == ports.end() || it->owner.rfind("conn:", 0) != 0) continue;
+        const uint64_t conn = std::stoull(it->owner.substr(5));
+        json values = json::array();
+        for (const auto& v : f.values)
+            values.push_back({{"track", v.track}, {"lane", v.lane}, {"address", v.address}, {"value", v.value}});
+        json cues = json::array();
+        for (const auto& c : f.cues) {
+            json cj = {{"track", c.track}, {"lane", c.lane}, {"address", c.address}, {"name", c.name}, {"quarter", c.quarter}};
+            if (!c.data.empty()) {
+                json d = json::parse(c.data, nullptr, false);
+                cj["data"] = d.is_discarded() ? json(c.data) : d;
+            }
+            cues.push_back(cj);
+        }
+        server.sendEvent(conn, "ports.frame",
+                         {{"port", f.port}, {"atMs", f.atMs}, {"sendAtMs", f.sendAtMs}, {"playing", f.playing},
+                          {"values", values}, {"cues", cues}});
+    }
+    pendingFrames_.clear();
+}
+
+void SessionApi::connectionClosed(uint64_t connection) { session_.removeOwned("conn:" + std::to_string(connection)); }
+
+json SessionApi::preloadJson() const {
+    const auto info = session_.preloadInfo();
+    if (info.path.empty()) return nullptr;
+    return {{"path", info.path},           {"ready", info.ready},           {"slots", info.slots},
+            {"slotsReady", info.slotsReady}, {"audioFiles", info.audioFiles}, {"errors", info.errors}};
+}
+
+json SessionApi::showJson() const { return {{"safe", session_.showSafe()}, {"preload", preloadJson()}}; }
+
+void SessionApi::expectPlaying(bool playing) {
+    expectedPlaying_ = playing ? 1 : 0;
+    expectedSince_ = std::chrono::steady_clock::now();
+}
+
 void SessionApi::publish(Server& server) {
     const SessionState s = session_.state();
 
-    if (transportChanged_ || s.transport.playing != lastPlaying_) {
+    // After play or stop the engine takes a block to start or stop: hold the
+    // event until it has (or half a second passes), so its first
+    // transport.changed already shows the new state.
+    bool holdTransport = false;
+    if (expectedPlaying_ >= 0) {
+        const bool arrived = s.transport.playing == (expectedPlaying_ == 1);
+        holdTransport = !arrived && std::chrono::steady_clock::now() - expectedSince_ < std::chrono::milliseconds(500);
+        if (!holdTransport) expectedPlaying_ = -1;
+    }
+    if (!holdTransport && (transportChanged_ || s.transport.playing != lastPlaying_)) {
         transportChanged_ = false;
         lastPlaying_ = s.transport.playing;
         server.publish("transport.changed", transportJson(s));
@@ -658,6 +922,10 @@ void SessionApi::publish(Server& server) {
     if (projectChanged_) {
         projectChanged_ = false;
         server.publish("project.changed", projectJson(s, false));
+    }
+    if (json show = showJson(); show != lastShow_) {
+        lastShow_ = show;
+        server.publish("show.changed", show);
     }
 
     // Clock changes: from the API, the app, and links taking effect (which
@@ -717,6 +985,10 @@ void SessionApi::publish(Server& server) {
     }
     for (const auto& id : changedStrips_) {
         json j = {{"strip", id}};
+        if (isGroup(id)) {
+            server.publish("mixer.changed", {{"strip", id}, {"group", groupJson(id)}});
+            continue;
+        }
         try {
             j["routing"] = stripJson(id);
             if (id == "master" || !findTrack(id)) j["bus"] = busJson(id);

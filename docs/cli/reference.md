@@ -273,12 +273,13 @@ signalbox tracks get drums
 Add a track.
 
 ```
-signalbox tracks add <kind> [--name <string>] [--clock <string>]
+signalbox tracks add <kind> [--name <string>] [--clock <string>] [--type <string>]
 ```
 
-- `<kind>` ("audio" | "midi"): audio for recording and playing audio, midi for notes into an instrument.
+- `<kind>` ("audio" | "midi" | "signal"): audio for recording and playing audio, midi for notes into an instrument.
 - `--name` (string): A display name. Default "Audio N" or "MIDI N".
 - `--clock` (string): The clock to follow. Default: the first clock.
+- `--type` (string): For kind signal: the track type to start from.
 
 Example, add a MIDI track on clock b:
 
@@ -374,10 +375,10 @@ signalbox slots set <track> <slot> <kind> [--name <string>] [--code <string>] [-
 
 - `<track>` (string): The track's id.
 - `<slot>` (integer): 0 is the instrument slot; 1 to 4 are the insert effects, in order.
-- `<kind>` ("" | "builtin" | "faust" | "plugin"): What to load: "builtin" (by name: synth, click, test-tone), "faust" (Faust code), "plugin" (a VST3 or Audio Unit by pluginId, desktop app only), or "" to empty the slot.
-- `--name` (string): Built-in instrument name, or a display name for Faust code.
-- `--code` (string): Faust source code, for kind faust.
-- `--path` (string): A .dsp file on this computer, for kind faust. Reloaded when the file changes. Only from programs on this computer.
+- `<kind>` ("" | "builtin" | "faust" | "plugin" | "wasm"): What to load: "builtin" (by name: synth, click, test-tone), "faust" (Faust code), "wasm" (a WebAssembly module, see docs/WASM.md), "plugin" (a VST3 or Audio Unit by pluginId, desktop app only), or "" to empty the slot.
+- `--name` (string): Built-in instrument name, or a display name for Faust code or a WebAssembly module.
+- `--code` (string): Faust source code, for kind faust; or the module's bytes in base64, for kind wasm.
+- `--path` (string): A .dsp file (kind faust) or .wasm file (kind wasm) on this computer. Reloaded when the file changes. Only from programs on this computer.
 - `--plugin-id` (string): The plugin's identifier, for kind plugin.
 
 Example, put the synth on the drums:
@@ -569,7 +570,7 @@ signalbox mixer set-bus-slot <bus> <slot> <kind> [--name <string>] [--code <stri
 
 - `<bus>` (string): The bus.
 - `<slot>` (integer): 0 to 3, in order.
-- `<kind>` ("" | "builtin" | "faust" | "plugin"): "faust", "plugin", "builtin", or "" to empty the slot.
+- `<kind>` ("" | "builtin" | "faust" | "plugin" | "wasm"): "faust", "plugin", "builtin", or "" to empty the slot.
 - `--name` (string): A display name, or the built-in name.
 - `--code` (string): Faust source code, for kind faust.
 - `--path` (string): A .dsp file on this computer, for kind faust. Only from programs on this computer.
@@ -1029,4 +1030,794 @@ Example, why did the step sequencer stop?:
 
 ```sh
 signalbox extensions logs org.signalbox.step-sequencer --lines 20
+```
+
+## sync
+
+### signalbox sync get
+
+Which clocks send MIDI clock, follow MIDI clock and follow Ableton Link.
+
+```
+signalbox sync get
+```
+
+Example, read the sync settings:
+
+```sh
+signalbox sync get
+```
+
+### signalbox sync set
+
+Choose which clocks send MIDI clock, follow MIDI clock and follow Ableton Link. Leave a field out to keep it.
+
+```
+signalbox sync set [--midi-clock-out <string>] [--midi-clock-in <string>] [--link <string>]
+```
+
+- `--midi-clock-out` (string): Clock to send as MIDI clock.
+- `--midi-clock-in` (string): Clock to follow incoming MIDI clock.
+- `--link` (string): Clock to follow Ableton Link.
+
+Example, send clock A as MIDI clock:
+
+```sh
+signalbox sync set --midi-clock-out a
+```
+
+## clips
+
+### signalbox clips trim
+
+Trim a clip to a new start and end.
+
+```
+signalbox clips trim <track> <clip> <start> <end>
+```
+
+- `<track>` (string): The track's id.
+- `<clip>` (string): The clip's id.
+- `<start>` (number): The new start, in quarters on the track's clock.
+- `<end>` (number): The new end, in quarters on the track's clock.
+
+Example, keep the middle of a MIDI clip:
+
+```sh
+signalbox clips trim bells c1 1 3
+```
+
+### signalbox clips split
+
+Split a clip in two.
+
+```
+signalbox clips split <track> <clip> <at>
+```
+
+- `<track>` (string): The track's id.
+- `<clip>` (string): The clip's id.
+- `<at>` (number): Where to cut, in quarters on the track's clock. Must be inside the clip.
+
+Example, cut a four-quarter clip in the middle:
+
+```sh
+signalbox clips split bells c1 2
+```
+
+### signalbox clips duplicate
+
+Copy a clip to another place on its track.
+
+```
+signalbox clips duplicate <track> <clip> <start>
+```
+
+- `<track>` (string): The track's id.
+- `<clip>` (string): The clip's id.
+- `<start>` (number): Where the copy starts, in quarters on the track's clock.
+
+Example, copy a clip to quarter 8:
+
+```sh
+signalbox clips duplicate bells c1 8
+```
+
+### signalbox clips set-loop
+
+Loop the start of a clip's content.
+
+```
+signalbox clips set-loop <track> <clip> <loop>
+```
+
+- `<track>` (string): The track's id.
+- `<clip>` (string): The clip's id.
+- `<loop>` (number): Loop length in quarters; 0 turns looping off.
+
+Example, loop the first bar:
+
+```sh
+signalbox clips set-loop bells c1 1
+```
+
+### signalbox clips set-fades
+
+Set an audio clip's fade-in and fade-out.
+
+```
+signalbox clips set-fades <track> <clip> [--fade-in <number>] [--fade-out <number>]
+```
+
+- `<track>` (string): The track's id.
+- `<clip>` (string): The clip's id.
+- `--fade-in` (number): Fade-in in seconds.
+- `--fade-out` (number): Fade-out in seconds.
+
+Example, fade a sample in and out:
+
+```sh
+signalbox clips set-fades bells c1 --fade-in 0.01 --fade-out 0.5
+```
+
+### signalbox clips set-gain
+
+Set a clip's gain.
+
+```
+signalbox clips set-gain <track> <clip> <gain>
+```
+
+- `<track>` (string): The track's id.
+- `<clip>` (string): The clip's id.
+- `<gain>` (number): Linear gain, 0 to 8 (1 leaves the sound as it is).
+
+Example, halve a sample's level:
+
+```sh
+signalbox clips set-gain bells c1 0.5
+```
+
+### signalbox clips set-follow-tempo
+
+Make an audio clip follow the track's tempo, or play at its own speed.
+
+```
+signalbox clips set-follow-tempo <track> <clip> <on> [--bpm <number>]
+```
+
+- `<track>` (string): The track's id.
+- `<clip>` (string): The clip's id.
+- `<on>` (boolean): true to follow the tempo, false for the source's own speed.
+- `--bpm` (number): The tempo the source was played at. Left out: the tempo at the clip now, so nothing changes until the tempo does.
+
+Example, a sample recorded at 100 bpm:
+
+```sh
+signalbox clips set-follow-tempo bells c1 true --bpm 100
+```
+
+### signalbox clips rename
+
+Rename a clip.
+
+```
+signalbox clips rename <track> <clip> <name>
+```
+
+- `<track>` (string): The track's id.
+- `<clip>` (string): The clip's id.
+- `<name>` (string): The new name.
+
+Example, name a clip:
+
+```sh
+signalbox clips rename bells c1 Verse
+```
+
+### signalbox clips set-envelope
+
+Replace an audio clip's gain envelope.
+
+```
+signalbox clips set-envelope <track> <clip> <envelope>
+```
+
+- `<track>` (string): The track's id.
+- `<clip>` (string): The clip's id.
+- `<envelope>` (json): The new points, in any order.
+
+Example, duck the tail of a sample:
+
+```sh
+signalbox clips set-envelope bells c1 '[{"at":0.5,"gain":1},{"at":0,"gain":1},{"at":1,"gain":0.25}]'
+```
+
+### signalbox clips reverse
+
+Play an audio clip backwards.
+
+```
+signalbox clips reverse <track> <clip>
+```
+
+- `<track>` (string): The track's id.
+- `<clip>` (string): The clip's id.
+
+Example, reverse a sample:
+
+```sh
+signalbox clips reverse bells c1
+```
+
+### signalbox clips normalize
+
+Set an audio clip's gain so its loudest moment reaches a level.
+
+```
+signalbox clips normalize <track> <clip> [--peak <number>]
+```
+
+- `<track>` (string): The track's id.
+- `<clip>` (string): The clip's id.
+- `--peak` (number): The level to reach, in dBFS.
+
+Example, normalize to -1 dBFS:
+
+```sh
+signalbox clips normalize bells c1 --peak -1
+```
+
+### signalbox clips transients
+
+Find where sounds start inside an audio clip.
+
+```
+signalbox clips transients <track> <clip> [--sensitivity <number>]
+```
+
+- `<track>` (string): The track's id.
+- `<clip>` (string): The clip's id.
+- `--sensitivity` (number): 0 finds only strong hits, 1 soft attacks too.
+
+Example, a single bell has no cut points after its start:
+
+```sh
+signalbox clips transients bells c1
+```
+
+### signalbox clips slice
+
+Cut a clip into pieces.
+
+```
+signalbox clips slice <track> <clip> [--at <json>] [--sensitivity <number>]
+```
+
+- `<track>` (string): The track's id.
+- `<clip>` (string): The clip's id.
+- `--at` (json): Where to cut, in quarters on the track's clock. Positions outside the clip are skipped.
+- `--sensitivity` (number): Without `at`: how readily transients are found, 0 to 1.
+
+Example, cut a clip into quarters:
+
+```sh
+signalbox clips slice bells c1 --at '[3,1,2,7]'
+```
+
+### signalbox clips peaks
+
+Read an audio clip's waveform for drawing.
+
+```
+signalbox clips peaks <track> <clip> [--points <integer>] [--from <integer>] [--to <integer>]
+```
+
+- `<track>` (string): The track's id.
+- `<clip>` (string): The clip's id.
+- `--points` (integer): How many pieces.
+- `--from` (integer): First source frame. Default: the start of the source.
+- `--to` (integer): Source frame to stop before. Default: the end of the source.
+
+Example, four points of a bell:
+
+```sh
+signalbox clips peaks bells c1 --points 4
+```
+
+## ports
+
+### signalbox ports register
+
+Register an output port: this connection then receives a ports.frame event for it about rateHz times a second, ahead of time.
+
+```
+signalbox ports register <id> [--name <string>] [--rate-hz <number>] [--latency-ms <number>] [--lead-ms <number>] [--mirror <string>]
+```
+
+- `<id>` (string): The port's id, unique in this session.
+- `--name` (string): A display name. Default: the id.
+- `--rate-hz` (number): Default 40.
+- `--latency-ms` (number): Default 0.
+- `--lead-ms` (number): Default 120.
+- `--mirror` (string): Receive the frames of the tracks routed to this other port as well, e.g. a visualizer next to a driver.
+
+Example, register a DMX port:
+
+```sh
+signalbox ports register dmx --name DMX
+```
+
+### signalbox ports unregister
+
+Remove an output port this connection registered.
+
+```
+signalbox ports unregister <id>
+```
+
+- `<id>` (string): The port's id.
+
+Example, remove the DMX port:
+
+```sh
+signalbox ports unregister dmx
+```
+
+### signalbox ports list
+
+List the output ports registered now.
+
+```
+signalbox ports list
+```
+
+Example, no ports yet:
+
+```sh
+signalbox ports list
+```
+
+## signals
+
+### signalbox signals register-type
+
+Offer a kind of signal track (its lanes, port and mixer controls) that people can add from the app or tracks.add.
+
+```
+signalbox signals register-type <id> <name> <lanes> [--port <string>] [--loop <number>] [--controls <json>]
+```
+
+- `<id>` (string): The type's id; use your extension id as a prefix, e.g. org.example.dmx/light.
+- `<name>` (string): A display name, also the base of new tracks' names.
+- `--port` (string): Port for new tracks.
+- `--loop` (number): Loop length for new tracks in quarters; 0 for none.
+- `<lanes>` (json): Template lanes for new tracks.
+- `--controls` (json): Mixer controls for tracks of this type, kept as declared.
+
+Example, offer a one-channel light:
+
+```sh
+signalbox signals register-type org.example/light Light '[{"id":"dim","name":"Dimmer","min":0,"max":255,"address":"1/1"}]' --port dmx
+```
+
+### signalbox signals list-types
+
+List the signal track types offered now.
+
+```
+signalbox signals list-types
+```
+
+Example, no types yet:
+
+```sh
+signalbox signals list-types
+```
+
+### signalbox signals get
+
+A signal track's lanes, loop and port.
+
+```
+signalbox signals get <track>
+```
+
+- `<track>` (string): A signal track's id.
+
+Example, read a new signal track:
+
+```sh
+signalbox signals get t3
+```
+
+### signalbox signals set
+
+Change a signal track's port, loop or lanes (all lanes at once). Leave a field out to keep it. One undo step.
+
+```
+signalbox signals set <track> [--port <string>] [--loop <number>] [--lanes <json>]
+```
+
+- `<track>` (string): A signal track's id.
+- `--port` (string): Output port id; "" for none.
+- `--loop` (number): Repeat every this many quarters; 0 plays once.
+- `--lanes` (json): Every lane, replacing the current ones.
+
+Example, loop a 7/8 bar on the DMX port:
+
+```sh
+signalbox signals set t3 --port dmx --loop 3.5
+```
+
+### signalbox signals set-lane
+
+Add or replace one lane of a signal track (matched by id). One undo step.
+
+```
+signalbox signals set-lane <track> <lane>
+```
+
+- `<track>` (string): A signal track's id.
+- `<lane>` (json): The lane; an existing lane with the same id is replaced.
+
+Example, fade up over a bar:
+
+```sh
+signalbox signals set-lane t3 '{"id":"value","points":[{"quarter":0,"value":0},{"quarter":4,"value":1}]}'
+```
+
+## project
+
+### signalbox project preload
+
+Read the next project ahead of time, while this one keeps playing, so project.open of the same path starts at once. Only from this computer.
+
+```
+signalbox project preload <path>
+```
+
+- `<path>` (string): The folder or file, as for project.open.
+
+Example, preload the next song:
+
+```sh
+signalbox project preload '{tmp}/next-song'
+```
+
+## show
+
+### signalbox show get
+
+Performance mode: whether show-safe is on, and the preloaded next project.
+
+```
+signalbox show get
+```
+
+Example, read the show state:
+
+```sh
+signalbox show get
+```
+
+### signalbox show set
+
+Turn show-safe mode on or off.
+
+```
+signalbox show set <safe>
+```
+
+- `<safe>` (boolean): True to lock structural edits.
+
+Example, lock the show:
+
+```sh
+signalbox show set true
+```
+
+## bus
+
+### signalbox bus post
+
+Send a message to every client listening for bus.message: a way for an extension's panel and its process (or two extensions) to talk.
+
+```
+signalbox bus post <topic> [--data <undefined>]
+```
+
+- `<topic>` (string): What the message is about; use your extension id, or id/something.
+- `--data` (undefined): Anything JSON.
+
+Example, ask a setlist for its state:
+
+```sh
+signalbox bus post org.example.demo --data '{"want":"state"}'
+```
+
+## clips
+
+### signalbox clips set-controls
+
+Replace a MIDI clip's controller points: CCs, pitch bend and pressure.
+
+```
+signalbox clips set-controls <track> <clip> <controls>
+```
+
+- `<track>` (string): The track's id.
+- `<clip>` (string): The clip's id.
+- `<controls>` (json): The new points, in any order.
+
+Example, a mod wheel swell:
+
+```sh
+signalbox clips set-controls bells c1 '[{"start":0,"cc":1,"value":0},{"start":2,"cc":1,"value":1},{"start":1,"cc":128,"value":0.5}]'
+```
+
+## mixer
+
+### signalbox mixer controls
+
+List a strip's controls: its faders, knobs and toggles, with their units and values.
+
+```
+signalbox mixer controls <strip>
+```
+
+- `<strip>` (string): The strip.
+
+Example, a synth track's controls:
+
+```sh
+signalbox mixer controls bells
+```
+
+### signalbox mixer set-control
+
+Move a control. Follows link groups; undoable; values outside the range are clamped.
+
+```
+signalbox mixer set-control <strip> <control> <value>
+```
+
+- `<strip>` (string): The strip.
+- `<control>` (string): The control's id, from mixer.controls.
+- `<value>` (number): The new value, in the control's range (toggles: min or max).
+
+Example, pull the bells down to half:
+
+```sh
+signalbox mixer set-control bells gain 0.5
+```
+
+### signalbox mixer pin-control
+
+Add a control to a strip: a knob for any parameter of its instruments and effects, or any target.
+
+```
+signalbox mixer pin-control <strip> <control>
+```
+
+- `<strip>` (string): The strip.
+- `<control>` (json): The control.
+
+Example, put the synth's tone on the strip:
+
+```sh
+signalbox mixer pin-control bells '{"target":"param:0:tone"}'
+```
+
+### signalbox mixer unpin-control
+
+Remove a pinned control.
+
+```
+signalbox mixer unpin-control <strip> <control>
+```
+
+- `<strip>` (string): The strip.
+- `<control>` (string): The control's id, from mixer.controls.
+
+Example, take the tone knob off again:
+
+```sh
+signalbox mixer unpin-control bells param:0:tone
+```
+
+### signalbox mixer declare-controls
+
+Give a track its own controls, replacing the built-in ones: what an extension's track kind uses.
+
+```
+signalbox mixer declare-controls <strip> <controls>
+```
+
+- `<strip>` (string): The strip.
+- `<controls>` (json): The controls, first fader is the main one unless one says main.
+
+Example, a light: intensity in percent:
+
+```sh
+signalbox mixer declare-controls bells '[{"id":"intensity","label":"Intensity","kind":"fader","unit":"%","min":0,"max":100,"target":"port:dmx:1"}]'
+```
+
+### signalbox mixer groups
+
+List the VCA and link groups.
+
+```
+signalbox mixer groups
+```
+
+Example, no groups yet:
+
+```sh
+signalbox mixer groups
+```
+
+### signalbox mixer add-group
+
+Add a VCA group (its own fader scales its members) or a link group (members move together).
+
+```
+signalbox mixer add-group [--name <string>] [--kind <string>] [--members <json>]
+```
+
+- `--name` (string): Shown on its strip.
+- `--kind` ("vca" | "link"): vca (default) or link.
+- `--members` (json): Tracks and buses in it.
+
+Example, a VCA for the band:
+
+```sh
+signalbox mixer add-group --name Band --kind vca --members '["drums","bells"]'
+```
+
+### signalbox mixer update-group
+
+Change a group: name, members, its fader and mute (VCA), colour.
+
+```
+signalbox mixer update-group <group> [--name <string>] [--members <json>] [--gain <number>] [--muted] [--colour <integer>]
+```
+
+- `<group>` (string): The group.
+- `--name` (string): New name.
+- `--members` (json): The new member list.
+- `--gain` (number): VCA fader, linear 0 to 4.
+- `--muted` (boolean): Mute every member (VCA).
+- `--colour` (integer): 0 to 5.
+
+Example, pull the VCA down:
+
+```sh
+signalbox mixer update-group g1 --gain 0.5
+```
+
+### signalbox mixer remove-group
+
+Remove a group. Its members keep their own settings.
+
+```
+signalbox mixer remove-group <group>
+```
+
+- `<group>` (string): The group.
+
+Example, remove a group:
+
+```sh
+signalbox mixer remove-group g1
+```
+
+### signalbox mixer learn
+
+MIDI learn: the next MIDI control change Signalbox receives will move this control. No strip cancels.
+
+```
+signalbox mixer learn [--strip <string>] [--control <string>]
+```
+
+- `--strip` (string): The strip; leave out to cancel learning.
+- `--control` (string): The control's id, from mixer.controls.
+
+Example, learn the bells' fader:
+
+```sh
+signalbox mixer learn --strip bells --control gain
+```
+
+### signalbox mixer unlearn
+
+Forget the MIDI control learned for a control.
+
+```
+signalbox mixer unlearn <strip> <control>
+```
+
+- `<strip>` (string): The strip.
+- `<control>` (string): The control's id, from mixer.controls.
+
+### signalbox mixer meters
+
+Read every strip's meters and the master's loudness.
+
+```
+signalbox mixer meters
+```
+
+Example, meters before playing:
+
+```sh
+signalbox mixer meters
+```
+
+### signalbox mixer reset-meters
+
+Clear the clip lights and start the loudness measurement again.
+
+```
+signalbox mixer reset-meters
+```
+
+Example, start measuring again:
+
+```sh
+signalbox mixer reset-meters
+```
+
+### signalbox mixer set-slot-bypass
+
+Bypass a slot, or bring it back.
+
+```
+signalbox mixer set-slot-bypass <strip> <slot> <bypass>
+```
+
+- `<strip>` (string): The track, bus or "master".
+- `<slot>` (integer): Track slots 0 (instrument) to 4, bus slots 0 to 3.
+- `<bypass>` (boolean): True to bypass.
+
+Example, bypass the bells' instrument:
+
+```sh
+signalbox mixer set-slot-bypass bells 0 true
+```
+
+### signalbox mixer set-slot-mix
+
+Set how much of a slot's effect to hear (wet/dry).
+
+```
+signalbox mixer set-slot-mix <strip> <slot> <mix>
+```
+
+- `<strip>` (string): The track, bus or "master".
+- `<slot>` (integer): Track slots 0 (instrument) to 4, bus slots 0 to 3.
+- `<mix>` (number): 0 (dry: the effect's input) to 1 (wet: its output, the default).
+
+Example, half wet on the first insert:
+
+```sh
+signalbox mixer set-slot-mix bells 1 0.5
+```
+
+### signalbox mixer move-slot
+
+Move an effect to another position in a strip's chain.
+
+```
+signalbox mixer move-slot <strip> <from> <to>
+```
+
+- `<strip>` (string): The track, bus or "master".
+- `<from>` (integer): The slot to move.
+- `<to>` (integer): Where it goes; the slots between shift over.
+
+Example, move the first insert to the end:
+
+```sh
+signalbox mixer move-slot bells 1 4
 ```

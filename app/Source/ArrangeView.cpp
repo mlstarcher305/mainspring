@@ -135,7 +135,8 @@ public:
         addAndMakeVisible(monitor_);
 
         instrument_.onClick = [this] { owner_.host_.showInstrumentMenu(id_, instrument_); };
-        effects_.onClick = [this] { owner_.host_.showEffectsMenu(id_, effects_); };
+        effects_.onClick = [this] { owner_.host_.showDevices(id_); };
+        effects_.setTooltip("Show this track's devices: its effects, their knobs, bypass and mix");
         edit_.onClick = [this] { owner_.host_.openEditors(id_); };
         remove_.onClick = [this] {
             const std::string trackId = id_;
@@ -295,6 +296,47 @@ public:
                 }
         }
 
+        // Signal lanes: each curve drawn across the lane, cues as ticks.
+        if (info_.kind == TrackKind::Signal) {
+            const auto& lanes = info_.signal.lanes;
+            const juce::Colour colours[] = {juce::Colour(0xffffa040), juce::Colour(0xff60d0ff), juce::Colour(0xffa0ff80),
+                                            juce::Colour(0xffff70c0)};
+            const float top = 16.0f, bottom = static_cast<float>(h) - 4.0f;
+            for (size_t li = 0; li < lanes.size(); ++li) {
+                const SignalLane& lane = lanes[li];
+                g.setColour(colours[li % 4].withAlpha(0.9f));
+                if (lane.kind == SignalLaneKind::Curve) {
+                    const double range = lane.max - lane.min;
+                    juce::Path path;
+                    for (int x = 0; x <= w; x += 3) {
+                        const double q = session().quarterAt(info_.clock, owner_.xToSeconds(static_cast<float>(x)));
+                        const double v = range > 0 ? (lane.valueAt(info_.signal.fold(q)) - lane.min) / range : 0.0;
+                        const float y = bottom - static_cast<float>(v) * (bottom - top);
+                        if (x == 0) path.startNewSubPath(0.0f, y);
+                        else path.lineTo(static_cast<float>(x), y);
+                    }
+                    g.strokePath(path, juce::PathStrokeType(1.5f));
+                } else if (!lane.cues.empty()) {
+                    const double q0 = session().quarterAt(info_.clock, owner_.viewStart_);
+                    const double q1 = session().quarterAt(info_.clock, owner_.xToSeconds(static_cast<float>(w)));
+                    const double loop = info_.signal.loop;
+                    const double k0 = loop > 0 ? std::floor(q0 / loop) : 0.0, k1 = loop > 0 ? std::floor(q1 / loop) : 0.0;
+                    for (double k = k0; k <= k1 && k - k0 < 2000; k += 1.0)
+                        for (const auto& c : lane.cues) {
+                            const double q = k * loop + c.quarter;
+                            if (q < q0 || q > q1) continue;
+                            const float x = owner_.secondsToX(session().secondsAt(info_.clock, q));
+                            g.drawVerticalLine(static_cast<int>(x), top, bottom);
+                        }
+                }
+            }
+            g.setColour(juce::Colours::white.withAlpha(0.7f));
+            g.setFont(juce::FontOptions(11.0f));
+            juce::String label = info_.signal.port.empty() ? juce::String("no output port") : "to " + juce::String(info_.signal.port);
+            if (!info_.signal.lanes.empty()) label << "  (" << static_cast<int>(info_.signal.lanes.size()) << " lanes)";
+            g.drawText(label, 4, 2, w - 8, 12, juce::Justification::right);
+        }
+
         // Clips.
         for (const auto& c : info_.clips) {
             const auto r = clipBounds(c);
@@ -352,6 +394,8 @@ public:
                 g.setColour(T().clipText.withAlpha(0.7f));
                 const float mid = body.getCentreY();
                 const double fpq = 60.0 / c.sourceBpm * sr;
+                size_t envCursor = 0;
+                juce::Path envLine;  // the gain envelope, 0 at the bottom, 2 at the top
                 for (float x = std::max(0.0f, r.getX()); x < std::min(static_cast<float>(w), r.getRight()); x += 1.0f) {
                     double frame;
                     if (c.stretch) {
@@ -365,8 +409,19 @@ public:
                     }
                     const auto i = static_cast<int64_t>(frame / framesPerPeak);
                     if (i < 0 || i >= static_cast<int64_t>(pk.size())) continue;
-                    const float a = std::min(1.0f, pk[static_cast<size_t>(i)] * c.gain) * body.getHeight() * 0.5f;
+                    float env = 1.0f;
+                    if (!c.envelope.empty()) {
+                        env = envelopeGain(c.envelope, frame / sr, envCursor);
+                        const float ey = body.getBottom() - std::min(env, 2.0f) * 0.5f * body.getHeight();
+                        if (envLine.isEmpty()) envLine.startNewSubPath(x, ey);
+                        else envLine.lineTo(x, ey);
+                    }
+                    const float a = std::min(1.0f, pk[static_cast<size_t>(i)] * c.gain * env) * body.getHeight() * 0.5f;
                     g.drawVerticalLine(static_cast<int>(x), mid - a, mid + a);
+                }
+                if (!envLine.isEmpty()) {
+                    g.setColour(T().envelope.withAlpha(0.85f));
+                    g.strokePath(envLine, juce::PathStrokeType(1.2f));
                 }
                 // Fades: a line from the corner to where full level starts.
                 const double s0 = session().secondsAt(info_.clock, c.start);
@@ -531,7 +586,10 @@ public:
         if (e.x < kHeaderWidth) return;
         if (!owner_.selectedClip_.empty()) {
             for (const auto& c : info_.clips)
-                if (c.id == owner_.selectedClip_ && c.type == Clip::Type::Midi) owner_.host_.openPianoRoll(id_, c.id);
+                if (c.id == owner_.selectedClip_) {
+                    if (c.type == Clip::Type::Midi) owner_.host_.openPianoRoll(id_, c.id);
+                    else owner_.host_.openAudioEditor(id_, c.id);
+                }
             return;
         }
         if (info_.kind != TrackKind::Midi) return;
@@ -615,6 +673,7 @@ private:
             m.addItem(5, c.loopLength > 0 ? "Stop looping" : "Loop its first bar");
             m.addItem(6, "Edit notes...");
         } else {
+            m.addItem(11, "Edit audio...");
             m.addItem(9, "Follow the track's tempo", true, c.stretch);
             m.addItem(10, "Source tempo...", c.stretch);
             if (c.stretch) m.addItem(5, c.loopLength > 0 ? "Stop looping" : "Loop its first bar");
@@ -640,6 +699,7 @@ private:
                 s.setClipLoop(t, clip.id, clip.loopLength > 0 ? 0.0 : std::min(bar, clip.length));
             }
             if (r == 6) safe->owner_.host_.openPianoRoll(t, clip.id);
+            if (r == 11) safe->owner_.host_.openAudioEditor(t, clip.id);
             if (r == 7) s.setClipFades(t, clip.id, 0.0, 0.0);
             if (r == 9) s.setClipStretch(t, clip.id, !clip.stretch);
             if (r == 10) safe->askSourceTempo(clip);

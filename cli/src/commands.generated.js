@@ -467,7 +467,7 @@ export const commands = [
     "verb": "add",
     "method": "tracks.add",
     "summary": "Add a track.",
-    "description": "The new track goes at the end of the list. It can be added while playing. A MIDI track starts with the built-in synth in slot 0; replace it with slots.set.",
+    "description": "The new track goes at the end of the list. It can be added while playing. A MIDI track starts with the built-in synth in slot 0; replace it with slots.set. A signal track starts from a track type (see signals.registerType) or, with no type, with one curve lane called value.",
     "params": [
       {
         "name": "kind",
@@ -477,7 +477,8 @@ export const commands = [
         "type": "string",
         "enum": [
           "audio",
-          "midi"
+          "midi",
+          "signal"
         ],
         "description": "audio for recording and playing audio, midi for notes into an instrument."
       },
@@ -496,6 +497,14 @@ export const commands = [
         "positional": false,
         "type": "string",
         "description": "The clock to follow. Default: the first clock."
+      },
+      {
+        "name": "type",
+        "flag": "type",
+        "required": false,
+        "positional": false,
+        "type": "string",
+        "description": "For kind signal: the track type to start from."
       }
     ],
     "example": {
@@ -745,9 +754,10 @@ export const commands = [
           "",
           "builtin",
           "faust",
-          "plugin"
+          "plugin",
+          "wasm"
         ],
-        "description": "What to load: \"builtin\" (by name: synth, click, test-tone), \"faust\" (Faust code), \"plugin\" (a VST3 or Audio Unit by pluginId, desktop app only), or \"\" to empty the slot."
+        "description": "What to load: \"builtin\" (by name: synth, click, test-tone), \"faust\" (Faust code), \"wasm\" (a WebAssembly module, see docs/WASM.md), \"plugin\" (a VST3 or Audio Unit by pluginId, desktop app only), or \"\" to empty the slot."
       },
       {
         "name": "name",
@@ -755,7 +765,7 @@ export const commands = [
         "required": false,
         "positional": false,
         "type": "string",
-        "description": "Built-in instrument name, or a display name for Faust code."
+        "description": "Built-in instrument name, or a display name for Faust code or a WebAssembly module."
       },
       {
         "name": "code",
@@ -763,7 +773,7 @@ export const commands = [
         "required": false,
         "positional": false,
         "type": "string",
-        "description": "Faust source code, for kind faust."
+        "description": "Faust source code, for kind faust; or the module's bytes in base64, for kind wasm."
       },
       {
         "name": "path",
@@ -771,7 +781,7 @@ export const commands = [
         "required": false,
         "positional": false,
         "type": "string",
-        "description": "A .dsp file on this computer, for kind faust. Reloaded when the file changes. Only from programs on this computer."
+        "description": "A .dsp file (kind faust) or .wasm file (kind wasm) on this computer. Reloaded when the file changes. Only from programs on this computer."
       },
       {
         "name": "pluginId",
@@ -1202,7 +1212,8 @@ export const commands = [
           "",
           "builtin",
           "faust",
-          "plugin"
+          "plugin",
+          "wasm"
         ],
         "description": "\"faust\", \"plugin\", \"builtin\", or \"\" to empty the slot."
       },
@@ -2055,6 +2066,1686 @@ export const commands = [
         "20"
       ]
     }
+  },
+  {
+    "namespace": "sync",
+    "verb": "get",
+    "method": "sync.get",
+    "summary": "Which clocks send MIDI clock, follow MIDI clock and follow Ableton Link.",
+    "params": [],
+    "example": {
+      "name": "Read the sync settings",
+      "argv": [
+        "sync",
+        "get"
+      ]
+    }
+  },
+  {
+    "namespace": "sync",
+    "verb": "set",
+    "method": "sync.set",
+    "summary": "Choose which clocks send MIDI clock, follow MIDI clock and follow Ableton Link. Leave a field out to keep it.",
+    "params": [
+      {
+        "name": "midiClockOut",
+        "flag": "midi-clock-out",
+        "required": false,
+        "positional": false,
+        "type": "string",
+        "description": "Clock to send as MIDI clock."
+      },
+      {
+        "name": "midiClockIn",
+        "flag": "midi-clock-in",
+        "required": false,
+        "positional": false,
+        "type": "string",
+        "description": "Clock to follow incoming MIDI clock."
+      },
+      {
+        "name": "link",
+        "flag": "link",
+        "required": false,
+        "positional": false,
+        "type": "string",
+        "description": "Clock to follow Ableton Link."
+      }
+    ],
+    "example": {
+      "name": "Send clock A as MIDI clock",
+      "argv": [
+        "sync",
+        "set",
+        "--midi-clock-out",
+        "a"
+      ]
+    }
+  },
+  {
+    "namespace": "clips",
+    "verb": "trim",
+    "method": "clips.trim",
+    "summary": "Trim a clip to a new start and end.",
+    "description": "Positions are quarters on the track's clock. The sound stays where it was in time: trimming the front cuts it away instead of sliding it. Undoable.",
+    "params": [
+      {
+        "name": "track",
+        "flag": "track",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The track's id."
+      },
+      {
+        "name": "clip",
+        "flag": "clip",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The clip's id."
+      },
+      {
+        "name": "start",
+        "flag": "start",
+        "required": true,
+        "positional": true,
+        "type": "number",
+        "description": "The new start, in quarters on the track's clock."
+      },
+      {
+        "name": "end",
+        "flag": "end",
+        "required": true,
+        "positional": true,
+        "type": "number",
+        "description": "The new end, in quarters on the track's clock."
+      }
+    ],
+    "example": {
+      "name": "Keep the middle of a MIDI clip",
+      "argv": [
+        "clips",
+        "trim",
+        "bells",
+        "c1",
+        "1",
+        "3"
+      ]
+    }
+  },
+  {
+    "namespace": "clips",
+    "verb": "split",
+    "method": "clips.split",
+    "summary": "Split a clip in two.",
+    "description": "The left piece keeps the clip's id. Undoable.",
+    "params": [
+      {
+        "name": "track",
+        "flag": "track",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The track's id."
+      },
+      {
+        "name": "clip",
+        "flag": "clip",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The clip's id."
+      },
+      {
+        "name": "at",
+        "flag": "at",
+        "required": true,
+        "positional": true,
+        "type": "number",
+        "description": "Where to cut, in quarters on the track's clock. Must be inside the clip."
+      }
+    ],
+    "example": {
+      "name": "Cut a four-quarter clip in the middle",
+      "argv": [
+        "clips",
+        "split",
+        "bells",
+        "c1",
+        "2"
+      ]
+    }
+  },
+  {
+    "namespace": "clips",
+    "verb": "duplicate",
+    "method": "clips.duplicate",
+    "summary": "Copy a clip to another place on its track.",
+    "description": "Undoable.",
+    "params": [
+      {
+        "name": "track",
+        "flag": "track",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The track's id."
+      },
+      {
+        "name": "clip",
+        "flag": "clip",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The clip's id."
+      },
+      {
+        "name": "start",
+        "flag": "start",
+        "required": true,
+        "positional": true,
+        "type": "number",
+        "description": "Where the copy starts, in quarters on the track's clock."
+      }
+    ],
+    "example": {
+      "name": "Copy a clip to quarter 8",
+      "argv": [
+        "clips",
+        "duplicate",
+        "bells",
+        "c1",
+        "8"
+      ]
+    }
+  },
+  {
+    "namespace": "clips",
+    "verb": "set-loop",
+    "method": "clips.setLoop",
+    "summary": "Loop the start of a clip's content.",
+    "description": "Content [0, loop) repeats for as long as the clip lasts. MIDI clips and audio clips that follow the tempo. Undoable.",
+    "params": [
+      {
+        "name": "track",
+        "flag": "track",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The track's id."
+      },
+      {
+        "name": "clip",
+        "flag": "clip",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The clip's id."
+      },
+      {
+        "name": "loop",
+        "flag": "loop",
+        "required": true,
+        "positional": true,
+        "type": "number",
+        "description": "Loop length in quarters; 0 turns looping off."
+      }
+    ],
+    "example": {
+      "name": "Loop the first bar",
+      "argv": [
+        "clips",
+        "set-loop",
+        "bells",
+        "c1",
+        "1"
+      ]
+    }
+  },
+  {
+    "namespace": "clips",
+    "verb": "set-fades",
+    "method": "clips.setFades",
+    "summary": "Set an audio clip's fade-in and fade-out.",
+    "description": "Equal-power fades, in seconds. Undoable.",
+    "params": [
+      {
+        "name": "track",
+        "flag": "track",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The track's id."
+      },
+      {
+        "name": "clip",
+        "flag": "clip",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The clip's id."
+      },
+      {
+        "name": "fadeIn",
+        "flag": "fade-in",
+        "required": false,
+        "positional": false,
+        "type": "number",
+        "description": "Fade-in in seconds."
+      },
+      {
+        "name": "fadeOut",
+        "flag": "fade-out",
+        "required": false,
+        "positional": false,
+        "type": "number",
+        "description": "Fade-out in seconds."
+      }
+    ],
+    "example": {
+      "name": "Fade a sample in and out",
+      "argv": [
+        "clips",
+        "set-fades",
+        "bells",
+        "c1",
+        "--fade-in",
+        "0.01",
+        "--fade-out",
+        "0.5"
+      ]
+    }
+  },
+  {
+    "namespace": "clips",
+    "verb": "set-gain",
+    "method": "clips.setGain",
+    "summary": "Set a clip's gain.",
+    "description": "Audio clips. Undoable.",
+    "params": [
+      {
+        "name": "track",
+        "flag": "track",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The track's id."
+      },
+      {
+        "name": "clip",
+        "flag": "clip",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The clip's id."
+      },
+      {
+        "name": "gain",
+        "flag": "gain",
+        "required": true,
+        "positional": true,
+        "type": "number",
+        "description": "Linear gain, 0 to 8 (1 leaves the sound as it is)."
+      }
+    ],
+    "example": {
+      "name": "Halve a sample's level",
+      "argv": [
+        "clips",
+        "set-gain",
+        "bells",
+        "c1",
+        "0.5"
+      ]
+    }
+  },
+  {
+    "namespace": "clips",
+    "verb": "set-follow-tempo",
+    "method": "clips.setFollowTempo",
+    "summary": "Make an audio clip follow the track's tempo, or play at its own speed.",
+    "description": "Following the tempo time-stretches the sound (pitch stays). The clip then has a length, offset and loop in quarters like a MIDI clip. Undoable.",
+    "params": [
+      {
+        "name": "track",
+        "flag": "track",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The track's id."
+      },
+      {
+        "name": "clip",
+        "flag": "clip",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The clip's id."
+      },
+      {
+        "name": "on",
+        "flag": "on",
+        "required": true,
+        "positional": true,
+        "type": "boolean",
+        "description": "true to follow the tempo, false for the source's own speed."
+      },
+      {
+        "name": "bpm",
+        "flag": "bpm",
+        "required": false,
+        "positional": false,
+        "type": "number",
+        "description": "The tempo the source was played at. Left out: the tempo at the clip now, so nothing changes until the tempo does."
+      }
+    ],
+    "example": {
+      "name": "A sample recorded at 100 bpm",
+      "argv": [
+        "clips",
+        "set-follow-tempo",
+        "bells",
+        "c1",
+        "true",
+        "--bpm",
+        "100"
+      ]
+    }
+  },
+  {
+    "namespace": "clips",
+    "verb": "rename",
+    "method": "clips.rename",
+    "summary": "Rename a clip.",
+    "description": "Undoable.",
+    "params": [
+      {
+        "name": "track",
+        "flag": "track",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The track's id."
+      },
+      {
+        "name": "clip",
+        "flag": "clip",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The clip's id."
+      },
+      {
+        "name": "name",
+        "flag": "name",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The new name."
+      }
+    ],
+    "example": {
+      "name": "Name a clip",
+      "argv": [
+        "clips",
+        "rename",
+        "bells",
+        "c1",
+        "Verse"
+      ]
+    }
+  },
+  {
+    "namespace": "clips",
+    "verb": "set-envelope",
+    "method": "clips.setEnvelope",
+    "summary": "Replace an audio clip's gain envelope.",
+    "description": "Points are placed by source time, so the shape stays on the sound when the clip is trimmed, split or stretched. An empty list makes the clip flat again. Undoable.",
+    "params": [
+      {
+        "name": "track",
+        "flag": "track",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The track's id."
+      },
+      {
+        "name": "clip",
+        "flag": "clip",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The clip's id."
+      },
+      {
+        "name": "envelope",
+        "flag": "envelope",
+        "required": true,
+        "positional": true,
+        "type": "json",
+        "description": "The new points, in any order."
+      }
+    ],
+    "example": {
+      "name": "Duck the tail of a sample",
+      "argv": [
+        "clips",
+        "set-envelope",
+        "bells",
+        "c1",
+        "[{\"at\":0.5,\"gain\":1},{\"at\":0,\"gain\":1},{\"at\":1,\"gain\":0.25}]"
+      ]
+    }
+  },
+  {
+    "namespace": "clips",
+    "verb": "reverse",
+    "method": "clips.reverse",
+    "summary": "Play an audio clip backwards.",
+    "description": "Writes a reversed copy of the source next to the project's audio and points the clip at it; the same stretch of sound plays in the same place, back to front. The envelope is mirrored with it. Undoable.",
+    "params": [
+      {
+        "name": "track",
+        "flag": "track",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The track's id."
+      },
+      {
+        "name": "clip",
+        "flag": "clip",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The clip's id."
+      }
+    ],
+    "example": {
+      "name": "Reverse a sample",
+      "argv": [
+        "clips",
+        "reverse",
+        "bells",
+        "c1"
+      ]
+    }
+  },
+  {
+    "namespace": "clips",
+    "verb": "normalize",
+    "method": "clips.normalize",
+    "summary": "Set an audio clip's gain so its loudest moment reaches a level.",
+    "description": "Measures the loudest sample the clip plays (after its envelope) and sets the clip gain. The audio file is not changed. Undoable.",
+    "params": [
+      {
+        "name": "track",
+        "flag": "track",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The track's id."
+      },
+      {
+        "name": "clip",
+        "flag": "clip",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The clip's id."
+      },
+      {
+        "name": "peak",
+        "flag": "peak",
+        "required": false,
+        "positional": false,
+        "type": "number",
+        "description": "The level to reach, in dBFS."
+      }
+    ],
+    "example": {
+      "name": "Normalize to -1 dBFS",
+      "argv": [
+        "clips",
+        "normalize",
+        "bells",
+        "c1",
+        "--peak",
+        "-1"
+      ]
+    }
+  },
+  {
+    "namespace": "clips",
+    "verb": "transients",
+    "method": "clips.transients",
+    "summary": "Find where sounds start inside an audio clip.",
+    "description": "Drum hits, plucks and note attacks, as quarters on the track's clock, at least 50 ms apart. Nothing within 10 ms of the clip start is listed. Nothing changes; use clips.slice to cut there.",
+    "params": [
+      {
+        "name": "track",
+        "flag": "track",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The track's id."
+      },
+      {
+        "name": "clip",
+        "flag": "clip",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The clip's id."
+      },
+      {
+        "name": "sensitivity",
+        "flag": "sensitivity",
+        "required": false,
+        "positional": false,
+        "type": "number",
+        "description": "0 finds only strong hits, 1 soft attacks too."
+      }
+    ],
+    "example": {
+      "name": "A single bell has no cut points after its start",
+      "argv": [
+        "clips",
+        "transients",
+        "bells",
+        "c1"
+      ]
+    }
+  },
+  {
+    "namespace": "clips",
+    "verb": "slice",
+    "method": "clips.slice",
+    "summary": "Cut a clip into pieces.",
+    "description": "Splits at each position inside the clip, or, with no positions, at the transients clips.transients finds. One undo step for the whole slice.",
+    "params": [
+      {
+        "name": "track",
+        "flag": "track",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The track's id."
+      },
+      {
+        "name": "clip",
+        "flag": "clip",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The clip's id."
+      },
+      {
+        "name": "at",
+        "flag": "at",
+        "required": false,
+        "positional": false,
+        "type": "json",
+        "description": "Where to cut, in quarters on the track's clock. Positions outside the clip are skipped."
+      },
+      {
+        "name": "sensitivity",
+        "flag": "sensitivity",
+        "required": false,
+        "positional": false,
+        "type": "number",
+        "description": "Without `at`: how readily transients are found, 0 to 1."
+      }
+    ],
+    "example": {
+      "name": "Cut a clip into quarters",
+      "argv": [
+        "clips",
+        "slice",
+        "bells",
+        "c1",
+        "--at",
+        "[3,1,2,7]"
+      ]
+    }
+  },
+  {
+    "namespace": "clips",
+    "verb": "peaks",
+    "method": "clips.peaks",
+    "summary": "Read an audio clip's waveform for drawing.",
+    "description": "The lowest and highest sample of each of `points` equal pieces of the source (all channels together). Nothing changes.",
+    "params": [
+      {
+        "name": "track",
+        "flag": "track",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The track's id."
+      },
+      {
+        "name": "clip",
+        "flag": "clip",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The clip's id."
+      },
+      {
+        "name": "points",
+        "flag": "points",
+        "required": false,
+        "positional": false,
+        "type": "integer",
+        "description": "How many pieces."
+      },
+      {
+        "name": "from",
+        "flag": "from",
+        "required": false,
+        "positional": false,
+        "type": "integer",
+        "description": "First source frame. Default: the start of the source."
+      },
+      {
+        "name": "to",
+        "flag": "to",
+        "required": false,
+        "positional": false,
+        "type": "integer",
+        "description": "Source frame to stop before. Default: the end of the source."
+      }
+    ],
+    "example": {
+      "name": "Four points of a bell",
+      "argv": [
+        "clips",
+        "peaks",
+        "bells",
+        "c1",
+        "--points",
+        "4"
+      ]
+    }
+  },
+  {
+    "namespace": "ports",
+    "verb": "register",
+    "method": "ports.register",
+    "summary": "Register an output port: this connection then receives a ports.frame event for it about rateHz times a second, ahead of time.",
+    "description": "For drivers such as DMX lighting. The port goes away when this connection closes. Registering an id again from the same connection updates it.",
+    "params": [
+      {
+        "name": "id",
+        "flag": "id",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The port's id, unique in this session."
+      },
+      {
+        "name": "name",
+        "flag": "name",
+        "required": false,
+        "positional": false,
+        "type": "string",
+        "description": "A display name. Default: the id."
+      },
+      {
+        "name": "rateHz",
+        "flag": "rate-hz",
+        "required": false,
+        "positional": false,
+        "type": "number",
+        "description": "Default 40."
+      },
+      {
+        "name": "latencyMs",
+        "flag": "latency-ms",
+        "required": false,
+        "positional": false,
+        "type": "number",
+        "description": "Default 0."
+      },
+      {
+        "name": "leadMs",
+        "flag": "lead-ms",
+        "required": false,
+        "positional": false,
+        "type": "number",
+        "description": "Default 120."
+      },
+      {
+        "name": "mirror",
+        "flag": "mirror",
+        "required": false,
+        "positional": false,
+        "type": "string",
+        "description": "Receive the frames of the tracks routed to this other port as well, e.g. a visualizer next to a driver."
+      }
+    ],
+    "example": {
+      "name": "Register a DMX port",
+      "argv": [
+        "ports",
+        "register",
+        "dmx",
+        "--name",
+        "DMX"
+      ]
+    }
+  },
+  {
+    "namespace": "ports",
+    "verb": "unregister",
+    "method": "ports.unregister",
+    "summary": "Remove an output port this connection registered.",
+    "params": [
+      {
+        "name": "id",
+        "flag": "id",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The port's id."
+      }
+    ],
+    "example": {
+      "name": "Remove the DMX port",
+      "argv": [
+        "ports",
+        "unregister",
+        "dmx"
+      ]
+    }
+  },
+  {
+    "namespace": "ports",
+    "verb": "list",
+    "method": "ports.list",
+    "summary": "List the output ports registered now.",
+    "params": [],
+    "example": {
+      "name": "No ports yet",
+      "argv": [
+        "ports",
+        "list"
+      ]
+    }
+  },
+  {
+    "namespace": "signals",
+    "verb": "register-type",
+    "method": "signals.registerType",
+    "summary": "Offer a kind of signal track (its lanes, port and mixer controls) that people can add from the app or tracks.add.",
+    "description": "Goes away when this connection closes; tracks already made from it stay.",
+    "params": [
+      {
+        "name": "id",
+        "flag": "id",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The type's id; use your extension id as a prefix, e.g. org.example.dmx/light."
+      },
+      {
+        "name": "name",
+        "flag": "name",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "A display name, also the base of new tracks' names."
+      },
+      {
+        "name": "port",
+        "flag": "port",
+        "required": false,
+        "positional": false,
+        "type": "string",
+        "description": "Port for new tracks."
+      },
+      {
+        "name": "loop",
+        "flag": "loop",
+        "required": false,
+        "positional": false,
+        "type": "number",
+        "description": "Loop length for new tracks in quarters; 0 for none."
+      },
+      {
+        "name": "lanes",
+        "flag": "lanes",
+        "required": true,
+        "positional": true,
+        "type": "json",
+        "description": "Template lanes for new tracks."
+      },
+      {
+        "name": "controls",
+        "flag": "controls",
+        "required": false,
+        "positional": false,
+        "type": "json",
+        "description": "Mixer controls for tracks of this type, kept as declared."
+      }
+    ],
+    "example": {
+      "name": "Offer a one-channel light",
+      "argv": [
+        "signals",
+        "register-type",
+        "org.example/light",
+        "Light",
+        "[{\"id\":\"dim\",\"name\":\"Dimmer\",\"min\":0,\"max\":255,\"address\":\"1/1\"}]",
+        "--port",
+        "dmx"
+      ]
+    }
+  },
+  {
+    "namespace": "signals",
+    "verb": "list-types",
+    "method": "signals.listTypes",
+    "summary": "List the signal track types offered now.",
+    "params": [],
+    "example": {
+      "name": "No types yet",
+      "argv": [
+        "signals",
+        "list-types"
+      ]
+    }
+  },
+  {
+    "namespace": "signals",
+    "verb": "get",
+    "method": "signals.get",
+    "summary": "A signal track's lanes, loop and port.",
+    "params": [
+      {
+        "name": "track",
+        "flag": "track",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "A signal track's id."
+      }
+    ],
+    "example": {
+      "name": "Read a new signal track",
+      "argv": [
+        "signals",
+        "get",
+        "t3"
+      ]
+    }
+  },
+  {
+    "namespace": "signals",
+    "verb": "set",
+    "method": "signals.set",
+    "summary": "Change a signal track's port, loop or lanes (all lanes at once). Leave a field out to keep it. One undo step.",
+    "params": [
+      {
+        "name": "track",
+        "flag": "track",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "A signal track's id."
+      },
+      {
+        "name": "port",
+        "flag": "port",
+        "required": false,
+        "positional": false,
+        "type": "string",
+        "description": "Output port id; \"\" for none."
+      },
+      {
+        "name": "loop",
+        "flag": "loop",
+        "required": false,
+        "positional": false,
+        "type": "number",
+        "description": "Repeat every this many quarters; 0 plays once."
+      },
+      {
+        "name": "lanes",
+        "flag": "lanes",
+        "required": false,
+        "positional": false,
+        "type": "json",
+        "description": "Every lane, replacing the current ones."
+      }
+    ],
+    "example": {
+      "name": "Loop a 7/8 bar on the DMX port",
+      "argv": [
+        "signals",
+        "set",
+        "t3",
+        "--port",
+        "dmx",
+        "--loop",
+        "3.5"
+      ]
+    }
+  },
+  {
+    "namespace": "signals",
+    "verb": "set-lane",
+    "method": "signals.setLane",
+    "summary": "Add or replace one lane of a signal track (matched by id). One undo step.",
+    "params": [
+      {
+        "name": "track",
+        "flag": "track",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "A signal track's id."
+      },
+      {
+        "name": "lane",
+        "flag": "lane",
+        "required": true,
+        "positional": true,
+        "type": "json",
+        "description": "The lane; an existing lane with the same id is replaced."
+      }
+    ],
+    "example": {
+      "name": "Fade up over a bar",
+      "argv": [
+        "signals",
+        "set-lane",
+        "t3",
+        "{\"id\":\"value\",\"points\":[{\"quarter\":0,\"value\":0},{\"quarter\":4,\"value\":1}]}"
+      ]
+    }
+  },
+  {
+    "namespace": "project",
+    "verb": "preload",
+    "method": "project.preload",
+    "summary": "Read the next project ahead of time, while this one keeps playing, so project.open of the same path starts at once.",
+    "description": "Reads the project file, its audio clips and its Faust modules and plugins (in the background; show.get says when they are ready). Only one project is preloaded at a time: preloading another replaces it, and opening a different project drops it. If the file changes before it opens, it is read again. Only from programs on this computer.",
+    "localOnly": true,
+    "params": [
+      {
+        "name": "path",
+        "flag": "path",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The folder or file, as for project.open."
+      }
+    ],
+    "example": {
+      "name": "Preload the next song",
+      "argv": [
+        "project",
+        "preload",
+        "{tmp}/next-song"
+      ]
+    }
+  },
+  {
+    "namespace": "show",
+    "verb": "get",
+    "method": "show.get",
+    "summary": "Performance mode: whether show-safe is on, and the preloaded next project.",
+    "params": [],
+    "example": {
+      "name": "Read the show state",
+      "argv": [
+        "show",
+        "get"
+      ]
+    }
+  },
+  {
+    "namespace": "show",
+    "verb": "set",
+    "method": "show.set",
+    "summary": "Turn show-safe mode on or off.",
+    "description": "While it is on, methods that change the project's structure (adding or removing tracks, clips, buses and slots, changing meters and links, installing extensions, starting an export) are refused with error 1010, from the API and in the app. Playing, stopping, tempo, mixing, muting and opening projects still work. It is not saved in the project.",
+    "params": [
+      {
+        "name": "safe",
+        "flag": "safe",
+        "required": true,
+        "positional": true,
+        "type": "boolean",
+        "description": "True to lock structural edits."
+      }
+    ],
+    "example": {
+      "name": "Lock the show",
+      "argv": [
+        "show",
+        "set",
+        "true"
+      ]
+    }
+  },
+  {
+    "namespace": "bus",
+    "verb": "post",
+    "method": "bus.post",
+    "summary": "Send a message to every client listening for bus.message: a way for an extension's panel and its process (or two extensions) to talk.",
+    "description": "Messages are not stored: only connections subscribed at the time get them, the sender included. Keep them small (64 KB at most).",
+    "params": [
+      {
+        "name": "topic",
+        "flag": "topic",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "What the message is about; use your extension id, or id/something."
+      },
+      {
+        "name": "data",
+        "flag": "data",
+        "required": false,
+        "positional": false,
+        "description": "Anything JSON."
+      }
+    ],
+    "example": {
+      "name": "Ask a setlist for its state",
+      "argv": [
+        "bus",
+        "post",
+        "org.example.demo",
+        "--data",
+        "{\"want\":\"state\"}"
+      ]
+    }
+  },
+  {
+    "namespace": "clips",
+    "verb": "set-controls",
+    "method": "clips.setControls",
+    "summary": "Replace a MIDI clip's controller points: CCs, pitch bend and pressure.",
+    "description": "Each point sends one MIDI message when the clip plays it (at the same moment, before any note that starts there). Loops and offsets apply as for notes. Undoable.",
+    "params": [
+      {
+        "name": "track",
+        "flag": "track",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The track's id."
+      },
+      {
+        "name": "clip",
+        "flag": "clip",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The clip's id."
+      },
+      {
+        "name": "controls",
+        "flag": "controls",
+        "required": true,
+        "positional": true,
+        "type": "json",
+        "description": "The new points, in any order."
+      }
+    ],
+    "example": {
+      "name": "A mod wheel swell",
+      "argv": [
+        "clips",
+        "set-controls",
+        "bells",
+        "c1",
+        "[{\"start\":0,\"cc\":1,\"value\":0},{\"start\":2,\"cc\":1,\"value\":1},{\"start\":1,\"cc\":128,\"value\":0.5}]"
+      ]
+    }
+  },
+  {
+    "namespace": "mixer",
+    "verb": "controls",
+    "method": "mixer.controls",
+    "summary": "List a strip's controls: its faders, knobs and toggles, with their units and values.",
+    "description": "Audio and MIDI tracks have gain (dB), pan, mute, solo and a knob per send in use; buses and master gain, pan and mute; VCA groups gain and mute. An extension's track kind declares its own list, and any parameter can be pinned.",
+    "params": [
+      {
+        "name": "strip",
+        "flag": "strip",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The strip."
+      }
+    ],
+    "example": {
+      "name": "A synth track's controls",
+      "argv": [
+        "mixer",
+        "controls",
+        "bells"
+      ]
+    }
+  },
+  {
+    "namespace": "mixer",
+    "verb": "set-control",
+    "method": "mixer.setControl",
+    "summary": "Move a control. Follows link groups; undoable; values outside the range are clamped.",
+    "params": [
+      {
+        "name": "strip",
+        "flag": "strip",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The strip."
+      },
+      {
+        "name": "control",
+        "flag": "control",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The control's id, from mixer.controls."
+      },
+      {
+        "name": "value",
+        "flag": "value",
+        "required": true,
+        "positional": true,
+        "type": "number",
+        "description": "The new value, in the control's range (toggles: min or max)."
+      }
+    ],
+    "example": {
+      "name": "Pull the bells down to half",
+      "argv": [
+        "mixer",
+        "set-control",
+        "bells",
+        "gain",
+        "0.5"
+      ]
+    }
+  },
+  {
+    "namespace": "mixer",
+    "verb": "pin-control",
+    "method": "mixer.pinControl",
+    "summary": "Add a control to a strip: a knob for any parameter of its instruments and effects, or any target.",
+    "params": [
+      {
+        "name": "strip",
+        "flag": "strip",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The strip."
+      },
+      {
+        "name": "control",
+        "flag": "control",
+        "required": true,
+        "positional": true,
+        "type": "json",
+        "description": "The control."
+      }
+    ],
+    "example": {
+      "name": "Put the synth's tone on the strip",
+      "argv": [
+        "mixer",
+        "pin-control",
+        "bells",
+        "{\"target\":\"param:0:tone\"}"
+      ]
+    }
+  },
+  {
+    "namespace": "mixer",
+    "verb": "unpin-control",
+    "method": "mixer.unpinControl",
+    "summary": "Remove a pinned control.",
+    "params": [
+      {
+        "name": "strip",
+        "flag": "strip",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The strip."
+      },
+      {
+        "name": "control",
+        "flag": "control",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The control's id, from mixer.controls."
+      }
+    ],
+    "example": {
+      "name": "Take the tone knob off again",
+      "argv": [
+        "mixer",
+        "unpin-control",
+        "bells",
+        "param:0:tone"
+      ]
+    }
+  },
+  {
+    "namespace": "mixer",
+    "verb": "declare-controls",
+    "method": "mixer.declareControls",
+    "summary": "Give a track its own controls, replacing the built-in ones: what an extension's track kind uses.",
+    "description": "Values of port: and value: targets are kept with the project and handed to the extension that owns the port. Not undoable; the declaring extension sets them again when it starts.",
+    "params": [
+      {
+        "name": "strip",
+        "flag": "strip",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The strip."
+      },
+      {
+        "name": "controls",
+        "flag": "controls",
+        "required": true,
+        "positional": true,
+        "type": "json",
+        "description": "The controls, first fader is the main one unless one says main."
+      }
+    ],
+    "example": {
+      "name": "A light: intensity in percent",
+      "argv": [
+        "mixer",
+        "declare-controls",
+        "bells",
+        "[{\"id\":\"intensity\",\"label\":\"Intensity\",\"kind\":\"fader\",\"unit\":\"%\",\"min\":0,\"max\":100,\"target\":\"port:dmx:1\"}]"
+      ]
+    }
+  },
+  {
+    "namespace": "mixer",
+    "verb": "groups",
+    "method": "mixer.groups",
+    "summary": "List the VCA and link groups.",
+    "params": [],
+    "example": {
+      "name": "No groups yet",
+      "argv": [
+        "mixer",
+        "groups"
+      ]
+    }
+  },
+  {
+    "namespace": "mixer",
+    "verb": "add-group",
+    "method": "mixer.addGroup",
+    "summary": "Add a VCA group (its own fader scales its members) or a link group (members move together).",
+    "params": [
+      {
+        "name": "name",
+        "flag": "name",
+        "required": false,
+        "positional": false,
+        "type": "string",
+        "description": "Shown on its strip."
+      },
+      {
+        "name": "kind",
+        "flag": "kind",
+        "required": false,
+        "positional": false,
+        "type": "string",
+        "enum": [
+          "vca",
+          "link"
+        ],
+        "description": "vca (default) or link."
+      },
+      {
+        "name": "members",
+        "flag": "members",
+        "required": false,
+        "positional": false,
+        "type": "json",
+        "description": "Tracks and buses in it."
+      }
+    ],
+    "example": {
+      "name": "A VCA for the band",
+      "argv": [
+        "mixer",
+        "add-group",
+        "--name",
+        "Band",
+        "--kind",
+        "vca",
+        "--members",
+        "[\"drums\",\"bells\"]"
+      ]
+    }
+  },
+  {
+    "namespace": "mixer",
+    "verb": "update-group",
+    "method": "mixer.updateGroup",
+    "summary": "Change a group: name, members, its fader and mute (VCA), colour.",
+    "params": [
+      {
+        "name": "group",
+        "flag": "group",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The group."
+      },
+      {
+        "name": "name",
+        "flag": "name",
+        "required": false,
+        "positional": false,
+        "type": "string",
+        "description": "New name."
+      },
+      {
+        "name": "members",
+        "flag": "members",
+        "required": false,
+        "positional": false,
+        "type": "json",
+        "description": "The new member list."
+      },
+      {
+        "name": "gain",
+        "flag": "gain",
+        "required": false,
+        "positional": false,
+        "type": "number",
+        "description": "VCA fader, linear 0 to 4."
+      },
+      {
+        "name": "muted",
+        "flag": "muted",
+        "required": false,
+        "positional": false,
+        "type": "boolean",
+        "description": "Mute every member (VCA)."
+      },
+      {
+        "name": "colour",
+        "flag": "colour",
+        "required": false,
+        "positional": false,
+        "type": "integer",
+        "description": "0 to 5."
+      }
+    ],
+    "example": {
+      "name": "Pull the VCA down",
+      "argv": [
+        "mixer",
+        "update-group",
+        "g1",
+        "--gain",
+        "0.5"
+      ]
+    }
+  },
+  {
+    "namespace": "mixer",
+    "verb": "remove-group",
+    "method": "mixer.removeGroup",
+    "summary": "Remove a group. Its members keep their own settings.",
+    "params": [
+      {
+        "name": "group",
+        "flag": "group",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The group."
+      }
+    ],
+    "example": {
+      "name": "Remove a group",
+      "argv": [
+        "mixer",
+        "remove-group",
+        "g1"
+      ]
+    }
+  },
+  {
+    "namespace": "mixer",
+    "verb": "learn",
+    "method": "mixer.learn",
+    "summary": "MIDI learn: the next MIDI control change Signalbox receives will move this control. No strip cancels.",
+    "params": [
+      {
+        "name": "strip",
+        "flag": "strip",
+        "required": false,
+        "positional": false,
+        "type": "string",
+        "description": "The strip; leave out to cancel learning."
+      },
+      {
+        "name": "control",
+        "flag": "control",
+        "required": false,
+        "positional": false,
+        "type": "string",
+        "description": "The control's id, from mixer.controls."
+      }
+    ],
+    "example": {
+      "name": "Learn the bells' fader",
+      "argv": [
+        "mixer",
+        "learn",
+        "--strip",
+        "bells",
+        "--control",
+        "gain"
+      ]
+    }
+  },
+  {
+    "namespace": "mixer",
+    "verb": "unlearn",
+    "method": "mixer.unlearn",
+    "summary": "Forget the MIDI control learned for a control.",
+    "params": [
+      {
+        "name": "strip",
+        "flag": "strip",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The strip."
+      },
+      {
+        "name": "control",
+        "flag": "control",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The control's id, from mixer.controls."
+      }
+    ]
+  },
+  {
+    "namespace": "mixer",
+    "verb": "meters",
+    "method": "mixer.meters",
+    "summary": "Read every strip's meters and the master's loudness.",
+    "description": "Poll it 10 to 30 times a second for a live display. Levels are dBFS; loudness is LUFS.",
+    "params": [],
+    "example": {
+      "name": "Meters before playing",
+      "argv": [
+        "mixer",
+        "meters"
+      ]
+    }
+  },
+  {
+    "namespace": "mixer",
+    "verb": "reset-meters",
+    "method": "mixer.resetMeters",
+    "summary": "Clear the clip lights and start the loudness measurement again.",
+    "params": [],
+    "example": {
+      "name": "Start measuring again",
+      "argv": [
+        "mixer",
+        "reset-meters"
+      ]
+    }
+  },
+  {
+    "namespace": "mixer",
+    "verb": "set-slot-bypass",
+    "method": "mixer.setSlotBypass",
+    "summary": "Bypass a slot, or bring it back.",
+    "description": "A bypassed effect passes its input through and is not run; a bypassed instrument goes silent. The change glides over about 10 ms. Undoable.",
+    "params": [
+      {
+        "name": "strip",
+        "flag": "strip",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The track, bus or \"master\"."
+      },
+      {
+        "name": "slot",
+        "flag": "slot",
+        "required": true,
+        "positional": true,
+        "type": "integer",
+        "description": "Track slots 0 (instrument) to 4, bus slots 0 to 3."
+      },
+      {
+        "name": "bypass",
+        "flag": "bypass",
+        "required": true,
+        "positional": true,
+        "type": "boolean",
+        "description": "True to bypass."
+      }
+    ],
+    "example": {
+      "name": "Bypass the bells' instrument",
+      "argv": [
+        "mixer",
+        "set-slot-bypass",
+        "bells",
+        "0",
+        "true"
+      ]
+    }
+  },
+  {
+    "namespace": "mixer",
+    "verb": "set-slot-mix",
+    "method": "mixer.setSlotMix",
+    "summary": "Set how much of a slot's effect to hear (wet/dry).",
+    "description": "Glides over about 10 ms. Has no effect on an instrument slot. Undoable.",
+    "params": [
+      {
+        "name": "strip",
+        "flag": "strip",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The track, bus or \"master\"."
+      },
+      {
+        "name": "slot",
+        "flag": "slot",
+        "required": true,
+        "positional": true,
+        "type": "integer",
+        "description": "Track slots 0 (instrument) to 4, bus slots 0 to 3."
+      },
+      {
+        "name": "mix",
+        "flag": "mix",
+        "required": true,
+        "positional": true,
+        "type": "number",
+        "description": "0 (dry: the effect's input) to 1 (wet: its output, the default)."
+      }
+    ],
+    "example": {
+      "name": "Half wet on the first insert",
+      "argv": [
+        "mixer",
+        "set-slot-mix",
+        "bells",
+        "1",
+        "0.5"
+      ]
+    }
+  },
+  {
+    "namespace": "mixer",
+    "verb": "move-slot",
+    "method": "mixer.moveSlot",
+    "summary": "Move an effect to another position in a strip's chain.",
+    "description": "Track inserts are slots 1 to 4 (the instrument in slot 0 stays put); bus and master slots are 0 to 3. Bypass, mix, parameter values, automation and pinned controls move with their effect. The effects that move are reloaded. Undoable.",
+    "params": [
+      {
+        "name": "strip",
+        "flag": "strip",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The track, bus or \"master\"."
+      },
+      {
+        "name": "from",
+        "flag": "from",
+        "required": true,
+        "positional": true,
+        "type": "integer",
+        "description": "The slot to move."
+      },
+      {
+        "name": "to",
+        "flag": "to",
+        "required": true,
+        "positional": true,
+        "type": "integer",
+        "description": "Where it goes; the slots between shift over."
+      }
+    ],
+    "example": {
+      "name": "Move the first insert to the end",
+      "argv": [
+        "mixer",
+        "move-slot",
+        "bells",
+        "1",
+        "4"
+      ]
+    }
   }
 ];
 
@@ -2090,7 +3781,7 @@ export const events = [
   },
   {
     "name": "mixer.changed",
-    "summary": "A bus, a strip's routing or automation, or a parameter changed, from the API or the app."
+    "summary": "A bus, a strip's routing, automation or controls, a group, or a parameter changed, from the API or the app."
   },
   {
     "name": "export.progress",
@@ -2115,6 +3806,18 @@ export const events = [
   {
     "name": "extensions.log",
     "summary": "A line an extension printed (stdout or stderr), or a note from Signalbox about it (host)."
+  },
+  {
+    "name": "ports.frame",
+    "summary": "What an output port should show at atMs: every lane routed to it and the cues since the last frame. Sent only to the connection that registered the port, without subscribing."
+  },
+  {
+    "name": "show.changed",
+    "summary": "Show-safe was turned on or off, or the preloaded project changed or finished loading."
+  },
+  {
+    "name": "bus.message",
+    "summary": "A message someone sent with bus.post."
   },
   {
     "name": "theme.changed",

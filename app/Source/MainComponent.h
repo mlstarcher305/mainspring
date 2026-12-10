@@ -11,8 +11,11 @@
 #include <map>
 #include <memory>
 
+#include "SyncDevices.h"
 #include "ArrangeView.h"
+#include "DeviceView.h"
 #include "MixerView.h"
+#include "AudioEditor.h"
 #include "PianoRoll.h"
 #include "PluginScanner.h"
 #include "signalbox/Session.h"
@@ -50,8 +53,10 @@ public:
     int numAudioInputs() const override { return numInputs_.load(); }
     void showInstrumentMenu(const std::string& trackId, juce::Component& target) override;
     void showEffectsMenu(const std::string& trackId, juce::Component& target) override;
+    void showDevices(const std::string& trackId) override;
     void openEditors(const std::string& trackId) override;
     void openPianoRoll(const std::string& trackId, const std::string& clipId) override;
+    void openAudioEditor(const std::string& trackId, const std::string& clipId) override;
     void log(const juce::String& line) override;
 
 private:
@@ -81,6 +86,11 @@ private:
     void closeEditor(const std::string& key);
     void closeEditorsFor(const std::string& trackId);
     void toggleRecord();
+    // The dock under the arrange view shows one of: the mix view, the piano
+    // roll, or the log.
+    enum class DockTab { Mix, Devices, Editor, Log };
+    void setDock(DockTab tab);
+    void showTrackSlotMenu(const std::string& trackId, int slot, juce::Component& target);
     void showThemeMenu();
     void showBusSlotMenu(const std::string& busId, int slot, juce::Component& target);
     void startApi();
@@ -93,13 +103,15 @@ private:
     std::unique_ptr<PluginScanner> scanner_;
     std::atomic<bool> scanning_{false};
     std::unique_ptr<Session> session_;
+    std::unique_ptr<SyncDevices> sync_;  // MIDI clock out and Ableton Link
+    juce::TextButton syncButton_{"Sync"};
     int listenerId_ = 0;
     SessionState state_;
 
     juce::TextButton newButton_{"New"}, openButton_{"Open..."}, saveButton_{"Save"}, demoButton_{"Demos"}, undoButton_{"Undo"}, redoButton_{"Redo"},
         stopButton_{"Stop"}, playButton_{"Play"}, recordButton_{"Record"}, loopButton_{"Loop"},
-        addButton_{"Add track"}, audioButton_{"Audio settings"}, scanButton_{"Scan plugins"}, mixerButton_{"Mixer"},
-        themeButton_{"Theme"}, extensionsButton_{"Extensions"};
+        addButton_{"Add track"}, audioButton_{"Audio"}, scanButton_{"Scan"}, mixerButton_{"Mixer"},
+        themeButton_{"Theme"}, mixTab_{"Mix"}, devicesTab_{"Devices"}, editorTab_{"Editor"}, logTab_{"Log"}, extensionsButton_{"Extensions"};
     juce::ToggleButton toneButton_{"Test tone"};
     // The public API (M5): WebSocket and OSC, same calls as the window.
     std::unique_ptr<api::ApiHost> api_;
@@ -110,10 +122,20 @@ private:
     ArrangeView arrange_{*this};
     juce::TextEditor log_;
     std::unique_ptr<PianoRoll> pianoRoll_;  // docked under the arrange view while open
+    std::unique_ptr<AudioEditor> audioEditor_;
+    juce::Component* editor_ = nullptr;  // the one the Editor tab shows
 
     std::map<std::string, std::unique_ptr<juce::DocumentWindow>> editors_;
-    std::unique_ptr<juce::DocumentWindow> mixerWindow_;  // M8 mixer, MixerView.cpp
     std::unique_ptr<juce::DocumentWindow> extensionsWindow_;  // M11, ExtensionBrowser.cpp
+    std::unique_ptr<MixerView> mixer_;  // docked, MixerView.cpp
+    std::unique_ptr<DeviceView> devices_;  // docked, DeviceView.cpp
+    class DockGrip;
+    std::unique_ptr<DockGrip> dockGrip_;
+    DockTab dockTab_ = DockTab::Log;
+    int dockHeight_ = 360, logHeight_ = 110;
+    // Control changes for MIDI learn and learned controls (message thread).
+    class ControlInput;
+    std::unique_ptr<ControlInput> controlInput_;
     std::unique_ptr<juce::FileChooser> chooser_;
     std::unique_ptr<juce::FileLogger> sessionLog_;
     juce::uint32 startedMs_ = 0;

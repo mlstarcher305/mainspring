@@ -72,7 +72,7 @@ next entry's tempo, otherwise it holds until then. A meter entry starts at the b
 counted from 1 as people count bars. A linked clock takes its tempo from the other clock, so its own `tempo`
 list only matters once it is unlinked; its `meters` always apply.
 
-**Tracks.** `kind` is `"audio"` or `"midi"` (it only changes defaults; any track can hold any clip). `clock`
+**Tracks.** `kind` is `"audio"`, `"midi"` or `"signal"` (it only changes defaults; any track can hold any clip). `clock`
 names the clock the track follows. `monitor` is `"off"`, `"auto"` (hear the input while armed) or `"on"`.
 `input.audio` is `[left, right]` device input channels counted from 0, `-1` for none (right `-1` means mono);
 `input.midi` means the track takes notes from every MIDI input. A track may also have a looping `pattern`
@@ -81,7 +81,8 @@ names the clock the track follows. `monitor` is `"off"`, `"auto"` (hear the inpu
 **Slots.** Slot 0 is the instrument, 1 to 4 are effects in order. `kind` picks what loads it:
 `"builtin"` (with `name`: `synth`, `click` or `test-tone`), `"faust"` (with `path` to a `.dsp` file, reloaded
 when it changes if `watch` is true, or inline `code`), `"plugin"` (with `plugin`, the plugin's identifier
-string, and `name`). Plugin settings are not saved yet.
+string, and `name`). A slot may also carry `state`: the processor's own settings as text (for a plugin,
+its state blob in base64), saved on every save and handed back when it loads.
 
 **Clips.** Positions are in quarter notes **on the track's own clock**, so a clip stays on its bar when that
 clock's tempo changes. Every clip has `id`, `name`, `type` and `start`.
@@ -93,7 +94,9 @@ the content from 0 to `loop` then repeats for as long as the clip lasts. Notes a
 at each loop end.
 
 Audio clips have `file`, `offset` (first frame of the file to play), `frames` (how many to play) and `gain`,
-and optionally `fadeIn` and `fadeOut` in seconds (equal-power curves). They play at the file's own speed, so
+and optionally `fadeIn` and `fadeOut` in seconds (equal-power curves) and `envelope`, a list of
+`{"at": seconds, "gain": linear}` points placed by time in the file (not in the clip), so the shape stays on
+the sound when the clip is trimmed or split; the gain moves in a straight line between points. They play at the file's own speed, so
 only their start follows tempo. An audio clip with `stretch: {"bpm": N}` follows its track's tempo instead:
 the file was played at N BPM, and the clip then has `length` (quarters), `contentOffset` and `loop` in
 quarters, exactly like a MIDI clip, with content quarter 0 at frame `offset` of the file; `frames` is ignored.
@@ -127,4 +130,4 @@ and parameter values, keyed by track id. A bus has four effect `slots` (the same
 `target` is `gain`, `pan`, `mute`, `send:N` or `param:SLOT:ID`; point positions are quarters on the strip's
 clock, and `step: true` holds a value until the next point instead of ramping. `parameters` maps
 `"SLOT:ID"` to a value; they are set again whenever the slot reloads. Unknown bus ids, tracks and targets are
-ignored when opening.
+ignored when opening. A signal track has a `"signal"` object: `type`, `port`, `loop` (quarters, 0 for none) and `lanes`, each `{id, name, kind: "curve"|"cues", min, max, default, address, points: [{quarter, value, step?}], cues: [{quarter, name, data}]}` (see SIGNALS.md).

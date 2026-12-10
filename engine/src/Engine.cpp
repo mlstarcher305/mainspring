@@ -4,6 +4,7 @@
 #include "signalbox/Engine.h"
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <cstring>
 #include <stdexcept>
@@ -189,13 +190,17 @@ void Track::renderAudioClips(const ClipSet& clips, const Clock& clock, int64_t s
     const int64_t blockEnd = startSample + numFrames;
     // Adds `src` (or one sample of each source channel) into the track
     // buffers over [a, b), with the clip's gain and fades.
+    // `sourceFrame` says which source frame plays at t, for the envelope.
     auto mix = [&](const ClipSet::AudioRegion& r, int64_t clipStart, int64_t clipEnd, int64_t a, int64_t b,
-                   auto&& sample) {
+                   auto&& sample, auto&& sourceFrame) {
         const auto fadeIn = static_cast<int64_t>(r.fadeIn * sampleRate_);
         const auto fadeOut = static_cast<int64_t>(r.fadeOut * sampleRate_);
+        const double perFrame = 1.0 / r.audio->sampleRate;
+        size_t cursor = 0;
         for (int64_t t = a; t < b; ++t) {
             const int64_t pos = t - clipStart;
             float g = r.gain;
+            if (!r.envelope.empty()) g *= envelopeGain(r.envelope, sourceFrame(t) * perFrame, cursor);
             if (pos < fadeIn) g *= fadeCurve(static_cast<float>(pos) / static_cast<float>(fadeIn));
             const int64_t left = clipEnd - t;
             if (left <= fadeOut) g *= fadeCurve(static_cast<float>(left - 1) / static_cast<float>(fadeOut));
@@ -215,7 +220,7 @@ void Track::renderAudioClips(const ClipSet& clips, const Clock& clock, int64_t s
                 const int64_t i = r.sourceOffset + (t - clipStart);
                 if (i < 0 || i >= n) return 0.0f;
                 return src[static_cast<size_t>(std::min(c, static_cast<int>(src.size()) - 1))][static_cast<size_t>(i)];
-            });
+            }, [&](int64_t t) { return static_cast<double>(r.sourceOffset + (t - clipStart)); });
             continue;
         }
         if (!pool) continue;
@@ -241,8 +246,10 @@ void Track::renderAudioClips(const ClipSet& clips, const Clock& clock, int64_t s
             if (const float* const* out = pool->render(r.key, *r.audio, s0, s1, n)) {
                 const int pc = pool->numChannels();
                 const int64_t base = t;
+                const double step = (s1 - s0) / static_cast<double>(n);
                 mix(r, clipStart, clipEnd, t, pieceEnd,
-                    [&](int c, int64_t at) { return out[std::min(c, pc - 1)][at - base]; });
+                    [&](int c, int64_t at) { return out[std::min(c, pc - 1)][at - base]; },
+                    [&](int64_t at) { return s0 + static_cast<double>(at - base) * step; });
             }
             t = pieceEnd;
         }
@@ -281,7 +288,8 @@ void Track::render(const Clock& clock, int64_t startSample, int numFrames, bool 
     const bool takesMidi = midiInput.load(std::memory_order_relaxed);
     if (takesMidi && (monitor || recording)) {
         for (const auto& m : input.midi) {
-            if (monitor && midi_.size() < midi_.capacity()) midi_.push_back(m);
+            // System messages (MIDI clock and transport) are for sync, not instruments.
+            if (monitor && m.status < 0xF0 && midi_.size() < midi_.capacity()) midi_.push_back(m);
             if (recording && (m.status & 0xF0) >= 0x80 && (m.status & 0xF0) <= 0xE0)
                 midiRecord_.push({startSample + m.offset, m.status, m.data1, m.data2});
         }
@@ -329,9 +337,23 @@ void ClipSet::midiEvents(const Clip& c, std::vector<Event>& out) {
         out.push_back({on, 0x90, pitch, vel});
         out.push_back({off, 0x80, pitch, 0});
     };
+    auto addControl = [&](const ClipControl& k, double at) {
+        if (at < 0 || at >= c.length) return;
+        const float v = std::clamp(k.value, 0.0f, 1.0f);
+        if (k.cc == ClipControl::kPitchBend) {
+            const int bend = std::clamp(static_cast<int>(std::lround(v * 16383.0f)), 0, 16383);
+            out.push_back({at, 0xE0, static_cast<uint8_t>(bend & 0x7F), static_cast<uint8_t>(bend >> 7)});
+        } else if (k.cc == ClipControl::kPressure) {
+            out.push_back({at, 0xD0, static_cast<uint8_t>(std::lround(v * 127.0f)), 0});
+        } else if (k.cc >= 0 && k.cc < 128) {
+            out.push_back({at, 0xB0, static_cast<uint8_t>(k.cc), static_cast<uint8_t>(std::lround(v * 127.0f))});
+        }
+    };
     if (c.loopLength <= 0) {
         for (const auto& n : c.notes)
             if (n.start >= c.offset) add(n, n.start - c.offset, c.length);
+        for (const auto& k : c.controls)
+            if (k.quarter >= c.offset) addControl(k, k.quarter - c.offset);
         return;
     }
     const double L = std::max(c.loopLength, 1.0 / 64.0);
@@ -343,6 +365,8 @@ void ClipSet::midiEvents(const Clip& c, std::vector<Event>& out) {
             if (n.start < 0 || n.start >= L) continue;
             add(n, repStart + n.start, repStart + L);
         }
+        for (const auto& k : c.controls)
+            if (k.quarter >= 0 && k.quarter < L) addControl(k, repStart + k.quarter);
     }
 }
 
@@ -373,19 +397,25 @@ std::unique_ptr<ClipSet> ClipSet::build(const std::vector<Clip>& clips) {
                 h = (h ^ bits) * 0x100000001b3ull;
             }
             r.key = h;
-            set->regions.push_back(r);
+            r.envelope = c.envelope;
+            set->regions.push_back(std::move(r));
             set->sources.push_back(c.audio);
         } else if (c.audio) {
             int64_t frames = c.sourceFrames;
             if (frames <= 0) frames = static_cast<int64_t>(c.audio->numFrames()) - c.sourceOffset;
             if (frames <= 0) continue;
-            set->regions.push_back({c.start, c.audio.get(), c.sourceOffset, frames, c.gain, c.fadeIn, c.fadeOut});
+            AudioRegion r{c.start, c.audio.get(), c.sourceOffset, frames, c.gain, c.fadeIn, c.fadeOut};
+            r.envelope = c.envelope;
+            set->regions.push_back(std::move(r));
             set->sources.push_back(c.audio);
         }
     }
-    std::stable_sort(set->events.begin(), set->events.end(), [](const Event& a, const Event& b) {
+    // At the same moment: note-offs, then controllers (so a new note starts
+    // with the bend or CC set for it), then note-ons.
+    auto order = [](uint8_t status) { return status == 0x80 ? 0 : status == 0x90 ? 2 : 1; };
+    std::stable_sort(set->events.begin(), set->events.end(), [&](const Event& a, const Event& b) {
         if (a.quarter != b.quarter) return a.quarter < b.quarter;
-        return a.status < b.status;  // note-offs (0x80) before note-ons (0x90)
+        return order(a.status) < order(b.status);
     });
     return set;
 }
@@ -784,6 +814,13 @@ void Engine::renderSpan(const TrackList& list, float* const* out, int numChannel
     input.midi = spanMidi_;
 
     const int activeClocks = activeClocks_.load(std::memory_order_relaxed);
+    const int outClock = midiClockOut_.load(std::memory_order_relaxed);
+    if (outClock != clockOutFor_) {
+        clockOut_.reset();
+        clockOutFor_ = outClock;
+    }
+    if (outClock >= 0 && outClock < activeClocks)
+        clockOut_.span(clocks_[static_cast<size_t>(outClock)], start, numFrames, playing, offset);
     mixer_.beforeRender(list.tracks, clocks_.data(), activeClocks, start, numFrames);
     for (Track* t : list.tracks) {
         const int ci = t->clockIndex();
@@ -813,6 +850,9 @@ void Engine::process(const float* const* in, int numInputs, float* const* out, i
     epoch_.enter();
     const TrackList* list = live_.load(std::memory_order_acquire);
     for (int c = 0; c < numOutputs; ++c) std::fill_n(out[c], numFrames, 0.0f);
+    clockOut_.beginBlock();
+    followMidiClock(midiIn);
+    followExternalClock(numFrames);
 
     int done = 0;
     while (done < numFrames) {
@@ -895,8 +935,136 @@ void Engine::process(const float* const* in, int numInputs, float* const* out, i
         done += chunk;
     }
 
+    deviceSamples_ += numFrames;
+    {
+        const double wall =
+            std::chrono::duration<double, std::milli>(std::chrono::system_clock::now().time_since_epoch()).count();
+        timingSeq_.fetch_add(1, std::memory_order_acq_rel);
+        timingSample_.store(position_.load(std::memory_order_relaxed), std::memory_order_relaxed);
+        timingWall_.store(wall, std::memory_order_relaxed);
+        timingPlaying_.store(playing_.load(std::memory_order_relaxed), std::memory_order_relaxed);
+        timingSeq_.fetch_add(1, std::memory_order_acq_rel);
+    }
+    if (ExternalClock* ext = external_.load(std::memory_order_acquire)) {
+        const bool now = playing_.load(std::memory_order_relaxed);
+        if (now != externalPlaying_) {
+            externalPlaying_ = now;
+            const int ci = externalClockIndex_.load(std::memory_order_relaxed);
+            const double q = ci >= 0 && ci < activeClocks_.load(std::memory_order_relaxed)
+                                 ? clocks_[static_cast<size_t>(ci)].quarterAt(position_.load(std::memory_order_relaxed))
+                                 : 0.0;
+            ext->transportChanged(now, q);
+        }
+    }
     publishClockViews();
     epoch_.leave();
+}
+
+Engine::Timing Engine::timing() const {
+    Timing t;
+    for (int tries = 0; tries < 100; ++tries) {
+        const uint32_t a = timingSeq_.load(std::memory_order_acquire);
+        if (a & 1u) continue;
+        t.sample = timingSample_.load(std::memory_order_relaxed);
+        t.wallMs = timingWall_.load(std::memory_order_relaxed);
+        t.playing = timingPlaying_.load(std::memory_order_relaxed);
+        if (timingSeq_.load(std::memory_order_acquire) == a) break;
+    }
+    return t;
+}
+
+void Engine::pauseInPlace() {
+    if (recording_.load()) {
+        recordEnd_.store(position_.load(std::memory_order_relaxed));
+        recording_.store(false, std::memory_order_release);
+        recordPasses_.fetch_add(1);
+    }
+    if (playing_.load()) {
+        playing_.store(false);
+        playStart_ = position_.load(std::memory_order_relaxed);
+        stopNotes_ = true;
+    }
+}
+
+void Engine::followMidiClock(std::span<const MidiEvent> midiIn) {
+    const int ci = midiClockIn_.load(std::memory_order_relaxed);
+    if (ci != clockInFor_) {
+        clockIn_.reset();
+        clockInFor_ = ci;
+        midiInBpm_.store(0.0, std::memory_order_relaxed);
+    }
+    if (ci < 0 || ci >= activeClocks_.load(std::memory_order_relaxed)) return;
+    Clock& clock = clocks_[static_cast<size_t>(ci)];
+    for (const auto& m : midiIn) {
+        if (!midisync::isRealtime(m.status) && m.status != midisync::kSongPosition) continue;
+        const bool playing = playing_.load(std::memory_order_relaxed);
+        const int64_t pos = position_.load(std::memory_order_relaxed);
+        const int64_t at = playing ? pos + m.offset : pos;
+        const auto a = clockIn_.feed(m.status, m.data1, m.data2, deviceSamples_ + m.offset, sampleRate_,
+                                     clock.quarterAt(at), playing);
+        using K = MidiClockFollower::Action::Kind;
+        switch (a.kind) {
+            case K::SetTempo:
+                if (pending_.size() < pending_.capacity()) {
+                    Command c{CommandType::SetTempo};
+                    c.clock = ci;
+                    c.value = a.value;
+                    c.atSample = at;
+                    pending_.push_back(c);
+                }
+                break;
+            case K::Locate: {
+                // The timeline sample where this clock reaches the quarter.
+                const TimeMap* map = clock.map();
+                const double secs = map ? map->secondsAt(a.value) : a.value * 60.0 / clock.bpm();
+                Command c{CommandType::Locate};
+                c.s0 = static_cast<int64_t>(std::llround(secs * sampleRate_));
+                applyCommand(c, pos);
+                break;
+            }
+            case K::Play:
+                applyCommand(Command{CommandType::Play}, pos);
+                break;
+            case K::Pause:
+                pauseInPlace();
+                break;
+            case K::None:
+                break;
+        }
+    }
+    midiInBpm_.store(clockIn_.receiving() ? clockIn_.estimatedBpm() : 0.0, std::memory_order_relaxed);
+}
+
+void Engine::followExternalClock(int numFrames) {
+    ExternalClock* ext = external_.load(std::memory_order_acquire);
+    const int ci = externalClockIndex_.load(std::memory_order_relaxed);
+    if (!ext || ci < 0 || ci >= activeClocks_.load(std::memory_order_relaxed)) return;
+    const ExternalTime r = ext->read(numFrames, sampleRate_);
+    if (!r.valid || !(r.bpm > 0)) return;
+    if (r.sharesTransport && r.playing != playing_.load(std::memory_order_relaxed)) {
+        externalPlaying_ = r.playing;  // the source started this; do not echo it back
+        if (r.playing)
+            applyCommand(Command{CommandType::Play}, position_.load(std::memory_order_relaxed));
+        else
+            pauseInPlace();
+    }
+    Clock& clock = clocks_[static_cast<size_t>(ci)];
+    if (clock.isLinked()) return;
+    const int64_t pos = position_.load(std::memory_order_relaxed);
+    double target = r.bpm;
+    if (playing_.load(std::memory_order_relaxed)) {
+        const double q = clock.quarterAt(pos);
+        const double quantum = r.quantum > 0 ? r.quantum : 4.0;
+        double err = std::fmod(q - r.beat, quantum);
+        if (err >= quantum / 2) err -= quantum;
+        if (err < -quantum / 2) err += quantum;
+        if (std::abs(err) > 0.1) {
+            clock.locate(q - err, pos);  // too far to bend: jump into phase
+        } else {
+            target = phaseCorrectedBpm(r.bpm, err, 1.0, 0.05);
+        }
+    }
+    if (std::abs(clock.bpmAt(pos) - target) > 1e-9) clock.setTempo(target, pos);
 }
 
 }  // namespace signalbox

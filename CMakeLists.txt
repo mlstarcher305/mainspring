@@ -19,6 +19,8 @@ endif()
 option(SIGNALBOX_BUILD_APP "Build the desktop app, plugin host and test plugins (needs JUCE)" ON)
 option(SIGNALBOX_BUILD_TESTS "Build the automated tests" ON)
 option(SIGNALBOX_WITH_FAUST "Build Faust live-coded module support (M3)" ON)
+option(SIGNALBOX_WITH_WASM "Build WebAssembly audio modules (WAMR, fetched from GitHub)" ON)
+option(SIGNALBOX_WITH_LINK "Build Ableton Link sync (GPL-2.0-or-later, fetched from GitHub)" ON)
 option(SIGNALBOX_BREAK_ENGINE_FOR_TEST "Deliberately break event timing so CI can prove the render tests catch it" OFF)
 
 include(FetchContent)
@@ -45,10 +47,27 @@ FetchContent_Declare(signalsmith-stretch
 FetchContent_MakeAvailable(signalsmith-linear signalsmith-stretch)
 
 add_subdirectory(engine)
+if(SIGNALBOX_WITH_LINK)
+  # Header-only; only its CMake config is used (its own CMakeLists builds
+  # examples and tests we do not want).
+  FetchContent_Declare(abletonlink
+    GIT_REPOSITORY https://github.com/Ableton/link.git
+    GIT_TAG Link-4.1.1
+    GIT_SHALLOW ON
+    GIT_SUBMODULES modules/asio-standalone
+    SOURCE_SUBDIR no-cmake-here)
+  FetchContent_MakeAvailable(abletonlink)
+  include(${abletonlink_SOURCE_DIR}/AbletonLinkConfig.cmake)
+  set(CMAKE_CXX_STANDARD 20)  # Link's config sets 17
+  add_subdirectory(sync)
+endif()
 add_subdirectory(server)
 add_subdirectory(tools)
 if(SIGNALBOX_WITH_FAUST)
   add_subdirectory(faust)
+endif()
+if(SIGNALBOX_WITH_WASM)
+  add_subdirectory(wasm)
 endif()
 
 if(SIGNALBOX_BUILD_TESTS)

@@ -22,6 +22,7 @@
 #include "signalbox/Engine.h"
 #include "signalbox/MixerTypes.h"
 #include "signalbox/Retire.h"
+#include "signalbox/Signals.h"
 
 namespace signalbox {
 
@@ -39,6 +40,9 @@ struct SlotSpec {
     std::string code;
     std::string pluginId;
     bool watch = true;
+    // Saved internal state (Processor::saveState), applied when it loads.
+    // Not part of what makes two specs "the same" slot contents.
+    std::string state;
 
     bool empty() const { return kind.empty(); }
 };
@@ -49,7 +53,7 @@ struct SlotLoadResult {
 };
 using SlotLoader = std::function<SlotLoadResult(const SlotSpec&, double sampleRate, int maxBlockSize)>;
 
-enum class TrackKind { Audio, Midi };
+enum class TrackKind { Audio, Midi, Signal };
 
 const char* trackKindName(TrackKind k);
 const char* monitorModeName(MonitorMode m);
@@ -82,6 +86,7 @@ struct TrackInfo {
     float peak = 0.0f;
     std::vector<Clip> clips;  // audio clips share their sample data
     std::vector<SlotInfo> slots;
+    SignalTrack signal;  // lanes, for signal tracks
 };
 
 struct ClockInfo {
@@ -122,7 +127,7 @@ struct SessionState {
 
 // Something changed. Listeners are called on the message thread.
 struct SessionEvent {
-    enum class Kind { Transport, Clocks, Tracks, Track, Clips, Slot, Project, Recorded, Error, Mixer, Export };
+    enum class Kind { Transport, Clocks, Tracks, Track, Clips, Slot, Project, Recorded, Error, Mixer, Export, Show };
     Kind kind = Kind::Project;
     std::string trackId;
     int slot = -1;
@@ -223,6 +228,8 @@ public:
     std::string addAudioClip(const std::string& trackId, const std::string& file, double start, std::string& error);
     bool setClipNotes(const std::string& trackId, const std::string& clipId, const std::vector<ClipNote>& notes);
     bool moveClip(const std::string& trackId, const std::string& clipId, double start);
+    // Replaces a MIDI clip's controller points (CC, pitch bend, pressure).
+    bool setClipControls(const std::string& trackId, const std::string& clipId, std::vector<ClipControl> controls);
     bool setClipLength(const std::string& trackId, const std::string& clipId, double length);
     bool removeClip(const std::string& trackId, const std::string& clipId);
     // Clip editing. Positions are quarters on the track's clock. Trimming
@@ -241,6 +248,27 @@ public:
     // The tempo of a clock at a quarter, in quarters per minute.
     double tempoAt(const std::string& clock, double quarter) const;
     bool renameClip(const std::string& trackId, const std::string& clipId, const std::string& name);
+
+    // ---- audio clip editing (the audio editor). Each is one undo step.
+    // Replaces an audio clip's gain envelope (points by source seconds,
+    // linear gain 0..8, sorted here).
+    bool setClipEnvelope(const std::string& trackId, const std::string& clipId, std::vector<GainPoint> points,
+                         std::string& error);
+    // Plays the clip's audio backwards: writes a reversed copy of the source
+    // next to the project's audio (or into the scratch folder) and points the
+    // clip at it, so the same stretch of sound plays in the same place.
+    bool reverseClip(const std::string& trackId, const std::string& clipId, std::string& error);
+    // Sets the clip gain so its loudest sample (after the envelope) reaches
+    // `peakDb` dBFS. The audio itself is not changed.
+    bool normalizeClip(const std::string& trackId, const std::string& clipId, double peakDb, std::string& error);
+    // Where sounds start inside an audio clip, as quarters on the track's
+    // clock, in order. Sensitivity 0 (strong hits only) .. 1.
+    std::vector<double> clipTransients(const std::string& trackId, const std::string& clipId,
+                                       double sensitivity = 0.5) const;
+    // Splits a clip at each position (quarters on the track's clock) that
+    // falls inside it. Returns the ids of every piece, left to right.
+    std::vector<std::string> sliceClip(const std::string& trackId, const std::string& clipId, std::vector<double> at,
+                                       std::string& error);
     // Where a clip ends, in quarters on its track's clock.
     double clipEnd(const std::string& trackId, const std::string& clipId) const;
 
@@ -271,6 +299,25 @@ public:
     bool save(const std::string& folder, std::string& error);
     // Opens a project folder, a project.json, or a scene .json file.
     bool open(const std::string& path, std::string& error);
+    // Performance mode. preload() reads the next project, its audio files
+    // and its Faust modules and plugins ahead of time, while this one keeps
+    // playing; open() of the same path then starts at once. Preloading
+    // another path replaces it; open() of a different path drops it.
+    struct PreloadInfo {
+        std::string path;        // "" when nothing is preloaded
+        bool ready = false;      // every slot has loaded (or failed)
+        int slots = 0;           // slots that load in the background
+        int slotsReady = 0;
+        int audioFiles = 0;
+        std::vector<std::string> errors;
+    };
+    bool preload(const std::string& path, std::string& error);
+    PreloadInfo preloadInfo() const;
+    // Show-safe mode: a flag for front ends to lock editing during a show
+    // (the API refuses structural edits; the app hides editing). Transport,
+    // tempo, mixing and opening projects stay available.
+    void setShowSafe(bool on);
+    bool showSafe() const { return showSafe_; }
     bool loadJson(const std::string& jsonText, const std::string& baseDir, std::string& error);
     std::string toJson() const;
     // Where recordings go while the project has not been saved yet.
@@ -297,11 +344,98 @@ public:
     bool setAutomation(const std::string& strip, const std::string& target, std::vector<AutomationPoint> points,
                        std::string& error);
     bool setAutomationEnabled(const std::string& strip, bool on);
+    // The device chain: bypass a slot (an effect passes audio through, an
+    // instrument goes silent), set its wet/dry mix (0..1), or move a slot's
+    // contents to another position (track inserts 1..4, bus slots 0..3),
+    // shifting the slots between. Moving reloads the processors that move.
+    bool setSlotBypass(const std::string& strip, int slot, bool bypass, std::string& error);
+    bool setSlotMix(const std::string& strip, int slot, float mix, std::string& error);
+    bool moveSlot(const std::string& strip, int from, int to, std::string& error);
     // Parameters of the processor in a slot (track slots 0..4, bus slots 0..3).
     std::vector<ParameterValueInfo> parameters(const std::string& strip, int slot) const;
     bool setParameter(const std::string& strip, int slot, const std::string& paramId, float value, std::string& error);
     // Samples from the timeline to the master output (delay compensation).
     int mixLatency() const;
+
+    // ---- sync. Clocks by id; "" turns it off. Kept when a project opens
+    // (applied to a clock with the same id) and not saved in projects: they
+    // describe the studio, not the song.
+    struct SyncInfo {
+        std::string midiClockOut;   // clock sending MIDI clock
+        std::string midiClockIn;    // clock following incoming MIDI clock
+        std::string externalClock;  // clock following the external source (Ableton Link)
+        double midiClockInBpm = 0;  // tempo heard on the input, 0 when none arrives
+    };
+    bool setMidiClockOut(const std::string& clock);
+    bool setMidiClockIn(const std::string& clock);
+    // The host (app, signalboxd) registers its external clock source once,
+    // such as Ableton Link; it must outlive the session. Null: none here.
+    void registerExternalClock(ExternalClock* source);
+    // Follow the registered source on this clock ("" leaves the network).
+    bool setExternalClock(const std::string& clock);
+    bool hasExternalClock() const { return externalSource_ != nullptr; }
+    int externalClockPeers() const { return externalSource_ ? externalSource_->peers() : 0; }
+    SyncInfo syncInfo() const;
+    // Audio thread, right after process(): the MIDI clock messages of that
+    // block, with sample offsets into it.
+    std::span<const MidiEvent> syncOutput() const { return {syncOut_.data(), syncOutSize_}; }
+
+    // ---- signals and ports (SessionSignals.cpp). Signal tracks hold curve
+    // and cue lanes on their clock; output ports (registered at run time by
+    // extensions, not saved) receive frames computed ahead of time.
+    std::string addSignalTrack(const std::string& typeId, const std::string& name = {},
+                               const std::string& clock = {});
+    bool setSignalTrack(const std::string& trackId, SignalTrack signal, std::string& error);
+    bool setSignalLane(const std::string& trackId, SignalLane lane, std::string& error);
+    bool registerPort(PortInfo port, std::string& error);
+    bool unregisterPort(const std::string& id);
+    std::vector<PortInfo> ports() const;
+    bool registerTrackType(TrackTypeInfo type, std::string& error);
+    std::vector<TrackTypeInfo> trackTypes() const;
+    // Drops every port and track type an owner registered (it disconnected).
+    void removeOwned(const std::string& owner);
+    // Where frames go. Called on the message thread from idle().
+    void setPortSink(std::function<void(const PortFrame&)> sink) { portSink_ = std::move(sink); }
+    // Computes and hands over every frame due before nowMs + lead. idle()
+    // calls it with the current time; tests call it directly.
+    void pumpSignals(double nowMs);
+    // Unix time in milliseconds, the clock frames are stamped with.
+    static double wallMs();
+
+    // ---- controls, groups and meters (SessionControls.cpp)
+    // The controls a strip shows. Strips are tracks, buses, "master" and VCA groups.
+    std::vector<ControlInfo> controls(const std::string& strip) const;
+    // Moves a control (undoable; follows link groups). Values outside the range are clamped.
+    bool setControl(const std::string& strip, const std::string& control, float value, std::string& error);
+    // Adds a control to a strip: a parameter of one of its slots (param:SLOT:ID;
+    // range and label come from the parameter unless given), or any target.
+    bool pinControl(const std::string& strip, ControlSpec spec, std::string& error);
+    bool unpinControl(const std::string& strip, const std::string& control);
+    // The controls an extension's track kind declares; replaces the built-in
+    // list of that strip. Not undoable; the declaring code sets it again on load.
+    bool declareControls(const std::string& strip, std::vector<ControlSpec> controls, std::string& error);
+    // Called for controls whose target the Session does not know itself
+    // ("port:..." and "value:..."), with the new value. Return false to refuse it.
+    void setControlHook(std::function<bool(const std::string& strip, const std::string& target, float value)> hook) {
+        controlHook_ = std::move(hook);
+    }
+    std::vector<GroupInfo> groups() const;
+    std::string addGroup(const std::string& name, const std::string& kind, const std::vector<std::string>& members,
+                         std::string& error);
+    bool removeGroup(const std::string& id);
+    bool updateGroup(const GroupInfo& group, std::string& error);  // name, members, gain, muted, colour
+    // MIDI learn: the next control change that reaches handleMidiControl()
+    // moves this control from then on. An empty strip cancels.
+    void learnControl(const std::string& strip, const std::string& control);
+    bool unlearnControl(const std::string& strip, const std::string& control);
+    std::pair<std::string, std::string> learning() const { return learning_; }
+    // A MIDI control change from any input (channel 1..16, value 0..127).
+    // Returns true when it moved a control or was learned.
+    bool handleMidiControl(int channel, int cc, int value);
+    std::vector<StripMeter> meters() const;
+    LoudnessInfo loudness() const;
+    // Clears clip lights and starts loudness measurement again.
+    void resetMeters();
 
     // ---- export (SessionExport.cpp). Renders offline, a slice per idle().
     bool startExport(const ExportOptions& options, std::string& error);
@@ -311,10 +445,16 @@ public:
 private:
     friend struct SessionMixer;
     friend struct SessionExporter;
+    friend struct SessionControls;
     // Mixer and export hooks for the rest of Session.
     void onSlotInstalled(const std::string& trackId, int slot, Processor* p);
     std::string mixerJson() const;
     void applyMixerJson(const std::string& text);
+    void controlsToJson(nlohmann::json& mixer) const;
+    void controlsFromJson(const nlohmann::json& mixer);
+    void pushVca();
+    std::function<bool(const std::string&, const std::string&, float)> controlHook_;
+    std::pair<std::string, std::string> learning_;
     void exportIdle();
 
     struct TrackModel {
@@ -322,6 +462,7 @@ private:
         std::string name;
         TrackKind kind = TrackKind::Midi;
         std::string clock;
+        SignalTrack signal;
         std::vector<Clip> clips;
         std::array<SlotSpec, kNumSlots> slots;
         std::array<std::string, kNumSlots> slotErrors;
@@ -368,6 +509,7 @@ private:
     };
     struct LoadJob {
         uint64_t generation = 0;
+        bool preload = false;  // for preload_: kept, not installed
         std::string trackId;
         int slot = 0;
         SlotSpec spec;
@@ -395,6 +537,10 @@ private:
     double clipEndQuarter(const TrackModel& m, const Clip& c) const;
     int64_t audioFramesBetween(const TrackModel& m, const Clip& c, double from, double to) const;
     void installSlot(TrackModel& m, int slot, std::unique_ptr<Processor> p);
+    void applySync();
+    // Asks every loaded processor for its state (Processor::saveState) and
+    // keeps it in the slot specs, so the next toJson() carries it.
+    void captureSlotStates();
     void applyTrackDefaults(Track& t, TrackKind kind);
     void startTakes();
     void drainTakes();
@@ -443,6 +589,27 @@ private:
     bool dirty_ = false;
     uint64_t generation_ = 1;
 
+    // Performance mode.
+    struct Preloaded {
+        std::string path;     // resolved project file
+        std::string baseDir;  // for relative audio paths
+        std::string projectDir;
+        std::string text;
+        int64_t fileTime = 0;
+        uint64_t id = 0;      // jobs from an older preload are dropped
+        int pending = 0;
+        int slots = 0;
+        int audioFiles = 0;
+        std::vector<std::string> errors;
+        std::map<std::string, std::pair<SlotSpec, std::unique_ptr<Processor>>> processors;  // "track#slot"
+    };
+    Preloaded preload_;
+    uint64_t preloadIds_ = 0;
+    bool adoptPreload_ = false;
+    bool showSafe_ = false;
+    static bool resolveProject(const std::string& path, std::string& file, std::string& projectDir);
+    void pruneAudioCache();
+
     std::map<std::string, LoaderEntry> loaders_;
     std::map<int, std::function<void(const SessionEvent&)>> listeners_;
     int nextListener_ = 1;
@@ -473,6 +640,28 @@ private:
     std::vector<std::unique_ptr<LoadJob>> done_;
     bool quit_ = false;
     int64_t lastWatch_ = 0;
+
+    // Sync settings (by clock id) and the audio thread's copy of the last
+    // block's MIDI clock messages.
+    SyncInfo sync_;
+    ExternalClock* externalSource_ = nullptr;
+    std::vector<MidiEvent> syncOut_ = std::vector<MidiEvent>(1024);
+    size_t syncOutSize_ = 0;
+
+    // Signals (SessionSignals.cpp).
+    struct PortRun {
+        double nextAtMs = 0.0;
+    };
+    struct LaneRun {
+        double lastQuarter = 0.0;
+        bool valid = false;
+    };
+    std::vector<PortInfo> ports_;
+    std::vector<TrackTypeInfo> trackTypes_;
+    std::map<std::string, PortRun> portRuns_;
+    std::map<std::string, LaneRun> laneRuns_;  // "track/lane"
+    std::function<void(const PortFrame&)> portSink_;
+    double heardQuarter(const std::string& clock, double atMs, bool& playing) const;
 };
 
 }  // namespace signalbox

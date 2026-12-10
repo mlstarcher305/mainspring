@@ -465,7 +465,7 @@ Add a clock. The new clock starts at the current position of the timeline. Up to
 
 Result: `ClockState`
 
-Errors: 1005 Limit reached (Too many clocks or tracks.)
+Errors: 1005 Limit reached (Too many clocks or tracks.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
 
 OSC: not available.
 
@@ -568,7 +568,7 @@ Change a clock's meter. Applies within one audio block. Metronome tracks on the 
 
 Result: `ClockState`
 
-Errors: 1001 Not found (Names the clock or track that does not exist.)
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
 
 OSC: `/signalbox/clocks/setMeter` with arguments `clock`, `numerator`, `denominator`
 
@@ -620,7 +620,7 @@ Make a clock follow another clock's tempo at a ratio. From the parent's next bar
 
 Result: `ClockState`
 
-Errors: 1001 Not found (Names the clock or track that does not exist.); 1002 Invalid link (The link would make a clock follow itself, directly or through other clocks.)
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1002 Invalid link (The link would make a clock follow itself, directly or through other clocks.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
 
 OSC: `/signalbox/clocks/link` with arguments `clock`, `parent`, `ratio`
 
@@ -673,7 +673,7 @@ Stop following another clock. The clock keeps its current tempo and position and
 
 Result: `ClockState`
 
-Errors: 1001 Not found (Names the clock or track that does not exist.)
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
 
 OSC: `/signalbox/clocks/unlink` with arguments `clock`
 
@@ -866,17 +866,18 @@ await ms.tracks.get({ track: "drums" });
 
 ### tracks.add
 
-Add a track. The new track goes at the end of the list. It can be added while playing. A MIDI track starts with the built-in synth in slot 0; replace it with slots.set.
+Add a track. The new track goes at the end of the list. It can be added while playing. A MIDI track starts with the built-in synth in slot 0; replace it with slots.set. A signal track starts from a track type (see signals.registerType) or, with no type, with one curve lane called value.
 
 | Parameter | Type | Required | Description |
 |---|---|---|---|
-| `kind` | `TrackKind` | yes | audio for recording and playing audio, midi for notes into an instrument. (one of "audio", "midi") |
+| `kind` | `TrackKind` | yes | audio for recording and playing audio, midi for notes into an instrument. (one of "audio", "midi", "signal") |
 | `name` | `string` | no | A display name. Default "Audio N" or "MIDI N". (up to 200 characters) |
 | `clock` | `ClockId` | no | The clock to follow. Default: the first clock. (1 to 64 characters) |
+| `type` | `string` | no | For kind signal: the track type to start from. |
 
 Result: `Track`
 
-Errors: 1001 Not found (Names the clock or track that does not exist.)
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
 
 OSC: `/signalbox/tracks/add` with arguments `kind`, `name`, `clock`
 
@@ -969,6 +970,27 @@ await ms.tracks.add({ kind: "midi", name: "Lead", clock: "b" });
 }
 ```
 
+Example, Refused in show-safe mode (after show.set):
+
+```ts
+await ms.tracks.add({ kind: "midi" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "tracks.add",
+  "params": {
+    "kind": "midi"
+  }
+}
+```
+
+```json
+// error 1010
+```
+
 ### tracks.remove
 
 Remove a track and its clips.
@@ -979,7 +1001,7 @@ Remove a track and its clips.
 
 Result: `{ removed: TrackId; }`
 
-Errors: 1001 Not found (Names the clock or track that does not exist.)
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
 
 OSC: `/signalbox/tracks/remove` with arguments `track`
 
@@ -1019,7 +1041,7 @@ Move a track to a new position in the list.
 
 Result: `{ tracks: TrackSummary[]; }`
 
-Errors: 1001 Not found (Names the clock or track that does not exist.)
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
 
 OSC: `/signalbox/tracks/move` with arguments `track`, `index`
 
@@ -1195,7 +1217,7 @@ Choose a track's inputs.
 
 Result: `Track`
 
-Errors: 1001 Not found (Names the clock or track that does not exist.)
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
 
 OSC: not available.
 
@@ -1295,15 +1317,15 @@ Put an instrument or effect in a track's slot, or empty it. Loading happens in t
 |---|---|---|---|
 | `track` | `TrackId` | yes | The track's id. (1 to 64 characters) |
 | `slot` | `number` | yes | 0 is the instrument slot; 1 to 4 are the insert effects, in order. (≥ 0, ≤ 4) |
-| `kind` | `SlotKind` | yes | What to load: "builtin" (by name: synth, click, test-tone), "faust" (Faust code), "plugin" (a VST3 or Audio Unit by pluginId, desktop app only), or "" to empty the slot. (one of "", "builtin", "faust", "plugin") |
-| `name` | `string` | no | Built-in instrument name, or a display name for Faust code. (up to 200 characters) |
-| `code` | `string` | no | Faust source code, for kind faust. (up to 200000 characters) |
-| `path` | `string` | no | A .dsp file on this computer, for kind faust. Reloaded when the file changes. Only from programs on this computer. (up to 4096 characters) |
+| `kind` | `SlotKind` | yes | What to load: "builtin" (by name: synth, click, test-tone), "faust" (Faust code), "wasm" (a WebAssembly module, see docs/WASM.md), "plugin" (a VST3 or Audio Unit by pluginId, desktop app only), or "" to empty the slot. (one of "", "builtin", "faust", "plugin", "wasm") |
+| `name` | `string` | no | Built-in instrument name, or a display name for Faust code or a WebAssembly module. (up to 200 characters) |
+| `code` | `string` | no | Faust source code, for kind faust; or the module's bytes in base64, for kind wasm. (up to 1000000 characters) |
+| `path` | `string` | no | A .dsp file (kind faust) or .wasm file (kind wasm) on this computer. Reloaded when the file changes. Only from programs on this computer. (up to 4096 characters) |
 | `pluginId` | `string` | no | The plugin's identifier, for kind plugin. (up to 1000 characters) |
 
 Result: `SlotState`
 
-Errors: 1001 Not found (Names the clock or track that does not exist.); 1003 Capability unavailable (This server was built without the capability the call needs.); 1007 Only from this computer (File access is only allowed to programs on the same computer as Signalbox.)
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1003 Capability unavailable (This server was built without the capability the call needs.); 1007 Only from this computer (File access is only allowed to programs on the same computer as Signalbox.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
 
 OSC: `/signalbox/slots/set` with arguments `track`, `slot`, `kind`, `name`
 
@@ -1341,6 +1363,38 @@ await ms.slots.set({ track: "drums", slot: 0, kind: "builtin", name: "synth" });
 }
 ```
 
+Example, Put a WebAssembly effect on the bells:
+
+```ts
+await ms.slots.set({ track: "bells", slot: 1, kind: "wasm", path: "{repo}/modules/wasm/gain.wasm" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "slots.set",
+  "params": {
+    "track": "bells",
+    "slot": 1,
+    "kind": "wasm",
+    "path": "{repo}/modules/wasm/gain.wasm"
+  }
+}
+```
+
+```json
+{
+  "index": 1,
+  "kind": "wasm",
+  "name": "",
+  "loaded": "",
+  "loading": true,
+  "error": "",
+  "bypassedForCpu": false
+}
+```
+
 ### clips.addMidi
 
 Add a MIDI clip to a track.
@@ -1354,7 +1408,7 @@ Add a MIDI clip to a track.
 
 Result: `Clip`
 
-Errors: 1001 Not found (Names the clock or track that does not exist.)
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
 
 OSC: not available.
 
@@ -1417,7 +1471,7 @@ Add an audio file to a track as a clip. The file is read into memory and copied 
 
 Result: `Clip`
 
-Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1007 Only from this computer (File access is only allowed to programs on the same computer as Signalbox.)
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1007 Only from this computer (File access is only allowed to programs on the same computer as Signalbox.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
 
 OSC: not available.
 
@@ -1458,7 +1512,7 @@ Replace a MIDI clip's notes.
 
 Result: `Clip`
 
-Errors: 1001 Not found (Names the clock or track that does not exist.)
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
 
 OSC: not available.
 
@@ -1532,7 +1586,7 @@ Move a clip.
 
 Result: `Clip`
 
-Errors: 1001 Not found (Names the clock or track that does not exist.)
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
 
 OSC: `/signalbox/clips/move` with arguments `track`, `clip`, `start`
 
@@ -1580,7 +1634,7 @@ Change a MIDI clip's length.
 
 Result: `Clip`
 
-Errors: 1001 Not found (Names the clock or track that does not exist.)
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
 
 OSC: `/signalbox/clips/setLength` with arguments `track`, `clip`, `length`
 
@@ -1627,7 +1681,7 @@ Remove a clip.
 
 Result: `{ removed: ClipId; }`
 
-Errors: 1001 Not found (Names the clock or track that does not exist.)
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
 
 OSC: `/signalbox/clips/remove` with arguments `track`, `clip`
 
@@ -1739,7 +1793,7 @@ Add a bus: a mix of tracks with its own effects that feeds the master bus.
 
 Result: `Bus`
 
-Errors: 1005 Limit reached (Too many clocks or tracks.)
+Errors: 1005 Limit reached (Too many clocks or tracks.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
 
 OSC: `/signalbox/mixer/addBus` with arguments `name`
 
@@ -1814,7 +1868,7 @@ Remove a bus. Tracks that went to it go to the master bus; sends to it turn off.
 
 Result: `MixerState`
 
-Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.)
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
 
 OSC: `/signalbox/mixer/removeBus` with arguments `bus`
 
@@ -1994,7 +2048,7 @@ Put an effect in one of a bus's four insert slots, or empty it. Unlike track slo
 |---|---|---|---|
 | `bus` | `BusId` | yes | The bus. (1 to 64 characters) |
 | `slot` | `number` | yes | 0 to 3, in order. (≥ 0, ≤ 3) |
-| `kind` | `SlotKind` | yes | "faust", "plugin", "builtin", or "" to empty the slot. (one of "", "builtin", "faust", "plugin") |
+| `kind` | `SlotKind` | yes | "faust", "plugin", "builtin", or "" to empty the slot. (one of "", "builtin", "faust", "plugin", "wasm") |
 | `name` | `string` | no | A display name, or the built-in name. (up to 200 characters) |
 | `code` | `string` | no | Faust source code, for kind faust. (up to 200000 characters) |
 | `path` | `string` | no | A .dsp file on this computer, for kind faust. Only from programs on this computer. (up to 4096 characters) |
@@ -2002,7 +2056,7 @@ Put an effect in one of a bus's four insert slots, or empty it. Unlike track slo
 
 Result: `Bus`
 
-Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1003 Capability unavailable (This server was built without the capability the call needs.); 1007 Only from this computer (File access is only allowed to programs on the same computer as Signalbox.)
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1003 Capability unavailable (This server was built without the capability the call needs.); 1007 Only from this computer (File access is only allowed to programs on the same computer as Signalbox.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
 
 OSC: `/signalbox/mixer/setBusSlot` with arguments `bus`, `slot`, `kind`, `name`
 
@@ -2147,7 +2201,7 @@ Send a track's output to the master bus or to a bus.
 
 Result: `Strip`
 
-Errors: 1001 Not found (Names the clock or track that does not exist.)
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
 
 OSC: `/signalbox/mixer/setOutput` with arguments `track`, `bus`
 
@@ -2295,7 +2349,7 @@ Replace one automation lane of a track, a bus or the master bus. Values between 
 
 Result: `Strip`
 
-Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.)
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
 
 OSC: not available.
 
@@ -2630,7 +2684,7 @@ Render the project to audio files: the mix, and optionally one stem per track an
 
 Result: `ExportStatus`
 
-Errors: 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1007 Only from this computer (File access is only allowed to programs on the same computer as Signalbox.)
+Errors: 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1007 Only from this computer (File access is only allowed to programs on the same computer as Signalbox.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
 
 OSC: not available.
 
@@ -2782,6 +2836,8 @@ Start a new, empty project: one clock, one audio track, one MIDI track. Unsaved 
 No parameters.
 
 Result: `ProjectState`
+
+Errors: 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
 
 OSC: not available.
 
@@ -3369,7 +3425,7 @@ Install an extension from a folder on this computer and start it. Signalbox keep
 
 Result: `Extension`
 
-Errors: 1008 Invalid extension (The folder has no valid signalbox-extension.json; the message says what is wrong.); 1007 Only from this computer (File access is only allowed to programs on the same computer as Signalbox.)
+Errors: 1008 Invalid extension (The folder has no valid signalbox-extension.json; the message says what is wrong.); 1007 Only from this computer (File access is only allowed to programs on the same computer as Signalbox.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
 
 OSC: not available.
 
@@ -3445,7 +3501,7 @@ Stop and forget an extension. Its folder is left alone.
 
 Result: `{ removed: ExtensionId; }`
 
-Errors: 1001 Not found (Names the clock or track that does not exist.)
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
 
 OSC: not available.
 
@@ -3485,7 +3541,7 @@ Start or stop an extension, and remember the choice.
 
 Result: `Extension`
 
-Errors: 1001 Not found (Names the clock or track that does not exist.)
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
 
 OSC: not available.
 
@@ -3638,7 +3694,7 @@ Start receiving events. Adds the named events to this connection's subscriptions
 
 | Parameter | Type | Required | Description |
 |---|---|---|---|
-| `events` | `EventName[]` | yes | Event names, from the Events section. (at least 1 item, each one of "transport.changed", "clocks.tick", "clocks.changed", "tracks.changed", "track.changed", "clips.changed", "slot.changed", "mixer.changed", "export.progress", "project.changed", "recording.finished", "session.error", "extensions.changed", "extensions.log", "theme.changed") |
+| `events` | `EventName[]` | yes | Event names, from the Events section. (at least 1 item, each one of "transport.changed", "clocks.tick", "clocks.changed", "tracks.changed", "track.changed", "clips.changed", "slot.changed", "mixer.changed", "export.progress", "project.changed", "recording.finished", "session.error", "extensions.changed", "extensions.log", "ports.frame", "show.changed", "bus.message", "theme.changed") |
 
 Result: `Subscriptions`
 
@@ -3679,7 +3735,7 @@ Stop receiving events.
 
 | Parameter | Type | Required | Description |
 |---|---|---|---|
-| `events` | `EventName[]` | yes | Event names to drop. (at least 1 item, each one of "transport.changed", "clocks.tick", "clocks.changed", "tracks.changed", "track.changed", "clips.changed", "slot.changed", "mixer.changed", "export.progress", "project.changed", "recording.finished", "session.error", "extensions.changed", "extensions.log", "theme.changed") |
+| `events` | `EventName[]` | yes | Event names to drop. (at least 1 item, each one of "transport.changed", "clocks.tick", "clocks.changed", "tracks.changed", "track.changed", "clips.changed", "slot.changed", "mixer.changed", "export.progress", "project.changed", "recording.finished", "session.error", "extensions.changed", "extensions.log", "ports.frame", "show.changed", "bus.message", "theme.changed") |
 
 Result: `Subscriptions`
 
@@ -3708,6 +3764,3271 @@ await ms.events.unsubscribe({ events: ["clocks.tick"] });
 {
   "events": []
 }
+```
+
+### sync.get
+
+Which clocks send MIDI clock, follow MIDI clock and follow Ableton Link.
+
+No parameters.
+
+Result: `SyncState`
+
+OSC: not available.
+
+Example, Read the sync settings:
+
+```ts
+await ms.sync.get();
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "sync.get",
+  "params": {}
+}
+```
+
+```json
+{
+  "midiClockOut": "",
+  "midiClockIn": "",
+  "link": "",
+  "linkAvailable": false,
+  "linkPeers": 0,
+  "midiClockInBpm": 0
+}
+```
+
+### sync.set
+
+Choose which clocks send MIDI clock, follow MIDI clock and follow Ableton Link. Leave a field out to keep it.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `midiClockOut` | `string` | no | Clock to send as MIDI clock. |
+| `midiClockIn` | `string` | no | Clock to follow incoming MIDI clock. |
+| `link` | `string` | no | Clock to follow Ableton Link. |
+
+Result: `SyncState`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.)
+
+OSC: not available.
+
+Example, Send clock A as MIDI clock:
+
+```ts
+await ms.sync.set({ midiClockOut: "a" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "sync.set",
+  "params": {
+    "midiClockOut": "a"
+  }
+}
+```
+
+```json
+{
+  "midiClockOut": "a",
+  "midiClockIn": "",
+  "link": "",
+  "linkAvailable": false,
+  "linkPeers": 0,
+  "midiClockInBpm": 0
+}
+```
+
+### clips.trim
+
+Trim a clip to a new start and end. Positions are quarters on the track's clock. The sound stays where it was in time: trimming the front cuts it away instead of sliding it. Undoable.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `track` | `TrackId` | yes | The track's id. (1 to 64 characters) |
+| `clip` | `ClipId` | yes | The clip's id. (1 to 64 characters) |
+| `start` | `number` | yes | The new start, in quarters on the track's clock. (≥ 0) |
+| `end` | `number` | yes | The new end, in quarters on the track's clock. (≥ 0) |
+
+Result: `Clip`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `clips.changed`
+
+Example, Keep the middle of a MIDI clip (after clips.addMidi):
+
+```ts
+await ms.clips.trim({ track: "bells", clip: "c1", start: 1, end: 3 });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.trim",
+  "params": {
+    "track": "bells",
+    "clip": "c1",
+    "start": 1,
+    "end": 3
+  }
+}
+```
+
+```json
+{
+  "id": "c1",
+  "type": "midi",
+  "name": "",
+  "start": 1,
+  "length": 2,
+  "notes": [],
+  "offset": 1
+}
+```
+
+Example, An unknown clip is not found:
+
+```ts
+await ms.clips.trim({ track: "bells", clip: "nope", start: 0, end: 1 });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.trim",
+  "params": {
+    "track": "bells",
+    "clip": "nope",
+    "start": 0,
+    "end": 1
+  }
+}
+```
+
+```json
+// error 1001
+```
+
+### clips.split
+
+Split a clip in two. The left piece keeps the clip's id. Undoable.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `track` | `TrackId` | yes | The track's id. (1 to 64 characters) |
+| `clip` | `ClipId` | yes | The clip's id. (1 to 64 characters) |
+| `at` | `number` | yes | Where to cut, in quarters on the track's clock. Must be inside the clip. (≥ 0) |
+
+Result: `{ /** The pieces, left to right. */ clips: Clip[]; }`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `clips.changed`
+
+Example, Cut a four-quarter clip in the middle (after clips.addMidi):
+
+```ts
+await ms.clips.split({ track: "bells", clip: "c1", at: 2 });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.split",
+  "params": {
+    "track": "bells",
+    "clip": "c1",
+    "at": 2
+  }
+}
+```
+
+```json
+{
+  "clips": [
+    {
+      "id": "c1",
+      "type": "midi",
+      "name": "",
+      "start": 0,
+      "length": 2,
+      "notes": []
+    },
+    {
+      "id": "c2",
+      "type": "midi",
+      "name": "",
+      "start": 2,
+      "length": 2,
+      "notes": [],
+      "offset": 2
+    }
+  ]
+}
+```
+
+Example, A cut outside the clip is refused (after clips.addMidi):
+
+```ts
+await ms.clips.split({ track: "bells", clip: "c1", at: 9 });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.split",
+  "params": {
+    "track": "bells",
+    "clip": "c1",
+    "at": 9
+  }
+}
+```
+
+```json
+// error 1004
+```
+
+Example, An unknown clip is not found:
+
+```ts
+await ms.clips.split({ track: "bells", clip: "nope", at: 1 });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.split",
+  "params": {
+    "track": "bells",
+    "clip": "nope",
+    "at": 1
+  }
+}
+```
+
+```json
+// error 1001
+```
+
+### clips.duplicate
+
+Copy a clip to another place on its track. Undoable.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `track` | `TrackId` | yes | The track's id. (1 to 64 characters) |
+| `clip` | `ClipId` | yes | The clip's id. (1 to 64 characters) |
+| `start` | `number` | yes | Where the copy starts, in quarters on the track's clock. (≥ 0) |
+
+Result: `Clip`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `clips.changed`
+
+Example, Copy a clip to quarter 8 (after clips.addMidi):
+
+```ts
+await ms.clips.duplicate({ track: "bells", clip: "c1", start: 8 });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.duplicate",
+  "params": {
+    "track": "bells",
+    "clip": "c1",
+    "start": 8
+  }
+}
+```
+
+```json
+{
+  "id": "c2",
+  "type": "midi",
+  "name": "",
+  "start": 8,
+  "length": 4,
+  "notes": []
+}
+```
+
+Example, An unknown clip is not found:
+
+```ts
+await ms.clips.duplicate({ track: "bells", clip: "nope", start: 0 });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.duplicate",
+  "params": {
+    "track": "bells",
+    "clip": "nope",
+    "start": 0
+  }
+}
+```
+
+```json
+// error 1001
+```
+
+### clips.setLoop
+
+Loop the start of a clip's content. Content [0, loop) repeats for as long as the clip lasts. MIDI clips and audio clips that follow the tempo. Undoable.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `track` | `TrackId` | yes | The track's id. (1 to 64 characters) |
+| `clip` | `ClipId` | yes | The clip's id. (1 to 64 characters) |
+| `loop` | `number` | yes | Loop length in quarters; 0 turns looping off. (≥ 0) |
+
+Result: `Clip`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `clips.changed`
+
+Example, Loop the first bar (after clips.addMidi):
+
+```ts
+await ms.clips.setLoop({ track: "bells", clip: "c1", loop: 1 });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.setLoop",
+  "params": {
+    "track": "bells",
+    "clip": "c1",
+    "loop": 1
+  }
+}
+```
+
+```json
+{
+  "id": "c1",
+  "type": "midi",
+  "name": "",
+  "start": 0,
+  "length": 4,
+  "notes": [],
+  "loop": 1
+}
+```
+
+Example, An audio clip at its own speed cannot loop (after clips.addAudio):
+
+```ts
+await ms.clips.setLoop({ track: "bells", clip: "c1", loop: 1 });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.setLoop",
+  "params": {
+    "track": "bells",
+    "clip": "c1",
+    "loop": 1
+  }
+}
+```
+
+```json
+// error 1004
+```
+
+Example, An unknown clip is not found:
+
+```ts
+await ms.clips.setLoop({ track: "bells", clip: "nope", loop: 1 });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.setLoop",
+  "params": {
+    "track": "bells",
+    "clip": "nope",
+    "loop": 1
+  }
+}
+```
+
+```json
+// error 1001
+```
+
+### clips.setFades
+
+Set an audio clip's fade-in and fade-out. Equal-power fades, in seconds. Undoable.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `track` | `TrackId` | yes | The track's id. (1 to 64 characters) |
+| `clip` | `ClipId` | yes | The clip's id. (1 to 64 characters) |
+| `fadeIn` | `number` | no | Fade-in in seconds. (≥ 0) |
+| `fadeOut` | `number` | no | Fade-out in seconds. (≥ 0) |
+
+Result: `Clip`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `clips.changed`
+
+Example, Fade a sample in and out (after clips.addAudio):
+
+```ts
+await ms.clips.setFades({ track: "bells", clip: "c1", fadeIn: 0.01, fadeOut: 0.5 });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.setFades",
+  "params": {
+    "track": "bells",
+    "clip": "c1",
+    "fadeIn": 0.01,
+    "fadeOut": 0.5
+  }
+}
+```
+
+```json
+{
+  "id": "c1",
+  "type": "audio",
+  "name": "",
+  "start": 0,
+  "length": 0,
+  "notes": [],
+  "fadeIn": 0.01,
+  "fadeOut": 0.5
+}
+```
+
+Example, MIDI clips have no fades (after clips.addMidi):
+
+```ts
+await ms.clips.setFades({ track: "bells", clip: "c1", fadeIn: 1 });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.setFades",
+  "params": {
+    "track": "bells",
+    "clip": "c1",
+    "fadeIn": 1
+  }
+}
+```
+
+```json
+// error 1004
+```
+
+Example, An unknown clip is not found:
+
+```ts
+await ms.clips.setFades({ track: "bells", clip: "nope" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.setFades",
+  "params": {
+    "track": "bells",
+    "clip": "nope"
+  }
+}
+```
+
+```json
+// error 1001
+```
+
+### clips.setGain
+
+Set a clip's gain. Audio clips. Undoable.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `track` | `TrackId` | yes | The track's id. (1 to 64 characters) |
+| `clip` | `ClipId` | yes | The clip's id. (1 to 64 characters) |
+| `gain` | `number` | yes | Linear gain, 0 to 8 (1 leaves the sound as it is). (≥ 0, ≤ 8) |
+
+Result: `Clip`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `clips.changed`
+
+Example, Halve a sample's level (after clips.addAudio):
+
+```ts
+await ms.clips.setGain({ track: "bells", clip: "c1", gain: 0.5 });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.setGain",
+  "params": {
+    "track": "bells",
+    "clip": "c1",
+    "gain": 0.5
+  }
+}
+```
+
+```json
+{
+  "id": "c1",
+  "type": "audio",
+  "name": "",
+  "start": 0,
+  "length": 0,
+  "notes": [],
+  "gain": 0.5
+}
+```
+
+Example, An unknown clip is not found:
+
+```ts
+await ms.clips.setGain({ track: "bells", clip: "nope", gain: 1 });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.setGain",
+  "params": {
+    "track": "bells",
+    "clip": "nope",
+    "gain": 1
+  }
+}
+```
+
+```json
+// error 1001
+```
+
+### clips.setFollowTempo
+
+Make an audio clip follow the track's tempo, or play at its own speed. Following the tempo time-stretches the sound (pitch stays). The clip then has a length, offset and loop in quarters like a MIDI clip. Undoable.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `track` | `TrackId` | yes | The track's id. (1 to 64 characters) |
+| `clip` | `ClipId` | yes | The clip's id. (1 to 64 characters) |
+| `on` | `boolean` | yes | true to follow the tempo, false for the source's own speed. |
+| `bpm` | `number` | no | The tempo the source was played at. Left out: the tempo at the clip now, so nothing changes until the tempo does. (> 0) |
+
+Result: `Clip`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `clips.changed`
+
+Example, A sample recorded at 100 bpm (after clips.addAudio):
+
+```ts
+await ms.clips.setFollowTempo({ track: "bells", clip: "c1", on: true, bpm: 100 });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.setFollowTempo",
+  "params": {
+    "track": "bells",
+    "clip": "c1",
+    "on": true,
+    "bpm": 100
+  }
+}
+```
+
+```json
+{
+  "id": "c1",
+  "type": "audio",
+  "name": "",
+  "start": 0,
+  "length": 0,
+  "notes": [],
+  "followTempo": {
+    "bpm": 100
+  }
+}
+```
+
+Example, An unknown clip is not found:
+
+```ts
+await ms.clips.setFollowTempo({ track: "bells", clip: "nope", on: true });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.setFollowTempo",
+  "params": {
+    "track": "bells",
+    "clip": "nope",
+    "on": true
+  }
+}
+```
+
+```json
+// error 1001
+```
+
+### clips.rename
+
+Rename a clip. Undoable.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `track` | `TrackId` | yes | The track's id. (1 to 64 characters) |
+| `clip` | `ClipId` | yes | The clip's id. (1 to 64 characters) |
+| `name` | `string` | yes | The new name. (up to 200 characters) |
+
+Result: `Clip`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `clips.changed`
+
+Example, Name a clip (after clips.addMidi):
+
+```ts
+await ms.clips.rename({ track: "bells", clip: "c1", name: "Verse" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.rename",
+  "params": {
+    "track": "bells",
+    "clip": "c1",
+    "name": "Verse"
+  }
+}
+```
+
+```json
+{
+  "id": "c1",
+  "type": "midi",
+  "name": "Verse",
+  "start": 0,
+  "length": 4,
+  "notes": []
+}
+```
+
+Example, An unknown clip is not found:
+
+```ts
+await ms.clips.rename({ track: "bells", clip: "nope", name: "x" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.rename",
+  "params": {
+    "track": "bells",
+    "clip": "nope",
+    "name": "x"
+  }
+}
+```
+
+```json
+// error 1001
+```
+
+### clips.setEnvelope
+
+Replace an audio clip's gain envelope. Points are placed by source time, so the shape stays on the sound when the clip is trimmed, split or stretched. An empty list makes the clip flat again. Undoable.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `track` | `TrackId` | yes | The track's id. (1 to 64 characters) |
+| `clip` | `ClipId` | yes | The clip's id. (1 to 64 characters) |
+| `envelope` | `GainPoint[]` | yes | The new points, in any order. |
+
+Result: `Clip`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `clips.changed`
+
+Example, Duck the tail of a sample (after clips.addAudio):
+
+```ts
+await ms.clips.setEnvelope({ track: "bells", clip: "c1", envelope: [{at: 0.5, gain: 1}, {at: 0, gain: 1}, {at: 1, gain: 0.25}] });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.setEnvelope",
+  "params": {
+    "track": "bells",
+    "clip": "c1",
+    "envelope": [
+      {
+        "at": 0.5,
+        "gain": 1
+      },
+      {
+        "at": 0,
+        "gain": 1
+      },
+      {
+        "at": 1,
+        "gain": 0.25
+      }
+    ]
+  }
+}
+```
+
+```json
+{
+  "id": "c1",
+  "type": "audio",
+  "name": "",
+  "start": 0,
+  "length": 0,
+  "notes": [],
+  "envelope": [
+    {
+      "at": 0,
+      "gain": 1
+    },
+    {
+      "at": 0.5,
+      "gain": 1
+    },
+    {
+      "at": 1,
+      "gain": 0.25
+    }
+  ]
+}
+```
+
+Example, MIDI clips have no envelope (after clips.addMidi):
+
+```ts
+await ms.clips.setEnvelope({ track: "bells", clip: "c1", envelope: [] });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.setEnvelope",
+  "params": {
+    "track": "bells",
+    "clip": "c1",
+    "envelope": []
+  }
+}
+```
+
+```json
+// error 1004
+```
+
+Example, An unknown clip is not found:
+
+```ts
+await ms.clips.setEnvelope({ track: "bells", clip: "nope", envelope: [] });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.setEnvelope",
+  "params": {
+    "track": "bells",
+    "clip": "nope",
+    "envelope": []
+  }
+}
+```
+
+```json
+// error 1001
+```
+
+### clips.reverse
+
+Play an audio clip backwards. Writes a reversed copy of the source next to the project's audio and points the clip at it; the same stretch of sound plays in the same place, back to front. The envelope is mirrored with it. Undoable.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `track` | `TrackId` | yes | The track's id. (1 to 64 characters) |
+| `clip` | `ClipId` | yes | The clip's id. (1 to 64 characters) |
+
+Result: `Clip`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `clips.changed`
+
+Example, Reverse a sample (after clips.addAudio):
+
+```ts
+await ms.clips.reverse({ track: "bells", clip: "c1" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.reverse",
+  "params": {
+    "track": "bells",
+    "clip": "c1"
+  }
+}
+```
+
+```json
+{
+  "id": "c1",
+  "type": "audio",
+  "name": "",
+  "start": 0,
+  "length": 0,
+  "notes": [],
+  "source": {
+    "offset": 0,
+    "frames": 76800,
+    "length": 76800,
+    "sampleRate": 48000,
+    "channels": 2
+  }
+}
+```
+
+Example, An unknown clip is not found:
+
+```ts
+await ms.clips.reverse({ track: "bells", clip: "nope" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.reverse",
+  "params": {
+    "track": "bells",
+    "clip": "nope"
+  }
+}
+```
+
+```json
+// error 1001
+```
+
+### clips.normalize
+
+Set an audio clip's gain so its loudest moment reaches a level. Measures the loudest sample the clip plays (after its envelope) and sets the clip gain. The audio file is not changed. Undoable.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `track` | `TrackId` | yes | The track's id. (1 to 64 characters) |
+| `clip` | `ClipId` | yes | The clip's id. (1 to 64 characters) |
+| `peak` | `number` | no | The level to reach, in dBFS. (≥ -60, ≤ 6) |
+
+Result: `Clip`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `clips.changed`
+
+Example, Normalize to -1 dBFS (after clips.addAudio):
+
+```ts
+await ms.clips.normalize({ track: "bells", clip: "c1", peak: -1 });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.normalize",
+  "params": {
+    "track": "bells",
+    "clip": "c1",
+    "peak": -1
+  }
+}
+```
+
+```json
+{
+  "id": "c1",
+  "type": "audio",
+  "name": "",
+  "start": 0,
+  "length": 0,
+  "notes": [],
+  "gain": 1
+}
+```
+
+Example, An unknown clip is not found:
+
+```ts
+await ms.clips.normalize({ track: "bells", clip: "nope" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.normalize",
+  "params": {
+    "track": "bells",
+    "clip": "nope"
+  }
+}
+```
+
+```json
+// error 1001
+```
+
+### clips.transients
+
+Find where sounds start inside an audio clip. Drum hits, plucks and note attacks, as quarters on the track's clock, at least 50 ms apart. Nothing within 10 ms of the clip start is listed. Nothing changes; use clips.slice to cut there.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `track` | `TrackId` | yes | The track's id. (1 to 64 characters) |
+| `clip` | `ClipId` | yes | The clip's id. (1 to 64 characters) |
+| `sensitivity` | `number` | no | 0 finds only strong hits, 1 soft attacks too. (≥ 0, ≤ 1) |
+
+Result: `{ /** Quarters on the track's clock, in order. */ transients: number[]; }`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.)
+
+OSC: not available.
+
+Example, A single bell has no cut points after its start (after clips.addAudio):
+
+```ts
+await ms.clips.transients({ track: "bells", clip: "c1" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.transients",
+  "params": {
+    "track": "bells",
+    "clip": "c1"
+  }
+}
+```
+
+```json
+{
+  "transients": []
+}
+```
+
+Example, An unknown clip is not found:
+
+```ts
+await ms.clips.transients({ track: "bells", clip: "nope" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.transients",
+  "params": {
+    "track": "bells",
+    "clip": "nope"
+  }
+}
+```
+
+```json
+// error 1001
+```
+
+### clips.slice
+
+Cut a clip into pieces. Splits at each position inside the clip, or, with no positions, at the transients clips.transients finds. One undo step for the whole slice.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `track` | `TrackId` | yes | The track's id. (1 to 64 characters) |
+| `clip` | `ClipId` | yes | The clip's id. (1 to 64 characters) |
+| `at` | `number[]` | no | Where to cut, in quarters on the track's clock. Positions outside the clip are skipped. |
+| `sensitivity` | `number` | no | Without `at`: how readily transients are found, 0 to 1. (≥ 0, ≤ 1) |
+
+Result: `{ /** The pieces, left to right. */ clips: Clip[]; }`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `clips.changed`
+
+Example, Cut a clip into quarters (after clips.addMidi):
+
+```ts
+await ms.clips.slice({ track: "bells", clip: "c1", at: [3, 1, 2, 7] });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.slice",
+  "params": {
+    "track": "bells",
+    "clip": "c1",
+    "at": [
+      3,
+      1,
+      2,
+      7
+    ]
+  }
+}
+```
+
+```json
+{
+  "clips": [
+    {
+      "id": "c1",
+      "type": "midi",
+      "name": "",
+      "start": 0,
+      "length": 1,
+      "notes": []
+    },
+    {
+      "id": "c2",
+      "type": "midi",
+      "name": "",
+      "start": 1,
+      "length": 1,
+      "notes": [],
+      "offset": 1
+    },
+    {
+      "id": "c3",
+      "type": "midi",
+      "name": "",
+      "start": 2,
+      "length": 1,
+      "notes": [],
+      "offset": 2
+    },
+    {
+      "id": "c4",
+      "type": "midi",
+      "name": "",
+      "start": 3,
+      "length": 1,
+      "notes": [],
+      "offset": 3
+    }
+  ]
+}
+```
+
+Example, No position inside the clip is refused (after clips.addMidi):
+
+```ts
+await ms.clips.slice({ track: "bells", clip: "c1", at: [9] });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.slice",
+  "params": {
+    "track": "bells",
+    "clip": "c1",
+    "at": [
+      9
+    ]
+  }
+}
+```
+
+```json
+// error 1004
+```
+
+Example, An unknown clip is not found:
+
+```ts
+await ms.clips.slice({ track: "bells", clip: "nope" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.slice",
+  "params": {
+    "track": "bells",
+    "clip": "nope"
+  }
+}
+```
+
+```json
+// error 1001
+```
+
+### clips.peaks
+
+Read an audio clip's waveform for drawing. The lowest and highest sample of each of `points` equal pieces of the source (all channels together). Nothing changes.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `track` | `TrackId` | yes | The track's id. (1 to 64 characters) |
+| `clip` | `ClipId` | yes | The clip's id. (1 to 64 characters) |
+| `points` | `number` | no | How many pieces. (≥ 1, ≤ 8192) |
+| `from` | `number` | no | First source frame. Default: the start of the source. (≥ 0) |
+| `to` | `number` | no | Source frame to stop before. Default: the end of the source. (≥ 0) |
+
+Result: `{ from: number; to: number; min: number[]; max: number[]; }`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.)
+
+OSC: not available.
+
+Example, Four points of a bell (after clips.addAudio):
+
+```ts
+await ms.clips.peaks({ track: "bells", clip: "c1", points: 4 });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.peaks",
+  "params": {
+    "track": "bells",
+    "clip": "c1",
+    "points": 4
+  }
+}
+```
+
+```json
+{
+  "from": 0,
+  "to": 76800,
+  "min": [
+    0,
+    0,
+    0,
+    0
+  ],
+  "max": [
+    0,
+    0,
+    0,
+    0
+  ]
+}
+```
+
+Example, MIDI clips have no waveform (after clips.addMidi):
+
+```ts
+await ms.clips.peaks({ track: "bells", clip: "c1" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.peaks",
+  "params": {
+    "track": "bells",
+    "clip": "c1"
+  }
+}
+```
+
+```json
+// error 1004
+```
+
+Example, An unknown clip is not found:
+
+```ts
+await ms.clips.peaks({ track: "bells", clip: "nope" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.peaks",
+  "params": {
+    "track": "bells",
+    "clip": "nope"
+  }
+}
+```
+
+```json
+// error 1001
+```
+
+### ports.register
+
+Register an output port: this connection then receives a ports.frame event for it about rateHz times a second, ahead of time. For drivers such as DMX lighting. The port goes away when this connection closes. Registering an id again from the same connection updates it.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `id` | `string` | yes | The port's id, unique in this session. (1 to 100 characters) |
+| `name` | `string` | no | A display name. Default: the id. (up to 200 characters) |
+| `rateHz` | `number` | no | Default 40. (≥ 1, ≤ 1000) |
+| `latencyMs` | `number` | no | Default 0. (≥ 0, ≤ 2000) |
+| `leadMs` | `number` | no | Default 120. (≥ 10, ≤ 2000) |
+| `mirror` | `string` | no | Receive the frames of the tracks routed to this other port as well, e.g. a visualizer next to a driver. |
+
+Result: `Port`
+
+Errors: 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.)
+
+OSC: not available.
+
+Example, Register a DMX port:
+
+```ts
+await ms.ports.register({ id: "dmx", name: "DMX" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "ports.register",
+  "params": {
+    "id": "dmx",
+    "name": "DMX"
+  }
+}
+```
+
+```json
+{
+  "id": "dmx",
+  "name": "DMX",
+  "rateHz": 40,
+  "latencyMs": 0,
+  "leadMs": 120,
+  "mirror": ""
+}
+```
+
+### ports.unregister
+
+Remove an output port this connection registered.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `id` | `string` | yes | The port's id. |
+
+Result: `{ removed: string; }`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.)
+
+OSC: not available.
+
+Example, Remove the DMX port (after ports.register):
+
+```ts
+await ms.ports.unregister({ id: "dmx" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "ports.unregister",
+  "params": {
+    "id": "dmx"
+  }
+}
+```
+
+```json
+{
+  "removed": "dmx"
+}
+```
+
+### ports.list
+
+List the output ports registered now.
+
+No parameters.
+
+Result: `{ ports: Port[]; }`
+
+OSC: not available.
+
+Example, No ports yet:
+
+```ts
+await ms.ports.list();
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "ports.list",
+  "params": {}
+}
+```
+
+```json
+{
+  "ports": []
+}
+```
+
+### signals.registerType
+
+Offer a kind of signal track (its lanes, port and mixer controls) that people can add from the app or tracks.add. Goes away when this connection closes; tracks already made from it stay.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `id` | `string` | yes | The type's id; use your extension id as a prefix, e.g. org.example.dmx/light. (1 to 200 characters) |
+| `name` | `string` | yes | A display name, also the base of new tracks' names. (up to 200 characters) |
+| `port` | `string` | no | Port for new tracks. |
+| `loop` | `number` | no | Loop length for new tracks in quarters; 0 for none. (≥ 0) |
+| `lanes` | `SignalLane[]` | yes | Template lanes for new tracks. |
+| `controls` | `unknown[]` | no | Mixer controls for tracks of this type, kept as declared. |
+
+Result: `TrackType`
+
+Errors: 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.)
+
+OSC: not available.
+
+Example, Offer a one-channel light:
+
+```ts
+await ms.signals.registerType({ id: "org.example/light", name: "Light", port: "dmx", lanes: [{id: "dim", name: "Dimmer", min: 0, max: 255, address: "1/1"}] });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "signals.registerType",
+  "params": {
+    "id": "org.example/light",
+    "name": "Light",
+    "port": "dmx",
+    "lanes": [
+      {
+        "id": "dim",
+        "name": "Dimmer",
+        "min": 0,
+        "max": 255,
+        "address": "1/1"
+      }
+    ]
+  }
+}
+```
+
+```json
+{
+  "id": "org.example/light",
+  "name": "Light",
+  "port": "dmx",
+  "loop": 0,
+  "lanes": [
+    {
+      "id": "dim",
+      "name": "Dimmer",
+      "kind": "curve",
+      "min": 0,
+      "max": 255,
+      "default": 0,
+      "address": "1/1",
+      "points": [],
+      "cues": []
+    }
+  ]
+}
+```
+
+### signals.listTypes
+
+List the signal track types offered now.
+
+No parameters.
+
+Result: `{ types: TrackType[]; }`
+
+OSC: not available.
+
+Example, No types yet:
+
+```ts
+await ms.signals.listTypes();
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "signals.listTypes",
+  "params": {}
+}
+```
+
+```json
+{
+  "types": []
+}
+```
+
+### signals.get
+
+A signal track's lanes, loop and port.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `track` | `TrackId` | yes | A signal track's id. (1 to 64 characters) |
+
+Result: `SignalTrack`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.)
+
+OSC: not available.
+
+Example, Read a new signal track (after tracks.add):
+
+```ts
+await ms.signals.get({ track: "t3" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "signals.get",
+  "params": {
+    "track": "t3"
+  }
+}
+```
+
+```json
+{
+  "type": "",
+  "port": "",
+  "loop": 0,
+  "lanes": [
+    {
+      "id": "value",
+      "name": "Value",
+      "kind": "curve",
+      "min": 0,
+      "max": 1,
+      "default": 0,
+      "address": "",
+      "points": [],
+      "cues": []
+    }
+  ]
+}
+```
+
+### signals.set
+
+Change a signal track's port, loop or lanes (all lanes at once). Leave a field out to keep it. One undo step.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `track` | `TrackId` | yes | A signal track's id. (1 to 64 characters) |
+| `port` | `string` | no | Output port id; "" for none. |
+| `loop` | `number` | no | Repeat every this many quarters; 0 plays once. (≥ 0) |
+| `lanes` | `SignalLane[]` | no | Every lane, replacing the current ones. |
+
+Result: `SignalTrack`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `clips.changed`
+
+Example, Loop a 7/8 bar on the DMX port (after tracks.add):
+
+```ts
+await ms.signals.set({ track: "t3", port: "dmx", loop: 3.5 });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "signals.set",
+  "params": {
+    "track": "t3",
+    "port": "dmx",
+    "loop": 3.5
+  }
+}
+```
+
+```json
+{
+  "type": "",
+  "port": "dmx",
+  "loop": 3.5,
+  "lanes": [
+    {
+      "id": "value",
+      "name": "Value",
+      "kind": "curve",
+      "min": 0,
+      "max": 1,
+      "default": 0,
+      "address": "",
+      "points": [],
+      "cues": []
+    }
+  ]
+}
+```
+
+### signals.setLane
+
+Add or replace one lane of a signal track (matched by id). One undo step.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `track` | `TrackId` | yes | A signal track's id. (1 to 64 characters) |
+| `lane` | `SignalLane` | yes | The lane; an existing lane with the same id is replaced. |
+
+Result: `SignalLane`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `clips.changed`
+
+Example, Fade up over a bar (after tracks.add):
+
+```ts
+await ms.signals.setLane({ track: "t3", lane: {id: "value", points: [{quarter: 0, value: 0}, {quarter: 4, value: 1}]} });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "signals.setLane",
+  "params": {
+    "track": "t3",
+    "lane": {
+      "id": "value",
+      "points": [
+        {
+          "quarter": 0,
+          "value": 0
+        },
+        {
+          "quarter": 4,
+          "value": 1
+        }
+      ]
+    }
+  }
+}
+```
+
+```json
+{
+  "id": "value",
+  "name": "value",
+  "kind": "curve",
+  "min": 0,
+  "max": 1,
+  "default": 0,
+  "address": "",
+  "points": [
+    {
+      "quarter": 0,
+      "value": 0
+    },
+    {
+      "quarter": 4,
+      "value": 1
+    }
+  ],
+  "cues": []
+}
+```
+
+### project.preload
+
+Read the next project ahead of time, while this one keeps playing, so project.open of the same path starts at once. Reads the project file, its audio clips and its Faust modules and plugins (in the background; show.get says when they are ready). Only one project is preloaded at a time: preloading another replaces it, and opening a different project drops it. If the file changes before it opens, it is read again. Only from programs on this computer.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `path` | `string` | yes | The folder or file, as for project.open. (1 to 4096 characters) |
+
+Result: `PreloadState`
+
+Errors: 1006 Failed (A file operation failed; the message says why.); 1007 Only from this computer (File access is only allowed to programs on the same computer as Signalbox.)
+
+OSC: not available.
+
+Sends: `show.changed`
+
+Example, Preload the next song (after project.save):
+
+```ts
+await ms.project.preload({ path: "{tmp}/next-song" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "project.preload",
+  "params": {
+    "path": "{tmp}/next-song"
+  }
+}
+```
+
+```json
+{
+  "path": "{tmp}/next-song",
+  "ready": true,
+  "slots": 0,
+  "slotsReady": 0,
+  "audioFiles": 0,
+  "errors": []
+}
+```
+
+Example, A missing project:
+
+```ts
+await ms.project.preload({ path: "{tmp}/no-such-song" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "project.preload",
+  "params": {
+    "path": "{tmp}/no-such-song"
+  }
+}
+```
+
+```json
+// error 1006
+```
+
+### show.get
+
+Performance mode: whether show-safe is on, and the preloaded next project.
+
+No parameters.
+
+Result: `ShowState`
+
+OSC: not available.
+
+Example, Read the show state:
+
+```ts
+await ms.show.get();
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "show.get",
+  "params": {}
+}
+```
+
+```json
+{
+  "safe": false,
+  "preload": null
+}
+```
+
+### show.set
+
+Turn show-safe mode on or off. While it is on, methods that change the project's structure (adding or removing tracks, clips, buses and slots, changing meters and links, installing extensions, starting an export) are refused with error 1010, from the API and in the app. Playing, stopping, tempo, mixing, muting and opening projects still work. It is not saved in the project.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `safe` | `boolean` | yes | True to lock structural edits. |
+
+Result: `ShowState`
+
+OSC: `/signalbox/show/set` with arguments `safe`
+
+Sends: `show.changed`
+
+Example, Lock the show:
+
+```ts
+await ms.show.set({ safe: true });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "show.set",
+  "params": {
+    "safe": true
+  }
+}
+```
+
+```json
+{
+  "safe": true,
+  "preload": null
+}
+```
+
+### bus.post
+
+Send a message to every client listening for bus.message: a way for an extension's panel and its process (or two extensions) to talk. Messages are not stored: only connections subscribed at the time get them, the sender included. Keep them small (64 KB at most).
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `topic` | `string` | yes | What the message is about; use your extension id, or id/something. (1 to 200 characters) |
+| `data` | `unknown` | no | Anything JSON. |
+
+Result: `{ /** How many connections it went to. */ delivered: number; }`
+
+OSC: not available.
+
+Sends: `bus.message`
+
+Example, Ask a setlist for its state:
+
+```ts
+await ms.bus.post({ topic: "org.example.demo", data: {want: "state"} });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "bus.post",
+  "params": {
+    "topic": "org.example.demo",
+    "data": {
+      "want": "state"
+    }
+  }
+}
+```
+
+```json
+{
+  "delivered": 1
+}
+```
+
+### clips.setControls
+
+Replace a MIDI clip's controller points: CCs, pitch bend and pressure. Each point sends one MIDI message when the clip plays it (at the same moment, before any note that starts there). Loops and offsets apply as for notes. Undoable.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `track` | `TrackId` | yes | The track's id. (1 to 64 characters) |
+| `clip` | `ClipId` | yes | The clip's id. (1 to 64 characters) |
+| `controls` | `ControllerPoint[]` | yes | The new points, in any order. |
+
+Result: `Clip`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `clips.changed`
+
+Example, A mod wheel swell (after clips.addMidi):
+
+```ts
+await ms.clips.setControls({ track: "bells", clip: "c1", controls: [{start: 0, cc: 1, value: 0}, {start: 2, cc: 1, value: 1}, {start: 1, cc: 128, value: 0.5}] });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.setControls",
+  "params": {
+    "track": "bells",
+    "clip": "c1",
+    "controls": [
+      {
+        "start": 0,
+        "cc": 1,
+        "value": 0
+      },
+      {
+        "start": 2,
+        "cc": 1,
+        "value": 1
+      },
+      {
+        "start": 1,
+        "cc": 128,
+        "value": 0.5
+      }
+    ]
+  }
+}
+```
+
+```json
+{
+  "id": "c1",
+  "type": "midi",
+  "name": "",
+  "start": 0,
+  "length": 4,
+  "notes": [],
+  "controls": [
+    {
+      "start": 0,
+      "cc": 1,
+      "value": 0
+    },
+    {
+      "start": 1,
+      "cc": 128,
+      "value": 0.5
+    },
+    {
+      "start": 2,
+      "cc": 1,
+      "value": 1
+    }
+  ]
+}
+```
+
+Example, An unknown clip is not found:
+
+```ts
+await ms.clips.setControls({ track: "bells", clip: "nope", controls: [] });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.setControls",
+  "params": {
+    "track": "bells",
+    "clip": "nope",
+    "controls": []
+  }
+}
+```
+
+```json
+// error 1001
+```
+
+### mixer.controls
+
+List a strip's controls: its faders, knobs and toggles, with their units and values. Audio and MIDI tracks have gain (dB), pan, mute, solo and a knob per send in use; buses and master gain, pan and mute; VCA groups gain and mute. An extension's track kind declares its own list, and any parameter can be pinned.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `strip` | `StripId` | yes | The strip. (1 to 64 characters) |
+
+Result: `StripControls`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.)
+
+OSC: `/signalbox/mixer/controls` with arguments `strip`
+
+Example, A synth track's controls:
+
+```ts
+await ms.mixer.controls({ strip: "bells" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "mixer.controls",
+  "params": {
+    "strip": "bells"
+  }
+}
+```
+
+```json
+{
+  "strip": "bells",
+  "controls": [
+    {
+      "id": "gain",
+      "label": "Volume",
+      "kind": "fader",
+      "unit": "dB",
+      "min": 0,
+      "max": 4,
+      "default": 0.8,
+      "target": "gain",
+      "main": true,
+      "value": 0.8,
+      "automated": false,
+      "source": "built-in",
+      "learned": "",
+      "mid": 1
+    },
+    {
+      "id": "pan",
+      "label": "Pan",
+      "kind": "knob",
+      "unit": "",
+      "min": -1,
+      "max": 1,
+      "default": 0,
+      "target": "pan",
+      "main": false,
+      "value": 0,
+      "automated": false,
+      "source": "built-in",
+      "learned": ""
+    },
+    {
+      "id": "mute",
+      "label": "Mute",
+      "kind": "toggle",
+      "unit": "",
+      "min": 0,
+      "max": 1,
+      "default": 0,
+      "target": "mute",
+      "main": false,
+      "value": 0,
+      "automated": false,
+      "source": "built-in",
+      "learned": ""
+    },
+    {
+      "id": "solo",
+      "label": "Solo",
+      "kind": "toggle",
+      "unit": "",
+      "min": 0,
+      "max": 1,
+      "default": 0,
+      "target": "solo",
+      "main": false,
+      "value": 0,
+      "automated": false,
+      "source": "built-in",
+      "learned": ""
+    }
+  ]
+}
+```
+
+Example, An unknown strip is not found:
+
+```ts
+await ms.mixer.controls({ strip: "nope" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "mixer.controls",
+  "params": {
+    "strip": "nope"
+  }
+}
+```
+
+```json
+// error 1001
+```
+
+### mixer.setControl
+
+Move a control. Follows link groups; undoable; values outside the range are clamped.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `strip` | `StripId` | yes | The strip. (1 to 64 characters) |
+| `control` | `string` | yes | The control's id, from mixer.controls. (1 to 200 characters) |
+| `value` | `number` | yes | The new value, in the control's range (toggles: min or max). |
+
+Result: `StripControls`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.)
+
+OSC: `/signalbox/mixer/setControl` with arguments `strip`, `control`, `value`
+
+Sends: `mixer.changed`
+
+Example, Pull the bells down to half:
+
+```ts
+await ms.mixer.setControl({ strip: "bells", control: "gain", value: 0.5 });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "mixer.setControl",
+  "params": {
+    "strip": "bells",
+    "control": "gain",
+    "value": 0.5
+  }
+}
+```
+
+```json
+{
+  "strip": "bells",
+  "controls": [
+    {
+      "id": "gain",
+      "label": "Volume",
+      "kind": "fader",
+      "unit": "dB",
+      "min": 0,
+      "max": 4,
+      "default": 0.8,
+      "target": "gain",
+      "main": true,
+      "value": 0.5,
+      "automated": false,
+      "source": "built-in",
+      "learned": "",
+      "mid": 1
+    },
+    {
+      "id": "pan",
+      "label": "Pan",
+      "kind": "knob",
+      "unit": "",
+      "min": -1,
+      "max": 1,
+      "default": 0,
+      "target": "pan",
+      "main": false,
+      "value": 0,
+      "automated": false,
+      "source": "built-in",
+      "learned": ""
+    },
+    {
+      "id": "mute",
+      "label": "Mute",
+      "kind": "toggle",
+      "unit": "",
+      "min": 0,
+      "max": 1,
+      "default": 0,
+      "target": "mute",
+      "main": false,
+      "value": 0,
+      "automated": false,
+      "source": "built-in",
+      "learned": ""
+    },
+    {
+      "id": "solo",
+      "label": "Solo",
+      "kind": "toggle",
+      "unit": "",
+      "min": 0,
+      "max": 1,
+      "default": 0,
+      "target": "solo",
+      "main": false,
+      "value": 0,
+      "automated": false,
+      "source": "built-in",
+      "learned": ""
+    }
+  ]
+}
+```
+
+Example, An unknown control is not found:
+
+```ts
+await ms.mixer.setControl({ strip: "bells", control: "wobble", value: 1 });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "mixer.setControl",
+  "params": {
+    "strip": "bells",
+    "control": "wobble",
+    "value": 1
+  }
+}
+```
+
+```json
+// error 1001
+```
+
+### mixer.pinControl
+
+Add a control to a strip: a knob for any parameter of its instruments and effects, or any target.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `strip` | `StripId` | yes | The strip. (1 to 64 characters) |
+| `control` | `ControlSpec` | yes | The control. |
+
+Result: `StripControls`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `mixer.changed`
+
+Example, Put the synth's tone on the strip:
+
+```ts
+await ms.mixer.pinControl({ strip: "bells", control: {target: "param:0:tone"} });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "mixer.pinControl",
+  "params": {
+    "strip": "bells",
+    "control": {
+      "target": "param:0:tone"
+    }
+  }
+}
+```
+
+```json
+{
+  "strip": "bells",
+  "controls": [
+    {
+      "id": "gain",
+      "label": "Volume",
+      "kind": "fader",
+      "unit": "dB",
+      "min": 0,
+      "max": 4,
+      "default": 0.8,
+      "target": "gain",
+      "main": true,
+      "value": 0.8,
+      "automated": false,
+      "source": "built-in",
+      "learned": "",
+      "mid": 1
+    },
+    {
+      "id": "pan",
+      "label": "Pan",
+      "kind": "knob",
+      "unit": "",
+      "min": -1,
+      "max": 1,
+      "default": 0,
+      "target": "pan",
+      "main": false,
+      "value": 0,
+      "automated": false,
+      "source": "built-in",
+      "learned": ""
+    },
+    {
+      "id": "mute",
+      "label": "Mute",
+      "kind": "toggle",
+      "unit": "",
+      "min": 0,
+      "max": 1,
+      "default": 0,
+      "target": "mute",
+      "main": false,
+      "value": 0,
+      "automated": false,
+      "source": "built-in",
+      "learned": ""
+    },
+    {
+      "id": "solo",
+      "label": "Solo",
+      "kind": "toggle",
+      "unit": "",
+      "min": 0,
+      "max": 1,
+      "default": 0,
+      "target": "solo",
+      "main": false,
+      "value": 0,
+      "automated": false,
+      "source": "built-in",
+      "learned": ""
+    },
+    {
+      "id": "param:0:tone",
+      "label": "Tone",
+      "kind": "knob",
+      "unit": "",
+      "min": 0,
+      "max": 1,
+      "default": 0.25,
+      "target": "param:0:tone",
+      "main": false,
+      "value": 0.25,
+      "automated": false,
+      "source": "pinned",
+      "learned": ""
+    }
+  ]
+}
+```
+
+Example, A parameter that isn't there:
+
+```ts
+await ms.mixer.pinControl({ strip: "bells", control: {target: "param:0:nope"} });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "mixer.pinControl",
+  "params": {
+    "strip": "bells",
+    "control": {
+      "target": "param:0:nope"
+    }
+  }
+}
+```
+
+```json
+// error 1004
+```
+
+### mixer.unpinControl
+
+Remove a pinned control.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `strip` | `StripId` | yes | The strip. (1 to 64 characters) |
+| `control` | `string` | yes | The control's id, from mixer.controls. (1 to 200 characters) |
+
+Result: `StripControls`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: `/signalbox/mixer/unpinControl` with arguments `strip`, `control`
+
+Sends: `mixer.changed`
+
+Example, Take the tone knob off again (after mixer.pinControl):
+
+```ts
+await ms.mixer.unpinControl({ strip: "bells", control: "param:0:tone" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "mixer.unpinControl",
+  "params": {
+    "strip": "bells",
+    "control": "param:0:tone"
+  }
+}
+```
+
+```json
+{
+  "strip": "bells",
+  "controls": [
+    {
+      "id": "gain",
+      "label": "Volume",
+      "kind": "fader",
+      "unit": "dB",
+      "min": 0,
+      "max": 4,
+      "default": 0.8,
+      "target": "gain",
+      "main": true,
+      "value": 0.8,
+      "automated": false,
+      "source": "built-in",
+      "learned": "",
+      "mid": 1
+    },
+    {
+      "id": "pan",
+      "label": "Pan",
+      "kind": "knob",
+      "unit": "",
+      "min": -1,
+      "max": 1,
+      "default": 0,
+      "target": "pan",
+      "main": false,
+      "value": 0,
+      "automated": false,
+      "source": "built-in",
+      "learned": ""
+    },
+    {
+      "id": "mute",
+      "label": "Mute",
+      "kind": "toggle",
+      "unit": "",
+      "min": 0,
+      "max": 1,
+      "default": 0,
+      "target": "mute",
+      "main": false,
+      "value": 0,
+      "automated": false,
+      "source": "built-in",
+      "learned": ""
+    },
+    {
+      "id": "solo",
+      "label": "Solo",
+      "kind": "toggle",
+      "unit": "",
+      "min": 0,
+      "max": 1,
+      "default": 0,
+      "target": "solo",
+      "main": false,
+      "value": 0,
+      "automated": false,
+      "source": "built-in",
+      "learned": ""
+    }
+  ]
+}
+```
+
+### mixer.declareControls
+
+Give a track its own controls, replacing the built-in ones: what an extension's track kind uses. Values of port: and value: targets are kept with the project and handed to the extension that owns the port. Not undoable; the declaring extension sets them again when it starts.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `strip` | `StripId` | yes | The strip. (1 to 64 characters) |
+| `controls` | `ControlSpec[]` | yes | The controls, first fader is the main one unless one says main. |
+
+Result: `StripControls`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `mixer.changed`
+
+Example, A light: intensity in percent:
+
+```ts
+await ms.mixer.declareControls({ strip: "bells", controls: [{id: "intensity", label: "Intensity", kind: "fader", unit: "%", min: 0, max: 100, target: "port:dmx:1"}] });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "mixer.declareControls",
+  "params": {
+    "strip": "bells",
+    "controls": [
+      {
+        "id": "intensity",
+        "label": "Intensity",
+        "kind": "fader",
+        "unit": "%",
+        "min": 0,
+        "max": 100,
+        "target": "port:dmx:1"
+      }
+    ]
+  }
+}
+```
+
+```json
+{
+  "strip": "bells",
+  "controls": [
+    {
+      "id": "intensity",
+      "label": "Intensity",
+      "kind": "fader",
+      "unit": "%",
+      "min": 0,
+      "max": 100,
+      "default": 0,
+      "target": "port:dmx:1",
+      "main": true,
+      "value": 0,
+      "automated": false,
+      "source": "declared",
+      "learned": ""
+    }
+  ]
+}
+```
+
+### mixer.groups
+
+List the VCA and link groups.
+
+No parameters.
+
+Result: `{ groups: Group[]; }`
+
+OSC: `/signalbox/mixer/groups`
+
+Example, No groups yet:
+
+```ts
+await ms.mixer.groups();
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "mixer.groups",
+  "params": {}
+}
+```
+
+```json
+{
+  "groups": []
+}
+```
+
+### mixer.addGroup
+
+Add a VCA group (its own fader scales its members) or a link group (members move together).
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `name` | `string` | no | Shown on its strip. (up to 200 characters) |
+| `kind` | `"vca" \| "link"` | no | vca (default) or link. (one of "vca", "link") |
+| `members` | `StripId[]` | no | Tracks and buses in it. (each 1 to 64 characters) |
+
+Result: `Group`
+
+Errors: 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `mixer.changed`
+
+Example, A VCA for the band:
+
+```ts
+await ms.mixer.addGroup({ name: "Band", kind: "vca", members: ["drums", "bells"] });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "mixer.addGroup",
+  "params": {
+    "name": "Band",
+    "kind": "vca",
+    "members": [
+      "drums",
+      "bells"
+    ]
+  }
+}
+```
+
+```json
+{
+  "id": "g1",
+  "name": "Band",
+  "kind": "vca",
+  "members": [
+    "drums",
+    "bells"
+  ],
+  "gain": 1,
+  "muted": false,
+  "colour": 0
+}
+```
+
+Example, Members must exist:
+
+```ts
+await ms.mixer.addGroup({ members: ["nope"] });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "mixer.addGroup",
+  "params": {
+    "members": [
+      "nope"
+    ]
+  }
+}
+```
+
+```json
+// error 1004
+```
+
+### mixer.updateGroup
+
+Change a group: name, members, its fader and mute (VCA), colour.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `group` | `GroupId` | yes | The group. (1 to 64 characters) |
+| `name` | `string` | no | New name. (up to 200 characters) |
+| `members` | `StripId[]` | no | The new member list. (each 1 to 64 characters) |
+| `gain` | `number` | no | VCA fader, linear 0 to 4. (≥ 0, ≤ 4) |
+| `muted` | `boolean` | no | Mute every member (VCA). |
+| `colour` | `number` | no | 0 to 5. (≥ 0, ≤ 5) |
+
+Result: `Group`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `mixer.changed`
+
+Example, Pull the VCA down (after mixer.addGroup):
+
+```ts
+await ms.mixer.updateGroup({ group: "g1", gain: 0.5 });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "mixer.updateGroup",
+  "params": {
+    "group": "g1",
+    "gain": 0.5
+  }
+}
+```
+
+```json
+{
+  "id": "g1",
+  "name": "VCA 1",
+  "kind": "vca",
+  "members": [
+    "drums"
+  ],
+  "gain": 0.5,
+  "muted": false,
+  "colour": 0
+}
+```
+
+Example, An unknown group:
+
+```ts
+await ms.mixer.updateGroup({ group: "g9" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "mixer.updateGroup",
+  "params": {
+    "group": "g9"
+  }
+}
+```
+
+```json
+// error 1001
+```
+
+### mixer.removeGroup
+
+Remove a group. Its members keep their own settings.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `group` | `GroupId` | yes | The group. (1 to 64 characters) |
+
+Result: `{ removed: boolean; }`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: `/signalbox/mixer/removeGroup` with arguments `group`
+
+Sends: `mixer.changed`
+
+Example, Remove a group (after mixer.addGroup):
+
+```ts
+await ms.mixer.removeGroup({ group: "g1" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "mixer.removeGroup",
+  "params": {
+    "group": "g1"
+  }
+}
+```
+
+```json
+{
+  "removed": true
+}
+```
+
+### mixer.learn
+
+MIDI learn: the next MIDI control change Signalbox receives will move this control. No strip cancels.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `strip` | `StripId` | no | The strip; leave out to cancel learning. (1 to 64 characters) |
+| `control` | `string` | no | The control's id, from mixer.controls. (1 to 200 characters) |
+
+Result: `{ learning: boolean; strip?: StripId; control?: string; }`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: `/signalbox/mixer/learn` with arguments `strip`, `control`
+
+Sends: `mixer.changed`
+
+Example, Learn the bells' fader:
+
+```ts
+await ms.mixer.learn({ strip: "bells", control: "gain" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "mixer.learn",
+  "params": {
+    "strip": "bells",
+    "control": "gain"
+  }
+}
+```
+
+```json
+{
+  "learning": true,
+  "strip": "bells",
+  "control": "gain"
+}
+```
+
+### mixer.unlearn
+
+Forget the MIDI control learned for a control.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `strip` | `StripId` | yes | The strip. (1 to 64 characters) |
+| `control` | `string` | yes | The control's id, from mixer.controls. (1 to 200 characters) |
+
+Result: `StripControls`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: `/signalbox/mixer/unlearn` with arguments `strip`, `control`
+
+Sends: `mixer.changed`
+
+Example, Nothing learned:
+
+```ts
+await ms.mixer.unlearn({ strip: "bells", control: "gain" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "mixer.unlearn",
+  "params": {
+    "strip": "bells",
+    "control": "gain"
+  }
+}
+```
+
+```json
+// error 1001
+```
+
+### mixer.meters
+
+Read every strip's meters and the master's loudness. Poll it 10 to 30 times a second for a live display. Levels are dBFS; loudness is LUFS.
+
+No parameters.
+
+Result: `Meters`
+
+OSC: `/signalbox/mixer/meters`
+
+Example, Meters before playing:
+
+```ts
+await ms.mixer.meters();
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "mixer.meters",
+  "params": {}
+}
+```
+
+```json
+{
+  "strips": [
+    {
+      "strip": "drums",
+      "peak": [
+        -144,
+        -144
+      ],
+      "rms": [
+        -144,
+        -144
+      ],
+      "clipped": false
+    }
+  ],
+  "loudness": {
+    "momentary": -144,
+    "shortTerm": -144,
+    "integrated": -144,
+    "maxMomentary": -144,
+    "maxPeak": -144
+  }
+}
+```
+
+### mixer.resetMeters
+
+Clear the clip lights and start the loudness measurement again.
+
+No parameters.
+
+Result: `{ reset: boolean; }`
+
+OSC: `/signalbox/mixer/resetMeters`
+
+Example, Start measuring again:
+
+```ts
+await ms.mixer.resetMeters();
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "mixer.resetMeters",
+  "params": {}
+}
+```
+
+```json
+{
+  "reset": true
+}
+```
+
+### mixer.setSlotBypass
+
+Bypass a slot, or bring it back. A bypassed effect passes its input through and is not run; a bypassed instrument goes silent. The change glides over about 10 ms. Undoable.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `strip` | `StripId` | yes | The track, bus or "master". (1 to 64 characters) |
+| `slot` | `number` | yes | Track slots 0 (instrument) to 4, bus slots 0 to 3. (≥ 0, ≤ 4) |
+| `bypass` | `boolean` | yes | True to bypass. |
+
+Result: `Strip`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.)
+
+OSC: `/signalbox/mixer/setSlotBypass` with arguments `strip`, `slot`, `bypass`
+
+Sends: `mixer.changed`
+
+Example, Bypass the bells' instrument:
+
+```ts
+await ms.mixer.setSlotBypass({ strip: "bells", slot: 0, bypass: true });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "mixer.setSlotBypass",
+  "params": {
+    "strip": "bells",
+    "slot": 0,
+    "bypass": true
+  }
+}
+```
+
+```json
+{
+  "strip": "bells",
+  "output": "master",
+  "sends": [
+    {
+      "index": 0,
+      "bus": "",
+      "level": 0,
+      "preFader": false
+    },
+    {
+      "index": 1,
+      "bus": "",
+      "level": 0,
+      "preFader": false
+    },
+    {
+      "index": 2,
+      "bus": "",
+      "level": 0,
+      "preFader": false
+    },
+    {
+      "index": 3,
+      "bus": "",
+      "level": 0,
+      "preFader": false
+    }
+  ],
+  "automationEnabled": true,
+  "automation": [],
+  "latency": 0,
+  "slotBypass": [
+    true,
+    false,
+    false,
+    false,
+    false
+  ],
+  "slotMix": [
+    1,
+    1,
+    1,
+    1,
+    1
+  ]
+}
+```
+
+Example, A slot that isn't there:
+
+```ts
+await ms.mixer.setSlotBypass({ strip: "master", slot: 4, bypass: true });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "mixer.setSlotBypass",
+  "params": {
+    "strip": "master",
+    "slot": 4,
+    "bypass": true
+  }
+}
+```
+
+```json
+// error 1004
+```
+
+### mixer.setSlotMix
+
+Set how much of a slot's effect to hear (wet/dry). Glides over about 10 ms. Has no effect on an instrument slot. Undoable.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `strip` | `StripId` | yes | The track, bus or "master". (1 to 64 characters) |
+| `slot` | `number` | yes | Track slots 0 (instrument) to 4, bus slots 0 to 3. (≥ 0, ≤ 4) |
+| `mix` | `number` | yes | 0 (dry: the effect's input) to 1 (wet: its output, the default). (≥ 0, ≤ 1) |
+
+Result: `Strip`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.)
+
+OSC: `/signalbox/mixer/setSlotMix` with arguments `strip`, `slot`, `mix`
+
+Sends: `mixer.changed`
+
+Example, Half wet on the first insert:
+
+```ts
+await ms.mixer.setSlotMix({ strip: "bells", slot: 1, mix: 0.5 });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "mixer.setSlotMix",
+  "params": {
+    "strip": "bells",
+    "slot": 1,
+    "mix": 0.5
+  }
+}
+```
+
+```json
+{
+  "strip": "bells",
+  "output": "master",
+  "sends": [
+    {
+      "index": 0,
+      "bus": "",
+      "level": 0,
+      "preFader": false
+    },
+    {
+      "index": 1,
+      "bus": "",
+      "level": 0,
+      "preFader": false
+    },
+    {
+      "index": 2,
+      "bus": "",
+      "level": 0,
+      "preFader": false
+    },
+    {
+      "index": 3,
+      "bus": "",
+      "level": 0,
+      "preFader": false
+    }
+  ],
+  "automationEnabled": true,
+  "automation": [],
+  "latency": 0,
+  "slotBypass": [
+    false,
+    false,
+    false,
+    false,
+    false
+  ],
+  "slotMix": [
+    1,
+    0.5,
+    1,
+    1,
+    1
+  ]
+}
+```
+
+Example, An unknown strip is not found:
+
+```ts
+await ms.mixer.setSlotMix({ strip: "nope", slot: 1, mix: 0.5 });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "mixer.setSlotMix",
+  "params": {
+    "strip": "nope",
+    "slot": 1,
+    "mix": 0.5
+  }
+}
+```
+
+```json
+// error 1001
+```
+
+### mixer.moveSlot
+
+Move an effect to another position in a strip's chain. Track inserts are slots 1 to 4 (the instrument in slot 0 stays put); bus and master slots are 0 to 3. Bypass, mix, parameter values, automation and pinned controls move with their effect. The effects that move are reloaded. Undoable.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `strip` | `StripId` | yes | The track, bus or "master". (1 to 64 characters) |
+| `from` | `number` | yes | The slot to move. (≥ 0, ≤ 4) |
+| `to` | `number` | yes | Where it goes; the slots between shift over. (≥ 0, ≤ 4) |
+
+Result: `Strip`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: `/signalbox/mixer/moveSlot` with arguments `strip`, `from`, `to`
+
+Sends: `mixer.changed`
+
+Example, Move the first insert to the end (after mixer.setSlotBypass):
+
+```ts
+await ms.mixer.moveSlot({ strip: "bells", from: 1, to: 4 });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "mixer.moveSlot",
+  "params": {
+    "strip": "bells",
+    "from": 1,
+    "to": 4
+  }
+}
+```
+
+```json
+{
+  "strip": "bells",
+  "output": "master",
+  "sends": [
+    {
+      "index": 0,
+      "bus": "",
+      "level": 0,
+      "preFader": false
+    },
+    {
+      "index": 1,
+      "bus": "",
+      "level": 0,
+      "preFader": false
+    },
+    {
+      "index": 2,
+      "bus": "",
+      "level": 0,
+      "preFader": false
+    },
+    {
+      "index": 3,
+      "bus": "",
+      "level": 0,
+      "preFader": false
+    }
+  ],
+  "automationEnabled": true,
+  "automation": [],
+  "latency": 0,
+  "slotBypass": [
+    false,
+    false,
+    false,
+    false,
+    true
+  ],
+  "slotMix": [
+    1,
+    1,
+    1,
+    1,
+    1
+  ]
+}
+```
+
+Example, The instrument stays first:
+
+```ts
+await ms.mixer.moveSlot({ strip: "bells", from: 0, to: 2 });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "mixer.moveSlot",
+  "params": {
+    "strip": "bells",
+    "from": 0,
+    "to": 2
+  }
+}
+```
+
+```json
+// error 1004
 ```
 
 ## Events
@@ -3958,9 +7279,9 @@ Data: `SlotState`
 
 ### mixer.changed
 
-A bus, a strip's routing or automation, or a parameter changed, from the API or the app.
+A bus, a strip's routing, automation or controls, a group, or a parameter changed, from the API or the app.
 
-Data: `{ strip: StripId; /** True when a bus was removed. */ removed?: boolean; bus?: Bus; routing?: Strip; }`
+Data: `{ strip: StripId; /** True when a bus was removed. */ removed?: boolean; bus?: Bus; routing?: Strip; group?: Group; }`
 
 ```json
 {
@@ -4146,6 +7467,77 @@ Data: `{ extension: ExtensionId; /** host: a line from Signalbox about the exten
 }
 ```
 
+### ports.frame
+
+What an output port should show at atMs: every lane routed to it and the cues since the last frame. Sent only to the connection that registered the port, without subscribing.
+
+Data: `PortFrame`
+
+```json
+{
+  "jsonrpc": "2.0",
+  "method": "ports.frame",
+  "params": {
+    "port": "dmx",
+    "atMs": 1765300000000,
+    "sendAtMs": 1765300000000,
+    "playing": true,
+    "values": [
+      {
+        "track": "t1",
+        "lane": "dim",
+        "address": "1/1",
+        "value": 127.5
+      }
+    ],
+    "cues": []
+  }
+}
+```
+
+### show.changed
+
+Show-safe was turned on or off, or the preloaded project changed or finished loading.
+
+Data: `ShowState`
+
+```json
+{
+  "jsonrpc": "2.0",
+  "method": "show.changed",
+  "params": {
+    "safe": true,
+    "preload": {
+      "path": "/Users/me/Songs/Second",
+      "ready": true,
+      "slots": 2,
+      "slotsReady": 2,
+      "audioFiles": 5,
+      "errors": []
+    }
+  }
+}
+```
+
+### bus.message
+
+A message someone sent with bus.post.
+
+Data: `BusMessage`
+
+```json
+{
+  "jsonrpc": "2.0",
+  "method": "bus.message",
+  "params": {
+    "topic": "org.signalbox.setlist",
+    "data": {
+      "song": 2
+    }
+  }
+}
+```
+
 ### theme.changed
 
 The theme in use changed: switched, or its file was edited. Also sent when themes were added or removed.
@@ -4191,7 +7583,7 @@ type Bpm = number;
 ### EventName
 
 ```ts
-type EventName = "transport.changed" | "clocks.tick" | "clocks.changed" | "tracks.changed" | "track.changed" | "clips.changed" | "slot.changed" | "mixer.changed" | "export.progress" | "project.changed" | "recording.finished" | "session.error" | "extensions.changed" | "extensions.log" | "theme.changed";
+type EventName = "transport.changed" | "clocks.tick" | "clocks.changed" | "tracks.changed" | "track.changed" | "clips.changed" | "slot.changed" | "mixer.changed" | "export.progress" | "project.changed" | "recording.finished" | "session.error" | "extensions.changed" | "extensions.log" | "ports.frame" | "show.changed" | "bus.message" | "theme.changed";
 ```
 
 ### Hello
@@ -4310,8 +7702,10 @@ type ClipId = string;
 
 ### TrackKind
 
+audio and midi tracks make sound; signal tracks hold curve and cue lanes for an output port (lights, machines).
+
 ```ts
-type TrackKind = "audio" | "midi";
+type TrackKind = "audio" | "midi" | "signal";
 ```
 
 ### MonitorMode
@@ -4325,7 +7719,7 @@ type MonitorMode = "off" | "auto" | "on";
 ### SlotKind
 
 ```ts
-type SlotKind = "" | "builtin" | "faust" | "plugin";
+type SlotKind = "" | "builtin" | "faust" | "plugin" | "wasm";
 ```
 
 ### TrackSummary
@@ -4369,6 +7763,7 @@ type Track = {
   clips: Clip[];
   /** Always 5: the instrument slot, then 4 inserts. */
   slots: SlotState[];
+  signal?: SignalTrack;
 };
 ```
 
@@ -4421,6 +7816,26 @@ type Clip = {
   notes: Note[];
   /** Audio clips: the source file. */
   file?: string;
+  /** MIDI clips: controller points (CC, pitch bend, pressure), by time. Left out when there are none. */
+  controls?: ControllerPoint[];
+  /** MIDI clips and audio clips that follow the tempo: the content quarter heard at the clip start. Left out when 0. */
+  offset?: number;
+  /** MIDI clips and audio clips that follow the tempo: content [0, loop) repeats for the clip's length. Left out when off. */
+  loop?: number;
+  /** Audio clips: linear gain. */
+  gain?: number;
+  /** Audio clips: fade-in in seconds. Left out when 0. */
+  fadeIn?: number;
+  /** Audio clips: fade-out in seconds. Left out when 0. */
+  fadeOut?: number;
+  /** Audio clips that follow the track's tempo (time-stretched). Left out when the clip plays at the source's own speed. */
+  followTempo?: {
+    /** The tempo the source was played at. */
+    bpm: number;
+  };
+  /** Audio clips: the gain envelope, by source time. Left out when flat. */
+  envelope?: GainPoint[];
+  source?: ClipSource;
 };
 ```
 
@@ -4459,7 +7874,7 @@ type ExtensionId = string;
 A namespace of methods an extension may call. session.* and events.* are always allowed; project includes file access only for extensions, which run on this computer.
 
 ```ts
-type Permission = "transport" | "clocks" | "tracks" | "clips" | "slots" | "mixer" | "export" | "project" | "extensions" | "theme";
+type Permission = "transport" | "clocks" | "tracks" | "clips" | "slots" | "mixer" | "export" | "project" | "extensions" | "signals" | "show" | "theme";
 ```
 
 ### Extension
@@ -4495,7 +7910,7 @@ type BusId = string;
 
 ### StripId
 
-A track id, a bus id, or "master".
+A track id, a bus id, "master", or a VCA group id (g1, g2, ...).
 
 ```ts
 type StripId = string;
@@ -4601,6 +8016,10 @@ type Strip = {
   automation: AutomationLane[];
   /** Samples of delay its own effects add. */
   latency: number;
+  /** Per slot (a track's slot 0 is its instrument): bypassed. A bypassed effect passes audio through; a bypassed instrument is silent. */
+  slotBypass?: boolean[];
+  /** Per slot: wet/dry mix, 0 dry to 1 wet (the default). */
+  slotMix?: number[];
 };
 ```
 
@@ -4641,6 +8060,189 @@ type ExportStatus = {
   files: string[];
   /** Length of the audio being written. */
   seconds: number;
+};
+```
+
+### SyncState
+
+Which clocks send and follow outside clocks. These are studio settings: they stay when another project opens and are not saved in projects.
+
+```ts
+type SyncState = {
+  /** Clock whose MIDI clock (24 ticks per quarter, Start, Stop, Song Position) goes to the MIDI clock output device chosen in the app; "" for none. */
+  midiClockOut: string;
+  /** Clock that follows MIDI clock arriving on any enabled MIDI input (tempo, phase and transport); "" for none. */
+  midiClockIn: string;
+  /** Clock that follows the Ableton Link session (tempo, phase within its bar, start and stop); "" when not on Link. */
+  link: string;
+  /** Whether this host has Ableton Link (the desktop app does; the headless signalboxd does not). */
+  linkAvailable: boolean;
+  /** Other apps in the Link session. */
+  linkPeers: number;
+  /** Tempo of the MIDI clock arriving now; 0 when none arrives. */
+  midiClockInBpm: number;
+};
+```
+
+### SignalPoint
+
+```ts
+type SignalPoint = {
+  /** Position in quarter notes on the track's clock (within the loop, if the track loops). */
+  quarter: number;
+  value: number;
+  /** Hold this value until the next point instead of ramping to it. */
+  step?: boolean;
+};
+```
+
+### SignalCue
+
+```ts
+type SignalCue = {
+  quarter: number;
+  name: string;
+  /** Anything; passed to the port with the cue. */
+  data?: unknown;
+};
+```
+
+### SignalLane
+
+One lane of a signal track: a curve (a value over time) or cues (moments). The core does not interpret address; the port does.
+
+```ts
+type SignalLane = {
+  id: string;
+  name?: string;
+  kind?: "curve" | "cues";
+  min?: number;
+  max?: number;
+  default?: number;
+  /** Where the port sends this lane, e.g. "1/12" for DMX universe 1, channel 12. */
+  address?: string;
+  points?: SignalPoint[];
+  cues?: SignalCue[];
+};
+```
+
+### SignalTrack
+
+```ts
+type SignalTrack = {
+  /** The track type it was made from; "" for a plain signal track. */
+  type: string;
+  /** Output port id; "" for none. */
+  port: string;
+  /** Lanes repeat every this many quarters; 0 plays once. */
+  loop: number;
+  lanes: SignalLane[];
+  /** The track type's mixer controls, kept as declared. */
+  controls?: unknown[];
+};
+```
+
+### Port
+
+```ts
+type Port = {
+  id: string;
+  name: string;
+  /** Frames per second. */
+  rateHz: number;
+  /** How long the device takes to show a frame; frames say to send this much earlier. */
+  latencyMs: number;
+  /** How far ahead frames are computed and delivered. */
+  leadMs: number;
+  /** Another port whose tracks this one also receives (a preview or a logger); "" for none. */
+  mirror: string;
+};
+```
+
+### TrackType
+
+```ts
+type TrackType = {
+  id: string;
+  name: string;
+  port: string;
+  loop: number;
+  lanes: SignalLane[];
+  /** Mixer controls for tracks of this type (see the mixer docs). */
+  controls?: unknown[];
+};
+```
+
+### PortFrame
+
+```ts
+type PortFrame = {
+  port: string;
+  /** Unix time in ms when the frame should be seen or heard (Date.now() clock). */
+  atMs: number;
+  /** atMs minus the port's latency: when to send it to the device. */
+  sendAtMs: number;
+  playing: boolean;
+  values: {
+    track: string;
+    lane: string;
+    address: string;
+    value: number;
+  }[];
+  cues: {
+    track: string;
+    lane: string;
+    address: string;
+    name: string;
+    quarter: number;
+    data?: unknown;
+  }[];
+};
+```
+
+### PreloadState
+
+The next project, read ahead of time by project.preload.
+
+```ts
+type PreloadState = {
+  /** The project folder (or file). */
+  path: string;
+  /** Every Faust module and plugin has loaded (or failed). */
+  ready: boolean;
+  /** Modules and plugins that load in the background. */
+  slots: number;
+  slotsReady: number;
+  /** Audio clips read into memory. */
+  audioFiles: number;
+  /** Slots that could not load; they will be tried again when the project opens. */
+  errors: string[];
+};
+```
+
+### ShowState
+
+Performance mode: show-safe and the preloaded next project.
+
+```ts
+type ShowState = {
+  /** Structural edits are refused (error 1010) so nothing can be changed by accident during a show. Transport, tempo, mixing and opening projects still work. */
+  safe: boolean;
+  /** The preloaded next project, or null. */
+  preload: PreloadState | null;
+};
+```
+
+### BusMessage
+
+A message on the message bus.
+
+```ts
+type BusMessage = {
+  /** Usually an extension id, so a panel and its process can talk. */
+  topic: string;
+  /** Anything JSON. */
+  data: unknown;
 };
 ```
 
@@ -4706,6 +8308,160 @@ type ThemeSummary = {
 };
 ```
 
+### ControlSpec
+
+A control to add to a strip. Only target is needed for a parameter: range and label come from it.
+
+```ts
+type ControlSpec = {
+  /** Unique on the strip; default the target. */
+  id?: string;
+  label?: string;
+  kind?: "fader" | "knob" | "toggle";
+  /** dB (the value is a linear gain, shown in dB), %, Hz, rpm, ... or empty. */
+  unit?: string;
+  min?: number;
+  max?: number;
+  default?: number;
+  /** The value at the middle of the travel, for skewed ranges. */
+  mid?: number;
+  /** What it moves: gain, pan, mute, solo, send:N, param:SLOT:ID, bypass:SLOT, mix:SLOT, port:PORT:NAME (an extension's output port) or value:NAME (a value kept for the strip). */
+  target: string;
+  /** The strip's main fader. */
+  main?: boolean;
+};
+```
+
+### Control
+
+A fader, knob or toggle on a mixer strip.
+
+```ts
+type Control = {
+  id: string;
+  label: string;
+  kind: "fader" | "knob" | "toggle";
+  unit: string;
+  min: number;
+  max: number;
+  default: number;
+  mid?: number;
+  target: string;
+  main: boolean;
+  /** Now, after automation. */
+  value: number;
+  /** Automation is moving it. */
+  automated: boolean;
+  source: "built-in" | "pinned" | "declared";
+  /** The MIDI control that moves it (ch1 cc7), or empty. */
+  learned: string;
+};
+```
+
+### StripControls
+
+```ts
+type StripControls = {
+  strip: StripId;
+  controls: Control[];
+};
+```
+
+### GroupId
+
+A group id (g1, g2, ...).
+
+```ts
+type GroupId = string;
+```
+
+### Group
+
+A vca group scales and mutes its members with its own fader; a link group moves its members' faders, mutes and solos together.
+
+```ts
+type Group = {
+  id: GroupId;
+  name: string;
+  kind: "vca" | "link";
+  members: StripId[];
+  gain: number;
+  muted: boolean;
+  /** Which of the theme's six clock colours marks it. */
+  colour: number;
+};
+```
+
+### Meters
+
+```ts
+type Meters = {
+  strips: {
+    strip: StripId;
+    /** Left and right peak in dBFS, held and falling (-144: silence). */
+    peak: number[];
+    /** Left and right RMS over about 300 ms, dBFS. */
+    rms: number[];
+    /** Went over 0 dBFS since mixer.resetMeters. */
+    clipped: boolean;
+  }[];
+  /** The master output, EBU R128: LUFS (-144 until there is a measurement). */
+  loudness: {
+    momentary: number;
+    shortTerm: number;
+    integrated: number;
+    maxMomentary: number;
+    /** Highest sample peak, dBFS. */
+    maxPeak: number;
+  };
+};
+```
+
+### ControllerPoint
+
+One controller message in a MIDI clip. The value holds until the next point for the same controller.
+
+```ts
+type ControllerPoint = {
+  /** Quarters from the clip start. */
+  start: number;
+  /** 0 to 127: a MIDI control change (1 is the mod wheel, 64 sustain, 74 brightness). 128: pitch bend. 129: channel pressure. */
+  cc: number;
+  /** 0 to 1. For pitch bend 0.5 is the middle (no bend). */
+  value: number;
+};
+```
+
+### GainPoint
+
+A point of an audio clip's gain envelope. The gain moves in a straight line between points; before the first and after the last point the nearest one holds.
+
+```ts
+type GainPoint = {
+  /** Seconds into the source audio (not the clip), so the envelope stays with the sound when the clip is trimmed, split or stretched. */
+  at: number;
+  /** Linear gain: 1 leaves the sound as it is, 0.5 is about -6 dB, 0 is silent. */
+  gain: number;
+};
+```
+
+### ClipSource
+
+Where an audio clip's sound comes from in its file.
+
+```ts
+type ClipSource = {
+  /** The first source frame the clip plays. */
+  offset: number;
+  /** Frames played, for clips at the source's own speed. */
+  frames: number;
+  /** Frames in the whole source. */
+  length: number;
+  sampleRate: number;
+  channels: number;
+};
+```
+
 ## Error codes
 
 | Code | Name | Meaning |
@@ -4719,3 +8475,4 @@ type ThemeSummary = {
 | 1007 | LocalOnly | Only from this computer: File access is only allowed to programs on the same computer as Signalbox. |
 | 1008 | InvalidExtension | Invalid extension: The folder has no valid signalbox-extension.json; the message says what is wrong. |
 | 1009 | Forbidden | Not permitted: This extension's manifest does not ask for the permission the method needs. |
+| 1010 | ShowLocked | Show-safe mode is on: Structural edits are refused while show-safe mode is on; turn it off with show.set. |

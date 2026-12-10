@@ -9,6 +9,7 @@
 #include <filesystem>
 #include <fstream>
 #include <nlohmann/json.hpp>
+#include <set>
 
 #include "SessionInternal.h"
 #include <sstream>
@@ -22,7 +23,9 @@ namespace signalbox {
 namespace fs = std::filesystem;
 using nlohmann::json;
 
-const char* trackKindName(TrackKind k) { return k == TrackKind::Audio ? "audio" : "midi"; }
+const char* trackKindName(TrackKind k) {
+    return k == TrackKind::Audio ? "audio" : k == TrackKind::Signal ? "signal" : "midi";
+}
 
 const char* monitorModeName(MonitorMode m) {
     switch (m) {
@@ -145,7 +148,11 @@ void Session::process(const float* const* in, int numInputs, float* const* out, 
     epoch_.enter();
     if (Engine* e = live_.load(std::memory_order_acquire)) {
         e->process(in, numInputs, out, numOutputs, numFrames, midiIn);
+        const auto msgs = e->syncOutput();
+        syncOutSize_ = std::min(msgs.size(), syncOut_.size());
+        std::copy_n(msgs.begin(), syncOutSize_, syncOut_.begin());
     } else {
+        syncOutSize_ = 0;
         for (int c = 0; c < numOutputs; ++c) std::fill_n(out[c], numFrames, 0.0f);
     }
     epoch_.leave();
@@ -170,6 +177,57 @@ void Session::adoptEngine(std::unique_ptr<Engine> next) {
     takes_.clear();
     takesActive_ = false;
     handledPasses_ = 0;
+    applySync();
+}
+
+// ------------------------------------------------------------------ sync
+
+void Session::applySync() {
+    engine_->setMidiClockOut(sync_.midiClockOut.empty() ? -1 : engineClock(sync_.midiClockOut));
+    engine_->setMidiClockIn(sync_.midiClockIn.empty() ? -1 : engineClock(sync_.midiClockIn));
+    engine_->setExternalClock(externalSource_,
+                              externalSource_ && !sync_.externalClock.empty() ? engineClock(sync_.externalClock) : -1);
+}
+
+bool Session::setMidiClockOut(const std::string& clock) {
+    if (!clock.empty() && engineClock(clock) < 0) return false;
+    sync_.midiClockOut = clock;
+    applySync();
+    notify(SessionEvent::Kind::Clocks);
+    return true;
+}
+
+bool Session::setMidiClockIn(const std::string& clock) {
+    if (!clock.empty() && engineClock(clock) < 0) return false;
+    sync_.midiClockIn = clock;
+    applySync();
+    notify(SessionEvent::Kind::Clocks);
+    return true;
+}
+
+void Session::registerExternalClock(ExternalClock* source) {
+    if (externalSource_ && externalSource_ != source) externalSource_->setActive(false, 0);
+    externalSource_ = source;
+    if (!source) sync_.externalClock.clear();
+    applySync();
+}
+
+bool Session::setExternalClock(const std::string& clock) {
+    if (!externalSource_) return clock.empty();
+    const ClockModel* c = clock.empty() ? nullptr : findClockModel(clock);
+    if (!clock.empty() && !c) return false;
+    sync_.externalClock = clock;
+    if (c) externalSource_->setQuantum(c->meter.quartersPerBar());
+    externalSource_->setActive(c != nullptr, c ? c->bpm : 0.0);
+    applySync();
+    notify(SessionEvent::Kind::Clocks);
+    return true;
+}
+
+Session::SyncInfo Session::syncInfo() const {
+    SyncInfo s = sync_;
+    s.midiClockInBpm = engine_->midiClockInBpm();
+    return s;
 }
 
 // ------------------------------------------------------------------ housekeeping
@@ -202,6 +260,7 @@ void Session::markDirty() {
 
 void Session::idle() {
     exportIdle();
+    if (!ports_.empty()) pumpSignals(wallMs());
     engine_->collectGarbage();
     retired_.collect();
 
@@ -212,6 +271,16 @@ void Session::idle() {
         finished.swap(done_);
     }
     for (auto& job : finished) {
+        if (job->preload) {
+            if (job->generation != preload_.id) continue;  // an older preload
+            preload_.pending = std::max(0, preload_.pending - 1);
+            const std::string key = job->trackId + "#" + std::to_string(job->slot);
+            if (job->result.processor)
+                preload_.processors[key] = {job->spec, std::move(job->result.processor)};
+            else
+                preload_.errors.push_back(job->trackId + " slot " + std::to_string(job->slot) + ": " + job->result.error);
+            continue;
+        }
         if (job->generation != generation_) continue;
         TrackModel* m = findModel(job->trackId);
         if (!m) continue;
@@ -257,7 +326,7 @@ void Session::watchFiles() {
     for (auto& m : tracks_) {
         for (int s = 0; s < kNumSlots; ++s) {
             const SlotSpec& spec = m.slots[static_cast<size_t>(s)];
-            if (spec.kind != "faust" || spec.path.empty() || !spec.watch) continue;
+            if (!isLiveModule(spec.kind) || spec.path.empty() || !spec.watch) continue;
             const int64_t t = fileTime(spec.path);
             auto& known = m.fileTimes[static_cast<size_t>(s)];
             if (t != 0 && known != 0 && t != known) {
@@ -423,7 +492,12 @@ SessionState Session::state() const {
         ci.id = c.id;
         const int idx = engineClock(c.id);
         const auto v = engine_->clockView(idx);
-        ci.bpm = v.bpm;
+        // A free clock at one tempo reports the tempo it was given, so a
+        // setTempo is visible at once (the audio thread may not have run
+        // yet). Linked, ramping and synced clocks report what plays.
+        const bool steady = c.linkedTo.empty() && c.tempoChanges.empty() && !c.baseRamp &&
+                            c.id != sync_.midiClockIn && c.id != sync_.externalClock;
+        ci.bpm = steady ? c.bpm : v.bpm;
         ci.baseBpm = c.bpm;
         ci.baseMeter = c.meter;
         ci.numerator = v.numerator;
@@ -458,6 +532,7 @@ SessionState Session::state() const {
         ti.midiInput = tr.midiInput.load();
         ti.peak = tr.peak.load();
         ti.clips = m.clips;
+        ti.signal = m.signal;
         for (int i = 0; i < kNumSlots; ++i) {
             SlotInfo si;
             si.index = i;
@@ -522,6 +597,7 @@ std::string Session::addClock(double bpm, int numerator, int denominator, const 
     c.rebuildMap();
     clocks_.push_back(c);
     engine_->addClock(id, Clock(sampleRate_, c.bpm, c.meter));
+    applySync();
     pushMap(clocks_.back());
     notify(SessionEvent::Kind::Clocks);
     markDirty();
@@ -532,6 +608,7 @@ bool Session::setTempo(const std::string& clock, double bpm) {
     EditScope editScope(*this, "Tempo");
     ClockModel* c = findClockModel(clock);
     if (!c || bpm <= 0) return false;
+    if (externalSource_ && clock == sync_.externalClock) externalSource_->tempoRequested(bpm);
     if (!c->linkedTo.empty()) {
         c->linkedTo.clear();  // setting a tempo frees a linked clock
         engine_->unlink(engineClock(clock));
@@ -590,7 +667,11 @@ bool Session::unlink(const std::string& clock) {
 // ------------------------------------------------------------------ tracks
 
 void Session::applyTrackDefaults(Track& t, TrackKind kind) {
-    if (kind == TrackKind::Audio) {
+    if (kind == TrackKind::Signal) {
+        t.inputLeft.store(-1);
+        t.inputRight.store(-1);
+        t.midiInput.store(false);
+    } else if (kind == TrackKind::Audio) {
         t.inputLeft.store(numInputs_ > 0 || !devicePrepared_ ? 0 : -1);
         t.inputRight.store(-1);
         t.midiInput.store(false);
@@ -613,7 +694,7 @@ std::string Session::addTrack(TrackKind kind, const std::string& name, const std
     m.clock = clockId;
     if (name.empty()) {
         int n = 1;
-        const std::string base = kind == TrackKind::Audio ? "Audio " : "MIDI ";
+        const std::string base = kind == TrackKind::Audio ? "Audio " : kind == TrackKind::Signal ? "Signal " : "MIDI ";
         auto taken = [&](const std::string& s) {
             return std::any_of(tracks_.begin(), tracks_.end(), [&](const TrackModel& t) { return t.name == s; });
         };
@@ -757,11 +838,27 @@ bool Session::setSlot(const std::string& trackId, int slot, const SlotSpec& spec
     const auto s = static_cast<size_t>(slot);
     m->slots[s] = spec;
     m->slotErrors[s].clear();
-    if (spec.kind == "faust" && !spec.path.empty()) m->fileTimes[s] = fileTime(spec.path);
+    if (isLiveModule(spec.kind) && !spec.path.empty()) m->fileTimes[s] = fileTime(spec.path);
     markDirty();
     if (spec.empty()) {
         installSlot(*m, slot, nullptr);
         return true;
+    }
+    if (adoptPreload_) {
+        auto pre = preload_.processors.find(trackId + "#" + std::to_string(slot));
+        if (pre != preload_.processors.end() && pre->second.second && sameSource(pre->second.first, spec)) {
+            auto p = std::move(pre->second.second);
+            preload_.processors.erase(pre);
+            int target = slot;
+            if (slot != kInstrumentSlot && p->isInstrument()) {  // as for a background load
+                m->slots[static_cast<size_t>(kInstrumentSlot)] = m->slots[s];
+                m->slots[s] = {};
+                installSlot(*m, slot, nullptr);
+                target = kInstrumentSlot;
+            }
+            installSlot(*m, target, std::move(p));
+            return true;
+        }
     }
     auto it = loaders_.find(spec.kind);
     if (it == loaders_.end()) {
@@ -810,7 +907,8 @@ void Session::installSlot(TrackModel& m, int slot, std::unique_ptr<Processor> p)
     Slot& target = slot == kInstrumentSlot ? t.instrument() : t.insert(slot - 1);
     // Live-coded modules get a CPU budget; a module that blows it is bypassed
     // instead of taking the whole engine down.
-    target.setCpuBudget(m.slots[s].kind == "faust" ? 0.5 : 0.0);
+    target.setCpuBudget(isLiveModule(m.slots[s].kind) ? 0.5 : 0.0);
+    if (p && !m.slots[s].state.empty()) p->loadState(m.slots[s].state);
     Processor* raw = p.get();
     const std::string name = p ? p->name() : "";
     // Fade only when replacing something that is already sounding.
@@ -900,6 +998,25 @@ bool Session::setClipNotes(const std::string& trackId, const std::string& clipId
     Clip* c = m ? findClip(m->clips, clipId) : nullptr;
     if (!c || c->type != Clip::Type::Midi) return false;
     c->notes = notes;
+    pushClips(*m);
+    notify(SessionEvent::Kind::Clips, trackId);
+    markDirty();
+    return true;
+}
+
+bool Session::setClipControls(const std::string& trackId, const std::string& clipId,
+                              std::vector<ClipControl> controls) {
+    TrackModel* m = findModel(trackId);
+    Clip* c = m ? findClip(m->clips, clipId) : nullptr;
+    if (!c || c->type != Clip::Type::Midi) return false;
+    for (const auto& k : controls)
+        if (!(k.cc >= 0 && k.cc <= ClipControl::kPressure) || !std::isfinite(k.quarter) || !std::isfinite(k.value))
+            return false;
+    EditScope editScope(*this, "Edit controllers");  // after the checks: a refusal leaves no undo step
+    for (auto& k : controls) k.value = std::clamp(k.value, 0.0f, 1.0f);
+    std::stable_sort(controls.begin(), controls.end(),
+                     [](const ClipControl& a, const ClipControl& b) { return a.quarter < b.quarter; });
+    c->controls = std::move(controls);
     pushClips(*m);
     notify(SessionEvent::Kind::Clips, trackId);
     markDirty();
@@ -1433,6 +1550,7 @@ void Session::applyProjectJson(const std::string& text) {
             const int idx = engineTrack(id);
             applySettings(engine_->track(idx), st);
             m->clips = parsed.clips;
+            m->signal = parsed.signal;
             pushClips(*m);
             notify(SessionEvent::Kind::Track, id);
             notify(SessionEvent::Kind::Clips, id);
@@ -1525,6 +1643,7 @@ std::string Session::toJson() const {
                    {"monitor", monitorModeName(static_cast<MonitorMode>(t.monitor.load()))},
                    {"input", {{"audio", {t.inputLeft.load(), t.inputRight.load()}}, {"midi", t.midiInput.load()}}}};
         if (m.hasPattern) tj["pattern"] = patternToJson(m.pattern);
+        if (m.kind == TrackKind::Signal) tj["signal"] = signalTrackToJson(m.signal);
         json slots = json::array();
         for (int i = 0; i < kNumSlots; ++i) {
             const SlotSpec& s = m.slots[static_cast<size_t>(i)];
@@ -1534,7 +1653,8 @@ std::string Session::toJson() const {
             if (!s.path.empty()) sj["path"] = s.path;
             if (!s.code.empty()) sj["code"] = s.code;
             if (!s.pluginId.empty()) sj["plugin"] = s.pluginId;
-            if (s.kind == "faust") sj["watch"] = s.watch;
+            if (isLiveModule(s.kind)) sj["watch"] = s.watch;
+            if (!s.state.empty()) sj["state"] = s.state;
             slots.push_back(sj);
         }
         tj["slots"] = slots;
@@ -1548,6 +1668,12 @@ std::string Session::toJson() const {
                 for (const auto& n : c.notes)
                     notes.push_back({{"at", n.start}, {"pitch", n.pitch}, {"length", n.length}, {"velocity", n.velocity}});
                 cj["notes"] = notes;
+                if (!c.controls.empty()) {
+                    json controls = json::array();
+                    for (const auto& k : c.controls)
+                        controls.push_back({{"at", k.quarter}, {"cc", k.cc}, {"value", k.value}});
+                    cj["controls"] = controls;
+                }
                 if (c.offset != 0.0) cj["offset"] = c.offset;
                 if (c.loopLength > 0.0) cj["loop"] = c.loopLength;
             } else {
@@ -1570,6 +1696,11 @@ std::string Session::toJson() const {
                 }
                 if (c.fadeIn > 0.0) cj["fadeIn"] = c.fadeIn;
                 if (c.fadeOut > 0.0) cj["fadeOut"] = c.fadeOut;
+                if (!c.envelope.empty()) {
+                    json env = json::array();
+                    for (const auto& p : c.envelope) env.push_back({{"at", p.time}, {"gain", p.gain}});
+                    cj["envelope"] = env;
+                }
             }
             clips.push_back(cj);
         }
@@ -1617,6 +1748,7 @@ bool Session::save(const std::string& folder, std::string& error) {
         }
     }
     projectPath_ = root.string();
+    captureSlotStates();
     const std::string text = toJson();
     const fs::path tmp = root / "project.json.tmp";
     {
@@ -1641,25 +1773,44 @@ bool Session::save(const std::string& folder, std::string& error) {
     return true;
 }
 
-bool Session::open(const std::string& path, std::string& error) {
+bool Session::resolveProject(const std::string& path, std::string& file, std::string& projectDir) {
     std::error_code ec;
-    fs::path p = fs::absolute(path);
-    fs::path file = p;
-    std::string projectDir;
+    fs::path p = fs::absolute(path, ec);
+    fs::path f = p;
+    projectDir.clear();
     if (fs::is_directory(p, ec)) {
-        file = p / "project.json";
+        f = p / "project.json";
         projectDir = p.string();
     } else if (p.filename() == "project.json") {
         projectDir = p.parent_path().string();
     }
-    std::ifstream f(file);
-    if (!f) {
-        error = "cannot open " + file.string();
-        return false;
+    file = f.lexically_normal().string();
+    return true;
+}
+
+bool Session::open(const std::string& path, std::string& error) {
+    std::string file, projectDir;
+    resolveProject(path, file, projectDir);
+    std::string text;
+    const bool usePreload = !preload_.path.empty() && preload_.path == file && preload_.fileTime == fileTime(file);
+    if (usePreload) {
+        text = preload_.text;
+    } else {
+        std::ifstream f(file);
+        if (!f) {
+            error = "cannot open " + file;
+            return false;
+        }
+        std::stringstream ss;
+        ss << f.rdbuf();
+        text = ss.str();
     }
-    std::stringstream ss;
-    ss << f.rdbuf();
-    if (!loadJson(ss.str(), file.parent_path().string(), error)) return false;
+    adoptPreload_ = usePreload;
+    const bool ok = loadJson(text, fs::path(file).parent_path().string(), error);
+    adoptPreload_ = false;
+    preload_ = Preloaded{};
+    pruneAudioCache();
+    if (!ok) return false;
     projectPath_ = projectDir;
     dirty_ = false;
     notify(SessionEvent::Kind::Project);
@@ -1671,7 +1822,11 @@ Session::TrackModel Session::parseTrackJson(const json& t, const std::vector<Clo
     TrackModel m;
     m.id = t.at("id").get<std::string>();
     m.name = t.value("name", m.id);
-    m.kind = t.value("kind", std::string("midi")) == "audio" ? TrackKind::Audio : TrackKind::Midi;
+    {
+        const std::string k = t.value("kind", std::string("midi"));
+        m.kind = k == "audio" ? TrackKind::Audio : k == "signal" ? TrackKind::Signal : TrackKind::Midi;
+    }
+    if (t.contains("signal")) m.signal = signalTrackFromJson(t["signal"]);
     m.clock = t.value("clock", clocks.front().id);
     if (std::none_of(clocks.begin(), clocks.end(), [&](const ClockModel& c) { return c.id == m.clock; }))
         throw std::runtime_error("track '" + m.id + "' uses unknown clock '" + m.clock + "'");
@@ -1707,6 +1862,7 @@ Session::TrackModel Session::parseTrackJson(const json& t, const std::vector<Clo
         spec.code = s.value("code", "");
         spec.pluginId = s.value("plugin", "");
         spec.watch = s.value("watch", true);
+        spec.state = s.value("state", "");
         m.slots[static_cast<size_t>(i)] = spec;
     }
     m.clips = clipsFromJson(t, m.name, baseDir);
@@ -1741,6 +1897,10 @@ std::vector<Clip> Session::clipsFromJson(const json& t, const std::string& track
             clip.gain = c.value("gain", 1.0f);
             clip.fadeIn = c.value("fadeIn", 0.0);
             clip.fadeOut = c.value("fadeOut", 0.0);
+            for (const auto& p : c.value("envelope", json::array()))
+                clip.envelope.push_back({p.at("at").get<double>(), p.value("gain", 1.0f)});
+            std::stable_sort(clip.envelope.begin(), clip.envelope.end(),
+                             [](const GainPoint& a, const GainPoint& b) { return a.time < b.time; });
             if (c.contains("stretch")) {
                 clip.stretch = true;
                 clip.sourceBpm = c["stretch"].value("bpm", 120.0);
@@ -1757,6 +1917,10 @@ std::vector<Clip> Session::clipsFromJson(const json& t, const std::string& track
             for (const auto& n : c.value("notes", json::array()))
                 clip.notes.push_back({n.at("at").get<double>(), n.value("length", 0.5), n.at("pitch").get<int>(),
                                       n.value("velocity", 0.8f)});
+            for (const auto& k : c.value("controls", json::array()))
+                clip.controls.push_back({k.at("at").get<double>(), k.value("cc", 1), k.value("value", 0.0f)});
+            std::stable_sort(clip.controls.begin(), clip.controls.end(),
+                             [](const ClipControl& a, const ClipControl& b) { return a.quarter < b.quarter; });
         }
         clips.push_back(std::move(clip));
     }
@@ -1879,6 +2043,127 @@ bool Session::loadJson(const std::string& text, const std::string& baseDir, std:
     notify(SessionEvent::Kind::Clocks);
     notify(SessionEvent::Kind::Transport);
     return true;
+}
+
+// ------------------------------------------------------------------ performance mode
+
+bool Session::preload(const std::string& path, std::string& error) {
+    std::string file, projectDir;
+    resolveProject(path, file, projectDir);
+    std::ifstream f(file);
+    if (!f) {
+        error = "cannot open " + file;
+        return false;
+    }
+    std::stringstream ss;
+    ss << f.rdbuf();
+    json j;
+    try {
+        j = json::parse(ss.str());
+    } catch (const json::parse_error& e) {
+        error = std::string("invalid JSON: ") + e.what();
+        return false;
+    }
+
+    preload_ = Preloaded{};
+    pruneAudioCache();  // what the previous preload read and nobody used
+    Preloaded next;
+    next.path = file;
+    next.baseDir = fs::path(file).parent_path().string();
+    next.projectDir = projectDir;
+    next.text = ss.str();
+    next.fileTime = fileTime(file);
+    next.id = ++preloadIds_;
+    preload_ = std::move(next);
+
+    try {
+        std::vector<ClockModel> clocks;
+        for (const auto& c : j.at("clocks")) {
+            ClockModel cm;
+            cm.id = c.at("id").get<std::string>();
+            if (c.contains("meter")) cm.meter = {c["meter"].at(0).get<int>(), c["meter"].at(1).get<int>()};
+            if (cm.meter.numerator <= 0 || cm.meter.denominator <= 0) cm.meter = {4, 4};
+            clocks.push_back(cm);
+        }
+        if (clocks.empty()) throw std::runtime_error("a project needs at least one clock");
+        for (const auto& t : j.value("tracks", json::array())) {
+            TrackSettings st;
+            // Parsing reads each audio clip into the cache.
+            TrackModel m = parseTrackJson(t, clocks, preload_.baseDir, st);
+            for (const auto& c : m.clips)
+                if (c.type == Clip::Type::Audio) ++preload_.audioFiles;
+            for (int i = 0; i < kNumSlots; ++i) {
+                const SlotSpec& spec = m.slots[static_cast<size_t>(i)];
+                if (spec.empty()) continue;
+                auto it = loaders_.find(spec.kind);
+                if (it == loaders_.end()) continue;  // built-ins and unknown kinds load at open
+                ++preload_.slots;
+                if (it->second.onMessageThread) {
+                    SlotLoadResult r;
+                    try {
+                        r = it->second.loader(spec, sampleRate_, maxBlock_);
+                    } catch (const std::exception& e) {
+                        r.error = e.what();
+                    }
+                    if (r.processor)
+                        preload_.processors[m.id + "#" + std::to_string(i)] = {spec, std::move(r.processor)};
+                    else
+                        preload_.errors.push_back(m.id + " slot " + std::to_string(i) + ": " + r.error);
+                    continue;
+                }
+                auto job = std::make_unique<LoadJob>();
+                job->preload = true;
+                job->generation = preload_.id;
+                job->trackId = m.id;
+                job->slot = i;
+                job->spec = spec;
+                job->loader = it->second.loader;
+                job->sampleRate = sampleRate_;
+                job->maxBlock = maxBlock_;
+                ++preload_.pending;
+                {
+                    std::lock_guard<std::mutex> lock(jobMutex_);
+                    jobs_.push_back(std::move(job));
+                }
+                jobCv_.notify_one();
+            }
+        }
+    } catch (const std::exception& e) {
+        preload_ = Preloaded{};
+        error = e.what();
+        return false;
+    }
+    return true;
+}
+
+Session::PreloadInfo Session::preloadInfo() const {
+    PreloadInfo info;
+    if (preload_.path.empty()) return info;
+    info.path = preload_.projectDir.empty() ? preload_.path : preload_.projectDir;
+    info.slots = preload_.slots;
+    info.slotsReady = preload_.slots - preload_.pending;
+    info.ready = preload_.pending == 0;
+    info.audioFiles = preload_.audioFiles;
+    info.errors = preload_.errors;
+    return info;
+}
+
+void Session::pruneAudioCache() {
+    // Keep what the project uses; a preload re-reads what it needs.
+    std::set<std::string> used;
+    for (const auto& m : tracks_)
+        for (const auto& c : m.clips)
+            if (c.type == Clip::Type::Audio) used.insert(c.file);
+    for (auto it = audioCache_.begin(); it != audioCache_.end();) {
+        if (used.count(it->first) || !preload_.path.empty()) ++it;
+        else it = audioCache_.erase(it);
+    }
+}
+
+void Session::setShowSafe(bool on) {
+    if (showSafe_ == on) return;
+    showSafe_ = on;
+    notify(SessionEvent::Kind::Show);
 }
 
 }  // namespace signalbox

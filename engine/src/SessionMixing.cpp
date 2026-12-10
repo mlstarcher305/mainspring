@@ -51,6 +51,7 @@ json specJson(const SlotSpec& s) {
     if (!s.path.empty()) j["path"] = s.path;
     if (!s.code.empty()) j["code"] = s.code;
     if (!s.pluginId.empty()) j["pluginId"] = s.pluginId;
+    if (!s.state.empty()) j["state"] = s.state;
     return j;
 }
 
@@ -62,6 +63,7 @@ SlotSpec specFrom(const json& j) {
     s.path = j.value("path", "");
     s.code = j.value("code", "");
     s.pluginId = j.value("pluginId", "");
+    s.state = j.value("state", "");
     return s;
 }
 
@@ -90,6 +92,8 @@ json stripJson(const StripModel& m, bool track) {
     }
     j["automation"] = lanes;
     j["parameters"] = m.params;
+    if (std::any_of(m.bypass.begin(), m.bypass.end(), [](bool b) { return b; })) j["slotBypass"] = m.bypass;
+    if (std::any_of(m.wet.begin(), m.wet.end(), [](float w) { return w < 1.0f; })) j["slotMix"] = m.wet;
     return j;
 }
 
@@ -117,6 +121,14 @@ void stripFrom(StripModel& m, const json& j, bool track) {
                       [](const auto& a, const auto& b) { return a.quarter < b.quarter; });
             if (!lane.target.empty()) m.lanes.push_back(std::move(lane));
         }
+    m.bypass = {};
+    m.wet = {1.0f, 1.0f, 1.0f, 1.0f, 1.0f};
+    if (j.contains("slotBypass") && j["slotBypass"].is_array())
+        for (size_t i = 0; i < j["slotBypass"].size() && i < m.bypass.size(); ++i)
+            m.bypass[i] = j["slotBypass"][i].is_boolean() && j["slotBypass"][i].get<bool>();
+    if (j.contains("slotMix") && j["slotMix"].is_array())
+        for (size_t i = 0; i < j["slotMix"].size() && i < m.wet.size(); ++i)
+            if (j["slotMix"][i].is_number()) m.wet[i] = std::clamp(j["slotMix"][i].get<float>(), 0.0f, 1.0f);
     m.params.clear();
     if (j.contains("parameters") && j["parameters"].is_object())
         for (const auto& [k, v] : j["parameters"].items())
@@ -192,6 +204,10 @@ void SessionMixer::push(Session& s, const std::string& id) {
     }
     r.mix->automationOn.store(m.automationOn);
     const int numSlots = static_cast<int>(r.slots.size());
+    for (int i = 0; i < numSlots && i < 5; ++i) {
+        r.slots[static_cast<size_t>(i)]->setBypass(m.bypass[static_cast<size_t>(i)]);
+        r.slots[static_cast<size_t>(i)]->setMix(m.wet[static_cast<size_t>(i)]);
+    }
     auto paramIndex = [&](int slot, const std::string& pid) {
         const auto& infos = m.paramInfos[static_cast<size_t>(slot)];
         for (size_t i = 0; i < infos.size(); ++i)
@@ -258,17 +274,20 @@ bool SessionMixer::loadBusSlot(Session& s, BusModel& b, int slot, const SlotSpec
             return false;
         }
         p = std::move(r.processor);
+        if (!spec.state.empty()) p->loadState(spec.state);
     }
+    Processor* raw = p.get();
     b.slots[i] = spec;
     b.errors[i].clear();
     b.loadedNames[i] = p ? p->name() : "";
     b.strip.paramInfos[i] = p ? p->parameters() : std::vector<ParameterInfo>{};
-    bus->insert(slot).setCpuBudget(spec.kind == "faust" ? 0.5 : 0.0);
+    bus->insert(slot).setCpuBudget(isLiveModule(spec.kind) ? 0.5 : 0.0);
     if (!bus->insert(slot).requestSwap(std::move(p), 30.0)) {
         error = "too many changes waiting; try again";
         b.errors[i] = error;
         return false;
     }
+    b.processors[i] = raw;
     push(s, b.id);
     return true;
 }
@@ -305,6 +324,7 @@ std::string Session::mixerJson() const {
         auto it = mixer_->tracks.find(t.id);
         if (it != mixer_->tracks.end()) j["tracks"][t.id] = stripJson(it->second, true);
     }
+    controlsToJson(j);
     return j.dump();
 }
 
@@ -391,6 +411,7 @@ void Session::applyMixerJson(const std::string& text) {
     }
     mx.tracks = std::move(tracks);
     SessionMixer::pushAll(*this);
+    controlsFromJson(j.is_object() ? j : json::object());
 }
 
 // ------------------------------------------------------------------ public mixer methods
@@ -578,6 +599,141 @@ bool Session::stripInfo(const std::string& id, StripInfo& out) const {
         out.gainNow = r.mix->gainNow.load();
         out.panNow = r.mix->panNow.load();
     }
+    for (size_t i = 0; i < r.slots.size() && i < 5; ++i) {
+        out.slotBypass.push_back(r.model->bypass[i]);
+        out.slotMix.push_back(r.model->wet[i]);
+    }
+    return true;
+}
+
+// ------------------------------------------------------------------ device chain
+
+bool Session::setSlotBypass(const std::string& strip, int slot, bool bypass, std::string& error) {
+    SessionMixer::Ref r = SessionMixer::find(*this, strip);
+    if (!r.model) {
+        error = "no track or bus " + strip;
+        return false;
+    }
+    if (slot < 0 || slot >= static_cast<int>(r.slots.size())) {
+        error = "no slot " + std::to_string(slot);
+        return false;
+    }
+    EditScope editScope(*this, "Bypass");
+    r.model->bypass[static_cast<size_t>(slot)] = bypass;
+    SessionMixer::push(*this, strip);
+    markDirty();
+    notify(SessionEvent::Kind::Mixer, strip, slot);
+    return true;
+}
+
+bool Session::setSlotMix(const std::string& strip, int slot, float mix, std::string& error) {
+    SessionMixer::Ref r = SessionMixer::find(*this, strip);
+    if (!r.model) {
+        error = "no track or bus " + strip;
+        return false;
+    }
+    if (slot < 0 || slot >= static_cast<int>(r.slots.size())) {
+        error = "no slot " + std::to_string(slot);
+        return false;
+    }
+    if (!std::isfinite(mix)) {
+        error = "not a number";
+        return false;
+    }
+    EditScope editScope(*this, "Mix");
+    r.model->wet[static_cast<size_t>(slot)] = std::clamp(mix, 0.0f, 1.0f);
+    SessionMixer::push(*this, strip);
+    markDirty();
+    notify(SessionEvent::Kind::Mixer, strip, slot);
+    return true;
+}
+
+bool Session::moveSlot(const std::string& strip, int from, int to, std::string& error) {
+    SessionMixer::Ref r = SessionMixer::find(*this, strip);
+    if (!r.model) {
+        error = "no track or bus " + strip;
+        return false;
+    }
+    const int first = r.isTrack ? 1 : 0;  // the instrument slot stays put
+    const int last = static_cast<int>(r.slots.size()) - 1;
+    if (from < first || from > last || to < first || to > last) {
+        error = "slots " + std::to_string(first) + ".." + std::to_string(last) + " can move";
+        return false;
+    }
+    if (from == to) return true;
+    EditScope editScope(*this, "Move effect");
+
+    // The new order: the slot at `from` goes to `to`, the ones between shift.
+    std::vector<int> order;  // order[newIndex] = oldIndex
+    for (int i = 0; i <= last; ++i) order.push_back(i);
+    const int moving = order[static_cast<size_t>(from)];
+    order.erase(order.begin() + from);
+    order.insert(order.begin() + to, moving);
+    auto newIndexOf = [&](int old) {
+        for (size_t i = 0; i < order.size(); ++i)
+            if (order[i] == old) return static_cast<int>(i);
+        return old;
+    };
+
+    StripModel& m = *r.model;
+    std::vector<SlotSpec> specs;
+    if (r.isTrack) {
+        const TrackModel* tm = findModel(strip);
+        for (int i = 0; i <= last; ++i) specs.push_back(tm->slots[static_cast<size_t>(i)]);
+    } else {
+        for (int i = 0; i <= last; ++i) specs.push_back(r.bus->slots[static_cast<size_t>(i)]);
+    }
+    const auto oldBypass = m.bypass;
+    const auto oldWet = m.wet;
+    const auto oldInfos = m.paramInfos;
+    for (int i = 0; i <= last; ++i) {
+        const auto o = static_cast<size_t>(order[static_cast<size_t>(i)]);
+        m.bypass[static_cast<size_t>(i)] = oldBypass[o];
+        m.wet[static_cast<size_t>(i)] = oldWet[o];
+        m.paramInfos[static_cast<size_t>(i)] = oldInfos[o];
+    }
+    // Parameter values, automation lanes and pinned controls follow their slot.
+    auto remap = [&](const std::string& t) -> std::string {
+        for (const char* prefix : {"param:", "bypass:", "mix:"}) {
+            const std::string p = prefix;
+            if (t.rfind(p, 0) != 0) continue;
+            const auto rest = t.substr(p.size());
+            const auto colon = rest.find(':');
+            const int old = std::atoi(rest.substr(0, colon).c_str());
+            return p + std::to_string(newIndexOf(old)) + (colon == std::string::npos ? "" : rest.substr(colon));
+        }
+        return t;
+    };
+    std::map<std::string, float> params;
+    for (const auto& [key, value] : m.params) {
+        const auto colon = key.find(':');
+        params[std::to_string(newIndexOf(std::atoi(key.substr(0, colon).c_str()))) + key.substr(colon)] = value;
+    }
+    m.params = params;
+    for (auto& lane : m.lanes) lane.target = remap(lane.target);
+    for (auto* list : {&mixer_->pinned, &mixer_->declared}) {
+        auto it = list->find(strip);
+        if (it == list->end()) continue;
+        for (auto& c : it->second) {
+            if (c.id == c.target) c.id = remap(c.id);
+            c.target = remap(c.target);
+        }
+    }
+
+    // Reload the slots whose contents changed.
+    for (int i = first; i <= last; ++i) {
+        const SlotSpec& want = specs[static_cast<size_t>(order[static_cast<size_t>(i)])];
+        if (order[static_cast<size_t>(i)] == i) continue;
+        if (r.isTrack) {
+            setSlot(strip, i, want);
+        } else {
+            std::string e;
+            if (!SessionMixer::loadBusSlot(*this, *r.bus, i, want, e)) notify(SessionEvent::Kind::Error, strip, i, e);
+        }
+    }
+    SessionMixer::push(*this, strip);
+    markDirty();
+    notify(SessionEvent::Kind::Mixer, strip);
     return true;
 }
 
@@ -673,6 +829,24 @@ bool Session::setParameter(const std::string& strip, int slot, const std::string
     markDirty();
     notify(SessionEvent::Kind::Mixer, strip, slot);
     return true;
+}
+
+void Session::captureSlotStates() {
+    for (auto& m : tracks_)
+        for (size_t i = 0; i < m.slots.size(); ++i)
+            if (m.processors[i] && !m.slots[i].empty()) {
+                std::string st = m.processors[i]->saveState();
+                if (!st.empty()) m.slots[i].state = std::move(st);
+            }
+    auto bus = [](BusModel& b) {
+        for (size_t i = 0; i < b.slots.size(); ++i)
+            if (b.processors[i] && !b.slots[i].empty()) {
+                std::string st = b.processors[i]->saveState();
+                if (!st.empty()) b.slots[i].state = std::move(st);
+            }
+    };
+    bus(mixer_->master);
+    for (auto& b : mixer_->buses) bus(b);
 }
 
 int Session::mixLatency() const { return engine_->mixer().latency(); }

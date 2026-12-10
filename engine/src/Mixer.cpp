@@ -130,6 +130,7 @@ void Mixer::prepare(double sampleRate, int maxBlock, int channels) {
     maxBlock_ = maxBlock;
     channels_ = channels;
     master_->prepare(sampleRate, maxBlock, channels);
+    loudness_.prepare(sampleRate);
     for (auto& b : owned_) b->prepare(sampleRate, maxBlock, channels);
     prepared_ = true;
 }
@@ -237,15 +238,17 @@ void Mixer::applyFader(StripMix& strip, float* const* in, int numFrames, float g
     (void)g0;
     (void)p0;
     if (strip.lastGain < 0.0f) {
-        strip.lastGain = g1;
+        strip.lastGain = g1 * strip.vcaGain.load(std::memory_order_relaxed);
         strip.lastPan = p1;
     }
     float l0, r0, l1, r1;
     panGains(strip.lastPan, l0, r0);
     panGains(p1, l1, r1);
-    const float ga = strip.lastGain, gb = g1;
+    const float vca = strip.vcaGain.load(std::memory_order_relaxed);
+    const float ga = strip.lastGain, gb = g1 * vca;
     const float inv = numFrames > 0 ? 1.0f / static_cast<float>(numFrames) : 0.0f;
-    float pk = 0.0f;
+    float pk = 0.0f, pkL = 0.0f, pkR = 0.0f;
+    double sqL = 0.0, sqR = 0.0;
     float* L = strip.postPtrs[0];
     float* R = strip.postPtrs[1];
     for (int i = 0; i < numFrames; ++i) {
@@ -255,11 +258,29 @@ void Mixer::applyFader(StripMix& strip, float* const* in, int numFrames, float g
         const float gr = g * (r0 + (r1 - r0) * t);
         L[i] = in[0][i] * gl;
         R[i] = in[1][i] * gr;
-        pk = std::max(pk, std::max(std::abs(L[i]), std::abs(R[i])));
+        pkL = std::max(pkL, std::abs(L[i]));
+        pkR = std::max(pkR, std::abs(R[i]));
+        sqL += static_cast<double>(L[i]) * L[i];
+        sqR += static_cast<double>(R[i]) * R[i];
+    }
+    pk = std::max(pkL, pkR);
+    if (numFrames > 0) {
+        // Peak falls about 20 dB a second; RMS follows a 300 ms average.
+        const float fall = std::pow(0.1f, static_cast<float>(numFrames) / static_cast<float>(sampleRate_));
+        const double a = 1.0 - std::exp(-static_cast<double>(numFrames) / (0.3 * sampleRate_));
+        const float peaks[2] = {pkL, pkR};
+        const double squares[2] = {sqL, sqR};
+        for (size_t c = 0; c < 2; ++c) {
+            const float held = strip.meterPeak[c].load(std::memory_order_relaxed) * fall;
+            strip.meterPeak[c].store(std::max(held, peaks[c]), std::memory_order_relaxed);
+            strip.meanSquare[c] += a * (squares[c] / numFrames - strip.meanSquare[c]);
+            strip.meterRms[c].store(static_cast<float>(std::sqrt(strip.meanSquare[c])), std::memory_order_relaxed);
+        }
+        if (pk > 1.0f) strip.clipped.store(true, std::memory_order_relaxed);
     }
     strip.lastGain = gb;
     strip.lastPan = p1;
-    strip.gainNow.store(gb, std::memory_order_relaxed);
+    strip.gainNow.store(g1, std::memory_order_relaxed);
     strip.panNow.store(p1, std::memory_order_relaxed);
     *peak = pk;
 }
@@ -410,6 +431,7 @@ void Mixer::mix(std::span<Track* const> tracks, const Clock* clocks, int activeC
     Bus* master = runBus(0);
     float* const* mp = master->mix.postPtrs.data();
     if (tap) tap->strip(2, 0, mp, 2, numFrames, inputLat[0] + slotLat[0]);
+    loudness_.process(mp[0], mp[1], numFrames);
     if (numChannels >= 2) {
         for (int i = 0; i < numFrames; ++i) {
             out[0][i] += mp[0][i];

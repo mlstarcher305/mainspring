@@ -7,7 +7,7 @@ export type ClockId = string;
 export type TrackId = string;
 /** Tempo in quarter notes per minute. */
 export type Bpm = number;
-export type EventName = "transport.changed" | "clocks.tick" | "clocks.changed" | "tracks.changed" | "track.changed" | "clips.changed" | "slot.changed" | "mixer.changed" | "export.progress" | "project.changed" | "recording.finished" | "session.error" | "extensions.changed" | "extensions.log" | "theme.changed";
+export type EventName = "transport.changed" | "clocks.tick" | "clocks.changed" | "tracks.changed" | "track.changed" | "clips.changed" | "slot.changed" | "mixer.changed" | "export.progress" | "project.changed" | "recording.finished" | "session.error" | "extensions.changed" | "extensions.log" | "ports.frame" | "show.changed" | "bus.message" | "theme.changed";
 export interface Hello {
     app: "Signalbox";
     appVersion: string;
@@ -76,10 +76,11 @@ export interface Subscriptions {
 }
 /** A clip's id, unique within the project. */
 export type ClipId = string;
-export type TrackKind = "audio" | "midi";
+/** audio and midi tracks make sound; signal tracks hold curve and cue lanes for an output port (lights, machines). */
+export type TrackKind = "audio" | "midi" | "signal";
 /** When a track's input is heard: never, while armed, or always. */
 export type MonitorMode = "off" | "auto" | "on";
-export type SlotKind = "" | "builtin" | "faust" | "plugin";
+export type SlotKind = "" | "builtin" | "faust" | "plugin" | "wasm";
 export interface TrackSummary {
     id: TrackId;
     name: string;
@@ -113,6 +114,7 @@ export interface Track {
     clips: Clip[];
     /** Always 5: the instrument slot, then 4 inserts. */
     slots: SlotState[];
+    signal?: SignalTrack;
 }
 export interface SlotState {
     index: number;
@@ -150,6 +152,26 @@ export interface Clip {
     notes: Note[];
     /** Audio clips: the source file. */
     file?: string;
+    /** MIDI clips: controller points (CC, pitch bend, pressure), by time. Left out when there are none. */
+    controls?: ControllerPoint[];
+    /** MIDI clips and audio clips that follow the tempo: the content quarter heard at the clip start. Left out when 0. */
+    offset?: number;
+    /** MIDI clips and audio clips that follow the tempo: content [0, loop) repeats for the clip's length. Left out when off. */
+    loop?: number;
+    /** Audio clips: linear gain. */
+    gain?: number;
+    /** Audio clips: fade-in in seconds. Left out when 0. */
+    fadeIn?: number;
+    /** Audio clips: fade-out in seconds. Left out when 0. */
+    fadeOut?: number;
+    /** Audio clips that follow the track's tempo (time-stretched). Left out when the clip plays at the source's own speed. */
+    followTempo?: {
+        /** The tempo the source was played at. */
+        bpm: number;
+    };
+    /** Audio clips: the gain envelope, by source time. Left out when flat. */
+    envelope?: GainPoint[];
+    source?: ClipSource;
 }
 export interface ProjectState {
     /** The project folder, empty if never saved. */
@@ -166,7 +188,7 @@ export interface TrackList {
 /** Reverse-domain id such as org.example.my-extension: lowercase letters, digits, dots and hyphens. */
 export type ExtensionId = string;
 /** A namespace of methods an extension may call. session.* and events.* are always allowed; project includes file access only for extensions, which run on this computer. */
-export type Permission = "transport" | "clocks" | "tracks" | "clips" | "slots" | "mixer" | "export" | "project" | "extensions" | "theme";
+export type Permission = "transport" | "clocks" | "tracks" | "clips" | "slots" | "mixer" | "export" | "project" | "extensions" | "signals" | "show" | "theme";
 export interface Extension {
     id: ExtensionId;
     name: string;
@@ -187,7 +209,7 @@ export interface Extension {
 }
 /** A bus: "master" for the master bus, or the id addBus returned (b1, b2, ...). */
 export type BusId = string;
-/** A track id, a bus id, or "master". */
+/** A track id, a bus id, "master", or a VCA group id (g1, g2, ...). */
 export type StripId = string;
 export interface BusSlot {
     index: number;
@@ -250,6 +272,10 @@ export interface Strip {
     automation: AutomationLane[];
     /** Samples of delay its own effects add. */
     latency: number;
+    /** Per slot (a track's slot 0 is its instrument): bypassed. A bypassed effect passes audio through; a bypassed instrument is silent. */
+    slotBypass?: boolean[];
+    /** Per slot: wet/dry mix, 0 dry to 1 wet (the default). */
+    slotMix?: number[];
 }
 export interface Parameter {
     slot: number;
@@ -274,6 +300,129 @@ export interface ExportStatus {
     files: string[];
     /** Length of the audio being written. */
     seconds: number;
+}
+/** Which clocks send and follow outside clocks. These are studio settings: they stay when another project opens and are not saved in projects. */
+export interface SyncState {
+    /** Clock whose MIDI clock (24 ticks per quarter, Start, Stop, Song Position) goes to the MIDI clock output device chosen in the app; "" for none. */
+    midiClockOut: string;
+    /** Clock that follows MIDI clock arriving on any enabled MIDI input (tempo, phase and transport); "" for none. */
+    midiClockIn: string;
+    /** Clock that follows the Ableton Link session (tempo, phase within its bar, start and stop); "" when not on Link. */
+    link: string;
+    /** Whether this host has Ableton Link (the desktop app does; the headless signalboxd does not). */
+    linkAvailable: boolean;
+    /** Other apps in the Link session. */
+    linkPeers: number;
+    /** Tempo of the MIDI clock arriving now; 0 when none arrives. */
+    midiClockInBpm: number;
+}
+export interface SignalPoint {
+    /** Position in quarter notes on the track's clock (within the loop, if the track loops). */
+    quarter: number;
+    value: number;
+    /** Hold this value until the next point instead of ramping to it. */
+    step?: boolean;
+}
+export interface SignalCue {
+    quarter: number;
+    name: string;
+    /** Anything; passed to the port with the cue. */
+    data?: unknown;
+}
+/** One lane of a signal track: a curve (a value over time) or cues (moments). The core does not interpret address; the port does. */
+export interface SignalLane {
+    id: string;
+    name?: string;
+    kind?: "curve" | "cues";
+    min?: number;
+    max?: number;
+    default?: number;
+    /** Where the port sends this lane, e.g. "1/12" for DMX universe 1, channel 12. */
+    address?: string;
+    points?: SignalPoint[];
+    cues?: SignalCue[];
+}
+export interface SignalTrack {
+    /** The track type it was made from; "" for a plain signal track. */
+    type: string;
+    /** Output port id; "" for none. */
+    port: string;
+    /** Lanes repeat every this many quarters; 0 plays once. */
+    loop: number;
+    lanes: SignalLane[];
+    /** The track type's mixer controls, kept as declared. */
+    controls?: unknown[];
+}
+export interface Port {
+    id: string;
+    name: string;
+    /** Frames per second. */
+    rateHz: number;
+    /** How long the device takes to show a frame; frames say to send this much earlier. */
+    latencyMs: number;
+    /** How far ahead frames are computed and delivered. */
+    leadMs: number;
+    /** Another port whose tracks this one also receives (a preview or a logger); "" for none. */
+    mirror: string;
+}
+export interface TrackType {
+    id: string;
+    name: string;
+    port: string;
+    loop: number;
+    lanes: SignalLane[];
+    /** Mixer controls for tracks of this type (see the mixer docs). */
+    controls?: unknown[];
+}
+export interface PortFrame {
+    port: string;
+    /** Unix time in ms when the frame should be seen or heard (Date.now() clock). */
+    atMs: number;
+    /** atMs minus the port's latency: when to send it to the device. */
+    sendAtMs: number;
+    playing: boolean;
+    values: {
+        track: string;
+        lane: string;
+        address: string;
+        value: number;
+    }[];
+    cues: {
+        track: string;
+        lane: string;
+        address: string;
+        name: string;
+        quarter: number;
+        data?: unknown;
+    }[];
+}
+/** The next project, read ahead of time by project.preload. */
+export interface PreloadState {
+    /** The project folder (or file). */
+    path: string;
+    /** Every Faust module and plugin has loaded (or failed). */
+    ready: boolean;
+    /** Modules and plugins that load in the background. */
+    slots: number;
+    slotsReady: number;
+    /** Audio clips read into memory. */
+    audioFiles: number;
+    /** Slots that could not load; they will be tried again when the project opens. */
+    errors: string[];
+}
+/** Performance mode: show-safe and the preloaded next project. */
+export interface ShowState {
+    /** Structural edits are refused (error 1010) so nothing can be changed by accident during a show. Transport, tempo, mixing and opening projects still work. */
+    safe: boolean;
+    /** The preloaded next project, or null. */
+    preload: PreloadState | null;
+}
+/** A message on the message bus. */
+export interface BusMessage {
+    /** Usually an extension id, so a panel and its process can talk. */
+    topic: string;
+    /** Anything JSON. */
+    data: unknown;
 }
 /** A theme id: dark, light, flare, a user theme's id, or <extension id>/<theme id>. */
 export type ThemeId = string;
@@ -313,6 +462,108 @@ export interface ThemeSummary {
     dark: boolean;
     /** Why the theme can't be used (a broken file). */
     error?: string;
+}
+/** A control to add to a strip. Only target is needed for a parameter: range and label come from it. */
+export interface ControlSpec {
+    /** Unique on the strip; default the target. */
+    id?: string;
+    label?: string;
+    kind?: "fader" | "knob" | "toggle";
+    /** dB (the value is a linear gain, shown in dB), %, Hz, rpm, ... or empty. */
+    unit?: string;
+    min?: number;
+    max?: number;
+    default?: number;
+    /** The value at the middle of the travel, for skewed ranges. */
+    mid?: number;
+    /** What it moves: gain, pan, mute, solo, send:N, param:SLOT:ID, bypass:SLOT, mix:SLOT, port:PORT:NAME (an extension's output port) or value:NAME (a value kept for the strip). */
+    target: string;
+    /** The strip's main fader. */
+    main?: boolean;
+}
+/** A fader, knob or toggle on a mixer strip. */
+export interface Control {
+    id: string;
+    label: string;
+    kind: "fader" | "knob" | "toggle";
+    unit: string;
+    min: number;
+    max: number;
+    default: number;
+    mid?: number;
+    target: string;
+    main: boolean;
+    /** Now, after automation. */
+    value: number;
+    /** Automation is moving it. */
+    automated: boolean;
+    source: "built-in" | "pinned" | "declared";
+    /** The MIDI control that moves it (ch1 cc7), or empty. */
+    learned: string;
+}
+export interface StripControls {
+    strip: StripId;
+    controls: Control[];
+}
+/** A group id (g1, g2, ...). */
+export type GroupId = string;
+/** A vca group scales and mutes its members with its own fader; a link group moves its members' faders, mutes and solos together. */
+export interface Group {
+    id: GroupId;
+    name: string;
+    kind: "vca" | "link";
+    members: StripId[];
+    gain: number;
+    muted: boolean;
+    /** Which of the theme's six clock colours marks it. */
+    colour: number;
+}
+export interface Meters {
+    strips: {
+        strip: StripId;
+        /** Left and right peak in dBFS, held and falling (-144: silence). */
+        peak: number[];
+        /** Left and right RMS over about 300 ms, dBFS. */
+        rms: number[];
+        /** Went over 0 dBFS since mixer.resetMeters. */
+        clipped: boolean;
+    }[];
+    /** The master output, EBU R128: LUFS (-144 until there is a measurement). */
+    loudness: {
+        momentary: number;
+        shortTerm: number;
+        integrated: number;
+        maxMomentary: number;
+        /** Highest sample peak, dBFS. */
+        maxPeak: number;
+    };
+}
+/** One controller message in a MIDI clip. The value holds until the next point for the same controller. */
+export interface ControllerPoint {
+    /** Quarters from the clip start. */
+    start: number;
+    /** 0 to 127: a MIDI control change (1 is the mod wheel, 64 sustain, 74 brightness). 128: pitch bend. 129: channel pressure. */
+    cc: number;
+    /** 0 to 1. For pitch bend 0.5 is the middle (no bend). */
+    value: number;
+}
+/** A point of an audio clip's gain envelope. The gain moves in a straight line between points; before the first and after the last point the nearest one holds. */
+export interface GainPoint {
+    /** Seconds into the source audio (not the clip), so the envelope stays with the sound when the clip is trimmed, split or stretched. */
+    at: number;
+    /** Linear gain: 1 leaves the sound as it is, 0.5 is about -6 dB, 0 is silent. */
+    gain: number;
+}
+/** Where an audio clip's sound comes from in its file. */
+export interface ClipSource {
+    /** The first source frame the clip plays. */
+    offset: number;
+    /** Frames played, for clips at the source's own speed. */
+    frames: number;
+    /** Frames in the whole source. */
+    length: number;
+    sampleRate: number;
+    channels: number;
 }
 /** Parameters of session.hello. */
 export interface SessionHelloParams {
@@ -433,6 +684,8 @@ export interface TracksAddParams {
     name?: string;
     /** The clock to follow. Default: the first clock. */
     clock?: ClockId;
+    /** For kind signal: the track type to start from. */
+    type?: string;
 }
 /** Result of tracks.add. */
 export type TracksAddResult = Track;
@@ -498,13 +751,13 @@ export interface SlotsSetParams {
     track: TrackId;
     /** 0 is the instrument slot; 1 to 4 are the insert effects, in order. */
     slot: number;
-    /** What to load: "builtin" (by name: synth, click, test-tone), "faust" (Faust code), "plugin" (a VST3 or Audio Unit by pluginId, desktop app only), or "" to empty the slot. */
+    /** What to load: "builtin" (by name: synth, click, test-tone), "faust" (Faust code), "wasm" (a WebAssembly module, see docs/WASM.md), "plugin" (a VST3 or Audio Unit by pluginId, desktop app only), or "" to empty the slot. */
     kind: SlotKind;
-    /** Built-in instrument name, or a display name for Faust code. */
+    /** Built-in instrument name, or a display name for Faust code or a WebAssembly module. */
     name?: string;
-    /** Faust source code, for kind faust. */
+    /** Faust source code, for kind faust; or the module's bytes in base64, for kind wasm. */
     code?: string;
-    /** A .dsp file on this computer, for kind faust. Reloaded when the file changes. Only from programs on this computer. */
+    /** A .dsp file (kind faust) or .wasm file (kind wasm) on this computer. Reloaded when the file changes. Only from programs on this computer. */
     path?: string;
     /** The plugin's identifier, for kind plugin. */
     pluginId?: string;
@@ -877,6 +1130,463 @@ export interface EventsUnsubscribeParams {
 }
 /** Result of events.unsubscribe. */
 export type EventsUnsubscribeResult = Subscriptions;
+/** Result of sync.get. */
+export type SyncGetResult = SyncState;
+/** Parameters of sync.set. */
+export interface SyncSetParams {
+    /** Clock to send as MIDI clock. */
+    midiClockOut?: string;
+    /** Clock to follow incoming MIDI clock. */
+    midiClockIn?: string;
+    /** Clock to follow Ableton Link. */
+    link?: string;
+}
+/** Result of sync.set. */
+export type SyncSetResult = SyncState;
+/** Parameters of clips.trim. */
+export interface ClipsTrimParams {
+    /** The track's id. */
+    track: TrackId;
+    /** The clip's id. */
+    clip: ClipId;
+    /** The new start, in quarters on the track's clock. */
+    start: number;
+    /** The new end, in quarters on the track's clock. */
+    end: number;
+}
+/** Result of clips.trim. */
+export type ClipsTrimResult = Clip;
+/** Parameters of clips.split. */
+export interface ClipsSplitParams {
+    /** The track's id. */
+    track: TrackId;
+    /** The clip's id. */
+    clip: ClipId;
+    /** Where to cut, in quarters on the track's clock. Must be inside the clip. */
+    at: number;
+}
+/** Result of clips.split. */
+export type ClipsSplitResult = {
+    /** The pieces, left to right. */
+    clips: Clip[];
+};
+/** Parameters of clips.duplicate. */
+export interface ClipsDuplicateParams {
+    /** The track's id. */
+    track: TrackId;
+    /** The clip's id. */
+    clip: ClipId;
+    /** Where the copy starts, in quarters on the track's clock. */
+    start: number;
+}
+/** Result of clips.duplicate. */
+export type ClipsDuplicateResult = Clip;
+/** Parameters of clips.setLoop. */
+export interface ClipsSetLoopParams {
+    /** The track's id. */
+    track: TrackId;
+    /** The clip's id. */
+    clip: ClipId;
+    /** Loop length in quarters; 0 turns looping off. */
+    loop: number;
+}
+/** Result of clips.setLoop. */
+export type ClipsSetLoopResult = Clip;
+/** Parameters of clips.setFades. */
+export interface ClipsSetFadesParams {
+    /** The track's id. */
+    track: TrackId;
+    /** The clip's id. */
+    clip: ClipId;
+    /** Fade-in in seconds. */
+    fadeIn?: number;
+    /** Fade-out in seconds. */
+    fadeOut?: number;
+}
+/** Result of clips.setFades. */
+export type ClipsSetFadesResult = Clip;
+/** Parameters of clips.setGain. */
+export interface ClipsSetGainParams {
+    /** The track's id. */
+    track: TrackId;
+    /** The clip's id. */
+    clip: ClipId;
+    /** Linear gain, 0 to 8 (1 leaves the sound as it is). */
+    gain: number;
+}
+/** Result of clips.setGain. */
+export type ClipsSetGainResult = Clip;
+/** Parameters of clips.setFollowTempo. */
+export interface ClipsSetFollowTempoParams {
+    /** The track's id. */
+    track: TrackId;
+    /** The clip's id. */
+    clip: ClipId;
+    /** true to follow the tempo, false for the source's own speed. */
+    on: boolean;
+    /** The tempo the source was played at. Left out: the tempo at the clip now, so nothing changes until the tempo does. */
+    bpm?: number;
+}
+/** Result of clips.setFollowTempo. */
+export type ClipsSetFollowTempoResult = Clip;
+/** Parameters of clips.rename. */
+export interface ClipsRenameParams {
+    /** The track's id. */
+    track: TrackId;
+    /** The clip's id. */
+    clip: ClipId;
+    /** The new name. */
+    name: string;
+}
+/** Result of clips.rename. */
+export type ClipsRenameResult = Clip;
+/** Parameters of clips.setEnvelope. */
+export interface ClipsSetEnvelopeParams {
+    /** The track's id. */
+    track: TrackId;
+    /** The clip's id. */
+    clip: ClipId;
+    /** The new points, in any order. */
+    envelope: GainPoint[];
+}
+/** Result of clips.setEnvelope. */
+export type ClipsSetEnvelopeResult = Clip;
+/** Parameters of clips.reverse. */
+export interface ClipsReverseParams {
+    /** The track's id. */
+    track: TrackId;
+    /** The clip's id. */
+    clip: ClipId;
+}
+/** Result of clips.reverse. */
+export type ClipsReverseResult = Clip;
+/** Parameters of clips.normalize. */
+export interface ClipsNormalizeParams {
+    /** The track's id. */
+    track: TrackId;
+    /** The clip's id. */
+    clip: ClipId;
+    /** The level to reach, in dBFS. */
+    peak?: number;
+}
+/** Result of clips.normalize. */
+export type ClipsNormalizeResult = Clip;
+/** Parameters of clips.transients. */
+export interface ClipsTransientsParams {
+    /** The track's id. */
+    track: TrackId;
+    /** The clip's id. */
+    clip: ClipId;
+    /** 0 finds only strong hits, 1 soft attacks too. */
+    sensitivity?: number;
+}
+/** Result of clips.transients. */
+export type ClipsTransientsResult = {
+    /** Quarters on the track's clock, in order. */
+    transients: number[];
+};
+/** Parameters of clips.slice. */
+export interface ClipsSliceParams {
+    /** The track's id. */
+    track: TrackId;
+    /** The clip's id. */
+    clip: ClipId;
+    /** Where to cut, in quarters on the track's clock. Positions outside the clip are skipped. */
+    at?: number[];
+    /** Without `at`: how readily transients are found, 0 to 1. */
+    sensitivity?: number;
+}
+/** Result of clips.slice. */
+export type ClipsSliceResult = {
+    /** The pieces, left to right. */
+    clips: Clip[];
+};
+/** Parameters of clips.peaks. */
+export interface ClipsPeaksParams {
+    /** The track's id. */
+    track: TrackId;
+    /** The clip's id. */
+    clip: ClipId;
+    /** How many pieces. */
+    points?: number;
+    /** First source frame. Default: the start of the source. */
+    from?: number;
+    /** Source frame to stop before. Default: the end of the source. */
+    to?: number;
+}
+/** Result of clips.peaks. */
+export type ClipsPeaksResult = {
+    from: number;
+    to: number;
+    min: number[];
+    max: number[];
+};
+/** Parameters of ports.register. */
+export interface PortsRegisterParams {
+    /** The port's id, unique in this session. */
+    id: string;
+    /** A display name. Default: the id. */
+    name?: string;
+    /** Default 40. */
+    rateHz?: number;
+    /** Default 0. */
+    latencyMs?: number;
+    /** Default 120. */
+    leadMs?: number;
+    /** Receive the frames of the tracks routed to this other port as well, e.g. a visualizer next to a driver. */
+    mirror?: string;
+}
+/** Result of ports.register. */
+export type PortsRegisterResult = Port;
+/** Parameters of ports.unregister. */
+export interface PortsUnregisterParams {
+    /** The port's id. */
+    id: string;
+}
+/** Result of ports.unregister. */
+export type PortsUnregisterResult = {
+    removed: string;
+};
+/** Result of ports.list. */
+export type PortsListResult = {
+    ports: Port[];
+};
+/** Parameters of signals.registerType. */
+export interface SignalsRegisterTypeParams {
+    /** The type's id; use your extension id as a prefix, e.g. org.example.dmx/light. */
+    id: string;
+    /** A display name, also the base of new tracks' names. */
+    name: string;
+    /** Port for new tracks. */
+    port?: string;
+    /** Loop length for new tracks in quarters; 0 for none. */
+    loop?: number;
+    /** Template lanes for new tracks. */
+    lanes: SignalLane[];
+    /** Mixer controls for tracks of this type, kept as declared. */
+    controls?: unknown[];
+}
+/** Result of signals.registerType. */
+export type SignalsRegisterTypeResult = TrackType;
+/** Result of signals.listTypes. */
+export type SignalsListTypesResult = {
+    types: TrackType[];
+};
+/** Parameters of signals.get. */
+export interface SignalsGetParams {
+    /** A signal track's id. */
+    track: TrackId;
+}
+/** Result of signals.get. */
+export type SignalsGetResult = SignalTrack;
+/** Parameters of signals.set. */
+export interface SignalsSetParams {
+    /** A signal track's id. */
+    track: TrackId;
+    /** Output port id; "" for none. */
+    port?: string;
+    /** Repeat every this many quarters; 0 plays once. */
+    loop?: number;
+    /** Every lane, replacing the current ones. */
+    lanes?: SignalLane[];
+}
+/** Result of signals.set. */
+export type SignalsSetResult = SignalTrack;
+/** Parameters of signals.setLane. */
+export interface SignalsSetLaneParams {
+    /** A signal track's id. */
+    track: TrackId;
+    /** The lane; an existing lane with the same id is replaced. */
+    lane: SignalLane;
+}
+/** Result of signals.setLane. */
+export type SignalsSetLaneResult = SignalLane;
+/** Parameters of project.preload. */
+export interface ProjectPreloadParams {
+    /** The folder or file, as for project.open. */
+    path: string;
+}
+/** Result of project.preload. */
+export type ProjectPreloadResult = PreloadState;
+/** Result of show.get. */
+export type ShowGetResult = ShowState;
+/** Parameters of show.set. */
+export interface ShowSetParams {
+    /** True to lock structural edits. */
+    safe: boolean;
+}
+/** Result of show.set. */
+export type ShowSetResult = ShowState;
+/** Parameters of bus.post. */
+export interface BusPostParams {
+    /** What the message is about; use your extension id, or id/something. */
+    topic: string;
+    /** Anything JSON. */
+    data?: unknown;
+}
+/** Result of bus.post. */
+export type BusPostResult = {
+    /** How many connections it went to. */
+    delivered: number;
+};
+/** Parameters of clips.setControls. */
+export interface ClipsSetControlsParams {
+    /** The track's id. */
+    track: TrackId;
+    /** The clip's id. */
+    clip: ClipId;
+    /** The new points, in any order. */
+    controls: ControllerPoint[];
+}
+/** Result of clips.setControls. */
+export type ClipsSetControlsResult = Clip;
+/** Parameters of mixer.controls. */
+export interface MixerControlsParams {
+    /** The strip. */
+    strip: StripId;
+}
+/** Result of mixer.controls. */
+export type MixerControlsResult = StripControls;
+/** Parameters of mixer.setControl. */
+export interface MixerSetControlParams {
+    /** The strip. */
+    strip: StripId;
+    /** The control's id, from mixer.controls. */
+    control: string;
+    /** The new value, in the control's range (toggles: min or max). */
+    value: number;
+}
+/** Result of mixer.setControl. */
+export type MixerSetControlResult = StripControls;
+/** Parameters of mixer.pinControl. */
+export interface MixerPinControlParams {
+    /** The strip. */
+    strip: StripId;
+    /** The control. */
+    control: ControlSpec;
+}
+/** Result of mixer.pinControl. */
+export type MixerPinControlResult = StripControls;
+/** Parameters of mixer.unpinControl. */
+export interface MixerUnpinControlParams {
+    /** The strip. */
+    strip: StripId;
+    /** The control's id, from mixer.controls. */
+    control: string;
+}
+/** Result of mixer.unpinControl. */
+export type MixerUnpinControlResult = StripControls;
+/** Parameters of mixer.declareControls. */
+export interface MixerDeclareControlsParams {
+    /** The strip. */
+    strip: StripId;
+    /** The controls, first fader is the main one unless one says main. */
+    controls: ControlSpec[];
+}
+/** Result of mixer.declareControls. */
+export type MixerDeclareControlsResult = StripControls;
+/** Result of mixer.groups. */
+export type MixerGroupsResult = {
+    groups: Group[];
+};
+/** Parameters of mixer.addGroup. */
+export interface MixerAddGroupParams {
+    /** Shown on its strip. */
+    name?: string;
+    /** vca (default) or link. */
+    kind?: "vca" | "link";
+    /** Tracks and buses in it. */
+    members?: StripId[];
+}
+/** Result of mixer.addGroup. */
+export type MixerAddGroupResult = Group;
+/** Parameters of mixer.updateGroup. */
+export interface MixerUpdateGroupParams {
+    /** The group. */
+    group: GroupId;
+    /** New name. */
+    name?: string;
+    /** The new member list. */
+    members?: StripId[];
+    /** VCA fader, linear 0 to 4. */
+    gain?: number;
+    /** Mute every member (VCA). */
+    muted?: boolean;
+    /** 0 to 5. */
+    colour?: number;
+}
+/** Result of mixer.updateGroup. */
+export type MixerUpdateGroupResult = Group;
+/** Parameters of mixer.removeGroup. */
+export interface MixerRemoveGroupParams {
+    /** The group. */
+    group: GroupId;
+}
+/** Result of mixer.removeGroup. */
+export type MixerRemoveGroupResult = {
+    removed: boolean;
+};
+/** Parameters of mixer.learn. */
+export interface MixerLearnParams {
+    /** The strip; leave out to cancel learning. */
+    strip?: StripId;
+    /** The control's id, from mixer.controls. */
+    control?: string;
+}
+/** Result of mixer.learn. */
+export type MixerLearnResult = {
+    learning: boolean;
+    strip?: StripId;
+    control?: string;
+};
+/** Parameters of mixer.unlearn. */
+export interface MixerUnlearnParams {
+    /** The strip. */
+    strip: StripId;
+    /** The control's id, from mixer.controls. */
+    control: string;
+}
+/** Result of mixer.unlearn. */
+export type MixerUnlearnResult = StripControls;
+/** Result of mixer.meters. */
+export type MixerMetersResult = Meters;
+/** Result of mixer.resetMeters. */
+export type MixerResetMetersResult = {
+    reset: boolean;
+};
+/** Parameters of mixer.setSlotBypass. */
+export interface MixerSetSlotBypassParams {
+    /** The track, bus or "master". */
+    strip: StripId;
+    /** Track slots 0 (instrument) to 4, bus slots 0 to 3. */
+    slot: number;
+    /** True to bypass. */
+    bypass: boolean;
+}
+/** Result of mixer.setSlotBypass. */
+export type MixerSetSlotBypassResult = Strip;
+/** Parameters of mixer.setSlotMix. */
+export interface MixerSetSlotMixParams {
+    /** The track, bus or "master". */
+    strip: StripId;
+    /** Track slots 0 (instrument) to 4, bus slots 0 to 3. */
+    slot: number;
+    /** 0 (dry: the effect's input) to 1 (wet: its output, the default). */
+    mix: number;
+}
+/** Result of mixer.setSlotMix. */
+export type MixerSetSlotMixResult = Strip;
+/** Parameters of mixer.moveSlot. */
+export interface MixerMoveSlotParams {
+    /** The track, bus or "master". */
+    strip: StripId;
+    /** The slot to move. */
+    from: number;
+    /** Where it goes; the slots between shift over. */
+    to: number;
+}
+/** Result of mixer.moveSlot. */
+export type MixerMoveSlotResult = Strip;
 /** Every method, by name: its parameters and its result. */
 export interface Methods {
     "session.hello": {
@@ -1127,6 +1837,186 @@ export interface Methods {
         params: EventsUnsubscribeParams;
         result: EventsUnsubscribeResult;
     };
+    "sync.get": {
+        params: Record<string, never>;
+        result: SyncGetResult;
+    };
+    "sync.set": {
+        params: SyncSetParams;
+        result: SyncSetResult;
+    };
+    "clips.trim": {
+        params: ClipsTrimParams;
+        result: ClipsTrimResult;
+    };
+    "clips.split": {
+        params: ClipsSplitParams;
+        result: ClipsSplitResult;
+    };
+    "clips.duplicate": {
+        params: ClipsDuplicateParams;
+        result: ClipsDuplicateResult;
+    };
+    "clips.setLoop": {
+        params: ClipsSetLoopParams;
+        result: ClipsSetLoopResult;
+    };
+    "clips.setFades": {
+        params: ClipsSetFadesParams;
+        result: ClipsSetFadesResult;
+    };
+    "clips.setGain": {
+        params: ClipsSetGainParams;
+        result: ClipsSetGainResult;
+    };
+    "clips.setFollowTempo": {
+        params: ClipsSetFollowTempoParams;
+        result: ClipsSetFollowTempoResult;
+    };
+    "clips.rename": {
+        params: ClipsRenameParams;
+        result: ClipsRenameResult;
+    };
+    "clips.setEnvelope": {
+        params: ClipsSetEnvelopeParams;
+        result: ClipsSetEnvelopeResult;
+    };
+    "clips.reverse": {
+        params: ClipsReverseParams;
+        result: ClipsReverseResult;
+    };
+    "clips.normalize": {
+        params: ClipsNormalizeParams;
+        result: ClipsNormalizeResult;
+    };
+    "clips.transients": {
+        params: ClipsTransientsParams;
+        result: ClipsTransientsResult;
+    };
+    "clips.slice": {
+        params: ClipsSliceParams;
+        result: ClipsSliceResult;
+    };
+    "clips.peaks": {
+        params: ClipsPeaksParams;
+        result: ClipsPeaksResult;
+    };
+    "ports.register": {
+        params: PortsRegisterParams;
+        result: PortsRegisterResult;
+    };
+    "ports.unregister": {
+        params: PortsUnregisterParams;
+        result: PortsUnregisterResult;
+    };
+    "ports.list": {
+        params: Record<string, never>;
+        result: PortsListResult;
+    };
+    "signals.registerType": {
+        params: SignalsRegisterTypeParams;
+        result: SignalsRegisterTypeResult;
+    };
+    "signals.listTypes": {
+        params: Record<string, never>;
+        result: SignalsListTypesResult;
+    };
+    "signals.get": {
+        params: SignalsGetParams;
+        result: SignalsGetResult;
+    };
+    "signals.set": {
+        params: SignalsSetParams;
+        result: SignalsSetResult;
+    };
+    "signals.setLane": {
+        params: SignalsSetLaneParams;
+        result: SignalsSetLaneResult;
+    };
+    "project.preload": {
+        params: ProjectPreloadParams;
+        result: ProjectPreloadResult;
+    };
+    "show.get": {
+        params: Record<string, never>;
+        result: ShowGetResult;
+    };
+    "show.set": {
+        params: ShowSetParams;
+        result: ShowSetResult;
+    };
+    "bus.post": {
+        params: BusPostParams;
+        result: BusPostResult;
+    };
+    "clips.setControls": {
+        params: ClipsSetControlsParams;
+        result: ClipsSetControlsResult;
+    };
+    "mixer.controls": {
+        params: MixerControlsParams;
+        result: MixerControlsResult;
+    };
+    "mixer.setControl": {
+        params: MixerSetControlParams;
+        result: MixerSetControlResult;
+    };
+    "mixer.pinControl": {
+        params: MixerPinControlParams;
+        result: MixerPinControlResult;
+    };
+    "mixer.unpinControl": {
+        params: MixerUnpinControlParams;
+        result: MixerUnpinControlResult;
+    };
+    "mixer.declareControls": {
+        params: MixerDeclareControlsParams;
+        result: MixerDeclareControlsResult;
+    };
+    "mixer.groups": {
+        params: Record<string, never>;
+        result: MixerGroupsResult;
+    };
+    "mixer.addGroup": {
+        params: MixerAddGroupParams;
+        result: MixerAddGroupResult;
+    };
+    "mixer.updateGroup": {
+        params: MixerUpdateGroupParams;
+        result: MixerUpdateGroupResult;
+    };
+    "mixer.removeGroup": {
+        params: MixerRemoveGroupParams;
+        result: MixerRemoveGroupResult;
+    };
+    "mixer.learn": {
+        params: MixerLearnParams;
+        result: MixerLearnResult;
+    };
+    "mixer.unlearn": {
+        params: MixerUnlearnParams;
+        result: MixerUnlearnResult;
+    };
+    "mixer.meters": {
+        params: Record<string, never>;
+        result: MixerMetersResult;
+    };
+    "mixer.resetMeters": {
+        params: Record<string, never>;
+        result: MixerResetMetersResult;
+    };
+    "mixer.setSlotBypass": {
+        params: MixerSetSlotBypassParams;
+        result: MixerSetSlotBypassResult;
+    };
+    "mixer.setSlotMix": {
+        params: MixerSetSlotMixParams;
+        result: MixerSetSlotMixResult;
+    };
+    "mixer.moveSlot": {
+        params: MixerMoveSlotParams;
+        result: MixerMoveSlotResult;
+    };
 }
 /** Every event, by name: the data it carries. */
 export interface Events {
@@ -1147,13 +2037,14 @@ export interface Events {
     };
     /** A slot finished loading, was emptied, or was bypassed for CPU. */
     "slot.changed": SlotState;
-    /** A bus, a strip's routing or automation, or a parameter changed, from the API or the app. */
+    /** A bus, a strip's routing, automation or controls, a group, or a parameter changed, from the API or the app. */
     "mixer.changed": {
         strip: StripId;
         /** True when a bus was removed. */
         removed?: boolean;
         bus?: Bus;
         routing?: Strip;
+        group?: Group;
     };
     /** An export started, moved on (about 10 times a second), finished, failed or was cancelled. */
     "export.progress": ExportStatus;
@@ -1178,6 +2069,12 @@ export interface Events {
         stream: "stdout" | "stderr" | "host";
         line: string;
     };
+    /** What an output port should show at atMs: every lane routed to it and the cues since the last frame. Sent only to the connection that registered the port, without subscribing. */
+    "ports.frame": PortFrame;
+    /** Show-safe was turned on or off, or the preloaded project changed or finished loading. */
+    "show.changed": ShowState;
+    /** A message someone sent with bus.post. */
+    "bus.message": BusMessage;
     /** The theme in use changed: switched, or its file was edited. Also sent when themes were added or removed. */
     "theme.changed": {
         active: ThemeId;
@@ -1240,7 +2137,7 @@ export declare class GeneratedApi {
         /**
          * Add a clock.
          * The new clock starts at the current position of the timeline. Up to 64 clocks.
-         * Errors: Limit.
+         * Errors: Limit, ShowLocked.
          */
         add: (params?: ClocksAddParams) => Promise<ClocksAddResult>;
         /**
@@ -1252,19 +2149,19 @@ export declare class GeneratedApi {
         /**
          * Change a clock's meter.
          * Applies within one audio block. Metronome tracks on the clock follow the new meter.
-         * Errors: NotFound.
+         * Errors: NotFound, ShowLocked.
          */
         setMeter: (params: ClocksSetMeterParams) => Promise<ClocksSetMeterResult>;
         /**
          * Make a clock follow another clock's tempo at a ratio.
          * From the parent's next bar line, this clock's tempo is the parent's tempo times the ratio, and it stays in a fixed phase with the parent. At that moment this clock jumps forward to its own next bar line so both start a bar together. The result shows the new link straight away; clocks.get and clocks.tick show the new tempo once the link has taken effect.
-         * Errors: NotFound, InvalidLink.
+         * Errors: NotFound, InvalidLink, ShowLocked.
          */
         link: (params: ClocksLinkParams) => Promise<ClocksLinkResult>;
         /**
          * Stop following another clock.
          * The clock keeps its current tempo and position and becomes free. Unlinking a free clock does nothing.
-         * Errors: NotFound.
+         * Errors: NotFound, ShowLocked.
          */
         unlink: (params: ClocksUnlinkParams) => Promise<ClocksUnlinkResult>;
     };
@@ -1280,18 +2177,18 @@ export declare class GeneratedApi {
         get: (params: TracksGetParams) => Promise<TracksGetResult>;
         /**
          * Add a track.
-         * The new track goes at the end of the list. It can be added while playing. A MIDI track starts with the built-in synth in slot 0; replace it with slots.set.
-         * Errors: NotFound.
+         * The new track goes at the end of the list. It can be added while playing. A MIDI track starts with the built-in synth in slot 0; replace it with slots.set. A signal track starts from a track type (see signals.registerType) or, with no type, with one curve lane called value.
+         * Errors: NotFound, ShowLocked.
          */
         add: (params: TracksAddParams) => Promise<TracksAddResult>;
         /**
          * Remove a track and its clips.
-         * Errors: NotFound.
+         * Errors: NotFound, ShowLocked.
          */
         remove: (params: TracksRemoveParams) => Promise<TracksRemoveResult>;
         /**
          * Move a track to a new position in the list.
-         * Errors: NotFound.
+         * Errors: NotFound, ShowLocked.
          */
         move: (params: TracksMoveParams) => Promise<TracksMoveResult>;
         /**
@@ -1302,7 +2199,7 @@ export declare class GeneratedApi {
         update: (params: TracksUpdateParams) => Promise<TracksUpdateResult>;
         /**
          * Choose a track's inputs.
-         * Errors: NotFound.
+         * Errors: NotFound, ShowLocked.
          */
         setInput: (params: TracksSetInputParams) => Promise<TracksSetInputResult>;
     };
@@ -1310,42 +2207,132 @@ export declare class GeneratedApi {
         /**
          * Put an instrument or effect in a track's slot, or empty it.
          * Loading happens in the background while audio keeps playing; the old processor crossfades into the new one. The result says loading is under way; slot.changed reports when it is done, and session.error if it failed. Faust needs the "faust" capability, plugins the "plugins" capability (see session.hello).
-         * Errors: NotFound, Unavailable, LocalOnly.
+         * Errors: NotFound, Unavailable, LocalOnly, ShowLocked.
          */
         set: (params: SlotsSetParams) => Promise<SlotsSetResult>;
     };
     readonly clips: {
         /**
          * Add a MIDI clip to a track.
-         * Errors: NotFound.
+         * Errors: NotFound, ShowLocked.
          */
         addMidi: (params: ClipsAddMidiParams) => Promise<ClipsAddMidiResult>;
         /**
          * Add an audio file to a track as a clip.
          * The file is read into memory and copied into the project folder when the project is saved.
-         * Errors: NotFound, InvalidValue, LocalOnly.
+         * Errors: NotFound, InvalidValue, LocalOnly, ShowLocked.
          */
         addAudio: (params: ClipsAddAudioParams) => Promise<ClipsAddAudioResult>;
         /**
          * Replace a MIDI clip's notes.
-         * Errors: NotFound.
+         * Errors: NotFound, ShowLocked.
          */
         setNotes: (params: ClipsSetNotesParams) => Promise<ClipsSetNotesResult>;
         /**
          * Move a clip.
-         * Errors: NotFound.
+         * Errors: NotFound, ShowLocked.
          */
         move: (params: ClipsMoveParams) => Promise<ClipsMoveResult>;
         /**
          * Change a MIDI clip's length.
-         * Errors: NotFound.
+         * Errors: NotFound, ShowLocked.
          */
         setLength: (params: ClipsSetLengthParams) => Promise<ClipsSetLengthResult>;
         /**
          * Remove a clip.
-         * Errors: NotFound.
+         * Errors: NotFound, ShowLocked.
          */
         remove: (params: ClipsRemoveParams) => Promise<ClipsRemoveResult>;
+        /**
+         * Trim a clip to a new start and end.
+         * Positions are quarters on the track's clock. The sound stays where it was in time: trimming the front cuts it away instead of sliding it. Undoable.
+         * Errors: NotFound, InvalidValue, ShowLocked.
+         */
+        trim: (params: ClipsTrimParams) => Promise<ClipsTrimResult>;
+        /**
+         * Split a clip in two.
+         * The left piece keeps the clip's id. Undoable.
+         * Errors: NotFound, InvalidValue, ShowLocked.
+         */
+        split: (params: ClipsSplitParams) => Promise<ClipsSplitResult>;
+        /**
+         * Copy a clip to another place on its track.
+         * Undoable.
+         * Errors: NotFound, InvalidValue, ShowLocked.
+         */
+        duplicate: (params: ClipsDuplicateParams) => Promise<ClipsDuplicateResult>;
+        /**
+         * Loop the start of a clip's content.
+         * Content [0, loop) repeats for as long as the clip lasts. MIDI clips and audio clips that follow the tempo. Undoable.
+         * Errors: NotFound, InvalidValue, ShowLocked.
+         */
+        setLoop: (params: ClipsSetLoopParams) => Promise<ClipsSetLoopResult>;
+        /**
+         * Set an audio clip's fade-in and fade-out.
+         * Equal-power fades, in seconds. Undoable.
+         * Errors: NotFound, InvalidValue, ShowLocked.
+         */
+        setFades: (params: ClipsSetFadesParams) => Promise<ClipsSetFadesResult>;
+        /**
+         * Set a clip's gain.
+         * Audio clips. Undoable.
+         * Errors: NotFound, InvalidValue, ShowLocked.
+         */
+        setGain: (params: ClipsSetGainParams) => Promise<ClipsSetGainResult>;
+        /**
+         * Make an audio clip follow the track's tempo, or play at its own speed.
+         * Following the tempo time-stretches the sound (pitch stays). The clip then has a length, offset and loop in quarters like a MIDI clip. Undoable.
+         * Errors: NotFound, InvalidValue, ShowLocked.
+         */
+        setFollowTempo: (params: ClipsSetFollowTempoParams) => Promise<ClipsSetFollowTempoResult>;
+        /**
+         * Rename a clip.
+         * Undoable.
+         * Errors: NotFound, InvalidValue, ShowLocked.
+         */
+        rename: (params: ClipsRenameParams) => Promise<ClipsRenameResult>;
+        /**
+         * Replace an audio clip's gain envelope.
+         * Points are placed by source time, so the shape stays on the sound when the clip is trimmed, split or stretched. An empty list makes the clip flat again. Undoable.
+         * Errors: NotFound, InvalidValue, ShowLocked.
+         */
+        setEnvelope: (params: ClipsSetEnvelopeParams) => Promise<ClipsSetEnvelopeResult>;
+        /**
+         * Play an audio clip backwards.
+         * Writes a reversed copy of the source next to the project's audio and points the clip at it; the same stretch of sound plays in the same place, back to front. The envelope is mirrored with it. Undoable.
+         * Errors: NotFound, InvalidValue, ShowLocked.
+         */
+        reverse: (params: ClipsReverseParams) => Promise<ClipsReverseResult>;
+        /**
+         * Set an audio clip's gain so its loudest moment reaches a level.
+         * Measures the loudest sample the clip plays (after its envelope) and sets the clip gain. The audio file is not changed. Undoable.
+         * Errors: NotFound, InvalidValue, ShowLocked.
+         */
+        normalize: (params: ClipsNormalizeParams) => Promise<ClipsNormalizeResult>;
+        /**
+         * Find where sounds start inside an audio clip.
+         * Drum hits, plucks and note attacks, as quarters on the track's clock, at least 50 ms apart. Nothing within 10 ms of the clip start is listed. Nothing changes; use clips.slice to cut there.
+         * Errors: NotFound, InvalidValue.
+         */
+        transients: (params: ClipsTransientsParams) => Promise<ClipsTransientsResult>;
+        /**
+         * Cut a clip into pieces.
+         * Splits at each position inside the clip, or, with no positions, at the transients clips.transients finds. One undo step for the whole slice.
+         * Errors: NotFound, InvalidValue, ShowLocked.
+         */
+        slice: (params: ClipsSliceParams) => Promise<ClipsSliceResult>;
+        /**
+         * Read an audio clip's waveform for drawing.
+         * The lowest and highest sample of each of `points` equal pieces of the source (all channels together). Nothing changes.
+         * Errors: NotFound, InvalidValue.
+         */
+        peaks: (params: ClipsPeaksParams) => Promise<ClipsPeaksResult>;
+        /**
+         * Replace a MIDI clip's controller points: CCs, pitch bend and pressure.
+         * Each point sends one MIDI message when the clip plays it (at the same moment, before any note that starts there). Loops and offsets apply as for notes. Undoable.
+         * Errors: NotFound, InvalidValue, ShowLocked.
+         */
+        setControls: (params: ClipsSetControlsParams) => Promise<ClipsSetControlsResult>;
     };
     readonly mixer: {
         /**
@@ -1354,12 +2341,12 @@ export declare class GeneratedApi {
         get: () => Promise<MixerGetResult>;
         /**
          * Add a bus: a mix of tracks with its own effects that feeds the master bus.
-         * Errors: Limit.
+         * Errors: Limit, ShowLocked.
          */
         addBus: (params?: MixerAddBusParams) => Promise<MixerAddBusResult>;
         /**
          * Remove a bus. Tracks that went to it go to the master bus; sends to it turn off.
-         * Errors: NotFound, InvalidValue.
+         * Errors: NotFound, InvalidValue, ShowLocked.
          */
         removeBus: (params: MixerRemoveBusParams) => Promise<MixerRemoveBusResult>;
         /**
@@ -1370,7 +2357,7 @@ export declare class GeneratedApi {
         /**
          * Put an effect in one of a bus's four insert slots, or empty it.
          * Unlike track slots, bus effects load before the call returns. Faust needs the "faust" capability, plugins the "plugins" capability.
-         * Errors: NotFound, InvalidValue, Unavailable, LocalOnly.
+         * Errors: NotFound, InvalidValue, Unavailable, LocalOnly, ShowLocked.
          */
         setBusSlot: (params: MixerSetBusSlotParams) => Promise<MixerSetBusSlotResult>;
         /**
@@ -1380,7 +2367,7 @@ export declare class GeneratedApi {
         strip: (params: MixerStripParams) => Promise<MixerStripResult>;
         /**
          * Send a track's output to the master bus or to a bus.
-         * Errors: NotFound.
+         * Errors: NotFound, ShowLocked.
          */
         setOutput: (params: MixerSetOutputParams) => Promise<MixerSetOutputResult>;
         /**
@@ -1391,7 +2378,7 @@ export declare class GeneratedApi {
         /**
          * Replace one automation lane of a track, a bus or the master bus.
          * Values between points ramp in a straight line unless a point has step true. Before the first point the lane holds the first value, after the last the last value. Positions are quarters on the strip's clock (a track's own clock, or the bus's clock).
-         * Errors: NotFound, InvalidValue.
+         * Errors: NotFound, InvalidValue, ShowLocked.
          */
         setAutomation: (params: MixerSetAutomationParams) => Promise<MixerSetAutomationResult>;
         /**
@@ -1411,12 +2398,95 @@ export declare class GeneratedApi {
          * Errors: NotFound.
          */
         setParameter: (params: MixerSetParameterParams) => Promise<MixerSetParameterResult>;
+        /**
+         * List a strip's controls: its faders, knobs and toggles, with their units and values.
+         * Audio and MIDI tracks have gain (dB), pan, mute, solo and a knob per send in use; buses and master gain, pan and mute; VCA groups gain and mute. An extension's track kind declares its own list, and any parameter can be pinned.
+         * Errors: NotFound.
+         */
+        controls: (params: MixerControlsParams) => Promise<MixerControlsResult>;
+        /**
+         * Move a control. Follows link groups; undoable; values outside the range are clamped.
+         * Errors: NotFound, InvalidValue.
+         */
+        setControl: (params: MixerSetControlParams) => Promise<MixerSetControlResult>;
+        /**
+         * Add a control to a strip: a knob for any parameter of its instruments and effects, or any target.
+         * Errors: NotFound, InvalidValue, ShowLocked.
+         */
+        pinControl: (params: MixerPinControlParams) => Promise<MixerPinControlResult>;
+        /**
+         * Remove a pinned control.
+         * Errors: NotFound, ShowLocked.
+         */
+        unpinControl: (params: MixerUnpinControlParams) => Promise<MixerUnpinControlResult>;
+        /**
+         * Give a track its own controls, replacing the built-in ones: what an extension's track kind uses.
+         * Values of port: and value: targets are kept with the project and handed to the extension that owns the port. Not undoable; the declaring extension sets them again when it starts.
+         * Errors: NotFound, InvalidValue, ShowLocked.
+         */
+        declareControls: (params: MixerDeclareControlsParams) => Promise<MixerDeclareControlsResult>;
+        /**
+         * List the VCA and link groups.
+         */
+        groups: () => Promise<MixerGroupsResult>;
+        /**
+         * Add a VCA group (its own fader scales its members) or a link group (members move together).
+         * Errors: InvalidValue, ShowLocked.
+         */
+        addGroup: (params?: MixerAddGroupParams) => Promise<MixerAddGroupResult>;
+        /**
+         * Change a group: name, members, its fader and mute (VCA), colour.
+         * Errors: NotFound, InvalidValue, ShowLocked.
+         */
+        updateGroup: (params: MixerUpdateGroupParams) => Promise<MixerUpdateGroupResult>;
+        /**
+         * Remove a group. Its members keep their own settings.
+         * Errors: NotFound, ShowLocked.
+         */
+        removeGroup: (params: MixerRemoveGroupParams) => Promise<MixerRemoveGroupResult>;
+        /**
+         * MIDI learn: the next MIDI control change Signalbox receives will move this control. No strip cancels.
+         * Errors: NotFound, ShowLocked.
+         */
+        learn: (params?: MixerLearnParams) => Promise<MixerLearnResult>;
+        /**
+         * Forget the MIDI control learned for a control.
+         * Errors: NotFound, ShowLocked.
+         */
+        unlearn: (params: MixerUnlearnParams) => Promise<MixerUnlearnResult>;
+        /**
+         * Read every strip's meters and the master's loudness.
+         * Poll it 10 to 30 times a second for a live display. Levels are dBFS; loudness is LUFS.
+         */
+        meters: () => Promise<MixerMetersResult>;
+        /**
+         * Clear the clip lights and start the loudness measurement again.
+         */
+        resetMeters: () => Promise<MixerResetMetersResult>;
+        /**
+         * Bypass a slot, or bring it back.
+         * A bypassed effect passes its input through and is not run; a bypassed instrument goes silent. The change glides over about 10 ms. Undoable.
+         * Errors: NotFound, InvalidValue.
+         */
+        setSlotBypass: (params: MixerSetSlotBypassParams) => Promise<MixerSetSlotBypassResult>;
+        /**
+         * Set how much of a slot's effect to hear (wet/dry).
+         * Glides over about 10 ms. Has no effect on an instrument slot. Undoable.
+         * Errors: NotFound, InvalidValue.
+         */
+        setSlotMix: (params: MixerSetSlotMixParams) => Promise<MixerSetSlotMixResult>;
+        /**
+         * Move an effect to another position in a strip's chain.
+         * Track inserts are slots 1 to 4 (the instrument in slot 0 stays put); bus and master slots are 0 to 3. Bypass, mix, parameter values, automation and pinned controls move with their effect. The effects that move are reloaded. Undoable.
+         * Errors: NotFound, InvalidValue, ShowLocked.
+         */
+        moveSlot: (params: MixerMoveSlotParams) => Promise<MixerMoveSlotResult>;
     };
     readonly export: {
         /**
          * Render the project to audio files: the mix, and optionally one stem per track and bus.
          * Rendering happens offline, in the background, faster than real time, while you keep playing. It renders a copy of the project as it is when you call. export.progress reports progress and the files when it is done. Only from programs on this computer.
-         * Errors: InvalidValue, LocalOnly.
+         * Errors: InvalidValue, LocalOnly, ShowLocked.
          */
         start: (params: ExportStartParams) => Promise<ExportStartResult>;
         /**
@@ -1436,6 +2506,7 @@ export declare class GeneratedApi {
         /**
          * Start a new, empty project: one clock, one audio track, one MIDI track.
          * Unsaved changes in the current project are lost.
+         * Errors: ShowLocked.
          */
         new: () => Promise<ProjectNewResult>;
         /**
@@ -1450,6 +2521,12 @@ export declare class GeneratedApi {
          * Errors: Failed, LocalOnly.
          */
         open: (params: ProjectOpenParams) => Promise<ProjectOpenResult>;
+        /**
+         * Read the next project ahead of time, while this one keeps playing, so project.open of the same path starts at once.
+         * Reads the project file, its audio clips and its Faust modules and plugins (in the background; show.get says when they are ready). Only one project is preloaded at a time: preloading another replaces it, and opening a different project drops it. If the file changes before it opens, it is read again. Only from programs on this computer.
+         * Errors: Failed, LocalOnly.
+         */
+        preload: (params: ProjectPreloadParams) => Promise<ProjectPreloadResult>;
     };
     readonly theme: {
         /**
@@ -1495,17 +2572,17 @@ export declare class GeneratedApi {
         /**
          * Install an extension from a folder on this computer and start it.
          * Signalbox keeps a reference to the folder (it does not copy it), checks the manifest, starts the extension in its own process with a token limited to the permissions the manifest asks for, and restarts it if it exits. Installing an id that is already installed replaces it. Only from programs on this computer.
-         * Errors: InvalidExtension, LocalOnly.
+         * Errors: InvalidExtension, LocalOnly, ShowLocked.
          */
         install: (params: ExtensionsInstallParams) => Promise<ExtensionsInstallResult>;
         /**
          * Stop and forget an extension. Its folder is left alone.
-         * Errors: NotFound.
+         * Errors: NotFound, ShowLocked.
          */
         uninstall: (params: ExtensionsUninstallParams) => Promise<ExtensionsUninstallResult>;
         /**
          * Start or stop an extension, and remember the choice.
-         * Errors: NotFound.
+         * Errors: NotFound, ShowLocked.
          */
         setEnabled: (params: ExtensionsSetEnabledParams) => Promise<ExtensionsSetEnabledResult>;
         /**
@@ -1531,6 +2608,79 @@ export declare class GeneratedApi {
          * Stop receiving events.
          */
         unsubscribe: (params: EventsUnsubscribeParams) => Promise<EventsUnsubscribeResult>;
+    };
+    readonly sync: {
+        /**
+         * Which clocks send MIDI clock, follow MIDI clock and follow Ableton Link.
+         */
+        get: () => Promise<SyncGetResult>;
+        /**
+         * Choose which clocks send MIDI clock, follow MIDI clock and follow Ableton Link. Leave a field out to keep it.
+         * Errors: NotFound.
+         */
+        set: (params?: SyncSetParams) => Promise<SyncSetResult>;
+    };
+    readonly ports: {
+        /**
+         * Register an output port: this connection then receives a ports.frame event for it about rateHz times a second, ahead of time.
+         * For drivers such as DMX lighting. The port goes away when this connection closes. Registering an id again from the same connection updates it.
+         * Errors: InvalidValue.
+         */
+        register: (params: PortsRegisterParams) => Promise<PortsRegisterResult>;
+        /**
+         * Remove an output port this connection registered.
+         * Errors: NotFound.
+         */
+        unregister: (params: PortsUnregisterParams) => Promise<PortsUnregisterResult>;
+        /**
+         * List the output ports registered now.
+         */
+        list: () => Promise<PortsListResult>;
+    };
+    readonly signals: {
+        /**
+         * Offer a kind of signal track (its lanes, port and mixer controls) that people can add from the app or tracks.add.
+         * Goes away when this connection closes; tracks already made from it stay.
+         * Errors: InvalidValue.
+         */
+        registerType: (params: SignalsRegisterTypeParams) => Promise<SignalsRegisterTypeResult>;
+        /**
+         * List the signal track types offered now.
+         */
+        listTypes: () => Promise<SignalsListTypesResult>;
+        /**
+         * A signal track's lanes, loop and port.
+         * Errors: NotFound.
+         */
+        get: (params: SignalsGetParams) => Promise<SignalsGetResult>;
+        /**
+         * Change a signal track's port, loop or lanes (all lanes at once). Leave a field out to keep it. One undo step.
+         * Errors: NotFound, InvalidValue, ShowLocked.
+         */
+        set: (params: SignalsSetParams) => Promise<SignalsSetResult>;
+        /**
+         * Add or replace one lane of a signal track (matched by id). One undo step.
+         * Errors: NotFound, InvalidValue, ShowLocked.
+         */
+        setLane: (params: SignalsSetLaneParams) => Promise<SignalsSetLaneResult>;
+    };
+    readonly show: {
+        /**
+         * Performance mode: whether show-safe is on, and the preloaded next project.
+         */
+        get: () => Promise<ShowGetResult>;
+        /**
+         * Turn show-safe mode on or off.
+         * While it is on, methods that change the project's structure (adding or removing tracks, clips, buses and slots, changing meters and links, installing extensions, starting an export) are refused with error 1010, from the API and in the app. Playing, stopping, tempo, mixing, muting and opening projects still work. It is not saved in the project.
+         */
+        set: (params: ShowSetParams) => Promise<ShowSetResult>;
+    };
+    readonly bus: {
+        /**
+         * Send a message to every client listening for bus.message: a way for an extension's panel and its process (or two extensions) to talk.
+         * Messages are not stored: only connections subscribed at the time get them, the sender included. Keep them small (64 KB at most).
+         */
+        post: (params: BusPostParams) => Promise<BusPostResult>;
     };
     constructor(caller: Caller);
 }

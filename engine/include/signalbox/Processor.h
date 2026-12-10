@@ -90,6 +90,13 @@ public:
     }
     // Samples of delay this processor adds (lookahead, FFT blocks).
     virtual int latencySamples() const { return 0; }
+
+    // Internal state that parameters do not cover (a plugin's preset, its
+    // editor settings), as printable text, saved with the project. Both are
+    // called on the message thread; loadState() before the processor goes
+    // live. Empty means nothing to save.
+    virtual std::string saveState() const { return {}; }
+    virtual void loadState(const std::string& state) { (void)state; }
 };
 
 }  // namespace signalbox

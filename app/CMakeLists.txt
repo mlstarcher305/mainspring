@@ -15,15 +15,19 @@ target_sources(SignalboxApp PRIVATE
   Source/Main.cpp
   Source/MainComponent.cpp
   Source/ArrangeView.cpp
+  Source/DeviceView.cpp
+  Source/AudioEditor.cpp
   Source/MixerView.cpp
   Source/ExtensionBrowser.cpp
+  Source/Widgets.cpp
   Source/Theme.cpp
   Source/ClockMapEditor.cpp
   Source/PianoRoll.cpp
   Source/SlotLoaders.cpp
   Source/HostedPlugin.cpp
   Source/PluginScanner.cpp
-  Source/SelfTest.cpp)
+  Source/SelfTest.cpp
+  Source/SyncDevices.cpp)
 
 target_compile_definitions(SignalboxApp PRIVATE
   SIGNALBOX_VERSION="${PROJECT_VERSION}"
@@ -47,6 +51,14 @@ target_link_libraries(SignalboxApp
   PUBLIC
     juce::juce_recommended_config_flags
     juce::juce_recommended_warning_flags)
+
+if(SIGNALBOX_WITH_LINK)
+  target_link_libraries(SignalboxApp PRIVATE signalbox::link)
+endif()
+
+if(SIGNALBOX_WITH_WASM)
+  target_link_libraries(SignalboxApp PRIVATE signalbox::wasm)
+endif()
 
 if(SIGNALBOX_WITH_FAUST)
   target_link_libraries(SignalboxApp PRIVATE signalbox::faust)

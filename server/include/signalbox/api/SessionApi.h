@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #pragma once
 
+#include <chrono>
 #include <map>
 #include <string>
 #include <vector>
@@ -29,6 +30,13 @@ public:
     // Sends the events gathered since the last call, and clocks.tick while
     // playing. Call about 20 times a second, after Session::idle().
     void publish(Server& server);
+    // The server bus.post publishes through (none in tests that have no server).
+    void attachServer(Server* server) { server_ = server; }
+    // Sends output port frames to the connections that registered the ports.
+    // Call on every tick, not throttled like publish().
+    void flushPorts(Server& server);
+    // A connection closed: its ports and track types go.
+    void connectionClosed(uint64_t connection);
 
     // Bar and beat (from 1) of a position in quarters under a meter.
     static std::pair<int, int> barAndBeat(double quarter, int numerator, int denominator);
@@ -56,12 +64,18 @@ private:
     double clockBpm(const SessionState& s, const std::string& clock) const;
     void requireLocal(const CallContext& ctx, const std::string& what) const;
     void onSessionEvent(const SessionEvent& e);
+    void bindControls();  // SessionApiControls.cpp
+    void bindClips();     // SessionApiClips.cpp: clip editing and the audio editor
+    json controlsJson(const std::string& strip) const;  // throws NotFound
+    json groupJson(const std::string& id) const;        // throws NotFound
+    bool isGroup(const std::string& id) const;
 
     Api& api_;
     Session& session_;
     std::string appVersion_;
     std::vector<std::string> capabilities_;
     int listener_ = 0;
+    std::vector<PortFrame> pendingFrames_;
 
     // Gathered from Session events, sent by publish().
     bool transportChanged_ = false, clocksChanged_ = false, tracksChanged_ = false, projectChanged_ = false;
@@ -73,6 +87,14 @@ private:
     std::vector<json> errors_;
     std::map<std::string, json> lastClocks_;  // to send clocks.changed only for clocks that changed
     bool lastPlaying_ = false;
+    // Set by play/stop until the engine shows that state (see publish()).
+    void expectPlaying(bool playing);
+    json preloadJson() const;
+    Server* server_ = nullptr;
+    json showJson() const;
+    json lastShow_ = json{{"safe", false}, {"preload", nullptr}};
+    int expectedPlaying_ = -1;
+    std::chrono::steady_clock::time_point expectedSince_;
     bool sentStopTick_ = true;
 };
 

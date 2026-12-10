@@ -12,6 +12,7 @@
 #include <memory>
 #include <string>
 #include <vector>
+#include <nlohmann/json.hpp>
 
 #include "signalbox/Session.h"
 #include "signalbox/Wav.h"
@@ -27,6 +28,8 @@ struct StripModel {
     std::vector<AutomationLaneInfo> lanes;
     std::map<std::string, float> params;  // "slot:id" -> value
     std::array<std::vector<ParameterInfo>, 5> paramInfos;  // what each slot's processor offers
+    std::array<bool, 5> bypass{};                          // per slot
+    std::array<float, 5> wet{1.0f, 1.0f, 1.0f, 1.0f, 1.0f};  // per slot, 0 dry .. 1 wet
 };
 
 struct BusModel {
@@ -40,6 +43,7 @@ struct BusModel {
     std::array<SlotSpec, Bus::kInsertSlots> slots{};
     std::array<std::string, Bus::kInsertSlots> errors{};
     std::array<std::string, Bus::kInsertSlots> loadedNames{};
+    std::array<Processor*, Bus::kInsertSlots> processors{};  // what is in each slot now, for saveState()
     StripModel strip;
 };
 
@@ -55,6 +59,18 @@ struct SessionMixer {
     std::vector<BusModel> buses;
     int busCounter = 0;
     const Engine* appliedTo = nullptr;
+
+    // Controls and groups (SessionControls.cpp).
+    std::vector<GroupInfo> groups;
+    int groupCounter = 0;
+    std::map<std::string, std::vector<ControlSpec>> pinned;    // strip -> controls added by hand
+    std::map<std::string, std::vector<ControlSpec>> declared;  // strip -> an extension track kind's list
+    std::map<std::string, std::map<std::string, float>> values;  // strip -> target -> value (port:, value:)
+    struct Learned {
+        std::string strip, control;
+        int channel = 1, cc = 0;
+    };
+    std::vector<Learned> learned;
 
     // A strip resolved against the running engine.
     struct Ref {
@@ -138,5 +154,9 @@ struct SessionExporter {
     int64_t rendered = 0;  // so far
     int latency = 0;
 };
+
+// Live-coded modules (Faust code, WebAssembly): watched for changes on disk
+// and given a CPU budget, so one that runs too long is bypassed.
+inline bool isLiveModule(const std::string& kind) { return kind == "faust" || kind == "wasm"; }
 
 }  // namespace signalbox
