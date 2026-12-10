@@ -61,6 +61,9 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#tracks.add">tracks.add</a>
 <a href="#tracks.remove">tracks.remove</a>
 <a href="#tracks.move">tracks.move</a>
+<a href="#tracks.freeze">tracks.freeze</a>
+<a href="#tracks.bounce">tracks.bounce</a>
+<a href="#tracks.unfreeze">tracks.unfreeze</a>
 <a href="#tracks.update">tracks.update</a>
 <a href="#tracks.setInput">tracks.setInput</a>
 <h2>slots</h2>
@@ -80,6 +83,9 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#clips.setGain">clips.setGain</a>
 <a href="#clips.setFollowTempo">clips.setFollowTempo</a>
 <a href="#clips.rename">clips.rename</a>
+<a href="#clips.setMuted">clips.setMuted</a>
+<a href="#clips.setLane">clips.setLane</a>
+<a href="#clips.comp">clips.comp</a>
 <a href="#clips.setEnvelope">clips.setEnvelope</a>
 <a href="#clips.reverse">clips.reverse</a>
 <a href="#clips.normalize">clips.normalize</a>
@@ -170,9 +176,6 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#show.set">show.set</a>
 <h2>bus</h2>
 <a href="#bus.post">bus.post</a>
-<h2>performance</h2>
-<a href="#performance.get">performance.get</a>
-<a href="#performance.reset">performance.reset</a>
 <h2>kinds</h2>
 <a href="#kinds.list">kinds.list</a>
 <a href="#kinds.get">kinds.get</a>
@@ -185,6 +188,9 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#library.setEnabled">library.setEnabled</a>
 <a href="#library.reload">library.reload</a>
 <a href="#library.remove">library.remove</a>
+<h2>performance</h2>
+<a href="#performance.get">performance.get</a>
+<a href="#performance.reset">performance.reset</a>
 <h2>Event notifications</h2>
 <a href="#event-transport.changed">transport.changed</a>
 <a href="#event-clocks.tick">clocks.tick</a>
@@ -283,6 +289,7 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#type-LibraryAdd">LibraryAdd</a>
 <a href="#type-LibraryItem">LibraryItem</a>
 <a href="#type-Performance">Performance</a>
+<a href="#type-TrackFreeze">TrackFreeze</a>
 </nav><main>
 <h1 class="title">Signalbox API</h1><p class="lead">Control Signalbox from outside the app. Every call is JSON-RPC 2.0 over a WebSocket at ws://&lt;host&gt;:7400/api, and most calls can also be sent as OSC messages over UDP to port 7401. This file is the single source of truth: the server validates every request against it, and the TypeScript SDK, the reference docs and the contract tests are generated from it.</p>
 <h2 class="sec">Concepts</h2>
@@ -1046,6 +1053,84 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   ]
 }</pre></div></div>
 <div class="lbl">OSC</div><pre>/signalbox/tracks/move &quot;bells&quot; 0</pre>
+</section>
+<section class="m" id="tracks.freeze"><h3>tracks.freeze</h3><p class="sum">Freeze a track: play a render of it in place of its instrument and inserts.</p>
+<p class="desc">Renders the track offline from its start, before its fader and pan, in the background (watch the track's freeze.rendering). When done the track plays the render and its instrument and inserts stop using CPU; its clips and slots are kept, and freeze.stale says when they have changed since. Signal tracks make no audio and cannot be frozen. One undo step.</p>
+<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">OSC /signalbox/tracks/freeze track</span><span class="tag">sends track.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>track</code> <span class="req">required</span></td><td><code>TrackId</code></td><td>The track's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>tail</code></td><td><code>number</code></td><td>Seconds rendered past the end of the last clip, for reverb and release tails. Default 2. <span style="color:var(--muted)">(≥ 0, ≤ 60)</span></td></tr>
+<tr><td><code>seconds</code></td><td><code>number</code></td><td>Render this many seconds from the start instead (for a track without clips, such as a drone). <span style="color:var(--muted)">(&gt; 0, ≤ 1800)</span></td></tr>
+</table>
+<div>Result: <code>{ track: TrackId; rendering: true; }</code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value, <code>1010</code> Show-safe mode is on</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Freeze the bells</div>
+<pre>await ms.tracks.freeze({ track: &quot;bells&quot;, seconds: 2 });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;tracks.freeze&quot;,
+  &quot;params&quot;: {
+    &quot;track&quot;: &quot;bells&quot;,
+    &quot;seconds&quot;: 2
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;track&quot;: &quot;bells&quot;,
+  &quot;rendering&quot;: true
+}</pre></div></div>
+<div class="lbl">OSC</div><pre>/signalbox/tracks/freeze &quot;bells&quot;</pre>
+</section>
+<section class="m" id="tracks.bounce"><h3>tracks.bounce</h3><p class="sum">Bounce a track in place: render it onto a new audio track and mute this one.</p>
+<p class="desc">Renders like tracks.freeze, then adds an audio track right after this one holding the render, with this track's fader, pan and output, and mutes this track. One undo step.</p>
+<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">OSC /signalbox/tracks/bounce track</span><span class="tag">sends track.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>track</code> <span class="req">required</span></td><td><code>TrackId</code></td><td>The track's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>tail</code></td><td><code>number</code></td><td>Seconds rendered past the end of the last clip, for reverb and release tails. Default 2. <span style="color:var(--muted)">(≥ 0, ≤ 60)</span></td></tr>
+<tr><td><code>seconds</code></td><td><code>number</code></td><td>Render this many seconds from the start instead (for a track without clips, such as a drone). <span style="color:var(--muted)">(&gt; 0, ≤ 1800)</span></td></tr>
+</table>
+<div>Result: <code>{ track: TrackId; rendering: true; }</code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value, <code>1010</code> Show-safe mode is on</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Bounce the bells</div>
+<pre>await ms.tracks.bounce({ track: &quot;bells&quot;, seconds: 2 });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;tracks.bounce&quot;,
+  &quot;params&quot;: {
+    &quot;track&quot;: &quot;bells&quot;,
+    &quot;seconds&quot;: 2
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;track&quot;: &quot;bells&quot;,
+  &quot;rendering&quot;: true
+}</pre></div></div>
+<div class="lbl">OSC</div><pre>/signalbox/tracks/bounce &quot;bells&quot;</pre>
+</section>
+<section class="m" id="tracks.unfreeze"><h3>tracks.unfreeze</h3><p class="sum">Unfreeze a track, or stop a freeze or bounce that is rendering.</p>
+<p class="desc">The track plays its own clips through its instrument and inserts again. The render's file stays in the project's audio folder, so undo can bring it back. One undo step.</p>
+<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">OSC /signalbox/tracks/unfreeze track</span><span class="tag">sends track.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>track</code> <span class="req">required</span></td><td><code>TrackId</code></td><td>The track's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+</table>
+<div>Result: <code>{ track: TrackId; frozen: false; }</code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value, <code>1010</code> Show-safe mode is on</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Unfreeze the bells</div>
+<pre>await ms.tracks.unfreeze({ track: &quot;bells&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;tracks.unfreeze&quot;,
+  &quot;params&quot;: {
+    &quot;track&quot;: &quot;bells&quot;
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;track&quot;: &quot;bells&quot;,
+  &quot;frozen&quot;: false
+}</pre></div></div>
+<div class="lbl">OSC</div><pre>/signalbox/tracks/unfreeze &quot;bells&quot;</pre>
 </section>
 <section class="m" id="tracks.update"><h3>tracks.update</h3><p class="sum">Change a track's settings.</p>
 <p class="desc">Only the settings you pass change.</p>
@@ -1922,6 +2007,111 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
     &quot;name&quot;: &quot;x&quot;
   }
 }</pre></div><div><div class="lbl">Error</div><pre>error 1001 (NotFound)</pre></div></div>
+</section>
+<section class="m" id="clips.setMuted"><h3>clips.setMuted</h3><p class="sum">Mute or unmute a clip.</p>
+<p class="desc">A muted clip stays where it is but isn't heard, like an unused take. Undoable.</p>
+<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends clips.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>track</code> <span class="req">required</span></td><td><code>TrackId</code></td><td>The track's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>clip</code> <span class="req">required</span></td><td><code>ClipId</code></td><td>The clip's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>muted</code> <span class="req">required</span></td><td><code>boolean</code></td><td>True to silence the clip.</td></tr>
+</table>
+<div>Result: <code><a href="#type-Clip">Clip</a></code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value, <code>1010</code> Show-safe mode is on</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Mute a clip <span style="font-weight:400">(after clips.addMidi)</span></div>
+<pre>await ms.clips.setMuted({ track: &quot;bells&quot;, clip: &quot;c1&quot;, muted: true });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;clips.setMuted&quot;,
+  &quot;params&quot;: {
+    &quot;track&quot;: &quot;bells&quot;,
+    &quot;clip&quot;: &quot;c1&quot;,
+    &quot;muted&quot;: true
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;id&quot;: &quot;c1&quot;,
+  &quot;type&quot;: &quot;midi&quot;,
+  &quot;name&quot;: &quot;&quot;,
+  &quot;muted&quot;: true,
+  &quot;lane&quot;: 0,
+  &quot;start&quot;: 0,
+  &quot;length&quot;: 4,
+  &quot;notes&quot;: []
+}</pre></div></div>
+</section>
+<section class="m" id="clips.setLane"><h3>clips.setLane</h3><p class="sum">Move a clip to another lane.</p>
+<p class="desc">Lanes are rows within one track, so takes can sit above each other. Only how it is drawn changes; muting decides what is heard. Undoable.</p>
+<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends clips.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>track</code> <span class="req">required</span></td><td><code>TrackId</code></td><td>The track's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>clip</code> <span class="req">required</span></td><td><code>ClipId</code></td><td>The clip's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>lane</code> <span class="req">required</span></td><td><code>number</code></td><td>0 for the first lane. <span style="color:var(--muted)">(≥ 0, ≤ 63)</span></td></tr>
+</table>
+<div>Result: <code><a href="#type-Clip">Clip</a></code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value, <code>1010</code> Show-safe mode is on</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Put a clip on the second lane <span style="font-weight:400">(after clips.addMidi)</span></div>
+<pre>await ms.clips.setLane({ track: &quot;bells&quot;, clip: &quot;c1&quot;, lane: 1 });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;clips.setLane&quot;,
+  &quot;params&quot;: {
+    &quot;track&quot;: &quot;bells&quot;,
+    &quot;clip&quot;: &quot;c1&quot;,
+    &quot;lane&quot;: 1
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;id&quot;: &quot;c1&quot;,
+  &quot;type&quot;: &quot;midi&quot;,
+  &quot;name&quot;: &quot;&quot;,
+  &quot;muted&quot;: false,
+  &quot;lane&quot;: 1,
+  &quot;start&quot;: 0,
+  &quot;length&quot;: 4,
+  &quot;notes&quot;: []
+}</pre></div></div>
+</section>
+<section class="m" id="clips.comp"><h3>clips.comp</h3><p class="sum">Choose which take is heard over a range (comping).</p>
+<p class="desc">Makes the clip the one heard from start to end. Other clips of the same type (audio or MIDI) that overlap the range are split at its edges and their pieces inside are muted; the chosen clip is split the same way and its piece inside is unmuted. Leave out start and end for the whole clip. One undo step.</p>
+<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends clips.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>track</code> <span class="req">required</span></td><td><code>TrackId</code></td><td>The track's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>clip</code> <span class="req">required</span></td><td><code>ClipId</code></td><td>The clip's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>start</code></td><td><code>number</code></td><td>Quarters on the track's clock. Left out: the clip's start. <span style="color:var(--muted)">(≥ 0)</span></td></tr>
+<tr><td><code>end</code></td><td><code>number</code></td><td>Quarters on the track's clock. Left out: the clip's end. <span style="color:var(--muted)">(≥ 0)</span></td></tr>
+</table>
+<div>Result: <code>{ /** The piece of the chosen clip now heard over the range. */ clip: Clip; /** Every clip on the track after the edit. */ clips: Clip[]; }</code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value, <code>1010</code> Show-safe mode is on</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Use the second take for quarters 1 to 3 <span style="font-weight:400">(after clips.addMidi, clips.addMidi)</span></div>
+<pre>await ms.clips.comp({ track: &quot;bells&quot;, clip: &quot;c2&quot;, start: 1, end: 3 });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;clips.comp&quot;,
+  &quot;params&quot;: {
+    &quot;track&quot;: &quot;bells&quot;,
+    &quot;clip&quot;: &quot;c2&quot;,
+    &quot;start&quot;: 1,
+    &quot;end&quot;: 3
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;clip&quot;: {
+    &quot;id&quot;: &quot;c4&quot;,
+    &quot;type&quot;: &quot;midi&quot;,
+    &quot;name&quot;: &quot;&quot;,
+    &quot;muted&quot;: false,
+    &quot;lane&quot;: 0,
+    &quot;start&quot;: 1,
+    &quot;length&quot;: 2,
+    &quot;notes&quot;: [],
+    &quot;offset&quot;: 1
+  },
+  &quot;clips&quot;: []
+}</pre></div></div>
 </section>
 <section class="m" id="clips.setEnvelope"><h3>clips.setEnvelope</h3><p class="sum">Replace an audio clip's gain envelope.</p>
 <p class="desc">Points are placed by source time, so the shape stays on the sound when the clip is trimmed, split or stretched. An empty list makes the clip flat again. Undoable.</p>
@@ -5746,66 +5936,6 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   &quot;delivered&quot;: 1
 }</pre></div></div>
 </section>
-<h2 class="sec">performance</h2>
-<section class="m" id="performance.get"><h3>performance.get</h3><p class="sum">Read the CPU load, late audio callbacks and dropouts, overall and per track.</p>
-<p class="desc">Find what is heavy before it clicks: each track's share of the audio callback, the worst moment since the last reset, and how many callbacks ran late. Poll it once or twice a second for a meter, or wait for performance.dropout.</p>
-<div class="tags"><span class="tag">OSC /signalbox/performance/get</span></div>
-<div>Result: <code><a href="#type-Performance">Performance</a></code></div>
-<div class="lbl" style="margin-top:14px;font-weight:600">Read the load</div>
-<pre>await ms.performance.get();</pre>
-<div class="ex"><div><div class="lbl">Request</div>
-<pre>{
-  &quot;jsonrpc&quot;: &quot;2.0&quot;,
-  &quot;id&quot;: 1,
-  &quot;method&quot;: &quot;performance.get&quot;,
-  &quot;params&quot;: {}
-}</pre></div><div><div class="lbl">Result</div><pre>{
-  &quot;sampleRate&quot;: 48000,
-  &quot;blockSize&quot;: 256,
-  &quot;load&quot;: 0,
-  &quot;peakLoad&quot;: 0,
-  &quot;blocks&quot;: 0,
-  &quot;lateBlocks&quot;: 0,
-  &quot;dropouts&quot;: -1,
-  &quot;tracks&quot;: [
-    {
-      &quot;track&quot;: &quot;bells&quot;,
-      &quot;load&quot;: 0,
-      &quot;peakLoad&quot;: 0
-    }
-  ]
-}</pre></div></div>
-<div class="lbl">OSC</div><pre>/signalbox/performance/get</pre>
-</section>
-<section class="m" id="performance.reset"><h3>performance.reset</h3><p class="sum">Start the peaks and the late and dropout counts again.</p>
-<div class="tags"><span class="tag">OSC /signalbox/performance/reset</span></div>
-<div>Result: <code><a href="#type-Performance">Performance</a></code></div>
-<div class="lbl" style="margin-top:14px;font-weight:600">Start counting again</div>
-<pre>await ms.performance.reset();</pre>
-<div class="ex"><div><div class="lbl">Request</div>
-<pre>{
-  &quot;jsonrpc&quot;: &quot;2.0&quot;,
-  &quot;id&quot;: 1,
-  &quot;method&quot;: &quot;performance.reset&quot;,
-  &quot;params&quot;: {}
-}</pre></div><div><div class="lbl">Result</div><pre>{
-  &quot;sampleRate&quot;: 48000,
-  &quot;blockSize&quot;: 256,
-  &quot;load&quot;: 0,
-  &quot;peakLoad&quot;: 0,
-  &quot;blocks&quot;: 0,
-  &quot;lateBlocks&quot;: 0,
-  &quot;dropouts&quot;: -1,
-  &quot;tracks&quot;: [
-    {
-      &quot;track&quot;: &quot;bells&quot;,
-      &quot;load&quot;: 0,
-      &quot;peakLoad&quot;: 0
-    }
-  ]
-}</pre></div></div>
-<div class="lbl">OSC</div><pre>/signalbox/performance/reset</pre>
-</section>
 <h2 class="sec">kinds</h2>
 <section class="m" id="kinds.list"><h3>kinds.list</h3><p class="sum">List the track kinds: bundled ones (audio, midi, signal), packages from the kinds folder and ones registered by extensions.</p>
 <p class="desc">A kind says what a track holds, what it starts with, and how it is shown and mixed. Turned-off kinds are listed with enabled false.</p>
@@ -6252,6 +6382,66 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
     &quot;item&quot;: &quot;kind:audio&quot;
   }
 }</pre></div><div><div class="lbl">Error</div><pre>error 1004 (InvalidValue)</pre></div></div>
+</section>
+<h2 class="sec">performance</h2>
+<section class="m" id="performance.get"><h3>performance.get</h3><p class="sum">Read the CPU load, late audio callbacks and dropouts, overall and per track.</p>
+<p class="desc">Find what is heavy before it clicks: each track's share of the audio callback, the worst moment since the last reset, and how many callbacks ran late. Poll it once or twice a second for a meter, or wait for performance.dropout.</p>
+<div class="tags"><span class="tag">OSC /signalbox/performance/get</span></div>
+<div>Result: <code><a href="#type-Performance">Performance</a></code></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Read the load</div>
+<pre>await ms.performance.get();</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;performance.get&quot;,
+  &quot;params&quot;: {}
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;sampleRate&quot;: 48000,
+  &quot;blockSize&quot;: 256,
+  &quot;load&quot;: 0,
+  &quot;peakLoad&quot;: 0,
+  &quot;blocks&quot;: 0,
+  &quot;lateBlocks&quot;: 0,
+  &quot;dropouts&quot;: -1,
+  &quot;tracks&quot;: [
+    {
+      &quot;track&quot;: &quot;bells&quot;,
+      &quot;load&quot;: 0,
+      &quot;peakLoad&quot;: 0
+    }
+  ]
+}</pre></div></div>
+<div class="lbl">OSC</div><pre>/signalbox/performance/get</pre>
+</section>
+<section class="m" id="performance.reset"><h3>performance.reset</h3><p class="sum">Start the peaks and the late and dropout counts again.</p>
+<div class="tags"><span class="tag">OSC /signalbox/performance/reset</span></div>
+<div>Result: <code><a href="#type-Performance">Performance</a></code></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Start counting again</div>
+<pre>await ms.performance.reset();</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;performance.reset&quot;,
+  &quot;params&quot;: {}
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;sampleRate&quot;: 48000,
+  &quot;blockSize&quot;: 256,
+  &quot;load&quot;: 0,
+  &quot;peakLoad&quot;: 0,
+  &quot;blocks&quot;: 0,
+  &quot;lateBlocks&quot;: 0,
+  &quot;dropouts&quot;: -1,
+  &quot;tracks&quot;: [
+    {
+      &quot;track&quot;: &quot;bells&quot;,
+      &quot;load&quot;: 0,
+      &quot;peakLoad&quot;: 0
+    }
+  ]
+}</pre></div></div>
+<div class="lbl">OSC</div><pre>/signalbox/performance/reset</pre>
 </section>
 <h2 class="sec">Events</h2>
 <section class="m" id="event-transport.changed"><h3>transport.changed</h3><p class="sum">The transport started, stopped, started or stopped recording, moved, or its loop changed.</p>
@@ -6827,6 +7017,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
     lane: string;
     colour: string;
   };
+  freeze?: TrackFreeze;
 };</pre></section>
 <section class="m" id="type-SlotState"><h3>SlotState</h3>
 <pre>type SlotState = {
@@ -6861,6 +7052,10 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   id: ClipId;
   type: &quot;midi&quot; | &quot;audio&quot;;
   name: string;
+  /** A muted clip stays on the track but isn't heard: an unused take. */
+  muted?: boolean;
+  /** The row front ends draw it in, 0 the first. Clips on different lanes may overlap; recording over a clip puts the new take on a lane of its own. */
+  lane?: number;
   /** Quarters on the track's clock. */
   start: number;
   /** Quarters. For audio clips, the length at the clock's current tempo. */
@@ -7522,6 +7717,15 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
     /** Worst block since the last reset. */
     peakLoad: number;
   }[];
+};</pre></section>
+<section class="m" id="type-TrackFreeze"><h3>TrackFreeze</h3><p class="desc">Present when the track is frozen or rendering. A frozen track plays a render of itself in place of its instrument and inserts, which stay loaded so unfreezing is instant.</p>
+<pre>type TrackFreeze = {
+  /** The track plays its render. */
+  frozen: boolean;
+  /** Its clips or slots changed since it was frozen: freeze it again to hear them. */
+  stale: boolean;
+  /** Progress of a freeze or bounce being rendered, or null. */
+  rendering: number | null;
 };</pre></section>
 <h2 class="sec">Error codes</h2><table><tr><th>Code</th><th>Name</th><th>Meaning</th></tr>
 <tr><td><code>1001</code></td><td>NotFound</td><td>Not found: Names the clock or track that does not exist.</td></tr>

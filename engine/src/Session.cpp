@@ -93,6 +93,7 @@ Session::Session() {
         applyMixerJson(j.contains("mixer") ? j["mixer"].dump() : std::string("{}"));
     });
     exporter_ = std::make_unique<SessionExporter>();
+    freezer_ = std::make_unique<SessionFreezer>();
     registerSlotLoader(
         "builtin",
         [](const SlotSpec& spec, double, int) {
@@ -312,6 +313,7 @@ void Session::markDirty() {
 
 void Session::idle() {
     exportIdle();
+    freezeIdle();
     if (!ports_.empty()) pumpSignals(wallMs());
     engine_->collectGarbage();
     retired_.collect();
@@ -608,6 +610,12 @@ SessionState Session::state() const {
         ti.peak = tr.peak.load();
         ti.clips = m.clips;
         ti.signal = m.signal;
+        if (const FreezeJob* job = freezer_->find(m.id)) ti.freezing = job->progress;
+        if (m.frozen) {
+            ti.frozen = true;
+            ti.frozenClip = m.frozen;
+            ti.frozenStale = freezeSource(m) != m.frozenSource;
+        }
         for (int i = 0; i < kNumSlots; ++i) {
             SlotInfo si;
             si.index = i;
@@ -1063,7 +1071,10 @@ Processor* Session::slotProcessor(const std::string& trackId, int slot) const {
 
 void Session::pushClips(TrackModel& m) {
     const int idx = engineTrack(m.id);
-    if (idx >= 0) engine_->setTrackClips(idx, m.clips);
+    if (idx < 0) return;
+    // A frozen track plays its render; its own clips wait in the model.
+    engine_->track(idx).frozen.store(m.frozen.has_value());
+    engine_->setTrackClips(idx, m.frozen ? std::vector<Clip>{*m.frozen} : m.clips);
 }
 
 std::string Session::addMidiClip(const std::string& trackId, double start, double length,
@@ -1506,7 +1517,9 @@ void Session::finishTakes() {
                 c.sourceFrames = frames - offset;
                 c.audio = std::move(audio);
                 followTempoIfVarispeed(*m, c);
+                const std::string takeId = c.id;
                 m->clips.push_back(std::move(c));
+                placeTake(*m, takeId);
                 added = true;
             }
         }
@@ -1552,7 +1565,9 @@ void Session::finishTakes() {
                 c.start = qs;
                 c.length = qe - qs;
                 c.notes = std::move(notes);
+                const std::string takeId = c.id;
                 m->clips.push_back(std::move(c));
+                placeTake(*m, takeId);
                 added = true;
             }
         }
@@ -1697,6 +1712,8 @@ void Session::applyProjectJson(const std::string& text) {
             applySettings(engine_->track(idx), st);
             m->clips = parsed.clips;
             m->signal = parsed.signal;
+            m->frozen = parsed.frozen;
+            m->frozenSource = parsed.frozenSource;
             pushClips(*m);
             notify(SessionEvent::Kind::Track, id);
             notify(SessionEvent::Kind::Clips, id);
@@ -1742,6 +1759,54 @@ void Session::newProject() {
     projectPath_.clear();
     dirty_ = false;
     notify(SessionEvent::Kind::Project);
+}
+
+nlohmann::json Session::clipJson(const Clip& c) const {
+    json cj = {{"id", c.id}, {"name", c.name}, {"start", c.start}};
+    if (c.type == Clip::Type::Midi) {
+        cj["type"] = "midi";
+        cj["length"] = c.length;
+        json notes = json::array();
+        for (const auto& n : c.notes)
+            notes.push_back({{"at", n.start}, {"pitch", n.pitch}, {"length", n.length}, {"velocity", n.velocity}});
+        cj["notes"] = notes;
+        if (!c.controls.empty()) {
+            json controls = json::array();
+            for (const auto& k : c.controls)
+                controls.push_back({{"at", k.quarter}, {"cc", k.cc}, {"value", k.value}});
+            cj["controls"] = controls;
+        }
+        if (c.offset != 0.0) cj["offset"] = c.offset;
+        if (c.loopLength > 0.0) cj["loop"] = c.loopLength;
+    } else {
+        cj["type"] = "audio";
+        std::string file = c.file;
+        if (!projectPath_.empty()) {
+            std::error_code ec;
+            const auto rel = fs::relative(c.file, projectPath_, ec);
+            if (!ec && !rel.empty() && rel.native()[0] != '.') file = rel.generic_string();
+        }
+        cj["file"] = file;
+        cj["offset"] = c.sourceOffset;
+        cj["frames"] = c.sourceFrames;
+        cj["gain"] = c.gain;
+        if (c.stretch) {
+            cj["stretch"] = {{"bpm", c.sourceBpm}};
+            cj["length"] = c.length;
+            if (c.offset != 0.0) cj["contentOffset"] = c.offset;
+            if (c.loopLength > 0.0) cj["loop"] = c.loopLength;
+        }
+        if (c.fadeIn > 0.0) cj["fadeIn"] = c.fadeIn;
+        if (c.fadeOut > 0.0) cj["fadeOut"] = c.fadeOut;
+        if (!c.envelope.empty()) {
+            json env = json::array();
+            for (const auto& p : c.envelope) env.push_back({{"at", p.time}, {"gain", p.gain}});
+            cj["envelope"] = env;
+        }
+    }
+    if (c.muted) cj["muted"] = true;
+    if (c.lane != 0) cj["lane"] = c.lane;
+    return cj;
 }
 
 std::string Session::toJson() const {
@@ -1809,52 +1874,13 @@ std::string Session::toJson() const {
         }
         tj["slots"] = slots;
         json clips = json::array();
-        for (const auto& c : m.clips) {
-            json cj = {{"id", c.id}, {"name", c.name}, {"start", c.start}};
-            if (c.type == Clip::Type::Midi) {
-                cj["type"] = "midi";
-                cj["length"] = c.length;
-                json notes = json::array();
-                for (const auto& n : c.notes)
-                    notes.push_back({{"at", n.start}, {"pitch", n.pitch}, {"length", n.length}, {"velocity", n.velocity}});
-                cj["notes"] = notes;
-                if (!c.controls.empty()) {
-                    json controls = json::array();
-                    for (const auto& k : c.controls)
-                        controls.push_back({{"at", k.quarter}, {"cc", k.cc}, {"value", k.value}});
-                    cj["controls"] = controls;
-                }
-                if (c.offset != 0.0) cj["offset"] = c.offset;
-                if (c.loopLength > 0.0) cj["loop"] = c.loopLength;
-            } else {
-                cj["type"] = "audio";
-                std::string file = c.file;
-                if (!projectPath_.empty()) {
-                    std::error_code ec;
-                    const auto rel = fs::relative(c.file, projectPath_, ec);
-                    if (!ec && !rel.empty() && rel.native()[0] != '.') file = rel.generic_string();
-                }
-                cj["file"] = file;
-                cj["offset"] = c.sourceOffset;
-                cj["frames"] = c.sourceFrames;
-                cj["gain"] = c.gain;
-                if (c.stretch) {
-                    cj["stretch"] = {{"bpm", c.sourceBpm}};
-                    cj["length"] = c.length;
-                    if (c.offset != 0.0) cj["contentOffset"] = c.offset;
-                    if (c.loopLength > 0.0) cj["loop"] = c.loopLength;
-                }
-                if (c.fadeIn > 0.0) cj["fadeIn"] = c.fadeIn;
-                if (c.fadeOut > 0.0) cj["fadeOut"] = c.fadeOut;
-                if (!c.envelope.empty()) {
-                    json env = json::array();
-                    for (const auto& p : c.envelope) env.push_back({{"at", p.time}, {"gain", p.gain}});
-                    cj["envelope"] = env;
-                }
-            }
-            clips.push_back(cj);
-        }
+        for (const auto& c : m.clips) clips.push_back(clipJson(c));
         tj["clips"] = clips;
+        if (m.frozen) {
+            json fj = clipJson(*m.frozen);
+            fj["source"] = m.frozenSource;
+            tj["frozen"] = fj;
+        }
         tracks.push_back(tj);
     }
     j["tracks"] = tracks;
@@ -1873,7 +1899,11 @@ bool Session::save(const std::string& folder, std::string& error) {
     }
     // Copy every clip's audio into the project, so the folder is complete.
     for (auto& m : tracks_) {
-        for (auto& c : m.clips) {
+        std::vector<Clip*> audioClips;
+        for (auto& c : m.clips) audioClips.push_back(&c);
+        if (m.frozen) audioClips.push_back(&*m.frozen);
+        for (Clip* cp : audioClips) {
+            Clip& c = *cp;
             if (c.type != Clip::Type::Audio) continue;
             const fs::path src = c.file;
             const fs::path dst = root / "audio" / src.filename();
@@ -2024,6 +2054,13 @@ Session::TrackModel Session::parseTrackJson(const json& t, const std::vector<Clo
         m.slots[static_cast<size_t>(i)] = spec;
     }
     m.clips = clipsFromJson(t, m.name, baseDir);
+    if (t.contains("frozen") && t["frozen"].is_object()) {
+        auto frozen = clipsFromJson(json{{"clips", json::array({t["frozen"]})}}, m.name, baseDir);
+        if (!frozen.empty() && frozen[0].type == Clip::Type::Audio) {
+            m.frozen = std::move(frozen[0]);
+            m.frozenSource = t["frozen"].value("source", std::string());
+        }
+    }
     return m;
 }
 
@@ -2046,6 +2083,8 @@ std::vector<Clip> Session::clipsFromJson(const json& t, const std::string& track
         clip.id = c.value("id", "");
         clip.name = c.value("name", trackName);
         clip.start = c.value("start", 0.0);
+        clip.muted = c.value("muted", false);
+        clip.lane = std::clamp(c.value("lane", 0), 0, kMaxLanes - 1);
         if (c.value("type", std::string("midi")) == "audio") {
             clip.type = Clip::Type::Audio;
             fs::path f = c.at("file").get<std::string>();
@@ -2171,7 +2210,12 @@ bool Session::loadJson(const std::string& text, const std::string& baseDir, std:
         auto t = std::make_unique<Track>(m.id, next->findClock(m.clock), m.hasPattern ? m.pattern : Pattern{});
         applySettings(*t, settings[i]);
         next->addTrack(std::move(t));
-        next->setTrackClips(static_cast<int>(i), m.clips);
+        if (m.frozen) {
+            next->track(static_cast<int>(i)).frozen.store(true);
+            next->setTrackClips(static_cast<int>(i), {*m.frozen});
+        } else {
+            next->setTrackClips(static_cast<int>(i), m.clips);
+        }
     }
     if (loopEnd > loopStart)
         next->setLoop(loopOn, static_cast<int64_t>(std::llround(loopStart * sampleRate_)),

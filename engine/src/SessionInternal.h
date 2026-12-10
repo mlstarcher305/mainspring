@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <array>
 #include <cstdio>
+#include <deque>
 #include <map>
 #include <memory>
 #include <string>
@@ -180,5 +181,38 @@ struct SessionExporter {
 // Live-coded modules (Faust code, WebAssembly): watched for changes on disk
 // and given a CPU budget, so one that runs too long is bypassed.
 inline bool isLiveModule(const std::string& kind) { return kind == "faust" || kind == "wasm"; }
+
+// Freezing and bouncing (SessionFreeze.cpp).
+// Collects one track's signal before its fader, in memory.
+struct FreezeTap : MixTap {
+    std::vector<float> left, right;
+    int latency = -1;
+    void strip(int kind, int index, const float* const* audio, int, int n, int lat) override {
+        if (kind != 3 || index != 0) return;
+        if (latency < 0) latency = lat;
+        left.insert(left.end(), audio[0], audio[0] + n);
+        right.insert(right.end(), audio[1], audio[1] + n);
+    }
+};
+
+struct FreezeJob {
+    std::string trackId;
+    bool bounce = false;
+    std::unique_ptr<Session> offline;
+    FreezeTap tap;
+    int64_t frames = 0;  // to keep, from the start
+    bool rendering = false;
+    double progress = 0.0;
+};
+
+struct SessionFreezer {
+    std::deque<FreezeJob> jobs;  // the first one renders
+    FreezeJob* find(const std::string& id) {
+        for (auto& j : jobs)
+            if (j.trackId == id) return &j;
+        return nullptr;
+    }
+};
+
 
 }  // namespace signalbox

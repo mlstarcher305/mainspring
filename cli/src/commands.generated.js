@@ -574,6 +574,117 @@ export const commands = [
   },
   {
     "namespace": "tracks",
+    "verb": "freeze",
+    "method": "tracks.freeze",
+    "summary": "Freeze a track: play a render of it in place of its instrument and inserts.",
+    "description": "Renders the track offline from its start, before its fader and pan, in the background (watch the track's freeze.rendering). When done the track plays the render and its instrument and inserts stop using CPU; its clips and slots are kept, and freeze.stale says when they have changed since. Signal tracks make no audio and cannot be frozen. One undo step.",
+    "params": [
+      {
+        "name": "track",
+        "flag": "track",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The track's id."
+      },
+      {
+        "name": "tail",
+        "flag": "tail",
+        "required": false,
+        "positional": false,
+        "type": "number",
+        "description": "Seconds rendered past the end of the last clip, for reverb and release tails. Default 2."
+      },
+      {
+        "name": "seconds",
+        "flag": "seconds",
+        "required": false,
+        "positional": false,
+        "type": "number",
+        "description": "Render this many seconds from the start instead (for a track without clips, such as a drone)."
+      }
+    ],
+    "example": {
+      "name": "Freeze the bells",
+      "argv": [
+        "tracks",
+        "freeze",
+        "bells",
+        "--seconds",
+        "2"
+      ]
+    }
+  },
+  {
+    "namespace": "tracks",
+    "verb": "bounce",
+    "method": "tracks.bounce",
+    "summary": "Bounce a track in place: render it onto a new audio track and mute this one.",
+    "description": "Renders like tracks.freeze, then adds an audio track right after this one holding the render, with this track's fader, pan and output, and mutes this track. One undo step.",
+    "params": [
+      {
+        "name": "track",
+        "flag": "track",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The track's id."
+      },
+      {
+        "name": "tail",
+        "flag": "tail",
+        "required": false,
+        "positional": false,
+        "type": "number",
+        "description": "Seconds rendered past the end of the last clip, for reverb and release tails. Default 2."
+      },
+      {
+        "name": "seconds",
+        "flag": "seconds",
+        "required": false,
+        "positional": false,
+        "type": "number",
+        "description": "Render this many seconds from the start instead (for a track without clips, such as a drone)."
+      }
+    ],
+    "example": {
+      "name": "Bounce the bells",
+      "argv": [
+        "tracks",
+        "bounce",
+        "bells",
+        "--seconds",
+        "2"
+      ]
+    }
+  },
+  {
+    "namespace": "tracks",
+    "verb": "unfreeze",
+    "method": "tracks.unfreeze",
+    "summary": "Unfreeze a track, or stop a freeze or bounce that is rendering.",
+    "description": "The track plays its own clips through its instrument and inserts again. The render's file stays in the project's audio folder, so undo can bring it back. One undo step.",
+    "params": [
+      {
+        "name": "track",
+        "flag": "track",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The track's id."
+      }
+    ],
+    "example": {
+      "name": "Unfreeze the bells",
+      "argv": [
+        "tracks",
+        "unfreeze",
+        "bells"
+      ]
+    }
+  },
+  {
+    "namespace": "tracks",
     "verb": "update",
     "method": "tracks.update",
     "summary": "Change a track's settings.",
@@ -2693,6 +2804,146 @@ export const commands = [
   },
   {
     "namespace": "clips",
+    "verb": "set-muted",
+    "method": "clips.setMuted",
+    "summary": "Mute or unmute a clip.",
+    "description": "A muted clip stays where it is but isn't heard, like an unused take. Undoable.",
+    "params": [
+      {
+        "name": "track",
+        "flag": "track",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The track's id."
+      },
+      {
+        "name": "clip",
+        "flag": "clip",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The clip's id."
+      },
+      {
+        "name": "muted",
+        "flag": "muted",
+        "required": true,
+        "positional": true,
+        "type": "boolean",
+        "description": "True to silence the clip."
+      }
+    ],
+    "example": {
+      "name": "Mute a clip",
+      "argv": [
+        "clips",
+        "set-muted",
+        "bells",
+        "c1",
+        "true"
+      ]
+    }
+  },
+  {
+    "namespace": "clips",
+    "verb": "set-lane",
+    "method": "clips.setLane",
+    "summary": "Move a clip to another lane.",
+    "description": "Lanes are rows within one track, so takes can sit above each other. Only how it is drawn changes; muting decides what is heard. Undoable.",
+    "params": [
+      {
+        "name": "track",
+        "flag": "track",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The track's id."
+      },
+      {
+        "name": "clip",
+        "flag": "clip",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The clip's id."
+      },
+      {
+        "name": "lane",
+        "flag": "lane",
+        "required": true,
+        "positional": true,
+        "type": "integer",
+        "description": "0 for the first lane."
+      }
+    ],
+    "example": {
+      "name": "Put a clip on the second lane",
+      "argv": [
+        "clips",
+        "set-lane",
+        "bells",
+        "c1",
+        "1"
+      ]
+    }
+  },
+  {
+    "namespace": "clips",
+    "verb": "comp",
+    "method": "clips.comp",
+    "summary": "Choose which take is heard over a range (comping).",
+    "description": "Makes the clip the one heard from start to end. Other clips of the same type (audio or MIDI) that overlap the range are split at its edges and their pieces inside are muted; the chosen clip is split the same way and its piece inside is unmuted. Leave out start and end for the whole clip. One undo step.",
+    "params": [
+      {
+        "name": "track",
+        "flag": "track",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The track's id."
+      },
+      {
+        "name": "clip",
+        "flag": "clip",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The clip's id."
+      },
+      {
+        "name": "start",
+        "flag": "start",
+        "required": false,
+        "positional": false,
+        "type": "number",
+        "description": "Quarters on the track's clock. Left out: the clip's start."
+      },
+      {
+        "name": "end",
+        "flag": "end",
+        "required": false,
+        "positional": false,
+        "type": "number",
+        "description": "Quarters on the track's clock. Left out: the clip's end."
+      }
+    ],
+    "example": {
+      "name": "Use the second take for quarters 1 to 3",
+      "argv": [
+        "clips",
+        "comp",
+        "bells",
+        "c2",
+        "--start",
+        "1",
+        "--end",
+        "3"
+      ]
+    }
+  },
+  {
+    "namespace": "clips",
     "verb": "set-envelope",
     "method": "clips.setEnvelope",
     "summary": "Replace an audio clip's gain envelope.",
@@ -3995,35 +4246,6 @@ export const commands = [
     }
   },
   {
-    "namespace": "performance",
-    "verb": "get",
-    "method": "performance.get",
-    "summary": "Read the CPU load, late audio callbacks and dropouts, overall and per track.",
-    "description": "Find what is heavy before it clicks: each track's share of the audio callback, the worst moment since the last reset, and how many callbacks ran late. Poll it once or twice a second for a meter, or wait for performance.dropout.",
-    "params": [],
-    "example": {
-      "name": "Read the load",
-      "argv": [
-        "performance",
-        "get"
-      ]
-    }
-  },
-  {
-    "namespace": "performance",
-    "verb": "reset",
-    "method": "performance.reset",
-    "summary": "Start the peaks and the late and dropout counts again.",
-    "params": [],
-    "example": {
-      "name": "Start counting again",
-      "argv": [
-        "performance",
-        "reset"
-      ]
-    }
-  },
-  {
     "namespace": "kinds",
     "verb": "list",
     "method": "kinds.list",
@@ -4272,6 +4494,35 @@ export const commands = [
         "description": "The item's id from library.list."
       }
     ]
+  },
+  {
+    "namespace": "performance",
+    "verb": "get",
+    "method": "performance.get",
+    "summary": "Read the CPU load, late audio callbacks and dropouts, overall and per track.",
+    "description": "Find what is heavy before it clicks: each track's share of the audio callback, the worst moment since the last reset, and how many callbacks ran late. Poll it once or twice a second for a meter, or wait for performance.dropout.",
+    "params": [],
+    "example": {
+      "name": "Read the load",
+      "argv": [
+        "performance",
+        "get"
+      ]
+    }
+  },
+  {
+    "namespace": "performance",
+    "verb": "reset",
+    "method": "performance.reset",
+    "summary": "Start the peaks and the late and dropout counts again.",
+    "params": [],
+    "example": {
+      "name": "Start counting again",
+      "argv": [
+        "performance",
+        "reset"
+      ]
+    }
   }
 ];
 

@@ -1205,6 +1205,110 @@ TEST_SUITE("session") {
         CHECK(s.performance().dropouts == 2);
     }
 
+    TEST_CASE("takes: recording over a clip makes a new take on its own lane, and comping picks what is heard") {
+        Session s;
+        s.prepare(kRate, kBlock, 2, 2);
+        s.setScratchDirectory(tempDir("takes").string());
+        loadOrFail(s, kRecordProject);
+        s.setLatency(kBlock, 0);
+        s.setMuted("click", true);
+        s.setArmed("rec", true);
+        OfflineDevice dev{s};
+        // Take 1 is a steady 0.25, take 2 a steady 0.5, each 2 s (4 quarters at 120).
+        float level = 0.25f;
+        dev.input = [&](int64_t, int n, float* l, float*) { std::fill_n(l, n, level); };
+        auto take = [&] {
+            s.locateSeconds(0.0);
+            s.record(true);
+            dev.run(static_cast<int64_t>(2 * kRate));
+            s.stop();
+            dev.run(kBlock);
+        };
+        take();
+        level = 0.5f;
+        take();
+        auto clips = [&] { return s.state().tracks[1].clips; };
+        auto c = clips();
+        REQUIRE(c.size() >= 2);
+        // The new take sits on lane 1, heard; the first stays on lane 0, muted where they overlap.
+        const Clip* second = nullptr;
+        for (const auto& k : c)
+            if (k.lane == 1) second = &k;
+        REQUIRE(second);
+        CHECK(!second->muted);
+        for (const auto& k : c)
+            if (k.lane == 0 && k.start < s.clipEnd("rec", second->id) - 1e-6 && s.clipEnd("rec", k.id) > second->start + 1e-6)
+                CHECK(k.muted);
+
+        // Playback hears take 2 only (gain 0.8 on the strip, centre pan).
+        auto levelAt = [&](double seconds) {
+            s.setArmed("rec", false);
+            dev.input = nullptr;
+            dev.clear();
+            s.locateSeconds(0.0);
+            s.play();
+            dev.run(static_cast<int64_t>(2 * kRate));
+            s.stop();
+            return dev.out[0][static_cast<size_t>(seconds * kRate)];
+        };
+        const float takeTwo = levelAt(1.0);
+        CHECK(takeTwo > 0.0f);
+
+        // Comp: the first take for quarters 1 to 3 (0.5 s to 1.5 s).
+        std::string first;
+        for (const auto& k : clips())
+            if (k.lane == 0 && first.empty()) first = k.id;
+        std::string error;
+        const std::string heard = s.compClip("rec", first, 1.0, 3.0, error);
+        REQUIRE_MESSAGE(!heard.empty(), error);
+        CHECK(levelAt(1.0) == doctest::Approx(takeTwo * 0.5f).epsilon(0.01));  // take 1 (half the level) in the middle
+        CHECK(levelAt(1.75) == doctest::Approx(takeTwo).epsilon(0.01));       // take 2 after it
+        CHECK(levelAt(0.25) == doctest::Approx(takeTwo).epsilon(0.01));       // and before it
+
+        // One undo step puts the takes back; muted and lane survive save and open.
+        const std::string beforeUndo = s.toJson();
+        REQUIRE(s.undo());
+        CHECK(levelAt(1.0) == doctest::Approx(takeTwo).epsilon(0.01));
+        Session o;
+        o.prepare(kRate, kBlock, 2, 2);
+        REQUIRE(o.loadJson(beforeUndo, "", error));
+        int muted = 0, lane1 = 0;
+        const SessionState ost = o.state();
+        for (const auto& k : ost.tracks[1].clips) {
+            muted += k.muted ? 1 : 0;
+            lane1 += k.lane == 1 ? 1 : 0;
+        }
+        CHECK(muted >= 2);
+        CHECK(lane1 >= 1);
+    }
+
+    TEST_CASE("takes: MIDI takes layer as an overdub; mute and lanes work on any clip") {
+        Session s;
+        s.prepare(kRate, kBlock, 0, 2);
+        loadOrFail(s, kRecordProject);
+        const std::string a = s.addMidiClip("click", 0.0, 4.0, {{0.0, 0.5, 60, 0.8f}});
+        const std::string b = s.addMidiClip("click", 0.0, 4.0, {{0.0, 0.5, 64, 0.8f}});
+        REQUIRE(!a.empty());
+        REQUIRE(!b.empty());
+        CHECK(s.setClipLane("click", b, 1));
+        CHECK(!s.setClipLane("click", b, 64));
+        CHECK(s.setClipMuted("click", a, true));
+        auto find = [&](const std::string& id) {
+            const SessionState st = s.state();
+            for (const auto& k : st.tracks[0].clips)
+                if (k.id == id) return k;
+            return Clip{};
+        };
+        CHECK(find(a).muted);
+        CHECK(find(b).lane == 1);
+        std::string error;
+        const std::string heard = s.compClip("click", a, 0.0, 1e9, error);  // the whole of a
+        CHECK(heard == a);
+        CHECK(!find(a).muted);
+        CHECK(find(b).muted);
+        CHECK(s.compClip("click", a, 9.0, 10.0, error).empty());  // outside the clip
+    }
+
     // ---- M7 tempo and meter changes
 
     TEST_CASE("tempo changes and ramps along a clock move the notes with them") {

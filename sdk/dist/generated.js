@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 /** The API version this SDK was generated for. */
 export const API_VERSION = "0.1.0";
-export const METHOD_NAMES = ["session.hello", "transport.play", "transport.stop", "transport.get", "transport.record", "transport.locate", "transport.setLoop", "clocks.list", "clocks.get", "clocks.add", "clocks.setTempo", "clocks.setMeter", "clocks.link", "clocks.unlink", "tracks.list", "tracks.get", "tracks.add", "tracks.remove", "tracks.move", "tracks.update", "tracks.setInput", "slots.set", "clips.addMidi", "clips.addAudio", "clips.setNotes", "clips.move", "clips.setLength", "clips.remove", "mixer.get", "mixer.addBus", "mixer.removeBus", "mixer.updateBus", "mixer.setBusSlot", "mixer.strip", "mixer.setOutput", "mixer.setMixTarget", "mixer.setSend", "mixer.setAutomation", "mixer.setAutomationEnabled", "mixer.parameters", "mixer.setParameter", "export.start", "export.get", "export.cancel", "project.get", "project.new", "project.save", "project.open", "theme.list", "theme.get", "theme.set", "theme.save", "theme.remove", "theme.tokens", "theme.check", "layout.list", "layout.get", "layout.set", "layout.save", "layout.remove", "layout.check", "extensions.list", "extensions.install", "extensions.uninstall", "extensions.setEnabled", "extensions.restart", "extensions.logs", "events.subscribe", "events.unsubscribe", "sync.get", "sync.set", "clips.trim", "clips.split", "clips.duplicate", "clips.setLoop", "clips.setFades", "clips.setGain", "clips.setFollowTempo", "clips.rename", "clips.setEnvelope", "clips.reverse", "clips.normalize", "clips.transients", "clips.slice", "clips.peaks", "ports.register", "ports.unregister", "ports.list", "signals.registerType", "signals.listTypes", "signals.get", "signals.set", "signals.setLane", "project.preload", "show.get", "show.set", "bus.post", "clips.setControls", "mixer.controls", "mixer.setControl", "mixer.pinControl", "mixer.unpinControl", "mixer.declareControls", "mixer.groups", "mixer.addGroup", "mixer.updateGroup", "mixer.removeGroup", "mixer.learn", "mixer.unlearn", "mixer.meters", "mixer.resetMeters", "mixer.setSlotBypass", "mixer.setSlotMix", "mixer.moveSlot", "performance.get", "performance.reset", "kinds.list", "kinds.get", "kinds.register", "kinds.unregister", "kinds.setEnabled", "kinds.reload", "library.list", "library.setEnabled", "library.reload", "library.remove"];
+export const METHOD_NAMES = ["session.hello", "transport.play", "transport.stop", "transport.get", "transport.record", "transport.locate", "transport.setLoop", "clocks.list", "clocks.get", "clocks.add", "clocks.setTempo", "clocks.setMeter", "clocks.link", "clocks.unlink", "tracks.list", "tracks.get", "tracks.add", "tracks.remove", "tracks.move", "tracks.freeze", "tracks.bounce", "tracks.unfreeze", "tracks.update", "tracks.setInput", "slots.set", "clips.addMidi", "clips.addAudio", "clips.setNotes", "clips.move", "clips.setLength", "clips.remove", "mixer.get", "mixer.addBus", "mixer.removeBus", "mixer.updateBus", "mixer.setBusSlot", "mixer.strip", "mixer.setOutput", "mixer.setMixTarget", "mixer.setSend", "mixer.setAutomation", "mixer.setAutomationEnabled", "mixer.parameters", "mixer.setParameter", "export.start", "export.get", "export.cancel", "project.get", "project.new", "project.save", "project.open", "theme.list", "theme.get", "theme.set", "theme.save", "theme.remove", "theme.tokens", "theme.check", "layout.list", "layout.get", "layout.set", "layout.save", "layout.remove", "layout.check", "extensions.list", "extensions.install", "extensions.uninstall", "extensions.setEnabled", "extensions.restart", "extensions.logs", "events.subscribe", "events.unsubscribe", "sync.get", "sync.set", "clips.trim", "clips.split", "clips.duplicate", "clips.setLoop", "clips.setFades", "clips.setGain", "clips.setFollowTempo", "clips.rename", "clips.setMuted", "clips.setLane", "clips.comp", "clips.setEnvelope", "clips.reverse", "clips.normalize", "clips.transients", "clips.slice", "clips.peaks", "ports.register", "ports.unregister", "ports.list", "signals.registerType", "signals.listTypes", "signals.get", "signals.set", "signals.setLane", "project.preload", "show.get", "show.set", "bus.post", "clips.setControls", "mixer.controls", "mixer.setControl", "mixer.pinControl", "mixer.unpinControl", "mixer.declareControls", "mixer.groups", "mixer.addGroup", "mixer.updateGroup", "mixer.removeGroup", "mixer.learn", "mixer.unlearn", "mixer.meters", "mixer.resetMeters", "mixer.setSlotBypass", "mixer.setSlotMix", "mixer.moveSlot", "kinds.list", "kinds.get", "kinds.register", "kinds.unregister", "kinds.setEnabled", "kinds.reload", "library.list", "library.setEnabled", "library.reload", "library.remove", "performance.get", "performance.reset"];
 export const EVENT_NAMES = ["transport.changed", "clocks.tick", "clocks.changed", "tracks.changed", "track.changed", "clips.changed", "slot.changed", "mixer.changed", "export.progress", "project.changed", "recording.finished", "session.error", "extensions.changed", "extensions.log", "ports.frame", "show.changed", "bus.message", "theme.changed", "layout.changed", "performance.dropout"];
 // ---------------------------------------------------------------- typed facade
 /** Typed methods, grouped by namespace: `api.clocks.setTempo({ clock: "a", bpm: 140 })`. */
@@ -114,6 +114,24 @@ export class GeneratedApi {
          */
         move: (params) => this.caller.call("tracks.move", params ?? {}),
         /**
+         * Freeze a track: play a render of it in place of its instrument and inserts.
+         * Renders the track offline from its start, before its fader and pan, in the background (watch the track's freeze.rendering). When done the track plays the render and its instrument and inserts stop using CPU; its clips and slots are kept, and freeze.stale says when they have changed since. Signal tracks make no audio and cannot be frozen. One undo step.
+         * Errors: NotFound, InvalidValue, ShowLocked.
+         */
+        freeze: (params) => this.caller.call("tracks.freeze", params ?? {}),
+        /**
+         * Bounce a track in place: render it onto a new audio track and mute this one.
+         * Renders like tracks.freeze, then adds an audio track right after this one holding the render, with this track's fader, pan and output, and mutes this track. One undo step.
+         * Errors: NotFound, InvalidValue, ShowLocked.
+         */
+        bounce: (params) => this.caller.call("tracks.bounce", params ?? {}),
+        /**
+         * Unfreeze a track, or stop a freeze or bounce that is rendering.
+         * The track plays its own clips through its instrument and inserts again. The render's file stays in the project's audio folder, so undo can bring it back. One undo step.
+         * Errors: NotFound, InvalidValue, ShowLocked.
+         */
+        unfreeze: (params) => this.caller.call("tracks.unfreeze", params ?? {}),
+        /**
          * Change a track's settings.
          * Only the settings you pass change.
          * Errors: NotFound.
@@ -213,6 +231,24 @@ export class GeneratedApi {
          * Errors: NotFound, InvalidValue, ShowLocked.
          */
         rename: (params) => this.caller.call("clips.rename", params ?? {}),
+        /**
+         * Mute or unmute a clip.
+         * A muted clip stays where it is but isn't heard, like an unused take. Undoable.
+         * Errors: NotFound, InvalidValue, ShowLocked.
+         */
+        setMuted: (params) => this.caller.call("clips.setMuted", params ?? {}),
+        /**
+         * Move a clip to another lane.
+         * Lanes are rows within one track, so takes can sit above each other. Only how it is drawn changes; muting decides what is heard. Undoable.
+         * Errors: NotFound, InvalidValue, ShowLocked.
+         */
+        setLane: (params) => this.caller.call("clips.setLane", params ?? {}),
+        /**
+         * Choose which take is heard over a range (comping).
+         * Makes the clip the one heard from start to end. Other clips of the same type (audio or MIDI) that overlap the range are split at its edges and their pieces inside are muted; the chosen clip is split the same way and its piece inside is unmuted. Leave out start and end for the whole clip. One undo step.
+         * Errors: NotFound, InvalidValue, ShowLocked.
+         */
+        comp: (params) => this.caller.call("clips.comp", params ?? {}),
         /**
          * Replace an audio clip's gain envelope.
          * Points are placed by source time, so the shape stays on the sound when the clip is trimmed, split or stretched. An empty list makes the clip flat again. Undoable.
@@ -644,17 +680,6 @@ export class GeneratedApi {
          */
         post: (params) => this.caller.call("bus.post", params ?? {}),
     };
-    performance = {
-        /**
-         * Read the CPU load, late audio callbacks and dropouts, overall and per track.
-         * Find what is heavy before it clicks: each track's share of the audio callback, the worst moment since the last reset, and how many callbacks ran late. Poll it once or twice a second for a meter, or wait for performance.dropout.
-         */
-        get: () => this.caller.call("performance.get", {}),
-        /**
-         * Start the peaks and the late and dropout counts again.
-         */
-        reset: () => this.caller.call("performance.reset", {}),
-    };
     kinds = {
         /**
          * List the track kinds: bundled ones (audio, midi, signal), packages from the kinds folder and ones registered by extensions.
@@ -714,6 +739,17 @@ export class GeneratedApi {
          * Errors: NotFound, InvalidValue, ShowLocked, LocalOnly.
          */
         remove: (params) => this.caller.call("library.remove", params ?? {}),
+    };
+    performance = {
+        /**
+         * Read the CPU load, late audio callbacks and dropouts, overall and per track.
+         * Find what is heavy before it clicks: each track's share of the audio callback, the worst moment since the last reset, and how many callbacks ran late. Poll it once or twice a second for a meter, or wait for performance.dropout.
+         */
+        get: () => this.caller.call("performance.get", {}),
+        /**
+         * Start the peaks and the late and dropout counts again.
+         */
+        reset: () => this.caller.call("performance.reset", {}),
     };
     constructor(caller) {
         this.caller = caller;

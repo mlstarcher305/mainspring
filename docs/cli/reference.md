@@ -320,6 +320,58 @@ Example, put the bells first:
 signalbox tracks move bells 0
 ```
 
+### signalbox tracks freeze
+
+Freeze a track: play a render of it in place of its instrument and inserts.
+
+```
+signalbox tracks freeze <track> [--tail <number>] [--seconds <number>]
+```
+
+- `<track>` (string): The track's id.
+- `--tail` (number): Seconds rendered past the end of the last clip, for reverb and release tails. Default 2.
+- `--seconds` (number): Render this many seconds from the start instead (for a track without clips, such as a drone).
+
+Example, freeze the bells:
+
+```sh
+signalbox tracks freeze bells --seconds 2
+```
+
+### signalbox tracks bounce
+
+Bounce a track in place: render it onto a new audio track and mute this one.
+
+```
+signalbox tracks bounce <track> [--tail <number>] [--seconds <number>]
+```
+
+- `<track>` (string): The track's id.
+- `--tail` (number): Seconds rendered past the end of the last clip, for reverb and release tails. Default 2.
+- `--seconds` (number): Render this many seconds from the start instead (for a track without clips, such as a drone).
+
+Example, bounce the bells:
+
+```sh
+signalbox tracks bounce bells --seconds 2
+```
+
+### signalbox tracks unfreeze
+
+Unfreeze a track, or stop a freeze or bounce that is rendering.
+
+```
+signalbox tracks unfreeze <track>
+```
+
+- `<track>` (string): The track's id.
+
+Example, unfreeze the bells:
+
+```sh
+signalbox tracks unfreeze bells
+```
+
 ### signalbox tracks update
 
 Change a track's settings.
@@ -1331,6 +1383,61 @@ Example, name a clip:
 signalbox clips rename bells c1 Verse
 ```
 
+### signalbox clips set-muted
+
+Mute or unmute a clip.
+
+```
+signalbox clips set-muted <track> <clip> <muted>
+```
+
+- `<track>` (string): The track's id.
+- `<clip>` (string): The clip's id.
+- `<muted>` (boolean): True to silence the clip.
+
+Example, mute a clip:
+
+```sh
+signalbox clips set-muted bells c1 true
+```
+
+### signalbox clips set-lane
+
+Move a clip to another lane.
+
+```
+signalbox clips set-lane <track> <clip> <lane>
+```
+
+- `<track>` (string): The track's id.
+- `<clip>` (string): The clip's id.
+- `<lane>` (integer): 0 for the first lane.
+
+Example, put a clip on the second lane:
+
+```sh
+signalbox clips set-lane bells c1 1
+```
+
+### signalbox clips comp
+
+Choose which take is heard over a range (comping).
+
+```
+signalbox clips comp <track> <clip> [--start <number>] [--end <number>]
+```
+
+- `<track>` (string): The track's id.
+- `<clip>` (string): The clip's id.
+- `--start` (number): Quarters on the track's clock. Left out: the clip's start.
+- `--end` (number): Quarters on the track's clock. Left out: the clip's end.
+
+Example, use the second take for quarters 1 to 3:
+
+```sh
+signalbox clips comp bells c2 --start 1 --end 3
+```
+
 ### signalbox clips set-envelope
 
 Replace an audio clip's gain envelope.
@@ -1944,36 +2051,6 @@ Example, move the first insert to the end:
 signalbox mixer move-slot bells 1 4
 ```
 
-## performance
-
-### signalbox performance get
-
-Read the CPU load, late audio callbacks and dropouts, overall and per track.
-
-```
-signalbox performance get
-```
-
-Example, read the load:
-
-```sh
-signalbox performance get
-```
-
-### signalbox performance reset
-
-Start the peaks and the late and dropout counts again.
-
-```
-signalbox performance reset
-```
-
-Example, start counting again:
-
-```sh
-signalbox performance reset
-```
-
 ## kinds
 
 ### signalbox kinds list
@@ -2129,3 +2206,33 @@ signalbox library remove <item>
 ```
 
 - `<item>` (string): The item's id from library.list.
+
+## performance
+
+### signalbox performance get
+
+Read the CPU load, late audio callbacks and dropouts, overall and per track.
+
+```
+signalbox performance get
+```
+
+Example, read the load:
+
+```sh
+signalbox performance get
+```
+
+### signalbox performance reset
+
+Start the peaks and the late and dropout counts again.
+
+```
+signalbox performance reset
+```
+
+Example, start counting again:
+
+```sh
+signalbox performance reset
+```

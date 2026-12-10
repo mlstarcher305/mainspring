@@ -13,6 +13,7 @@
 #include <memory>
 #include <mutex>
 #include <nlohmann/json_fwd.hpp>
+#include <optional>
 #include <span>
 #include <string>
 #include <thread>
@@ -106,6 +107,12 @@ struct TrackInfo {
     std::vector<Clip> clips;  // audio clips share their sample data
     std::vector<SlotInfo> slots;
     SignalTrack signal;  // lanes, for signal tracks
+    // Freezing (SessionFreeze.cpp): a frozen track plays a render of itself
+    // and its instrument and inserts stop running. `frozenClip` is that render.
+    bool frozen = false;
+    bool frozenStale = false;   // clips or slots changed since it was frozen
+    double freezing = -1.0;     // 0..1 while a freeze or bounce renders, else -1
+    std::optional<Clip> frozenClip;
 };
 
 // How hard the audio callback is working. Loads are fractions of the time
@@ -301,6 +308,18 @@ public:
     // The tempo of a clock at a quarter, in quarters per minute.
     double tempoAt(const std::string& clock, double quarter) const;
     bool renameClip(const std::string& trackId, const std::string& clipId, const std::string& name);
+
+    // ---- takes and comping (SessionTakes.cpp). Each is one undo step.
+    bool setClipMuted(const std::string& trackId, const std::string& clipId, bool muted);
+    bool setClipLane(const std::string& trackId, const std::string& clipId, int lane);  // 0..63
+    // Comping: makes `clipId` the one heard over [start, end) (quarters;
+    // end <= start means the whole clip). Clips of the same type that
+    // overlap it are split at the range's edges and the pieces inside are
+    // muted; the chosen clip is split the same way and its piece inside is
+    // unmuted. Returns the id of the piece now heard, "" when refused.
+    std::string compClip(const std::string& trackId, const std::string& clipId, double start, double end,
+                         std::string& error);
+    static constexpr int kMaxLanes = 64;
 
     // ---- audio clip editing (the audio editor). Each is one undo step.
     // Replaces an audio clip's gain envelope (points by source seconds,
@@ -533,6 +552,19 @@ public:
     ExportStatus exportStatus() const;
     void cancelExport();
 
+    // ---- freeze and bounce in place (SessionFreeze.cpp). A track is
+    // rendered offline from its start, before its fader and pan, `tail`
+    // seconds past its last clip (or for `seconds` when given). Freezing
+    // then plays that render in place of the track's instrument and inserts
+    // (they stay loaded, so unfreezing is instant); bouncing puts it on a new
+    // audio track after this one and mutes this one. Renders run a slice per
+    // idle(); TrackInfo.freezing shows progress. Signal tracks make no audio
+    // and cannot be frozen.
+    bool freezeTrack(const std::string& id, double tail, double seconds, std::string& error);
+    bool bounceTrack(const std::string& id, double tail, double seconds, std::string& error);
+    bool unfreezeTrack(const std::string& id, std::string& error);
+    bool cancelFreeze(const std::string& id);
+
 private:
     friend struct SessionMixer;
     friend struct SessionExporter;
@@ -564,7 +596,15 @@ private:
         std::array<int64_t, kNumSlots> fileTimes{};
         Pattern pattern;
         bool hasPattern = false;
+        std::optional<Clip> frozen;   // the render a frozen track plays
+        std::string frozenSource;     // its clips and slots when frozen, to tell if it is stale
     };
+    std::string freezeSource(const TrackModel& m) const;
+    bool startTrackRender(const std::string& id, double tail, double seconds, bool bounce, std::string& error);
+    void freezeIdle();
+    void finishTrackRender(struct FreezeJob& job);
+    nlohmann::json clipJson(const Clip& c) const;
+    std::unique_ptr<struct SessionFreezer> freezer_;
     struct ClockModel {
         std::string id;
         double bpm = 120.0;  // base tempo
@@ -629,6 +669,9 @@ private:
     std::string newClipId();
     void clipsChanged(TrackModel& m);
     double clipEndQuarter(const TrackModel& m, const Clip& c) const;
+    // A new take: on a lane above every clip it overlaps; for audio, older
+    // takes under it are muted where it plays.
+    void placeTake(TrackModel& m, const std::string& clipId);
     int64_t audioFramesBetween(const TrackModel& m, const Clip& c, double from, double to) const;
     void installSlot(TrackModel& m, int slot, std::unique_ptr<Processor> p);
     void applySync();

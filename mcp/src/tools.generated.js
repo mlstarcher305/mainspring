@@ -517,6 +517,105 @@ export const tools = [
     }
   },
   {
+    "name": "tracks_freeze",
+    "method": "tracks.freeze",
+    "description": "Freeze a track: play a render of it in place of its instrument and inserts.\n\nRenders the track offline from its start, before its fader and pan, in the background (watch the track's freeze.rendering). When done the track plays the render and its instrument and inserts stop using CPU; its clips and slots are kept, and freeze.stale says when they have changed since. Signal tracks make no audio and cannot be frozen. One undo step.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (Freeze the bells): {\"track\":\"bells\",\"seconds\":2}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "track": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The track's id."
+        },
+        "tail": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 60,
+          "description": "Seconds rendered past the end of the last clip, for reverb and release tails. Default 2."
+        },
+        "seconds": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 1800,
+          "description": "Render this many seconds from the start instead (for a track without clips, such as a drone)."
+        }
+      },
+      "required": [
+        "track"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "tracks_bounce",
+    "method": "tracks.bounce",
+    "description": "Bounce a track in place: render it onto a new audio track and mute this one.\n\nRenders like tracks.freeze, then adds an audio track right after this one holding the render, with this track's fader, pan and output, and mutes this track. One undo step.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (Bounce the bells): {\"track\":\"bells\",\"seconds\":2}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "track": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The track's id."
+        },
+        "tail": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 60,
+          "description": "Seconds rendered past the end of the last clip, for reverb and release tails. Default 2."
+        },
+        "seconds": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 1800,
+          "description": "Render this many seconds from the start instead (for a track without clips, such as a drone)."
+        }
+      },
+      "required": [
+        "track"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "tracks_unfreeze",
+    "method": "tracks.unfreeze",
+    "description": "Unfreeze a track, or stop a freeze or bounce that is rendering.\n\nThe track plays its own clips through its instrument and inserts again. The render's file stays in the project's audio folder, so undo can bring it back. One undo step.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (Unfreeze the bells): {\"track\":\"bells\"}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "track": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The track's id."
+        }
+      },
+      "required": [
+        "track"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
     "name": "tracks_update",
     "method": "tracks.update",
     "description": "Change a track's settings.\n\nOnly the settings you pass change.\n\nCan fail with: 1001 Not found.\n\nExample (Mute the bells): {\"track\":\"bells\",\"muted\":true}",
@@ -2511,6 +2610,124 @@ export const tools = [
     }
   },
   {
+    "name": "clips_setMuted",
+    "method": "clips.setMuted",
+    "description": "Mute or unmute a clip.\n\nA muted clip stays where it is but isn't heard, like an unused take. Undoable.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (Mute a clip): {\"track\":\"bells\",\"clip\":\"c1\",\"muted\":true}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "track": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The track's id."
+        },
+        "clip": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The clip's id."
+        },
+        "muted": {
+          "type": "boolean",
+          "description": "True to silence the clip."
+        }
+      },
+      "required": [
+        "track",
+        "clip",
+        "muted"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "clips_setLane",
+    "method": "clips.setLane",
+    "description": "Move a clip to another lane.\n\nLanes are rows within one track, so takes can sit above each other. Only how it is drawn changes; muting decides what is heard. Undoable.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (Put a clip on the second lane): {\"track\":\"bells\",\"clip\":\"c1\",\"lane\":1}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "track": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The track's id."
+        },
+        "clip": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The clip's id."
+        },
+        "lane": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 63,
+          "description": "0 for the first lane."
+        }
+      },
+      "required": [
+        "track",
+        "clip",
+        "lane"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "clips_comp",
+    "method": "clips.comp",
+    "description": "Choose which take is heard over a range (comping).\n\nMakes the clip the one heard from start to end. Other clips of the same type (audio or MIDI) that overlap the range are split at its edges and their pieces inside are muted; the chosen clip is split the same way and its piece inside is unmuted. Leave out start and end for the whole clip. One undo step.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (Use the second take for quarters 1 to 3): {\"track\":\"bells\",\"clip\":\"c2\",\"start\":1,\"end\":3}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "track": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The track's id."
+        },
+        "clip": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The clip's id."
+        },
+        "start": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Quarters on the track's clock. Left out: the clip's start."
+        },
+        "end": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Quarters on the track's clock. Left out: the clip's end."
+        }
+      },
+      "required": [
+        "track",
+        "clip"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
     "name": "clips_setEnvelope",
     "method": "clips.setEnvelope",
     "description": "Replace an audio clip's gain envelope.\n\nPoints are placed by source time, so the shape stays on the sound when the clip is trimmed, split or stretched. An empty list makes the clip flat again. Undoable.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (Duck the tail of a sample): {\"track\":\"bells\",\"clip\":\"c1\",\"envelope\":[{\"at\":0.5,\"gain\":1},{\"at\":0,\"gain\":1},{\"at\":1,\"gain\":0.25}]}",
@@ -4099,37 +4316,6 @@ export const tools = [
     }
   },
   {
-    "name": "performance_get",
-    "method": "performance.get",
-    "description": "Read the CPU load, late audio callbacks and dropouts, overall and per track.\n\nFind what is heavy before it clicks: each track's share of the audio callback, the worst moment since the last reset, and how many callbacks ran late. Poll it once or twice a second for a meter, or wait for performance.dropout.",
-    "inputSchema": {
-      "type": "object",
-      "properties": {},
-      "required": [],
-      "additionalProperties": false
-    },
-    "annotations": {
-      "readOnlyHint": true,
-      "openWorldHint": false
-    }
-  },
-  {
-    "name": "performance_reset",
-    "method": "performance.reset",
-    "description": "Start the peaks and the late and dropout counts again.",
-    "inputSchema": {
-      "type": "object",
-      "properties": {},
-      "required": [],
-      "additionalProperties": false
-    },
-    "annotations": {
-      "readOnlyHint": false,
-      "destructiveHint": false,
-      "openWorldHint": false
-    }
-  },
-  {
     "name": "kinds_list",
     "method": "kinds.list",
     "description": "List the track kinds: bundled ones (audio, midi, signal), packages from the kinds folder and ones registered by extensions.\n\nA kind says what a track holds, what it starts with, and how it is shown and mixed. Turned-off kinds are listed with enabled false.",
@@ -4617,6 +4803,37 @@ export const tools = [
     "annotations": {
       "readOnlyHint": false,
       "destructiveHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "performance_get",
+    "method": "performance.get",
+    "description": "Read the CPU load, late audio callbacks and dropouts, overall and per track.\n\nFind what is heavy before it clicks: each track's share of the audio callback, the worst moment since the last reset, and how many callbacks ran late. Poll it once or twice a second for a meter, or wait for performance.dropout.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {},
+      "required": [],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "performance_reset",
+    "method": "performance.reset",
+    "description": "Start the peaks and the late and dropout counts again.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {},
+      "required": [],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
       "openWorldHint": false
     }
   }

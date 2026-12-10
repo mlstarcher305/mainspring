@@ -1094,6 +1094,132 @@ await ms.tracks.move({ track: "bells", index: 0 });
 }
 ```
 
+### tracks.freeze
+
+Freeze a track: play a render of it in place of its instrument and inserts. Renders the track offline from its start, before its fader and pan, in the background (watch the track's freeze.rendering). When done the track plays the render and its instrument and inserts stop using CPU; its clips and slots are kept, and freeze.stale says when they have changed since. Signal tracks make no audio and cannot be frozen. One undo step.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `track` | `TrackId` | yes | The track's id. (1 to 64 characters) |
+| `tail` | `number` | no | Seconds rendered past the end of the last clip, for reverb and release tails. Default 2. (≥ 0, ≤ 60) |
+| `seconds` | `number` | no | Render this many seconds from the start instead (for a track without clips, such as a drone). (> 0, ≤ 1800) |
+
+Result: `{ track: TrackId; rendering: true; }`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: `/signalbox/tracks/freeze` with arguments `track`
+
+Sends: `track.changed`
+
+Example, Freeze the bells:
+
+```ts
+await ms.tracks.freeze({ track: "bells", seconds: 2 });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "tracks.freeze",
+  "params": {
+    "track": "bells",
+    "seconds": 2
+  }
+}
+```
+
+```json
+{
+  "track": "bells",
+  "rendering": true
+}
+```
+
+### tracks.bounce
+
+Bounce a track in place: render it onto a new audio track and mute this one. Renders like tracks.freeze, then adds an audio track right after this one holding the render, with this track's fader, pan and output, and mutes this track. One undo step.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `track` | `TrackId` | yes | The track's id. (1 to 64 characters) |
+| `tail` | `number` | no | Seconds rendered past the end of the last clip, for reverb and release tails. Default 2. (≥ 0, ≤ 60) |
+| `seconds` | `number` | no | Render this many seconds from the start instead (for a track without clips, such as a drone). (> 0, ≤ 1800) |
+
+Result: `{ track: TrackId; rendering: true; }`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: `/signalbox/tracks/bounce` with arguments `track`
+
+Sends: `track.changed`
+
+Example, Bounce the bells:
+
+```ts
+await ms.tracks.bounce({ track: "bells", seconds: 2 });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "tracks.bounce",
+  "params": {
+    "track": "bells",
+    "seconds": 2
+  }
+}
+```
+
+```json
+{
+  "track": "bells",
+  "rendering": true
+}
+```
+
+### tracks.unfreeze
+
+Unfreeze a track, or stop a freeze or bounce that is rendering. The track plays its own clips through its instrument and inserts again. The render's file stays in the project's audio folder, so undo can bring it back. One undo step.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `track` | `TrackId` | yes | The track's id. (1 to 64 characters) |
+
+Result: `{ track: TrackId; frozen: false; }`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: `/signalbox/tracks/unfreeze` with arguments `track`
+
+Sends: `track.changed`
+
+Example, Unfreeze the bells:
+
+```ts
+await ms.tracks.unfreeze({ track: "bells" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "tracks.unfreeze",
+  "params": {
+    "track": "bells"
+  }
+}
+```
+
+```json
+{
+  "track": "bells",
+  "frozen": false
+}
+```
+
 ### tracks.update
 
 Change a track's settings. Only the settings you pass change.
@@ -5169,6 +5295,162 @@ await ms.clips.rename({ track: "bells", clip: "nope", name: "x" });
 // error 1001
 ```
 
+### clips.setMuted
+
+Mute or unmute a clip. A muted clip stays where it is but isn't heard, like an unused take. Undoable.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `track` | `TrackId` | yes | The track's id. (1 to 64 characters) |
+| `clip` | `ClipId` | yes | The clip's id. (1 to 64 characters) |
+| `muted` | `boolean` | yes | True to silence the clip. |
+
+Result: `Clip`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `clips.changed`
+
+Example, Mute a clip (after clips.addMidi):
+
+```ts
+await ms.clips.setMuted({ track: "bells", clip: "c1", muted: true });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.setMuted",
+  "params": {
+    "track": "bells",
+    "clip": "c1",
+    "muted": true
+  }
+}
+```
+
+```json
+{
+  "id": "c1",
+  "type": "midi",
+  "name": "",
+  "muted": true,
+  "lane": 0,
+  "start": 0,
+  "length": 4,
+  "notes": []
+}
+```
+
+### clips.setLane
+
+Move a clip to another lane. Lanes are rows within one track, so takes can sit above each other. Only how it is drawn changes; muting decides what is heard. Undoable.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `track` | `TrackId` | yes | The track's id. (1 to 64 characters) |
+| `clip` | `ClipId` | yes | The clip's id. (1 to 64 characters) |
+| `lane` | `number` | yes | 0 for the first lane. (≥ 0, ≤ 63) |
+
+Result: `Clip`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `clips.changed`
+
+Example, Put a clip on the second lane (after clips.addMidi):
+
+```ts
+await ms.clips.setLane({ track: "bells", clip: "c1", lane: 1 });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.setLane",
+  "params": {
+    "track": "bells",
+    "clip": "c1",
+    "lane": 1
+  }
+}
+```
+
+```json
+{
+  "id": "c1",
+  "type": "midi",
+  "name": "",
+  "muted": false,
+  "lane": 1,
+  "start": 0,
+  "length": 4,
+  "notes": []
+}
+```
+
+### clips.comp
+
+Choose which take is heard over a range (comping). Makes the clip the one heard from start to end. Other clips of the same type (audio or MIDI) that overlap the range are split at its edges and their pieces inside are muted; the chosen clip is split the same way and its piece inside is unmuted. Leave out start and end for the whole clip. One undo step.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `track` | `TrackId` | yes | The track's id. (1 to 64 characters) |
+| `clip` | `ClipId` | yes | The clip's id. (1 to 64 characters) |
+| `start` | `number` | no | Quarters on the track's clock. Left out: the clip's start. (≥ 0) |
+| `end` | `number` | no | Quarters on the track's clock. Left out: the clip's end. (≥ 0) |
+
+Result: `{ /** The piece of the chosen clip now heard over the range. */ clip: Clip; /** Every clip on the track after the edit. */ clips: Clip[]; }`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `clips.changed`
+
+Example, Use the second take for quarters 1 to 3 (after clips.addMidi, clips.addMidi):
+
+```ts
+await ms.clips.comp({ track: "bells", clip: "c2", start: 1, end: 3 });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.comp",
+  "params": {
+    "track": "bells",
+    "clip": "c2",
+    "start": 1,
+    "end": 3
+  }
+}
+```
+
+```json
+{
+  "clip": {
+    "id": "c4",
+    "type": "midi",
+    "name": "",
+    "muted": false,
+    "lane": 0,
+    "start": 1,
+    "length": 2,
+    "notes": [],
+    "offset": 1
+  },
+  "clips": []
+}
+```
+
 ### clips.setEnvelope
 
 Replace an audio clip's gain envelope. Points are placed by source time, so the shape stays on the sound when the clip is trimmed, split or stretched. An empty list makes the clip flat again. Undoable.
@@ -7797,94 +8079,6 @@ await ms.mixer.moveSlot({ strip: "bells", from: 0, to: 2 });
 // error 1004
 ```
 
-### performance.get
-
-Read the CPU load, late audio callbacks and dropouts, overall and per track. Find what is heavy before it clicks: each track's share of the audio callback, the worst moment since the last reset, and how many callbacks ran late. Poll it once or twice a second for a meter, or wait for performance.dropout.
-
-No parameters.
-
-Result: `Performance`
-
-OSC: `/signalbox/performance/get`
-
-Example, Read the load:
-
-```ts
-await ms.performance.get();
-```
-
-```json
-{
-  "jsonrpc": "2.0",
-  "id": 1,
-  "method": "performance.get",
-  "params": {}
-}
-```
-
-```json
-{
-  "sampleRate": 48000,
-  "blockSize": 256,
-  "load": 0,
-  "peakLoad": 0,
-  "blocks": 0,
-  "lateBlocks": 0,
-  "dropouts": -1,
-  "tracks": [
-    {
-      "track": "bells",
-      "load": 0,
-      "peakLoad": 0
-    }
-  ]
-}
-```
-
-### performance.reset
-
-Start the peaks and the late and dropout counts again.
-
-No parameters.
-
-Result: `Performance`
-
-OSC: `/signalbox/performance/reset`
-
-Example, Start counting again:
-
-```ts
-await ms.performance.reset();
-```
-
-```json
-{
-  "jsonrpc": "2.0",
-  "id": 1,
-  "method": "performance.reset",
-  "params": {}
-}
-```
-
-```json
-{
-  "sampleRate": 48000,
-  "blockSize": 256,
-  "load": 0,
-  "peakLoad": 0,
-  "blocks": 0,
-  "lateBlocks": 0,
-  "dropouts": -1,
-  "tracks": [
-    {
-      "track": "bells",
-      "load": 0,
-      "peakLoad": 0
-    }
-  ]
-}
-```
-
 ### kinds.list
 
 List the track kinds: bundled ones (audio, midi, signal), packages from the kinds folder and ones registered by extensions. A kind says what a track holds, what it starts with, and how it is shown and mixed. Turned-off kinds are listed with enabled false.
@@ -8496,6 +8690,94 @@ await ms.library.remove({ item: "kind:audio" });
 
 ```json
 // error 1004
+```
+
+### performance.get
+
+Read the CPU load, late audio callbacks and dropouts, overall and per track. Find what is heavy before it clicks: each track's share of the audio callback, the worst moment since the last reset, and how many callbacks ran late. Poll it once or twice a second for a meter, or wait for performance.dropout.
+
+No parameters.
+
+Result: `Performance`
+
+OSC: `/signalbox/performance/get`
+
+Example, Read the load:
+
+```ts
+await ms.performance.get();
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "performance.get",
+  "params": {}
+}
+```
+
+```json
+{
+  "sampleRate": 48000,
+  "blockSize": 256,
+  "load": 0,
+  "peakLoad": 0,
+  "blocks": 0,
+  "lateBlocks": 0,
+  "dropouts": -1,
+  "tracks": [
+    {
+      "track": "bells",
+      "load": 0,
+      "peakLoad": 0
+    }
+  ]
+}
+```
+
+### performance.reset
+
+Start the peaks and the late and dropout counts again.
+
+No parameters.
+
+Result: `Performance`
+
+OSC: `/signalbox/performance/reset`
+
+Example, Start counting again:
+
+```ts
+await ms.performance.reset();
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "performance.reset",
+  "params": {}
+}
+```
+
+```json
+{
+  "sampleRate": 48000,
+  "blockSize": 256,
+  "load": 0,
+  "peakLoad": 0,
+  "blocks": 0,
+  "lateBlocks": 0,
+  "dropouts": -1,
+  "tracks": [
+    {
+      "track": "bells",
+      "load": 0,
+      "peakLoad": 0
+    }
+  ]
+}
 ```
 
 ## Events
@@ -9302,6 +9584,7 @@ type Track = {
     lane: string;
     colour: string;
   };
+  freeze?: TrackFreeze;
 };
 ```
 
@@ -9348,6 +9631,10 @@ type Clip = {
   id: ClipId;
   type: "midi" | "audio";
   name: string;
+  /** A muted clip stays on the track but isn't heard: an unused take. */
+  muted?: boolean;
+  /** The row front ends draw it in, 0 the first. Clips on different lanes may overlap; recording over a clip puts the new take on a lane of its own. */
+  lane?: number;
   /** Quarters on the track's clock. */
   start: number;
   /** Quarters. For audio clips, the length at the clock's current tempo. */
@@ -10285,6 +10572,21 @@ type Performance = {
     /** Worst block since the last reset. */
     peakLoad: number;
   }[];
+};
+```
+
+### TrackFreeze
+
+Present when the track is frozen or rendering. A frozen track plays a render of itself in place of its instrument and inserts, which stay loaded so unfreezing is instant.
+
+```ts
+type TrackFreeze = {
+  /** The track plays its render. */
+  frozen: boolean;
+  /** Its clips or slots changed since it was frozen: freeze it again to hear them. */
+  stale: boolean;
+  /** Progress of a freeze or bounce being rendered, or null. */
+  rendering: number | null;
 };
 ```
 

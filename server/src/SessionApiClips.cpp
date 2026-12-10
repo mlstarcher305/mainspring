@@ -79,6 +79,31 @@ void SessionApi::bindClips() {
         });
     });
 
+    // ---- takes and comping
+    api_.on("clips.setMuted", [this, edit](const json& p, CallContext&) {
+        return edit(p, [&](const std::string& t, const std::string& c, std::string&) {
+            return session_.setClipMuted(t, c, p["muted"].get<bool>());
+        });
+    });
+    api_.on("clips.setLane", [this, edit](const json& p, CallContext&) {
+        return edit(p, [&](const std::string& t, const std::string& c, std::string&) {
+            return session_.setClipLane(t, c, p["lane"].get<int>());
+        });
+    });
+    api_.on("clips.comp", [this](const json& p, CallContext&) {
+        const std::string t = p["track"].get<std::string>(), c = p["clip"].get<std::string>();
+        clipById(t, c);
+        std::string error;
+        const std::string heard = session_.compClip(t, c, p.value("start", 0.0), p.value("end", 1e18), error);
+        if (heard.empty()) throw ApiError(errc::InvalidValue, error.empty() ? "Could not comp clip '" + c + "'" : error);
+        json all = json::array();
+        const SessionState s = session_.state();
+        for (const auto& tr : s.tracks)
+            if (tr.id == t)
+                for (const auto& k : tr.clips) all.push_back(clipById(t, k.id));
+        return json{{"clip", clipById(t, heard)}, {"clips", all}};
+    });
+
     // ---- the audio editor
     api_.on("clips.setEnvelope", [this, edit](const json& p, CallContext&) {
         return edit(p, [&](const std::string& t, const std::string& c, std::string& error) {

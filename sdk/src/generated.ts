@@ -151,6 +151,7 @@ export interface Track {
     lane: string;
     colour: string;
   };
+  freeze?: TrackFreeze;
 }
 
 export interface SlotState {
@@ -185,6 +186,10 @@ export interface Clip {
   id: ClipId;
   type: "midi" | "audio";
   name: string;
+  /** A muted clip stays on the track but isn't heard: an unused take. */
+  muted?: boolean;
+  /** The row front ends draw it in, 0 the first. Clips on different lanes may overlap; recording over a clip puts the new take on a lane of its own. */
+  lane?: number;
   /** Quarters on the track's clock. */
   start: number;
   /** Quarters. For audio clips, the length at the clock's current tempo. */
@@ -878,6 +883,16 @@ export interface Performance {
   }[];
 }
 
+/** Present when the track is frozen or rendering. A frozen track plays a render of itself in place of its instrument and inserts, which stay loaded so unfreezing is instant. */
+export interface TrackFreeze {
+  /** The track plays its render. */
+  frozen: boolean;
+  /** Its clips or slots changed since it was frozen: freeze it again to hear them. */
+  stale: boolean;
+  /** Progress of a freeze or bounce being rendered, or null. */
+  rendering: number | null;
+}
+
 // ---------------------------------------------------------------- methods
 
 /** Parameters of session.hello. */
@@ -1055,6 +1070,50 @@ export interface TracksMoveParams {
 /** Result of tracks.move. */
 export type TracksMoveResult = {
   tracks: TrackSummary[];
+};
+
+/** Parameters of tracks.freeze. */
+export interface TracksFreezeParams {
+  /** The track's id. */
+  track: TrackId;
+  /** Seconds rendered past the end of the last clip, for reverb and release tails. Default 2. */
+  tail?: number;
+  /** Render this many seconds from the start instead (for a track without clips, such as a drone). */
+  seconds?: number;
+}
+
+/** Result of tracks.freeze. */
+export type TracksFreezeResult = {
+  track: TrackId;
+  rendering: true;
+};
+
+/** Parameters of tracks.bounce. */
+export interface TracksBounceParams {
+  /** The track's id. */
+  track: TrackId;
+  /** Seconds rendered past the end of the last clip, for reverb and release tails. Default 2. */
+  tail?: number;
+  /** Render this many seconds from the start instead (for a track without clips, such as a drone). */
+  seconds?: number;
+}
+
+/** Result of tracks.bounce. */
+export type TracksBounceResult = {
+  track: TrackId;
+  rendering: true;
+};
+
+/** Parameters of tracks.unfreeze. */
+export interface TracksUnfreezeParams {
+  /** The track's id. */
+  track: TrackId;
+}
+
+/** Result of tracks.unfreeze. */
+export type TracksUnfreezeResult = {
+  track: TrackId;
+  frozen: false;
 };
 
 /** Parameters of tracks.update. */
@@ -1760,6 +1819,52 @@ export interface ClipsRenameParams {
 /** Result of clips.rename. */
 export type ClipsRenameResult = Clip;
 
+/** Parameters of clips.setMuted. */
+export interface ClipsSetMutedParams {
+  /** The track's id. */
+  track: TrackId;
+  /** The clip's id. */
+  clip: ClipId;
+  /** True to silence the clip. */
+  muted: boolean;
+}
+
+/** Result of clips.setMuted. */
+export type ClipsSetMutedResult = Clip;
+
+/** Parameters of clips.setLane. */
+export interface ClipsSetLaneParams {
+  /** The track's id. */
+  track: TrackId;
+  /** The clip's id. */
+  clip: ClipId;
+  /** 0 for the first lane. */
+  lane: number;
+}
+
+/** Result of clips.setLane. */
+export type ClipsSetLaneResult = Clip;
+
+/** Parameters of clips.comp. */
+export interface ClipsCompParams {
+  /** The track's id. */
+  track: TrackId;
+  /** The clip's id. */
+  clip: ClipId;
+  /** Quarters on the track's clock. Left out: the clip's start. */
+  start?: number;
+  /** Quarters on the track's clock. Left out: the clip's end. */
+  end?: number;
+}
+
+/** Result of clips.comp. */
+export type ClipsCompResult = {
+  /** The piece of the chosen clip now heard over the range. */
+  clip: Clip;
+  /** Every clip on the track after the edit. */
+  clips: Clip[];
+};
+
 /** Parameters of clips.setEnvelope. */
 export interface ClipsSetEnvelopeParams {
   /** The track's id. */
@@ -2183,12 +2288,6 @@ export interface MixerMoveSlotParams {
 /** Result of mixer.moveSlot. */
 export type MixerMoveSlotResult = Strip;
 
-/** Result of performance.get. */
-export type PerformanceGetResult = Performance;
-
-/** Result of performance.reset. */
-export type PerformanceResetResult = Performance;
-
 /** Result of kinds.list. */
 export type KindsListResult = {
   kinds: TrackKindInfo[];
@@ -2300,6 +2399,12 @@ export type LibraryRemoveResult = {
   movedTo: string;
 };
 
+/** Result of performance.get. */
+export type PerformanceGetResult = Performance;
+
+/** Result of performance.reset. */
+export type PerformanceResetResult = Performance;
+
 /** Every method, by name: its parameters and its result. */
 export interface Methods {
   "session.hello": { params: SessionHelloParams; result: SessionHelloResult };
@@ -2321,6 +2426,9 @@ export interface Methods {
   "tracks.add": { params: TracksAddParams; result: TracksAddResult };
   "tracks.remove": { params: TracksRemoveParams; result: TracksRemoveResult };
   "tracks.move": { params: TracksMoveParams; result: TracksMoveResult };
+  "tracks.freeze": { params: TracksFreezeParams; result: TracksFreezeResult };
+  "tracks.bounce": { params: TracksBounceParams; result: TracksBounceResult };
+  "tracks.unfreeze": { params: TracksUnfreezeParams; result: TracksUnfreezeResult };
   "tracks.update": { params: TracksUpdateParams; result: TracksUpdateResult };
   "tracks.setInput": { params: TracksSetInputParams; result: TracksSetInputResult };
   "slots.set": { params: SlotsSetParams; result: SlotsSetResult };
@@ -2381,6 +2489,9 @@ export interface Methods {
   "clips.setGain": { params: ClipsSetGainParams; result: ClipsSetGainResult };
   "clips.setFollowTempo": { params: ClipsSetFollowTempoParams; result: ClipsSetFollowTempoResult };
   "clips.rename": { params: ClipsRenameParams; result: ClipsRenameResult };
+  "clips.setMuted": { params: ClipsSetMutedParams; result: ClipsSetMutedResult };
+  "clips.setLane": { params: ClipsSetLaneParams; result: ClipsSetLaneResult };
+  "clips.comp": { params: ClipsCompParams; result: ClipsCompResult };
   "clips.setEnvelope": { params: ClipsSetEnvelopeParams; result: ClipsSetEnvelopeResult };
   "clips.reverse": { params: ClipsReverseParams; result: ClipsReverseResult };
   "clips.normalize": { params: ClipsNormalizeParams; result: ClipsNormalizeResult };
@@ -2416,8 +2527,6 @@ export interface Methods {
   "mixer.setSlotBypass": { params: MixerSetSlotBypassParams; result: MixerSetSlotBypassResult };
   "mixer.setSlotMix": { params: MixerSetSlotMixParams; result: MixerSetSlotMixResult };
   "mixer.moveSlot": { params: MixerMoveSlotParams; result: MixerMoveSlotResult };
-  "performance.get": { params: Record<string, never>; result: PerformanceGetResult };
-  "performance.reset": { params: Record<string, never>; result: PerformanceResetResult };
   "kinds.list": { params: Record<string, never>; result: KindsListResult };
   "kinds.get": { params: KindsGetParams; result: KindsGetResult };
   "kinds.register": { params: KindsRegisterParams; result: KindsRegisterResult };
@@ -2428,6 +2537,8 @@ export interface Methods {
   "library.setEnabled": { params: LibrarySetEnabledParams; result: LibrarySetEnabledResult };
   "library.reload": { params: LibraryReloadParams; result: LibraryReloadResult };
   "library.remove": { params: LibraryRemoveParams; result: LibraryRemoveResult };
+  "performance.get": { params: Record<string, never>; result: PerformanceGetResult };
+  "performance.reset": { params: Record<string, never>; result: PerformanceResetResult };
 }
 
 /** Every event, by name: the data it carries. */
@@ -2502,7 +2613,7 @@ export interface Events {
 
 export type MethodName = keyof Methods;
 
-export const METHOD_NAMES: MethodName[] = ["session.hello","transport.play","transport.stop","transport.get","transport.record","transport.locate","transport.setLoop","clocks.list","clocks.get","clocks.add","clocks.setTempo","clocks.setMeter","clocks.link","clocks.unlink","tracks.list","tracks.get","tracks.add","tracks.remove","tracks.move","tracks.update","tracks.setInput","slots.set","clips.addMidi","clips.addAudio","clips.setNotes","clips.move","clips.setLength","clips.remove","mixer.get","mixer.addBus","mixer.removeBus","mixer.updateBus","mixer.setBusSlot","mixer.strip","mixer.setOutput","mixer.setMixTarget","mixer.setSend","mixer.setAutomation","mixer.setAutomationEnabled","mixer.parameters","mixer.setParameter","export.start","export.get","export.cancel","project.get","project.new","project.save","project.open","theme.list","theme.get","theme.set","theme.save","theme.remove","theme.tokens","theme.check","layout.list","layout.get","layout.set","layout.save","layout.remove","layout.check","extensions.list","extensions.install","extensions.uninstall","extensions.setEnabled","extensions.restart","extensions.logs","events.subscribe","events.unsubscribe","sync.get","sync.set","clips.trim","clips.split","clips.duplicate","clips.setLoop","clips.setFades","clips.setGain","clips.setFollowTempo","clips.rename","clips.setEnvelope","clips.reverse","clips.normalize","clips.transients","clips.slice","clips.peaks","ports.register","ports.unregister","ports.list","signals.registerType","signals.listTypes","signals.get","signals.set","signals.setLane","project.preload","show.get","show.set","bus.post","clips.setControls","mixer.controls","mixer.setControl","mixer.pinControl","mixer.unpinControl","mixer.declareControls","mixer.groups","mixer.addGroup","mixer.updateGroup","mixer.removeGroup","mixer.learn","mixer.unlearn","mixer.meters","mixer.resetMeters","mixer.setSlotBypass","mixer.setSlotMix","mixer.moveSlot","performance.get","performance.reset","kinds.list","kinds.get","kinds.register","kinds.unregister","kinds.setEnabled","kinds.reload","library.list","library.setEnabled","library.reload","library.remove"];
+export const METHOD_NAMES: MethodName[] = ["session.hello","transport.play","transport.stop","transport.get","transport.record","transport.locate","transport.setLoop","clocks.list","clocks.get","clocks.add","clocks.setTempo","clocks.setMeter","clocks.link","clocks.unlink","tracks.list","tracks.get","tracks.add","tracks.remove","tracks.move","tracks.freeze","tracks.bounce","tracks.unfreeze","tracks.update","tracks.setInput","slots.set","clips.addMidi","clips.addAudio","clips.setNotes","clips.move","clips.setLength","clips.remove","mixer.get","mixer.addBus","mixer.removeBus","mixer.updateBus","mixer.setBusSlot","mixer.strip","mixer.setOutput","mixer.setMixTarget","mixer.setSend","mixer.setAutomation","mixer.setAutomationEnabled","mixer.parameters","mixer.setParameter","export.start","export.get","export.cancel","project.get","project.new","project.save","project.open","theme.list","theme.get","theme.set","theme.save","theme.remove","theme.tokens","theme.check","layout.list","layout.get","layout.set","layout.save","layout.remove","layout.check","extensions.list","extensions.install","extensions.uninstall","extensions.setEnabled","extensions.restart","extensions.logs","events.subscribe","events.unsubscribe","sync.get","sync.set","clips.trim","clips.split","clips.duplicate","clips.setLoop","clips.setFades","clips.setGain","clips.setFollowTempo","clips.rename","clips.setMuted","clips.setLane","clips.comp","clips.setEnvelope","clips.reverse","clips.normalize","clips.transients","clips.slice","clips.peaks","ports.register","ports.unregister","ports.list","signals.registerType","signals.listTypes","signals.get","signals.set","signals.setLane","project.preload","show.get","show.set","bus.post","clips.setControls","mixer.controls","mixer.setControl","mixer.pinControl","mixer.unpinControl","mixer.declareControls","mixer.groups","mixer.addGroup","mixer.updateGroup","mixer.removeGroup","mixer.learn","mixer.unlearn","mixer.meters","mixer.resetMeters","mixer.setSlotBypass","mixer.setSlotMix","mixer.moveSlot","kinds.list","kinds.get","kinds.register","kinds.unregister","kinds.setEnabled","kinds.reload","library.list","library.setEnabled","library.reload","library.remove","performance.get","performance.reset"];
 export const EVENT_NAMES: EventName[] = ["transport.changed","clocks.tick","clocks.changed","tracks.changed","track.changed","clips.changed","slot.changed","mixer.changed","export.progress","project.changed","recording.finished","session.error","extensions.changed","extensions.log","ports.frame","show.changed","bus.message","theme.changed","layout.changed","performance.dropout"];
 
 // ---------------------------------------------------------------- typed facade
@@ -2615,6 +2726,24 @@ export class GeneratedApi {
      */
     move: (params: TracksMoveParams): Promise<TracksMoveResult> => this.caller.call("tracks.move", params ?? {}),
     /**
+     * Freeze a track: play a render of it in place of its instrument and inserts.
+     * Renders the track offline from its start, before its fader and pan, in the background (watch the track's freeze.rendering). When done the track plays the render and its instrument and inserts stop using CPU; its clips and slots are kept, and freeze.stale says when they have changed since. Signal tracks make no audio and cannot be frozen. One undo step.
+     * Errors: NotFound, InvalidValue, ShowLocked.
+     */
+    freeze: (params: TracksFreezeParams): Promise<TracksFreezeResult> => this.caller.call("tracks.freeze", params ?? {}),
+    /**
+     * Bounce a track in place: render it onto a new audio track and mute this one.
+     * Renders like tracks.freeze, then adds an audio track right after this one holding the render, with this track's fader, pan and output, and mutes this track. One undo step.
+     * Errors: NotFound, InvalidValue, ShowLocked.
+     */
+    bounce: (params: TracksBounceParams): Promise<TracksBounceResult> => this.caller.call("tracks.bounce", params ?? {}),
+    /**
+     * Unfreeze a track, or stop a freeze or bounce that is rendering.
+     * The track plays its own clips through its instrument and inserts again. The render's file stays in the project's audio folder, so undo can bring it back. One undo step.
+     * Errors: NotFound, InvalidValue, ShowLocked.
+     */
+    unfreeze: (params: TracksUnfreezeParams): Promise<TracksUnfreezeResult> => this.caller.call("tracks.unfreeze", params ?? {}),
+    /**
      * Change a track's settings.
      * Only the settings you pass change.
      * Errors: NotFound.
@@ -2714,6 +2843,24 @@ export class GeneratedApi {
      * Errors: NotFound, InvalidValue, ShowLocked.
      */
     rename: (params: ClipsRenameParams): Promise<ClipsRenameResult> => this.caller.call("clips.rename", params ?? {}),
+    /**
+     * Mute or unmute a clip.
+     * A muted clip stays where it is but isn't heard, like an unused take. Undoable.
+     * Errors: NotFound, InvalidValue, ShowLocked.
+     */
+    setMuted: (params: ClipsSetMutedParams): Promise<ClipsSetMutedResult> => this.caller.call("clips.setMuted", params ?? {}),
+    /**
+     * Move a clip to another lane.
+     * Lanes are rows within one track, so takes can sit above each other. Only how it is drawn changes; muting decides what is heard. Undoable.
+     * Errors: NotFound, InvalidValue, ShowLocked.
+     */
+    setLane: (params: ClipsSetLaneParams): Promise<ClipsSetLaneResult> => this.caller.call("clips.setLane", params ?? {}),
+    /**
+     * Choose which take is heard over a range (comping).
+     * Makes the clip the one heard from start to end. Other clips of the same type (audio or MIDI) that overlap the range are split at its edges and their pieces inside are muted; the chosen clip is split the same way and its piece inside is unmuted. Leave out start and end for the whole clip. One undo step.
+     * Errors: NotFound, InvalidValue, ShowLocked.
+     */
+    comp: (params: ClipsCompParams): Promise<ClipsCompResult> => this.caller.call("clips.comp", params ?? {}),
     /**
      * Replace an audio clip's gain envelope.
      * Points are placed by source time, so the shape stays on the sound when the clip is trimmed, split or stretched. An empty list makes the clip flat again. Undoable.
@@ -3145,17 +3292,6 @@ export class GeneratedApi {
      */
     post: (params: BusPostParams): Promise<BusPostResult> => this.caller.call("bus.post", params ?? {}),
   };
-  readonly performance = {
-    /**
-     * Read the CPU load, late audio callbacks and dropouts, overall and per track.
-     * Find what is heavy before it clicks: each track's share of the audio callback, the worst moment since the last reset, and how many callbacks ran late. Poll it once or twice a second for a meter, or wait for performance.dropout.
-     */
-    get: (): Promise<PerformanceGetResult> => this.caller.call("performance.get", {}),
-    /**
-     * Start the peaks and the late and dropout counts again.
-     */
-    reset: (): Promise<PerformanceResetResult> => this.caller.call("performance.reset", {}),
-  };
   readonly kinds = {
     /**
      * List the track kinds: bundled ones (audio, midi, signal), packages from the kinds folder and ones registered by extensions.
@@ -3215,6 +3351,17 @@ export class GeneratedApi {
      * Errors: NotFound, InvalidValue, ShowLocked, LocalOnly.
      */
     remove: (params: LibraryRemoveParams): Promise<LibraryRemoveResult> => this.caller.call("library.remove", params ?? {}),
+  };
+  readonly performance = {
+    /**
+     * Read the CPU load, late audio callbacks and dropouts, overall and per track.
+     * Find what is heavy before it clicks: each track's share of the audio callback, the worst moment since the last reset, and how many callbacks ran late. Poll it once or twice a second for a meter, or wait for performance.dropout.
+     */
+    get: (): Promise<PerformanceGetResult> => this.caller.call("performance.get", {}),
+    /**
+     * Start the peaks and the late and dropout counts again.
+     */
+    reset: (): Promise<PerformanceResetResult> => this.caller.call("performance.reset", {}),
   };
 
   constructor(protected readonly caller: Caller) {}

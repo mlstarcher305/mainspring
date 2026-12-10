@@ -1566,6 +1566,284 @@
       "x-show-lock": true
     },
     {
+      "name": "tracks.freeze",
+      "summary": "Freeze a track: play a render of it in place of its instrument and inserts.",
+      "description": "Renders the track offline from its start, before its fader and pan, in the background (watch the track's freeze.rendering). When done the track plays the render and its instrument and inserts stop using CPU; its clips and slots are kept, and freeze.stale says when they have changed since. Signal tracks make no audio and cannot be frozen. One undo step.",
+      "params": [
+        {
+          "name": "track",
+          "description": "The track's id.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/TrackId"
+          }
+        },
+        {
+          "name": "tail",
+          "description": "Seconds rendered past the end of the last clip, for reverb and release tails. Default 2.",
+          "required": false,
+          "schema": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 60
+          }
+        },
+        {
+          "name": "seconds",
+          "description": "Render this many seconds from the start instead (for a track without clips, such as a drone).",
+          "required": false,
+          "schema": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "maximum": 1800
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "required": [
+            "track",
+            "rendering"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "track": {
+              "$ref": "#/components/schemas/TrackId"
+            },
+            "rendering": {
+              "const": true
+            }
+          }
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/InvalidValue"
+        },
+        {
+          "$ref": "#/components/errors/ShowLocked"
+        }
+      ],
+      "x-osc": {
+        "args": [
+          "track"
+        ]
+      },
+      "x-emits": [
+        "track.changed"
+      ],
+      "examples": [
+        {
+          "name": "Freeze the bells",
+          "params": [
+            {
+              "name": "track",
+              "value": "bells"
+            },
+            {
+              "name": "seconds",
+              "value": 2
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "track": "bells",
+              "rendering": true
+            }
+          },
+          "x-check": [
+            "/track",
+            "/rendering"
+          ]
+        }
+      ],
+      "x-permission": "tracks",
+      "x-show-lock": true
+    },
+    {
+      "name": "tracks.bounce",
+      "summary": "Bounce a track in place: render it onto a new audio track and mute this one.",
+      "description": "Renders like tracks.freeze, then adds an audio track right after this one holding the render, with this track's fader, pan and output, and mutes this track. One undo step.",
+      "params": [
+        {
+          "name": "track",
+          "description": "The track's id.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/TrackId"
+          }
+        },
+        {
+          "name": "tail",
+          "description": "Seconds rendered past the end of the last clip, for reverb and release tails. Default 2.",
+          "required": false,
+          "schema": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 60
+          }
+        },
+        {
+          "name": "seconds",
+          "description": "Render this many seconds from the start instead (for a track without clips, such as a drone).",
+          "required": false,
+          "schema": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "maximum": 1800
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "required": [
+            "track",
+            "rendering"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "track": {
+              "$ref": "#/components/schemas/TrackId"
+            },
+            "rendering": {
+              "const": true
+            }
+          }
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/InvalidValue"
+        },
+        {
+          "$ref": "#/components/errors/ShowLocked"
+        }
+      ],
+      "x-osc": {
+        "args": [
+          "track"
+        ]
+      },
+      "x-emits": [
+        "track.changed"
+      ],
+      "examples": [
+        {
+          "name": "Bounce the bells",
+          "params": [
+            {
+              "name": "track",
+              "value": "bells"
+            },
+            {
+              "name": "seconds",
+              "value": 2
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "track": "bells",
+              "rendering": true
+            }
+          },
+          "x-check": [
+            "/track",
+            "/rendering"
+          ]
+        }
+      ],
+      "x-permission": "tracks",
+      "x-show-lock": true
+    },
+    {
+      "name": "tracks.unfreeze",
+      "summary": "Unfreeze a track, or stop a freeze or bounce that is rendering.",
+      "description": "The track plays its own clips through its instrument and inserts again. The render's file stays in the project's audio folder, so undo can bring it back. One undo step.",
+      "params": [
+        {
+          "name": "track",
+          "description": "The track's id.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/TrackId"
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "required": [
+            "track",
+            "frozen"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "track": {
+              "$ref": "#/components/schemas/TrackId"
+            },
+            "frozen": {
+              "const": false
+            }
+          }
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/InvalidValue"
+        },
+        {
+          "$ref": "#/components/errors/ShowLocked"
+        }
+      ],
+      "x-osc": {
+        "args": [
+          "track"
+        ]
+      },
+      "x-emits": [
+        "track.changed"
+      ],
+      "examples": [
+        {
+          "name": "Unfreeze the bells",
+          "params": [
+            {
+              "name": "track",
+              "value": "bells"
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "track": "bells",
+              "frozen": false
+            }
+          },
+          "x-check": [
+            "/frozen"
+          ]
+        }
+      ],
+      "x-permission": "tracks",
+      "x-show-lock": true
+    },
+    {
       "name": "tracks.update",
       "summary": "Change a track's settings.",
       "description": "Only the settings you pass change.",
@@ -7725,6 +8003,351 @@
       "x-show-lock": true
     },
     {
+      "name": "clips.setMuted",
+      "summary": "Mute or unmute a clip.",
+      "description": "A muted clip stays where it is but isn't heard, like an unused take. Undoable.",
+      "params": [
+        {
+          "name": "track",
+          "description": "The track's id.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/TrackId"
+          }
+        },
+        {
+          "name": "clip",
+          "description": "The clip's id.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/ClipId"
+          }
+        },
+        {
+          "name": "muted",
+          "description": "True to silence the clip.",
+          "required": true,
+          "schema": {
+            "type": "boolean"
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "$ref": "#/components/schemas/Clip"
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/InvalidValue"
+        },
+        {
+          "$ref": "#/components/errors/ShowLocked"
+        }
+      ],
+      "x-osc": null,
+      "x-emits": [
+        "clips.changed"
+      ],
+      "x-permission": "clips",
+      "x-show-lock": true,
+      "examples": [
+        {
+          "name": "Mute a clip",
+          "params": [
+            {
+              "name": "track",
+              "value": "bells"
+            },
+            {
+              "name": "clip",
+              "value": "c1"
+            },
+            {
+              "name": "muted",
+              "value": true
+            }
+          ],
+          "x-setup": [
+            {
+              "method": "clips.addMidi",
+              "params": {
+                "track": "bells",
+                "start": 0,
+                "length": 4
+              }
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "id": "c1",
+              "type": "midi",
+              "name": "",
+              "muted": true,
+              "lane": 0,
+              "start": 0,
+              "length": 4,
+              "notes": []
+            }
+          },
+          "x-check": [
+            "/muted"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "clips.setLane",
+      "summary": "Move a clip to another lane.",
+      "description": "Lanes are rows within one track, so takes can sit above each other. Only how it is drawn changes; muting decides what is heard. Undoable.",
+      "params": [
+        {
+          "name": "track",
+          "description": "The track's id.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/TrackId"
+          }
+        },
+        {
+          "name": "clip",
+          "description": "The clip's id.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/ClipId"
+          }
+        },
+        {
+          "name": "lane",
+          "description": "0 for the first lane.",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 63
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "$ref": "#/components/schemas/Clip"
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/InvalidValue"
+        },
+        {
+          "$ref": "#/components/errors/ShowLocked"
+        }
+      ],
+      "x-osc": null,
+      "x-emits": [
+        "clips.changed"
+      ],
+      "x-permission": "clips",
+      "x-show-lock": true,
+      "examples": [
+        {
+          "name": "Put a clip on the second lane",
+          "params": [
+            {
+              "name": "track",
+              "value": "bells"
+            },
+            {
+              "name": "clip",
+              "value": "c1"
+            },
+            {
+              "name": "lane",
+              "value": 1
+            }
+          ],
+          "x-setup": [
+            {
+              "method": "clips.addMidi",
+              "params": {
+                "track": "bells",
+                "start": 0,
+                "length": 4
+              }
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "id": "c1",
+              "type": "midi",
+              "name": "",
+              "muted": false,
+              "lane": 1,
+              "start": 0,
+              "length": 4,
+              "notes": []
+            }
+          },
+          "x-check": [
+            "/lane"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "clips.comp",
+      "summary": "Choose which take is heard over a range (comping).",
+      "description": "Makes the clip the one heard from start to end. Other clips of the same type (audio or MIDI) that overlap the range are split at its edges and their pieces inside are muted; the chosen clip is split the same way and its piece inside is unmuted. Leave out start and end for the whole clip. One undo step.",
+      "params": [
+        {
+          "name": "track",
+          "description": "The track's id.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/TrackId"
+          }
+        },
+        {
+          "name": "clip",
+          "description": "The clip's id.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/ClipId"
+          }
+        },
+        {
+          "name": "start",
+          "description": "Quarters on the track's clock. Left out: the clip's start.",
+          "required": false,
+          "schema": {
+            "type": "number",
+            "minimum": 0
+          }
+        },
+        {
+          "name": "end",
+          "description": "Quarters on the track's clock. Left out: the clip's end.",
+          "required": false,
+          "schema": {
+            "type": "number",
+            "minimum": 0
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "required": [
+            "clip",
+            "clips"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "clip": {
+              "$ref": "#/components/schemas/Clip",
+              "description": "The piece of the chosen clip now heard over the range."
+            },
+            "clips": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/Clip"
+              },
+              "description": "Every clip on the track after the edit."
+            }
+          }
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/InvalidValue"
+        },
+        {
+          "$ref": "#/components/errors/ShowLocked"
+        }
+      ],
+      "x-osc": null,
+      "x-emits": [
+        "clips.changed"
+      ],
+      "x-permission": "clips",
+      "x-show-lock": true,
+      "examples": [
+        {
+          "name": "Use the second take for quarters 1 to 3",
+          "params": [
+            {
+              "name": "track",
+              "value": "bells"
+            },
+            {
+              "name": "clip",
+              "value": "c2"
+            },
+            {
+              "name": "start",
+              "value": 1
+            },
+            {
+              "name": "end",
+              "value": 3
+            }
+          ],
+          "x-setup": [
+            {
+              "method": "clips.addMidi",
+              "params": {
+                "track": "bells",
+                "start": 0,
+                "length": 4
+              }
+            },
+            {
+              "method": "clips.addMidi",
+              "params": {
+                "track": "bells",
+                "start": 0,
+                "length": 4
+              }
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "clip": {
+                "id": "c4",
+                "type": "midi",
+                "name": "",
+                "muted": false,
+                "lane": 0,
+                "start": 1,
+                "length": 2,
+                "notes": [],
+                "offset": 1
+              },
+              "clips": []
+            }
+          },
+          "x-check": [
+            "/clip/start",
+            "/clip/length",
+            "/clip/muted"
+          ]
+        }
+      ]
+    },
+    {
       "name": "clips.setEnvelope",
       "summary": "Replace an audio clip's gain envelope.",
       "description": "Points are placed by source time, so the shape stays on the sound when the clip is trimmed, split or stretched. An empty list makes the clip flat again. Undoable.",
@@ -11629,97 +12252,6 @@
       "x-show-lock": true
     },
     {
-      "name": "performance.get",
-      "summary": "Read the CPU load, late audio callbacks and dropouts, overall and per track.",
-      "description": "Find what is heavy before it clicks: each track's share of the audio callback, the worst moment since the last reset, and how many callbacks ran late. Poll it once or twice a second for a meter, or wait for performance.dropout.",
-      "params": [],
-      "result": {
-        "name": "result",
-        "schema": {
-          "$ref": "#/components/schemas/Performance"
-        }
-      },
-      "errors": [],
-      "x-osc": {
-        "args": []
-      },
-      "x-emits": [],
-      "examples": [
-        {
-          "name": "Read the load",
-          "params": [],
-          "result": {
-            "name": "result",
-            "value": {
-              "sampleRate": 48000,
-              "blockSize": 256,
-              "load": 0.0,
-              "peakLoad": 0.0,
-              "blocks": 0,
-              "lateBlocks": 0,
-              "dropouts": -1,
-              "tracks": [
-                {
-                  "track": "bells",
-                  "load": 0.0,
-                  "peakLoad": 0.0
-                }
-              ]
-            }
-          },
-          "x-check": [
-            "/dropouts"
-          ]
-        }
-      ],
-      "x-permission": "transport"
-    },
-    {
-      "name": "performance.reset",
-      "summary": "Start the peaks and the late and dropout counts again.",
-      "params": [],
-      "result": {
-        "name": "result",
-        "schema": {
-          "$ref": "#/components/schemas/Performance"
-        }
-      },
-      "errors": [],
-      "x-osc": {
-        "args": []
-      },
-      "x-emits": [],
-      "examples": [
-        {
-          "name": "Start counting again",
-          "params": [],
-          "result": {
-            "name": "result",
-            "value": {
-              "sampleRate": 48000,
-              "blockSize": 256,
-              "load": 0.0,
-              "peakLoad": 0.0,
-              "blocks": 0,
-              "lateBlocks": 0,
-              "dropouts": -1,
-              "tracks": [
-                {
-                  "track": "bells",
-                  "load": 0.0,
-                  "peakLoad": 0.0
-                }
-              ]
-            }
-          },
-          "x-check": [
-            "/dropouts"
-          ]
-        }
-      ],
-      "x-permission": "transport"
-    },
-    {
       "name": "kinds.list",
       "summary": "List the track kinds: bundled ones (audio, midi, signal), packages from the kinds folder and ones registered by extensions.",
       "description": "A kind says what a track holds, what it starts with, and how it is shown and mixed. Turned-off kinds are listed with enabled false.",
@@ -12657,6 +13189,97 @@
           "x-error": 1004
         }
       ]
+    },
+    {
+      "name": "performance.get",
+      "summary": "Read the CPU load, late audio callbacks and dropouts, overall and per track.",
+      "description": "Find what is heavy before it clicks: each track's share of the audio callback, the worst moment since the last reset, and how many callbacks ran late. Poll it once or twice a second for a meter, or wait for performance.dropout.",
+      "params": [],
+      "result": {
+        "name": "result",
+        "schema": {
+          "$ref": "#/components/schemas/Performance"
+        }
+      },
+      "errors": [],
+      "x-osc": {
+        "args": []
+      },
+      "x-emits": [],
+      "examples": [
+        {
+          "name": "Read the load",
+          "params": [],
+          "result": {
+            "name": "result",
+            "value": {
+              "sampleRate": 48000,
+              "blockSize": 256,
+              "load": 0.0,
+              "peakLoad": 0.0,
+              "blocks": 0,
+              "lateBlocks": 0,
+              "dropouts": -1,
+              "tracks": [
+                {
+                  "track": "bells",
+                  "load": 0.0,
+                  "peakLoad": 0.0
+                }
+              ]
+            }
+          },
+          "x-check": [
+            "/dropouts"
+          ]
+        }
+      ],
+      "x-permission": "transport"
+    },
+    {
+      "name": "performance.reset",
+      "summary": "Start the peaks and the late and dropout counts again.",
+      "params": [],
+      "result": {
+        "name": "result",
+        "schema": {
+          "$ref": "#/components/schemas/Performance"
+        }
+      },
+      "errors": [],
+      "x-osc": {
+        "args": []
+      },
+      "x-emits": [],
+      "examples": [
+        {
+          "name": "Start counting again",
+          "params": [],
+          "result": {
+            "name": "result",
+            "value": {
+              "sampleRate": 48000,
+              "blockSize": 256,
+              "load": 0.0,
+              "peakLoad": 0.0,
+              "blocks": 0,
+              "lateBlocks": 0,
+              "dropouts": -1,
+              "tracks": [
+                {
+                  "track": "bells",
+                  "load": 0.0,
+                  "peakLoad": 0.0
+                }
+              ]
+            }
+          },
+          "x-check": [
+            "/dropouts"
+          ]
+        }
+      ],
+      "x-permission": "transport"
     }
   ],
   "x-events": [
@@ -13761,6 +14384,9 @@
                 "type": "string"
               }
             }
+          },
+          "freeze": {
+            "$ref": "#/components/schemas/TrackFreeze"
           }
         }
       },
@@ -13870,6 +14496,16 @@
           },
           "name": {
             "type": "string"
+          },
+          "muted": {
+            "type": "boolean",
+            "description": "A muted clip stays on the track but isn't heard: an unused take."
+          },
+          "lane": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 63,
+            "description": "The row front ends draw it in, 0 the first. Clips on different lanes may overlap; recording over a clip puts the new take on a lane of its own."
           },
           "start": {
             "type": "number",
@@ -16048,6 +16684,35 @@
                 }
               }
             }
+          }
+        }
+      },
+      "TrackFreeze": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "Present when the track is frozen or rendering. A frozen track plays a render of itself in place of its instrument and inserts, which stay loaded so unfreezing is instant.",
+        "required": [
+          "frozen",
+          "stale",
+          "rendering"
+        ],
+        "properties": {
+          "frozen": {
+            "type": "boolean",
+            "description": "The track plays its render."
+          },
+          "stale": {
+            "type": "boolean",
+            "description": "Its clips or slots changed since it was frozen: freeze it again to hear them."
+          },
+          "rendering": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 1,
+            "description": "Progress of a freeze or bounce being rendered, or null."
           }
         }
       }
