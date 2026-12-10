@@ -179,6 +179,36 @@ struct MarkerInfo {
     int colour = -1;  // index into the theme's clock colours; -1 for the default
 };
 
+// A cue in the cue list (live playback): it plays from its marker to its
+// end (another marker, or by default the next marker in time), then does its
+// follow action. The list's order is the play order, so a song can be played
+// in another order than the timeline's, repeat a section, or skip one.
+// Saved as "cues" in project.json.
+enum class CueFollow {
+    Next,  // play the next cue in the list
+    Stop,  // stop, ready at the next cue
+    Wait,  // stop, then play the next cue after `wait` seconds
+    Loop,  // play this cue again until Go (a vamp)
+};
+struct CueInfo {
+    std::string id;
+    std::string marker;     // where it starts
+    std::string endMarker;  // where it ends; "" for the next marker in time
+    std::string name;       // "" to show the marker's name
+    CueFollow follow = CueFollow::Next;
+    double wait = 0.0;      // seconds, for Wait
+};
+// Where the playhead is in the cue list.
+struct CueState {
+    std::string current;  // the cue playing (or ready to play), "" for none
+    std::string queued;   // a jump waiting for its moment
+    std::string queuedWhen;  // "bar" or "end"
+    double waitLeft = -1.0;  // seconds until a Wait plays, -1 when not waiting
+    bool playing = false;
+    double startSeconds = -1.0, endSeconds = -1.0;  // the current cue's span (-1: none / no end)
+    double positionSeconds = 0.0;
+};
+
 // Something changed. Listeners are called on the message thread.
 struct SessionEvent {
     enum class Kind { Transport, Clocks, Tracks, Track, Clips, Slot, Project, Recorded, Error, Mixer, Export, Show };
@@ -415,6 +445,32 @@ public:
     bool removeMarker(const std::string& id);
     // Bumped by every marker change (to notice them without a listener).
     uint64_t markersGeneration() const { return markersGen_; }
+    // ---- cue list (SessionCues.cpp). Edits are undoable; ids are "q1", "q2", ...
+    const std::vector<CueInfo>& cues() const { return cues_; }
+    // Inserts at `index` (-1 or past the end appends). Returns the id, or "" with `error`.
+    std::string addCue(const CueInfo& cue, int index, std::string& error);
+    bool updateCue(const CueInfo& cue, std::string& error);
+    bool removeCue(const std::string& id);
+    bool moveCue(const std::string& id, int index);
+    // Replaces the list with one cue per marker in time order, each going on
+    // to the next (a quick start from the markers lane).
+    void cuesFromMarkers();
+    uint64_t cuesGeneration() const { return cuesGen_; }
+    // Each cue's span on the timeline, in list order (-1 where it has none).
+    struct CueSpan {
+        double start = -1.0, end = -1.0;
+    };
+    std::vector<CueSpan> cueSpans() const;
+    CueState cueState() const;
+    // Go: stopped, plays the current cue (or the first); waiting, plays now;
+    // playing, goes on to the next cue at the end of this one (which also
+    // ends a loop and skips a stop).
+    bool cueGo(std::string& error);
+    // Goes to a cue: when is "now", "bar" or "end" (of the cue playing).
+    // Stopped, it goes there and plays if `play`, else waits there ready.
+    bool cueJump(const std::string& id, const std::string& when, bool play, std::string& error);
+    // Forgets a queued jump and a running wait.
+    void cueCancel();
     // Where recordings go while the project has not been saved yet.
     void setScratchDirectory(const std::string& dir) { scratchDir_ = dir; }
 
@@ -601,6 +657,17 @@ private:
     uint64_t markersGen_ = 0;
     void markersFromJson(const nlohmann::json& project);
     nlohmann::json markersToJson() const;
+    std::vector<CueInfo> cues_;
+    int cueCounter_ = 0;
+    uint64_t cuesGen_ = 0;
+    // What the engine's cue plan was built from, to rebuild it when it changes.
+    uint64_t cuePlanCues_ = ~0ull, cuePlanMarkers_ = ~0ull;
+    double cuePlanRate_ = 0.0;
+    const Engine* cuePlanEngine_ = nullptr;
+    void cuesFromJson(const nlohmann::json& project);
+    nlohmann::json cuesToJson() const;
+    void syncCuePlan(bool force = false);
+    int cueIndex(const std::string& id) const;
     void exportIdle();
 
     struct TrackModel {

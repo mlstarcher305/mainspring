@@ -238,7 +238,8 @@ public:
 
     // ---- commands (message thread, any time). `atSample` < 0 means "as soon
     // as possible"; otherwise the command applies on that exact sample.
-    enum class CommandType { Play, Stop, SetTempo, Link, Unlink, SetMeter, Locate, SetLoop, Record, ActivateClock, SetMap };
+    enum class CommandType { Play, Stop, SetTempo, Link, Unlink, SetMeter, Locate, SetLoop, Record, ActivateClock, SetMap,
+                             CueJump, CueCancel };
     struct Command {
         CommandType type = CommandType::Play;
         int clock = -1;
@@ -269,6 +270,46 @@ public:
     // Start recording armed tracks (starting playback if needed), or stop
     // recording while playback continues.
     void record(bool on);
+
+    // ---- cue list (live playback)
+    // A cue is a stretch of the timeline and what happens when the playhead
+    // reaches its end. The message thread publishes the cues in play order as
+    // a CuePlan; the audio thread follows it, so every jump, stop and loop
+    // lands on the exact sample, whatever the tracks play (audio, MIDI,
+    // signals for lights).
+    enum class CueFollow : uint8_t {
+        Next = 0,  // play the next cue in the list (no jump when it starts here)
+        Stop = 1,  // stop, parked at the next cue's start
+        Wait = 2,  // stop like Stop, then play the next cue after `wait` samples
+        Loop = 3,  // play this cue again until a jump is queued (a vamp)
+    };
+    struct CueStep {
+        int64_t start = -1;  // -1: the cue can't play (its marker is missing)
+        int64_t end = -1;    // -1: no end, it plays on
+        CueFollow follow = CueFollow::Next;
+        int next = -1;       // the step after it, -1 at the end of the list
+        int64_t wait = 0;    // samples, for Wait
+    };
+    struct CuePlan {
+        std::vector<CueStep> steps;
+    };
+    // Message thread: from now on the audio thread follows `plan` (nullptr
+    // turns cue following off). The old plan is freed in collectGarbage().
+    void setCuePlan(std::unique_ptr<CuePlan> plan);
+    enum class CueWhen { Now = 0, Bar = 1, End = 2 };
+    // Goes to a step: now, at the next bar of the first clock, or at the end
+    // of the cue playing now (which also releases a loop). When stopped it
+    // goes now, and plays if `play` is true (otherwise it parks there).
+    void cueJump(int step, CueWhen when, bool play);
+    // Forgets a queued jump and a running wait.
+    void cueCancel() { send({CommandType::CueCancel}); }
+    struct CueView {
+        int current = -1;    // the step the playhead is in (or parked at)
+        int queued = -1;     // a jump waiting for its moment
+        int64_t queuedAt = -1;   // its sample, -1 for "at the end of the cue"
+        int64_t waitLeft = -1;   // samples until a Wait plays, -1 when not waiting
+    };
+    CueView cueView() const;
 
     // ---- sync (message thread, any time; -1 turns it off)
     // Send MIDI clock for this clock; the messages for each block are in
@@ -364,6 +405,11 @@ private:
     void followMidiClock(std::span<const MidiEvent> midiIn);
     void followExternalClock(int numFrames);
     void pauseInPlace();
+    // Cues (audio thread).
+    int cueFind(int64_t sample) const;
+    void cueArrive(int64_t at, int frameOffset);
+    void cueGoNow(int step, bool play);
+    void publishCues();
 
     std::array<Clock, kMaxClocks> clocks_;
     std::vector<std::string> clockIds_;
@@ -423,6 +469,18 @@ private:
     int clockInFor_ = -1;
     bool externalPlaying_ = false;
     int64_t deviceSamples_ = 0;  // samples processed since prepare, playing or not
+    // Cue list: the plan (published by the message thread) and the audio
+    // thread's own view of where it is in it.
+    std::atomic<const CuePlan*> cuePlan_{nullptr};
+    const CuePlan* cueSeen_ = nullptr;  // compared only, never read through
+    int cueCur_ = -1;
+    int cueQueued_ = -1;
+    int64_t cueQueuedAt_ = -1;
+    int64_t cueWaitUntil_ = -1;  // in deviceSamples_
+    std::atomic<int> cueCurOut_{-1};
+    std::atomic<int> cueQueuedOut_{-1};
+    std::atomic<int64_t> cueQueuedAtOut_{-1};
+    std::atomic<int64_t> cueWaitLeftOut_{-1};
     // Timing() as a seqlock: odd while being written.
     std::atomic<uint32_t> timingSeq_{0};
     std::atomic<int64_t> timingSample_{0};

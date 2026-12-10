@@ -317,6 +317,7 @@ void Session::idle() {
     if (!ports_.empty()) pumpSignals(wallMs());
     engine_->collectGarbage();
     retired_.collect();
+    syncCuePlan();
 
     // Finished background loads.
     std::vector<std::unique_ptr<LoadJob>> finished;
@@ -1779,6 +1780,7 @@ void Session::applyProjectJson(const std::string& text) {
     }
     if (applyExtraJson_) applyExtraJson_(j);
     markersFromJson(j);
+    cuesFromJson(j);
     applying_ = false;
     dirty_ = true;
     notify(SessionEvent::Kind::Tracks);
@@ -1929,6 +1931,7 @@ std::string Session::toJson() const {
     j["tracks"] = tracks;
     j["mixer"] = json::parse(mixerJson());
     if (!markers_.empty()) j["markers"] = markersToJson();
+    if (!cues_.empty()) j["cues"] = cuesToJson();
     if (const json ui = json::parse(uiJson_, nullptr, false); ui.is_object() && !ui.empty()) j["ui"] = ui;
     return j.dump(2);
 }
@@ -2271,6 +2274,7 @@ bool Session::loadJson(const std::string& text, const std::string& baseDir, std:
     applyMixerJson(j.contains("mixer") ? j["mixer"].dump() : std::string("{}"));
     uiJson_ = j.contains("ui") && j["ui"].is_object() ? j["ui"].dump() : std::string("{}");
     markersFromJson(j);
+    cuesFromJson(j);
     trackCounter_ = static_cast<int>(tracks_.size());
     clipCounter_ = 0;
     for (const auto& m : tracks_) clipCounter_ += static_cast<int>(m.clips.size());
