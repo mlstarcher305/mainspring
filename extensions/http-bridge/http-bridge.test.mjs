@@ -15,7 +15,8 @@ test('drives Signalbox over HTTP', () =>
     assert.equal((await ms.clocks.get({ clock })).bpm, 133);
 
     await fetch(`${base}/play`, { method: 'POST' });
-    assert.equal((await ms.transport.get()).playing, true);
+    // The engine starts on its next audio block, which can take a moment on a busy machine.
+    await waitFor(async () => (await ms.transport.get()).playing, 2000, 'the transport to start');
     await fetch(`${base}/stop`, { method: 'POST' });
 
     const { tracks } = await ms.tracks.list();
