@@ -3819,6 +3819,14 @@ await ms.extensions.install({ path: "{repo}/extensions/step-sequencer" });
     "slots"
   ],
   "panel": "/extensions/org.signalbox.step-sequencer/",
+  "views": [
+    {
+      "id": "org.signalbox.step-sequencer/pattern",
+      "title": "Step sequencer",
+      "region": "bottom",
+      "url": "/extensions/org.signalbox.step-sequencer/index.html"
+    }
+  ],
   "error": ""
 }
 ```
@@ -3936,6 +3944,14 @@ await ms.extensions.setEnabled({ extension: "org.signalbox.step-sequencer", enab
     "slots"
   ],
   "panel": "/extensions/org.signalbox.step-sequencer/",
+  "views": [
+    {
+      "id": "org.signalbox.step-sequencer/pattern",
+      "title": "Step sequencer",
+      "region": "bottom",
+      "url": "/extensions/org.signalbox.step-sequencer/index.html"
+    }
+  ],
   "error": ""
 }
 ```
@@ -3991,6 +4007,14 @@ await ms.extensions.restart({ extension: "org.signalbox.step-sequencer" });
     "slots"
   ],
   "panel": "/extensions/org.signalbox.step-sequencer/",
+  "views": [
+    {
+      "id": "org.signalbox.step-sequencer/pattern",
+      "title": "Step sequencer",
+      "region": "bottom",
+      "url": "/extensions/org.signalbox.step-sequencer/index.html"
+    }
+  ],
   "error": ""
 }
 ```
@@ -8182,6 +8206,14 @@ Data: `Extension`
       "slots"
     ],
     "panel": "/extensions/org.signalbox.step-sequencer/",
+    "views": [
+      {
+        "id": "org.signalbox.step-sequencer/pattern",
+        "title": "Step sequencer",
+        "region": "bottom",
+        "url": "/extensions/org.signalbox.step-sequencer/index.html"
+      }
+    ],
     "error": ""
   }
 }
@@ -8659,8 +8691,24 @@ type Extension = {
   permissions: Permission[];
   /** URL path of its panel page, or empty if it has none. */
   panel: string;
+  /** Pages of its panel that the app shows as views in its side rails, bottom dock or a floating panel (manifest "views"). */
+  views: ExtensionView[];
   /** Why it last failed, or empty. */
   error: string;
+};
+```
+
+### ExtensionView
+
+```ts
+type ExtensionView = {
+  /** The view's id in the app: <extension id>/<view id>. Layouts place it by this id. */
+  id: string;
+  title: string;
+  /** Where it opens until a layout or the user moves it. */
+  region: "left" | "right" | "bottom" | "floating";
+  /** URL path of the page, under the extension's panel. */
+  url: string;
 };
 ```
 

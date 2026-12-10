@@ -5724,6 +5724,14 @@
                 "slots"
               ],
               "panel": "/extensions/org.signalbox.step-sequencer/",
+              "views": [
+                {
+                  "id": "org.signalbox.step-sequencer/pattern",
+                  "title": "Step sequencer",
+                  "region": "bottom",
+                  "url": "/extensions/org.signalbox.step-sequencer/index.html"
+                }
+              ],
               "error": ""
             }
           },
@@ -5889,6 +5897,14 @@
                 "slots"
               ],
               "panel": "/extensions/org.signalbox.step-sequencer/",
+              "views": [
+                {
+                  "id": "org.signalbox.step-sequencer/pattern",
+                  "title": "Step sequencer",
+                  "region": "bottom",
+                  "url": "/extensions/org.signalbox.step-sequencer/index.html"
+                }
+              ],
               "error": ""
             }
           },
@@ -5966,6 +5982,14 @@
                 "slots"
               ],
               "panel": "/extensions/org.signalbox.step-sequencer/",
+              "views": [
+                {
+                  "id": "org.signalbox.step-sequencer/pattern",
+                  "title": "Step sequencer",
+                  "region": "bottom",
+                  "url": "/extensions/org.signalbox.step-sequencer/index.html"
+                }
+              ],
               "error": ""
             }
           },
@@ -12077,6 +12101,14 @@
           "slots"
         ],
         "panel": "/extensions/org.signalbox.step-sequencer/",
+        "views": [
+          {
+            "id": "org.signalbox.step-sequencer/pattern",
+            "title": "Step sequencer",
+            "region": "bottom",
+            "url": "/extensions/org.signalbox.step-sequencer/index.html"
+          }
+        ],
         "error": ""
       }
     },
@@ -12999,6 +13031,7 @@
           "restarts",
           "permissions",
           "panel",
+          "views",
           "error"
         ],
         "additionalProperties": false,
@@ -13048,9 +13081,49 @@
             "type": "string",
             "description": "URL path of its panel page, or empty if it has none."
           },
+          "views": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ExtensionView"
+            },
+            "description": "Pages of its panel that the app shows as views in its side rails, bottom dock or a floating panel (manifest \"views\")."
+          },
           "error": {
             "type": "string",
             "description": "Why it last failed, or empty."
+          }
+        }
+      },
+      "ExtensionView": {
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "region",
+          "url"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The view's id in the app: <extension id>/<view id>. Layouts place it by this id."
+          },
+          "title": {
+            "type": "string"
+          },
+          "region": {
+            "type": "string",
+            "enum": [
+              "left",
+              "right",
+              "bottom",
+              "floating"
+            ],
+            "description": "Where it opens until a layout or the user moves it."
+          },
+          "url": {
+            "type": "string",
+            "description": "URL path of the page, under the extension's panel."
           }
         }
       },

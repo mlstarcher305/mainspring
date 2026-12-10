@@ -180,6 +180,34 @@ ExtensionManifest ExtensionManifest::load(const fs::path& folder, const std::str
             m.layouts.push_back(t.get<std::string>());
         }
     }
+    if (j.contains("views")) {
+        if (!j["views"].is_array()) invalid("\"views\" must be a list of {id, title, region, page}");
+        if (m.panel.empty()) invalid("\"views\" show pages of the panel, so the manifest needs \"panel\"");
+        static const std::regex viewPattern("^[a-z0-9-]{1,64}$");
+        std::set<std::string> seen;
+        for (const auto& v : j["views"]) {
+            if (!v.is_object()) invalid("Each view must be an object {id, title, region, page}");
+            ExtensionManifest::View view;
+            const auto field = [&](const char* key, const std::string& fallback) {
+                if (!v.contains(key)) return fallback;
+                if (!v[key].is_string()) invalid(std::string("A view's \"") + key + "\" must be a string");
+                return v[key].get<std::string>();
+            };
+            view.id = field("id", "");
+            if (!std::regex_match(view.id, viewPattern))
+                invalid("A view's \"id\" must be lower-case letters, digits and dashes, not \"" + view.id + "\"");
+            if (!seen.insert(view.id).second) invalid("Two views have the id " + view.id);
+            view.title = field("title", "");
+            if (view.title.empty()) invalid("The view " + view.id + " needs a \"title\"");
+            view.region = field("region", "right");
+            if (view.region != "left" && view.region != "right" && view.region != "bottom" && view.region != "floating")
+                invalid("The view " + view.id + " has region \"" + view.region + "\"; use left, right, bottom or floating");
+            view.page = field("page", "index.html");
+            if (!fs::is_regular_file(inside(folder / m.panel, view.page, "A view's page"), ec))
+                invalid("The view " + view.id + " shows " + view.page + ", which is not in the panel folder");
+            m.views.push_back(view);
+        }
+    }
     if (j.contains("hashes")) {
         if (!j["hashes"].is_object()) invalid("\"hashes\" must be an object of file -> sha256-<hex>");
         for (const auto& [rel, want] : j["hashes"].items()) {
@@ -258,6 +286,18 @@ std::string ExtensionHost::findNode() const {
     return {};
 }
 
+namespace {
+json viewsJson(const std::string& extId, const ExtensionManifest& m) {
+    json out = json::array();
+    for (const auto& v : m.views)
+        out.push_back({{"id", extId + "/" + v.id},
+                       {"title", v.title},
+                       {"region", v.region},
+                       {"url", "/extensions/" + extId + "/" + v.page}});
+    return out;
+}
+}  // namespace
+
 json ExtensionHost::toJson(const Ext& e) const {
     return {{"id", e.m.id},
             {"name", e.m.name},
@@ -269,6 +309,7 @@ json ExtensionHost::toJson(const Ext& e) const {
             {"restarts", e.restarts},
             {"permissions", e.m.permissions},
             {"panel", e.m.panel.empty() ? std::string() : "/extensions/" + e.m.id + "/"},
+            {"views", viewsJson(e.m.id, e.m)},
             {"error", e.error}};
 }
 

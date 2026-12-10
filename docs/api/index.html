@@ -223,6 +223,7 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#type-ExtensionId">ExtensionId</a>
 <a href="#type-Permission">Permission</a>
 <a href="#type-Extension">Extension</a>
+<a href="#type-ExtensionView">ExtensionView</a>
 <a href="#type-BusId">BusId</a>
 <a href="#type-StripId">StripId</a>
 <a href="#type-BusSlot">BusSlot</a>
@@ -4801,6 +4802,14 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
     &quot;slots&quot;
   ],
   &quot;panel&quot;: &quot;/extensions/org.signalbox.step-sequencer/&quot;,
+  &quot;views&quot;: [
+    {
+      &quot;id&quot;: &quot;org.signalbox.step-sequencer/pattern&quot;,
+      &quot;title&quot;: &quot;Step sequencer&quot;,
+      &quot;region&quot;: &quot;bottom&quot;,
+      &quot;url&quot;: &quot;/extensions/org.signalbox.step-sequencer/index.html&quot;
+    }
+  ],
   &quot;error&quot;: &quot;&quot;
 }</pre></div></div>
 <div class="lbl" style="margin-top:14px;font-weight:600">A folder without a manifest is refused</div>
@@ -4872,6 +4881,14 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
     &quot;slots&quot;
   ],
   &quot;panel&quot;: &quot;/extensions/org.signalbox.step-sequencer/&quot;,
+  &quot;views&quot;: [
+    {
+      &quot;id&quot;: &quot;org.signalbox.step-sequencer/pattern&quot;,
+      &quot;title&quot;: &quot;Step sequencer&quot;,
+      &quot;region&quot;: &quot;bottom&quot;,
+      &quot;url&quot;: &quot;/extensions/org.signalbox.step-sequencer/index.html&quot;
+    }
+  ],
   &quot;error&quot;: &quot;&quot;
 }</pre></div></div>
 </section>
@@ -4910,6 +4927,14 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
     &quot;slots&quot;
   ],
   &quot;panel&quot;: &quot;/extensions/org.signalbox.step-sequencer/&quot;,
+  &quot;views&quot;: [
+    {
+      &quot;id&quot;: &quot;org.signalbox.step-sequencer/pattern&quot;,
+      &quot;title&quot;: &quot;Step sequencer&quot;,
+      &quot;region&quot;: &quot;bottom&quot;,
+      &quot;url&quot;: &quot;/extensions/org.signalbox.step-sequencer/index.html&quot;
+    }
+  ],
   &quot;error&quot;: &quot;&quot;
 }</pre></div></div>
 </section>
@@ -5985,6 +6010,14 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
       &quot;slots&quot;
     ],
     &quot;panel&quot;: &quot;/extensions/org.signalbox.step-sequencer/&quot;,
+    &quot;views&quot;: [
+      {
+        &quot;id&quot;: &quot;org.signalbox.step-sequencer/pattern&quot;,
+        &quot;title&quot;: &quot;Step sequencer&quot;,
+        &quot;region&quot;: &quot;bottom&quot;,
+        &quot;url&quot;: &quot;/extensions/org.signalbox.step-sequencer/index.html&quot;
+      }
+    ],
     &quot;error&quot;: &quot;&quot;
   }
 }</pre></section>
@@ -6299,8 +6332,20 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   permissions: Permission[];
   /** URL path of its panel page, or empty if it has none. */
   panel: string;
+  /** Pages of its panel that the app shows as views in its side rails, bottom dock or a floating panel (manifest &quot;views&quot;). */
+  views: ExtensionView[];
   /** Why it last failed, or empty. */
   error: string;
+};</pre></section>
+<section class="m" id="type-ExtensionView"><h3>ExtensionView</h3>
+<pre>type ExtensionView = {
+  /** The view's id in the app: &lt;extension id&gt;/&lt;view id&gt;. Layouts place it by this id. */
+  id: string;
+  title: string;
+  /** Where it opens until a layout or the user moves it. */
+  region: &quot;left&quot; | &quot;right&quot; | &quot;bottom&quot; | &quot;floating&quot;;
+  /** URL path of the page, under the extension's panel. */
+  url: string;
 };</pre></section>
 <section class="m" id="type-BusId"><h3>BusId</h3><p class="desc">A bus: &quot;master&quot; for the master bus, or the id addBus returned (b1, b2, ...).</p>
 <pre>type BusId = string;</pre></section>

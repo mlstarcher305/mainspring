@@ -246,8 +246,20 @@ export interface Extension {
   permissions: Permission[];
   /** URL path of its panel page, or empty if it has none. */
   panel: string;
+  /** Pages of its panel that the app shows as views in its side rails, bottom dock or a floating panel (manifest "views"). */
+  views: ExtensionView[];
   /** Why it last failed, or empty. */
   error: string;
+}
+
+export interface ExtensionView {
+  /** The view's id in the app: <extension id>/<view id>. Layouts place it by this id. */
+  id: string;
+  title: string;
+  /** Where it opens until a layout or the user moves it. */
+  region: "left" | "right" | "bottom" | "floating";
+  /** URL path of the page, under the extension's panel. */
+  url: string;
 }
 
 /** A bus: "master" for the master bus, or the id addBus returned (b1, b2, ...). */

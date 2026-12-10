@@ -447,6 +447,40 @@ TEST_CASE("extension manifests are checked") {
     good["hashes"] = {{"main.js", "sha256-" + sha256Hex("console.log('hi')\n")}};
     write(good);
     CHECK(invalidCode(dir) == 0);
+
+    // Views: pages of the panel shown inside the app's regions.
+    fs::create_directories(dir / "panel");
+    std::ofstream(dir / "panel" / "index.html") << "<p>hi</p>";
+    std::ofstream(dir / "panel" / "side.html") << "<p>side</p>";
+    json views = manifestFor("org.example.test");
+    views["views"] = {{{"id", "side"}, {"title", "Side"}, {"page", "side.html"}}};
+    write(views);
+    CHECK(invalidCode(dir) == errc::InvalidExtension);  // views need a panel
+    views["panel"] = "panel";
+    write(views);
+    REQUIRE(invalidCode(dir) == 0);
+    {
+        const auto vm = ExtensionManifest::load(dir, "0.1.0");
+        REQUIRE(vm.views.size() == 1);
+        CHECK(vm.views[0].region == "right");  // the default
+        CHECK(vm.views[0].page == "side.html");
+    }
+    views["views"] = {{{"id", "main"}, {"title", "Main"}, {"region", "bottom"}}};
+    write(views);
+    CHECK(invalidCode(dir) == 0);
+    CHECK(ExtensionManifest::load(dir, "0.1.0").views[0].page == "index.html");
+    for (const json& badView : {json{{"id", "Side"}, {"title", "x"}}, json{{"id", "a"}},
+                                json{{"id", "a"}, {"title", "x"}, {"region", "top"}},
+                                json{{"id", "a"}, {"title", "x"}, {"page", "missing.html"}},
+                                json{{"id", "a"}, {"title", "x"}, {"page", "../signalbox-extension.json"}}}) {
+        views["views"] = json::array({badView});
+        write(views);
+        CHECK_MESSAGE(invalidCode(dir) == errc::InvalidExtension, badView.dump());
+    }
+    views["views"] = {{{"id", "a"}, {"title", "x"}}, {{"id", "a"}, {"title", "y"}}};
+    write(views);
+    CHECK(invalidCode(dir) == errc::InvalidExtension);  // two views with one id
+
     fs::remove(dir / "signalbox-extension.json");
     CHECK(invalidCode(dir) == errc::InvalidExtension);
     fs::remove_all(dir);

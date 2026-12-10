@@ -41,8 +41,10 @@ project.
 | `editor` | The clip editor (piano roll or audio editor), when a clip is open | bottom |
 | `log` | What Signalbox has been doing | floating |
 
-Extensions will register views the same way (see the roadmap below), with ids `<extension id>/<view>`.
-Until then an extension's panel opens in the browser.
+Extensions register views the same way, from the `views` list in their manifest, with ids
+`<extension id>/<view>` (see Panels in [EXTENSIONS.md](EXTENSIONS.md)). Their pages run in the system web
+view. A layout can place an extension's view like any other; while that extension is off or not
+installed, the layout keeps its place and the view simply isn't shown.
 
 ## Built-in layouts
 
@@ -170,5 +172,6 @@ signalbox layout set headers-right
 1. Regions, views, the modal and saved layouts (this page).
 2. Track headers (above).
 3. The API and extension layouts (above).
-4. Extension views: an extension's web pages shown inside the regions, registered in its manifest like the
-   built-in views.
+4. Extension views (above).
+5. Next ideas: vertical versions of the mixer and device chain for the side rails, and native (non-web)
+   views for extensions.

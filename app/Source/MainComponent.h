@@ -14,6 +14,7 @@
 #include "SyncDevices.h"
 #include "ArrangeView.h"
 #include "DeviceView.h"
+#include "ExtensionPage.h"
 #include "MixerView.h"
 #include "AudioEditor.h"
 #include "FloatingPanel.h"
@@ -135,6 +136,13 @@ private:
     void toggleRecord();
     // Views and layouts (Workbench, api/Layouts.h).
     void registerViews();
+    // Registers the views of enabled extensions (manifest "views") and drops
+    // the views of extensions turned off or removed.
+    void syncExtensionViews();
+    std::map<std::string, std::unique_ptr<ExtensionPage>> extensionPages_;
+    std::map<std::string, nlohmann::json> extensionViewSpecs_;
+    std::string extensionViewsKey_;
+    int extensionViewsTick_ = 0;
     void applyLayout(const std::string& id);
     void saveLayoutAs();
     void layoutChanged();

@@ -121,7 +121,8 @@ public:
             owner_.tryCall("extensions.setEnabled", {{"extension", id_}, {"enabled", enabled_.getToggleState()}});
         };
         primary_.setButtonText("Panel");
-        primary_.setTooltip("Open the extension's panel in your browser");
+        primary_.setTooltip(ext_.value("views", json::array()).empty() ? "Open the extension's panel in your browser"
+                                                                        : "Show the extension's panel in the window");
         primary_.setEnabled(!str(ext_, "panel").isEmpty() && enabled);
         primary_.onClick = [this] { owner_.openPanel(ext_); };
         restart_.onClick = [this] { owner_.tryCall("extensions.restart", {{"extension", id_}}); };
@@ -437,6 +438,9 @@ void ExtensionBrowser::remove(const json& ext) {
 void ExtensionBrowser::openPanel(const json& ext) {
     const std::string panel = ext.value("panel", "");
     if (panel.empty() || !host_.running()) return;
+    if (showView)
+        for (const auto& v : ext.value("views", json::array()))
+            if (showView(v.value("id", std::string()))) return;
     juce::String base(host_.localLink());
     if (base.endsWithChar('/')) base = base.dropLastCharacters(1);
     juce::URL(base + juce::String(panel)).launchInDefaultBrowser();

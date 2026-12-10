@@ -460,6 +460,7 @@ MainComponent::~MainComponent() {
     editors_.clear();
     workbench_.closeModal(true);
     for (const auto& id : workbench_.viewIds()) workbench_.unregisterView(id);
+    extensionPages_.clear();
     mixer_.reset();
     devices_.reset();
     settings_.reset();
@@ -735,6 +736,7 @@ void MainComponent::timerCallback() {
 
     // A layout switched or saved through the API.
     if (api_ && api_->layouts().generation() != layoutGen_) reloadLayout();
+    if (++extensionViewsTick_ % 10 == 0) syncExtensionViews();
     arrange_.update(state_);
     if (editor_ && workbench_.isShowing("editor")) {
         const bool alive = editor_ == pianoRoll_.get() ? pianoRoll_->update(state_)
@@ -1021,6 +1023,50 @@ void MainComponent::registerViews() {
     workbench_.registerView({"log", "Log", "floating", [this] { return static_cast<juce::Component*>(&log_); }, {}, {}});
 }
 
+void MainComponent::syncExtensionViews() {
+    if (!api_ || !api_->extensions()) return;
+    // What enabled extensions want to show: [{id, title, region, url}].
+    nlohmann::json wanted = nlohmann::json::array();
+    for (const auto& ext : api_->extensions()->list())
+        if (ext.value("enabled", false))
+            for (const auto& v : ext.value("views", nlohmann::json::array())) wanted.push_back(v);
+    auto key = wanted.dump() + api_->localLink();
+    if (key == extensionViewsKey_) return;
+    extensionViewsKey_ = std::move(key);
+
+    juce::String base(api_->localLink());
+    if (base.endsWithChar('/')) base = base.dropLastCharacters(1);
+    std::map<std::string, nlohmann::json> byId;
+    for (auto v : wanted) {
+        v["base"] = base.toStdString();  // the API's port can change
+        byId[v.value("id", std::string())] = v;
+    }
+    for (auto it = extensionPages_.begin(); it != extensionPages_.end();) {
+        if (byId.count(it->first)) {
+            ++it;
+            continue;
+        }
+        workbench_.unregisterView(it->first);
+        it = extensionPages_.erase(it);
+    }
+    for (const auto& [id, v] : byId) {
+        if (auto it = extensionViewSpecs_.find(id); it != extensionViewSpecs_.end() && it->second == v &&
+                                                     extensionPages_.count(id))
+            continue;  // unchanged: keep the page as it is
+        if (extensionPages_.count(id)) workbench_.unregisterView(id);
+        const auto url = base + juce::String(v.value("url", std::string()));
+        const auto home = url.upToLastOccurrenceOf("/", true, false);
+        auto& page = extensionPages_[id];
+        page = std::make_unique<ExtensionPage>(url, home);
+        auto* raw = page.get();
+        // The same call the built-in views make.
+        workbench_.registerView({id, juce::String(v.value("title", id)), v.value("region", std::string("right")),
+                                 [raw] { return static_cast<juce::Component*>(raw); }, {}, {}});
+    }
+    extensionViewSpecs_ = std::move(byId);
+    commands_.commandStatusChanged();
+}
+
 void MainComponent::reloadLayout() {
     if (!api_) return;
     workbench_.setLayout(api_->layouts().current());
@@ -1173,7 +1219,17 @@ void MainComponent::showSettings(const juce::String& page) {
             if (!bundled.isDirectory()) bundled = juce::File::getCurrentWorkingDirectory().getChildFile("extensions");
             const auto installRoot =
                 juce::File::getSpecialLocation(juce::File::userHomeDirectory).getChildFile(".signalbox/extensions");
-            return std::make_unique<ExtensionBrowser>(*api_, bundled, installRoot);
+            auto browser = std::make_unique<ExtensionBrowser>(*api_, bundled, installRoot);
+            // "Panel" shows the extension's first view in the window when it has one.
+            browser->showView = [this](const std::string& id) {
+                syncExtensionViews();
+                if (!workbench_.view(id)) return false;
+                workbench_.closeModal();
+                workbench_.showView(id);
+                layoutChanged();
+                return true;
+            };
+            return browser;
         };
         settings_ = std::make_unique<SettingsPanel>(std::move(host));
     }
