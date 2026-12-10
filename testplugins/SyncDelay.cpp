@@ -5,6 +5,7 @@
 // Signalbox Sync Delay: a plain tempo-synced delay used to test that each
 // plugin hears its own track's tempo. Delay time = note division at the
 // host's tempo, rounded to the nearest sample.
+#include <cstdlib>
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <juce_audio_utils/juce_audio_utils.h>
 
@@ -24,6 +25,11 @@ public:
                          new juce::AudioParameterFloat(juce::ParameterID{"feedback", 1}, "Feedback", 0.0f, 0.95f, 0.4f));
         addParameter(division_ =
                          new juce::AudioParameterChoice(juce::ParameterID{"division", 1}, "Division", kDivisionNames, 1));
+        // For testing crash-safe hosting: SIGNALBOX_SYNC_DELAY_FAIL=crash:N
+        // aborts in the Nth block, hang:N stalls the Nth block for a second.
+        const juce::String fail = juce::SystemStats::getEnvironmentVariable("SIGNALBOX_SYNC_DELAY_FAIL", {});
+        failMode_ = fail.upToFirstOccurrenceOf(":", false, false);
+        failAfter_ = fail.fromFirstOccurrenceOf(":", false, false).getIntValue();
     }
 
     const juce::String getName() const override { return "Signalbox Sync Delay"; }
@@ -54,6 +60,10 @@ public:
 
     void processBlock(juce::AudioBuffer<float>& audio, juce::MidiBuffer&) override {
         juce::ScopedNoDenormals noDenormals;
+        if (failAfter_ > 0 && ++blocks_ == failAfter_) {
+            if (failMode_ == "crash") std::abort();
+            if (failMode_ == "hang") juce::Thread::sleep(1000);
+        }
         double bpm = 120.0;
         if (auto* head = getPlayHead())
             if (auto pos = head->getPosition())
@@ -94,6 +104,8 @@ public:
     }
 
 private:
+    juce::String failMode_;
+    int failAfter_ = 0, blocks_ = 0;
     juce::AudioParameterFloat* mix_ = nullptr;
     juce::AudioParameterFloat* feedback_ = nullptr;
     juce::AudioParameterChoice* division_ = nullptr;

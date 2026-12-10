@@ -186,6 +186,7 @@ AudioData renderScene(Scene& scene, const RenderOptions& options) {
         }
         const int n = static_cast<int>(limit - pos);
         for (int c = 0; c < options.numChannels; ++c) ptrs[c] = out.channels[c].data() + pos;
+        OfflineRenderScope offline;
         engine.process(ptrs.data(), options.numChannels, n);
         engine.collectGarbage();
         pos = limit;

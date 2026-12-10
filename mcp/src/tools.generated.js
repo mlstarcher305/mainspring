@@ -724,6 +724,11 @@ export const tools = [
           "type": "string",
           "maxLength": 1000,
           "description": "The plugin's identifier, for kind plugin."
+        },
+        "sandbox": {
+          "type": "boolean",
+          "default": false,
+          "description": "For plugins: run it in its own process, so a crash or a hang there cannot take Signalbox down (the slot goes silent, or passes audio through for an effect, until it is loaded again). Adds no latency, a little CPU per block. Desktop app on macOS and Linux."
         }
       },
       "required": [

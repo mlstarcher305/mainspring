@@ -56,6 +56,11 @@ track's lane draws its own clock's bar lines, so you can see the two grids drift
 4. Try one of your own tempo-synced effects (a synced delay, a tremolo or filter LFO) on a B track and change
    B's tempo or link. Instrument plugins replace a MIDI track's sound: pick them with the track's instrument
    button (it says **synth** at first) under **Plugin instruments**.
+5. Crash-safe plugins: in the same menu, **Run in its own process (crash-safe)** moves a loaded plugin into a
+   helper process, keeping its settings. If it crashes there, only that slot stops (an effect passes audio
+   through, an instrument goes quiet) and the rest keeps playing; choose the plugin again to restart it. A
+   block the plugin answers too late is skipped instead of holding up every track. Its editor opens as the
+   helper's own window. From code: `slots.set` with `"sandbox": true`.
 
 ## 5. M3: live-coded audio with Faust
 
