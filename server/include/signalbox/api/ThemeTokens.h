@@ -35,6 +35,7 @@
     X(bypass, "#6b7078", "Bypassed devices")                                                            \
     X(selection, "#f2c94c", "Outline of selected clips, notes and strips")                              \
     X(playhead, "#ff5a5a", "The play position line")                                                    \
+    X(show, "#ff8a3d", "Show-safe mode: the Show button and the SHOW banner while editing is locked")   \
     X(loopRegion, "#4fb3ff33", "The loop range on rulers")                                              \
     X(ruler, "#1b1c20", "Ruler background")                                                             \
     X(gridBar, "#ffffff2e", "Bar lines")                                                                \

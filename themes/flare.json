@@ -25,6 +25,7 @@
     "automation": "#00ffa3",
     "selection": "#f6ff00",
     "playhead": "#f6ff00",
+    "show": "#ff9d00",
     "loopRegion": "#00e5ff2a",
     "ruler": "#0a0a0f",
     "gridBar": "#ff2bd640",

@@ -91,6 +91,12 @@ public:
 
     void update(const Snapshot& snap) {
         updating_ = true;
+        // Show-safe: levels, pans, mutes and knobs stay live; routing and
+        // the chain do not.
+        const bool open = !view_.locked_;
+        for (auto& b : slots_) b->setEnabled(open);
+        sends_.setEnabled(open);
+        output_.setEnabled(open);
         const TrackInfo* track = nullptr;
         const BusInfo* bus = nullptr;
         const GroupInfo* group = nullptr;
@@ -424,12 +430,13 @@ private:
         juce::PopupMenu m;
         m.addSectionHeader(juce::String(c->spec.label) + " (" + juce::String(c->spec.target) + ")");
         const bool learning = session().learning() == std::make_pair(id_, control);
+        const bool open = !view_.locked_;
         if (learning) m.addItem(3, "Cancel MIDI learn");
-        else m.addItem(1, c->learned.empty() ? juce::String("MIDI learn") : "MIDI learn again (now " + juce::String(c->learned) + ")");
-        if (!c->learned.empty()) m.addItem(2, "Forget MIDI (" + juce::String(c->learned) + ")");
+        else m.addItem(1, c->learned.empty() ? juce::String("MIDI learn") : "MIDI learn again (now " + juce::String(c->learned) + ")", open);
+        if (!c->learned.empty()) m.addItem(2, "Forget MIDI (" + juce::String(c->learned) + ")", open);
         m.addSeparator();
         m.addItem(4, "Reset to " + formatControl(c->spec, c->spec.defaultValue));
-        if (c->source == "pinned") m.addItem(5, "Remove from this strip");
+        if (c->source == "pinned") m.addItem(5, "Remove from this strip", open);
         m.showMenuAsync(juce::PopupMenu::Options(), [safe = juce::Component::SafePointer<Strip>(this), control,
                                                      def = c->spec.defaultValue](int r) {
             if (!safe) return;
@@ -484,6 +491,7 @@ private:
     }
 
     void showStripMenu() {
+        if (view_.locked_) return;  // show-safe: groups, pins and buses stay as they are
         auto& s = session();
         juce::PopupMenu m;
         m.addSectionHeader(name_);
@@ -692,6 +700,15 @@ void MixerView::showGroupMenu() {
                             safe->session_.removeGroup(groups[static_cast<size_t>(r - 100)].id);
                         if (!error.empty() && safe->host_.log) safe->host_.log("Mixer: " + juce::String(error));
                     });
+}
+
+void MixerView::setLocked(bool locked) {
+    if (locked_ == locked) return;
+    locked_ = locked;
+    addBusButton_.setEnabled(!locked);
+    groupButton_.setEnabled(!locked);
+    exportButton_.setEnabled(!locked);
+    refresh();
 }
 
 void MixerView::refresh() {
