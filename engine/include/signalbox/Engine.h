@@ -54,6 +54,13 @@ enum class MonitorMode { Off = 0, Auto = 1, On = 2 };
 //    so its pitch follows the tempo. Track kinds choose one; tracks can swap.
 enum class ClipPlayer { Stretch = 0, Varispeed = 1 };
 
+// A MIDI message a track sends out of the engine, to the output `port`
+// (an index the Session gives each named destination).
+struct OutgoingMidi {
+    int port = 0;
+    MidiEvent event;
+};
+
 // A MIDI message seen by a recording track, stamped with its timeline sample.
 struct RecordedMidi {
     int64_t sample = 0;
@@ -105,6 +112,11 @@ public:
     // Frozen: the track plays its clip set (the frozen render) and skips its
     // instrument, inserts and inputs, which stay loaded for unfreezing.
     std::atomic<bool> frozen{false};
+    // MIDI output: the track's notes and controllers (clips, live input it
+    // monitors) also go to this output port, -1 for none. A channel of 1-16
+    // puts every message on that channel; 0 keeps each message's own.
+    std::atomic<int> midiOut{-1};
+    std::atomic<int> midiOutChannel{0};
     std::atomic<int> player{static_cast<int>(ClipPlayer::Stretch)};
 
     // Peak level of the last block after inserts and gain (for meters).
@@ -127,6 +139,12 @@ public:
     void render(const Clock& clock, int64_t startSample, int numFrames, bool playing, bool stopNotes,
                 const EngineInput& input, bool recording);
     float* const* buffer() { return bufferPtrs_.data(); }
+    // The MIDI the track's instrument got in the last render (span-relative).
+    std::span<const MidiEvent> midiEvents() const { return midi_; }
+    // Adds what this track sends to its MIDI output in the last render to
+    // `out`. A note-off goes out only for a note it sent, so the stop-all
+    // burst on stop becomes note-offs for the notes still sounding.
+    void collectOutgoing(int offset, std::vector<OutgoingMidi>& out);
     int collectGarbage();
     // Audio thread: time spent rendering this track in the current block.
     void addRenderSeconds(double s) { renderSeconds_ += s; }
@@ -164,6 +182,8 @@ private:
     std::atomic<int> clockIndex_;
     int lastClock_ = -1;
     bool wasFrozen_ = false;
+    std::array<uint16_t, 128> outHeld_{};  // per pitch, a bit per channel sent a note-on
+    int outPort_ = -1;                     // the port those notes went to
     Pattern pattern_;
     std::vector<FlatEvent> events_;
 
@@ -300,6 +320,9 @@ public:
     // Audio thread, after process(): MIDI clock messages for that block,
     // with their sample offsets in it.
     std::span<const MidiEvent> syncOutput() const { return clockOut_.messages(); }
+    // MIDI that tracks send out (see Track::midiOut) during the last
+    // process(), offsets within that block. Read after process().
+    std::span<const OutgoingMidi> midiOutput() const { return midiOut_; }
 
     // When the last block was processed (Unix ms) and the playhead at its
     // end, for scheduling things outside the audio stream. wallMs is 0 until
@@ -420,6 +443,7 @@ private:
     std::atomic<ExternalClock*> external_{nullptr};
     std::atomic<double> midiInBpm_{0.0};
     MidiClockOut clockOut_;
+    std::vector<OutgoingMidi> midiOut_;
     int clockOutFor_ = -1;
     MidiClockFollower clockIn_;
     int clockInFor_ = -1;

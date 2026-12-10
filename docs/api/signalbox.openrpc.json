@@ -13963,6 +13963,157 @@
         }
       ],
       "x-permission": "transport"
+    },
+    {
+      "name": "tracks.setMidiOutput",
+      "summary": "Send a track's MIDI to an external synth or another program.",
+      "description": "The track's notes and controllers (from its clips and the live input it monitors) go to the named MIDI output as well as to its instrument, sample-accurate within each audio block. Empty its instrument slot to hear only the external synth. A note-off goes out only for a note that was sent, and changing or clearing the output ends notes left sounding on the old one. The host opens the output by name; when no output has that name nothing is sent. One undo step.",
+      "params": [
+        {
+          "name": "track",
+          "description": "The track's id.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/TrackId"
+          }
+        },
+        {
+          "name": "device",
+          "description": "The MIDI output's name, or null to stop sending.",
+          "required": true,
+          "schema": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        {
+          "name": "channel",
+          "description": "1-16 to put everything on one channel; 0 (the default) keeps each message's own.",
+          "required": false,
+          "schema": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 16
+          }
+        }
+      ],
+      "result": {
+        "name": "track",
+        "schema": {
+          "$ref": "#/components/schemas/Track"
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/ShowLocked"
+        }
+      ],
+      "x-osc": null,
+      "x-emits": [
+        "track.changed"
+      ],
+      "examples": [
+        {
+          "name": "Play the bells on an external synth, channel 2",
+          "params": [
+            {
+              "name": "track",
+              "value": "bells"
+            },
+            {
+              "name": "device",
+              "value": "IAC Driver Bus 1"
+            },
+            {
+              "name": "channel",
+              "value": 2
+            }
+          ],
+          "result": {
+            "name": "track",
+            "value": {
+              "id": "bells",
+              "name": "bells",
+              "kind": "midi",
+              "clock": "b",
+              "gain": 0.8,
+              "pan": 0,
+              "muted": false,
+              "solo": false,
+              "armed": false,
+              "monitor": "auto",
+              "input": {
+                "left": -1,
+                "right": -1,
+                "midi": false
+              },
+              "clips": [],
+              "slots": [
+                {
+                  "index": 0,
+                  "kind": "builtin",
+                  "name": "synth",
+                  "loaded": "synth",
+                  "loading": false,
+                  "error": "",
+                  "bypassedForCpu": false
+                },
+                {
+                  "index": 1,
+                  "kind": "",
+                  "name": "",
+                  "loaded": "",
+                  "loading": false,
+                  "error": "",
+                  "bypassedForCpu": false
+                },
+                {
+                  "index": 2,
+                  "kind": "",
+                  "name": "",
+                  "loaded": "",
+                  "loading": false,
+                  "error": "",
+                  "bypassedForCpu": false
+                },
+                {
+                  "index": 3,
+                  "kind": "",
+                  "name": "",
+                  "loaded": "",
+                  "loading": false,
+                  "error": "",
+                  "bypassedForCpu": false
+                },
+                {
+                  "index": 4,
+                  "kind": "",
+                  "name": "",
+                  "loaded": "",
+                  "loading": false,
+                  "error": "",
+                  "bypassedForCpu": false
+                }
+              ],
+              "midiOutput": {
+                "device": "IAC Driver Bus 1",
+                "channel": 2
+              }
+            }
+          },
+          "x-check": [
+            "/id",
+            "/midiOutput"
+          ]
+        }
+      ],
+      "x-permission": "tracks",
+      "x-show-lock": true
     }
   ],
   "x-events": [
@@ -15108,6 +15259,9 @@
           },
           "freeze": {
             "$ref": "#/components/schemas/TrackFreeze"
+          },
+          "midiOutput": {
+            "$ref": "#/components/schemas/MidiOutput"
           }
         }
       },
@@ -17488,6 +17642,28 @@
             "minimum": 0,
             "maximum": 1,
             "description": "Progress of a freeze or bounce being rendered, or null."
+          }
+        }
+      },
+      "MidiOutput": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "device",
+          "channel"
+        ],
+        "description": "Where a track also sends its MIDI: its clip notes and controllers and the live input it monitors.",
+        "properties": {
+          "device": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The MIDI output's name, as the computer shows it (for example \"IAC Driver Bus 1\")."
+          },
+          "channel": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 16,
+            "description": "1-16 puts every message on that channel; 0 keeps each message's own."
           }
         }
       },

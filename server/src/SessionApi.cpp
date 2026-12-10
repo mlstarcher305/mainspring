@@ -150,6 +150,7 @@ json SessionApi::trackJson(const TrackInfo& t) {
     j["slots"] = slots;
     if (t.holdsSignal) j["signal"] = signalTrackToJson(t.signal);
     j["look"] = {{"kindName", t.kindName}, {"holds", t.holds}, {"editor", t.editor}, {"lane", t.lane}, {"colour", t.colour}};
+    if (!t.midiOutput.empty()) j["midiOutput"] = {{"device", t.midiOutput}, {"channel", t.midiOutputChannel}};
     if (t.frozen || t.freezing >= 0.0)
         j["freeze"] = {{"frozen", t.frozen},
                        {"stale", t.frozenStale},
@@ -510,6 +511,14 @@ SessionApi::SessionApi(Api& api, Session& session, std::string appVersion, std::
         std::string error;
         if (!session_.unfreezeTrack(id, error)) throw ApiError(errc::InvalidValue, error);
         return json{{"track", id}, {"frozen", false}};
+    });
+    api_.on("tracks.setMidiOutput", [fullTrack, this](const json& p, CallContext&) {
+        track(session_.state(), p["track"]);
+        const std::string id = p["track"].get<std::string>();
+        const std::string device = p["device"].is_null() ? std::string() : p["device"].get<std::string>();
+        session_.setMidiOutput(id, device, p.value("channel", 0));
+        const SessionState s = session_.state();
+        return fullTrack(s, track(s, p["track"]));
     });
     api_.on("tracks.move", [trackList, this](const json& p, CallContext&) {
         track(session_.state(), p["track"]);

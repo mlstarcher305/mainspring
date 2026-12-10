@@ -5114,6 +5114,45 @@ export const tools = [
       "destructiveHint": false,
       "openWorldHint": false
     }
+  },
+  {
+    "name": "tracks_setMidiOutput",
+    "method": "tracks.setMidiOutput",
+    "description": "Send a track's MIDI to an external synth or another program.\n\nThe track's notes and controllers (from its clips and the live input it monitors) go to the named MIDI output as well as to its instrument, sample-accurate within each audio block. Empty its instrument slot to hear only the external synth. A note-off goes out only for a note that was sent, and changing or clearing the output ends notes left sounding on the old one. The host opens the output by name; when no output has that name nothing is sent. One undo step.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1010 Show-safe mode is on.\n\nExample (Play the bells on an external synth, channel 2): {\"track\":\"bells\",\"device\":\"IAC Driver Bus 1\",\"channel\":2}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "track": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The track's id."
+        },
+        "device": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "The MIDI output's name, or null to stop sending."
+        },
+        "channel": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 16,
+          "description": "1-16 to put everything on one channel; 0 (the default) keeps each message's own."
+        }
+      },
+      "required": [
+        "track",
+        "device"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
   }
 ];
 

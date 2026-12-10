@@ -4758,6 +4758,50 @@ export const commands = [
         "reset"
       ]
     }
+  },
+  {
+    "namespace": "tracks",
+    "verb": "set-midi-output",
+    "method": "tracks.setMidiOutput",
+    "summary": "Send a track's MIDI to an external synth or another program.",
+    "description": "The track's notes and controllers (from its clips and the live input it monitors) go to the named MIDI output as well as to its instrument, sample-accurate within each audio block. Empty its instrument slot to hear only the external synth. A note-off goes out only for a note that was sent, and changing or clearing the output ends notes left sounding on the old one. The host opens the output by name; when no output has that name nothing is sent. One undo step.",
+    "params": [
+      {
+        "name": "track",
+        "flag": "track",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The track's id."
+      },
+      {
+        "name": "device",
+        "flag": "device",
+        "required": true,
+        "positional": true,
+        "type": "json",
+        "description": "The MIDI output's name, or null to stop sending."
+      },
+      {
+        "name": "channel",
+        "flag": "channel",
+        "required": false,
+        "positional": false,
+        "type": "integer",
+        "description": "1-16 to put everything on one channel; 0 (the default) keeps each message's own."
+      }
+    ],
+    "example": {
+      "name": "Play the bells on an external synth, channel 2",
+      "argv": [
+        "tracks",
+        "set-midi-output",
+        "bells",
+        "IAC Driver Bus 1",
+        "--channel",
+        "2"
+      ]
+    }
   }
 ];
 
