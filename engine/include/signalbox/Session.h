@@ -63,6 +63,9 @@ enum class TrackKind { Audio, Midi, Signal };
 
 const char* trackKindName(TrackKind k);
 const char* monitorModeName(MonitorMode m);
+const char* clipPlayerName(ClipPlayer p);
+// "stretch" or "varispeed"; false for anything else.
+bool clipPlayerFromString(const std::string& s, ClipPlayer& out);
 
 // ---- State snapshot. Plain values, safe to copy and keep.
 
@@ -98,6 +101,7 @@ struct TrackInfo {
     int inputLeft = -1;
     int inputRight = -1;
     bool midiInput = false;
+    ClipPlayer player = ClipPlayer::Stretch;  // how tempo-following audio clips play
     float peak = 0.0f;
     std::vector<Clip> clips;  // audio clips share their sample data
     std::vector<SlotInfo> slots;
@@ -233,6 +237,10 @@ public:
     bool setSolo(const std::string& id, bool solo);
     bool setArmed(const std::string& id, bool armed);
     bool setMonitor(const std::string& id, MonitorMode mode);
+    // How the track plays audio clips that follow the tempo (see ClipPlayer).
+    // On a varispeed track new audio clips (recorded or added) follow the
+    // tempo from the start.
+    bool setPlayer(const std::string& id, ClipPlayer player);
     // Audio input channels (-1 for none; right -1 for mono) and MIDI input.
     bool setInput(const std::string& id, int left, int right, bool midi);
 
@@ -551,10 +559,12 @@ private:
         bool muted = false, solo = false, midi = false;
         int left = -1, right = -1;
         MonitorMode monitor = MonitorMode::Auto;
+        ClipPlayer player = ClipPlayer::Stretch;
     };
     TrackModel parseTrackJson(const nlohmann::json& t, const std::vector<ClockModel>& clocks,
                               const std::string& baseDir, TrackSettings& settings);
     static void applySettings(Track& t, const TrackSettings& st);
+    void followTempoIfVarispeed(const TrackModel& m, Clip& c);
     std::vector<Clip> clipsFromJson(const nlohmann::json& t, const std::string& trackName, const std::string& baseDir);
     std::shared_ptr<const AudioData> loadAudio(const std::string& file);
     struct Take {

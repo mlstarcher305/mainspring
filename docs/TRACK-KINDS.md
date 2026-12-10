@@ -13,6 +13,7 @@ A kind picks and sets up parts that the core provides. It never adds native code
 | --- | --- |
 | What its tracks hold: audio clips, MIDI clips, or signal lanes | Playing and recording clips; sending lanes to output ports |
 | Which inputs a new track listens to, monitoring, starting level | Inputs, monitoring and the record path |
+| Which clip player plays its audio clips | The players: `stretch` and `varispeed` |
 | What its slots start with (built-ins, Faust, WebAssembly, plugins) | Running slots in real time, sandboxed |
 | Which editor opens, how its lane is drawn, its colour | The editors and lane styles front ends offer |
 | What its mixer strip shows | Faders, knobs, toggles, automation, groups, MIDI learn |
@@ -39,6 +40,7 @@ A kind is a folder with a `signalbox-kind.json`, plus any files its slots use:
   "inputs": { "audio": true, "midi": false },
   "monitor": "auto",
   "gain": 0.7,
+  "player": "varispeed",
   "slots": [{ "slot": 1, "kind": "faust", "path": "tape.dsp" }],
   "editor": "audio",
   "lane": "waveform",
@@ -59,6 +61,7 @@ A kind is a folder with a `signalbox-kind.json`, plus any files its slots use:
 | `inputs` | `audio: true` listens to the first audio input; `midi: true` takes notes from every MIDI input. |
 | `monitor` | `"off"`, `"auto"` (hear the input while armed) or `"on"`. |
 | `gain` | Starting fader, linear (1 is 0 dB). Default 0.8. |
+| `player` | How its tracks play audio clips that follow the tempo: `"stretch"` (default) or `"varispeed"`. See [Clip players](#clip-players). |
 | `slots` | What new tracks start with: slot 0 is the instrument, 1 to 4 the inserts. Each is a slot spec as `slots.set` takes it. A relative `path` is inside the package folder. |
 | `signal` | For kinds that hold signal: the `port`, `loop` and `lanes` new tracks start with (see SIGNALS.md). |
 | `editor` | What opens on a clip or lane: `"piano-roll"`, `"audio"`, `"signal-lanes"`, `"none"`, or `"panel:<extension id>"` for an extension's own panel. |
@@ -106,8 +109,28 @@ the standard controls until the kind is installed again.
 gives a new signal track its lanes, port and loop. The DMX extension's "RGB light" is one. Tracks made from a
 type have the kind `signal` and the type's id in `signal.type`.
 
+## Clip players
+
+The **clip player** is the core part that turns a track's audio clips into sound. A kind picks one with
+`player`, and any track can swap it later (`tracks.update` with `player`, or `signalbox tracks update <id>
+--player varispeed`). The choice is saved with the track.
+
+| Player | A clip that follows the tempo... | Good for |
+| --- | --- | --- |
+| `stretch` | keeps its pitch while the tempo moves (the time stretcher) | loops and stems that must stay in key |
+| `varispeed` | plays faster or slower, so its pitch follows the speed, like tape or a record | tape machines, turntables, pitch dives, slowed-down textures |
+
+Clips that play at their own speed (not following the tempo) sound the same in both players. On a
+varispeed track, new audio clips, recorded or added, follow the tempo from the start, at the tempo they came
+in at. So they sound as recorded until the track's clock moves, and then speed and pitch move together.
+Because every track follows its own clock, a varispeed track on its own clock is a tape deck
+with a speed control: change that clock's tempo (or draw a tempo ramp for a tape stop) and the tape
+follows.
+
+Varispeed reads the source with 4-point Hermite interpolation and keeps no state between blocks, so a locate
+or a loop lands cleanly and every render of a project gives the same samples.
+
 ## What a kind cannot change (yet)
 
-How clips are read and recorded is a core part that every kind uses. A kind can process what comes off a
-clip in its slots, but it can't replace clip playback itself. A varispeed tape transport, for example, would
-need that, so it would need a new core part that kinds can then choose.
+A kind picks a clip player from the ones the core has; it can't bring its own playback code. New players
+(granular, reverse, scrubbing) would be added to the core as more choices.

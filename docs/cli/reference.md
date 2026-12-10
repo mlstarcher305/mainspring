@@ -325,7 +325,7 @@ signalbox tracks move bells 0
 Change a track's settings.
 
 ```
-signalbox tracks update <track> [--name <string>] [--clock <string>] [--gain <number>] [--pan <number>] [--muted] [--solo] [--armed] [--monitor <string>]
+signalbox tracks update <track> [--name <string>] [--clock <string>] [--gain <number>] [--pan <number>] [--muted] [--solo] [--armed] [--monitor <string>] [--player <string>]
 ```
 
 - `<track>` (string): The track's id.
@@ -337,6 +337,7 @@ signalbox tracks update <track> [--name <string>] [--clock <string>] [--gain <nu
 - `--solo` (boolean): True to solo the track.
 - `--armed` (boolean): True to record into this track when recording starts.
 - `--monitor` ("off" | "auto" | "on"): When to hear the track's input: off, auto (while armed) or on.
+- `--player` ("stretch" | "varispeed"): How the track plays audio clips that follow the tempo: stretch (pitch kept) or varispeed (pitch follows speed, like tape).
 
 Example, mute the bells:
 

@@ -573,6 +573,14 @@ export const tools = [
             "on"
           ],
           "description": "When to hear the track's input: off, auto (while armed) or on."
+        },
+        "player": {
+          "type": "string",
+          "enum": [
+            "stretch",
+            "varispeed"
+          ],
+          "description": "How the track plays audio clips that follow the tempo: stretch (pitch kept) or varispeed (pitch follows speed, like tape)."
         }
       },
       "required": [
@@ -4197,6 +4205,14 @@ export const tools = [
               "minimum": 0,
               "maximum": 4,
               "description": "Starting fader, linear (default 0.8)."
+            },
+            "player": {
+              "type": "string",
+              "enum": [
+                "stretch",
+                "varispeed"
+              ],
+              "description": "How a track plays audio clips that follow the tempo. stretch keeps their pitch while the tempo moves (the time stretcher). varispeed plays them faster or slower like tape, so pitch follows speed; on a varispeed track new audio clips follow the tempo from the start. Clips at their own speed play the same either way."
             },
             "slots": {
               "type": "array",

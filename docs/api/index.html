@@ -218,6 +218,7 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#type-ClipId">ClipId</a>
 <a href="#type-TrackKind">TrackKind</a>
 <a href="#type-MonitorMode">MonitorMode</a>
+<a href="#type-ClipPlayer">ClipPlayer</a>
 <a href="#type-SlotKind">SlotKind</a>
 <a href="#type-TrackSummary">TrackSummary</a>
 <a href="#type-Track">Track</a>
@@ -1054,6 +1055,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 <tr><td><code>solo</code></td><td><code>boolean</code></td><td>True to solo the track.</td></tr>
 <tr><td><code>armed</code></td><td><code>boolean</code></td><td>True to record into this track when recording starts.</td></tr>
 <tr><td><code>monitor</code></td><td><code>MonitorMode</code></td><td>When to hear the track's input: off, auto (while armed) or on. <span style="color:var(--muted)">(one of &quot;off&quot;, &quot;auto&quot;, &quot;on&quot;)</span></td></tr>
+<tr><td><code>player</code></td><td><code>ClipPlayer</code></td><td>How the track plays audio clips that follow the tempo: stretch (pitch kept) or varispeed (pitch follows speed, like tape). <span style="color:var(--muted)">(one of &quot;stretch&quot;, &quot;varispeed&quot;)</span></td></tr>
 </table>
 <div>Result: <code><a href="#type-Track">Track</a></code></div>
 <div style="margin-top:6px">Errors: <code>1001</code> Not found</div>
@@ -5767,6 +5769,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
       },
       &quot;monitor&quot;: &quot;auto&quot;,
       &quot;gain&quot;: 0.8,
+      &quot;player&quot;: &quot;stretch&quot;,
       &quot;slots&quot;: [],
       &quot;signal&quot;: null,
       &quot;editor&quot;: &quot;audio&quot;,
@@ -5811,6 +5814,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   },
   &quot;monitor&quot;: &quot;auto&quot;,
   &quot;gain&quot;: 0.8,
+  &quot;player&quot;: &quot;stretch&quot;,
   &quot;slots&quot;: [],
   &quot;signal&quot;: null,
   &quot;editor&quot;: &quot;audio&quot;,
@@ -5885,6 +5889,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   },
   &quot;monitor&quot;: &quot;auto&quot;,
   &quot;gain&quot;: 0.8,
+  &quot;player&quot;: &quot;stretch&quot;,
   &quot;slots&quot;: [
     {
       &quot;slot&quot;: 1,
@@ -5968,6 +5973,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   },
   &quot;monitor&quot;: &quot;auto&quot;,
   &quot;gain&quot;: 0.8,
+  &quot;player&quot;: &quot;stretch&quot;,
   &quot;slots&quot;: [],
   &quot;signal&quot;: null,
   &quot;editor&quot;: &quot;audio&quot;,
@@ -6008,6 +6014,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
       },
       &quot;monitor&quot;: &quot;auto&quot;,
       &quot;gain&quot;: 0.8,
+      &quot;player&quot;: &quot;stretch&quot;,
       &quot;slots&quot;: [],
       &quot;signal&quot;: null,
       &quot;editor&quot;: &quot;audio&quot;,
@@ -6684,6 +6691,8 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 <pre>type TrackKind = string;</pre></section>
 <section class="m" id="type-MonitorMode"><h3>MonitorMode</h3><p class="desc">When a track's input is heard: never, while armed, or always.</p>
 <pre>type MonitorMode = &quot;off&quot; | &quot;auto&quot; | &quot;on&quot;;</pre></section>
+<section class="m" id="type-ClipPlayer"><h3>ClipPlayer</h3><p class="desc">How a track plays audio clips that follow the tempo. stretch keeps their pitch while the tempo moves (the time stretcher). varispeed plays them faster or slower like tape, so pitch follows speed; on a varispeed track new audio clips follow the tempo from the start. Clips at their own speed play the same either way.</p>
+<pre>type ClipPlayer = &quot;stretch&quot; | &quot;varispeed&quot;;</pre></section>
 <section class="m" id="type-SlotKind"><h3>SlotKind</h3>
 <pre>type SlotKind = &quot;&quot; | &quot;builtin&quot; | &quot;faust&quot; | &quot;plugin&quot; | &quot;wasm&quot;;</pre></section>
 <section class="m" id="type-TrackSummary"><h3>TrackSummary</h3>
@@ -6710,6 +6719,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   solo: boolean;
   armed: boolean;
   monitor: MonitorMode;
+  player?: ClipPlayer;
   input: {
     /** Audio input channel from 0, -1 for none. */
     left: number;
@@ -7271,6 +7281,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   monitor?: MonitorMode;
   /** Starting fader, linear (default 0.8). */
   gain?: number;
+  player?: ClipPlayer;
   /** What new tracks start with in their slots. */
   slots?: TrackKindSlot[];
   /** For kinds that hold signal: the lanes, port and loop new tracks start with. */
@@ -7302,6 +7313,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   monitor: MonitorMode;
   /** Starting fader, linear (default 0.8). */
   gain: number;
+  player: ClipPlayer;
   /** What new tracks start with in their slots. */
   slots: TrackKindSlot[];
   /** For kinds that hold signal: the lanes, port and loop new tracks start with. */
