@@ -59,6 +59,28 @@ ControlSpec specFromJson(const json& j) {
 
 bool validKind(const std::string& k) { return k == "fader" || k == "knob" || k == "toggle"; }
 
+// Fills in defaults (target, id, label, the main fader) and checks each control.
+bool normaliseControls(std::vector<ControlSpec>& list, std::string& error) {
+    int mains = 0;
+    for (auto& c : list) {
+        if (c.target.empty()) c.target = "value:" + c.id;
+        if (c.id.empty()) c.id = c.target;
+        if (c.label.empty()) c.label = c.id;
+        if (!validKind(c.kind) || !(c.max > c.min)) {
+            error = "control " + c.id + ": kind must be fader, knob or toggle and max above min";
+            return false;
+        }
+        mains += c.main ? 1 : 0;
+    }
+    if (mains == 0)
+        for (auto& c : list)
+            if (c.kind == "fader") {
+                c.main = true;
+                break;
+            }
+    return true;
+}
+
 }  // namespace
 
 // Private helpers with access to Session's insides.
@@ -86,10 +108,29 @@ struct SessionControls {
         return id;
     }
 
-    // The controls a strip has before anything is pinned.
+    // The controls a track's kind gives its strip, if it declares any.
+    static std::vector<ControlSpec> kindControls(const Session& s, const std::string& id) {
+        const auto* m = s.findModel(id);
+        const TrackKindDef* k = m ? s.kinds_.find(m->kind) : nullptr;
+        if (!k || k->controls.empty()) return {};
+        const json j = json::parse(k->controls, nullptr, false);
+        if (!j.is_array()) return {};
+        std::vector<ControlSpec> out;
+        for (const auto& c : j) out.push_back(specFromJson(c));
+        std::string error;
+        if (!normaliseControls(out, error)) return {};
+        return out;
+    }
+
+    // The controls a strip has before anything is pinned: what code declared
+    // for it, else what its track kind declares, else the standard set.
     static std::vector<ControlSpec> base(const Session& s, const std::string& id, Kind k) {
         auto it = s.mixer_->declared.find(id);
         if (it != s.mixer_->declared.end() && !it->second.empty()) return it->second;
+        if (k == Kind::Track) {
+            auto fromKind = kindControls(s, id);
+            if (!fromKind.empty()) return fromKind;
+        }
         std::vector<ControlSpec> out;
         out.push_back(spec("gain", "Volume", "fader", "dB", 0.0f, 4.0f, k == Kind::Track ? 0.8f : 1.0f, 1.0f, true));
         if (k != Kind::Vca) out.push_back(spec("pan", "Pan", "knob", "", -1.0f, 1.0f, 0.0f));
@@ -244,12 +285,14 @@ std::vector<ControlInfo> Session::controls(const std::string& strip) const {
     const auto& pinned = mixer_->pinned;
     const auto pin = pinned.find(strip);
     const bool declared = mixer_->declared.count(strip) && !mixer_->declared.at(strip).empty();
+    const bool fromKind = !declared && !SessionControls::kindControls(*this, strip).empty();
     for (const auto& c : specs) {
         ControlInfo info;
         info.spec = c;
         info.value = SessionControls::value(self, strip, c, &info.automated);
         info.source = "built-in";
         if (declared) info.source = "declared";
+        if (fromKind) info.source = "kind";
         if (pin != pinned.end())
             for (const auto& p : pin->second)
                 if (p.id == c.id) info.source = "pinned";
@@ -407,23 +450,7 @@ bool Session::declareControls(const std::string& strip, std::vector<ControlSpec>
         error = "only tracks can declare their controls; no track " + strip;
         return false;
     }
-    int mains = 0;
-    for (auto& c : list) {
-        if (c.target.empty()) c.target = "value:" + c.id;
-        if (c.id.empty()) c.id = c.target;
-        if (c.label.empty()) c.label = c.id;
-        if (!validKind(c.kind) || !(c.max > c.min)) {
-            error = "control " + c.id + ": kind must be fader, knob or toggle and max above min";
-            return false;
-        }
-        mains += c.main ? 1 : 0;
-    }
-    if (mains == 0)
-        for (auto& c : list)
-            if (c.kind == "fader") {
-                c.main = true;
-                break;
-            }
+    if (!normaliseControls(list, error)) return false;
     mixer_->declared[strip] = std::move(list);
     notify(SessionEvent::Kind::Mixer, strip);
     return true;

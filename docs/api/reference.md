@@ -866,11 +866,11 @@ await ms.tracks.get({ track: "drums" });
 
 ### tracks.add
 
-Add a track. The new track goes at the end of the list. It can be added while playing. A MIDI track starts with the built-in synth in slot 0; replace it with slots.set. A signal track starts from a track type (see signals.registerType) or, with no type, with one curve lane called value.
+Add a track. The new track goes at the end of the list. It can be added while playing. A track starts with what its kind gives it: a MIDI track starts with the built-in synth in slot 0; replace it with slots.set. A signal track starts from a track type (see signals.registerType) or, with no type, with one curve lane called value.
 
 | Parameter | Type | Required | Description |
 |---|---|---|---|
-| `kind` | `TrackKind` | yes | audio for recording and playing audio, midi for notes into an instrument. (one of "audio", "midi", "signal") |
+| `kind` | `TrackKind` | yes | The track kind: audio for recording and playing audio, midi for notes into an instrument, signal for lanes sent to a port, or any installed kind's id. An unknown kind is NotFound; a kind that is turned off is InvalidValue. (1 to 200 characters) |
 | `name` | `string` | no | A display name. Default "Audio N" or "MIDI N". (up to 200 characters) |
 | `clock` | `ClockId` | no | The clock to follow. Default: the first clock. (1 to 64 characters) |
 | `type` | `string` | no | For kind signal: the track type to start from. |
@@ -7703,10 +7703,10 @@ type ClipId = string;
 
 ### TrackKind
 
-audio and midi tracks make sound; signal tracks hold curve and cue lanes for an output port (lights, machines).
+A track kind's id (letters, digits and . - _ /). Bundled: audio (records and plays audio), midi (notes into an instrument) and signal (curve and cue lanes for an output port such as lights). Kind packages and extensions add more.
 
 ```ts
-type TrackKind = "audio" | "midi" | "signal";
+type TrackKind = string;
 ```
 
 ### MonitorMode
@@ -8355,7 +8355,7 @@ type Control = {
   value: number;
   /** Automation is moving it. */
   automated: boolean;
-  source: "built-in" | "pinned" | "declared";
+  source: "built-in" | "pinned" | "declared" | "kind";
   /** The MIDI control that moves it (ch1 cc7), or empty. */
   learned: string;
 };

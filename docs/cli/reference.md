@@ -276,7 +276,7 @@ Add a track.
 signalbox tracks add <kind> [--name <string>] [--clock <string>] [--type <string>]
 ```
 
-- `<kind>` ("audio" | "midi" | "signal"): audio for recording and playing audio, midi for notes into an instrument.
+- `<kind>` (string): The track kind: audio for recording and playing audio, midi for notes into an instrument, signal for lanes sent to a port, or any installed kind's id. An unknown kind is NotFound; a kind that is turned off is InvalidValue.
 - `--name` (string): A display name. Default "Audio N" or "MIDI N".
 - `--clock` (string): The clock to follow. Default: the first clock.
 - `--type` (string): For kind signal: the track type to start from.

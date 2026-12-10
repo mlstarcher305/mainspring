@@ -521,6 +521,28 @@ SessionState Session::state() const {
         ti.id = m.id;
         ti.name = m.name;
         ti.kind = m.kind;
+        ti.holdsSignal = m.holdsSignal;
+        if (const TrackKindDef* k = kinds_.find(m.kind)) {
+            ti.kindName = k->name;
+            ti.editor = k->editor;
+            ti.lane = k->lane;
+            ti.colour = k->colour;
+            ti.holds = k->holds;
+        } else {
+            ti.kindName = m.kind;
+        }
+        const bool audio = std::any_of(m.clips.begin(), m.clips.end(),
+                                       [](const Clip& c) { return c.type == Clip::Type::Audio; });
+        if (ti.holds.empty()) {
+            // A kind that is not installed (or says nothing): go by what it holds.
+            if (m.holdsSignal) ti.holds = {"signal"};
+            else if (audio) ti.holds = {"audio"};
+            else ti.holds = {"midi"};
+        }
+        if (ti.editor.empty() || ti.lane.empty()) {
+            if (ti.editor.empty()) ti.editor = m.holdsSignal ? "signal-lanes" : audio ? "audio" : "piano-roll";
+            if (ti.lane.empty()) ti.lane = m.holdsSignal ? "signal" : audio ? "waveform" : "notes";
+        }
         ti.clock = m.clock;
         ti.gain = tr.gain.load();
         ti.pan = tr.pan.load();
@@ -667,23 +689,35 @@ bool Session::unlink(const std::string& clock) {
 
 // ------------------------------------------------------------------ tracks
 
-void Session::applyTrackDefaults(Track& t, TrackKind kind) {
-    if (kind == TrackKind::Signal) {
-        t.inputLeft.store(-1);
-        t.inputRight.store(-1);
-        t.midiInput.store(false);
-    } else if (kind == TrackKind::Audio) {
-        t.inputLeft.store(numInputs_ > 0 || !devicePrepared_ ? 0 : -1);
-        t.inputRight.store(-1);
-        t.midiInput.store(false);
-    } else {
-        t.inputLeft.store(-1);
-        t.midiInput.store(true);
-    }
-    t.monitor.store(static_cast<int>(MonitorMode::Auto));
+void Session::applyTrackDefaults(Track& t, const TrackKindDef& kind) {
+    // An audio input is offered when there is one (or before the device is
+    // known, so a project made offline still listens once it opens).
+    t.inputLeft.store(kind.audioInput && (numInputs_ > 0 || !devicePrepared_) ? 0 : -1);
+    t.inputRight.store(-1);
+    t.midiInput.store(kind.midiInput);
+    t.monitor.store(static_cast<int>(monitorFromString(kind.monitor)));
+    t.gain.store(kind.gain);
 }
 
-std::string Session::addTrack(TrackKind kind, const std::string& name, const std::string& clock) {
+std::string Session::uniqueTrackName(const std::string& base) const {
+    auto taken = [&](const std::string& s) {
+        return std::any_of(tracks_.begin(), tracks_.end(), [&](const TrackModel& t) { return t.name == s; });
+    };
+    int n = 1;
+    while (taken(base + " " + std::to_string(n))) ++n;
+    return base + " " + std::to_string(n);
+}
+
+std::string Session::addTrack(const std::string& kind, const std::string& name, const std::string& clock) {
+    const TrackKindDef* def = kinds_.find(kind);
+    if (!def || !kinds_.enabled(kind)) return {};
+    // Copied: adding the track's slots can run code that changes the registry.
+    const TrackKindDef k = *def;
+    return addKindTrack(k, name, clock, nullptr);
+}
+
+std::string Session::addKindTrack(const TrackKindDef& kind, const std::string& name, const std::string& clock,
+                                  const SignalTrack* signal) {
     EditScope editScope(*this, "Add track");
     std::string clockId = clock;
     if (clockId.empty() && !clocks_.empty()) clockId = clocks_.front().id;
@@ -691,28 +725,56 @@ std::string Session::addTrack(TrackKind kind, const std::string& name, const std
     if (ci < 0) return {};
     TrackModel m;
     m.id = newId("t", trackCounter_, [this](const std::string& s) { return findModel(s) != nullptr; });
-    m.kind = kind;
+    m.kind = kind.id;
+    m.holdsSignal = kind.holdsSignal();
     m.clock = clockId;
-    if (name.empty()) {
-        int n = 1;
-        const std::string base = kind == TrackKind::Audio ? "Audio " : kind == TrackKind::Signal ? "Signal " : "MIDI ";
-        auto taken = [&](const std::string& s) {
-            return std::any_of(tracks_.begin(), tracks_.end(), [&](const TrackModel& t) { return t.name == s; });
-        };
-        while (taken(base + std::to_string(n))) ++n;
-        m.name = base + std::to_string(n);
-    } else {
-        m.name = name;
-    }
+    if (m.holdsSignal) m.signal = signal ? *signal : kind.signal;
+    m.name = name.empty() ? uniqueTrackName(kind.name) : name;
     auto t = std::make_unique<Track>(m.id, ci);
     applyTrackDefaults(*t, kind);
     const std::string id = m.id;
     tracks_.push_back(std::move(m));
     engine_->addTrack(std::move(t));
-    if (kind == TrackKind::Midi) setSlot(id, kInstrumentSlot, builtinSpec("synth"));
+    for (const auto& ss : kind.slots) {
+        SlotSpec spec;
+        spec.kind = ss.kind;
+        spec.name = ss.name;
+        spec.path = ss.path;
+        spec.code = ss.code;
+        spec.pluginId = ss.pluginId;
+        // A package's files sit in its folder.
+        if (!spec.path.empty() && !kind.folder.empty() && fs::path(spec.path).is_relative())
+            spec.path = (fs::path(kind.folder) / spec.path).lexically_normal().string();
+        setSlot(id, ss.slot, spec);
+    }
     notify(SessionEvent::Kind::Tracks, id);
     markDirty();
     return id;
+}
+
+// ------------------------------------------------------------------ track kinds
+
+bool Session::registerKind(TrackKindDef def, std::string& error) {
+    if (!kinds_.add(std::move(def), error)) return false;
+    notify(SessionEvent::Kind::Tracks);
+    return true;
+}
+
+int Session::loadKindFolder(const std::string& dir, std::vector<std::string>& errors) {
+    const int n = kinds_.loadFolder(dir, errors);
+    notify(SessionEvent::Kind::Tracks);
+    return n;
+}
+
+bool Session::setKindEnabled(const std::string& id, bool on) {
+    if (!kinds_.setEnabled(id, on)) return false;
+    notify(SessionEvent::Kind::Tracks);
+    return true;
+}
+
+void Session::setDisabledKinds(const std::vector<std::string>& ids) {
+    kinds_.setDisabled(ids);
+    notify(SessionEvent::Kind::Tracks);
 }
 
 std::string Session::addClickTrack(const std::string& clock) {
@@ -723,7 +785,7 @@ std::string Session::addClickTrack(const std::string& clock) {
     if (!cm) return {};
     TrackModel m;
     m.id = newId("t", trackCounter_, [this](const std::string& s) { return findModel(s) != nullptr; });
-    m.kind = TrackKind::Midi;
+    m.kind = "midi";
     m.clock = clockId;
     m.name = "Click " + clockId;
     m.pattern = Pattern::metronome(cm->meter);
@@ -1635,7 +1697,7 @@ std::string Session::toJson() const {
         Track& t = engine_->track(idx);
         json tj = {{"id", m.id},
                    {"name", m.name},
-                   {"kind", trackKindName(m.kind)},
+                   {"kind", m.kind},
                    {"clock", m.clock},
                    {"gain", t.gain.load()},
                    {"pan", t.pan.load()},
@@ -1644,7 +1706,7 @@ std::string Session::toJson() const {
                    {"monitor", monitorModeName(static_cast<MonitorMode>(t.monitor.load()))},
                    {"input", {{"audio", {t.inputLeft.load(), t.inputRight.load()}}, {"midi", t.midiInput.load()}}}};
         if (m.hasPattern) tj["pattern"] = patternToJson(m.pattern);
-        if (m.kind == TrackKind::Signal) tj["signal"] = signalTrackToJson(m.signal);
+        if (m.holdsSignal) tj["signal"] = signalTrackToJson(m.signal);
         json slots = json::array();
         for (int i = 0; i < kNumSlots; ++i) {
             const SlotSpec& s = m.slots[static_cast<size_t>(i)];
@@ -1824,10 +1886,12 @@ Session::TrackModel Session::parseTrackJson(const json& t, const std::vector<Clo
     TrackModel m;
     m.id = t.at("id").get<std::string>();
     m.name = t.value("name", m.id);
-    {
-        const std::string k = t.value("kind", std::string("midi"));
-        m.kind = k == "audio" ? TrackKind::Audio : k == "signal" ? TrackKind::Signal : TrackKind::Midi;
-    }
+    // The kind is kept as written, installed or not: the track's own
+    // contents (clips, lanes, slots, inputs) are all in the file.
+    m.kind = t.value("kind", std::string("midi"));
+    if (m.kind.empty()) m.kind = "midi";
+    const TrackKindDef* kind = kinds_.find(m.kind);
+    m.holdsSignal = t.contains("signal") || m.kind == "signal" || (kind && kind->holdsSignal());
     if (t.contains("signal")) m.signal = signalTrackFromJson(t["signal"]);
     m.clock = t.value("clock", clocks.front().id);
     if (std::none_of(clocks.begin(), clocks.end(), [&](const ClockModel& c) { return c.id == m.clock; }))
@@ -1850,8 +1914,9 @@ Session::TrackModel Session::parseTrackJson(const json& t, const std::vector<Clo
         }
         st.midi = in.value("midi", false);
     } else {
-        st.left = m.kind == TrackKind::Audio ? 0 : -1;
-        st.midi = m.kind == TrackKind::Midi && !m.hasPattern;
+        // Older files and scenes: what the kind listens to.
+        st.left = kind && kind->audioInput ? 0 : -1;
+        st.midi = kind && kind->midiInput && !m.hasPattern;
     }
     if (t.contains("instrument")) m.slots[0] = builtinSpec(t["instrument"].get<std::string>());
     for (const auto& s : t.value("slots", json::array())) {

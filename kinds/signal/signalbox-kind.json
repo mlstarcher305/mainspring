@@ -1,0 +1,10 @@
+{
+  "id": "signal",
+  "name": "Signal",
+  "description": "Curves and cues on a clock, sent to an output port such as DMX lights.",
+  "holds": ["signal"],
+  "inputs": { "audio": false, "midi": false },
+  "signal": { "port": "", "loop": 0, "lanes": [{ "id": "value", "name": "Value" }] },
+  "editor": "signal-lanes",
+  "lane": "signal"
+}

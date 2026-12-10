@@ -1,0 +1,10 @@
+{
+  "id": "midi",
+  "name": "MIDI",
+  "description": "Records and plays notes into an instrument. Starts with the built-in synth.",
+  "holds": ["midi"],
+  "inputs": { "audio": false, "midi": true },
+  "slots": [{ "slot": 0, "kind": "builtin", "name": "synth" }],
+  "editor": "piano-roll",
+  "lane": "notes"
+}

@@ -116,7 +116,7 @@ json SessionApi::clipJson(const Clip& c, double sampleRate, double bpm) {
 }
 
 json SessionApi::trackSummaryJson(const TrackInfo& t) {
-    return {{"id", t.id},     {"name", t.name},         {"kind", trackKindName(t.kind)},
+    return {{"id", t.id},     {"name", t.name},         {"kind", t.kind},
             {"clock", t.clock}, {"gain", round6(t.gain)}, {"pan", round6(t.pan)},
             {"muted", t.muted}, {"solo", t.solo},         {"armed", t.armed}};
 }
@@ -129,7 +129,7 @@ json SessionApi::trackJson(const TrackInfo& t) {
     json slots = json::array();
     for (const auto& s : t.slots) slots.push_back(slotJson(s));
     j["slots"] = slots;
-    if (t.kind == TrackKind::Signal) j["signal"] = signalTrackToJson(t.signal);
+    if (t.holdsSignal) j["signal"] = signalTrackToJson(t.signal);
     return j;
 }
 
@@ -293,7 +293,7 @@ SessionApi::SessionApi(Api& api, Session& session, std::string appVersion, std::
     auto signalTrack = [this](const json& id) -> TrackInfo {
         const SessionState st = session_.state();
         TrackInfo t = track(st, id);
-        if (t.kind != TrackKind::Signal) throw ApiError(errc::InvalidValue, "Track " + t.id + " is not a signal track");
+        if (!t.holdsSignal) throw ApiError(errc::InvalidValue, "Track " + t.id + " is not a signal track");
         return t;
     };
     api_.on("ports.register", [this, ownerOf, portJson](const json& p, CallContext& ctx) {
@@ -406,9 +406,12 @@ SessionApi::SessionApi(Api& api, Session& session, std::string appVersion, std::
     api_.on("tracks.add", [fullTrack, this](const json& p, CallContext&) {
         const std::string clockId = p.value("clock", std::string());
         if (!clockId.empty()) clock(session_.state(), json(clockId));
-        const TrackKind kind = p["kind"] == "audio" ? TrackKind::Audio : p["kind"] == "signal" ? TrackKind::Signal : TrackKind::Midi;
+        const std::string kind = p["kind"].get<std::string>();
+        const TrackKindDef* def = session_.kinds().find(kind);
+        if (!def) throw ApiError(errc::NotFound, "No track kind " + kind);
+        if (!session_.kinds().enabled(kind)) throw ApiError(errc::InvalidValue, "Track kind " + kind + " is turned off");
         std::string id;
-        if (kind == TrackKind::Signal) {
+        if (kind == "signal") {
             const std::string type = p.value("type", std::string());
             if (!type.empty()) {
                 const auto types = session_.trackTypes();

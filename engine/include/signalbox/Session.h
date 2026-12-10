@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #pragma once
 
+#include <algorithm>
 #include <array>
 #include <atomic>
 #include <condition_variable>
@@ -23,6 +24,7 @@
 #include "signalbox/MixerTypes.h"
 #include "signalbox/Retire.h"
 #include "signalbox/Signals.h"
+#include "signalbox/TrackKinds.h"
 
 namespace signalbox {
 
@@ -55,6 +57,8 @@ struct SlotLoadResult {
 };
 using SlotLoader = std::function<SlotLoadResult(const SlotSpec&, double sampleRate, int maxBlockSize)>;
 
+// Shorthand for the ids of the three bundled track kinds. Tracks carry their
+// kind as a string id (see TrackKinds.h); any registered kind works.
 enum class TrackKind { Audio, Midi, Signal };
 
 const char* trackKindName(TrackKind k);
@@ -74,7 +78,16 @@ struct SlotInfo {
 struct TrackInfo {
     std::string id;
     std::string name;
-    TrackKind kind = TrackKind::Midi;
+    std::string kind = "midi";  // the track kind's id
+    // From the track kind, for front ends (see TrackKindDef). When the kind
+    // is not installed these are worked out from what the track holds.
+    std::string kindName;
+    std::string editor;
+    std::string lane;
+    std::string colour;
+    bool holdsSignal = false;  // signal lanes rather than clips
+    std::vector<std::string> holds;  // what it holds: "audio", "midi" or "signal"
+    bool holdsType(const char* what) const { return std::find(holds.begin(), holds.end(), what) != holds.end(); }
     std::string clock;
     float gain = 0.8f;
     float pan = 0.0f;
@@ -202,7 +215,12 @@ public:
     std::shared_ptr<const TimeMap> clockMap(const std::string& clock) const;
 
     // ---- tracks
-    std::string addTrack(TrackKind kind, const std::string& name = {}, const std::string& clock = {});
+    // Adds a track of a registered, enabled kind ("audio", "midi", "signal",
+    // or any other kind's id). Returns "" for an unknown or disabled kind.
+    std::string addTrack(const std::string& kind, const std::string& name = {}, const std::string& clock = {});
+    std::string addTrack(TrackKind kind, const std::string& name = {}, const std::string& clock = {}) {
+        return addTrack(std::string(trackKindName(kind)), name, clock);
+    }
     // A metronome: a MIDI track that clicks every beat of its clock's meter.
     std::string addClickTrack(const std::string& clock = {});
     bool removeTrack(const std::string& id);
@@ -382,6 +400,17 @@ public:
     // block, with sample offsets into it.
     std::span<const MidiEvent> syncOutput() const { return {syncOut_.data(), syncOutSize_}; }
 
+    // ---- track kinds. Bundled kinds are always present; a host loads kind
+    // folders (~/.signalbox/kinds) and extensions register more at run time.
+    // Kinds are not saved in projects: a track saves its kind's id and its
+    // whole contents, so it loads even where its kind is not installed.
+    const TrackKinds& kinds() const { return kinds_; }
+    // Adds or replaces a kind (owner: an extension id, or "" for the host).
+    bool registerKind(TrackKindDef def, std::string& error);
+    int loadKindFolder(const std::string& dir, std::vector<std::string>& errors);
+    bool setKindEnabled(const std::string& id, bool on);
+    void setDisabledKinds(const std::vector<std::string>& ids);
+
     // ---- signals and ports (SessionSignals.cpp). Signal tracks hold curve
     // and cue lanes on their clock; output ports (registered at run time by
     // extensions, not saved) receive frames computed ahead of time.
@@ -462,7 +491,8 @@ private:
     struct TrackModel {
         std::string id;
         std::string name;
-        TrackKind kind = TrackKind::Midi;
+        std::string kind = "midi";
+        bool holdsSignal = false;
         std::string clock;
         SignalTrack signal;
         std::vector<Clip> clips;
@@ -543,7 +573,12 @@ private:
     // Asks every loaded processor for its state (Processor::saveState) and
     // keeps it in the slot specs, so the next toJson() carries it.
     void captureSlotStates();
-    void applyTrackDefaults(Track& t, TrackKind kind);
+    // Inputs, monitoring and gain a new track of this kind starts with.
+    void applyTrackDefaults(Track& t, const TrackKindDef& kind);
+    // Builds a new track of a kind (not yet added); "" name picks "<Name> N".
+    std::string addKindTrack(const TrackKindDef& kind, const std::string& name, const std::string& clock,
+                             const SignalTrack* signal);
+    std::string uniqueTrackName(const std::string& base) const;
     void startTakes();
     void drainTakes();
     void finishTakes();
@@ -658,6 +693,7 @@ private:
         double lastQuarter = 0.0;
         bool valid = false;
     };
+    TrackKinds kinds_;
     std::vector<PortInfo> ports_;
     std::vector<TrackTypeInfo> trackTypes_;
     std::map<std::string, PortRun> portRuns_;

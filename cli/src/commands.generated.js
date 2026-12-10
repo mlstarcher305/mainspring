@@ -467,7 +467,7 @@ export const commands = [
     "verb": "add",
     "method": "tracks.add",
     "summary": "Add a track.",
-    "description": "The new track goes at the end of the list. It can be added while playing. A MIDI track starts with the built-in synth in slot 0; replace it with slots.set. A signal track starts from a track type (see signals.registerType) or, with no type, with one curve lane called value.",
+    "description": "The new track goes at the end of the list. It can be added while playing. A track starts with what its kind gives it: a MIDI track starts with the built-in synth in slot 0; replace it with slots.set. A signal track starts from a track type (see signals.registerType) or, with no type, with one curve lane called value.",
     "params": [
       {
         "name": "kind",
@@ -475,12 +475,7 @@ export const commands = [
         "required": true,
         "positional": true,
         "type": "string",
-        "enum": [
-          "audio",
-          "midi",
-          "signal"
-        ],
-        "description": "audio for recording and playing audio, midi for notes into an instrument."
+        "description": "The track kind: audio for recording and playing audio, midi for notes into an instrument, signal for lanes sent to a port, or any installed kind's id. An unknown kind is NotFound; a kind that is turned off is InvalidValue."
       },
       {
         "name": "name",
