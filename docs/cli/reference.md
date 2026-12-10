@@ -202,6 +202,40 @@ Example, put clock b in 5/8:
 signalbox clocks set-meter b 5 8
 ```
 
+### signalbox clocks set-tempo-changes
+
+Set every tempo along a clock: speed-ups, slow-downs and ramps.
+
+```
+signalbox clocks set-tempo-changes <clock> <tempos>
+```
+
+- `<clock>` (string): The clock's id.
+- `<tempos>` (json): Every tempo, the first at quarter 0.
+
+Example, ramp clock a from 120 to 140 over eight bars:
+
+```sh
+signalbox clocks set-tempo-changes a '[{"at":0,"bpm":120,"ramp":true},{"at":32,"bpm":140}]'
+```
+
+### signalbox clocks set-meter-changes
+
+Set every meter along a clock, for odd bars and changing time signatures.
+
+```
+signalbox clocks set-meter-changes <clock> <meters>
+```
+
+- `<clock>` (string): The clock's id.
+- `<meters>` (json): Every meter, the first at bar 1.
+
+Example, clock b in 4/4, with a bar of 7/8 at bar 9:
+
+```sh
+signalbox clocks set-meter-changes b '[{"bar":1,"numerator":4,"denominator":4},{"bar":9,"numerator":7,"denominator":8},{"bar":10,"numerator":4,"denominator":4}]'
+```
+
 ### signalbox clocks link
 
 Make a clock follow another clock's tempo at a ratio.

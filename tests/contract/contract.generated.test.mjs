@@ -85,6 +85,20 @@ describe("clocks.setMeter", () => {
   test('unknown params are refused', () => withServer([], (s) => expectError(s, "clocks.setMeter", { notAParam: 1 }, -32602)));
 });
 
+describe("clocks.setTempoChanges", () => {
+  test("example: Ramp clock a from 120 to 140 over eight bars", () => withServer([], (s) => expectResult(s, "clocks.setTempoChanges", {"clock":"a","tempos":[{"at":0,"bpm":120,"ramp":true},{"at":32,"bpm":140}]}, {"id":"a","bpm":120,"meter":{"numerator":4,"denominator":4},"link":null,"quarter":0,"bar":1,"beat":1,"tempos":[{"at":0,"bpm":120,"ramp":true},{"at":32,"bpm":140,"ramp":false}]}, ["/id","/tempos"])));
+  test("emits clocks.changed", () => withServer([], (s) => expectEvent(s, "clocks.setTempoChanges", {"clock":"a","tempos":[{"at":0,"bpm":120,"ramp":true},{"at":32,"bpm":140}]}, "clocks.changed")));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "clocks.setTempoChanges", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "clocks.setTempoChanges", { notAParam: 1 }, -32602)));
+});
+
+describe("clocks.setMeterChanges", () => {
+  test("example: Clock b in 4/4, with a bar of 7/8 at bar 9", () => withServer([], (s) => expectResult(s, "clocks.setMeterChanges", {"clock":"b","meters":[{"bar":1,"numerator":4,"denominator":4},{"bar":9,"numerator":7,"denominator":8},{"bar":10,"numerator":4,"denominator":4}]}, {"id":"b","bpm":90,"meter":{"numerator":4,"denominator":4},"link":null,"quarter":0,"bar":1,"beat":1,"meters":[{"bar":1,"numerator":4,"denominator":4},{"bar":9,"numerator":7,"denominator":8},{"bar":10,"numerator":4,"denominator":4}]}, ["/id","/meters"])));
+  test("emits clocks.changed", () => withServer([], (s) => expectEvent(s, "clocks.setMeterChanges", {"clock":"b","meters":[{"bar":1,"numerator":4,"denominator":4},{"bar":9,"numerator":7,"denominator":8},{"bar":10,"numerator":4,"denominator":4}]}, "clocks.changed")));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "clocks.setMeterChanges", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "clocks.setMeterChanges", { notAParam: 1 }, -32602)));
+});
+
 describe("clocks.link", () => {
   test("example: Lock b to a at 3:4", () => withServer([], (s) => expectResult(s, "clocks.link", {"clock":"b","parent":"a","ratio":0.75}, {"id":"b","bpm":90,"meter":{"numerator":7,"denominator":8},"link":{"parent":"a","ratio":0.75},"quarter":0,"bar":1,"beat":1}, ["/id","/link"])));
   test("emits clocks.changed", () => withServer([], (s) => expectEvent(s, "clocks.link", {"clock":"b","parent":"a","ratio":0.75}, "clocks.changed")));
