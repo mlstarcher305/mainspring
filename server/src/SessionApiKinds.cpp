@@ -25,11 +25,10 @@ json SessionApi::kindJson(const TrackKindDef& d) const {
     return j;
 }
 
-void SessionApi::setKindsFolder(std::string folder) {
-    kindsFolder_ = std::move(folder);
-    if (kindsFolder_.empty()) return;
+int loadKindsFolder(Session& session, const std::string& folder, std::vector<std::string>& errors) {
+    if (folder.empty()) return 0;
     // Which kinds are turned off is remembered next to the packages.
-    std::ifstream in(fs::path(kindsFolder_) / "settings.json");
+    std::ifstream in(fs::path(folder) / "settings.json");
     if (in) {
         std::stringstream ss;
         ss << in.rdbuf();
@@ -38,18 +37,18 @@ void SessionApi::setKindsFolder(std::string folder) {
             std::vector<std::string> ids;
             for (const auto& id : j["disabled"])
                 if (id.is_string()) ids.push_back(id.get<std::string>());
-            session_.setDisabledKinds(ids);
+            session.setDisabledKinds(ids);
         }
     }
-    session_.loadKindFolder(kindsFolder_, kindErrors_);
+    return session.loadKindFolder(folder, errors);
 }
 
-void SessionApi::saveKindSettings() const {
-    if (kindsFolder_.empty()) return;
+void saveKindSettings(const Session& session, const std::string& folder) {
+    if (folder.empty()) return;
     std::error_code ec;
-    fs::create_directories(kindsFolder_, ec);
-    std::ofstream out(fs::path(kindsFolder_) / "settings.json", std::ios::trunc);
-    out << json{{"disabled", session_.kinds().disabled()}}.dump(2) << "\n";
+    fs::create_directories(folder, ec);
+    std::ofstream out(fs::path(folder) / "settings.json", std::ios::trunc);
+    out << json{{"disabled", session.kinds().disabled()}}.dump(2) << "\n";
 }
 
 void SessionApi::bindKinds() {
@@ -98,14 +97,14 @@ void SessionApi::bindKinds() {
         const TrackKindDef& d = findKind(p["kind"]);
         const std::string id = d.id;
         session_.setKindEnabled(id, p["enabled"].get<bool>());
-        saveKindSettings();
+        saveKindSettings(session_, kindsFolder_);
         return kindJson(*session_.kinds().find(id));
     });
 
     api_.on("kinds.reload", [this, list](const json&, CallContext&) {
-        kindErrors_.clear();
-        if (!kindsFolder_.empty()) session_.loadKindFolder(kindsFolder_, kindErrors_);
-        return json{{"folder", kindsFolder_}, {"kinds", list()}, {"errors", kindErrors_}};
+        std::vector<std::string> errors;
+        loadKindsFolder(session_, kindsFolder_, errors);
+        return json{{"folder", kindsFolder_}, {"kinds", list()}, {"errors", errors}};
     });
 }
 

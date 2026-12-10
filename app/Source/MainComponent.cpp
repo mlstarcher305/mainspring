@@ -843,44 +843,95 @@ void MainComponent::timerCallback() {
 // ------------------------------------------------------------------ menus
 
 void MainComponent::showAddMenu() {
+    // Every kind of track comes from the kind registry: the bundled audio,
+    // MIDI and signal kinds and any package or extension's kinds, alike.
     juce::PopupMenu m;
-    m.addItem(1, "Audio track");
-    m.addItem(2, "MIDI track");
-    m.addItem(4, "Click track (metronome)");
+    const auto kinds = session_->kinds().list();
     const auto types = session_->trackTypes();
-    juce::PopupMenu signals;
-    signals.addItem(5, "Plain signal track (one curve)");
-    for (size_t i = 0; i < types.size() && i < 100; ++i) signals.addItem(500 + static_cast<int>(i), juce::String(types[i].name));
-    m.addSubMenu("Signal track (lights, machines)", signals);
+    for (size_t k = 0; k < kinds.size() && k < 100; ++k) {
+        const auto& kind = kinds[k];
+        if (!session_->kinds().enabled(kind.id)) continue;
+        const juce::String label = juce::String(kind.name) + " track";
+        if (kind.id == "signal" && !types.empty()) {
+            // Signal track types are presets of the signal kind.
+            juce::PopupMenu presets;
+            presets.addItem(1000 + static_cast<int>(k), "Plain signal track (one curve)");
+            for (size_t i = 0; i < types.size() && i < 100; ++i)
+                presets.addItem(500 + static_cast<int>(i), juce::String(types[i].name));
+            m.addSubMenu(label, presets);
+        } else {
+            m.addItem(1000 + static_cast<int>(k), label);
+        }
+    }
+    m.addItem(4, "Click track (metronome)");
     juce::PopupMenu onClock;
-    for (size_t i = 0; i < state_.clocks.size(); ++i) {
-        onClock.addItem(100 + static_cast<int>(i), "Audio track on clock " + juce::String(state_.clocks[i].id));
-        onClock.addItem(200 + static_cast<int>(i), "MIDI track on clock " + juce::String(state_.clocks[i].id));
-        onClock.addItem(300 + static_cast<int>(i), "Click track on clock " + juce::String(state_.clocks[i].id));
+    for (size_t i = 0; i < state_.clocks.size() && i < 60; ++i) {
+        juce::PopupMenu sub;
+        for (size_t k = 0; k < kinds.size() && k < 100; ++k)
+            if (session_->kinds().enabled(kinds[k].id))
+                sub.addItem(2000 + static_cast<int>(i) * 100 + static_cast<int>(k), juce::String(kinds[k].name) + " track");
+        sub.addItem(300 + static_cast<int>(i), "Click track");
+        onClock.addSubMenu("Clock " + juce::String(state_.clocks[i].id), sub);
     }
     m.addSubMenu("On another clock", onClock, state_.clocks.size() > 1);
     m.addSeparator();
     m.addItem(3, "New clock (its own tempo and meter)");
+    m.addSeparator();
+    m.addSubMenu("Track kinds", kindsMenu());
     m.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(addButton_),
-                    [safe = juce::Component::SafePointer<MainComponent>(this)](int r) {
+                    [safe = juce::Component::SafePointer<MainComponent>(this), kinds](int r) {
                         if (!safe || r == 0) return;
                         auto& s = *safe->session_;
                         const auto clocks = safe->state_.clocks;
-                        if (r == 1) s.addTrack(TrackKind::Audio);
-                        else if (r == 2) s.addTrack(TrackKind::Midi);
-                        else if (r == 4) s.addClickTrack();
-                        else if (r == 5) s.addSignalTrack("");
-                        else if (r >= 500 && r < 600) {
+                        auto kindAt = [&](int k) { return static_cast<size_t>(k) < kinds.size() ? kinds[static_cast<size_t>(k)].id : std::string(); };
+                        if (r >= 2000) {
+                            const int ci = (r - 2000) / 100, k = (r - 2000) % 100;
+                            if (static_cast<size_t>(ci) < clocks.size()) s.addTrack(kindAt(k), {}, clocks[static_cast<size_t>(ci)].id);
+                        } else if (r >= 1000) {
+                            s.addTrack(kindAt(r - 1000));
+                        } else if (r >= 500 && r < 600) {
                             const auto types = s.trackTypes();
                             if (static_cast<size_t>(r - 500) < types.size()) s.addSignalTrack(types[static_cast<size_t>(r - 500)].id);
-                        }
-                        else if (r == 3) {
+                        } else if (r == 4) {
+                            s.addClickTrack();
+                        } else if (r == 3) {
                             const auto id = s.addClock(100.0, 4, 4);
                             safe->log("Added clock " + juce::String(id) + ". Pick it in a track's clock menu.");
-                        } else if (r >= 300) s.addClickTrack(clocks[static_cast<size_t>(r - 300)].id);
-                        else if (r >= 200) s.addTrack(TrackKind::Midi, {}, clocks[static_cast<size_t>(r - 200)].id);
-                        else if (r >= 100) s.addTrack(TrackKind::Audio, {}, clocks[static_cast<size_t>(r - 100)].id);
+                        } else if (r >= 300 && static_cast<size_t>(r - 300) < clocks.size()) {
+                            s.addClickTrack(clocks[static_cast<size_t>(r - 300)].id);
+                        }
                     });
+}
+
+juce::PopupMenu MainComponent::kindsMenu() {
+    // Turn kinds on and off (remembered in the kinds folder), and pick up
+    // packages added to the folder.
+    juce::PopupMenu m;
+    for (const auto& kind : session_->kinds().list()) {
+        juce::String label = juce::String(kind.name);
+        if (kind.owner == "bundled") label << " (built in)";
+        else if (kind.owner == "folder") label << " (" << juce::File(kind.folder).getFileName() << ")";
+        else label << " (from " << juce::String(kind.owner.rfind("conn:", 0) == 0 ? std::string("a client") : kind.owner) << ")";
+        if (session_->kinds().replaced(kind.id)) label << ", replacing the built-in one";
+        const std::string id = kind.id;
+        const bool on = session_->kinds().enabled(id);
+        m.addItem(label, !showShown_, on, [safe = juce::Component::SafePointer<MainComponent>(this), id, on] {
+            if (safe && safe->api_) safe->api_->setKindEnabled(id, !on);
+        });
+    }
+    m.addSeparator();
+    const juce::String folder = api_ ? juce::String(api_->kindsFolder()) : juce::String();
+    m.addItem("Reload the kinds folder", folder.isNotEmpty(), false, [safe = juce::Component::SafePointer<MainComponent>(this)] {
+        if (!safe || !safe->api_) return;
+        const auto errors = safe->api_->reloadKinds();
+        safe->log(errors.empty() ? juce::String("Track kinds reloaded.")
+                                 : "Track kinds reloaded; " + juce::String(static_cast<int>(errors.size())) + " could not be read (see the log).");
+    });
+    m.addItem("Show the kinds folder", folder.isNotEmpty(), false, [folder] {
+        juce::File(folder).createDirectory();
+        juce::File(folder).revealToUser();
+    });
+    return m;
 }
 
 void MainComponent::openDemo() {
@@ -1405,12 +1456,12 @@ void MainComponent::getCommandInfo(juce::CommandID id, juce::ApplicationCommandI
         case cmdAddAudio:
             info.setInfo("New Audio Track", "Add an audio track on the first clock", "Track", 0);
             info.addDefaultKeypress('t', cmd);
-            info.setActive(editable);
+            info.setActive(editable && session_->kinds().enabled("audio"));
             break;
         case cmdAddMidi:
             info.setInfo("New MIDI Track", "Add a MIDI track on the first clock", "Track", 0);
             info.addDefaultKeypress('t', cmd | shift);
-            info.setActive(editable);
+            info.setActive(editable && session_->kinds().enabled("midi"));
             break;
         case cmdAddClick:
             info.setInfo("New Click Track", "Add a metronome track", "Track", 0);
@@ -1418,7 +1469,7 @@ void MainComponent::getCommandInfo(juce::CommandID id, juce::ApplicationCommandI
             break;
         case cmdAddSignal:
             info.setInfo("New Signal Track", "Add a plain signal track (one curve) for lights or machines", "Track", 0);
-            info.setActive(editable);
+            info.setActive(editable && session_->kinds().enabled("signal"));
             break;
         case cmdAddClock:
             info.setInfo("New Clock", "A clock with its own tempo and meter", "Track", 0);
@@ -1494,8 +1545,8 @@ bool MainComponent::perform(const InvocationInfo& info) {
         case cmdRedo:
             if (!showShown_) s.redo();
             break;
-        case cmdAddAudio: s.addTrack(TrackKind::Audio); break;
-        case cmdAddMidi: s.addTrack(TrackKind::Midi); break;
+        case cmdAddAudio: s.addTrack("audio"); break;
+        case cmdAddMidi: s.addTrack("midi"); break;
         case cmdAddClick: s.addClickTrack(); break;
         case cmdAddSignal: s.addSignalTrack(""); break;
         case cmdAddClock: {
@@ -1563,6 +1614,7 @@ juce::PopupMenu MainComponent::menuNamed(const juce::String& name) {
         m.addCommandItem(c, cmdAddClock);
         m.addSeparator();
         m.addItem("More track types and clocks...", !showShown_, false, [this] { showAddMenu(); });
+        m.addSubMenu("Track kinds", kindsMenu(), !showShown_);
     } else if (name == "Transport") {
         m.addCommandItem(c, cmdPlayStop);
         m.addCommandItem(c, cmdRecord);
