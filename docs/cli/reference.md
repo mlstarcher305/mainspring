@@ -2339,3 +2339,23 @@ Example, start counting again:
 ```sh
 signalbox performance reset
 ```
+
+## tracks
+
+### signalbox tracks set-midi-output
+
+Send a track's MIDI to an external synth or another program.
+
+```
+signalbox tracks set-midi-output <track> <device> [--channel <integer>]
+```
+
+- `<track>` (string): The track's id.
+- `<device>` (json): The MIDI output's name, or null to stop sending.
+- `--channel` (integer): 1-16 to put everything on one channel; 0 (the default) keeps each message's own.
+
+Example, play the bells on an external synth, channel 2:
+
+```sh
+signalbox tracks set-midi-output bells 'IAC Driver Bus 1' --channel 2
+```

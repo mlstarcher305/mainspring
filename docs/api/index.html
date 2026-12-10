@@ -68,6 +68,7 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#tracks.unfreeze">tracks.unfreeze</a>
 <a href="#tracks.update">tracks.update</a>
 <a href="#tracks.setInput">tracks.setInput</a>
+<a href="#tracks.setMidiOutput">tracks.setMidiOutput</a>
 <h2>slots</h2>
 <a href="#slots.set">slots.set</a>
 <h2>clips</h2>
@@ -301,6 +302,7 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#type-MarkerList">MarkerList</a>
 <a href="#type-Performance">Performance</a>
 <a href="#type-TrackFreeze">TrackFreeze</a>
+<a href="#type-MidiOutput">MidiOutput</a>
 <a href="#type-TempoChange">TempoChange</a>
 <a href="#type-MeterChange">MeterChange</a>
 </nav><main>
@@ -1446,6 +1448,98 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
       &quot;bypassedForCpu&quot;: false
     }
   ]
+}</pre></div></div>
+</section>
+<section class="m" id="tracks.setMidiOutput"><h3>tracks.setMidiOutput</h3><p class="sum">Send a track's MIDI to an external synth or another program.</p>
+<p class="desc">The track's notes and controllers (from its clips and the live input it monitors) go to the named MIDI output as well as to its instrument, sample-accurate within each audio block. Empty its instrument slot to hear only the external synth. A note-off goes out only for a note that was sent, and changing or clearing the output ends notes left sounding on the old one. The host opens the output by name; when no output has that name nothing is sent. One undo step.</p>
+<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends track.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>track</code> <span class="req">required</span></td><td><code>TrackId</code></td><td>The track's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>device</code> <span class="req">required</span></td><td><code>string | null</code></td><td>The MIDI output's name, or null to stop sending.</td></tr>
+<tr><td><code>channel</code></td><td><code>number</code></td><td>1-16 to put everything on one channel; 0 (the default) keeps each message's own. <span style="color:var(--muted)">(≥ 0, ≤ 16)</span></td></tr>
+</table>
+<div>Result: <code><a href="#type-Track">Track</a></code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1010</code> Show-safe mode is on</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Play the bells on an external synth, channel 2</div>
+<pre>await ms.tracks.setMidiOutput({ track: &quot;bells&quot;, device: &quot;IAC Driver Bus 1&quot;, channel: 2 });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;tracks.setMidiOutput&quot;,
+  &quot;params&quot;: {
+    &quot;track&quot;: &quot;bells&quot;,
+    &quot;device&quot;: &quot;IAC Driver Bus 1&quot;,
+    &quot;channel&quot;: 2
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;id&quot;: &quot;bells&quot;,
+  &quot;name&quot;: &quot;bells&quot;,
+  &quot;kind&quot;: &quot;midi&quot;,
+  &quot;clock&quot;: &quot;b&quot;,
+  &quot;gain&quot;: 0.8,
+  &quot;pan&quot;: 0,
+  &quot;muted&quot;: false,
+  &quot;solo&quot;: false,
+  &quot;armed&quot;: false,
+  &quot;monitor&quot;: &quot;auto&quot;,
+  &quot;input&quot;: {
+    &quot;left&quot;: -1,
+    &quot;right&quot;: -1,
+    &quot;midi&quot;: false
+  },
+  &quot;clips&quot;: [],
+  &quot;slots&quot;: [
+    {
+      &quot;index&quot;: 0,
+      &quot;kind&quot;: &quot;builtin&quot;,
+      &quot;name&quot;: &quot;synth&quot;,
+      &quot;loaded&quot;: &quot;synth&quot;,
+      &quot;loading&quot;: false,
+      &quot;error&quot;: &quot;&quot;,
+      &quot;bypassedForCpu&quot;: false
+    },
+    {
+      &quot;index&quot;: 1,
+      &quot;kind&quot;: &quot;&quot;,
+      &quot;name&quot;: &quot;&quot;,
+      &quot;loaded&quot;: &quot;&quot;,
+      &quot;loading&quot;: false,
+      &quot;error&quot;: &quot;&quot;,
+      &quot;bypassedForCpu&quot;: false
+    },
+    {
+      &quot;index&quot;: 2,
+      &quot;kind&quot;: &quot;&quot;,
+      &quot;name&quot;: &quot;&quot;,
+      &quot;loaded&quot;: &quot;&quot;,
+      &quot;loading&quot;: false,
+      &quot;error&quot;: &quot;&quot;,
+      &quot;bypassedForCpu&quot;: false
+    },
+    {
+      &quot;index&quot;: 3,
+      &quot;kind&quot;: &quot;&quot;,
+      &quot;name&quot;: &quot;&quot;,
+      &quot;loaded&quot;: &quot;&quot;,
+      &quot;loading&quot;: false,
+      &quot;error&quot;: &quot;&quot;,
+      &quot;bypassedForCpu&quot;: false
+    },
+    {
+      &quot;index&quot;: 4,
+      &quot;kind&quot;: &quot;&quot;,
+      &quot;name&quot;: &quot;&quot;,
+      &quot;loaded&quot;: &quot;&quot;,
+      &quot;loading&quot;: false,
+      &quot;error&quot;: &quot;&quot;,
+      &quot;bypassedForCpu&quot;: false
+    }
+  ],
+  &quot;midiOutput&quot;: {
+    &quot;device&quot;: &quot;IAC Driver Bus 1&quot;,
+    &quot;channel&quot;: 2
+  }
 }</pre></div></div>
 </section>
 <h2 class="sec">slots</h2>
@@ -7301,6 +7395,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
     colour: string;
   };
   freeze?: TrackFreeze;
+  midiOutput?: MidiOutput;
 };</pre></section>
 <section class="m" id="type-SlotState"><h3>SlotState</h3>
 <pre>type SlotState = {
@@ -8023,6 +8118,13 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   stale: boolean;
   /** Progress of a freeze or bounce being rendered, or null. */
   rendering: number | null;
+};</pre></section>
+<section class="m" id="type-MidiOutput"><h3>MidiOutput</h3><p class="desc">Where a track also sends its MIDI: its clip notes and controllers and the live input it monitors.</p>
+<pre>type MidiOutput = {
+  /** The MIDI output's name, as the computer shows it (for example &quot;IAC Driver Bus 1&quot;). */
+  device: string;
+  /** 1-16 puts every message on that channel; 0 keeps each message's own. */
+  channel: number;
 };</pre></section>
 <section class="m" id="type-TempoChange"><h3>TempoChange</h3><p class="desc">A tempo from a quarter on. With ramp, the tempo moves in a straight line (per quarter) to the next change's tempo.</p>
 <pre>type TempoChange = {
