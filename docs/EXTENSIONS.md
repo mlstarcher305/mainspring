@@ -143,6 +143,7 @@ Each permission unlocks one group of methods:
 | `export` | `export.*`: render the mix and stems |
 | `signals` | `ports.*` and `signals.*`: output ports, signal track types and lanes (see SIGNALS.md) |
 | `show` | `show.*`: show-safe mode and the preloaded next project (see PERFORMANCE.md) |
+| `layout` | `layout.*`: list, switch, save and check window layouts |
 | `theme` | `theme.*`: list, switch, save and check themes |
 
 `session.hello`, `events.subscribe`, `events.unsubscribe` and `bus.post` are always
