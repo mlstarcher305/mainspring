@@ -330,6 +330,8 @@ TEST_CASE("a WebSocket client can call the engine through a real socket") {
     extensions.bind(api);
     ThemeStore themes({"-"});
     themes.bind(api);
+    LayoutStore layouts({"-"});
+    layouts.bind(api);
     ServerOptions opt;
     opt.httpPort = 0;
     opt.oscPort = -1;
@@ -445,6 +447,40 @@ TEST_CASE("extension manifests are checked") {
     good["hashes"] = {{"main.js", "sha256-" + sha256Hex("console.log('hi')\n")}};
     write(good);
     CHECK(invalidCode(dir) == 0);
+
+    // Views: pages of the panel shown inside the app's regions.
+    fs::create_directories(dir / "panel");
+    std::ofstream(dir / "panel" / "index.html") << "<p>hi</p>";
+    std::ofstream(dir / "panel" / "side.html") << "<p>side</p>";
+    json views = manifestFor("org.example.test");
+    views["views"] = {{{"id", "side"}, {"title", "Side"}, {"page", "side.html"}}};
+    write(views);
+    CHECK(invalidCode(dir) == errc::InvalidExtension);  // views need a panel
+    views["panel"] = "panel";
+    write(views);
+    REQUIRE(invalidCode(dir) == 0);
+    {
+        const auto vm = ExtensionManifest::load(dir, "0.1.0");
+        REQUIRE(vm.views.size() == 1);
+        CHECK(vm.views[0].region == "right");  // the default
+        CHECK(vm.views[0].page == "side.html");
+    }
+    views["views"] = {{{"id", "main"}, {"title", "Main"}, {"region", "bottom"}}};
+    write(views);
+    CHECK(invalidCode(dir) == 0);
+    CHECK(ExtensionManifest::load(dir, "0.1.0").views[0].page == "index.html");
+    for (const json& badView : {json{{"id", "Side"}, {"title", "x"}}, json{{"id", "a"}},
+                                json{{"id", "a"}, {"title", "x"}, {"region", "top"}},
+                                json{{"id", "a"}, {"title", "x"}, {"page", "missing.html"}},
+                                json{{"id", "a"}, {"title", "x"}, {"page", "../signalbox-extension.json"}}}) {
+        views["views"] = json::array({badView});
+        write(views);
+        CHECK_MESSAGE(invalidCode(dir) == errc::InvalidExtension, badView.dump());
+    }
+    views["views"] = {{{"id", "a"}, {"title", "x"}}, {{"id", "a"}, {"title", "y"}}};
+    write(views);
+    CHECK(invalidCode(dir) == errc::InvalidExtension);  // two views with one id
+
     fs::remove(dir / "signalbox-extension.json");
     CHECK(invalidCode(dir) == errc::InvalidExtension);
     fs::remove_all(dir);
@@ -664,6 +700,7 @@ TEST_CASE("layouts: presets, the layout in use, saving, checks") {
         LayoutStore store({(dir / "layouts").string()});
         const auto list = store.list();
         REQUIRE(list.size() >= 3);
+        for (const auto& l : list) CHECK_MESSAGE(!l.contains("error"), l.dump());
         CHECK(store.baseId() == "default");
         CHECK_FALSE(store.modified());
         // Every region is filled in, and the default keeps the mixer in the bottom dock.
@@ -713,5 +750,12 @@ TEST_CASE("layouts: presets, the layout in use, saving, checks") {
     CHECK(all.find("regions.left.size") != std::string::npos);
     CHECK_THROWS_AS(LayoutStore({"-"}).setCurrent({{"regions", 3}}), ApiError);
     CHECK(LayoutStore::idFromName("  Pro  Mix 2 ") == "pro-mix-2");
+    // Track headers: defaults fill in what a layout leaves out, and bad values are named.
+    const auto t = LayoutStore::normalized({{"id", "x"}, {"tracks", {{"header", "right"}}}})["tracks"];
+    CHECK(t["header"] == "right");
+    CHECK(t["height"] == 72);
+    CHECK(t["elements"].size() == LayoutStore::defaultTracks()["elements"].size());
+    const auto bad = LayoutStore::check({{"id", "x"}, {"tracks", {{"header", "top"}, {"elements", {{{"id", "mute"}, {"align", "middle"}}}}}}});
+    REQUIRE(bad.size() == 2);
     fs::remove_all(dir);
 }

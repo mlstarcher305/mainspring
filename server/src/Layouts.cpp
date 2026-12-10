@@ -53,6 +53,27 @@ bool isNumber(const json& j) { return j.is_number(); }
 
 }  // namespace
 
+const std::vector<std::pair<std::string, int>>& LayoutStore::trackElements() {
+    // id, default width in pixels (0: fills what is left of its row).
+    static const std::vector<std::pair<std::string, int>> e = {
+        {"name", 118},   {"clock", 52},  {"arm", 28},        {"mute", 28}, {"solo", 28},  {"volume", 0},
+        {"input", 104},  {"monitor", 88}, {"instrument", 0}, {"fx", 40},   {"edit", 36}, {"remove", 24},
+        {"meter", 5},    {"kind", 60}};
+    return e;
+}
+
+json LayoutStore::defaultTracks() {
+    auto el = [](const char* id, int row, const char* align) { return json{{"id", id}, {"row", row}, {"align", align}}; };
+    return {{"header", "left"},
+            {"width", 380},
+            {"height", 72},
+            {"elements", json::array({el("name", 1, "left"), el("clock", 1, "left"), el("arm", 1, "left"),
+                                      el("mute", 1, "left"), el("solo", 1, "left"), el("volume", 1, "fill"),
+                                      el("input", 2, "left"), el("monitor", 2, "left"), el("remove", 2, "right"),
+                                      el("edit", 2, "right"), el("fx", 2, "right"), el("instrument", 2, "fill"),
+                                      el("meter", 1, "right")})}};
+}
+
 const std::vector<std::string>& LayoutStore::regions() {
     static const std::vector<std::string> r = {"left", "right", "bottom"};
     return r;
@@ -152,7 +173,54 @@ std::vector<std::string> LayoutStore::check(const json& layout) {
             }
         }
     }
-    if (layout.contains("tracks") && !layout["tracks"].is_object()) problems.push_back("\"tracks\" must be an object");
+    if (layout.contains("tracks")) {
+        const auto& t = layout["tracks"];
+        if (!t.is_object()) {
+            problems.push_back("\"tracks\" must be an object");
+        } else {
+            for (const auto& [k, v] : t.items()) {
+                const std::string where = "tracks." + k;
+                if (k == "header") {
+                    if (v != "left" && v != "right") problems.push_back(where + " must be \"left\" or \"right\"");
+                } else if (k == "width") {
+                    if (!isNumber(v) || v.get<double>() < 120 || v.get<double>() > 900)
+                        problems.push_back(where + " must be a number of pixels from 120 to 900");
+                } else if (k == "height") {
+                    if (!isNumber(v) || v.get<double>() < 24 || v.get<double>() > 600)
+                        problems.push_back(where + " must be a number of pixels from 24 to 600");
+                } else if (k == "elements") {
+                    if (!v.is_array()) {
+                        problems.push_back(where + " must be a list");
+                        continue;
+                    }
+                    for (const auto& e : v) {
+                        if (!e.is_object() || !e.contains("id") || !e["id"].is_string()) {
+                            problems.push_back("Each of tracks.elements needs an \"id\" such as \"mute\"");
+                            continue;
+                        }
+                        for (const auto& [ek, ev] : e.items()) {
+                            const std::string w = "tracks.elements[" + e["id"].get<std::string>() + "]." + ek;
+                            if (ek == "id") continue;
+                            if (ek == "row") {
+                                if (!ev.is_number_integer() || ev.get<int>() < 1 || ev.get<int>() > 6)
+                                    problems.push_back(w + " must be a row number from 1 to 6");
+                            } else if (ek == "align") {
+                                if (ev != "left" && ev != "right" && ev != "fill")
+                                    problems.push_back(w + " must be \"left\", \"right\" or \"fill\"");
+                            } else if (ek == "width") {
+                                if (!isNumber(ev) || ev.get<double>() < 0 || ev.get<double>() > 600)
+                                    problems.push_back(w + " must be a number of pixels from 0 to 600");
+                            } else {
+                                problems.push_back("Unknown key \"" + w + "\"");
+                            }
+                        }
+                    }
+                } else {
+                    problems.push_back("Unknown key \"" + where + "\"");
+                }
+            }
+        }
+    }
     return problems;
 }
 
@@ -183,7 +251,11 @@ json LayoutStore::normalized(const json& in) {
                 placed.insert(f["view"].get<std::string>()).second)
                 floating.push_back(f);
     out["floating"] = floating;
-    if (!out.contains("tracks") || !out["tracks"].is_object()) out["tracks"] = json::object();
+    // Track headers: what the layout says, the defaults for the rest.
+    json tracks = defaultTracks();
+    if (out.contains("tracks") && out["tracks"].is_object())
+        for (const auto& [k, v] : out["tracks"].items()) tracks[k] = v;
+    out["tracks"] = tracks;
     return out;
 }
 
@@ -288,12 +360,14 @@ void LayoutStore::setCurrent(const json& layout) {
     if (!problems.empty()) throw ApiError(errc::InvalidValue, problems.front(), json{{"problems", problems}});
     current_ = normalized(l);
     saveCurrent();
+    bump();
 }
 
 void LayoutStore::apply(const std::string& id) {
     current_ = get(id);
     baseId_ = id;
     saveCurrent();
+    bump();
 }
 
 std::string LayoutStore::save(const json& layout) {
@@ -321,6 +395,7 @@ std::string LayoutStore::saveCurrentAs(const std::string& name) {
     current_ = get(id);
     baseId_ = id;
     saveCurrent();
+    bump();
     return id;
 }
 
@@ -334,6 +409,34 @@ void LayoutStore::remove(const std::string& id) {
     rescan();
     if (baseId_ == id) baseId_ = "default";
     saveCurrent();
+    bump();
+}
+
+void LayoutStore::bind(Api& api) {
+    api.on("layout.list", [this](const json&, CallContext&) {
+        return json{{"layouts", list()}, {"active", baseId_}, {"modified", modified()}};
+    });
+    api.on("layout.get", [this](const json& p, CallContext&) {
+        return p.contains("id") ? get(p["id"].get<std::string>()) : current_;
+    });
+    api.on("layout.set", [this](const json& p, CallContext&) {
+        apply(p["id"].get<std::string>());
+        return current_;
+    });
+    api.on("layout.save", [this](const json& p, CallContext&) {
+        const std::string id = save(p["layout"]);
+        if (p.value("activate", false)) apply(id);
+        else bump();  // the list changed
+        return get(id);
+    });
+    api.on("layout.remove", [this](const json& p, CallContext&) {
+        remove(p["id"].get<std::string>());
+        return json{{"removed", true}};
+    });
+    api.on("layout.check", [](const json& p, CallContext&) {
+        const auto problems = check(p["layout"]);
+        return json{{"ok", problems.empty()}, {"problems", problems}};
+    });
 }
 
 void LayoutStore::setExtensionLayouts(std::vector<std::pair<std::string, std::string>> files) {

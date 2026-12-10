@@ -3,8 +3,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #pragma once
 
+#include <functional>
 #include <juce_gui_basics/juce_gui_basics.h>
 #include <map>
+#include <nlohmann/json.hpp>
 #include <optional>
 #include <string>
 
@@ -28,8 +30,16 @@ public:
     virtual void log(const juce::String& line) = 0;
 };
 
-// The arrange view: a ruler, then one row per track with its controls on the
-// left and its clips on a timeline on the right.
+// The arrange view: a ruler, then one row per track: a header with the
+// track's controls and a lane with its clips on a timeline.
+//
+// The row's structure is fixed (a header beside a lane), and the layout's
+// "tracks" part (api/Layouts.h) decides the rest: which side the header is
+// on, how wide it is, the default row height, and which controls show, in
+// which row of the header and aligned to which side. Rows too short for a
+// header row hide it, so small tracks keep only their first row. Each
+// track's own height is dragged at the bottom of its header and kept in the
+// project (Session::uiJson, "trackHeights").
 //
 // The horizontal axis is seconds from the start of the timeline. Every track
 // draws the bar lines of its own clock, so tracks on different clocks show
@@ -59,9 +69,17 @@ public:
     void clearTimeSelection();
     bool hasTimeSelection() const { return selEnd_ - selStart_ > 1e-3; }
 
-    static constexpr int kHeaderWidth = 380;
-    static constexpr int kRowHeight = 72;
     static constexpr int kRulerHeight = 34;
+    static constexpr int kMinRowHeight = 28, kMaxRowHeight = 480;
+
+    // The layout's "tracks" object. Missing keys keep their defaults.
+    void setTrackLayout(const nlohmann::json& tracks);
+    const nlohmann::json& trackLayout() const { return trackLayout_; }
+    // Called after the user changes the header (side, controls) from its menu.
+    std::function<void(const nlohmann::json&)> onTrackLayoutChanged;
+    int rowHeightOf(const std::string& trackId) const;
+    // Sets heights and keeps them in the project. Empty id: every track.
+    void setRowHeight(const std::string& trackId, int height);
 
 private:
     bool locked_ = false;
@@ -72,6 +90,13 @@ private:
     friend class TrackRow;
 
     void scrollBarMoved(juce::ScrollBar*, double newRangeStart) override;
+    // Where the lanes start in a row and how wide they are.
+    int laneLeft() const { return headerRight_ ? 0 : headerWidth_; }
+    int laneWidth() const;
+    void readHeights();
+    void saveHeights();
+    void changeTrackLayout(const std::function<void(nlohmann::json&)>& change);
+    juce::PopupMenu headerMenu(const std::string& trackId);
     void rebuildRows();
     void updateScrollRange();
 
@@ -100,6 +125,12 @@ private:
     juce::Viewport viewport_;
     juce::ScrollBar hScroll_{false};
     std::map<const AudioData*, std::vector<float>> peaks_;
+
+    nlohmann::json trackLayout_;
+    int headerWidth_ = 380, defaultHeight_ = 72;
+    bool headerRight_ = false;
+    std::map<std::string, int> heights_;  // per track, from the project
+    std::string heightsSeen_;             // the project's ui JSON they were read from
 };
 
 }  // namespace signalbox::app

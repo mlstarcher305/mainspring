@@ -28,6 +28,15 @@ struct ExtensionManifest {
     std::string panel;  // folder holding the panel's index.html, or empty
     std::vector<std::string> permissions;
     std::vector<std::string> themes;  // theme JSON files, relative to the folder
+    std::vector<std::string> layouts;  // layout JSON files, relative to the folder
+    // Pages of the panel that the app shows as views in its regions.
+    struct View {
+        std::string id;      // [a-z0-9-]+, unique in the extension; the app's view id is "<ext>/<id>"
+        std::string title;
+        std::string region;  // left, right, bottom or floating
+        std::string page;    // file inside the panel folder
+    };
+    std::vector<View> views;
     json hashes = json::object();  // file -> "sha256-<hex>", checked when present
     json signature;                // reserved for the marketplace; must be null in v0
 
@@ -81,6 +90,8 @@ public:
     std::string findNode() const;
     // Theme files of enabled extensions: (extension id, absolute path).
     std::vector<std::pair<std::string, std::string>> themeFiles() const;
+    // Layout files of enabled extensions, the same way.
+    std::vector<std::pair<std::string, std::string>> layoutFiles() const;
 
 private:
     struct Ext;

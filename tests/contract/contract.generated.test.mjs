@@ -398,13 +398,57 @@ describe("theme.check", () => {
   test('unknown params are refused', () => withServer([], (s) => expectError(s, "theme.check", { notAParam: 1 }, -32602)));
 });
 
+describe("layout.list", () => {
+  test("example: The built-in layouts", () => withServer([], (s) => expectResult(s, "layout.list", {}, {"active":"default","modified":false,"layouts":[{"id":"compact","name":"Compact tracks","description":"","source":"built-in"}]}, ["/active","/modified","/layouts/0/id"])));
+  test("over OSC: The built-in layouts", () => withServer([], (s) => expectOscAccepted(s, "layout.list", [])));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "layout.list", { notAParam: 1 }, -32602)));
+});
+
+describe("layout.get", () => {
+  test("example: Where the mixer starts", () => withServer([], (s) => expectResult(s, "layout.get", {"id":"default"}, {"id":"default","regions":{"bottom":{"views":["mix","devices","editor"]}},"floating":[],"tracks":{"header":"left"}}, ["/id","/regions/bottom/views/0","/tracks/header"])));
+  test("over OSC: Where the mixer starts", () => withServer([], (s) => expectOscAccepted(s, "layout.get", ["default"])));
+  test("example: An unknown layout is not found", () => withServer([], (s) => expectError(s, "layout.get", {"id":"nope"}, 1001)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "layout.get", { notAParam: 1 }, -32602)));
+});
+
+describe("layout.set", () => {
+  test("example: Switch to tracks with their headers on the right", () => withServer([], (s) => expectResult(s, "layout.set", {"id":"headers-right"}, {"id":"headers-right","regions":{},"floating":[],"tracks":{"header":"right"}}, ["/id","/tracks/header"])));
+  test("emits layout.changed", () => withServer([], (s) => expectEvent(s, "layout.set", {"id":"headers-right"}, "layout.changed")));
+  test("over OSC: Switch to tracks with their headers on the right", () => withServer([], (s) => expectOscAccepted(s, "layout.set", ["headers-right"])));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "layout.set", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "layout.set", { notAParam: 1 }, -32602)));
+});
+
+describe("layout.save", () => {
+  test("example: The mixer in the right rail", () => withServer([], (s) => expectResult(s, "layout.save", {"layout":{"id":"mix-right","name":"Mix on the right","regions":{"right":{"open":true,"size":520,"views":["mix"],"active":"mix"}}},"activate":true}, {"id":"mix-right","regions":{"right":{"views":["mix"]},"bottom":{"open":false}},"floating":[],"tracks":{"height":72}}, ["/id","/regions/right/views/0","/regions/bottom/open","/tracks/height"])));
+  test("emits layout.changed", () => withServer([], (s) => expectEvent(s, "layout.save", {"layout":{"id":"mix-right","name":"Mix on the right","regions":{"right":{"open":true,"size":520,"views":["mix"],"active":"mix"}}},"activate":true}, "layout.changed")));
+  test("example: Unknown regions are refused", () => withServer([], (s) => expectError(s, "layout.save", {"layout":{"id":"oops","regions":{"top":{}}}}, 1004)));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "layout.save", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "layout.save", { notAParam: 1 }, -32602)));
+});
+
+describe("layout.remove", () => {
+  test("example: Remove a saved layout", () => withServer([{"method":"layout.save","params":{"layout":{"id":"mine"}}}], (s) => expectResult(s, "layout.remove", {"id":"mine"}, {"removed":true}, ["/removed"])));
+  test("emits layout.changed", () => withServer([{"method":"layout.save","params":{"layout":{"id":"mine"}}}], (s) => expectEvent(s, "layout.remove", {"id":"mine"}, "layout.changed")));
+  test("over OSC: Remove a saved layout", () => withServer([{"method":"layout.save","params":{"layout":{"id":"mine"}}}], (s) => expectOscAccepted(s, "layout.remove", ["mine"])));
+  test("example: Built-in layouts stay", () => withServer([], (s) => expectError(s, "layout.remove", {"id":"default"}, 1004)));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "layout.remove", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "layout.remove", { notAParam: 1 }, -32602)));
+});
+
+describe("layout.check", () => {
+  test("example: A header on the wrong side", () => withServer([], (s) => expectResult(s, "layout.check", {"layout":{"id":"oops","tracks":{"header":"top"}}}, {"ok":false,"problems":["tracks.header must be \"left\" or \"right\""]}, ["/ok","/problems/0"])));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "layout.check", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "layout.check", { notAParam: 1 }, -32602)));
+});
+
 describe("extensions.list", () => {
   test("example: List extensions", () => withServer([], (s) => expectResult(s, "extensions.list", {}, {"extensions":[]}, ["/extensions"])));
   test('unknown params are refused', () => withServer([], (s) => expectError(s, "extensions.list", { notAParam: 1 }, -32602)));
 });
 
 describe("extensions.install", () => {
-  test("example: Install the step sequencer", () => withServer([], (s) => expectResult(s, "extensions.install", {"path":"{repo}/extensions/step-sequencer"}, {"id":"org.signalbox.step-sequencer","name":"Step sequencer","version":"0.1.0","description":"A 16-step drum and note sequencer with its own panel.","path":"{repo}/extensions/step-sequencer","enabled":true,"state":"running","restarts":0,"permissions":["transport","clocks","tracks","clips","slots"],"panel":"/extensions/org.signalbox.step-sequencer/","error":""}, ["/id","/enabled","/permissions"])));
+  test("example: Install the step sequencer", () => withServer([], (s) => expectResult(s, "extensions.install", {"path":"{repo}/extensions/step-sequencer"}, {"id":"org.signalbox.step-sequencer","name":"Step sequencer","version":"0.1.0","description":"A 16-step drum and note sequencer with its own panel.","path":"{repo}/extensions/step-sequencer","enabled":true,"state":"running","restarts":0,"permissions":["transport","clocks","tracks","clips","slots"],"panel":"/extensions/org.signalbox.step-sequencer/","views":[{"id":"org.signalbox.step-sequencer/pattern","title":"Step sequencer","region":"bottom","url":"/extensions/org.signalbox.step-sequencer/index.html"}],"error":""}, ["/id","/enabled","/permissions"])));
   test("emits extensions.changed", () => withServer([], (s) => expectEvent(s, "extensions.install", {"path":"{repo}/extensions/step-sequencer"}, "extensions.changed")));
   test("example: A folder without a manifest is refused", () => withServer([], (s) => expectError(s, "extensions.install", {"path":"/no/such/extension"}, 1008)));
   test('missing required params are refused', () => withServer([], (s) => expectError(s, "extensions.install", {}, -32602)));
@@ -419,14 +463,14 @@ describe("extensions.uninstall", () => {
 });
 
 describe("extensions.setEnabled", () => {
-  test("example: Disable the step sequencer", () => withServer([{"method":"extensions.install","params":{"path":"{repo}/extensions/step-sequencer"}}], (s) => expectResult(s, "extensions.setEnabled", {"extension":"org.signalbox.step-sequencer","enabled":false}, {"id":"org.signalbox.step-sequencer","name":"Step sequencer","version":"0.1.0","description":"A 16-step drum and note sequencer with its own panel.","path":"{repo}/extensions/step-sequencer","enabled":false,"state":"stopped","restarts":0,"permissions":["transport","clocks","tracks","clips","slots"],"panel":"/extensions/org.signalbox.step-sequencer/","error":""}, ["/enabled","/state"])));
+  test("example: Disable the step sequencer", () => withServer([{"method":"extensions.install","params":{"path":"{repo}/extensions/step-sequencer"}}], (s) => expectResult(s, "extensions.setEnabled", {"extension":"org.signalbox.step-sequencer","enabled":false}, {"id":"org.signalbox.step-sequencer","name":"Step sequencer","version":"0.1.0","description":"A 16-step drum and note sequencer with its own panel.","path":"{repo}/extensions/step-sequencer","enabled":false,"state":"stopped","restarts":0,"permissions":["transport","clocks","tracks","clips","slots"],"panel":"/extensions/org.signalbox.step-sequencer/","views":[{"id":"org.signalbox.step-sequencer/pattern","title":"Step sequencer","region":"bottom","url":"/extensions/org.signalbox.step-sequencer/index.html"}],"error":""}, ["/enabled","/state"])));
   test("emits extensions.changed", () => withServer([{"method":"extensions.install","params":{"path":"{repo}/extensions/step-sequencer"}}], (s) => expectEvent(s, "extensions.setEnabled", {"extension":"org.signalbox.step-sequencer","enabled":false}, "extensions.changed")));
   test('missing required params are refused', () => withServer([], (s) => expectError(s, "extensions.setEnabled", {}, -32602)));
   test('unknown params are refused', () => withServer([], (s) => expectError(s, "extensions.setEnabled", { notAParam: 1 }, -32602)));
 });
 
 describe("extensions.restart", () => {
-  test("example: Restart the step sequencer", () => withServer([{"method":"extensions.install","params":{"path":"{repo}/extensions/step-sequencer"}}], (s) => expectResult(s, "extensions.restart", {"extension":"org.signalbox.step-sequencer"}, {"id":"org.signalbox.step-sequencer","name":"Step sequencer","version":"0.1.0","description":"A 16-step drum and note sequencer with its own panel.","path":"{repo}/extensions/step-sequencer","enabled":true,"state":"running","restarts":0,"permissions":["transport","clocks","tracks","clips","slots"],"panel":"/extensions/org.signalbox.step-sequencer/","error":""}, ["/id","/enabled"])));
+  test("example: Restart the step sequencer", () => withServer([{"method":"extensions.install","params":{"path":"{repo}/extensions/step-sequencer"}}], (s) => expectResult(s, "extensions.restart", {"extension":"org.signalbox.step-sequencer"}, {"id":"org.signalbox.step-sequencer","name":"Step sequencer","version":"0.1.0","description":"A 16-step drum and note sequencer with its own panel.","path":"{repo}/extensions/step-sequencer","enabled":true,"state":"running","restarts":0,"permissions":["transport","clocks","tracks","clips","slots"],"panel":"/extensions/org.signalbox.step-sequencer/","views":[{"id":"org.signalbox.step-sequencer/pattern","title":"Step sequencer","region":"bottom","url":"/extensions/org.signalbox.step-sequencer/index.html"}],"error":""}, ["/id","/enabled"])));
   test("emits extensions.changed", () => withServer([{"method":"extensions.install","params":{"path":"{repo}/extensions/step-sequencer"}}], (s) => expectEvent(s, "extensions.restart", {"extension":"org.signalbox.step-sequencer"}, "extensions.changed")));
   test('missing required params are refused', () => withServer([], (s) => expectError(s, "extensions.restart", {}, -32602)));
   test('unknown params are refused', () => withServer([], (s) => expectError(s, "extensions.restart", { notAParam: 1 }, -32602)));

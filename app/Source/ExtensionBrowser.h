@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #pragma once
 
+#include <functional>
 #include <juce_gui_basics/juce_gui_basics.h>
 #include <memory>
 #include <nlohmann/json.hpp>
@@ -30,6 +31,10 @@ public:
 
     void resized() override;
     void paint(juce::Graphics& g) override;
+
+    // Shows an extension's view (manifest "views") in the window; false if
+    // there is no such view. Unset: panels open in the system browser.
+    std::function<bool(const std::string& viewId)> showView;
 
     class Row;
 

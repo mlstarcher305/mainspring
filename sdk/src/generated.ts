@@ -17,7 +17,7 @@ export type TrackId = string;
 /** Tempo in quarter notes per minute. */
 export type Bpm = number;
 
-export type EventName = "transport.changed" | "clocks.tick" | "clocks.changed" | "tracks.changed" | "track.changed" | "clips.changed" | "slot.changed" | "mixer.changed" | "export.progress" | "project.changed" | "recording.finished" | "session.error" | "extensions.changed" | "extensions.log" | "ports.frame" | "show.changed" | "bus.message" | "theme.changed";
+export type EventName = "transport.changed" | "clocks.tick" | "clocks.changed" | "tracks.changed" | "track.changed" | "clips.changed" | "slot.changed" | "mixer.changed" | "export.progress" | "project.changed" | "recording.finished" | "session.error" | "extensions.changed" | "extensions.log" | "ports.frame" | "show.changed" | "bus.message" | "theme.changed" | "layout.changed";
 
 export interface Hello {
   app: "Signalbox";
@@ -229,7 +229,7 @@ export interface TrackList {
 export type ExtensionId = string;
 
 /** A namespace of methods an extension may call. session.* and events.* are always allowed; project includes file access only for extensions, which run on this computer. */
-export type Permission = "transport" | "clocks" | "tracks" | "clips" | "slots" | "mixer" | "export" | "project" | "extensions" | "signals" | "show" | "theme";
+export type Permission = "transport" | "clocks" | "tracks" | "clips" | "slots" | "mixer" | "export" | "project" | "extensions" | "signals" | "show" | "theme" | "layout";
 
 export interface Extension {
   id: ExtensionId;
@@ -246,8 +246,20 @@ export interface Extension {
   permissions: Permission[];
   /** URL path of its panel page, or empty if it has none. */
   panel: string;
+  /** Pages of its panel that the app shows as views in its side rails, bottom dock or a floating panel (manifest "views"). */
+  views: ExtensionView[];
   /** Why it last failed, or empty. */
   error: string;
+}
+
+export interface ExtensionView {
+  /** The view's id in the app: <extension id>/<view id>. Layouts place it by this id. */
+  id: string;
+  title: string;
+  /** Where it opens until a layout or the user moves it. */
+  region: "left" | "right" | "bottom" | "floating";
+  /** URL path of the page, under the extension's panel. */
+  url: string;
 }
 
 /** A bus: "master" for the master bus, or the id addBus returned (b1, b2, ...). */
@@ -726,6 +738,32 @@ export interface TrackKindInfo {
   enabled: boolean;
   /** It covers another kind with the same id (such as a bundled one), which comes back when it goes. */
   replaces: boolean;
+}
+
+/** A layout id: default, mixing, studio, stage, compact, headers-right, tall, a user layout's id, or <extension id>/<layout id>. */
+export type LayoutId = string;
+
+export interface LayoutSummary {
+  id: LayoutId;
+  name: string;
+  description: string;
+  /** built-in, user or extension:<id>. */
+  source: string;
+  /** Why the layout can't be used (a broken file). */
+  error?: string;
+}
+
+/** Where the window's views go and how track headers look. See docs/LAYOUTS.md. */
+export interface Layout {
+  id: string;
+  name?: string;
+  description?: string;
+  /** left, right and bottom: {open, size, views, active}. */
+  regions: Record<string, unknown>;
+  /** Floating views: {view, open, x, y, w, h}. */
+  floating: Record<string, unknown>[];
+  /** Track headers: {header, width, height, elements}. */
+  tracks: Record<string, unknown>;
 }
 
 // ---------------------------------------------------------------- methods
@@ -1323,6 +1361,65 @@ export interface ThemeCheckParams {
 
 /** Result of theme.check. */
 export type ThemeCheckResult = {
+  ok: boolean;
+  problems: string[];
+};
+
+/** Result of layout.list. */
+export type LayoutListResult = {
+  layouts: LayoutSummary[];
+  active: LayoutId;
+  modified: boolean;
+};
+
+/** Parameters of layout.get. */
+export interface LayoutGetParams {
+  /** The layout; default the one in use. */
+  id?: LayoutId;
+}
+
+/** Result of layout.get. */
+export type LayoutGetResult = Layout;
+
+/** Parameters of layout.set. */
+export interface LayoutSetParams {
+  /** The layout. */
+  id: LayoutId;
+}
+
+/** Result of layout.set. */
+export type LayoutSetResult = Layout;
+
+/** Parameters of layout.save. */
+export interface LayoutSaveParams {
+  /** The layout, as in a layout file. */
+  layout: Record<string, unknown>;
+  /** Also switch to it. */
+  activate?: boolean;
+}
+
+/** Result of layout.save. */
+export type LayoutSaveResult = Layout;
+
+/** Parameters of layout.remove. */
+export interface LayoutRemoveParams {
+  /** The layout. */
+  id: LayoutId;
+}
+
+/** Result of layout.remove. */
+export type LayoutRemoveResult = {
+  removed: boolean;
+};
+
+/** Parameters of layout.check. */
+export interface LayoutCheckParams {
+  /** The layout, as in a layout file. */
+  layout: Record<string, unknown>;
+}
+
+/** Result of layout.check. */
+export type LayoutCheckResult = {
   ok: boolean;
   problems: string[];
 };
@@ -2059,6 +2156,12 @@ export interface Methods {
   "theme.remove": { params: ThemeRemoveParams; result: ThemeRemoveResult };
   "theme.tokens": { params: Record<string, never>; result: ThemeTokensResult };
   "theme.check": { params: ThemeCheckParams; result: ThemeCheckResult };
+  "layout.list": { params: Record<string, never>; result: LayoutListResult };
+  "layout.get": { params: LayoutGetParams; result: LayoutGetResult };
+  "layout.set": { params: LayoutSetParams; result: LayoutSetResult };
+  "layout.save": { params: LayoutSaveParams; result: LayoutSaveResult };
+  "layout.remove": { params: LayoutRemoveParams; result: LayoutRemoveResult };
+  "layout.check": { params: LayoutCheckParams; result: LayoutCheckResult };
   "extensions.list": { params: Record<string, never>; result: ExtensionsListResult };
   "extensions.install": { params: ExtensionsInstallParams; result: ExtensionsInstallResult };
   "extensions.uninstall": { params: ExtensionsUninstallParams; result: ExtensionsUninstallResult };
@@ -2181,12 +2284,16 @@ export interface Events {
   "theme.changed": {
   active: ThemeId;
 };
+  /** The window layout in use changed: switched, saved, removed, or rearranged by the user. */
+  "layout.changed": {
+  active: LayoutId;
+};
 }
 
 export type MethodName = keyof Methods;
 
-export const METHOD_NAMES: MethodName[] = ["session.hello","transport.play","transport.stop","transport.get","transport.record","transport.locate","transport.setLoop","clocks.list","clocks.get","clocks.add","clocks.setTempo","clocks.setMeter","clocks.link","clocks.unlink","tracks.list","tracks.get","tracks.add","tracks.remove","tracks.move","tracks.update","tracks.setInput","slots.set","clips.addMidi","clips.addAudio","clips.setNotes","clips.move","clips.setLength","clips.remove","mixer.get","mixer.addBus","mixer.removeBus","mixer.updateBus","mixer.setBusSlot","mixer.strip","mixer.setOutput","mixer.setSend","mixer.setAutomation","mixer.setAutomationEnabled","mixer.parameters","mixer.setParameter","export.start","export.get","export.cancel","project.get","project.new","project.save","project.open","theme.list","theme.get","theme.set","theme.save","theme.remove","theme.tokens","theme.check","extensions.list","extensions.install","extensions.uninstall","extensions.setEnabled","extensions.restart","extensions.logs","events.subscribe","events.unsubscribe","sync.get","sync.set","clips.trim","clips.split","clips.duplicate","clips.setLoop","clips.setFades","clips.setGain","clips.setFollowTempo","clips.rename","clips.setEnvelope","clips.reverse","clips.normalize","clips.transients","clips.slice","clips.peaks","ports.register","ports.unregister","ports.list","signals.registerType","signals.listTypes","signals.get","signals.set","signals.setLane","project.preload","show.get","show.set","bus.post","clips.setControls","mixer.controls","mixer.setControl","mixer.pinControl","mixer.unpinControl","mixer.declareControls","mixer.groups","mixer.addGroup","mixer.updateGroup","mixer.removeGroup","mixer.learn","mixer.unlearn","mixer.meters","mixer.resetMeters","mixer.setSlotBypass","mixer.setSlotMix","mixer.moveSlot","kinds.list","kinds.get","kinds.register","kinds.unregister","kinds.setEnabled","kinds.reload"];
-export const EVENT_NAMES: EventName[] = ["transport.changed","clocks.tick","clocks.changed","tracks.changed","track.changed","clips.changed","slot.changed","mixer.changed","export.progress","project.changed","recording.finished","session.error","extensions.changed","extensions.log","ports.frame","show.changed","bus.message","theme.changed"];
+export const METHOD_NAMES: MethodName[] = ["session.hello","transport.play","transport.stop","transport.get","transport.record","transport.locate","transport.setLoop","clocks.list","clocks.get","clocks.add","clocks.setTempo","clocks.setMeter","clocks.link","clocks.unlink","tracks.list","tracks.get","tracks.add","tracks.remove","tracks.move","tracks.update","tracks.setInput","slots.set","clips.addMidi","clips.addAudio","clips.setNotes","clips.move","clips.setLength","clips.remove","mixer.get","mixer.addBus","mixer.removeBus","mixer.updateBus","mixer.setBusSlot","mixer.strip","mixer.setOutput","mixer.setSend","mixer.setAutomation","mixer.setAutomationEnabled","mixer.parameters","mixer.setParameter","export.start","export.get","export.cancel","project.get","project.new","project.save","project.open","theme.list","theme.get","theme.set","theme.save","theme.remove","theme.tokens","theme.check","layout.list","layout.get","layout.set","layout.save","layout.remove","layout.check","extensions.list","extensions.install","extensions.uninstall","extensions.setEnabled","extensions.restart","extensions.logs","events.subscribe","events.unsubscribe","sync.get","sync.set","clips.trim","clips.split","clips.duplicate","clips.setLoop","clips.setFades","clips.setGain","clips.setFollowTempo","clips.rename","clips.setEnvelope","clips.reverse","clips.normalize","clips.transients","clips.slice","clips.peaks","ports.register","ports.unregister","ports.list","signals.registerType","signals.listTypes","signals.get","signals.set","signals.setLane","project.preload","show.get","show.set","bus.post","clips.setControls","mixer.controls","mixer.setControl","mixer.pinControl","mixer.unpinControl","mixer.declareControls","mixer.groups","mixer.addGroup","mixer.updateGroup","mixer.removeGroup","mixer.learn","mixer.unlearn","mixer.meters","mixer.resetMeters","mixer.setSlotBypass","mixer.setSlotMix","mixer.moveSlot","kinds.list","kinds.get","kinds.register","kinds.unregister","kinds.setEnabled","kinds.reload"];
+export const EVENT_NAMES: EventName[] = ["transport.changed","clocks.tick","clocks.changed","tracks.changed","track.changed","clips.changed","slot.changed","mixer.changed","export.progress","project.changed","recording.finished","session.error","extensions.changed","extensions.log","ports.frame","show.changed","bus.message","theme.changed","layout.changed"];
 
 // ---------------------------------------------------------------- typed facade
 
@@ -2669,6 +2776,39 @@ export class GeneratedApi {
      * Check a theme without saving it.
      */
     check: (params: ThemeCheckParams): Promise<ThemeCheckResult> => this.caller.call("theme.check", params ?? {}),
+  };
+  readonly layout = {
+    /**
+     * List the window layouts there are and which one is in use.
+     * Built-in layouts first, then the user's layouts folder (~/.signalbox/layouts), then layouts that extensions ship. modified is true when the layout in use has been changed since it was picked.
+     */
+    list: (): Promise<LayoutListResult> => this.caller.call("layout.list", {}),
+    /**
+     * Get a layout with every region and track setting filled in (the one in use, with its changes, when no id is given).
+     * Errors: NotFound, InvalidValue.
+     */
+    get: (params?: LayoutGetParams): Promise<LayoutGetResult> => this.caller.call("layout.get", params ?? {}),
+    /**
+     * Switch to a layout. The window rearranges at once and remembers it.
+     * Layouts don't change the project, so this works in show-safe mode too.
+     * Errors: NotFound, InvalidValue.
+     */
+    set: (params: LayoutSetParams): Promise<LayoutSetResult> => this.caller.call("layout.set", params ?? {}),
+    /**
+     * Save a layout to the user's layouts folder, replacing one with the same id.
+     * Regions and track settings a layout leaves out get their defaults. Built-in and extension layouts cannot be replaced: save under another id.
+     * Errors: InvalidValue, Unavailable.
+     */
+    save: (params: LayoutSaveParams): Promise<LayoutSaveResult> => this.caller.call("layout.save", params ?? {}),
+    /**
+     * Remove a layout from the user's layouts folder.
+     * Errors: NotFound, InvalidValue.
+     */
+    remove: (params: LayoutRemoveParams): Promise<LayoutRemoveResult> => this.caller.call("layout.remove", params ?? {}),
+    /**
+     * Check a layout without saving it.
+     */
+    check: (params: LayoutCheckParams): Promise<LayoutCheckResult> => this.caller.call("layout.check", params ?? {}),
   };
   readonly extensions = {
     /**

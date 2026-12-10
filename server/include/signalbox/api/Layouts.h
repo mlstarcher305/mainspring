@@ -20,7 +20,8 @@ namespace signalbox::api {
 //       "right":  { "open": true,  "size": 520, "views": ["mix"],             "active": "mix" },
 //       "bottom": { "open": false, "size": 360, "views": ["devices", "editor"], "active": "devices" } },
 //     "floating": [ { "view": "log", "open": false, "x": 600, "y": 400, "w": 620, "h": 280 } ],
-//     "tracks": { "header": "left", "headerWidth": 380, "height": 72, "elements": [] } }
+//     "tracks": { "header": "left", "width": 380, "height": 72,
+//                 "elements": [ { "id": "name", "row": 1, "align": "left" }, ... ] } }
 //
 // The middle of the window (the arrangement) and the header (toolbar and
 // clocks) are always there. A view sits in the region whose list names it,
@@ -32,6 +33,8 @@ namespace signalbox::api {
 // compiled in), the user's folder (~/.signalbox/layouts) and extensions.
 // The layout in use is kept, with every change the user makes to it, in
 // ~/.signalbox/layout.json, so it comes back after a restart.
+class Api;
+
 class LayoutStore {
 public:
     struct Options {
@@ -41,6 +44,19 @@ public:
     };
 
     explicit LayoutStore(Options options = {});
+
+    // Registers the layout.* methods on an Api.
+    void bind(Api& api);
+    // Goes up by one whenever the layout in use changes (switched, saved, set
+    // through the API or by the window). The window compares it to the value
+    // after its own changes to see changes made elsewhere.
+    int generation() const { return generation_; }
+    // Changes since the last call, for the layout.changed event.
+    bool takeChanged() {
+        const bool c = changedForApi_;
+        changedForApi_ = false;
+        return c;
+    }
 
     // The regions views can go in, in the order menus list them.
     static const std::vector<std::string>& regions();
@@ -76,6 +92,11 @@ public:
     static std::vector<std::string> check(const json& layout);
     // Fills in every region and drops a view listed twice (the first place wins).
     static json normalized(const json& layout);
+    // How track headers look when a layout doesn't say: the header on the
+    // left, 380 px wide, rows 72 px tall, and every control in two rows.
+    static json defaultTracks();
+    // The controls a track header can show, by id, with their default widths.
+    static const std::vector<std::pair<std::string, int>>& trackElements();
     // An id made from a name: "My Mix!" -> "my-mix".
     static std::string idFromName(const std::string& name);
 
@@ -96,6 +117,12 @@ private:
     std::vector<std::pair<std::string, std::string>> extensionFiles_;
     json current_;
     std::string baseId_ = "default";
+    int generation_ = 0;
+    bool changedForApi_ = false;
+    void bump() {
+        ++generation_;
+        changedForApi_ = true;
+    }
 };
 
 }  // namespace signalbox::api

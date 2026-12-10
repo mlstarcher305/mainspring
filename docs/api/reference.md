@@ -3385,6 +3385,358 @@ await ms.theme.check({ theme: {id: "oops", colors: {acent: "#ff0000"}} });
 }
 ```
 
+### layout.list
+
+List the window layouts there are and which one is in use. Built-in layouts first, then the user's layouts folder (~/.signalbox/layouts), then layouts that extensions ship. modified is true when the layout in use has been changed since it was picked.
+
+No parameters.
+
+Result: `{ layouts: LayoutSummary[]; active: LayoutId; modified: boolean; }`
+
+OSC: `/signalbox/layout/list`
+
+Example, The built-in layouts:
+
+```ts
+await ms.layout.list();
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "layout.list",
+  "params": {}
+}
+```
+
+```json
+{
+  "active": "default",
+  "modified": false,
+  "layouts": [
+    {
+      "id": "compact",
+      "name": "Compact tracks",
+      "description": "",
+      "source": "built-in"
+    }
+  ]
+}
+```
+
+### layout.get
+
+Get a layout with every region and track setting filled in (the one in use, with its changes, when no id is given).
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `id` | `LayoutId` | no | The layout; default the one in use. (1 to 200 characters) |
+
+Result: `Layout`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.)
+
+OSC: `/signalbox/layout/get` with arguments `id`
+
+Example, Where the mixer starts:
+
+```ts
+await ms.layout.get({ id: "default" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "layout.get",
+  "params": {
+    "id": "default"
+  }
+}
+```
+
+```json
+{
+  "id": "default",
+  "regions": {
+    "bottom": {
+      "views": [
+        "mix",
+        "devices",
+        "editor"
+      ]
+    }
+  },
+  "floating": [],
+  "tracks": {
+    "header": "left"
+  }
+}
+```
+
+Example, An unknown layout is not found:
+
+```ts
+await ms.layout.get({ id: "nope" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "layout.get",
+  "params": {
+    "id": "nope"
+  }
+}
+```
+
+```json
+// error 1001
+```
+
+### layout.set
+
+Switch to a layout. The window rearranges at once and remembers it. Layouts don't change the project, so this works in show-safe mode too.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `id` | `LayoutId` | yes | The layout. (1 to 200 characters) |
+
+Result: `Layout`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.)
+
+OSC: `/signalbox/layout/set` with arguments `id`
+
+Sends: `layout.changed`
+
+Example, Switch to tracks with their headers on the right:
+
+```ts
+await ms.layout.set({ id: "headers-right" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "layout.set",
+  "params": {
+    "id": "headers-right"
+  }
+}
+```
+
+```json
+{
+  "id": "headers-right",
+  "regions": {},
+  "floating": [],
+  "tracks": {
+    "header": "right"
+  }
+}
+```
+
+### layout.save
+
+Save a layout to the user's layouts folder, replacing one with the same id. Regions and track settings a layout leaves out get their defaults. Built-in and extension layouts cannot be replaced: save under another id.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `layout` | `Record<string, unknown>` | yes | The layout, as in a layout file. |
+| `activate` | `boolean` | no | Also switch to it. |
+
+Result: `Layout`
+
+Errors: 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1003 Capability unavailable (This server was built without the capability the call needs.)
+
+OSC: not available.
+
+Sends: `layout.changed`
+
+Example, The mixer in the right rail:
+
+```ts
+await ms.layout.save({ layout: {id: "mix-right", name: "Mix on the right", regions: {right: {open: true, size: 520, views: ["mix"], active: "mix"}}}, activate: true });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "layout.save",
+  "params": {
+    "layout": {
+      "id": "mix-right",
+      "name": "Mix on the right",
+      "regions": {
+        "right": {
+          "open": true,
+          "size": 520,
+          "views": [
+            "mix"
+          ],
+          "active": "mix"
+        }
+      }
+    },
+    "activate": true
+  }
+}
+```
+
+```json
+{
+  "id": "mix-right",
+  "regions": {
+    "right": {
+      "views": [
+        "mix"
+      ]
+    },
+    "bottom": {
+      "open": false
+    }
+  },
+  "floating": [],
+  "tracks": {
+    "height": 72
+  }
+}
+```
+
+Example, Unknown regions are refused:
+
+```ts
+await ms.layout.save({ layout: {id: "oops", regions: {top: {}}} });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "layout.save",
+  "params": {
+    "layout": {
+      "id": "oops",
+      "regions": {
+        "top": {}
+      }
+    }
+  }
+}
+```
+
+```json
+// error 1004
+```
+
+### layout.remove
+
+Remove a layout from the user's layouts folder.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `id` | `LayoutId` | yes | The layout. (1 to 200 characters) |
+
+Result: `{ removed: boolean; }`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.)
+
+OSC: `/signalbox/layout/remove` with arguments `id`
+
+Sends: `layout.changed`
+
+Example, Remove a saved layout (after layout.save):
+
+```ts
+await ms.layout.remove({ id: "mine" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "layout.remove",
+  "params": {
+    "id": "mine"
+  }
+}
+```
+
+```json
+{
+  "removed": true
+}
+```
+
+Example, Built-in layouts stay:
+
+```ts
+await ms.layout.remove({ id: "default" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "layout.remove",
+  "params": {
+    "id": "default"
+  }
+}
+```
+
+```json
+// error 1004
+```
+
+### layout.check
+
+Check a layout without saving it.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `layout` | `Record<string, unknown>` | yes | The layout, as in a layout file. |
+
+Result: `{ ok: boolean; problems: string[]; }`
+
+OSC: not available.
+
+Example, A header on the wrong side:
+
+```ts
+await ms.layout.check({ layout: {id: "oops", tracks: {header: "top"}} });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "layout.check",
+  "params": {
+    "layout": {
+      "id": "oops",
+      "tracks": {
+        "header": "top"
+      }
+    }
+  }
+}
+```
+
+```json
+{
+  "ok": false,
+  "problems": [
+    "tracks.header must be \"left\" or \"right\""
+  ]
+}
+```
+
 ### extensions.list
 
 List installed extensions and whether each is running.
@@ -3467,6 +3819,14 @@ await ms.extensions.install({ path: "{repo}/extensions/step-sequencer" });
     "slots"
   ],
   "panel": "/extensions/org.signalbox.step-sequencer/",
+  "views": [
+    {
+      "id": "org.signalbox.step-sequencer/pattern",
+      "title": "Step sequencer",
+      "region": "bottom",
+      "url": "/extensions/org.signalbox.step-sequencer/index.html"
+    }
+  ],
   "error": ""
 }
 ```
@@ -3584,6 +3944,14 @@ await ms.extensions.setEnabled({ extension: "org.signalbox.step-sequencer", enab
     "slots"
   ],
   "panel": "/extensions/org.signalbox.step-sequencer/",
+  "views": [
+    {
+      "id": "org.signalbox.step-sequencer/pattern",
+      "title": "Step sequencer",
+      "region": "bottom",
+      "url": "/extensions/org.signalbox.step-sequencer/index.html"
+    }
+  ],
   "error": ""
 }
 ```
@@ -3639,6 +4007,14 @@ await ms.extensions.restart({ extension: "org.signalbox.step-sequencer" });
     "slots"
   ],
   "panel": "/extensions/org.signalbox.step-sequencer/",
+  "views": [
+    {
+      "id": "org.signalbox.step-sequencer/pattern",
+      "title": "Step sequencer",
+      "region": "bottom",
+      "url": "/extensions/org.signalbox.step-sequencer/index.html"
+    }
+  ],
   "error": ""
 }
 ```
@@ -3695,7 +4071,7 @@ Start receiving events. Adds the named events to this connection's subscriptions
 
 | Parameter | Type | Required | Description |
 |---|---|---|---|
-| `events` | `EventName[]` | yes | Event names, from the Events section. (at least 1 item, each one of "transport.changed", "clocks.tick", "clocks.changed", "tracks.changed", "track.changed", "clips.changed", "slot.changed", "mixer.changed", "export.progress", "project.changed", "recording.finished", "session.error", "extensions.changed", "extensions.log", "ports.frame", "show.changed", "bus.message", "theme.changed") |
+| `events` | `EventName[]` | yes | Event names, from the Events section. (at least 1 item, each one of "transport.changed", "clocks.tick", "clocks.changed", "tracks.changed", "track.changed", "clips.changed", "slot.changed", "mixer.changed", "export.progress", "project.changed", "recording.finished", "session.error", "extensions.changed", "extensions.log", "ports.frame", "show.changed", "bus.message", "theme.changed", "layout.changed") |
 
 Result: `Subscriptions`
 
@@ -3736,7 +4112,7 @@ Stop receiving events.
 
 | Parameter | Type | Required | Description |
 |---|---|---|---|
-| `events` | `EventName[]` | yes | Event names to drop. (at least 1 item, each one of "transport.changed", "clocks.tick", "clocks.changed", "tracks.changed", "track.changed", "clips.changed", "slot.changed", "mixer.changed", "export.progress", "project.changed", "recording.finished", "session.error", "extensions.changed", "extensions.log", "ports.frame", "show.changed", "bus.message", "theme.changed") |
+| `events` | `EventName[]` | yes | Event names to drop. (at least 1 item, each one of "transport.changed", "clocks.tick", "clocks.changed", "tracks.changed", "track.changed", "clips.changed", "slot.changed", "mixer.changed", "export.progress", "project.changed", "recording.finished", "session.error", "extensions.changed", "extensions.log", "ports.frame", "show.changed", "bus.message", "theme.changed", "layout.changed") |
 
 Result: `Subscriptions`
 
@@ -7830,6 +8206,14 @@ Data: `Extension`
       "slots"
     ],
     "panel": "/extensions/org.signalbox.step-sequencer/",
+    "views": [
+      {
+        "id": "org.signalbox.step-sequencer/pattern",
+        "title": "Step sequencer",
+        "region": "bottom",
+        "url": "/extensions/org.signalbox.step-sequencer/index.html"
+      }
+    ],
     "error": ""
   }
 }
@@ -7940,6 +8324,22 @@ Data: `{ active: ThemeId; }`
 }
 ```
 
+### layout.changed
+
+The window layout in use changed: switched, saved, removed, or rearranged by the user.
+
+Data: `{ active: LayoutId; }`
+
+```json
+{
+  "jsonrpc": "2.0",
+  "method": "layout.changed",
+  "params": {
+    "active": "studio"
+  }
+}
+```
+
 ## Types
 
 ### ClockId
@@ -7969,7 +8369,7 @@ type Bpm = number;
 ### EventName
 
 ```ts
-type EventName = "transport.changed" | "clocks.tick" | "clocks.changed" | "tracks.changed" | "track.changed" | "clips.changed" | "slot.changed" | "mixer.changed" | "export.progress" | "project.changed" | "recording.finished" | "session.error" | "extensions.changed" | "extensions.log" | "ports.frame" | "show.changed" | "bus.message" | "theme.changed";
+type EventName = "transport.changed" | "clocks.tick" | "clocks.changed" | "tracks.changed" | "track.changed" | "clips.changed" | "slot.changed" | "mixer.changed" | "export.progress" | "project.changed" | "recording.finished" | "session.error" | "extensions.changed" | "extensions.log" | "ports.frame" | "show.changed" | "bus.message" | "theme.changed" | "layout.changed";
 ```
 
 ### Hello
@@ -8270,7 +8670,7 @@ type ExtensionId = string;
 A namespace of methods an extension may call. session.* and events.* are always allowed; project includes file access only for extensions, which run on this computer.
 
 ```ts
-type Permission = "transport" | "clocks" | "tracks" | "clips" | "slots" | "mixer" | "export" | "project" | "extensions" | "signals" | "show" | "theme";
+type Permission = "transport" | "clocks" | "tracks" | "clips" | "slots" | "mixer" | "export" | "project" | "extensions" | "signals" | "show" | "theme" | "layout";
 ```
 
 ### Extension
@@ -8291,8 +8691,24 @@ type Extension = {
   permissions: Permission[];
   /** URL path of its panel page, or empty if it has none. */
   panel: string;
+  /** Pages of its panel that the app shows as views in its side rails, bottom dock or a floating panel (manifest "views"). */
+  views: ExtensionView[];
   /** Why it last failed, or empty. */
   error: string;
+};
+```
+
+### ExtensionView
+
+```ts
+type ExtensionView = {
+  /** The view's id in the app: <extension id>/<view id>. Layouts place it by this id. */
+  id: string;
+  title: string;
+  /** Where it opens until a layout or the user moves it. */
+  region: "left" | "right" | "bottom" | "floating";
+  /** URL path of the page, under the extension's panel. */
+  url: string;
 };
 ```
 
@@ -8951,6 +9367,46 @@ type TrackKindInfo = {
   enabled: boolean;
   /** It covers another kind with the same id (such as a bundled one), which comes back when it goes. */
   replaces: boolean;
+};
+```
+
+### LayoutId
+
+A layout id: default, mixing, studio, stage, compact, headers-right, tall, a user layout's id, or <extension id>/<layout id>.
+
+```ts
+type LayoutId = string;
+```
+
+### LayoutSummary
+
+```ts
+type LayoutSummary = {
+  id: LayoutId;
+  name: string;
+  description: string;
+  /** built-in, user or extension:<id>. */
+  source: string;
+  /** Why the layout can't be used (a broken file). */
+  error?: string;
+};
+```
+
+### Layout
+
+Where the window's views go and how track headers look. See docs/LAYOUTS.md.
+
+```ts
+type Layout = {
+  id: string;
+  name?: string;
+  description?: string;
+  /** left, right and bottom: {open, size, views, active}. */
+  regions: Record<string, unknown>;
+  /** Floating views: {view, open, x, y, w, h}. */
+  floating: Record<string, unknown>[];
+  /** Track headers: {header, width, height, elements}. */
+  tracks: Record<string, unknown>;
 };
 ```
 

@@ -105,6 +105,7 @@ bool ApiHost::start(std::string* error) {
             });
     }
     themes_->bind(*api_);
+    layouts_->bind(*api_);
     ServerOptions so;
     so.httpPort = options_.httpPort;
     so.oscPort = options_.oscPort;
@@ -150,12 +151,17 @@ void ApiHost::tick() {
     if (extensions_) {
         extensions_->poll();
         themes_->setExtensionThemes(extensions_->themeFiles());
+        if (const auto files = extensions_->layoutFiles(); files != lastLayoutFiles_) {
+            lastLayoutFiles_ = files;
+            layouts_->setExtensionLayouts(files);
+        }
     }
     const int64_t now = nowMs();
     if (now - lastPublishMs_ >= 45) {
         lastPublishMs_ = now;
         sessionApi_->publish(*server_);
         if (themes_->takeChanged()) server_->publish("theme.changed", {{"active", themes_->activeId()}});
+        if (layouts_->takeChanged()) server_->publish("layout.changed", {{"active", layouts_->baseId()}});
     }
 }
 

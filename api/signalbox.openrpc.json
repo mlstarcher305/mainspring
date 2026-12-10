@@ -5144,6 +5144,480 @@
       "x-permission": "theme"
     },
     {
+      "params": [],
+      "errors": [],
+      "x-osc": {
+        "args": []
+      },
+      "x-emits": [],
+      "examples": [
+        {
+          "name": "The built-in layouts",
+          "params": [],
+          "result": {
+            "name": "result",
+            "value": {
+              "active": "default",
+              "modified": false,
+              "layouts": [
+                {
+                  "id": "compact",
+                  "name": "Compact tracks",
+                  "description": "",
+                  "source": "built-in"
+                }
+              ]
+            }
+          },
+          "x-check": [
+            "/active",
+            "/modified",
+            "/layouts/0/id"
+          ]
+        }
+      ],
+      "x-permission": "layout",
+      "name": "layout.list",
+      "summary": "List the window layouts there are and which one is in use.",
+      "description": "Built-in layouts first, then the user's layouts folder (~/.signalbox/layouts), then layouts that extensions ship. modified is true when the layout in use has been changed since it was picked.",
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "required": [
+            "layouts",
+            "active",
+            "modified"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "layouts": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/LayoutSummary"
+              }
+            },
+            "active": {
+              "$ref": "#/components/schemas/LayoutId"
+            },
+            "modified": {
+              "type": "boolean"
+            }
+          }
+        }
+      }
+    },
+    {
+      "params": [
+        {
+          "name": "id",
+          "description": "The layout; default the one in use.",
+          "required": false,
+          "schema": {
+            "$ref": "#/components/schemas/LayoutId"
+          }
+        }
+      ],
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/InvalidValue"
+        }
+      ],
+      "x-osc": {
+        "args": [
+          "id"
+        ]
+      },
+      "x-emits": [],
+      "examples": [
+        {
+          "name": "Where the mixer starts",
+          "params": [
+            {
+              "name": "id",
+              "value": "default"
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "id": "default",
+              "regions": {
+                "bottom": {
+                  "views": [
+                    "mix",
+                    "devices",
+                    "editor"
+                  ]
+                }
+              },
+              "floating": [],
+              "tracks": {
+                "header": "left"
+              }
+            }
+          },
+          "x-check": [
+            "/id",
+            "/regions/bottom/views/0",
+            "/tracks/header"
+          ]
+        },
+        {
+          "name": "An unknown layout is not found",
+          "params": [
+            {
+              "name": "id",
+              "value": "nope"
+            }
+          ],
+          "x-error": 1001
+        }
+      ],
+      "x-permission": "layout",
+      "name": "layout.get",
+      "summary": "Get a layout with every region and track setting filled in (the one in use, with its changes, when no id is given).",
+      "result": {
+        "name": "result",
+        "schema": {
+          "$ref": "#/components/schemas/Layout"
+        }
+      }
+    },
+    {
+      "params": [
+        {
+          "name": "id",
+          "description": "The layout.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/LayoutId"
+          }
+        }
+      ],
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/InvalidValue"
+        }
+      ],
+      "x-osc": {
+        "args": [
+          "id"
+        ]
+      },
+      "x-emits": [
+        "layout.changed"
+      ],
+      "examples": [
+        {
+          "name": "Switch to tracks with their headers on the right",
+          "params": [
+            {
+              "name": "id",
+              "value": "headers-right"
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "id": "headers-right",
+              "regions": {},
+              "floating": [],
+              "tracks": {
+                "header": "right"
+              }
+            }
+          },
+          "x-check": [
+            "/id",
+            "/tracks/header"
+          ]
+        }
+      ],
+      "x-permission": "layout",
+      "name": "layout.set",
+      "summary": "Switch to a layout. The window rearranges at once and remembers it.",
+      "description": "Layouts don't change the project, so this works in show-safe mode too.",
+      "result": {
+        "name": "result",
+        "schema": {
+          "$ref": "#/components/schemas/Layout"
+        }
+      }
+    },
+    {
+      "params": [
+        {
+          "name": "layout",
+          "description": "The layout, as in a layout file.",
+          "required": true,
+          "schema": {
+            "type": "object"
+          }
+        },
+        {
+          "name": "activate",
+          "description": "Also switch to it.",
+          "required": false,
+          "schema": {
+            "type": "boolean"
+          }
+        }
+      ],
+      "errors": [
+        {
+          "$ref": "#/components/errors/InvalidValue"
+        },
+        {
+          "$ref": "#/components/errors/Unavailable"
+        }
+      ],
+      "x-osc": null,
+      "x-emits": [
+        "layout.changed"
+      ],
+      "examples": [
+        {
+          "name": "The mixer in the right rail",
+          "params": [
+            {
+              "name": "layout",
+              "value": {
+                "id": "mix-right",
+                "name": "Mix on the right",
+                "regions": {
+                  "right": {
+                    "open": true,
+                    "size": 520,
+                    "views": [
+                      "mix"
+                    ],
+                    "active": "mix"
+                  }
+                }
+              }
+            },
+            {
+              "name": "activate",
+              "value": true
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "id": "mix-right",
+              "regions": {
+                "right": {
+                  "views": [
+                    "mix"
+                  ]
+                },
+                "bottom": {
+                  "open": false
+                }
+              },
+              "floating": [],
+              "tracks": {
+                "height": 72
+              }
+            }
+          },
+          "x-check": [
+            "/id",
+            "/regions/right/views/0",
+            "/regions/bottom/open",
+            "/tracks/height"
+          ]
+        },
+        {
+          "name": "Unknown regions are refused",
+          "params": [
+            {
+              "name": "layout",
+              "value": {
+                "id": "oops",
+                "regions": {
+                  "top": {}
+                }
+              }
+            }
+          ],
+          "x-error": 1004
+        }
+      ],
+      "x-permission": "layout",
+      "name": "layout.save",
+      "summary": "Save a layout to the user's layouts folder, replacing one with the same id.",
+      "description": "Regions and track settings a layout leaves out get their defaults. Built-in and extension layouts cannot be replaced: save under another id.",
+      "result": {
+        "name": "result",
+        "schema": {
+          "$ref": "#/components/schemas/Layout"
+        }
+      }
+    },
+    {
+      "params": [
+        {
+          "name": "id",
+          "description": "The layout.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/LayoutId"
+          }
+        }
+      ],
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/InvalidValue"
+        }
+      ],
+      "x-osc": {
+        "args": [
+          "id"
+        ]
+      },
+      "x-emits": [
+        "layout.changed"
+      ],
+      "examples": [
+        {
+          "name": "Remove a saved layout",
+          "params": [
+            {
+              "name": "id",
+              "value": "mine"
+            }
+          ],
+          "x-setup": [
+            {
+              "method": "layout.save",
+              "params": {
+                "layout": {
+                  "id": "mine"
+                }
+              }
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "removed": true
+            }
+          },
+          "x-check": [
+            "/removed"
+          ]
+        },
+        {
+          "name": "Built-in layouts stay",
+          "params": [
+            {
+              "name": "id",
+              "value": "default"
+            }
+          ],
+          "x-error": 1004
+        }
+      ],
+      "x-permission": "layout",
+      "name": "layout.remove",
+      "summary": "Remove a layout from the user's layouts folder.",
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "required": [
+            "removed"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "removed": {
+              "type": "boolean"
+            }
+          }
+        }
+      }
+    },
+    {
+      "params": [
+        {
+          "name": "layout",
+          "description": "The layout, as in a layout file.",
+          "required": true,
+          "schema": {
+            "type": "object"
+          }
+        }
+      ],
+      "errors": [],
+      "x-osc": null,
+      "x-emits": [],
+      "examples": [
+        {
+          "name": "A header on the wrong side",
+          "params": [
+            {
+              "name": "layout",
+              "value": {
+                "id": "oops",
+                "tracks": {
+                  "header": "top"
+                }
+              }
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "ok": false,
+              "problems": [
+                "tracks.header must be \"left\" or \"right\""
+              ]
+            }
+          },
+          "x-check": [
+            "/ok",
+            "/problems/0"
+          ]
+        }
+      ],
+      "x-permission": "layout",
+      "name": "layout.check",
+      "summary": "Check a layout without saving it.",
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "required": [
+            "ok",
+            "problems"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "ok": {
+              "type": "boolean"
+            },
+            "problems": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
       "name": "extensions.list",
       "summary": "List installed extensions and whether each is running.",
       "params": [],
@@ -5250,6 +5724,14 @@
                 "slots"
               ],
               "panel": "/extensions/org.signalbox.step-sequencer/",
+              "views": [
+                {
+                  "id": "org.signalbox.step-sequencer/pattern",
+                  "title": "Step sequencer",
+                  "region": "bottom",
+                  "url": "/extensions/org.signalbox.step-sequencer/index.html"
+                }
+              ],
               "error": ""
             }
           },
@@ -5415,6 +5897,14 @@
                 "slots"
               ],
               "panel": "/extensions/org.signalbox.step-sequencer/",
+              "views": [
+                {
+                  "id": "org.signalbox.step-sequencer/pattern",
+                  "title": "Step sequencer",
+                  "region": "bottom",
+                  "url": "/extensions/org.signalbox.step-sequencer/index.html"
+                }
+              ],
               "error": ""
             }
           },
@@ -5492,6 +5982,14 @@
                 "slots"
               ],
               "panel": "/extensions/org.signalbox.step-sequencer/",
+              "views": [
+                {
+                  "id": "org.signalbox.step-sequencer/pattern",
+                  "title": "Step sequencer",
+                  "region": "bottom",
+                  "url": "/extensions/org.signalbox.step-sequencer/index.html"
+                }
+              ],
               "error": ""
             }
           },
@@ -11603,6 +12101,14 @@
           "slots"
         ],
         "panel": "/extensions/org.signalbox.step-sequencer/",
+        "views": [
+          {
+            "id": "org.signalbox.step-sequencer/pattern",
+            "title": "Step sequencer",
+            "region": "bottom",
+            "url": "/extensions/org.signalbox.step-sequencer/index.html"
+          }
+        ],
         "error": ""
       }
     },
@@ -11712,6 +12218,25 @@
       "example": {
         "active": "light"
       }
+    },
+    {
+      "name": "layout.changed",
+      "summary": "The window layout in use changed: switched, saved, removed, or rearranged by the user.",
+      "schema": {
+        "type": "object",
+        "required": [
+          "active"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "active": {
+            "$ref": "#/components/schemas/LayoutId"
+          }
+        }
+      },
+      "example": {
+        "active": "studio"
+      }
     }
   ],
   "components": {
@@ -11754,7 +12279,8 @@
           "ports.frame",
           "show.changed",
           "bus.message",
-          "theme.changed"
+          "theme.changed",
+          "layout.changed"
         ]
       },
       "Hello": {
@@ -12487,7 +13013,8 @@
           "extensions",
           "signals",
           "show",
-          "theme"
+          "theme",
+          "layout"
         ],
         "description": "A namespace of methods an extension may call. session.* and events.* are always allowed; project includes file access only for extensions, which run on this computer."
       },
@@ -12504,6 +13031,7 @@
           "restarts",
           "permissions",
           "panel",
+          "views",
           "error"
         ],
         "additionalProperties": false,
@@ -12553,9 +13081,49 @@
             "type": "string",
             "description": "URL path of its panel page, or empty if it has none."
           },
+          "views": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ExtensionView"
+            },
+            "description": "Pages of its panel that the app shows as views in its side rails, bottom dock or a floating panel (manifest \"views\")."
+          },
           "error": {
             "type": "string",
             "description": "Why it last failed, or empty."
+          }
+        }
+      },
+      "ExtensionView": {
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "region",
+          "url"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The view's id in the app: <extension id>/<view id>. Layouts place it by this id."
+          },
+          "title": {
+            "type": "string"
+          },
+          "region": {
+            "type": "string",
+            "enum": [
+              "left",
+              "right",
+              "bottom",
+              "floating"
+            ],
+            "description": "Where it opens until a layout or the user moves it."
+          },
+          "url": {
+            "type": "string",
+            "description": "URL path of the page, under the extension's panel."
           }
         }
       },
@@ -14077,6 +14645,77 @@
           "replaces": {
             "type": "boolean",
             "description": "It covers another kind with the same id (such as a bundled one), which comes back when it goes."
+          }
+        }
+      },
+      "LayoutId": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 200,
+        "description": "A layout id: default, mixing, studio, stage, compact, headers-right, tall, a user layout's id, or <extension id>/<layout id>."
+      },
+      "LayoutSummary": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "description",
+          "source"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/LayoutId"
+          },
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string",
+            "description": "built-in, user or extension:<id>."
+          },
+          "error": {
+            "type": "string",
+            "description": "Why the layout can't be used (a broken file)."
+          }
+        }
+      },
+      "Layout": {
+        "type": "object",
+        "required": [
+          "id",
+          "regions",
+          "floating",
+          "tracks"
+        ],
+        "description": "Where the window's views go and how track headers look. See docs/LAYOUTS.md.",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "regions": {
+            "type": "object",
+            "description": "left, right and bottom: {open, size, views, active}."
+          },
+          "floating": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            },
+            "description": "Floating views: {view, open, x, y, w, h}."
+          },
+          "tracks": {
+            "type": "object",
+            "description": "Track headers: {header, width, height, elements}."
           }
         }
       }

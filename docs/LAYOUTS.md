@@ -41,7 +41,10 @@ project.
 | `editor` | The clip editor (piano roll or audio editor), when a clip is open | bottom |
 | `log` | What Signalbox has been doing | floating |
 
-Extensions will register views the same way (see the roadmap below), with ids `<extension id>/<view>`.
+Extensions register views the same way, from the `views` list in their manifest, with ids
+`<extension id>/<view>` (see Panels in [EXTENSIONS.md](EXTENSIONS.md)). Their pages run in the system web
+view. A layout can place an extension's view like any other; while that extension is off or not
+installed, the layout keeps its place and the view simply isn't shown.
 
 ## Built-in layouts
 
@@ -51,6 +54,9 @@ Extensions will register views the same way (see the roadmap below), with ids `<
 | `mixing` | A tall mixer in the bottom dock. |
 | `studio` | The bottom dock open on the mixer, the log docked in the right rail. |
 | `stage` | Nothing but the tracks, for playing live. Pair it with show-safe mode. |
+| `compact` | Short rows with one line of controls, so many tracks fit. |
+| `headers-right` | Track controls to the right of the lanes; the timeline starts at the window's edge. |
+| `tall` | Big rows with every control, the track's kind and clock on their own line. |
 
 ## The file format
 
@@ -74,7 +80,75 @@ Extensions will register views the same way (see the roadmap below), with ids `<
 - `floating`: views that float, with their position and size in pixels from the window's top-left corner.
 - A view a layout doesn't mention goes where it asks to and starts closed. A view the layout names but that
   isn't installed keeps its place, so the layout still works when the extension comes back.
-- `tracks` is reserved for how track headers look (next stage).
+- `tracks`: how track headers look (below).
+
+## Track headers
+
+Every track is a row with the same structure: a **header** with its controls beside a **lane** with its
+clips. A layout's `tracks` decides the rest:
+
+```json
+"tracks": {
+  "header": "right",
+  "width": 280,
+  "height": 64,
+  "elements": [
+    { "id": "name",   "row": 1, "align": "fill" },
+    { "id": "solo",   "row": 1, "align": "right" },
+    { "id": "mute",   "row": 1, "align": "right" },
+    { "id": "volume", "row": 2, "align": "fill" },
+    { "id": "meter",  "row": 1, "align": "left" }
+  ]
+}
+```
+
+- `header`: `"left"` or `"right"` of the lanes.
+- `width`: the header's width in pixels (120 to 900).
+- `height`: the height of a track that hasn't been given its own (24 to 600).
+- `elements`: the controls the header shows. Each goes in a `row` (1 is the top), aligned `left` (placed from
+  the left in list order), `right` (from the right in list order) or `fill` (shares what is left of the row).
+  `width` overrides the control's usual width. A control that isn't listed doesn't show.
+- A row that doesn't fit a track's height hides, so a short track keeps just its first row, and a control that
+  doesn't fit its row hides too.
+
+| Element | Control | Usual width |
+| --- | --- | --- |
+| `name` | The name (double-click to rename) | 118 |
+| `clock` | The clock the track follows | 52 |
+| `arm`, `mute`, `solo` | Record arm, mute, solo | 28 each |
+| `volume` | Volume slider | fills |
+| `input` | What it records and hears | 104 |
+| `monitor` | Monitoring: off, auto, on | 88 |
+| `instrument` | The instrument (tracks that hold MIDI) | fills |
+| `fx` | Opens the track's devices | 40 |
+| `edit` | Opens its plugin windows | 36 |
+| `remove` | Removes the track | 24 |
+| `kind` | The track's kind, in its colour | 60 |
+| `meter` | A level meter on the header's `left` or `right` edge | 5 |
+
+Right-click a header's empty space for its menu: **Height** (small, medium, large, extra large, or every track
+this height), and **Track header**, which moves the header to the other side and shows, hides, aligns or
+re-rows each control. Drag the bottom edge of a header to set that track's height. Heights belong to the
+project (they are saved in its `project.json` under `ui`), and the rest belongs to the layout in use.
+
+## The API
+
+| Method | |
+| --- | --- |
+| `layout.list` | The layouts there are, the one in use, and whether it has been changed since it was picked. |
+| `layout.get` | A layout with everything filled in; without an id, the one in use with its changes. |
+| `layout.set` | Switches the window to a layout at once. Works in show-safe mode. |
+| `layout.save` | Writes a layout to the user's folder; `activate` also switches to it. |
+| `layout.remove` | Removes a user layout. |
+| `layout.check` | Checks a layout without saving it. |
+
+The `layout.changed` event fires when the layout in use changes, including when the user moves something.
+Extensions need the `layout` permission, and can ship layouts with `"layouts": ["layouts/live.json"]` in their
+manifest (see [EXTENSIONS.md](EXTENSIONS.md)).
+
+```sh
+signalbox layout set headers-right
+```
 
 ## Where layouts live
 
@@ -96,7 +170,8 @@ Extensions will register views the same way (see the roadmap below), with ids `<
 ## Roadmap
 
 1. Regions, views, the modal and saved layouts (this page).
-2. Track headers: the header on the left or right of the lanes, which controls show and where they align,
-   per-track heights and height presets, stored in a layout's `tracks`.
-3. The API and extensions: `layout.*` methods to list, read and switch layouts, and `views` and `layouts` in
-   extension manifests.
+2. Track headers (above).
+3. The API and extension layouts (above).
+4. Extension views (above).
+5. Next ideas: vertical versions of the mixer and device chain for the side rails, and native (non-web)
+   views for extensions.

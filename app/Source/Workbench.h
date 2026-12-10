@@ -69,6 +69,9 @@ public:
     // goes back out as it came in.
     void setLayout(const nlohmann::json& layout);
     nlohmann::json layout() const;
+    // A top-level part of the layout this class keeps but doesn't use, such as "tracks".
+    nlohmann::json layoutPart(const std::string& key) const;
+    void setLayoutPart(const std::string& key, const nlohmann::json& value);
     // Called after the user moves, opens, closes or resizes something.
     std::function<void()> onLayoutChanged;
 

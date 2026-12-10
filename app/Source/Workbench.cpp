@@ -568,6 +568,15 @@ json Workbench::layout() const {
     return out;
 }
 
+json Workbench::layoutPart(const std::string& key) const {
+    return extra_.is_object() && extra_.contains(key) ? extra_[key] : json();
+}
+
+void Workbench::setLayoutPart(const std::string& key, const json& value) {
+    if (!extra_.is_object()) extra_ = json::object();
+    extra_[key] = value;
+}
+
 void Workbench::changed() {
     resized();
     if (onLayoutChanged) onLayoutChanged();
