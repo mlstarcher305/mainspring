@@ -1822,3 +1822,98 @@ Example, move the first insert to the end:
 ```sh
 signalbox mixer move-slot bells 1 4
 ```
+
+## kinds
+
+### signalbox kinds list
+
+List the track kinds: bundled ones (audio, midi, signal), packages from the kinds folder and ones registered by extensions.
+
+```
+signalbox kinds list
+```
+
+Example, the bundled kinds:
+
+```sh
+signalbox kinds list
+```
+
+### signalbox kinds get
+
+One track kind.
+
+```
+signalbox kinds get <kind>
+```
+
+- `<kind>` (string): The kind's id.
+
+Example, the audio kind:
+
+```sh
+signalbox kinds get audio
+```
+
+### signalbox kinds register
+
+Offer a track kind, or replace one with the same id while this connection is open.
+
+```
+signalbox kinds register <kind>
+```
+
+- `<kind>` (json): The kind, as in a package's signalbox-kind.json.
+
+Example, offer a tape track:
+
+```sh
+signalbox kinds register '{"id":"org.example.tape","name":"Tape","holds":["audio"],"inputs":{"audio":true},"slots":[{"slot":1,"kind":"builtin","name":"test-tone"}],"colour":"#c2410c","editor":"audio","lane":"waveform","controls":[{"id":"level","label":"Level","kind":"fader","unit":"dB","min":0,"max":4,"default":0.8,"target":"gain"}]}'
+```
+
+### signalbox kinds unregister
+
+Take back a track kind this connection registered.
+
+```
+signalbox kinds unregister <kind>
+```
+
+- `<kind>` (string): The kind's id.
+
+Example, take back the tape kind:
+
+```sh
+signalbox kinds unregister org.example.tape
+```
+
+### signalbox kinds set-enabled
+
+Turn a track kind on or off, and remember the choice.
+
+```
+signalbox kinds set-enabled <kind> <enabled>
+```
+
+- `<kind>` (string): The kind's id.
+- `<enabled>` (boolean): True to offer it.
+
+Example, turn off signal tracks:
+
+```sh
+signalbox kinds set-enabled signal false
+```
+
+### signalbox kinds reload
+
+Read the kinds folder again (~/.signalbox/kinds), after adding, changing or removing a package. Only from this computer.
+
+```
+signalbox kinds reload
+```
+
+Example, nothing in the folder yet:
+
+```sh
+signalbox kinds reload
+```

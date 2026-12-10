@@ -22,6 +22,11 @@ int64_t nowMs() {
         .count();
 }
 
+std::string defaultKindsDir() {
+    const char* home = std::getenv("HOME");
+    return home ? (fs::path(home) / ".signalbox" / "kinds").string() : std::string();
+}
+
 std::string defaultTokenFile() {
     const char* home = std::getenv("HOME");
     if (!home) return std::string();
@@ -61,6 +66,9 @@ std::vector<std::pair<std::string, std::string>> ApiHost::mountsUnder(const std:
 ApiHost::ApiHost(Session& session, Options options) : session_(session), options_(std::move(options)) {
     themes_ = std::make_unique<ThemeStore>(ThemeStore::Options{options_.themesDir});
     if (options_.tokenFile.empty()) options_.tokenFile = defaultTokenFile();
+    if (options_.kindsDir.empty()) options_.kindsDir = defaultKindsDir();
+    if (options_.kindsDir == "-") options_.kindsDir.clear();
+    reloadKinds();
     if (options_.token.empty()) options_.token = loadOrCreateToken(options_.tokenFile);
     if (options_.extensions) {
         ExtensionHost::Options eo;
@@ -79,6 +87,7 @@ bool ApiHost::start(std::string* error) {
     stopServer();
     api_ = std::make_unique<Api>();
     sessionApi_ = std::make_unique<SessionApi>(*api_, session_, options_.appVersion, options_.capabilities);
+    sessionApi_->setKindsFolder(options_.kindsDir);
     if (extensions_) {
         extensions_->bind(*api_);
     } else {
@@ -166,6 +175,20 @@ std::vector<std::string> ApiHost::pairingLinks() const {
     for (const auto& ip : Server::lanAddresses())
         out.push_back("http://" + ip + ":" + std::to_string(httpPort()) + "/?token=" + options_.token);
     return out;
+}
+
+std::vector<std::string> ApiHost::reloadKinds() {
+    std::vector<std::string> errors;
+    loadKindsFolder(session_, options_.kindsDir, errors);
+    if (options_.log)
+        for (const auto& e : errors) options_.log("track kind: " + e);
+    return errors;
+}
+
+bool ApiHost::setKindEnabled(const std::string& id, bool on) {
+    if (!session_.setKindEnabled(id, on)) return false;
+    saveKindSettings(session_, options_.kindsDir);
+    return true;
 }
 
 std::string ApiHost::localLink() const { return "http://127.0.0.1:" + std::to_string(httpPort()) + "/"; }

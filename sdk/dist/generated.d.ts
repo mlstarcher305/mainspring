@@ -115,6 +115,14 @@ export interface Track {
     /** Always 5: the instrument slot, then 4 inserts. */
     slots: SlotState[];
     signal?: SignalTrack;
+    /** How front ends show it, from its kind (or worked out from what it holds when the kind is not installed). */
+    look?: {
+        kindName: string;
+        holds: string[];
+        editor: string;
+        lane: string;
+        colour: string;
+    };
 }
 export interface SlotState {
     index: number;
@@ -566,6 +574,86 @@ export interface ClipSource {
     length: number;
     sampleRate: number;
     channels: number;
+}
+export interface TrackKindSlot {
+    /** 0 the instrument slot, 1 to 4 the inserts. */
+    slot: number;
+    /** builtin, faust, wasm or plugin, as slots.set. */
+    kind: string;
+    name?: string;
+    /** A file; relative paths are inside the kind's folder. */
+    path?: string;
+    code?: string;
+    pluginId?: string;
+}
+/** A track kind as written in a package's signalbox-kind.json. Unknown keys are ignored. */
+export interface TrackKindPackage {
+    id: TrackKind;
+    /** Display name, also the base of new tracks' names ("Tape 1"). */
+    name?: string;
+    /** One sentence for menus. */
+    description?: string;
+    /** What its tracks hold: audio and midi clips, or signal lanes (not both). */
+    holds?: Array<"audio" | "midi" | "signal">;
+    inputs?: {
+        /** New tracks listen to the first audio input. */
+        audio?: boolean;
+        /** New tracks take notes from every MIDI input. */
+        midi?: boolean;
+    };
+    monitor?: MonitorMode;
+    /** Starting fader, linear (default 0.8). */
+    gain?: number;
+    /** What new tracks start with in their slots. */
+    slots?: TrackKindSlot[];
+    /** For kinds that hold signal: the lanes, port and loop new tracks start with. */
+    signal?: SignalTrack | null;
+    /** What opens on a clip or lane: piano-roll, audio, signal-lanes, none, or panel:<extension id>. */
+    editor?: string;
+    /** How the arrange lane is drawn: notes, waveform, signal or blocks. */
+    lane?: string;
+    /** #rrggbb, or empty for the theme's colour. */
+    colour?: string;
+    /** The mixer strip's controls, as mixer.declareControls takes them; empty for the standard set. */
+    controls?: unknown[];
+}
+export interface TrackKindInfo {
+    id: TrackKind;
+    /** Display name, also the base of new tracks' names ("Tape 1"). */
+    name: string;
+    /** One sentence for menus. */
+    description: string;
+    /** What its tracks hold: audio and midi clips, or signal lanes (not both). */
+    holds: Array<"audio" | "midi" | "signal">;
+    inputs: {
+        /** New tracks listen to the first audio input. */
+        audio?: boolean;
+        /** New tracks take notes from every MIDI input. */
+        midi?: boolean;
+    };
+    monitor: MonitorMode;
+    /** Starting fader, linear (default 0.8). */
+    gain: number;
+    /** What new tracks start with in their slots. */
+    slots: TrackKindSlot[];
+    /** For kinds that hold signal: the lanes, port and loop new tracks start with. */
+    signal: SignalTrack | null;
+    /** What opens on a clip or lane: piano-roll, audio, signal-lanes, none, or panel:<extension id>. */
+    editor: string;
+    /** How the arrange lane is drawn: notes, waveform, signal or blocks. */
+    lane: string;
+    /** #rrggbb, or empty for the theme's colour. */
+    colour: string;
+    /** The mixer strip's controls, as mixer.declareControls takes them; empty for the standard set. */
+    controls: unknown[];
+    /** bundled, folder, client (registered over the API) or the extension's id. */
+    owner: string;
+    /** The package folder, or empty. */
+    folder: string;
+    /** Offered by Add track and tracks.add. Tracks of a kind that is off keep working. */
+    enabled: boolean;
+    /** It covers another kind with the same id (such as a bundled one), which comes back when it goes. */
+    replaces: boolean;
 }
 /** Parameters of session.hello. */
 export interface SessionHelloParams {
@@ -1591,6 +1679,50 @@ export interface MixerMoveSlotParams {
 }
 /** Result of mixer.moveSlot. */
 export type MixerMoveSlotResult = Strip;
+/** Result of kinds.list. */
+export type KindsListResult = {
+    kinds: TrackKindInfo[];
+};
+/** Parameters of kinds.get. */
+export interface KindsGetParams {
+    /** The kind's id. */
+    kind: TrackKind;
+}
+/** Result of kinds.get. */
+export type KindsGetResult = TrackKindInfo;
+/** Parameters of kinds.register. */
+export interface KindsRegisterParams {
+    /** The kind, as in a package's signalbox-kind.json. */
+    kind: TrackKindPackage;
+}
+/** Result of kinds.register. */
+export type KindsRegisterResult = TrackKindInfo;
+/** Parameters of kinds.unregister. */
+export interface KindsUnregisterParams {
+    /** The kind's id. */
+    kind: TrackKind;
+}
+/** Result of kinds.unregister. */
+export type KindsUnregisterResult = {
+    removed: string;
+};
+/** Parameters of kinds.setEnabled. */
+export interface KindsSetEnabledParams {
+    /** The kind's id. */
+    kind: TrackKind;
+    /** True to offer it. */
+    enabled: boolean;
+}
+/** Result of kinds.setEnabled. */
+export type KindsSetEnabledResult = TrackKindInfo;
+/** Result of kinds.reload. */
+export type KindsReloadResult = {
+    /** The folder read, empty when there is none. */
+    folder: string;
+    kinds: TrackKindInfo[];
+    /** Packages that could not be read, and why. */
+    errors: string[];
+};
 /** Every method, by name: its parameters and its result. */
 export interface Methods {
     "session.hello": {
@@ -2020,6 +2152,30 @@ export interface Methods {
     "mixer.moveSlot": {
         params: MixerMoveSlotParams;
         result: MixerMoveSlotResult;
+    };
+    "kinds.list": {
+        params: Record<string, never>;
+        result: KindsListResult;
+    };
+    "kinds.get": {
+        params: KindsGetParams;
+        result: KindsGetResult;
+    };
+    "kinds.register": {
+        params: KindsRegisterParams;
+        result: KindsRegisterResult;
+    };
+    "kinds.unregister": {
+        params: KindsUnregisterParams;
+        result: KindsUnregisterResult;
+    };
+    "kinds.setEnabled": {
+        params: KindsSetEnabledParams;
+        result: KindsSetEnabledResult;
+    };
+    "kinds.reload": {
+        params: Record<string, never>;
+        result: KindsReloadResult;
     };
 }
 /** Every event, by name: the data it carries. */
@@ -2685,6 +2841,40 @@ export declare class GeneratedApi {
          * Messages are not stored: only connections subscribed at the time get them, the sender included. Keep them small (64 KB at most).
          */
         post: (params: BusPostParams) => Promise<BusPostResult>;
+    };
+    readonly kinds: {
+        /**
+         * List the track kinds: bundled ones (audio, midi, signal), packages from the kinds folder and ones registered by extensions.
+         * A kind says what a track holds, what it starts with, and how it is shown and mixed. Turned-off kinds are listed with enabled false.
+         */
+        list: () => Promise<KindsListResult>;
+        /**
+         * One track kind.
+         * Errors: NotFound.
+         */
+        get: (params: KindsGetParams) => Promise<KindsGetResult>;
+        /**
+         * Offer a track kind, or replace one with the same id while this connection is open.
+         * Goes away when this connection closes; tracks already made from it stay, with everything they hold. A kind with an id that is taken (even audio or midi) covers it until then. Slot files must be absolute paths and follow slots.set's rules; a kind folder (~/.signalbox/kinds) is the way to ship files with a kind.
+         * Errors: InvalidValue, LocalOnly, ShowLocked.
+         */
+        register: (params: KindsRegisterParams) => Promise<KindsRegisterResult>;
+        /**
+         * Take back a track kind this connection registered.
+         * Errors: NotFound, ShowLocked.
+         */
+        unregister: (params: KindsUnregisterParams) => Promise<KindsUnregisterResult>;
+        /**
+         * Turn a track kind on or off, and remember the choice.
+         * A kind that is off is not offered by Add track or tracks.add. Tracks that already use it keep working. Bundled kinds can be turned off too.
+         * Errors: NotFound, ShowLocked.
+         */
+        setEnabled: (params: KindsSetEnabledParams) => Promise<KindsSetEnabledResult>;
+        /**
+         * Read the kinds folder again (~/.signalbox/kinds), after adding, changing or removing a package.
+         * Errors: LocalOnly.
+         */
+        reload: () => Promise<KindsReloadResult>;
     };
     constructor(caller: Caller);
 }

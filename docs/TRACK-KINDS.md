@@ -1,0 +1,111 @@
+# Track kinds
+
+Signalbox does things at times. Audio and MIDI are two of the things it can do, and they get no special
+treatment. A **track kind** says what a kind of track is, and audio, MIDI and signal tracks are three kinds
+like any other. They come as **bundled packages** in [kinds/](../kinds/), written in the same format you use
+for your own. You can turn them off, or replace them with a package that has the same id.
+
+## What a kind decides, and what the core does
+
+A kind picks and sets up parts that the core provides. It never adds native code to the core.
+
+| A kind decides | The core provides, the same way for every kind |
+| --- | --- |
+| What its tracks hold: audio clips, MIDI clips, or signal lanes | Playing and recording clips; sending lanes to output ports |
+| Which inputs a new track listens to, monitoring, starting level | Inputs, monitoring and the record path |
+| What its slots start with (built-ins, Faust, WebAssembly, plugins) | Running slots in real time, sandboxed |
+| Which editor opens, how its lane is drawn, its colour | The editors and lane styles front ends offer |
+| What its mixer strip shows | Faders, knobs, toggles, automation, groups, MIDI learn |
+
+Kinds come in two tiers, and both use the same package:
+
+- **Real-time kinds** do their sound work in slots that run inside the engine: [Faust](faust-modules.md) and
+  [WebAssembly](WASM.md) modules are sandboxed (a bad module can't crash the audio), and plugins can run in
+  their own process. The Tape example below is one.
+- **Control-rate kinds** hold signal lanes that go to an output port, usually an
+  [extension's driver](SIGNALS.md) for lights, motors, OSC or serial devices. A few milliseconds of slack is
+  fine there, so the work happens out of process.
+
+## The package format
+
+A kind is a folder with a `signalbox-kind.json`, plus any files its slots use:
+
+```json
+{
+  "id": "org.signalbox.examples.tape",
+  "name": "Tape",
+  "description": "An audio track that sounds like tape.",
+  "holds": ["audio"],
+  "inputs": { "audio": true, "midi": false },
+  "monitor": "auto",
+  "gain": 0.7,
+  "slots": [{ "slot": 1, "kind": "faust", "path": "tape.dsp" }],
+  "editor": "audio",
+  "lane": "waveform",
+  "colour": "#c2410c",
+  "controls": [
+    { "id": "level", "label": "Level", "kind": "fader", "unit": "dB", "min": 0, "max": 4, "target": "gain" },
+    { "id": "drive", "label": "Drive", "kind": "knob", "min": 0, "max": 1, "target": "param:1:drive" }
+  ]
+}
+```
+
+| Key | Meaning |
+| --- | --- |
+| `id` | Letters, digits and `. - _ /`. Use a reverse domain name for your own (`com.you.tape`). The same id as another kind replaces it. |
+| `name` | Shown in menus. New tracks are called "Tape 1", "Tape 2" and so on. |
+| `description` | One sentence for menus and browsers. |
+| `holds` | `"audio"` and/or `"midi"` clips, or `"signal"` lanes (not both clips and lanes). |
+| `inputs` | `audio: true` listens to the first audio input; `midi: true` takes notes from every MIDI input. |
+| `monitor` | `"off"`, `"auto"` (hear the input while armed) or `"on"`. |
+| `gain` | Starting fader, linear (1 is 0 dB). Default 0.8. |
+| `slots` | What new tracks start with: slot 0 is the instrument, 1 to 4 the inserts. Each is a slot spec as `slots.set` takes it. A relative `path` is inside the package folder. |
+| `signal` | For kinds that hold signal: the `port`, `loop` and `lanes` new tracks start with (see SIGNALS.md). |
+| `editor` | What opens on a clip or lane: `"piano-roll"`, `"audio"`, `"signal-lanes"`, `"none"`, or `"panel:<extension id>"` for an extension's own panel. |
+| `lane` | How the arrange lane is drawn: `"notes"`, `"waveform"`, `"signal"` or `"blocks"`. |
+| `colour` | `"#rrggbb"`, or leave it out for the theme's colour. |
+| `controls` | The mixer strip, as [mixer.declareControls](MIXING.md) takes it. Leave it out for the standard gain, pan, mute, solo and sends. |
+
+Unknown keys are ignored, so packages written for a newer Signalbox still load.
+
+## Installing a kind
+
+Put the folder in `~/.signalbox/kinds/` and either restart Signalbox or call `kinds.reload`
+(`signalbox kinds reload` from the command line). `kinds.reload` reports packages it could not read and why.
+
+```sh
+cp -R examples/kinds/tape ~/.signalbox/kinds/
+signalbox kinds reload
+signalbox tracks add org.signalbox.examples.tape
+```
+
+An extension can also offer kinds while it runs, with `kinds.register`. They go away when it stops, and
+tracks made from them stay.
+
+## Turning kinds off and replacing them
+
+`kinds.setEnabled` turns a kind off or on, and Signalbox remembers the choice in
+`~/.signalbox/kinds/settings.json`. A kind that is off is not offered when you add a track. Tracks that
+already use it keep working. The bundled audio, MIDI and signal kinds can be turned off too.
+
+A package with the id `audio` replaces the bundled audio kind. `kinds.list` shows it with `replaces: true`,
+and the bundled one comes back if the package goes away.
+
+## Projects
+
+A project saves each track's kind id and everything the track holds: clips, lanes, slots, inputs and mixer
+settings. So a project opens even where its kinds are not installed. Those tracks play exactly as before,
+and front ends fall back to what the track holds to pick an editor and lane style. Their mixer strips show
+the standard controls until the kind is installed again.
+
+## Signal track types
+
+`signals.registerType` predates kinds and still works. A track type is a preset of the `signal` kind: it
+gives a new signal track its lanes, port and loop. The DMX extension's "RGB light" is one. Tracks made from a
+type have the kind `signal` and the type's id in `signal.type`.
+
+## What a kind cannot change (yet)
+
+How clips are read and recorded is a core part that every kind uses. A kind can process what comes off a
+clip in its slots, but it can't replace clip playback itself. A varispeed tape transport, for example, would
+need that, so it would need a new core part that kinds can then choose.

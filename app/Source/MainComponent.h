@@ -114,6 +114,7 @@ private:
     void showAudioSettings();
     void scanPlugins();
     void showAddMenu();
+    juce::PopupMenu kindsMenu();
     void openDemo();
     void toggleLoop();
     void layoutToolbar(juce::Rectangle<int> bar);

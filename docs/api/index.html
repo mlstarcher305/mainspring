@@ -162,6 +162,13 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#show.set">show.set</a>
 <h2>bus</h2>
 <a href="#bus.post">bus.post</a>
+<h2>kinds</h2>
+<a href="#kinds.list">kinds.list</a>
+<a href="#kinds.get">kinds.get</a>
+<a href="#kinds.register">kinds.register</a>
+<a href="#kinds.unregister">kinds.unregister</a>
+<a href="#kinds.setEnabled">kinds.setEnabled</a>
+<a href="#kinds.reload">kinds.reload</a>
 <h2>Event notifications</h2>
 <a href="#event-transport.changed">transport.changed</a>
 <a href="#event-clocks.tick">clocks.tick</a>
@@ -245,6 +252,9 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#type-ControllerPoint">ControllerPoint</a>
 <a href="#type-GainPoint">GainPoint</a>
 <a href="#type-ClipSource">ClipSource</a>
+<a href="#type-TrackKindSlot">TrackKindSlot</a>
+<a href="#type-TrackKindPackage">TrackKindPackage</a>
+<a href="#type-TrackKindInfo">TrackKindInfo</a>
 </nav><main>
 <h1 class="title">Signalbox API</h1><p class="lead">Control Signalbox from outside the app. Every call is JSON-RPC 2.0 over a WebSocket at ws://&lt;host&gt;:7400/api, and most calls can also be sent as OSC messages over UDP to port 7401. This file is the single source of truth: the server validates every request against it, and the TypeScript SDK, the reference docs and the contract tests are generated from it.</p>
 <h2 class="sec">Concepts</h2>
@@ -5126,6 +5136,290 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   &quot;delivered&quot;: 1
 }</pre></div></div>
 </section>
+<h2 class="sec">kinds</h2>
+<section class="m" id="kinds.list"><h3>kinds.list</h3><p class="sum">List the track kinds: bundled ones (audio, midi, signal), packages from the kinds folder and ones registered by extensions.</p>
+<p class="desc">A kind says what a track holds, what it starts with, and how it is shown and mixed. Turned-off kinds are listed with enabled false.</p>
+<div class="tags"><span class="tag">WebSocket only</span></div>
+<div>Result: <code>{ kinds: TrackKindInfo[]; }</code></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">The bundled kinds</div>
+<pre>await ms.kinds.list();</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;kinds.list&quot;,
+  &quot;params&quot;: {}
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;kinds&quot;: [
+    {
+      &quot;id&quot;: &quot;audio&quot;,
+      &quot;name&quot;: &quot;Audio&quot;,
+      &quot;description&quot;: &quot;Records and plays audio clips. Listens to the first audio input.&quot;,
+      &quot;holds&quot;: [
+        &quot;audio&quot;
+      ],
+      &quot;inputs&quot;: {
+        &quot;audio&quot;: true,
+        &quot;midi&quot;: false
+      },
+      &quot;monitor&quot;: &quot;auto&quot;,
+      &quot;gain&quot;: 0.8,
+      &quot;slots&quot;: [],
+      &quot;signal&quot;: null,
+      &quot;editor&quot;: &quot;audio&quot;,
+      &quot;lane&quot;: &quot;waveform&quot;,
+      &quot;colour&quot;: &quot;&quot;,
+      &quot;controls&quot;: [],
+      &quot;owner&quot;: &quot;bundled&quot;,
+      &quot;folder&quot;: &quot;&quot;,
+      &quot;enabled&quot;: true,
+      &quot;replaces&quot;: false
+    }
+  ]
+}</pre></div></div>
+</section>
+<section class="m" id="kinds.get"><h3>kinds.get</h3><p class="sum">One track kind.</p>
+<div class="tags"><span class="tag">WebSocket only</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>kind</code> <span class="req">required</span></td><td><code>TrackKind</code></td><td>The kind's id. <span style="color:var(--muted)">(1 to 200 characters)</span></td></tr>
+</table>
+<div>Result: <code><a href="#type-TrackKindInfo">TrackKindInfo</a></code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">The audio kind</div>
+<pre>await ms.kinds.get({ kind: &quot;audio&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;kinds.get&quot;,
+  &quot;params&quot;: {
+    &quot;kind&quot;: &quot;audio&quot;
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;id&quot;: &quot;audio&quot;,
+  &quot;name&quot;: &quot;Audio&quot;,
+  &quot;description&quot;: &quot;Records and plays audio clips. Listens to the first audio input.&quot;,
+  &quot;holds&quot;: [
+    &quot;audio&quot;
+  ],
+  &quot;inputs&quot;: {
+    &quot;audio&quot;: true,
+    &quot;midi&quot;: false
+  },
+  &quot;monitor&quot;: &quot;auto&quot;,
+  &quot;gain&quot;: 0.8,
+  &quot;slots&quot;: [],
+  &quot;signal&quot;: null,
+  &quot;editor&quot;: &quot;audio&quot;,
+  &quot;lane&quot;: &quot;waveform&quot;,
+  &quot;colour&quot;: &quot;&quot;,
+  &quot;controls&quot;: [],
+  &quot;owner&quot;: &quot;bundled&quot;,
+  &quot;folder&quot;: &quot;&quot;,
+  &quot;enabled&quot;: true,
+  &quot;replaces&quot;: false
+}</pre></div></div>
+</section>
+<section class="m" id="kinds.register"><h3>kinds.register</h3><p class="sum">Offer a track kind, or replace one with the same id while this connection is open.</p>
+<p class="desc">Goes away when this connection closes; tracks already made from it stay, with everything they hold. A kind with an id that is taken (even audio or midi) covers it until then. Slot files must be absolute paths and follow slots.set's rules; a kind folder (~/.signalbox/kinds) is the way to ship files with a kind.</p>
+<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends tracks.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>kind</code> <span class="req">required</span></td><td><code>TrackKindPackage</code></td><td>The kind, as in a package's signalbox-kind.json.</td></tr>
+</table>
+<div>Result: <code><a href="#type-TrackKindInfo">TrackKindInfo</a></code></div>
+<div style="margin-top:6px">Errors: <code>1004</code> Invalid value, <code>1007</code> Only from this computer, <code>1010</code> Show-safe mode is on</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Offer a tape track</div>
+<pre>await ms.kinds.register({ kind: {id: &quot;org.example.tape&quot;, name: &quot;Tape&quot;, holds: [&quot;audio&quot;], inputs: {audio: true}, slots: [{slot: 1, kind: &quot;builtin&quot;, name: &quot;test-tone&quot;}], colour: &quot;#c2410c&quot;, editor: &quot;audio&quot;, lane: &quot;waveform&quot;, controls: [{id: &quot;level&quot;, label: &quot;Level&quot;, kind: &quot;fader&quot;, unit: &quot;dB&quot;, min: 0, max: 4, default: 0.8, target: &quot;gain&quot;}]} });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;kinds.register&quot;,
+  &quot;params&quot;: {
+    &quot;kind&quot;: {
+      &quot;id&quot;: &quot;org.example.tape&quot;,
+      &quot;name&quot;: &quot;Tape&quot;,
+      &quot;holds&quot;: [
+        &quot;audio&quot;
+      ],
+      &quot;inputs&quot;: {
+        &quot;audio&quot;: true
+      },
+      &quot;slots&quot;: [
+        {
+          &quot;slot&quot;: 1,
+          &quot;kind&quot;: &quot;builtin&quot;,
+          &quot;name&quot;: &quot;test-tone&quot;
+        }
+      ],
+      &quot;colour&quot;: &quot;#c2410c&quot;,
+      &quot;editor&quot;: &quot;audio&quot;,
+      &quot;lane&quot;: &quot;waveform&quot;,
+      &quot;controls&quot;: [
+        {
+          &quot;id&quot;: &quot;level&quot;,
+          &quot;label&quot;: &quot;Level&quot;,
+          &quot;kind&quot;: &quot;fader&quot;,
+          &quot;unit&quot;: &quot;dB&quot;,
+          &quot;min&quot;: 0,
+          &quot;max&quot;: 4,
+          &quot;default&quot;: 0.8,
+          &quot;target&quot;: &quot;gain&quot;
+        }
+      ]
+    }
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;id&quot;: &quot;org.example.tape&quot;,
+  &quot;name&quot;: &quot;Tape&quot;,
+  &quot;description&quot;: &quot;&quot;,
+  &quot;holds&quot;: [
+    &quot;audio&quot;
+  ],
+  &quot;inputs&quot;: {
+    &quot;audio&quot;: true,
+    &quot;midi&quot;: false
+  },
+  &quot;monitor&quot;: &quot;auto&quot;,
+  &quot;gain&quot;: 0.8,
+  &quot;slots&quot;: [
+    {
+      &quot;slot&quot;: 1,
+      &quot;kind&quot;: &quot;builtin&quot;,
+      &quot;name&quot;: &quot;test-tone&quot;
+    }
+  ],
+  &quot;signal&quot;: null,
+  &quot;editor&quot;: &quot;audio&quot;,
+  &quot;lane&quot;: &quot;waveform&quot;,
+  &quot;colour&quot;: &quot;#c2410c&quot;,
+  &quot;controls&quot;: [
+    {
+      &quot;id&quot;: &quot;level&quot;,
+      &quot;label&quot;: &quot;Level&quot;,
+      &quot;kind&quot;: &quot;fader&quot;,
+      &quot;unit&quot;: &quot;dB&quot;,
+      &quot;min&quot;: 0,
+      &quot;max&quot;: 4,
+      &quot;default&quot;: 0.8,
+      &quot;target&quot;: &quot;gain&quot;
+    }
+  ],
+  &quot;owner&quot;: &quot;client&quot;,
+  &quot;folder&quot;: &quot;&quot;,
+  &quot;enabled&quot;: true,
+  &quot;replaces&quot;: false
+}</pre></div></div>
+</section>
+<section class="m" id="kinds.unregister"><h3>kinds.unregister</h3><p class="sum">Take back a track kind this connection registered.</p>
+<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends tracks.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>kind</code> <span class="req">required</span></td><td><code>TrackKind</code></td><td>The kind's id. <span style="color:var(--muted)">(1 to 200 characters)</span></td></tr>
+</table>
+<div>Result: <code>{ removed: string; }</code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1010</code> Show-safe mode is on</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Take back the tape kind <span style="font-weight:400">(after kinds.register)</span></div>
+<pre>await ms.kinds.unregister({ kind: &quot;org.example.tape&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;kinds.unregister&quot;,
+  &quot;params&quot;: {
+    &quot;kind&quot;: &quot;org.example.tape&quot;
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;removed&quot;: &quot;org.example.tape&quot;
+}</pre></div></div>
+</section>
+<section class="m" id="kinds.setEnabled"><h3>kinds.setEnabled</h3><p class="sum">Turn a track kind on or off, and remember the choice.</p>
+<p class="desc">A kind that is off is not offered by Add track or tracks.add. Tracks that already use it keep working. Bundled kinds can be turned off too.</p>
+<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends tracks.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>kind</code> <span class="req">required</span></td><td><code>TrackKind</code></td><td>The kind's id. <span style="color:var(--muted)">(1 to 200 characters)</span></td></tr>
+<tr><td><code>enabled</code> <span class="req">required</span></td><td><code>boolean</code></td><td>True to offer it.</td></tr>
+</table>
+<div>Result: <code><a href="#type-TrackKindInfo">TrackKindInfo</a></code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1010</code> Show-safe mode is on</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Turn off signal tracks</div>
+<pre>await ms.kinds.setEnabled({ kind: &quot;signal&quot;, enabled: false });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;kinds.setEnabled&quot;,
+  &quot;params&quot;: {
+    &quot;kind&quot;: &quot;signal&quot;,
+    &quot;enabled&quot;: false
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;id&quot;: &quot;signal&quot;,
+  &quot;name&quot;: &quot;Audio&quot;,
+  &quot;description&quot;: &quot;Records and plays audio clips. Listens to the first audio input.&quot;,
+  &quot;holds&quot;: [
+    &quot;audio&quot;
+  ],
+  &quot;inputs&quot;: {
+    &quot;audio&quot;: true,
+    &quot;midi&quot;: false
+  },
+  &quot;monitor&quot;: &quot;auto&quot;,
+  &quot;gain&quot;: 0.8,
+  &quot;slots&quot;: [],
+  &quot;signal&quot;: null,
+  &quot;editor&quot;: &quot;audio&quot;,
+  &quot;lane&quot;: &quot;waveform&quot;,
+  &quot;colour&quot;: &quot;&quot;,
+  &quot;controls&quot;: [],
+  &quot;owner&quot;: &quot;bundled&quot;,
+  &quot;folder&quot;: &quot;&quot;,
+  &quot;enabled&quot;: false,
+  &quot;replaces&quot;: false
+}</pre></div></div>
+</section>
+<section class="m" id="kinds.reload"><h3>kinds.reload</h3><p class="sum">Read the kinds folder again (~/.signalbox/kinds), after adding, changing or removing a package.</p>
+<div class="tags"><span class="tag">this computer only</span><span class="tag">WebSocket only</span><span class="tag">sends tracks.changed</span></div>
+<div>Result: <code>{ /** The folder read, empty when there is none. */ folder: string; kinds: TrackKindInfo[]; /** Packages that could not be read, and why. */ errors: string[]; }</code></div>
+<div style="margin-top:6px">Errors: <code>1007</code> Only from this computer</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Nothing in the folder yet</div>
+<pre>await ms.kinds.reload();</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;kinds.reload&quot;,
+  &quot;params&quot;: {}
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;folder&quot;: &quot;{tmp}/kinds&quot;,
+  &quot;kinds&quot;: [
+    {
+      &quot;id&quot;: &quot;audio&quot;,
+      &quot;name&quot;: &quot;Audio&quot;,
+      &quot;description&quot;: &quot;Records and plays audio clips. Listens to the first audio input.&quot;,
+      &quot;holds&quot;: [
+        &quot;audio&quot;
+      ],
+      &quot;inputs&quot;: {
+        &quot;audio&quot;: true,
+        &quot;midi&quot;: false
+      },
+      &quot;monitor&quot;: &quot;auto&quot;,
+      &quot;gain&quot;: 0.8,
+      &quot;slots&quot;: [],
+      &quot;signal&quot;: null,
+      &quot;editor&quot;: &quot;audio&quot;,
+      &quot;lane&quot;: &quot;waveform&quot;,
+      &quot;colour&quot;: &quot;&quot;,
+      &quot;controls&quot;: [],
+      &quot;owner&quot;: &quot;bundled&quot;,
+      &quot;folder&quot;: &quot;&quot;,
+      &quot;enabled&quot;: true,
+      &quot;replaces&quot;: false
+    }
+  ],
+  &quot;errors&quot;: []
+}</pre></div></div>
+</section>
 <h2 class="sec">Events</h2>
 <section class="m" id="event-transport.changed"><h3>transport.changed</h3><p class="sum">The transport started, stopped, started or stopped recording, moved, or its loop changed.</p>
 <pre>ms.on('transport.changed', (data) =&gt; { ... });</pre>
@@ -5649,6 +5943,14 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   /** Always 5: the instrument slot, then 4 inserts. */
   slots: SlotState[];
   signal?: SignalTrack;
+  /** How front ends show it, from its kind (or worked out from what it holds when the kind is not installed). */
+  look?: {
+    kindName: string;
+    holds: string[];
+    editor: string;
+    lane: string;
+    colour: string;
+  };
 };</pre></section>
 <section class="m" id="type-SlotState"><h3>SlotState</h3>
 <pre>type SlotState = {
@@ -6124,6 +6426,88 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   length: number;
   sampleRate: number;
   channels: number;
+};</pre></section>
+<section class="m" id="type-TrackKindSlot"><h3>TrackKindSlot</h3>
+<pre>type TrackKindSlot = {
+  /** 0 the instrument slot, 1 to 4 the inserts. */
+  slot: number;
+  /** builtin, faust, wasm or plugin, as slots.set. */
+  kind: string;
+  name?: string;
+  /** A file; relative paths are inside the kind's folder. */
+  path?: string;
+  code?: string;
+  pluginId?: string;
+};</pre></section>
+<section class="m" id="type-TrackKindPackage"><h3>TrackKindPackage</h3><p class="desc">A track kind as written in a package's signalbox-kind.json. Unknown keys are ignored.</p>
+<pre>type TrackKindPackage = {
+  id: TrackKind;
+  /** Display name, also the base of new tracks' names (&quot;Tape 1&quot;). */
+  name?: string;
+  /** One sentence for menus. */
+  description?: string;
+  /** What its tracks hold: audio and midi clips, or signal lanes (not both). */
+  holds?: Array&lt;&quot;audio&quot; | &quot;midi&quot; | &quot;signal&quot;&gt;;
+  inputs?: {
+    /** New tracks listen to the first audio input. */
+    audio?: boolean;
+    /** New tracks take notes from every MIDI input. */
+    midi?: boolean;
+  };
+  monitor?: MonitorMode;
+  /** Starting fader, linear (default 0.8). */
+  gain?: number;
+  /** What new tracks start with in their slots. */
+  slots?: TrackKindSlot[];
+  /** For kinds that hold signal: the lanes, port and loop new tracks start with. */
+  signal?: SignalTrack | null;
+  /** What opens on a clip or lane: piano-roll, audio, signal-lanes, none, or panel:&lt;extension id&gt;. */
+  editor?: string;
+  /** How the arrange lane is drawn: notes, waveform, signal or blocks. */
+  lane?: string;
+  /** #rrggbb, or empty for the theme's colour. */
+  colour?: string;
+  /** The mixer strip's controls, as mixer.declareControls takes them; empty for the standard set. */
+  controls?: unknown[];
+};</pre></section>
+<section class="m" id="type-TrackKindInfo"><h3>TrackKindInfo</h3>
+<pre>type TrackKindInfo = {
+  id: TrackKind;
+  /** Display name, also the base of new tracks' names (&quot;Tape 1&quot;). */
+  name: string;
+  /** One sentence for menus. */
+  description: string;
+  /** What its tracks hold: audio and midi clips, or signal lanes (not both). */
+  holds: Array&lt;&quot;audio&quot; | &quot;midi&quot; | &quot;signal&quot;&gt;;
+  inputs: {
+    /** New tracks listen to the first audio input. */
+    audio?: boolean;
+    /** New tracks take notes from every MIDI input. */
+    midi?: boolean;
+  };
+  monitor: MonitorMode;
+  /** Starting fader, linear (default 0.8). */
+  gain: number;
+  /** What new tracks start with in their slots. */
+  slots: TrackKindSlot[];
+  /** For kinds that hold signal: the lanes, port and loop new tracks start with. */
+  signal: SignalTrack | null;
+  /** What opens on a clip or lane: piano-roll, audio, signal-lanes, none, or panel:&lt;extension id&gt;. */
+  editor: string;
+  /** How the arrange lane is drawn: notes, waveform, signal or blocks. */
+  lane: string;
+  /** #rrggbb, or empty for the theme's colour. */
+  colour: string;
+  /** The mixer strip's controls, as mixer.declareControls takes them; empty for the standard set. */
+  controls: unknown[];
+  /** bundled, folder, client (registered over the API) or the extension's id. */
+  owner: string;
+  /** The package folder, or empty. */
+  folder: string;
+  /** Offered by Add track and tracks.add. Tracks of a kind that is off keep working. */
+  enabled: boolean;
+  /** It covers another kind with the same id (such as a bundled one), which comes back when it goes. */
+  replaces: boolean;
 };</pre></section>
 <h2 class="sec">Error codes</h2><table><tr><th>Code</th><th>Name</th><th>Meaning</th></tr>
 <tr><td><code>1001</code></td><td>NotFound</td><td>Not found: Names the clock or track that does not exist.</td></tr>

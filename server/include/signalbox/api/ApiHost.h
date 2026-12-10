@@ -47,6 +47,9 @@ public:
         std::string node;
         // User themes folder, see ThemeStore::Options ("-": none).
         std::string themesDir;
+        // Track kind packages, one folder each, plus settings.json for kinds
+        // turned off. Empty: ~/.signalbox/kinds; "-": none.
+        std::string kindsDir;
     };
 
     ApiHost(Session& session, Options options);
@@ -79,6 +82,12 @@ public:
     std::vector<std::string> pairingLinks() const;
     // The page on this computer: http://127.0.0.1:7400/
     std::string localLink() const;
+
+    // Track kinds: reads the kinds folder again (returns its problems), and
+    // turns a kind on or off, remembering the choice in its settings.json.
+    std::vector<std::string> reloadKinds();
+    bool setKindEnabled(const std::string& id, bool on);
+    const std::string& kindsFolder() const { return options_.kindsDir; }
 
     Api& api() { return *api_; }
     ExtensionHost* extensions() { return extensions_.get(); }

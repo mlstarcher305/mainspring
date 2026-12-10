@@ -407,6 +407,7 @@ public:
     const TrackKinds& kinds() const { return kinds_; }
     // Adds or replaces a kind (owner: an extension id, or "" for the host).
     bool registerKind(TrackKindDef def, std::string& error);
+    bool unregisterKind(const std::string& id, const std::string& owner);
     int loadKindFolder(const std::string& dir, std::vector<std::string>& errors);
     bool setKindEnabled(const std::string& id, bool on);
     void setDisabledKinds(const std::vector<std::string>& ids);

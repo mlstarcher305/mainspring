@@ -201,6 +201,20 @@ bool TrackKinds::removeOwned(const std::string& owner) {
     return changed;
 }
 
+bool TrackKinds::remove(const std::string& id, const std::string& owner) {
+    auto it = layers_.find(id);
+    if (it == layers_.end()) return false;
+    const size_t before = it->second.size();
+    std::erase_if(it->second, [&](const TrackKindDef& d) { return d.owner == owner; });
+    const bool changed = it->second.size() != before;
+    if (it->second.empty()) {
+        std::erase(order_, id);
+        layers_.erase(it);
+    }
+    if (changed) ++revision_;
+    return changed;
+}
+
 int TrackKinds::loadFolder(const std::string& dir, std::vector<std::string>& errors) {
     // Drop what this folder gave last time, so removed packages go away.
     for (auto it = layers_.begin(); it != layers_.end();) {

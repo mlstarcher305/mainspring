@@ -15,6 +15,12 @@ namespace signalbox::api {
 
 class Server;
 
+// Loads the kind packages in `folder` (one subfolder each) and its
+// settings.json (kinds turned off) into a session; problems go in `errors`.
+int loadKindsFolder(Session& session, const std::string& folder, std::vector<std::string>& errors);
+// Writes which kinds are turned off to the folder's settings.json.
+void saveKindSettings(const Session& session, const std::string& folder);
+
 // Connects every API method to a Session, and turns Session events into API
 // events.
 //
@@ -35,8 +41,11 @@ public:
     // Sends output port frames to the connections that registered the ports.
     // Call on every tick, not throttled like publish().
     void flushPorts(Server& server);
-    // A connection closed: its ports and track types go.
+    // A connection closed: its ports, track types and track kinds go.
     void connectionClosed(uint64_t connection);
+    // The folder of kind packages (~/.signalbox/kinds) that kinds.reload
+    // reads and whose settings.json kinds.setEnabled writes.
+    void setKindsFolder(std::string folder) { kindsFolder_ = std::move(folder); }
 
     // Bar and beat (from 1) of a position in quarters under a meter.
     static std::pair<int, int> barAndBeat(double quarter, int numerator, int denominator);
@@ -66,6 +75,9 @@ private:
     void onSessionEvent(const SessionEvent& e);
     void bindControls();  // SessionApiControls.cpp
     void bindClips();     // SessionApiClips.cpp: clip editing and the audio editor
+    void bindKinds();     // SessionApiKinds.cpp: track kinds
+    json kindJson(const TrackKindDef& d) const;
+    std::string kindsFolder_;
     json controlsJson(const std::string& strip) const;  // throws NotFound
     json groupJson(const std::string& id) const;        // throws NotFound
     bool isGroup(const std::string& id) const;
