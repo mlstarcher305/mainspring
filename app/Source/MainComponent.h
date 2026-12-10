@@ -90,7 +90,7 @@ public:
         cmdSettings, cmdExtensions, cmdScanPlugins, cmdAudioSettings,
         cmdGoToStart, cmdGoToEnd, cmdZoomIn, cmdZoomOut, cmdZoomFit,
         cmdSplit, cmdDuplicate, cmdDelete, cmdFoldGroups, cmdUnfoldGroups,
-        cmdShortcuts,
+        cmdShortcuts, cmdAddMarker, cmdPrevMarker, cmdNextMarker,
     };
     juce::ApplicationCommandManager& commands() { return commands_; }
 

@@ -1538,7 +1538,8 @@ void MainComponent::getAllCommands(juce::Array<juce::CommandID>& ids) {
                   cmdAddClick, cmdAddSignal, cmdAddClock, cmdPlayStop, cmdRecord, cmdLoop, cmdShowSafe, cmdViewMix,
                   cmdViewDevices, cmdViewLog, cmdCloseDock, cmdSettings, cmdExtensions, cmdScanPlugins,
                   cmdAudioSettings, cmdGoToStart, cmdGoToEnd, cmdZoomIn, cmdZoomOut, cmdZoomFit, cmdSplit,
-                  cmdDuplicate, cmdDelete, cmdFoldGroups, cmdUnfoldGroups, cmdShortcuts});
+                  cmdDuplicate, cmdDelete, cmdFoldGroups, cmdUnfoldGroups, cmdShortcuts,
+                  cmdAddMarker, cmdPrevMarker, cmdNextMarker});
 }
 
 void MainComponent::getCommandInfo(juce::CommandID id, juce::ApplicationCommandInfo& info) {
@@ -1661,6 +1662,21 @@ void MainComponent::getCommandInfo(juce::CommandID id, juce::ApplicationCommandI
             info.addDefaultKeypress(K::returnKey, 0);
             info.addDefaultKeypress(K::homeKey, 0);
             break;
+        case cmdAddMarker:
+            info.setInfo("Add Marker", "Put a marker where the playhead is", "Transport", 0);
+            info.addDefaultKeypress('m', shift);
+            info.setActive(editable);
+            break;
+        case cmdPrevMarker:
+            info.setInfo("Previous Marker", "Jump to the marker before the playhead", "Transport", 0);
+            info.addDefaultKeypress(K::leftKey, juce::ModifierKeys::altModifier);
+            info.setActive(!session_->markers().empty());
+            break;
+        case cmdNextMarker:
+            info.setInfo("Next Marker", "Jump to the marker after the playhead", "Transport", 0);
+            info.addDefaultKeypress(K::rightKey, juce::ModifierKeys::altModifier);
+            info.setActive(!session_->markers().empty());
+            break;
         case cmdGoToEnd:
             info.setInfo("Go to End", "Move the playhead to where the last clip ends", "Transport", 0);
             info.addDefaultKeypress(K::endKey, 0);
@@ -1744,6 +1760,9 @@ bool MainComponent::perform(const InvocationInfo& info) {
         case cmdAudioSettings: showSettings("audio"); break;
         case cmdShortcuts: showSettings("shortcuts"); break;
         case cmdGoToStart: s.locateSeconds(0.0); break;
+        case cmdAddMarker: arrange_.addMarkerAtPlayhead(); break;
+        case cmdPrevMarker: arrange_.jumpToMarker(-1); break;
+        case cmdNextMarker: arrange_.jumpToMarker(1); break;
         case cmdGoToEnd: s.locateSeconds(arrange_.contentEndSeconds()); break;
         case cmdZoomIn: arrange_.zoomBy(1.4f); break;
         case cmdZoomOut: arrange_.zoomBy(1.0f / 1.4f); break;
@@ -1767,6 +1786,7 @@ juce::String MainComponent::commandStatus() const {
         << static_cast<int>(workbench_.regionShowing("bottom"))
         << static_cast<int>(scanning_.load()) << static_cast<int>(session_->canUndo())
         << static_cast<int>(session_->canRedo()) << static_cast<int>(arrange_.hasSelectedClip())
+        << static_cast<int>(session_->markers().empty())
         << juce::String(session_->undoLabel()) << "|"
         << juce::String(session_->redoLabel());
     return out;
@@ -1813,6 +1833,10 @@ juce::PopupMenu MainComponent::menuNamed(const juce::String& name) {
         m.addSeparator();
         m.addCommandItem(c, cmdGoToStart);
         m.addCommandItem(c, cmdGoToEnd);
+        m.addSeparator();
+        m.addCommandItem(c, cmdAddMarker);
+        m.addCommandItem(c, cmdPrevMarker);
+        m.addCommandItem(c, cmdNextMarker);
         m.addSeparator();
         m.addCommandItem(c, cmdShowSafe);
         m.addSeparator();

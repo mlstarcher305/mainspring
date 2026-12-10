@@ -676,6 +676,7 @@ SessionApi::SessionApi(Api& api, Session& session, std::string appVersion, std::
     bindControls();
     bindClips();
     bindKinds();
+    bindMarkers();
 
     // ---- export
     api_.on("export.start", [this](const json& p, CallContext& ctx) {
@@ -934,6 +935,10 @@ void SessionApi::publish(Server& server) {
     if (projectChanged_) {
         projectChanged_ = false;
         server.publish("project.changed", projectJson(s, false));
+    }
+    if (session_.markersGeneration() != markersSent_) {
+        markersSent_ = session_.markersGeneration();
+        server.publish("markers.changed", {{"markers", markersJson()}});
     }
     if (json show = showJson(); show != lastShow_) {
         lastShow_ = show;

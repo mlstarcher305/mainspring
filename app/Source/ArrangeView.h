@@ -87,6 +87,12 @@ public:
     void foldAll(bool fold);
 
     static constexpr int kRulerHeight = 34;
+    static constexpr int kMarkerHeight = 20;
+
+    // Markers (the Transport menu and shortcuts).
+    void addMarkerAtPlayhead();
+    // The marker after (+1) or before (-1) the playhead; false when there is none.
+    bool jumpToMarker(int direction);
     static constexpr int kMinRowHeight = 28, kMaxRowHeight = 480;
 
     // The layout's "tracks" object. Missing keys keep their defaults.
@@ -104,6 +110,8 @@ private:
     class TrackRow;
     class Rows;
     class GroupRow;
+    class MarkerLane;
+    friend class MarkerLane;
     friend class Ruler;
     friend class TrackRow;
     friend class GroupRow;
@@ -154,6 +162,7 @@ private:
     double selStart_ = 0.0, selEnd_ = 0.0;  // time selection in seconds; empty when equal
 
     std::unique_ptr<Ruler> ruler_;
+    std::unique_ptr<MarkerLane> markerLane_;
     std::unique_ptr<Rows> rows_;
     juce::Viewport viewport_;
     juce::ScrollBar hScroll_{false};

@@ -7,7 +7,7 @@ export type ClockId = string;
 export type TrackId = string;
 /** Tempo in quarter notes per minute. */
 export type Bpm = number;
-export type EventName = "transport.changed" | "clocks.tick" | "clocks.changed" | "tracks.changed" | "track.changed" | "clips.changed" | "slot.changed" | "mixer.changed" | "export.progress" | "project.changed" | "recording.finished" | "session.error" | "extensions.changed" | "extensions.log" | "ports.frame" | "show.changed" | "bus.message" | "theme.changed" | "layout.changed";
+export type EventName = "transport.changed" | "clocks.tick" | "clocks.changed" | "tracks.changed" | "track.changed" | "clips.changed" | "slot.changed" | "mixer.changed" | "export.progress" | "project.changed" | "recording.finished" | "session.error" | "extensions.changed" | "extensions.log" | "ports.frame" | "show.changed" | "bus.message" | "theme.changed" | "layout.changed" | "markers.changed";
 export interface Hello {
     app: "Signalbox";
     appVersion: string;
@@ -765,6 +765,19 @@ export interface LibraryItem {
     permissions: Permission[];
     /** Devices it works with: an extension's, from its manifest, and the same list on the track types and kinds it registered. */
     hardware: string[];
+}
+/** A marker's id, such as m1. */
+export type MarkerId = string;
+/** A named place on the timeline, in seconds from the start (the same on every clock). */
+export interface Marker {
+    id: MarkerId;
+    name: string;
+    seconds: number;
+    /** Index into the theme's clock colours; null for the default. */
+    colour: number | null;
+}
+export interface MarkerList {
+    markers: Marker[];
 }
 /** Parameters of session.hello. */
 export interface SessionHelloParams {
@@ -1700,6 +1713,41 @@ export interface ClipsSetControlsParams {
 }
 /** Result of clips.setControls. */
 export type ClipsSetControlsResult = Clip;
+/** Result of markers.list. */
+export type MarkersListResult = MarkerList;
+/** Parameters of markers.add. */
+export interface MarkersAddParams {
+    /** Seconds from the start. */
+    seconds: number;
+    /** Shown in the markers lane. */
+    name?: string;
+    /** Index into the theme's clock colours; null or left out for the default. */
+    colour?: number | null;
+}
+/** Result of markers.add. */
+export type MarkersAddResult = Marker;
+/** Parameters of markers.update. */
+export interface MarkersUpdateParams {
+    /** The marker. */
+    id: MarkerId;
+    /** New name. */
+    name?: string;
+    /** New time, seconds from the start. */
+    seconds?: number;
+    /** Index into the theme's clock colours; null for the default. */
+    colour?: number | null;
+}
+/** Result of markers.update. */
+export type MarkersUpdateResult = Marker;
+/** Parameters of markers.remove. */
+export interface MarkersRemoveParams {
+    /** The marker. */
+    id: MarkerId;
+}
+/** Result of markers.remove. */
+export type MarkersRemoveResult = {
+    removed: MarkerId;
+};
 /** Parameters of mixer.controls. */
 export interface MixerControlsParams {
     /** The strip. */
@@ -2346,6 +2394,22 @@ export interface Methods {
         params: ClipsSetControlsParams;
         result: ClipsSetControlsResult;
     };
+    "markers.list": {
+        params: Record<string, never>;
+        result: MarkersListResult;
+    };
+    "markers.add": {
+        params: MarkersAddParams;
+        result: MarkersAddResult;
+    };
+    "markers.update": {
+        params: MarkersUpdateParams;
+        result: MarkersUpdateResult;
+    };
+    "markers.remove": {
+        params: MarkersRemoveParams;
+        result: MarkersRemoveResult;
+    };
     "mixer.controls": {
         params: MixerControlsParams;
         result: MixerControlsResult;
@@ -2517,6 +2581,8 @@ export interface Events {
     "layout.changed": {
         active: LayoutId;
     };
+    /** Markers were added, removed, renamed or moved, from the API, the app or an undo. */
+    "markers.changed": MarkerList;
 }
 export type MethodName = keyof Methods;
 export declare const METHOD_NAMES: MethodName[];
@@ -3159,6 +3225,30 @@ export declare class GeneratedApi {
          * Messages are not stored: only connections subscribed at the time get them, the sender included. Keep them small (64 KB at most).
          */
         post: (params: BusPostParams) => Promise<BusPostResult>;
+    };
+    readonly markers: {
+        /**
+         * List the markers, in time order.
+         */
+        list: () => Promise<MarkersListResult>;
+        /**
+         * Add a marker at a time on the timeline.
+         * Undoable. Without a name it gets the next free letter (A, B, ...).
+         * Errors: ShowLocked.
+         */
+        add: (params: MarkersAddParams) => Promise<MarkersAddResult>;
+        /**
+         * Rename, move or recolour a marker.
+         * Undoable. Only the fields given change.
+         * Errors: NotFound, InvalidValue, ShowLocked.
+         */
+        update: (params: MarkersUpdateParams) => Promise<MarkersUpdateResult>;
+        /**
+         * Remove a marker.
+         * Undoable.
+         * Errors: NotFound, ShowLocked.
+         */
+        remove: (params: MarkersRemoveParams) => Promise<MarkersRemoveResult>;
     };
     readonly kinds: {
         /**

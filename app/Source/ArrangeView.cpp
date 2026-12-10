@@ -208,6 +208,208 @@ private:
     bool enabled_ = false, editing_ = false;
 };
 
+// ------------------------------------------------------------------ markers lane
+
+// Named places on the timeline, above the ruler. Double-click an empty spot
+// to add one; click a marker to jump there; drag it to move it (snaps to the
+// reference clock's beats, Alt for free); double-click it to rename;
+// right-click for colour, delete and loop-to-next. In show-safe only jumping works.
+class ArrangeView::MarkerLane final : public juce::Component, public juce::SettableTooltipClient {
+public:
+    explicit MarkerLane(ArrangeView& owner) : owner_(owner) {
+        setTooltip("Markers. Double-click to add one; click one to jump there; drag to move; double-click to rename; "
+                   "right-click for more.");
+    }
+
+    void paint(juce::Graphics& g) override {
+        const auto& t = T();
+        g.fillAll(t.ruler.darker(0.15f));
+        g.setColour(t.border);
+        g.drawHorizontalLine(getHeight() - 1, 0.0f, static_cast<float>(getWidth()));
+        const auto& markers = owner_.host_.session().markers();
+        g.setFont(t.font(t.smallFontSize, true));
+        for (size_t i = 0; i < markers.size(); ++i) {
+            const auto& m = markers[i];
+            const double at = m.id == dragId_ ? dragSeconds_ : m.seconds;
+            const float x = owner_.secondsToX(at);
+            // Its label runs until the next marker (or 160 px).
+            float right = x + 160.0f;
+            if (i + 1 < markers.size()) right = std::min(right, owner_.secondsToX(markers[i + 1].seconds) - 2.0f);
+            if (right < 0 || x > getWidth()) continue;
+            const auto colour = m.colour >= 0 ? t.clockColour(m.colour) : t.accent;
+            auto flag = juce::Rectangle<float>(x, 2.0f, std::max(6.0f, right - x), static_cast<float>(getHeight()) - 5.0f);
+            g.setColour(colour.withAlpha(m.id == selected_ ? 0.55f : 0.28f));
+            g.fillRoundedRectangle(flag, 3.0f);
+            g.setColour(colour);
+            g.fillRect(x, 0.0f, 2.0f, static_cast<float>(getHeight()));
+            g.setColour(t.text);
+            if (flag.getWidth() > 14) g.drawText(juce::String(m.name), flag.reduced(6, 0), juce::Justification::centredLeft, true);
+        }
+        if (markers.empty() && getWidth() > 300) {
+            g.setColour(t.textDim);
+            g.setFont(t.font(t.smallFontSize));
+            g.drawText("Markers: double-click here to add one (Verse, Chorus...)", getLocalBounds().reduced(8, 0),
+                       juce::Justification::centredLeft);
+        }
+        const float px = owner_.secondsToX(owner_.state_.transport.positionSeconds);
+        g.setColour(t.playhead);
+        g.fillRect(juce::Rectangle<float>(px - 1, 0, 2, static_cast<float>(getHeight())));
+    }
+
+    void mouseDown(const juce::MouseEvent& e) override {
+        const MarkerInfo* m = markerAt(e.position.x);
+        dragId_.clear();
+        if (!m) {
+            selected_.clear();
+            repaint();
+            return;
+        }
+        selected_ = m->id;
+        grabbed_ = *m;
+        if (e.mods.isPopupMenu()) {
+            showMenu(*m);
+            return;
+        }
+        repaint();
+    }
+
+    void mouseDrag(const juce::MouseEvent& e) override {
+        if (grabbed_.id.empty() || owner_.locked_ || e.mods.isPopupMenu() || e.getDistanceFromDragStart() < 3) return;
+        dragId_ = grabbed_.id;
+        const double delta = owner_.xToSeconds(e.position.x) - owner_.xToSeconds(static_cast<float>(e.getMouseDownX()));
+        dragSeconds_ = std::max(0.0, owner_.snapSeconds(grabbed_.seconds + delta, e.mods.isAltDown()));
+        repaint();
+    }
+
+    void mouseUp(const juce::MouseEvent& e) override {
+        auto& s = owner_.host_.session();
+        if (!dragId_.empty()) {
+            MarkerInfo m = grabbed_;
+            m.seconds = dragSeconds_;
+            dragId_.clear();
+            std::string error;
+            if (!s.updateMarker(m, error)) owner_.host_.log("Marker: " + juce::String(error));
+        } else if (!grabbed_.id.empty() && !e.mods.isPopupMenu() && e.getNumberOfClicks() == 1) {
+            s.locateSeconds(grabbed_.seconds);
+        }
+        grabbed_ = {};
+        repaint();
+    }
+
+    void mouseDoubleClick(const juce::MouseEvent& e) override {
+        if (owner_.locked_) return;
+        if (const MarkerInfo* m = markerAt(e.position.x)) {
+            rename(*m);
+            return;
+        }
+        auto& s = owner_.host_.session();
+        selected_ = s.addMarker(owner_.snapSeconds(std::max(0.0, owner_.xToSeconds(e.position.x)), e.mods.isAltDown()));
+        repaint();
+    }
+
+    void mouseWheelMove(const juce::MouseEvent& e, const juce::MouseWheelDetails& w) override {
+        owner_.zoom(w.deltaY > 0 ? 1.25f : 0.8f, e.position.x);
+    }
+
+    // Starts renaming a marker in place.
+    void rename(const MarkerInfo& m) {
+        editor_ = std::make_unique<juce::TextEditor>();
+        editor_->setText(m.name, false);
+        editor_->selectAll();
+        editor_->setFont(T().font(T().smallFontSize, true));
+        const float x = owner_.secondsToX(m.seconds);
+        editor_->setBounds(juce::roundToInt(x) + 2, 1, 160, getHeight() - 2);
+        addAndMakeVisible(*editor_);
+        editor_->grabKeyboardFocus();
+        const std::string id = m.id;
+        auto finish = [this, id](bool apply) {
+            if (!editor_) return;
+            const auto text = editor_->getText().trim();
+            juce::MessageManager::callAsync([safe = juce::Component::SafePointer<MarkerLane>(this)] {
+                if (safe) safe->editor_.reset();
+            });
+            if (!apply || text.isEmpty()) return;
+            for (auto m2 : owner_.host_.session().markers())
+                if (m2.id == id) {
+                    m2.name = text.toStdString();
+                    std::string error;
+                    owner_.host_.session().updateMarker(m2, error);
+                }
+        };
+        editor_->onReturnKey = [finish] { finish(true); };
+        editor_->onFocusLost = [finish] { finish(true); };
+        editor_->onEscapeKey = [finish] { finish(false); };
+    }
+
+private:
+    const MarkerInfo* markerAt(float x) const {
+        const auto& markers = owner_.host_.session().markers();
+        // The flag of the last marker starting left of x (within its label), or one close to x.
+        const MarkerInfo* best = nullptr;
+        for (size_t i = 0; i < markers.size(); ++i) {
+            const float mx = owner_.secondsToX(markers[i].seconds);
+            float right = mx + 160.0f;
+            if (i + 1 < markers.size()) right = std::min(right, owner_.secondsToX(markers[i + 1].seconds) - 2.0f);
+            if (x >= mx - 4.0f && x <= std::max(mx + 8.0f, right)) best = &markers[i];
+        }
+        return best;
+    }
+
+    void showMenu(const MarkerInfo& m) {
+        juce::PopupMenu menu;
+        menu.addSectionHeader(juce::String(m.name));
+        const bool open = !owner_.locked_;
+        auto safe = juce::Component::SafePointer<MarkerLane>(this);
+        const MarkerInfo marker = m;
+        menu.addItem("Jump here", [safe, marker] {
+            if (safe) safe->owner_.host_.session().locateSeconds(marker.seconds);
+        });
+        menu.addItem("Rename", open, false, [safe, marker] {
+            if (safe) safe->rename(marker);
+        });
+        juce::PopupMenu colours;
+        const auto& t = T();
+        colours.addItem("Default", open, marker.colour < 0, [safe, marker] {
+            if (!safe) return;
+            auto m2 = marker;
+            m2.colour = -1;
+            std::string error;
+            safe->owner_.host_.session().updateMarker(m2, error);
+        });
+        for (int c = 0; c < 8; ++c)
+            colours.addColouredItem(100 + c, "Colour " + juce::String(c + 1), t.clockColour(c), open, marker.colour == c);
+        menu.addSubMenu("Colour", colours);
+        // Loop from this marker to the next one (or 8 bars on when it is the last).
+        const auto& all = owner_.host_.session().markers();
+        double end = -1.0;
+        for (const auto& x : all)
+            if (x.seconds > marker.seconds + 1e-6) {
+                end = x.seconds;
+                break;
+            }
+        menu.addItem("Loop to the next marker", end > 0, false, [safe, marker, end] {
+            if (safe) safe->owner_.host_.session().setLoop(true, marker.seconds, end);
+        });
+        menu.addSeparator();
+        menu.addItem("Delete", open, false, [safe, marker] {
+            if (safe) safe->owner_.host_.session().removeMarker(marker.id);
+        });
+        menu.showMenuAsync(juce::PopupMenu::Options().withMousePosition(), [safe, marker](int r) {
+            if (!safe || r < 100 || r >= 108) return;
+            auto m2 = marker;
+            m2.colour = r - 100;
+            std::string error;
+            safe->owner_.host_.session().updateMarker(m2, error);
+        });
+    }
+
+    ArrangeView& owner_;
+    std::string selected_, dragId_;
+    MarkerInfo grabbed_;
+    double dragSeconds_ = 0.0;
+    std::unique_ptr<juce::TextEditor> editor_;
+};
+
 // ------------------------------------------------------------------ a track row
 
 class ArrangeView::TrackRow final : public juce::Component {
@@ -716,6 +918,13 @@ public:
             g.drawText(notes.joinIntoString("   "), 6, 2, w - 12, 14, juce::Justification::right);
         }
 
+        // Markers, faintly, so sections line up across tracks.
+        for (const auto& m : session().markers()) {
+            const float x = owner_.secondsToX(m.seconds);
+            if (x < 0 || x > w) continue;
+            g.setColour((m.colour >= 0 ? T().clockColour(m.colour) : T().accent).withAlpha(0.35f));
+            g.drawVerticalLine(static_cast<int>(x), 0.0f, static_cast<float>(h));
+        }
         if (owner_.selEnd_ > owner_.selStart_) {
             const float a = owner_.secondsToX(owner_.selStart_), b = owner_.secondsToX(owner_.selEnd_);
             g.setColour(T().selection.withAlpha(0.14f));
@@ -1348,9 +1557,11 @@ private:
 
 ArrangeView::ArrangeView(ArrangeHost& host) : host_(host) {
     ruler_ = std::make_unique<Ruler>(*this);
+    markerLane_ = std::make_unique<MarkerLane>(*this);
     rows_ = std::make_unique<Rows>(*this);
     setTrackLayout(nlohmann::json::object());
     addAndMakeVisible(*ruler_);
+    addAndMakeVisible(*markerLane_);
     viewport_.setViewedComponent(rows_.get(), false);
     viewport_.setScrollBarsShown(true, false);
     addAndMakeVisible(viewport_);
@@ -1466,6 +1677,7 @@ void ArrangeView::update(const SessionState& state) {
         hScroll_.setCurrentRangeStart(std::max(0.0, pos - visible * 0.05));
     updateScrollRange();
     ruler_->repaint();
+    markerLane_->repaint();
 }
 
 void ArrangeView::rebuildRows() {
@@ -1526,6 +1738,7 @@ void ArrangeView::scrollBarMoved(juce::ScrollBar*, double newRangeStart) {
     viewStart_ = std::max(0.0, newRangeStart);
     repaint();
     ruler_->repaint();
+    markerLane_->repaint();
     for (auto* r : rows_->order) r->repaint();
 }
 
@@ -1539,6 +1752,7 @@ void ArrangeView::zoom(float factor, float anchorX) {
 
 void ArrangeView::resized() {
     auto r = getLocalBounds();
+    auto markers = r.removeFromTop(kMarkerHeight);
     auto top = r.removeFromTop(kRulerHeight);
     auto bottom = r.removeFromBottom(12);
     viewport_.setBounds(r);
@@ -1546,6 +1760,7 @@ void ArrangeView::resized() {
     rows_->setSize(r.getWidth() - (total > r.getHeight() ? viewport_.getScrollBarThickness() : 0), std::max(1, total));
     // The ruler and the scroll bar line up with the lanes.
     ruler_->setBounds(top.getX() + laneLeft(), top.getY(), laneWidth(), top.getHeight());
+    markerLane_->setBounds(markers.getX() + laneLeft(), markers.getY(), laneWidth(), markers.getHeight());
     hScroll_.setBounds(bottom.getX() + laneLeft(), bottom.getY(), laneWidth(), bottom.getHeight());
     rows_->resized();
     updateScrollRange();
@@ -1559,9 +1774,9 @@ void ArrangeView::paint(juce::Graphics& g) {
     g.drawText(headerWidth_ >= 380 ? "Tracks   (double-click a clip to edit it, drag in a lane to select a range)"
                                    : "Tracks   (right-click a header for its layout)",
                hx + 8, 0,
-               headerWidth_ - 8, kRulerHeight, juce::Justification::left, true);
+               headerWidth_ - 8, kRulerHeight + kMarkerHeight, juce::Justification::left, true);
     if (rows_->rows.isEmpty()) {
-        g.drawText("No tracks yet. Use Add track.", getLocalBounds().withTrimmedTop(kRulerHeight + 20),
+        g.drawText("No tracks yet. Use Add track.", getLocalBounds().withTrimmedTop(kRulerHeight + kMarkerHeight + 20),
                    juce::Justification::centredTop);
     }
 }
@@ -1751,6 +1966,7 @@ void ArrangeView::setTimeSelection(double a, double b) {
     selEnd_ = std::max(a, b);
     repaint();
     ruler_->repaint();
+    markerLane_->repaint();
     for (auto* r : rows_->order) r->repaint();
 }
 
@@ -1826,6 +2042,30 @@ void ArrangeView::zoomBy(float factor) {
     // Around the playhead when it is in view, else the left edge.
     const float px = secondsToX(state_.transport.positionSeconds);
     zoom(factor, px >= 0.0f && px <= static_cast<float>(laneWidth()) ? px : 0.0f);
+}
+
+void ArrangeView::addMarkerAtPlayhead() {
+    if (locked_) return;
+    host_.session().addMarker(state_.transport.positionSeconds);
+    markerLane_->repaint();
+}
+
+bool ArrangeView::jumpToMarker(int direction) {
+    const double now = state_.transport.positionSeconds;
+    const auto& markers = host_.session().markers();
+    const MarkerInfo* target = nullptr;
+    // Going back while just past a marker (as when playing) skips to the one before.
+    const double slack = state_.transport.playing ? 0.5 : 1e-3;
+    for (const auto& m : markers) {
+        if (direction > 0 && m.seconds > now + 1e-3) {
+            target = &m;
+            break;
+        }
+        if (direction < 0 && m.seconds < now - slack) target = &m;
+    }
+    if (!target) return false;
+    host_.session().locateSeconds(target->seconds);
+    return true;
 }
 
 void ArrangeView::zoomToFit() {

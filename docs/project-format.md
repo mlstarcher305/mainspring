@@ -146,3 +146,9 @@ master, going to `out:1-2`), one group per bus going to Main, and one `vca` grou
 for link groups) holding the old members and going where its first member went. Controls and MIDI learn on
 `master` move to `main`. Unknown tracks and targets are
 ignored when opening. A signal track has a `"signal"` object: `type`, `port`, `loop` (quarters, 0 for none) and `lanes`, each `{id, name, kind: "curve"|"cues", min, max, default, address, level?, points: [{quarter, value, step?}], cues: [{quarter, name, data}]}` (see SIGNALS.md).
+
+Markers are an optional top-level `"markers"` list: `[{ "id": "m1", "name": "Chorus", "seconds": 32, "colour": 3 }]`,
+in seconds from the start of the timeline (so the same on every clock), sorted by time. `colour` is an
+index into the theme's clock colours and is left out for the default. Adding, moving, renaming and removing
+markers can be undone. The app's `"ui"` object may hold `trackHeights` and `foldedGroups` (groups folded
+away in the arrangement); it is not part of undo.
