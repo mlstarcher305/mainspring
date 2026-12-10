@@ -608,6 +608,161 @@ await ms.clocks.setMeter({ clock: "b", numerator: 5, denominator: 8 });
 }
 ```
 
+### clocks.setTempoChanges
+
+Set every tempo along a clock: speed-ups, slow-downs and ramps. The list is complete and starts at quarter 0 with the clock's base tempo; send one entry to remove all changes. Clips stay on their quarters, so they move in time with the tempo. A linked clock takes its tempo from its parent, so it is refused until unlinked. One undo step.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `clock` | `ClockId` | yes | The clock's id. (1 to 64 characters) |
+| `tempos` | `TempoChange[]` | yes | Every tempo, the first at quarter 0. (at least 1 item) |
+
+Result: `ClockState`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `clocks.changed`
+
+Example, Ramp clock a from 120 to 140 over eight bars:
+
+```ts
+await ms.clocks.setTempoChanges({ clock: "a", tempos: [{at: 0, bpm: 120, ramp: true}, {at: 32, bpm: 140}] });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clocks.setTempoChanges",
+  "params": {
+    "clock": "a",
+    "tempos": [
+      {
+        "at": 0,
+        "bpm": 120,
+        "ramp": true
+      },
+      {
+        "at": 32,
+        "bpm": 140
+      }
+    ]
+  }
+}
+```
+
+```json
+{
+  "id": "a",
+  "bpm": 120,
+  "meter": {
+    "numerator": 4,
+    "denominator": 4
+  },
+  "link": null,
+  "quarter": 0,
+  "bar": 1,
+  "beat": 1,
+  "tempos": [
+    {
+      "at": 0,
+      "bpm": 120,
+      "ramp": true
+    },
+    {
+      "at": 32,
+      "bpm": 140,
+      "ramp": false
+    }
+  ]
+}
+```
+
+### clocks.setMeterChanges
+
+Set every meter along a clock, for odd bars and changing time signatures. The list is complete and starts at bar 1 with the clock's base meter; send one entry to remove all changes. Metronome tracks and bar numbers follow it. One undo step.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `clock` | `ClockId` | yes | The clock's id. (1 to 64 characters) |
+| `meters` | `MeterChange[]` | yes | Every meter, the first at bar 1. (at least 1 item) |
+
+Result: `ClockState`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `clocks.changed`
+
+Example, Clock b in 4/4, with a bar of 7/8 at bar 9:
+
+```ts
+await ms.clocks.setMeterChanges({ clock: "b", meters: [{bar: 1, numerator: 4, denominator: 4}, {bar: 9, numerator: 7, denominator: 8}, {bar: 10, numerator: 4, denominator: 4}] });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clocks.setMeterChanges",
+  "params": {
+    "clock": "b",
+    "meters": [
+      {
+        "bar": 1,
+        "numerator": 4,
+        "denominator": 4
+      },
+      {
+        "bar": 9,
+        "numerator": 7,
+        "denominator": 8
+      },
+      {
+        "bar": 10,
+        "numerator": 4,
+        "denominator": 4
+      }
+    ]
+  }
+}
+```
+
+```json
+{
+  "id": "b",
+  "bpm": 90,
+  "meter": {
+    "numerator": 4,
+    "denominator": 4
+  },
+  "link": null,
+  "quarter": 0,
+  "bar": 1,
+  "beat": 1,
+  "meters": [
+    {
+      "bar": 1,
+      "numerator": 4,
+      "denominator": 4
+    },
+    {
+      "bar": 9,
+      "numerator": 7,
+      "denominator": 8
+    },
+    {
+      "bar": 10,
+      "numerator": 4,
+      "denominator": 4
+    }
+  ]
+}
+```
+
 ### clocks.link
 
 Make a clock follow another clock's tempo at a ratio. From the parent's next bar line, this clock's tempo is the parent's tempo times the ratio, and it stays in a fixed phase with the parent. At that moment this clock jumps forward to its own next bar line so both start a bar together. The result shows the new link straight away; clocks.get and clocks.tick show the new tempo once the link has taken effect.
@@ -1433,115 +1588,6 @@ await ms.tracks.setInput({ track: "drums", left: 0 });
       "bypassedForCpu": false
     }
   ]
-}
-```
-
-### tracks.setMidiOutput
-
-Send a track's MIDI to an external synth or another program. The track's notes and controllers (from its clips and the live input it monitors) go to the named MIDI output as well as to its instrument, sample-accurate within each audio block. Empty its instrument slot to hear only the external synth. A note-off goes out only for a note that was sent, and changing or clearing the output ends notes left sounding on the old one. The host opens the output by name; when no output has that name nothing is sent. One undo step.
-
-| Parameter | Type | Required | Description |
-|---|---|---|---|
-| `track` | `TrackId` | yes | The track's id. (1 to 64 characters) |
-| `device` | `string \| null` | yes | The MIDI output's name, or null to stop sending. |
-| `channel` | `number` | no | 1-16 to put everything on one channel; 0 (the default) keeps each message's own. (≥ 0, ≤ 16) |
-
-Result: `Track`
-
-Errors: 1001 Not found (Names the clock or track that does not exist.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
-
-OSC: not available.
-
-Sends: `track.changed`
-
-Example, Play the bells on an external synth, channel 2:
-
-```ts
-await ms.tracks.setMidiOutput({ track: "bells", device: "IAC Driver Bus 1", channel: 2 });
-```
-
-```json
-{
-  "jsonrpc": "2.0",
-  "id": 1,
-  "method": "tracks.setMidiOutput",
-  "params": {
-    "track": "bells",
-    "device": "IAC Driver Bus 1",
-    "channel": 2
-  }
-}
-```
-
-```json
-{
-  "id": "bells",
-  "name": "bells",
-  "kind": "midi",
-  "clock": "b",
-  "gain": 0.8,
-  "pan": 0,
-  "muted": false,
-  "solo": false,
-  "armed": false,
-  "monitor": "auto",
-  "input": {
-    "left": -1,
-    "right": -1,
-    "midi": false
-  },
-  "clips": [],
-  "slots": [
-    {
-      "index": 0,
-      "kind": "builtin",
-      "name": "synth",
-      "loaded": "synth",
-      "loading": false,
-      "error": "",
-      "bypassedForCpu": false
-    },
-    {
-      "index": 1,
-      "kind": "",
-      "name": "",
-      "loaded": "",
-      "loading": false,
-      "error": "",
-      "bypassedForCpu": false
-    },
-    {
-      "index": 2,
-      "kind": "",
-      "name": "",
-      "loaded": "",
-      "loading": false,
-      "error": "",
-      "bypassedForCpu": false
-    },
-    {
-      "index": 3,
-      "kind": "",
-      "name": "",
-      "loaded": "",
-      "loading": false,
-      "error": "",
-      "bypassedForCpu": false
-    },
-    {
-      "index": 4,
-      "kind": "",
-      "name": "",
-      "loaded": "",
-      "loading": false,
-      "error": "",
-      "bypassedForCpu": false
-    }
-  ],
-  "midiOutput": {
-    "device": "IAC Driver Bus 1",
-    "channel": 2
-  }
 }
 ```
 
@@ -8889,6 +8935,115 @@ await ms.performance.reset();
 }
 ```
 
+### tracks.setMidiOutput
+
+Send a track's MIDI to an external synth or another program. The track's notes and controllers (from its clips and the live input it monitors) go to the named MIDI output as well as to its instrument, sample-accurate within each audio block. Empty its instrument slot to hear only the external synth. A note-off goes out only for a note that was sent, and changing or clearing the output ends notes left sounding on the old one. The host opens the output by name; when no output has that name nothing is sent. One undo step.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `track` | `TrackId` | yes | The track's id. (1 to 64 characters) |
+| `device` | `string \| null` | yes | The MIDI output's name, or null to stop sending. |
+| `channel` | `number` | no | 1-16 to put everything on one channel; 0 (the default) keeps each message's own. (≥ 0, ≤ 16) |
+
+Result: `Track`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `track.changed`
+
+Example, Play the bells on an external synth, channel 2:
+
+```ts
+await ms.tracks.setMidiOutput({ track: "bells", device: "IAC Driver Bus 1", channel: 2 });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "tracks.setMidiOutput",
+  "params": {
+    "track": "bells",
+    "device": "IAC Driver Bus 1",
+    "channel": 2
+  }
+}
+```
+
+```json
+{
+  "id": "bells",
+  "name": "bells",
+  "kind": "midi",
+  "clock": "b",
+  "gain": 0.8,
+  "pan": 0,
+  "muted": false,
+  "solo": false,
+  "armed": false,
+  "monitor": "auto",
+  "input": {
+    "left": -1,
+    "right": -1,
+    "midi": false
+  },
+  "clips": [],
+  "slots": [
+    {
+      "index": 0,
+      "kind": "builtin",
+      "name": "synth",
+      "loaded": "synth",
+      "loading": false,
+      "error": "",
+      "bypassedForCpu": false
+    },
+    {
+      "index": 1,
+      "kind": "",
+      "name": "",
+      "loaded": "",
+      "loading": false,
+      "error": "",
+      "bypassedForCpu": false
+    },
+    {
+      "index": 2,
+      "kind": "",
+      "name": "",
+      "loaded": "",
+      "loading": false,
+      "error": "",
+      "bypassedForCpu": false
+    },
+    {
+      "index": 3,
+      "kind": "",
+      "name": "",
+      "loaded": "",
+      "loading": false,
+      "error": "",
+      "bypassedForCpu": false
+    },
+    {
+      "index": 4,
+      "kind": "",
+      "name": "",
+      "loaded": "",
+      "loading": false,
+      "error": "",
+      "bypassedForCpu": false
+    }
+  ],
+  "midiOutput": {
+    "device": "IAC Driver Bus 1",
+    "channel": 2
+  }
+}
+```
+
 ## Events
 
 ### transport.changed
@@ -9571,6 +9726,10 @@ type ClockState = {
   bar: number;
   /** Beat within the bar, counted from 1 in the meter's beat unit. */
   beat: number;
+  /** Present when the tempo changes along the clock: every tempo, the base first. */
+  tempos?: TempoChange[];
+  /** Present when the meter changes along the clock: every meter, the base first. */
+  meters?: MeterChange[];
 };
 ```
 
@@ -10710,6 +10869,32 @@ type MidiOutput = {
   device: string;
   /** 1-16 puts every message on that channel; 0 keeps each message's own. */
   channel: number;
+};
+```
+
+### TempoChange
+
+A tempo from a quarter on. With ramp, the tempo moves in a straight line (per quarter) to the next change's tempo.
+
+```ts
+type TempoChange = {
+  /** Quarter on the clock where this tempo starts. */
+  at: number;
+  bpm: number;
+  ramp?: boolean;
+};
+```
+
+### MeterChange
+
+A meter from the start of a bar on.
+
+```ts
+type MeterChange = {
+  /** Bar where this meter starts, counted from 1. */
+  bar: number;
+  numerator: number;
+  denominator: 1 | 2 | 4 | 8 | 16 | 32;
 };
 ```
 

@@ -318,6 +318,128 @@ export const tools = [
     }
   },
   {
+    "name": "clocks_setTempoChanges",
+    "method": "clocks.setTempoChanges",
+    "description": "Set every tempo along a clock: speed-ups, slow-downs and ramps.\n\nThe list is complete and starts at quarter 0 with the clock's base tempo; send one entry to remove all changes. Clips stay on their quarters, so they move in time with the tempo. A linked clock takes its tempo from its parent, so it is refused until unlinked. One undo step.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (Ramp clock a from 120 to 140 over eight bars): {\"clock\":\"a\",\"tempos\":[{\"at\":0,\"bpm\":120,\"ramp\":true},{\"at\":32,\"bpm\":140}]}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "clock": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The clock's id."
+        },
+        "tempos": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 1024,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "at",
+              "bpm"
+            ],
+            "description": "A tempo from a quarter on. With ramp, the tempo moves in a straight line (per quarter) to the next change's tempo.",
+            "properties": {
+              "at": {
+                "type": "number",
+                "minimum": 0,
+                "description": "Quarter on the clock where this tempo starts."
+              },
+              "bpm": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "maximum": 999
+              },
+              "ramp": {
+                "type": "boolean",
+                "default": false
+              }
+            }
+          },
+          "description": "Every tempo, the first at quarter 0."
+        }
+      },
+      "required": [
+        "clock",
+        "tempos"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "clocks_setMeterChanges",
+    "method": "clocks.setMeterChanges",
+    "description": "Set every meter along a clock, for odd bars and changing time signatures.\n\nThe list is complete and starts at bar 1 with the clock's base meter; send one entry to remove all changes. Metronome tracks and bar numbers follow it. One undo step.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (Clock b in 4/4, with a bar of 7/8 at bar 9): {\"clock\":\"b\",\"meters\":[{\"bar\":1,\"numerator\":4,\"denominator\":4},{\"bar\":9,\"numerator\":7,\"denominator\":8},{\"bar\":10,\"numerator\":4,\"denominator\":4}]}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "clock": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The clock's id."
+        },
+        "meters": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 1024,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "bar",
+              "numerator",
+              "denominator"
+            ],
+            "description": "A meter from the start of a bar on.",
+            "properties": {
+              "bar": {
+                "type": "integer",
+                "minimum": 1,
+                "description": "Bar where this meter starts, counted from 1."
+              },
+              "numerator": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 64
+              },
+              "denominator": {
+                "type": "integer",
+                "enum": [
+                  1,
+                  2,
+                  4,
+                  8,
+                  16,
+                  32
+                ]
+              }
+            }
+          },
+          "description": "Every meter, the first at bar 1."
+        }
+      },
+      "required": [
+        "clock",
+        "meters"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
     "name": "clocks_link",
     "method": "clocks.link",
     "description": "Make a clock follow another clock's tempo at a ratio.\n\nFrom the parent's next bar line, this clock's tempo is the parent's tempo times the ratio, and it stays in a fixed phase with the parent. At that moment this clock jumps forward to its own next bar line so both start a bar together. The result shows the new link straight away; clocks.get and clocks.tick show the new tempo once the link has taken effect.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1002 Invalid link; 1010 Show-safe mode is on.\n\nExample (Lock b to a at 3:4): {\"clock\":\"b\",\"parent\":\"a\",\"ratio\":0.75}",
@@ -726,45 +848,6 @@ export const tools = [
       "required": [
         "track",
         "left"
-      ],
-      "additionalProperties": false
-    },
-    "annotations": {
-      "readOnlyHint": false,
-      "destructiveHint": false,
-      "openWorldHint": false
-    }
-  },
-  {
-    "name": "tracks_setMidiOutput",
-    "method": "tracks.setMidiOutput",
-    "description": "Send a track's MIDI to an external synth or another program.\n\nThe track's notes and controllers (from its clips and the live input it monitors) go to the named MIDI output as well as to its instrument, sample-accurate within each audio block. Empty its instrument slot to hear only the external synth. A note-off goes out only for a note that was sent, and changing or clearing the output ends notes left sounding on the old one. The host opens the output by name; when no output has that name nothing is sent. One undo step.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1010 Show-safe mode is on.\n\nExample (Play the bells on an external synth, channel 2): {\"track\":\"bells\",\"device\":\"IAC Driver Bus 1\",\"channel\":2}",
-    "inputSchema": {
-      "type": "object",
-      "properties": {
-        "track": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 64,
-          "description": "The track's id."
-        },
-        "device": {
-          "type": [
-            "string",
-            "null"
-          ],
-          "description": "The MIDI output's name, or null to stop sending."
-        },
-        "channel": {
-          "type": "integer",
-          "minimum": 0,
-          "maximum": 16,
-          "description": "1-16 to put everything on one channel; 0 (the default) keeps each message's own."
-        }
-      },
-      "required": [
-        "track",
-        "device"
       ],
       "additionalProperties": false
     },
@@ -4868,6 +4951,45 @@ export const tools = [
       "type": "object",
       "properties": {},
       "required": [],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "tracks_setMidiOutput",
+    "method": "tracks.setMidiOutput",
+    "description": "Send a track's MIDI to an external synth or another program.\n\nThe track's notes and controllers (from its clips and the live input it monitors) go to the named MIDI output as well as to its instrument, sample-accurate within each audio block. Empty its instrument slot to hear only the external synth. A note-off goes out only for a note that was sent, and changing or clearing the output ends notes left sounding on the old one. The host opens the output by name; when no output has that name nothing is sent. One undo step.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1010 Show-safe mode is on.\n\nExample (Play the bells on an external synth, channel 2): {\"track\":\"bells\",\"device\":\"IAC Driver Bus 1\",\"channel\":2}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "track": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The track's id."
+        },
+        "device": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "The MIDI output's name, or null to stop sending."
+        },
+        "channel": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 16,
+          "description": "1-16 to put everything on one channel; 0 (the default) keeps each message's own."
+        }
+      },
+      "required": [
+        "track",
+        "device"
+      ],
       "additionalProperties": false
     },
     "annotations": {

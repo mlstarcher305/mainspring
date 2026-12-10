@@ -85,6 +85,20 @@ describe("clocks.setMeter", () => {
   test('unknown params are refused', () => withServer([], (s) => expectError(s, "clocks.setMeter", { notAParam: 1 }, -32602)));
 });
 
+describe("clocks.setTempoChanges", () => {
+  test("example: Ramp clock a from 120 to 140 over eight bars", () => withServer([], (s) => expectResult(s, "clocks.setTempoChanges", {"clock":"a","tempos":[{"at":0,"bpm":120,"ramp":true},{"at":32,"bpm":140}]}, {"id":"a","bpm":120,"meter":{"numerator":4,"denominator":4},"link":null,"quarter":0,"bar":1,"beat":1,"tempos":[{"at":0,"bpm":120,"ramp":true},{"at":32,"bpm":140,"ramp":false}]}, ["/id","/tempos"])));
+  test("emits clocks.changed", () => withServer([], (s) => expectEvent(s, "clocks.setTempoChanges", {"clock":"a","tempos":[{"at":0,"bpm":120,"ramp":true},{"at":32,"bpm":140}]}, "clocks.changed")));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "clocks.setTempoChanges", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "clocks.setTempoChanges", { notAParam: 1 }, -32602)));
+});
+
+describe("clocks.setMeterChanges", () => {
+  test("example: Clock b in 4/4, with a bar of 7/8 at bar 9", () => withServer([], (s) => expectResult(s, "clocks.setMeterChanges", {"clock":"b","meters":[{"bar":1,"numerator":4,"denominator":4},{"bar":9,"numerator":7,"denominator":8},{"bar":10,"numerator":4,"denominator":4}]}, {"id":"b","bpm":90,"meter":{"numerator":4,"denominator":4},"link":null,"quarter":0,"bar":1,"beat":1,"meters":[{"bar":1,"numerator":4,"denominator":4},{"bar":9,"numerator":7,"denominator":8},{"bar":10,"numerator":4,"denominator":4}]}, ["/id","/meters"])));
+  test("emits clocks.changed", () => withServer([], (s) => expectEvent(s, "clocks.setMeterChanges", {"clock":"b","meters":[{"bar":1,"numerator":4,"denominator":4},{"bar":9,"numerator":7,"denominator":8},{"bar":10,"numerator":4,"denominator":4}]}, "clocks.changed")));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "clocks.setMeterChanges", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "clocks.setMeterChanges", { notAParam: 1 }, -32602)));
+});
+
 describe("clocks.link", () => {
   test("example: Lock b to a at 3:4", () => withServer([], (s) => expectResult(s, "clocks.link", {"clock":"b","parent":"a","ratio":0.75}, {"id":"b","bpm":90,"meter":{"numerator":7,"denominator":8},"link":{"parent":"a","ratio":0.75},"quarter":0,"bar":1,"beat":1}, ["/id","/link"])));
   test("emits clocks.changed", () => withServer([], (s) => expectEvent(s, "clocks.link", {"clock":"b","parent":"a","ratio":0.75}, "clocks.changed")));
@@ -172,13 +186,6 @@ describe("tracks.setInput", () => {
   test("emits track.changed", () => withServer([], (s) => expectEvent(s, "tracks.setInput", {"track":"drums","left":0}, "track.changed")));
   test('missing required params are refused', () => withServer([], (s) => expectError(s, "tracks.setInput", {}, -32602)));
   test('unknown params are refused', () => withServer([], (s) => expectError(s, "tracks.setInput", { notAParam: 1 }, -32602)));
-});
-
-describe("tracks.setMidiOutput", () => {
-  test("example: Play the bells on an external synth, channel 2", () => withServer([], (s) => expectResult(s, "tracks.setMidiOutput", {"track":"bells","device":"IAC Driver Bus 1","channel":2}, {"id":"bells","name":"bells","kind":"midi","clock":"b","gain":0.8,"pan":0,"muted":false,"solo":false,"armed":false,"monitor":"auto","input":{"left":-1,"right":-1,"midi":false},"clips":[],"slots":[{"index":0,"kind":"builtin","name":"synth","loaded":"synth","loading":false,"error":"","bypassedForCpu":false},{"index":1,"kind":"","name":"","loaded":"","loading":false,"error":"","bypassedForCpu":false},{"index":2,"kind":"","name":"","loaded":"","loading":false,"error":"","bypassedForCpu":false},{"index":3,"kind":"","name":"","loaded":"","loading":false,"error":"","bypassedForCpu":false},{"index":4,"kind":"","name":"","loaded":"","loading":false,"error":"","bypassedForCpu":false}],"midiOutput":{"device":"IAC Driver Bus 1","channel":2}}, ["/id","/midiOutput"])));
-  test("emits track.changed", () => withServer([], (s) => expectEvent(s, "tracks.setMidiOutput", {"track":"bells","device":"IAC Driver Bus 1","channel":2}, "track.changed")));
-  test('missing required params are refused', () => withServer([], (s) => expectError(s, "tracks.setMidiOutput", {}, -32602)));
-  test('unknown params are refused', () => withServer([], (s) => expectError(s, "tracks.setMidiOutput", { notAParam: 1 }, -32602)));
 });
 
 describe("slots.set", () => {
@@ -963,6 +970,13 @@ describe("performance.reset", () => {
   test("example: Start counting again", () => withServer([], (s) => expectResult(s, "performance.reset", {}, {"sampleRate":48000,"blockSize":256,"load":0,"peakLoad":0,"blocks":0,"lateBlocks":0,"dropouts":-1,"tracks":[{"track":"bells","load":0,"peakLoad":0}]}, ["/dropouts"])));
   test("over OSC: Start counting again", () => withServer([], (s) => expectOscAccepted(s, "performance.reset", [])));
   test('unknown params are refused', () => withServer([], (s) => expectError(s, "performance.reset", { notAParam: 1 }, -32602)));
+});
+
+describe("tracks.setMidiOutput", () => {
+  test("example: Play the bells on an external synth, channel 2", () => withServer([], (s) => expectResult(s, "tracks.setMidiOutput", {"track":"bells","device":"IAC Driver Bus 1","channel":2}, {"id":"bells","name":"bells","kind":"midi","clock":"b","gain":0.8,"pan":0,"muted":false,"solo":false,"armed":false,"monitor":"auto","input":{"left":-1,"right":-1,"midi":false},"clips":[],"slots":[{"index":0,"kind":"builtin","name":"synth","loaded":"synth","loading":false,"error":"","bypassedForCpu":false},{"index":1,"kind":"","name":"","loaded":"","loading":false,"error":"","bypassedForCpu":false},{"index":2,"kind":"","name":"","loaded":"","loading":false,"error":"","bypassedForCpu":false},{"index":3,"kind":"","name":"","loaded":"","loading":false,"error":"","bypassedForCpu":false},{"index":4,"kind":"","name":"","loaded":"","loading":false,"error":"","bypassedForCpu":false}],"midiOutput":{"device":"IAC Driver Bus 1","channel":2}}, ["/id","/midiOutput"])));
+  test("emits track.changed", () => withServer([], (s) => expectEvent(s, "tracks.setMidiOutput", {"track":"bells","device":"IAC Driver Bus 1","channel":2}, "track.changed")));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "tracks.setMidiOutput", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "tracks.setMidiOutput", { notAParam: 1 }, -32602)));
 });
 
 describe('protocol', () => {
