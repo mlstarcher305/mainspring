@@ -608,6 +608,161 @@ await ms.clocks.setMeter({ clock: "b", numerator: 5, denominator: 8 });
 }
 ```
 
+### clocks.setTempoChanges
+
+Set every tempo along a clock: speed-ups, slow-downs and ramps. The list is complete and starts at quarter 0 with the clock's base tempo; send one entry to remove all changes. Clips stay on their quarters, so they move in time with the tempo. A linked clock takes its tempo from its parent, so it is refused until unlinked. One undo step.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `clock` | `ClockId` | yes | The clock's id. (1 to 64 characters) |
+| `tempos` | `TempoChange[]` | yes | Every tempo, the first at quarter 0. (at least 1 item) |
+
+Result: `ClockState`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `clocks.changed`
+
+Example, Ramp clock a from 120 to 140 over eight bars:
+
+```ts
+await ms.clocks.setTempoChanges({ clock: "a", tempos: [{at: 0, bpm: 120, ramp: true}, {at: 32, bpm: 140}] });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clocks.setTempoChanges",
+  "params": {
+    "clock": "a",
+    "tempos": [
+      {
+        "at": 0,
+        "bpm": 120,
+        "ramp": true
+      },
+      {
+        "at": 32,
+        "bpm": 140
+      }
+    ]
+  }
+}
+```
+
+```json
+{
+  "id": "a",
+  "bpm": 120,
+  "meter": {
+    "numerator": 4,
+    "denominator": 4
+  },
+  "link": null,
+  "quarter": 0,
+  "bar": 1,
+  "beat": 1,
+  "tempos": [
+    {
+      "at": 0,
+      "bpm": 120,
+      "ramp": true
+    },
+    {
+      "at": 32,
+      "bpm": 140,
+      "ramp": false
+    }
+  ]
+}
+```
+
+### clocks.setMeterChanges
+
+Set every meter along a clock, for odd bars and changing time signatures. The list is complete and starts at bar 1 with the clock's base meter; send one entry to remove all changes. Metronome tracks and bar numbers follow it. One undo step.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `clock` | `ClockId` | yes | The clock's id. (1 to 64 characters) |
+| `meters` | `MeterChange[]` | yes | Every meter, the first at bar 1. (at least 1 item) |
+
+Result: `ClockState`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `clocks.changed`
+
+Example, Clock b in 4/4, with a bar of 7/8 at bar 9:
+
+```ts
+await ms.clocks.setMeterChanges({ clock: "b", meters: [{bar: 1, numerator: 4, denominator: 4}, {bar: 9, numerator: 7, denominator: 8}, {bar: 10, numerator: 4, denominator: 4}] });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clocks.setMeterChanges",
+  "params": {
+    "clock": "b",
+    "meters": [
+      {
+        "bar": 1,
+        "numerator": 4,
+        "denominator": 4
+      },
+      {
+        "bar": 9,
+        "numerator": 7,
+        "denominator": 8
+      },
+      {
+        "bar": 10,
+        "numerator": 4,
+        "denominator": 4
+      }
+    ]
+  }
+}
+```
+
+```json
+{
+  "id": "b",
+  "bpm": 90,
+  "meter": {
+    "numerator": 4,
+    "denominator": 4
+  },
+  "link": null,
+  "quarter": 0,
+  "bar": 1,
+  "beat": 1,
+  "meters": [
+    {
+      "bar": 1,
+      "numerator": 4,
+      "denominator": 4
+    },
+    {
+      "bar": 9,
+      "numerator": 7,
+      "denominator": 8
+    },
+    {
+      "bar": 10,
+      "numerator": 4,
+      "denominator": 4
+    }
+  ]
+}
+```
+
 ### clocks.link
 
 Make a clock follow another clock's tempo at a ratio. From the parent's next bar line, this clock's tempo is the parent's tempo times the ratio, and it stays in a fixed phase with the parent. At that moment this clock jumps forward to its own next bar line so both start a bar together. The result shows the new link straight away; clocks.get and clocks.tick show the new tempo once the link has taken effect.
@@ -9462,6 +9617,10 @@ type ClockState = {
   bar: number;
   /** Beat within the bar, counted from 1 in the meter's beat unit. */
   beat: number;
+  /** Present when the tempo changes along the clock: every tempo, the base first. */
+  tempos?: TempoChange[];
+  /** Present when the meter changes along the clock: every meter, the base first. */
+  meters?: MeterChange[];
 };
 ```
 
@@ -10587,6 +10746,32 @@ type TrackFreeze = {
   stale: boolean;
   /** Progress of a freeze or bounce being rendered, or null. */
   rendering: number | null;
+};
+```
+
+### TempoChange
+
+A tempo from a quarter on. With ramp, the tempo moves in a straight line (per quarter) to the next change's tempo.
+
+```ts
+type TempoChange = {
+  /** Quarter on the clock where this tempo starts. */
+  at: number;
+  bpm: number;
+  ramp?: boolean;
+};
+```
+
+### MeterChange
+
+A meter from the start of a bar on.
+
+```ts
+type MeterChange = {
+  /** Bar where this meter starts, counted from 1. */
+  bar: number;
+  numerator: number;
+  denominator: 1 | 2 | 4 | 8 | 16 | 32;
 };
 ```
 

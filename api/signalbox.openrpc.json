@@ -859,6 +859,231 @@
       "x-show-lock": true
     },
     {
+      "name": "clocks.setTempoChanges",
+      "summary": "Set every tempo along a clock: speed-ups, slow-downs and ramps.",
+      "description": "The list is complete and starts at quarter 0 with the clock's base tempo; send one entry to remove all changes. Clips stay on their quarters, so they move in time with the tempo. A linked clock takes its tempo from its parent, so it is refused until unlinked. One undo step.",
+      "params": [
+        {
+          "name": "clock",
+          "description": "The clock's id.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/ClockId"
+          }
+        },
+        {
+          "name": "tempos",
+          "description": "Every tempo, the first at quarter 0.",
+          "required": true,
+          "schema": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 1024,
+            "items": {
+              "$ref": "#/components/schemas/TempoChange"
+            }
+          }
+        }
+      ],
+      "examples": [
+        {
+          "name": "Ramp clock a from 120 to 140 over eight bars",
+          "params": [
+            {
+              "name": "clock",
+              "value": "a"
+            },
+            {
+              "name": "tempos",
+              "value": [
+                {
+                  "at": 0,
+                  "bpm": 120,
+                  "ramp": true
+                },
+                {
+                  "at": 32,
+                  "bpm": 140
+                }
+              ]
+            }
+          ],
+          "result": {
+            "name": "clock",
+            "value": {
+              "id": "a",
+              "bpm": 120,
+              "meter": {
+                "numerator": 4,
+                "denominator": 4
+              },
+              "link": null,
+              "quarter": 0,
+              "bar": 1,
+              "beat": 1,
+              "tempos": [
+                {
+                  "at": 0,
+                  "bpm": 120,
+                  "ramp": true
+                },
+                {
+                  "at": 32,
+                  "bpm": 140,
+                  "ramp": false
+                }
+              ]
+            }
+          },
+          "x-check": [
+            "/id",
+            "/tempos"
+          ]
+        }
+      ],
+      "result": {
+        "name": "clock",
+        "schema": {
+          "$ref": "#/components/schemas/ClockState"
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/InvalidValue"
+        },
+        {
+          "$ref": "#/components/errors/ShowLocked"
+        }
+      ],
+      "x-emits": [
+        "clocks.changed"
+      ],
+      "x-permission": "clocks",
+      "x-show-lock": true,
+      "x-osc": null
+    },
+    {
+      "name": "clocks.setMeterChanges",
+      "summary": "Set every meter along a clock, for odd bars and changing time signatures.",
+      "description": "The list is complete and starts at bar 1 with the clock's base meter; send one entry to remove all changes. Metronome tracks and bar numbers follow it. One undo step.",
+      "params": [
+        {
+          "name": "clock",
+          "description": "The clock's id.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/ClockId"
+          }
+        },
+        {
+          "name": "meters",
+          "description": "Every meter, the first at bar 1.",
+          "required": true,
+          "schema": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 1024,
+            "items": {
+              "$ref": "#/components/schemas/MeterChange"
+            }
+          }
+        }
+      ],
+      "examples": [
+        {
+          "name": "Clock b in 4/4, with a bar of 7/8 at bar 9",
+          "params": [
+            {
+              "name": "clock",
+              "value": "b"
+            },
+            {
+              "name": "meters",
+              "value": [
+                {
+                  "bar": 1,
+                  "numerator": 4,
+                  "denominator": 4
+                },
+                {
+                  "bar": 9,
+                  "numerator": 7,
+                  "denominator": 8
+                },
+                {
+                  "bar": 10,
+                  "numerator": 4,
+                  "denominator": 4
+                }
+              ]
+            }
+          ],
+          "result": {
+            "name": "clock",
+            "value": {
+              "id": "b",
+              "bpm": 90,
+              "meter": {
+                "numerator": 4,
+                "denominator": 4
+              },
+              "link": null,
+              "quarter": 0,
+              "bar": 1,
+              "beat": 1,
+              "meters": [
+                {
+                  "bar": 1,
+                  "numerator": 4,
+                  "denominator": 4
+                },
+                {
+                  "bar": 9,
+                  "numerator": 7,
+                  "denominator": 8
+                },
+                {
+                  "bar": 10,
+                  "numerator": 4,
+                  "denominator": 4
+                }
+              ]
+            }
+          },
+          "x-check": [
+            "/id",
+            "/meters"
+          ]
+        }
+      ],
+      "result": {
+        "name": "clock",
+        "schema": {
+          "$ref": "#/components/schemas/ClockState"
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/InvalidValue"
+        },
+        {
+          "$ref": "#/components/errors/ShowLocked"
+        }
+      ],
+      "x-emits": [
+        "clocks.changed"
+      ],
+      "x-permission": "clocks",
+      "x-show-lock": true,
+      "x-osc": null
+    },
+    {
       "name": "clocks.link",
       "summary": "Make a clock follow another clock's tempo at a ratio.",
       "description": "From the parent's next bar line, this clock's tempo is the parent's tempo times the ratio, and it stays in a fixed phase with the parent. At that moment this clock jumps forward to its own next bar line so both start a bar together. The result shows the new link straight away; clocks.get and clocks.tick show the new tempo once the link has taken effect.",
@@ -14104,6 +14329,20 @@
             "type": "integer",
             "minimum": 1,
             "description": "Beat within the bar, counted from 1 in the meter's beat unit."
+          },
+          "tempos": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TempoChange"
+            },
+            "description": "Present when the tempo changes along the clock: every tempo, the base first."
+          },
+          "meters": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MeterChange"
+            },
+            "description": "Present when the meter changes along the clock: every meter, the base first."
           }
         }
       },
@@ -16713,6 +16952,64 @@
             "minimum": 0,
             "maximum": 1,
             "description": "Progress of a freeze or bounce being rendered, or null."
+          }
+        }
+      },
+      "TempoChange": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "at",
+          "bpm"
+        ],
+        "description": "A tempo from a quarter on. With ramp, the tempo moves in a straight line (per quarter) to the next change's tempo.",
+        "properties": {
+          "at": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Quarter on the clock where this tempo starts."
+          },
+          "bpm": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "maximum": 999
+          },
+          "ramp": {
+            "type": "boolean",
+            "default": false
+          }
+        }
+      },
+      "MeterChange": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "bar",
+          "numerator",
+          "denominator"
+        ],
+        "description": "A meter from the start of a bar on.",
+        "properties": {
+          "bar": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Bar where this meter starts, counted from 1."
+          },
+          "numerator": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 64
+          },
+          "denominator": {
+            "type": "integer",
+            "enum": [
+              1,
+              2,
+              4,
+              8,
+              16,
+              32
+            ]
           }
         }
       }
