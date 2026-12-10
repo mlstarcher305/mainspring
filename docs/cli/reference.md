@@ -1813,6 +1813,75 @@ Example, a mod wheel swell:
 signalbox clips set-controls bells c1 '[{"start":0,"cc":1,"value":0},{"start":2,"cc":1,"value":1},{"start":1,"cc":128,"value":0.5}]'
 ```
 
+## markers
+
+### signalbox markers list
+
+List the markers, in time order.
+
+```
+signalbox markers list
+```
+
+Example, no markers yet:
+
+```sh
+signalbox markers list
+```
+
+### signalbox markers add
+
+Add a marker at a time on the timeline.
+
+```
+signalbox markers add <seconds> [--name <string>] [--colour <json>]
+```
+
+- `<seconds>` (number): Seconds from the start.
+- `--name` (string): Shown in the markers lane.
+- `--colour` (json): Index into the theme's clock colours; null or left out for the default.
+
+Example, mark the chorus:
+
+```sh
+signalbox markers add 32 --name Chorus
+```
+
+### signalbox markers update
+
+Rename, move or recolour a marker.
+
+```
+signalbox markers update <id> [--name <string>] [--seconds <number>] [--colour <json>]
+```
+
+- `<id>` (string): The marker.
+- `--name` (string): New name.
+- `--seconds` (number): New time, seconds from the start.
+- `--colour` (json): Index into the theme's clock colours; null for the default.
+
+Example, move a marker:
+
+```sh
+signalbox markers update m1 --seconds 40
+```
+
+### signalbox markers remove
+
+Remove a marker.
+
+```
+signalbox markers remove <id>
+```
+
+- `<id>` (string): The marker.
+
+Example, remove a marker:
+
+```sh
+signalbox markers remove m1
+```
+
 ## mixer
 
 ### signalbox mixer controls

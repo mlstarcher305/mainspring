@@ -29,6 +29,7 @@ add_library(signalbox_engine STATIC
   src/Loudness.cpp
   src/SessionControls.cpp
   src/SessionMixing.cpp
+  src/SessionMarkers.cpp
   src/SessionExport.cpp
   src/SessionFreeze.cpp
   src/SessionAudioEdit.cpp

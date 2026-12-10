@@ -169,6 +169,16 @@ struct SessionState {
     bool dirty = false;
 };
 
+// A named place on the timeline ("Verse", "Chorus"), in seconds from the
+// start, so it means the same on every clock. Saved as "markers" in
+// project.json, sorted by time.
+struct MarkerInfo {
+    std::string id;
+    std::string name;
+    double seconds = 0.0;
+    int colour = -1;  // index into the theme's clock colours; -1 for the default
+};
+
 // Something changed. Listeners are called on the message thread.
 struct SessionEvent {
     enum class Kind { Transport, Clocks, Tracks, Track, Clips, Slot, Project, Recorded, Error, Mixer, Export, Show };
@@ -397,6 +407,14 @@ public:
     // Not part of undo, and setting it doesn't mark the project edited.
     const std::string& uiJson() const { return uiJson_; }
     void setUiJson(const std::string& text) { uiJson_ = text; }
+    // ---- markers (SessionMarkers.cpp). Undoable; ids are "m1", "m2", ...
+    const std::vector<MarkerInfo>& markers() const { return markers_; }
+    // Adds one; an empty name picks the next free letter ("A", "B", ...). Returns its id.
+    std::string addMarker(double seconds, const std::string& name = {}, int colour = -1);
+    bool updateMarker(const MarkerInfo& marker, std::string& error);
+    bool removeMarker(const std::string& id);
+    // Bumped by every marker change (to notice them without a listener).
+    uint64_t markersGeneration() const { return markersGen_; }
     // Where recordings go while the project has not been saved yet.
     void setScratchDirectory(const std::string& dir) { scratchDir_ = dir; }
 
@@ -578,6 +596,11 @@ private:
     std::function<bool(const std::string&, const std::string&, float)> controlHook_;
     std::pair<std::string, std::string> learning_;
     std::string uiJson_ = "{}";
+    std::vector<MarkerInfo> markers_;
+    int markerCounter_ = 0;
+    uint64_t markersGen_ = 0;
+    void markersFromJson(const nlohmann::json& project);
+    nlohmann::json markersToJson() const;
     void exportIdle();
 
     struct TrackModel {

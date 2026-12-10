@@ -8,6 +8,8 @@
 #include <map>
 #include <nlohmann/json.hpp>
 #include <optional>
+#include <set>
+#include <vector>
 #include <string>
 
 #include "signalbox/Session.h"
@@ -28,10 +30,23 @@ public:
     virtual void openPianoRoll(const std::string& trackId, const std::string& clipId) = 0;
     virtual void openAudioEditor(const std::string& trackId, const std::string& clipId) = 0;
     virtual void log(const juce::String& line) = 0;
+    // Brings files (audio, Faust) into the project: onto `trackId` at
+    // `seconds`, or onto new tracks when `trackId` is empty.
+    virtual void importFiles(const juce::Array<juce::File>& files, const std::string& trackId, double seconds) = 0;
+    // The empty project's starting points. `action` is "audio", "midi",
+    // "import", "open" or "demo"; keyFor gives its current shortcut, if any.
+    virtual void startAction(const juce::String& action) = 0;
+    virtual juce::String keyFor(const juce::String& action) = 0;
+    // Recently opened projects, newest first, and opening one of them.
+    virtual juce::StringArray recentProjects() = 0;
+    virtual void openRecent(const juce::File& project) = 0;
 };
 
 // The arrange view: a ruler, then one row per track: a header with the
-// track's controls and a lane with its clips on a timeline.
+// track's controls and a lane with its clips on a timeline. Groups show as
+// folder rows above the tracks inside them, with the group's strip in the
+// header and an overview of its clips in the lane; folding one hides what is
+// inside (kept in the project, "ui".foldedGroups).
 //
 // The row's structure is fixed (a header beside a lane), and the layout's
 // "tracks" part (api/Layouts.h) decides the rest: which side the header is
@@ -45,7 +60,10 @@ public:
 // draws the bar lines of its own clock, so tracks on different clocks show
 // different grids side by side. Clips are placed in quarters of their track's
 // clock and drawn where that clock puts them at its current tempo.
-class ArrangeView final : public juce::Component, private juce::ScrollBar::Listener {
+class ArrangeView final : public juce::Component,
+                          public juce::DragAndDropTarget,
+                          public juce::FileDragAndDropTarget,
+                          private juce::ScrollBar::Listener {
 public:
     explicit ArrangeView(ArrangeHost& host);
     ~ArrangeView() override;
@@ -55,7 +73,20 @@ public:
 
     void resized() override;
     void paint(juce::Graphics& g) override;
+    void paintOverChildren(juce::Graphics& g) override;
     bool keyPressed(const juce::KeyPress& key) override;
+
+    // Files dragged from the browser or the desktop: onto a track's lane to
+    // put them there, below the tracks for new ones.
+    bool isInterestedInDragSource(const SourceDetails& d) override;
+    void itemDragMove(const SourceDetails& d) override;
+    void itemDragExit(const SourceDetails& d) override;
+    void itemDropped(const SourceDetails& d) override;
+    bool isInterestedInFileDrag(const juce::StringArray& files) override;
+    void fileDragMove(const juce::StringArray& files, int x, int y) override;
+    void fileDragExit(const juce::StringArray& files) override;
+    void filesDropped(const juce::StringArray& files, int x, int y) override;
+    std::string selectedTrack() const { return selectedTrack_; }
 
     // Show-safe: clips can be selected but not moved, trimmed, deleted or
     // edited, and track structure (clock, input, arm, instrument, removal,
@@ -69,7 +100,25 @@ public:
     void clearTimeSelection();
     bool hasTimeSelection() const { return selEnd_ - selStart_ > 1e-3; }
 
+    // Commands on the selected clip (the window's Edit menu and shortcuts).
+    enum class ClipEdit { Split, Duplicate, Delete };
+    bool hasSelectedClip() const;
+    bool editSelectedClip(ClipEdit edit);  // false when nothing was selected or show-safe is on
+    // Zoom (the View menu): by a factor around the playhead, or the whole song.
+    void zoomBy(float factor);
+    void zoomToFit();
+    // Where the last clip ends, in seconds.
+    double contentEndSeconds() const;
+    // Folds or unfolds every group's folder row.
+    void foldAll(bool fold);
+
     static constexpr int kRulerHeight = 34;
+    static constexpr int kMarkerHeight = 20;
+
+    // Markers (the Transport menu and shortcuts).
+    void addMarkerAtPlayhead();
+    // The marker after (+1) or before (-1) the playhead; false when there is none.
+    bool jumpToMarker(int direction);
     static constexpr int kMinRowHeight = 28, kMaxRowHeight = 480;
 
     // The layout's "tracks" object. Missing keys keep their defaults.
@@ -86,8 +135,30 @@ private:
     class Ruler;
     class TrackRow;
     class Rows;
+    class GroupRow;
+    class MarkerLane;
+    class EmptyState;
+    friend class MarkerLane;
+    friend class EmptyState;
     friend class Ruler;
     friend class TrackRow;
+    friend class GroupRow;
+
+    // One row of the arrangement: a track, or a group shown as a folder.
+    struct Entry {
+        bool group = false;
+        std::string id;
+        int depth = 0;                    // groups (shown as folders) it sits in
+        std::vector<int> guides;          // their colours, outermost first
+        std::vector<std::string> tracks;  // a folder: every track inside, at any depth
+    };
+    void toggleFolded(const std::string& group);
+    // Where a drop at (x, y) lands: a track id ("" below the tracks) and seconds.
+    std::pair<std::string, double> dropTarget(juce::Point<int> p) const;
+    void showDropAt(juce::Point<int> p);
+    void dropFiles(const juce::Array<juce::File>& files, juce::Point<int> p);
+    std::optional<juce::Point<int>> dropAt_;
+    void saveFolded();
 
     void scrollBarMoved(juce::ScrollBar*, double newRangeStart) override;
     // Where the lanes start in a row and how wide they are.
@@ -114,13 +185,26 @@ private:
 
     ArrangeHost& host_;
     SessionState state_;
-    std::vector<std::string> rowIds_;
+    std::vector<std::string> rowIds_;  // every track
+    std::vector<Entry> entries_;       // the rows showing
+    juce::String rowKey_;              // what entries_ was built from
+    std::set<std::string> folded_;     // groups folded away (project "ui".foldedGroups)
+    std::set<std::string> takesShown_; // tracks showing takes on lanes (project "ui".takeLanes)
+    juce::String lanesKey_;
+    static constexpr int kTakeLaneHeight = 30;
+    int takeLanesOf(const std::string& trackId) const;
+    void toggleTakeLanes(const std::string& trackId);
     double pixelsPerSecond_ = 60.0;
     double viewStart_ = 0.0;
     std::string selectedTrack_, selectedClip_;
     double selStart_ = 0.0, selEnd_ = 0.0;  // time selection in seconds; empty when equal
 
     std::unique_ptr<Ruler> ruler_;
+    std::unique_ptr<MarkerLane> markerLane_;
+    std::unique_ptr<EmptyState> empty_;
+    bool startWanted_ = false;
+    size_t startTracks_ = static_cast<size_t>(-1);
+    void placeEmptyState();
     std::unique_ptr<Rows> rows_;
     juce::Viewport viewport_;
     juce::ScrollBar hScroll_{false};

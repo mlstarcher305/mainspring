@@ -4634,7 +4634,7 @@ Start receiving events. Adds the named events to this connection's subscriptions
 
 | Parameter | Type | Required | Description |
 |---|---|---|---|
-| `events` | `EventName[]` | yes | Event names, from the Events section. (at least 1 item, each one of "transport.changed", "clocks.tick", "clocks.changed", "tracks.changed", "track.changed", "clips.changed", "slot.changed", "mixer.changed", "export.progress", "project.changed", "recording.finished", "session.error", "extensions.changed", "extensions.log", "ports.frame", "show.changed", "bus.message", "theme.changed", "layout.changed", "performance.dropout") |
+| `events` | `EventName[]` | yes | Event names, from the Events section. (at least 1 item, each one of "transport.changed", "clocks.tick", "clocks.changed", "tracks.changed", "track.changed", "clips.changed", "slot.changed", "mixer.changed", "export.progress", "project.changed", "recording.finished", "session.error", "extensions.changed", "extensions.log", "ports.frame", "show.changed", "bus.message", "theme.changed", "layout.changed", "markers.changed", "performance.dropout") |
 
 Result: `Subscriptions`
 
@@ -4675,7 +4675,7 @@ Stop receiving events.
 
 | Parameter | Type | Required | Description |
 |---|---|---|---|
-| `events` | `EventName[]` | yes | Event names to drop. (at least 1 item, each one of "transport.changed", "clocks.tick", "clocks.changed", "tracks.changed", "track.changed", "clips.changed", "slot.changed", "mixer.changed", "export.progress", "project.changed", "recording.finished", "session.error", "extensions.changed", "extensions.log", "ports.frame", "show.changed", "bus.message", "theme.changed", "layout.changed", "performance.dropout") |
+| `events` | `EventName[]` | yes | Event names to drop. (at least 1 item, each one of "transport.changed", "clocks.tick", "clocks.changed", "tracks.changed", "track.changed", "clips.changed", "slot.changed", "mixer.changed", "export.progress", "project.changed", "recording.finished", "session.error", "extensions.changed", "extensions.log", "ports.frame", "show.changed", "bus.message", "theme.changed", "layout.changed", "markers.changed", "performance.dropout") |
 
 Result: `Subscriptions`
 
@@ -6842,6 +6842,215 @@ await ms.clips.setControls({ track: "bells", clip: "nope", controls: [] });
 
 ```json
 // error 1001
+```
+
+### markers.list
+
+List the markers, in time order.
+
+No parameters.
+
+Result: `MarkerList`
+
+OSC: not available.
+
+Example, No markers yet:
+
+```ts
+await ms.markers.list();
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "markers.list",
+  "params": {}
+}
+```
+
+```json
+{
+  "markers": []
+}
+```
+
+### markers.add
+
+Add a marker at a time on the timeline. Undoable. Without a name it gets the next free letter (A, B, ...).
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `seconds` | `number` | yes | Seconds from the start. (≥ 0) |
+| `name` | `string` | no | Shown in the markers lane. (1 to 200 characters) |
+| `colour` | `number \| null` | no | Index into the theme's clock colours; null or left out for the default. (≥ 0, ≤ 63) |
+
+Result: `Marker`
+
+Errors: 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `markers.changed`
+
+Example, Mark the chorus:
+
+```ts
+await ms.markers.add({ seconds: 32, name: "Chorus" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "markers.add",
+  "params": {
+    "seconds": 32,
+    "name": "Chorus"
+  }
+}
+```
+
+```json
+{
+  "id": "m1",
+  "name": "Chorus",
+  "seconds": 32,
+  "colour": null
+}
+```
+
+Example, Unnamed markers get letters:
+
+```ts
+await ms.markers.add({ seconds: 8 });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "markers.add",
+  "params": {
+    "seconds": 8
+  }
+}
+```
+
+```json
+{
+  "id": "m1",
+  "name": "A",
+  "seconds": 8,
+  "colour": null
+}
+```
+
+### markers.update
+
+Rename, move or recolour a marker. Undoable. Only the fields given change.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `id` | `MarkerId` | yes | The marker. (1 to 64 characters) |
+| `name` | `string` | no | New name. (1 to 200 characters) |
+| `seconds` | `number` | no | New time, seconds from the start. (≥ 0) |
+| `colour` | `number \| null` | no | Index into the theme's clock colours; null for the default. (≥ 0, ≤ 63) |
+
+Result: `Marker`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `markers.changed`
+
+Example, Move a marker (after markers.add):
+
+```ts
+await ms.markers.update({ id: "m1", seconds: 40 });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "markers.update",
+  "params": {
+    "id": "m1",
+    "seconds": 40
+  }
+}
+```
+
+```json
+{
+  "id": "m1",
+  "name": "Chorus",
+  "seconds": 40,
+  "colour": null
+}
+```
+
+Example, An unknown marker is not found:
+
+```ts
+await ms.markers.update({ id: "nope", name: "x" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "markers.update",
+  "params": {
+    "id": "nope",
+    "name": "x"
+  }
+}
+```
+
+```json
+// error 1001
+```
+
+### markers.remove
+
+Remove a marker. Undoable.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `id` | `MarkerId` | yes | The marker. (1 to 64 characters) |
+
+Result: `{ removed: MarkerId; }`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `markers.changed`
+
+Example, Remove a marker (after markers.add):
+
+```ts
+await ms.markers.remove({ id: "m1" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "markers.remove",
+  "params": {
+    "id": "m1"
+  }
+}
+```
+
+```json
+{
+  "removed": "m1"
+}
 ```
 
 ### mixer.controls
@@ -9483,6 +9692,35 @@ Data: `{ active: LayoutId; }`
 }
 ```
 
+### markers.changed
+
+Markers were added, removed, renamed or moved, from the API, the app or an undo.
+
+Data: `MarkerList`
+
+```json
+{
+  "jsonrpc": "2.0",
+  "method": "markers.changed",
+  "params": {
+    "markers": [
+      {
+        "id": "m1",
+        "name": "Verse",
+        "seconds": 0,
+        "colour": null
+      },
+      {
+        "id": "m2",
+        "name": "Chorus",
+        "seconds": 32,
+        "colour": 2
+      }
+    ]
+  }
+}
+```
+
 ### performance.dropout
 
 The audio ran late or the device dropped out. Sent at most once a second while it keeps happening.
@@ -9541,7 +9779,7 @@ type Bpm = number;
 ### EventName
 
 ```ts
-type EventName = "transport.changed" | "clocks.tick" | "clocks.changed" | "tracks.changed" | "track.changed" | "clips.changed" | "slot.changed" | "mixer.changed" | "export.progress" | "project.changed" | "recording.finished" | "session.error" | "extensions.changed" | "extensions.log" | "ports.frame" | "show.changed" | "bus.message" | "theme.changed" | "layout.changed" | "performance.dropout";
+type EventName = "transport.changed" | "clocks.tick" | "clocks.changed" | "tracks.changed" | "track.changed" | "clips.changed" | "slot.changed" | "mixer.changed" | "export.progress" | "project.changed" | "recording.finished" | "session.error" | "extensions.changed" | "extensions.log" | "ports.frame" | "show.changed" | "bus.message" | "theme.changed" | "layout.changed" | "markers.changed" | "performance.dropout";
 ```
 
 ### Hello
@@ -10701,6 +10939,36 @@ type LibraryItem = {
   permissions: Permission[];
   /** Devices it works with: an extension's, from its manifest, and the same list on the track types and kinds it registered. */
   hardware: string[];
+};
+```
+
+### MarkerId
+
+A marker's id, such as m1.
+
+```ts
+type MarkerId = string;
+```
+
+### Marker
+
+A named place on the timeline, in seconds from the start (the same on every clock).
+
+```ts
+type Marker = {
+  id: MarkerId;
+  name: string;
+  seconds: number;
+  /** Index into the theme's clock colours; null for the default. */
+  colour: number | null;
+};
+```
+
+### MarkerList
+
+```ts
+type MarkerList = {
+  markers: Marker[];
 };
 ```
 

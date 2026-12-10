@@ -51,7 +51,8 @@ private:
 };
 
 // A stereo level meter: peak bars with the RMS drawn over them, a clip
-// light on top (click to clear), and optionally a dB scale beside it.
+// light on top (click to clear), and optionally a dB scale beside it. When
+// it is much wider than tall it lies down: bars grow left to right.
 class LevelMeter final : public juce::Component, public juce::SettableTooltipClient {
 public:
     void setLevels(const float peak[2], const float rms[2], bool clipped);

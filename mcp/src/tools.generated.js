@@ -3796,6 +3796,130 @@ export const tools = [
     }
   },
   {
+    "name": "markers_list",
+    "method": "markers.list",
+    "description": "List the markers, in time order.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {},
+      "required": [],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "markers_add",
+    "method": "markers.add",
+    "description": "Add a marker at a time on the timeline.\n\nUndoable. Without a name it gets the next free letter (A, B, ...).\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1010 Show-safe mode is on.\n\nExample (Mark the chorus): {\"seconds\":32,\"name\":\"Chorus\"}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "seconds": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Seconds from the start."
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "description": "Shown in the markers lane."
+        },
+        "colour": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 63,
+          "description": "Index into the theme's clock colours; null or left out for the default."
+        }
+      },
+      "required": [
+        "seconds"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "markers_update",
+    "method": "markers.update",
+    "description": "Rename, move or recolour a marker.\n\nUndoable. Only the fields given change.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (Move a marker): {\"id\":\"m1\",\"seconds\":40}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The marker."
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "description": "New name."
+        },
+        "seconds": {
+          "type": "number",
+          "minimum": 0,
+          "description": "New time, seconds from the start."
+        },
+        "colour": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 63,
+          "description": "Index into the theme's clock colours; null for the default."
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "markers_remove",
+    "method": "markers.remove",
+    "description": "Remove a marker.\n\nUndoable.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1010 Show-safe mode is on.\n\nExample (Remove a marker): {\"id\":\"m1\"}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The marker."
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
     "name": "mixer_controls",
     "method": "mixer.controls",
     "description": "List a strip's controls: its faders, knobs and toggles, with their units and values.\n\nAudio and MIDI tracks have gain (dB), pan, mute, solo and a knob per send in use; buses and master gain, pan and mute; VCA groups gain and mute. An extension's track kind declares its own list, and any parameter can be pinned.\n\nCan fail with: 1001 Not found.\n\nExample (A synth track's controls): {\"strip\":\"bells\"}",
@@ -5038,6 +5162,10 @@ export const events = [
   {
     "name": "layout.changed",
     "summary": "The window layout in use changed: switched, saved, removed, or rearranged by the user."
+  },
+  {
+    "name": "markers.changed",
+    "summary": "Markers were added, removed, renamed or moved, from the API, the app or an undo."
   },
   {
     "name": "performance.dropout",

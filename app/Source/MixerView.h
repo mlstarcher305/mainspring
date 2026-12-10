@@ -28,6 +28,10 @@ namespace signalbox::app {
 // output and a peak/RMS meter; the header has groups, export and the
 // loudness of the mix outputs.
 //
+// In a side rail (narrow and tall) the strips lie down as rows instead, with
+// groups as folders that open and close, so the mixer fits beside the
+// arrangement; slots, sends and output move into each row's menu there.
+//
 // Like the arrange view it only draws what the Session says, and changes go
 // through the Session (and its undo), so the API and the window agree.
 class MixerView final : public juce::Component, private juce::Timer {
@@ -58,6 +62,8 @@ private:
     void timerCallback() override;
     void refresh();
     void startExport();
+    void showExportMenu();
+    int headerHeight() const;
     void showGroupMenu();
     void layoutStrips();
     void toggleCollapsed(const std::string& group);
@@ -76,6 +82,7 @@ private:
     std::unique_ptr<juce::FileChooser> chooser_;
     bool exportWasRunning_ = false;
     bool locked_ = false;
+    bool rows_ = false;                 // narrow and tall: one row per strip
     std::set<std::string> collapsed_;   // groups folded away
     std::vector<std::string> bounce_;   // groups to bounce when exporting
 };

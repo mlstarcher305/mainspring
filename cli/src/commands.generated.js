@@ -3725,6 +3725,139 @@ export const commands = [
     }
   },
   {
+    "namespace": "markers",
+    "verb": "list",
+    "method": "markers.list",
+    "summary": "List the markers, in time order.",
+    "params": [],
+    "example": {
+      "name": "No markers yet",
+      "argv": [
+        "markers",
+        "list"
+      ]
+    }
+  },
+  {
+    "namespace": "markers",
+    "verb": "add",
+    "method": "markers.add",
+    "summary": "Add a marker at a time on the timeline.",
+    "description": "Undoable. Without a name it gets the next free letter (A, B, ...).",
+    "params": [
+      {
+        "name": "seconds",
+        "flag": "seconds",
+        "required": true,
+        "positional": true,
+        "type": "number",
+        "description": "Seconds from the start."
+      },
+      {
+        "name": "name",
+        "flag": "name",
+        "required": false,
+        "positional": false,
+        "type": "string",
+        "description": "Shown in the markers lane."
+      },
+      {
+        "name": "colour",
+        "flag": "colour",
+        "required": false,
+        "positional": false,
+        "type": "json",
+        "description": "Index into the theme's clock colours; null or left out for the default."
+      }
+    ],
+    "example": {
+      "name": "Mark the chorus",
+      "argv": [
+        "markers",
+        "add",
+        "32",
+        "--name",
+        "Chorus"
+      ]
+    }
+  },
+  {
+    "namespace": "markers",
+    "verb": "update",
+    "method": "markers.update",
+    "summary": "Rename, move or recolour a marker.",
+    "description": "Undoable. Only the fields given change.",
+    "params": [
+      {
+        "name": "id",
+        "flag": "id",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The marker."
+      },
+      {
+        "name": "name",
+        "flag": "name",
+        "required": false,
+        "positional": false,
+        "type": "string",
+        "description": "New name."
+      },
+      {
+        "name": "seconds",
+        "flag": "seconds",
+        "required": false,
+        "positional": false,
+        "type": "number",
+        "description": "New time, seconds from the start."
+      },
+      {
+        "name": "colour",
+        "flag": "colour",
+        "required": false,
+        "positional": false,
+        "type": "json",
+        "description": "Index into the theme's clock colours; null for the default."
+      }
+    ],
+    "example": {
+      "name": "Move a marker",
+      "argv": [
+        "markers",
+        "update",
+        "m1",
+        "--seconds",
+        "40"
+      ]
+    }
+  },
+  {
+    "namespace": "markers",
+    "verb": "remove",
+    "method": "markers.remove",
+    "summary": "Remove a marker.",
+    "description": "Undoable.",
+    "params": [
+      {
+        "name": "id",
+        "flag": "id",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The marker."
+      }
+    ],
+    "example": {
+      "name": "Remove a marker",
+      "argv": [
+        "markers",
+        "remove",
+        "m1"
+      ]
+    }
+  },
+  {
     "namespace": "mixer",
     "verb": "controls",
     "method": "mixer.controls",
@@ -4671,6 +4804,10 @@ export const events = [
   {
     "name": "layout.changed",
     "summary": "The window layout in use changed: switched, saved, removed, or rearranged by the user."
+  },
+  {
+    "name": "markers.changed",
+    "summary": "Markers were added, removed, renamed or moved, from the API, the app or an undo."
   },
   {
     "name": "performance.dropout",
