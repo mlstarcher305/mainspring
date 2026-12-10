@@ -584,6 +584,27 @@ describe("clips.rename", () => {
   test('unknown params are refused', () => withServer([], (s) => expectError(s, "clips.rename", { notAParam: 1 }, -32602)));
 });
 
+describe("clips.setMuted", () => {
+  test("example: Mute a clip", () => withServer([{"method":"clips.addMidi","params":{"track":"bells","start":0,"length":4}}], (s) => expectResult(s, "clips.setMuted", {"track":"bells","clip":"c1","muted":true}, {"id":"c1","type":"midi","name":"","muted":true,"lane":0,"start":0,"length":4,"notes":[]}, ["/muted"])));
+  test("emits clips.changed", () => withServer([{"method":"clips.addMidi","params":{"track":"bells","start":0,"length":4}}], (s) => expectEvent(s, "clips.setMuted", {"track":"bells","clip":"c1","muted":true}, "clips.changed")));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "clips.setMuted", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "clips.setMuted", { notAParam: 1 }, -32602)));
+});
+
+describe("clips.setLane", () => {
+  test("example: Put a clip on the second lane", () => withServer([{"method":"clips.addMidi","params":{"track":"bells","start":0,"length":4}}], (s) => expectResult(s, "clips.setLane", {"track":"bells","clip":"c1","lane":1}, {"id":"c1","type":"midi","name":"","muted":false,"lane":1,"start":0,"length":4,"notes":[]}, ["/lane"])));
+  test("emits clips.changed", () => withServer([{"method":"clips.addMidi","params":{"track":"bells","start":0,"length":4}}], (s) => expectEvent(s, "clips.setLane", {"track":"bells","clip":"c1","lane":1}, "clips.changed")));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "clips.setLane", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "clips.setLane", { notAParam: 1 }, -32602)));
+});
+
+describe("clips.comp", () => {
+  test("example: Use the second take for quarters 1 to 3", () => withServer([{"method":"clips.addMidi","params":{"track":"bells","start":0,"length":4}},{"method":"clips.addMidi","params":{"track":"bells","start":0,"length":4}}], (s) => expectResult(s, "clips.comp", {"track":"bells","clip":"c2","start":1,"end":3}, {"clip":{"id":"c4","type":"midi","name":"","muted":false,"lane":0,"start":1,"length":2,"notes":[],"offset":1},"clips":[]}, ["/clip/start","/clip/length","/clip/muted"])));
+  test("emits clips.changed", () => withServer([{"method":"clips.addMidi","params":{"track":"bells","start":0,"length":4}},{"method":"clips.addMidi","params":{"track":"bells","start":0,"length":4}}], (s) => expectEvent(s, "clips.comp", {"track":"bells","clip":"c2","start":1,"end":3}, "clips.changed")));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "clips.comp", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "clips.comp", { notAParam: 1 }, -32602)));
+});
+
 describe("clips.setEnvelope", () => {
   test("example: Duck the tail of a sample", () => withServer([{"method":"clips.addAudio","params":{"track":"bells","file":"{repo}/modules/samples/bell-c4.wav","start":0}}], (s) => expectResult(s, "clips.setEnvelope", {"track":"bells","clip":"c1","envelope":[{"at":0.5,"gain":1},{"at":0,"gain":1},{"at":1,"gain":0.25}]}, {"id":"c1","type":"audio","name":"","start":0,"length":0,"notes":[],"envelope":[{"at":0,"gain":1},{"at":0.5,"gain":1},{"at":1,"gain":0.25}]}, ["/envelope"])));
   test("emits clips.changed", () => withServer([{"method":"clips.addAudio","params":{"track":"bells","file":"{repo}/modules/samples/bell-c4.wav","start":0}}], (s) => expectEvent(s, "clips.setEnvelope", {"track":"bells","clip":"c1","envelope":[{"at":0.5,"gain":1},{"at":0,"gain":1},{"at":1,"gain":0.25}]}, "clips.changed")));
@@ -871,18 +892,18 @@ describe("mixer.moveSlot", () => {
 });
 
 describe("kinds.list", () => {
-  test("example: The bundled kinds", () => withServer([], (s) => expectResult(s, "kinds.list", {}, {"kinds":[{"id":"audio","name":"Audio","description":"Records and plays audio clips. Listens to the first audio input.","holds":["audio"],"inputs":{"audio":true,"midi":false},"monitor":"auto","gain":0.8,"slots":[],"signal":null,"editor":"audio","lane":"waveform","colour":"","controls":[],"owner":"bundled","folder":"","enabled":true,"replaces":false}]}, ["/kinds/0/id","/kinds/0/holds","/kinds/0/owner"])));
+  test("example: The bundled kinds", () => withServer([], (s) => expectResult(s, "kinds.list", {}, {"kinds":[{"id":"audio","name":"Audio","description":"Records and plays audio clips. Listens to the first audio input.","holds":["audio"],"inputs":{"audio":true,"midi":false},"monitor":"auto","gain":0.8,"player":"stretch","slots":[],"signal":null,"editor":"audio","lane":"waveform","colour":"","controls":[],"owner":"bundled","folder":"","enabled":true,"replaces":false}]}, ["/kinds/0/id","/kinds/0/holds","/kinds/0/owner"])));
   test('unknown params are refused', () => withServer([], (s) => expectError(s, "kinds.list", { notAParam: 1 }, -32602)));
 });
 
 describe("kinds.get", () => {
-  test("example: The audio kind", () => withServer([], (s) => expectResult(s, "kinds.get", {"kind":"audio"}, {"id":"audio","name":"Audio","description":"Records and plays audio clips. Listens to the first audio input.","holds":["audio"],"inputs":{"audio":true,"midi":false},"monitor":"auto","gain":0.8,"slots":[],"signal":null,"editor":"audio","lane":"waveform","colour":"","controls":[],"owner":"bundled","folder":"","enabled":true,"replaces":false}, ["/editor","/inputs","/enabled"])));
+  test("example: The audio kind", () => withServer([], (s) => expectResult(s, "kinds.get", {"kind":"audio"}, {"id":"audio","name":"Audio","description":"Records and plays audio clips. Listens to the first audio input.","holds":["audio"],"inputs":{"audio":true,"midi":false},"monitor":"auto","gain":0.8,"player":"stretch","slots":[],"signal":null,"editor":"audio","lane":"waveform","colour":"","controls":[],"owner":"bundled","folder":"","enabled":true,"replaces":false}, ["/editor","/inputs","/enabled"])));
   test('missing required params are refused', () => withServer([], (s) => expectError(s, "kinds.get", {}, -32602)));
   test('unknown params are refused', () => withServer([], (s) => expectError(s, "kinds.get", { notAParam: 1 }, -32602)));
 });
 
 describe("kinds.register", () => {
-  test("example: Offer a tape track", () => withServer([], (s) => expectResult(s, "kinds.register", {"kind":{"id":"org.example.tape","name":"Tape","holds":["audio"],"inputs":{"audio":true},"slots":[{"slot":1,"kind":"builtin","name":"test-tone"}],"colour":"#c2410c","editor":"audio","lane":"waveform","controls":[{"id":"level","label":"Level","kind":"fader","unit":"dB","min":0,"max":4,"default":0.8,"target":"gain"}]}}, {"id":"org.example.tape","name":"Tape","description":"","holds":["audio"],"inputs":{"audio":true,"midi":false},"monitor":"auto","gain":0.8,"slots":[{"slot":1,"kind":"builtin","name":"test-tone"}],"signal":null,"editor":"audio","lane":"waveform","colour":"#c2410c","controls":[{"id":"level","label":"Level","kind":"fader","unit":"dB","min":0,"max":4,"default":0.8,"target":"gain"}],"owner":"client","folder":"","enabled":true,"replaces":false}, ["/id","/slots","/colour","/owner","/controls/0/target"])));
+  test("example: Offer a tape track", () => withServer([], (s) => expectResult(s, "kinds.register", {"kind":{"id":"org.example.tape","name":"Tape","holds":["audio"],"inputs":{"audio":true},"slots":[{"slot":1,"kind":"builtin","name":"test-tone"}],"colour":"#c2410c","editor":"audio","lane":"waveform","controls":[{"id":"level","label":"Level","kind":"fader","unit":"dB","min":0,"max":4,"default":0.8,"target":"gain"}]}}, {"id":"org.example.tape","name":"Tape","description":"","holds":["audio"],"inputs":{"audio":true,"midi":false},"monitor":"auto","gain":0.8,"player":"stretch","slots":[{"slot":1,"kind":"builtin","name":"test-tone"}],"signal":null,"editor":"audio","lane":"waveform","colour":"#c2410c","controls":[{"id":"level","label":"Level","kind":"fader","unit":"dB","min":0,"max":4,"default":0.8,"target":"gain"}],"owner":"client","folder":"","enabled":true,"replaces":false}, ["/id","/slots","/colour","/owner","/controls/0/target"])));
   test("emits tracks.changed", () => withServer([], (s) => expectEvent(s, "kinds.register", {"kind":{"id":"org.example.tape","name":"Tape","holds":["audio"],"inputs":{"audio":true},"slots":[{"slot":1,"kind":"builtin","name":"test-tone"}],"colour":"#c2410c","editor":"audio","lane":"waveform","controls":[{"id":"level","label":"Level","kind":"fader","unit":"dB","min":0,"max":4,"default":0.8,"target":"gain"}]}}, "tracks.changed")));
   test('missing required params are refused', () => withServer([], (s) => expectError(s, "kinds.register", {}, -32602)));
   test('unknown params are refused', () => withServer([], (s) => expectError(s, "kinds.register", { notAParam: 1 }, -32602)));
@@ -896,14 +917,14 @@ describe("kinds.unregister", () => {
 });
 
 describe("kinds.setEnabled", () => {
-  test("example: Turn off signal tracks", () => withServer([], (s) => expectResult(s, "kinds.setEnabled", {"kind":"signal","enabled":false}, {"id":"signal","name":"Audio","description":"Records and plays audio clips. Listens to the first audio input.","holds":["audio"],"inputs":{"audio":true,"midi":false},"monitor":"auto","gain":0.8,"slots":[],"signal":null,"editor":"audio","lane":"waveform","colour":"","controls":[],"owner":"bundled","folder":"","enabled":false,"replaces":false}, ["/id","/enabled"])));
+  test("example: Turn off signal tracks", () => withServer([], (s) => expectResult(s, "kinds.setEnabled", {"kind":"signal","enabled":false}, {"id":"signal","name":"Audio","description":"Records and plays audio clips. Listens to the first audio input.","holds":["audio"],"inputs":{"audio":true,"midi":false},"monitor":"auto","gain":0.8,"player":"stretch","slots":[],"signal":null,"editor":"audio","lane":"waveform","colour":"","controls":[],"owner":"bundled","folder":"","enabled":false,"replaces":false}, ["/id","/enabled"])));
   test("emits tracks.changed", () => withServer([], (s) => expectEvent(s, "kinds.setEnabled", {"kind":"signal","enabled":false}, "tracks.changed")));
   test('missing required params are refused', () => withServer([], (s) => expectError(s, "kinds.setEnabled", {}, -32602)));
   test('unknown params are refused', () => withServer([], (s) => expectError(s, "kinds.setEnabled", { notAParam: 1 }, -32602)));
 });
 
 describe("kinds.reload", () => {
-  test("example: Nothing in the folder yet", () => withServer([], (s) => expectResult(s, "kinds.reload", {}, {"folder":"{tmp}/kinds","kinds":[{"id":"audio","name":"Audio","description":"Records and plays audio clips. Listens to the first audio input.","holds":["audio"],"inputs":{"audio":true,"midi":false},"monitor":"auto","gain":0.8,"slots":[],"signal":null,"editor":"audio","lane":"waveform","colour":"","controls":[],"owner":"bundled","folder":"","enabled":true,"replaces":false}],"errors":[]}, ["/folder","/errors","/kinds/0/id"])));
+  test("example: Nothing in the folder yet", () => withServer([], (s) => expectResult(s, "kinds.reload", {}, {"folder":"{tmp}/kinds","kinds":[{"id":"audio","name":"Audio","description":"Records and plays audio clips. Listens to the first audio input.","holds":["audio"],"inputs":{"audio":true,"midi":false},"monitor":"auto","gain":0.8,"player":"stretch","slots":[],"signal":null,"editor":"audio","lane":"waveform","colour":"","controls":[],"owner":"bundled","folder":"","enabled":true,"replaces":false}],"errors":[]}, ["/folder","/errors","/kinds/0/id"])));
   test("emits tracks.changed", () => withServer([], (s) => expectEvent(s, "kinds.reload", {}, "tracks.changed")));
   test('unknown params are refused', () => withServer([], (s) => expectError(s, "kinds.reload", { notAParam: 1 }, -32602)));
 });

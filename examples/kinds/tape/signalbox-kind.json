@@ -1,11 +1,12 @@
 {
   "id": "org.signalbox.examples.tape",
   "name": "Tape",
-  "description": "An audio track that sounds like tape: warm saturation, a slow wow and a softer top, on its own strip.",
+  "description": "An audio track that sounds like tape: warm saturation, a slow wow and a softer top, on its own strip. Clips run at tape speed: speed up its clock and the pitch rises with it.",
   "holds": ["audio"],
   "inputs": { "audio": true },
   "monitor": "auto",
   "gain": 0.7,
+  "player": "varispeed",
   "slots": [{ "slot": 1, "kind": "faust", "path": "tape.dsp" }],
   "editor": "audio",
   "lane": "waveform",

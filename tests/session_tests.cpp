@@ -1026,6 +1026,224 @@ TEST_SUITE("session") {
         CHECK(s.clipEnd("rec", c) == doctest::Approx(6.0));
     }
 
+    TEST_CASE("a varispeed track plays tempo-following clips like tape: pitch follows speed") {
+        const fs::path dir = tempDir("varispeed");
+        // 2 s of a 1 kHz sine, as if recorded at 120.
+        AudioData src;
+        src.sampleRate = kRate;
+        src.channels.assign(1, std::vector<float>(static_cast<size_t>(2 * kRate)));
+        for (size_t i = 0; i < src.channels[0].size(); ++i)
+            src.channels[0][i] = 0.5f * std::sin(static_cast<float>(i) * 2.0f * 3.14159265f * 1000.0f / 48000.0f);
+        const std::string file = (dir / "sine.wav").string();
+        REQUIRE(writeWav(file, src));
+
+        // Frequency from rising zero crossings over [a, b), and how long the sound lasts.
+        auto freq = [](const std::vector<float>& x, size_t a, size_t b) {
+            size_t first = 0, last = 0, n = 0;
+            for (size_t i = a + 1; i < b && i < x.size(); ++i)
+                if (x[i - 1] < 0.0f && x[i] >= 0.0f) {
+                    if (n == 0) first = i;
+                    last = i;
+                    ++n;
+                }
+            return n < 2 ? 0.0 : (static_cast<double>(n - 1) * kRate) / static_cast<double>(last - first);
+        };
+        auto lastSound = [](const std::vector<float>& x) {
+            for (size_t i = x.size(); i-- > 0;)
+                if (std::abs(x[i]) > 1e-3f) return static_cast<int64_t>(i);
+            return int64_t{-1};
+        };
+        auto render = [&](ClipPlayer player, double bpm, double seconds, std::string* json = nullptr) {
+            Session s;
+            s.prepare(kRate, kBlock, 0, 2);
+            loadOrFail(s, kRecordProject);
+            s.setMuted("click", true);
+            REQUIRE(s.setPlayer("rec", player));
+            std::string error;
+            const std::string c = s.addAudioClip("rec", file, 0.0, error);
+            REQUIRE(!c.empty());
+            if (player == ClipPlayer::Stretch) REQUIRE(s.setClipStretch("rec", c, true, 120.0));
+            s.setTempo("A", bpm);
+            if (json) *json = s.toJson();
+            OfflineDevice dev{s};
+            s.play();
+            dev.run(static_cast<int64_t>(seconds * kRate));
+            return dev.out[0];
+        };
+
+        // On a varispeed track a new clip follows the tempo by itself, at the tempo it came in at.
+        {
+            Session s;
+            s.prepare(kRate, kBlock, 0, 2);
+            loadOrFail(s, kRecordProject);
+            REQUIRE(s.setPlayer("rec", ClipPlayer::Varispeed));
+            std::string error;
+            const std::string c = s.addAudioClip("rec", file, 0.0, error);
+            const TrackInfo* t = nullptr;
+            const SessionState st = s.state();
+            for (const auto& ti : st.tracks)
+                if (ti.id == "rec") t = &ti;
+            REQUIRE(t);
+            CHECK(t->player == ClipPlayer::Varispeed);
+            REQUIRE(t->clips.size() == 1);
+            CHECK(t->clips[0].stretch);
+            CHECK(t->clips[0].sourceBpm == doctest::Approx(120.0));
+            CHECK(s.clipEnd("rec", c) == doctest::Approx(4.0));  // 2 s at 120
+        }
+
+        for (double bpm : {90.0, 120.0, 150.0}) {
+            CAPTURE(bpm);
+            const double speed = bpm / 120.0;
+            const auto out = render(ClipPlayer::Varispeed, bpm, 3.0);
+            CHECK(freq(out, 2400, 24000) == doctest::Approx(1000.0 * speed).epsilon(0.002));
+            // The clip lasts its 4 quarters: 2 s of source at `speed`.
+            CHECK(std::abs(lastSound(out) - static_cast<int64_t>(2.0 * kRate / speed)) < 64);
+            // The stretch player keeps the pitch at the same tempo.
+            CHECK(freq(render(ClipPlayer::Stretch, bpm, 3.0), 9600, 33600) == doctest::Approx(1000.0).epsilon(0.002));
+        }
+
+        // At the source tempo, varispeed gives back the source itself.
+        {
+            const auto out = render(ClipPlayer::Varispeed, 120.0, 2.5);
+            float worst = 0.0f;
+            for (size_t i = 0; i < static_cast<size_t>(2 * kRate); ++i)
+                worst = std::max(worst, std::abs(out[i] - src.channels[0][i] * 0.8f));
+            CHECK(worst < 1e-5f);
+        }
+
+        // Same samples every time, and the player is saved with the project.
+        {
+            std::string json;
+            const auto a = render(ClipPlayer::Varispeed, 137.0, 2.0, &json);
+            CHECK(a == render(ClipPlayer::Varispeed, 137.0, 2.0));
+            CHECK(json.find("\"player\": \"varispeed\"") != std::string::npos);
+            Session o;
+            o.prepare(kRate, kBlock, 0, 2);
+            std::string error;
+            REQUIRE(o.loadJson(json, "", error));
+            OfflineDevice dev{o};
+            o.play();
+            dev.run(static_cast<int64_t>(2.0 * kRate));
+            CHECK(dev.out[0] == a);
+        }
+
+        // Swapping the player is an undo step; a stretch track writes nothing new to the file.
+        {
+            Session s;
+            s.prepare(kRate, kBlock, 0, 2);
+            loadOrFail(s, kRecordProject);
+            CHECK(s.toJson().find("\"player\"") == std::string::npos);
+            REQUIRE(s.setPlayer("rec", ClipPlayer::Varispeed));
+            CHECK(s.toJson().find("\"player\"") != std::string::npos);
+            REQUIRE(s.undo());
+            CHECK(s.toJson().find("\"player\"") == std::string::npos);
+        }
+    }
+
+    TEST_CASE("takes: recording over a clip makes a new take on its own lane, and comping picks what is heard") {
+        Session s;
+        s.prepare(kRate, kBlock, 2, 2);
+        s.setScratchDirectory(tempDir("takes").string());
+        loadOrFail(s, kRecordProject);
+        s.setLatency(kBlock, 0);
+        s.setMuted("click", true);
+        s.setArmed("rec", true);
+        OfflineDevice dev{s};
+        // Take 1 is a steady 0.25, take 2 a steady 0.5, each 2 s (4 quarters at 120).
+        float level = 0.25f;
+        dev.input = [&](int64_t, int n, float* l, float*) { std::fill_n(l, n, level); };
+        auto take = [&] {
+            s.locateSeconds(0.0);
+            s.record(true);
+            dev.run(static_cast<int64_t>(2 * kRate));
+            s.stop();
+            dev.run(kBlock);
+        };
+        take();
+        level = 0.5f;
+        take();
+        auto clips = [&] { return s.state().tracks[1].clips; };
+        auto c = clips();
+        REQUIRE(c.size() >= 2);
+        // The new take sits on lane 1, heard; the first stays on lane 0, muted where they overlap.
+        const Clip* second = nullptr;
+        for (const auto& k : c)
+            if (k.lane == 1) second = &k;
+        REQUIRE(second);
+        CHECK(!second->muted);
+        for (const auto& k : c)
+            if (k.lane == 0 && k.start < s.clipEnd("rec", second->id) - 1e-6 && s.clipEnd("rec", k.id) > second->start + 1e-6)
+                CHECK(k.muted);
+
+        // Playback hears take 2 only (gain 0.8 on the strip, centre pan).
+        auto levelAt = [&](double seconds) {
+            s.setArmed("rec", false);
+            dev.input = nullptr;
+            dev.clear();
+            s.locateSeconds(0.0);
+            s.play();
+            dev.run(static_cast<int64_t>(2 * kRate));
+            s.stop();
+            return dev.out[0][static_cast<size_t>(seconds * kRate)];
+        };
+        const float takeTwo = levelAt(1.0);
+        CHECK(takeTwo > 0.0f);
+
+        // Comp: the first take for quarters 1 to 3 (0.5 s to 1.5 s).
+        std::string first;
+        for (const auto& k : clips())
+            if (k.lane == 0 && first.empty()) first = k.id;
+        std::string error;
+        const std::string heard = s.compClip("rec", first, 1.0, 3.0, error);
+        REQUIRE_MESSAGE(!heard.empty(), error);
+        CHECK(levelAt(1.0) == doctest::Approx(takeTwo * 0.5f).epsilon(0.01));  // take 1 (half the level) in the middle
+        CHECK(levelAt(1.75) == doctest::Approx(takeTwo).epsilon(0.01));       // take 2 after it
+        CHECK(levelAt(0.25) == doctest::Approx(takeTwo).epsilon(0.01));       // and before it
+
+        // One undo step puts the takes back; muted and lane survive save and open.
+        const std::string beforeUndo = s.toJson();
+        REQUIRE(s.undo());
+        CHECK(levelAt(1.0) == doctest::Approx(takeTwo).epsilon(0.01));
+        Session o;
+        o.prepare(kRate, kBlock, 2, 2);
+        REQUIRE(o.loadJson(beforeUndo, "", error));
+        int muted = 0, lane1 = 0;
+        const SessionState ost = o.state();
+        for (const auto& k : ost.tracks[1].clips) {
+            muted += k.muted ? 1 : 0;
+            lane1 += k.lane == 1 ? 1 : 0;
+        }
+        CHECK(muted >= 2);
+        CHECK(lane1 >= 1);
+    }
+
+    TEST_CASE("takes: MIDI takes layer as an overdub; mute and lanes work on any clip") {
+        Session s;
+        s.prepare(kRate, kBlock, 0, 2);
+        loadOrFail(s, kRecordProject);
+        const std::string a = s.addMidiClip("click", 0.0, 4.0, {{0.0, 0.5, 60, 0.8f}});
+        const std::string b = s.addMidiClip("click", 0.0, 4.0, {{0.0, 0.5, 64, 0.8f}});
+        REQUIRE(!a.empty());
+        REQUIRE(!b.empty());
+        CHECK(s.setClipLane("click", b, 1));
+        CHECK(!s.setClipLane("click", b, 64));
+        CHECK(s.setClipMuted("click", a, true));
+        auto find = [&](const std::string& id) {
+            const SessionState st = s.state();
+            for (const auto& k : st.tracks[0].clips)
+                if (k.id == id) return k;
+            return Clip{};
+        };
+        CHECK(find(a).muted);
+        CHECK(find(b).lane == 1);
+        std::string error;
+        const std::string heard = s.compClip("click", a, 0.0, 1e9, error);  // the whole of a
+        CHECK(heard == a);
+        CHECK(!find(a).muted);
+        CHECK(find(b).muted);
+        CHECK(s.compClip("click", a, 9.0, 10.0, error).empty());  // outside the clip
+    }
+
     // ---- M7 tempo and meter changes
 
     TEST_CASE("tempo changes and ramps along a clock move the notes with them") {

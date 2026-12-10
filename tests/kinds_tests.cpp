@@ -125,6 +125,7 @@ TEST_SUITE("kinds") {
                    {"inputs", {{"audio", true}}},
                    {"monitor", "on"},
                    {"gain", 0.5},
+                   {"player", "varispeed"},
                    {"slots", {{{"slot", 1}, {"kind", "pathcheck"}, {"path", "saturate.dsp"}}}},
                    {"editor", "audio"},
                    {"lane", "waveform"},
@@ -158,6 +159,7 @@ TEST_SUITE("kinds") {
         REQUIRE(t);
         CHECK(t->name == "Tape 1");
         CHECK(t->kind == "test.tape");
+        CHECK(t->player == ClipPlayer::Varispeed);
         CHECK(t->kindName == "Tape");
         CHECK(t->colour == "#c2410c");
         CHECK(t->monitor == MonitorMode::On);
@@ -250,6 +252,8 @@ TEST_SUITE("kinds") {
         CHECK(!TrackKinds::parse({{"id", "x"}, {"slots", {{{"slot", 9}, {"kind", "builtin"}}}}}, d, error));
         CHECK(!TrackKinds::parse({{"id", "x"}, {"colour", "red"}}, d, error));
         CHECK(!TrackKinds::parse({{"id", "x"}, {"monitor", "loud"}}, d, error));
+        CHECK(!TrackKinds::parse({{"id", "x"}, {"player", "granular"}}, d, error));
+        CHECK(error.find("player") != std::string::npos);
         CHECK(!TrackKinds::parse({{"id", "x"}, {"controls", {{"a", 1}}}}, d, error));
         REQUIRE(TrackKinds::parse({{"id", "x"}, {"futureKey", 1}}, d, error));  // unknown keys are fine
         CHECK(d.name == "x");

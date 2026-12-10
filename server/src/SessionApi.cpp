@@ -84,6 +84,8 @@ json SessionApi::clipJson(const Clip& c, double sampleRate, double bpm) {
     json j = {{"id", c.id},
               {"type", c.type == Clip::Type::Audio ? "audio" : "midi"},
               {"name", c.name},
+              {"muted", c.muted},
+              {"lane", c.lane},
               {"start", std::max(0.0, c.start)},
               {"length", std::max(0.0, length)},
               {"notes", notes}};
@@ -124,6 +126,7 @@ json SessionApi::trackSummaryJson(const TrackInfo& t) {
 json SessionApi::trackJson(const TrackInfo& t) {
     json j = trackSummaryJson(t);
     j["monitor"] = monitorName(t.monitor);
+    j["player"] = clipPlayerName(t.player);
     j["input"] = {{"left", t.inputLeft}, {"right", t.inputRight}, {"midi", t.midiInput}};
     j["clips"] = json::array();  // filled by callers that know the clock's tempo
     json slots = json::array();
@@ -451,6 +454,11 @@ SessionApi::SessionApi(Api& api, Session& session, std::string appVersion, std::
         if (p.contains("solo")) session_.setSolo(id, p["solo"].get<bool>());
         if (p.contains("armed")) session_.setArmed(id, p["armed"].get<bool>());
         if (p.contains("monitor")) session_.setMonitor(id, monitorFrom(p["monitor"].get<std::string>()));
+        if (p.contains("player")) {
+            ClipPlayer player = ClipPlayer::Stretch;
+            clipPlayerFromString(p["player"].get<std::string>(), player);  // the schema allows only known names
+            session_.setPlayer(id, player);
+        }
         const SessionState after = session_.state();
         return fullTrack(after, track(after, p["track"]));
     });

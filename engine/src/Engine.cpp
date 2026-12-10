@@ -223,7 +223,8 @@ void Track::renderAudioClips(const ClipSet& clips, const Clock& clock, int64_t s
             }, [&](int64_t t) { return static_cast<double>(r.sourceOffset + (t - clipStart)); });
             continue;
         }
-        if (!pool) continue;
+        const bool varispeed = player.load(std::memory_order_relaxed) == static_cast<int>(ClipPlayer::Varispeed);
+        if (!pool && !varispeed) continue;
         const int64_t clipStart = clock.sampleAt(r.startQuarter);
         const int64_t clipEnd = clock.sampleAt(r.startQuarter + r.lengthQuarters);
         int64_t t = std::max(clipStart, startSample);
@@ -243,7 +244,9 @@ void Track::renderAudioClips(const ClipSet& clips, const Clock& clock, int64_t s
             const double s0 = static_cast<double>(r.sourceOffset) + cq * r.framesPerQuarter;
             const double s1 = static_cast<double>(r.sourceOffset) + cqEnd * r.framesPerQuarter;
             const auto n = static_cast<int>(pieceEnd - t);
-            if (const float* const* out = pool->render(r.key, *r.audio, s0, s1, n)) {
+            if (varispeed) {
+                renderVarispeed(r, s0, s1, t, pieceEnd, clipStart, clipEnd, startSample);
+            } else if (const float* const* out = pool->render(r.key, *r.audio, s0, s1, n)) {
                 const int pc = pool->numChannels();
                 const int64_t base = t;
                 const double step = (s1 - s0) / static_cast<double>(n);
@@ -255,6 +258,56 @@ void Track::renderAudioClips(const ClipSet& clips, const Clock& clock, int64_t s
         }
     }
     if (pool) pool->endBlock();
+}
+
+namespace {
+
+// 4-point, 3rd-order Hermite interpolation of a source channel at a
+// fractional frame; silence outside the source.
+inline float hermite(const std::vector<float>& x, double pos) {
+    const auto n = static_cast<int64_t>(x.size());
+    const double fl = std::floor(pos);
+    const auto i = static_cast<int64_t>(fl);
+    const auto f = static_cast<float>(pos - fl);
+    auto at = [&](int64_t k) { return k < 0 || k >= n ? 0.0f : x[static_cast<size_t>(k)]; };
+    const float xm1 = at(i - 1), x0 = at(i), x1 = at(i + 1), x2 = at(i + 2);
+    const float c1 = 0.5f * (x1 - xm1);
+    const float c2 = xm1 - 2.5f * x0 + 2.0f * x1 - 0.5f * x2;
+    const float c3 = 0.5f * (x2 - xm1) + 1.5f * (x0 - x1);
+    return ((c3 * f + c2) * f + c1) * f + x0;
+}
+
+}  // namespace
+
+// Varispeed: reads the source straight through at the speed the clock asks
+// for, so the pitch moves with the tempo. Nothing is kept between blocks:
+// where a sample lands in the source comes from the clock alone, so a
+// locate or a loop lands cleanly with no state to reset.
+void Track::renderVarispeed(const ClipSet::AudioRegion& r, double s0, double s1, int64_t t, int64_t pieceEnd,
+                            int64_t clipStart, int64_t clipEnd, int64_t startSample) {
+    const auto& src = r.audio->channels;
+    const int ch = static_cast<int>(bufferPtrs_.size());
+    const int sc = static_cast<int>(src.size());
+    const auto n = static_cast<double>(pieceEnd - t);
+    const double step = (s1 - s0) / n;
+    const auto fadeIn = static_cast<int64_t>(r.fadeIn * sampleRate_);
+    const auto fadeOut = static_cast<int64_t>(r.fadeOut * sampleRate_);
+    const double perFrame = 1.0 / r.audio->sampleRate;
+    const auto total = static_cast<double>(src[0].size());
+    size_t cursor = 0;
+    for (int64_t at = t; at < pieceEnd; ++at) {
+        const double pos = s0 + static_cast<double>(at - t) * step;
+        if (pos < -2.0 || pos > total + 1.0) continue;
+        const int64_t rel = at - clipStart;
+        float g = r.gain;
+        if (!r.envelope.empty()) g *= envelopeGain(r.envelope, pos * perFrame, cursor);
+        if (rel < fadeIn) g *= fadeCurve(static_cast<float>(rel) / static_cast<float>(fadeIn));
+        const int64_t left = clipEnd - at;
+        if (left <= fadeOut) g *= fadeCurve(static_cast<float>(left - 1) / static_cast<float>(fadeOut));
+        for (int c = 0; c < ch; ++c)
+            bufferPtrs_[static_cast<size_t>(c)][at - startSample] +=
+                hermite(src[static_cast<size_t>(std::min(c, sc - 1))], pos) * g;
+    }
 }
 
 StretchPool* Track::ensureStretch() {
@@ -374,6 +427,7 @@ std::unique_ptr<ClipSet> ClipSet::build(const std::vector<Clip>& clips) {
     auto set = std::make_unique<ClipSet>();
     std::vector<Event> local;
     for (const auto& c : clips) {
+        if (c.muted) continue;
         if (c.type == Clip::Type::Midi) {
             local.clear();
             midiEvents(c, local);

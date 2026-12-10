@@ -102,6 +102,9 @@ export type TrackKind = string;
 /** When a track's input is heard: never, while armed, or always. */
 export type MonitorMode = "off" | "auto" | "on";
 
+/** How a track plays audio clips that follow the tempo. stretch keeps their pitch while the tempo moves (the time stretcher). varispeed plays them faster or slower like tape, so pitch follows speed; on a varispeed track new audio clips follow the tempo from the start. Clips at their own speed play the same either way. */
+export type ClipPlayer = "stretch" | "varispeed";
+
 export type SlotKind = "" | "builtin" | "faust" | "plugin" | "wasm";
 
 export interface TrackSummary {
@@ -127,6 +130,7 @@ export interface Track {
   solo: boolean;
   armed: boolean;
   monitor: MonitorMode;
+  player?: ClipPlayer;
   input: {
     /** Audio input channel from 0, -1 for none. */
     left: number;
@@ -181,6 +185,10 @@ export interface Clip {
   id: ClipId;
   type: "midi" | "audio";
   name: string;
+  /** A muted clip stays on the track but isn't heard: an unused take. */
+  muted?: boolean;
+  /** The row front ends draw it in, 0 the first. Clips on different lanes may overlap; recording over a clip puts the new take on a lane of its own. */
+  lane?: number;
   /** Quarters on the track's clock. */
   start: number;
   /** Quarters. For audio clips, the length at the clock's current tempo. */
@@ -711,6 +719,7 @@ export interface TrackKindPackage {
   monitor?: MonitorMode;
   /** Starting fader, linear (default 0.8). */
   gain?: number;
+  player?: ClipPlayer;
   /** What new tracks start with in their slots. */
   slots?: TrackKindSlot[];
   /** For kinds that hold signal: the lanes, port and loop new tracks start with. */
@@ -742,6 +751,7 @@ export interface TrackKindInfo {
   monitor: MonitorMode;
   /** Starting fader, linear (default 0.8). */
   gain: number;
+  player: ClipPlayer;
   /** What new tracks start with in their slots. */
   slots: TrackKindSlot[];
   /** For kinds that hold signal: the lanes, port and loop new tracks start with. */
@@ -1062,6 +1072,8 @@ export interface TracksUpdateParams {
   armed?: boolean;
   /** When to hear the track's input: off, auto (while armed) or on. */
   monitor?: MonitorMode;
+  /** How the track plays audio clips that follow the tempo: stretch (pitch kept) or varispeed (pitch follows speed, like tape). */
+  player?: ClipPlayer;
 }
 
 /** Result of tracks.update. */
@@ -1743,6 +1755,52 @@ export interface ClipsRenameParams {
 /** Result of clips.rename. */
 export type ClipsRenameResult = Clip;
 
+/** Parameters of clips.setMuted. */
+export interface ClipsSetMutedParams {
+  /** The track's id. */
+  track: TrackId;
+  /** The clip's id. */
+  clip: ClipId;
+  /** True to silence the clip. */
+  muted: boolean;
+}
+
+/** Result of clips.setMuted. */
+export type ClipsSetMutedResult = Clip;
+
+/** Parameters of clips.setLane. */
+export interface ClipsSetLaneParams {
+  /** The track's id. */
+  track: TrackId;
+  /** The clip's id. */
+  clip: ClipId;
+  /** 0 for the first lane. */
+  lane: number;
+}
+
+/** Result of clips.setLane. */
+export type ClipsSetLaneResult = Clip;
+
+/** Parameters of clips.comp. */
+export interface ClipsCompParams {
+  /** The track's id. */
+  track: TrackId;
+  /** The clip's id. */
+  clip: ClipId;
+  /** Quarters on the track's clock. Left out: the clip's start. */
+  start?: number;
+  /** Quarters on the track's clock. Left out: the clip's end. */
+  end?: number;
+}
+
+/** Result of clips.comp. */
+export type ClipsCompResult = {
+  /** The piece of the chosen clip now heard over the range. */
+  clip: Clip;
+  /** Every clip on the track after the edit. */
+  clips: Clip[];
+};
+
 /** Parameters of clips.setEnvelope. */
 export interface ClipsSetEnvelopeParams {
   /** The track's id. */
@@ -2400,6 +2458,9 @@ export interface Methods {
   "clips.setGain": { params: ClipsSetGainParams; result: ClipsSetGainResult };
   "clips.setFollowTempo": { params: ClipsSetFollowTempoParams; result: ClipsSetFollowTempoResult };
   "clips.rename": { params: ClipsRenameParams; result: ClipsRenameResult };
+  "clips.setMuted": { params: ClipsSetMutedParams; result: ClipsSetMutedResult };
+  "clips.setLane": { params: ClipsSetLaneParams; result: ClipsSetLaneResult };
+  "clips.comp": { params: ClipsCompParams; result: ClipsCompResult };
   "clips.setEnvelope": { params: ClipsSetEnvelopeParams; result: ClipsSetEnvelopeResult };
   "clips.reverse": { params: ClipsReverseParams; result: ClipsReverseResult };
   "clips.normalize": { params: ClipsNormalizeParams; result: ClipsNormalizeResult };
@@ -2523,7 +2584,7 @@ export interface Events {
 
 export type MethodName = keyof Methods;
 
-export const METHOD_NAMES: MethodName[] = ["session.hello","transport.play","transport.stop","transport.get","transport.record","transport.locate","transport.setLoop","clocks.list","clocks.get","clocks.add","clocks.setTempo","clocks.setMeter","clocks.link","clocks.unlink","tracks.list","tracks.get","tracks.add","tracks.remove","tracks.move","tracks.update","tracks.setInput","slots.set","clips.addMidi","clips.addAudio","clips.setNotes","clips.move","clips.setLength","clips.remove","mixer.get","mixer.addBus","mixer.removeBus","mixer.updateBus","mixer.setBusSlot","mixer.strip","mixer.setOutput","mixer.setMixTarget","mixer.setSend","mixer.setAutomation","mixer.setAutomationEnabled","mixer.parameters","mixer.setParameter","export.start","export.get","export.cancel","project.get","project.new","project.save","project.open","theme.list","theme.get","theme.set","theme.save","theme.remove","theme.tokens","theme.check","layout.list","layout.get","layout.set","layout.save","layout.remove","layout.check","extensions.list","extensions.install","extensions.uninstall","extensions.setEnabled","extensions.restart","extensions.logs","events.subscribe","events.unsubscribe","sync.get","sync.set","clips.trim","clips.split","clips.duplicate","clips.setLoop","clips.setFades","clips.setGain","clips.setFollowTempo","clips.rename","clips.setEnvelope","clips.reverse","clips.normalize","clips.transients","clips.slice","clips.peaks","ports.register","ports.unregister","ports.list","signals.registerType","signals.listTypes","signals.get","signals.set","signals.setLane","project.preload","show.get","show.set","bus.post","clips.setControls","markers.list","markers.add","markers.update","markers.remove","mixer.controls","mixer.setControl","mixer.pinControl","mixer.unpinControl","mixer.declareControls","mixer.groups","mixer.addGroup","mixer.updateGroup","mixer.removeGroup","mixer.learn","mixer.unlearn","mixer.meters","mixer.resetMeters","mixer.setSlotBypass","mixer.setSlotMix","mixer.moveSlot","kinds.list","kinds.get","kinds.register","kinds.unregister","kinds.setEnabled","kinds.reload","library.list","library.setEnabled","library.reload","library.remove"];
+export const METHOD_NAMES: MethodName[] = ["session.hello","transport.play","transport.stop","transport.get","transport.record","transport.locate","transport.setLoop","clocks.list","clocks.get","clocks.add","clocks.setTempo","clocks.setMeter","clocks.link","clocks.unlink","tracks.list","tracks.get","tracks.add","tracks.remove","tracks.move","tracks.update","tracks.setInput","slots.set","clips.addMidi","clips.addAudio","clips.setNotes","clips.move","clips.setLength","clips.remove","mixer.get","mixer.addBus","mixer.removeBus","mixer.updateBus","mixer.setBusSlot","mixer.strip","mixer.setOutput","mixer.setMixTarget","mixer.setSend","mixer.setAutomation","mixer.setAutomationEnabled","mixer.parameters","mixer.setParameter","export.start","export.get","export.cancel","project.get","project.new","project.save","project.open","theme.list","theme.get","theme.set","theme.save","theme.remove","theme.tokens","theme.check","layout.list","layout.get","layout.set","layout.save","layout.remove","layout.check","extensions.list","extensions.install","extensions.uninstall","extensions.setEnabled","extensions.restart","extensions.logs","events.subscribe","events.unsubscribe","sync.get","sync.set","clips.trim","clips.split","clips.duplicate","clips.setLoop","clips.setFades","clips.setGain","clips.setFollowTempo","clips.rename","clips.setMuted","clips.setLane","clips.comp","clips.setEnvelope","clips.reverse","clips.normalize","clips.transients","clips.slice","clips.peaks","ports.register","ports.unregister","ports.list","signals.registerType","signals.listTypes","signals.get","signals.set","signals.setLane","project.preload","show.get","show.set","bus.post","clips.setControls","markers.list","markers.add","markers.update","markers.remove","mixer.controls","mixer.setControl","mixer.pinControl","mixer.unpinControl","mixer.declareControls","mixer.groups","mixer.addGroup","mixer.updateGroup","mixer.removeGroup","mixer.learn","mixer.unlearn","mixer.meters","mixer.resetMeters","mixer.setSlotBypass","mixer.setSlotMix","mixer.moveSlot","kinds.list","kinds.get","kinds.register","kinds.unregister","kinds.setEnabled","kinds.reload","library.list","library.setEnabled","library.reload","library.remove"];
 export const EVENT_NAMES: EventName[] = ["transport.changed","clocks.tick","clocks.changed","tracks.changed","track.changed","clips.changed","slot.changed","mixer.changed","export.progress","project.changed","recording.finished","session.error","extensions.changed","extensions.log","ports.frame","show.changed","bus.message","theme.changed","layout.changed","markers.changed"];
 
 // ---------------------------------------------------------------- typed facade
@@ -2735,6 +2796,24 @@ export class GeneratedApi {
      * Errors: NotFound, InvalidValue, ShowLocked.
      */
     rename: (params: ClipsRenameParams): Promise<ClipsRenameResult> => this.caller.call("clips.rename", params ?? {}),
+    /**
+     * Mute or unmute a clip.
+     * A muted clip stays where it is but isn't heard, like an unused take. Undoable.
+     * Errors: NotFound, InvalidValue, ShowLocked.
+     */
+    setMuted: (params: ClipsSetMutedParams): Promise<ClipsSetMutedResult> => this.caller.call("clips.setMuted", params ?? {}),
+    /**
+     * Move a clip to another lane.
+     * Lanes are rows within one track, so takes can sit above each other. Only how it is drawn changes; muting decides what is heard. Undoable.
+     * Errors: NotFound, InvalidValue, ShowLocked.
+     */
+    setLane: (params: ClipsSetLaneParams): Promise<ClipsSetLaneResult> => this.caller.call("clips.setLane", params ?? {}),
+    /**
+     * Choose which take is heard over a range (comping).
+     * Makes the clip the one heard from start to end. Other clips of the same type (audio or MIDI) that overlap the range are split at its edges and their pieces inside are muted; the chosen clip is split the same way and its piece inside is unmuted. Leave out start and end for the whole clip. One undo step.
+     * Errors: NotFound, InvalidValue, ShowLocked.
+     */
+    comp: (params: ClipsCompParams): Promise<ClipsCompResult> => this.caller.call("clips.comp", params ?? {}),
     /**
      * Replace an audio clip's gain envelope.
      * Points are placed by source time, so the shape stays on the sound when the clip is trimmed, split or stretched. An empty list makes the clip flat again. Undoable.

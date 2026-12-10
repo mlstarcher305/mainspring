@@ -75,6 +75,11 @@ bool TrackKinds::parse(const json& j, TrackKindDef& out, std::string& error) {
             error = "kind " + d.id + ": monitor is off, auto or on";
             return false;
         }
+        d.player = j.value("player", "stretch");
+        if (!oneOf(d.player, {"stretch", "varispeed"})) {
+            error = "kind " + d.id + ": player is stretch or varispeed";
+            return false;
+        }
         d.gain = j.value("gain", 0.8f);
         if (!(d.gain >= 0.0f && d.gain <= 4.0f)) {
             error = "kind " + d.id + ": gain is 0 to 4";
@@ -138,6 +143,7 @@ json TrackKinds::toJson(const TrackKindDef& d) {
               {"inputs", {{"audio", d.audioInput}, {"midi", d.midiInput}}},
               {"monitor", d.monitor},
               {"gain", d.gain},
+              {"player", d.player},
               {"slots", slots},
               {"editor", d.editor},
               {"lane", d.lane},

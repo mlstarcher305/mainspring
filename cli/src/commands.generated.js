@@ -655,6 +655,18 @@ export const commands = [
           "on"
         ],
         "description": "When to hear the track's input: off, auto (while armed) or on."
+      },
+      {
+        "name": "player",
+        "flag": "player",
+        "required": false,
+        "positional": false,
+        "type": "string",
+        "enum": [
+          "stretch",
+          "varispeed"
+        ],
+        "description": "How the track plays audio clips that follow the tempo: stretch (pitch kept) or varispeed (pitch follows speed, like tape)."
       }
     ],
     "example": {
@@ -2676,6 +2688,146 @@ export const commands = [
         "bells",
         "c1",
         "Verse"
+      ]
+    }
+  },
+  {
+    "namespace": "clips",
+    "verb": "set-muted",
+    "method": "clips.setMuted",
+    "summary": "Mute or unmute a clip.",
+    "description": "A muted clip stays where it is but isn't heard, like an unused take. Undoable.",
+    "params": [
+      {
+        "name": "track",
+        "flag": "track",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The track's id."
+      },
+      {
+        "name": "clip",
+        "flag": "clip",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The clip's id."
+      },
+      {
+        "name": "muted",
+        "flag": "muted",
+        "required": true,
+        "positional": true,
+        "type": "boolean",
+        "description": "True to silence the clip."
+      }
+    ],
+    "example": {
+      "name": "Mute a clip",
+      "argv": [
+        "clips",
+        "set-muted",
+        "bells",
+        "c1",
+        "true"
+      ]
+    }
+  },
+  {
+    "namespace": "clips",
+    "verb": "set-lane",
+    "method": "clips.setLane",
+    "summary": "Move a clip to another lane.",
+    "description": "Lanes are rows within one track, so takes can sit above each other. Only how it is drawn changes; muting decides what is heard. Undoable.",
+    "params": [
+      {
+        "name": "track",
+        "flag": "track",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The track's id."
+      },
+      {
+        "name": "clip",
+        "flag": "clip",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The clip's id."
+      },
+      {
+        "name": "lane",
+        "flag": "lane",
+        "required": true,
+        "positional": true,
+        "type": "integer",
+        "description": "0 for the first lane."
+      }
+    ],
+    "example": {
+      "name": "Put a clip on the second lane",
+      "argv": [
+        "clips",
+        "set-lane",
+        "bells",
+        "c1",
+        "1"
+      ]
+    }
+  },
+  {
+    "namespace": "clips",
+    "verb": "comp",
+    "method": "clips.comp",
+    "summary": "Choose which take is heard over a range (comping).",
+    "description": "Makes the clip the one heard from start to end. Other clips of the same type (audio or MIDI) that overlap the range are split at its edges and their pieces inside are muted; the chosen clip is split the same way and its piece inside is unmuted. Leave out start and end for the whole clip. One undo step.",
+    "params": [
+      {
+        "name": "track",
+        "flag": "track",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The track's id."
+      },
+      {
+        "name": "clip",
+        "flag": "clip",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The clip's id."
+      },
+      {
+        "name": "start",
+        "flag": "start",
+        "required": false,
+        "positional": false,
+        "type": "number",
+        "description": "Quarters on the track's clock. Left out: the clip's start."
+      },
+      {
+        "name": "end",
+        "flag": "end",
+        "required": false,
+        "positional": false,
+        "type": "number",
+        "description": "Quarters on the track's clock. Left out: the clip's end."
+      }
+    ],
+    "example": {
+      "name": "Use the second take for quarters 1 to 3",
+      "argv": [
+        "clips",
+        "comp",
+        "bells",
+        "c2",
+        "--start",
+        "1",
+        "--end",
+        "3"
       ]
     }
   },
