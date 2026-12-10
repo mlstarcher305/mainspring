@@ -30,49 +30,144 @@ double clipEndQuarter(const Session& session, const std::string& clock, const Cl
 
 // ------------------------------------------------------------------ ruler
 
-class ArrangeView::Ruler final : public juce::Component {
+class ArrangeView::Ruler final : public juce::Component, public juce::SettableTooltipClient {
 public:
-    explicit Ruler(ArrangeView& owner) : owner_(owner) {}
+    explicit Ruler(ArrangeView& owner) : owner_(owner) {
+        setTooltip("Top half: drag to set the loop, drag its edges or body to change it, click it to switch it on or "
+                   "off (Cmd-L). Bottom half: click to move the playhead. Loops snap to the beats of the selected "
+                   "track's clock; hold Alt to place them freely.");
+    }
 
     void paint(juce::Graphics& g) override {
         g.fillAll(T().ruler);
         const auto& st = owner_.state_;
-        // Loop region.
+        const float h = static_cast<float>(getHeight()), lane = loopLaneHeight();
+        g.setColour(T().header.withAlpha(0.5f));
+        g.fillRect(0.0f, 0.0f, static_cast<float>(getWidth()), lane);
+
+        // Time selection dragged across the lanes.
+        if (owner_.selEnd_ > owner_.selStart_) {
+            const float a = owner_.secondsToX(owner_.selStart_), b = owner_.secondsToX(owner_.selEnd_);
+            g.setColour(T().selection.withAlpha(0.18f));
+            g.fillRect(juce::Rectangle<float>(a, lane, b - a, h - lane));
+        }
+
+        // Bar numbers of the reference clock along the loop lane.
+        const auto clock = owner_.referenceClock();
+        if (const ClockInfo* c = findClock(st, clock); c && c->map) {
+            auto& session = owner_.host_.session();
+            const TimeMap& map = *c->map;
+            const double q0 = session.quarterAt(clock, owner_.viewStart_);
+            const double q1 = session.quarterAt(clock, owner_.xToSeconds(static_cast<float>(getWidth())));
+            const double barPx = owner_.secondsToX(session.secondsAt(clock, q0 + map.meterAt(q0).quartersPerBar())) -
+                                 owner_.secondsToX(session.secondsAt(clock, q0));
+            const int every = barPx >= 28 ? 1 : barPx >= 14 ? 2 : barPx >= 6 ? 4 : barPx >= 2 ? 16 : 64;
+            g.setFont(T().font(T().smallFontSize));
+            for (int bar = std::max(0, map.barAt(q0)); bar < 100000; ++bar) {
+                const double q = map.barQuarter(bar);
+                if (q > q1) break;
+                if (bar % every) continue;
+                const float x = owner_.secondsToX(session.secondsAt(clock, q));
+                g.setColour(T().textDim.withAlpha(0.6f));
+                g.drawVerticalLine(static_cast<int>(x), 0.0f, lane);
+                g.setColour(T().textDim);
+                g.drawText(juce::String(bar + 1), static_cast<int>(x) + 3, 0, 40, static_cast<int>(lane),
+                           juce::Justification::centredLeft);
+            }
+        }
+
+        // The loop: a bar in the loop lane, and a tint over the time scale.
         if (st.transport.loopEndSeconds > st.transport.loopStartSeconds) {
             const float a = owner_.secondsToX(st.transport.loopStartSeconds);
             const float b = owner_.secondsToX(st.transport.loopEndSeconds);
-            g.setColour(st.transport.loopEnabled ? T().loopRegion : T().loopRegion.withAlpha(0.08f));
-            g.fillRect(juce::Rectangle<float>(a, 0, b - a, static_cast<float>(getHeight())));
+            const bool on = st.transport.loopEnabled;
+            g.setColour(on ? T().loopRegion : T().loopRegion.withAlpha(0.08f));
+            g.fillRect(juce::Rectangle<float>(a, lane, b - a, h - lane));
+            auto brace = juce::Rectangle<float>(a, 2.0f, b - a, lane - 4.0f);
+            g.setColour(on ? T().accent : T().bypass);
+            g.fillRoundedRectangle(brace, 3.0f);
+            g.setColour(on ? T().textOnAccent : T().text);
+            g.setFont(T().font(T().smallFontSize, true));
+            if (brace.getWidth() > 50) g.drawText(on ? "LOOP" : "loop off", brace.reduced(6, 0), juce::Justification::centred);
+            g.setColour(on ? T().accent.darker(0.4f) : T().border);
+            g.fillRect(brace.withWidth(3.0f));
+            g.fillRect(brace.withLeft(brace.getRight() - 3.0f));
         }
+
         // Seconds along the bottom.
-        g.setFont(juce::FontOptions(11.0f));
+        g.setFont(T().font(T().smallFontSize));
         const double step = owner_.pixelsPerSecond_ >= 40 ? 1.0 : owner_.pixelsPerSecond_ >= 8 ? 5.0 : 30.0;
         const double first = std::floor(owner_.viewStart_ / step) * step;
         for (double s = first; owner_.secondsToX(s) < getWidth(); s += step) {
             const float x = owner_.secondsToX(s);
             g.setColour(T().textDim);
-            g.drawVerticalLine(static_cast<int>(x), getHeight() - 6.0f, static_cast<float>(getHeight()));
+            g.drawVerticalLine(static_cast<int>(x), h - 5.0f, h);
             const int sec = static_cast<int>(std::lround(s));
             g.drawText(juce::String::formatted("%d:%02d", sec / 60, sec % 60), static_cast<int>(x) + 3,
-                       getHeight() - 15, 50, 13, juce::Justification::left);
+                       static_cast<int>(lane), 50, static_cast<int>(h - lane), juce::Justification::centredLeft);
         }
-        g.setColour(T().text);
-        g.drawText("drag here to set the loop", getWidth() - 170, 1, 166, 12, juce::Justification::right);
         const float px = owner_.secondsToX(st.transport.positionSeconds);
         g.setColour(T().playhead);
-        g.fillRect(juce::Rectangle<float>(px - 1, 0, 2, static_cast<float>(getHeight())));
+        g.fillRect(juce::Rectangle<float>(px - 1, 0, 2, h));
     }
 
-    void mouseDown(const juce::MouseEvent& e) override { downSeconds_ = owner_.xToSeconds(e.position.x); }
+    void mouseMove(const juce::MouseEvent& e) override {
+        const auto m = hit(e);
+        setMouseCursor(m == Mode::ResizeStart || m == Mode::ResizeEnd ? juce::MouseCursor::LeftRightResizeCursor
+                       : m == Mode::Move                             ? juce::MouseCursor::DraggingHandCursor
+                                                                     : juce::MouseCursor::NormalCursor);
+    }
+
+    void mouseDown(const juce::MouseEvent& e) override {
+        downSeconds_ = std::max(0.0, owner_.xToSeconds(e.position.x));
+        mode_ = hit(e);
+        const auto& t = owner_.state_.transport;
+        loopStart_ = t.loopStartSeconds;
+        loopEnd_ = t.loopEndSeconds;
+        enabled_ = t.loopEnabled;
+    }
 
     void mouseDrag(const juce::MouseEvent& e) override {
-        if (e.getDistanceFromDragStart() < 4) return;
+        if (e.getDistanceFromDragStart() < 3) return;
+        auto& s = owner_.host_.session();
+        if (!editing_) {
+            editing_ = true;
+            s.beginEdit("Loop");  // one undo step for the whole drag
+        }
+        const bool free = e.mods.isAltDown();
         const double now = std::max(0.0, owner_.xToSeconds(e.position.x));
-        owner_.host_.session().setLoop(true, std::min(downSeconds_, now), std::max(downSeconds_, now));
+        const double minLen = 0.01;
+        switch (mode_) {
+            case Mode::New:
+            case Mode::Locate: {
+                // A new loop from where the drag started; switched on, as in Logic and Ableton.
+                const double a = owner_.snapSeconds(downSeconds_, free), b = owner_.snapSeconds(now, free);
+                if (std::abs(b - a) > minLen) s.setLoop(true, std::min(a, b), std::max(a, b));
+                break;
+            }
+            case Mode::ResizeStart:
+                s.setLoop(enabled_, std::clamp(owner_.snapSeconds(now, free), 0.0, loopEnd_ - minLen), loopEnd_);
+                break;
+            case Mode::ResizeEnd:
+                s.setLoop(enabled_, loopStart_, std::max(loopStart_ + minLen, owner_.snapSeconds(now, free)));
+                break;
+            case Mode::Move: {
+                const double start = std::max(0.0, owner_.snapSeconds(loopStart_ + (now - downSeconds_), free));
+                s.setLoop(enabled_, start, start + (loopEnd_ - loopStart_));
+                break;
+            }
+        }
     }
 
     void mouseUp(const juce::MouseEvent& e) override {
-        if (e.getDistanceFromDragStart() < 4) owner_.host_.session().locateSeconds(std::max(0.0, downSeconds_));
+        auto& s = owner_.host_.session();
+        if (editing_) {
+            editing_ = false;
+            s.endEdit();
+        }
+        if (e.getDistanceFromDragStart() >= 3) return;
+        if (mode_ == Mode::Move) s.setLoop(!enabled_, loopStart_, loopEnd_);  // click the loop: on or off
+        else if (mode_ == Mode::Locate || mode_ == Mode::New) s.locateSeconds(downSeconds_);
     }
 
     void mouseWheelMove(const juce::MouseEvent& e, const juce::MouseWheelDetails& w) override {
@@ -80,8 +175,26 @@ public:
     }
 
 private:
+    enum class Mode { Locate, New, ResizeStart, ResizeEnd, Move };
+
+    float loopLaneHeight() const { return std::floor(static_cast<float>(getHeight()) * 0.5f); }
+
+    Mode hit(const juce::MouseEvent& e) const {
+        if (e.position.y >= loopLaneHeight()) return Mode::Locate;
+        const auto& t = owner_.state_.transport;
+        if (t.loopEndSeconds <= t.loopStartSeconds) return Mode::New;
+        const float a = owner_.secondsToX(t.loopStartSeconds), b = owner_.secondsToX(t.loopEndSeconds);
+        const float edge = std::min(6.0f, (b - a) / 3.0f);
+        if (std::abs(e.position.x - a) <= edge) return Mode::ResizeStart;
+        if (std::abs(e.position.x - b) <= edge) return Mode::ResizeEnd;
+        if (e.position.x > a && e.position.x < b) return Mode::Move;
+        return Mode::New;
+    }
+
     ArrangeView& owner_;
-    double downSeconds_ = 0.0;
+    Mode mode_ = Mode::Locate;
+    double downSeconds_ = 0.0, loopStart_ = 0.0, loopEnd_ = 0.0;
+    bool enabled_ = false, editing_ = false;
 };
 
 // ------------------------------------------------------------------ a track row
@@ -479,6 +592,11 @@ public:
             g.drawText(notes.joinIntoString("   "), 6, 2, w - 12, 14, juce::Justification::right);
         }
 
+        if (owner_.selEnd_ > owner_.selStart_) {
+            const float a = owner_.secondsToX(owner_.selStart_), b = owner_.secondsToX(owner_.selEnd_);
+            g.setColour(T().selection.withAlpha(0.14f));
+            g.fillRect(juce::Rectangle<float>(a, 0, b - a, static_cast<float>(h)));
+        }
         const float px = owner_.secondsToX(st.transport.positionSeconds);
         g.setColour(T().playhead);
         g.fillRect(juce::Rectangle<float>(px - 0.5f, 0, 1.5f, static_cast<float>(h)));
@@ -500,6 +618,7 @@ public:
             const auto r = clipBounds(*it);
             if (!r.expanded(3.0f, 0.0f).contains(p)) continue;
             owner_.selectedClip_ = it->id;
+            owner_.clearTimeSelection();  // Cmd-L now loops this clip
             if (owner_.locked_) {  // show-safe: select only
                 owner_.repaint();
                 return;
@@ -520,6 +639,7 @@ public:
             return;
         }
         owner_.selectedClip_.clear();
+        selDown_ = owner_.xToSeconds(p.x);
         owner_.repaint();
     }
 
@@ -541,7 +661,15 @@ public:
     }
 
     void mouseDrag(const juce::MouseEvent& e) override {
-        if (dragClip_.empty() || e.getDistanceFromDragStart() < 3) return;
+        if (e.getDistanceFromDragStart() < 3) return;
+        if (dragClip_.empty()) {
+            // Dragging over empty lane: a time selection (Cmd-L loops it).
+            if (e.mouseDownPosition.x < kHeaderWidth || e.mods.isPopupMenu()) return;
+            const bool free = e.mods.isAltDown();
+            owner_.setTimeSelection(owner_.snapSeconds(std::max(0.0, selDown_), free),
+                                    owner_.snapSeconds(std::max(0.0, owner_.xToSeconds(e.position.x - static_cast<float>(kHeaderWidth))), free));
+            return;
+        }
         if (!dragging_) {
             dragging_ = true;
             // One undo step for the whole drag, however long it takes.
@@ -584,8 +712,10 @@ public:
 
     void mouseUp(const juce::MouseEvent& e) override {
         if (e.x >= kHeaderWidth && dragClip_.empty() && !e.mods.isPopupMenu() && e.getDistanceFromDragStart() < 3 &&
-            e.getNumberOfClicks() == 1)
+            e.getNumberOfClicks() == 1) {
+            owner_.clearTimeSelection();
             session().locateSeconds(std::max(0.0, owner_.xToSeconds(e.position.x - static_cast<float>(kHeaderWidth))));
+        }
         if (dragging_) session().endEdit();
         dragging_ = false;
         dragClip_.clear();
@@ -623,6 +753,7 @@ public:
     int rowIndex_ = 0;
 
 private:
+    double selDown_ = 0.0;
     juce::Rectangle<float> clipBounds(const Clip& c) {
         const float x0 = owner_.secondsToX(session().secondsAt(info_.clock, c.start));
         const float x1 = owner_.secondsToX(session().secondsAt(info_.clock, clipEndQuarter(session(), info_.clock, c)));
@@ -860,12 +991,59 @@ void ArrangeView::paint(juce::Graphics& g) {
     g.fillAll(T().panel);
     g.setColour(T().textDim);
     g.setFont(juce::FontOptions(12.0f));
-    g.drawText("Tracks   (double-click a MIDI lane for a clip, drag clips, right-click to delete)", 8, 0,
+    g.drawText("Tracks   (double-click a clip to edit it, drag in a lane to select a range)", 8, 0,
                kHeaderWidth - 8, kRulerHeight, juce::Justification::left, true);
     if (rows_->rows.isEmpty()) {
         g.drawText("No tracks yet. Use Add track.", getLocalBounds().withTrimmedTop(kRulerHeight + 20),
                    juce::Justification::centredTop);
     }
+}
+
+std::string ArrangeView::referenceClock() const {
+    for (const auto& t : state_.tracks)
+        if (t.id == selectedTrack_) return t.clock;
+    return state_.clocks.empty() ? std::string() : state_.clocks.front().id;
+}
+
+double ArrangeView::snapSeconds(double seconds, bool free) const {
+    if (free) return seconds;
+    const auto clock = referenceClock();
+    const ClockInfo* c = findClock(state_, clock);
+    if (!c || !c->map) return seconds;
+    auto& session = host_.session();
+    const double q = session.quarterAt(clock, seconds);
+    const Meter m = c->map->meterAt(q);
+    const double beatSeconds = 60.0 / std::max(1.0, c->bpm) * m.quartersPerMeterBeat();
+    const double beatPx = beatSeconds * pixelsPerSecond_;
+    // Bars when zoomed far out, beats, then halves and quarters of a beat.
+    const double barStart = c->map->barStartAtOrBefore(q);
+    const double step = beatPx < 10 ? m.quartersPerBar() : m.quartersPerMeterBeat() / (beatPx > 160 ? 4.0 : beatPx > 80 ? 2.0 : 1.0);
+    const double snapped = barStart + std::round((q - barStart) / step) * step;
+    return std::max(0.0, session.secondsAt(clock, snapped));
+}
+
+void ArrangeView::setTimeSelection(double a, double b) {
+    selStart_ = std::min(a, b);
+    selEnd_ = std::max(a, b);
+    repaint();
+    ruler_->repaint();
+    for (auto* r : rows_->rows) r->repaint();
+}
+
+void ArrangeView::clearTimeSelection() {
+    if (selEnd_ <= selStart_) return;
+    setTimeSelection(0.0, 0.0);
+}
+
+std::optional<std::pair<double, double>> ArrangeView::loopCandidate() const {
+    if (selEnd_ - selStart_ > 1e-3) return std::make_pair(selStart_, selEnd_);
+    for (const auto& t : state_.tracks)
+        for (const auto& c : t.clips)
+            if (c.id == selectedClip_) {
+                auto& s = host_.session();
+                return std::make_pair(s.secondsAt(t.clock, c.start), s.secondsAt(t.clock, clipEndQuarter(s, t.clock, c)));
+            }
+    return std::nullopt;
 }
 
 void ArrangeView::setLocked(bool locked) {
@@ -876,6 +1054,10 @@ void ArrangeView::setLocked(bool locked) {
 }
 
 bool ArrangeView::keyPressed(const juce::KeyPress& key) {
+    if (key == juce::KeyPress::escapeKey && selEnd_ > selStart_) {
+        clearTimeSelection();
+        return true;
+    }
     if (locked_) return false;
     const bool cmd = key.getModifiers().isCommandDown();
     if (cmd && !selectedClip_.empty() && (key.getKeyCode() == 'E' || key.getKeyCode() == 'D')) {

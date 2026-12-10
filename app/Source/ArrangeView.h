@@ -5,6 +5,7 @@
 
 #include <juce_gui_basics/juce_gui_basics.h>
 #include <map>
+#include <optional>
 #include <string>
 
 #include "signalbox/Session.h"
@@ -52,9 +53,15 @@ public:
     void setLocked(bool locked);
     bool locked() const { return locked_; }
 
+    // What Cmd-L loops: the time range dragged across the lanes, else the
+    // selected clip's range (seconds). Nothing when neither is there.
+    std::optional<std::pair<double, double>> loopCandidate() const;
+    void clearTimeSelection();
+    bool hasTimeSelection() const { return selEnd_ - selStart_ > 1e-3; }
+
     static constexpr int kHeaderWidth = 380;
     static constexpr int kRowHeight = 72;
-    static constexpr int kRulerHeight = 26;
+    static constexpr int kRulerHeight = 34;
 
 private:
     bool locked_ = false;
@@ -71,6 +78,13 @@ private:
     double xToSeconds(float x) const { return viewStart_ + x / pixelsPerSecond_; }
     float secondsToX(double s) const { return static_cast<float>((s - viewStart_) * pixelsPerSecond_); }
     void zoom(float factor, float anchorX);
+    // The clock whose bars the ruler shows and loops snap to: the selected
+    // track's, else the first one.
+    std::string referenceClock() const;
+    // Snaps a time to the reference clock's beats (finer when zoomed in).
+    // `free` (Alt held) leaves it where it is.
+    double snapSeconds(double seconds, bool free) const;
+    void setTimeSelection(double a, double b);
     const std::vector<float>& peaksFor(const AudioData& audio);
 
     ArrangeHost& host_;
@@ -79,6 +93,7 @@ private:
     double pixelsPerSecond_ = 60.0;
     double viewStart_ = 0.0;
     std::string selectedTrack_, selectedClip_;
+    double selStart_ = 0.0, selEnd_ = 0.0;  // time selection in seconds; empty when equal
 
     std::unique_ptr<Ruler> ruler_;
     std::unique_ptr<Rows> rows_;
