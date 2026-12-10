@@ -784,17 +784,36 @@ public:
         }
 
         // Clips.
-        for (const auto& c : info_.clips) {
+        const int takeLanes = owner_.takeLanesOf(id_);
+        if (takeLanes > 1) {
+            // Faint lines between take lanes.
+            const float lh = static_cast<float>(getHeight() - 18) / static_cast<float>(takeLanes);
+            g.setColour(T().gridBeat);
+            for (int i = 1; i < takeLanes; ++i) g.drawHorizontalLine(static_cast<int>(3.0f + lh * i) - 1, 0.0f, static_cast<float>(w));
+        }
+        for (const Clip* cp : drawOrder()) {
+            const Clip& c = *cp;
             const auto r = clipBounds(c);
             if (r.getRight() < 0 || r.getX() > w) continue;
             const bool sel = owner_.selectedClip_ == c.id;
+            // A muted take stays visible, faded, so it can be chosen in comping.
+            const float fade = c.muted ? 0.35f : 1.0f;
+            struct Layer {
+                juce::Graphics& g;
+                bool on;
+                ~Layer() {
+                    if (on) g.endTransparencyLayer();
+                }
+            } faded{g, c.muted};
+            if (c.muted) g.beginTransparencyLayer(fade);
             g.setColour((c.type == Clip::Type::Midi ? T().clipMidi : T().clipAudio).withAlpha(0.85f));
             g.fillRoundedRectangle(r, 3.0f);
             g.setColour(sel ? T().selection : juce::Colours::black.withAlpha(0.5f));
             g.drawRoundedRectangle(r, 3.0f, sel ? 2.0f : 1.0f);
             g.setColour(T().clipText.withAlpha(0.9f));
             g.setFont(juce::FontOptions(11.0f));
-            g.drawText(c.name, r.reduced(4, 1).removeFromTop(13).toNearestInt(), juce::Justification::left, true);
+            g.drawText(c.muted ? c.name + "  (muted)" : juce::String(c.name), r.reduced(4, 1).removeFromTop(13).toNearestInt(),
+                       juce::Justification::left, true);
             const auto body = r.reduced(2, 1).withTrimmedTop(14);
             if (c.type == Clip::Type::Midi) {
                 int lo = 127, hi = 0;
@@ -956,26 +975,28 @@ public:
             return;
         }
         const auto p = e.position.translated(-laneLeftF(), 0);
-        for (auto it = info_.clips.rbegin(); it != info_.clips.rend(); ++it) {
-            const auto r = clipBounds(*it);
+        const auto order = drawOrder();
+        for (auto it = order.rbegin(); it != order.rend(); ++it) {
+            const Clip& clip = **it;
+            const auto r = clipBounds(clip);
             if (!r.expanded(3.0f, 0.0f).contains(p)) continue;
-            owner_.selectedClip_ = it->id;
+            owner_.selectedClip_ = clip.id;
             owner_.clearTimeSelection();  // Cmd-L now loops this clip
             if (owner_.locked_) {  // show-safe: select only
                 owner_.repaint();
                 return;
             }
             if (e.mods.isPopupMenu()) {
-                clipMenu(*it);
+                clipMenu(clip);
                 return;
             }
-            dragClip_ = it->id;
-            dragStartQuarter_ = it->start;
-            dragEndQuarter_ = clipEndQuarter(session(), info_.clock, *it);
+            dragClip_ = clip.id;
+            dragStartQuarter_ = clip.start;
+            dragEndQuarter_ = clipEndQuarter(session(), info_.clock, clip);
             dragGrabQuarter_ = session().quarterAt(info_.clock, owner_.xToSeconds(p.x));
-            dragFadeIn_ = it->fadeIn;
-            dragFadeOut_ = it->fadeOut;
-            dragMode_ = hitMode(*it, r, p);
+            dragFadeIn_ = clip.fadeIn;
+            dragFadeOut_ = clip.fadeOut;
+            dragMode_ = hitMode(clip, r, p);
             dragging_ = false;
             owner_.repaint();
             return;
@@ -990,10 +1011,11 @@ public:
         if (onHeightGrip(e.getPosition()) && !owner_.locked_) cur = juce::MouseCursor::UpDownResizeCursor;
         if (!inHeader(e.x) && !owner_.locked_) {
             const auto p = e.position.translated(-laneLeftF(), 0);
-            for (auto it = info_.clips.rbegin(); it != info_.clips.rend(); ++it) {
-                const auto r = clipBounds(*it);
+            const auto order = drawOrder();
+            for (auto it = order.rbegin(); it != order.rend(); ++it) {
+                const auto r = clipBounds(**it);
                 if (!r.expanded(3.0f, 0.0f).contains(p)) continue;
-                const auto m = hitMode(*it, r, p);
+                const auto m = hitMode(**it, r, p);
                 cur = m == DragMode::TrimStart || m == DragMode::TrimEnd ? juce::MouseCursor::LeftRightResizeCursor
                          : m == DragMode::FadeIn || m == DragMode::FadeOut  ? juce::MouseCursor::PointingHandCursor
                                                                              : juce::MouseCursor::DraggingHandCursor;
@@ -1122,7 +1144,24 @@ private:
     juce::Rectangle<float> clipBounds(const Clip& c) {
         const float x0 = owner_.secondsToX(session().secondsAt(info_.clock, c.start));
         const float x1 = owner_.secondsToX(session().secondsAt(info_.clock, clipEndQuarter(session(), info_.clock, c)));
-        return {x0, 3.0f, std::max(4.0f, x1 - x0), static_cast<float>(getHeight() - 18)};
+        const float h = static_cast<float>(getHeight() - 18);
+        const int lanes = owner_.takeLanesOf(id_);
+        if (lanes > 1) {
+            // Takes on lanes: lane 0 at the top, newer takes below.
+            const float lh = h / static_cast<float>(lanes);
+            return {x0, 3.0f + lh * static_cast<float>(std::min(c.lane, lanes - 1)), std::max(4.0f, x1 - x0),
+                    std::max(6.0f, lh - 2.0f)};
+        }
+        return {x0, 3.0f, std::max(4.0f, x1 - x0), h};
+    }
+
+    // Clips in the order they are drawn: muted takes first, so what plays
+    // sits on top when the takes share one lane. Hit tests walk it backwards.
+    std::vector<const Clip*> drawOrder() const {
+        std::vector<const Clip*> v;
+        for (const auto& c : info_.clips) v.push_back(&c);
+        std::stable_sort(v.begin(), v.end(), [](const Clip* a, const Clip* b) { return a->muted && !b->muted; });
+        return v;
     }
 
     enum class DragMode { Move, TrimStart, TrimEnd, FadeIn, FadeOut };
@@ -1185,15 +1224,42 @@ private:
             m.addItem(7, "Remove fades", c.fadeIn > 0 || c.fadeOut > 0);
             m.addItem(8, "Short fades (10 ms)");
         }
+        // Takes: mute, lanes and comping.
+        m.addSeparator();
+        m.addItem(20, c.muted ? "Unmute clip" : "Mute clip");
+        const bool sel = owner_.selEnd_ > owner_.selStart_;
+        double compA = 0.0, compB = 0.0;
+        if (sel) {
+            compA = std::max(c.start, session().quarterAt(info_.clock, owner_.selStart_));
+            compB = std::min(end, session().quarterAt(info_.clock, owner_.selEnd_));
+        }
+        const bool compRange = sel && compB > compA;
+        m.addItem(21, compRange ? "Use this take for the selected range" : "Use this whole take");
+        int maxLane = 0;
+        for (const auto& o : info_.clips) maxLane = std::max(maxLane, o.lane);
+        juce::PopupMenu lanes;
+        for (int l = 0; l <= std::min(maxLane + 1, Session::kMaxLanes - 1) && l < 16; ++l)
+            lanes.addItem(100 + l, "Lane " + juce::String(l + 1), l != c.lane, l == c.lane);
+        m.addSubMenu("Move to lane", lanes);
+        m.addItem(22, "Show takes on lanes", true, owner_.takesShown_.count(id_) > 0);
         m.addSeparator();
         m.addItem(1, "Delete clip");
         if (c.type == Clip::Type::Audio) m.addItem(2, "File: " + juce::String(c.file), false);
         juce::Component::SafePointer<TrackRow> safe(this);
         const Clip clip = c;
-        m.showMenuAsync({}, [safe, clip, playQ, end](int r) {
+        m.showMenuAsync({}, [safe, clip, playQ, end, compRange, compA, compB](int r) {
             if (!safe) return;
             Session& s = safe->session();
-            const std::string& t = safe->id_;
+            const std::string t = safe->id_;
+            if (r == 20) s.setClipMuted(t, clip.id, !clip.muted);
+            if (r == 21) {
+                std::string error;
+                const auto heard = compRange ? s.compClip(t, clip.id, compA, compB, error) : s.compClip(t, clip.id, 0, 0, error);
+                if (heard.empty()) safe->owner_.host_.log("Couldn't comp: " + juce::String(error));
+                else safe->owner_.selectedClip_ = heard;
+            }
+            if (r == 22) safe->owner_.toggleTakeLanes(t);
+            if (r >= 100 && r < 116) s.setClipLane(t, clip.id, r - 100);
             if (r == 1) s.removeClip(t, clip.id);
             if (r == 3) s.splitClip(t, clip.id, playQ);
             if (r == 4) safe->owner_.selectedClip_ = s.duplicateClip(t, clip.id, end);
@@ -1782,6 +1848,14 @@ void ArrangeView::update(const SessionState& state) {
     for (const auto& t : state_.tracks)
         if (!placed.count(t.id)) entries.push_back({false, t.id, 0, {}, {}});
 
+    // Take lanes grow a row when a new take lands on a new lane.
+    juce::String lanesKey;
+    for (const auto& id : takesShown_) lanesKey << id << "=" << takeLanesOf(id) << ";";
+    if (lanesKey != lanesKey_) {
+        lanesKey_ = lanesKey;
+        resized();
+    }
+
     // Nothing recorded or placed yet: the ways to start show below the tracks.
     bool anyClips = false;
     for (const auto& t : state_.tracks) anyClips = anyClips || !t.clips.empty();
@@ -1974,7 +2048,33 @@ void ArrangeView::changeTrackLayout(const std::function<void(nlohmann::json&)>& 
 
 int ArrangeView::rowHeightOf(const std::string& trackId) const {
     auto it = heights_.find(trackId);
-    return it == heights_.end() ? defaultHeight_ : it->second;
+    const int h = it == heights_.end() ? defaultHeight_ : it->second;
+    // Takes on lanes: tall enough for every lane.
+    const int lanes = takeLanesOf(trackId);
+    return lanes > 1 ? std::max(h, std::min(kMaxRowHeight, lanes * kTakeLaneHeight + 18)) : h;
+}
+
+int ArrangeView::takeLanesOf(const std::string& trackId) const {
+    if (!takesShown_.count(trackId)) return 1;
+    for (const auto& t : state_.tracks)
+        if (t.id == trackId) {
+            int top = 0;
+            for (const auto& c : t.clips) top = std::max(top, c.lane);
+            return top + 1;
+        }
+    return 1;
+}
+
+void ArrangeView::toggleTakeLanes(const std::string& trackId) {
+    if (!takesShown_.erase(trackId)) takesShown_.insert(trackId);
+    auto j = nlohmann::json::parse(host_.session().uiJson(), nullptr, false);
+    if (!j.is_object()) j = nlohmann::json::object();
+    if (takesShown_.empty()) j.erase("takeLanes");
+    else j["takeLanes"] = takesShown_;
+    host_.session().setUiJson(j.dump());
+    heightsSeen_ = host_.session().uiJson();
+    resized();
+    repaint();
 }
 
 void ArrangeView::readHeights() {
@@ -1990,6 +2090,10 @@ void ArrangeView::readHeights() {
     if (j.is_object() && j.contains("foldedGroups") && j["foldedGroups"].is_array())
         for (const auto& id : j["foldedGroups"])
             if (id.is_string()) folded_.insert(id.get<std::string>());
+    takesShown_.clear();
+    if (j.is_object() && j.contains("takeLanes") && j["takeLanes"].is_array())
+        for (const auto& id : j["takeLanes"])
+            if (id.is_string()) takesShown_.insert(id.get<std::string>());
     resized();
 }
 
@@ -2032,6 +2136,26 @@ juce::PopupMenu ArrangeView::headerMenu(const std::string& trackId) {
     m.addItem("Every track this height", open, false, [safe, now] {
         if (safe) safe->setRowHeight({}, now);
     });
+    m.addSeparator();
+
+    // Takes and how audio follows tempo.
+    const TrackInfo* track = nullptr;
+    for (const auto& t : state_.tracks)
+        if (t.id == trackId) track = &t;
+    m.addItem("Show takes on lanes", true, takesShown_.count(trackId) > 0, [safe, trackId] {
+        if (safe) safe->toggleTakeLanes(trackId);
+    });
+    if (track && std::find(track->holds.begin(), track->holds.end(), "audio") != track->holds.end()) {
+        juce::PopupMenu player;
+        const bool vari = track->player == ClipPlayer::Varispeed;
+        player.addItem("Stretch: keep pitch when the tempo changes", open, !vari, [safe, trackId] {
+            if (safe) safe->host_.session().setPlayer(trackId, ClipPlayer::Stretch);
+        });
+        player.addItem("Varispeed: pitch follows speed, like tape", open, vari, [safe, trackId] {
+            if (safe) safe->host_.session().setPlayer(trackId, ClipPlayer::Varispeed);
+        });
+        m.addSubMenu(vari ? "Clip player: varispeed" : "Clip player: stretch", player);
+    }
     m.addSeparator();
 
     // The header: its side, and each control's place.

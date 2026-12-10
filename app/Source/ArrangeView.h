@@ -189,6 +189,11 @@ private:
     std::vector<Entry> entries_;       // the rows showing
     juce::String rowKey_;              // what entries_ was built from
     std::set<std::string> folded_;     // groups folded away (project "ui".foldedGroups)
+    std::set<std::string> takesShown_; // tracks showing takes on lanes (project "ui".takeLanes)
+    juce::String lanesKey_;
+    static constexpr int kTakeLaneHeight = 30;
+    int takeLanesOf(const std::string& trackId) const;
+    void toggleTakeLanes(const std::string& trackId);
     double pixelsPerSecond_ = 60.0;
     double viewStart_ = 0.0;
     std::string selectedTrack_, selectedClip_;
