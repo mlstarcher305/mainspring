@@ -58,6 +58,7 @@ json signalLaneToJson(const SignalLane& l) {
               {"max", l.max},
               {"default", l.defaultValue},
               {"address", l.address}};
+    if (l.level) j["level"] = true;
     json pts = json::array();
     for (const auto& p : l.points) {
         json pj = {{"quarter", p.quarter}, {"value", p.value}};
@@ -85,6 +86,7 @@ SignalLane signalLaneFromJson(const json& j) {
     l.max = j.value("max", 1.0);
     l.defaultValue = j.value("default", l.min);
     l.address = j.value("address", "");
+    l.level = j.value("level", false);
     for (const auto& p : j.value("points", json::array()))
         l.points.push_back({p.at("quarter").get<double>(), p.at("value").get<double>(), p.value("step", false)});
     for (const auto& c : j.value("cues", json::array())) {
@@ -291,16 +293,34 @@ void Session::pumpSignals(double nowMs) {
             f.sendAtMs = run.nextAtMs - port.latencyMs;
             for (const TrackModel& m : tracks_) {
                 const std::string& routed = port.mirror.empty() ? port.id : port.mirror;
-                if (!m.holdsSignal || m.signal.port != routed) continue;
+                if (!m.holdsSignal) continue;
+                // The groups it sits in: their intensity scales level lanes,
+                // their mute mutes it, and the nearest port is used when the
+                // track has none of its own.
+                std::string trackPort = m.signal.port;
+                double intensity = 1.0;
+                bool groupMuted = false;
+                std::string at = mixer_->outputOf(m.id);
+                for (size_t hops = 0; hops <= mixer_->buses.size(); ++hops) {
+                    const BusModel* g = mixer_->group(at);
+                    if (!g) break;
+                    intensity *= g->intensity;
+                    groupMuted = groupMuted || g->muted;
+                    if (trackPort.empty()) trackPort = g->port;
+                    at = g->strip.output;
+                }
+                if (trackPort != routed) continue;
                 const int ti = engineTrack(m.id);
-                const bool muted = ti >= 0 && engine_->track(ti).muted.load();
+                const bool muted = groupMuted || (ti >= 0 && engine_->track(ti).muted.load());
                 bool playing = false;
                 const double q = heardQuarter(m.clock, f.atMs, playing);
                 f.playing = f.playing || playing;
                 const double fq = m.signal.fold(q);
                 for (const SignalLane& lane : m.signal.lanes) {
                     if (lane.kind == SignalLaneKind::Curve) {
-                        f.values.push_back({m.id, lane.id, lane.address, muted ? lane.defaultValue : lane.valueAt(fq)});
+                        double v = muted ? lane.defaultValue : lane.valueAt(fq);
+                        if (lane.level && !muted) v = lane.min + (v - lane.min) * intensity;
+                        f.values.push_back({m.id, lane.id, lane.address, v});
                         continue;
                     }
                     LaneRun& lr = laneRuns_[port.id + "/" + m.id + "/" + lane.id];

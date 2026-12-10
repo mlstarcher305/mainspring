@@ -6,6 +6,7 @@
 // SessionMixing.cpp and SessionExport.cpp. Not a public header.
 #pragma once
 
+#include <algorithm>
 #include <array>
 #include <cstdio>
 #include <map>
@@ -22,7 +23,7 @@ namespace signalbox {
 // Routing, automation and parameter values of one strip, by name: what is
 // saved in the project and pushed into the engine.
 struct StripModel {
-    std::string output = "master";
+    std::string output;  // a group id, "out:N-M", "none"; "" goes to the main group
     std::array<SendInfo, kMaxSends> sends{};
     bool automationOn = true;
     std::vector<AutomationLaneInfo> lanes;
@@ -32,10 +33,16 @@ struct StripModel {
     std::array<float, 5> wet{1.0f, 1.0f, 1.0f, 1.0f, 1.0f};  // per slot, 0 dry .. 1 wet
 };
 
+// A group (see GroupInfo). Sum groups have a bus in the engine's mixer.
 struct BusModel {
     std::string id;
     std::string name;
-    int key = -1;  // in the engine's mixer; -1 until created there
+    std::string mode = "sum";  // "sum" or "vca"
+    bool link = false;
+    float intensity = 1.0f;
+    int colour = 0;
+    std::string port;
+    int key = -1;  // in the engine's mixer; -1 until created there, and for vca groups
     float gain = 1.0f;
     float pan = 0.0f;
     bool muted = false;
@@ -48,21 +55,27 @@ struct BusModel {
 };
 
 struct SessionMixer {
-    SessionMixer() {
-        master.id = "master";
-        master.name = "Master";
-        master.key = kMasterBus;
-        master.strip.output.clear();
-    }
     std::map<std::string, StripModel> tracks;
-    BusModel master;
-    std::vector<BusModel> buses;
-    int busCounter = 0;
+    std::vector<BusModel> buses;  // every group, in the order they were made
+    int busCounter = 0;    // ids b1.. (buses of old projects)
+    int groupCounter = 0;  // ids g1..
+    std::string mixTarget = "out:1-2";  // the outputs that are "the mix"
     const Engine* appliedTo = nullptr;
 
-    // Controls and groups (SessionControls.cpp).
-    std::vector<GroupInfo> groups;
-    int groupCounter = 0;
+    BusModel* group(const std::string& id);  // "master" means the main group
+    const BusModel* group(const std::string& id) const;
+    // The group that new tracks go to: the first one going straight to the
+    // mix outputs (normally "Main"); "" when there is none.
+    std::string mainGroup() const;
+    // Where a strip's output goes, with "" resolved to the main group.
+    std::string outputOf(const std::string& strip) const;
+    std::string resolvedOutput(const std::string& output) const;
+    // Whether `child` is inside `group`, at any depth.
+    bool inside(const std::string& child, const std::string& group) const;
+    // Direct children of a group: tracks (in track order), then groups.
+    std::vector<std::string> children(const Session& s, const std::string& group) const;
+
+    // Controls (SessionControls.cpp).
     std::map<std::string, std::vector<ControlSpec>> pinned;    // strip -> controls added by hand
     std::map<std::string, std::vector<ControlSpec>> declared;  // strip -> an extension track kind's list
     std::map<std::string, std::map<std::string, float>> values;  // strip -> target -> value (port:, value:)
@@ -84,11 +97,16 @@ struct SessionMixer {
     static Ref find(Session& s, const std::string& id);
     static void push(Session& s, const std::string& id);
     static void pushAll(Session& s);
+    // Outputs, VCA gains and the mix pair of every strip.
+    static void pushRouting(Session& s);
+    // Where a strip's audio really goes: past vca groups (which have no audio
+    // of their own) to the first sum group, a pair of outputs, or nowhere;
+    // and the gain of the vca groups on the way.
+    static void routeOne(Session& s, const std::string& id, StripMix& mix);
     static bool loadBusSlot(Session& s, BusModel& b, int slot, const SlotSpec& spec, std::string& error);
 };
 
 struct SessionExporter {
-    // Collects every strip's signal while rendering.
     // Collects every strip's signal while rendering, spooled to raw float
     // files (interleaved stereo) so long exports don't sit in memory.
     struct Tap : MixTap {
@@ -97,20 +115,24 @@ struct SessionExporter {
             std::string path;
             int latency = -1;
         };
-        std::map<std::string, Stream> streams;  // "master", "track:<id>", "bus:<id>"
+        std::map<std::string, Stream> streams;  // "mix", "track:<id>", "group:<id>"
         std::vector<std::string> trackIds;
         std::map<int, std::string> busIds;
         bool stems = false;
+        std::vector<std::string> groups;  // bounced even without stems
+        int mixPair = 0;
         std::string spoolDir;
         bool failed = false;
         std::vector<float> interleaved;
         void strip(int kind, int index, const float* const* audio, int, int n, int latency) override {
             std::string key;
-            if (kind == 2) key = "master";
+            if (kind == 2 && index == mixPair) key = "mix";
+            else if (kind == 1 && busIds.count(index) &&
+                     (stems || std::find(groups.begin(), groups.end(), busIds[index]) != groups.end()))
+                key = "group:" + busIds[index];
             else if (!stems) return;
             else if (kind == 0 && index >= 0 && index < static_cast<int>(trackIds.size()))
                 key = "track:" + trackIds[static_cast<size_t>(index)];
-            else if (kind == 1 && busIds.count(index)) key = "bus:" + busIds[index];
             else return;
             Stream& s = streams[key];
             if (s.latency < 0) s.latency = latency;

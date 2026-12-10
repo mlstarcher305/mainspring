@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #pragma once
 
+#include <algorithm>
 #include <array>
 #include <atomic>
 #include <cstdint>
@@ -25,7 +26,8 @@ constexpr int kMaxSends = 4;
 // Longest delay used to line up paths with different latencies (plugin
 // delay compensation), in samples. About 170 ms at 48 kHz.
 constexpr int kMaxCompensation = 8192;
-constexpr int kMasterBus = 0;
+// Hardware outputs are addressed in pairs: pair 0 is outputs 1-2, pair 1 is 3-4.
+constexpr int kMaxOutputPairs = 16;
 
 // ------------------------------------------------------------------ automation
 
@@ -97,7 +99,10 @@ public:
     StripMix(const StripMix&) = delete;
     StripMix& operator=(const StripMix&) = delete;
 
-    std::atomic<int> output{kMasterBus};  // bus key this strip feeds
+    // Where this strip goes: a bus key (a group that sums its children), or,
+    // when that is -1 or the bus is gone, a hardware output pair (-1: nowhere).
+    std::atomic<int> output{-1};
+    std::atomic<int> hwOut{0};
     std::array<SendState, kMaxSends> sends;
     std::atomic<bool> automationOn{true};
     std::atomic<AutomationSet*> automation{nullptr};
@@ -131,8 +136,9 @@ public:
     const ParameterSet* lastParameters = nullptr;
 };
 
-// A bus: sends and track outputs sum into it, it runs its own effects, and
-// it feeds the master bus. The master bus is a Bus too (key 0).
+// A bus: the audio of a group. Track outputs, sends and other buses sum into
+// it, it runs its own effects and fader, and it feeds another bus or a pair
+// of hardware outputs. No bus is special: there is no built-in master.
 class Bus {
 public:
     static constexpr int kInsertSlots = 4;
@@ -168,13 +174,16 @@ private:
 class MixTap {
 public:
     virtual ~MixTap() = default;
-    // kind: 0 track (index into the track list), 1 bus (key), 2 master.
+    // kind: 0 track (index into the track list), 1 bus (key), 2 hardware
+    // output pair (0 is outputs 1-2).
     // `latency` is the delay the signal already carries.
     virtual void strip(int kind, int index, const float* const* audio, int channels, int n, int latency) = 0;
 };
 
-// The mixer: sums tracks into buses and the master bus, with sends,
-// automation and delay compensation. Owned by the Engine.
+// The mixer: sums tracks into buses, buses into buses (nested groups) and
+// everything into pairs of hardware outputs, with sends, automation and delay
+// compensation. Every output pair is lined up with the others, so a click on
+// outputs 3-4 stays in time with the tracks on 1-2. Owned by the Engine.
 class Mixer {
 public:
     explicit Mixer(AudioEpoch& epoch);
@@ -182,19 +191,21 @@ public:
 
     // ---- message thread
     void prepare(double sampleRate, int maxBlock, int channels);
-    Bus& master() { return *master_; }
-    // Adds a bus and returns its key (never reused). Prepared if the mixer is.
+    // Adds a bus and returns its key (never reused, from 1). Prepared if the mixer is.
     int addBus(const std::string& id);
     void removeBus(int key);
-    Bus* bus(int key);  // key 0 is the master bus; null if there is no such bus
+    Bus* bus(int key);  // null if there is no such bus
     int findBus(const std::string& id) const;
-    std::vector<Bus*> buses();  // without the master bus, in creation order
+    std::vector<Bus*> buses();  // in creation order
+    // The output pair that is "the mix": loudness is measured there.
+    void setMixPair(int pair) { mixPair_.store(std::clamp(pair, 0, kMaxOutputPairs - 1)); }
+    int mixPair() const { return mixPair_.load(std::memory_order_relaxed); }
     void setAutomation(StripMix& strip, std::unique_ptr<AutomationSet> set);
     void setParameters(StripMix& strip, std::unique_ptr<ParameterSet> set);
     void collectGarbage();
-    // Loudness of the master output (LUFS) since the last reset.
+    // Loudness of the mix pair (LUFS) since the last reset.
     Loudness& loudness() { return loudness_; }
-    // Samples between the timeline and the master output (largest path).
+    // Samples between the timeline and the outputs (largest path).
     int latency() const { return latency_.load(std::memory_order_relaxed); }
     // Offline rendering only: set before rendering, cleared after.
     void setTap(MixTap* tap) { tap_.store(tap, std::memory_order_release); }
@@ -210,7 +221,7 @@ public:
 
 private:
     struct BusList {
-        std::vector<Bus*> buses;  // master first
+        std::vector<Bus*> buses;
     };
     void publish();
     Bus* findLive(const BusList& list, int key) const;
@@ -221,7 +232,6 @@ private:
 
     AudioEpoch& epoch_;
     RetireList retired_;
-    std::unique_ptr<Bus> master_;
     std::vector<std::unique_ptr<Bus>> owned_;
     std::atomic<BusList*> live_{nullptr};
     int nextKey_ = 1;
@@ -230,6 +240,9 @@ private:
     int maxBlock_ = 512;
     int channels_ = 2;
     std::atomic<int> latency_{0};
+    std::atomic<int> mixPair_{0};
+    std::vector<std::vector<float>> pairs_;  // kMaxOutputPairs * 2 channels, summed per block
+    std::vector<float*> pairPtrs_;
     std::atomic<MixTap*> tap_{nullptr};
     Loudness loudness_;
 };

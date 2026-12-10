@@ -104,9 +104,16 @@ bool Session::startExport(const ExportOptions& opts, std::string& error) {
         error = "format must be one of wav16, wav24, wav32f, flac16, flac24";
         return false;
     }
-    if (!opts.mix && !opts.stems) {
-        error = "nothing to export: ask for the mix, stems or both";
+    if (!opts.mix && !opts.stems && opts.groups.empty()) {
+        error = "nothing to export: ask for the mix, stems, groups or any of them";
         return false;
+    }
+    for (const auto& g : opts.groups) {
+        const BusModel* b = mixer_->group(g);
+        if (!b || b->mode != "sum") {
+            error = "no group " + g + " with its own audio to bounce (vca groups have none)";
+            return false;
+        }
     }
     if (opts.folder.empty()) {
         error = "give a folder to export into";
@@ -164,13 +171,25 @@ bool Session::startExport(const ExportOptions& opts, std::string& error) {
     ex.offline = std::move(off);
     ex.status.running = true;
     ex.tap->stems = opts.stems;
+    for (const auto& g : opts.groups) ex.tap->groups.push_back(mixer_->group(g)->id);
+    ex.tap->mixPair = ex.offline->engine().mixer().mixPair();
     for (const auto& t : ex.offline->tracks_) {
         ex.tap->trackIds.push_back(t.id);
         ex.names["track:" + t.id] = t.name.empty() ? t.id : t.name;
     }
-    for (const auto& b : ex.offline->mixer_->buses) {
+    // A group that is the only thing reaching the mix outputs is the mix
+    // itself: no stem for it unless asked for by name.
+    const SessionMixer& omx = *ex.offline->mixer_;
+    std::string soleMix;
+    for (const auto& t : ex.offline->tracks_)
+        if (omx.outputOf(t.id) == omx.mixTarget) soleMix = "\x01";
+    for (const auto& b : omx.buses)
+        if (b.strip.output == omx.mixTarget) soleMix = soleMix.empty() ? b.id : "\x01";
+    for (const auto& b : omx.buses) {
+        if (b.key < 0) continue;
+        if (b.id == soleMix && std::find(ex.tap->groups.begin(), ex.tap->groups.end(), b.id) == ex.tap->groups.end()) continue;
         ex.tap->busIds[b.key] = b.id;
-        ex.names["bus:" + b.id] = b.name.empty() ? b.id : b.name;
+        ex.names["group:" + b.id] = b.name.empty() ? b.id : b.name;
     }
     ex.frames = static_cast<int64_t>(std::llround((end - opts.startSeconds) * sampleRate_));
     ex.status.seconds = end - opts.startSeconds;
@@ -235,16 +254,16 @@ void Session::exportIdle() {
     std::vector<std::string> files;
     const std::string ext = ex.options.format.rfind("flac", 0) == 0 ? ".flac" : ".wav";
     const std::string stem = safeName(ex.options.name);
-    // The mix first, then tracks in their order, then buses.
-    std::vector<std::string> order = {"master"};
+    // The mix first, then tracks in their order, then groups.
+    std::vector<std::string> order = {"mix"};
     for (const auto& id : ex.tap->trackIds) order.push_back("track:" + id);
-    for (const auto& [k, id] : ex.tap->busIds) order.push_back("bus:" + id);
+    for (const auto& [k, id] : ex.tap->busIds) order.push_back("group:" + id);
     for (const auto& key : order) {
         auto found = ex.tap->streams.find(key);
         if (found == ex.tap->streams.end()) continue;
         auto& s = found->second;
         if (!error.empty()) break;
-        if (key == "master" && !ex.options.mix) continue;
+        if (key == "mix" && !ex.options.mix) continue;
         AudioData a;
         a.sampleRate = sampleRate_;
         const size_t count = static_cast<size_t>(ex.frames);
@@ -265,7 +284,7 @@ void Session::exportIdle() {
             }
             std::fclose(f);
         }
-        const std::string label = key == "master" ? stem : stem + " - " + safeName(ex.names[key]);
+        const std::string label = key == "mix" ? stem : stem + " - " + safeName(ex.names[key]);
         const std::string path = (fs::path(ex.options.folder) / (label + ext)).string();
         if (!writeAudio(path, a, ex.options.format, error)) break;
         files.push_back(path);

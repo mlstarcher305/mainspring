@@ -101,21 +101,26 @@ only their start follows tempo. An audio clip with `stretch: {"bpm": N}` follows
 the file was played at N BPM, and the clip then has `length` (quarters), `contentOffset` and `loop` in
 quarters, exactly like a MIDI clip, with content quarter 0 at frame `offset` of the file; `frames` is ignored.
 
-**Mixer.** Optional; a project without it plays every track straight into the master bus. Saved by Signalbox
-0.2 and later:
+**Mixer.** Optional; a project without it gets one group, Main, going to outputs 1-2, with every track in
+it. Saved by Signalbox since nested groups (`"routing": 2`):
 
 ```json
 "mixer": {
-  "master": { "gain": 1, "pan": 0, "muted": false, "automationOn": true, "automation": [],
-              "parameters": {}, "slots": [{ "kind": "" }, { "kind": "" }, { "kind": "" }, { "kind": "" }] },
-  "buses": [
-    { "id": "b1", "name": "Echo", "gain": 1, "pan": 0, "muted": false, "clock": "A",
-      "automationOn": true, "automation": [], "parameters": { "0:time": 0.45 },
-      "slots": [{ "kind": "faust", "name": "echo", "code": "..." }, { "kind": "" }, { "kind": "" }, { "kind": "" }] }
+  "routing": 2,
+  "mixTarget": "out:1-2",
+  "groups": [
+    { "id": "main", "name": "Main", "mode": "sum", "output": "out:1-2", "gain": 1, "pan": 0, "muted": false,
+      "colour": 0, "automationOn": true, "automation": [], "parameters": {},
+      "slots": [{ "kind": "" }, { "kind": "" }, { "kind": "" }, { "kind": "" }] },
+    { "id": "g1", "name": "Echo", "mode": "sum", "output": "main", "gain": 1, "pan": 0, "muted": false,
+      "colour": 0, "clock": "A", "automationOn": true, "automation": [], "parameters": { "0:time": 0.45 },
+      "slots": [{ "kind": "faust", "name": "echo", "code": "..." }, { "kind": "" }, { "kind": "" }, { "kind": "" }] },
+    { "id": "g2", "name": "Lights", "mode": "vca", "link": true, "output": "none", "port": "dmx", "intensity": 0.8,
+      "gain": 1, "pan": 0, "muted": false, "colour": 1, "automationOn": true, "automation": [], "parameters": {} }
   ],
   "tracks": {
-    "t2": { "output": "master",
-            "sends": [{ "bus": "b1", "level": 0.5, "preFader": false }, { "bus": "", "level": 0, "preFader": false },
+    "t2": { "output": "main",
+            "sends": [{ "bus": "g1", "level": 0.5, "preFader": false }, { "bus": "", "level": 0, "preFader": false },
                       { "bus": "", "level": 0, "preFader": false }, { "bus": "", "level": 0, "preFader": false }],
             "automationOn": true,
             "automation": [{ "target": "gain", "points": [{ "quarter": 0, "value": 0 }, { "quarter": 8, "value": 0.7 }] }],
@@ -125,9 +130,19 @@ quarters, exactly like a MIDI clip, with content quarter 0 at frame `offset` of 
 ```
 
 Track gain, pan, mute and solo stay on the track itself; `mixer.tracks` holds only routing, sends, automation
-and parameter values, keyed by track id. A bus has four effect `slots` (the same specs as track slots) and the
-`clock` its automation follows (the first clock when missing). `output` is `"master"` or a bus id. Automation
-`target` is `gain`, `pan`, `mute`, `send:N` or `param:SLOT:ID`; point positions are quarters on the strip's
-clock, and `step: true` holds a value until the next point instead of ramping. `parameters` maps
-`"SLOT:ID"` to a value; they are set again whenever the slot reloads. Unknown bus ids, tracks and targets are
-ignored when opening. A signal track has a `"signal"` object: `type`, `port`, `loop` (quarters, 0 for none) and `lanes`, each `{id, name, kind: "curve"|"cues", min, max, default, address, points: [{quarter, value, step?}], cues: [{quarter, name, data}]}` (see SIGNALS.md).
+and parameter values, keyed by track id. Every `output` (a track's or a group's) is a group id, a pair of
+outputs (`"out:1-2"`, `"out:3-4"`, ...) or `"none"`; an output that names a missing group, or a group that
+would go into itself, opens as `"none"` (tracks: the main group). A group's `mode` is `sum` (four effect
+`slots`, the same specs as track slots) or `vca` (no audio of its own, no slots); `link`, `port` and
+`intensity` are described in MIXING.md. `clock` is what its automation follows (the first clock when
+missing). `mixTarget` is the output pair that counts as the mix. Automation `target` is `gain`, `pan`,
+`mute`, `send:N` or `param:SLOT:ID`; point positions are quarters on the strip's clock, and `step: true`
+holds a value until the next point instead of ramping. `parameters` maps `"SLOT:ID"` to a value; they are
+set again whenever the slot reloads.
+
+Older projects (Signalbox 0.2 to the first nested-groups release) saved `"master"`, `"buses"` (each going to
+the master) and `"groups"` of kind `vca` or `link` with `members`. They open as: Main (id `main`, the old
+master, going to `out:1-2`), one group per bus going to Main, and one `vca` group per old group (link on
+for link groups) holding the old members and going where its first member went. Controls and MIDI learn on
+`master` move to `main`. Unknown tracks and targets are
+ignored when opening. A signal track has a `"signal"` object: `type`, `port`, `loop` (quarters, 0 for none) and `lanes`, each `{id, name, kind: "curve"|"cues", min, max, default, address, level?, points: [{quarter, value, step?}], cues: [{quarter, name, data}]}` (see SIGNALS.md).

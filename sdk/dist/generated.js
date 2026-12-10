@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 /** The API version this SDK was generated for. */
 export const API_VERSION = "0.1.0";
-export const METHOD_NAMES = ["session.hello", "transport.play", "transport.stop", "transport.get", "transport.record", "transport.locate", "transport.setLoop", "clocks.list", "clocks.get", "clocks.add", "clocks.setTempo", "clocks.setMeter", "clocks.link", "clocks.unlink", "tracks.list", "tracks.get", "tracks.add", "tracks.remove", "tracks.move", "tracks.update", "tracks.setInput", "slots.set", "clips.addMidi", "clips.addAudio", "clips.setNotes", "clips.move", "clips.setLength", "clips.remove", "mixer.get", "mixer.addBus", "mixer.removeBus", "mixer.updateBus", "mixer.setBusSlot", "mixer.strip", "mixer.setOutput", "mixer.setSend", "mixer.setAutomation", "mixer.setAutomationEnabled", "mixer.parameters", "mixer.setParameter", "export.start", "export.get", "export.cancel", "project.get", "project.new", "project.save", "project.open", "theme.list", "theme.get", "theme.set", "theme.save", "theme.remove", "theme.tokens", "theme.check", "extensions.list", "extensions.install", "extensions.uninstall", "extensions.setEnabled", "extensions.restart", "extensions.logs", "events.subscribe", "events.unsubscribe", "sync.get", "sync.set", "clips.trim", "clips.split", "clips.duplicate", "clips.setLoop", "clips.setFades", "clips.setGain", "clips.setFollowTempo", "clips.rename", "clips.setEnvelope", "clips.reverse", "clips.normalize", "clips.transients", "clips.slice", "clips.peaks", "ports.register", "ports.unregister", "ports.list", "signals.registerType", "signals.listTypes", "signals.get", "signals.set", "signals.setLane", "project.preload", "show.get", "show.set", "bus.post", "clips.setControls", "mixer.controls", "mixer.setControl", "mixer.pinControl", "mixer.unpinControl", "mixer.declareControls", "mixer.groups", "mixer.addGroup", "mixer.updateGroup", "mixer.removeGroup", "mixer.learn", "mixer.unlearn", "mixer.meters", "mixer.resetMeters", "mixer.setSlotBypass", "mixer.setSlotMix", "mixer.moveSlot", "kinds.list", "kinds.get", "kinds.register", "kinds.unregister", "kinds.setEnabled", "kinds.reload"];
+export const METHOD_NAMES = ["session.hello", "transport.play", "transport.stop", "transport.get", "transport.record", "transport.locate", "transport.setLoop", "clocks.list", "clocks.get", "clocks.add", "clocks.setTempo", "clocks.setMeter", "clocks.link", "clocks.unlink", "tracks.list", "tracks.get", "tracks.add", "tracks.remove", "tracks.move", "tracks.update", "tracks.setInput", "slots.set", "clips.addMidi", "clips.addAudio", "clips.setNotes", "clips.move", "clips.setLength", "clips.remove", "mixer.get", "mixer.addBus", "mixer.removeBus", "mixer.updateBus", "mixer.setBusSlot", "mixer.strip", "mixer.setOutput", "mixer.setMixTarget", "mixer.setSend", "mixer.setAutomation", "mixer.setAutomationEnabled", "mixer.parameters", "mixer.setParameter", "export.start", "export.get", "export.cancel", "project.get", "project.new", "project.save", "project.open", "theme.list", "theme.get", "theme.set", "theme.save", "theme.remove", "theme.tokens", "theme.check", "extensions.list", "extensions.install", "extensions.uninstall", "extensions.setEnabled", "extensions.restart", "extensions.logs", "events.subscribe", "events.unsubscribe", "sync.get", "sync.set", "clips.trim", "clips.split", "clips.duplicate", "clips.setLoop", "clips.setFades", "clips.setGain", "clips.setFollowTempo", "clips.rename", "clips.setEnvelope", "clips.reverse", "clips.normalize", "clips.transients", "clips.slice", "clips.peaks", "ports.register", "ports.unregister", "ports.list", "signals.registerType", "signals.listTypes", "signals.get", "signals.set", "signals.setLane", "project.preload", "show.get", "show.set", "bus.post", "clips.setControls", "mixer.controls", "mixer.setControl", "mixer.pinControl", "mixer.unpinControl", "mixer.declareControls", "mixer.groups", "mixer.addGroup", "mixer.updateGroup", "mixer.removeGroup", "mixer.learn", "mixer.unlearn", "mixer.meters", "mixer.resetMeters", "mixer.setSlotBypass", "mixer.setSlotMix", "mixer.moveSlot", "kinds.list", "kinds.get", "kinds.register", "kinds.unregister", "kinds.setEnabled", "kinds.reload"];
 export const EVENT_NAMES = ["transport.changed", "clocks.tick", "clocks.changed", "tracks.changed", "track.changed", "clips.changed", "slot.changed", "mixer.changed", "export.progress", "project.changed", "recording.finished", "session.error", "extensions.changed", "extensions.log", "ports.frame", "show.changed", "bus.message", "theme.changed"];
 // ---------------------------------------------------------------- typed facade
 /** Typed methods, grouped by namespace: `api.clocks.setTempo({ clock: "a", bpm: 140 })`. */
@@ -258,17 +258,17 @@ export class GeneratedApi {
     };
     mixer = {
         /**
-         * Get the buses and the delay the mix adds.
+         * Get the groups, the mix outputs and the delay the mix adds.
          */
         get: () => this.caller.call("mixer.get", {}),
         /**
-         * Add a bus: a mix of tracks with its own effects that feeds the master bus.
+         * Add a group with no children (a return for sends): it sums whatever is routed or sent to it and goes to the main group. Same as mixer.addGroup with kind sum.
          * Errors: Limit, ShowLocked.
          */
         addBus: (params) => this.caller.call("mixer.addBus", params ?? {}),
         /**
-         * Remove a bus. Tracks that went to it go to the master bus; sends to it turn off.
-         * Errors: NotFound, InvalidValue, ShowLocked.
+         * Remove a group (same as mixer.removeGroup): its children move to where it went; sends to it turn off.
+         * Errors: NotFound, ShowLocked.
          */
         removeBus: (params) => this.caller.call("mixer.removeBus", params ?? {}),
         /**
@@ -288,10 +288,16 @@ export class GeneratedApi {
          */
         strip: (params) => this.caller.call("mixer.strip", params ?? {}),
         /**
-         * Send a track's output to the master bus or to a bus.
-         * Errors: NotFound, ShowLocked.
+         * Send a track or group somewhere: into a group, to a pair of outputs, or nowhere. This is how strips move between groups.
+         * A group cannot go into itself or into a group inside it.
+         * Errors: NotFound, InvalidValue, ShowLocked.
          */
         setOutput: (params) => this.caller.call("mixer.setOutput", params ?? {}),
+        /**
+         * Choose which pair of outputs is "the mix": what the loudness meter measures and what export renders as the mix.
+         * Errors: InvalidValue, ShowLocked.
+         */
+        setMixTarget: (params) => this.caller.call("mixer.setMixTarget", params ?? {}),
         /**
          * Set one of a track's four sends: a copy of its audio at some level to a bus.
          * Errors: NotFound.
@@ -348,21 +354,22 @@ export class GeneratedApi {
          */
         declareControls: (params) => this.caller.call("mixer.declareControls", params ?? {}),
         /**
-         * List the VCA and link groups.
+         * List every group, parents before their children.
          */
         groups: () => this.caller.call("mixer.groups", {}),
         /**
-         * Add a VCA group (its own fader scales its members) or a link group (members move together).
+         * Group tracks and groups: a new group goes where its members went (if they agree, else into the main group) and they move into it.
          * Errors: InvalidValue, ShowLocked.
          */
         addGroup: (params) => this.caller.call("mixer.addGroup", params ?? {}),
         /**
-         * Change a group: name, members, its fader and mute (VCA), colour.
+         * Change a group: name, kind, link, members, where it goes, its port, fader, pan, mute, intensity and colour.
+         * Members not listed move out to where the group goes; listed ones move in.
          * Errors: NotFound, InvalidValue, ShowLocked.
          */
         updateGroup: (params) => this.caller.call("mixer.updateGroup", params ?? {}),
         /**
-         * Remove a group. Its members keep their own settings.
+         * Remove a group: its children move to where it went; sends to it turn off.
          * Errors: NotFound, ShowLocked.
          */
         removeGroup: (params) => this.caller.call("mixer.removeGroup", params ?? {}),
@@ -406,7 +413,7 @@ export class GeneratedApi {
     };
     export = {
         /**
-         * Render the project to audio files: the mix, and optionally one stem per track and bus.
+         * Render the project to audio files: the mix, and optionally stems and chosen groups.
          * Rendering happens offline, in the background, faster than real time, while you keep playing. It renders a copy of the project as it is when you call. export.progress reports progress and the files when it is done. Only from programs on this computer.
          * Errors: InvalidValue, LocalOnly, ShowLocked.
          */

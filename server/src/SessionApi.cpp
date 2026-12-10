@@ -580,19 +580,18 @@ SessionApi::SessionApi(Api& api, Session& session, std::string appVersion, std::
     api_.on("mixer.get", [this](const json&, CallContext&) { return mixerJson(); });
     api_.on("mixer.addBus", [this](const json& p, CallContext&) {
         const std::string id = session_.addBus(p.value("name", std::string()));
-        if (id.empty()) throw ApiError(errc::Limit, "Too many buses");
+        if (id.empty()) throw ApiError(errc::Limit, "Too many groups");
         return busJson(id);
     });
     api_.on("mixer.removeBus", [this](const json& p, CallContext&) {
         const std::string id = p["bus"].get<std::string>();
-        busJson(id);  // NotFound
-        if (id == "master") throw ApiError(errc::InvalidValue, "The master bus cannot be removed");
-        session_.removeBus(id);
+        GroupInfo g;
+        if (!session_.group(id, g)) throw ApiError(errc::NotFound, "No group with id '" + id + "'", json{{"bus", id}});
+        session_.removeGroup(g.id);
         return mixerJson();
     });
     api_.on("mixer.updateBus", [this](const json& p, CallContext&) {
-        const std::string id = p["bus"].get<std::string>();
-        busJson(id);
+        const std::string id = busJson(p["bus"].get<std::string>())["id"].get<std::string>();
         if (p.contains("clock")) clock(session_.state(), p["clock"]);
         if (p.contains("name")) session_.renameBus(id, p["name"].get<std::string>());
         if (p.contains("gain")) session_.setBusGain(id, p["gain"].get<float>());
@@ -602,8 +601,7 @@ SessionApi::SessionApi(Api& api, Session& session, std::string appVersion, std::
         return busJson(id);
     });
     api_.on("mixer.setBusSlot", [this](const json& p, CallContext& ctx) {
-        const std::string id = p["bus"].get<std::string>();
-        busJson(id);
+        const std::string id = busJson(p["bus"].get<std::string>())["id"].get<std::string>();
         SlotSpec spec = slotSpecFrom(p, ctx);
         std::string error;
         if (!session_.setBusSlot(id, p["slot"].get<int>(), spec, error))
@@ -613,19 +611,21 @@ SessionApi::SessionApi(Api& api, Session& session, std::string appVersion, std::
     api_.on("mixer.strip", [this](const json& p, CallContext&) { return stripJson(p["strip"].get<std::string>()); });
     api_.on("mixer.setOutput", [this](const json& p, CallContext&) {
         const std::string t = p["track"].get<std::string>();
-        track(session_.state(), p["track"]);
-        busJson(p["bus"].get<std::string>());
-        session_.setOutput(t, p["bus"].get<std::string>());
+        stripJson(t);  // NotFound
+        std::string error;
+        if (!session_.setOutput(t, p["bus"].get<std::string>(), error)) throw ApiError(errc::InvalidValue, error);
         return stripJson(t);
+    });
+    api_.on("mixer.setMixTarget", [this](const json& p, CallContext&) {
+        std::string error;
+        if (!session_.setMixTarget(p["output"].get<std::string>(), error)) throw ApiError(errc::InvalidValue, error);
+        return mixerJson();
     });
     api_.on("mixer.setSend", [this](const json& p, CallContext&) {
         const std::string t = p["track"].get<std::string>();
         track(session_.state(), p["track"]);
         const std::string bus = p["bus"].get<std::string>();
-        if (!bus.empty()) {
-            busJson(bus);
-            if (bus == "master") throw ApiError(errc::InvalidValue, "Sends go to buses, not the master bus");
-        }
+        if (!bus.empty()) busJson(bus);  // NotFound: only sum groups take sends
         const int index = p["index"].get<int>();
         float level = p.value("level", -1.0f);
         bool pre = p.value("preFader", false);
@@ -686,6 +686,7 @@ SessionApi::SessionApi(Api& api, Session& session, std::string appVersion, std::
         o.format = p.value("format", o.format);
         o.mix = p.value("mix", o.mix);
         o.stems = p.value("stems", o.stems);
+        for (const auto& g : p.value("groups", json::array())) o.groups.push_back(g.get<std::string>());
         o.startSeconds = p.value("startSeconds", o.startSeconds);
         o.endSeconds = p.value("endSeconds", o.endSeconds);
         o.tailSeconds = p.value("tailSeconds", o.tailSeconds);
@@ -789,27 +790,32 @@ json SessionApi::busToJson(const BusInfo& b) {
     json slots = json::array();
     for (const auto& s : b.slots)
         slots.push_back({{"index", s.index}, {"kind", s.kind}, {"name", s.name}, {"loaded", s.loadedName}, {"error", s.error}});
-    return {{"id", b.id},     {"name", b.name},           {"gain", round6(b.gain)},
+    return {{"id", b.id},     {"name", b.name},           {"output", b.output}, {"gain", round6(b.gain)},
             {"pan", round6(b.pan)}, {"muted", b.muted},   {"clock", b.clock},
             {"peak", round6(std::max(0.0f, b.peak))},     {"slots", slots}};
 }
 
-json SessionApi::busJson(const std::string& id) const {
+json SessionApi::busJson(const std::string& idIn) const {
+    GroupInfo g;
+    const std::string id = session_.group(idIn, g) ? g.id : idIn;
     for (const auto& b : session_.buses())
         if (b.id == id) return busToJson(b);
-    throw ApiError(errc::NotFound, "No bus with id '" + id + "'", json{{"bus", id}});
+    throw ApiError(errc::NotFound, "No group with its own audio called '" + idIn + "'", json{{"bus", idIn}});
 }
 
 json SessionApi::mixerJson() const {
     json buses = json::array();
     for (const auto& b : session_.buses()) buses.push_back(busToJson(b));
-    return {{"latency", std::max(0, session_.mixLatency())}, {"buses", buses}};
+    json groups = json::array();
+    for (const auto& g : session_.groups()) groups.push_back(groupToJson(g));
+    return {{"latency", std::max(0, session_.mixLatency())}, {"mixTarget", session_.mixTarget()}, {"buses", buses},
+            {"groups", groups}};
 }
 
 json SessionApi::stripJson(const std::string& id) const {
     StripInfo info;
     if (!session_.stripInfo(id, info))
-        throw ApiError(errc::NotFound, "No track or bus with id '" + id + "'", json{{"strip", id}});
+        throw ApiError(errc::NotFound, "No track or group with id '" + id + "'", json{{"strip", id}});
     json sends = json::array();
     for (size_t i = 0; i < info.sends.size(); ++i)
         sends.push_back({{"index", static_cast<int>(i)}, {"bus", info.sends[i].bus},
@@ -823,7 +829,7 @@ json SessionApi::stripJson(const std::string& id) const {
     }
     json mix = json::array();
     for (float m : info.slotMix) mix.push_back(round6(m));
-    return {{"strip", id},          {"output", info.output},     {"sends", sends},
+    return {{"strip", info.id},     {"output", info.output},     {"sends", sends},
             {"automationEnabled", info.automationOn}, {"automation", lanes},
             {"latency", std::max(0, info.latency)}, {"slotBypass", info.slotBypass}, {"slotMix", mix}};
 }
@@ -990,14 +996,17 @@ void SessionApi::publish(Server& server) {
         recorded_.clear();
     }
     for (const auto& id : changedStrips_) {
-        json j = {{"strip", id}};
-        if (isGroup(id)) {
-            server.publish("mixer.changed", {{"strip", id}, {"group", groupJson(id)}});
+        if (id.empty()) {  // the mix outputs (or something with no one strip)
+            server.publish("mixer.changed", {{"strip", "mix"}});
             continue;
         }
+        json j = {{"strip", id}};
         try {
             j["routing"] = stripJson(id);
-            if (id == "master" || !findTrack(id)) j["bus"] = busJson(id);
+            if (isGroup(id)) {
+                j["group"] = groupJson(id);
+                if (j["group"]["kind"] == "sum") j["bus"] = busJson(id);
+            }
         } catch (const ApiError&) {
             j = {{"strip", id}, {"removed", true}};
         }

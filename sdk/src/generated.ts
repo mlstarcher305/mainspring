@@ -250,10 +250,10 @@ export interface Extension {
   error: string;
 }
 
-/** A bus: "master" for the master bus, or the id addBus returned (b1, b2, ...). */
+/** A group with its own audio (a sum group): "main" in new projects, b1.. in old ones, g1.. for groups added since. "master" still names the main group (the first one going straight to the mix outputs). */
 export type BusId = string;
 
-/** A track id, a bus id, "master", or a VCA group id (g1, g2, ...). */
+/** A track id or a group id. "master" names the main group. */
 export type StripId = string;
 
 export interface BusSlot {
@@ -265,6 +265,7 @@ export interface BusSlot {
   error: string;
 }
 
+/** The audio side of a sum group. */
 export interface Bus {
   id: BusId;
   name: string;
@@ -278,13 +279,18 @@ export interface Bus {
   peak?: number;
   /** Four insert effects, in order. */
   slots: BusSlot[];
+  output: Output;
 }
 
 export interface MixerState {
-  /** Samples between the timeline and the master output, added by delay compensation. */
+  /** Samples between the timeline and the outputs, added by delay compensation. Every output pair is lined up with the others. */
   latency: number;
-  /** The master bus first. */
+  /** The groups that sum audio (mode sum), in order. */
   buses: Bus[];
+  /** The output pair that is "the mix": the loudness meter measures it and export renders it as the mix. Default out:1-2. */
+  mixTarget: string;
+  /** Every group, parents before their children. */
+  groups: Group[];
 }
 
 export interface Send {
@@ -315,9 +321,8 @@ export interface AutomationLane {
 
 export interface Strip {
   strip: StripId;
-  /** Where its audio goes: "master" or a bus id. Empty for the master bus. */
-  output: string;
-  /** Four sends on tracks; none on buses. */
+  output: Output;
+  /** Four sends on tracks; none on groups. */
   sends: Send[];
   /** False to ignore its automation and use the fixed settings. */
   automationEnabled: boolean;
@@ -400,6 +405,8 @@ export interface SignalLane {
   address?: string;
   points?: SignalPoint[];
   cues?: SignalCue[];
+  /** A level, such as a dimmer: the intensity of the groups the track sits in scales it toward min. Default false. */
+  level?: boolean;
 }
 
 export interface SignalTrack {
@@ -579,19 +586,34 @@ export interface StripControls {
   controls: Control[];
 }
 
-/** A group id (g1, g2, ...). */
+/** A group id: "main", g1, g2, ... (b1.. for buses of old projects). "master" names the main group. */
 export type GroupId = string;
 
-/** A vca group scales and mutes its members with its own fader; a link group moves its members' faders, mutes and solos together. */
+/** A group holds tracks and other groups; groups nest and the tree is the routing: a track or group sits in the group its output goes to. There is no required master: new projects start with one group, Main, going to out:1-2, and any group or track can go to its own outputs. kind sum runs the children's audio through the group's effects and fader; kind vca has no audio of its own, its fader scales the children and their audio goes on to where the group goes. link moves the children's faders (by the same dB), mutes and solos together. Groups holding signal tracks (lights) have an intensity that scales their level lanes; mute sends their defaults. */
 export interface Group {
   id: GroupId;
   name: string;
-  kind: "vca" | "link";
+  kind: "sum" | "vca";
+  /** Its children, tracks then groups. */
   members: StripId[];
+  /** Linear, 1 for unity. A sum group's fader, or a vca group's scale on its children. */
   gain: number;
   muted: boolean;
   /** Which of the theme's six clock colours marks it. */
   colour: number;
+  link: boolean;
+  output: Output;
+  /** Signal port used by signal tracks inside that have none of their own. Empty for none. */
+  port: string;
+  pan: number;
+  /** Scales the level lanes (dimmers) of signal tracks inside. */
+  intensity: number;
+  /** Something inside makes sound. */
+  holdsAudio: boolean;
+  /** Something inside is a signal track. */
+  holdsSignal: boolean;
+  /** The clock its automation and tempo-synced effects follow. */
+  clock: string;
 }
 
 export interface Meters {
@@ -727,6 +749,9 @@ export interface TrackKindInfo {
   /** It covers another kind with the same id (such as a bundled one), which comes back when it goes. */
   replaces: boolean;
 }
+
+/** Where a strip goes: a group id, a pair of outputs ("out:1-2", "out:3-4", ... up to out:31-32), or "none". "master" names the main group. */
+export type Output = string;
 
 // ---------------------------------------------------------------- methods
 
@@ -1122,14 +1147,23 @@ export type MixerStripResult = Strip;
 
 /** Parameters of mixer.setOutput. */
 export interface MixerSetOutputParams {
-  /** The track's id. */
-  track: TrackId;
-  /** "master" or a bus id. */
-  bus: BusId;
+  /** The track or group. (Called track for older clients; any strip id works.) */
+  track: StripId;
+  /** Where it goes: a group id, out:1-2, out:3-4, ..., or none. (Called bus for older clients.) */
+  bus: Output;
 }
 
 /** Result of mixer.setOutput. */
 export type MixerSetOutputResult = Strip;
+
+/** Parameters of mixer.setMixTarget. */
+export interface MixerSetMixTargetParams {
+  /** out:1-2, out:3-4, ... */
+  output: string;
+}
+
+/** Result of mixer.setMixTarget. */
+export type MixerSetMixTargetResult = MixerState;
 
 /** Parameters of mixer.setSend. */
 export interface MixerSetSendParams {
@@ -1137,7 +1171,7 @@ export interface MixerSetSendParams {
   track: TrackId;
   /** 0 to 3. */
   index: number;
-  /** The bus it feeds, or "" to turn the send off. */
+  /** A sum group, or empty to turn the send off. */
   bus: string;
   /** Linear level, 1 for unity. */
   level?: number;
@@ -1204,14 +1238,16 @@ export type MixerSetParameterResult = Parameter;
 export interface ExportStartParams {
   /** Where the files go; created if needed. */
   folder: string;
-  /** File name for the mix, without extension. Default "mix". Stems are named after it and the track or bus. */
+  /** File name for the mix, without extension. Default "mix". Stems are named after it and the track or group. */
   name?: string;
   /** Default wav24. */
   format?: ExportFormat;
-  /** Write the master output. Default true. */
+  /** Write the mix outputs (mixer.setMixTarget, default out:1-2). Default true. */
   mix?: boolean;
-  /** Write one file per track and bus, lined up with the mix so they sum to it. Default false. */
+  /** Write one file per track and group, lined up with the mix. A group that is the only thing reaching the mix outputs is the mix, so it gets no stem. Default false. */
   stems?: boolean;
+  /** Groups to bounce, one file each, with or without stems. */
+  groups?: GroupId[];
   /** Where to start. Default 0. */
   startSeconds?: number;
   /** Where to stop. Default: the end of the last clip plus the tail. */
@@ -1837,9 +1873,9 @@ export type MixerGroupsResult = {
 export interface MixerAddGroupParams {
   /** Shown on its strip. */
   name?: string;
-  /** vca (default) or link. */
-  kind?: "vca" | "link";
-  /** Tracks and buses in it. */
+  /** sum (default): the children's audio runs through the group's effects and fader. vca: no audio of its own; its fader scales the children. link: a vca group with link on, so the children move together. */
+  kind?: "sum" | "vca" | "link";
+  /** Tracks and groups to put in it. */
   members?: StripId[];
 }
 
@@ -1852,14 +1888,26 @@ export interface MixerUpdateGroupParams {
   group: GroupId;
   /** New name. */
   name?: string;
-  /** The new member list. */
+  /** Its children: listed strips move in, others move out to where the group goes. */
   members?: StripId[];
-  /** VCA fader, linear 0 to 4. */
+  /** Fader, linear 0 to 4. */
   gain?: number;
-  /** Mute every member (VCA). */
+  /** Mute the group (and so everything inside). */
   muted?: boolean;
   /** 0 to 5. */
   colour?: number;
+  /** sum or vca. */
+  kind?: "sum" | "vca";
+  /** Children move together. */
+  link?: boolean;
+  /** Where it goes. */
+  output?: Output;
+  /** Signal port for signal tracks inside that have none; empty for none. */
+  port?: string;
+  /** -1 to 1 (sum groups). */
+  pan?: number;
+  /** 0 to 1: scales the level lanes of signal tracks inside. */
+  intensity?: number;
 }
 
 /** Result of mixer.updateGroup. */
@@ -2040,6 +2088,7 @@ export interface Methods {
   "mixer.setBusSlot": { params: MixerSetBusSlotParams; result: MixerSetBusSlotResult };
   "mixer.strip": { params: MixerStripParams; result: MixerStripResult };
   "mixer.setOutput": { params: MixerSetOutputParams; result: MixerSetOutputResult };
+  "mixer.setMixTarget": { params: MixerSetMixTargetParams; result: MixerSetMixTargetResult };
   "mixer.setSend": { params: MixerSetSendParams; result: MixerSetSendResult };
   "mixer.setAutomation": { params: MixerSetAutomationParams; result: MixerSetAutomationResult };
   "mixer.setAutomationEnabled": { params: MixerSetAutomationEnabledParams; result: MixerSetAutomationEnabledResult };
@@ -2139,10 +2188,11 @@ export interface Events {
 };
   /** A slot finished loading, was emptied, or was bypassed for CPU. */
   "slot.changed": SlotState;
-  /** A bus, a strip's routing, automation or controls, a group, or a parameter changed, from the API or the app. */
+  /** A group, a strip's routing, automation or controls, or a parameter changed, from the API or the app. When the mix outputs change, strip is "mix". */
   "mixer.changed": {
-  strip: StripId;
-  /** True when a bus was removed. */
+  /** The track or group that changed, or "mix" for the mix outputs. */
+  strip: string;
+  /** True when a group was removed. */
   removed?: boolean;
   bus?: Bus;
   routing?: Strip;
@@ -2185,7 +2235,7 @@ export interface Events {
 
 export type MethodName = keyof Methods;
 
-export const METHOD_NAMES: MethodName[] = ["session.hello","transport.play","transport.stop","transport.get","transport.record","transport.locate","transport.setLoop","clocks.list","clocks.get","clocks.add","clocks.setTempo","clocks.setMeter","clocks.link","clocks.unlink","tracks.list","tracks.get","tracks.add","tracks.remove","tracks.move","tracks.update","tracks.setInput","slots.set","clips.addMidi","clips.addAudio","clips.setNotes","clips.move","clips.setLength","clips.remove","mixer.get","mixer.addBus","mixer.removeBus","mixer.updateBus","mixer.setBusSlot","mixer.strip","mixer.setOutput","mixer.setSend","mixer.setAutomation","mixer.setAutomationEnabled","mixer.parameters","mixer.setParameter","export.start","export.get","export.cancel","project.get","project.new","project.save","project.open","theme.list","theme.get","theme.set","theme.save","theme.remove","theme.tokens","theme.check","extensions.list","extensions.install","extensions.uninstall","extensions.setEnabled","extensions.restart","extensions.logs","events.subscribe","events.unsubscribe","sync.get","sync.set","clips.trim","clips.split","clips.duplicate","clips.setLoop","clips.setFades","clips.setGain","clips.setFollowTempo","clips.rename","clips.setEnvelope","clips.reverse","clips.normalize","clips.transients","clips.slice","clips.peaks","ports.register","ports.unregister","ports.list","signals.registerType","signals.listTypes","signals.get","signals.set","signals.setLane","project.preload","show.get","show.set","bus.post","clips.setControls","mixer.controls","mixer.setControl","mixer.pinControl","mixer.unpinControl","mixer.declareControls","mixer.groups","mixer.addGroup","mixer.updateGroup","mixer.removeGroup","mixer.learn","mixer.unlearn","mixer.meters","mixer.resetMeters","mixer.setSlotBypass","mixer.setSlotMix","mixer.moveSlot","kinds.list","kinds.get","kinds.register","kinds.unregister","kinds.setEnabled","kinds.reload"];
+export const METHOD_NAMES: MethodName[] = ["session.hello","transport.play","transport.stop","transport.get","transport.record","transport.locate","transport.setLoop","clocks.list","clocks.get","clocks.add","clocks.setTempo","clocks.setMeter","clocks.link","clocks.unlink","tracks.list","tracks.get","tracks.add","tracks.remove","tracks.move","tracks.update","tracks.setInput","slots.set","clips.addMidi","clips.addAudio","clips.setNotes","clips.move","clips.setLength","clips.remove","mixer.get","mixer.addBus","mixer.removeBus","mixer.updateBus","mixer.setBusSlot","mixer.strip","mixer.setOutput","mixer.setMixTarget","mixer.setSend","mixer.setAutomation","mixer.setAutomationEnabled","mixer.parameters","mixer.setParameter","export.start","export.get","export.cancel","project.get","project.new","project.save","project.open","theme.list","theme.get","theme.set","theme.save","theme.remove","theme.tokens","theme.check","extensions.list","extensions.install","extensions.uninstall","extensions.setEnabled","extensions.restart","extensions.logs","events.subscribe","events.unsubscribe","sync.get","sync.set","clips.trim","clips.split","clips.duplicate","clips.setLoop","clips.setFades","clips.setGain","clips.setFollowTempo","clips.rename","clips.setEnvelope","clips.reverse","clips.normalize","clips.transients","clips.slice","clips.peaks","ports.register","ports.unregister","ports.list","signals.registerType","signals.listTypes","signals.get","signals.set","signals.setLane","project.preload","show.get","show.set","bus.post","clips.setControls","mixer.controls","mixer.setControl","mixer.pinControl","mixer.unpinControl","mixer.declareControls","mixer.groups","mixer.addGroup","mixer.updateGroup","mixer.removeGroup","mixer.learn","mixer.unlearn","mixer.meters","mixer.resetMeters","mixer.setSlotBypass","mixer.setSlotMix","mixer.moveSlot","kinds.list","kinds.get","kinds.register","kinds.unregister","kinds.setEnabled","kinds.reload"];
 export const EVENT_NAMES: EventName[] = ["transport.changed","clocks.tick","clocks.changed","tracks.changed","track.changed","clips.changed","slot.changed","mixer.changed","export.progress","project.changed","recording.finished","session.error","extensions.changed","extensions.log","ports.frame","show.changed","bus.message","theme.changed"];
 
 // ---------------------------------------------------------------- typed facade
@@ -2442,17 +2492,17 @@ export class GeneratedApi {
   };
   readonly mixer = {
     /**
-     * Get the buses and the delay the mix adds.
+     * Get the groups, the mix outputs and the delay the mix adds.
      */
     get: (): Promise<MixerGetResult> => this.caller.call("mixer.get", {}),
     /**
-     * Add a bus: a mix of tracks with its own effects that feeds the master bus.
+     * Add a group with no children (a return for sends): it sums whatever is routed or sent to it and goes to the main group. Same as mixer.addGroup with kind sum.
      * Errors: Limit, ShowLocked.
      */
     addBus: (params?: MixerAddBusParams): Promise<MixerAddBusResult> => this.caller.call("mixer.addBus", params ?? {}),
     /**
-     * Remove a bus. Tracks that went to it go to the master bus; sends to it turn off.
-     * Errors: NotFound, InvalidValue, ShowLocked.
+     * Remove a group (same as mixer.removeGroup): its children move to where it went; sends to it turn off.
+     * Errors: NotFound, ShowLocked.
      */
     removeBus: (params: MixerRemoveBusParams): Promise<MixerRemoveBusResult> => this.caller.call("mixer.removeBus", params ?? {}),
     /**
@@ -2472,10 +2522,16 @@ export class GeneratedApi {
      */
     strip: (params: MixerStripParams): Promise<MixerStripResult> => this.caller.call("mixer.strip", params ?? {}),
     /**
-     * Send a track's output to the master bus or to a bus.
-     * Errors: NotFound, ShowLocked.
+     * Send a track or group somewhere: into a group, to a pair of outputs, or nowhere. This is how strips move between groups.
+     * A group cannot go into itself or into a group inside it.
+     * Errors: NotFound, InvalidValue, ShowLocked.
      */
     setOutput: (params: MixerSetOutputParams): Promise<MixerSetOutputResult> => this.caller.call("mixer.setOutput", params ?? {}),
+    /**
+     * Choose which pair of outputs is "the mix": what the loudness meter measures and what export renders as the mix.
+     * Errors: InvalidValue, ShowLocked.
+     */
+    setMixTarget: (params: MixerSetMixTargetParams): Promise<MixerSetMixTargetResult> => this.caller.call("mixer.setMixTarget", params ?? {}),
     /**
      * Set one of a track's four sends: a copy of its audio at some level to a bus.
      * Errors: NotFound.
@@ -2532,21 +2588,22 @@ export class GeneratedApi {
      */
     declareControls: (params: MixerDeclareControlsParams): Promise<MixerDeclareControlsResult> => this.caller.call("mixer.declareControls", params ?? {}),
     /**
-     * List the VCA and link groups.
+     * List every group, parents before their children.
      */
     groups: (): Promise<MixerGroupsResult> => this.caller.call("mixer.groups", {}),
     /**
-     * Add a VCA group (its own fader scales its members) or a link group (members move together).
+     * Group tracks and groups: a new group goes where its members went (if they agree, else into the main group) and they move into it.
      * Errors: InvalidValue, ShowLocked.
      */
     addGroup: (params?: MixerAddGroupParams): Promise<MixerAddGroupResult> => this.caller.call("mixer.addGroup", params ?? {}),
     /**
-     * Change a group: name, members, its fader and mute (VCA), colour.
+     * Change a group: name, kind, link, members, where it goes, its port, fader, pan, mute, intensity and colour.
+     * Members not listed move out to where the group goes; listed ones move in.
      * Errors: NotFound, InvalidValue, ShowLocked.
      */
     updateGroup: (params: MixerUpdateGroupParams): Promise<MixerUpdateGroupResult> => this.caller.call("mixer.updateGroup", params ?? {}),
     /**
-     * Remove a group. Its members keep their own settings.
+     * Remove a group: its children move to where it went; sends to it turn off.
      * Errors: NotFound, ShowLocked.
      */
     removeGroup: (params: MixerRemoveGroupParams): Promise<MixerRemoveGroupResult> => this.caller.call("mixer.removeGroup", params ?? {}),
@@ -2590,7 +2647,7 @@ export class GeneratedApi {
   };
   readonly export = {
     /**
-     * Render the project to audio files: the mix, and optionally one stem per track and bus.
+     * Render the project to audio files: the mix, and optionally stems and chosen groups.
      * Rendering happens offline, in the background, faster than real time, while you keep playing. It renders a copy of the project as it is when you call. export.progress reports progress and the files when it is done. Only from programs on this computer.
      * Errors: InvalidValue, LocalOnly, ShowLocked.
      */

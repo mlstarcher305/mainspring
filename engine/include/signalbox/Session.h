@@ -343,21 +343,33 @@ public:
     // Where recordings go while the project has not been saved yet.
     void setScratchDirectory(const std::string& dir) { scratchDir_ = dir; }
 
-    // ---- mixer (SessionMixing.cpp). A strip is a track, a bus or "master".
-    // Mixer changes send a Mixer event with the strip's id in trackId.
-    std::vector<BusInfo> buses() const;  // the master bus first
+    // ---- mixer (SessionMixing.cpp). A strip is a track or a group (see
+    // GroupInfo: groups nest, the tree is the routing, and there is no
+    // required master). "master" still names the main group: the first one
+    // going straight to the mix outputs. Mixer changes send a Mixer event
+    // with the strip's id in trackId.
+    std::vector<BusInfo> buses() const;  // the sum groups, in order
+    // A sum group with no children, going to the main group (old name).
     std::string addBus(const std::string& name = {});
-    bool removeBus(const std::string& id);
+    bool removeBus(const std::string& id);  // removeGroup
     bool renameBus(const std::string& id, const std::string& name);
-    bool setBusGain(const std::string& id, float gain);
+    bool setBusGain(const std::string& id, float gain);  // any group
     bool setBusPan(const std::string& id, float pan);
     bool setBusMuted(const std::string& id, bool muted);
     bool setBusClock(const std::string& id, const std::string& clock);
-    // Effects on a bus (slot 0..3). Loads on this thread.
+    // Effects on a sum group (slot 0..3). Loads on this thread.
     bool setBusSlot(const std::string& id, int slot, const SlotSpec& spec, std::string& error);
-    // Where a track's output goes: "master" or a bus id.
-    bool setOutput(const std::string& trackId, const std::string& bus);
-    // A track's send `index` (0..3) to a bus; an empty bus turns it off.
+    // Where a track or group goes: a group id, a pair of outputs ("out:1-2",
+    // "out:3-4", ...) or "none". Putting a strip in a group is this. A group
+    // cannot go into itself or a group inside it.
+    bool setOutput(const std::string& strip, const std::string& output);
+    bool setOutput(const std::string& strip, const std::string& output, std::string& error);
+    bool checkOutput(const std::string& strip, const std::string& output, std::string& error) const;
+    // The outputs that are "the mix": what the loudness meter measures and
+    // what export renders as the mix. Default out:1-2.
+    bool setMixTarget(const std::string& output, std::string& error);
+    std::string mixTarget() const;
+    // A track's send `index` (0..3) to a sum group; an empty bus turns it off.
     bool setSend(const std::string& trackId, int index, const std::string& bus, float level, bool preFader);
     bool stripInfo(const std::string& id, StripInfo& out) const;
     // Replaces a lane (points sorted by quarter on the strip's clock); no points removes it.
@@ -374,7 +386,7 @@ public:
     // Parameters of the processor in a slot (track slots 0..4, bus slots 0..3).
     std::vector<ParameterValueInfo> parameters(const std::string& strip, int slot) const;
     bool setParameter(const std::string& strip, int slot, const std::string& paramId, float value, std::string& error);
-    // Samples from the timeline to the master output (delay compensation).
+    // Samples from the timeline to the outputs (delay compensation).
     int mixLatency() const;
 
     // ---- sync. Clocks by id; "" turns it off. Kept when a project opens
@@ -435,7 +447,7 @@ public:
     static double wallMs();
 
     // ---- controls, groups and meters (SessionControls.cpp)
-    // The controls a strip shows. Strips are tracks, buses, "master" and VCA groups.
+    // The controls a strip shows. Strips are tracks and groups.
     std::vector<ControlInfo> controls(const std::string& strip) const;
     // Moves a control (undoable; follows link groups). Values outside the range are clamped.
     bool setControl(const std::string& strip, const std::string& control, float value, std::string& error);
@@ -451,11 +463,20 @@ public:
     void setControlHook(std::function<bool(const std::string& strip, const std::string& target, float value)> hook) {
         controlHook_ = std::move(hook);
     }
+    // Every group, parents before their children.
     std::vector<GroupInfo> groups() const;
+    bool group(const std::string& id, GroupInfo& out) const;
+    // A new group around `members` (tracks and groups): it goes where they
+    // went if they all went to the same place, else to the main group, and
+    // they move into it. kind: "sum", "vca" or "link" (a vca group with link on).
     std::string addGroup(const std::string& name, const std::string& kind, const std::vector<std::string>& members,
                          std::string& error);
+    // Ungroups: the children move to where the group went; sends to it stop.
     bool removeGroup(const std::string& id);
-    bool updateGroup(const GroupInfo& group, std::string& error);  // name, members, gain, muted, colour
+    // Sets name, kind (sum or vca), link, members (children not listed move
+    // out to where the group goes), output, port, gain, pan, muted,
+    // intensity and colour.
+    bool updateGroup(const GroupInfo& group, std::string& error);
     // MIDI learn: the next control change that reaches handleMidiControl()
     // moves this control from then on. An empty strip cancels.
     void learnControl(const std::string& strip, const std::string& control);
@@ -484,7 +505,6 @@ private:
     void applyMixerJson(const std::string& text);
     void controlsToJson(nlohmann::json& mixer) const;
     void controlsFromJson(const nlohmann::json& mixer);
-    void pushVca();
     std::function<bool(const std::string&, const std::string&, float)> controlHook_;
     std::pair<std::string, std::string> learning_;
     void exportIdle();
