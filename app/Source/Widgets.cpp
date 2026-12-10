@@ -123,6 +123,41 @@ void LevelMeter::setLevels(const float peak[2], const float rms[2], bool clipped
 void LevelMeter::paint(juce::Graphics& g) {
     const auto& t = T();
     auto r = getLocalBounds().toFloat();
+    auto toDb = [](float v) { return v > 0.000001f ? 20.0f * std::log10(v) : -120.0f; };
+    if (getWidth() > getHeight() * 2) {
+        // Lying down (a mixer row in a side rail): bars grow left to right,
+        // the clip light on the right end.
+        const auto light = r.removeFromRight(5.0f);
+        r.removeFromRight(2.0f);
+        g.setColour(clipped_ ? t.meterHigh : t.meterBack);
+        g.fillRoundedRectangle(light, 1.5f);
+        const float gap = 1.0f;
+        const float h = (r.getHeight() - gap) / 2.0f;
+        for (int c = 0; c < 2; ++c) {
+            const auto bar = juce::Rectangle<float>(r.getX(), r.getY() + static_cast<float>(c) * (h + gap), r.getWidth(), h);
+            g.setColour(t.meterBack);
+            g.fillRect(bar);
+            const float right = bar.getX() + bar.getWidth() * position(toDb(peak_[c]));
+            const float x18 = bar.getX() + bar.getWidth() * position(-18.0f);
+            const float x6 = bar.getX() + bar.getWidth() * position(-6.0f);
+            auto zone = [&](float from, float to, juce::Colour col) {
+                const float b = std::min(right, to);
+                if (b > from) {
+                    g.setColour(col);
+                    g.fillRect(from, bar.getY(), b - from, bar.getHeight());
+                }
+            };
+            zone(bar.getX(), x18, t.meterLow);
+            zone(x18, x6, t.meterMid);
+            zone(x6, bar.getRight(), t.meterHigh);
+            const float rm = position(toDb(rms_[c]));
+            if (rm > 0.0f) {
+                g.setColour(t.meterRms);
+                g.fillRect(bar.getX() + bar.getWidth() * rm - 1.0f, bar.getY(), 2.0f, bar.getHeight());
+            }
+        }
+        return;
+    }
     auto scale = showScale_ ? r.removeFromRight(static_cast<float>(kScaleWidth)) : juce::Rectangle<float>();
     const auto light = r.removeFromTop(5.0f);
     r.removeFromTop(2.0f);
@@ -131,7 +166,6 @@ void LevelMeter::paint(juce::Graphics& g) {
 
     const float gap = 1.0f;
     const float w = (r.getWidth() - gap) / 2.0f;
-    auto toDb = [](float v) { return v > 0.000001f ? 20.0f * std::log10(v) : -120.0f; };
     for (int c = 0; c < 2; ++c) {
         const auto bar = juce::Rectangle<float>(r.getX() + static_cast<float>(c) * (w + gap), r.getY(), w, r.getHeight());
         g.setColour(t.meterBack);

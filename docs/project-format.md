@@ -111,6 +111,15 @@ inserts. The track's own `clips` and `slots` are kept as they were. `frozen.sour
 clips and slots the render was made from, so a front end can tell when they have changed since. Remove
 `frozen` and the track plays normally again.
 
+**Swing.** `"groove": {"swing": 0.333, "grid": 0.5}` plays every second step of `grid` quarters (0.5 eighths,
+0.25 sixteenths) late on the track's MIDI clips. `swing` 0 is straight, 1/3 puts the late step on the
+triplet, 0.75 is the most. Steps count from quarter 0 of the track's clock. Written only when swing is on.
+
+**MIDI output.** A track can also have `"midiOut": {"device": "IAC Driver Bus 1", "channel": 2}`: the MIDI it
+plays (from its clips and its inputs) is sent to that MIDI output device as well as to its instrument.
+`channel` 1-16 rewrites every message to that channel; 0 or missing keeps the channels as they are. The
+device is named, not numbered, so a project opened on another machine finds the port with the same name.
+
 **Mixer.** Optional; a project without it gets one group, Main, going to outputs 1-2, with every track in
 it. Saved by Signalbox since nested groups (`"routing": 2`):
 
@@ -156,3 +165,9 @@ master, going to `out:1-2`), one group per bus going to Main, and one `vca` grou
 for link groups) holding the old members and going where its first member went. Controls and MIDI learn on
 `master` move to `main`. Unknown tracks and targets are
 ignored when opening. A signal track has a `"signal"` object: `type`, `port`, `loop` (quarters, 0 for none) and `lanes`, each `{id, name, kind: "curve"|"cues", min, max, default, address, level?, points: [{quarter, value, step?}], cues: [{quarter, name, data}]}` (see SIGNALS.md).
+
+Markers are an optional top-level `"markers"` list: `[{ "id": "m1", "name": "Chorus", "seconds": 32, "colour": 3 }]`,
+in seconds from the start of the timeline (so the same on every clock), sorted by time. `colour` is an
+index into the theme's clock colours and is left out for the default. Adding, moving, renaming and removing
+markers can be undone. The app's `"ui"` object may hold `trackHeights` and `foldedGroups` (groups folded
+away in the arrangement); it is not part of undo.

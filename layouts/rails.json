@@ -1,0 +1,11 @@
+{
+  "id": "rails",
+  "name": "Side rails",
+  "description": "The mixer as rows (and the browser) in the left rail and the device chain stacked in the right rail, so the arrangement keeps the full height. Clip editors in the bottom dock.",
+  "regions": {
+    "left": { "open": true, "size": 320, "views": ["mix", "browser"], "active": "mix" },
+    "right": { "open": true, "size": 300, "views": ["devices"], "active": "devices" },
+    "bottom": { "open": false, "size": 340, "views": ["editor"], "active": "editor" }
+  },
+  "floating": [{ "view": "log", "open": false }]
+}

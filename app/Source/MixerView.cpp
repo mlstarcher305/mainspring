@@ -22,6 +22,11 @@ constexpr int kHeaderHeight = 32;
 constexpr int kMinStripHeight = 360;
 constexpr int kKnobCell = 46;
 constexpr int kRow = 18;
+// Rows mode (a side rail): one strip per row, groups as folders.
+constexpr int kRowHeight = 54;
+constexpr int kRowIndent = 12;
+constexpr int kRowKnob = 28;
+constexpr int kRowToggle = 22;
 
 int stripWidth() { return std::max(84, static_cast<int>(T().stripWidth)); }
 
@@ -121,6 +126,22 @@ public:
 
     const std::string& id() const { return id_; }
     Kind kind() const { return kind_; }
+
+    // Rows mode: the strip lies down as one row (name, toggles, a sideways
+    // fader with its meter, the first few knobs). Slots, sends, output and
+    // automation move into the strip's menu. `depth` indents it under its group.
+    void setRowMode(bool row, int depth) {
+        row_ = row;
+        depth_ = depth;
+        for (auto& b : slots_) b->setVisible(!row_);
+        sends_.setVisible(!row_);
+        collapse_.setVisible(!row_);
+        output_.setVisible(!row_);
+        auto_.setVisible(!row_);
+        applyOrientation();
+        resized();
+        repaint();
+    }
 
     void update(const Snapshot& snap) {
         updating_ = true;
@@ -302,6 +323,10 @@ public:
         // the name, then a clock badge and group chips.
         auto h = header_.toFloat();
         const auto barColour = colour_ >= 0 ? t.clockColour(colour_) : clockIndex_ >= 0 ? t.clockColour(clockIndex_) : t.border;
+        if (row_) {
+            paintRow(g, barColour);
+            return;
+        }
         g.setColour(barColour);
         g.fillRect(h.removeFromTop(4.0f).reduced(2.0f, 0.0f));
         g.setColour(t.text);
@@ -343,7 +368,94 @@ public:
         }
     }
 
+    void paintRow(juce::Graphics& g, juce::Colour barColour) {
+        const auto& t = T();
+        g.setColour(barColour);
+        g.fillRoundedRectangle(bar_.toFloat(), 2.0f);
+        if (!twist_.isEmpty()) {
+            // A folder's arrow: down when open, right when folded.
+            const bool folded = view_.collapsed_.count(id_) > 0;
+            auto a = twist_.toFloat().withSizeKeepingCentre(8.0f, 8.0f);
+            juce::Path p;
+            if (folded) p.addTriangle(a.getX(), a.getY(), a.getRight(), a.getCentreY(), a.getX(), a.getBottom());
+            else p.addTriangle(a.getX(), a.getY(), a.getRight(), a.getY(), a.getCentreX(), a.getBottom());
+            g.setColour(memberCount_ > 0 ? t.text : t.textDim);
+            g.fillPath(p);
+        }
+        auto h = header_;
+        g.setFont(t.font(t.fontSize - 1.0f, true));
+        const auto nameW = std::min(h.getWidth(), juce::roundToInt(juce::GlyphArrangement::getStringWidth(g.getCurrentFont(), name_)) + 6);
+        g.setColour(t.text);
+        g.drawFittedText(name_, h.removeFromLeft(nameW), juce::Justification::centredLeft, 1);
+        g.setFont(t.font(std::max(8.0f, t.smallFontSize - 2.0f)));
+        g.setColour(t.textDim);
+        juce::String what;
+        if (kind_ == Kind::Vca) what = "VCA";
+        else if (kind_ == Kind::Group) what = link_ ? "Group (link)" : "Group";
+        else what = juce::String(clock_);
+        if (kind_ != Kind::Track) what << ", " << memberCount_ << " inside";
+        g.drawFittedText(what, h.reduced(4, 0), juce::Justification::centredLeft, 1, 0.9f);
+        for (const auto& c : controls_) {
+            if (c.labelArea.isEmpty() || !c.spec.main) continue;
+            g.setColour(c.learned.empty() ? t.textDim : t.accent);
+            g.drawFittedText(c.valueText, c.labelArea, juce::Justification::centredRight, 1, 0.8f);
+        }
+    }
+
+    void resizedRow() {
+        auto r = getLocalBounds().reduced(4, 3);
+        r.removeFromLeft(depth_ * kRowIndent);
+        bar_ = r.removeFromLeft(4);
+        r.removeFromLeft(5);
+        latencyArea_ = {};
+        std::vector<Control*> knobs, toggles;
+        Control* main = nullptr;
+        for (auto& c : controls_) {
+            c.labelArea = {};
+            if (c.button) toggles.push_back(&c);
+            else if (c.spec.main && !main) main = &c;
+            else knobs.push_back(&c);
+        }
+        // Line one: the folder arrow, the name, then the toggles on the right.
+        auto line = r.removeFromTop(kRow);
+        twist_ = kind_ != Kind::Track ? line.removeFromLeft(14) : juce::Rectangle<int>();
+        const int roomForToggles = std::max(0, (line.getWidth() - 70) / kRowToggle);
+        const int shownToggles = std::min(roomForToggles, static_cast<int>(toggles.size()));
+        auto toggleArea = line.removeFromRight(shownToggles * kRowToggle);
+        for (int i = 0; i < static_cast<int>(toggles.size()); ++i) {
+            toggles[static_cast<size_t>(i)]->button->setVisible(i < shownToggles);
+            if (i < shownToggles) toggles[static_cast<size_t>(i)]->button->setBounds(toggleArea.removeFromLeft(kRowToggle).reduced(1, 1));
+        }
+        header_ = line;
+        r.removeFromTop(3);
+        // Line two: the fader with its meter under it, its value, then knobs.
+        const int roomForKnobs = std::max(0, (r.getWidth() - 150) / kRowKnob);
+        const int shownKnobs = std::min(roomForKnobs, static_cast<int>(knobs.size()));
+        auto knobArea = r.removeFromRight(shownKnobs * kRowKnob);
+        for (int i = 0; i < static_cast<int>(knobs.size()); ++i) {
+            auto& k = *knobs[static_cast<size_t>(i)];
+            k.slider->setVisible(i < shownKnobs);
+            if (i < shownKnobs) k.slider->setBounds(knobArea.removeFromLeft(kRowKnob).withSizeKeepingCentre(kRowKnob, std::min(26, knobArea.getHeight())));
+        }
+        if (shownKnobs > 0) r.removeFromRight(4);
+        if (main) main->labelArea = r.removeFromRight(46);
+        if (kind_ != Kind::Vca) {
+            meter_.setBounds(r.removeFromBottom(7));
+            r.removeFromBottom(1);
+        }
+        if (main) main->slider->setBounds(r);
+    }
+
     void resized() override {
+        if (row_) {
+            resizedRow();
+            return;
+        }
+        twist_ = {};
+        for (auto& c : controls_) {
+            if (c.slider) c.slider->setVisible(true);
+            if (c.button) c.button->setVisible(true);
+        }
         auto r = getLocalBounds().reduced(5);
         header_ = r.removeFromTop(37);
         r.removeFromTop(3);
@@ -400,6 +512,10 @@ public:
     }
 
     void mouseDown(const juce::MouseEvent& e) override {
+        if (!twist_.isEmpty() && twist_.expanded(4).contains(e.getPosition())) {
+            if (memberCount_ > 0) view_.toggleCollapsed(id_);
+            return;
+        }
         if (header_.contains(e.getPosition())) showStripMenu();
     }
 
@@ -464,7 +580,21 @@ private:
                     c.spec.main = true;
                     break;
                 }
+        applyOrientation();
         resized();
+    }
+
+    // The main fader stands up in a column and lies down in a row; other
+    // faders become knobs in a row, where there is no room for them.
+    void applyOrientation() {
+        for (auto& c : controls_) {
+            if (!c.slider) continue;
+            const bool fader = c.spec.main || c.spec.kind == "fader";
+            c.slider->setSliderStyle(!fader                   ? juce::Slider::RotaryHorizontalVerticalDrag
+                                     : !row_                  ? juce::Slider::LinearVertical
+                                     : c.spec.main            ? juce::Slider::LinearHorizontal
+                                                              : juce::Slider::RotaryHorizontalVerticalDrag);
+        }
     }
 
     void set(const std::string& control, float value) {
@@ -529,7 +659,7 @@ private:
             m.addSubMenu(label + target, sub);
         }
         if (busIds_.empty()) m.addItem(-1, "Add a group first (+ Group above)", false);
-        m.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(sends_),
+        m.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(row_ ? static_cast<juce::Component*>(this) : &sends_),
                         [safe = juce::Component::SafePointer<Strip>(this)](int r) {
                             if (!safe || r <= 0) return;
                             const int s = r / 1000, code = r % 1000;
@@ -595,12 +725,30 @@ private:
             m.addItem(601, "Show devices");
         }
         if (kind_ == Kind::Track) m.addItem(600, "Open plugin editors");
+        // Rows mode hides the output, sends and automation: they live here.
+        // Ids: 700+ output, 800 sends, 801 automation.
+        if (row_) {
+            m.addSeparator();
+            juce::PopupMenu out;
+            for (size_t i = 0; i < outputIds_.size(); ++i)
+                out.addItem(700 + static_cast<int>(i), outputLabels_[static_cast<int>(i)], true,
+                            output_.getSelectedId() == static_cast<int>(i) + 1);
+            m.addSubMenu("Output: " + output_.getText(), out);
+            if (kind_ == Kind::Track) m.addItem(800, sends_.getButtonText() + "...");
+            if (kind_ != Kind::Vca) m.addItem(801, "Play automation", true, auto_.getToggleState());
+        }
         m.showMenuAsync(juce::PopupMenu::Options(), [safe = juce::Component::SafePointer<Strip>(this), groups, params,
                                                      self](int r) {
             if (!safe || r <= 0) return;
             auto& ses = safe->session();
             std::string error;
-            if (r >= 1000) {
+            if (r >= 700 && r < 800 && r - 700 < static_cast<int>(safe->outputIds_.size())) {
+                ses.setOutput(safe->id_, safe->outputIds_[static_cast<size_t>(r - 700)], error);
+            } else if (r == 800) {
+                safe->showSendMenu();
+            } else if (r == 801) {
+                ses.setAutomationEnabled(safe->id_, !safe->auto_.getToggleState());
+            } else if (r >= 1000) {
                 const auto& [slot, pid] = params[static_cast<size_t>(r - 1000)];
                 ControlSpec spec;
                 spec.target = "param:" + std::to_string(slot) + ":" + pid;
@@ -634,6 +782,9 @@ private:
     std::string clock_;
     int clockIndex_ = -1, colour_ = -1, memberCount_ = 0, latency_ = 0;
     bool link_ = false;
+    bool row_ = false;
+    int depth_ = 0;
+    juce::Rectangle<int> bar_, twist_;
 
 public:
     bool topLevel_ = false;  // a group going straight to outputs: pinned on the right
@@ -660,7 +811,10 @@ MixerView::MixerView(Session& session, Host host) : session_(session), host_(std
     groupButton_.setTooltip("Groups: the mix outputs, groups to bounce when exporting, removing groups. Put a strip in "
                             "a group from the menu on its name, or with its output.");
     groupButton_.onClick = [this] { showGroupMenu(); };
-    exportButton_.onClick = [this] { startExport(); };
+    exportButton_.onClick = [this] {
+        if (rows_ && !session_.exportStatus().running) showExportMenu();
+        else startExport();
+    };
     formatBox_.addItemList({"WAV 24-bit", "WAV 16-bit", "WAV 32-bit float", "FLAC 24-bit", "FLAC 16-bit"}, 1);
     formatBox_.setSelectedId(1, juce::dontSendNotification);
     stemsButton_.setTooltip("Also write one file per track and group, lined up with the mix");
@@ -682,11 +836,38 @@ MixerView::~MixerView() { stopTimer(); }
 void MixerView::paint(juce::Graphics& g) {
     g.fillAll(T().window);
     g.setColour(T().border);
-    g.drawHorizontalLine(kHeaderHeight - 1, 0.0f, static_cast<float>(getWidth()));
+    g.drawHorizontalLine(headerHeight() - 1, 0.0f, static_cast<float>(getWidth()));
 }
 
+int MixerView::headerHeight() const { return rows_ ? kHeaderHeight * 2 - 4 : kHeaderHeight; }
+
 void MixerView::resized() {
+    // Narrow and tall (a side rail): strips become rows, groups become
+    // folders, and the header takes two lines.
+    const bool rows = getWidth() < 420 && getHeight() > getWidth();
+    if (rows != rows_) {
+        rows_ = rows;
+        formatBox_.setVisible(!rows_);
+        stemsButton_.setVisible(!rows_);
+        exportButton_.setTooltip(rows_ ? "Export the mix: choose the format, stems, then a folder" : juce::String());
+        keys_.clear();  // rebuild in the other order
+        refresh();
+    }
     auto r = getLocalBounds();
+    if (rows_) {
+        auto header = r.removeFromTop(headerHeight()).reduced(6, 3);
+        auto line = header.removeFromTop(header.getHeight() / 2).reduced(0, 1);
+        const int w = (line.getWidth() - 8) / 3;
+        addBusButton_.setBounds(line.removeFromLeft(w));
+        line.removeFromLeft(4);
+        groupButton_.setBounds(line.removeFromLeft(w));
+        line.removeFromLeft(4);
+        exportButton_.setBounds(line);
+        loudnessButton_.setBounds(header.reduced(0, 1));
+        statusLabel_.setBounds(r.removeFromBottom(statusLabel_.getText().isEmpty() ? 0 : 20));
+        layoutStrips();
+        return;
+    }
     auto header = r.removeFromTop(kHeaderHeight).reduced(6, 4);
     addBusButton_.setBounds(header.removeFromLeft(60));
     header.removeFromLeft(4);
@@ -704,7 +885,19 @@ void MixerView::resized() {
 }
 
 void MixerView::layoutStrips() {
-    auto r = getLocalBounds().withTrimmedTop(kHeaderHeight);
+    auto r = getLocalBounds().withTrimmedTop(headerHeight());
+    if (rows_) {
+        r.removeFromBottom(statusLabel_.getBounds().getHeight());
+        // Groups going straight to outputs sit at the bottom, like a master.
+        auto pinnedArea = r.removeFromBottom(static_cast<int>(pinned_.size()) * kRowHeight);
+        for (auto& p : pinned_) p->setBounds(pinnedArea.removeFromTop(kRowHeight));
+        viewport_.setBounds(r);
+        const int w = r.getWidth() - viewport_.getScrollBarThickness();
+        strips_.setSize(w, std::max(r.getHeight(), static_cast<int>(scrolling_.size()) * kRowHeight));
+        for (size_t i = 0; i < scrolling_.size(); ++i)
+            scrolling_[i]->setBounds(0, static_cast<int>(i) * kRowHeight, w, kRowHeight);
+        return;
+    }
     const int w = stripWidth();
     const int h = std::max(kMinStripHeight, r.getHeight());
     const bool scroll = h > r.getHeight();
@@ -798,16 +991,31 @@ void MixerView::refresh() {
     std::map<std::string, const GroupInfo*> byId;
     for (const auto& g : snap.groups) byId[g.id] = &g;
     std::vector<std::string> pinnedKeys;
-    std::function<void(const GroupInfo&, bool)> emit = [&](const GroupInfo& g, bool pinned) {
+    std::map<std::string, int> depth;  // rows mode: how far in a row sits
+    std::function<void(const GroupInfo&, bool, int)> emit = [&](const GroupInfo& g, bool pinned, int d) {
+        const std::string key = (g.kind == "vca" ? "v:" : "g:") + g.id;
+        // Columns: what is inside comes before the group. Rows: the group is
+        // a folder, with what is inside under it (a pinned group's insides
+        // stay at the top level, the group itself at the bottom).
+        if (rows_) {
+            if (pinned) pinnedKeys.push_back(key);
+            else keys.push_back(key);
+            depth[key] = d;
+        }
+        const int inner = pinned ? d : d + 1;
         if (!collapsed_.count(g.id))
             for (const auto& c : g.members) {
                 auto it = byId.find(c);
-                if (it != byId.end()) emit(*it->second, false);
-                else keys.push_back("t:" + c);
+                if (it != byId.end()) emit(*it->second, false, inner);
+                else {
+                    keys.push_back("t:" + c);
+                    depth["t:" + c] = inner;
+                }
             }
-        const std::string key = (g.kind == "vca" ? "v:" : "g:") + g.id;
-        if (pinned) pinnedKeys.push_back(key);
-        else keys.push_back(key);
+        if (!rows_) {
+            if (pinned) pinnedKeys.push_back(key);
+            else keys.push_back(key);
+        }
     };
     for (const auto& t : snap.state.tracks) {
         bool inGroup = false;
@@ -816,7 +1024,7 @@ void MixerView::refresh() {
         if (!inGroup) keys.push_back("t:" + t.id);
     }
     for (const auto& g : snap.groups)
-        if (!byId.count(g.output)) emit(g, true);
+        if (!byId.count(g.output)) emit(g, true, 0);
     const size_t numScrolling = keys.size();
     keys.insert(keys.end(), pinnedKeys.begin(), pinnedKeys.end());
     if (keys != keys_) {
@@ -828,6 +1036,7 @@ void MixerView::refresh() {
             const std::string id = key.substr(2);
             const auto kind = key[0] == 't' ? Strip::Kind::Track : key[0] == 'v' ? Strip::Kind::Vca : Strip::Kind::Group;
             auto s = std::make_unique<Strip>(*this, kind, id);
+            s->setRowMode(rows_, depth.count(key) ? depth[key] : 0);
             if (i < numScrolling) {
                 strips_.addAndMakeVisible(*s);
                 scrolling_.push_back(std::move(s));
@@ -865,7 +1074,27 @@ void MixerView::refresh() {
                              juce::dontSendNotification);
     }
     exportButton_.setButtonText(ex.running ? "Cancel" : "Export...");
+    if (rows_ && (statusLabel_.getText().isEmpty() != (statusLabel_.getHeight() == 0))) resized();
     exportWasRunning_ = ex.running || (exportWasRunning_ && !ex.running && ex.finished);
+}
+
+void MixerView::showExportMenu() {
+    juce::PopupMenu m;
+    m.addSectionHeader("Export the mix");
+    for (int i = 1; i <= formatBox_.getNumItems(); ++i)
+        m.addItem(i, formatBox_.getItemText(i - 1), true, formatBox_.getSelectedId() == i);
+    m.addSeparator();
+    m.addItem(50, "Stems too (one file per track and group)", true, stemsButton_.getToggleState());
+    m.addSeparator();
+    m.addItem(60, "Choose a folder and export...", !locked_);
+    m.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(exportButton_),
+                    [safe = juce::Component::SafePointer<MixerView>(this)](int r) {
+                        if (!safe || r <= 0) return;
+                        if (r == 50) safe->stemsButton_.setToggleState(!safe->stemsButton_.getToggleState(), juce::dontSendNotification);
+                        else if (r == 60) safe->startExport();
+                        else safe->formatBox_.setSelectedId(r, juce::dontSendNotification);
+                        if (r != 60) safe->showExportMenu();  // keep it open while choosing
+                    });
 }
 
 void MixerView::startExport() {

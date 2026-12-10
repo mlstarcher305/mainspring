@@ -358,6 +358,74 @@ export const commands = [
   },
   {
     "namespace": "clocks",
+    "verb": "set-tempo-changes",
+    "method": "clocks.setTempoChanges",
+    "summary": "Set every tempo along a clock: speed-ups, slow-downs and ramps.",
+    "description": "The list is complete and starts at quarter 0 with the clock's base tempo; send one entry to remove all changes. Clips stay on their quarters, so they move in time with the tempo. A linked clock takes its tempo from its parent, so it is refused until unlinked. One undo step.",
+    "params": [
+      {
+        "name": "clock",
+        "flag": "clock",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The clock's id."
+      },
+      {
+        "name": "tempos",
+        "flag": "tempos",
+        "required": true,
+        "positional": true,
+        "type": "json",
+        "description": "Every tempo, the first at quarter 0."
+      }
+    ],
+    "example": {
+      "name": "Ramp clock a from 120 to 140 over eight bars",
+      "argv": [
+        "clocks",
+        "set-tempo-changes",
+        "a",
+        "[{\"at\":0,\"bpm\":120,\"ramp\":true},{\"at\":32,\"bpm\":140}]"
+      ]
+    }
+  },
+  {
+    "namespace": "clocks",
+    "verb": "set-meter-changes",
+    "method": "clocks.setMeterChanges",
+    "summary": "Set every meter along a clock, for odd bars and changing time signatures.",
+    "description": "The list is complete and starts at bar 1 with the clock's base meter; send one entry to remove all changes. Metronome tracks and bar numbers follow it. One undo step.",
+    "params": [
+      {
+        "name": "clock",
+        "flag": "clock",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The clock's id."
+      },
+      {
+        "name": "meters",
+        "flag": "meters",
+        "required": true,
+        "positional": true,
+        "type": "json",
+        "description": "Every meter, the first at bar 1."
+      }
+    ],
+    "example": {
+      "name": "Clock b in 4/4, with a bar of 7/8 at bar 9",
+      "argv": [
+        "clocks",
+        "set-meter-changes",
+        "b",
+        "[{\"bar\":1,\"numerator\":4,\"denominator\":4},{\"bar\":9,\"numerator\":7,\"denominator\":8},{\"bar\":10,\"numerator\":4,\"denominator\":4}]"
+      ]
+    }
+  },
+  {
+    "namespace": "clocks",
     "verb": "link",
     "method": "clocks.link",
     "summary": "Make a clock follow another clock's tempo at a ratio.",
@@ -778,6 +846,26 @@ export const commands = [
           "varispeed"
         ],
         "description": "How the track plays audio clips that follow the tempo: stretch (pitch kept) or varispeed (pitch follows speed, like tape)."
+      },
+      {
+        "name": "swing",
+        "flag": "swing",
+        "required": false,
+        "positional": false,
+        "type": "number",
+        "description": "Swing on the track's MIDI clips: every second step of swingGrid plays late. 0 is straight, 0.333 puts the late step on the triplet, 0.75 is the most."
+      },
+      {
+        "name": "swingGrid",
+        "flag": "swing-grid",
+        "required": false,
+        "positional": false,
+        "type": "number",
+        "enum": [
+          0.5,
+          0.25
+        ],
+        "description": "The step swing works on, in quarters: 0.5 (eighths, the default) or 0.25 (sixteenths)."
       }
     ],
     "example": {
@@ -3657,6 +3745,139 @@ export const commands = [
     }
   },
   {
+    "namespace": "markers",
+    "verb": "list",
+    "method": "markers.list",
+    "summary": "List the markers, in time order.",
+    "params": [],
+    "example": {
+      "name": "No markers yet",
+      "argv": [
+        "markers",
+        "list"
+      ]
+    }
+  },
+  {
+    "namespace": "markers",
+    "verb": "add",
+    "method": "markers.add",
+    "summary": "Add a marker at a time on the timeline.",
+    "description": "Undoable. Without a name it gets the next free letter (A, B, ...).",
+    "params": [
+      {
+        "name": "seconds",
+        "flag": "seconds",
+        "required": true,
+        "positional": true,
+        "type": "number",
+        "description": "Seconds from the start."
+      },
+      {
+        "name": "name",
+        "flag": "name",
+        "required": false,
+        "positional": false,
+        "type": "string",
+        "description": "Shown in the markers lane."
+      },
+      {
+        "name": "colour",
+        "flag": "colour",
+        "required": false,
+        "positional": false,
+        "type": "json",
+        "description": "Index into the theme's clock colours; null or left out for the default."
+      }
+    ],
+    "example": {
+      "name": "Mark the chorus",
+      "argv": [
+        "markers",
+        "add",
+        "32",
+        "--name",
+        "Chorus"
+      ]
+    }
+  },
+  {
+    "namespace": "markers",
+    "verb": "update",
+    "method": "markers.update",
+    "summary": "Rename, move or recolour a marker.",
+    "description": "Undoable. Only the fields given change.",
+    "params": [
+      {
+        "name": "id",
+        "flag": "id",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The marker."
+      },
+      {
+        "name": "name",
+        "flag": "name",
+        "required": false,
+        "positional": false,
+        "type": "string",
+        "description": "New name."
+      },
+      {
+        "name": "seconds",
+        "flag": "seconds",
+        "required": false,
+        "positional": false,
+        "type": "number",
+        "description": "New time, seconds from the start."
+      },
+      {
+        "name": "colour",
+        "flag": "colour",
+        "required": false,
+        "positional": false,
+        "type": "json",
+        "description": "Index into the theme's clock colours; null for the default."
+      }
+    ],
+    "example": {
+      "name": "Move a marker",
+      "argv": [
+        "markers",
+        "update",
+        "m1",
+        "--seconds",
+        "40"
+      ]
+    }
+  },
+  {
+    "namespace": "markers",
+    "verb": "remove",
+    "method": "markers.remove",
+    "summary": "Remove a marker.",
+    "description": "Undoable.",
+    "params": [
+      {
+        "name": "id",
+        "flag": "id",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The marker."
+      }
+    ],
+    "example": {
+      "name": "Remove a marker",
+      "argv": [
+        "markers",
+        "remove",
+        "m1"
+      ]
+    }
+  },
+  {
     "namespace": "mixer",
     "verb": "controls",
     "method": "mixer.controls",
@@ -4523,6 +4744,50 @@ export const commands = [
         "reset"
       ]
     }
+  },
+  {
+    "namespace": "tracks",
+    "verb": "set-midi-output",
+    "method": "tracks.setMidiOutput",
+    "summary": "Send a track's MIDI to an external synth or another program.",
+    "description": "The track's notes and controllers (from its clips and the live input it monitors) go to the named MIDI output as well as to its instrument, sample-accurate within each audio block. Empty its instrument slot to hear only the external synth. A note-off goes out only for a note that was sent, and changing or clearing the output ends notes left sounding on the old one. The host opens the output by name; when no output has that name nothing is sent. One undo step.",
+    "params": [
+      {
+        "name": "track",
+        "flag": "track",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The track's id."
+      },
+      {
+        "name": "device",
+        "flag": "device",
+        "required": true,
+        "positional": true,
+        "type": "json",
+        "description": "The MIDI output's name, or null to stop sending."
+      },
+      {
+        "name": "channel",
+        "flag": "channel",
+        "required": false,
+        "positional": false,
+        "type": "integer",
+        "description": "1-16 to put everything on one channel; 0 (the default) keeps each message's own."
+      }
+    ],
+    "example": {
+      "name": "Play the bells on an external synth, channel 2",
+      "argv": [
+        "tracks",
+        "set-midi-output",
+        "bells",
+        "IAC Driver Bus 1",
+        "--channel",
+        "2"
+      ]
+    }
   }
 ];
 
@@ -4603,6 +4868,10 @@ export const events = [
   {
     "name": "layout.changed",
     "summary": "The window layout in use changed: switched, saved, removed, or rearranged by the user."
+  },
+  {
+    "name": "markers.changed",
+    "summary": "Markers were added, removed, renamed or moved, from the API, the app or an undo."
   },
   {
     "name": "performance.dropout",
