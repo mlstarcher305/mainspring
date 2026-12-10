@@ -277,6 +277,18 @@ public:
     double tempoAt(const std::string& clock, double quarter) const;
     bool renameClip(const std::string& trackId, const std::string& clipId, const std::string& name);
 
+    // ---- takes and comping (SessionTakes.cpp). Each is one undo step.
+    bool setClipMuted(const std::string& trackId, const std::string& clipId, bool muted);
+    bool setClipLane(const std::string& trackId, const std::string& clipId, int lane);  // 0..63
+    // Comping: makes `clipId` the one heard over [start, end) (quarters;
+    // end <= start means the whole clip). Clips of the same type that
+    // overlap it are split at the range's edges and the pieces inside are
+    // muted; the chosen clip is split the same way and its piece inside is
+    // unmuted. Returns the id of the piece now heard, "" when refused.
+    std::string compClip(const std::string& trackId, const std::string& clipId, double start, double end,
+                         std::string& error);
+    static constexpr int kMaxLanes = 64;
+
     // ---- audio clip editing (the audio editor). Each is one undo step.
     // Replaces an audio clip's gain envelope (points by source seconds,
     // linear gain 0..8, sorted here).
@@ -604,6 +616,9 @@ private:
     std::string newClipId();
     void clipsChanged(TrackModel& m);
     double clipEndQuarter(const TrackModel& m, const Clip& c) const;
+    // A new take: on a lane above every clip it overlaps; for audio, older
+    // takes under it are muted where it plays.
+    void placeTake(TrackModel& m, const std::string& clipId);
     int64_t audioFramesBetween(const TrackModel& m, const Clip& c, double from, double to) const;
     void installSlot(TrackModel& m, int slot, std::unique_ptr<Processor> p);
     void applySync();

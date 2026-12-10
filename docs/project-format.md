@@ -87,7 +87,9 @@ string, and `name`). A slot may also carry `state`: the processor's own settings
 its state blob in base64), saved on every save and handed back when it loads.
 
 **Clips.** Positions are in quarter notes **on the track's own clock**, so a clip stays on its bar when that
-clock's tempo changes. Every clip has `id`, `name`, `type` and `start`.
+clock's tempo changes. Every clip has `id`, `name`, `type` and `start`. Optional on any clip: `muted: true`
+(kept but not heard, like an unused take) and `lane`, the row it is drawn in within its track (0 to 63,
+default 0). See [Takes and comping](TRACK-KINDS.md#takes-and-comping).
 
 MIDI clips have `length` (quarters) and `notes`, each with `at` and `length` in quarters from the start of
 the clip's content, `pitch` (MIDI note number) and `velocity` (0 to 1). Optional: `offset`, the content
