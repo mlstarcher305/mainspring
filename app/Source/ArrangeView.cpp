@@ -3,7 +3,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "ArrangeView.h"
 #include "Theme.h"
+#include "signalbox/api/Layouts.h"
 
+#include <algorithm>
 #include <cmath>
 #include <set>
 
@@ -214,6 +216,9 @@ public:
         name_.onTextChange = [this] { session().renameTrack(id_, name_.getText().toStdString()); };
         name_.setTooltip("Double-click to rename");
         addAndMakeVisible(name_);
+        kind_.setTooltip("The track's kind");
+        kind_.setInterceptsMouseClicks(false, false);
+        addChildComponent(kind_);
 
         clock_.setTooltip("The clock this track follows");
         clock_.onChange = [this] {
@@ -272,10 +277,13 @@ public:
     }
 
     Session& session() { return owner_.host_.session(); }
+    const std::string& trackId() const { return id_; }
 
     void update(const TrackInfo& t, const SessionState& st) {
         info_ = t;
         if (!name_.isBeingEdited()) name_.setText(t.name, juce::dontSendNotification);
+        kind_.setText(t.kindName, juce::dontSendNotification);
+        kind_.setColour(juce::Label::textColourId, kindColour(t));
         std::vector<std::string> clockIds;
         for (const auto& c : st.clocks) clockIds.push_back(c.id);
         if (clockIds != clocksShown_) {
@@ -318,7 +326,7 @@ public:
         }
         input_.setSelectedId(sel, juce::dontSendNotification);
 
-        instrument_.setVisible(t.holdsType("midi"));
+        if (instrument_.isVisible() != (t.holdsType("midi") && instrumentListed())) resized();
         const auto& inst = t.slots[0];
         instrument_.setButtonText(inst.loading ? "loading..." : inst.loadedName.empty() ? "Instrument" : juce::String(inst.loadedName));
         int fx = 0;
@@ -330,44 +338,142 @@ public:
         repaint();
     }
 
+    // The header's area in this row.
+    juce::Rectangle<int> headerRect() const {
+        return owner_.headerRight_ ? getLocalBounds().removeFromRight(owner_.headerWidth_)
+                                   : getLocalBounds().removeFromLeft(owner_.headerWidth_);
+    }
+    bool inHeader(float x) const { return headerRect().contains(static_cast<int>(x), headerRect().getY()); }
+    bool inHeader(int x) const { return inHeader(static_cast<float>(x)); }
+    float laneLeftF() const { return static_cast<float>(owner_.laneLeft()); }
+    bool onHeightGrip(juce::Point<int> p) const { return inHeader(p.x) && p.y >= getHeight() - 5; }
+
+    juce::Component* element(const std::string& id) {
+        if (id == "name") return &name_;
+        if (id == "clock") return &clock_;
+        if (id == "arm") return &arm_;
+        if (id == "mute") return &mute_;
+        if (id == "solo") return &solo_;
+        if (id == "volume") return &gain_;
+        if (id == "input") return &input_;
+        if (id == "monitor") return &monitor_;
+        if (id == "instrument") return &instrument_;
+        if (id == "fx") return &effects_;
+        if (id == "edit") return &edit_;
+        if (id == "remove") return &remove_;
+        if (id == "kind") return &kind_;
+        return nullptr;  // "meter" is drawn; unknown ids are left for newer versions
+    }
+
+    // Places the controls the layout lists: each in its row, left-aligned
+    // ones from the left, right-aligned ones from the right, "fill" ones
+    // sharing what is left. A row that doesn't fit the track's height, or a
+    // control that doesn't fit its row, is hidden.
     void resized() override {
-        auto r = getLocalBounds().removeFromLeft(kHeaderWidth).reduced(6, 5);
-        auto top = r.removeFromTop(28);
-        name_.setBounds(top.removeFromLeft(118));
-        clock_.setBounds(top.removeFromLeft(52).reduced(1, 2));
-        top.removeFromLeft(4);
-        arm_.setBounds(top.removeFromLeft(28).reduced(1, 2));
-        mute_.setBounds(top.removeFromLeft(28).reduced(1, 2));
-        solo_.setBounds(top.removeFromLeft(28).reduced(1, 2));
-        gain_.setBounds(top);
-        r.removeFromTop(4);
-        auto bottom = r.removeFromTop(26);
-        input_.setBounds(bottom.removeFromLeft(104).reduced(1, 1));
-        monitor_.setBounds(bottom.removeFromLeft(88).reduced(1, 1));
-        remove_.setBounds(bottom.removeFromRight(24).reduced(1, 1));
-        edit_.setBounds(bottom.removeFromRight(36).reduced(1, 1));
-        effects_.setBounds(bottom.removeFromRight(40).reduced(1, 1));
-        instrument_.setBounds(bottom.reduced(1, 1));
+        static const char* kAll[] = {"name", "clock", "arm", "mute", "solo", "volume", "input",
+                                     "monitor", "instrument", "fx", "edit", "remove", "kind"};
+        std::set<juce::Component*> placed, shown;
+        auto area = headerRect();
+        // The kind's colour bar on the outer edge, the meter where the layout puts it.
+        if (owner_.headerRight_) area.removeFromRight(4);
+        else area.removeFromLeft(4);
+        const auto& els = owner_.trackLayout_.contains("elements") ? owner_.trackLayout_["elements"] : nlohmann::json::array();
+        meterLeft_ = false;
+        meterShown_ = false;
+        for (const auto& e : els)
+            if (e.value("id", std::string()) == "meter") {
+                meterShown_ = true;
+                meterLeft_ = e.value("align", std::string("right")) == "left";
+            }
+        if (meterShown_) {
+            if (meterLeft_) area.removeFromLeft(5);
+            else area.removeFromRight(5);
+        }
+        area = area.reduced(4, 5);
+        constexpr int kRowH = 28, kRowGap = 2;
+        for (int row = 1; row <= 6; ++row) {
+            const int y = area.getY() + (row - 1) * (kRowH + kRowGap);
+            if (y + kRowH - 2 > getHeight() - 3) break;  // this row doesn't fit the track
+            auto band = juce::Rectangle<int>(area.getX(), y, area.getWidth(), kRowH);
+            std::vector<std::pair<juce::Component*, int>> lefts, rights, fills;
+            for (const auto& e : els) {
+                if (e.value("row", 1) != row) continue;
+                auto* c = element(e.value("id", std::string()));
+                if (!c || placed.count(c) || !wanted(c)) continue;
+                int w = 0;
+                for (const auto& [id, dw] : api::LayoutStore::trackElements())
+                    if (id == e.value("id", std::string())) w = dw;
+                w = e.value("width", w);
+                const auto align = e.value("align", std::string("left"));
+                if (align == "fill" || w == 0) fills.push_back({c, w});
+                else if (align == "right") rights.push_back({c, w});
+                else lefts.push_back({c, w});
+                placed.insert(c);
+            }
+            auto put = [&](juce::Component* c, juce::Rectangle<int> b) {
+                const bool small = c == &arm_ || c == &mute_ || c == &solo_ || c == &clock_;
+                c->setBounds(b.reduced(1, small ? 2 : 1));
+                c->setVisible(true);
+                shown.insert(c);
+            };
+            for (auto& [c, w] : lefts) {
+                if (w <= band.getWidth()) put(c, band.removeFromLeft(w));
+            }
+            for (auto& [c, w] : rights) {
+                if (w <= band.getWidth()) put(c, band.removeFromRight(w));
+            }
+            if (!fills.empty()) {
+                const int each = band.getWidth() / static_cast<int>(fills.size());
+                for (auto& [c, w] : fills) {
+                    if (each >= 36) put(c, band.removeFromLeft(each));
+                }
+            }
+        }
+        // Everything else (not listed, not fitting, or in a row the track is too short for) hides.
+        for (const char* id : kAll)
+            if (auto* c = element(id); c && !shown.count(c)) c->setVisible(false);
+    }
+
+    bool instrumentListed() const {
+        if (!owner_.trackLayout_.contains("elements")) return false;
+        for (const auto& e : owner_.trackLayout_["elements"])
+            if (e.value("id", std::string()) == "instrument") return true;
+        return false;
+    }
+
+    // Controls that only make sense for some tracks.
+    bool wanted(juce::Component* c) const {
+        if (c == &instrument_) return info_.holdsType("midi");
+        return true;
     }
 
     void paint(juce::Graphics& g) override {
         const auto& st = owner_.state_;
         const bool selected = owner_.selectedTrack_ == id_;
+        const auto head = headerRect();
         g.setColour(selected ? T().header.brighter(0.08f) : T().header);
-        g.fillRect(0, 0, kHeaderWidth, getHeight());
+        g.fillRect(head);
         g.setColour(kindColour(info_));
-        g.fillRect(0, 0, 4, getHeight());
-        if (info_.peak > 0.001f) {
+        g.fillRect(owner_.headerRight_ ? head.getRight() - 4 : head.getX(), 0, 4, getHeight());
+        if (meterShown_ && info_.peak > 0.001f) {
             g.setColour(T().meterLow);
             const float h = std::min(1.0f, std::sqrt(info_.peak)) * static_cast<float>(getHeight() - 8);
-            g.fillRect(juce::Rectangle<float>(kHeaderWidth - 5.0f, getHeight() - 4.0f - h, 3.0f, h));
+            const float x = meterLeft_ ? static_cast<float>(head.getX()) + (owner_.headerRight_ ? 2.0f : 6.0f)
+                                       : static_cast<float>(head.getRight()) - (owner_.headerRight_ ? 9.0f : 5.0f);
+            g.fillRect(juce::Rectangle<float>(x, getHeight() - 4.0f - h, 3.0f, h));
         }
+        // The height grip: a faint line along the header's bottom edge.
+        g.setColour(T().border.withAlpha(0.6f));
+        g.drawHorizontalLine(getHeight() - 2, static_cast<float>(head.getX() + 6), static_cast<float>(head.getRight() - 6));
+        // Between the header and the lane.
+        g.setColour(T().border);
+        g.drawVerticalLine(owner_.headerRight_ ? head.getX() : head.getRight() - 1, 0.0f, static_cast<float>(getHeight()));
 
         // Lane.
-        auto lane = getLocalBounds().withTrimmedLeft(kHeaderWidth);
+        auto lane = getLocalBounds().withTrimmedLeft(owner_.laneLeft()).withWidth(owner_.laneWidth());
         g.saveState();
         g.reduceClipRegion(lane);
-        g.setOrigin(kHeaderWidth, 0);
+        g.setOrigin(owner_.laneLeft(), 0);
         const int w = lane.getWidth(), h = getHeight();
         g.setColour(rowIndex_ % 2 ? T().panel : T().panelAlt);
         g.fillRect(0, 0, w, h);
@@ -616,11 +722,18 @@ public:
         owner_.selectedTrack_ = id_;
         owner_.grabKeyboardFocus();
         dragClip_.clear();
-        if (e.x < kHeaderWidth) {
+        resizing_ = false;
+        if (inHeader(e.x)) {
+            if (e.mods.isPopupMenu() && e.eventComponent == this) {
+                owner_.headerMenu(id_).showMenuAsync(juce::PopupMenu::Options().withMousePosition());
+            } else if (onHeightGrip(e.getPosition()) && !owner_.locked_) {
+                resizing_ = true;
+                startHeight_ = getHeight();
+            }
             owner_.repaint();
             return;
         }
-        const auto p = e.position.translated(-static_cast<float>(kHeaderWidth), 0);
+        const auto p = e.position.translated(-laneLeftF(), 0);
         for (auto it = info_.clips.rbegin(); it != info_.clips.rend(); ++it) {
             const auto r = clipBounds(*it);
             if (!r.expanded(3.0f, 0.0f).contains(p)) continue;
@@ -652,8 +765,9 @@ public:
 
     void mouseMove(const juce::MouseEvent& e) override {
         auto cur = juce::MouseCursor::NormalCursor;
-        if (e.x >= kHeaderWidth && !owner_.locked_) {
-            const auto p = e.position.translated(-static_cast<float>(kHeaderWidth), 0);
+        if (onHeightGrip(e.getPosition()) && !owner_.locked_) cur = juce::MouseCursor::UpDownResizeCursor;
+        if (!inHeader(e.x) && !owner_.locked_) {
+            const auto p = e.position.translated(-laneLeftF(), 0);
             for (auto it = info_.clips.rbegin(); it != info_.clips.rend(); ++it) {
                 const auto r = clipBounds(*it);
                 if (!r.expanded(3.0f, 0.0f).contains(p)) continue;
@@ -668,13 +782,19 @@ public:
     }
 
     void mouseDrag(const juce::MouseEvent& e) override {
+        if (resizing_) {
+            // Live while dragging; kept in the project when the drag ends.
+            owner_.heights_[id_] = juce::jlimit(kMinRowHeight, kMaxRowHeight, startHeight_ + e.getDistanceFromDragStartY());
+            owner_.resized();
+            return;
+        }
         if (e.getDistanceFromDragStart() < 3) return;
         if (dragClip_.empty()) {
             // Dragging over empty lane: a time selection (Cmd-L loops it).
-            if (e.mouseDownPosition.x < kHeaderWidth || e.mods.isPopupMenu()) return;
+            if (inHeader(e.mouseDownPosition.x) || e.mods.isPopupMenu()) return;
             const bool free = e.mods.isAltDown();
             owner_.setTimeSelection(owner_.snapSeconds(std::max(0.0, selDown_), free),
-                                    owner_.snapSeconds(std::max(0.0, owner_.xToSeconds(e.position.x - static_cast<float>(kHeaderWidth))), free));
+                                    owner_.snapSeconds(std::max(0.0, owner_.xToSeconds(e.position.x - laneLeftF())), free));
             return;
         }
         if (!dragging_) {
@@ -682,7 +802,7 @@ public:
             // One undo step for the whole drag, however long it takes.
             session().beginEdit(dragMode_ == DragMode::Move ? "Move clip" : dragMode_ == DragMode::TrimStart || dragMode_ == DragMode::TrimEnd ? "Trim clip" : "Clip fades");
         }
-        const float x = e.position.x - static_cast<float>(kHeaderWidth);
+        const float x = e.position.x - laneLeftF();
         const double q = session().quarterAt(info_.clock, owner_.xToSeconds(x));
         const double delta = q - dragGrabQuarter_;
         auto snap = [&](double v) {
@@ -709,7 +829,7 @@ public:
                 break;
             case DragMode::FadeIn:
             case DragMode::FadeOut: {
-                const double ds = owner_.xToSeconds(x) - owner_.xToSeconds(e.mouseDownPosition.x - static_cast<float>(kHeaderWidth));
+                const double ds = owner_.xToSeconds(x) - owner_.xToSeconds(e.mouseDownPosition.x - laneLeftF());
                 if (dragMode_ == DragMode::FadeIn) session().setClipFades(id_, dragClip_, std::max(0.0, dragFadeIn_ + ds), dragFadeOut_);
                 else session().setClipFades(id_, dragClip_, dragFadeIn_, std::max(0.0, dragFadeOut_ - ds));
                 break;
@@ -718,10 +838,15 @@ public:
     }
 
     void mouseUp(const juce::MouseEvent& e) override {
-        if (e.x >= kHeaderWidth && dragClip_.empty() && !e.mods.isPopupMenu() && e.getDistanceFromDragStart() < 3 &&
+        if (resizing_) {
+            resizing_ = false;
+            owner_.saveHeights();
+            return;
+        }
+        if (!inHeader(e.x) && dragClip_.empty() && !e.mods.isPopupMenu() && e.getDistanceFromDragStart() < 3 &&
             e.getNumberOfClicks() == 1) {
             owner_.clearTimeSelection();
-            session().locateSeconds(std::max(0.0, owner_.xToSeconds(e.position.x - static_cast<float>(kHeaderWidth))));
+            session().locateSeconds(std::max(0.0, owner_.xToSeconds(e.position.x - laneLeftF())));
         }
         if (dragging_) session().endEdit();
         dragging_ = false;
@@ -729,7 +854,7 @@ public:
     }
 
     void mouseDoubleClick(const juce::MouseEvent& e) override {
-        if (e.x < kHeaderWidth || owner_.locked_) return;
+        if (inHeader(e.x) || owner_.locked_) return;
         if (!owner_.selectedClip_.empty()) {
             for (const auto& c : info_.clips)
                 if (c.id == owner_.selectedClip_) {
@@ -742,14 +867,14 @@ public:
         // Double-click an empty spot on a MIDI track: a one-bar clip there.
         const ClockInfo* c = findClock(owner_.state_, info_.clock);
         if (!c || !c->map) return;
-        const double q = session().quarterAt(info_.clock, owner_.xToSeconds(e.position.x - static_cast<float>(kHeaderWidth)));
+        const double q = session().quarterAt(info_.clock, owner_.xToSeconds(e.position.x - laneLeftF()));
         const double start = c->map->barStartAtOrBefore(q);
         owner_.selectedClip_ = session().addMidiClip(id_, std::max(0.0, start), c->map->nextBarAtOrAfter(start + 1e-6) - start);
     }
 
     void mouseWheelMove(const juce::MouseEvent& e, const juce::MouseWheelDetails& w) override {
         if (e.mods.isCommandDown() || e.mods.isCtrlDown()) {
-            owner_.zoom(w.deltaY > 0 ? 1.25f : 0.8f, e.position.x - static_cast<float>(kHeaderWidth));
+            owner_.zoom(w.deltaY > 0 ? 1.25f : 0.8f, e.position.x - laneLeftF());
         } else if (std::abs(w.deltaX) > std::abs(w.deltaY)) {
             owner_.hScroll_.setCurrentRangeStart(owner_.viewStart_ - w.deltaX * 400.0 / owner_.pixelsPerSecond_);
         } else {
@@ -873,6 +998,10 @@ private:
     juce::TextButton arm_{"R"}, mute_{"M"}, solo_{"S"}, instrument_{"Instrument"}, effects_{"FX"}, edit_{"Edit"},
         remove_{juce::String::fromUTF8("\xc3\x97")};
     juce::Slider gain_;
+    juce::Label kind_;
+    bool meterShown_ = true, meterLeft_ = false;
+    bool resizing_ = false;
+    int startHeight_ = 0;
     std::string dragClip_;
     double dragStartQuarter_ = 0.0, dragEndQuarter_ = 0.0, dragGrabQuarter_ = 0.0;
     double dragFadeIn_ = 0.0, dragFadeOut_ = 0.0;
@@ -882,21 +1011,32 @@ private:
 
 class ArrangeView::Rows final : public juce::Component {
 public:
+    explicit Rows(ArrangeView& owner) : owner_(owner) {}
     juce::OwnedArray<TrackRow> rows;
+    int totalHeight() const {
+        int h = 0;
+        for (auto* r : rows) h += owner_.rowHeightOf(r->trackId());
+        return h;
+    }
     void resized() override {
         int y = 0;
         for (auto* r : rows) {
-            r->setBounds(0, y, getWidth(), kRowHeight);
-            y += kRowHeight;
+            const int h = owner_.rowHeightOf(r->trackId());
+            r->setBounds(0, y, getWidth(), h);
+            y += h;
         }
     }
+
+private:
+    ArrangeView& owner_;
 };
 
 // ------------------------------------------------------------------ view
 
 ArrangeView::ArrangeView(ArrangeHost& host) : host_(host) {
     ruler_ = std::make_unique<Ruler>(*this);
-    rows_ = std::make_unique<Rows>();
+    rows_ = std::make_unique<Rows>(*this);
+    setTrackLayout(nlohmann::json::object());
     addAndMakeVisible(*ruler_);
     viewport_.setViewedComponent(rows_.get(), false);
     viewport_.setScrollBarsShown(true, false);
@@ -934,10 +1074,11 @@ void ArrangeView::update(const SessionState& state) {
     for (auto it = peaks_.begin(); it != peaks_.end();)
         it = live.count(it->first) ? std::next(it) : peaks_.erase(it);
 
+    readHeights();
     for (int i = 0; i < rows_->rows.size(); ++i) rows_->rows[i]->update(state_.tracks[static_cast<size_t>(i)], state_);
 
     // Keep the playhead in view while playing.
-    const double visible = std::max(1, getWidth() - kHeaderWidth) / pixelsPerSecond_;
+    const double visible = std::max(1, laneWidth()) / pixelsPerSecond_;
     const double pos = state_.transport.positionSeconds;
     if (state_.transport.playing && (pos > viewStart_ + visible * 0.95 || pos < viewStart_))
         hScroll_.setCurrentRangeStart(std::max(0.0, pos - visible * 0.05));
@@ -962,7 +1103,7 @@ void ArrangeView::updateScrollRange() {
         for (const auto& c : t.clips)
             end = std::max(end, host_.session().secondsAt(t.clock, clipEndQuarter(host_.session(), t.clock, c)) + 30.0);
     end = std::max(end, state_.transport.positionSeconds + 30.0);
-    const double visible = std::max(1, getWidth() - kHeaderWidth) / pixelsPerSecond_;
+    const double visible = std::max(1, laneWidth()) / pixelsPerSecond_;
     hScroll_.setRangeLimits(0.0, std::max(end, viewStart_ + visible), juce::dontSendNotification);
     hScroll_.setCurrentRange(viewStart_, visible, juce::dontSendNotification);
 }
@@ -985,11 +1126,13 @@ void ArrangeView::zoom(float factor, float anchorX) {
 void ArrangeView::resized() {
     auto r = getLocalBounds();
     auto top = r.removeFromTop(kRulerHeight);
-    ruler_->setBounds(top.withTrimmedLeft(kHeaderWidth));
-    hScroll_.setBounds(r.removeFromBottom(12).withTrimmedLeft(kHeaderWidth));
+    auto bottom = r.removeFromBottom(12);
     viewport_.setBounds(r);
-    rows_->setSize(r.getWidth() - (rows_->rows.size() * kRowHeight > r.getHeight() ? viewport_.getScrollBarThickness() : 0),
-                   std::max(1, rows_->rows.size() * kRowHeight));
+    const int total = rows_->totalHeight();
+    rows_->setSize(r.getWidth() - (total > r.getHeight() ? viewport_.getScrollBarThickness() : 0), std::max(1, total));
+    // The ruler and the scroll bar line up with the lanes.
+    ruler_->setBounds(top.getX() + laneLeft(), top.getY(), laneWidth(), top.getHeight());
+    hScroll_.setBounds(bottom.getX() + laneLeft(), bottom.getY(), laneWidth(), bottom.getHeight());
     rows_->resized();
     updateScrollRange();
 }
@@ -998,12 +1141,168 @@ void ArrangeView::paint(juce::Graphics& g) {
     g.fillAll(T().panel);
     g.setColour(T().textDim);
     g.setFont(juce::FontOptions(12.0f));
-    g.drawText("Tracks   (double-click a clip to edit it, drag in a lane to select a range)", 8, 0,
-               kHeaderWidth - 8, kRulerHeight, juce::Justification::left, true);
+    const int hx = headerRight_ ? laneLeft() + laneWidth() : 0;
+    g.drawText(headerWidth_ >= 380 ? "Tracks   (double-click a clip to edit it, drag in a lane to select a range)"
+                                   : "Tracks   (right-click a header for its layout)",
+               hx + 8, 0,
+               headerWidth_ - 8, kRulerHeight, juce::Justification::left, true);
     if (rows_->rows.isEmpty()) {
         g.drawText("No tracks yet. Use Add track.", getLocalBounds().withTrimmedTop(kRulerHeight + 20),
                    juce::Justification::centredTop);
     }
+}
+
+// ------------------------------------------------------------------ track layout
+
+int ArrangeView::laneWidth() const {
+    const int rowsWidth = rows_ && rows_->getWidth() > 0 ? rows_->getWidth() : getWidth();
+    return std::max(1, rowsWidth - headerWidth_);
+}
+
+void ArrangeView::setTrackLayout(const nlohmann::json& tracks) {
+    trackLayout_ = api::LayoutStore::defaultTracks();
+    if (tracks.is_object())
+        for (const auto& [k, v] : tracks.items()) trackLayout_[k] = v;
+    headerRight_ = trackLayout_.value("header", std::string("left")) == "right";
+    headerWidth_ = juce::jlimit(120, 900, trackLayout_.value("width", 380));
+    defaultHeight_ = juce::jlimit(kMinRowHeight, kMaxRowHeight, trackLayout_.value("height", 72));
+    resized();
+    for (auto* r : rows_->rows) {
+        r->resized();
+        r->repaint();
+    }
+    repaint();
+}
+
+void ArrangeView::changeTrackLayout(const std::function<void(nlohmann::json&)>& change) {
+    auto t = trackLayout_;
+    change(t);
+    setTrackLayout(t);
+    if (onTrackLayoutChanged) onTrackLayoutChanged(trackLayout_);
+}
+
+int ArrangeView::rowHeightOf(const std::string& trackId) const {
+    auto it = heights_.find(trackId);
+    return it == heights_.end() ? defaultHeight_ : it->second;
+}
+
+void ArrangeView::readHeights() {
+    const auto& ui = host_.session().uiJson();
+    if (ui == heightsSeen_) return;
+    heightsSeen_ = ui;
+    heights_.clear();
+    const auto j = nlohmann::json::parse(ui, nullptr, false);
+    if (j.is_object() && j.contains("trackHeights") && j["trackHeights"].is_object())
+        for (const auto& [id, h] : j["trackHeights"].items())
+            if (h.is_number()) heights_[id] = juce::jlimit(kMinRowHeight, kMaxRowHeight, h.get<int>());
+    resized();
+}
+
+void ArrangeView::saveHeights() {
+    auto j = nlohmann::json::parse(host_.session().uiJson(), nullptr, false);
+    if (!j.is_object()) j = nlohmann::json::object();
+    nlohmann::json h = nlohmann::json::object();
+    for (const auto& [id, px] : heights_)
+        if (std::find(rowIds_.begin(), rowIds_.end(), id) != rowIds_.end()) h[id] = px;
+    if (h.empty()) j.erase("trackHeights");
+    else j["trackHeights"] = h;
+    host_.session().setUiJson(j.dump());
+    heightsSeen_ = host_.session().uiJson();
+    resized();
+}
+
+void ArrangeView::setRowHeight(const std::string& trackId, int height) {
+    height = juce::jlimit(kMinRowHeight, kMaxRowHeight, height);
+    if (trackId.empty()) {
+        for (const auto& id : rowIds_) heights_[id] = height;
+    } else {
+        heights_[trackId] = height;
+    }
+    saveHeights();
+}
+
+juce::PopupMenu ArrangeView::headerMenu(const std::string& trackId) {
+    using nlohmann::json;
+    juce::PopupMenu m;
+    const bool open = !locked_;
+    auto safe = juce::Component::SafePointer<ArrangeView>(this);
+    // Heights, Pro Tools style: a few sizes, for this track or all of them.
+    static const std::pair<const char*, int> kSizes[] = {{"Small", 36}, {"Medium", 72}, {"Large", 120}, {"Extra large", 200}};
+    const int now = rowHeightOf(trackId);
+    m.addSectionHeader("Height");
+    for (const auto& [label, px] : kSizes)
+        m.addItem(label, open, now == px, [safe, trackId, px = px] {
+            if (safe) safe->setRowHeight(trackId, px);
+        });
+    m.addItem("Every track this height", open, false, [safe, now] {
+        if (safe) safe->setRowHeight({}, now);
+    });
+    m.addSeparator();
+
+    // The header: its side, and each control's place.
+    juce::PopupMenu header;
+    header.addItem("Header on the left", open, !headerRight_, [safe] {
+        if (safe) safe->changeTrackLayout([](json& t) { t["header"] = "left"; });
+    });
+    header.addItem("Header on the right", open, headerRight_, [safe] {
+        if (safe) safe->changeTrackLayout([](json& t) { t["header"] = "right"; });
+    });
+    header.addSeparator();
+    header.addSectionHeader("Controls");
+    static const std::map<std::string, const char*> kLabels = {
+        {"name", "Name"},       {"clock", "Clock"},        {"arm", "Record arm"}, {"mute", "Mute"},
+        {"solo", "Solo"},       {"volume", "Volume"},      {"input", "Input"},    {"monitor", "Monitoring"},
+        {"instrument", "Instrument"}, {"fx", "Devices (FX)"}, {"edit", "Plugin windows"}, {"remove", "Remove"},
+        {"meter", "Meter"},     {"kind", "Kind"}};
+    const auto& els = trackLayout_["elements"];
+    for (const auto& [id, defaultWidth] : api::LayoutStore::trackElements()) {
+        json cur;
+        for (const auto& e : els)
+            if (e.value("id", std::string()) == id) cur = e;
+        const bool shown = !cur.is_null();
+        const auto label = kLabels.count(id) ? juce::String(kLabels.at(id)) : juce::String(id);
+        juce::PopupMenu sub;
+        sub.addItem(shown ? "Hide" : "Show", open, false, [safe, id = id] {
+            if (!safe) return;
+            safe->changeTrackLayout([&](json& t) {
+                auto& list = t["elements"];
+                for (auto it = list.begin(); it != list.end(); ++it)
+                    if (it->value("id", std::string()) == id) {
+                        list.erase(it);
+                        return;
+                    }
+                list.push_back({{"id", id}, {"row", 1}, {"align", "left"}});
+            });
+        });
+        if (shown) {
+            sub.addSeparator();
+            const auto align = cur.value("align", std::string("left"));
+            for (const char* a : {"left", "right", "fill"}) {
+                const juce::String alabel = juce::String("Align ") + a;
+                sub.addItem(alabel, open, align == a, [safe, id = id, a = std::string(a)] {
+                    if (!safe) return;
+                    safe->changeTrackLayout([&](json& t) {
+                        for (auto& e : t["elements"])
+                            if (e.value("id", std::string()) == id) e["align"] = a;
+                    });
+                });
+            }
+            sub.addSeparator();
+            const int row = cur.value("row", 1);
+            for (int r = 1; r <= 3; ++r)
+                sub.addItem("Row " + juce::String(r), open, row == r, [safe, id = id, r] {
+                    if (!safe) return;
+                    safe->changeTrackLayout([&](json& t) {
+                        for (auto& e : t["elements"])
+                            if (e.value("id", std::string()) == id) e["row"] = r;
+                    });
+                });
+        }
+        header.addSubMenu(label, sub, true, nullptr, shown);
+    }
+    m.addSubMenu("Track header", header);
+    if (locked_) m.addSectionHeader("Show-safe: the layout is locked");
+    return m;
 }
 
 std::string ArrangeView::referenceClock() const {

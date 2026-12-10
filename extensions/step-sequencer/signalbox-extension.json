@@ -7,6 +7,7 @@
   "api": "^0.1",
   "entry": "main.js",
   "panel": "panel",
+  "views": [{ "id": "pattern", "title": "Step sequencer", "region": "bottom" }],
   "permissions": ["transport", "clocks", "tracks", "clips", "slots"],
   "signature": null
 }

@@ -1,0 +1,177 @@
+# Layouts
+
+The Signalbox window is made of **regions**, and the panels inside them are **views**. Where every view sits and
+how big each region is make up a **layout**. Layouts are JSON files, so you can save as many as you like,
+switch between them from **View > Layouts**, share them, and ship them with an extension.
+
+## Regions
+
+```
++------------------------------------------------+
+| header: toolbar and clocks                      |
++--------+-----------------------------+---------+
+| left   | arrangement                 | right   |
+| rail   |                             | rail    |
+|        +-----------------------------+         |
+|        | bottom dock                 |         |
++--------+-----------------------------+---------+
+      floating panels and the modal sit on top
+```
+
+| Region | What it is |
+| --- | --- |
+| header | The toolbar and one strip per clock. Always there. |
+| arrangement | The tracks and their lanes. Always there, in the middle. |
+| `left`, `right` | Rails that run the full height beside the arrangement. Drag the inner edge to resize. |
+| `bottom` | The dock under the arrangement. Drag its bar to resize, double-click the bar to close it. |
+| `floating` | Panels that float over the window. Drag the title bar to move, the corner to resize. |
+| modal | One panel at a time over a dimmed window, used by Settings (Cmd-comma). It can't be dragged; the X, Escape, Cmd-W or a click outside close it. |
+
+A region that holds more than one view shows a tab for each. Every view has a menu (the ≡ button in its bar,
+or right-click its tab or title) to hide it or move it to another region. Show-safe mode keeps everything
+where it is; views still open and close, and you can still switch layouts, because layouts never change the
+project.
+
+## Views
+
+| id | View | Starts in |
+| --- | --- | --- |
+| `mix` | The mixer: strips, groups, meters, loudness (M) | bottom |
+| `devices` | The selected track's device chain (D) | bottom |
+| `editor` | The clip editor (piano roll or audio editor), when a clip is open | bottom |
+| `log` | What Signalbox has been doing | floating |
+
+Extensions register views the same way, from the `views` list in their manifest, with ids
+`<extension id>/<view>` (see Panels in [EXTENSIONS.md](EXTENSIONS.md)). Their pages run in the system web
+view. A layout can place an extension's view like any other; while that extension is off or not
+installed, the layout keeps its place and the view simply isn't shown.
+
+## Built-in layouts
+
+| id | |
+| --- | --- |
+| `default` | Mixer, devices and editors share the bottom dock; the log floats. |
+| `mixing` | A tall mixer in the bottom dock. |
+| `studio` | The bottom dock open on the mixer, the log docked in the right rail. |
+| `stage` | Nothing but the tracks, for playing live. Pair it with show-safe mode. |
+| `compact` | Short rows with one line of controls, so many tracks fit. |
+| `headers-right` | Track controls to the right of the lanes; the timeline starts at the window's edge. |
+| `tall` | Big rows with every control, the track's kind and clock on their own line. |
+
+## The file format
+
+```json
+{
+  "id": "my-mix",
+  "name": "My mix",
+  "description": "Mixer on the right, log at the bottom.",
+  "regions": {
+    "left":   { "open": false, "size": 300, "views": [],                    "active": "" },
+    "right":  { "open": true,  "size": 520, "views": ["mix"],               "active": "mix" },
+    "bottom": { "open": true,  "size": 240, "views": ["log", "devices", "editor"], "active": "log" }
+  },
+  "floating": [ { "view": "some.extension/tuner", "open": true, "x": 900, "y": 120, "w": 320, "h": 200 } ]
+}
+```
+
+- `id`: lower-case letters, digits and dashes.
+- `regions`: `left`, `right` and `bottom`. `views` lists the region's tabs in order, `active` the one showing,
+  `size` the width (rails) or height (bottom dock) in pixels, `open` whether the region is showing.
+- `floating`: views that float, with their position and size in pixels from the window's top-left corner.
+- A view a layout doesn't mention goes where it asks to and starts closed. A view the layout names but that
+  isn't installed keeps its place, so the layout still works when the extension comes back.
+- `tracks`: how track headers look (below).
+
+## Track headers
+
+Every track is a row with the same structure: a **header** with its controls beside a **lane** with its
+clips. A layout's `tracks` decides the rest:
+
+```json
+"tracks": {
+  "header": "right",
+  "width": 280,
+  "height": 64,
+  "elements": [
+    { "id": "name",   "row": 1, "align": "fill" },
+    { "id": "solo",   "row": 1, "align": "right" },
+    { "id": "mute",   "row": 1, "align": "right" },
+    { "id": "volume", "row": 2, "align": "fill" },
+    { "id": "meter",  "row": 1, "align": "left" }
+  ]
+}
+```
+
+- `header`: `"left"` or `"right"` of the lanes.
+- `width`: the header's width in pixels (120 to 900).
+- `height`: the height of a track that hasn't been given its own (24 to 600).
+- `elements`: the controls the header shows. Each goes in a `row` (1 is the top), aligned `left` (placed from
+  the left in list order), `right` (from the right in list order) or `fill` (shares what is left of the row).
+  `width` overrides the control's usual width. A control that isn't listed doesn't show.
+- A row that doesn't fit a track's height hides, so a short track keeps just its first row, and a control that
+  doesn't fit its row hides too.
+
+| Element | Control | Usual width |
+| --- | --- | --- |
+| `name` | The name (double-click to rename) | 118 |
+| `clock` | The clock the track follows | 52 |
+| `arm`, `mute`, `solo` | Record arm, mute, solo | 28 each |
+| `volume` | Volume slider | fills |
+| `input` | What it records and hears | 104 |
+| `monitor` | Monitoring: off, auto, on | 88 |
+| `instrument` | The instrument (tracks that hold MIDI) | fills |
+| `fx` | Opens the track's devices | 40 |
+| `edit` | Opens its plugin windows | 36 |
+| `remove` | Removes the track | 24 |
+| `kind` | The track's kind, in its colour | 60 |
+| `meter` | A level meter on the header's `left` or `right` edge | 5 |
+
+Right-click a header's empty space for its menu: **Height** (small, medium, large, extra large, or every track
+this height), and **Track header**, which moves the header to the other side and shows, hides, aligns or
+re-rows each control. Drag the bottom edge of a header to set that track's height. Heights belong to the
+project (they are saved in its `project.json` under `ui`), and the rest belongs to the layout in use.
+
+## The API
+
+| Method | |
+| --- | --- |
+| `layout.list` | The layouts there are, the one in use, and whether it has been changed since it was picked. |
+| `layout.get` | A layout with everything filled in; without an id, the one in use with its changes. |
+| `layout.set` | Switches the window to a layout at once. Works in show-safe mode. |
+| `layout.save` | Writes a layout to the user's folder; `activate` also switches to it. |
+| `layout.remove` | Removes a user layout. |
+| `layout.check` | Checks a layout without saving it. |
+
+The `layout.changed` event fires when the layout in use changes, including when the user moves something.
+Extensions need the `layout` permission, and can ship layouts with `"layouts": ["layouts/live.json"]` in their
+manifest (see [EXTENSIONS.md](EXTENSIONS.md)).
+
+```sh
+signalbox layout set headers-right
+```
+
+## Where layouts live
+
+- Built in: [layouts/](../layouts/), compiled into the app.
+- Yours: `~/.signalbox/layouts/<id>.json`. **View > Layouts > Save Layout As...** writes one;
+  **Show Layouts Folder** opens the folder.
+- The layout in use, with every change you make to it, is kept in `~/.signalbox/layout.json` and comes back the
+  next time you start Signalbox. **Reset** in the Layouts menu puts it back the way the preset has it.
+
+## Prior art we follow
+
+- VS Code's views and view containers: a fixed main area, named regions, and views that built-ins and
+  extensions declare the same way with a default place the user can change.
+- JetBrains tool windows: every panel can dock left, right or bottom or float, and arrangements are saved as
+  named layouts.
+- Reaper's screensets and WALTER: whole-window arrangements as saved sets, and the track header as data.
+- Docking libraries such as Dockview and Golden Layout: the layout is one JSON document.
+
+## Roadmap
+
+1. Regions, views, the modal and saved layouts (this page).
+2. Track headers (above).
+3. The API and extension layouts (above).
+4. Extension views (above).
+5. Next ideas: vertical versions of the mixer and device chain for the side rails, and native (non-web)
+   views for extensions.

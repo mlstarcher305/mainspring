@@ -65,6 +65,12 @@ std::vector<std::pair<std::string, std::string>> ApiHost::mountsUnder(const std:
 
 ApiHost::ApiHost(Session& session, Options options) : session_(session), options_(std::move(options)) {
     themes_ = std::make_unique<ThemeStore>(ThemeStore::Options{options_.themesDir});
+    // Layouts sit beside the themes: <themes>/../layouts.
+    std::string layoutsDir;
+    if (options_.themesDir == "-") layoutsDir = "-";
+    else if (!options_.themesDir.empty())
+        layoutsDir = (std::filesystem::path(options_.themesDir).parent_path() / "layouts").string();
+    layouts_ = std::make_unique<LayoutStore>(LayoutStore::Options{layoutsDir});
     if (options_.tokenFile.empty()) options_.tokenFile = defaultTokenFile();
     if (options_.kindsDir.empty()) options_.kindsDir = defaultKindsDir();
     if (options_.kindsDir == "-") options_.kindsDir.clear();
@@ -99,6 +105,7 @@ bool ApiHost::start(std::string* error) {
             });
     }
     themes_->bind(*api_);
+    layouts_->bind(*api_);
     ServerOptions so;
     so.httpPort = options_.httpPort;
     so.oscPort = options_.oscPort;
@@ -144,12 +151,17 @@ void ApiHost::tick() {
     if (extensions_) {
         extensions_->poll();
         themes_->setExtensionThemes(extensions_->themeFiles());
+        if (const auto files = extensions_->layoutFiles(); files != lastLayoutFiles_) {
+            lastLayoutFiles_ = files;
+            layouts_->setExtensionLayouts(files);
+        }
     }
     const int64_t now = nowMs();
     if (now - lastPublishMs_ >= 45) {
         lastPublishMs_ = now;
         sessionApi_->publish(*server_);
         if (themes_->takeChanged()) server_->publish("theme.changed", {{"active", themes_->activeId()}});
+        if (layouts_->takeChanged()) server_->publish("layout.changed", {{"active", layouts_->baseId()}});
     }
 }
 

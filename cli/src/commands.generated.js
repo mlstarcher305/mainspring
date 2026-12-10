@@ -1947,6 +1947,153 @@ export const commands = [
     }
   },
   {
+    "namespace": "layout",
+    "verb": "list",
+    "method": "layout.list",
+    "summary": "List the window layouts there are and which one is in use.",
+    "description": "Built-in layouts first, then the user's layouts folder (~/.signalbox/layouts), then layouts that extensions ship. modified is true when the layout in use has been changed since it was picked.",
+    "params": [],
+    "example": {
+      "name": "The built-in layouts",
+      "argv": [
+        "layout",
+        "list"
+      ]
+    }
+  },
+  {
+    "namespace": "layout",
+    "verb": "get",
+    "method": "layout.get",
+    "summary": "Get a layout with every region and track setting filled in (the one in use, with its changes, when no id is given).",
+    "params": [
+      {
+        "name": "id",
+        "flag": "id",
+        "required": false,
+        "positional": false,
+        "type": "string",
+        "description": "The layout; default the one in use."
+      }
+    ],
+    "example": {
+      "name": "Where the mixer starts",
+      "argv": [
+        "layout",
+        "get",
+        "--id",
+        "default"
+      ]
+    }
+  },
+  {
+    "namespace": "layout",
+    "verb": "set",
+    "method": "layout.set",
+    "summary": "Switch to a layout. The window rearranges at once and remembers it.",
+    "description": "Layouts don't change the project, so this works in show-safe mode too.",
+    "params": [
+      {
+        "name": "id",
+        "flag": "id",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The layout."
+      }
+    ],
+    "example": {
+      "name": "Switch to tracks with their headers on the right",
+      "argv": [
+        "layout",
+        "set",
+        "headers-right"
+      ]
+    }
+  },
+  {
+    "namespace": "layout",
+    "verb": "save",
+    "method": "layout.save",
+    "summary": "Save a layout to the user's layouts folder, replacing one with the same id.",
+    "description": "Regions and track settings a layout leaves out get their defaults. Built-in and extension layouts cannot be replaced: save under another id.",
+    "params": [
+      {
+        "name": "layout",
+        "flag": "layout",
+        "required": true,
+        "positional": true,
+        "type": "json",
+        "description": "The layout, as in a layout file."
+      },
+      {
+        "name": "activate",
+        "flag": "activate",
+        "required": false,
+        "positional": false,
+        "type": "boolean",
+        "description": "Also switch to it."
+      }
+    ],
+    "example": {
+      "name": "The mixer in the right rail",
+      "argv": [
+        "layout",
+        "save",
+        "{\"id\":\"mix-right\",\"name\":\"Mix on the right\",\"regions\":{\"right\":{\"open\":true,\"size\":520,\"views\":[\"mix\"],\"active\":\"mix\"}}}",
+        "--activate"
+      ]
+    }
+  },
+  {
+    "namespace": "layout",
+    "verb": "remove",
+    "method": "layout.remove",
+    "summary": "Remove a layout from the user's layouts folder.",
+    "params": [
+      {
+        "name": "id",
+        "flag": "id",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The layout."
+      }
+    ],
+    "example": {
+      "name": "Remove a saved layout",
+      "argv": [
+        "layout",
+        "remove",
+        "mine"
+      ]
+    }
+  },
+  {
+    "namespace": "layout",
+    "verb": "check",
+    "method": "layout.check",
+    "summary": "Check a layout without saving it.",
+    "params": [
+      {
+        "name": "layout",
+        "flag": "layout",
+        "required": true,
+        "positional": true,
+        "type": "json",
+        "description": "The layout, as in a layout file."
+      }
+    ],
+    "example": {
+      "name": "A header on the wrong side",
+      "argv": [
+        "layout",
+        "check",
+        "{\"id\":\"oops\",\"tracks\":{\"header\":\"top\"}}"
+      ]
+    }
+  },
+  {
     "namespace": "extensions",
     "verb": "list",
     "method": "extensions.list",
@@ -4047,5 +4194,9 @@ export const events = [
   {
     "name": "theme.changed",
     "summary": "The theme in use changed: switched, or its file was edited. Also sent when themes were added or removed."
+  },
+  {
+    "name": "layout.changed",
+    "summary": "The window layout in use changed: switched, saved, removed, or rearranged by the user."
   }
 ];

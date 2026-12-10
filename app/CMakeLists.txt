@@ -3,6 +3,7 @@ juce_add_gui_app(SignalboxApp
   PRODUCT_NAME "Signalbox"
   COMPANY_NAME "Signalbox"
   BUNDLE_ID org.signalbox.app
+  NEEDS_WEB_BROWSER TRUE
   VERSION ${PROJECT_VERSION}
   MICROPHONE_PERMISSION_ENABLED TRUE
   MICROPHONE_PERMISSION_TEXT "Signalbox records and monitors audio inputs.")
@@ -19,6 +20,7 @@ target_sources(SignalboxApp PRIVATE
   Source/AudioEditor.cpp
   Source/MixerView.cpp
   Source/ExtensionBrowser.cpp
+  Source/ExtensionPage.cpp
   Source/PluginSandbox.cpp
   Source/Widgets.cpp
   Source/Theme.cpp
@@ -31,13 +33,14 @@ target_sources(SignalboxApp PRIVATE
   Source/SyncDevices.cpp
   Source/Icons.cpp
   Source/FloatingPanel.cpp
-  Source/SettingsWindow.cpp)
+  Source/SettingsPanel.cpp
+  Source/Workbench.cpp)
 
 target_compile_definitions(SignalboxApp PRIVATE
   SIGNALBOX_VERSION="${PROJECT_VERSION}"
   JUCE_APPLICATION_NAME_STRING="$<TARGET_PROPERTY:SignalboxApp,JUCE_PRODUCT_NAME>"
   JUCE_APPLICATION_VERSION_STRING="$<TARGET_PROPERTY:SignalboxApp,JUCE_VERSION>"
-  JUCE_WEB_BROWSER=0
+  JUCE_WEB_BROWSER=1
   JUCE_USE_CURL=0
   JUCE_PLUGINHOST_VST3=1
   JUCE_PLUGINHOST_AU=1

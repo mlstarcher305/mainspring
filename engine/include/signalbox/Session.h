@@ -340,6 +340,11 @@ public:
     bool showSafe() const { return showSafe_; }
     bool loadJson(const std::string& jsonText, const std::string& baseDir, std::string& error);
     std::string toJson() const;
+    // What front ends want to keep with the project but the engine doesn't
+    // use, such as track heights: a JSON object saved as "ui" in project.json.
+    // Not part of undo, and setting it doesn't mark the project edited.
+    const std::string& uiJson() const { return uiJson_; }
+    void setUiJson(const std::string& text) { uiJson_ = text; }
     // Where recordings go while the project has not been saved yet.
     void setScratchDirectory(const std::string& dir) { scratchDir_ = dir; }
 
@@ -507,6 +512,7 @@ private:
     void controlsFromJson(const nlohmann::json& mixer);
     std::function<bool(const std::string&, const std::string&, float)> controlHook_;
     std::pair<std::string, std::string> learning_;
+    std::string uiJson_ = "{}";
     void exportIdle();
 
     struct TrackModel {

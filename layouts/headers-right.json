@@ -1,0 +1,28 @@
+{
+  "id": "headers-right",
+  "name": "Headers on the right",
+  "description": "Track controls to the right of the lanes, so the timeline starts at the window's edge.",
+  "regions": {
+    "left": { "open": false, "size": 300, "views": [], "active": "" },
+    "right": { "open": false, "size": 340, "views": [], "active": "" },
+    "bottom": { "open": false, "size": 340, "views": ["devices", "mix", "editor"], "active": "devices" }
+  },
+  "floating": [{ "view": "log", "open": false }],
+  "tracks": {
+    "header": "right",
+    "width": 280,
+    "height": 64,
+    "elements": [
+      { "id": "meter", "row": 1, "align": "left" },
+      { "id": "name", "row": 1, "align": "fill" },
+      { "id": "solo", "row": 1, "align": "right" },
+      { "id": "mute", "row": 1, "align": "right" },
+      { "id": "arm", "row": 1, "align": "right" },
+      { "id": "input", "row": 2, "align": "left", "width": 92 },
+      { "id": "monitor", "row": 2, "align": "left", "width": 80 },
+      { "id": "volume", "row": 2, "align": "fill" },
+      { "id": "instrument", "row": 3, "align": "fill" },
+      { "id": "fx", "row": 3, "align": "right" }
+    ]
+  }
+}

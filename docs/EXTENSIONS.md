@@ -79,6 +79,8 @@ port 7400; add `--url ws://127.0.0.1:<port>/api` for another port.
 | `panel` | no | A folder holding `index.html`: the extension's web page (see Panels). |
 | `permissions` | no | Which method groups it may call (see Permissions). Default: none. |
 | `themes` | no | Theme files it ships: `["themes/neon.json"]`. They appear in the Theme menu as `<id>/<theme id>`. See [THEMES.md](THEMES.md). |
+| `views` | no | Pages of the panel shown inside the window, in a side rail, the bottom dock or a floating panel: `[{"id": "pattern", "title": "Step sequencer", "region": "bottom", "page": "index.html"}]`. Needs `panel`. See Views in the window below. |
+| `layouts` | no | Window layout files it ships: `["layouts/live.json"]`. They appear in View > Layouts as `<id>/<layout id>`. See [LAYOUTS.md](LAYOUTS.md). |
 | `hashes` | no | `{ "main.js": "sha256-<hex>" }`. When present, every listed file must match, or the install is refused. |
 | `signature` | no | Reserved for signed marketplace packages. Must be `null` or left out. |
 
@@ -142,6 +144,7 @@ Each permission unlocks one group of methods:
 | `export` | `export.*`: render the mix and stems |
 | `signals` | `ports.*` and `signals.*`: output ports, signal track types and lanes (see SIGNALS.md) |
 | `show` | `show.*`: show-safe mode and the preloaded next project (see PERFORMANCE.md) |
+| `layout` | `layout.*`: list, switch, save and check window layouts |
 | `theme` | `theme.*`: list, switch, save and check themes |
 
 `session.hello`, `events.subscribe`, `events.unsubscribe` and `bus.post` are always
@@ -217,6 +220,35 @@ The page connects like any page Signalbox serves:
 On this computer no token is needed. From a phone, open the panel through the
 pairing link so `?token=` is in the URL. A panel has the permissions of
 whoever opened it, not the manifest's: it is a page, not the extension.
+
+### Views in the window
+
+A panel page can also live inside the Signalbox window, next to the mixer and
+the device chain, instead of in a browser tab. List it under `views`:
+
+```json
+"panel": "panel",
+"views": [
+  { "id": "pattern", "title": "Step sequencer", "region": "bottom" },
+  { "id": "notes", "title": "Notes", "region": "right", "page": "notes.html" }
+]
+```
+
+| Key | Required | Meaning |
+| --- | --- | --- |
+| `id` | yes | Lower-case letters, digits and dashes. The window knows the view as `<extension id>/<id>`, which is the id layouts use. |
+| `title` | yes | Shown on its tab, in View > Panels and on a floating panel's title bar. |
+| `region` | no | Where it first goes: `left`, `right` (default), `bottom` or `floating`. People and layouts can move it anywhere. |
+| `page` | no | The file inside the panel folder; default `index.html`. |
+
+When the extension is on, its views appear in View > Panels and the Panel
+button in Settings > Extensions shows the first one in the window. Turning the
+extension off takes its views away; their place in the layout is kept, so they
+come back where they were. The page runs in the system web view (WebKit on
+macOS and Linux), talks to Signalbox through the API like any panel and needs
+no token. Links to other sites open in the browser. Design pages to work at
+the region's size: a side rail is about 340 pixels wide and the bottom dock
+about 340 pixels tall. See [LAYOUTS.md](LAYOUTS.md).
 
 Panel and process both talk to Signalbox. The simplest design keeps shared
 state in the project (a clip, a track name) so either side can pick it up

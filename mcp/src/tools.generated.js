@@ -1850,6 +1850,143 @@ export const tools = [
     }
   },
   {
+    "name": "layout_list",
+    "method": "layout.list",
+    "description": "List the window layouts there are and which one is in use.\n\nBuilt-in layouts first, then the user's layouts folder (~/.signalbox/layouts), then layouts that extensions ship. modified is true when the layout in use has been changed since it was picked.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {},
+      "required": [],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "layout_get",
+    "method": "layout.get",
+    "description": "Get a layout with every region and track setting filled in (the one in use, with its changes, when no id is given).\n\nCan fail with: 1001 Not found; 1004 Invalid value.\n\nExample (Where the mixer starts): {\"id\":\"default\"}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "description": "The layout; default the one in use."
+        }
+      },
+      "required": [],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "layout_set",
+    "method": "layout.set",
+    "description": "Switch to a layout. The window rearranges at once and remembers it.\n\nLayouts don't change the project, so this works in show-safe mode too.\n\nCan fail with: 1001 Not found; 1004 Invalid value.\n\nExample (Switch to tracks with their headers on the right): {\"id\":\"headers-right\"}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "description": "The layout."
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "layout_save",
+    "method": "layout.save",
+    "description": "Save a layout to the user's layouts folder, replacing one with the same id.\n\nRegions and track settings a layout leaves out get their defaults. Built-in and extension layouts cannot be replaced: save under another id.\n\nCan fail with: 1004 Invalid value; 1003 Capability unavailable.\n\nExample (The mixer in the right rail): {\"layout\":{\"id\":\"mix-right\",\"name\":\"Mix on the right\",\"regions\":{\"right\":{\"open\":true,\"size\":520,\"views\":[\"mix\"],\"active\":\"mix\"}}},\"activate\":true}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "layout": {
+          "type": "object",
+          "description": "The layout, as in a layout file."
+        },
+        "activate": {
+          "type": "boolean",
+          "description": "Also switch to it."
+        }
+      },
+      "required": [
+        "layout"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "layout_remove",
+    "method": "layout.remove",
+    "description": "Remove a layout from the user's layouts folder.\n\nCan fail with: 1001 Not found; 1004 Invalid value.\n\nExample (Remove a saved layout): {\"id\":\"mine\"}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "description": "The layout."
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "layout_check",
+    "method": "layout.check",
+    "description": "Check a layout without saving it.\n\nExample (A header on the wrong side): {\"layout\":{\"id\":\"oops\",\"tracks\":{\"header\":\"top\"}}}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "layout": {
+          "type": "object",
+          "description": "The layout, as in a layout file."
+        }
+      },
+      "required": [
+        "layout"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
     "name": "extensions_list",
     "method": "extensions.list",
     "description": "List installed extensions and whether each is running.",
@@ -4408,5 +4545,9 @@ export const events = [
   {
     "name": "theme.changed",
     "summary": "The theme in use changed: switched, or its file was edited. Also sent when themes were added or removed."
+  },
+  {
+    "name": "layout.changed",
+    "summary": "The window layout in use changed: switched, saved, removed, or rearranged by the user."
   }
 ];

@@ -952,6 +952,103 @@ Example, a misspelt token:
 signalbox theme check '{"id":"oops","colors":{"acent":"#ff0000"}}'
 ```
 
+## layout
+
+### signalbox layout list
+
+List the window layouts there are and which one is in use.
+
+```
+signalbox layout list
+```
+
+Example, the built-in layouts:
+
+```sh
+signalbox layout list
+```
+
+### signalbox layout get
+
+Get a layout with every region and track setting filled in (the one in use, with its changes, when no id is given).
+
+```
+signalbox layout get [--id <string>]
+```
+
+- `--id` (string): The layout; default the one in use.
+
+Example, where the mixer starts:
+
+```sh
+signalbox layout get --id default
+```
+
+### signalbox layout set
+
+Switch to a layout. The window rearranges at once and remembers it.
+
+```
+signalbox layout set <id>
+```
+
+- `<id>` (string): The layout.
+
+Example, switch to tracks with their headers on the right:
+
+```sh
+signalbox layout set headers-right
+```
+
+### signalbox layout save
+
+Save a layout to the user's layouts folder, replacing one with the same id.
+
+```
+signalbox layout save <layout> [--activate]
+```
+
+- `<layout>` (json): The layout, as in a layout file.
+- `--activate` (boolean): Also switch to it.
+
+Example, the mixer in the right rail:
+
+```sh
+signalbox layout save '{"id":"mix-right","name":"Mix on the right","regions":{"right":{"open":true,"size":520,"views":["mix"],"active":"mix"}}}' --activate
+```
+
+### signalbox layout remove
+
+Remove a layout from the user's layouts folder.
+
+```
+signalbox layout remove <id>
+```
+
+- `<id>` (string): The layout.
+
+Example, remove a saved layout:
+
+```sh
+signalbox layout remove mine
+```
+
+### signalbox layout check
+
+Check a layout without saving it.
+
+```
+signalbox layout check <layout>
+```
+
+- `<layout>` (json): The layout, as in a layout file.
+
+Example, a header on the wrong side:
+
+```sh
+signalbox layout check '{"id":"oops","tracks":{"header":"top"}}'
+```
+
 ## extensions
 
 ### signalbox extensions list
