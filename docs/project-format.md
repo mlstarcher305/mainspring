@@ -111,6 +111,11 @@ inserts. The track's own `clips` and `slots` are kept as they were. `frozen.sour
 clips and slots the render was made from, so a front end can tell when they have changed since. Remove
 `frozen` and the track plays normally again.
 
+**MIDI output.** A track can also have `"midiOut": {"device": "IAC Driver Bus 1", "channel": 2}`: the MIDI it
+plays (from its clips and its inputs) is sent to that MIDI output device as well as to its instrument.
+`channel` 1-16 rewrites every message to that channel; 0 or missing keeps the channels as they are. The
+device is named, not numbered, so a project opened on another machine finds the port with the same name.
+
 **Mixer.** Optional; a project without it gets one group, Main, going to outputs 1-2, with every track in
 it. Saved by Signalbox since nested groups (`"routing": 2`):
 
