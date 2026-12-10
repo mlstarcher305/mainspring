@@ -183,6 +183,25 @@ inline float fadeCurve(float x) {
 }
 }  // namespace
 
+namespace {
+
+// 4-point, 3rd-order Hermite interpolation of a source channel at a
+// fractional frame; silence outside the source.
+inline float hermite(const std::vector<float>& x, double pos) {
+    const auto n = static_cast<int64_t>(x.size());
+    const double fl = std::floor(pos);
+    const auto i = static_cast<int64_t>(fl);
+    const auto f = static_cast<float>(pos - fl);
+    auto at = [&](int64_t k) { return k < 0 || k >= n ? 0.0f : x[static_cast<size_t>(k)]; };
+    const float xm1 = at(i - 1), x0 = at(i), x1 = at(i + 1), x2 = at(i + 2);
+    const float c1 = 0.5f * (x1 - xm1);
+    const float c2 = xm1 - 2.5f * x0 + 2.0f * x1 - 0.5f * x2;
+    const float c3 = 0.5f * (x2 - xm1) + 1.5f * (x0 - x1);
+    return ((c3 * f + c2) * f + c1) * f + x0;
+}
+
+}  // namespace
+
 void Track::renderAudioClips(const ClipSet& clips, const Clock& clock, int64_t startSample, int numFrames) {
     const int ch = static_cast<int>(bufferPtrs_.size());
     StretchPool* pool = stretch_.load(std::memory_order_acquire);
@@ -210,6 +229,22 @@ void Track::renderAudioClips(const ClipSet& clips, const Clock& clock, int64_t s
     for (const auto& r : clips.regions) {
         const auto& src = r.audio->channels;
         if (src.empty()) continue;
+        if (!r.stretch && r.audio->sampleRate != sampleRate_) {
+            // A file at another sample rate plays at its own speed: read it
+            // at the ratio of the rates (pitch and length as recorded).
+            const double ratio = r.audio->sampleRate / sampleRate_;
+            const int64_t clipStart = clock.sampleAt(r.startQuarter);
+            const auto outFrames = static_cast<int64_t>(std::ceil(static_cast<double>(r.frames) / ratio));
+            const int64_t a = std::max(clipStart, startSample);
+            const int64_t b = std::min(clipStart + outFrames, blockEnd);
+            if (a >= b) continue;
+            const int sc = static_cast<int>(src.size());
+            auto pos = [&](int64_t t) { return static_cast<double>(r.sourceOffset) + static_cast<double>(t - clipStart) * ratio; };
+            mix(r, clipStart, clipStart + outFrames, a, b, [&](int c, int64_t t) {
+                return hermite(src[static_cast<size_t>(std::min(c, sc - 1))], pos(t));
+            }, pos);
+            continue;
+        }
         if (!r.stretch) {
             const int64_t clipStart = clock.sampleAt(r.startQuarter);
             const int64_t a = std::max(clipStart, startSample);
@@ -260,24 +295,6 @@ void Track::renderAudioClips(const ClipSet& clips, const Clock& clock, int64_t s
     if (pool) pool->endBlock();
 }
 
-namespace {
-
-// 4-point, 3rd-order Hermite interpolation of a source channel at a
-// fractional frame; silence outside the source.
-inline float hermite(const std::vector<float>& x, double pos) {
-    const auto n = static_cast<int64_t>(x.size());
-    const double fl = std::floor(pos);
-    const auto i = static_cast<int64_t>(fl);
-    const auto f = static_cast<float>(pos - fl);
-    auto at = [&](int64_t k) { return k < 0 || k >= n ? 0.0f : x[static_cast<size_t>(k)]; };
-    const float xm1 = at(i - 1), x0 = at(i), x1 = at(i + 1), x2 = at(i + 2);
-    const float c1 = 0.5f * (x1 - xm1);
-    const float c2 = xm1 - 2.5f * x0 + 2.0f * x1 - 0.5f * x2;
-    const float c3 = 0.5f * (x2 - xm1) + 1.5f * (x0 - x1);
-    return ((c3 * f + c2) * f + c1) * f + x0;
-}
-
-}  // namespace
 
 // Varispeed: reads the source straight through at the speed the clock asks
 // for, so the pitch moves with the tempo. Nothing is kept between blocks:
@@ -798,6 +815,7 @@ void Engine::applyCommand(const Command& c, int64_t at) {
                     playing_.store(true);
                 }
                 recordStart_.store(position_.load(std::memory_order_relaxed));
+                recordWraps_.store(0, std::memory_order_relaxed);
                 recording_.store(true, std::memory_order_release);
             } else if (!c.a && recording_.load()) {
                 recordEnd_.store(at);
@@ -893,7 +911,9 @@ void Engine::renderSpan(const TrackList& list, float* const* out, int numChannel
         const int ci = t->clockIndex();
         if (ci < 0 || ci >= activeClocks) continue;
         const Clock& clk = clocks_[static_cast<size_t>(ci)];
+        const auto began = std::chrono::steady_clock::now();
         t->render(clk, start, numFrames, playing, stopNotes, input, recording && t->armed.load(std::memory_order_relaxed));
+        t->addRenderSeconds(std::chrono::duration<double>(std::chrono::steady_clock::now() - began).count());
     }
     // Gain, pan, mute and solo, sends, buses, automation and delay compensation.
     float* outAt[32];
@@ -972,8 +992,8 @@ void Engine::process(const float* const* in, int numInputs, float* const* out, i
                 }
             }
             const int64_t le = loopEnd_.load(std::memory_order_relaxed);
-            const bool looping = playing && loopOn_.load(std::memory_order_relaxed) &&
-                                 !recording_.load(std::memory_order_relaxed) && t < le;
+            // Recording loops too: each pass becomes a take (see Session::finishTakes).
+            const bool looping = playing && loopOn_.load(std::memory_order_relaxed) && t < le;
             bool loopHit = false;
             if (looping && le <= nextAt) {
                 // A command due exactly at the loop end still applies first.
@@ -995,6 +1015,7 @@ void Engine::process(const float* const* in, int numInputs, float* const* out, i
             }
             if (loopHit && playing_.load(std::memory_order_relaxed)) {
                 const int64_t ls = loopStart_.load(std::memory_order_relaxed);
+                if (recording_.load(std::memory_order_relaxed)) recordWraps_.fetch_add(1, std::memory_order_relaxed);
                 relocate(ls);
                 t = ls;
             }
@@ -1024,7 +1045,20 @@ void Engine::process(const float* const* in, int numInputs, float* const* out, i
         }
     }
     publishClockViews();
+    if (numFrames > 0) {
+        const double budget = static_cast<double>(numFrames) / sampleRate_;
+        // About a tenth of a second of blocks, whatever the block size.
+        const auto smoothing = static_cast<float>(std::exp(-budget / 0.1));
+        for (Track* tr : list->tracks) tr->finishLoad(budget, smoothing);
+    }
     epoch_.leave();
+}
+
+void Track::finishLoad(double budgetSeconds, float smoothing) {
+    const auto l = static_cast<float>(renderSeconds_ / budgetSeconds);
+    renderSeconds_ = 0.0;
+    load.store(load.load(std::memory_order_relaxed) * smoothing + l * (1.0f - smoothing), std::memory_order_relaxed);
+    if (l > peakLoad.load(std::memory_order_relaxed)) peakLoad.store(l, std::memory_order_relaxed);
 }
 
 Engine::Timing Engine::timing() const {

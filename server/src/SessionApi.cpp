@@ -473,6 +473,8 @@ SessionApi::SessionApi(Api& api, Session& session, std::string appVersion, std::
         track(s, p["track"]);
         const std::string id = p["track"].get<std::string>();
         if (p.contains("clock")) clock(s, p["clock"]);
+        if (p.value("armed", false) && track(s, p["track"]).frozen)
+            throw ApiError(errc::InvalidValue, "Track " + id + " is frozen: unfreeze it to record", json{{"track", id}});
         if (p.contains("name")) session_.renameTrack(id, p["name"].get<std::string>());
         if (p.contains("clock")) session_.setTrackClock(id, p["clock"].get<std::string>());
         if (p.contains("gain")) session_.setGain(id, p["gain"].get<float>());
@@ -974,6 +976,21 @@ void SessionApi::publish(Server& server) {
     if (session_.markersGeneration() != markersSent_) {
         markersSent_ = session_.markersGeneration();
         server.publish("markers.changed", {{"markers", markersJson()}});
+    }
+    // Late callbacks or device dropouts: at most one event a second.
+    {
+        const PerformanceInfo p = session_.performance();
+        const int64_t dropouts = std::max<int64_t>(0, p.dropouts);
+        const auto now = std::chrono::steady_clock::now();
+        if ((p.lateBlocks > lastLate_ || dropouts > lastDropouts_) && now - lastDropoutEvent_ >= std::chrono::seconds(1)) {
+            lastLate_ = p.lateBlocks;
+            lastDropouts_ = dropouts;
+            lastDropoutEvent_ = now;
+            server.publish("performance.dropout", performanceJson());
+        } else if (p.lateBlocks < lastLate_ || dropouts < lastDropouts_) {  // reset from elsewhere
+            lastLate_ = p.lateBlocks;
+            lastDropouts_ = dropouts;
+        }
     }
     if (json show = showJson(); show != lastShow_) {
         lastShow_ = show;

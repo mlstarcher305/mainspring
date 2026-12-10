@@ -4627,6 +4627,35 @@ export const commands = [
         "description": "The item's id from library.list."
       }
     ]
+  },
+  {
+    "namespace": "performance",
+    "verb": "get",
+    "method": "performance.get",
+    "summary": "Read the CPU load, late audio callbacks and dropouts, overall and per track.",
+    "description": "Find what is heavy before it clicks: each track's share of the audio callback, the worst moment since the last reset, and how many callbacks ran late. Poll it once or twice a second for a meter, or wait for performance.dropout.",
+    "params": [],
+    "example": {
+      "name": "Read the load",
+      "argv": [
+        "performance",
+        "get"
+      ]
+    }
+  },
+  {
+    "namespace": "performance",
+    "verb": "reset",
+    "method": "performance.reset",
+    "summary": "Start the peaks and the late and dropout counts again.",
+    "params": [],
+    "example": {
+      "name": "Start counting again",
+      "argv": [
+        "performance",
+        "reset"
+      ]
+    }
   }
 ];
 
@@ -4711,5 +4740,9 @@ export const events = [
   {
     "name": "markers.changed",
     "summary": "Markers were added, removed, renamed or moved, from the API, the app or an undo."
+  },
+  {
+    "name": "performance.dropout",
+    "summary": "The audio ran late or the device dropped out. Sent at most once a second while it keeps happening."
   }
 ];

@@ -112,6 +112,9 @@ private:
     int expectedPlaying_ = -1;
     std::chrono::steady_clock::time_point expectedSince_;
     bool sentStopTick_ = true;
+    json performanceJson() const;
+    int64_t lastLate_ = 0, lastDropouts_ = 0;
+    std::chrono::steady_clock::time_point lastDropoutEvent_{};
 };
 
 }  // namespace signalbox::api

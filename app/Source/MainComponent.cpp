@@ -824,6 +824,7 @@ void MainComponent::timerCallback() {
 
     int xruns = -1;
     if (auto* d = deviceManager_.getCurrentAudioDevice()) xruns = d->getXRunCount();
+    session_->setDeviceDropouts(xruns);
     const auto now = juce::Time::getMillisecondCounter();
     const auto status = juce::String(t.recording ? "Recording" : t.playing ? "Playing" : "Stopped") + "   CPU " +
                         juce::String(static_cast<int>(cpuLoad_.load() * 100.0)) + "%   dropouts " +

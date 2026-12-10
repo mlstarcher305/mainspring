@@ -107,6 +107,12 @@ public:
 
     // Peak level of the last block after inserts and gain (for meters).
     std::atomic<float> peak{0.0f};
+    // How much of the audio callback's time this track's own work takes
+    // (clips, instrument and inserts): 1 is the whole budget. `load` is
+    // smoothed over about a tenth of a second; `peakLoad` is the highest
+    // single block since it was last set to 0.
+    std::atomic<float> load{0.0f};
+    std::atomic<float> peakLoad{0.0f};
     // Input frames that did not fit in the record buffer (should stay 0).
     std::atomic<int64_t> recordOverflows{0};
 
@@ -120,6 +126,9 @@ public:
                 const EngineInput& input, bool recording);
     float* const* buffer() { return bufferPtrs_.data(); }
     int collectGarbage();
+    // Audio thread: time spent rendering this track in the current block.
+    void addRenderSeconds(double s) { renderSeconds_ += s; }
+    void finishLoad(double budgetSeconds, float smoothing);
     void setClockIndex(int i) { clockIndex_.store(i, std::memory_order_relaxed); }
     std::atomic<ClipSet*>& clipsPointer() { return clips_; }
     // Message thread: makes this track's time stretchers if it has none yet.
@@ -184,6 +193,7 @@ private:
     SpscQueue<RecordedMidi> midiRecord_{4096};
 
     std::atomic<int64_t> notesFired_{0};
+    double renderSeconds_ = 0.0;
 };
 
 // The engine: clocks, tracks, a transport and a command queue.
@@ -304,6 +314,9 @@ public:
     int64_t position() const { return position_.load(); }
     int64_t recordStartSample() const { return recordStart_.load(); }
     int64_t recordEndSample() const { return recordEnd_.load(); }
+    // How many times the loop jumped back while recording (loop recording:
+    // each pass becomes a take). Starts again at 0 with each recording.
+    int recordWraps() const { return recordWraps_.load(); }
     // Increments each time a recording pass ends.
     int recordPasses() const { return recordPasses_.load(); }
     bool loopEnabled() const { return loopOn_.load(); }
@@ -387,6 +400,7 @@ private:
     int64_t playStart_ = 0;
     std::atomic<int64_t> recordStart_{0};
     std::atomic<int64_t> recordEnd_{0};
+    std::atomic<int> recordWraps_{0};
     std::atomic<int> recordPasses_{0};
     std::atomic<bool> loopOn_{false};
     std::atomic<int64_t> loopStart_{0};

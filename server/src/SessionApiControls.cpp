@@ -227,6 +227,25 @@ void SessionApi::bindControls() {
         session_.resetMeters();
         return json{{"reset", true}};
     });
+    api_.on("performance.get", [this](const json&, CallContext&) { return performanceJson(); });
+    api_.on("performance.reset", [this](const json&, CallContext&) {
+        session_.resetPerformance();
+        lastLate_ = 0;
+        lastDropouts_ = 0;
+        return performanceJson();
+    });
+}
+
+json SessionApi::performanceJson() const {
+    PerformanceInfo p = session_.performance();
+    std::stable_sort(p.tracks.begin(), p.tracks.end(),
+                     [](const auto& a, const auto& b) { return a.load > b.load; });
+    auto r = [](double v) { return std::round(std::max(0.0, v) * 1e4) / 1e4; };
+    json tracks = json::array();
+    for (const auto& t : p.tracks) tracks.push_back({{"track", t.id}, {"load", r(t.load)}, {"peakLoad", r(t.peakLoad)}});
+    return {{"sampleRate", p.sampleRate}, {"blockSize", p.blockSize}, {"load", r(p.load)},
+            {"peakLoad", r(p.peakLoad)},  {"blocks", p.blocks},       {"lateBlocks", p.lateBlocks},
+            {"dropouts", p.dropouts},     {"tracks", tracks}};
 }
 
 }  // namespace signalbox::api
