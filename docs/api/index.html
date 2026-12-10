@@ -53,6 +53,8 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#clocks.add">clocks.add</a>
 <a href="#clocks.setTempo">clocks.setTempo</a>
 <a href="#clocks.setMeter">clocks.setMeter</a>
+<a href="#clocks.setTempoChanges">clocks.setTempoChanges</a>
+<a href="#clocks.setMeterChanges">clocks.setMeterChanges</a>
 <a href="#clocks.link">clocks.link</a>
 <a href="#clocks.unlink">clocks.unlink</a>
 <h2>tracks</h2>
@@ -299,6 +301,8 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#type-MarkerList">MarkerList</a>
 <a href="#type-Performance">Performance</a>
 <a href="#type-TrackFreeze">TrackFreeze</a>
+<a href="#type-TempoChange">TempoChange</a>
+<a href="#type-MeterChange">MeterChange</a>
 </nav><main>
 <h1 class="title">Signalbox API</h1><p class="lead">Control Signalbox from outside the app. Every call is JSON-RPC 2.0 over a WebSocket at ws://&lt;host&gt;:7400/api, and most calls can also be sent as OSC messages over UDP to port 7401. This file is the single source of truth: the server validates every request against it, and the TypeScript SDK, the reference docs and the contract tests are generated from it.</p>
 <h2 class="sec">Concepts</h2>
@@ -698,6 +702,127 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   &quot;beat&quot;: 1
 }</pre></div></div>
 <div class="lbl">OSC</div><pre>/signalbox/clocks/setMeter &quot;b&quot; 5 8</pre>
+</section>
+<section class="m" id="clocks.setTempoChanges"><h3>clocks.setTempoChanges</h3><p class="sum">Set every tempo along a clock: speed-ups, slow-downs and ramps.</p>
+<p class="desc">The list is complete and starts at quarter 0 with the clock's base tempo; send one entry to remove all changes. Clips stay on their quarters, so they move in time with the tempo. A linked clock takes its tempo from its parent, so it is refused until unlinked. One undo step.</p>
+<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends clocks.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>clock</code> <span class="req">required</span></td><td><code>ClockId</code></td><td>The clock's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>tempos</code> <span class="req">required</span></td><td><code>TempoChange[]</code></td><td>Every tempo, the first at quarter 0. <span style="color:var(--muted)">(at least 1 item)</span></td></tr>
+</table>
+<div>Result: <code><a href="#type-ClockState">ClockState</a></code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value, <code>1010</code> Show-safe mode is on</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Ramp clock a from 120 to 140 over eight bars</div>
+<pre>await ms.clocks.setTempoChanges({ clock: &quot;a&quot;, tempos: [{at: 0, bpm: 120, ramp: true}, {at: 32, bpm: 140}] });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;clocks.setTempoChanges&quot;,
+  &quot;params&quot;: {
+    &quot;clock&quot;: &quot;a&quot;,
+    &quot;tempos&quot;: [
+      {
+        &quot;at&quot;: 0,
+        &quot;bpm&quot;: 120,
+        &quot;ramp&quot;: true
+      },
+      {
+        &quot;at&quot;: 32,
+        &quot;bpm&quot;: 140
+      }
+    ]
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;id&quot;: &quot;a&quot;,
+  &quot;bpm&quot;: 120,
+  &quot;meter&quot;: {
+    &quot;numerator&quot;: 4,
+    &quot;denominator&quot;: 4
+  },
+  &quot;link&quot;: null,
+  &quot;quarter&quot;: 0,
+  &quot;bar&quot;: 1,
+  &quot;beat&quot;: 1,
+  &quot;tempos&quot;: [
+    {
+      &quot;at&quot;: 0,
+      &quot;bpm&quot;: 120,
+      &quot;ramp&quot;: true
+    },
+    {
+      &quot;at&quot;: 32,
+      &quot;bpm&quot;: 140,
+      &quot;ramp&quot;: false
+    }
+  ]
+}</pre></div></div>
+</section>
+<section class="m" id="clocks.setMeterChanges"><h3>clocks.setMeterChanges</h3><p class="sum">Set every meter along a clock, for odd bars and changing time signatures.</p>
+<p class="desc">The list is complete and starts at bar 1 with the clock's base meter; send one entry to remove all changes. Metronome tracks and bar numbers follow it. One undo step.</p>
+<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends clocks.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>clock</code> <span class="req">required</span></td><td><code>ClockId</code></td><td>The clock's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>meters</code> <span class="req">required</span></td><td><code>MeterChange[]</code></td><td>Every meter, the first at bar 1. <span style="color:var(--muted)">(at least 1 item)</span></td></tr>
+</table>
+<div>Result: <code><a href="#type-ClockState">ClockState</a></code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value, <code>1010</code> Show-safe mode is on</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Clock b in 4/4, with a bar of 7/8 at bar 9</div>
+<pre>await ms.clocks.setMeterChanges({ clock: &quot;b&quot;, meters: [{bar: 1, numerator: 4, denominator: 4}, {bar: 9, numerator: 7, denominator: 8}, {bar: 10, numerator: 4, denominator: 4}] });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;clocks.setMeterChanges&quot;,
+  &quot;params&quot;: {
+    &quot;clock&quot;: &quot;b&quot;,
+    &quot;meters&quot;: [
+      {
+        &quot;bar&quot;: 1,
+        &quot;numerator&quot;: 4,
+        &quot;denominator&quot;: 4
+      },
+      {
+        &quot;bar&quot;: 9,
+        &quot;numerator&quot;: 7,
+        &quot;denominator&quot;: 8
+      },
+      {
+        &quot;bar&quot;: 10,
+        &quot;numerator&quot;: 4,
+        &quot;denominator&quot;: 4
+      }
+    ]
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;id&quot;: &quot;b&quot;,
+  &quot;bpm&quot;: 90,
+  &quot;meter&quot;: {
+    &quot;numerator&quot;: 4,
+    &quot;denominator&quot;: 4
+  },
+  &quot;link&quot;: null,
+  &quot;quarter&quot;: 0,
+  &quot;bar&quot;: 1,
+  &quot;beat&quot;: 1,
+  &quot;meters&quot;: [
+    {
+      &quot;bar&quot;: 1,
+      &quot;numerator&quot;: 4,
+      &quot;denominator&quot;: 4
+    },
+    {
+      &quot;bar&quot;: 9,
+      &quot;numerator&quot;: 7,
+      &quot;denominator&quot;: 8
+    },
+    {
+      &quot;bar&quot;: 10,
+      &quot;numerator&quot;: 4,
+      &quot;denominator&quot;: 4
+    }
+  ]
+}</pre></div></div>
 </section>
 <section class="m" id="clocks.link"><h3>clocks.link</h3><p class="sum">Make a clock follow another clock's tempo at a ratio.</p>
 <p class="desc">From the parent's next bar line, this clock's tempo is the parent's tempo times the ratio, and it stays in a fixed phase with the parent. At that moment this clock jumps forward to its own next bar line so both start a bar together. The result shows the new link straight away; clocks.get and clocks.tick show the new tempo once the link has taken effect.</p>
@@ -7097,6 +7222,10 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   bar: number;
   /** Beat within the bar, counted from 1 in the meter's beat unit. */
   beat: number;
+  /** Present when the tempo changes along the clock: every tempo, the base first. */
+  tempos?: TempoChange[];
+  /** Present when the meter changes along the clock: every meter, the base first. */
+  meters?: MeterChange[];
 };</pre></section>
 <section class="m" id="type-ClockPosition"><h3>ClockPosition</h3>
 <pre>type ClockPosition = {
@@ -7894,6 +8023,20 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   stale: boolean;
   /** Progress of a freeze or bounce being rendered, or null. */
   rendering: number | null;
+};</pre></section>
+<section class="m" id="type-TempoChange"><h3>TempoChange</h3><p class="desc">A tempo from a quarter on. With ramp, the tempo moves in a straight line (per quarter) to the next change's tempo.</p>
+<pre>type TempoChange = {
+  /** Quarter on the clock where this tempo starts. */
+  at: number;
+  bpm: number;
+  ramp?: boolean;
+};</pre></section>
+<section class="m" id="type-MeterChange"><h3>MeterChange</h3><p class="desc">A meter from the start of a bar on.</p>
+<pre>type MeterChange = {
+  /** Bar where this meter starts, counted from 1. */
+  bar: number;
+  numerator: number;
+  denominator: 1 | 2 | 4 | 8 | 16 | 32;
 };</pre></section>
 <h2 class="sec">Error codes</h2><table><tr><th>Code</th><th>Name</th><th>Meaning</th></tr>
 <tr><td><code>1001</code></td><td>NotFound</td><td>Not found: Names the clock or track that does not exist.</td></tr>

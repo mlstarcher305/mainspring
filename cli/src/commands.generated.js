@@ -358,6 +358,74 @@ export const commands = [
   },
   {
     "namespace": "clocks",
+    "verb": "set-tempo-changes",
+    "method": "clocks.setTempoChanges",
+    "summary": "Set every tempo along a clock: speed-ups, slow-downs and ramps.",
+    "description": "The list is complete and starts at quarter 0 with the clock's base tempo; send one entry to remove all changes. Clips stay on their quarters, so they move in time with the tempo. A linked clock takes its tempo from its parent, so it is refused until unlinked. One undo step.",
+    "params": [
+      {
+        "name": "clock",
+        "flag": "clock",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The clock's id."
+      },
+      {
+        "name": "tempos",
+        "flag": "tempos",
+        "required": true,
+        "positional": true,
+        "type": "json",
+        "description": "Every tempo, the first at quarter 0."
+      }
+    ],
+    "example": {
+      "name": "Ramp clock a from 120 to 140 over eight bars",
+      "argv": [
+        "clocks",
+        "set-tempo-changes",
+        "a",
+        "[{\"at\":0,\"bpm\":120,\"ramp\":true},{\"at\":32,\"bpm\":140}]"
+      ]
+    }
+  },
+  {
+    "namespace": "clocks",
+    "verb": "set-meter-changes",
+    "method": "clocks.setMeterChanges",
+    "summary": "Set every meter along a clock, for odd bars and changing time signatures.",
+    "description": "The list is complete and starts at bar 1 with the clock's base meter; send one entry to remove all changes. Metronome tracks and bar numbers follow it. One undo step.",
+    "params": [
+      {
+        "name": "clock",
+        "flag": "clock",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The clock's id."
+      },
+      {
+        "name": "meters",
+        "flag": "meters",
+        "required": true,
+        "positional": true,
+        "type": "json",
+        "description": "Every meter, the first at bar 1."
+      }
+    ],
+    "example": {
+      "name": "Clock b in 4/4, with a bar of 7/8 at bar 9",
+      "argv": [
+        "clocks",
+        "set-meter-changes",
+        "b",
+        "[{\"bar\":1,\"numerator\":4,\"denominator\":4},{\"bar\":9,\"numerator\":7,\"denominator\":8},{\"bar\":10,\"numerator\":4,\"denominator\":4}]"
+      ]
+    }
+  },
+  {
+    "namespace": "clocks",
     "verb": "link",
     "method": "clocks.link",
     "summary": "Make a clock follow another clock's tempo at a ratio.",
