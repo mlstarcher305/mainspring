@@ -1,0 +1,32 @@
+{
+  "id": "tall",
+  "name": "Tall tracks",
+  "description": "Big rows for editing: every control, the track's kind and clock on their own line.",
+  "regions": {
+    "left": { "open": false, "size": 300, "views": [], "active": "" },
+    "right": { "open": false, "size": 340, "views": [], "active": "" },
+    "bottom": { "open": true, "size": 300, "views": ["editor", "devices", "mix"], "active": "devices" }
+  },
+  "floating": [{ "view": "log", "open": false }],
+  "tracks": {
+    "header": "left",
+    "width": 340,
+    "height": 136,
+    "elements": [
+      { "id": "name", "row": 1, "align": "fill" },
+      { "id": "remove", "row": 1, "align": "right" },
+      { "id": "arm", "row": 2, "align": "left" },
+      { "id": "mute", "row": 2, "align": "left" },
+      { "id": "solo", "row": 2, "align": "left" },
+      { "id": "volume", "row": 2, "align": "fill" },
+      { "id": "input", "row": 3, "align": "left" },
+      { "id": "monitor", "row": 3, "align": "left" },
+      { "id": "instrument", "row": 3, "align": "fill" },
+      { "id": "kind", "row": 4, "align": "left" },
+      { "id": "clock", "row": 4, "align": "left" },
+      { "id": "edit", "row": 4, "align": "right" },
+      { "id": "fx", "row": 4, "align": "right" },
+      { "id": "meter", "row": 1, "align": "right" }
+    ]
+  }
+}

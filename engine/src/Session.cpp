@@ -1779,6 +1779,7 @@ std::string Session::toJson() const {
     }
     j["tracks"] = tracks;
     j["mixer"] = json::parse(mixerJson());
+    if (const json ui = json::parse(uiJson_, nullptr, false); ui.is_object() && !ui.empty()) j["ui"] = ui;
     return j.dump(2);
 }
 
@@ -2096,6 +2097,7 @@ bool Session::loadJson(const std::string& text, const std::string& baseDir, std:
     tracks_ = std::move(tracks);
     adoptEngine(std::move(next));
     applyMixerJson(j.contains("mixer") ? j["mixer"].dump() : std::string("{}"));
+    uiJson_ = j.contains("ui") && j["ui"].is_object() ? j["ui"].dump() : std::string("{}");
     trackCounter_ = static_cast<int>(tracks_.size());
     clipCounter_ = 0;
     for (const auto& m : tracks_) clipCounter_ += static_cast<int>(m.clips.size());

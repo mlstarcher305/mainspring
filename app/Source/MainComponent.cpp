@@ -381,6 +381,11 @@ MainComponent::MainComponent() {
     registerViews();
     workbench_.onLayoutChanged = [this] { layoutChanged(); };
     if (api_) workbench_.setLayout(api_->layouts().current());
+    arrange_.setTrackLayout(workbench_.layoutPart("tracks"));
+    arrange_.onTrackLayoutChanged = [this](const nlohmann::json& tracks) {
+        workbench_.setLayoutPart("tracks", tracks);
+        layoutChanged();
+    };
 
     setWantsKeyboardFocus(true);
     setSize(1280, 780);
@@ -1030,6 +1035,7 @@ void MainComponent::applyLayout(const std::string& id) {
     try {
         api_->layouts().apply(id);
         workbench_.setLayout(api_->layouts().current());
+        arrange_.setTrackLayout(workbench_.layoutPart("tracks"));
         log("Layout: " + juce::String(api_->layouts().current().value("name", id)));
     } catch (const std::exception& e) {
         log("Can't use layout " + juce::String(id) + ": " + juce::String(e.what()));
@@ -1051,6 +1057,7 @@ void MainComponent::saveLayoutAs() {
             safe->api_->layouts().setCurrent(safe->workbench_.layout());
             const auto id = safe->api_->layouts().saveCurrentAs(name.toStdString());
             safe->workbench_.setLayout(safe->api_->layouts().current());
+            safe->arrange_.setTrackLayout(safe->workbench_.layoutPart("tracks"));
             safe->log("Saved layout " + name + " (" + juce::String(id) + ".json in ~/.signalbox/layouts)");
         } catch (const std::exception& e) {
             safe->log("Couldn't save the layout: " + juce::String(e.what()));

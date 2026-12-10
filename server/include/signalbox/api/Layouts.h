@@ -20,7 +20,8 @@ namespace signalbox::api {
 //       "right":  { "open": true,  "size": 520, "views": ["mix"],             "active": "mix" },
 //       "bottom": { "open": false, "size": 360, "views": ["devices", "editor"], "active": "devices" } },
 //     "floating": [ { "view": "log", "open": false, "x": 600, "y": 400, "w": 620, "h": 280 } ],
-//     "tracks": { "header": "left", "headerWidth": 380, "height": 72, "elements": [] } }
+//     "tracks": { "header": "left", "width": 380, "height": 72,
+//                 "elements": [ { "id": "name", "row": 1, "align": "left" }, ... ] } }
 //
 // The middle of the window (the arrangement) and the header (toolbar and
 // clocks) are always there. A view sits in the region whose list names it,
@@ -76,6 +77,11 @@ public:
     static std::vector<std::string> check(const json& layout);
     // Fills in every region and drops a view listed twice (the first place wins).
     static json normalized(const json& layout);
+    // How track headers look when a layout doesn't say: the header on the
+    // left, 380 px wide, rows 72 px tall, and every control in two rows.
+    static json defaultTracks();
+    // The controls a track header can show, by id, with their default widths.
+    static const std::vector<std::pair<std::string, int>>& trackElements();
     // An id made from a name: "My Mix!" -> "my-mix".
     static std::string idFromName(const std::string& name);
 

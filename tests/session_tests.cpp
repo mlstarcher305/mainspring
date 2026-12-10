@@ -1110,4 +1110,19 @@ TEST_SUITE("session") {
         s.redo();
         CHECK(nlohmann::json::parse(s.toJson())["clocks"] == nlohmann::json::parse(after)["clocks"]);
     }
+
+    TEST_CASE("front ends keep their own state in the project's ui object") {
+        Session s;
+        CHECK(s.uiJson() == "{}");
+        CHECK_FALSE(nlohmann::json::parse(s.toJson()).contains("ui"));
+        s.setUiJson(R"({"trackHeights":{"t1":120}})");
+        const auto saved = s.toJson();
+        CHECK(nlohmann::json::parse(saved)["ui"]["trackHeights"]["t1"] == 120);
+        Session again;
+        std::string error;
+        REQUIRE_MESSAGE(again.loadJson(saved, {}, error), error);
+        CHECK(nlohmann::json::parse(again.uiJson())["trackHeights"]["t1"] == 120);
+        again.newProject();
+        CHECK(again.uiJson() == "{}");
+    }
 }

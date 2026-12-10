@@ -664,6 +664,7 @@ TEST_CASE("layouts: presets, the layout in use, saving, checks") {
         LayoutStore store({(dir / "layouts").string()});
         const auto list = store.list();
         REQUIRE(list.size() >= 3);
+        for (const auto& l : list) CHECK_MESSAGE(!l.contains("error"), l.dump());
         CHECK(store.baseId() == "default");
         CHECK_FALSE(store.modified());
         // Every region is filled in, and the default keeps the mixer in the bottom dock.
@@ -713,5 +714,12 @@ TEST_CASE("layouts: presets, the layout in use, saving, checks") {
     CHECK(all.find("regions.left.size") != std::string::npos);
     CHECK_THROWS_AS(LayoutStore({"-"}).setCurrent({{"regions", 3}}), ApiError);
     CHECK(LayoutStore::idFromName("  Pro  Mix 2 ") == "pro-mix-2");
+    // Track headers: defaults fill in what a layout leaves out, and bad values are named.
+    const auto t = LayoutStore::normalized({{"id", "x"}, {"tracks", {{"header", "right"}}}})["tracks"];
+    CHECK(t["header"] == "right");
+    CHECK(t["height"] == 72);
+    CHECK(t["elements"].size() == LayoutStore::defaultTracks()["elements"].size());
+    const auto bad = LayoutStore::check({{"id", "x"}, {"tracks", {{"header", "top"}, {"elements", {{{"id", "mute"}, {"align", "middle"}}}}}}});
+    REQUIRE(bad.size() == 2);
     fs::remove_all(dir);
 }
