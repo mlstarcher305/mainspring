@@ -176,4 +176,134 @@ void LevelMeter::mouseDown(const juce::MouseEvent&) {
     if (onClipClicked) onClipClicked();
 }
 
+// ------------------------------------------------------------------ drag number
+
+DragNumber::DragNumber() {
+    setMouseCursor(juce::MouseCursor::UpDownResizeCursor);
+    setWantsKeyboardFocus(false);
+    setRepaintsOnMouseActivity(true);
+}
+
+void DragNumber::setRange(double min, double max, double coarse, double fine) {
+    min_ = min;
+    max_ = max;
+    coarse_ = coarse;
+    fine_ = fine;
+    value_ = juce::jlimit(min_, max_, value_);
+    repaint();
+}
+
+void DragNumber::setValue(double v, bool notify) {
+    v = juce::jlimit(min_, max_, v);
+    if (juce::exactlyEqual(v, value_)) return;
+    value_ = v;
+    repaint();
+    if (notify && onChange) onChange(value_);
+}
+
+double DragNumber::snap(double raw, bool fineMode, double coarse, double fine) {
+    const double step = fineMode ? fine : coarse;
+    return step > 0 ? std::round(raw / step) * step : raw;
+}
+
+juce::String DragNumber::text() const {
+    // Whole numbers read as "120"; fine values keep their decimals ("120.25").
+    const bool whole = std::abs(value_ - std::round(value_)) < 1e-6;
+    const int decimals = fine_ >= 1.0 ? 0 : static_cast<int>(std::ceil(-std::log10(fine_) - 1e-9));
+    auto s = whole ? juce::String(static_cast<int>(std::round(value_))) : juce::String(value_, decimals);
+    if (!whole) s = s.trimCharactersAtEnd("0").trimCharactersAtEnd(".");
+    return s;
+}
+
+void DragNumber::commit(double v) {
+    v = juce::jlimit(min_, max_, v);
+    if (juce::exactlyEqual(v, value_)) return;
+    value_ = v;
+    repaint();
+    if (onChange) onChange(value_);
+}
+
+void DragNumber::paint(juce::Graphics& g) {
+    const auto& t = Theme::current();
+    auto r = getLocalBounds().toFloat().reduced(0.5f);
+    g.setColour(dragging_ ? t.field.brighter(0.08f) : isMouseOver() ? t.field.brighter(0.04f) : t.field);
+    g.fillRoundedRectangle(r, t.radius);
+    g.setColour(dragging_ ? t.accent : t.border);
+    g.drawRoundedRectangle(r, t.radius, t.borderWidth > 0 ? t.borderWidth : 1.0f);
+    if (editor_) return;
+    const float size = fontSize_ > 0 ? fontSize_ : std::min(t.titleFontSize, static_cast<float>(getHeight()) * 0.6f);
+    auto area = getLocalBounds().reduced(6, 0);
+    if (suffix_.isNotEmpty()) {
+        g.setFont(t.font(t.smallFontSize));
+        g.setColour(t.textDim);
+        const int w = juce::GlyphArrangement::getStringWidthInt(t.font(t.smallFontSize), suffix_) + 2;
+        g.drawText(suffix_, area.removeFromRight(w), juce::Justification::centredRight);
+    }
+    g.setColour(isEnabled() ? t.text : t.textDim);
+    g.setFont(t.mono(size, true));
+    g.drawText(text(), area, juce::Justification::centredRight);
+}
+
+void DragNumber::mouseDown(const juce::MouseEvent& e) {
+    if (!isEnabled()) return;
+    dragging_ = true;
+    raw_ = value_;
+    lastY_ = e.position.y;
+    repaint();
+}
+
+void DragNumber::mouseDrag(const juce::MouseEvent& e) {
+    if (!dragging_) return;
+    const bool fineMode = e.mods.isCommandDown();
+    // Up is more. Coarse: one step every 3 pixels; fine: one fine step per pixel.
+    const float dy = lastY_ - e.position.y;
+    lastY_ = e.position.y;
+    raw_ += fineMode ? dy * fine_ : dy * coarse_ / 3.0;
+    raw_ = juce::jlimit(min_, max_, raw_);
+    commit(snap(raw_, fineMode, coarse_, fine_));
+}
+
+void DragNumber::mouseUp(const juce::MouseEvent&) {
+    dragging_ = false;
+    repaint();
+}
+
+void DragNumber::mouseDoubleClick(const juce::MouseEvent&) {
+    if (!isEnabled()) return;
+    editor_ = std::make_unique<juce::TextEditor>();
+    editor_->setJustification(juce::Justification::centredRight);
+    editor_->setFont(Theme::current().mono(std::min(Theme::current().titleFontSize, static_cast<float>(getHeight()) * 0.6f), true));
+    editor_->setText(text(), false);
+    editor_->selectAll();
+    editor_->onReturnKey = [this] { closeEditor(true); };
+    editor_->onEscapeKey = [this] { closeEditor(false); };
+    editor_->onFocusLost = [this] { closeEditor(true); };
+    addAndMakeVisible(*editor_);
+    resized();
+    editor_->grabKeyboardFocus();
+}
+
+void DragNumber::closeEditor(bool apply) {
+    if (!editor_) return;
+    const auto typed = editor_->getText().retainCharacters("0123456789.-");
+    // Defer the delete: this is called from the editor's own callbacks.
+    juce::MessageManager::callAsync([safe = juce::Component::SafePointer<DragNumber>(this)] {
+        if (safe) {
+            safe->editor_.reset();
+            safe->repaint();
+        }
+    });
+    if (apply && typed.isNotEmpty()) commit(snap(typed.getDoubleValue(), true, coarse_, fine_));
+}
+
+void DragNumber::mouseWheelMove(const juce::MouseEvent& e, const juce::MouseWheelDetails& w) {
+    if (!isEnabled() || std::abs(w.deltaY) < 1e-4f) return;
+    const double step = e.mods.isCommandDown() ? fine_ * 10.0 : coarse_;
+    commit(snap(value_ + (w.deltaY > 0 ? step : -step), e.mods.isCommandDown(), coarse_, fine_));
+}
+
+void DragNumber::resized() {
+    if (editor_) editor_->setBounds(getLocalBounds().reduced(2));
+}
+
 }  // namespace signalbox::app

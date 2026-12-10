@@ -55,7 +55,7 @@ node tools/signalbox-ext.mjs install ./my-extension
 node tools/signalbox-ext.mjs logs org.example.tempo-drift
 ```
 
-Or use the app: **Extensions** in the toolbar lists what is installed (with
+Or use the app: **Settings > Extensions** (Cmd-comma) lists what is installed (with
 its state, an on/off switch, its panel, Restart and Remove), offers the
 example extensions that come with Signalbox, installs any folder after
 showing what its permissions allow, and shows the selected extension's
@@ -235,7 +235,7 @@ imported by `main.js` (`import ... from './panel/x.js'`).
    `running` is good. `crashed` or `waiting` comes with `last error`.
 2. `node tools/signalbox-ext.mjs logs <id>` prints its last 20 lines and
    then follows its output (the API method is `extensions.logs`, which keeps
-   the last 500 lines of each extension; the app's Extensions window shows
+   the last 500 lines of each extension; the app's Extensions page in Settings shows
    them too).
 3. Edit `main.js`; the log shows `files changed, reloading`.
 4. For a headless test without the app: `build/tools/signalboxd -` starts an

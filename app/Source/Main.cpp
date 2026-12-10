@@ -64,11 +64,14 @@ public:
 #endif
         juce::LookAndFeel::setDefaultLookAndFeel(&ThemeLookAndFeel::instance());
         window_ = std::make_unique<MainWindow>();
-        // --show mixer|extensions opens that window too (handy for screenshots).
+        // --show mixer|log|extensions|settings[:page] opens that too (handy for screenshots).
         if (const int i = args.indexOf("--show"); i >= 0 && i + 1 < args.size())
             if (auto* main = dynamic_cast<MainComponent*>(window_->getContentComponent())) {
-                if (args[i + 1] == "mixer") main->showMixer();
-                if (args[i + 1] == "extensions") main->showExtensions();
+                const auto what = args[i + 1];
+                if (what == "mixer") main->showMixer();
+                if (what == "log") main->toggleLog();
+                if (what == "extensions") main->showExtensions();
+                if (what.startsWith("settings")) main->showSettings(what.fromFirstOccurrenceOf(":", false, false));
             }
     }
 

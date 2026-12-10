@@ -71,4 +71,43 @@ private:
     bool showScale_ = false;
 };
 
+// A number you drag up and down, like a tempo field in Ableton or Logic.
+// Dragging moves in whole steps (`coarse`, 1 for BPM); holding Cmd while
+// dragging moves in fine steps (`fine`, 0.01). Double-click to type a value,
+// the mouse wheel nudges it. onChange fires as it moves.
+class DragNumber final : public juce::Component, public juce::SettableTooltipClient {
+public:
+    DragNumber();
+    void setRange(double min, double max, double coarse = 1.0, double fine = 0.01);
+    void setValue(double v, bool notify = false);
+    double getValue() const { return value_; }
+    void setSuffix(const juce::String& s) { suffix_ = s; repaint(); }
+    void setFontSize(float size) { fontSize_ = size; repaint(); }
+    bool isDragging() const { return dragging_ || editor_ != nullptr; }
+    std::function<void(double)> onChange;
+
+    void paint(juce::Graphics& g) override;
+    void mouseDown(const juce::MouseEvent& e) override;
+    void mouseDrag(const juce::MouseEvent& e) override;
+    void mouseUp(const juce::MouseEvent& e) override;
+    void mouseDoubleClick(const juce::MouseEvent& e) override;
+    void mouseWheelMove(const juce::MouseEvent& e, const juce::MouseWheelDetails& w) override;
+    void resized() override;
+
+    // The value a drag lands on: whole coarse steps, or fine steps with Cmd.
+    static double snap(double raw, bool fineMode, double coarse, double fine);
+    juce::String text() const;
+
+private:
+    void commit(double v);
+    void closeEditor(bool apply);
+
+    double value_ = 120.0, min_ = 30.0, max_ = 300.0, coarse_ = 1.0, fine_ = 0.01;
+    double raw_ = 120.0;  // the unrounded value under the mouse while dragging
+    float lastY_ = 0.0f, fontSize_ = 0.0f;
+    bool dragging_ = false;
+    juce::String suffix_;
+    std::unique_ptr<juce::TextEditor> editor_;
+};
+
 }  // namespace signalbox::app

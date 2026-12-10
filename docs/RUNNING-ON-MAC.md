@@ -19,33 +19,64 @@ Keys: **space** plays and stops, **R** records, **Cmd-S** saves, **Delete** remo
 
 The build runs on Apple Silicon and Intel Macs with macOS 12 or newer.
 
+## Finding your way around
+
+The toolbar keeps what you use while playing: **+** (add a track or clock), undo and redo, the transport
+(stop, play, record, loop), the play position, **Sync**, then on the right **Show** (show-safe), the **Mix**
+and **Devices** views, the **Log** and **Settings**. Hover any icon for what it does. Everything else is in
+the menu bar (File, Edit, Track, Transport, View) and in **Settings** (Cmd-comma): Audio & MIDI, Plugins,
+Extensions, Appearance (themes) and Remote control (your phone).
+
+| Keys | Does |
+| --- | --- |
+| Space | Play / stop |
+| R | Record on armed tracks |
+| Cmd-L | Loop on or off; with a range dragged across the lanes, loop that range |
+| M / D | Mix view / Devices view under the tracks |
+| Cmd-Alt-L | The log, in a floating panel (drag it by its title, resize from the corner) |
+| Cmd-comma | Settings |
+| Cmd-T / Shift-Cmd-T | New audio track / new MIDI track |
+| Cmd-Z / Shift-Cmd-Z | Undo / redo |
+
+**Loops.** Drag in the top half of the ruler (the strip with bar numbers) to set a loop; it snaps to the beats
+of the selected track's clock (hold Alt to place it freely). Drag its edges to change it, drag its middle to
+move it, click it to switch it on or off. Or drag across empty lanes to select a range and press Cmd-L.
+
+**Tempo.** Drag a clock's BPM up or down: it moves in whole BPM. Hold Cmd while dragging for hundredths.
+Double-click it to type a value.
+
+The log is hidden at first. The toolbar shows each new message for a few seconds, and the log button gets a
+red dot when something went wrong; click it (or the message) to open the log.
+
 ## 2. M0: sound comes out
 
-1. Click **Audio settings** and pick your audio interface as the output.
-2. Tick **Test tone**. You should hear a steady 440 Hz tone. Untick it.
+1. Open **Settings** (Cmd-comma) > **Audio & MIDI** and pick your audio interface as the output.
+2. Tick **Play a test tone**. You should hear a steady 440 Hz tone. Untick it.
 
 ## 3. M1: two clocks
 
-Choose **Demos > Two clocks**. It opens a scene with **clock A** at 120 BPM in 4/4 and **clock B** at 90 BPM in
+Choose **File > Open Demo: Two Clocks**. It opens a scene with **clock A** at 120 BPM in 4/4 and **clock B** at 90 BPM in
 7/8. A's tracks (a click and a bass line) sit to the left, B's (a click and an arpeggio) to the right. Each
 track's lane draws its own clock's bar lines, so you can see the two grids drift apart and meet again.
 
 1. Press **Play**. You hear two independent grooves. Their bar lines (the higher clicks) meet every 14 seconds.
-2. Change A's tempo with its slider. Only A changes.
+2. Change A's tempo by dragging its BPM. Only A changes.
 3. Set B's link menu to **linked to A** with ratio **3:4**. On A's next bar line, B jumps to the start of its
    own bar and from then on runs at exactly three quarters of A's tempo (90 BPM when A is at 120). Now move A's
    tempo: B follows it. Try **3:2** for B at one and a half times A.
 4. Change a meter (for example B to 5/8) and listen to the click pattern change.
 5. **Soak test (the M1 done test on real hardware):** set your interface's buffer size to what you normally
-   record with, press Play and leave it for an hour. The status line counts **dropouts** (reported by macOS) and
-   **late buffers** (our own audio code taking longer than the buffer allows). Both should stay at 0. A line is
-   written every minute to the session log; its path is shown in the log panel when the app starts (normally
+   record with, press Play and leave it for an hour. Hover the CPU readout in the toolbar: it counts
+   **dropouts** (reported by macOS) and **late buffers** (our own audio code taking longer than the buffer
+   allows). Both should stay at 0. A line is written every minute to the session log; its path is the first
+   line of the log (View > Log) when the app starts (normally
    `~/Library/Logs/Signalbox/`).
 
 ## 4. M2: plugins follow their own track's tempo
 
-1. Click **Scan plugins**. Plugins are opened in a separate helper process, so a plugin that crashes is
-   blocked instead of taking Signalbox down. The log shows progress and lists anything blocked. The test
+1. Open **Settings > Plugins** and click **Scan for plugins**. Plugins are opened in a separate helper
+   process, so a plugin that crashes is blocked instead of taking Signalbox down. The page shows progress,
+   lists what was found and names anything blocked. The test
    plugin in the download folder is found automatically because it sits next to the app; your installed
    plugins are scanned too. With a large collection the first scan takes a few minutes; after that only new or
    changed plugins are scanned.
@@ -88,13 +119,13 @@ track's lane draws its own clock's bar lines, so you can see the two grids drift
    stereo). Click **R** to arm it: with **Hear: auto** you now hear the input. Press **Record** (or R), play
    for a bit, press **Stop**. A green clip with the waveform appears where you played. Stop takes you back to
    where you started; press Play to hear it.
-3. **Timing check.** **Add track > Click track** adds a metronome on clock A. Play along with it (clap, or tap
+3. **Timing check.** **+ > Click track** adds a metronome on clock A. Play along with it (clap, or tap
    your instrument) while recording on Audio 1, then mute the click and play it back: your hits should sit on
    the beat lines. If everything is consistently early or late, tell me roughly how much.
 4. **Record MIDI.** Plug in a MIDI keyboard before starting Signalbox (it listens to every MIDI input). On
    **MIDI 1** (input **MIDI: all devices**), arm and play: you hear the synth. Record, and a blue clip with your
    notes appears, placed on that track's own clock.
-5. **Tracks on different clocks.** **Add track > New clock** makes clock B. Set its tempo and meter in its strip,
+5. **Tracks on different clocks.** **+ > New clock** makes clock B. Set its tempo and meter in its strip,
    add a MIDI track and pick **B** in its clock menu. Its lane shows B's bar lines. Record on it while A's
    tracks play.
 6. **Arrange.** Drag clips along their lane (they snap to the track's beats; hold Alt to move freely).
@@ -158,13 +189,13 @@ reverb, written in Faust. Load an effect with **FX > Slot N > Faust file...**. L
    (right-drag erases). Choose a scale (for example C Major): rows outside it are shaded and new notes land on
    it. **Tools** has quantize, humanize, legato, fit to scale and chords. Notes from the track's other clips
    show faintly; double-click one to edit that clip.
-6. **Themes.** **Theme** in the toolbar switches between Dark, Light and Flare; **New theme from this one...**
+6. **Themes.** **Settings > Appearance** switches between Dark, Light and Flare; **New theme from this one...**
    copies the current one into `~/.signalbox/themes`, and saving the file there restyles the app live.
 
 ## 10. The audio editor
 
 1. Record something, or drag in a drum loop, then **double-click the audio clip** (or right-click it >
-   **Edit audio...**). The Editor tab under the tracks shows the whole file; the part the clip plays is
+   **Edit audio...**). The editor opens under the tracks and shows the whole file; the part the clip plays is
    bright, the rest is dimmed. **+**, **-** and **Fit** zoom (Cmd + wheel too).
 2. **Envelope.** The yellow line is the clip's gain. Drag the line to add a point and shape it, drag a point
    to move it (hold Shift to snap back to 0 dB), double-click or right-click a point to delete it. Play: the
