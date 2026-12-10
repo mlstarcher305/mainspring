@@ -365,7 +365,7 @@ void DeviceView::rebuildStripList() {
     }
     for (const auto& b : session_.buses()) {
         ids.push_back(b.id);
-        names.add(b.id == "master" ? juce::String("Master") : "Bus: " + juce::String(b.name.empty() ? b.id : b.name));
+        names.add("Group: " + juce::String(b.name.empty() ? b.id : b.name));
     }
     if (ids != stripIds_) {
         stripIds_ = ids;

@@ -1057,7 +1057,7 @@ export const commands = [
     "namespace": "mixer",
     "verb": "get",
     "method": "mixer.get",
-    "summary": "Get the buses and the delay the mix adds.",
+    "summary": "Get the groups, the mix outputs and the delay the mix adds.",
     "params": [],
     "example": {
       "name": "The default mix",
@@ -1071,7 +1071,7 @@ export const commands = [
     "namespace": "mixer",
     "verb": "add-bus",
     "method": "mixer.addBus",
-    "summary": "Add a bus: a mix of tracks with its own effects that feeds the master bus.",
+    "summary": "Add a group with no children (a return for sends): it sums whatever is routed or sent to it and goes to the main group. Same as mixer.addGroup with kind sum.",
     "params": [
       {
         "name": "name",
@@ -1096,7 +1096,7 @@ export const commands = [
     "namespace": "mixer",
     "verb": "remove-bus",
     "method": "mixer.removeBus",
-    "summary": "Remove a bus. Tracks that went to it go to the master bus; sends to it turn off.",
+    "summary": "Remove a group (same as mixer.removeGroup): its children move to where it went; sends to it turn off.",
     "params": [
       {
         "name": "bus",
@@ -1112,7 +1112,7 @@ export const commands = [
       "argv": [
         "mixer",
         "remove-bus",
-        "b1"
+        "g1"
       ]
     }
   },
@@ -1172,7 +1172,7 @@ export const commands = [
       }
     ],
     "example": {
-      "name": "Turn the master down",
+      "name": "Turn the main group down (\"master\" still names it)",
       "argv": [
         "mixer",
         "update-bus",
@@ -1292,7 +1292,8 @@ export const commands = [
     "namespace": "mixer",
     "verb": "set-output",
     "method": "mixer.setOutput",
-    "summary": "Send a track's output to the master bus or to a bus.",
+    "summary": "Send a track or group somewhere: into a group, to a pair of outputs, or nowhere. This is how strips move between groups.",
+    "description": "A group cannot go into itself or into a group inside it.",
     "params": [
       {
         "name": "track",
@@ -1300,7 +1301,7 @@ export const commands = [
         "required": true,
         "positional": true,
         "type": "string",
-        "description": "The track's id."
+        "description": "The track or group. (Called track for older clients; any strip id works.)"
       },
       {
         "name": "bus",
@@ -1308,7 +1309,7 @@ export const commands = [
         "required": true,
         "positional": true,
         "type": "string",
-        "description": "\"master\" or a bus id."
+        "description": "Where it goes: a group id, out:1-2, out:3-4, ..., or none. (Called bus for older clients.)"
       }
     ],
     "example": {
@@ -1317,7 +1318,31 @@ export const commands = [
         "mixer",
         "set-output",
         "drums",
-        "b1"
+        "g1"
+      ]
+    }
+  },
+  {
+    "namespace": "mixer",
+    "verb": "set-mix-target",
+    "method": "mixer.setMixTarget",
+    "summary": "Choose which pair of outputs is \"the mix\": what the loudness meter measures and what export renders as the mix.",
+    "params": [
+      {
+        "name": "output",
+        "flag": "output",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "out:1-2, out:3-4, ..."
+      }
+    ],
+    "example": {
+      "name": "Measure outputs 3-4",
+      "argv": [
+        "mixer",
+        "set-mix-target",
+        "out:3-4"
       ]
     }
   },
@@ -1349,7 +1374,7 @@ export const commands = [
         "required": true,
         "positional": true,
         "type": "string",
-        "description": "The bus it feeds, or \"\" to turn the send off."
+        "description": "A sum group, or empty to turn the send off."
       },
       {
         "name": "level",
@@ -1375,7 +1400,7 @@ export const commands = [
         "set-send",
         "bells",
         "0",
-        "b1",
+        "g1",
         "--level",
         "0.5"
       ]
@@ -1547,7 +1572,7 @@ export const commands = [
     "namespace": "export",
     "verb": "start",
     "method": "export.start",
-    "summary": "Render the project to audio files: the mix, and optionally one stem per track and bus.",
+    "summary": "Render the project to audio files: the mix, and optionally stems and chosen groups.",
     "description": "Rendering happens offline, in the background, faster than real time, while you keep playing. It renders a copy of the project as it is when you call. export.progress reports progress and the files when it is done. Only from programs on this computer.",
     "localOnly": true,
     "params": [
@@ -1565,7 +1590,7 @@ export const commands = [
         "required": false,
         "positional": false,
         "type": "string",
-        "description": "File name for the mix, without extension. Default \"mix\". Stems are named after it and the track or bus."
+        "description": "File name for the mix, without extension. Default \"mix\". Stems are named after it and the track or group."
       },
       {
         "name": "format",
@@ -1588,7 +1613,7 @@ export const commands = [
         "required": false,
         "positional": false,
         "type": "boolean",
-        "description": "Write the master output. Default true."
+        "description": "Write the mix outputs (mixer.setMixTarget, default out:1-2). Default true."
       },
       {
         "name": "stems",
@@ -1596,7 +1621,15 @@ export const commands = [
         "required": false,
         "positional": false,
         "type": "boolean",
-        "description": "Write one file per track and bus, lined up with the mix so they sum to it. Default false."
+        "description": "Write one file per track and group, lined up with the mix. A group that is the only thing reaching the mix outputs is the mix, so it gets no stem. Default false."
+      },
+      {
+        "name": "groups",
+        "flag": "groups",
+        "required": false,
+        "positional": false,
+        "type": "json",
+        "description": "Groups to bounce, one file each, with or without stems."
       },
       {
         "name": "startSeconds",
@@ -3531,10 +3564,10 @@ export const commands = [
     "namespace": "mixer",
     "verb": "groups",
     "method": "mixer.groups",
-    "summary": "List the VCA and link groups.",
+    "summary": "List every group, parents before their children.",
     "params": [],
     "example": {
-      "name": "No groups yet",
+      "name": "A new project's Main group",
       "argv": [
         "mixer",
         "groups"
@@ -3545,7 +3578,7 @@ export const commands = [
     "namespace": "mixer",
     "verb": "add-group",
     "method": "mixer.addGroup",
-    "summary": "Add a VCA group (its own fader scales its members) or a link group (members move together).",
+    "summary": "Group tracks and groups: a new group goes where its members went (if they agree, else into the main group) and they move into it.",
     "params": [
       {
         "name": "name",
@@ -3562,10 +3595,11 @@ export const commands = [
         "positional": false,
         "type": "string",
         "enum": [
+          "sum",
           "vca",
           "link"
         ],
-        "description": "vca (default) or link."
+        "description": "sum (default): the children's audio runs through the group's effects and fader. vca: no audio of its own; its fader scales the children. link: a vca group with link on, so the children move together."
       },
       {
         "name": "members",
@@ -3573,18 +3607,16 @@ export const commands = [
         "required": false,
         "positional": false,
         "type": "json",
-        "description": "Tracks and buses in it."
+        "description": "Tracks and groups to put in it."
       }
     ],
     "example": {
-      "name": "A VCA for the band",
+      "name": "A drum group",
       "argv": [
         "mixer",
         "add-group",
         "--name",
-        "Band",
-        "--kind",
-        "vca",
+        "Drums",
         "--members",
         "[\"drums\",\"bells\"]"
       ]
@@ -3594,7 +3626,8 @@ export const commands = [
     "namespace": "mixer",
     "verb": "update-group",
     "method": "mixer.updateGroup",
-    "summary": "Change a group: name, members, its fader and mute (VCA), colour.",
+    "summary": "Change a group: name, kind, link, members, where it goes, its port, fader, pan, mute, intensity and colour.",
+    "description": "Members not listed move out to where the group goes; listed ones move in.",
     "params": [
       {
         "name": "group",
@@ -3618,7 +3651,7 @@ export const commands = [
         "required": false,
         "positional": false,
         "type": "json",
-        "description": "The new member list."
+        "description": "Its children: listed strips move in, others move out to where the group goes."
       },
       {
         "name": "gain",
@@ -3626,7 +3659,7 @@ export const commands = [
         "required": false,
         "positional": false,
         "type": "number",
-        "description": "VCA fader, linear 0 to 4."
+        "description": "Fader, linear 0 to 4."
       },
       {
         "name": "muted",
@@ -3634,7 +3667,7 @@ export const commands = [
         "required": false,
         "positional": false,
         "type": "boolean",
-        "description": "Mute every member (VCA)."
+        "description": "Mute the group (and so everything inside)."
       },
       {
         "name": "colour",
@@ -3643,10 +3676,62 @@ export const commands = [
         "positional": false,
         "type": "integer",
         "description": "0 to 5."
+      },
+      {
+        "name": "kind",
+        "flag": "kind",
+        "required": false,
+        "positional": false,
+        "type": "string",
+        "enum": [
+          "sum",
+          "vca"
+        ],
+        "description": "sum or vca."
+      },
+      {
+        "name": "link",
+        "flag": "link",
+        "required": false,
+        "positional": false,
+        "type": "boolean",
+        "description": "Children move together."
+      },
+      {
+        "name": "output",
+        "flag": "output",
+        "required": false,
+        "positional": false,
+        "type": "string",
+        "description": "Where it goes."
+      },
+      {
+        "name": "port",
+        "flag": "port",
+        "required": false,
+        "positional": false,
+        "type": "string",
+        "description": "Signal port for signal tracks inside that have none; empty for none."
+      },
+      {
+        "name": "pan",
+        "flag": "pan",
+        "required": false,
+        "positional": false,
+        "type": "number",
+        "description": "-1 to 1 (sum groups)."
+      },
+      {
+        "name": "intensity",
+        "flag": "intensity",
+        "required": false,
+        "positional": false,
+        "type": "number",
+        "description": "0 to 1: scales the level lanes of signal tracks inside."
       }
     ],
     "example": {
-      "name": "Pull the VCA down",
+      "name": "Pull a group down",
       "argv": [
         "mixer",
         "update-group",
@@ -3660,7 +3745,7 @@ export const commands = [
     "namespace": "mixer",
     "verb": "remove-group",
     "method": "mixer.removeGroup",
-    "summary": "Remove a group. Its members keep their own settings.",
+    "summary": "Remove a group: its children move to where it went; sends to it turn off.",
     "params": [
       {
         "name": "group",
@@ -4068,7 +4153,7 @@ export const events = [
   },
   {
     "name": "mixer.changed",
-    "summary": "A bus, a strip's routing, automation or controls, a group, or a parameter changed, from the API or the app."
+    "summary": "A group, a strip's routing, automation or controls, or a parameter changed, from the API or the app. When the mix outputs change, strip is \"mix\"."
   },
   {
     "name": "export.progress",

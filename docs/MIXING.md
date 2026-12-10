@@ -1,28 +1,37 @@
 # Mixing and exporting (M8)
 
 Every track goes through a **strip** on its way to the speakers: its slots (instrument, then up to four
-effects), then its fader (gain), pan and mute, then its **output**: the master bus, or a bus.
+effects), then its fader (gain), pan and mute, then its **output**: a group, a pair of outputs, or nowhere.
 
-- **Buses** mix several tracks and run up to four effects of their own (Faust, plugins), then go to the
-  master bus. The master bus has four effect slots too. Make one with **+ Bus** in the mix view or
-  `mixer.addBus`.
-- **Sends** copy a track's audio to a bus at a level, after the fader (default) or before it (`preFader`).
-  Each track has four. Typical use: one reverb or echo bus that several tracks send a little of.
-- **Solo** works as before: when any track is soloed, only soloed tracks play (buses keep running, so a
+- **Groups** hold tracks and other groups, and groups nest. The tree is the routing: a track or group sits
+  in the group its output goes to. A group runs up to four effects of its own (Faust, plugins), then its
+  fader, and goes to its own output: another group, or a pair of outputs (`out:1-2`, `out:3-4`, ...).
+- **There is no built-in master.** A new project starts with one group, **Main**, going to outputs 1-2, and
+  new tracks go into it, so it works like a master fader. Nothing requires it: a playback rig can have
+  sibling groups such as Click (to outputs 3-4), Tracks (1-2) and Lights, each with its own fader and
+  outputs, and a track can go straight to outputs with no group at all. The API still accepts `master` as a
+  name for Main (the first group going straight to the mix outputs).
+- **Sends** copy a track's audio into a group at a level, after the fader (default) or before it
+  (`preFader`). Each track has four. Typical use: one reverb group that several tracks send a little of.
+- **Solo** works as before: when any track is soloed, only soloed tracks play (groups keep running, so a
   soloed track's reverb tail still sounds).
 
 ## The mix view
 
 Press **M** (or the **Mix** tab under the tracks) to open the mix view. It is docked under the arrange view;
-drag the tab bar to make it taller and double-click the bar to fold it back to the log. Tracks and buses
-scroll; VCA strips and the master stay on the right.
+drag the tab bar to make it taller and double-click the bar to fold it back to the log. Strips follow the
+group tree: what is inside a group sits just left of the group's strip, and the group's **hide** button
+folds it away. Groups going straight to outputs (Main) stay pinned on the right.
 
 Each strip shows, from the top: its clock (the colour bar and badge) and groups, its slots (click one to
 load or clear it), **Sends** (pick buses, pre or post fader) and **auto** (play its automation), then its
-knobs, its main fader with a peak/RMS meter, its buttons, and its output. Click a strip's name for its
-menu: groups, a knob for any plugin or Faust parameter, plugin editors. The header has **+ Bus**,
-**+ Group**, export, and the master's loudness (momentary, short-term and integrated LUFS, and the highest
-peak); click the loudness to start measuring again and to clear the clip lights.
+knobs, its main fader with a peak/RMS meter, its buttons, and its output (pick a group or a pair of
+outputs). Click a strip's name for its menu: move it into a group, make a new group or VCA around it,
+switch a group between sum, VCA and link, ungroup, a knob for any plugin or Faust parameter, plugin
+editors. The header has **+ Group** (an empty group, for example a reverb return), **Groups** (the mix
+outputs, groups to bounce when exporting, ungrouping), export, and the loudness of the mix outputs
+(momentary, short-term and integrated LUFS, and the highest peak); click the loudness to start measuring
+again and to clear the clip lights.
 
 ## The device chain
 
@@ -49,13 +58,15 @@ A strip draws whatever **controls** the session lists for it (`mixer.controls`).
 | target | moves |
 |---|---|
 | `gain`, `pan`, `mute`, `solo` | the strip's own fader, pan, mute, solo |
+| `intensity` | a group's intensity, which scales the level lanes of signal tracks inside it |
 | `send:N` | the level of send N (0..3) |
 | `param:SLOT:ID` | a parameter of the processor in a slot |
 | `bypass:SLOT`, `mix:SLOT` | a slot's bypass and wet/dry mix |
 | `port:PORT:NAME`, `value:NAME` | something an extension's track kind owns |
 
-Audio and MIDI tracks start with a gain fader in dB, pan, mute, solo and a knob per send in use. Buses and
-master have the same without solo and sends, and a VCA has its fader and mute.
+Audio and MIDI tracks start with a gain fader in dB, pan, mute, solo and a knob per send in use. A group
+shows what its contents need: sum groups have a fader, pan and mute, VCA groups a fader and mute, and a
+group holding signal tracks (lights) an **Intensity** in % (its main fader when it holds nothing else).
 
 Not every track is about decibels. A track kind from an extension (lights, motors) **declares** its own
 list with `mixer.declareControls`, which replaces the built-in one: a main fader for intensity in %, a knob
@@ -66,26 +77,41 @@ Every control change goes through undo, can be automated by its target, and is t
 knob, fader or button for **MIDI learn**: move a knob on a MIDI controller and it moves that control from
 then on (`mixer.learn` does the same from the API). Learned controls are saved with the project.
 
-## Groups and VCAs
+## Groups
 
-- A **VCA** group has its own strip with a fader and mute. Its fader scales every member's level and its
-  mute mutes them, while each member keeps its own fader.
-- A **link** group has no strip. Moving one member's fader moves the others by the same number of dB, and
-  mute and solo follow too.
+A group has one of two modes, and can link what is inside it:
 
-Make groups with **+ Group**, or from a strip's menu (Groups > New VCA with this strip), or
-`mixer.addGroup`. Change members with `mixer.updateGroup` or the menus.
+- **Sum** (the default): the children's audio runs through the group's own effects and fader, then on to
+  the group's output.
+- **VCA**: the group has no audio of its own. Its fader scales every child's level and its mute mutes them,
+  while each child keeps its own fader; their audio goes on to wherever the group goes.
+- **Link** (with either mode): moving one child's fader moves the others by the same number of dB, and mute
+  and solo follow too.
+
+Groups are media-agnostic. A group holding signal tracks (a rig of lights) gets an **Intensity** control
+that scales every lane marked as a level (`"level": true`, such as a dimmer) toward its minimum, leaving
+pan, tilt and colour alone; muting it sends the tracks' default values. A group can name a signal `port`
+(`mixer.updateGroup`), used by signal tracks inside it that have none of their own.
+
+Make groups with **+ Group**, from a strip's menu ("New group around this strip", "New VCA around this
+strip"), or with `mixer.addGroup` (a new group goes where its members went, and they move into it). Move a
+strip with its output, its menu, or `mixer.setOutput`. **Ungroup** (`mixer.removeGroup`) moves the children
+to where the group went. A group cannot go into itself or into a group inside it.
+
+Projects from before nested groups open unchanged in sound: the master becomes Main, buses become groups in
+Main, and VCA and link groups become VCA groups holding their old members.
 
 ## Meters and loudness
 
 `mixer.meters` gives every strip's peak (held, falling 20 dB a second) and RMS (about 300 ms) per channel
-in dBFS, and whether it clipped. The master's loudness follows ITU-R BS.1770 / EBU R128: momentary (400 ms),
+in dBFS, and whether it clipped. Loudness is measured on the **mix outputs** (outputs 1-2 unless you
+choose others under Groups > Mix outputs, or `mixer.setMixTarget`) and follows ITU-R BS.1770 / EBU R128: momentary (400 ms),
 short-term (3 s) and gated integrated LUFS. `mixer.resetMeters` clears clip lights and starts loudness
 again.
 
 ## Automation
 
-Any strip (track, bus or master) can have automation lanes. A lane moves one thing over time:
+Any strip (track or group) can have automation lanes. A lane moves one thing over time:
 
 | target | what it moves | values |
 | --- | --- | --- |
@@ -96,8 +122,8 @@ Any strip (track, bus or master) can have automation lanes. A lane moves one thi
 | `param:SLOT:ID` | a parameter of the instrument or effect in a slot | the parameter's own range |
 
 Points are placed in **quarter notes on the strip's own clock**: a track's lane follows that track's clock,
-so a fade on a 7/8 track at 90 BPM stays on its bars when you change the tempo. A bus follows the clock you
-give it (`mixer.updateBus` with `clock`). Between points the value ramps in a straight line; a point with
+so a fade on a 7/8 track at 90 BPM stays on its bars when you change the tempo. A group follows the clock
+you give it (`mixer.updateBus` with `clock`). Between points the value ramps in a straight line; a point with
 `step: true` jumps and holds. Before the first point the lane holds the first value, after the last the last.
 
 While a strip's automation is on (the **auto** button, or `mixer.setAutomationEnabled`), lanes override the
@@ -115,8 +141,9 @@ every `hslider`, `vslider`, `nentry`, `button` and `checkbox`, by its label (exc
 ## Delay compensation
 
 Some plugins (look-ahead limiters, linear-phase EQs) delay the audio they process and report how much.
-Signalbox delays everything else by the same amount, so every track, send and bus still lines up at the
-master output. It is automatic. `mixer.get` reports the total in `latency` (samples), and each strip shows its
+Signalbox delays everything else by the same amount, so every track, send and group still lines up, and
+every output pair lines up with the others (a click on outputs 3-4 stays in time with tracks on 1-2). It is
+automatic. `mixer.get` reports the total in `latency` (samples), and each strip shows its
 own delay in the mix view. Faust and built-in modules add none.
 
 ## Export
@@ -124,13 +151,15 @@ own delay in the mix view. Faust and built-in modules add none.
 The **Export...** button in the mix view, or `export.start`, renders the project offline (faster than real
 time, in the background, while you keep working) to:
 
-- the **mix**: what the master bus plays, and/or
-- **stems**: one file per track and per bus, lined up sample for sample with the mix, so they add up to it.
+- the **mix**: what reaches the mix outputs, and/or
+- **stems**: one file per track and per group, lined up sample for sample with the mix (a group that is the
+  only thing reaching the mix outputs is the mix itself, so it gets no stem), and/or
+- **groups**: chosen groups, one file each (Groups > Bounce when exporting, or `groups` in `export.start`).
 
 Formats: WAV 16-bit (dithered), 24-bit, or 32-bit float; FLAC 16 (dithered) or 24-bit. By default it runs from
 the start to the end of the last clip plus two seconds of tail; `startSeconds`, `endSeconds` and
 `tailSeconds` change that. Progress arrives as `export.progress` events. Files are named after the project
-(or `name`), and stems add the track or bus name: `My song.wav`, `My song - Bass.wav`.
+(or `name`), and stems add the track or group name: `My song.wav`, `My song - Bass.wav`.
 
 ## From the API
 
@@ -140,7 +169,9 @@ await ms.mixer.setBusSlot({ bus: echo.id, slot: 0, kind: 'faust', path: '/path/t
 await ms.mixer.setSend({ track: 't2', index: 0, bus: echo.id, level: 0.5 });
 await ms.mixer.setAutomation({ strip: 't2', target: 'gain',
   points: [{ quarter: 0, value: 0 }, { quarter: 8, value: 1 }] });
-await ms.mixer.addGroup({ name: 'Drums', kind: 'vca', members: ['t1', 't2'] });
+await ms.mixer.addGroup({ name: 'Drums', members: ['t1', 't2'] });       // a sum group in Main
+const click = await ms.mixer.addGroup({ name: 'Click', members: ['t3'] });
+await ms.mixer.setOutput({ track: click.id, bus: 'out:3-4' });           // its own outputs
 await ms.mixer.pinControl({ strip: 't2', control: { target: 'param:0:tone' } });
 await ms.mixer.setControl({ strip: 't2', control: 'param:0:tone', value: 0.3 });
 await ms.export.start({ folder: '/tmp/bounce', stems: true, format: 'flac24' });

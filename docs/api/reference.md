@@ -1714,7 +1714,7 @@ await ms.clips.remove({ track: "drums", clip: "c1" });
 
 ### mixer.get
 
-Get the buses and the delay the mix adds.
+Get the groups, the mix outputs and the delay the mix adds.
 
 No parameters.
 
@@ -1740,10 +1740,12 @@ await ms.mixer.get();
 ```json
 {
   "latency": 0,
+  "mixTarget": "out:1-2",
   "buses": [
     {
-      "id": "master",
-      "name": "Master",
+      "id": "main",
+      "name": "Main",
+      "output": "out:1-2",
       "gain": 1,
       "pan": 0,
       "muted": false,
@@ -1780,13 +1782,35 @@ await ms.mixer.get();
         }
       ]
     }
+  ],
+  "groups": [
+    {
+      "id": "main",
+      "name": "Main",
+      "kind": "sum",
+      "link": false,
+      "members": [
+        "drums",
+        "bells"
+      ],
+      "output": "out:1-2",
+      "port": "",
+      "gain": 1,
+      "pan": 0,
+      "muted": false,
+      "intensity": 1,
+      "colour": 0,
+      "holdsAudio": true,
+      "holdsSignal": false,
+      "clock": "a"
+    }
   ]
 }
 ```
 
 ### mixer.addBus
 
-Add a bus: a mix of tracks with its own effects that feeds the master bus.
+Add a group with no children (a return for sends): it sums whatever is routed or sent to it and goes to the main group. Same as mixer.addGroup with kind sum.
 
 | Parameter | Type | Required | Description |
 |---|---|---|---|
@@ -1819,8 +1843,9 @@ await ms.mixer.addBus({ name: "Reverb" });
 
 ```json
 {
-  "id": "b1",
+  "id": "g1",
   "name": "Reverb",
+  "output": "main",
   "gain": 1,
   "pan": 0,
   "muted": false,
@@ -1861,7 +1886,7 @@ await ms.mixer.addBus({ name: "Reverb" });
 
 ### mixer.removeBus
 
-Remove a bus. Tracks that went to it go to the master bus; sends to it turn off.
+Remove a group (same as mixer.removeGroup): its children move to where it went; sends to it turn off.
 
 | Parameter | Type | Required | Description |
 |---|---|---|---|
@@ -1869,7 +1894,7 @@ Remove a bus. Tracks that went to it go to the master bus; sends to it turn off.
 
 Result: `MixerState`
 
-Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
 
 OSC: `/signalbox/mixer/removeBus` with arguments `bus`
 
@@ -1878,7 +1903,7 @@ Sends: `mixer.changed`
 Example, Remove a bus (after mixer.addBus):
 
 ```ts
-await ms.mixer.removeBus({ bus: "b1" });
+await ms.mixer.removeBus({ bus: "g1" });
 ```
 
 ```json
@@ -1887,7 +1912,7 @@ await ms.mixer.removeBus({ bus: "b1" });
   "id": 1,
   "method": "mixer.removeBus",
   "params": {
-    "bus": "b1"
+    "bus": "g1"
   }
 }
 ```
@@ -1895,10 +1920,12 @@ await ms.mixer.removeBus({ bus: "b1" });
 ```json
 {
   "latency": 0,
+  "mixTarget": "out:1-2",
   "buses": [
     {
-      "id": "master",
-      "name": "Master",
+      "id": "main",
+      "name": "Main",
+      "output": "out:1-2",
       "gain": 1,
       "pan": 0,
       "muted": false,
@@ -1935,14 +1962,36 @@ await ms.mixer.removeBus({ bus: "b1" });
         }
       ]
     }
+  ],
+  "groups": [
+    {
+      "id": "main",
+      "name": "Main",
+      "kind": "sum",
+      "link": false,
+      "members": [
+        "drums",
+        "bells"
+      ],
+      "output": "out:1-2",
+      "port": "",
+      "gain": 1,
+      "pan": 0,
+      "muted": false,
+      "intensity": 1,
+      "colour": 0,
+      "holdsAudio": true,
+      "holdsSignal": false,
+      "clock": "a"
+    }
   ]
 }
 ```
 
-Example, The master bus cannot be removed:
+Example, An unknown group:
 
 ```ts
-await ms.mixer.removeBus({ bus: "master" });
+await ms.mixer.removeBus({ bus: "g9" });
 ```
 
 ```json
@@ -1951,13 +2000,13 @@ await ms.mixer.removeBus({ bus: "master" });
   "id": 1,
   "method": "mixer.removeBus",
   "params": {
-    "bus": "master"
+    "bus": "g9"
   }
 }
 ```
 
 ```json
-// error 1004
+// error 1001
 ```
 
 ### mixer.updateBus
@@ -1981,7 +2030,7 @@ OSC: `/signalbox/mixer/updateBus` with arguments `bus`, `gain`, `pan`, `muted`
 
 Sends: `mixer.changed`
 
-Example, Turn the master down:
+Example, Turn the main group down ("master" still names it):
 
 ```ts
 await ms.mixer.updateBus({ bus: "master", gain: 0.5 });
@@ -2001,8 +2050,8 @@ await ms.mixer.updateBus({ bus: "master", gain: 0.5 });
 
 ```json
 {
-  "id": "master",
-  "name": "Master",
+  "id": "main",
+  "name": "Main",
   "gain": 0.5,
   "pan": 0,
   "muted": false,
@@ -2037,7 +2086,8 @@ await ms.mixer.updateBus({ bus: "master", gain: 0.5 });
       "loaded": "",
       "error": ""
     }
-  ]
+  ],
+  "output": "out:1-2"
 }
 ```
 
@@ -2084,8 +2134,8 @@ await ms.mixer.setBusSlot({ bus: "master", slot: 0, kind: "" });
 
 ```json
 {
-  "id": "master",
-  "name": "Master",
+  "id": "main",
+  "name": "Main",
   "gain": 1,
   "pan": 0,
   "muted": false,
@@ -2120,7 +2170,8 @@ await ms.mixer.setBusSlot({ bus: "master", slot: 0, kind: "" });
       "loaded": "",
       "error": ""
     }
-  ]
+  ],
+  "output": "out:1-2"
 }
 ```
 
@@ -2158,7 +2209,7 @@ await ms.mixer.strip({ strip: "drums" });
 ```json
 {
   "strip": "drums",
-  "output": "master",
+  "output": "main",
   "sends": [
     {
       "index": 0,
@@ -2193,16 +2244,16 @@ await ms.mixer.strip({ strip: "drums" });
 
 ### mixer.setOutput
 
-Send a track's output to the master bus or to a bus.
+Send a track or group somewhere: into a group, to a pair of outputs, or nowhere. This is how strips move between groups. A group cannot go into itself or into a group inside it.
 
 | Parameter | Type | Required | Description |
 |---|---|---|---|
-| `track` | `TrackId` | yes | The track's id. (1 to 64 characters) |
-| `bus` | `BusId` | yes | "master" or a bus id. (1 to 64 characters) |
+| `track` | `StripId` | yes | The track or group. (Called track for older clients; any strip id works.) (1 to 64 characters) |
+| `bus` | `Output` | yes | Where it goes: a group id, out:1-2, out:3-4, ..., or none. (Called bus for older clients.) (1 to 64 characters) |
 
 Result: `Strip`
 
-Errors: 1001 Not found (Names the clock or track that does not exist.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
 
 OSC: `/signalbox/mixer/setOutput` with arguments `track`, `bus`
 
@@ -2211,7 +2262,7 @@ Sends: `mixer.changed`
 Example, Route the drums to a bus (after mixer.addBus):
 
 ```ts
-await ms.mixer.setOutput({ track: "drums", bus: "b1" });
+await ms.mixer.setOutput({ track: "drums", bus: "g1" });
 ```
 
 ```json
@@ -2221,7 +2272,7 @@ await ms.mixer.setOutput({ track: "drums", bus: "b1" });
   "method": "mixer.setOutput",
   "params": {
     "track": "drums",
-    "bus": "b1"
+    "bus": "g1"
   }
 }
 ```
@@ -2229,7 +2280,7 @@ await ms.mixer.setOutput({ track: "drums", bus: "b1" });
 ```json
 {
   "strip": "drums",
-  "output": "b1",
+  "output": "g1",
   "sends": [
     {
       "index": 0,
@@ -2258,8 +2309,237 @@ await ms.mixer.setOutput({ track: "drums", bus: "b1" });
   ],
   "automationEnabled": true,
   "automation": [],
-  "latency": 0
+  "latency": 0,
+  "slotBypass": [
+    false,
+    false,
+    false,
+    false,
+    false
+  ],
+  "slotMix": [
+    1,
+    1,
+    1,
+    1,
+    1
+  ]
 }
+```
+
+Example, A click on its own outputs:
+
+```ts
+await ms.mixer.setOutput({ track: "bells", bus: "out:3-4" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "mixer.setOutput",
+  "params": {
+    "track": "bells",
+    "bus": "out:3-4"
+  }
+}
+```
+
+```json
+{
+  "strip": "bells",
+  "output": "out:3-4",
+  "sends": [
+    {
+      "index": 0,
+      "bus": "",
+      "level": 0,
+      "preFader": false
+    },
+    {
+      "index": 1,
+      "bus": "",
+      "level": 0,
+      "preFader": false
+    },
+    {
+      "index": 2,
+      "bus": "",
+      "level": 0,
+      "preFader": false
+    },
+    {
+      "index": 3,
+      "bus": "",
+      "level": 0,
+      "preFader": false
+    }
+  ],
+  "automationEnabled": true,
+  "automation": [],
+  "latency": 0,
+  "slotBypass": [
+    false,
+    false,
+    false,
+    false,
+    false
+  ],
+  "slotMix": [
+    1,
+    1,
+    1,
+    1,
+    1
+  ]
+}
+```
+
+Example, A group cannot go into itself:
+
+```ts
+await ms.mixer.setOutput({ track: "main", bus: "main" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "mixer.setOutput",
+  "params": {
+    "track": "main",
+    "bus": "main"
+  }
+}
+```
+
+```json
+// error 1004
+```
+
+### mixer.setMixTarget
+
+Choose which pair of outputs is "the mix": what the loudness meter measures and what export renders as the mix.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `output` | `string` | yes | out:1-2, out:3-4, ... (1 to 16 characters) |
+
+Result: `MixerState`
+
+Errors: 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: `/signalbox/mixer/setMixTarget` with arguments `output`
+
+Sends: `mixer.changed`
+
+Example, Measure outputs 3-4:
+
+```ts
+await ms.mixer.setMixTarget({ output: "out:3-4" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "mixer.setMixTarget",
+  "params": {
+    "output": "out:3-4"
+  }
+}
+```
+
+```json
+{
+  "latency": 0,
+  "mixTarget": "out:3-4",
+  "buses": [
+    {
+      "id": "main",
+      "name": "Main",
+      "output": "out:1-2",
+      "gain": 1,
+      "pan": 0,
+      "muted": false,
+      "clock": "a",
+      "peak": 0,
+      "slots": [
+        {
+          "index": 0,
+          "kind": "",
+          "name": "",
+          "loaded": "",
+          "error": ""
+        },
+        {
+          "index": 1,
+          "kind": "",
+          "name": "",
+          "loaded": "",
+          "error": ""
+        },
+        {
+          "index": 2,
+          "kind": "",
+          "name": "",
+          "loaded": "",
+          "error": ""
+        },
+        {
+          "index": 3,
+          "kind": "",
+          "name": "",
+          "loaded": "",
+          "error": ""
+        }
+      ]
+    }
+  ],
+  "groups": [
+    {
+      "id": "main",
+      "name": "Main",
+      "kind": "sum",
+      "link": false,
+      "members": [
+        "drums",
+        "bells"
+      ],
+      "output": "out:1-2",
+      "port": "",
+      "gain": 1,
+      "pan": 0,
+      "muted": false,
+      "intensity": 1,
+      "colour": 0,
+      "holdsAudio": true,
+      "holdsSignal": false,
+      "clock": "a"
+    }
+  ]
+}
+```
+
+Example, Only output pairs:
+
+```ts
+await ms.mixer.setMixTarget({ output: "out:2-3" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "mixer.setMixTarget",
+  "params": {
+    "output": "out:2-3"
+  }
+}
+```
+
+```json
+// error 1004
 ```
 
 ### mixer.setSend
@@ -2270,7 +2550,7 @@ Set one of a track's four sends: a copy of its audio at some level to a bus.
 |---|---|---|---|
 | `track` | `TrackId` | yes | The track's id. (1 to 64 characters) |
 | `index` | `number` | yes | 0 to 3. (≥ 0, ≤ 3) |
-| `bus` | `string` | yes | The bus it feeds, or "" to turn the send off. (up to 64 characters) |
+| `bus` | `string` | yes | A sum group, or empty to turn the send off. (up to 64 characters) |
 | `level` | `number` | no | Linear level, 1 for unity. (≥ 0, ≤ 4) |
 | `preFader` | `boolean` | no | True to send before the track's gain, pan and mute. Default false. |
 
@@ -2285,7 +2565,7 @@ Sends: `mixer.changed`
 Example, Send the bells to the reverb (after mixer.addBus):
 
 ```ts
-await ms.mixer.setSend({ track: "bells", index: 0, bus: "b1", level: 0.5 });
+await ms.mixer.setSend({ track: "bells", index: 0, bus: "g1", level: 0.5 });
 ```
 
 ```json
@@ -2296,7 +2576,7 @@ await ms.mixer.setSend({ track: "bells", index: 0, bus: "b1", level: 0.5 });
   "params": {
     "track": "bells",
     "index": 0,
-    "bus": "b1",
+    "bus": "g1",
     "level": 0.5
   }
 }
@@ -2305,11 +2585,11 @@ await ms.mixer.setSend({ track: "bells", index: 0, bus: "b1", level: 0.5 });
 ```json
 {
   "strip": "bells",
-  "output": "master",
+  "output": "main",
   "sends": [
     {
       "index": 0,
-      "bus": "b1",
+      "bus": "g1",
       "level": 0.5,
       "preFader": false
     },
@@ -2387,7 +2667,7 @@ await ms.mixer.setAutomation({ strip: "drums", target: "gain", points: [{quarter
 ```json
 {
   "strip": "drums",
-  "output": "master",
+  "output": "main",
   "sends": [
     {
       "index": 0,
@@ -2502,7 +2782,7 @@ await ms.mixer.setAutomationEnabled({ strip: "drums", enabled: false });
 ```json
 {
   "strip": "drums",
-  "output": "master",
+  "output": "main",
   "sends": [
     {
       "index": 0,
@@ -2670,15 +2950,16 @@ await ms.mixer.setParameter({ strip: "bells", slot: 0, id: "nope", value: 1 });
 
 ### export.start
 
-Render the project to audio files: the mix, and optionally one stem per track and bus. Rendering happens offline, in the background, faster than real time, while you keep playing. It renders a copy of the project as it is when you call. export.progress reports progress and the files when it is done. Only from programs on this computer.
+Render the project to audio files: the mix, and optionally stems and chosen groups. Rendering happens offline, in the background, faster than real time, while you keep playing. It renders a copy of the project as it is when you call. export.progress reports progress and the files when it is done. Only from programs on this computer.
 
 | Parameter | Type | Required | Description |
 |---|---|---|---|
 | `folder` | `string` | yes | Where the files go; created if needed. (1 to 4096 characters) |
-| `name` | `string` | no | File name for the mix, without extension. Default "mix". Stems are named after it and the track or bus. (1 to 200 characters) |
+| `name` | `string` | no | File name for the mix, without extension. Default "mix". Stems are named after it and the track or group. (1 to 200 characters) |
 | `format` | `ExportFormat` | no | Default wav24. (one of "wav16", "wav24", "wav32f", "flac16", "flac24") |
-| `mix` | `boolean` | no | Write the master output. Default true. |
-| `stems` | `boolean` | no | Write one file per track and bus, lined up with the mix so they sum to it. Default false. |
+| `mix` | `boolean` | no | Write the mix outputs (mixer.setMixTarget, default out:1-2). Default true. |
+| `stems` | `boolean` | no | Write one file per track and group, lined up with the mix. A group that is the only thing reaching the mix outputs is the mix, so it gets no stem. Default false. |
+| `groups` | `GroupId[]` | no | Groups to bounce, one file each, with or without stems. (each 1 to 64 characters) |
 | `startSeconds` | `number` | no | Where to start. Default 0. (≥ 0) |
 | `endSeconds` | `number` | no | Where to stop. Default: the end of the last clip plus the tail. (≥ 0) |
 | `tailSeconds` | `number` | no | Extra time after the last clip, for reverb and delay tails. Default 2. (≥ 0, ≤ 60) |
@@ -6694,7 +6975,7 @@ await ms.mixer.declareControls({ strip: "bells", controls: [{id: "intensity", la
 
 ### mixer.groups
 
-List the VCA and link groups.
+List every group, parents before their children.
 
 No parameters.
 
@@ -6702,7 +6983,7 @@ Result: `{ groups: Group[]; }`
 
 OSC: `/signalbox/mixer/groups`
 
-Example, No groups yet:
+Example, A new project's Main group:
 
 ```ts
 await ms.mixer.groups();
@@ -6719,19 +7000,40 @@ await ms.mixer.groups();
 
 ```json
 {
-  "groups": []
+  "groups": [
+    {
+      "id": "main",
+      "name": "Main",
+      "kind": "sum",
+      "link": false,
+      "members": [
+        "drums",
+        "bells"
+      ],
+      "output": "out:1-2",
+      "port": "",
+      "gain": 1,
+      "pan": 0,
+      "muted": false,
+      "intensity": 1,
+      "colour": 0,
+      "holdsAudio": true,
+      "holdsSignal": false,
+      "clock": "a"
+    }
+  ]
 }
 ```
 
 ### mixer.addGroup
 
-Add a VCA group (its own fader scales its members) or a link group (members move together).
+Group tracks and groups: a new group goes where its members went (if they agree, else into the main group) and they move into it.
 
 | Parameter | Type | Required | Description |
 |---|---|---|---|
 | `name` | `string` | no | Shown on its strip. (up to 200 characters) |
-| `kind` | `"vca" \| "link"` | no | vca (default) or link. (one of "vca", "link") |
-| `members` | `StripId[]` | no | Tracks and buses in it. (each 1 to 64 characters) |
+| `kind` | `"sum" \| "vca" \| "link"` | no | sum (default): the children's audio runs through the group's effects and fader. vca: no audio of its own; its fader scales the children. link: a vca group with link on, so the children move together. (one of "sum", "vca", "link") |
+| `members` | `StripId[]` | no | Tracks and groups to put in it. (each 1 to 64 characters) |
 
 Result: `Group`
 
@@ -6741,10 +7043,10 @@ OSC: not available.
 
 Sends: `mixer.changed`
 
-Example, A VCA for the band:
+Example, A drum group:
 
 ```ts
-await ms.mixer.addGroup({ name: "Band", kind: "vca", members: ["drums", "bells"] });
+await ms.mixer.addGroup({ name: "Drums", members: ["drums", "bells"] });
 ```
 
 ```json
@@ -6753,8 +7055,7 @@ await ms.mixer.addGroup({ name: "Band", kind: "vca", members: ["drums", "bells"]
   "id": 1,
   "method": "mixer.addGroup",
   "params": {
-    "name": "Band",
-    "kind": "vca",
+    "name": "Drums",
     "members": [
       "drums",
       "bells"
@@ -6766,15 +7067,66 @@ await ms.mixer.addGroup({ name: "Band", kind: "vca", members: ["drums", "bells"]
 ```json
 {
   "id": "g1",
-  "name": "Band",
-  "kind": "vca",
+  "name": "Drums",
+  "kind": "sum",
+  "link": false,
   "members": [
     "drums",
     "bells"
   ],
+  "output": "main",
+  "port": "",
   "gain": 1,
+  "pan": 0,
   "muted": false,
-  "colour": 0
+  "intensity": 1,
+  "colour": 0,
+  "holdsAudio": true,
+  "holdsSignal": false,
+  "clock": "a"
+}
+```
+
+Example, A VCA for the band:
+
+```ts
+await ms.mixer.addGroup({ name: "Band", kind: "vca", members: ["drums"] });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "mixer.addGroup",
+  "params": {
+    "name": "Band",
+    "kind": "vca",
+    "members": [
+      "drums"
+    ]
+  }
+}
+```
+
+```json
+{
+  "id": "g1",
+  "name": "Band",
+  "kind": "vca",
+  "link": false,
+  "members": [
+    "drums"
+  ],
+  "output": "main",
+  "port": "",
+  "gain": 1,
+  "pan": 0,
+  "muted": false,
+  "intensity": 1,
+  "colour": 0,
+  "holdsAudio": true,
+  "holdsSignal": false,
+  "clock": "a"
 }
 ```
 
@@ -6803,16 +7155,22 @@ await ms.mixer.addGroup({ members: ["nope"] });
 
 ### mixer.updateGroup
 
-Change a group: name, members, its fader and mute (VCA), colour.
+Change a group: name, kind, link, members, where it goes, its port, fader, pan, mute, intensity and colour. Members not listed move out to where the group goes; listed ones move in.
 
 | Parameter | Type | Required | Description |
 |---|---|---|---|
 | `group` | `GroupId` | yes | The group. (1 to 64 characters) |
 | `name` | `string` | no | New name. (up to 200 characters) |
-| `members` | `StripId[]` | no | The new member list. (each 1 to 64 characters) |
-| `gain` | `number` | no | VCA fader, linear 0 to 4. (≥ 0, ≤ 4) |
-| `muted` | `boolean` | no | Mute every member (VCA). |
+| `members` | `StripId[]` | no | Its children: listed strips move in, others move out to where the group goes. (each 1 to 64 characters) |
+| `gain` | `number` | no | Fader, linear 0 to 4. (≥ 0, ≤ 4) |
+| `muted` | `boolean` | no | Mute the group (and so everything inside). |
 | `colour` | `number` | no | 0 to 5. (≥ 0, ≤ 5) |
+| `kind` | `"sum" \| "vca"` | no | sum or vca. (one of "sum", "vca") |
+| `link` | `boolean` | no | Children move together. |
+| `output` | `Output` | no | Where it goes. (1 to 64 characters) |
+| `port` | `string` | no | Signal port for signal tracks inside that have none; empty for none. (up to 200 characters) |
+| `pan` | `number` | no | -1 to 1 (sum groups). (≥ -1, ≤ 1) |
+| `intensity` | `number` | no | 0 to 1: scales the level lanes of signal tracks inside. (≥ 0, ≤ 1) |
 
 Result: `Group`
 
@@ -6822,7 +7180,7 @@ OSC: not available.
 
 Sends: `mixer.changed`
 
-Example, Pull the VCA down (after mixer.addGroup):
+Example, Pull a group down (after mixer.addGroup):
 
 ```ts
 await ms.mixer.updateGroup({ group: "g1", gain: 0.5 });
@@ -6843,14 +7201,22 @@ await ms.mixer.updateGroup({ group: "g1", gain: 0.5 });
 ```json
 {
   "id": "g1",
-  "name": "VCA 1",
-  "kind": "vca",
+  "name": "Group 1",
+  "kind": "sum",
+  "link": false,
   "members": [
     "drums"
   ],
+  "output": "main",
+  "port": "",
   "gain": 0.5,
+  "pan": 0,
   "muted": false,
-  "colour": 0
+  "intensity": 1,
+  "colour": 0,
+  "holdsAudio": true,
+  "holdsSignal": false,
+  "clock": "a"
 }
 ```
 
@@ -6875,9 +7241,31 @@ await ms.mixer.updateGroup({ group: "g9" });
 // error 1001
 ```
 
+Example, A group cannot go into itself:
+
+```ts
+await ms.mixer.updateGroup({ group: "main", output: "main" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "mixer.updateGroup",
+  "params": {
+    "group": "main",
+    "output": "main"
+  }
+}
+```
+
+```json
+// error 1004
+```
+
 ### mixer.removeGroup
 
-Remove a group. Its members keep their own settings.
+Remove a group: its children move to where it went; sends to it turn off.
 
 | Parameter | Type | Required | Description |
 |---|---|---|---|
@@ -7118,7 +7506,7 @@ await ms.mixer.setSlotBypass({ strip: "bells", slot: 0, bypass: true });
 ```json
 {
   "strip": "bells",
-  "output": "master",
+  "output": "main",
   "sends": [
     {
       "index": 0,
@@ -7228,7 +7616,7 @@ await ms.mixer.setSlotMix({ strip: "bells", slot: 1, mix: 0.5 });
 ```json
 {
   "strip": "bells",
-  "output": "master",
+  "output": "main",
   "sends": [
     {
       "index": 0,
@@ -7338,7 +7726,7 @@ await ms.mixer.moveSlot({ strip: "bells", from: 1, to: 4 });
 ```json
 {
   "strip": "bells",
-  "output": "master",
+  "output": "main",
   "sends": [
     {
       "index": 0,
@@ -8041,18 +8429,18 @@ Data: `SlotState`
 
 ### mixer.changed
 
-A bus, a strip's routing, automation or controls, a group, or a parameter changed, from the API or the app.
+A group, a strip's routing, automation or controls, or a parameter changed, from the API or the app. When the mix outputs change, strip is "mix".
 
-Data: `{ strip: StripId; /** True when a bus was removed. */ removed?: boolean; bus?: Bus; routing?: Strip; group?: Group; }`
+Data: `{ /** The track or group that changed, or "mix" for the mix outputs. */ strip: string; /** True when a group was removed. */ removed?: boolean; bus?: Bus; routing?: Strip; group?: Group; }`
 
 ```json
 {
   "jsonrpc": "2.0",
   "method": "mixer.changed",
   "params": {
-    "strip": "b1",
+    "strip": "g1",
     "bus": {
-      "id": "b1",
+      "id": "g1",
       "name": "Reverb",
       "gain": 1,
       "pan": 0,
@@ -8088,11 +8476,12 @@ Data: `{ strip: StripId; /** True when a bus was removed. */ removed?: boolean; 
           "loaded": "",
           "error": ""
         }
-      ]
+      ],
+      "output": "main"
     },
     "routing": {
-      "strip": "b1",
-      "output": "master",
+      "strip": "g1",
+      "output": "main",
       "sends": [],
       "automationEnabled": true,
       "automation": [],
@@ -8714,7 +9103,7 @@ type ExtensionView = {
 
 ### BusId
 
-A bus: "master" for the master bus, or the id addBus returned (b1, b2, ...).
+A group with its own audio (a sum group): "main" in new projects, b1.. in old ones, g1.. for groups added since. "master" still names the main group (the first one going straight to the mix outputs).
 
 ```ts
 type BusId = string;
@@ -8722,7 +9111,7 @@ type BusId = string;
 
 ### StripId
 
-A track id, a bus id, "master", or a VCA group id (g1, g2, ...).
+A track id or a group id. "master" names the main group.
 
 ```ts
 type StripId = string;
@@ -8743,6 +9132,8 @@ type BusSlot = {
 
 ### Bus
 
+The audio side of a sum group.
+
 ```ts
 type Bus = {
   id: BusId;
@@ -8757,6 +9148,7 @@ type Bus = {
   peak?: number;
   /** Four insert effects, in order. */
   slots: BusSlot[];
+  output: Output;
 };
 ```
 
@@ -8764,10 +9156,14 @@ type Bus = {
 
 ```ts
 type MixerState = {
-  /** Samples between the timeline and the master output, added by delay compensation. */
+  /** Samples between the timeline and the outputs, added by delay compensation. Every output pair is lined up with the others. */
   latency: number;
-  /** The master bus first. */
+  /** The groups that sum audio (mode sum), in order. */
   buses: Bus[];
+  /** The output pair that is "the mix": the loudness meter measures it and export renders it as the mix. Default out:1-2. */
+  mixTarget: string;
+  /** Every group, parents before their children. */
+  groups: Group[];
 };
 ```
 
@@ -8819,9 +9215,8 @@ type AutomationLane = {
 ```ts
 type Strip = {
   strip: StripId;
-  /** Where its audio goes: "master" or a bus id. Empty for the master bus. */
-  output: string;
-  /** Four sends on tracks; none on buses. */
+  output: Output;
+  /** Four sends on tracks; none on groups. */
   sends: Send[];
   /** False to ignore its automation and use the fixed settings. */
   automationEnabled: boolean;
@@ -8935,6 +9330,8 @@ type SignalLane = {
   address?: string;
   points?: SignalPoint[];
   cues?: SignalCue[];
+  /** A level, such as a dimmer: the intensity of the groups the track sits in scales it toward min. Default false. */
+  level?: boolean;
 };
 ```
 
@@ -9181,7 +9578,7 @@ type StripControls = {
 
 ### GroupId
 
-A group id (g1, g2, ...).
+A group id: "main", g1, g2, ... (b1.. for buses of old projects). "master" names the main group.
 
 ```ts
 type GroupId = string;
@@ -9189,18 +9586,33 @@ type GroupId = string;
 
 ### Group
 
-A vca group scales and mutes its members with its own fader; a link group moves its members' faders, mutes and solos together.
+A group holds tracks and other groups; groups nest and the tree is the routing: a track or group sits in the group its output goes to. There is no required master: new projects start with one group, Main, going to out:1-2, and any group or track can go to its own outputs. kind sum runs the children's audio through the group's effects and fader; kind vca has no audio of its own, its fader scales the children and their audio goes on to where the group goes. link moves the children's faders (by the same dB), mutes and solos together. Groups holding signal tracks (lights) have an intensity that scales their level lanes; mute sends their defaults.
 
 ```ts
 type Group = {
   id: GroupId;
   name: string;
-  kind: "vca" | "link";
+  kind: "sum" | "vca";
+  /** Its children, tracks then groups. */
   members: StripId[];
+  /** Linear, 1 for unity. A sum group's fader, or a vca group's scale on its children. */
   gain: number;
   muted: boolean;
   /** Which of the theme's six clock colours marks it. */
   colour: number;
+  link: boolean;
+  output: Output;
+  /** Signal port used by signal tracks inside that have none of their own. Empty for none. */
+  port: string;
+  pan: number;
+  /** Scales the level lanes (dimmers) of signal tracks inside. */
+  intensity: number;
+  /** Something inside makes sound. */
+  holdsAudio: boolean;
+  /** Something inside is a signal track. */
+  holdsSignal: boolean;
+  /** The clock its automation and tempo-synced effects follow. */
+  clock: string;
 };
 ```
 
@@ -9368,6 +9780,14 @@ type TrackKindInfo = {
   /** It covers another kind with the same id (such as a bundled one), which comes back when it goes. */
   replaces: boolean;
 };
+```
+
+### Output
+
+Where a strip goes: a group id, a pair of outputs ("out:1-2", "out:3-4", ... up to out:31-32), or "none". "master" names the main group.
+
+```ts
+type Output = string;
 ```
 
 ### LayoutId

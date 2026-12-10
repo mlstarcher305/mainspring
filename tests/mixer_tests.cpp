@@ -253,7 +253,7 @@ TEST_CASE("a session's buses, sends and automation survive a save and load") {
     REQUIRE_MESSAGE(s2.loadJson(s.toJson(), "", error), error);
     const auto buses = s2.buses();
     REQUIRE(buses.size() == 2);
-    CHECK(buses[0].id == "master");
+    CHECK(buses[0].id == "main");
     CHECK(buses[1].id == verb);
     CHECK(buses[1].name == "Verb");
     CHECK(buses[1].gain == doctest::Approx(0.5f));
@@ -278,7 +278,7 @@ TEST_CASE("mixer changes undo and redo") {
     Session s;
     s.prepare(48000.0, 256, 0, 2);
     const std::string bus = s.addBus("Echo");
-    CHECK(s.undoLabel() == "Add bus");
+    CHECK(s.undoLabel() == "Add group");
     CHECK(s.setSend("t2", 0, bus, 0.5f, false));
     CHECK(s.setOutput("t2", bus));
     std::string error;
@@ -295,7 +295,7 @@ TEST_CASE("mixer changes undo and redo") {
     CHECK(info.automation.empty());
     REQUIRE(s.undo());  // output
     REQUIRE(s.stripInfo("t2", info));
-    CHECK(info.output == "master");
+    CHECK(info.output == "main");
     REQUIRE(s.undo());  // send
     REQUIRE(s.stripInfo("t2", info));
     CHECK(info.sends[0].bus.empty());

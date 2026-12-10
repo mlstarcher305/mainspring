@@ -994,7 +994,7 @@ export const tools = [
   {
     "name": "mixer_get",
     "method": "mixer.get",
-    "description": "Get the buses and the delay the mix adds.",
+    "description": "Get the groups, the mix outputs and the delay the mix adds.",
     "inputSchema": {
       "type": "object",
       "properties": {},
@@ -1009,7 +1009,7 @@ export const tools = [
   {
     "name": "mixer_addBus",
     "method": "mixer.addBus",
-    "description": "Add a bus: a mix of tracks with its own effects that feeds the master bus.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1005 Limit reached; 1010 Show-safe mode is on.\n\nExample (Add a reverb bus): {\"name\":\"Reverb\"}",
+    "description": "Add a group with no children (a return for sends): it sums whatever is routed or sent to it and goes to the main group. Same as mixer.addGroup with kind sum.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1005 Limit reached; 1010 Show-safe mode is on.\n\nExample (Add a reverb bus): {\"name\":\"Reverb\"}",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -1031,7 +1031,7 @@ export const tools = [
   {
     "name": "mixer_removeBus",
     "method": "mixer.removeBus",
-    "description": "Remove a bus. Tracks that went to it go to the master bus; sends to it turn off.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (Remove a bus): {\"bus\":\"b1\"}",
+    "description": "Remove a group (same as mixer.removeGroup): its children move to where it went; sends to it turn off.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1010 Show-safe mode is on.\n\nExample (Remove a bus): {\"bus\":\"g1\"}",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -1056,7 +1056,7 @@ export const tools = [
   {
     "name": "mixer_updateBus",
     "method": "mixer.updateBus",
-    "description": "Change a bus's settings. Only the settings you pass change.\n\nCan fail with: 1001 Not found.\n\nExample (Turn the master down): {\"bus\":\"master\",\"gain\":0.5}",
+    "description": "Change a bus's settings. Only the settings you pass change.\n\nCan fail with: 1001 Not found.\n\nExample (Turn the main group down (\"master\" still names it)): {\"bus\":\"master\",\"gain\":0.5}",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -1198,7 +1198,7 @@ export const tools = [
   {
     "name": "mixer_setOutput",
     "method": "mixer.setOutput",
-    "description": "Send a track's output to the master bus or to a bus.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1010 Show-safe mode is on.\n\nExample (Route the drums to a bus): {\"track\":\"drums\",\"bus\":\"b1\"}",
+    "description": "Send a track or group somewhere: into a group, to a pair of outputs, or nowhere. This is how strips move between groups.\n\nA group cannot go into itself or into a group inside it.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (Route the drums to a bus): {\"track\":\"drums\",\"bus\":\"g1\"}",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -1206,13 +1206,13 @@ export const tools = [
           "type": "string",
           "minLength": 1,
           "maxLength": 64,
-          "description": "The track's id."
+          "description": "The track or group. (Called track for older clients; any strip id works.)"
         },
         "bus": {
           "type": "string",
           "minLength": 1,
           "maxLength": 64,
-          "description": "\"master\" or a bus id."
+          "description": "Where it goes: a group id, out:1-2, out:3-4, ..., or none. (Called bus for older clients.)"
         }
       },
       "required": [
@@ -1228,9 +1228,34 @@ export const tools = [
     }
   },
   {
+    "name": "mixer_setMixTarget",
+    "method": "mixer.setMixTarget",
+    "description": "Choose which pair of outputs is \"the mix\": what the loudness meter measures and what export renders as the mix.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (Measure outputs 3-4): {\"output\":\"out:3-4\"}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "output": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 16,
+          "description": "out:1-2, out:3-4, ..."
+        }
+      },
+      "required": [
+        "output"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
     "name": "mixer_setSend",
     "method": "mixer.setSend",
-    "description": "Set one of a track's four sends: a copy of its audio at some level to a bus.\n\nCan fail with: 1001 Not found.\n\nExample (Send the bells to the reverb): {\"track\":\"bells\",\"index\":0,\"bus\":\"b1\",\"level\":0.5}",
+    "description": "Set one of a track's four sends: a copy of its audio at some level to a bus.\n\nCan fail with: 1001 Not found.\n\nExample (Send the bells to the reverb): {\"track\":\"bells\",\"index\":0,\"bus\":\"g1\",\"level\":0.5}",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -1249,7 +1274,7 @@ export const tools = [
         "bus": {
           "type": "string",
           "maxLength": 64,
-          "description": "The bus it feeds, or \"\" to turn the send off."
+          "description": "A sum group, or empty to turn the send off."
         },
         "level": {
           "type": "number",
@@ -1444,7 +1469,7 @@ export const tools = [
   {
     "name": "export_start",
     "method": "export.start",
-    "description": "Render the project to audio files: the mix, and optionally one stem per track and bus.\n\nRendering happens offline, in the background, faster than real time, while you keep playing. It renders a copy of the project as it is when you call. export.progress reports progress and the files when it is done. Only from programs on this computer.\n\nOnly works for programs on the same computer as Signalbox (this MCP server normally is).\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1004 Invalid value; 1007 Only from this computer; 1010 Show-safe mode is on.\n\nExample (Export the mix and stems): {\"folder\":\"{tmp}/bounce\",\"stems\":true,\"endSeconds\":1}",
+    "description": "Render the project to audio files: the mix, and optionally stems and chosen groups.\n\nRendering happens offline, in the background, faster than real time, while you keep playing. It renders a copy of the project as it is when you call. export.progress reports progress and the files when it is done. Only from programs on this computer.\n\nOnly works for programs on the same computer as Signalbox (this MCP server normally is).\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1004 Invalid value; 1007 Only from this computer; 1010 Show-safe mode is on.\n\nExample (Export the mix and stems): {\"folder\":\"{tmp}/bounce\",\"stems\":true,\"endSeconds\":1}",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -1458,7 +1483,7 @@ export const tools = [
           "type": "string",
           "minLength": 1,
           "maxLength": 200,
-          "description": "File name for the mix, without extension. Default \"mix\". Stems are named after it and the track or bus."
+          "description": "File name for the mix, without extension. Default \"mix\". Stems are named after it and the track or group."
         },
         "format": {
           "type": "string",
@@ -1473,11 +1498,22 @@ export const tools = [
         },
         "mix": {
           "type": "boolean",
-          "description": "Write the master output. Default true."
+          "description": "Write the mix outputs (mixer.setMixTarget, default out:1-2). Default true."
         },
         "stems": {
           "type": "boolean",
-          "description": "Write one file per track and bus, lined up with the mix so they sum to it. Default false."
+          "description": "Write one file per track and group, lined up with the mix. A group that is the only thing reaching the mix outputs is the mix, so it gets no stem. Default false."
+        },
+        "groups": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "A group id: \"main\", g1, g2, ... (b1.. for buses of old projects). \"master\" names the main group."
+          },
+          "maxItems": 128,
+          "description": "Groups to bounce, one file each, with or without stems."
         },
         "startSeconds": {
           "type": "number",
@@ -2937,6 +2973,10 @@ export const tools = [
                     }
                   }
                 }
+              },
+              "level": {
+                "type": "boolean",
+                "description": "A level, such as a dimmer: the intensity of the groups the track sits in scales it toward min. Default false."
               }
             }
           },
@@ -3110,6 +3150,10 @@ export const tools = [
                     }
                   }
                 }
+              },
+              "level": {
+                "type": "boolean",
+                "description": "A level, such as a dimmer: the intensity of the groups the track sits in scales it toward min. Default false."
               }
             }
           },
@@ -3226,6 +3270,10 @@ export const tools = [
                   }
                 }
               }
+            },
+            "level": {
+              "type": "boolean",
+              "description": "A level, such as a dimmer: the intensity of the groups the track sits in scales it toward min. Default false."
             }
           }
         }
@@ -3664,7 +3712,7 @@ export const tools = [
   {
     "name": "mixer_groups",
     "method": "mixer.groups",
-    "description": "List the VCA and link groups.",
+    "description": "List every group, parents before their children.",
     "inputSchema": {
       "type": "object",
       "properties": {},
@@ -3680,7 +3728,7 @@ export const tools = [
   {
     "name": "mixer_addGroup",
     "method": "mixer.addGroup",
-    "description": "Add a VCA group (its own fader scales its members) or a link group (members move together).\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (A VCA for the band): {\"name\":\"Band\",\"kind\":\"vca\",\"members\":[\"drums\",\"bells\"]}",
+    "description": "Group tracks and groups: a new group goes where its members went (if they agree, else into the main group) and they move into it.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (A drum group): {\"name\":\"Drums\",\"members\":[\"drums\",\"bells\"]}",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -3692,10 +3740,11 @@ export const tools = [
         "kind": {
           "type": "string",
           "enum": [
+            "sum",
             "vca",
             "link"
           ],
-          "description": "vca (default) or link."
+          "description": "sum (default): the children's audio runs through the group's effects and fader. vca: no audio of its own; its fader scales the children. link: a vca group with link on, so the children move together."
         },
         "members": {
           "type": "array",
@@ -3703,9 +3752,9 @@ export const tools = [
             "type": "string",
             "minLength": 1,
             "maxLength": 64,
-            "description": "A track id, a bus id, \"master\", or a VCA group id (g1, g2, ...)."
+            "description": "A track id or a group id. \"master\" names the main group."
           },
-          "description": "Tracks and buses in it."
+          "description": "Tracks and groups to put in it."
         }
       },
       "required": [],
@@ -3720,7 +3769,7 @@ export const tools = [
   {
     "name": "mixer_updateGroup",
     "method": "mixer.updateGroup",
-    "description": "Change a group: name, members, its fader and mute (VCA), colour.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (Pull the VCA down): {\"group\":\"g1\",\"gain\":0.5}",
+    "description": "Change a group: name, kind, link, members, where it goes, its port, fader, pan, mute, intensity and colour.\n\nMembers not listed move out to where the group goes; listed ones move in.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (Pull a group down): {\"group\":\"g1\",\"gain\":0.5}",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -3741,25 +3790,60 @@ export const tools = [
             "type": "string",
             "minLength": 1,
             "maxLength": 64,
-            "description": "A track id, a bus id, \"master\", or a VCA group id (g1, g2, ...)."
+            "description": "A track id or a group id. \"master\" names the main group."
           },
-          "description": "The new member list."
+          "description": "Its children: listed strips move in, others move out to where the group goes."
         },
         "gain": {
           "type": "number",
           "minimum": 0,
           "maximum": 4,
-          "description": "VCA fader, linear 0 to 4."
+          "description": "Fader, linear 0 to 4."
         },
         "muted": {
           "type": "boolean",
-          "description": "Mute every member (VCA)."
+          "description": "Mute the group (and so everything inside)."
         },
         "colour": {
           "type": "integer",
           "minimum": 0,
           "maximum": 5,
           "description": "0 to 5."
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "sum",
+            "vca"
+          ],
+          "description": "sum or vca."
+        },
+        "link": {
+          "type": "boolean",
+          "description": "Children move together."
+        },
+        "output": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "Where it goes."
+        },
+        "port": {
+          "type": "string",
+          "maxLength": 200,
+          "description": "Signal port for signal tracks inside that have none; empty for none."
+        },
+        "pan": {
+          "type": "number",
+          "minimum": -1,
+          "maximum": 1,
+          "description": "-1 to 1 (sum groups)."
+        },
+        "intensity": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "0 to 1: scales the level lanes of signal tracks inside."
         }
       },
       "required": [
@@ -3776,7 +3860,7 @@ export const tools = [
   {
     "name": "mixer_removeGroup",
     "method": "mixer.removeGroup",
-    "description": "Remove a group. Its members keep their own settings.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1010 Show-safe mode is on.\n\nExample (Remove a group): {\"group\":\"g1\"}",
+    "description": "Remove a group: its children move to where it went; sends to it turn off.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1010 Show-safe mode is on.\n\nExample (Remove a group): {\"group\":\"g1\"}",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -4265,6 +4349,10 @@ export const tools = [
                                 }
                               }
                             }
+                          },
+                          "level": {
+                            "type": "boolean",
+                            "description": "A level, such as a dimmer: the intensity of the groups the track sits in scales it toward min. Default false."
                           }
                         }
                       }
@@ -4416,7 +4504,7 @@ export const events = [
   },
   {
     "name": "mixer.changed",
-    "summary": "A bus, a strip's routing, automation or controls, a group, or a parameter changed, from the API or the app."
+    "summary": "A group, a strip's routing, automation or controls, or a parameter changed, from the API or the app. When the mix outputs change, strip is \"mix\"."
   },
   {
     "name": "export.progress",

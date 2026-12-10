@@ -297,17 +297,25 @@ TEST_CASE("an extension track declares its own controls and gets their values") 
     CHECK(find(s.controls("t1"), "intensity")->value == doctest::Approx(0.0f));
 }
 
+static GroupInfo groupOf(const Session& s, const std::string& id) {
+    GroupInfo g;
+    REQUIRE(s.group(id, g));
+    return g;
+}
+
 TEST_CASE("VCA groups scale and mute their members; link groups move together") {
     Session s;
     s.prepare(48000.0, 256, 0, 2);
     std::string error;
     const std::string vca = s.addGroup("Drums", "vca", {"t1", "t2"}, error);
     REQUIRE_MESSAGE(!vca.empty(), error);
-    CHECK(s.groups().size() == 1);
+    CHECK(s.groups().size() == 2);  // Main, and the new group inside it
+    CHECK(groupOf(s, vca).output == "main");
+    CHECK(groupOf(s, vca).members == std::vector<std::string>{"t1", "t2"});
     CHECK(find(s.controls(vca), "gain"));
     CHECK_FALSE(find(s.controls(vca), "pan"));
     CHECK(s.setControl(vca, "gain", 0.5f, error));
-    CHECK(s.groups()[0].gain == doctest::Approx(0.5f));
+    CHECK(groupOf(s, vca).gain == doctest::Approx(0.5f));
     // The members keep their own faders.
     CHECK(s.state().tracks[0].gain == doctest::Approx(0.8f));
 
@@ -321,6 +329,7 @@ TEST_CASE("VCA groups scale and mute their members; link groups move together") 
 
     const std::string link = s.addGroup("", "link", {"t1", "t2"}, error);
     REQUIRE(!link.empty());
+    CHECK(groupOf(s, link).output == vca);  // nested: where the members were
     CHECK(s.setControl("t1", "gain", 0.4f, error));  // half of 0.8
     CHECK(s.state().tracks[1].gain == doctest::Approx(0.4f));
     CHECK(s.setControl("t2", "solo", 1.0f, error));
@@ -333,10 +342,12 @@ TEST_CASE("VCA groups scale and mute their members; link groups move together") 
     Session s2;
     s2.prepare(48000.0, 256, 0, 2);
     REQUIRE(s2.loadJson(s.toJson(), "", error));
-    REQUIRE(s2.groups().size() == 2);
-    CHECK(s2.groups()[0].muted);
-    CHECK(s2.removeGroup(vca));
-    CHECK(s2.groups().size() == 1);
+    REQUIRE(s2.groups().size() == 3);
+    CHECK(groupOf(s2, vca).muted);
+    CHECK(groupOf(s2, link).link);
+    CHECK(s2.removeGroup(vca));  // ungroups: the link group moves up into Main
+    CHECK(s2.groups().size() == 2);
+    CHECK(groupOf(s2, link).output == "main");
 }
 
 TEST_CASE("MIDI learn binds the next controller to a control") {
@@ -356,7 +367,7 @@ TEST_CASE("MIDI learn binds the next controller to a control") {
     CHECK_FALSE(s.handleMidiControl(1, 7, 0));
 }
 
-TEST_CASE("meters show peak, RMS and clipping; the master measures loudness") {
+TEST_CASE("meters show peak, RMS and clipping; loudness is measured on the mix outputs") {
     Session s;
     s.prepare(48000.0, 256, 0, 2);
     std::string error;
@@ -378,17 +389,18 @@ TEST_CASE("meters show peak, RMS and clipping; the master measures loudness") {
     CHECK(l.momentary < 0.0f);
     CHECK(l.maxPeak > -60.0f);
 
-    // Drive the master over 0 dBFS: the clip light stays until cleared.
+    // Drive the main group over 0 dBFS ("master" still names it): the clip
+    // light stays until cleared.
     CHECK(s.setControl("t2", "gain", 4.0f, error));
     CHECK(s.setControl("master", "gain", 4.0f, error));
     run(s, 0.3);
     bool clipped = false;
     for (const auto& m : s.meters())
-        if (m.id == "master") clipped = m.clipped;
+        if (m.id == "main") clipped = m.clipped;
     CHECK(clipped);
     s.resetMeters();
     for (const auto& m : s.meters())
-        if (m.id == "master") CHECK_FALSE(m.clipped);
+        if (m.id == "main") CHECK_FALSE(m.clipped);
 }
 
 TEST_CASE("MIDI clips play controller points: CC, pitch bend and pressure, looped") {

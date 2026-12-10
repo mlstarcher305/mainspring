@@ -115,10 +115,7 @@ int Bus::collectGarbage() {
 
 // ------------------------------------------------------------------ mixer
 
-Mixer::Mixer(AudioEpoch& epoch) : epoch_(epoch), retired_(epoch) {
-    master_ = std::make_unique<Bus>(kMasterBus, "master");
-    publish();
-}
+Mixer::Mixer(AudioEpoch& epoch) : epoch_(epoch), retired_(epoch) { publish(); }
 
 Mixer::~Mixer() {
     delete live_.exchange(nullptr);
@@ -129,22 +126,23 @@ void Mixer::prepare(double sampleRate, int maxBlock, int channels) {
     sampleRate_ = sampleRate;
     maxBlock_ = maxBlock;
     channels_ = channels;
-    master_->prepare(sampleRate, maxBlock, channels);
     loudness_.prepare(sampleRate);
+    pairs_.assign(static_cast<size_t>(kMaxOutputPairs) * 2, std::vector<float>(static_cast<size_t>(maxBlock), 0.0f));
+    pairPtrs_.clear();
+    for (auto& p : pairs_) pairPtrs_.push_back(p.data());
     for (auto& b : owned_) b->prepare(sampleRate, maxBlock, channels);
     prepared_ = true;
 }
 
 void Mixer::publish() {
     auto* list = new BusList;
-    list->buses.push_back(master_.get());
     for (auto& b : owned_) list->buses.push_back(b.get());
     BusList* old = live_.exchange(list, std::memory_order_acq_rel);
     retired_.retire(old);
 }
 
 int Mixer::addBus(const std::string& id) {
-    if (static_cast<int>(owned_.size()) >= kMaxBuses - 1) return -1;
+    if (static_cast<int>(owned_.size()) >= kMaxBuses) return -1;
     auto b = std::make_unique<Bus>(nextKey_++, id);
     if (prepared_) b->prepare(sampleRate_, maxBlock_, channels_);
     const int key = b->key();
@@ -163,14 +161,12 @@ void Mixer::removeBus(int key) {
 }
 
 Bus* Mixer::bus(int key) {
-    if (key == kMasterBus) return master_.get();
     for (auto& b : owned_)
         if (b->key() == key) return b.get();
     return nullptr;
 }
 
 int Mixer::findBus(const std::string& id) const {
-    if (id == "master") return kMasterBus;
     for (const auto& b : owned_)
         if (b->id() == id) return b->key();
     return -1;
@@ -194,7 +190,6 @@ void Mixer::setParameters(StripMix& strip, std::unique_ptr<ParameterSet> set) {
 
 void Mixer::collectGarbage() {
     retired_.collect();
-    master_->collectGarbage();
     for (auto& b : owned_) b->collectGarbage();
 }
 
@@ -288,16 +283,25 @@ void Mixer::applyFader(StripMix& strip, float* const* in, int numFrames, float g
 void Mixer::mix(std::span<Track* const> tracks, const Clock* clocks, int activeClocks, float* const* out,
                 int numChannels, int numFrames, int64_t start, bool playing) {
     const BusList* list = live_.load(std::memory_order_acquire);
-    if (!list || numFrames <= 0) return;
+    if (!list || numFrames <= 0 || pairPtrs_.empty()) return;
     MixTap* tap = tap_.load(std::memory_order_acquire);
     const int numBuses = std::min(static_cast<int>(list->buses.size()), kMaxBuses);
-    std::array<int, kMaxBuses> inputLat{};
+    std::array<int, kMaxBuses> inputLat{};  // when the latest input of a bus arrives
     std::array<int, kMaxBuses> slotLat{};
+    std::array<int, kMaxBuses> parent{};    // index of the bus a bus feeds, or -1
+    std::array<int, kMaxBuses> depth{};     // hops from a bus up to the last bus in its chain
+    std::array<int, kMaxBuses> order{};     // deepest first: children before the groups they feed
+    std::array<bool, kMaxOutputPairs> pairUsed{};
 
     auto indexOf = [&](int key) {
+        if (key < 0) return -1;
         for (int i = 0; i < numBuses; ++i)
             if (list->buses[static_cast<size_t>(i)]->key() == key) return i;
         return -1;
+    };
+    auto pairOf = [&](const StripMix& m) {
+        const int p = m.hwOut.load(std::memory_order_relaxed);
+        return p >= 0 && p < kMaxOutputPairs ? p : -1;
     };
 
     for (int b = 0; b < numBuses; ++b) {
@@ -307,26 +311,66 @@ void Mixer::mix(std::span<Track* const> tracks, const Clock* clocks, int activeC
         for (int i = 0; i < Bus::kInsertSlots; ++i) l += bus->insert(i).latencySamples();
         slotLat[static_cast<size_t>(b)] = l;
         bus->mix.latency.store(l, std::memory_order_relaxed);
+        parent[static_cast<size_t>(b)] = indexOf(bus->mix.output.load(std::memory_order_relaxed));
+    }
+    // Depth of each bus; a chain that never ends (a loop, which the Session
+    // refuses) is cut so it feeds nothing.
+    for (int b = 0; b < numBuses; ++b) {
+        int d = 0, at = b;
+        while (parent[static_cast<size_t>(at)] >= 0 && d <= numBuses) {
+            at = parent[static_cast<size_t>(at)];
+            ++d;
+        }
+        if (d > numBuses) {
+            parent[static_cast<size_t>(b)] = -2;  // cut
+            d = 0;
+        }
+        depth[static_cast<size_t>(b)] = d;
+        order[static_cast<size_t>(b)] = b;
+    }
+    for (int i = 1; i < numBuses; ++i) {  // insertion sort, deepest first, stable
+        const int v = order[static_cast<size_t>(i)];
+        int j = i - 1;
+        while (j >= 0 && depth[static_cast<size_t>(order[static_cast<size_t>(j)])] < depth[static_cast<size_t>(v)]) {
+            order[static_cast<size_t>(j + 1)] = order[static_cast<size_t>(j)];
+            --j;
+        }
+        order[static_cast<size_t>(j + 1)] = v;
     }
 
     // Path latencies: how late each strip's signal arrives where it goes.
+    // Everything that reaches a hardware output is lined up to the latest.
+    int outLatency = 0;
     bool anySolo = false;
     for (Track* t : tracks) {
         anySolo = anySolo || t->solo.load(std::memory_order_relaxed);
         int l = t->instrument().latencySamples();
         for (int i = 0; i < Track::kInsertSlots; ++i) l += t->insert(i).latencySamples();
         t->mix.latency.store(l, std::memory_order_relaxed);
-        const int dest = std::max(0, indexOf(t->mix.output.load(std::memory_order_relaxed)));
-        inputLat[static_cast<size_t>(dest)] = std::max(inputLat[static_cast<size_t>(dest)], l);
+        const int dest = indexOf(t->mix.output.load(std::memory_order_relaxed));
+        if (dest >= 0) inputLat[static_cast<size_t>(dest)] = std::max(inputLat[static_cast<size_t>(dest)], l);
+        else if (pairOf(t->mix) >= 0) outLatency = std::max(outLatency, l);
         for (const auto& s : t->mix.sends) {
-            const int key = s.bus.load(std::memory_order_relaxed);
-            const int idx = key > 0 ? indexOf(key) : -1;
-            if (idx > 0) inputLat[static_cast<size_t>(idx)] = std::max(inputLat[static_cast<size_t>(idx)], l);
+            const int idx = indexOf(s.bus.load(std::memory_order_relaxed));
+            if (idx >= 0) inputLat[static_cast<size_t>(idx)] = std::max(inputLat[static_cast<size_t>(idx)], l);
         }
     }
-    for (int b = 1; b < numBuses; ++b)
-        inputLat[0] = std::max(inputLat[0], inputLat[static_cast<size_t>(b)] + slotLat[static_cast<size_t>(b)]);
-    latency_.store(inputLat[0] + slotLat[0], std::memory_order_relaxed);
+    for (int i = 0; i < numBuses; ++i) {
+        const auto b = static_cast<size_t>(order[static_cast<size_t>(i)]);
+        const int outLat = inputLat[b] + slotLat[b];
+        if (parent[b] >= 0) inputLat[static_cast<size_t>(parent[b])] = std::max(inputLat[static_cast<size_t>(parent[b])], outLat);
+        else if (parent[b] == -1 && pairOf(list->buses[b]->mix) >= 0) outLatency = std::max(outLatency, outLat);
+    }
+    latency_.store(outLatency, std::memory_order_relaxed);
+
+    auto toPair = [&](int pair, float* const* audio) {
+        pairUsed[static_cast<size_t>(pair)] = true;
+        for (int c = 0; c < 2; ++c) {
+            float* dst = pairPtrs_[static_cast<size_t>(pair * 2 + c)];
+            for (int i = 0; i < numFrames; ++i) dst[i] += audio[c][i];
+        }
+    };
+    for (auto* p : pairPtrs_) std::fill_n(p, numFrames, 0.0f);
 
     // Tracks.
     int trackIndex = -1;
@@ -359,10 +403,9 @@ void Mixer::mix(std::span<Track* const> tracks, const Clock* clocks, int activeC
         // Sends: before the direct path delays the post-fader signal.
         for (int s = 0; s < kMaxSends; ++s) {
             const SendState& send = m.sends[static_cast<size_t>(s)];
-            const int key = send.bus.load(std::memory_order_relaxed);
-            const int idx = key > 0 ? indexOf(key) : -1;
+            const int idx = indexOf(send.bus.load(std::memory_order_relaxed));
             float& last = m.lastSend[static_cast<size_t>(s)];
-            if (idx <= 0) {
+            if (idx < 0) {
                 last = 0.0f;
                 continue;
             }
@@ -386,15 +429,21 @@ void Mixer::mix(std::span<Track* const> tracks, const Clock* clocks, int activeC
                 for (int i = 0; i < numFrames; ++i) bus->input()[c][i] += m.scratchPtrs[static_cast<size_t>(c)][i];
         }
 
-        const int dest = std::max(0, indexOf(m.output.load(std::memory_order_relaxed)));
-        m.direct.process(m.postPtrs.data(), 2, numFrames, inputLat[static_cast<size_t>(dest)] - lat);
-        Bus* to = list->buses[static_cast<size_t>(dest)];
-        for (int c = 0; c < 2; ++c)
-            for (int i = 0; i < numFrames; ++i) to->input()[c][i] += m.postPtrs[static_cast<size_t>(c)][i];
+        const int dest = indexOf(m.output.load(std::memory_order_relaxed));
+        if (dest >= 0) {
+            m.direct.process(m.postPtrs.data(), 2, numFrames, inputLat[static_cast<size_t>(dest)] - lat);
+            Bus* to = list->buses[static_cast<size_t>(dest)];
+            for (int c = 0; c < 2; ++c)
+                for (int i = 0; i < numFrames; ++i) to->input()[c][i] += m.postPtrs[static_cast<size_t>(c)][i];
+        } else if (const int pair = pairOf(m); pair >= 0) {
+            m.direct.process(m.postPtrs.data(), 2, numFrames, outLatency - lat);
+            toPair(pair, m.postPtrs.data());
+        }
     }
 
-    // Buses, then the master bus.
-    auto runBus = [&](int b) {
+    // Buses, children before the groups they feed.
+    for (int i = 0; i < numBuses; ++i) {
+        const int b = order[static_cast<size_t>(i)];
         Bus* bus = list->buses[static_cast<size_t>(b)];
         StripMix& m = bus->mix;
         const int ci = std::clamp(bus->clockIndex.load(std::memory_order_relaxed), 0, std::max(0, activeClocks - 1));
@@ -405,10 +454,10 @@ void Mixer::mix(std::span<Track* const> tracks, const Clock* clocks, int activeC
                                       ? m.automation.load(std::memory_order_acquire)
                                       : nullptr;
         Slot* slots[Bus::kInsertSlots];
-        for (int i = 0; i < Bus::kInsertSlots; ++i) slots[i] = &bus->insert(i);
+        for (int s = 0; s < Bus::kInsertSlots; ++s) slots[s] = &bus->insert(s);
         runSlots(m, slots, Bus::kInsertSlots, au, q0, q1);
         const TimeInfo time = TimeInfo::fromClock(clk, start, playing);
-        for (int i = 0; i < Bus::kInsertSlots; ++i) bus->insert(i).process(bus->input(), 2, numFrames, {}, time);
+        for (int s = 0; s < Bus::kInsertSlots; ++s) bus->insert(s).process(bus->input(), 2, numFrames, {}, time);
         const bool silent = bus->muted.load(std::memory_order_relaxed) ||
                             automationValue(au, AutomationTarget::Mute, 0, q1, 0.0f) > 0.5f;
         const float g1 =
@@ -417,28 +466,39 @@ void Mixer::mix(std::span<Track* const> tracks, const Clock* clocks, int activeC
         float peak = 0.0f;
         applyFader(m, bus->input(), numFrames, g1, g1, p1, p1, &peak);
         bus->peak.store(std::max(peak, bus->peak.load(std::memory_order_relaxed) * 0.97f), std::memory_order_relaxed);
-        return bus;
-    };
-
-    for (int b = 1; b < numBuses; ++b) {
-        Bus* bus = runBus(b);
         const int outLat = inputLat[static_cast<size_t>(b)] + slotLat[static_cast<size_t>(b)];
-        if (tap) tap->strip(1, bus->key(), bus->mix.postPtrs.data(), 2, numFrames, outLat);
-        bus->mix.direct.process(bus->mix.postPtrs.data(), 2, numFrames, inputLat[0] - outLat);
-        for (int c = 0; c < 2; ++c)
-            for (int i = 0; i < numFrames; ++i) list->buses[0]->input()[c][i] += bus->mix.postPtrs[static_cast<size_t>(c)][i];
-    }
-    Bus* master = runBus(0);
-    float* const* mp = master->mix.postPtrs.data();
-    if (tap) tap->strip(2, 0, mp, 2, numFrames, inputLat[0] + slotLat[0]);
-    loudness_.process(mp[0], mp[1], numFrames);
-    if (numChannels >= 2) {
-        for (int i = 0; i < numFrames; ++i) {
-            out[0][i] += mp[0][i];
-            out[1][i] += mp[1][i];
+        if (tap) tap->strip(1, bus->key(), m.postPtrs.data(), 2, numFrames, outLat);
+        const int p = parent[static_cast<size_t>(b)];
+        if (p >= 0) {
+            m.direct.process(m.postPtrs.data(), 2, numFrames, inputLat[static_cast<size_t>(p)] - outLat);
+            Bus* to = list->buses[static_cast<size_t>(p)];
+            for (int c = 0; c < 2; ++c)
+                for (int k = 0; k < numFrames; ++k) to->input()[c][k] += m.postPtrs[static_cast<size_t>(c)][k];
+        } else if (const int pair = pairOf(m); p == -1 && pair >= 0) {
+            m.direct.process(m.postPtrs.data(), 2, numFrames, outLatency - outLat);
+            toPair(pair, m.postPtrs.data());
         }
-    } else if (numChannels == 1) {
-        for (int i = 0; i < numFrames; ++i) out[0][i] += 0.5f * (mp[0][i] + mp[1][i]);
+    }
+
+    // Output pairs.
+    const int mixPair = mixPair_.load(std::memory_order_relaxed);
+    float* const* mp = pairPtrs_.data() + mixPair * 2;
+    loudness_.process(mp[0], mp[1], numFrames);
+    for (int pair = 0; pair < kMaxOutputPairs; ++pair) {
+        if (!pairUsed[static_cast<size_t>(pair)] && pair != mixPair) continue;
+        float* const* pp = pairPtrs_.data() + pair * 2;
+        if (tap) tap->strip(2, pair, pp, 2, numFrames, outLatency);
+        if (!pairUsed[static_cast<size_t>(pair)]) continue;
+        if (numChannels == 1) {
+            if (pair == 0)
+                for (int i = 0; i < numFrames; ++i) out[0][i] += 0.5f * (pp[0][i] + pp[1][i]);
+            continue;
+        }
+        for (int c = 0; c < 2; ++c) {
+            const int ch = pair * 2 + c;
+            if (ch >= numChannels) break;
+            for (int i = 0; i < numFrames; ++i) out[ch][i] += pp[c][i];
+        }
     }
 }
 

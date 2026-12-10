@@ -34,7 +34,7 @@ public:
     DeviceView(Session& session, Host host);
     ~DeviceView() override;
 
-    // Shows this strip's chain (a track id, a bus id or "master").
+    // Shows this strip's chain (a track id or a group id).
     void showStrip(const std::string& strip);
     const std::string& strip() const { return strip_; }
     // Show-safe: on/off, wet/dry and parameter knobs stay live; loading,

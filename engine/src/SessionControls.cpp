@@ -3,9 +3,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
 // Session: the controls each mixer strip shows (faders and knobs with their
-// own units), VCA and link groups, MIDI learn, and meters.
+// own units), groups, MIDI learn, and meters.
 #include <algorithm>
 #include <cmath>
+#include <functional>
 #include <nlohmann/json.hpp>
 
 #include "SessionInternal.h"
@@ -85,27 +86,35 @@ bool normaliseControls(std::vector<ControlSpec>& list, std::string& error) {
 
 // Private helpers with access to Session's insides.
 struct SessionControls {
-    enum class Kind { None, Track, Bus, Master, Vca };
+    enum class Kind { None, Track, Bus, Vca };
 
     static Kind kindOf(const Session& s, const std::string& id) {
-        if (id == "master") return Kind::Master;
-        for (const auto& b : s.mixer_->buses)
-            if (b.id == id) return Kind::Bus;
-        for (const auto& g : s.mixer_->groups)
-            if (g.id == id) return g.kind == "vca" ? Kind::Vca : Kind::None;
+        if (const BusModel* b = s.mixer_->group(id)) return b->mode == "vca" ? Kind::Vca : Kind::Bus;
         return s.engineTrack(id) >= 0 ? Kind::Track : Kind::None;
     }
 
-    static GroupInfo* group(Session& s, const std::string& id) {
-        for (auto& g : s.mixer_->groups)
-            if (g.id == id) return &g;
-        return nullptr;
+    static BusModel* group(Session& s, const std::string& id) { return s.mixer_->group(id); }
+
+    // "master" names the main group.
+    static std::string canon(const Session& s, const std::string& id) {
+        const BusModel* b = id == "master" ? s.mixer_->group(id) : nullptr;
+        return b ? b->id : id;
     }
 
     static std::string busName(const Session& s, const std::string& id) {
-        for (const auto& b : s.mixer_->buses)
-            if (b.id == id) return b.name.empty() ? b.id : b.name;
-        return id;
+        const BusModel* b = s.mixer_->group(id);
+        return b ? (b->name.empty() ? b->id : b->name) : id;
+    }
+
+    // What the tracks inside a group hold, at any depth.
+    static void holds(const Session& s, const std::string& g, bool& audio, bool& signal) {
+        audio = signal = false;
+        const BusModel* b = s.mixer_->group(g);
+        if (!b) return;
+        for (const auto& t : s.tracks_) {
+            if (!s.mixer_->inside(t.id, b->id)) continue;
+            (t.holdsSignal ? signal : audio) = true;
+        }
     }
 
     // The controls a track's kind gives its strip, if it declares any.
@@ -132,8 +141,20 @@ struct SessionControls {
             if (!fromKind.empty()) return fromKind;
         }
         std::vector<ControlSpec> out;
-        out.push_back(spec("gain", "Volume", "fader", "dB", 0.0f, 4.0f, k == Kind::Track ? 0.8f : 1.0f, 1.0f, true));
-        if (k != Kind::Vca) out.push_back(spec("pan", "Pan", "knob", "", -1.0f, 1.0f, 0.0f));
+        // Groups show what their contents need: a dB fader for sound, an
+        // intensity for signals (lights, motors), both when they hold both.
+        bool audio = true, signal = false;
+        if (k == Kind::Bus || k == Kind::Vca) {
+            holds(s, id, audio, signal);
+            if (!audio && !signal) audio = true;  // empty: a return for sends
+        }
+        if (audio) {
+            out.push_back(spec("gain", "Volume", "fader", "dB", 0.0f, 4.0f, k == Kind::Track ? 0.8f : 1.0f, 1.0f, true));
+            if (k != Kind::Vca) out.push_back(spec("pan", "Pan", "knob", "", -1.0f, 1.0f, 0.0f));
+        }
+        if (signal) {
+            out.push_back(spec("intensity", "Intensity", audio ? "knob" : "fader", "%", 0.0f, 1.0f, 1.0f, -1.0f, !audio));
+        }
         out.push_back(spec("mute", "Mute", "toggle", "", 0.0f, 1.0f, 0.0f));
         if (k == Kind::Track) {
             out.push_back(spec("solo", "Solo", "toggle", "", 0.0f, 1.0f, 0.0f));
@@ -170,9 +191,10 @@ struct SessionControls {
         if (automated) *automated = false;
         const Kind k = kindOf(s, strip);
         const std::string& t = c.target;
-        if (k == Kind::Vca) {
-            const GroupInfo* g = group(s, strip);
-            if (t == "gain") return g->gain;
+        if (k == Kind::Vca || k == Kind::Bus) {
+            const BusModel* g = group(s, strip);
+            if (t == "intensity") return g->intensity;
+            if (k == Kind::Vca && t == "gain") return g->gain;
             if (t == "mute") return g->muted ? 1.0f : 0.0f;
         }
         if (startsWith(t, "port:") || startsWith(t, "value:")) {
@@ -225,15 +247,23 @@ struct SessionControls {
     // Sets one strip's target, without following groups.
     static bool apply(Session& s, const std::string& strip, const std::string& t, float v, std::string& error) {
         const Kind k = kindOf(s, strip);
-        if (k == Kind::Vca) {
-            GroupInfo* g = group(s, strip);
-            if (t == "gain") g->gain = std::clamp(v, 0.0f, 4.0f);
-            else if (t == "mute") g->muted = v >= 0.5f;
-            else return fail(error, "a VCA has only gain and mute");
-            s.pushVca();
-            s.markDirty();
-            s.notify(SessionEvent::Kind::Mixer, strip);
-            return true;
+        if (k == Kind::Vca || k == Kind::Bus) {
+            BusModel* g = group(s, strip);
+            if (t == "intensity") {
+                g->intensity = std::clamp(v, 0.0f, 1.0f);
+                s.markDirty();
+                s.notify(SessionEvent::Kind::Mixer, g->id);
+                return true;
+            }
+            if (k == Kind::Vca) {
+                if (t == "gain") g->gain = std::clamp(v, 0.0f, 4.0f);
+                else if (t == "mute") g->muted = v >= 0.5f;
+                else return fail(error, "a vca group has only gain, intensity and mute");
+                SessionMixer::pushRouting(s);
+                s.markDirty();
+                s.notify(SessionEvent::Kind::Mixer, g->id);
+                return true;
+            }
         }
         if (startsWith(t, "port:") || startsWith(t, "value:")) {
             if (s.controlHook_ && !s.controlHook_(strip, t, v)) return fail(error, "refused by " + t);
@@ -262,7 +292,7 @@ struct SessionControls {
                 const auto& send = info.sends[static_cast<size_t>(i)];
                 return s.setSend(strip, i, send.bus, std::clamp(v, 0.0f, 4.0f), send.preFader);
             }
-        } else if (k == Kind::Bus || k == Kind::Master) {
+        } else if (k == Kind::Bus) {
             if (t == "gain") return s.setBusGain(strip, v);
             if (t == "pan") return s.setBusPan(strip, v);
             if (t == "mute") return s.setBusMuted(strip, v >= 0.5f);
@@ -278,7 +308,8 @@ struct SessionControls {
 
 // ------------------------------------------------------------------ controls
 
-std::vector<ControlInfo> Session::controls(const std::string& strip) const {
+std::vector<ControlInfo> Session::controls(const std::string& stripIn) const {
+    const std::string strip = SessionControls::canon(*this, stripIn);
     auto& self = const_cast<Session&>(*this);
     std::vector<ControlInfo> out;
     const auto specs = SessionControls::all(*this, strip);
@@ -304,7 +335,8 @@ std::vector<ControlInfo> Session::controls(const std::string& strip) const {
     return out;
 }
 
-bool Session::setControl(const std::string& strip, const std::string& control, float value, std::string& error) {
+bool Session::setControl(const std::string& stripIn, const std::string& control, float value, std::string& error) {
+    const std::string strip = SessionControls::canon(*this, stripIn);
     const auto specs = SessionControls::all(*this, strip);
     auto it = std::find_if(specs.begin(), specs.end(), [&](const ControlSpec& c) { return c.id == control; });
     if (it == specs.end()) {
@@ -339,9 +371,9 @@ bool Session::setControl(const std::string& strip, const std::string& control, f
     // Link groups: the other members follow gain (by the same dB), mute and solo.
     if (t == "gain" || t == "mute" || t == "solo") {
         const float before = SessionControls::value(*this, strip, c, nullptr);
-        for (const auto& g : mixer_->groups) {
-            if (g.kind != "link" || std::find(g.members.begin(), g.members.end(), strip) == g.members.end()) continue;
-            for (const auto& other : g.members) {
+        const BusModel* g = mixer_->group(mixer_->outputOf(strip));
+        if (g && g->link) {
+            for (const auto& other : mixer_->children(*this, g->id)) {
                 if (other == strip) continue;
                 const auto os = SessionControls::all(*this, other);
                 auto oc = std::find_if(os.begin(), os.end(), [&](const ControlSpec& x) { return x.target == t; });
@@ -362,7 +394,8 @@ bool Session::setControl(const std::string& strip, const std::string& control, f
     return true;
 }
 
-bool Session::pinControl(const std::string& strip, ControlSpec c, std::string& error) {
+bool Session::pinControl(const std::string& stripIn, ControlSpec c, std::string& error) {
+    const std::string strip = SessionControls::canon(*this, stripIn);
     if (SessionControls::kindOf(*this, strip) == SessionControls::Kind::None) {
         error = "no strip " + strip;
         return false;
@@ -403,9 +436,9 @@ bool Session::pinControl(const std::string& strip, ControlSpec c, std::string& e
         if (!bypass && c.min == 0.0f && c.max == 1.0f && c.defaultValue == 0.0f) c.defaultValue = 1.0f;
     } else if (!startsWith(c.target, "port:") && !startsWith(c.target, "value:") &&
                !(c.target == "gain" || c.target == "pan" || c.target == "mute" || c.target == "solo" ||
-                 startsWith(c.target, "send:"))) {
+                 c.target == "intensity" || startsWith(c.target, "send:"))) {
         error = "unknown target " + c.target +
-                " (param:SLOT:ID, bypass:SLOT, mix:SLOT, port:PORT:NAME, value:NAME, gain, pan, mute, solo, send:N)";
+                " (param:SLOT:ID, bypass:SLOT, mix:SLOT, port:PORT:NAME, value:NAME, gain, pan, mute, solo, intensity, send:N)";
         return false;
     }
     if (c.id.empty()) c.id = c.target;
@@ -431,7 +464,8 @@ bool Session::pinControl(const std::string& strip, ControlSpec c, std::string& e
     return true;
 }
 
-bool Session::unpinControl(const std::string& strip, const std::string& control) {
+bool Session::unpinControl(const std::string& stripIn, const std::string& control) {
+    const std::string strip = SessionControls::canon(*this, stripIn);
     auto it = mixer_->pinned.find(strip);
     if (it == mixer_->pinned.end()) return false;
     auto& list = it->second;
@@ -458,108 +492,213 @@ bool Session::declareControls(const std::string& strip, std::vector<ControlSpec>
 
 // ------------------------------------------------------------------ groups
 
+bool Session::group(const std::string& id, GroupInfo& out) const {
+    const BusModel* b = mixer_->group(id);
+    if (!b) return false;
+    out = {};
+    out.id = b->id;
+    out.name = b->name;
+    out.kind = b->mode;
+    out.link = b->link;
+    out.members = mixer_->children(*this, b->id);
+    out.output = b->strip.output.empty() ? "none" : b->strip.output;
+    out.port = b->port;
+    out.gain = b->gain;
+    out.pan = b->pan;
+    out.muted = b->muted;
+    out.intensity = b->intensity;
+    out.colour = b->colour;
+    out.clock = b->clock.empty() && !clocks_.empty() ? clocks_.front().id : b->clock;
+    SessionControls::holds(*this, b->id, out.holdsAudio, out.holdsSignal);
+    return true;
+}
+
 std::vector<GroupInfo> Session::groups() const {
-    std::vector<GroupInfo> out = mixer_->groups;
-    // Members that no longer exist drop out of the answer.
-    for (auto& g : out)
-        g.members.erase(std::remove_if(g.members.begin(), g.members.end(),
-                                       [&](const std::string& m) {
-                                           const auto k = SessionControls::kindOf(*this, m);
-                                           return k != SessionControls::Kind::Track && k != SessionControls::Kind::Bus;
-                                       }),
-                        g.members.end());
+    // Parents before children: depth-first from the top-level groups.
+    std::vector<GroupInfo> out;
+    std::vector<std::string> done;
+    std::function<void(const BusModel&)> visit = [&](const BusModel& b) {
+        if (std::find(done.begin(), done.end(), b.id) != done.end()) return;
+        done.push_back(b.id);
+        GroupInfo g;
+        if (group(b.id, g)) out.push_back(std::move(g));
+        for (const auto& c : mixer_->buses)
+            if (c.strip.output == b.id) visit(c);
+    };
+    for (const auto& b : mixer_->buses)
+        if (!mixer_->group(b.strip.output)) visit(b);
+    for (const auto& b : mixer_->buses) visit(b);  // anything left (should be nothing)
     return out;
 }
 
 std::string Session::addGroup(const std::string& name, const std::string& kind, const std::vector<std::string>& members,
                               std::string& error) {
-    if (kind != "vca" && kind != "link") {
-        error = "kind must be vca or link";
+    if (kind != "sum" && kind != "vca" && kind != "link") {
+        error = "kind must be sum, vca or link";
         return {};
     }
+    SessionMixer& mx = *mixer_;
+    std::vector<std::string> ids;
     for (const auto& m : members) {
-        const auto k = SessionControls::kindOf(*this, m);
-        if (k != SessionControls::Kind::Track && k != SessionControls::Kind::Bus) {
-            error = "no track or bus " + m;
+        const BusModel* b = mx.group(m);
+        if (!b && !findModel(m)) {
+            error = "no track or group " + m;
+            return {};
+        }
+        ids.push_back(b ? b->id : m);
+    }
+    // It goes where the members went, if they agree; else to the main group.
+    std::string output;
+    for (const auto& m : ids) {
+        const std::string o = mx.outputOf(m);
+        if (output.empty()) output = o;
+        else if (output != o) output = "\x01";
+    }
+    if (output.empty() || output == "\x01") output = mx.resolvedOutput("");
+    EditScope scope(*this, "Add group");
+    BusModel b;
+    do {
+        b.id = "g" + std::to_string(++mx.groupCounter);
+    } while (findModel(b.id) || mx.group(b.id));
+    const std::string label = kind == "vca" ? "VCA " : kind == "link" ? "Link " : "Group ";
+    b.name = name.empty() ? label + std::to_string(mx.groupCounter) : name;
+    b.mode = kind == "sum" ? "sum" : "vca";
+    b.link = kind == "link";
+    b.colour = (mx.groupCounter - 1) % 6;
+    b.strip.output = output;
+    if (b.mode == "sum") {
+        b.key = engine_->mixer().addBus(b.id);
+        if (b.key < 0) {
+            error = "too many groups";
             return {};
         }
     }
-    EditScope scope(*this, "Add group");
-    GroupInfo g;
-    g.id = "g" + std::to_string(++mixer_->groupCounter);
-    g.name = name.empty() ? (kind == "vca" ? "VCA " : "Group ") + std::to_string(mixer_->groupCounter) : name;
-    g.kind = kind;
-    g.members = members;
-    g.colour = (mixer_->groupCounter - 1) % 6;
-    mixer_->groups.push_back(g);
-    pushVca();
+    const std::string id = b.id;
+    mx.buses.push_back(std::move(b));
+    for (const auto& m : ids) {
+        if (BusModel* g = mx.group(m)) g->strip.output = id;
+        else mx.tracks[m].output = id;
+    }
+    SessionMixer::push(*this, id);
+    SessionMixer::pushRouting(*this);
     markDirty();
-    notify(SessionEvent::Kind::Mixer, g.id);
-    return g.id;
+    notify(SessionEvent::Kind::Mixer, id);
+    return id;
 }
 
 bool Session::removeGroup(const std::string& id) {
-    auto& gs = mixer_->groups;
-    auto it = std::find_if(gs.begin(), gs.end(), [&](const GroupInfo& g) { return g.id == id; });
-    if (it == gs.end()) return false;
+    SessionMixer& mx = *mixer_;
+    BusModel* b = mx.group(id);
+    if (!b) return false;
     EditScope scope(*this, "Remove group");
-    gs.erase(it);
-    mixer_->pinned.erase(id);
-    mixer_->learned.erase(std::remove_if(mixer_->learned.begin(), mixer_->learned.end(),
-                                         [&](const auto& l) { return l.strip == id; }),
-                          mixer_->learned.end());
-    pushVca();
+    const std::string gid = b->id;
+    const std::string to = b->strip.output;
+    for (const auto& c : mx.children(*this, gid)) {
+        if (BusModel* g = mx.group(c)) g->strip.output = to;
+        else mx.tracks[c].output = to;
+    }
+    for (auto& [tid, m] : mx.tracks) {
+        bool changed = false;
+        for (auto& send : m.sends)
+            if (send.bus == gid) {
+                send = {};
+                changed = true;
+            }
+        if (changed) SessionMixer::push(*this, tid);
+    }
+    auto it = std::find_if(mx.buses.begin(), mx.buses.end(), [&](const BusModel& x) { return x.id == gid; });
+    if (it->key >= 0) engine_->mixer().removeBus(it->key);
+    mx.buses.erase(it);
+    mx.pinned.erase(gid);
+    mx.values.erase(gid);
+    mx.learned.erase(std::remove_if(mx.learned.begin(), mx.learned.end(), [&](const auto& l) { return l.strip == gid; }),
+                     mx.learned.end());
+    SessionMixer::pushRouting(*this);
     markDirty();
-    notify(SessionEvent::Kind::Mixer, id, -1, "removed");
+    notify(SessionEvent::Kind::Mixer, gid, -1, "removed");
     return true;
 }
 
 bool Session::updateGroup(const GroupInfo& in, std::string& error) {
-    GroupInfo* g = SessionControls::group(*this, in.id);
-    if (!g) {
+    SessionMixer& mx = *mixer_;
+    BusModel* b = mx.group(in.id);
+    if (!b) {
         error = "no group " + in.id;
         return false;
     }
+    const std::string gid = b->id;
+    if (in.kind != "sum" && in.kind != "vca") {
+        error = "kind must be sum or vca";
+        return false;
+    }
+    if (!checkOutput(gid, in.output, error)) return false;
+    std::vector<std::string> ids;
     for (const auto& m : in.members) {
-        const auto k = SessionControls::kindOf(*this, m);
-        if (k != SessionControls::Kind::Track && k != SessionControls::Kind::Bus) {
-            error = "no track or bus " + m;
+        const BusModel* g = mx.group(m);
+        if (!g && !findModel(m)) {
+            error = "no track or group " + m;
             return false;
         }
+        const std::string mid = g ? g->id : m;
+        if (mid == gid || (g && mx.inside(gid, mid))) {
+            error = mid + " holds " + gid + "; a group cannot go into itself";
+            return false;
+        }
+        ids.push_back(mid);
+    }
+    if (mx.group(in.output) && std::find(ids.begin(), ids.end(), mx.group(in.output)->id) != ids.end()) {
+        error = "a group cannot go into one of its own members";
+        return false;
     }
     EditScope scope(*this, "Edit group");
-    g->name = in.name.empty() ? g->name : in.name;
-    g->members = in.members;
-    g->gain = std::clamp(in.gain, 0.0f, 4.0f);
-    g->muted = in.muted;
-    g->colour = std::clamp(in.colour, 0, 5);
-    pushVca();
+    b->name = in.name.empty() ? b->name : in.name;
+    b->link = in.link;
+    b->gain = std::clamp(in.gain, 0.0f, 4.0f);
+    b->pan = std::clamp(in.pan, -1.0f, 1.0f);
+    b->muted = in.muted;
+    b->intensity = std::clamp(in.intensity, 0.0f, 1.0f);
+    b->colour = std::clamp(in.colour, 0, 5);
+    b->port = in.port;
+    b->strip.output = mx.group(in.output) ? mx.group(in.output)->id : in.output;
+    if (in.kind != b->mode) {
+        b->mode = in.kind;
+        if (b->mode == "vca" && b->key >= 0) {
+            engine_->mixer().removeBus(b->key);
+            b->key = -1;
+            b->slots = {};
+            for (auto& [tid, m] : mx.tracks)
+                for (auto& send : m.sends)
+                    if (send.bus == gid) send = {};
+        } else if (b->mode == "sum") {
+            b->key = engine_->mixer().addBus(gid);
+        }
+    }
+    // Children not listed move out to where the group goes; listed ones move in.
+    for (const auto& c : mx.children(*this, gid))
+        if (std::find(ids.begin(), ids.end(), c) == ids.end()) {
+            if (BusModel* g = mx.group(c)) g->strip.output = b->strip.output;
+            else mx.tracks[c].output = b->strip.output;
+        }
+    for (const auto& m : ids) {
+        if (BusModel* g = mx.group(m)) g->strip.output = gid;
+        else mx.tracks[m].output = gid;
+    }
+    SessionMixer::pushAll(*this);
     markDirty();
-    notify(SessionEvent::Kind::Mixer, in.id);
+    notify(SessionEvent::Kind::Mixer, gid);
     return true;
-}
-
-void Session::pushVca() {
-    auto setFor = [&](const std::string& id) {
-        float g = 1.0f;
-        for (const auto& grp : mixer_->groups)
-            if (grp.kind == "vca" && std::find(grp.members.begin(), grp.members.end(), id) != grp.members.end())
-                g *= grp.muted ? 0.0f : grp.gain;
-        SessionMixer::Ref r = SessionMixer::find(*this, id);
-        if (r.mix) r.mix->vcaGain.store(g);
-    };
-    for (const auto& t : tracks_) setFor(t.id);
-    for (const auto& b : mixer_->buses) setFor(b.id);
 }
 
 // ------------------------------------------------------------------ MIDI learn
 
-void Session::learnControl(const std::string& strip, const std::string& control) {
+void Session::learnControl(const std::string& stripIn, const std::string& control) {
+    const std::string strip = SessionControls::canon(*this, stripIn);
     learning_ = strip.empty() ? std::pair<std::string, std::string>{} : std::make_pair(strip, control);
     notify(SessionEvent::Kind::Mixer, strip);
 }
 
-bool Session::unlearnControl(const std::string& strip, const std::string& control) {
+bool Session::unlearnControl(const std::string& stripIn, const std::string& control) {
+    const std::string strip = SessionControls::canon(*this, stripIn);
     auto& l = mixer_->learned;
     const auto n = l.size();
     l.erase(std::remove_if(l.begin(), l.end(), [&](const auto& x) { return x.strip == strip && x.control == control; }),
@@ -631,7 +770,6 @@ std::vector<StripMeter> Session::meters() const {
     };
     for (const auto& t : tracks_) add(t.id);
     for (const auto& b : mixer_->buses) add(b.id);
-    add("master");
     return out;
 }
 
@@ -647,18 +785,12 @@ void Session::resetMeters() {
     };
     for (const auto& t : tracks_) clear(t.id);
     for (const auto& b : mixer_->buses) clear(b.id);
-    clear("master");
     engine_->mixer().loudness().reset();
 }
 
 // ------------------------------------------------------------------ saving
 
 void Session::controlsToJson(json& j) const {
-    json groups = json::array();
-    for (const auto& g : mixer_->groups)
-        groups.push_back({{"id", g.id}, {"name", g.name}, {"kind", g.kind}, {"members", g.members}, {"gain", g.gain},
-                          {"muted", g.muted}, {"colour", g.colour}});
-    if (!groups.empty()) j["groups"] = groups;
     json pinned = json::object();
     for (const auto& [strip, list] : mixer_->pinned) {
         json a = json::array();
@@ -675,23 +807,6 @@ void Session::controlsToJson(json& j) const {
 
 void Session::controlsFromJson(const json& j) {
     SessionMixer& mx = *mixer_;
-    mx.groups.clear();
-    if (j.contains("groups") && j["groups"].is_array())
-        for (const auto& gj : j["groups"]) {
-            GroupInfo g;
-            g.id = gj.value("id", "");
-            if (g.id.empty()) continue;
-            g.name = gj.value("name", g.id);
-            g.kind = gj.value("kind", "vca") == "link" ? "link" : "vca";
-            if (gj.contains("members") && gj["members"].is_array())
-                for (const auto& m : gj["members"])
-                    if (m.is_string()) g.members.push_back(m.get<std::string>());
-            g.gain = std::clamp(gj.value("gain", 1.0f), 0.0f, 4.0f);
-            g.muted = gj.value("muted", false);
-            g.colour = std::clamp(gj.value("colour", 0), 0, 5);
-            if (g.id.size() > 1 && g.id[0] == 'g') mx.groupCounter = std::max(mx.groupCounter, std::atoi(g.id.c_str() + 1));
-            mx.groups.push_back(std::move(g));
-        }
     mx.pinned.clear();
     if (j.contains("controls") && j["controls"].is_object())
         for (const auto& [strip, list] : j["controls"].items())
@@ -708,7 +823,6 @@ void Session::controlsFromJson(const json& j) {
         for (const auto& l : j["learn"])
             mx.learned.push_back({l.value("strip", ""), l.value("control", ""), std::clamp(l.value("channel", 1), 1, 16),
                                   std::clamp(l.value("cc", 0), 0, 127)});
-    pushVca();
 }
 
 }  // namespace signalbox

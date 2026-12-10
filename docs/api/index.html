@@ -95,6 +95,7 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#mixer.setBusSlot">mixer.setBusSlot</a>
 <a href="#mixer.strip">mixer.strip</a>
 <a href="#mixer.setOutput">mixer.setOutput</a>
+<a href="#mixer.setMixTarget">mixer.setMixTarget</a>
 <a href="#mixer.setSend">mixer.setSend</a>
 <a href="#mixer.setAutomation">mixer.setAutomation</a>
 <a href="#mixer.setAutomationEnabled">mixer.setAutomationEnabled</a>
@@ -264,6 +265,7 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#type-TrackKindSlot">TrackKindSlot</a>
 <a href="#type-TrackKindPackage">TrackKindPackage</a>
 <a href="#type-TrackKindInfo">TrackKindInfo</a>
+<a href="#type-Output">Output</a>
 <a href="#type-LayoutId">LayoutId</a>
 <a href="#type-LayoutSummary">LayoutSummary</a>
 <a href="#type-Layout">Layout</a>
@@ -2357,7 +2359,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 }</pre></div><div><div class="lbl">Error</div><pre>error 1001 (NotFound)</pre></div></div>
 </section>
 <h2 class="sec">mixer</h2>
-<section class="m" id="mixer.get"><h3>mixer.get</h3><p class="sum">Get the buses and the delay the mix adds.</p>
+<section class="m" id="mixer.get"><h3>mixer.get</h3><p class="sum">Get the groups, the mix outputs and the delay the mix adds.</p>
 <div class="tags"><span class="tag">OSC /signalbox/mixer/get</span></div>
 <div>Result: <code><a href="#type-MixerState">MixerState</a></code></div>
 <div class="lbl" style="margin-top:14px;font-weight:600">The default mix</div>
@@ -2370,10 +2372,12 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   &quot;params&quot;: {}
 }</pre></div><div><div class="lbl">Result</div><pre>{
   &quot;latency&quot;: 0,
+  &quot;mixTarget&quot;: &quot;out:1-2&quot;,
   &quot;buses&quot;: [
     {
-      &quot;id&quot;: &quot;master&quot;,
-      &quot;name&quot;: &quot;Master&quot;,
+      &quot;id&quot;: &quot;main&quot;,
+      &quot;name&quot;: &quot;Main&quot;,
+      &quot;output&quot;: &quot;out:1-2&quot;,
       &quot;gain&quot;: 1,
       &quot;pan&quot;: 0,
       &quot;muted&quot;: false,
@@ -2410,11 +2414,33 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
         }
       ]
     }
+  ],
+  &quot;groups&quot;: [
+    {
+      &quot;id&quot;: &quot;main&quot;,
+      &quot;name&quot;: &quot;Main&quot;,
+      &quot;kind&quot;: &quot;sum&quot;,
+      &quot;link&quot;: false,
+      &quot;members&quot;: [
+        &quot;drums&quot;,
+        &quot;bells&quot;
+      ],
+      &quot;output&quot;: &quot;out:1-2&quot;,
+      &quot;port&quot;: &quot;&quot;,
+      &quot;gain&quot;: 1,
+      &quot;pan&quot;: 0,
+      &quot;muted&quot;: false,
+      &quot;intensity&quot;: 1,
+      &quot;colour&quot;: 0,
+      &quot;holdsAudio&quot;: true,
+      &quot;holdsSignal&quot;: false,
+      &quot;clock&quot;: &quot;a&quot;
+    }
   ]
 }</pre></div></div>
 <div class="lbl">OSC</div><pre>/signalbox/mixer/get</pre>
 </section>
-<section class="m" id="mixer.addBus"><h3>mixer.addBus</h3><p class="sum">Add a bus: a mix of tracks with its own effects that feeds the master bus.</p>
+<section class="m" id="mixer.addBus"><h3>mixer.addBus</h3><p class="sum">Add a group with no children (a return for sends): it sums whatever is routed or sent to it and goes to the main group. Same as mixer.addGroup with kind sum.</p>
 <div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">OSC /signalbox/mixer/addBus name</span><span class="tag">sends mixer.changed</span></div>
 <table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
 <tr><td><code>name</code></td><td><code>string</code></td><td>Display name. <span style="color:var(--muted)">(up to 200 characters)</span></td></tr>
@@ -2432,8 +2458,9 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
     &quot;name&quot;: &quot;Reverb&quot;
   }
 }</pre></div><div><div class="lbl">Result</div><pre>{
-  &quot;id&quot;: &quot;b1&quot;,
+  &quot;id&quot;: &quot;g1&quot;,
   &quot;name&quot;: &quot;Reverb&quot;,
+  &quot;output&quot;: &quot;main&quot;,
   &quot;gain&quot;: 1,
   &quot;pan&quot;: 0,
   &quot;muted&quot;: false,
@@ -2472,29 +2499,31 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 }</pre></div></div>
 <div class="lbl">OSC</div><pre>/signalbox/mixer/addBus &quot;Reverb&quot;</pre>
 </section>
-<section class="m" id="mixer.removeBus"><h3>mixer.removeBus</h3><p class="sum">Remove a bus. Tracks that went to it go to the master bus; sends to it turn off.</p>
+<section class="m" id="mixer.removeBus"><h3>mixer.removeBus</h3><p class="sum">Remove a group (same as mixer.removeGroup): its children move to where it went; sends to it turn off.</p>
 <div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">OSC /signalbox/mixer/removeBus bus</span><span class="tag">sends mixer.changed</span></div>
 <table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
 <tr><td><code>bus</code> <span class="req">required</span></td><td><code>BusId</code></td><td>The bus. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
 </table>
 <div>Result: <code><a href="#type-MixerState">MixerState</a></code></div>
-<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value, <code>1010</code> Show-safe mode is on</div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1010</code> Show-safe mode is on</div>
 <div class="lbl" style="margin-top:14px;font-weight:600">Remove a bus <span style="font-weight:400">(after mixer.addBus)</span></div>
-<pre>await ms.mixer.removeBus({ bus: &quot;b1&quot; });</pre>
+<pre>await ms.mixer.removeBus({ bus: &quot;g1&quot; });</pre>
 <div class="ex"><div><div class="lbl">Request</div>
 <pre>{
   &quot;jsonrpc&quot;: &quot;2.0&quot;,
   &quot;id&quot;: 1,
   &quot;method&quot;: &quot;mixer.removeBus&quot;,
   &quot;params&quot;: {
-    &quot;bus&quot;: &quot;b1&quot;
+    &quot;bus&quot;: &quot;g1&quot;
   }
 }</pre></div><div><div class="lbl">Result</div><pre>{
   &quot;latency&quot;: 0,
+  &quot;mixTarget&quot;: &quot;out:1-2&quot;,
   &quot;buses&quot;: [
     {
-      &quot;id&quot;: &quot;master&quot;,
-      &quot;name&quot;: &quot;Master&quot;,
+      &quot;id&quot;: &quot;main&quot;,
+      &quot;name&quot;: &quot;Main&quot;,
+      &quot;output&quot;: &quot;out:1-2&quot;,
       &quot;gain&quot;: 1,
       &quot;pan&quot;: 0,
       &quot;muted&quot;: false,
@@ -2531,21 +2560,43 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
         }
       ]
     }
+  ],
+  &quot;groups&quot;: [
+    {
+      &quot;id&quot;: &quot;main&quot;,
+      &quot;name&quot;: &quot;Main&quot;,
+      &quot;kind&quot;: &quot;sum&quot;,
+      &quot;link&quot;: false,
+      &quot;members&quot;: [
+        &quot;drums&quot;,
+        &quot;bells&quot;
+      ],
+      &quot;output&quot;: &quot;out:1-2&quot;,
+      &quot;port&quot;: &quot;&quot;,
+      &quot;gain&quot;: 1,
+      &quot;pan&quot;: 0,
+      &quot;muted&quot;: false,
+      &quot;intensity&quot;: 1,
+      &quot;colour&quot;: 0,
+      &quot;holdsAudio&quot;: true,
+      &quot;holdsSignal&quot;: false,
+      &quot;clock&quot;: &quot;a&quot;
+    }
   ]
 }</pre></div></div>
-<div class="lbl">OSC</div><pre>/signalbox/mixer/removeBus &quot;b1&quot;</pre>
-<div class="lbl" style="margin-top:14px;font-weight:600">The master bus cannot be removed</div>
-<pre>await ms.mixer.removeBus({ bus: &quot;master&quot; });</pre>
+<div class="lbl">OSC</div><pre>/signalbox/mixer/removeBus &quot;g1&quot;</pre>
+<div class="lbl" style="margin-top:14px;font-weight:600">An unknown group</div>
+<pre>await ms.mixer.removeBus({ bus: &quot;g9&quot; });</pre>
 <div class="ex"><div><div class="lbl">Request</div>
 <pre>{
   &quot;jsonrpc&quot;: &quot;2.0&quot;,
   &quot;id&quot;: 1,
   &quot;method&quot;: &quot;mixer.removeBus&quot;,
   &quot;params&quot;: {
-    &quot;bus&quot;: &quot;master&quot;
+    &quot;bus&quot;: &quot;g9&quot;
   }
-}</pre></div><div><div class="lbl">Error</div><pre>error 1004 (InvalidValue)</pre></div></div>
-<div class="lbl">OSC</div><pre>/signalbox/mixer/removeBus &quot;master&quot;</pre>
+}</pre></div><div><div class="lbl">Error</div><pre>error 1001 (NotFound)</pre></div></div>
+<div class="lbl">OSC</div><pre>/signalbox/mixer/removeBus &quot;g9&quot;</pre>
 </section>
 <section class="m" id="mixer.updateBus"><h3>mixer.updateBus</h3><p class="sum">Change a bus's settings. Only the settings you pass change.</p>
 <div class="tags"><span class="tag">OSC /signalbox/mixer/updateBus bus gain pan muted</span><span class="tag">sends mixer.changed</span></div>
@@ -2559,7 +2610,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 </table>
 <div>Result: <code><a href="#type-Bus">Bus</a></code></div>
 <div style="margin-top:6px">Errors: <code>1001</code> Not found</div>
-<div class="lbl" style="margin-top:14px;font-weight:600">Turn the master down</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Turn the main group down (&quot;master&quot; still names it)</div>
 <pre>await ms.mixer.updateBus({ bus: &quot;master&quot;, gain: 0.5 });</pre>
 <div class="ex"><div><div class="lbl">Request</div>
 <pre>{
@@ -2571,8 +2622,8 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
     &quot;gain&quot;: 0.5
   }
 }</pre></div><div><div class="lbl">Result</div><pre>{
-  &quot;id&quot;: &quot;master&quot;,
-  &quot;name&quot;: &quot;Master&quot;,
+  &quot;id&quot;: &quot;main&quot;,
+  &quot;name&quot;: &quot;Main&quot;,
   &quot;gain&quot;: 0.5,
   &quot;pan&quot;: 0,
   &quot;muted&quot;: false,
@@ -2607,7 +2658,8 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
       &quot;loaded&quot;: &quot;&quot;,
       &quot;error&quot;: &quot;&quot;
     }
-  ]
+  ],
+  &quot;output&quot;: &quot;out:1-2&quot;
 }</pre></div></div>
 <div class="lbl">OSC</div><pre>/signalbox/mixer/updateBus &quot;master&quot; 0.5</pre>
 </section>
@@ -2638,8 +2690,8 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
     &quot;kind&quot;: &quot;&quot;
   }
 }</pre></div><div><div class="lbl">Result</div><pre>{
-  &quot;id&quot;: &quot;master&quot;,
-  &quot;name&quot;: &quot;Master&quot;,
+  &quot;id&quot;: &quot;main&quot;,
+  &quot;name&quot;: &quot;Main&quot;,
   &quot;gain&quot;: 1,
   &quot;pan&quot;: 0,
   &quot;muted&quot;: false,
@@ -2674,7 +2726,8 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
       &quot;loaded&quot;: &quot;&quot;,
       &quot;error&quot;: &quot;&quot;
     }
-  ]
+  ],
+  &quot;output&quot;: &quot;out:1-2&quot;
 }</pre></div></div>
 <div class="lbl">OSC</div><pre>/signalbox/mixer/setBusSlot &quot;master&quot; 0 &quot;&quot;</pre>
 </section>
@@ -2697,7 +2750,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   }
 }</pre></div><div><div class="lbl">Result</div><pre>{
   &quot;strip&quot;: &quot;drums&quot;,
-  &quot;output&quot;: &quot;master&quot;,
+  &quot;output&quot;: &quot;main&quot;,
   &quot;sends&quot;: [
     {
       &quot;index&quot;: 0,
@@ -2730,16 +2783,17 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 }</pre></div></div>
 <div class="lbl">OSC</div><pre>/signalbox/mixer/strip &quot;drums&quot;</pre>
 </section>
-<section class="m" id="mixer.setOutput"><h3>mixer.setOutput</h3><p class="sum">Send a track's output to the master bus or to a bus.</p>
+<section class="m" id="mixer.setOutput"><h3>mixer.setOutput</h3><p class="sum">Send a track or group somewhere: into a group, to a pair of outputs, or nowhere. This is how strips move between groups.</p>
+<p class="desc">A group cannot go into itself or into a group inside it.</p>
 <div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">OSC /signalbox/mixer/setOutput track bus</span><span class="tag">sends mixer.changed</span></div>
 <table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
-<tr><td><code>track</code> <span class="req">required</span></td><td><code>TrackId</code></td><td>The track's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
-<tr><td><code>bus</code> <span class="req">required</span></td><td><code>BusId</code></td><td>&quot;master&quot; or a bus id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>track</code> <span class="req">required</span></td><td><code>StripId</code></td><td>The track or group. (Called track for older clients; any strip id works.) <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>bus</code> <span class="req">required</span></td><td><code>Output</code></td><td>Where it goes: a group id, out:1-2, out:3-4, ..., or none. (Called bus for older clients.) <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
 </table>
 <div>Result: <code><a href="#type-Strip">Strip</a></code></div>
-<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1010</code> Show-safe mode is on</div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value, <code>1010</code> Show-safe mode is on</div>
 <div class="lbl" style="margin-top:14px;font-weight:600">Route the drums to a bus <span style="font-weight:400">(after mixer.addBus)</span></div>
-<pre>await ms.mixer.setOutput({ track: &quot;drums&quot;, bus: &quot;b1&quot; });</pre>
+<pre>await ms.mixer.setOutput({ track: &quot;drums&quot;, bus: &quot;g1&quot; });</pre>
 <div class="ex"><div><div class="lbl">Request</div>
 <pre>{
   &quot;jsonrpc&quot;: &quot;2.0&quot;,
@@ -2747,11 +2801,11 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   &quot;method&quot;: &quot;mixer.setOutput&quot;,
   &quot;params&quot;: {
     &quot;track&quot;: &quot;drums&quot;,
-    &quot;bus&quot;: &quot;b1&quot;
+    &quot;bus&quot;: &quot;g1&quot;
   }
 }</pre></div><div><div class="lbl">Result</div><pre>{
   &quot;strip&quot;: &quot;drums&quot;,
-  &quot;output&quot;: &quot;b1&quot;,
+  &quot;output&quot;: &quot;g1&quot;,
   &quot;sends&quot;: [
     {
       &quot;index&quot;: 0,
@@ -2780,23 +2834,208 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   ],
   &quot;automationEnabled&quot;: true,
   &quot;automation&quot;: [],
-  &quot;latency&quot;: 0
+  &quot;latency&quot;: 0,
+  &quot;slotBypass&quot;: [
+    false,
+    false,
+    false,
+    false,
+    false
+  ],
+  &quot;slotMix&quot;: [
+    1,
+    1,
+    1,
+    1,
+    1
+  ]
 }</pre></div></div>
-<div class="lbl">OSC</div><pre>/signalbox/mixer/setOutput &quot;drums&quot; &quot;b1&quot;</pre>
+<div class="lbl">OSC</div><pre>/signalbox/mixer/setOutput &quot;drums&quot; &quot;g1&quot;</pre>
+<div class="lbl" style="margin-top:14px;font-weight:600">A click on its own outputs</div>
+<pre>await ms.mixer.setOutput({ track: &quot;bells&quot;, bus: &quot;out:3-4&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;mixer.setOutput&quot;,
+  &quot;params&quot;: {
+    &quot;track&quot;: &quot;bells&quot;,
+    &quot;bus&quot;: &quot;out:3-4&quot;
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;strip&quot;: &quot;bells&quot;,
+  &quot;output&quot;: &quot;out:3-4&quot;,
+  &quot;sends&quot;: [
+    {
+      &quot;index&quot;: 0,
+      &quot;bus&quot;: &quot;&quot;,
+      &quot;level&quot;: 0,
+      &quot;preFader&quot;: false
+    },
+    {
+      &quot;index&quot;: 1,
+      &quot;bus&quot;: &quot;&quot;,
+      &quot;level&quot;: 0,
+      &quot;preFader&quot;: false
+    },
+    {
+      &quot;index&quot;: 2,
+      &quot;bus&quot;: &quot;&quot;,
+      &quot;level&quot;: 0,
+      &quot;preFader&quot;: false
+    },
+    {
+      &quot;index&quot;: 3,
+      &quot;bus&quot;: &quot;&quot;,
+      &quot;level&quot;: 0,
+      &quot;preFader&quot;: false
+    }
+  ],
+  &quot;automationEnabled&quot;: true,
+  &quot;automation&quot;: [],
+  &quot;latency&quot;: 0,
+  &quot;slotBypass&quot;: [
+    false,
+    false,
+    false,
+    false,
+    false
+  ],
+  &quot;slotMix&quot;: [
+    1,
+    1,
+    1,
+    1,
+    1
+  ]
+}</pre></div></div>
+<div class="lbl">OSC</div><pre>/signalbox/mixer/setOutput &quot;bells&quot; &quot;out:3-4&quot;</pre>
+<div class="lbl" style="margin-top:14px;font-weight:600">A group cannot go into itself</div>
+<pre>await ms.mixer.setOutput({ track: &quot;main&quot;, bus: &quot;main&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;mixer.setOutput&quot;,
+  &quot;params&quot;: {
+    &quot;track&quot;: &quot;main&quot;,
+    &quot;bus&quot;: &quot;main&quot;
+  }
+}</pre></div><div><div class="lbl">Error</div><pre>error 1004 (InvalidValue)</pre></div></div>
+<div class="lbl">OSC</div><pre>/signalbox/mixer/setOutput &quot;main&quot; &quot;main&quot;</pre>
+</section>
+<section class="m" id="mixer.setMixTarget"><h3>mixer.setMixTarget</h3><p class="sum">Choose which pair of outputs is &quot;the mix&quot;: what the loudness meter measures and what export renders as the mix.</p>
+<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">OSC /signalbox/mixer/setMixTarget output</span><span class="tag">sends mixer.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>output</code> <span class="req">required</span></td><td><code>string</code></td><td>out:1-2, out:3-4, ... <span style="color:var(--muted)">(1 to 16 characters)</span></td></tr>
+</table>
+<div>Result: <code><a href="#type-MixerState">MixerState</a></code></div>
+<div style="margin-top:6px">Errors: <code>1004</code> Invalid value, <code>1010</code> Show-safe mode is on</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Measure outputs 3-4</div>
+<pre>await ms.mixer.setMixTarget({ output: &quot;out:3-4&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;mixer.setMixTarget&quot;,
+  &quot;params&quot;: {
+    &quot;output&quot;: &quot;out:3-4&quot;
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;latency&quot;: 0,
+  &quot;mixTarget&quot;: &quot;out:3-4&quot;,
+  &quot;buses&quot;: [
+    {
+      &quot;id&quot;: &quot;main&quot;,
+      &quot;name&quot;: &quot;Main&quot;,
+      &quot;output&quot;: &quot;out:1-2&quot;,
+      &quot;gain&quot;: 1,
+      &quot;pan&quot;: 0,
+      &quot;muted&quot;: false,
+      &quot;clock&quot;: &quot;a&quot;,
+      &quot;peak&quot;: 0,
+      &quot;slots&quot;: [
+        {
+          &quot;index&quot;: 0,
+          &quot;kind&quot;: &quot;&quot;,
+          &quot;name&quot;: &quot;&quot;,
+          &quot;loaded&quot;: &quot;&quot;,
+          &quot;error&quot;: &quot;&quot;
+        },
+        {
+          &quot;index&quot;: 1,
+          &quot;kind&quot;: &quot;&quot;,
+          &quot;name&quot;: &quot;&quot;,
+          &quot;loaded&quot;: &quot;&quot;,
+          &quot;error&quot;: &quot;&quot;
+        },
+        {
+          &quot;index&quot;: 2,
+          &quot;kind&quot;: &quot;&quot;,
+          &quot;name&quot;: &quot;&quot;,
+          &quot;loaded&quot;: &quot;&quot;,
+          &quot;error&quot;: &quot;&quot;
+        },
+        {
+          &quot;index&quot;: 3,
+          &quot;kind&quot;: &quot;&quot;,
+          &quot;name&quot;: &quot;&quot;,
+          &quot;loaded&quot;: &quot;&quot;,
+          &quot;error&quot;: &quot;&quot;
+        }
+      ]
+    }
+  ],
+  &quot;groups&quot;: [
+    {
+      &quot;id&quot;: &quot;main&quot;,
+      &quot;name&quot;: &quot;Main&quot;,
+      &quot;kind&quot;: &quot;sum&quot;,
+      &quot;link&quot;: false,
+      &quot;members&quot;: [
+        &quot;drums&quot;,
+        &quot;bells&quot;
+      ],
+      &quot;output&quot;: &quot;out:1-2&quot;,
+      &quot;port&quot;: &quot;&quot;,
+      &quot;gain&quot;: 1,
+      &quot;pan&quot;: 0,
+      &quot;muted&quot;: false,
+      &quot;intensity&quot;: 1,
+      &quot;colour&quot;: 0,
+      &quot;holdsAudio&quot;: true,
+      &quot;holdsSignal&quot;: false,
+      &quot;clock&quot;: &quot;a&quot;
+    }
+  ]
+}</pre></div></div>
+<div class="lbl">OSC</div><pre>/signalbox/mixer/setMixTarget &quot;out:3-4&quot;</pre>
+<div class="lbl" style="margin-top:14px;font-weight:600">Only output pairs</div>
+<pre>await ms.mixer.setMixTarget({ output: &quot;out:2-3&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;mixer.setMixTarget&quot;,
+  &quot;params&quot;: {
+    &quot;output&quot;: &quot;out:2-3&quot;
+  }
+}</pre></div><div><div class="lbl">Error</div><pre>error 1004 (InvalidValue)</pre></div></div>
+<div class="lbl">OSC</div><pre>/signalbox/mixer/setMixTarget &quot;out:2-3&quot;</pre>
 </section>
 <section class="m" id="mixer.setSend"><h3>mixer.setSend</h3><p class="sum">Set one of a track's four sends: a copy of its audio at some level to a bus.</p>
 <div class="tags"><span class="tag">OSC /signalbox/mixer/setSend track index bus level</span><span class="tag">sends mixer.changed</span></div>
 <table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
 <tr><td><code>track</code> <span class="req">required</span></td><td><code>TrackId</code></td><td>The track's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
 <tr><td><code>index</code> <span class="req">required</span></td><td><code>number</code></td><td>0 to 3. <span style="color:var(--muted)">(≥ 0, ≤ 3)</span></td></tr>
-<tr><td><code>bus</code> <span class="req">required</span></td><td><code>string</code></td><td>The bus it feeds, or &quot;&quot; to turn the send off. <span style="color:var(--muted)">(up to 64 characters)</span></td></tr>
+<tr><td><code>bus</code> <span class="req">required</span></td><td><code>string</code></td><td>A sum group, or empty to turn the send off. <span style="color:var(--muted)">(up to 64 characters)</span></td></tr>
 <tr><td><code>level</code></td><td><code>number</code></td><td>Linear level, 1 for unity. <span style="color:var(--muted)">(≥ 0, ≤ 4)</span></td></tr>
 <tr><td><code>preFader</code></td><td><code>boolean</code></td><td>True to send before the track's gain, pan and mute. Default false.</td></tr>
 </table>
 <div>Result: <code><a href="#type-Strip">Strip</a></code></div>
 <div style="margin-top:6px">Errors: <code>1001</code> Not found</div>
 <div class="lbl" style="margin-top:14px;font-weight:600">Send the bells to the reverb <span style="font-weight:400">(after mixer.addBus)</span></div>
-<pre>await ms.mixer.setSend({ track: &quot;bells&quot;, index: 0, bus: &quot;b1&quot;, level: 0.5 });</pre>
+<pre>await ms.mixer.setSend({ track: &quot;bells&quot;, index: 0, bus: &quot;g1&quot;, level: 0.5 });</pre>
 <div class="ex"><div><div class="lbl">Request</div>
 <pre>{
   &quot;jsonrpc&quot;: &quot;2.0&quot;,
@@ -2805,16 +3044,16 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   &quot;params&quot;: {
     &quot;track&quot;: &quot;bells&quot;,
     &quot;index&quot;: 0,
-    &quot;bus&quot;: &quot;b1&quot;,
+    &quot;bus&quot;: &quot;g1&quot;,
     &quot;level&quot;: 0.5
   }
 }</pre></div><div><div class="lbl">Result</div><pre>{
   &quot;strip&quot;: &quot;bells&quot;,
-  &quot;output&quot;: &quot;master&quot;,
+  &quot;output&quot;: &quot;main&quot;,
   &quot;sends&quot;: [
     {
       &quot;index&quot;: 0,
-      &quot;bus&quot;: &quot;b1&quot;,
+      &quot;bus&quot;: &quot;g1&quot;,
       &quot;level&quot;: 0.5,
       &quot;preFader&quot;: false
     },
@@ -2841,7 +3080,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   &quot;automation&quot;: [],
   &quot;latency&quot;: 0
 }</pre></div></div>
-<div class="lbl">OSC</div><pre>/signalbox/mixer/setSend &quot;bells&quot; 0 &quot;b1&quot; 0.5</pre>
+<div class="lbl">OSC</div><pre>/signalbox/mixer/setSend &quot;bells&quot; 0 &quot;g1&quot; 0.5</pre>
 </section>
 <section class="m" id="mixer.setAutomation"><h3>mixer.setAutomation</h3><p class="sum">Replace one automation lane of a track, a bus or the master bus.</p>
 <p class="desc">Values between points ramp in a straight line unless a point has step true. Before the first point the lane holds the first value, after the last the last value. Positions are quarters on the strip's clock (a track's own clock, or the bus's clock).</p>
@@ -2876,7 +3115,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   }
 }</pre></div><div><div class="lbl">Result</div><pre>{
   &quot;strip&quot;: &quot;drums&quot;,
-  &quot;output&quot;: &quot;master&quot;,
+  &quot;output&quot;: &quot;main&quot;,
   &quot;sends&quot;: [
     {
       &quot;index&quot;: 0,
@@ -2963,7 +3202,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   }
 }</pre></div><div><div class="lbl">Result</div><pre>{
   &quot;strip&quot;: &quot;drums&quot;,
-  &quot;output&quot;: &quot;master&quot;,
+  &quot;output&quot;: &quot;main&quot;,
   &quot;sends&quot;: [
     {
       &quot;index&quot;: 0,
@@ -3546,10 +3785,10 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   ]
 }</pre></div></div>
 </section>
-<section class="m" id="mixer.groups"><h3>mixer.groups</h3><p class="sum">List the VCA and link groups.</p>
+<section class="m" id="mixer.groups"><h3>mixer.groups</h3><p class="sum">List every group, parents before their children.</p>
 <div class="tags"><span class="tag">OSC /signalbox/mixer/groups</span></div>
 <div>Result: <code>{ groups: Group[]; }</code></div>
-<div class="lbl" style="margin-top:14px;font-weight:600">No groups yet</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">A new project's Main group</div>
 <pre>await ms.mixer.groups();</pre>
 <div class="ex"><div><div class="lbl">Request</div>
 <pre>{
@@ -3558,21 +3797,76 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   &quot;method&quot;: &quot;mixer.groups&quot;,
   &quot;params&quot;: {}
 }</pre></div><div><div class="lbl">Result</div><pre>{
-  &quot;groups&quot;: []
+  &quot;groups&quot;: [
+    {
+      &quot;id&quot;: &quot;main&quot;,
+      &quot;name&quot;: &quot;Main&quot;,
+      &quot;kind&quot;: &quot;sum&quot;,
+      &quot;link&quot;: false,
+      &quot;members&quot;: [
+        &quot;drums&quot;,
+        &quot;bells&quot;
+      ],
+      &quot;output&quot;: &quot;out:1-2&quot;,
+      &quot;port&quot;: &quot;&quot;,
+      &quot;gain&quot;: 1,
+      &quot;pan&quot;: 0,
+      &quot;muted&quot;: false,
+      &quot;intensity&quot;: 1,
+      &quot;colour&quot;: 0,
+      &quot;holdsAudio&quot;: true,
+      &quot;holdsSignal&quot;: false,
+      &quot;clock&quot;: &quot;a&quot;
+    }
+  ]
 }</pre></div></div>
 <div class="lbl">OSC</div><pre>/signalbox/mixer/groups</pre>
 </section>
-<section class="m" id="mixer.addGroup"><h3>mixer.addGroup</h3><p class="sum">Add a VCA group (its own fader scales its members) or a link group (members move together).</p>
+<section class="m" id="mixer.addGroup"><h3>mixer.addGroup</h3><p class="sum">Group tracks and groups: a new group goes where its members went (if they agree, else into the main group) and they move into it.</p>
 <div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends mixer.changed</span></div>
 <table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
 <tr><td><code>name</code></td><td><code>string</code></td><td>Shown on its strip. <span style="color:var(--muted)">(up to 200 characters)</span></td></tr>
-<tr><td><code>kind</code></td><td><code>&quot;vca&quot; | &quot;link&quot;</code></td><td>vca (default) or link. <span style="color:var(--muted)">(one of &quot;vca&quot;, &quot;link&quot;)</span></td></tr>
-<tr><td><code>members</code></td><td><code>StripId[]</code></td><td>Tracks and buses in it. <span style="color:var(--muted)">(each 1 to 64 characters)</span></td></tr>
+<tr><td><code>kind</code></td><td><code>&quot;sum&quot; | &quot;vca&quot; | &quot;link&quot;</code></td><td>sum (default): the children's audio runs through the group's effects and fader. vca: no audio of its own; its fader scales the children. link: a vca group with link on, so the children move together. <span style="color:var(--muted)">(one of &quot;sum&quot;, &quot;vca&quot;, &quot;link&quot;)</span></td></tr>
+<tr><td><code>members</code></td><td><code>StripId[]</code></td><td>Tracks and groups to put in it. <span style="color:var(--muted)">(each 1 to 64 characters)</span></td></tr>
 </table>
 <div>Result: <code><a href="#type-Group">Group</a></code></div>
 <div style="margin-top:6px">Errors: <code>1004</code> Invalid value, <code>1010</code> Show-safe mode is on</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">A drum group</div>
+<pre>await ms.mixer.addGroup({ name: &quot;Drums&quot;, members: [&quot;drums&quot;, &quot;bells&quot;] });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;mixer.addGroup&quot;,
+  &quot;params&quot;: {
+    &quot;name&quot;: &quot;Drums&quot;,
+    &quot;members&quot;: [
+      &quot;drums&quot;,
+      &quot;bells&quot;
+    ]
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;id&quot;: &quot;g1&quot;,
+  &quot;name&quot;: &quot;Drums&quot;,
+  &quot;kind&quot;: &quot;sum&quot;,
+  &quot;link&quot;: false,
+  &quot;members&quot;: [
+    &quot;drums&quot;,
+    &quot;bells&quot;
+  ],
+  &quot;output&quot;: &quot;main&quot;,
+  &quot;port&quot;: &quot;&quot;,
+  &quot;gain&quot;: 1,
+  &quot;pan&quot;: 0,
+  &quot;muted&quot;: false,
+  &quot;intensity&quot;: 1,
+  &quot;colour&quot;: 0,
+  &quot;holdsAudio&quot;: true,
+  &quot;holdsSignal&quot;: false,
+  &quot;clock&quot;: &quot;a&quot;
+}</pre></div></div>
 <div class="lbl" style="margin-top:14px;font-weight:600">A VCA for the band</div>
-<pre>await ms.mixer.addGroup({ name: &quot;Band&quot;, kind: &quot;vca&quot;, members: [&quot;drums&quot;, &quot;bells&quot;] });</pre>
+<pre>await ms.mixer.addGroup({ name: &quot;Band&quot;, kind: &quot;vca&quot;, members: [&quot;drums&quot;] });</pre>
 <div class="ex"><div><div class="lbl">Request</div>
 <pre>{
   &quot;jsonrpc&quot;: &quot;2.0&quot;,
@@ -3582,21 +3876,27 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
     &quot;name&quot;: &quot;Band&quot;,
     &quot;kind&quot;: &quot;vca&quot;,
     &quot;members&quot;: [
-      &quot;drums&quot;,
-      &quot;bells&quot;
+      &quot;drums&quot;
     ]
   }
 }</pre></div><div><div class="lbl">Result</div><pre>{
   &quot;id&quot;: &quot;g1&quot;,
   &quot;name&quot;: &quot;Band&quot;,
   &quot;kind&quot;: &quot;vca&quot;,
+  &quot;link&quot;: false,
   &quot;members&quot;: [
-    &quot;drums&quot;,
-    &quot;bells&quot;
+    &quot;drums&quot;
   ],
+  &quot;output&quot;: &quot;main&quot;,
+  &quot;port&quot;: &quot;&quot;,
   &quot;gain&quot;: 1,
+  &quot;pan&quot;: 0,
   &quot;muted&quot;: false,
-  &quot;colour&quot;: 0
+  &quot;intensity&quot;: 1,
+  &quot;colour&quot;: 0,
+  &quot;holdsAudio&quot;: true,
+  &quot;holdsSignal&quot;: false,
+  &quot;clock&quot;: &quot;a&quot;
 }</pre></div></div>
 <div class="lbl" style="margin-top:14px;font-weight:600">Members must exist</div>
 <pre>await ms.mixer.addGroup({ members: [&quot;nope&quot;] });</pre>
@@ -3612,19 +3912,26 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   }
 }</pre></div><div><div class="lbl">Error</div><pre>error 1004 (InvalidValue)</pre></div></div>
 </section>
-<section class="m" id="mixer.updateGroup"><h3>mixer.updateGroup</h3><p class="sum">Change a group: name, members, its fader and mute (VCA), colour.</p>
+<section class="m" id="mixer.updateGroup"><h3>mixer.updateGroup</h3><p class="sum">Change a group: name, kind, link, members, where it goes, its port, fader, pan, mute, intensity and colour.</p>
+<p class="desc">Members not listed move out to where the group goes; listed ones move in.</p>
 <div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends mixer.changed</span></div>
 <table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
 <tr><td><code>group</code> <span class="req">required</span></td><td><code>GroupId</code></td><td>The group. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
 <tr><td><code>name</code></td><td><code>string</code></td><td>New name. <span style="color:var(--muted)">(up to 200 characters)</span></td></tr>
-<tr><td><code>members</code></td><td><code>StripId[]</code></td><td>The new member list. <span style="color:var(--muted)">(each 1 to 64 characters)</span></td></tr>
-<tr><td><code>gain</code></td><td><code>number</code></td><td>VCA fader, linear 0 to 4. <span style="color:var(--muted)">(≥ 0, ≤ 4)</span></td></tr>
-<tr><td><code>muted</code></td><td><code>boolean</code></td><td>Mute every member (VCA).</td></tr>
+<tr><td><code>members</code></td><td><code>StripId[]</code></td><td>Its children: listed strips move in, others move out to where the group goes. <span style="color:var(--muted)">(each 1 to 64 characters)</span></td></tr>
+<tr><td><code>gain</code></td><td><code>number</code></td><td>Fader, linear 0 to 4. <span style="color:var(--muted)">(≥ 0, ≤ 4)</span></td></tr>
+<tr><td><code>muted</code></td><td><code>boolean</code></td><td>Mute the group (and so everything inside).</td></tr>
 <tr><td><code>colour</code></td><td><code>number</code></td><td>0 to 5. <span style="color:var(--muted)">(≥ 0, ≤ 5)</span></td></tr>
+<tr><td><code>kind</code></td><td><code>&quot;sum&quot; | &quot;vca&quot;</code></td><td>sum or vca. <span style="color:var(--muted)">(one of &quot;sum&quot;, &quot;vca&quot;)</span></td></tr>
+<tr><td><code>link</code></td><td><code>boolean</code></td><td>Children move together.</td></tr>
+<tr><td><code>output</code></td><td><code>Output</code></td><td>Where it goes. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>port</code></td><td><code>string</code></td><td>Signal port for signal tracks inside that have none; empty for none. <span style="color:var(--muted)">(up to 200 characters)</span></td></tr>
+<tr><td><code>pan</code></td><td><code>number</code></td><td>-1 to 1 (sum groups). <span style="color:var(--muted)">(≥ -1, ≤ 1)</span></td></tr>
+<tr><td><code>intensity</code></td><td><code>number</code></td><td>0 to 1: scales the level lanes of signal tracks inside. <span style="color:var(--muted)">(≥ 0, ≤ 1)</span></td></tr>
 </table>
 <div>Result: <code><a href="#type-Group">Group</a></code></div>
 <div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value, <code>1010</code> Show-safe mode is on</div>
-<div class="lbl" style="margin-top:14px;font-weight:600">Pull the VCA down <span style="font-weight:400">(after mixer.addGroup)</span></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Pull a group down <span style="font-weight:400">(after mixer.addGroup)</span></div>
 <pre>await ms.mixer.updateGroup({ group: &quot;g1&quot;, gain: 0.5 });</pre>
 <div class="ex"><div><div class="lbl">Request</div>
 <pre>{
@@ -3637,14 +3944,22 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   }
 }</pre></div><div><div class="lbl">Result</div><pre>{
   &quot;id&quot;: &quot;g1&quot;,
-  &quot;name&quot;: &quot;VCA 1&quot;,
-  &quot;kind&quot;: &quot;vca&quot;,
+  &quot;name&quot;: &quot;Group 1&quot;,
+  &quot;kind&quot;: &quot;sum&quot;,
+  &quot;link&quot;: false,
   &quot;members&quot;: [
     &quot;drums&quot;
   ],
+  &quot;output&quot;: &quot;main&quot;,
+  &quot;port&quot;: &quot;&quot;,
   &quot;gain&quot;: 0.5,
+  &quot;pan&quot;: 0,
   &quot;muted&quot;: false,
-  &quot;colour&quot;: 0
+  &quot;intensity&quot;: 1,
+  &quot;colour&quot;: 0,
+  &quot;holdsAudio&quot;: true,
+  &quot;holdsSignal&quot;: false,
+  &quot;clock&quot;: &quot;a&quot;
 }</pre></div></div>
 <div class="lbl" style="margin-top:14px;font-weight:600">An unknown group</div>
 <pre>await ms.mixer.updateGroup({ group: &quot;g9&quot; });</pre>
@@ -3657,8 +3972,20 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
     &quot;group&quot;: &quot;g9&quot;
   }
 }</pre></div><div><div class="lbl">Error</div><pre>error 1001 (NotFound)</pre></div></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">A group cannot go into itself</div>
+<pre>await ms.mixer.updateGroup({ group: &quot;main&quot;, output: &quot;main&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;mixer.updateGroup&quot;,
+  &quot;params&quot;: {
+    &quot;group&quot;: &quot;main&quot;,
+    &quot;output&quot;: &quot;main&quot;
+  }
+}</pre></div><div><div class="lbl">Error</div><pre>error 1004 (InvalidValue)</pre></div></div>
 </section>
-<section class="m" id="mixer.removeGroup"><h3>mixer.removeGroup</h3><p class="sum">Remove a group. Its members keep their own settings.</p>
+<section class="m" id="mixer.removeGroup"><h3>mixer.removeGroup</h3><p class="sum">Remove a group: its children move to where it went; sends to it turn off.</p>
 <div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">OSC /signalbox/mixer/removeGroup group</span><span class="tag">sends mixer.changed</span></div>
 <table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
 <tr><td><code>group</code> <span class="req">required</span></td><td><code>GroupId</code></td><td>The group. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
@@ -3805,7 +4132,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   }
 }</pre></div><div><div class="lbl">Result</div><pre>{
   &quot;strip&quot;: &quot;bells&quot;,
-  &quot;output&quot;: &quot;master&quot;,
+  &quot;output&quot;: &quot;main&quot;,
   &quot;sends&quot;: [
     {
       &quot;index&quot;: 0,
@@ -3890,7 +4217,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   }
 }</pre></div><div><div class="lbl">Result</div><pre>{
   &quot;strip&quot;: &quot;bells&quot;,
-  &quot;output&quot;: &quot;master&quot;,
+  &quot;output&quot;: &quot;main&quot;,
   &quot;sends&quot;: [
     {
       &quot;index&quot;: 0,
@@ -3975,7 +4302,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   }
 }</pre></div><div><div class="lbl">Result</div><pre>{
   &quot;strip&quot;: &quot;bells&quot;,
-  &quot;output&quot;: &quot;master&quot;,
+  &quot;output&quot;: &quot;main&quot;,
   &quot;sends&quot;: [
     {
       &quot;index&quot;: 0,
@@ -4037,15 +4364,16 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 <div class="lbl">OSC</div><pre>/signalbox/mixer/moveSlot &quot;bells&quot; 0 2</pre>
 </section>
 <h2 class="sec">export</h2>
-<section class="m" id="export.start"><h3>export.start</h3><p class="sum">Render the project to audio files: the mix, and optionally one stem per track and bus.</p>
+<section class="m" id="export.start"><h3>export.start</h3><p class="sum">Render the project to audio files: the mix, and optionally stems and chosen groups.</p>
 <p class="desc">Rendering happens offline, in the background, faster than real time, while you keep playing. It renders a copy of the project as it is when you call. export.progress reports progress and the files when it is done. Only from programs on this computer.</p>
 <div class="tags"><span class="tag">this computer only</span><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends export.progress</span></div>
 <table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
 <tr><td><code>folder</code> <span class="req">required</span></td><td><code>string</code></td><td>Where the files go; created if needed. <span style="color:var(--muted)">(1 to 4096 characters)</span></td></tr>
-<tr><td><code>name</code></td><td><code>string</code></td><td>File name for the mix, without extension. Default &quot;mix&quot;. Stems are named after it and the track or bus. <span style="color:var(--muted)">(1 to 200 characters)</span></td></tr>
+<tr><td><code>name</code></td><td><code>string</code></td><td>File name for the mix, without extension. Default &quot;mix&quot;. Stems are named after it and the track or group. <span style="color:var(--muted)">(1 to 200 characters)</span></td></tr>
 <tr><td><code>format</code></td><td><code>ExportFormat</code></td><td>Default wav24. <span style="color:var(--muted)">(one of &quot;wav16&quot;, &quot;wav24&quot;, &quot;wav32f&quot;, &quot;flac16&quot;, &quot;flac24&quot;)</span></td></tr>
-<tr><td><code>mix</code></td><td><code>boolean</code></td><td>Write the master output. Default true.</td></tr>
-<tr><td><code>stems</code></td><td><code>boolean</code></td><td>Write one file per track and bus, lined up with the mix so they sum to it. Default false.</td></tr>
+<tr><td><code>mix</code></td><td><code>boolean</code></td><td>Write the mix outputs (mixer.setMixTarget, default out:1-2). Default true.</td></tr>
+<tr><td><code>stems</code></td><td><code>boolean</code></td><td>Write one file per track and group, lined up with the mix. A group that is the only thing reaching the mix outputs is the mix, so it gets no stem. Default false.</td></tr>
+<tr><td><code>groups</code></td><td><code>GroupId[]</code></td><td>Groups to bounce, one file each, with or without stems. <span style="color:var(--muted)">(each 1 to 64 characters)</span></td></tr>
 <tr><td><code>startSeconds</code></td><td><code>number</code></td><td>Where to start. Default 0. <span style="color:var(--muted)">(≥ 0)</span></td></tr>
 <tr><td><code>endSeconds</code></td><td><code>number</code></td><td>Where to stop. Default: the end of the last clip plus the tail. <span style="color:var(--muted)">(≥ 0)</span></td></tr>
 <tr><td><code>tailSeconds</code></td><td><code>number</code></td><td>Extra time after the last clip, for reverb and delay tails. Default 2. <span style="color:var(--muted)">(≥ 0, ≤ 60)</span></td></tr>
@@ -5883,15 +6211,15 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
     &quot;bypassedForCpu&quot;: false
   }
 }</pre></section>
-<section class="m" id="event-mixer.changed"><h3>mixer.changed</h3><p class="sum">A bus, a strip's routing, automation or controls, a group, or a parameter changed, from the API or the app.</p>
+<section class="m" id="event-mixer.changed"><h3>mixer.changed</h3><p class="sum">A group, a strip's routing, automation or controls, or a parameter changed, from the API or the app. When the mix outputs change, strip is &quot;mix&quot;.</p>
 <pre>ms.on('mixer.changed', (data) =&gt; { ... });</pre>
 <pre>{
   &quot;jsonrpc&quot;: &quot;2.0&quot;,
   &quot;method&quot;: &quot;mixer.changed&quot;,
   &quot;params&quot;: {
-    &quot;strip&quot;: &quot;b1&quot;,
+    &quot;strip&quot;: &quot;g1&quot;,
     &quot;bus&quot;: {
-      &quot;id&quot;: &quot;b1&quot;,
+      &quot;id&quot;: &quot;g1&quot;,
       &quot;name&quot;: &quot;Reverb&quot;,
       &quot;gain&quot;: 1,
       &quot;pan&quot;: 0,
@@ -5927,11 +6255,12 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
           &quot;loaded&quot;: &quot;&quot;,
           &quot;error&quot;: &quot;&quot;
         }
-      ]
+      ],
+      &quot;output&quot;: &quot;main&quot;
     },
     &quot;routing&quot;: {
-      &quot;strip&quot;: &quot;b1&quot;,
-      &quot;output&quot;: &quot;master&quot;,
+      &quot;strip&quot;: &quot;g1&quot;,
+      &quot;output&quot;: &quot;main&quot;,
       &quot;sends&quot;: [],
       &quot;automationEnabled&quot;: true,
       &quot;automation&quot;: [],
@@ -6347,9 +6676,9 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   /** URL path of the page, under the extension's panel. */
   url: string;
 };</pre></section>
-<section class="m" id="type-BusId"><h3>BusId</h3><p class="desc">A bus: &quot;master&quot; for the master bus, or the id addBus returned (b1, b2, ...).</p>
+<section class="m" id="type-BusId"><h3>BusId</h3><p class="desc">A group with its own audio (a sum group): &quot;main&quot; in new projects, b1.. in old ones, g1.. for groups added since. &quot;master&quot; still names the main group (the first one going straight to the mix outputs).</p>
 <pre>type BusId = string;</pre></section>
-<section class="m" id="type-StripId"><h3>StripId</h3><p class="desc">A track id, a bus id, &quot;master&quot;, or a VCA group id (g1, g2, ...).</p>
+<section class="m" id="type-StripId"><h3>StripId</h3><p class="desc">A track id or a group id. &quot;master&quot; names the main group.</p>
 <pre>type StripId = string;</pre></section>
 <section class="m" id="type-BusSlot"><h3>BusSlot</h3>
 <pre>type BusSlot = {
@@ -6360,7 +6689,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   loaded: string;
   error: string;
 };</pre></section>
-<section class="m" id="type-Bus"><h3>Bus</h3>
+<section class="m" id="type-Bus"><h3>Bus</h3><p class="desc">The audio side of a sum group.</p>
 <pre>type Bus = {
   id: BusId;
   name: string;
@@ -6374,13 +6703,18 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   peak?: number;
   /** Four insert effects, in order. */
   slots: BusSlot[];
+  output: Output;
 };</pre></section>
 <section class="m" id="type-MixerState"><h3>MixerState</h3>
 <pre>type MixerState = {
-  /** Samples between the timeline and the master output, added by delay compensation. */
+  /** Samples between the timeline and the outputs, added by delay compensation. Every output pair is lined up with the others. */
   latency: number;
-  /** The master bus first. */
+  /** The groups that sum audio (mode sum), in order. */
   buses: Bus[];
+  /** The output pair that is &quot;the mix&quot;: the loudness meter measures it and export renders it as the mix. Default out:1-2. */
+  mixTarget: string;
+  /** Every group, parents before their children. */
+  groups: Group[];
 };</pre></section>
 <section class="m" id="type-Send"><h3>Send</h3>
 <pre>type Send = {
@@ -6410,9 +6744,8 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 <section class="m" id="type-Strip"><h3>Strip</h3>
 <pre>type Strip = {
   strip: StripId;
-  /** Where its audio goes: &quot;master&quot; or a bus id. Empty for the master bus. */
-  output: string;
-  /** Four sends on tracks; none on buses. */
+  output: Output;
+  /** Four sends on tracks; none on groups. */
   sends: Send[];
   /** False to ignore its automation and use the fixed settings. */
   automationEnabled: boolean;
@@ -6492,6 +6825,8 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   address?: string;
   points?: SignalPoint[];
   cues?: SignalCue[];
+  /** A level, such as a dimmer: the intensity of the groups the track sits in scales it toward min. Default false. */
+  level?: boolean;
 };</pre></section>
 <section class="m" id="type-SignalTrack"><h3>SignalTrack</h3>
 <pre>type SignalTrack = {
@@ -6662,18 +6997,33 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   strip: StripId;
   controls: Control[];
 };</pre></section>
-<section class="m" id="type-GroupId"><h3>GroupId</h3><p class="desc">A group id (g1, g2, ...).</p>
+<section class="m" id="type-GroupId"><h3>GroupId</h3><p class="desc">A group id: &quot;main&quot;, g1, g2, ... (b1.. for buses of old projects). &quot;master&quot; names the main group.</p>
 <pre>type GroupId = string;</pre></section>
-<section class="m" id="type-Group"><h3>Group</h3><p class="desc">A vca group scales and mutes its members with its own fader; a link group moves its members' faders, mutes and solos together.</p>
+<section class="m" id="type-Group"><h3>Group</h3><p class="desc">A group holds tracks and other groups; groups nest and the tree is the routing: a track or group sits in the group its output goes to. There is no required master: new projects start with one group, Main, going to out:1-2, and any group or track can go to its own outputs. kind sum runs the children's audio through the group's effects and fader; kind vca has no audio of its own, its fader scales the children and their audio goes on to where the group goes. link moves the children's faders (by the same dB), mutes and solos together. Groups holding signal tracks (lights) have an intensity that scales their level lanes; mute sends their defaults.</p>
 <pre>type Group = {
   id: GroupId;
   name: string;
-  kind: &quot;vca&quot; | &quot;link&quot;;
+  kind: &quot;sum&quot; | &quot;vca&quot;;
+  /** Its children, tracks then groups. */
   members: StripId[];
+  /** Linear, 1 for unity. A sum group's fader, or a vca group's scale on its children. */
   gain: number;
   muted: boolean;
   /** Which of the theme's six clock colours marks it. */
   colour: number;
+  link: boolean;
+  output: Output;
+  /** Signal port used by signal tracks inside that have none of their own. Empty for none. */
+  port: string;
+  pan: number;
+  /** Scales the level lanes (dimmers) of signal tracks inside. */
+  intensity: number;
+  /** Something inside makes sound. */
+  holdsAudio: boolean;
+  /** Something inside is a signal track. */
+  holdsSignal: boolean;
+  /** The clock its automation and tempo-synced effects follow. */
+  clock: string;
 };</pre></section>
 <section class="m" id="type-Meters"><h3>Meters</h3>
 <pre>type Meters = {
@@ -6805,6 +7155,8 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   /** It covers another kind with the same id (such as a bundled one), which comes back when it goes. */
   replaces: boolean;
 };</pre></section>
+<section class="m" id="type-Output"><h3>Output</h3><p class="desc">Where a strip goes: a group id, a pair of outputs (&quot;out:1-2&quot;, &quot;out:3-4&quot;, ... up to out:31-32), or &quot;none&quot;. &quot;master&quot; names the main group.</p>
+<pre>type Output = string;</pre></section>
 <section class="m" id="type-LayoutId"><h3>LayoutId</h3><p class="desc">A layout id: default, mixing, studio, stage, compact, headers-right, tall, a user layout's id, or &lt;extension id&gt;/&lt;layout id&gt;.</p>
 <pre>type LayoutId = string;</pre></section>
 <section class="m" id="type-LayoutSummary"><h3>LayoutSummary</h3>

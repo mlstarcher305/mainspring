@@ -80,6 +80,7 @@ private:
     std::string kindsFolder_;
     json controlsJson(const std::string& strip) const;  // throws NotFound
     json groupJson(const std::string& id) const;        // throws NotFound
+    static json groupToJson(const GroupInfo& g);
     bool isGroup(const std::string& id) const;
 
     Api& api_;

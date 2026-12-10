@@ -2714,7 +2714,7 @@
     },
     {
       "name": "mixer.get",
-      "summary": "Get the buses and the delay the mix adds.",
+      "summary": "Get the groups, the mix outputs and the delay the mix adds.",
       "params": [],
       "result": {
         "name": "result",
@@ -2735,10 +2735,12 @@
             "name": "result",
             "value": {
               "latency": 0,
+              "mixTarget": "out:1-2",
               "buses": [
                 {
-                  "id": "master",
-                  "name": "Master",
+                  "id": "main",
+                  "name": "Main",
+                  "output": "out:1-2",
                   "gain": 1,
                   "pan": 0,
                   "muted": false,
@@ -2775,12 +2777,36 @@
                     }
                   ]
                 }
+              ],
+              "groups": [
+                {
+                  "id": "main",
+                  "name": "Main",
+                  "kind": "sum",
+                  "link": false,
+                  "members": [
+                    "drums",
+                    "bells"
+                  ],
+                  "output": "out:1-2",
+                  "port": "",
+                  "gain": 1,
+                  "pan": 0,
+                  "muted": false,
+                  "intensity": 1,
+                  "colour": 0,
+                  "holdsAudio": true,
+                  "holdsSignal": false,
+                  "clock": "a"
+                }
               ]
             }
           },
           "x-check": [
             "/latency",
-            "/buses/0/id"
+            "/buses/0/id",
+            "/mixTarget",
+            "/groups/0/output"
           ]
         }
       ],
@@ -2788,7 +2814,7 @@
     },
     {
       "name": "mixer.addBus",
-      "summary": "Add a bus: a mix of tracks with its own effects that feeds the master bus.",
+      "summary": "Add a group with no children (a return for sends): it sums whatever is routed or sent to it and goes to the main group. Same as mixer.addGroup with kind sum.",
       "params": [
         {
           "name": "name",
@@ -2834,8 +2860,9 @@
           "result": {
             "name": "result",
             "value": {
-              "id": "b1",
+              "id": "g1",
               "name": "Reverb",
+              "output": "main",
               "gain": 1,
               "pan": 0,
               "muted": false,
@@ -2884,7 +2911,7 @@
     },
     {
       "name": "mixer.removeBus",
-      "summary": "Remove a bus. Tracks that went to it go to the master bus; sends to it turn off.",
+      "summary": "Remove a group (same as mixer.removeGroup): its children move to where it went; sends to it turn off.",
       "params": [
         {
           "name": "bus",
@@ -2906,9 +2933,6 @@
           "$ref": "#/components/errors/NotFound"
         },
         {
-          "$ref": "#/components/errors/InvalidValue"
-        },
-        {
           "$ref": "#/components/errors/ShowLocked"
         }
       ],
@@ -2926,7 +2950,7 @@
           "params": [
             {
               "name": "bus",
-              "value": "b1"
+              "value": "g1"
             }
           ],
           "x-setup": [
@@ -2941,10 +2965,12 @@
             "name": "result",
             "value": {
               "latency": 0,
+              "mixTarget": "out:1-2",
               "buses": [
                 {
-                  "id": "master",
-                  "name": "Master",
+                  "id": "main",
+                  "name": "Main",
+                  "output": "out:1-2",
                   "gain": 1,
                   "pan": 0,
                   "muted": false,
@@ -2981,6 +3007,28 @@
                     }
                   ]
                 }
+              ],
+              "groups": [
+                {
+                  "id": "main",
+                  "name": "Main",
+                  "kind": "sum",
+                  "link": false,
+                  "members": [
+                    "drums",
+                    "bells"
+                  ],
+                  "output": "out:1-2",
+                  "port": "",
+                  "gain": 1,
+                  "pan": 0,
+                  "muted": false,
+                  "intensity": 1,
+                  "colour": 0,
+                  "holdsAudio": true,
+                  "holdsSignal": false,
+                  "clock": "a"
+                }
               ]
             }
           },
@@ -2989,14 +3037,14 @@
           ]
         },
         {
-          "name": "The master bus cannot be removed",
+          "name": "An unknown group",
           "params": [
             {
               "name": "bus",
-              "value": "master"
+              "value": "g9"
             }
           ],
-          "x-error": 1004
+          "x-error": 1001
         }
       ],
       "x-permission": "mixer",
@@ -3085,7 +3133,7 @@
       ],
       "examples": [
         {
-          "name": "Turn the master down",
+          "name": "Turn the main group down (\"master\" still names it)",
           "params": [
             {
               "name": "bus",
@@ -3099,8 +3147,8 @@
           "result": {
             "name": "result",
             "value": {
-              "id": "master",
-              "name": "Master",
+              "id": "main",
+              "name": "Main",
               "gain": 0.5,
               "pan": 0,
               "muted": false,
@@ -3135,7 +3183,8 @@
                   "loaded": "",
                   "error": ""
                 }
-              ]
+              ],
+              "output": "out:1-2"
             }
           },
           "x-check": [
@@ -3268,8 +3317,8 @@
           "result": {
             "name": "result",
             "value": {
-              "id": "master",
-              "name": "Master",
+              "id": "main",
+              "name": "Main",
               "gain": 1,
               "pan": 0,
               "muted": false,
@@ -3304,7 +3353,8 @@
                   "loaded": "",
                   "error": ""
                 }
-              ]
+              ],
+              "output": "out:1-2"
             }
           },
           "x-check": [
@@ -3359,7 +3409,7 @@
             "name": "result",
             "value": {
               "strip": "drums",
-              "output": "master",
+              "output": "main",
               "sends": [
                 {
                   "index": 0,
@@ -3401,22 +3451,22 @@
     },
     {
       "name": "mixer.setOutput",
-      "summary": "Send a track's output to the master bus or to a bus.",
+      "summary": "Send a track or group somewhere: into a group, to a pair of outputs, or nowhere. This is how strips move between groups.",
       "params": [
         {
           "name": "track",
-          "description": "The track's id.",
+          "description": "The track or group. (Called track for older clients; any strip id works.)",
           "required": true,
           "schema": {
-            "$ref": "#/components/schemas/TrackId"
+            "$ref": "#/components/schemas/StripId"
           }
         },
         {
           "name": "bus",
-          "description": "\"master\" or a bus id.",
+          "description": "Where it goes: a group id, out:1-2, out:3-4, ..., or none. (Called bus for older clients.)",
           "required": true,
           "schema": {
-            "$ref": "#/components/schemas/BusId"
+            "$ref": "#/components/schemas/Output"
           }
         }
       ],
@@ -3429,6 +3479,9 @@
       "errors": [
         {
           "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/InvalidValue"
         },
         {
           "$ref": "#/components/errors/ShowLocked"
@@ -3453,7 +3506,7 @@
             },
             {
               "name": "bus",
-              "value": "b1"
+              "value": "g1"
             }
           ],
           "x-setup": [
@@ -3468,7 +3521,7 @@
             "name": "result",
             "value": {
               "strip": "drums",
-              "output": "b1",
+              "output": "g1",
               "sends": [
                 {
                   "index": 0,
@@ -3497,12 +3550,242 @@
               ],
               "automationEnabled": true,
               "automation": [],
-              "latency": 0
+              "latency": 0,
+              "slotBypass": [
+                false,
+                false,
+                false,
+                false,
+                false
+              ],
+              "slotMix": [
+                1,
+                1,
+                1,
+                1,
+                1
+              ]
             }
           },
           "x-check": [
             "/output"
           ]
+        },
+        {
+          "name": "A click on its own outputs",
+          "params": [
+            {
+              "name": "track",
+              "value": "bells"
+            },
+            {
+              "name": "bus",
+              "value": "out:3-4"
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "strip": "bells",
+              "output": "out:3-4",
+              "sends": [
+                {
+                  "index": 0,
+                  "bus": "",
+                  "level": 0,
+                  "preFader": false
+                },
+                {
+                  "index": 1,
+                  "bus": "",
+                  "level": 0,
+                  "preFader": false
+                },
+                {
+                  "index": 2,
+                  "bus": "",
+                  "level": 0,
+                  "preFader": false
+                },
+                {
+                  "index": 3,
+                  "bus": "",
+                  "level": 0,
+                  "preFader": false
+                }
+              ],
+              "automationEnabled": true,
+              "automation": [],
+              "latency": 0,
+              "slotBypass": [
+                false,
+                false,
+                false,
+                false,
+                false
+              ],
+              "slotMix": [
+                1,
+                1,
+                1,
+                1,
+                1
+              ]
+            }
+          },
+          "x-check": [
+            "/output"
+          ]
+        },
+        {
+          "name": "A group cannot go into itself",
+          "params": [
+            {
+              "name": "track",
+              "value": "main"
+            },
+            {
+              "name": "bus",
+              "value": "main"
+            }
+          ],
+          "x-error": 1004
+        }
+      ],
+      "x-permission": "mixer",
+      "x-show-lock": true,
+      "description": "A group cannot go into itself or into a group inside it."
+    },
+    {
+      "name": "mixer.setMixTarget",
+      "summary": "Choose which pair of outputs is \"the mix\": what the loudness meter measures and what export renders as the mix.",
+      "params": [
+        {
+          "name": "output",
+          "description": "out:1-2, out:3-4, ...",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 16
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "$ref": "#/components/schemas/MixerState"
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/InvalidValue"
+        },
+        {
+          "$ref": "#/components/errors/ShowLocked"
+        }
+      ],
+      "x-osc": {
+        "args": [
+          "output"
+        ]
+      },
+      "x-emits": [
+        "mixer.changed"
+      ],
+      "examples": [
+        {
+          "name": "Measure outputs 3-4",
+          "params": [
+            {
+              "name": "output",
+              "value": "out:3-4"
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "latency": 0,
+              "mixTarget": "out:3-4",
+              "buses": [
+                {
+                  "id": "main",
+                  "name": "Main",
+                  "output": "out:1-2",
+                  "gain": 1,
+                  "pan": 0,
+                  "muted": false,
+                  "clock": "a",
+                  "peak": 0,
+                  "slots": [
+                    {
+                      "index": 0,
+                      "kind": "",
+                      "name": "",
+                      "loaded": "",
+                      "error": ""
+                    },
+                    {
+                      "index": 1,
+                      "kind": "",
+                      "name": "",
+                      "loaded": "",
+                      "error": ""
+                    },
+                    {
+                      "index": 2,
+                      "kind": "",
+                      "name": "",
+                      "loaded": "",
+                      "error": ""
+                    },
+                    {
+                      "index": 3,
+                      "kind": "",
+                      "name": "",
+                      "loaded": "",
+                      "error": ""
+                    }
+                  ]
+                }
+              ],
+              "groups": [
+                {
+                  "id": "main",
+                  "name": "Main",
+                  "kind": "sum",
+                  "link": false,
+                  "members": [
+                    "drums",
+                    "bells"
+                  ],
+                  "output": "out:1-2",
+                  "port": "",
+                  "gain": 1,
+                  "pan": 0,
+                  "muted": false,
+                  "intensity": 1,
+                  "colour": 0,
+                  "holdsAudio": true,
+                  "holdsSignal": false,
+                  "clock": "a"
+                }
+              ]
+            }
+          },
+          "x-check": [
+            "/mixTarget"
+          ]
+        },
+        {
+          "name": "Only output pairs",
+          "params": [
+            {
+              "name": "output",
+              "value": "out:2-3"
+            }
+          ],
+          "x-error": 1004
         }
       ],
       "x-permission": "mixer",
@@ -3532,7 +3815,7 @@
         },
         {
           "name": "bus",
-          "description": "The bus it feeds, or \"\" to turn the send off.",
+          "description": "A sum group, or empty to turn the send off.",
           "required": true,
           "schema": {
             "type": "string",
@@ -3594,7 +3877,7 @@
             },
             {
               "name": "bus",
-              "value": "b1"
+              "value": "g1"
             },
             {
               "name": "level",
@@ -3613,11 +3896,11 @@
             "name": "result",
             "value": {
               "strip": "bells",
-              "output": "master",
+              "output": "main",
               "sends": [
                 {
                   "index": 0,
-                  "bus": "b1",
+                  "bus": "g1",
                   "level": 0.5,
                   "preFader": false
                 },
@@ -3738,7 +4021,7 @@
             "name": "result",
             "value": {
               "strip": "drums",
-              "output": "master",
+              "output": "main",
               "sends": [
                 {
                   "index": 0,
@@ -3876,7 +4159,7 @@
             "name": "result",
             "value": {
               "strip": "drums",
-              "output": "master",
+              "output": "main",
               "sends": [
                 {
                   "index": 0,
@@ -4143,7 +4426,7 @@
     },
     {
       "name": "export.start",
-      "summary": "Render the project to audio files: the mix, and optionally one stem per track and bus.",
+      "summary": "Render the project to audio files: the mix, and optionally stems and chosen groups.",
       "description": "Rendering happens offline, in the background, faster than real time, while you keep playing. It renders a copy of the project as it is when you call. export.progress reports progress and the files when it is done. Only from programs on this computer.",
       "params": [
         {
@@ -4158,7 +4441,7 @@
         },
         {
           "name": "name",
-          "description": "File name for the mix, without extension. Default \"mix\". Stems are named after it and the track or bus.",
+          "description": "File name for the mix, without extension. Default \"mix\". Stems are named after it and the track or group.",
           "required": false,
           "schema": {
             "type": "string",
@@ -4176,7 +4459,7 @@
         },
         {
           "name": "mix",
-          "description": "Write the master output. Default true.",
+          "description": "Write the mix outputs (mixer.setMixTarget, default out:1-2). Default true.",
           "required": false,
           "schema": {
             "type": "boolean"
@@ -4184,10 +4467,22 @@
         },
         {
           "name": "stems",
-          "description": "Write one file per track and bus, lined up with the mix so they sum to it. Default false.",
+          "description": "Write one file per track and group, lined up with the mix. A group that is the only thing reaching the mix outputs is the mix, so it gets no stem. Default false.",
           "required": false,
           "schema": {
             "type": "boolean"
+          }
+        },
+        {
+          "name": "groups",
+          "description": "Groups to bounce, one file each, with or without stems.",
+          "required": false,
+          "schema": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GroupId"
+            },
+            "maxItems": 128
           }
         },
         {
@@ -10091,7 +10386,7 @@
     },
     {
       "name": "mixer.groups",
-      "summary": "List the VCA and link groups.",
+      "summary": "List every group, parents before their children.",
       "params": [],
       "result": {
         "name": "result",
@@ -10118,16 +10413,39 @@
       "x-emits": [],
       "examples": [
         {
-          "name": "No groups yet",
+          "name": "A new project's Main group",
           "params": [],
           "result": {
             "name": "result",
             "value": {
-              "groups": []
+              "groups": [
+                {
+                  "id": "main",
+                  "name": "Main",
+                  "kind": "sum",
+                  "link": false,
+                  "members": [
+                    "drums",
+                    "bells"
+                  ],
+                  "output": "out:1-2",
+                  "port": "",
+                  "gain": 1,
+                  "pan": 0,
+                  "muted": false,
+                  "intensity": 1,
+                  "colour": 0,
+                  "holdsAudio": true,
+                  "holdsSignal": false,
+                  "clock": "a"
+                }
+              ]
             }
           },
           "x-check": [
-            "/groups"
+            "/groups/0/id",
+            "/groups/0/output",
+            "/groups/0/members"
           ]
         }
       ],
@@ -10135,7 +10453,7 @@
     },
     {
       "name": "mixer.addGroup",
-      "summary": "Add a VCA group (its own fader scales its members) or a link group (members move together).",
+      "summary": "Group tracks and groups: a new group goes where its members went (if they agree, else into the main group) and they move into it.",
       "params": [
         {
           "name": "name",
@@ -10148,11 +10466,12 @@
         },
         {
           "name": "kind",
-          "description": "vca (default) or link.",
+          "description": "sum (default): the children's audio runs through the group's effects and fader. vca: no audio of its own; its fader scales the children. link: a vca group with link on, so the children move together.",
           "required": false,
           "schema": {
             "type": "string",
             "enum": [
+              "sum",
               "vca",
               "link"
             ]
@@ -10160,7 +10479,7 @@
         },
         {
           "name": "members",
-          "description": "Tracks and buses in it.",
+          "description": "Tracks and groups to put in it.",
           "required": false,
           "schema": {
             "type": "array",
@@ -10190,15 +10509,11 @@
       ],
       "examples": [
         {
-          "name": "A VCA for the band",
+          "name": "A drum group",
           "params": [
             {
               "name": "name",
-              "value": "Band"
-            },
-            {
-              "name": "kind",
-              "value": "vca"
+              "value": "Drums"
             },
             {
               "name": "members",
@@ -10212,22 +10527,75 @@
             "name": "result",
             "value": {
               "id": "g1",
-              "name": "Band",
-              "kind": "vca",
+              "name": "Drums",
+              "kind": "sum",
+              "link": false,
               "members": [
                 "drums",
                 "bells"
               ],
+              "output": "main",
+              "port": "",
               "gain": 1,
+              "pan": 0,
               "muted": false,
-              "colour": 0
+              "intensity": 1,
+              "colour": 0,
+              "holdsAudio": true,
+              "holdsSignal": false,
+              "clock": "a"
             }
           },
           "x-check": [
             "/id",
             "/kind",
             "/members/1",
-            "/gain"
+            "/output"
+          ]
+        },
+        {
+          "name": "A VCA for the band",
+          "params": [
+            {
+              "name": "name",
+              "value": "Band"
+            },
+            {
+              "name": "kind",
+              "value": "vca"
+            },
+            {
+              "name": "members",
+              "value": [
+                "drums"
+              ]
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "id": "g1",
+              "name": "Band",
+              "kind": "vca",
+              "link": false,
+              "members": [
+                "drums"
+              ],
+              "output": "main",
+              "port": "",
+              "gain": 1,
+              "pan": 0,
+              "muted": false,
+              "intensity": 1,
+              "colour": 0,
+              "holdsAudio": true,
+              "holdsSignal": false,
+              "clock": "a"
+            }
+          },
+          "x-check": [
+            "/kind",
+            "/output"
           ]
         },
         {
@@ -10248,7 +10616,7 @@
     },
     {
       "name": "mixer.updateGroup",
-      "summary": "Change a group: name, members, its fader and mute (VCA), colour.",
+      "summary": "Change a group: name, kind, link, members, where it goes, its port, fader, pan, mute, intensity and colour.",
       "params": [
         {
           "name": "group",
@@ -10269,7 +10637,7 @@
         },
         {
           "name": "members",
-          "description": "The new member list.",
+          "description": "Its children: listed strips move in, others move out to where the group goes.",
           "required": false,
           "schema": {
             "type": "array",
@@ -10280,7 +10648,7 @@
         },
         {
           "name": "gain",
-          "description": "VCA fader, linear 0 to 4.",
+          "description": "Fader, linear 0 to 4.",
           "required": false,
           "schema": {
             "type": "number",
@@ -10290,7 +10658,7 @@
         },
         {
           "name": "muted",
-          "description": "Mute every member (VCA).",
+          "description": "Mute the group (and so everything inside).",
           "required": false,
           "schema": {
             "type": "boolean"
@@ -10304,6 +10672,63 @@
             "type": "integer",
             "minimum": 0,
             "maximum": 5
+          }
+        },
+        {
+          "name": "kind",
+          "description": "sum or vca.",
+          "required": false,
+          "schema": {
+            "type": "string",
+            "enum": [
+              "sum",
+              "vca"
+            ]
+          }
+        },
+        {
+          "name": "link",
+          "description": "Children move together.",
+          "required": false,
+          "schema": {
+            "type": "boolean"
+          }
+        },
+        {
+          "name": "output",
+          "description": "Where it goes.",
+          "required": false,
+          "schema": {
+            "$ref": "#/components/schemas/Output"
+          }
+        },
+        {
+          "name": "port",
+          "description": "Signal port for signal tracks inside that have none; empty for none.",
+          "required": false,
+          "schema": {
+            "type": "string",
+            "maxLength": 200
+          }
+        },
+        {
+          "name": "pan",
+          "description": "-1 to 1 (sum groups).",
+          "required": false,
+          "schema": {
+            "type": "number",
+            "minimum": -1,
+            "maximum": 1
+          }
+        },
+        {
+          "name": "intensity",
+          "description": "0 to 1: scales the level lanes of signal tracks inside.",
+          "required": false,
+          "schema": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
           }
         }
       ],
@@ -10330,7 +10755,7 @@
       ],
       "examples": [
         {
-          "name": "Pull the VCA down",
+          "name": "Pull a group down",
           "params": [
             {
               "name": "group",
@@ -10355,14 +10780,22 @@
             "name": "result",
             "value": {
               "id": "g1",
-              "name": "VCA 1",
-              "kind": "vca",
+              "name": "Group 1",
+              "kind": "sum",
+              "link": false,
               "members": [
                 "drums"
               ],
+              "output": "main",
+              "port": "",
               "gain": 0.5,
+              "pan": 0,
               "muted": false,
-              "colour": 0
+              "intensity": 1,
+              "colour": 0,
+              "holdsAudio": true,
+              "holdsSignal": false,
+              "clock": "a"
             }
           },
           "x-check": [
@@ -10379,14 +10812,29 @@
             }
           ],
           "x-error": 1001
+        },
+        {
+          "name": "A group cannot go into itself",
+          "params": [
+            {
+              "name": "group",
+              "value": "main"
+            },
+            {
+              "name": "output",
+              "value": "main"
+            }
+          ],
+          "x-error": 1004
         }
       ],
       "x-permission": "mixer",
-      "x-show-lock": true
+      "x-show-lock": true,
+      "description": "Members not listed move out to where the group goes; listed ones move in."
     },
     {
       "name": "mixer.removeGroup",
-      "summary": "Remove a group. Its members keep their own settings.",
+      "summary": "Remove a group: its children move to where it went; sends to it turn off.",
       "params": [
         {
           "name": "group",
@@ -10786,7 +11234,7 @@
             "name": "result",
             "value": {
               "strip": "bells",
-              "output": "master",
+              "output": "main",
               "sends": [
                 {
                   "index": 0,
@@ -10936,7 +11384,7 @@
             "name": "result",
             "value": {
               "strip": "bells",
-              "output": "master",
+              "output": "main",
               "sends": [
                 {
                   "index": 0,
@@ -11099,7 +11547,7 @@
             "name": "result",
             "value": {
               "strip": "bells",
-              "output": "master",
+              "output": "main",
               "sends": [
                 {
                   "index": 0,
@@ -11921,7 +12369,7 @@
     },
     {
       "name": "mixer.changed",
-      "summary": "A bus, a strip's routing, automation or controls, a group, or a parameter changed, from the API or the app.",
+      "summary": "A group, a strip's routing, automation or controls, or a parameter changed, from the API or the app. When the mix outputs change, strip is \"mix\".",
       "schema": {
         "type": "object",
         "required": [
@@ -11930,11 +12378,14 @@
         "additionalProperties": false,
         "properties": {
           "strip": {
-            "$ref": "#/components/schemas/StripId"
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The track or group that changed, or \"mix\" for the mix outputs."
           },
           "removed": {
             "type": "boolean",
-            "description": "True when a bus was removed."
+            "description": "True when a group was removed."
           },
           "bus": {
             "$ref": "#/components/schemas/Bus"
@@ -11948,9 +12399,9 @@
         }
       },
       "example": {
-        "strip": "b1",
+        "strip": "g1",
         "bus": {
-          "id": "b1",
+          "id": "g1",
           "name": "Reverb",
           "gain": 1,
           "pan": 0,
@@ -11986,11 +12437,12 @@
               "loaded": "",
               "error": ""
             }
-          ]
+          ],
+          "output": "main"
         },
         "routing": {
-          "strip": "b1",
-          "output": "master",
+          "strip": "g1",
+          "output": "main",
           "sends": [],
           "automationEnabled": true,
           "automation": [],
@@ -13131,13 +13583,13 @@
         "type": "string",
         "minLength": 1,
         "maxLength": 64,
-        "description": "A bus: \"master\" for the master bus, or the id addBus returned (b1, b2, ...)."
+        "description": "A group with its own audio (a sum group): \"main\" in new projects, b1.. in old ones, g1.. for groups added since. \"master\" still names the main group (the first one going straight to the mix outputs)."
       },
       "StripId": {
         "type": "string",
         "minLength": 1,
         "maxLength": 64,
-        "description": "A track id, a bus id, \"master\", or a VCA group id (g1, g2, ...)."
+        "description": "A track id or a group id. \"master\" names the main group."
       },
       "BusSlot": {
         "type": "object",
@@ -13179,7 +13631,8 @@
           "pan",
           "muted",
           "clock",
-          "slots"
+          "slots",
+          "output"
         ],
         "additionalProperties": false,
         "properties": {
@@ -13218,28 +13671,45 @@
               "$ref": "#/components/schemas/BusSlot"
             },
             "description": "Four insert effects, in order."
+          },
+          "output": {
+            "$ref": "#/components/schemas/Output"
           }
-        }
+        },
+        "description": "The audio side of a sum group."
       },
       "MixerState": {
         "type": "object",
         "required": [
           "latency",
-          "buses"
+          "buses",
+          "mixTarget",
+          "groups"
         ],
         "additionalProperties": false,
         "properties": {
           "latency": {
             "type": "integer",
             "minimum": 0,
-            "description": "Samples between the timeline and the master output, added by delay compensation."
+            "description": "Samples between the timeline and the outputs, added by delay compensation. Every output pair is lined up with the others."
           },
           "buses": {
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/Bus"
             },
-            "description": "The master bus first."
+            "description": "The groups that sum audio (mode sum), in order."
+          },
+          "mixTarget": {
+            "type": "string",
+            "description": "The output pair that is \"the mix\": the loudness meter measures it and export renders it as the mix. Default out:1-2."
+          },
+          "groups": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Group"
+            },
+            "description": "Every group, parents before their children."
           }
         }
       },
@@ -13337,15 +13807,14 @@
             "$ref": "#/components/schemas/StripId"
           },
           "output": {
-            "type": "string",
-            "description": "Where its audio goes: \"master\" or a bus id. Empty for the master bus."
+            "$ref": "#/components/schemas/Output"
           },
           "sends": {
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/Send"
             },
-            "description": "Four sends on tracks; none on buses."
+            "description": "Four sends on tracks; none on groups."
           },
           "automationEnabled": {
             "type": "boolean",
@@ -13605,6 +14074,10 @@
             "items": {
               "$ref": "#/components/schemas/SignalCue"
             }
+          },
+          "level": {
+            "type": "boolean",
+            "description": "A level, such as a dimmer: the intensity of the groups the track sits in scales it toward min. Default false."
           }
         }
       },
@@ -14185,7 +14658,7 @@
         "type": "string",
         "minLength": 1,
         "maxLength": 64,
-        "description": "A group id (g1, g2, ...)."
+        "description": "A group id: \"main\", g1, g2, ... (b1.. for buses of old projects). \"master\" names the main group."
       },
       "Group": {
         "type": "object",
@@ -14196,10 +14669,18 @@
           "members",
           "gain",
           "muted",
-          "colour"
+          "colour",
+          "link",
+          "output",
+          "port",
+          "pan",
+          "intensity",
+          "holdsAudio",
+          "holdsSignal",
+          "clock"
         ],
         "additionalProperties": false,
-        "description": "A vca group scales and mutes its members with its own fader; a link group moves its members' faders, mutes and solos together.",
+        "description": "A group holds tracks and other groups; groups nest and the tree is the routing: a track or group sits in the group its output goes to. There is no required master: new projects start with one group, Main, going to out:1-2, and any group or track can go to its own outputs. kind sum runs the children's audio through the group's effects and fader; kind vca has no audio of its own, its fader scales the children and their audio goes on to where the group goes. link moves the children's faders (by the same dB), mutes and solos together. Groups holding signal tracks (lights) have an intensity that scales their level lanes; mute sends their defaults.",
         "properties": {
           "id": {
             "$ref": "#/components/schemas/GroupId"
@@ -14210,20 +14691,22 @@
           "kind": {
             "type": "string",
             "enum": [
-              "vca",
-              "link"
+              "sum",
+              "vca"
             ]
           },
           "members": {
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/StripId"
-            }
+            },
+            "description": "Its children, tracks then groups."
           },
           "gain": {
             "type": "number",
             "minimum": 0,
-            "maximum": 4
+            "maximum": 4,
+            "description": "Linear, 1 for unity. A sum group's fader, or a vca group's scale on its children."
           },
           "muted": {
             "type": "boolean"
@@ -14233,6 +14716,39 @@
             "minimum": 0,
             "maximum": 5,
             "description": "Which of the theme's six clock colours marks it."
+          },
+          "link": {
+            "type": "boolean"
+          },
+          "output": {
+            "$ref": "#/components/schemas/Output"
+          },
+          "port": {
+            "type": "string",
+            "description": "Signal port used by signal tracks inside that have none of their own. Empty for none."
+          },
+          "pan": {
+            "type": "number",
+            "minimum": -1,
+            "maximum": 1
+          },
+          "intensity": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1,
+            "description": "Scales the level lanes (dimmers) of signal tracks inside."
+          },
+          "holdsAudio": {
+            "type": "boolean",
+            "description": "Something inside makes sound."
+          },
+          "holdsSignal": {
+            "type": "boolean",
+            "description": "Something inside is a signal track."
+          },
+          "clock": {
+            "type": "string",
+            "description": "The clock its automation and tempo-synced effects follow."
           }
         }
       },
@@ -14647,6 +15163,12 @@
             "description": "It covers another kind with the same id (such as a bundled one), which comes back when it goes."
           }
         }
+      },
+      "Output": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 64,
+        "description": "Where a strip goes: a group id, a pair of outputs (\"out:1-2\", \"out:3-4\", ... up to out:31-32), or \"none\". \"master\" names the main group."
       },
       "LayoutId": {
         "type": "string",

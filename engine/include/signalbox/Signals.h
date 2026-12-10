@@ -40,6 +40,9 @@ struct SignalLane {
     SignalLaneKind kind = SignalLaneKind::Curve;
     double min = 0.0, max = 1.0, defaultValue = 0.0;
     std::string address;
+    // A level (a dimmer, a volume): the intensity of the groups the track
+    // sits in scales it toward min. Other lanes (pan, colour) are left alone.
+    bool level = false;
     std::vector<SignalPoint> points;  // sorted by quarter
     std::vector<SignalCue> cues;      // sorted by quarter
 
@@ -51,7 +54,7 @@ struct SignalLane {
 
 struct SignalTrack {
     std::string type;  // the track type it was made from, e.g. "org.signalbox.dmx/light"
-    std::string port;  // output port id; "" for none
+    std::string port;  // output port id; "" for the port of the group it sits in, if any
     double loop = 0.0;  // repeat every this many quarters; 0 plays once
     std::vector<SignalLane> lanes;
     std::string controls;  // the track type's control declarations, JSON text, kept for the mixer
