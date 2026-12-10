@@ -42,6 +42,7 @@ project.
 | `log` | What Signalbox has been doing | floating |
 
 Extensions will register views the same way (see the roadmap below), with ids `<extension id>/<view>`.
+Until then an extension's panel opens in the browser.
 
 ## Built-in layouts
 
@@ -128,6 +129,25 @@ this height), and **Track header**, which moves the header to the other side and
 re-rows each control. Drag the bottom edge of a header to set that track's height. Heights belong to the
 project (they are saved in its `project.json` under `ui`), and the rest belongs to the layout in use.
 
+## The API
+
+| Method | |
+| --- | --- |
+| `layout.list` | The layouts there are, the one in use, and whether it has been changed since it was picked. |
+| `layout.get` | A layout with everything filled in; without an id, the one in use with its changes. |
+| `layout.set` | Switches the window to a layout at once. Works in show-safe mode. |
+| `layout.save` | Writes a layout to the user's folder; `activate` also switches to it. |
+| `layout.remove` | Removes a user layout. |
+| `layout.check` | Checks a layout without saving it. |
+
+The `layout.changed` event fires when the layout in use changes, including when the user moves something.
+Extensions need the `layout` permission, and can ship layouts with `"layouts": ["layouts/live.json"]` in their
+manifest (see [EXTENSIONS.md](EXTENSIONS.md)).
+
+```sh
+signalbox layout set headers-right
+```
+
 ## Where layouts live
 
 - Built in: [layouts/](../layouts/), compiled into the app.
@@ -149,5 +169,6 @@ project (they are saved in its `project.json` under `ui`), and the rest belongs 
 
 1. Regions, views, the modal and saved layouts (this page).
 2. Track headers (above).
-3. The API and extensions: `layout.*` methods to list, read and switch layouts, and `views` and `layouts` in
-   extension manifests.
+3. The API and extension layouts (above).
+4. Extension views: an extension's web pages shown inside the regions, registered in its manifest like the
+   built-in views.

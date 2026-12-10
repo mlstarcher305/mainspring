@@ -330,6 +330,8 @@ TEST_CASE("a WebSocket client can call the engine through a real socket") {
     extensions.bind(api);
     ThemeStore themes({"-"});
     themes.bind(api);
+    LayoutStore layouts({"-"});
+    layouts.bind(api);
     ServerOptions opt;
     opt.httpPort = 0;
     opt.oscPort = -1;

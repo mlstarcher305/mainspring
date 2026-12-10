@@ -134,6 +134,13 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#theme.remove">theme.remove</a>
 <a href="#theme.tokens">theme.tokens</a>
 <a href="#theme.check">theme.check</a>
+<h2>layout</h2>
+<a href="#layout.list">layout.list</a>
+<a href="#layout.get">layout.get</a>
+<a href="#layout.set">layout.set</a>
+<a href="#layout.save">layout.save</a>
+<a href="#layout.remove">layout.remove</a>
+<a href="#layout.check">layout.check</a>
 <h2>extensions</h2>
 <a href="#extensions.list">extensions.list</a>
 <a href="#extensions.install">extensions.install</a>
@@ -188,6 +195,7 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#event-show.changed">show.changed</a>
 <a href="#event-bus.message">bus.message</a>
 <a href="#event-theme.changed">theme.changed</a>
+<a href="#event-layout.changed">layout.changed</a>
 <h2>Types</h2>
 <a href="#type-ClockId">ClockId</a>
 <a href="#type-TrackId">TrackId</a>
@@ -255,6 +263,9 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#type-TrackKindSlot">TrackKindSlot</a>
 <a href="#type-TrackKindPackage">TrackKindPackage</a>
 <a href="#type-TrackKindInfo">TrackKindInfo</a>
+<a href="#type-LayoutId">LayoutId</a>
+<a href="#type-LayoutSummary">LayoutSummary</a>
+<a href="#type-Layout">Layout</a>
 </nav><main>
 <h1 class="title">Signalbox API</h1><p class="lead">Control Signalbox from outside the app. Every call is JSON-RPC 2.0 over a WebSocket at ws://&lt;host&gt;:7400/api, and most calls can also be sent as OSC messages over UDP to port 7401. This file is the single source of truth: the server validates every request against it, and the TypeScript SDK, the reference docs and the contract tests are generated from it.</p>
 <h2 class="sec">Concepts</h2>
@@ -4508,6 +4519,237 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   ]
 }</pre></div></div>
 </section>
+<h2 class="sec">layout</h2>
+<section class="m" id="layout.list"><h3>layout.list</h3><p class="sum">List the window layouts there are and which one is in use.</p>
+<p class="desc">Built-in layouts first, then the user's layouts folder (~/.signalbox/layouts), then layouts that extensions ship. modified is true when the layout in use has been changed since it was picked.</p>
+<div class="tags"><span class="tag">OSC /signalbox/layout/list</span></div>
+<div>Result: <code>{ layouts: LayoutSummary[]; active: LayoutId; modified: boolean; }</code></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">The built-in layouts</div>
+<pre>await ms.layout.list();</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;layout.list&quot;,
+  &quot;params&quot;: {}
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;active&quot;: &quot;default&quot;,
+  &quot;modified&quot;: false,
+  &quot;layouts&quot;: [
+    {
+      &quot;id&quot;: &quot;compact&quot;,
+      &quot;name&quot;: &quot;Compact tracks&quot;,
+      &quot;description&quot;: &quot;&quot;,
+      &quot;source&quot;: &quot;built-in&quot;
+    }
+  ]
+}</pre></div></div>
+<div class="lbl">OSC</div><pre>/signalbox/layout/list</pre>
+</section>
+<section class="m" id="layout.get"><h3>layout.get</h3><p class="sum">Get a layout with every region and track setting filled in (the one in use, with its changes, when no id is given).</p>
+<div class="tags"><span class="tag">OSC /signalbox/layout/get id</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>id</code></td><td><code>LayoutId</code></td><td>The layout; default the one in use. <span style="color:var(--muted)">(1 to 200 characters)</span></td></tr>
+</table>
+<div>Result: <code><a href="#type-Layout">Layout</a></code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Where the mixer starts</div>
+<pre>await ms.layout.get({ id: &quot;default&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;layout.get&quot;,
+  &quot;params&quot;: {
+    &quot;id&quot;: &quot;default&quot;
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;id&quot;: &quot;default&quot;,
+  &quot;regions&quot;: {
+    &quot;bottom&quot;: {
+      &quot;views&quot;: [
+        &quot;mix&quot;,
+        &quot;devices&quot;,
+        &quot;editor&quot;
+      ]
+    }
+  },
+  &quot;floating&quot;: [],
+  &quot;tracks&quot;: {
+    &quot;header&quot;: &quot;left&quot;
+  }
+}</pre></div></div>
+<div class="lbl">OSC</div><pre>/signalbox/layout/get &quot;default&quot;</pre>
+<div class="lbl" style="margin-top:14px;font-weight:600">An unknown layout is not found</div>
+<pre>await ms.layout.get({ id: &quot;nope&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;layout.get&quot;,
+  &quot;params&quot;: {
+    &quot;id&quot;: &quot;nope&quot;
+  }
+}</pre></div><div><div class="lbl">Error</div><pre>error 1001 (NotFound)</pre></div></div>
+<div class="lbl">OSC</div><pre>/signalbox/layout/get &quot;nope&quot;</pre>
+</section>
+<section class="m" id="layout.set"><h3>layout.set</h3><p class="sum">Switch to a layout. The window rearranges at once and remembers it.</p>
+<p class="desc">Layouts don't change the project, so this works in show-safe mode too.</p>
+<div class="tags"><span class="tag">OSC /signalbox/layout/set id</span><span class="tag">sends layout.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>id</code> <span class="req">required</span></td><td><code>LayoutId</code></td><td>The layout. <span style="color:var(--muted)">(1 to 200 characters)</span></td></tr>
+</table>
+<div>Result: <code><a href="#type-Layout">Layout</a></code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Switch to tracks with their headers on the right</div>
+<pre>await ms.layout.set({ id: &quot;headers-right&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;layout.set&quot;,
+  &quot;params&quot;: {
+    &quot;id&quot;: &quot;headers-right&quot;
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;id&quot;: &quot;headers-right&quot;,
+  &quot;regions&quot;: {},
+  &quot;floating&quot;: [],
+  &quot;tracks&quot;: {
+    &quot;header&quot;: &quot;right&quot;
+  }
+}</pre></div></div>
+<div class="lbl">OSC</div><pre>/signalbox/layout/set &quot;headers-right&quot;</pre>
+</section>
+<section class="m" id="layout.save"><h3>layout.save</h3><p class="sum">Save a layout to the user's layouts folder, replacing one with the same id.</p>
+<p class="desc">Regions and track settings a layout leaves out get their defaults. Built-in and extension layouts cannot be replaced: save under another id.</p>
+<div class="tags"><span class="tag">WebSocket only</span><span class="tag">sends layout.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>layout</code> <span class="req">required</span></td><td><code>Record&lt;string, unknown&gt;</code></td><td>The layout, as in a layout file.</td></tr>
+<tr><td><code>activate</code></td><td><code>boolean</code></td><td>Also switch to it.</td></tr>
+</table>
+<div>Result: <code><a href="#type-Layout">Layout</a></code></div>
+<div style="margin-top:6px">Errors: <code>1004</code> Invalid value, <code>1003</code> Capability unavailable</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">The mixer in the right rail</div>
+<pre>await ms.layout.save({ layout: {id: &quot;mix-right&quot;, name: &quot;Mix on the right&quot;, regions: {right: {open: true, size: 520, views: [&quot;mix&quot;], active: &quot;mix&quot;}}}, activate: true });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;layout.save&quot;,
+  &quot;params&quot;: {
+    &quot;layout&quot;: {
+      &quot;id&quot;: &quot;mix-right&quot;,
+      &quot;name&quot;: &quot;Mix on the right&quot;,
+      &quot;regions&quot;: {
+        &quot;right&quot;: {
+          &quot;open&quot;: true,
+          &quot;size&quot;: 520,
+          &quot;views&quot;: [
+            &quot;mix&quot;
+          ],
+          &quot;active&quot;: &quot;mix&quot;
+        }
+      }
+    },
+    &quot;activate&quot;: true
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;id&quot;: &quot;mix-right&quot;,
+  &quot;regions&quot;: {
+    &quot;right&quot;: {
+      &quot;views&quot;: [
+        &quot;mix&quot;
+      ]
+    },
+    &quot;bottom&quot;: {
+      &quot;open&quot;: false
+    }
+  },
+  &quot;floating&quot;: [],
+  &quot;tracks&quot;: {
+    &quot;height&quot;: 72
+  }
+}</pre></div></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Unknown regions are refused</div>
+<pre>await ms.layout.save({ layout: {id: &quot;oops&quot;, regions: {top: {}}} });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;layout.save&quot;,
+  &quot;params&quot;: {
+    &quot;layout&quot;: {
+      &quot;id&quot;: &quot;oops&quot;,
+      &quot;regions&quot;: {
+        &quot;top&quot;: {}
+      }
+    }
+  }
+}</pre></div><div><div class="lbl">Error</div><pre>error 1004 (InvalidValue)</pre></div></div>
+</section>
+<section class="m" id="layout.remove"><h3>layout.remove</h3><p class="sum">Remove a layout from the user's layouts folder.</p>
+<div class="tags"><span class="tag">OSC /signalbox/layout/remove id</span><span class="tag">sends layout.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>id</code> <span class="req">required</span></td><td><code>LayoutId</code></td><td>The layout. <span style="color:var(--muted)">(1 to 200 characters)</span></td></tr>
+</table>
+<div>Result: <code>{ removed: boolean; }</code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Remove a saved layout <span style="font-weight:400">(after layout.save)</span></div>
+<pre>await ms.layout.remove({ id: &quot;mine&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;layout.remove&quot;,
+  &quot;params&quot;: {
+    &quot;id&quot;: &quot;mine&quot;
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;removed&quot;: true
+}</pre></div></div>
+<div class="lbl">OSC</div><pre>/signalbox/layout/remove &quot;mine&quot;</pre>
+<div class="lbl" style="margin-top:14px;font-weight:600">Built-in layouts stay</div>
+<pre>await ms.layout.remove({ id: &quot;default&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;layout.remove&quot;,
+  &quot;params&quot;: {
+    &quot;id&quot;: &quot;default&quot;
+  }
+}</pre></div><div><div class="lbl">Error</div><pre>error 1004 (InvalidValue)</pre></div></div>
+<div class="lbl">OSC</div><pre>/signalbox/layout/remove &quot;default&quot;</pre>
+</section>
+<section class="m" id="layout.check"><h3>layout.check</h3><p class="sum">Check a layout without saving it.</p>
+<div class="tags"><span class="tag">WebSocket only</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>layout</code> <span class="req">required</span></td><td><code>Record&lt;string, unknown&gt;</code></td><td>The layout, as in a layout file.</td></tr>
+</table>
+<div>Result: <code>{ ok: boolean; problems: string[]; }</code></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">A header on the wrong side</div>
+<pre>await ms.layout.check({ layout: {id: &quot;oops&quot;, tracks: {header: &quot;top&quot;}} });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;layout.check&quot;,
+  &quot;params&quot;: {
+    &quot;layout&quot;: {
+      &quot;id&quot;: &quot;oops&quot;,
+      &quot;tracks&quot;: {
+        &quot;header&quot;: &quot;top&quot;
+      }
+    }
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;ok&quot;: false,
+  &quot;problems&quot;: [
+    &quot;tracks.header must be \&quot;left\&quot; or \&quot;right\&quot;&quot;
+  ]
+}</pre></div></div>
+</section>
 <h2 class="sec">extensions</h2>
 <section class="m" id="extensions.list"><h3>extensions.list</h3><p class="sum">List installed extensions and whether each is running.</p>
 <div class="tags"><span class="tag">WebSocket only</span></div>
@@ -4707,7 +4949,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 <p class="desc">Adds the named events to this connection's subscriptions. The server then sends a notification whose method is the event name each time the event happens. Over OSC this method is not available.</p>
 <div class="tags"><span class="tag">WebSocket only</span></div>
 <table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
-<tr><td><code>events</code> <span class="req">required</span></td><td><code>EventName[]</code></td><td>Event names, from the Events section. <span style="color:var(--muted)">(at least 1 item, each one of &quot;transport.changed&quot;, &quot;clocks.tick&quot;, &quot;clocks.changed&quot;, &quot;tracks.changed&quot;, &quot;track.changed&quot;, &quot;clips.changed&quot;, &quot;slot.changed&quot;, &quot;mixer.changed&quot;, &quot;export.progress&quot;, &quot;project.changed&quot;, &quot;recording.finished&quot;, &quot;session.error&quot;, &quot;extensions.changed&quot;, &quot;extensions.log&quot;, &quot;ports.frame&quot;, &quot;show.changed&quot;, &quot;bus.message&quot;, &quot;theme.changed&quot;)</span></td></tr>
+<tr><td><code>events</code> <span class="req">required</span></td><td><code>EventName[]</code></td><td>Event names, from the Events section. <span style="color:var(--muted)">(at least 1 item, each one of &quot;transport.changed&quot;, &quot;clocks.tick&quot;, &quot;clocks.changed&quot;, &quot;tracks.changed&quot;, &quot;track.changed&quot;, &quot;clips.changed&quot;, &quot;slot.changed&quot;, &quot;mixer.changed&quot;, &quot;export.progress&quot;, &quot;project.changed&quot;, &quot;recording.finished&quot;, &quot;session.error&quot;, &quot;extensions.changed&quot;, &quot;extensions.log&quot;, &quot;ports.frame&quot;, &quot;show.changed&quot;, &quot;bus.message&quot;, &quot;theme.changed&quot;, &quot;layout.changed&quot;)</span></td></tr>
 </table>
 <div>Result: <code><a href="#type-Subscriptions">Subscriptions</a></code></div>
 <div class="lbl" style="margin-top:14px;font-weight:600">Follow the clocks</div>
@@ -4733,7 +4975,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 <section class="m" id="events.unsubscribe"><h3>events.unsubscribe</h3><p class="sum">Stop receiving events.</p>
 <div class="tags"><span class="tag">WebSocket only</span></div>
 <table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
-<tr><td><code>events</code> <span class="req">required</span></td><td><code>EventName[]</code></td><td>Event names to drop. <span style="color:var(--muted)">(at least 1 item, each one of &quot;transport.changed&quot;, &quot;clocks.tick&quot;, &quot;clocks.changed&quot;, &quot;tracks.changed&quot;, &quot;track.changed&quot;, &quot;clips.changed&quot;, &quot;slot.changed&quot;, &quot;mixer.changed&quot;, &quot;export.progress&quot;, &quot;project.changed&quot;, &quot;recording.finished&quot;, &quot;session.error&quot;, &quot;extensions.changed&quot;, &quot;extensions.log&quot;, &quot;ports.frame&quot;, &quot;show.changed&quot;, &quot;bus.message&quot;, &quot;theme.changed&quot;)</span></td></tr>
+<tr><td><code>events</code> <span class="req">required</span></td><td><code>EventName[]</code></td><td>Event names to drop. <span style="color:var(--muted)">(at least 1 item, each one of &quot;transport.changed&quot;, &quot;clocks.tick&quot;, &quot;clocks.changed&quot;, &quot;tracks.changed&quot;, &quot;track.changed&quot;, &quot;clips.changed&quot;, &quot;slot.changed&quot;, &quot;mixer.changed&quot;, &quot;export.progress&quot;, &quot;project.changed&quot;, &quot;recording.finished&quot;, &quot;session.error&quot;, &quot;extensions.changed&quot;, &quot;extensions.log&quot;, &quot;ports.frame&quot;, &quot;show.changed&quot;, &quot;bus.message&quot;, &quot;theme.changed&quot;, &quot;layout.changed&quot;)</span></td></tr>
 </table>
 <div>Result: <code><a href="#type-Subscriptions">Subscriptions</a></code></div>
 <div class="lbl" style="margin-top:14px;font-weight:600">Drop clock ticks</div>
@@ -5816,6 +6058,15 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
     &quot;active&quot;: &quot;light&quot;
   }
 }</pre></section>
+<section class="m" id="event-layout.changed"><h3>layout.changed</h3><p class="sum">The window layout in use changed: switched, saved, removed, or rearranged by the user.</p>
+<pre>ms.on('layout.changed', (data) =&gt; { ... });</pre>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;method&quot;: &quot;layout.changed&quot;,
+  &quot;params&quot;: {
+    &quot;active&quot;: &quot;studio&quot;
+  }
+}</pre></section>
 <h2 class="sec">Types</h2>
 <section class="m" id="type-ClockId"><h3>ClockId</h3><p class="desc">A clock's id, such as &quot;a&quot;.</p>
 <pre>type ClockId = string;</pre></section>
@@ -5824,7 +6075,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 <section class="m" id="type-Bpm"><h3>Bpm</h3><p class="desc">Tempo in quarter notes per minute.</p>
 <pre>type Bpm = number;</pre></section>
 <section class="m" id="type-EventName"><h3>EventName</h3>
-<pre>type EventName = &quot;transport.changed&quot; | &quot;clocks.tick&quot; | &quot;clocks.changed&quot; | &quot;tracks.changed&quot; | &quot;track.changed&quot; | &quot;clips.changed&quot; | &quot;slot.changed&quot; | &quot;mixer.changed&quot; | &quot;export.progress&quot; | &quot;project.changed&quot; | &quot;recording.finished&quot; | &quot;session.error&quot; | &quot;extensions.changed&quot; | &quot;extensions.log&quot; | &quot;ports.frame&quot; | &quot;show.changed&quot; | &quot;bus.message&quot; | &quot;theme.changed&quot;;</pre></section>
+<pre>type EventName = &quot;transport.changed&quot; | &quot;clocks.tick&quot; | &quot;clocks.changed&quot; | &quot;tracks.changed&quot; | &quot;track.changed&quot; | &quot;clips.changed&quot; | &quot;slot.changed&quot; | &quot;mixer.changed&quot; | &quot;export.progress&quot; | &quot;project.changed&quot; | &quot;recording.finished&quot; | &quot;session.error&quot; | &quot;extensions.changed&quot; | &quot;extensions.log&quot; | &quot;ports.frame&quot; | &quot;show.changed&quot; | &quot;bus.message&quot; | &quot;theme.changed&quot; | &quot;layout.changed&quot;;</pre></section>
 <section class="m" id="type-Hello"><h3>Hello</h3>
 <pre>type Hello = {
   app: &quot;Signalbox&quot;;
@@ -6031,7 +6282,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 <section class="m" id="type-ExtensionId"><h3>ExtensionId</h3><p class="desc">Reverse-domain id such as org.example.my-extension: lowercase letters, digits, dots and hyphens.</p>
 <pre>type ExtensionId = string;</pre></section>
 <section class="m" id="type-Permission"><h3>Permission</h3><p class="desc">A namespace of methods an extension may call. session.* and events.* are always allowed; project includes file access only for extensions, which run on this computer.</p>
-<pre>type Permission = &quot;transport&quot; | &quot;clocks&quot; | &quot;tracks&quot; | &quot;clips&quot; | &quot;slots&quot; | &quot;mixer&quot; | &quot;export&quot; | &quot;project&quot; | &quot;extensions&quot; | &quot;signals&quot; | &quot;show&quot; | &quot;theme&quot;;</pre></section>
+<pre>type Permission = &quot;transport&quot; | &quot;clocks&quot; | &quot;tracks&quot; | &quot;clips&quot; | &quot;slots&quot; | &quot;mixer&quot; | &quot;export&quot; | &quot;project&quot; | &quot;extensions&quot; | &quot;signals&quot; | &quot;show&quot; | &quot;theme&quot; | &quot;layout&quot;;</pre></section>
 <section class="m" id="type-Extension"><h3>Extension</h3>
 <pre>type Extension = {
   id: ExtensionId;
@@ -6508,6 +6759,30 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   enabled: boolean;
   /** It covers another kind with the same id (such as a bundled one), which comes back when it goes. */
   replaces: boolean;
+};</pre></section>
+<section class="m" id="type-LayoutId"><h3>LayoutId</h3><p class="desc">A layout id: default, mixing, studio, stage, compact, headers-right, tall, a user layout's id, or &lt;extension id&gt;/&lt;layout id&gt;.</p>
+<pre>type LayoutId = string;</pre></section>
+<section class="m" id="type-LayoutSummary"><h3>LayoutSummary</h3>
+<pre>type LayoutSummary = {
+  id: LayoutId;
+  name: string;
+  description: string;
+  /** built-in, user or extension:&lt;id&gt;. */
+  source: string;
+  /** Why the layout can't be used (a broken file). */
+  error?: string;
+};</pre></section>
+<section class="m" id="type-Layout"><h3>Layout</h3><p class="desc">Where the window's views go and how track headers look. See docs/LAYOUTS.md.</p>
+<pre>type Layout = {
+  id: string;
+  name?: string;
+  description?: string;
+  /** left, right and bottom: {open, size, views, active}. */
+  regions: Record&lt;string, unknown&gt;;
+  /** Floating views: {view, open, x, y, w, h}. */
+  floating: Record&lt;string, unknown&gt;[];
+  /** Track headers: {header, width, height, elements}. */
+  tracks: Record&lt;string, unknown&gt;;
 };</pre></section>
 <h2 class="sec">Error codes</h2><table><tr><th>Code</th><th>Name</th><th>Meaning</th></tr>
 <tr><td><code>1001</code></td><td>NotFound</td><td>Not found: Names the clock or track that does not exist.</td></tr>

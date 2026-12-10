@@ -7,7 +7,7 @@ export type ClockId = string;
 export type TrackId = string;
 /** Tempo in quarter notes per minute. */
 export type Bpm = number;
-export type EventName = "transport.changed" | "clocks.tick" | "clocks.changed" | "tracks.changed" | "track.changed" | "clips.changed" | "slot.changed" | "mixer.changed" | "export.progress" | "project.changed" | "recording.finished" | "session.error" | "extensions.changed" | "extensions.log" | "ports.frame" | "show.changed" | "bus.message" | "theme.changed";
+export type EventName = "transport.changed" | "clocks.tick" | "clocks.changed" | "tracks.changed" | "track.changed" | "clips.changed" | "slot.changed" | "mixer.changed" | "export.progress" | "project.changed" | "recording.finished" | "session.error" | "extensions.changed" | "extensions.log" | "ports.frame" | "show.changed" | "bus.message" | "theme.changed" | "layout.changed";
 export interface Hello {
     app: "Signalbox";
     appVersion: string;
@@ -198,7 +198,7 @@ export interface TrackList {
 /** Reverse-domain id such as org.example.my-extension: lowercase letters, digits, dots and hyphens. */
 export type ExtensionId = string;
 /** A namespace of methods an extension may call. session.* and events.* are always allowed; project includes file access only for extensions, which run on this computer. */
-export type Permission = "transport" | "clocks" | "tracks" | "clips" | "slots" | "mixer" | "export" | "project" | "extensions" | "signals" | "show" | "theme";
+export type Permission = "transport" | "clocks" | "tracks" | "clips" | "slots" | "mixer" | "export" | "project" | "extensions" | "signals" | "show" | "theme" | "layout";
 export interface Extension {
     id: ExtensionId;
     name: string;
@@ -654,6 +654,29 @@ export interface TrackKindInfo {
     enabled: boolean;
     /** It covers another kind with the same id (such as a bundled one), which comes back when it goes. */
     replaces: boolean;
+}
+/** A layout id: default, mixing, studio, stage, compact, headers-right, tall, a user layout's id, or <extension id>/<layout id>. */
+export type LayoutId = string;
+export interface LayoutSummary {
+    id: LayoutId;
+    name: string;
+    description: string;
+    /** built-in, user or extension:<id>. */
+    source: string;
+    /** Why the layout can't be used (a broken file). */
+    error?: string;
+}
+/** Where the window's views go and how track headers look. See docs/LAYOUTS.md. */
+export interface Layout {
+    id: string;
+    name?: string;
+    description?: string;
+    /** left, right and bottom: {open, size, views, active}. */
+    regions: Record<string, unknown>;
+    /** Floating views: {view, open, x, y, w, h}. */
+    floating: Record<string, unknown>[];
+    /** Track headers: {header, width, height, elements}. */
+    tracks: Record<string, unknown>;
 }
 /** Parameters of session.hello. */
 export interface SessionHelloParams {
@@ -1152,6 +1175,54 @@ export interface ThemeCheckParams {
 }
 /** Result of theme.check. */
 export type ThemeCheckResult = {
+    ok: boolean;
+    problems: string[];
+};
+/** Result of layout.list. */
+export type LayoutListResult = {
+    layouts: LayoutSummary[];
+    active: LayoutId;
+    modified: boolean;
+};
+/** Parameters of layout.get. */
+export interface LayoutGetParams {
+    /** The layout; default the one in use. */
+    id?: LayoutId;
+}
+/** Result of layout.get. */
+export type LayoutGetResult = Layout;
+/** Parameters of layout.set. */
+export interface LayoutSetParams {
+    /** The layout. */
+    id: LayoutId;
+}
+/** Result of layout.set. */
+export type LayoutSetResult = Layout;
+/** Parameters of layout.save. */
+export interface LayoutSaveParams {
+    /** The layout, as in a layout file. */
+    layout: Record<string, unknown>;
+    /** Also switch to it. */
+    activate?: boolean;
+}
+/** Result of layout.save. */
+export type LayoutSaveResult = Layout;
+/** Parameters of layout.remove. */
+export interface LayoutRemoveParams {
+    /** The layout. */
+    id: LayoutId;
+}
+/** Result of layout.remove. */
+export type LayoutRemoveResult = {
+    removed: boolean;
+};
+/** Parameters of layout.check. */
+export interface LayoutCheckParams {
+    /** The layout, as in a layout file. */
+    layout: Record<string, unknown>;
+}
+/** Result of layout.check. */
+export type LayoutCheckResult = {
     ok: boolean;
     problems: string[];
 };
@@ -1941,6 +2012,30 @@ export interface Methods {
         params: ThemeCheckParams;
         result: ThemeCheckResult;
     };
+    "layout.list": {
+        params: Record<string, never>;
+        result: LayoutListResult;
+    };
+    "layout.get": {
+        params: LayoutGetParams;
+        result: LayoutGetResult;
+    };
+    "layout.set": {
+        params: LayoutSetParams;
+        result: LayoutSetResult;
+    };
+    "layout.save": {
+        params: LayoutSaveParams;
+        result: LayoutSaveResult;
+    };
+    "layout.remove": {
+        params: LayoutRemoveParams;
+        result: LayoutRemoveResult;
+    };
+    "layout.check": {
+        params: LayoutCheckParams;
+        result: LayoutCheckResult;
+    };
     "extensions.list": {
         params: Record<string, never>;
         result: ExtensionsListResult;
@@ -2238,6 +2333,10 @@ export interface Events {
     /** The theme in use changed: switched, or its file was edited. Also sent when themes were added or removed. */
     "theme.changed": {
         active: ThemeId;
+    };
+    /** The window layout in use changed: switched, saved, removed, or rearranged by the user. */
+    "layout.changed": {
+        active: LayoutId;
     };
 }
 export type MethodName = keyof Methods;
@@ -2723,6 +2822,39 @@ export declare class GeneratedApi {
          * Check a theme without saving it.
          */
         check: (params: ThemeCheckParams) => Promise<ThemeCheckResult>;
+    };
+    readonly layout: {
+        /**
+         * List the window layouts there are and which one is in use.
+         * Built-in layouts first, then the user's layouts folder (~/.signalbox/layouts), then layouts that extensions ship. modified is true when the layout in use has been changed since it was picked.
+         */
+        list: () => Promise<LayoutListResult>;
+        /**
+         * Get a layout with every region and track setting filled in (the one in use, with its changes, when no id is given).
+         * Errors: NotFound, InvalidValue.
+         */
+        get: (params?: LayoutGetParams) => Promise<LayoutGetResult>;
+        /**
+         * Switch to a layout. The window rearranges at once and remembers it.
+         * Layouts don't change the project, so this works in show-safe mode too.
+         * Errors: NotFound, InvalidValue.
+         */
+        set: (params: LayoutSetParams) => Promise<LayoutSetResult>;
+        /**
+         * Save a layout to the user's layouts folder, replacing one with the same id.
+         * Regions and track settings a layout leaves out get their defaults. Built-in and extension layouts cannot be replaced: save under another id.
+         * Errors: InvalidValue, Unavailable.
+         */
+        save: (params: LayoutSaveParams) => Promise<LayoutSaveResult>;
+        /**
+         * Remove a layout from the user's layouts folder.
+         * Errors: NotFound, InvalidValue.
+         */
+        remove: (params: LayoutRemoveParams) => Promise<LayoutRemoveResult>;
+        /**
+         * Check a layout without saving it.
+         */
+        check: (params: LayoutCheckParams) => Promise<LayoutCheckResult>;
     };
     readonly extensions: {
         /**

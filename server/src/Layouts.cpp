@@ -360,12 +360,14 @@ void LayoutStore::setCurrent(const json& layout) {
     if (!problems.empty()) throw ApiError(errc::InvalidValue, problems.front(), json{{"problems", problems}});
     current_ = normalized(l);
     saveCurrent();
+    bump();
 }
 
 void LayoutStore::apply(const std::string& id) {
     current_ = get(id);
     baseId_ = id;
     saveCurrent();
+    bump();
 }
 
 std::string LayoutStore::save(const json& layout) {
@@ -393,6 +395,7 @@ std::string LayoutStore::saveCurrentAs(const std::string& name) {
     current_ = get(id);
     baseId_ = id;
     saveCurrent();
+    bump();
     return id;
 }
 
@@ -406,6 +409,34 @@ void LayoutStore::remove(const std::string& id) {
     rescan();
     if (baseId_ == id) baseId_ = "default";
     saveCurrent();
+    bump();
+}
+
+void LayoutStore::bind(Api& api) {
+    api.on("layout.list", [this](const json&, CallContext&) {
+        return json{{"layouts", list()}, {"active", baseId_}, {"modified", modified()}};
+    });
+    api.on("layout.get", [this](const json& p, CallContext&) {
+        return p.contains("id") ? get(p["id"].get<std::string>()) : current_;
+    });
+    api.on("layout.set", [this](const json& p, CallContext&) {
+        apply(p["id"].get<std::string>());
+        return current_;
+    });
+    api.on("layout.save", [this](const json& p, CallContext&) {
+        const std::string id = save(p["layout"]);
+        if (p.value("activate", false)) apply(id);
+        else bump();  // the list changed
+        return get(id);
+    });
+    api.on("layout.remove", [this](const json& p, CallContext&) {
+        remove(p["id"].get<std::string>());
+        return json{{"removed", true}};
+    });
+    api.on("layout.check", [](const json& p, CallContext&) {
+        const auto problems = check(p["layout"]);
+        return json{{"ok", problems.empty()}, {"problems", problems}};
+    });
 }
 
 void LayoutStore::setExtensionLayouts(std::vector<std::pair<std::string, std::string>> files) {

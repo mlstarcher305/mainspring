@@ -380,8 +380,7 @@ MainComponent::MainComponent() {
     // The views, and the layout as it was left (api/Layouts.h).
     registerViews();
     workbench_.onLayoutChanged = [this] { layoutChanged(); };
-    if (api_) workbench_.setLayout(api_->layouts().current());
-    arrange_.setTrackLayout(workbench_.layoutPart("tracks"));
+    reloadLayout();
     arrange_.onTrackLayoutChanged = [this](const nlohmann::json& tracks) {
         workbench_.setLayoutPart("tracks", tracks);
         layoutChanged();
@@ -734,6 +733,8 @@ void MainComponent::timerCallback() {
         it = exists ? std::next(it) : editors_.erase(it);
     }
 
+    // A layout switched or saved through the API.
+    if (api_ && api_->layouts().generation() != layoutGen_) reloadLayout();
     arrange_.update(state_);
     if (editor_ && workbench_.isShowing("editor")) {
         const bool alive = editor_ == pianoRoll_.get() ? pianoRoll_->update(state_)
@@ -1020,10 +1021,18 @@ void MainComponent::registerViews() {
     workbench_.registerView({"log", "Log", "floating", [this] { return static_cast<juce::Component*>(&log_); }, {}, {}});
 }
 
+void MainComponent::reloadLayout() {
+    if (!api_) return;
+    workbench_.setLayout(api_->layouts().current());
+    arrange_.setTrackLayout(workbench_.layoutPart("tracks"));
+    layoutGen_ = api_->layouts().generation();
+}
+
 void MainComponent::layoutChanged() {
     if (!api_) return;
     try {
         api_->layouts().setCurrent(workbench_.layout());
+        layoutGen_ = api_->layouts().generation();
     } catch (const std::exception& e) {
         log("Couldn't keep the layout: " + juce::String(e.what()));
     }
@@ -1034,8 +1043,7 @@ void MainComponent::applyLayout(const std::string& id) {
     if (!api_) return;
     try {
         api_->layouts().apply(id);
-        workbench_.setLayout(api_->layouts().current());
-        arrange_.setTrackLayout(workbench_.layoutPart("tracks"));
+        reloadLayout();
         log("Layout: " + juce::String(api_->layouts().current().value("name", id)));
     } catch (const std::exception& e) {
         log("Can't use layout " + juce::String(id) + ": " + juce::String(e.what()));
@@ -1056,8 +1064,7 @@ void MainComponent::saveLayoutAs() {
         try {
             safe->api_->layouts().setCurrent(safe->workbench_.layout());
             const auto id = safe->api_->layouts().saveCurrentAs(name.toStdString());
-            safe->workbench_.setLayout(safe->api_->layouts().current());
-            safe->arrange_.setTrackLayout(safe->workbench_.layoutPart("tracks"));
+            safe->reloadLayout();
             safe->log("Saved layout " + name + " (" + juce::String(id) + ".json in ~/.signalbox/layouts)");
         } catch (const std::exception& e) {
             safe->log("Couldn't save the layout: " + juce::String(e.what()));

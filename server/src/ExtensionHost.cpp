@@ -171,6 +171,15 @@ ExtensionManifest ExtensionManifest::load(const fs::path& folder, const std::str
             m.themes.push_back(t.get<std::string>());
         }
     }
+    if (j.contains("layouts")) {
+        if (!j["layouts"].is_array()) invalid("\"layouts\" must be a list of layout files");
+        for (const auto& t : j["layouts"]) {
+            if (!t.is_string()) invalid("\"layouts\" must be a list of layout files");
+            if (!fs::is_regular_file(inside(folder, t.get<std::string>(), "A layout"), ec))
+                invalid("Layout file not found: " + t.get<std::string>());
+            m.layouts.push_back(t.get<std::string>());
+        }
+    }
     if (j.contains("hashes")) {
         if (!j["hashes"].is_object()) invalid("\"hashes\" must be an object of file -> sha256-<hex>");
         for (const auto& [rel, want] : j["hashes"].items()) {
@@ -274,6 +283,14 @@ std::vector<std::pair<std::string, std::string>> ExtensionHost::themeFiles() con
     for (const auto& [id, e] : exts_)
         if (e->enabled)
             for (const auto& t : e->m.themes) out.emplace_back(id, (e->path / t).lexically_normal().string());
+    return out;
+}
+
+std::vector<std::pair<std::string, std::string>> ExtensionHost::layoutFiles() const {
+    std::vector<std::pair<std::string, std::string>> out;
+    for (const auto& [id, e] : exts_)
+        if (e->enabled)
+            for (const auto& t : e->m.layouts) out.emplace_back(id, (e->path / t).lexically_normal().string());
     return out;
 }
 

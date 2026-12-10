@@ -140,6 +140,8 @@ private:
     void layoutChanged();
     juce::PopupMenu layoutsMenu();
     juce::PopupMenu viewsMenu();
+    void reloadLayout();  // from the store, after a change made elsewhere (the API)
+    int layoutGen_ = -1;  // the store's generation the window last matched
     void showTrackSlotMenu(const std::string& trackId, int slot, juce::Component& target);
     void showBusSlotMenu(const std::string& busId, int slot, juce::Component& target);
     void startApi();

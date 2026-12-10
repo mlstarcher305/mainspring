@@ -113,6 +113,7 @@ private:
     std::unique_ptr<ExtensionHost> extensions_;
     std::unique_ptr<ThemeStore> themes_;
     std::unique_ptr<LayoutStore> layouts_;
+    std::vector<std::pair<std::string, std::string>> lastLayoutFiles_;
     int64_t lastPublishMs_ = 0;
 };
 

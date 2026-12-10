@@ -33,6 +33,8 @@ namespace signalbox::api {
 // compiled in), the user's folder (~/.signalbox/layouts) and extensions.
 // The layout in use is kept, with every change the user makes to it, in
 // ~/.signalbox/layout.json, so it comes back after a restart.
+class Api;
+
 class LayoutStore {
 public:
     struct Options {
@@ -42,6 +44,19 @@ public:
     };
 
     explicit LayoutStore(Options options = {});
+
+    // Registers the layout.* methods on an Api.
+    void bind(Api& api);
+    // Goes up by one whenever the layout in use changes (switched, saved, set
+    // through the API or by the window). The window compares it to the value
+    // after its own changes to see changes made elsewhere.
+    int generation() const { return generation_; }
+    // Changes since the last call, for the layout.changed event.
+    bool takeChanged() {
+        const bool c = changedForApi_;
+        changedForApi_ = false;
+        return c;
+    }
 
     // The regions views can go in, in the order menus list them.
     static const std::vector<std::string>& regions();
@@ -102,6 +117,12 @@ private:
     std::vector<std::pair<std::string, std::string>> extensionFiles_;
     json current_;
     std::string baseId_ = "default";
+    int generation_ = 0;
+    bool changedForApi_ = false;
+    void bump() {
+        ++generation_;
+        changedForApi_ = true;
+    }
 };
 
 }  // namespace signalbox::api

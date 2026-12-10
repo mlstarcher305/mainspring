@@ -79,6 +79,7 @@ port 7400; add `--url ws://127.0.0.1:<port>/api` for another port.
 | `panel` | no | A folder holding `index.html`: the extension's web page (see Panels). |
 | `permissions` | no | Which method groups it may call (see Permissions). Default: none. |
 | `themes` | no | Theme files it ships: `["themes/neon.json"]`. They appear in the Theme menu as `<id>/<theme id>`. See [THEMES.md](THEMES.md). |
+| `layouts` | no | Window layout files it ships: `["layouts/live.json"]`. They appear in View > Layouts as `<id>/<layout id>`. See [LAYOUTS.md](LAYOUTS.md). |
 | `hashes` | no | `{ "main.js": "sha256-<hex>" }`. When present, every listed file must match, or the install is refused. |
 | `signature` | no | Reserved for signed marketplace packages. Must be `null` or left out. |
 
