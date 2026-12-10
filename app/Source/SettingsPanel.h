@@ -27,27 +27,34 @@ struct SettingsHost {
     std::function<void(const juce::String&)> log;
 };
 
-// The Settings window (Cmd-comma): a list of pages on the left, the page on
-// the right. Pages: Audio & MIDI, Plugins, Extensions, Appearance, Remote
-// control. A new page is a component and one line in SettingsWindow.cpp.
+// Settings (Cmd-comma), shown in the window's modal: a list of pages on the
+// left, the page on the right. Pages: Audio & MIDI, Plugins, Extensions,
+// Appearance, Remote control. A new page is a component and one line in
+// SettingsPanel.cpp.
 //
 // Everything here that the public API already offers (themes, extensions,
 // remote access) goes through the same calls, so the window and the API
 // never disagree.
-class SettingsWindow final : public juce::DocumentWindow {
+class SettingsPanel final : public juce::Component {
 public:
-    explicit SettingsWindow(SettingsHost host);
-    ~SettingsWindow() override;
+    explicit SettingsPanel(SettingsHost host);
+    ~SettingsPanel() override;
 
     // Opens a page by id: "audio", "plugins", "extensions", "appearance", "remote".
     void showPage(const juce::String& id);
-    void closeButtonPressed() override;
-    bool keyPressed(const juce::KeyPress& key) override;
 
-    class Content;
+    void paint(juce::Graphics& g) override;
+    void resized() override;
+    void lookAndFeelChanged() override;
+
+    static constexpr int kWidth = 860, kHeight = 600;
 
 private:
-    Content* content_ = nullptr;
+    static constexpr int kSidebar = 170;
+    SettingsHost host_;
+    juce::OwnedArray<juce::TextButton> tabs_;
+    std::unique_ptr<juce::Component> page_;
+    juce::String current_;
 };
 
 }  // namespace signalbox::app

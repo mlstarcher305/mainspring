@@ -31,7 +31,8 @@ target_sources(SignalboxApp PRIVATE
   Source/SyncDevices.cpp
   Source/Icons.cpp
   Source/FloatingPanel.cpp
-  Source/SettingsWindow.cpp)
+  Source/SettingsPanel.cpp
+  Source/Workbench.cpp)
 
 target_compile_definitions(SignalboxApp PRIVATE
   SIGNALBOX_VERSION="${PROJECT_VERSION}"

@@ -22,6 +22,16 @@ add_custom_command(
   DEPENDS ${theme_files} "${CMAKE_CURRENT_SOURCE_DIR}/embed-themes.cmake"
   COMMENT "Embedding the built-in themes")
 
+# The built-in layouts, the same way.
+file(GLOB layout_files CONFIGURE_DEPENDS "${PROJECT_SOURCE_DIR}/layouts/*.json")
+set(layouts_header "${CMAKE_CURRENT_BINARY_DIR}/generated/SignalboxLayouts.h")
+add_custom_command(
+  OUTPUT "${layouts_header}"
+  COMMAND ${CMAKE_COMMAND} -DDIR=${PROJECT_SOURCE_DIR}/layouts -DOUT=${layouts_header} -DKIND=Layout -DFOLDER=layouts
+          -P "${CMAKE_CURRENT_SOURCE_DIR}/embed-themes.cmake"
+  DEPENDS ${layout_files} "${CMAKE_CURRENT_SOURCE_DIR}/embed-themes.cmake"
+  COMMENT "Embedding the built-in layouts")
+
 add_library(signalbox_api STATIC
   src/Api.cpp
   src/Schema.cpp
@@ -34,8 +44,10 @@ add_library(signalbox_api STATIC
   src/ExtensionHost.cpp
   src/ApiHost.cpp
   src/Themes.cpp
+  src/Layouts.cpp
   "${schema_header}"
-  "${themes_header}")
+  "${themes_header}"
+  "${layouts_header}")
 add_library(signalbox::api ALIAS signalbox_api)
 target_include_directories(signalbox_api
   PUBLIC include

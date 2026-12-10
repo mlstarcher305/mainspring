@@ -187,37 +187,42 @@ private:
     juce::TextButton changes_{"Changes..."};
 };
 
-// ------------------------------------------------------------------ dock
+// ------------------------------------------------------------------ header and editor
 
-// The bar on top of the dock: it names what the dock shows, has a close
-// button, and dragging it changes the dock's height. A double-click closes it.
-class MainComponent::DockGrip final : public juce::Component {
+// The header region: the toolbar and one strip per clock. The buttons and
+// strips belong to the window; this only holds and places them.
+class MainComponent::Header final : public juce::Component {
 public:
-    explicit DockGrip(MainComponent& owner) : owner_(owner) { setMouseCursor(juce::MouseCursor::UpDownResizeCursor); }
-    void paint(juce::Graphics& g) override {
-        const auto& t = Theme::current();
-        g.setColour(t.header);
-        g.fillRect(getLocalBounds());
-        g.setColour(t.border);
-        g.drawHorizontalLine(0, 0.0f, static_cast<float>(getWidth()));
-        g.setColour(t.text);
-        g.setFont(t.font(t.fontSize, true));
-        g.drawText(owner_.dockTitle(), 10, 0, getWidth() / 2, getHeight(), juce::Justification::centredLeft, true);
-        g.setColour(t.textDim);
-        const float cx = static_cast<float>(getWidth()) * 0.5f, cy = static_cast<float>(getHeight()) * 0.5f;
-        for (int i = -1; i <= 1; ++i) g.fillEllipse(cx + static_cast<float>(i) * 6.0f - 1.5f, cy - 1.5f, 3.0f, 3.0f);
+    explicit Header(MainComponent& owner) : owner_(owner) {}
+    void resized() override {
+        auto r = getLocalBounds().reduced(6, 0).withTrimmedTop(6);
+        owner_.layoutToolbar(r.removeFromTop(36));
+        r.removeFromTop(4);
+        for (auto* row : owner_.clockRows_) row->setBounds(r.removeFromTop(kClockRowHeight));
     }
-    void mouseDown(const juce::MouseEvent&) override { startHeight_ = owner_.dockHeight_; }
-    void mouseDrag(const juce::MouseEvent& e) override {
-        const int maxH = std::max(120, owner_.getHeight() - 220);
-        owner_.dockHeight_ = juce::jlimit(120, maxH, startHeight_ - e.getDistanceFromDragStartY());
-        owner_.resized();
-    }
-    void mouseDoubleClick(const juce::MouseEvent&) override { owner_.setDock(DockTab::None); }
 
 private:
     MainComponent& owner_;
-    int startHeight_ = 0;
+};
+
+int MainComponent::headerHeight() const { return 6 + 36 + 4 + clockRows_.size() * kClockRowHeight + 4; }
+
+// The "editor" view: whichever clip editor is open (piano roll or audio).
+class MainComponent::EditorHost final : public juce::Component {
+public:
+    void setEditor(juce::Component* e) {
+        if (editor_ == e) return;
+        if (editor_ && editor_->getParentComponent() == this) editor_->setVisible(false);
+        editor_ = e;
+        if (editor_) addAndMakeVisible(editor_);
+        resized();
+    }
+    void resized() override {
+        if (editor_) editor_->setBounds(getLocalBounds());
+    }
+
+private:
+    juce::Component* editor_ = nullptr;
 };
 
 // The status text at the right of the toolbar: CPU and dropouts, or for a
@@ -268,6 +273,11 @@ MainComponent::MainComponent() {
     midiEvents_.reserve(1024);
     midiBlock_.ensureSize(4096);
 
+    // The header and the regions around the arrangement.
+    header_ = std::make_unique<Header>(*this);
+    addAndMakeVisible(workbench_);
+    workbench_.setHeader(header_.get(), [this] { return headerHeight(); });
+
     // Menus and shortcuts.
     commands_.registerAllCommandsForTarget(this);
     commands_.setFirstCommandTarget(this);
@@ -281,7 +291,7 @@ MainComponent::MainComponent() {
     }
     menuButton_.setVisible(false);
 #else
-    addAndMakeVisible(menuButton_);
+    header_->addAndMakeVisible(menuButton_);
 #endif
     menuButton_.onClick = [this] {
         juce::PopupMenu m;
@@ -293,13 +303,13 @@ MainComponent::MainComponent() {
 
     for (auto* b : {&addButton_, &undoButton_, &redoButton_, &stopButton_, &playButton_, &recordButton_, &loopButton_,
                     &syncButton_, &showButton_, &mixButton_, &devicesButton_, &logButton_, &settingsButton_})
-        addAndMakeVisible(*b);
+        header_->addAndMakeVisible(*b);
     statusLabel_ = std::make_unique<StatusLabel>();
     statusLabel_->onClick = [this] { toggleLog(); };
     statusLabel_->setTooltip("Click to open the log");
     statusLabel_->setJustificationType(juce::Justification::centredRight);
-    addAndMakeVisible(*statusLabel_);
-    addAndMakeVisible(positionLabel_);
+    header_->addAndMakeVisible(*statusLabel_);
+    header_->addAndMakeVisible(positionLabel_);
     positionLabel_.setFont(juce::FontOptions(18.0f, juce::Font::bold));
     positionLabel_.setJustificationType(juce::Justification::centred);
     positionLabel_.setTooltip("Play position (minutes:seconds)");
@@ -322,19 +332,14 @@ MainComponent::MainComponent() {
     loopButton_.onClick = [this] { toggleLoop(); };
     showButton_.onClick = [this] { session_->setShowSafe(!session_->showSafe()); };
     mixButton_.onClick = [this] { showMixer(); };
-    devicesButton_.onClick = [this] { setDock(dockTab_ == DockTab::Devices ? DockTab::None : DockTab::Devices); };
+    devicesButton_.onClick = [this] { workbench_.toggleView("devices"); };
     logButton_.onClick = [this] { toggleLog(); };
     settingsButton_.onClick = [this] { showSettings(); };
-    dockClose_.onClick = [this] { setDock(DockTab::None); };
-
-    addAndMakeVisible(arrange_);
+    workbench_.setCentre(&arrange_);
     log_.setMultiLine(true);
     log_.setReadOnly(true);
     log_.setScrollbarsShown(true);
     log_.setFont(juce::FontOptions(13.0f));
-    dockGrip_ = std::make_unique<DockGrip>(*this);
-    addChildComponent(*dockGrip_);
-    dockGrip_->addAndMakeVisible(dockClose_);
     MixerView::Host mixHost;
     mixHost.busSlotMenu = [this](const std::string& bus, int slot, juce::Component& t) { showBusSlotMenu(bus, slot, t); };
     mixHost.trackSlotMenu = [this](const std::string& track, int slot, juce::Component& t) { showTrackSlotMenu(track, slot, t); };
@@ -342,14 +347,13 @@ MainComponent::MainComponent() {
     mixHost.log = [this](const juce::String& line) { log(line); };
     mixHost.showDevices = [this](const std::string& strip) { showDevices(strip); };
     mixer_ = std::make_unique<MixerView>(*session_, std::move(mixHost));
-    addChildComponent(*mixer_);
     DeviceView::Host devHost;
     devHost.busSlotMenu = [this](const std::string& bus, int slot, juce::Component& t) { showBusSlotMenu(bus, slot, t); };
     devHost.trackSlotMenu = [this](const std::string& track, int slot, juce::Component& t) { showTrackSlotMenu(track, slot, t); };
     devHost.openEditors = [this](const std::string& track) { openEditors(track); };
     devHost.log = [this](const juce::String& line) { log(line); };
     devices_ = std::make_unique<DeviceView>(*session_, std::move(devHost));
-    addChildComponent(*devices_);
+    editorHost_ = std::make_unique<EditorHost>();
 
     sessionLog_.reset(juce::FileLogger::createDateStampedLogger("Signalbox", "session_", ".log",
                                                                 "Signalbox " SIGNALBOX_VERSION " session log"));
@@ -373,24 +377,13 @@ MainComponent::MainComponent() {
 
     startApi();
 
-    // The dock and the log panel come back as they were left.
-    bool logOpen = false;
-    if (auto ui = juce::JSON::parse(appDataDir().getChildFile("dock.json")); ui.isObject()) {
-        dockHeight_ = juce::jlimit(120, 2000, static_cast<int>(ui.getProperty("height", dockHeight_)));
-        const auto tab = ui.getProperty("tab", "none").toString();
-        if (tab == "mix") dockTab_ = DockTab::Mix;
-        if (tab == "devices") dockTab_ = DockTab::Devices;
-        if (auto lg = ui.getProperty("log", {}); lg.isObject()) {
-            logOpen = static_cast<bool>(lg.getProperty("open", false));
-            logBounds_ = {static_cast<int>(lg.getProperty("x", 0)), static_cast<int>(lg.getProperty("y", 0)),
-                          static_cast<int>(lg.getProperty("w", 0)), static_cast<int>(lg.getProperty("h", 0))};
-        }
-    }
+    // The views, and the layout as it was left (api/Layouts.h).
+    registerViews();
+    workbench_.onLayoutChanged = [this] { layoutChanged(); };
+    if (api_) workbench_.setLayout(api_->layouts().current());
 
     setWantsKeyboardFocus(true);
     setSize(1280, 780);
-    setDock(dockTab_);
-    if (logOpen) toggleLog();
     startTimerHz(25);
 }
 
@@ -454,27 +447,15 @@ void MainComponent::setAllowRemote(bool allow) {
 
 MainComponent::~MainComponent() {
     stopTimer();
-    {
-        auto* ui = new juce::DynamicObject();
-        ui->setProperty("tab", dockTab_ == DockTab::Mix ? "mix" : dockTab_ == DockTab::Devices ? "devices" : "none");
-        ui->setProperty("height", dockHeight_);
-        auto* lg = new juce::DynamicObject();
-        if (logPanel_) logBounds_ = logPanel_->getBounds();
-        lg->setProperty("open", logPanel_ != nullptr);
-        lg->setProperty("x", logBounds_.getX());
-        lg->setProperty("y", logBounds_.getY());
-        lg->setProperty("w", logBounds_.getWidth());
-        lg->setProperty("h", logBounds_.getHeight());
-        ui->setProperty("log", juce::var(lg));
-        appDataDir().getChildFile("dock.json").replaceWithText(juce::JSON::toString(juce::var(ui)));
-    }
+    layoutChanged();  // floating panels' last positions
 #if JUCE_MAC
     juce::MenuBarModel::setMacMainMenu(nullptr);
 #endif
     setApplicationCommandManagerToWatch(nullptr);
     removeKeyListener(commands_.getKeyMappings());
     editors_.clear();
-    logPanel_.reset();
+    workbench_.closeModal(true);
+    for (const auto& id : workbench_.viewIds()) workbench_.unregisterView(id);
     mixer_.reset();
     devices_.reset();
     settings_.reset();
@@ -518,7 +499,7 @@ void MainComponent::log(const juce::String& line) {
     flash_ = line.upToFirstOccurrenceOf("\n", false, false);
     flashMs_ = juce::Time::getMillisecondCounter();
     const auto lower = line.toLowerCase();
-    if (!logPanel_ && (lower.startsWith("problem") || lower.startsWith("can't") || lower.startsWith("could not") ||
+    if (!workbench_.isShowing("log") && (lower.startsWith("problem") || lower.startsWith("can't") || lower.startsWith("could not") ||
                        lower.contains("failed") || lower.contains(" error")))
         logButton_.setBadge(true);
 }
@@ -552,7 +533,8 @@ void MainComponent::applyShowSafe(bool on) {
     arrange_.setLocked(on);
     mixer_->setLocked(on);
     devices_->setLocked(on);
-    if (on && dockTab_ == DockTab::Editor) setDock(DockTab::None);
+    workbench_.setLocked(on);  // views stay where they are; layouts can still be switched
+    if (on) workbench_.hideView("editor");
     commands_.commandStatusChanged();
     log(on ? "Show-safe on: editing is locked. Transport, tempo, faders, mutes and knobs stay live."
            : "Show-safe off: editing is back.");
@@ -591,51 +573,24 @@ void MainComponent::layoutToolbar(juce::Rectangle<int> top) {
     statusLabel_->setBounds(top);
 }
 
-void MainComponent::resized() {
-    auto r = getLocalBounds().reduced(6);
-    layoutToolbar(r.removeFromTop(36));
-    r.removeFromTop(4);
-    for (auto* row : clockRows_) row->setBounds(r.removeFromTop(kClockRowHeight));
-    r.removeFromTop(4);
-    // The dock: its content, with the bar (which is also the grip) on top.
-    const bool docked = dockTab_ != DockTab::None;
-    dockGrip_->setVisible(docked);
-    mixer_->setVisible(dockTab_ == DockTab::Mix);
-    devices_->setVisible(dockTab_ == DockTab::Devices);
-    const bool editorShown = dockTab_ == DockTab::Editor;
-    if (pianoRoll_) pianoRoll_->setVisible(editorShown && editor_ == pianoRoll_.get());
-    if (audioEditor_) audioEditor_->setVisible(editorShown && editor_ == audioEditor_.get());
-    if (docked) {
-        const int maxDock = std::max(80, r.getHeight() - 140);
-        auto dock = r.removeFromBottom(std::min(maxDock, dockHeight_));
-        auto bar = r.removeFromBottom(24);
-        dockGrip_->setBounds(bar);
-        dockClose_.setBounds(bar.withZeroOrigin().removeFromRight(24).reduced(3));
-        dockGrip_->repaint();
-        devices_->setBounds(dock);
-        mixer_->setBounds(dock);
-        if (pianoRoll_) pianoRoll_->setBounds(dock);
-        if (audioEditor_) audioEditor_->setBounds(dock);
-        r.removeFromBottom(2);
-    }
-    arrange_.setBounds(r);
-    if (logPanel_) {
-        logPanel_->keepInside();
-        logPanel_->toFront(false);
-    }
-}
+void MainComponent::resized() { workbench_.setBounds(getLocalBounds()); }
 
 void MainComponent::rebuildClockRows() {
     clockRows_.clear();
-    for (const auto& id : clockIds_) addAndMakeVisible(clockRows_.add(new ClockRow(*this, id)));
-    resized();
+    for (const auto& id : clockIds_) header_->addAndMakeVisible(clockRows_.add(new ClockRow(*this, id)));
+    workbench_.resized();
+    header_->resized();
 }
 
 bool MainComponent::keyPressed(const juce::KeyPress& key) {
     // Every shortcut is a command (see getCommandInfo); this only catches
-    // Escape, which closes the log panel when nothing else wanted it.
-    if (key == juce::KeyPress::escapeKey && logPanel_) {
-        toggleLog();
+    // Escape, which closes the modal, else a floating log, when nothing else wanted it.
+    if (key == juce::KeyPress::escapeKey && workbench_.modalShowing()) {
+        workbench_.closeModal();
+        return true;
+    }
+    if (key == juce::KeyPress::escapeKey && workbench_.placeOf("log") == "floating" && workbench_.isShowing("log")) {
+        workbench_.hideView("log");
         return true;
     }
     return false;
@@ -666,26 +621,12 @@ void MainComponent::toggleLoop() {
 }
 
 void MainComponent::toggleLog() {
-    if (logPanel_) {
-        logBounds_ = logPanel_->getBounds();
-        logPanel_.reset();
-        logButton_.setToggleState(false, juce::dontSendNotification);
-        commands_.commandStatusChanged();
-        return;
+    workbench_.toggleView("log");
+    if (workbench_.isShowing("log")) {
+        log_.moveCaretToEnd();
+        logButton_.setBadge(false);
     }
-    logPanel_ = std::make_unique<FloatingPanel>("Log", log_);
-    logPanel_->onClose = [this] { juce::MessageManager::callAsync([safe = juce::Component::SafePointer<MainComponent>(this)] {
-        if (safe && safe->logPanel_) safe->toggleLog();
-    }); };
-    addAndMakeVisible(*logPanel_);
-    if (logBounds_.getWidth() < 240 || logBounds_.getHeight() < 120)
-        logBounds_ = juce::Rectangle<int>(std::max(0, getWidth() - 640), std::max(0, getHeight() - 320), 620, 280);
-    logPanel_->setBounds(logBounds_);
-    logPanel_->keepInside();
-    logPanel_->toFront(false);
-    log_.moveCaretToEnd();
-    logButton_.setToggleState(true, juce::dontSendNotification);
-    logButton_.setBadge(false);
+    logButton_.setToggleState(workbench_.isShowing("log"), juce::dontSendNotification);
     commands_.commandStatusChanged();
 }
 
@@ -789,11 +730,11 @@ void MainComponent::timerCallback() {
     }
 
     arrange_.update(state_);
-    if (dockTab_ == DockTab::Editor) {
+    if (editor_ && workbench_.isShowing("editor")) {
         const bool alive = editor_ == pianoRoll_.get() ? pianoRoll_->update(state_)
                            : editor_ == audioEditor_.get() ? audioEditor_->update(state_)
                                                              : false;
-        if (!alive) setDock(DockTab::None);  // its clip is gone
+        if (!alive) workbench_.hideView("editor");  // its clip is gone
     }
     const auto& t = state_.transport;
     playButton_.setToggleState(t.playing, juce::dontSendNotification);
@@ -802,8 +743,9 @@ void MainComponent::timerCallback() {
     positionLabel_.setText(formatPosition(t.positionSeconds), juce::dontSendNotification);
     undoButton_.setEnabled(!showShown_ && session_->canUndo());
     redoButton_.setEnabled(!showShown_ && session_->canRedo());
-    mixButton_.setToggleState(dockTab_ == DockTab::Mix, juce::dontSendNotification);
-    devicesButton_.setToggleState(dockTab_ == DockTab::Devices, juce::dontSendNotification);
+    mixButton_.setToggleState(workbench_.isShowing("mix"), juce::dontSendNotification);
+    devicesButton_.setToggleState(workbench_.isShowing("devices"), juce::dontSendNotification);
+    logButton_.setToggleState(workbench_.isShowing("log"), juce::dontSendNotification);
     if (const auto status = commandStatus(); status != lastCommandStatus_) {
         lastCommandStatus_ = status;
         commands_.commandStatusChanged();  // menu ticks and greyed items
@@ -832,7 +774,7 @@ void MainComponent::timerCallback() {
     statusLabel_->setTooltip(status + "\nClick to open the log.");
     if (sync_ && sync_->summary() != syncButton_.label()) {
         syncButton_.setLabel(sync_->summary());
-        resized();
+        header_->resized();
     }
     if (now - lastLogMs_ >= 60000) {
         lastLogMs_ = now;
@@ -1050,30 +992,118 @@ void MainComponent::showEffectsMenu(const std::string& trackId, juce::Component&
 
 // ------------------------------------------------------------------ mixer (M8)
 
-void MainComponent::showMixer() { setDock(dockTab_ == DockTab::Mix ? DockTab::None : DockTab::Mix); }
+void MainComponent::showMixer() { workbench_.toggleView("mix"); }
 
 void MainComponent::showDevices(const std::string& trackId) {
     devices_->showStrip(trackId);
-    setDock(DockTab::Devices);
+    workbench_.showView("devices");
 }
 
-void MainComponent::setDock(DockTab tab) {
-    if (tab == DockTab::Editor && !editor_) tab = DockTab::None;
-    dockTab_ = tab;
-    mixButton_.setToggleState(tab == DockTab::Mix, juce::dontSendNotification);
-    devicesButton_.setToggleState(tab == DockTab::Devices, juce::dontSendNotification);
-    resized();
+// ------------------------------------------------------------------ views and layouts
+
+void MainComponent::registerViews() {
+    // The built-in views register exactly like an extension's would: an id,
+    // a title, where they go by default and their component.
+    workbench_.registerView({"mix", "Mix", "bottom", [this] { return static_cast<juce::Component*>(mixer_.get()); }, {}, {}});
+    workbench_.registerView(
+        {"devices", "Devices", "bottom", [this] { return static_cast<juce::Component*>(devices_.get()); }, {}, {}});
+    workbench_.registerView({"editor", "Editor", "bottom", [this] { return static_cast<juce::Component*>(editorHost_.get()); },
+                             [this] {
+                                 return juce::String(editor_ == pianoRoll_.get() ? "Piano roll" : "Audio editor");
+                             },
+                             [this] { return editor_ != nullptr && !showShown_; }});
+    workbench_.registerView({"log", "Log", "floating", [this] { return static_cast<juce::Component*>(&log_); }, {}, {}});
+}
+
+void MainComponent::layoutChanged() {
+    if (!api_) return;
+    try {
+        api_->layouts().setCurrent(workbench_.layout());
+    } catch (const std::exception& e) {
+        log("Couldn't keep the layout: " + juce::String(e.what()));
+    }
     commands_.commandStatusChanged();
 }
 
-juce::String MainComponent::dockTitle() const {
-    switch (dockTab_) {
-        case DockTab::Mix: return "Mix";
-        case DockTab::Devices: return "Devices";
-        case DockTab::Editor: return editor_ == pianoRoll_.get() ? "Piano roll" : "Audio editor";
-        case DockTab::None: break;
+void MainComponent::applyLayout(const std::string& id) {
+    if (!api_) return;
+    try {
+        api_->layouts().apply(id);
+        workbench_.setLayout(api_->layouts().current());
+        log("Layout: " + juce::String(api_->layouts().current().value("name", id)));
+    } catch (const std::exception& e) {
+        log("Can't use layout " + juce::String(id) + ": " + juce::String(e.what()));
     }
-    return {};
+    commands_.commandStatusChanged();
+}
+
+void MainComponent::saveLayoutAs() {
+    if (!api_) return;
+    auto* w = new juce::AlertWindow("Save layout", "A name for this layout. It goes in View > Layouts.",
+                                    juce::MessageBoxIconType::NoIcon, this);
+    w->addTextEditor("name", juce::String(api_->layouts().current().value("name", std::string("My layout"))));
+    w->addButton("Save", 1, juce::KeyPress(juce::KeyPress::returnKey));
+    w->addButton("Cancel", 0, juce::KeyPress(juce::KeyPress::escapeKey));
+    w->enterModalState(true, juce::ModalCallbackFunction::create([safe = juce::Component::SafePointer<MainComponent>(this), w](int r) {
+        const auto name = w->getTextEditorContents("name").trim();
+        if (!safe || r != 1 || name.isEmpty()) return;
+        try {
+            safe->api_->layouts().setCurrent(safe->workbench_.layout());
+            const auto id = safe->api_->layouts().saveCurrentAs(name.toStdString());
+            safe->workbench_.setLayout(safe->api_->layouts().current());
+            safe->log("Saved layout " + name + " (" + juce::String(id) + ".json in ~/.signalbox/layouts)");
+        } catch (const std::exception& e) {
+            safe->log("Couldn't save the layout: " + juce::String(e.what()));
+        }
+    }), true);
+}
+
+juce::PopupMenu MainComponent::layoutsMenu() {
+    juce::PopupMenu m;
+    if (!api_) return m;
+    auto& store = api_->layouts();
+    const auto base = store.baseId();
+    const bool modified = store.modified();
+    for (const auto& l : store.list()) {
+        const auto id = l.value("id", std::string());
+        juce::String label = l.value("name", id);
+        if (id == base && modified) label << " (changed)";
+        const bool usable = !l.contains("error");
+        m.addItem(label, usable, id == base, [this, id] { applyLayout(id); });
+    }
+    m.addSeparator();
+    m.addItem("Save Layout As...", [this] { saveLayoutAs(); });
+    juce::String baseName = base;
+    for (const auto& l : store.list())
+        if (l.value("id", std::string()) == base) baseName = l.value("name", base);
+    m.addItem("Reset \"" + baseName + "\"", modified, false, [this, base] { applyLayout(base); });
+    bool userLayout = false;
+    for (const auto& l : store.list())
+        if (l.value("id", std::string()) == base && l.value("source", std::string()) == "user") userLayout = true;
+    m.addItem("Delete \"" + baseName + "\"", userLayout, false, [this, base, baseName] {
+        try {
+            api_->layouts().remove(base);
+            applyLayout("default");
+            log("Deleted layout " + baseName);
+        } catch (const std::exception& e) {
+            log("Couldn't delete the layout: " + juce::String(e.what()));
+        }
+    });
+    m.addItem("Show Layouts Folder", [] {
+        auto dir = juce::File::getSpecialLocation(juce::File::userHomeDirectory).getChildFile(".signalbox/layouts");
+        dir.createDirectory();
+        dir.revealToUser();
+    });
+    return m;
+}
+
+juce::PopupMenu MainComponent::viewsMenu() {
+    juce::PopupMenu m;
+    for (const auto& id : workbench_.viewIds()) {
+        const auto* v = workbench_.view(id);
+        m.addSubMenu(v->titleNow ? v->titleNow() : v->title, workbench_.viewMenu(id), true, nullptr, workbench_.isShowing(id));
+    }
+    return m;
 }
 
 void MainComponent::showTrackSlotMenu(const std::string& trackId, int slot, juce::Component& target) {
@@ -1131,9 +1161,10 @@ void MainComponent::showSettings(const juce::String& page) {
                 juce::File::getSpecialLocation(juce::File::userHomeDirectory).getChildFile(".signalbox/extensions");
             return std::make_unique<ExtensionBrowser>(*api_, bundled, installRoot);
         };
-        settings_ = std::make_unique<SettingsWindow>(std::move(host));
+        settings_ = std::make_unique<SettingsPanel>(std::move(host));
     }
     settings_->showPage(page.isEmpty() ? juce::String("audio") : page);
+    workbench_.showModal("Settings", *settings_, SettingsPanel::kWidth, SettingsPanel::kHeight);
 }
 
 void MainComponent::showBusSlotMenu(const std::string& busId, int slot, juce::Component& target) {
@@ -1229,12 +1260,13 @@ void MainComponent::openPianoRoll(const std::string& trackId, const std::string&
     }
     if (!pianoRoll_) {
         pianoRoll_ = std::make_unique<PianoRoll>(*session_);
-        pianoRoll_->onClose = [this] { setDock(DockTab::None); };
-        addChildComponent(*pianoRoll_);
+        pianoRoll_->onClose = [this] { workbench_.hideView("editor"); };
     }
     pianoRoll_->setClip(trackId, clipId);
     editor_ = pianoRoll_.get();
-    setDock(DockTab::Editor);
+    editorHost_->setEditor(editor_);
+    workbench_.refresh();
+    workbench_.showView("editor");
 }
 
 void MainComponent::openAudioEditor(const std::string& trackId, const std::string& clipId) {
@@ -1244,11 +1276,12 @@ void MainComponent::openAudioEditor(const std::string& trackId, const std::strin
     }
     if (!audioEditor_) {
         audioEditor_ = std::make_unique<AudioEditor>(*session_);
-        audioEditor_->onClose = [this] { setDock(DockTab::None); };
-        addChildComponent(*audioEditor_);
+        audioEditor_->onClose = [this] { workbench_.hideView("editor"); };
     }
     editor_ = audioEditor_.get();
-    setDock(DockTab::Editor);  // shown first, so setClip can measure and focus it
+    editorHost_->setEditor(editor_);
+    workbench_.refresh();
+    workbench_.showView("editor");  // shown first, so setClip can measure and focus it
     audioEditor_->setClip(trackId, clipId);
 }
 
@@ -1496,21 +1529,21 @@ void MainComponent::getCommandInfo(juce::CommandID id, juce::ApplicationCommandI
         case cmdViewMix:
             info.setInfo("Mix", "Show the mix view under the tracks", "View", 0);
             info.addDefaultKeypress('m', 0);
-            info.setTicked(dockTab_ == DockTab::Mix);
+            info.setTicked(workbench_.isShowing("mix"));
             break;
         case cmdViewDevices:
             info.setInfo("Devices", "Show the device chain of the selected track", "View", 0);
             info.addDefaultKeypress('d', 0);
-            info.setTicked(dockTab_ == DockTab::Devices);
+            info.setTicked(workbench_.isShowing("devices"));
             break;
         case cmdViewLog:
             info.setInfo("Log", "Show the log in a floating panel", "View", 0);
             info.addDefaultKeypress('l', cmd | juce::ModifierKeys::altModifier);
-            info.setTicked(logPanel_ != nullptr);
+            info.setTicked(workbench_.isShowing("log"));
             break;
         case cmdCloseDock:
-            info.setInfo("Close Bottom Panel", "Hide the mix view, devices or editor", "View", 0);
-            info.setActive(dockTab_ != DockTab::None);
+            info.setInfo("Close Bottom Dock", "Hide whatever the bottom dock shows", "View", 0);
+            info.setActive(workbench_.regionShowing("bottom"));
             break;
         case cmdSettings:
             info.setInfo("Settings...", "Audio and MIDI, plugins, extensions, appearance, remote control", "App", 0);
@@ -1559,9 +1592,9 @@ bool MainComponent::perform(const InvocationInfo& info) {
         case cmdLoop: toggleLoop(); break;
         case cmdShowSafe: s.setShowSafe(!s.showSafe()); break;
         case cmdViewMix: showMixer(); break;
-        case cmdViewDevices: setDock(dockTab_ == DockTab::Devices ? DockTab::None : DockTab::Devices); break;
+        case cmdViewDevices: workbench_.toggleView("devices"); break;
         case cmdViewLog: toggleLog(); break;
-        case cmdCloseDock: setDock(DockTab::None); break;
+        case cmdCloseDock: workbench_.closeRegion("bottom"); break;
         case cmdSettings: showSettings(); break;
         case cmdExtensions: showSettings("extensions"); break;
         case cmdScanPlugins:
@@ -1578,7 +1611,9 @@ juce::String MainComponent::commandStatus() const {
     const auto& t = state_.transport;
     juce::String out;
     out << static_cast<int>(t.playing) << static_cast<int>(t.recording) << static_cast<int>(t.loopEnabled)
-        << static_cast<int>(showShown_) << static_cast<int>(dockTab_) << static_cast<int>(logPanel_ != nullptr)
+        << static_cast<int>(showShown_) << static_cast<int>(workbench_.isShowing("mix"))
+        << static_cast<int>(workbench_.isShowing("devices")) << static_cast<int>(workbench_.isShowing("log"))
+        << static_cast<int>(workbench_.regionShowing("bottom"))
         << static_cast<int>(scanning_.load()) << static_cast<int>(session_->canUndo())
         << static_cast<int>(session_->canRedo()) << juce::String(session_->undoLabel()) << "|"
         << juce::String(session_->redoLabel());
@@ -1629,6 +1664,8 @@ juce::PopupMenu MainComponent::menuNamed(const juce::String& name) {
         m.addCommandItem(c, cmdCloseDock);
         m.addSeparator();
         m.addCommandItem(c, cmdViewLog);
+        m.addSubMenu("Panels", viewsMenu());
+        m.addSubMenu("Layouts", layoutsMenu());
         m.addSeparator();
         m.addCommandItem(c, cmdExtensions);
         m.addCommandItem(c, cmdScanPlugins);

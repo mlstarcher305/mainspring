@@ -18,7 +18,8 @@
 #include "AudioEditor.h"
 #include "FloatingPanel.h"
 #include "Icons.h"
-#include "SettingsWindow.h"
+#include "SettingsPanel.h"
+#include "Workbench.h"
 #include "PianoRoll.h"
 #include "PluginScanner.h"
 #include "signalbox/Session.h"
@@ -26,11 +27,13 @@
 
 namespace signalbox::app {
 
-// The main window: a toolbar (add, undo, transport, sync, views, settings),
-// one strip per clock, the arrange view with the tracks, and a dock under it
-// for the mix view, the device chain or the clip editor. The log floats in
-// its own panel. Menus (the Mac menu bar, or the menu button elsewhere) hold
-// the rest: files, demos, track types, settings.
+// The main window: a header (toolbar and one strip per clock), the arrange
+// view with the tracks, and around it the Workbench's regions (left rail,
+// right rail, bottom dock, floating panels, the modal) holding views: the
+// mixer, the device chain, the clip editor, the log. Where views go is the
+// layout, saved and switched from View > Layouts. Menus (the Mac menu bar,
+// or the menu button elsewhere) hold the rest: files, demos, track types,
+// settings.
 //
 // Everything goes through a Session, the same interface the public API and
 // the tests use. The window only draws what Session::state() says.
@@ -41,14 +44,15 @@ class MainComponent final : public juce::Component,
                             private juce::AudioIODeviceCallback,
                             private juce::Timer {
 public:
-    // Shows or hides the mix view in the dock (M).
+    // Shows or hides the mix view (M).
     void showMixer();
     // Opens the Settings window at a page ("audio", "plugins", "extensions",
     // "appearance", "remote").
     void showSettings(const juce::String& page = {});
     void showExtensions() { showSettings("extensions"); }
-    // Opens or closes the floating log panel.
+    // Shows or hides the log.
     void toggleLog();
+    Workbench& workbench() { return workbench_; }
     MainComponent();
     ~MainComponent() override;
 
@@ -129,11 +133,13 @@ private:
     void closeEditor(const std::string& key);
     void closeEditorsFor(const std::string& trackId);
     void toggleRecord();
-    // The dock under the arrange view shows one of: nothing, the mix view,
-    // the device chain, or the clip editor (opened by double-clicking a clip).
-    enum class DockTab { None, Mix, Devices, Editor };
-    void setDock(DockTab tab);
-    juce::String dockTitle() const;
+    // Views and layouts (Workbench, api/Layouts.h).
+    void registerViews();
+    void applyLayout(const std::string& id);
+    void saveLayoutAs();
+    void layoutChanged();
+    juce::PopupMenu layoutsMenu();
+    juce::PopupMenu viewsMenu();
     void showTrackSlotMenu(const std::string& trackId, int slot, juce::Component& target);
     void showBusSlotMenu(const std::string& busId, int slot, juce::Component& target);
     void startApi();
@@ -183,24 +189,23 @@ private:
     juce::uint32 flashMs_ = 0;
     juce::String scanStatus_;
     juce::OwnedArray<ClockRow> clockRows_;
+    class Header;
+    std::unique_ptr<Header> header_;
+    int headerHeight() const;
+    Workbench workbench_;
     std::vector<std::string> clockIds_;
     ArrangeView arrange_{*this};
     juce::TextEditor log_;
-    std::unique_ptr<FloatingPanel> logPanel_;
-    juce::Rectangle<int> logBounds_;  // where the log panel was last
     std::unique_ptr<PianoRoll> pianoRoll_;  // docked under the arrange view while open
     std::unique_ptr<AudioEditor> audioEditor_;
-    juce::Component* editor_ = nullptr;  // the one the Editor tab shows
+    juce::Component* editor_ = nullptr;  // the one the "editor" view shows
+    class EditorHost;
+    std::unique_ptr<EditorHost> editorHost_;
 
     std::map<std::string, std::unique_ptr<juce::DocumentWindow>> editors_;
-    std::unique_ptr<SettingsWindow> settings_;
+    std::unique_ptr<SettingsPanel> settings_;  // shown in the modal
     std::unique_ptr<MixerView> mixer_;  // docked, MixerView.cpp
     std::unique_ptr<DeviceView> devices_;  // docked, DeviceView.cpp
-    class DockGrip;
-    std::unique_ptr<DockGrip> dockGrip_;
-    DockTab dockTab_ = DockTab::None;
-    int dockHeight_ = 360;
-    IconButton dockClose_{"close", "Close (double-click the bar too)"};
     // Control changes for MIDI learn and learned controls (message thread).
     class ControlInput;
     std::unique_ptr<ControlInput> controlInput_;

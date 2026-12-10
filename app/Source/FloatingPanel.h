@@ -24,11 +24,20 @@ public:
     ~FloatingPanel() override;
 
     std::function<void()> onClose;
+    // Optional: a menu button in the title bar (right-clicking the title does the same).
+    std::function<void()> onMenu;
+    // Called when the user has finished moving or resizing the panel.
+    std::function<void()> onBoundsChanged;
+
+    void setTitle(const juce::String& title);
+    // Show-safe: the panel stays where it is.
+    void setMovable(bool movable);
 
     void paint(juce::Graphics& g) override;
     void resized() override;
     void mouseDown(const juce::MouseEvent& e) override;
     void mouseDrag(const juce::MouseEvent& e) override;
+    void mouseUp(const juce::MouseEvent& e) override;
     void parentSizeChanged() override;
 
     // Keeps the panel inside its parent after the parent shrinks.
@@ -40,9 +49,12 @@ private:
     juce::String title_;
     juce::Component& content_;
     IconButton close_{"close", "Close"};
+    IconButton menu_{"menu", "Move this panel: dock it left, right or at the bottom"};
+    bool movable_ = true;
+    class Corner;
     juce::ComponentDragger dragger_;
     juce::ComponentBoundsConstrainer constrainer_;
-    std::unique_ptr<juce::ResizableCornerComponent> corner_;
+    std::unique_ptr<Corner> corner_;
     juce::DropShadower shadow_{juce::DropShadow(juce::Colours::black.withAlpha(0.45f), 14, {0, 4})};
 };
 

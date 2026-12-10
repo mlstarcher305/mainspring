@@ -1,0 +1,11 @@
+{
+  "id": "default",
+  "name": "Default",
+  "description": "The arrangement, with the mixer, devices and clip editors sharing the bottom dock.",
+  "regions": {
+    "left": { "open": false, "size": 300, "views": [], "active": "" },
+    "right": { "open": false, "size": 340, "views": [], "active": "" },
+    "bottom": { "open": false, "size": 360, "views": ["mix", "devices", "editor"], "active": "mix" }
+  },
+  "floating": [{ "view": "log", "open": false }]
+}
