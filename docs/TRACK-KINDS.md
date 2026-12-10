@@ -62,7 +62,7 @@ A kind is a folder with a `signalbox-kind.json`, plus any files its slots use:
 | `monitor` | `"off"`, `"auto"` (hear the input while armed) or `"on"`. |
 | `gain` | Starting fader, linear (1 is 0 dB). Default 0.8. |
 | `player` | How its tracks play audio clips that follow the tempo: `"stretch"` (default) or `"varispeed"`. See [Clip players](#clip-players). |
-| `slots` | What new tracks start with: slot 0 is the instrument, 1 to 4 the inserts. Each is a slot spec as `slots.set` takes it. A relative `path` is inside the package folder. |
+| `slots` | What new tracks start with: slot 0 is the instrument, 1 and up the inserts (a slot past 4 makes the chain longer). Each is a slot spec as `slots.set` takes it. A relative `path` is inside the package folder. |
 | `signal` | For kinds that hold signal: the `port`, `loop` and `lanes` new tracks start with (see SIGNALS.md). |
 | `editor` | What opens on a clip or lane: `"piano-roll"`, `"audio"`, `"signal-lanes"`, `"none"`, or `"panel:<extension id>"` for an extension's own panel. |
 | `lane` | How the arrange lane is drawn: `"notes"`, `"waveform"`, `"signal"` or `"blocks"`. |

@@ -908,7 +908,7 @@ bool Session::stripInfo(const std::string& id, StripInfo& out) const {
         out.gainNow = r.mix->gainNow.load();
         out.panNow = r.mix->panNow.load();
     }
-    for (size_t i = 0; i < r.slots.size() && i < 5; ++i) {
+    for (size_t i = 0; i < r.slots.size() && i < r.model->bypass.size(); ++i) {
         out.slotBypass.push_back(r.model->bypass[i]);
         out.slotMix.push_back(r.model->wet[i]);
     }
