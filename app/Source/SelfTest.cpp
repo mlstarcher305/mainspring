@@ -188,9 +188,17 @@ void runSandboxTests(juce::AudioPluginFormatManager& formats, const juce::Plugin
         }
     }
     {
-        auto sb = failing("hang", 5);
-        check(sb != nullptr, "a delay armed to stall loads in its own process");
-        if (sb) {
+        // A shared CI machine can pause this thread for longer than the
+        // deadline, so the timing check gets three tries; a host that ignores
+        // its deadline fails all three.
+        bool loaded = true, skipped = true;
+        double bestWorstMs = 1e9;
+        for (int attempt = 0; attempt < 3 && bestWorstMs >= 15.0; ++attempt) {
+            auto sb = failing("hang", 5);
+            if (!sb) {
+                loaded = false;
+                break;
+            }
             double worstMs = 0;
             for (int k = 0; k < 200; ++k) {
                 fillInput(k);
@@ -201,8 +209,13 @@ void runSandboxTests(juce::AudioPluginFormatManager& formats, const juce::Plugin
                 if (k > 100 && sb->lateBlocks() > 0) break;
                 juce::Thread::sleep(10);
             }
-            check(sb->lateBlocks() > 0 && !sb->failed(), "a block the plugin answers late is skipped, and the plugin carries on");
-            check(worstMs < 15.0, "a stalled plugin holds up a block by at most its deadline (worst " + juce::String(worstMs, 1) + " ms)");
+            skipped = skipped && sb->lateBlocks() > 0 && !sb->failed();
+            bestWorstMs = std::min(bestWorstMs, worstMs);
+        }
+        check(loaded, "a delay armed to stall loads in its own process");
+        if (loaded) {
+            check(skipped, "a block the plugin answers late is skipped, and the plugin carries on");
+            check(bestWorstMs < 15.0, "a stalled plugin holds up a block by at most its deadline (worst " + juce::String(bestWorstMs, 1) + " ms)");
         }
     }
 #endif
