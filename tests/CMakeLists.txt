@@ -10,10 +10,12 @@ add_executable(signalbox-engine-tests
   sync_tests.cpp
   signal_tests.cpp
   show_tests.cpp
-  controls_tests.cpp)
+  controls_tests.cpp
+  kinds_tests.cpp)
 target_link_libraries(signalbox-engine-tests PRIVATE signalbox::engine doctest::doctest)
 target_compile_definitions(signalbox-engine-tests PRIVATE
   SIGNALBOX_SCENES_DIR="${CMAKE_CURRENT_SOURCE_DIR}/scenes"
+  SIGNALBOX_KINDS_DIR="${PROJECT_SOURCE_DIR}/kinds"
   SIGNALBOX_REFERENCES_DIR="${CMAKE_CURRENT_SOURCE_DIR}/references")
 find_package(Threads REQUIRED)
 target_link_libraries(signalbox-engine-tests PRIVATE Threads::Threads)
@@ -25,7 +27,7 @@ target_compile_definitions(signalbox-api-tests PRIVATE SIGNALBOX_EXAMPLES_DIR="$
 add_test(NAME api.server COMMAND signalbox-api-tests)
 
 # Each doctest test suite becomes its own CTest entry so failures are easy to read.
-foreach(suite clock timing render slot session mixer sync signal show controls)
+foreach(suite clock timing render slot session mixer sync signal show controls kinds)
   add_test(NAME engine.${suite} COMMAND signalbox-engine-tests --test-suite=${suite})
 endforeach()
 

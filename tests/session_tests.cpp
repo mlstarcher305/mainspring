@@ -93,8 +93,8 @@ TEST_SUITE("session") {
         REQUIRE(st.clocks.size() == 1);
         CHECK(st.clocks[0].id == "A");
         REQUIRE(st.tracks.size() == 2);
-        CHECK(st.tracks[0].kind == TrackKind::Audio);
-        CHECK(st.tracks[1].kind == TrackKind::Midi);
+        CHECK(st.tracks[0].kind == "audio");
+        CHECK(st.tracks[1].kind == "midi");
         CHECK(st.tracks[1].slots[0].spec.kind == "builtin");
     }
 

@@ -39,7 +39,7 @@ test('arguments become typed params', () => {
 });
 
 test('bad arguments are usage errors (exit 2) before anything is sent', async () => {
-  for (const args of [['clocks', 'set-tempo', 'a', 'fast'], ['clocks', 'set-tempo', 'a'], ['tracks', 'add', 'drums'], ['clocks', 'set-tempo', 'a', '120', '--nope', '1'], ['nonsense'], ['clocks', 'fly']]) {
+  for (const args of [['clocks', 'set-tempo', 'a', 'fast'], ['clocks', 'set-tempo', 'a'], ['tracks', 'add'], ['clocks', 'set-tempo', 'a', '120', '--nope', '1'], ['nonsense'], ['clocks', 'fly']]) {
     const c = capture();
     assert.equal(await run([...args, '--url', 'ws://127.0.0.1:1/api'], c.io), EXIT.usage, args.join(' '));
     assert.match(c.err.join('\n'), /signalbox: /);

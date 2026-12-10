@@ -55,7 +55,7 @@ TEST_SUITE("signal") {
         REQUIRE(s.setSignalLane(id, curve("r", {{0.0, 0.0}, {1.0, 300.0}}, 255.0), error));
         auto st = s.state();
         const TrackInfo& t = st.tracks.back();
-        CHECK(t.kind == TrackKind::Signal);
+        CHECK(t.kind == "signal");
         CHECK(t.name == "Light 1");
         REQUIRE(t.signal.lanes.size() == 2);
         CHECK(t.signal.lanes[0].points[1].value == 255.0);  // clamped to the lane's range

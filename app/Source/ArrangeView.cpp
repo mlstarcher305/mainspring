@@ -13,6 +13,13 @@ namespace {
 
 const Theme& T() { return Theme::current(); }
 
+// A track's colour: its kind's own, or the theme's for what it holds.
+juce::Colour kindColour(const TrackInfo& t) {
+    if (t.colour.size() == 7 && t.colour[0] == '#')
+        return juce::Colour::fromString("ff" + juce::String(t.colour.substr(1)));
+    return t.lane == "waveform" ? T().clipAudio : T().clipMidi;
+}
+
 const ClockInfo* findClock(const SessionState& s, const std::string& id) {
     for (const auto& c : s.clocks)
         if (c.id == id) return &c;
@@ -291,12 +298,12 @@ public:
 
         // Input choices depend on the device; rebuild only when they change.
         const int n = owner_.host_.numAudioInputs();
-        if (n != inputsShown_ || t.kind != kindShown_) {
+        if (n != inputsShown_ || t.holdsType("midi") != midiShown_) {
             inputsShown_ = n;
-            kindShown_ = t.kind;
+            midiShown_ = t.holdsType("midi");
             input_.clear(juce::dontSendNotification);
             input_.addItem("No input", 1);
-            if (t.kind == TrackKind::Midi) input_.addItem("MIDI: all devices", 2);
+            if (t.holdsType("midi")) input_.addItem("MIDI: all devices", 2);
             for (int i = 0; i < n; ++i) input_.addItem("In " + juce::String(i + 1), 100 + i);
             for (int i = 0; i + 1 < n; i += 2)
                 input_.addItem("In " + juce::String(i + 1) + "+" + juce::String(i + 2), 200 + i);
@@ -311,7 +318,7 @@ public:
         }
         input_.setSelectedId(sel, juce::dontSendNotification);
 
-        instrument_.setVisible(t.kind == TrackKind::Midi);
+        instrument_.setVisible(t.holdsType("midi"));
         const auto& inst = t.slots[0];
         instrument_.setButtonText(inst.loading ? "loading..." : inst.loadedName.empty() ? "Instrument" : juce::String(inst.loadedName));
         int fx = 0;
@@ -348,7 +355,7 @@ public:
         const bool selected = owner_.selectedTrack_ == id_;
         g.setColour(selected ? T().header.brighter(0.08f) : T().header);
         g.fillRect(0, 0, kHeaderWidth, getHeight());
-        g.setColour(info_.kind == TrackKind::Audio ? T().clipAudio : T().clipMidi);
+        g.setColour(kindColour(info_));
         g.fillRect(0, 0, 4, getHeight());
         if (info_.peak > 0.001f) {
             g.setColour(T().meterLow);
@@ -415,7 +422,7 @@ public:
         }
 
         // Signal lanes: each curve drawn across the lane, cues as ticks.
-        if (info_.kind == TrackKind::Signal) {
+        if (info_.holdsSignal) {
             const auto& lanes = info_.signal.lanes;
             const juce::Colour colours[] = {juce::Colour(0xffffa040), juce::Colour(0xff60d0ff), juce::Colour(0xffa0ff80),
                                             juce::Colour(0xffff70c0)};
@@ -731,7 +738,7 @@ public:
                 }
             return;
         }
-        if (info_.kind != TrackKind::Midi) return;
+        if (!info_.holdsType("midi")) return;
         // Double-click an empty spot on a MIDI track: a one-bar clip there.
         const ClockInfo* c = findClock(owner_.state_, info_.clock);
         if (!c || !c->map) return;
@@ -860,7 +867,7 @@ private:
     TrackInfo info_;
     int inputsShown_ = -1;
     std::vector<std::string> clocksShown_;
-    TrackKind kindShown_ = TrackKind::Midi;
+    bool midiShown_ = true;
     juce::Label name_;
     juce::ComboBox clock_, input_, monitor_;
     juce::TextButton arm_{"R"}, mute_{"M"}, solo_{"S"}, instrument_{"Instrument"}, effects_{"FX"}, edit_{"Edit"},

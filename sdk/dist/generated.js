@@ -99,7 +99,7 @@ export class GeneratedApi {
         get: (params) => this.caller.call("tracks.get", params ?? {}),
         /**
          * Add a track.
-         * The new track goes at the end of the list. It can be added while playing. A MIDI track starts with the built-in synth in slot 0; replace it with slots.set. A signal track starts from a track type (see signals.registerType) or, with no type, with one curve lane called value.
+         * The new track goes at the end of the list. It can be added while playing. A track starts with what its kind gives it: a MIDI track starts with the built-in synth in slot 0; replace it with slots.set. A signal track starts from a track type (see signals.registerType) or, with no type, with one curve lane called value.
          * Errors: NotFound, ShowLocked.
          */
         add: (params) => this.caller.call("tracks.add", params ?? {}),

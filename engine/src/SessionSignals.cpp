@@ -122,57 +122,26 @@ SignalTrack signalTrackFromJson(const json& j) {
 // ------------------------------------------------------------------ tracks
 
 std::string Session::addSignalTrack(const std::string& typeId, const std::string& name, const std::string& clock) {
+    // A signal track is a track of the "signal" kind; a track type (an
+    // extension's preset such as "RGB light") gives its lanes, port and loop.
+    const TrackKindDef* def = kinds_.find("signal");
+    if (!def || !kinds_.enabled("signal")) return {};
+    const TrackKindDef kind = *def;
+    if (typeId.empty()) return addKindTrack(kind, name, clock, nullptr);
+    auto it = std::find_if(trackTypes_.begin(), trackTypes_.end(), [&](const TrackTypeInfo& t) { return t.id == typeId; });
+    if (it == trackTypes_.end()) return {};
     SignalTrack sig;
-    std::string typeName = "Signal";
-    if (!typeId.empty()) {
-        auto it = std::find_if(trackTypes_.begin(), trackTypes_.end(),
-                               [&](const TrackTypeInfo& t) { return t.id == typeId; });
-        if (it == trackTypes_.end()) return {};
-        sig.type = it->id;
-        sig.port = it->port;
-        sig.loop = it->loop;
-        sig.lanes = it->lanes;
-        sig.controls = it->controls;
-        typeName = it->name;
-    } else {
-        SignalLane l;
-        l.id = "value";
-        l.name = "Value";
-        sig.lanes.push_back(l);
-    }
-    EditScope editScope(*this, "Add track");
-    std::string clockId = clock;
-    if (clockId.empty() && !clocks_.empty()) clockId = clocks_.front().id;
-    const int ci = engineClock(clockId);
-    if (ci < 0) return {};
-    TrackModel m;
-    m.id = newId("t", trackCounter_, [this](const std::string& s) { return findModel(s) != nullptr; });
-    m.kind = TrackKind::Signal;
-    m.clock = clockId;
-    m.signal = std::move(sig);
-    if (name.empty()) {
-        int n = 1;
-        auto taken = [&](const std::string& s) {
-            return std::any_of(tracks_.begin(), tracks_.end(), [&](const TrackModel& t) { return t.name == s; });
-        };
-        while (taken(typeName + " " + std::to_string(n))) ++n;
-        m.name = typeName + " " + std::to_string(n);
-    } else {
-        m.name = name;
-    }
-    auto t = std::make_unique<Track>(m.id, ci);
-    applyTrackDefaults(*t, TrackKind::Signal);
-    const std::string id = m.id;
-    tracks_.push_back(std::move(m));
-    engine_->addTrack(std::move(t));
-    notify(SessionEvent::Kind::Tracks, id);
-    markDirty();
-    return id;
+    sig.type = it->id;
+    sig.port = it->port;
+    sig.loop = it->loop;
+    sig.lanes = it->lanes;
+    sig.controls = it->controls;
+    return addKindTrack(kind, name.empty() ? uniqueTrackName(it->name) : name, clock, &sig);
 }
 
 bool Session::setSignalTrack(const std::string& trackId, SignalTrack signal, std::string& error) {
     TrackModel* m = findModel(trackId);
-    if (!m || m->kind != TrackKind::Signal) {
+    if (!m || !m->holdsSignal) {
         error = "no signal track " + trackId;
         return false;
     }
@@ -203,7 +172,7 @@ bool Session::setSignalTrack(const std::string& trackId, SignalTrack signal, std
 
 bool Session::setSignalLane(const std::string& trackId, SignalLane lane, std::string& error) {
     const TrackModel* m = findModel(trackId);
-    if (!m || m->kind != TrackKind::Signal) {
+    if (!m || !m->holdsSignal) {
         error = "no signal track " + trackId;
         return false;
     }
@@ -282,7 +251,8 @@ void Session::removeOwned(const std::string& owner) {
         if (ports_[i].owner == owner) unregisterPort(ports_[i].id);
     const size_t before = trackTypes_.size();
     std::erase_if(trackTypes_, [&](const TrackTypeInfo& t) { return t.owner == owner; });
-    if (trackTypes_.size() != before) notify(SessionEvent::Kind::Tracks);
+    const bool kindsChanged = kinds_.removeOwned(owner);
+    if (trackTypes_.size() != before || kindsChanged) notify(SessionEvent::Kind::Tracks);
 }
 
 // ------------------------------------------------------------------ scheduling
@@ -321,7 +291,7 @@ void Session::pumpSignals(double nowMs) {
             f.sendAtMs = run.nextAtMs - port.latencyMs;
             for (const TrackModel& m : tracks_) {
                 const std::string& routed = port.mirror.empty() ? port.id : port.mirror;
-                if (m.kind != TrackKind::Signal || m.signal.port != routed) continue;
+                if (!m.holdsSignal || m.signal.port != routed) continue;
                 const int ti = engineTrack(m.id);
                 const bool muted = ti >= 0 && engine_->track(ti).muted.load();
                 bool playing = false;

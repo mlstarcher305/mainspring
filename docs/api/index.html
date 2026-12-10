@@ -839,10 +839,10 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 }</pre></div></div>
 </section>
 <section class="m" id="tracks.add"><h3>tracks.add</h3><p class="sum">Add a track.</p>
-<p class="desc">The new track goes at the end of the list. It can be added while playing. A MIDI track starts with the built-in synth in slot 0; replace it with slots.set. A signal track starts from a track type (see signals.registerType) or, with no type, with one curve lane called value.</p>
+<p class="desc">The new track goes at the end of the list. It can be added while playing. A track starts with what its kind gives it: a MIDI track starts with the built-in synth in slot 0; replace it with slots.set. A signal track starts from a track type (see signals.registerType) or, with no type, with one curve lane called value.</p>
 <div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">OSC /signalbox/tracks/add kind name clock</span><span class="tag">sends tracks.changed</span></div>
 <table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
-<tr><td><code>kind</code> <span class="req">required</span></td><td><code>TrackKind</code></td><td>audio for recording and playing audio, midi for notes into an instrument. <span style="color:var(--muted)">(one of &quot;audio&quot;, &quot;midi&quot;, &quot;signal&quot;)</span></td></tr>
+<tr><td><code>kind</code> <span class="req">required</span></td><td><code>TrackKind</code></td><td>The track kind: audio for recording and playing audio, midi for notes into an instrument, signal for lanes sent to a port, or any installed kind's id. An unknown kind is NotFound; a kind that is turned off is InvalidValue. <span style="color:var(--muted)">(1 to 200 characters)</span></td></tr>
 <tr><td><code>name</code></td><td><code>string</code></td><td>A display name. Default &quot;Audio N&quot; or &quot;MIDI N&quot;. <span style="color:var(--muted)">(up to 200 characters)</span></td></tr>
 <tr><td><code>clock</code></td><td><code>ClockId</code></td><td>The clock to follow. Default: the first clock. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
 <tr><td><code>type</code></td><td><code>string</code></td><td>For kind signal: the track type to start from.</td></tr>
@@ -5607,8 +5607,8 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 };</pre></section>
 <section class="m" id="type-ClipId"><h3>ClipId</h3><p class="desc">A clip's id, unique within the project.</p>
 <pre>type ClipId = string;</pre></section>
-<section class="m" id="type-TrackKind"><h3>TrackKind</h3><p class="desc">audio and midi tracks make sound; signal tracks hold curve and cue lanes for an output port (lights, machines).</p>
-<pre>type TrackKind = &quot;audio&quot; | &quot;midi&quot; | &quot;signal&quot;;</pre></section>
+<section class="m" id="type-TrackKind"><h3>TrackKind</h3><p class="desc">A track kind's id (letters, digits and . - _ /). Bundled: audio (records and plays audio), midi (notes into an instrument) and signal (curve and cue lanes for an output port such as lights). Kind packages and extensions add more.</p>
+<pre>type TrackKind = string;</pre></section>
 <section class="m" id="type-MonitorMode"><h3>MonitorMode</h3><p class="desc">When a track's input is heard: never, while armed, or always.</p>
 <pre>type MonitorMode = &quot;off&quot; | &quot;auto&quot; | &quot;on&quot;;</pre></section>
 <section class="m" id="type-SlotKind"><h3>SlotKind</h3>
@@ -6055,7 +6055,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   value: number;
   /** Automation is moving it. */
   automated: boolean;
-  source: &quot;built-in&quot; | &quot;pinned&quot; | &quot;declared&quot;;
+  source: &quot;built-in&quot; | &quot;pinned&quot; | &quot;declared&quot; | &quot;kind&quot;;
   /** The MIDI control that moves it (ch1 cc7), or empty. */
   learned: string;
 };</pre></section>

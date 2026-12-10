@@ -1,0 +1,9 @@
+{
+  "id": "audio",
+  "name": "Audio",
+  "description": "Records and plays audio clips. Listens to the first audio input.",
+  "holds": ["audio"],
+  "inputs": { "audio": true, "midi": false },
+  "editor": "audio",
+  "lane": "waveform"
+}

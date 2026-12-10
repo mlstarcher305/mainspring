@@ -76,8 +76,8 @@ export interface Subscriptions {
 }
 /** A clip's id, unique within the project. */
 export type ClipId = string;
-/** audio and midi tracks make sound; signal tracks hold curve and cue lanes for an output port (lights, machines). */
-export type TrackKind = "audio" | "midi" | "signal";
+/** A track kind's id (letters, digits and . - _ /). Bundled: audio (records and plays audio), midi (notes into an instrument) and signal (curve and cue lanes for an output port such as lights). Kind packages and extensions add more. */
+export type TrackKind = string;
 /** When a track's input is heard: never, while armed, or always. */
 export type MonitorMode = "off" | "auto" | "on";
 export type SlotKind = "" | "builtin" | "faust" | "plugin" | "wasm";
@@ -499,7 +499,7 @@ export interface Control {
     value: number;
     /** Automation is moving it. */
     automated: boolean;
-    source: "built-in" | "pinned" | "declared";
+    source: "built-in" | "pinned" | "declared" | "kind";
     /** The MIDI control that moves it (ch1 cc7), or empty. */
     learned: string;
 }
@@ -680,7 +680,7 @@ export interface TracksGetParams {
 export type TracksGetResult = Track;
 /** Parameters of tracks.add. */
 export interface TracksAddParams {
-    /** audio for recording and playing audio, midi for notes into an instrument. */
+    /** The track kind: audio for recording and playing audio, midi for notes into an instrument, signal for lanes sent to a port, or any installed kind's id. An unknown kind is NotFound; a kind that is turned off is InvalidValue. */
     kind: TrackKind;
     /** A display name. Default "Audio N" or "MIDI N". */
     name?: string;
@@ -2181,7 +2181,7 @@ export declare class GeneratedApi {
         get: (params: TracksGetParams) => Promise<TracksGetResult>;
         /**
          * Add a track.
-         * The new track goes at the end of the list. It can be added while playing. A MIDI track starts with the built-in synth in slot 0; replace it with slots.set. A signal track starts from a track type (see signals.registerType) or, with no type, with one curve lane called value.
+         * The new track goes at the end of the list. It can be added while playing. A track starts with what its kind gives it: a MIDI track starts with the built-in synth in slot 0; replace it with slots.set. A signal track starts from a track type (see signals.registerType) or, with no type, with one curve lane called value.
          * Errors: NotFound, ShowLocked.
          */
         add: (params: TracksAddParams) => Promise<TracksAddResult>;
