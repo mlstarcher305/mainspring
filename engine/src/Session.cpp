@@ -607,6 +607,7 @@ SessionState Session::state() const {
         ti.inputRight = tr.inputRight.load();
         ti.midiInput = tr.midiInput.load();
         ti.player = static_cast<ClipPlayer>(tr.player.load());
+        ti.groove = m.groove;
         ti.peak = tr.peak.load();
         ti.clips = m.clips;
         ti.signal = m.signal;
@@ -943,6 +944,17 @@ SIGNALBOX_TRACK_SETTER(setMonitor, "Monitoring", MonitorMode, t.monitor.store(st
 SIGNALBOX_TRACK_SETTER(setPlayer, "Clip player", ClipPlayer, t.player.store(static_cast<int>(v)))
 #undef SIGNALBOX_TRACK_SETTER
 
+bool Session::setSwing(const std::string& id, double swing, double grid) {
+    TrackModel* m = findModel(id);
+    if (!m || !(swing >= 0.0 && swing <= Groove::kMaxSwing) || (grid != 0.5 && grid != 0.25)) return false;
+    EditScope editScope(*this, "Swing");
+    m->groove = {swing, grid};
+    pushClips(*m);
+    notify(SessionEvent::Kind::Track, id);
+    markDirty();
+    return true;
+}
+
 bool Session::setArmed(const std::string& id, bool armed) {
     const int idx = engineTrack(id);
     if (idx < 0) return false;
@@ -1077,7 +1089,7 @@ void Session::pushClips(TrackModel& m) {
     if (idx < 0) return;
     // A frozen track plays its render; its own clips wait in the model.
     engine_->track(idx).frozen.store(m.frozen.has_value());
-    engine_->setTrackClips(idx, m.frozen ? std::vector<Clip>{*m.frozen} : m.clips);
+    engine_->setTrackClips(idx, m.frozen ? std::vector<Clip>{*m.frozen} : m.clips, m.frozen ? Groove{} : m.groove);
 }
 
 std::string Session::addMidiClip(const std::string& trackId, double start, double length,
@@ -1753,6 +1765,7 @@ void Session::applyProjectJson(const std::string& text) {
             const int idx = engineTrack(id);
             applySettings(engine_->track(idx), st);
             m->clips = parsed.clips;
+            m->groove = parsed.groove;
             m->signal = parsed.signal;
             m->frozen = parsed.frozen;
             m->frozenSource = parsed.frozenSource;
@@ -1898,6 +1911,7 @@ std::string Session::toJson() const {
         // Written only when it isn't the default, so older files stay as they were.
         if (t.player.load() != static_cast<int>(ClipPlayer::Stretch))
             tj["player"] = clipPlayerName(static_cast<ClipPlayer>(t.player.load()));
+        if (m.groove.active()) tj["groove"] = {{"swing", m.groove.swing}, {"grid", m.groove.grid}};
         if (m.hasPattern) tj["pattern"] = patternToJson(m.pattern);
         if (m.holdsSignal) tj["signal"] = signalTrackToJson(m.signal);
         json slots = json::array();
@@ -2096,6 +2110,10 @@ Session::TrackModel Session::parseTrackJson(const json& t, const std::vector<Clo
         m.slots[static_cast<size_t>(i)] = spec;
     }
     m.clips = clipsFromJson(t, m.name, baseDir);
+    if (t.contains("groove") && t["groove"].is_object()) {
+        m.groove.swing = std::clamp(t["groove"].value("swing", 0.0), 0.0, Groove::kMaxSwing);
+        m.groove.grid = t["groove"].value("grid", 0.5) == 0.25 ? 0.25 : 0.5;
+    }
     if (t.contains("frozen") && t["frozen"].is_object()) {
         auto frozen = clipsFromJson(json{{"clips", json::array({t["frozen"]})}}, m.name, baseDir);
         if (!frozen.empty() && frozen[0].type == Clip::Type::Audio) {
@@ -2256,7 +2274,7 @@ bool Session::loadJson(const std::string& text, const std::string& baseDir, std:
             next->track(static_cast<int>(i)).frozen.store(true);
             next->setTrackClips(static_cast<int>(i), {*m.frozen});
         } else {
-            next->setTrackClips(static_cast<int>(i), m.clips);
+            next->setTrackClips(static_cast<int>(i), m.clips, m.groove);
         }
     }
     if (loopEnd > loopStart)

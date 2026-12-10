@@ -103,6 +103,7 @@ struct TrackInfo {
     int inputRight = -1;
     bool midiInput = false;
     ClipPlayer player = ClipPlayer::Stretch;  // how tempo-following audio clips play
+    Groove groove;  // swing on the track's MIDI
     float peak = 0.0f;
     std::vector<Clip> clips;  // audio clips share their sample data
     std::vector<SlotInfo> slots;
@@ -273,6 +274,9 @@ public:
     // On a varispeed track new audio clips (recorded or added) follow the
     // tempo from the start.
     bool setPlayer(const std::string& id, ClipPlayer player);
+    // Swing for the track's MIDI clips (undoable). swing 0..0.75, grid 0.5
+    // (eighths) or 0.25 (sixteenths); anything else is refused.
+    bool setSwing(const std::string& id, double swing, double grid);
     // Audio input channels (-1 for none; right -1 for mono) and MIDI input.
     bool setInput(const std::string& id, int left, int right, bool midi);
 
@@ -596,6 +600,7 @@ private:
         std::array<int64_t, kNumSlots> fileTimes{};
         Pattern pattern;
         bool hasPattern = false;
+        Groove groove;
         std::optional<Clip> frozen;   // the render a frozen track plays
         std::string frozenSource;     // its clips and slots when frozen, to tell if it is stale
     };

@@ -127,6 +127,10 @@ json SessionApi::trackJson(const TrackInfo& t) {
     json j = trackSummaryJson(t);
     j["monitor"] = monitorName(t.monitor);
     j["player"] = clipPlayerName(t.player);
+    if (t.groove.active()) {
+        j["swing"] = round6(t.groove.swing);
+        j["swingGrid"] = t.groove.grid;
+    }
     j["input"] = {{"left", t.inputLeft}, {"right", t.inputRight}, {"midi", t.midiInput}};
     j["clips"] = json::array();  // filled by callers that know the clock's tempo
     json slots = json::array();
@@ -487,6 +491,10 @@ SessionApi::SessionApi(Api& api, Session& session, std::string appVersion, std::
             ClipPlayer player = ClipPlayer::Stretch;
             clipPlayerFromString(p["player"].get<std::string>(), player);  // the schema allows only known names
             session_.setPlayer(id, player);
+        }
+        if (p.contains("swing") || p.contains("swingGrid")) {
+            const Groove now = track(s, p["track"]).groove;
+            session_.setSwing(id, p.value("swing", now.swing), p.value("swingGrid", now.grid));
         }
         const SessionState after = session_.state();
         return fullTrack(after, track(after, p["track"]));

@@ -1933,6 +1933,28 @@
           "schema": {
             "$ref": "#/components/schemas/ClipPlayer"
           }
+        },
+        {
+          "name": "swing",
+          "description": "Swing on the track's MIDI clips: every second step of swingGrid plays late. 0 is straight, 0.333 puts the late step on the triplet, 0.75 is the most.",
+          "required": false,
+          "schema": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 0.75
+          }
+        },
+        {
+          "name": "swingGrid",
+          "description": "The step swing works on, in quarters: 0.5 (eighths, the default) or 0.25 (sixteenths).",
+          "required": false,
+          "schema": {
+            "type": "number",
+            "enum": [
+              0.5,
+              0.25
+            ]
+          }
         }
       ],
       "result": {
@@ -2043,6 +2065,98 @@
           "x-check": [
             "/id",
             "/muted"
+          ]
+        },
+        {
+          "name": "Swing the bells by sixteenths",
+          "params": [
+            {
+              "name": "track",
+              "value": "bells"
+            },
+            {
+              "name": "swing",
+              "value": 0.333
+            },
+            {
+              "name": "swingGrid",
+              "value": 0.25
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "id": "bells",
+              "name": "bells",
+              "kind": "midi",
+              "clock": "b",
+              "gain": 0.8,
+              "pan": 0,
+              "muted": false,
+              "solo": false,
+              "armed": false,
+              "monitor": "auto",
+              "input": {
+                "left": -1,
+                "right": -1,
+                "midi": false
+              },
+              "clips": [],
+              "slots": [
+                {
+                  "index": 0,
+                  "kind": "builtin",
+                  "name": "synth",
+                  "loaded": "synth",
+                  "loading": false,
+                  "error": "",
+                  "bypassedForCpu": false
+                },
+                {
+                  "index": 1,
+                  "kind": "",
+                  "name": "",
+                  "loaded": "",
+                  "loading": false,
+                  "error": "",
+                  "bypassedForCpu": false
+                },
+                {
+                  "index": 2,
+                  "kind": "",
+                  "name": "",
+                  "loaded": "",
+                  "loading": false,
+                  "error": "",
+                  "bypassedForCpu": false
+                },
+                {
+                  "index": 3,
+                  "kind": "",
+                  "name": "",
+                  "loaded": "",
+                  "loading": false,
+                  "error": "",
+                  "bypassedForCpu": false
+                },
+                {
+                  "index": 4,
+                  "kind": "",
+                  "name": "",
+                  "loaded": "",
+                  "loading": false,
+                  "error": "",
+                  "bypassedForCpu": false
+                }
+              ],
+              "swing": 0.333,
+              "swingGrid": 0.25
+            }
+          },
+          "x-check": [
+            "/id",
+            "/swing",
+            "/swingGrid"
           ]
         }
       ],
@@ -14387,6 +14501,14 @@
           },
           "freeze": {
             "$ref": "#/components/schemas/TrackFreeze"
+          },
+          "swing": {
+            "type": "number",
+            "description": "Swing on the track's MIDI (see tracks.update). Present only when the track swings."
+          },
+          "swingGrid": {
+            "type": "number",
+            "description": "The step swing works on, in quarters (0.5 or 0.25). Present only when the track swings."
           }
         }
       },

@@ -1236,6 +1236,8 @@ Change a track's settings. Only the settings you pass change.
 | `armed` | `boolean` | no | True to record into this track when recording starts. |
 | `monitor` | `MonitorMode` | no | When to hear the track's input: off, auto (while armed) or on. (one of "off", "auto", "on") |
 | `player` | `ClipPlayer` | no | How the track plays audio clips that follow the tempo: stretch (pitch kept) or varispeed (pitch follows speed, like tape). (one of "stretch", "varispeed") |
+| `swing` | `number` | no | Swing on the track's MIDI clips: every second step of swingGrid plays late. 0 is straight, 0.333 puts the late step on the triplet, 0.75 is the most. (≥ 0, ≤ 0.75) |
+| `swingGrid` | `0.5 \| 0.25` | no | The step swing works on, in quarters: 0.5 (eighths, the default) or 0.25 (sixteenths). (one of 0.5, 0.25) |
 
 Result: `Track`
 
@@ -1328,6 +1330,95 @@ await ms.tracks.update({ track: "bells", muted: true });
       "bypassedForCpu": false
     }
   ]
+}
+```
+
+Example, Swing the bells by sixteenths:
+
+```ts
+await ms.tracks.update({ track: "bells", swing: 0.333, swingGrid: 0.25 });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "tracks.update",
+  "params": {
+    "track": "bells",
+    "swing": 0.333,
+    "swingGrid": 0.25
+  }
+}
+```
+
+```json
+{
+  "id": "bells",
+  "name": "bells",
+  "kind": "midi",
+  "clock": "b",
+  "gain": 0.8,
+  "pan": 0,
+  "muted": false,
+  "solo": false,
+  "armed": false,
+  "monitor": "auto",
+  "input": {
+    "left": -1,
+    "right": -1,
+    "midi": false
+  },
+  "clips": [],
+  "slots": [
+    {
+      "index": 0,
+      "kind": "builtin",
+      "name": "synth",
+      "loaded": "synth",
+      "loading": false,
+      "error": "",
+      "bypassedForCpu": false
+    },
+    {
+      "index": 1,
+      "kind": "",
+      "name": "",
+      "loaded": "",
+      "loading": false,
+      "error": "",
+      "bypassedForCpu": false
+    },
+    {
+      "index": 2,
+      "kind": "",
+      "name": "",
+      "loaded": "",
+      "loading": false,
+      "error": "",
+      "bypassedForCpu": false
+    },
+    {
+      "index": 3,
+      "kind": "",
+      "name": "",
+      "loaded": "",
+      "loading": false,
+      "error": "",
+      "bypassedForCpu": false
+    },
+    {
+      "index": 4,
+      "kind": "",
+      "name": "",
+      "loaded": "",
+      "loading": false,
+      "error": "",
+      "bypassedForCpu": false
+    }
+  ],
+  "swing": 0.333,
+  "swingGrid": 0.25
 }
 ```
 
@@ -9585,6 +9676,10 @@ type Track = {
     colour: string;
   };
   freeze?: TrackFreeze;
+  /** Swing on the track's MIDI (see tracks.update). Present only when the track swings. */
+  swing?: number;
+  /** The step swing works on, in quarters (0.5 or 0.25). Present only when the track swings. */
+  swingGrid?: number;
 };
 ```
 

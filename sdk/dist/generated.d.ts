@@ -127,6 +127,10 @@ export interface Track {
         colour: string;
     };
     freeze?: TrackFreeze;
+    /** Swing on the track's MIDI (see tracks.update). Present only when the track swings. */
+    swing?: number;
+    /** The step swing works on, in quarters (0.5 or 0.25). Present only when the track swings. */
+    swingGrid?: number;
 }
 export interface SlotState {
     index: number;
@@ -1013,6 +1017,10 @@ export interface TracksUpdateParams {
     monitor?: MonitorMode;
     /** How the track plays audio clips that follow the tempo: stretch (pitch kept) or varispeed (pitch follows speed, like tape). */
     player?: ClipPlayer;
+    /** Swing on the track's MIDI clips: every second step of swingGrid plays late. 0 is straight, 0.333 puts the late step on the triplet, 0.75 is the most. */
+    swing?: number;
+    /** The step swing works on, in quarters: 0.5 (eighths, the default) or 0.25 (sixteenths). */
+    swingGrid?: 0.5 | 0.25;
 }
 /** Result of tracks.update. */
 export type TracksUpdateResult = Track;

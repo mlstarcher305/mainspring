@@ -111,6 +111,10 @@ inserts. The track's own `clips` and `slots` are kept as they were. `frozen.sour
 clips and slots the render was made from, so a front end can tell when they have changed since. Remove
 `frozen` and the track plays normally again.
 
+**Swing.** `"groove": {"swing": 0.333, "grid": 0.5}` plays every second step of `grid` quarters (0.5 eighths,
+0.25 sixteenths) late on the track's MIDI clips. `swing` 0 is straight, 1/3 puts the late step on the
+triplet, 0.75 is the most. Steps count from quarter 0 of the track's clock. Written only when swing is on.
+
 **Mixer.** Optional; a project without it gets one group, Main, going to outputs 1-2, with every track in
 it. Saved by Signalbox since nested groups (`"routing": 2`):
 

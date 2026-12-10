@@ -680,6 +680,20 @@ export const tools = [
             "varispeed"
           ],
           "description": "How the track plays audio clips that follow the tempo: stretch (pitch kept) or varispeed (pitch follows speed, like tape)."
+        },
+        "swing": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 0.75,
+          "description": "Swing on the track's MIDI clips: every second step of swingGrid plays late. 0 is straight, 0.333 puts the late step on the triplet, 0.75 is the most."
+        },
+        "swingGrid": {
+          "type": "number",
+          "enum": [
+            0.5,
+            0.25
+          ],
+          "description": "The step swing works on, in quarters: 0.5 (eighths, the default) or 0.25 (sixteenths)."
         }
       },
       "required": [

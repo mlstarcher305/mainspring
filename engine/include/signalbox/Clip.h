@@ -105,6 +105,19 @@ struct Clip {
     bool inQuarters() const { return type == Type::Midi || stretch; }
 };
 
+// Swing for a track's MIDI: every second step of `grid` quarters (0.5 =
+// eighths, 0.25 = sixteenths) is played late. `swing` 0 is straight; at
+// 1/3 the late step lands on the triplet; the most is 0.75. Steps count from
+// quarter 0 of the track's clock.
+struct Groove {
+    double swing = 0.0;
+    double grid = 0.5;
+    static constexpr double kMaxSwing = 0.75;
+    bool active() const { return swing > 0.0 && grid > 0.0; }
+    // Where a straight position plays (a piecewise-linear, monotonic warp).
+    double warp(double q) const;
+};
+
 // Everything the audio thread needs to play a track's clips, built on the
 // message thread and published as one immutable object.
 struct ClipSet {
@@ -136,7 +149,7 @@ struct ClipSet {
     std::vector<AudioRegion> regions;
     std::vector<std::shared_ptr<const AudioData>> sources;
 
-    static std::unique_ptr<ClipSet> build(const std::vector<Clip>& clips);
+    static std::unique_ptr<ClipSet> build(const std::vector<Clip>& clips, const Groove& groove = {});
 
     // The note events one MIDI clip produces, in quarters from the clip start.
     static void midiEvents(const Clip& clip, std::vector<Event>& out);
