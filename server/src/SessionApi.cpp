@@ -169,7 +169,15 @@ SessionApi::SessionApi(Api& api, Session& session, std::string appVersion, std::
 
     // ---- transport. The engine applies commands at its next audio block,
     // so results describe the state the call leads to.
-    api_.on("transport.get", [this](const json&, CallContext&) { return transportJson(session_.state()); });
+    api_.on("transport.get", [this](const json&, CallContext&) {
+        json t = transportJson(session_.state());
+        // Right after play or stop the engine takes a block to follow (longer
+        // on a busy machine): answer what transport.play/stop already promised,
+        // so a caller that asks straight away doesn't see the old state.
+        if (expectedPlaying_ >= 0 && std::chrono::steady_clock::now() - expectedSince_ < std::chrono::milliseconds(500))
+            t["playing"] = expectedPlaying_ == 1;
+        return t;
+    });
     api_.on("transport.play", [this](const json&, CallContext&) {
         session_.play();
         expectPlaying(true);
