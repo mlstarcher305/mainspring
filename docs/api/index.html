@@ -188,6 +188,9 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#library.setEnabled">library.setEnabled</a>
 <a href="#library.reload">library.reload</a>
 <a href="#library.remove">library.remove</a>
+<h2>performance</h2>
+<a href="#performance.get">performance.get</a>
+<a href="#performance.reset">performance.reset</a>
 <h2>Event notifications</h2>
 <a href="#event-transport.changed">transport.changed</a>
 <a href="#event-clocks.tick">clocks.tick</a>
@@ -208,6 +211,7 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#event-bus.message">bus.message</a>
 <a href="#event-theme.changed">theme.changed</a>
 <a href="#event-layout.changed">layout.changed</a>
+<a href="#event-performance.dropout">performance.dropout</a>
 <h2>Types</h2>
 <a href="#type-ClockId">ClockId</a>
 <a href="#type-TrackId">TrackId</a>
@@ -284,6 +288,7 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#type-LibraryItemId">LibraryItemId</a>
 <a href="#type-LibraryAdd">LibraryAdd</a>
 <a href="#type-LibraryItem">LibraryItem</a>
+<a href="#type-Performance">Performance</a>
 <a href="#type-TrackFreeze">TrackFreeze</a>
 </nav><main>
 <h1 class="title">Signalbox API</h1><p class="lead">Control Signalbox from outside the app. Every call is JSON-RPC 2.0 over a WebSocket at ws://&lt;host&gt;:7400/api, and most calls can also be sent as OSC messages over UDP to port 7401. This file is the single source of truth: the server validates every request against it, and the TypeScript SDK, the reference docs and the contract tests are generated from it.</p>
@@ -5502,7 +5507,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 <p class="desc">Adds the named events to this connection's subscriptions. The server then sends a notification whose method is the event name each time the event happens. Over OSC this method is not available.</p>
 <div class="tags"><span class="tag">WebSocket only</span></div>
 <table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
-<tr><td><code>events</code> <span class="req">required</span></td><td><code>EventName[]</code></td><td>Event names, from the Events section. <span style="color:var(--muted)">(at least 1 item, each one of &quot;transport.changed&quot;, &quot;clocks.tick&quot;, &quot;clocks.changed&quot;, &quot;tracks.changed&quot;, &quot;track.changed&quot;, &quot;clips.changed&quot;, &quot;slot.changed&quot;, &quot;mixer.changed&quot;, &quot;export.progress&quot;, &quot;project.changed&quot;, &quot;recording.finished&quot;, &quot;session.error&quot;, &quot;extensions.changed&quot;, &quot;extensions.log&quot;, &quot;ports.frame&quot;, &quot;show.changed&quot;, &quot;bus.message&quot;, &quot;theme.changed&quot;, &quot;layout.changed&quot;)</span></td></tr>
+<tr><td><code>events</code> <span class="req">required</span></td><td><code>EventName[]</code></td><td>Event names, from the Events section. <span style="color:var(--muted)">(at least 1 item, each one of &quot;transport.changed&quot;, &quot;clocks.tick&quot;, &quot;clocks.changed&quot;, &quot;tracks.changed&quot;, &quot;track.changed&quot;, &quot;clips.changed&quot;, &quot;slot.changed&quot;, &quot;mixer.changed&quot;, &quot;export.progress&quot;, &quot;project.changed&quot;, &quot;recording.finished&quot;, &quot;session.error&quot;, &quot;extensions.changed&quot;, &quot;extensions.log&quot;, &quot;ports.frame&quot;, &quot;show.changed&quot;, &quot;bus.message&quot;, &quot;theme.changed&quot;, &quot;layout.changed&quot;, &quot;performance.dropout&quot;)</span></td></tr>
 </table>
 <div>Result: <code><a href="#type-Subscriptions">Subscriptions</a></code></div>
 <div class="lbl" style="margin-top:14px;font-weight:600">Follow the clocks</div>
@@ -5528,7 +5533,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 <section class="m" id="events.unsubscribe"><h3>events.unsubscribe</h3><p class="sum">Stop receiving events.</p>
 <div class="tags"><span class="tag">WebSocket only</span></div>
 <table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
-<tr><td><code>events</code> <span class="req">required</span></td><td><code>EventName[]</code></td><td>Event names to drop. <span style="color:var(--muted)">(at least 1 item, each one of &quot;transport.changed&quot;, &quot;clocks.tick&quot;, &quot;clocks.changed&quot;, &quot;tracks.changed&quot;, &quot;track.changed&quot;, &quot;clips.changed&quot;, &quot;slot.changed&quot;, &quot;mixer.changed&quot;, &quot;export.progress&quot;, &quot;project.changed&quot;, &quot;recording.finished&quot;, &quot;session.error&quot;, &quot;extensions.changed&quot;, &quot;extensions.log&quot;, &quot;ports.frame&quot;, &quot;show.changed&quot;, &quot;bus.message&quot;, &quot;theme.changed&quot;, &quot;layout.changed&quot;)</span></td></tr>
+<tr><td><code>events</code> <span class="req">required</span></td><td><code>EventName[]</code></td><td>Event names to drop. <span style="color:var(--muted)">(at least 1 item, each one of &quot;transport.changed&quot;, &quot;clocks.tick&quot;, &quot;clocks.changed&quot;, &quot;tracks.changed&quot;, &quot;track.changed&quot;, &quot;clips.changed&quot;, &quot;slot.changed&quot;, &quot;mixer.changed&quot;, &quot;export.progress&quot;, &quot;project.changed&quot;, &quot;recording.finished&quot;, &quot;session.error&quot;, &quot;extensions.changed&quot;, &quot;extensions.log&quot;, &quot;ports.frame&quot;, &quot;show.changed&quot;, &quot;bus.message&quot;, &quot;theme.changed&quot;, &quot;layout.changed&quot;, &quot;performance.dropout&quot;)</span></td></tr>
 </table>
 <div>Result: <code><a href="#type-Subscriptions">Subscriptions</a></code></div>
 <div class="lbl" style="margin-top:14px;font-weight:600">Drop clock ticks</div>
@@ -6378,6 +6383,66 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   }
 }</pre></div><div><div class="lbl">Error</div><pre>error 1004 (InvalidValue)</pre></div></div>
 </section>
+<h2 class="sec">performance</h2>
+<section class="m" id="performance.get"><h3>performance.get</h3><p class="sum">Read the CPU load, late audio callbacks and dropouts, overall and per track.</p>
+<p class="desc">Find what is heavy before it clicks: each track's share of the audio callback, the worst moment since the last reset, and how many callbacks ran late. Poll it once or twice a second for a meter, or wait for performance.dropout.</p>
+<div class="tags"><span class="tag">OSC /signalbox/performance/get</span></div>
+<div>Result: <code><a href="#type-Performance">Performance</a></code></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Read the load</div>
+<pre>await ms.performance.get();</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;performance.get&quot;,
+  &quot;params&quot;: {}
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;sampleRate&quot;: 48000,
+  &quot;blockSize&quot;: 256,
+  &quot;load&quot;: 0,
+  &quot;peakLoad&quot;: 0,
+  &quot;blocks&quot;: 0,
+  &quot;lateBlocks&quot;: 0,
+  &quot;dropouts&quot;: -1,
+  &quot;tracks&quot;: [
+    {
+      &quot;track&quot;: &quot;bells&quot;,
+      &quot;load&quot;: 0,
+      &quot;peakLoad&quot;: 0
+    }
+  ]
+}</pre></div></div>
+<div class="lbl">OSC</div><pre>/signalbox/performance/get</pre>
+</section>
+<section class="m" id="performance.reset"><h3>performance.reset</h3><p class="sum">Start the peaks and the late and dropout counts again.</p>
+<div class="tags"><span class="tag">OSC /signalbox/performance/reset</span></div>
+<div>Result: <code><a href="#type-Performance">Performance</a></code></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Start counting again</div>
+<pre>await ms.performance.reset();</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;performance.reset&quot;,
+  &quot;params&quot;: {}
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;sampleRate&quot;: 48000,
+  &quot;blockSize&quot;: 256,
+  &quot;load&quot;: 0,
+  &quot;peakLoad&quot;: 0,
+  &quot;blocks&quot;: 0,
+  &quot;lateBlocks&quot;: 0,
+  &quot;dropouts&quot;: -1,
+  &quot;tracks&quot;: [
+    {
+      &quot;track&quot;: &quot;bells&quot;,
+      &quot;load&quot;: 0,
+      &quot;peakLoad&quot;: 0
+    }
+  ]
+}</pre></div></div>
+<div class="lbl">OSC</div><pre>/signalbox/performance/reset</pre>
+</section>
 <h2 class="sec">Events</h2>
 <section class="m" id="event-transport.changed"><h3>transport.changed</h3><p class="sum">The transport started, stopped, started or stopped recording, moved, or its loop changed.</p>
 <pre>ms.on('transport.changed', (data) =&gt; { ... });</pre>
@@ -6792,6 +6857,28 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
     &quot;active&quot;: &quot;studio&quot;
   }
 }</pre></section>
+<section class="m" id="event-performance.dropout"><h3>performance.dropout</h3><p class="sum">The audio ran late or the device dropped out. Sent at most once a second while it keeps happening.</p>
+<pre>ms.on('performance.dropout', (data) =&gt; { ... });</pre>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;method&quot;: &quot;performance.dropout&quot;,
+  &quot;params&quot;: {
+    &quot;sampleRate&quot;: 48000,
+    &quot;blockSize&quot;: 256,
+    &quot;load&quot;: 0.93,
+    &quot;peakLoad&quot;: 1.4,
+    &quot;blocks&quot;: 18000,
+    &quot;lateBlocks&quot;: 3,
+    &quot;dropouts&quot;: 1,
+    &quot;tracks&quot;: [
+      {
+        &quot;track&quot;: &quot;bells&quot;,
+        &quot;load&quot;: 0.8,
+        &quot;peakLoad&quot;: 1.3
+      }
+    ]
+  }
+}</pre></section>
 <h2 class="sec">Types</h2>
 <section class="m" id="type-ClockId"><h3>ClockId</h3><p class="desc">A clock's id, such as &quot;a&quot;.</p>
 <pre>type ClockId = string;</pre></section>
@@ -6800,7 +6887,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 <section class="m" id="type-Bpm"><h3>Bpm</h3><p class="desc">Tempo in quarter notes per minute.</p>
 <pre>type Bpm = number;</pre></section>
 <section class="m" id="type-EventName"><h3>EventName</h3>
-<pre>type EventName = &quot;transport.changed&quot; | &quot;clocks.tick&quot; | &quot;clocks.changed&quot; | &quot;tracks.changed&quot; | &quot;track.changed&quot; | &quot;clips.changed&quot; | &quot;slot.changed&quot; | &quot;mixer.changed&quot; | &quot;export.progress&quot; | &quot;project.changed&quot; | &quot;recording.finished&quot; | &quot;session.error&quot; | &quot;extensions.changed&quot; | &quot;extensions.log&quot; | &quot;ports.frame&quot; | &quot;show.changed&quot; | &quot;bus.message&quot; | &quot;theme.changed&quot; | &quot;layout.changed&quot;;</pre></section>
+<pre>type EventName = &quot;transport.changed&quot; | &quot;clocks.tick&quot; | &quot;clocks.changed&quot; | &quot;tracks.changed&quot; | &quot;track.changed&quot; | &quot;clips.changed&quot; | &quot;slot.changed&quot; | &quot;mixer.changed&quot; | &quot;export.progress&quot; | &quot;project.changed&quot; | &quot;recording.finished&quot; | &quot;session.error&quot; | &quot;extensions.changed&quot; | &quot;extensions.log&quot; | &quot;ports.frame&quot; | &quot;show.changed&quot; | &quot;bus.message&quot; | &quot;theme.changed&quot; | &quot;layout.changed&quot; | &quot;performance.dropout&quot;;</pre></section>
 <section class="m" id="type-Hello"><h3>Hello</h3>
 <pre>type Hello = {
   app: &quot;Signalbox&quot;;
@@ -7606,6 +7693,30 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   permissions: Permission[];
   /** Devices it works with: an extension's, from its manifest, and the same list on the track types and kinds it registered. */
   hardware: string[];
+};</pre></section>
+<section class="m" id="type-Performance"><h3>Performance</h3><p class="desc">How hard the audio callback is working. Loads are fractions of the time one block of audio lasts: 0.25 means a quarter of it, and above 1 the audio can't keep up.</p>
+<pre>type Performance = {
+  sampleRate: number;
+  /** Frames in the last audio callback. */
+  blockSize: number;
+  /** Whole callback, smoothed over about a tenth of a second. */
+  load: number;
+  /** The worst single callback since the last reset. */
+  peakLoad: number;
+  /** Callbacks since the last reset. */
+  blocks: number;
+  /** Callbacks that took longer than the audio they made: each one can be heard as a click. */
+  lateBlocks: number;
+  /** Dropouts the audio device reported since the last reset, -1 when it doesn't report them (or no device is open). */
+  dropouts: number;
+  /** Each track's own work (clips, instrument and inserts), heaviest first. */
+  tracks: {
+    track: TrackId;
+    /** Smoothed. */
+    load: number;
+    /** Worst block since the last reset. */
+    peakLoad: number;
+  }[];
 };</pre></section>
 <section class="m" id="type-TrackFreeze"><h3>TrackFreeze</h3><p class="desc">Present when the track is frozen or rendering. A frozen track plays a render of itself in place of its instrument and inserts, which stay loaded so unfreezing is instant.</p>
 <pre>type TrackFreeze = {

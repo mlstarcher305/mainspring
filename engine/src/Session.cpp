@@ -156,6 +156,7 @@ void Session::prepare(double sampleRate, int maxBlockSize, int numInputs, int nu
 
 void Session::process(const float* const* in, int numInputs, float* const* out, int numOutputs, int numFrames,
                       std::span<const MidiEvent> midiIn) {
+    const auto began = std::chrono::steady_clock::now();
     epoch_.enter();
     if (Engine* e = live_.load(std::memory_order_acquire)) {
         e->process(in, numInputs, out, numOutputs, numFrames, midiIn);
@@ -167,6 +168,47 @@ void Session::process(const float* const* in, int numInputs, float* const* out, 
         for (int c = 0; c < numOutputs; ++c) std::fill_n(out[c], numFrames, 0.0f);
     }
     epoch_.leave();
+    if (numFrames > 0) {
+        const double budget = static_cast<double>(numFrames) / sampleRate_;
+        const double l = std::chrono::duration<double>(std::chrono::steady_clock::now() - began).count() / budget;
+        const double smoothing = std::exp(-budget / 0.1);
+        perfLoad_.store(perfLoad_.load(std::memory_order_relaxed) * smoothing + l * (1.0 - smoothing),
+                        std::memory_order_relaxed);
+        if (l > perfPeak_.load(std::memory_order_relaxed)) perfPeak_.store(l, std::memory_order_relaxed);
+        perfBlocks_.fetch_add(1, std::memory_order_relaxed);
+        if (l > 1.0) perfLate_.fetch_add(1, std::memory_order_relaxed);
+        perfBlockSize_.store(numFrames, std::memory_order_relaxed);
+    }
+}
+
+void Session::setDeviceDropouts(int64_t total) { deviceDropouts_.store(total, std::memory_order_relaxed); }
+
+PerformanceInfo Session::performance() const {
+    PerformanceInfo p;
+    p.sampleRate = sampleRate_;
+    p.blockSize = perfBlockSize_.load(std::memory_order_relaxed);
+    p.load = perfLoad_.load(std::memory_order_relaxed);
+    p.peakLoad = perfPeak_.load(std::memory_order_relaxed);
+    p.blocks = perfBlocks_.load(std::memory_order_relaxed);
+    p.lateBlocks = perfLate_.load(std::memory_order_relaxed);
+    const int64_t d = deviceDropouts_.load(std::memory_order_relaxed);
+    p.dropouts = d < 0 ? -1 : std::max<int64_t>(0, d - dropoutsAtReset_);
+    for (const auto& m : tracks_) {
+        const int idx = engineTrack(m.id);
+        if (idx < 0) continue;
+        const Track& t = engine_->track(idx);
+        p.tracks.push_back({m.id, t.load.load(std::memory_order_relaxed), t.peakLoad.load(std::memory_order_relaxed)});
+    }
+    return p;
+}
+
+void Session::resetPerformance() {
+    perfPeak_.store(0.0, std::memory_order_relaxed);
+    perfBlocks_.store(0, std::memory_order_relaxed);
+    perfLate_.store(0, std::memory_order_relaxed);
+    dropoutsAtReset_ = std::max<int64_t>(0, deviceDropouts_.load(std::memory_order_relaxed));
+    for (const auto& m : tracks_)
+        if (const int idx = engineTrack(m.id); idx >= 0) engine_->track(idx).peakLoad.store(0.0f, std::memory_order_relaxed);
 }
 
 void Session::setLatency(int roundTripSamples, int outputSamples) {

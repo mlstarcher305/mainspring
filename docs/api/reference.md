@@ -4479,7 +4479,7 @@ Start receiving events. Adds the named events to this connection's subscriptions
 
 | Parameter | Type | Required | Description |
 |---|---|---|---|
-| `events` | `EventName[]` | yes | Event names, from the Events section. (at least 1 item, each one of "transport.changed", "clocks.tick", "clocks.changed", "tracks.changed", "track.changed", "clips.changed", "slot.changed", "mixer.changed", "export.progress", "project.changed", "recording.finished", "session.error", "extensions.changed", "extensions.log", "ports.frame", "show.changed", "bus.message", "theme.changed", "layout.changed") |
+| `events` | `EventName[]` | yes | Event names, from the Events section. (at least 1 item, each one of "transport.changed", "clocks.tick", "clocks.changed", "tracks.changed", "track.changed", "clips.changed", "slot.changed", "mixer.changed", "export.progress", "project.changed", "recording.finished", "session.error", "extensions.changed", "extensions.log", "ports.frame", "show.changed", "bus.message", "theme.changed", "layout.changed", "performance.dropout") |
 
 Result: `Subscriptions`
 
@@ -4520,7 +4520,7 @@ Stop receiving events.
 
 | Parameter | Type | Required | Description |
 |---|---|---|---|
-| `events` | `EventName[]` | yes | Event names to drop. (at least 1 item, each one of "transport.changed", "clocks.tick", "clocks.changed", "tracks.changed", "track.changed", "clips.changed", "slot.changed", "mixer.changed", "export.progress", "project.changed", "recording.finished", "session.error", "extensions.changed", "extensions.log", "ports.frame", "show.changed", "bus.message", "theme.changed", "layout.changed") |
+| `events` | `EventName[]` | yes | Event names to drop. (at least 1 item, each one of "transport.changed", "clocks.tick", "clocks.changed", "tracks.changed", "track.changed", "clips.changed", "slot.changed", "mixer.changed", "export.progress", "project.changed", "recording.finished", "session.error", "extensions.changed", "extensions.log", "ports.frame", "show.changed", "bus.message", "theme.changed", "layout.changed", "performance.dropout") |
 
 Result: `Subscriptions`
 
@@ -8692,6 +8692,94 @@ await ms.library.remove({ item: "kind:audio" });
 // error 1004
 ```
 
+### performance.get
+
+Read the CPU load, late audio callbacks and dropouts, overall and per track. Find what is heavy before it clicks: each track's share of the audio callback, the worst moment since the last reset, and how many callbacks ran late. Poll it once or twice a second for a meter, or wait for performance.dropout.
+
+No parameters.
+
+Result: `Performance`
+
+OSC: `/signalbox/performance/get`
+
+Example, Read the load:
+
+```ts
+await ms.performance.get();
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "performance.get",
+  "params": {}
+}
+```
+
+```json
+{
+  "sampleRate": 48000,
+  "blockSize": 256,
+  "load": 0,
+  "peakLoad": 0,
+  "blocks": 0,
+  "lateBlocks": 0,
+  "dropouts": -1,
+  "tracks": [
+    {
+      "track": "bells",
+      "load": 0,
+      "peakLoad": 0
+    }
+  ]
+}
+```
+
+### performance.reset
+
+Start the peaks and the late and dropout counts again.
+
+No parameters.
+
+Result: `Performance`
+
+OSC: `/signalbox/performance/reset`
+
+Example, Start counting again:
+
+```ts
+await ms.performance.reset();
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "performance.reset",
+  "params": {}
+}
+```
+
+```json
+{
+  "sampleRate": 48000,
+  "blockSize": 256,
+  "load": 0,
+  "peakLoad": 0,
+  "blocks": 0,
+  "lateBlocks": 0,
+  "dropouts": -1,
+  "tracks": [
+    {
+      "track": "bells",
+      "load": 0,
+      "peakLoad": 0
+    }
+  ]
+}
+```
+
 ## Events
 
 ### transport.changed
@@ -9240,6 +9328,35 @@ Data: `{ active: LayoutId; }`
 }
 ```
 
+### performance.dropout
+
+The audio ran late or the device dropped out. Sent at most once a second while it keeps happening.
+
+Data: `Performance`
+
+```json
+{
+  "jsonrpc": "2.0",
+  "method": "performance.dropout",
+  "params": {
+    "sampleRate": 48000,
+    "blockSize": 256,
+    "load": 0.93,
+    "peakLoad": 1.4,
+    "blocks": 18000,
+    "lateBlocks": 3,
+    "dropouts": 1,
+    "tracks": [
+      {
+        "track": "bells",
+        "load": 0.8,
+        "peakLoad": 1.3
+      }
+    ]
+  }
+}
+```
+
 ## Types
 
 ### ClockId
@@ -9269,7 +9386,7 @@ type Bpm = number;
 ### EventName
 
 ```ts
-type EventName = "transport.changed" | "clocks.tick" | "clocks.changed" | "tracks.changed" | "track.changed" | "clips.changed" | "slot.changed" | "mixer.changed" | "export.progress" | "project.changed" | "recording.finished" | "session.error" | "extensions.changed" | "extensions.log" | "ports.frame" | "show.changed" | "bus.message" | "theme.changed" | "layout.changed";
+type EventName = "transport.changed" | "clocks.tick" | "clocks.changed" | "tracks.changed" | "track.changed" | "clips.changed" | "slot.changed" | "mixer.changed" | "export.progress" | "project.changed" | "recording.finished" | "session.error" | "extensions.changed" | "extensions.log" | "ports.frame" | "show.changed" | "bus.message" | "theme.changed" | "layout.changed" | "performance.dropout";
 ```
 
 ### Hello
@@ -10425,6 +10542,36 @@ type LibraryItem = {
   permissions: Permission[];
   /** Devices it works with: an extension's, from its manifest, and the same list on the track types and kinds it registered. */
   hardware: string[];
+};
+```
+
+### Performance
+
+How hard the audio callback is working. Loads are fractions of the time one block of audio lasts: 0.25 means a quarter of it, and above 1 the audio can't keep up.
+
+```ts
+type Performance = {
+  sampleRate: number;
+  /** Frames in the last audio callback. */
+  blockSize: number;
+  /** Whole callback, smoothed over about a tenth of a second. */
+  load: number;
+  /** The worst single callback since the last reset. */
+  peakLoad: number;
+  /** Callbacks since the last reset. */
+  blocks: number;
+  /** Callbacks that took longer than the audio they made: each one can be heard as a click. */
+  lateBlocks: number;
+  /** Dropouts the audio device reported since the last reset, -1 when it doesn't report them (or no device is open). */
+  dropouts: number;
+  /** Each track's own work (clips, instrument and inserts), heaviest first. */
+  tracks: {
+    track: TrackId;
+    /** Smoothed. */
+    load: number;
+    /** Worst block since the last reset. */
+    peakLoad: number;
+  }[];
 };
 ```
 

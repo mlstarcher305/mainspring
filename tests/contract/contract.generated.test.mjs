@@ -946,6 +946,18 @@ describe("library.remove", () => {
   test('unknown params are refused', () => withServer([], (s) => expectError(s, "library.remove", { notAParam: 1 }, -32602)));
 });
 
+describe("performance.get", () => {
+  test("example: Read the load", () => withServer([], (s) => expectResult(s, "performance.get", {}, {"sampleRate":48000,"blockSize":256,"load":0,"peakLoad":0,"blocks":0,"lateBlocks":0,"dropouts":-1,"tracks":[{"track":"bells","load":0,"peakLoad":0}]}, ["/dropouts"])));
+  test("over OSC: Read the load", () => withServer([], (s) => expectOscAccepted(s, "performance.get", [])));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "performance.get", { notAParam: 1 }, -32602)));
+});
+
+describe("performance.reset", () => {
+  test("example: Start counting again", () => withServer([], (s) => expectResult(s, "performance.reset", {}, {"sampleRate":48000,"blockSize":256,"load":0,"peakLoad":0,"blocks":0,"lateBlocks":0,"dropouts":-1,"tracks":[{"track":"bells","load":0,"peakLoad":0}]}, ["/dropouts"])));
+  test("over OSC: Start counting again", () => withServer([], (s) => expectOscAccepted(s, "performance.reset", [])));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "performance.reset", { notAParam: 1 }, -32602)));
+});
+
 describe('protocol', () => {
   test('unknown methods are refused', () => withServer([], (s) => expectError(s, 'no.suchMethod', {}, -32601)));
 });

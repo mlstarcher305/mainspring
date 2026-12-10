@@ -2206,3 +2206,33 @@ signalbox library remove <item>
 ```
 
 - `<item>` (string): The item's id from library.list.
+
+## performance
+
+### signalbox performance get
+
+Read the CPU load, late audio callbacks and dropouts, overall and per track.
+
+```
+signalbox performance get
+```
+
+Example, read the load:
+
+```sh
+signalbox performance get
+```
+
+### signalbox performance reset
+
+Start the peaks and the late and dropout counts again.
+
+```
+signalbox performance reset
+```
+
+Example, start counting again:
+
+```sh
+signalbox performance reset
+```

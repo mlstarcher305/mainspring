@@ -59,6 +59,22 @@ locked:
   name menu, MIDI learn and pins;
 - in Devices: loading, clearing and reordering devices, MIDI learn and pins.
 
+## CPU load and dropouts
+
+`performance.get` (or `signalbox performance get`) says how hard the audio callback is working, so you can
+find what is heavy before it clicks in front of an audience:
+
+- `load` and `peakLoad`: the share of each block's time the callback used, smoothed and worst since the
+  last reset. 1 means all of it; above 1 the audio can't keep up.
+- `lateBlocks`: callbacks that took longer than the audio they made. Each one can be heard as a click.
+- `dropouts`: the audio device's own dropout count (-1 when the device doesn't report one).
+- `tracks`: each track's own work (clips, instrument and inserts), heaviest first, so a heavy plugin or
+  Faust module shows up by name of its track.
+
+`performance.reset` starts the peaks and counts again, for example at the top of a soundcheck. The
+`performance.dropout` event comes at most once a second while callbacks run late or the device drops out,
+so an extension or agent can warn you without polling.
+
 ## Freezing and bouncing tracks
 
 A track whose instrument or effects cost a lot of CPU can be **frozen**: Signalbox renders it offline,

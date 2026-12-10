@@ -115,6 +115,24 @@ struct TrackInfo {
     std::optional<Clip> frozenClip;
 };
 
+// How hard the audio callback is working. Loads are fractions of the time
+// one block lasts (1 = all of it, so above 1 the audio can't keep up).
+struct PerformanceInfo {
+    double sampleRate = 48000.0;
+    int blockSize = 0;          // frames in the last callback
+    double load = 0.0;          // whole callback, smoothed over about 0.1 s
+    double peakLoad = 0.0;      // worst single callback since the last reset
+    int64_t blocks = 0;         // callbacks since the last reset
+    int64_t lateBlocks = 0;     // callbacks that took longer than they last
+    int64_t dropouts = -1;      // the device's own count of dropouts, -1 when it doesn't say
+    struct TrackLoad {
+        std::string id;
+        double load = 0.0;      // clips, instrument and inserts of this track
+        double peakLoad = 0.0;
+    };
+    std::vector<TrackLoad> tracks;
+};
+
 struct ClockInfo {
     std::string id;
     double bpm = 120.0;      // tempo now (follows tempo changes and links)
@@ -191,6 +209,13 @@ public:
     // Round-trip latency of the device, taken off audio recordings, and its
     // output latency, taken off MIDI recordings.
     void setLatency(int roundTripSamples, int outputSamples);
+    // The device's dropout count since it opened (from the audio device; -1
+    // when it doesn't report one). Front ends call it now and then.
+    void setDeviceDropouts(int64_t total);
+    // CPU load, late callbacks and dropouts; see PerformanceInfo.
+    PerformanceInfo performance() const;
+    // Starts the peaks and counts again (dropouts count from here too).
+    void resetPerformance();
     int numInputs() const { return numInputs_; }
 
     // ---- message thread housekeeping
@@ -691,6 +716,14 @@ private:
     std::unique_ptr<struct SessionExporter> exporter_;
     std::unique_ptr<Engine> engine_;
     std::atomic<Engine*> live_{nullptr};
+    // Written by the audio thread in process(), read by performance().
+    std::atomic<double> perfLoad_{0.0};
+    std::atomic<double> perfPeak_{0.0};
+    std::atomic<int64_t> perfBlocks_{0};
+    std::atomic<int64_t> perfLate_{0};
+    std::atomic<int> perfBlockSize_{0};
+    std::atomic<int64_t> deviceDropouts_{-1};
+    int64_t dropoutsAtReset_ = 0;
     AudioEpoch epoch_;
     RetireList retired_{epoch_};
 
