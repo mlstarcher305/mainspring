@@ -55,12 +55,8 @@ node tools/signalbox-ext.mjs install ./my-extension
 node tools/signalbox-ext.mjs logs org.example.tempo-drift
 ```
 
-Or use the app: **Settings > Extensions** (Cmd-comma) lists what is installed (with
-its state, an on/off switch, its panel, Restart and Remove), offers the
-example extensions that come with Signalbox, installs any folder after
-showing what its permissions allow, and shows the selected extension's
-recent output. Examples are copied to `~/.signalbox/extensions/` before they
-are installed, so their `config.json` is yours to edit.
+Or use the app: **Settings > Extensions** (Cmd-comma). See "Managing what's
+installed" below.
 
 In the Mac download, `signalbox-ext.mjs` sits next to the app. It talks to
 port 7400; add `--url ws://127.0.0.1:<port>/api` for another port.
@@ -81,6 +77,7 @@ port 7400; add `--url ws://127.0.0.1:<port>/api` for another port.
 | `themes` | no | Theme files it ships: `["themes/neon.json"]`. They appear in the Theme menu as `<id>/<theme id>`. See [THEMES.md](THEMES.md). |
 | `views` | no | Pages of the panel shown inside the window, in a side rail, the bottom dock or a floating panel: `[{"id": "pattern", "title": "Step sequencer", "region": "bottom", "page": "index.html"}]`. Needs `panel`. See Views in the window below. |
 | `layouts` | no | Window layout files it ships: `["layouts/live.json"]`. They appear in View > Layouts as `<id>/<layout id>`. See [LAYOUTS.md](LAYOUTS.md). |
+| `hardware` | no | Devices it works with, in words people know: `["ENTTEC DMX USB Pro", "Art-Net"]`. Shown in Settings > Extensions so people can see which extension drives which gear. |
 | `hashes` | no | `{ "main.js": "sha256-<hex>" }`. When present, every listed file must match, or the install is refused. |
 | `signature` | no | Reserved for signed marketplace packages. Must be `null` or left out. |
 
@@ -275,6 +272,35 @@ imported by `main.js` (`import ... from './panel/x.js'`).
    project with clocks `a` at 120 BPM 4/4 and `b` at 90 BPM 7/8).
    `--port N`, `--osc-port -1` (no OSC) and `--extensions-file /tmp/x.json`
    (keeps test installs out of your real list) help when testing.
+
+## Managing what's installed
+
+"Extensions" is the word for everything people add to Signalbox. ("Plugins"
+means third-party Audio Units and VST3s only; they have their own page in
+Settings.) **Settings > Extensions** shows all of it on one page, grouped by
+what it adds:
+
+| Group | What is in it |
+|---|---|
+| Extensions | Programs like this one: their state, an on/off switch, their panel, what they add (track types, outputs, views, themes, layouts) and the hardware they work with, what they may do, and their recent output. |
+| Track types | Track kinds (the bundled audio, MIDI and signal kinds, packages in `~/.signalbox/kinds`, kinds an extension registered) and the ready-made signal tracks extensions offer, such as the DMX extension's light types. A track type from an extension shows that extension's hardware. |
+| Sounds | Faust (`.dsp`) and WebAssembly (`.wasm`) instruments and effects: the starters that ship with the app and your own in `~/.signalbox/modules` (`instruments/` and `effects/` subfolders, or anywhere one level down). Those that are on appear in the slot menus. |
+| Themes and layouts | Built-in, yours (`~/.signalbox/themes`, `~/.signalbox/layouts`) and extensions'. |
+
+Each item can be turned on or off, reloaded, shown in Finder or removed, as
+far as that makes sense: built-in items can only be turned off, and things an
+extension registered go with the extension. Removing an extension forgets it
+and leaves its folder; removing a kind package or a sound moves its files to
+`~/.signalbox/removed/` so they can be put back. While show-safe is on,
+nothing on the page can be switched, installed or removed. The examples that
+come with Signalbox are listed at the end, ready to install; they are copied
+to `~/.signalbox/extensions/` first, so their `config.json` is yours to edit.
+
+The page is a view of the API's `library.*` methods (`library.list`,
+`library.setEnabled`, `library.reload`, `library.remove`), so an MCP client or
+the CLI sees and changes exactly the same list. Give your manifest a
+`description` written for people who don't code, and list the devices it
+drives under `hardware`: both show on the page.
 
 ## Reference extension
 

@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Matthew Starcher and Signalbox contributors.
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "MainComponent.h"
-#include "ExtensionBrowser.h"
+#include "ExtensionManager.h"
 
 #include <cmath>
 
@@ -402,6 +402,11 @@ void MainComponent::startApi() {
 #endif
     api::ApiHost::Options opt;
     opt.mounts = api::ApiHost::mountsUnder(www.getFullPathName().toStdString());
+    // The starter sounds sit beside www/; a build run from the repository
+    // finds them in modules/.
+    auto modules = www.getSiblingFile("modules");
+    if (!modules.isDirectory()) modules = juce::File::getCurrentWorkingDirectory().getChildFile("modules");
+    if (modules.isDirectory()) opt.bundledModulesDir = modules.getFullPathName().toStdString();
     opt.appVersion = SIGNALBOX_VERSION;
     opt.capabilities = {"plugins"};
 #if SIGNALBOX_WITH_FAUST
@@ -827,7 +832,9 @@ void MainComponent::showAddMenu() {
     m.addSeparator();
     m.addItem(3, "New clock (its own tempo and meter)");
     m.addSeparator();
-    m.addSubMenu("Track kinds", kindsMenu());
+    m.addItem("Manage track types...", [safe = juce::Component::SafePointer<MainComponent>(this)] {
+        if (safe) safe->showSettings("extensions:tracks");
+    });
     m.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(addButton_),
                     [safe = juce::Component::SafePointer<MainComponent>(this), kinds](int r) {
                         if (!safe || r == 0) return;
@@ -851,37 +858,6 @@ void MainComponent::showAddMenu() {
                             s.addClickTrack(clocks[static_cast<size_t>(r - 300)].id);
                         }
                     });
-}
-
-juce::PopupMenu MainComponent::kindsMenu() {
-    // Turn kinds on and off (remembered in the kinds folder), and pick up
-    // packages added to the folder.
-    juce::PopupMenu m;
-    for (const auto& kind : session_->kinds().list()) {
-        juce::String label = juce::String(kind.name);
-        if (kind.owner == "bundled") label << " (built in)";
-        else if (kind.owner == "folder") label << " (" << juce::File(kind.folder).getFileName() << ")";
-        else label << " (from " << juce::String(kind.owner.rfind("conn:", 0) == 0 ? std::string("a client") : kind.owner) << ")";
-        if (session_->kinds().replaced(kind.id)) label << ", replacing the built-in one";
-        const std::string id = kind.id;
-        const bool on = session_->kinds().enabled(id);
-        m.addItem(label, !showShown_, on, [safe = juce::Component::SafePointer<MainComponent>(this), id, on] {
-            if (safe && safe->api_) safe->api_->setKindEnabled(id, !on);
-        });
-    }
-    m.addSeparator();
-    const juce::String folder = api_ ? juce::String(api_->kindsFolder()) : juce::String();
-    m.addItem("Reload the kinds folder", folder.isNotEmpty(), false, [safe = juce::Component::SafePointer<MainComponent>(this)] {
-        if (!safe || !safe->api_) return;
-        const auto errors = safe->api_->reloadKinds();
-        safe->log(errors.empty() ? juce::String("Track kinds reloaded.")
-                                 : "Track kinds reloaded; " + juce::String(static_cast<int>(errors.size())) + " could not be read (see the log).");
-    });
-    m.addItem("Show the kinds folder", folder.isNotEmpty(), false, [folder] {
-        juce::File(folder).createDirectory();
-        juce::File(folder).revealToUser();
-    });
-    return m;
 }
 
 void MainComponent::openDemo() {
@@ -926,6 +902,31 @@ void MainComponent::toggleSandbox(const std::string& trackId, int slot) {
     }
 }
 
+// The Faust and Wasm sounds turned on in Settings > Extensions: instruments
+// or effects, as slot specs, with their menu items added from baseId.
+void MainComponent::addModuleItems(juce::PopupMenu& menu, bool instruments, int baseId, std::vector<SlotSpec>& specs) {
+    if (!api_) return;
+    for (const auto& m : api_->enabledModules()) {
+        if (m.value("instrument", false) != instruments) continue;
+        SlotSpec spec;
+        spec.kind = m.value("kind", std::string());
+#if !SIGNALBOX_WITH_FAUST
+        if (spec.kind == "faust") continue;
+#endif
+#if !SIGNALBOX_WITH_WASM
+        if (spec.kind == "wasm") continue;
+#endif
+        spec.name = m.value("name", std::string());
+        spec.path = m.value("path", std::string());
+        menu.addItem(baseId + static_cast<int>(specs.size()), juce::String(spec.name));
+        specs.push_back(spec);
+    }
+    menu.addSeparator();
+    menu.addItem("Manage sounds...", [safe = juce::Component::SafePointer<MainComponent>(this)] {
+        if (safe) safe->showSettings("extensions:sounds");
+    });
+}
+
 void MainComponent::showInstrumentMenu(const std::string& trackId, juce::Component& target) {
     auto specs = std::make_shared<std::vector<SlotSpec>>();
     juce::PopupMenu m, plugins;
@@ -933,6 +934,9 @@ void MainComponent::showInstrumentMenu(const std::string& trackId, juce::Compone
     m.addItem(2, "Built-in click");
     addPluginItems(plugins, true, 1000, *specs);
     m.addSubMenu("Plugin instruments", plugins);
+    juce::PopupMenu sounds;
+    addModuleItems(sounds, true, 1000, *specs);
+    m.addSubMenu("Faust and Wasm instruments", sounds);
     m.addItem(3, "Faust file...");
     m.addSeparator();
     {
@@ -976,6 +980,9 @@ void MainComponent::showEffectsMenu(const std::string& trackId, juce::Component&
         // Each slot's item ids start at slot * 100000.
         addPluginItems(plugins, false, slot * 100000 + 1000, (*specs)[static_cast<size_t>(slot)]);
         sub.addSubMenu("Plugin effects", plugins);
+        juce::PopupMenu sounds;
+        addModuleItems(sounds, false, slot * 100000 + 1000, (*specs)[static_cast<size_t>(slot)]);
+        sub.addSubMenu("Faust and Wasm effects", sounds);
         sub.addItem(slot * 100000 + 1, "Faust file...");
         sub.addItem(slot * 100000 + 2, "Clear", !s.spec.empty());
         sub.addItem(slot * 100000 + 3, "Run in its own process (crash-safe)", s.spec.kind == "plugin", s.spec.sandbox);
@@ -1206,7 +1213,7 @@ void MainComponent::showSettings(const juce::String& page) {
         host.setTestTone = [this](bool on) { session_->engine().testTone.store(on); };
         host.setAllowRemote = [this](bool allow) { setAllowRemote(allow); };
         host.log = [this](const juce::String& line) { log(line); };
-        host.makeExtensionBrowser = [this]() -> std::unique_ptr<juce::Component> {
+        host.makeExtensionManager = [this]() -> std::unique_ptr<juce::Component> {
             if (!api_) return {};
             // The examples are copied into the app at build time, next to www/;
             // a build run from the repository finds them in extensions/.
@@ -1219,7 +1226,8 @@ void MainComponent::showSettings(const juce::String& page) {
             if (!bundled.isDirectory()) bundled = juce::File::getCurrentWorkingDirectory().getChildFile("extensions");
             const auto installRoot =
                 juce::File::getSpecialLocation(juce::File::userHomeDirectory).getChildFile(".signalbox/extensions");
-            auto browser = std::make_unique<ExtensionBrowser>(*api_, bundled, installRoot);
+            auto browser = std::make_unique<ExtensionManager>(*api_, bundled, installRoot);
+            browser->isShowSafe = [this] { return showShown_; };
             // "Panel" shows the extension's first view in the window when it has one.
             browser->showView = [this](const std::string& id) {
                 syncExtensionViews();
@@ -1239,29 +1247,19 @@ void MainComponent::showSettings(const juce::String& page) {
 
 void MainComponent::showBusSlotMenu(const std::string& busId, int slot, juce::Component& target) {
     auto specs = std::make_shared<std::vector<SlotSpec>>();
-    juce::PopupMenu m, plugins, faust;
+    juce::PopupMenu m, plugins;
     addPluginItems(plugins, false, 1000, *specs);
     m.addSubMenu("Plugin effects", plugins);
+    juce::PopupMenu sounds;
+    addModuleItems(sounds, false, 1000, *specs);
+    m.addSubMenu("Faust and Wasm effects", sounds);
 #if SIGNALBOX_WITH_FAUST
-    // The starter effects next to the app, then any .dsp file.
-    const auto effectsDir = juce::File::getSpecialLocation(juce::File::currentApplicationFile)
-                                .getSiblingFile("modules").getChildFile("effects");
-    std::vector<juce::File> starters;
-    for (auto dir : {effectsDir, juce::File::getCurrentWorkingDirectory().getChildFile("modules/effects")})
-        if (starters.empty() && dir.isDirectory())
-            for (const auto& f : dir.findChildFiles(juce::File::findFiles, false, "*.dsp")) starters.push_back(f);
-    std::sort(starters.begin(), starters.end());
-    for (size_t i = 0; i < starters.size(); ++i)
-        faust.addItem(static_cast<int>(i) + 100, starters[i].getFileNameWithoutExtension());
-    faust.addItem(2, "Faust file...");
-    m.addSubMenu("Faust effects", faust);
-#else
-    std::vector<juce::File> starters;
+    m.addItem(2, "Faust file...");
 #endif
     m.addItem(3, "Clear");
     m.showMenuAsync(
         juce::PopupMenu::Options().withTargetComponent(target),
-        [safe = juce::Component::SafePointer<MainComponent>(this), busId, slot, specs, starters](int r) {
+        [safe = juce::Component::SafePointer<MainComponent>(this), busId, slot, specs](int r) {
             if (!safe || r <= 0) return;
             auto apply = [safe, busId, slot](const SlotSpec& spec) {
                 std::string error;
@@ -1271,13 +1269,6 @@ void MainComponent::showBusSlotMenu(const std::string& busId, int slot, juce::Co
             else if (r >= 1000) {
                 const auto i = static_cast<size_t>(r - 1000);
                 if (i < specs->size()) apply((*specs)[i]);
-            } else if (r >= 100) {
-                const auto& f = starters[static_cast<size_t>(r - 100)];
-                SlotSpec spec;
-                spec.kind = "faust";
-                spec.name = f.getFileNameWithoutExtension().toStdString();
-                spec.path = f.getFullPathName().toStdString();
-                apply(spec);
             } else if (r == 2) {
                 safe->chooser_ = std::make_unique<juce::FileChooser>("Choose a Faust .dsp effect", juce::File(), "*.dsp");
                 safe->chooser_->launchAsync(
@@ -1719,7 +1710,7 @@ juce::PopupMenu MainComponent::menuNamed(const juce::String& name) {
         m.addCommandItem(c, cmdAddClock);
         m.addSeparator();
         m.addItem("More track types and clocks...", !showShown_, false, [this] { showAddMenu(); });
-        m.addSubMenu("Track kinds", kindsMenu(), !showShown_);
+        m.addItem("Manage track types...", [this] { showSettings("extensions:tracks"); });
     } else if (name == "Transport") {
         m.addCommandItem(c, cmdPlayStop);
         m.addCommandItem(c, cmdRecord);

@@ -69,6 +69,13 @@ public:
     // The layout in use, with the user's changes, and the preset it started from.
     const json& current() const { return current_; }
     const std::string& baseId() const { return baseId_; }
+    // The user layouts folder ("" when there is none), and a layout's file
+    // ("" for built-ins and unknown ids).
+    const std::string& userDir() const { return options_.userDir; }
+    std::string fileOf(const std::string& id) const {
+        const Entry* e = find(id);
+        return e && e->source != "built-in" ? e->file : std::string();
+    }
     // True when the layout in use differs from its preset.
     bool modified() const;
     // Replaces the layout in use (the window calls this after the user moves

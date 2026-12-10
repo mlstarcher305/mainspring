@@ -4381,6 +4381,109 @@ export const tools = [
       "destructiveHint": false,
       "openWorldHint": false
     }
+  },
+  {
+    "name": "library_list",
+    "method": "library.list",
+    "description": "List everything installed on this computer: extensions, track kinds, signal track types, sound modules, themes and layouts.\n\nOne list for Settings > Extensions, with what each item adds, where it came from, whether it is on and what can be done with it. Extensions come first, then the rest; things an extension registered (track types, outputs, themes) appear both under the extension's adds and as items of their own with from set.\n\nOnly works for programs on the same computer as Signalbox (this MCP server normally is).\n\nCan fail with: 1007 Only from this computer.\n\nExample (The track kinds): {\"type\":\"kind\"}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": [
+            "extension",
+            "kind",
+            "signal-type",
+            "module",
+            "theme",
+            "layout"
+          ],
+          "description": "Only items of this type."
+        }
+      },
+      "required": [],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "library_setEnabled",
+    "method": "library.setEnabled",
+    "description": "Turn an extension, track kind or sound module on or off, and remember the choice.\n\nExtensions start or stop; kinds and modules stop being offered in menus. Tracks and slots that already use them keep working. Things an extension registered go with the extension: turn the extension off instead. Turning an extension on or off, or restarting it, sends extensions.changed instead.\n\nOnly works for programs on the same computer as Signalbox (this MCP server normally is).\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on; 1007 Only from this computer.\n\nExample (Turn off the signal track kind): {\"item\":\"kind:signal\",\"enabled\":false}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "item": {
+          "type": "string",
+          "description": "The item's id from library.list.",
+          "minLength": 3
+        },
+        "enabled": {
+          "type": "boolean",
+          "description": "True to turn it on."
+        }
+      },
+      "required": [
+        "item",
+        "enabled"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "library_reload",
+    "method": "library.reload",
+    "description": "Read an item's files again: restart an extension, or read the kinds folder again.\n\nWithout item, reads the user's folders again (track kinds; themes, layouts and modules are read again on every look anyway). Turning an extension on or off, or restarting it, sends extensions.changed instead.\n\nOnly works for programs on the same computer as Signalbox (this MCP server normally is).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1007 Only from this computer.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "item": {
+          "type": "string",
+          "description": "The item's id from library.list; leave out for every folder.",
+          "minLength": 3
+        }
+      },
+      "required": [],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "library_remove",
+    "method": "library.remove",
+    "description": "Remove something installed: forget an extension, or move a theme, layout, kind package or module out of the user's folders.\n\nExtensions are stopped and forgotten; their folder stays. Kind packages and module files move to ~/.signalbox/removed (movedTo says where), so they can be put back. Built-in items and things an extension registered can't be removed; turn them or the extension off instead.\n\nOnly works for programs on the same computer as Signalbox (this MCP server normally is).\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on; 1007 Only from this computer.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "item": {
+          "type": "string",
+          "description": "The item's id from library.list.",
+          "minLength": 3
+        }
+      },
+      "required": [
+        "item"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "openWorldHint": false
+    }
   }
 ];
 

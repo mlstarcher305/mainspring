@@ -250,6 +250,8 @@ export interface Extension {
   views: ExtensionView[];
   /** Why it last failed, or empty. */
   error: string;
+  /** Devices it works with, from its manifest ("ENTTEC DMX USB Pro"). */
+  hardware?: string[];
 }
 
 export interface ExtensionView {
@@ -764,6 +766,60 @@ export interface Layout {
   floating: Record<string, unknown>[];
   /** Track headers: {header, width, height, elements}. */
   tracks: Record<string, unknown>;
+}
+
+/** <type>:<id>, as library.list gives it: extension:org.signalbox.dmx, kind:audio, signal-type:dmx-rgb, module:built-in/effects/reverb.dsp, theme:dark, layout:studio. */
+export type LibraryItemId = string;
+
+/** One thing an item adds to Signalbox. */
+export interface LibraryAdd {
+  /** track kind, track type, instrument, effect, mixer controls, panel, view, output, hardware, theme or layout. */
+  type: string;
+  name: string;
+  /** A few words more, or empty. */
+  detail: string;
+}
+
+/** One thing installed on this computer, described for people who don't write code. */
+export interface LibraryItem {
+  id: LibraryItemId;
+  /** extension: a program that adds features; kind: a kind of track; signal-type: a ready-made signal track (lights, motors) an extension offers; module: a Faust or WebAssembly instrument or effect; theme: colours and fonts; layout: an arrangement of the window. */
+  type: "extension" | "kind" | "signal-type" | "module" | "theme" | "layout";
+  name: string;
+  /** One plain sentence on what it is. */
+  description: string;
+  /** Extensions only; empty otherwise. */
+  version: string;
+  /** Where it came from: it ships with Signalbox, it is in one of the user's folders (or an installed extension), an extension registered it, or another API client registered it. */
+  source: "built-in" | "user" | "extension" | "client";
+  /** The extension it came with, or empty. */
+  from: string;
+  /** That extension's name, or empty. */
+  fromName: string;
+  /** Its folder or file on this computer, or empty when it has none (built-ins, registered ones). */
+  path: string;
+  enabled: boolean;
+  /** Themes and layouts: the one in use. */
+  active: boolean;
+  /** on, off, in use, error, or an extension's state (running, starting, waiting, crashed, stopped). */
+  status: string;
+  /** What is wrong, or empty. */
+  problem: string;
+  /** How many tracks (kinds) or slots (modules) of the open project use it. */
+  inUse: number;
+  /** What can be done with it: library.setEnabled, library.reload, show its folder, library.remove, and switch to it (theme.set / layout.set). */
+  can: {
+    toggle: boolean;
+    reload: boolean;
+    reveal: boolean;
+    remove: boolean;
+    use: boolean;
+  };
+  adds: LibraryAdd[];
+  /** Extensions: what it may do. */
+  permissions: Permission[];
+  /** Devices it works with: an extension's, from its manifest, and the same list on the track types and kinds it registered. */
+  hardware: string[];
 }
 
 // ---------------------------------------------------------------- methods
@@ -2100,6 +2156,63 @@ export type KindsReloadResult = {
   errors: string[];
 };
 
+/** Parameters of library.list. */
+export interface LibraryListParams {
+  /** Only items of this type. */
+  type?: "extension" | "kind" | "signal-type" | "module" | "theme" | "layout";
+}
+
+/** Result of library.list. */
+export type LibraryListResult = {
+  items: LibraryItem[];
+  /** The user's folders for each, empty when there is none. */
+  folders: {
+    kinds: string;
+    modules: string;
+    themes: string;
+    layouts: string;
+  };
+};
+
+/** Parameters of library.setEnabled. */
+export interface LibrarySetEnabledParams {
+  /** The item's id from library.list. */
+  item: LibraryItemId;
+  /** True to turn it on. */
+  enabled: boolean;
+}
+
+/** Result of library.setEnabled. */
+export type LibrarySetEnabledResult = {
+  item: LibraryItem | null;
+};
+
+/** Parameters of library.reload. */
+export interface LibraryReloadParams {
+  /** The item's id from library.list; leave out for every folder. */
+  item?: LibraryItemId;
+}
+
+/** Result of library.reload. */
+export type LibraryReloadResult = {
+  item: LibraryItem | null;
+  /** Packages that could not be read, and why. */
+  errors: string[];
+};
+
+/** Parameters of library.remove. */
+export interface LibraryRemoveParams {
+  /** The item's id from library.list. */
+  item: LibraryItemId;
+}
+
+/** Result of library.remove. */
+export type LibraryRemoveResult = {
+  removed: LibraryItemId;
+  /** Where the files went, or empty. */
+  movedTo: string;
+};
+
 /** Every method, by name: its parameters and its result. */
 export interface Methods {
   "session.hello": { params: SessionHelloParams; result: SessionHelloResult };
@@ -2221,6 +2334,10 @@ export interface Methods {
   "kinds.unregister": { params: KindsUnregisterParams; result: KindsUnregisterResult };
   "kinds.setEnabled": { params: KindsSetEnabledParams; result: KindsSetEnabledResult };
   "kinds.reload": { params: Record<string, never>; result: KindsReloadResult };
+  "library.list": { params: LibraryListParams; result: LibraryListResult };
+  "library.setEnabled": { params: LibrarySetEnabledParams; result: LibrarySetEnabledResult };
+  "library.reload": { params: LibraryReloadParams; result: LibraryReloadResult };
+  "library.remove": { params: LibraryRemoveParams; result: LibraryRemoveResult };
 }
 
 /** Every event, by name: the data it carries. */
@@ -2292,7 +2409,7 @@ export interface Events {
 
 export type MethodName = keyof Methods;
 
-export const METHOD_NAMES: MethodName[] = ["session.hello","transport.play","transport.stop","transport.get","transport.record","transport.locate","transport.setLoop","clocks.list","clocks.get","clocks.add","clocks.setTempo","clocks.setMeter","clocks.link","clocks.unlink","tracks.list","tracks.get","tracks.add","tracks.remove","tracks.move","tracks.update","tracks.setInput","slots.set","clips.addMidi","clips.addAudio","clips.setNotes","clips.move","clips.setLength","clips.remove","mixer.get","mixer.addBus","mixer.removeBus","mixer.updateBus","mixer.setBusSlot","mixer.strip","mixer.setOutput","mixer.setSend","mixer.setAutomation","mixer.setAutomationEnabled","mixer.parameters","mixer.setParameter","export.start","export.get","export.cancel","project.get","project.new","project.save","project.open","theme.list","theme.get","theme.set","theme.save","theme.remove","theme.tokens","theme.check","layout.list","layout.get","layout.set","layout.save","layout.remove","layout.check","extensions.list","extensions.install","extensions.uninstall","extensions.setEnabled","extensions.restart","extensions.logs","events.subscribe","events.unsubscribe","sync.get","sync.set","clips.trim","clips.split","clips.duplicate","clips.setLoop","clips.setFades","clips.setGain","clips.setFollowTempo","clips.rename","clips.setEnvelope","clips.reverse","clips.normalize","clips.transients","clips.slice","clips.peaks","ports.register","ports.unregister","ports.list","signals.registerType","signals.listTypes","signals.get","signals.set","signals.setLane","project.preload","show.get","show.set","bus.post","clips.setControls","mixer.controls","mixer.setControl","mixer.pinControl","mixer.unpinControl","mixer.declareControls","mixer.groups","mixer.addGroup","mixer.updateGroup","mixer.removeGroup","mixer.learn","mixer.unlearn","mixer.meters","mixer.resetMeters","mixer.setSlotBypass","mixer.setSlotMix","mixer.moveSlot","kinds.list","kinds.get","kinds.register","kinds.unregister","kinds.setEnabled","kinds.reload"];
+export const METHOD_NAMES: MethodName[] = ["session.hello","transport.play","transport.stop","transport.get","transport.record","transport.locate","transport.setLoop","clocks.list","clocks.get","clocks.add","clocks.setTempo","clocks.setMeter","clocks.link","clocks.unlink","tracks.list","tracks.get","tracks.add","tracks.remove","tracks.move","tracks.update","tracks.setInput","slots.set","clips.addMidi","clips.addAudio","clips.setNotes","clips.move","clips.setLength","clips.remove","mixer.get","mixer.addBus","mixer.removeBus","mixer.updateBus","mixer.setBusSlot","mixer.strip","mixer.setOutput","mixer.setSend","mixer.setAutomation","mixer.setAutomationEnabled","mixer.parameters","mixer.setParameter","export.start","export.get","export.cancel","project.get","project.new","project.save","project.open","theme.list","theme.get","theme.set","theme.save","theme.remove","theme.tokens","theme.check","layout.list","layout.get","layout.set","layout.save","layout.remove","layout.check","extensions.list","extensions.install","extensions.uninstall","extensions.setEnabled","extensions.restart","extensions.logs","events.subscribe","events.unsubscribe","sync.get","sync.set","clips.trim","clips.split","clips.duplicate","clips.setLoop","clips.setFades","clips.setGain","clips.setFollowTempo","clips.rename","clips.setEnvelope","clips.reverse","clips.normalize","clips.transients","clips.slice","clips.peaks","ports.register","ports.unregister","ports.list","signals.registerType","signals.listTypes","signals.get","signals.set","signals.setLane","project.preload","show.get","show.set","bus.post","clips.setControls","mixer.controls","mixer.setControl","mixer.pinControl","mixer.unpinControl","mixer.declareControls","mixer.groups","mixer.addGroup","mixer.updateGroup","mixer.removeGroup","mixer.learn","mixer.unlearn","mixer.meters","mixer.resetMeters","mixer.setSlotBypass","mixer.setSlotMix","mixer.moveSlot","kinds.list","kinds.get","kinds.register","kinds.unregister","kinds.setEnabled","kinds.reload","library.list","library.setEnabled","library.reload","library.remove"];
 export const EVENT_NAMES: EventName[] = ["transport.changed","clocks.tick","clocks.changed","tracks.changed","track.changed","clips.changed","slot.changed","mixer.changed","export.progress","project.changed","recording.finished","session.error","extensions.changed","extensions.log","ports.frame","show.changed","bus.message","theme.changed","layout.changed"];
 
 // ---------------------------------------------------------------- typed facade
@@ -2961,6 +3078,32 @@ export class GeneratedApi {
      * Errors: LocalOnly.
      */
     reload: (): Promise<KindsReloadResult> => this.caller.call("kinds.reload", {}),
+  };
+  readonly library = {
+    /**
+     * List everything installed on this computer: extensions, track kinds, signal track types, sound modules, themes and layouts.
+     * One list for Settings > Extensions, with what each item adds, where it came from, whether it is on and what can be done with it. Extensions come first, then the rest; things an extension registered (track types, outputs, themes) appear both under the extension's adds and as items of their own with from set.
+     * Errors: LocalOnly.
+     */
+    list: (params?: LibraryListParams): Promise<LibraryListResult> => this.caller.call("library.list", params ?? {}),
+    /**
+     * Turn an extension, track kind or sound module on or off, and remember the choice.
+     * Extensions start or stop; kinds and modules stop being offered in menus. Tracks and slots that already use them keep working. Things an extension registered go with the extension: turn the extension off instead. Turning an extension on or off, or restarting it, sends extensions.changed instead.
+     * Errors: NotFound, InvalidValue, ShowLocked, LocalOnly.
+     */
+    setEnabled: (params: LibrarySetEnabledParams): Promise<LibrarySetEnabledResult> => this.caller.call("library.setEnabled", params ?? {}),
+    /**
+     * Read an item's files again: restart an extension, or read the kinds folder again.
+     * Without item, reads the user's folders again (track kinds; themes, layouts and modules are read again on every look anyway). Turning an extension on or off, or restarting it, sends extensions.changed instead.
+     * Errors: NotFound, InvalidValue, LocalOnly.
+     */
+    reload: (params?: LibraryReloadParams): Promise<LibraryReloadResult> => this.caller.call("library.reload", params ?? {}),
+    /**
+     * Remove something installed: forget an extension, or move a theme, layout, kind package or module out of the user's folders.
+     * Extensions are stopped and forgotten; their folder stays. Kind packages and module files move to ~/.signalbox/removed (movedTo says where), so they can be put back. Built-in items and things an extension registered can't be removed; turn them or the extension off instead.
+     * Errors: NotFound, InvalidValue, ShowLocked, LocalOnly.
+     */
+    remove: (params: LibraryRemoveParams): Promise<LibraryRemoveResult> => this.caller.call("library.remove", params ?? {}),
   };
 
   constructor(protected readonly caller: Caller) {}

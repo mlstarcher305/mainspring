@@ -7793,6 +7793,229 @@ await ms.kinds.reload();
 }
 ```
 
+### library.list
+
+List everything installed on this computer: extensions, track kinds, signal track types, sound modules, themes and layouts. One list for Settings > Extensions, with what each item adds, where it came from, whether it is on and what can be done with it. Extensions come first, then the rest; things an extension registered (track types, outputs, themes) appear both under the extension's adds and as items of their own with from set.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `type` | `"extension" \| "kind" \| "signal-type" \| "module" \| "theme" \| "layout"` | no | Only items of this type. (one of "extension", "kind", "signal-type", "module", "theme", "layout") |
+
+Result: `{ items: LibraryItem[]; /** The user's folders for each, empty when there is none. */ folders: { kinds: string; modules: string; themes: string; layouts: string; }; }`
+
+Errors: 1007 Only from this computer (File access is only allowed to programs on the same computer as Signalbox.)
+
+OSC: not available.
+
+Example, The track kinds:
+
+```ts
+await ms.library.list({ type: "kind" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "library.list",
+  "params": {
+    "type": "kind"
+  }
+}
+```
+
+```json
+{
+  "items": [
+    {
+      "id": "kind:audio",
+      "type": "kind",
+      "name": "Audio",
+      "description": "Records and plays audio clips. Listens to the first audio input.",
+      "version": "",
+      "source": "built-in",
+      "from": "",
+      "fromName": "",
+      "path": "",
+      "enabled": true,
+      "active": false,
+      "status": "on",
+      "problem": "",
+      "inUse": 0,
+      "can": {
+        "toggle": true,
+        "reload": false,
+        "reveal": false,
+        "remove": false,
+        "use": false
+      },
+      "adds": [
+        {
+          "type": "track kind",
+          "name": "Audio track",
+          "detail": "holds audio clips"
+        }
+      ],
+      "permissions": [],
+      "hardware": []
+    }
+  ],
+  "folders": {
+    "kinds": "{tmp}/kinds",
+    "modules": "{tmp}/modules",
+    "themes": "{tmp}/themes",
+    "layouts": "{tmp}/layouts"
+  }
+}
+```
+
+### library.setEnabled
+
+Turn an extension, track kind or sound module on or off, and remember the choice. Extensions start or stop; kinds and modules stop being offered in menus. Tracks and slots that already use them keep working. Things an extension registered go with the extension: turn the extension off instead. Turning an extension on or off, or restarting it, sends extensions.changed instead.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `item` | `LibraryItemId` | yes | The item's id from library.list. (3 to ∞ characters) |
+| `enabled` | `boolean` | yes | True to turn it on. |
+
+Result: `{ item: LibraryItem | null; }`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.); 1007 Only from this computer (File access is only allowed to programs on the same computer as Signalbox.)
+
+OSC: not available.
+
+Sends: `tracks.changed`
+
+Example, Turn off the signal track kind:
+
+```ts
+await ms.library.setEnabled({ item: "kind:signal", enabled: false });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "library.setEnabled",
+  "params": {
+    "item": "kind:signal",
+    "enabled": false
+  }
+}
+```
+
+```json
+{
+  "item": {
+    "id": "kind:signal",
+    "type": "kind",
+    "name": "Signal",
+    "description": "Records and plays audio clips. Listens to the first audio input.",
+    "version": "",
+    "source": "built-in",
+    "from": "",
+    "fromName": "",
+    "path": "",
+    "enabled": false,
+    "active": false,
+    "status": "off",
+    "problem": "",
+    "inUse": 0,
+    "can": {
+      "toggle": true,
+      "reload": false,
+      "reveal": false,
+      "remove": false,
+      "use": false
+    },
+    "adds": [
+      {
+        "type": "track kind",
+        "name": "Audio track",
+        "detail": "holds audio clips"
+      }
+    ],
+    "permissions": [],
+    "hardware": []
+  }
+}
+```
+
+### library.reload
+
+Read an item's files again: restart an extension, or read the kinds folder again. Without item, reads the user's folders again (track kinds; themes, layouts and modules are read again on every look anyway). Turning an extension on or off, or restarting it, sends extensions.changed instead.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `item` | `LibraryItemId` | no | The item's id from library.list; leave out for every folder. (3 to ∞ characters) |
+
+Result: `{ item: LibraryItem | null; /** Packages that could not be read, and why. */ errors: string[]; }`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1007 Only from this computer (File access is only allowed to programs on the same computer as Signalbox.)
+
+OSC: not available.
+
+Sends: `tracks.changed`
+
+Example, Read every folder again:
+
+```ts
+await ms.library.reload();
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "library.reload",
+  "params": {}
+}
+```
+
+```json
+{
+  "item": null,
+  "errors": []
+}
+```
+
+### library.remove
+
+Remove something installed: forget an extension, or move a theme, layout, kind package or module out of the user's folders. Extensions are stopped and forgotten; their folder stays. Kind packages and module files move to ~/.signalbox/removed (movedTo says where), so they can be put back. Built-in items and things an extension registered can't be removed; turn them or the extension off instead.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `item` | `LibraryItemId` | yes | The item's id from library.list. (3 to ∞ characters) |
+
+Result: `{ removed: LibraryItemId; /** Where the files went, or empty. */ movedTo: string; }`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.); 1007 Only from this computer (File access is only allowed to programs on the same computer as Signalbox.)
+
+OSC: not available.
+
+Sends: `tracks.changed`
+
+Example, Built-ins stay:
+
+```ts
+await ms.library.remove({ item: "kind:audio" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "library.remove",
+  "params": {
+    "item": "kind:audio"
+  }
+}
+```
+
+```json
+// error 1004
+```
+
 ## Events
 
 ### transport.changed
@@ -8695,6 +8918,8 @@ type Extension = {
   views: ExtensionView[];
   /** Why it last failed, or empty. */
   error: string;
+  /** Devices it works with, from its manifest ("ENTTEC DMX USB Pro"). */
+  hardware?: string[];
 };
 ```
 
@@ -9407,6 +9632,75 @@ type Layout = {
   floating: Record<string, unknown>[];
   /** Track headers: {header, width, height, elements}. */
   tracks: Record<string, unknown>;
+};
+```
+
+### LibraryItemId
+
+<type>:<id>, as library.list gives it: extension:org.signalbox.dmx, kind:audio, signal-type:dmx-rgb, module:built-in/effects/reverb.dsp, theme:dark, layout:studio.
+
+```ts
+type LibraryItemId = string;
+```
+
+### LibraryAdd
+
+One thing an item adds to Signalbox.
+
+```ts
+type LibraryAdd = {
+  /** track kind, track type, instrument, effect, mixer controls, panel, view, output, hardware, theme or layout. */
+  type: string;
+  name: string;
+  /** A few words more, or empty. */
+  detail: string;
+};
+```
+
+### LibraryItem
+
+One thing installed on this computer, described for people who don't write code.
+
+```ts
+type LibraryItem = {
+  id: LibraryItemId;
+  /** extension: a program that adds features; kind: a kind of track; signal-type: a ready-made signal track (lights, motors) an extension offers; module: a Faust or WebAssembly instrument or effect; theme: colours and fonts; layout: an arrangement of the window. */
+  type: "extension" | "kind" | "signal-type" | "module" | "theme" | "layout";
+  name: string;
+  /** One plain sentence on what it is. */
+  description: string;
+  /** Extensions only; empty otherwise. */
+  version: string;
+  /** Where it came from: it ships with Signalbox, it is in one of the user's folders (or an installed extension), an extension registered it, or another API client registered it. */
+  source: "built-in" | "user" | "extension" | "client";
+  /** The extension it came with, or empty. */
+  from: string;
+  /** That extension's name, or empty. */
+  fromName: string;
+  /** Its folder or file on this computer, or empty when it has none (built-ins, registered ones). */
+  path: string;
+  enabled: boolean;
+  /** Themes and layouts: the one in use. */
+  active: boolean;
+  /** on, off, in use, error, or an extension's state (running, starting, waiting, crashed, stopped). */
+  status: string;
+  /** What is wrong, or empty. */
+  problem: string;
+  /** How many tracks (kinds) or slots (modules) of the open project use it. */
+  inUse: number;
+  /** What can be done with it: library.setEnabled, library.reload, show its folder, library.remove, and switch to it (theme.set / layout.set). */
+  can: {
+    toggle: boolean;
+    reload: boolean;
+    reveal: boolean;
+    remove: boolean;
+    use: boolean;
+  };
+  adds: LibraryAdd[];
+  /** Extensions: what it may do. */
+  permissions: Permission[];
+  /** Devices it works with: an extension's, from its manifest, and the same list on the track types and kinds it registered. */
+  hardware: string[];
 };
 ```
 

@@ -5,6 +5,7 @@
 
 #include <nlohmann/json.hpp>
 
+#include "ExtensionManager.h"
 #include "Theme.h"
 
 namespace signalbox::app {
@@ -302,7 +303,7 @@ private:
     juce::TextEditor info_;
 };
 
-// A page that wraps a component made elsewhere (the extension browser).
+// A page that wraps a component made elsewhere (the extension manager).
 class WrapperPage final : public Page {
 public:
     WrapperPage(juce::String title, juce::String blurb, std::unique_ptr<juce::Component> inner)
@@ -312,6 +313,7 @@ public:
     void resized() override {
         if (inner_) inner_->setBounds(body());
     }
+    juce::Component* inner() const { return inner_.get(); }
 
 private:
     std::unique_ptr<juce::Component> inner_;
@@ -344,12 +346,22 @@ SettingsPanel::SettingsPanel(SettingsHost host) : host_(std::move(host)) {
 
 SettingsPanel::~SettingsPanel() = default;
 
-void SettingsPanel::showPage(const juce::String& id) {
+void SettingsPanel::showPage(const juce::String& idAndGroup) {
+    const juce::String id = idAndGroup.upToFirstOccurrenceOf(":", false, false);
+    const juce::String group = idAndGroup.fromFirstOccurrenceOf(":", false, false);
     int index = 0;
     for (int i = 0; i < static_cast<int>(std::size(kPages)); ++i)
         if (id == kPages[i].id) index = i;
     const juce::String chosen = kPages[index].id;
-    if (chosen == current_ && page_) return;
+    auto showGroup = [this, &group] {
+        if (group.isEmpty()) return;
+        if (auto* w = dynamic_cast<WrapperPage*>(page_.get()))
+            if (auto* m = dynamic_cast<ExtensionManager*>(w->inner())) m->setFilter(group);
+    };
+    if (chosen == current_ && page_) {
+        showGroup();
+        return;
+    }
     current_ = chosen;
     for (int i = 0; i < tabs_.size(); ++i) tabs_[i]->setToggleState(i == index, juce::dontSendNotification);
     page_.reset();
@@ -359,9 +371,10 @@ void SettingsPanel::showPage(const juce::String& id) {
     else if (chosen == "remote") page_ = std::make_unique<RemotePage>(host_);
     else
         page_ = std::make_unique<WrapperPage>(
-            "", "", host_.makeExtensionBrowser ? host_.makeExtensionBrowser() : std::unique_ptr<juce::Component>());
+            "", "", host_.makeExtensionManager ? host_.makeExtensionManager() : std::unique_ptr<juce::Component>());
     addAndMakeVisible(*page_);
     resized();
+    showGroup();
 }
 
 void SettingsPanel::paint(juce::Graphics& g) {

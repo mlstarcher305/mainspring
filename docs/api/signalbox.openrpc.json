@@ -11698,6 +11698,413 @@
           ]
         }
       ]
+    },
+    {
+      "name": "library.list",
+      "summary": "List everything installed on this computer: extensions, track kinds, signal track types, sound modules, themes and layouts.",
+      "description": "One list for Settings > Extensions, with what each item adds, where it came from, whether it is on and what can be done with it. Extensions come first, then the rest; things an extension registered (track types, outputs, themes) appear both under the extension's adds and as items of their own with from set.",
+      "params": [
+        {
+          "name": "type",
+          "required": false,
+          "description": "Only items of this type.",
+          "schema": {
+            "type": "string",
+            "enum": [
+              "extension",
+              "kind",
+              "signal-type",
+              "module",
+              "theme",
+              "layout"
+            ]
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "items",
+            "folders"
+          ],
+          "properties": {
+            "items": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/LibraryItem"
+              }
+            },
+            "folders": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "kinds",
+                "modules",
+                "themes",
+                "layouts"
+              ],
+              "description": "The user's folders for each, empty when there is none.",
+              "properties": {
+                "kinds": {
+                  "type": "string"
+                },
+                "modules": {
+                  "type": "string"
+                },
+                "themes": {
+                  "type": "string"
+                },
+                "layouts": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/LocalOnly"
+        }
+      ],
+      "x-osc": null,
+      "x-permission": "extensions",
+      "x-local-only": true,
+      "examples": [
+        {
+          "name": "The track kinds",
+          "params": [
+            {
+              "name": "type",
+              "value": "kind"
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "items": [
+                {
+                  "id": "kind:audio",
+                  "type": "kind",
+                  "name": "Audio",
+                  "description": "Records and plays audio clips. Listens to the first audio input.",
+                  "version": "",
+                  "source": "built-in",
+                  "from": "",
+                  "fromName": "",
+                  "path": "",
+                  "enabled": true,
+                  "active": false,
+                  "status": "on",
+                  "problem": "",
+                  "inUse": 0,
+                  "can": {
+                    "toggle": true,
+                    "reload": false,
+                    "reveal": false,
+                    "remove": false,
+                    "use": false
+                  },
+                  "adds": [
+                    {
+                      "type": "track kind",
+                      "name": "Audio track",
+                      "detail": "holds audio clips"
+                    }
+                  ],
+                  "permissions": [],
+                  "hardware": []
+                }
+              ],
+              "folders": {
+                "kinds": "{tmp}/kinds",
+                "modules": "{tmp}/modules",
+                "themes": "{tmp}/themes",
+                "layouts": "{tmp}/layouts"
+              }
+            }
+          },
+          "x-check": [
+            "/items/0/id",
+            "/items/0/type",
+            "/items/0/source",
+            "/items/0/can"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "library.setEnabled",
+      "summary": "Turn an extension, track kind or sound module on or off, and remember the choice.",
+      "description": "Extensions start or stop; kinds and modules stop being offered in menus. Tracks and slots that already use them keep working. Things an extension registered go with the extension: turn the extension off instead. Turning an extension on or off, or restarting it, sends extensions.changed instead.",
+      "params": [
+        {
+          "name": "item",
+          "required": true,
+          "description": "The item's id from library.list.",
+          "schema": {
+            "$ref": "#/components/schemas/LibraryItemId"
+          }
+        },
+        {
+          "name": "enabled",
+          "required": true,
+          "description": "True to turn it on.",
+          "schema": {
+            "type": "boolean"
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "item"
+          ],
+          "properties": {
+            "item": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/LibraryItem"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          }
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/InvalidValue"
+        },
+        {
+          "$ref": "#/components/errors/ShowLocked"
+        },
+        {
+          "$ref": "#/components/errors/LocalOnly"
+        }
+      ],
+      "x-osc": null,
+      "x-permission": "extensions",
+      "x-local-only": true,
+      "x-show-lock": true,
+      "x-emits": [
+        "tracks.changed"
+      ],
+      "examples": [
+        {
+          "name": "Turn off the signal track kind",
+          "params": [
+            {
+              "name": "item",
+              "value": "kind:signal"
+            },
+            {
+              "name": "enabled",
+              "value": false
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "item": {
+                "id": "kind:signal",
+                "type": "kind",
+                "name": "Signal",
+                "description": "Records and plays audio clips. Listens to the first audio input.",
+                "version": "",
+                "source": "built-in",
+                "from": "",
+                "fromName": "",
+                "path": "",
+                "enabled": false,
+                "active": false,
+                "status": "off",
+                "problem": "",
+                "inUse": 0,
+                "can": {
+                  "toggle": true,
+                  "reload": false,
+                  "reveal": false,
+                  "remove": false,
+                  "use": false
+                },
+                "adds": [
+                  {
+                    "type": "track kind",
+                    "name": "Audio track",
+                    "detail": "holds audio clips"
+                  }
+                ],
+                "permissions": [],
+                "hardware": []
+              }
+            }
+          },
+          "x-check": [
+            "/item/id",
+            "/item/enabled",
+            "/item/status"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "library.reload",
+      "summary": "Read an item's files again: restart an extension, or read the kinds folder again.",
+      "description": "Without item, reads the user's folders again (track kinds; themes, layouts and modules are read again on every look anyway). Turning an extension on or off, or restarting it, sends extensions.changed instead.",
+      "params": [
+        {
+          "name": "item",
+          "required": false,
+          "description": "The item's id from library.list; leave out for every folder.",
+          "schema": {
+            "$ref": "#/components/schemas/LibraryItemId"
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "item",
+            "errors"
+          ],
+          "properties": {
+            "item": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/LibraryItem"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "errors": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "Packages that could not be read, and why."
+            }
+          }
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/InvalidValue"
+        },
+        {
+          "$ref": "#/components/errors/LocalOnly"
+        }
+      ],
+      "x-osc": null,
+      "x-permission": "extensions",
+      "x-local-only": true,
+      "x-emits": [
+        "tracks.changed"
+      ],
+      "examples": [
+        {
+          "name": "Read every folder again",
+          "params": [],
+          "result": {
+            "name": "result",
+            "value": {
+              "item": null,
+              "errors": []
+            }
+          },
+          "x-check": [
+            "/item",
+            "/errors"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "library.remove",
+      "summary": "Remove something installed: forget an extension, or move a theme, layout, kind package or module out of the user's folders.",
+      "description": "Extensions are stopped and forgotten; their folder stays. Kind packages and module files move to ~/.signalbox/removed (movedTo says where), so they can be put back. Built-in items and things an extension registered can't be removed; turn them or the extension off instead.",
+      "params": [
+        {
+          "name": "item",
+          "required": true,
+          "description": "The item's id from library.list.",
+          "schema": {
+            "$ref": "#/components/schemas/LibraryItemId"
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "removed",
+            "movedTo"
+          ],
+          "properties": {
+            "removed": {
+              "$ref": "#/components/schemas/LibraryItemId"
+            },
+            "movedTo": {
+              "type": "string",
+              "description": "Where the files went, or empty."
+            }
+          }
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/InvalidValue"
+        },
+        {
+          "$ref": "#/components/errors/ShowLocked"
+        },
+        {
+          "$ref": "#/components/errors/LocalOnly"
+        }
+      ],
+      "x-osc": null,
+      "x-permission": "extensions",
+      "x-local-only": true,
+      "x-show-lock": true,
+      "x-emits": [
+        "tracks.changed"
+      ],
+      "examples": [
+        {
+          "name": "Built-ins stay",
+          "params": [
+            {
+              "name": "item",
+              "value": "kind:audio"
+            }
+          ],
+          "x-error": 1004
+        }
+      ]
     }
   ],
   "x-events": [
@@ -13091,6 +13498,13 @@
           "error": {
             "type": "string",
             "description": "Why it last failed, or empty."
+          },
+          "hardware": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Devices it works with, from its manifest (\"ENTTEC DMX USB Pro\")."
           }
         }
       },
@@ -14716,6 +15130,178 @@
           "tracks": {
             "type": "object",
             "description": "Track headers: {header, width, height, elements}."
+          }
+        }
+      },
+      "LibraryItemId": {
+        "type": "string",
+        "description": "<type>:<id>, as library.list gives it: extension:org.signalbox.dmx, kind:audio, signal-type:dmx-rgb, module:built-in/effects/reverb.dsp, theme:dark, layout:studio.",
+        "minLength": 3
+      },
+      "LibraryAdd": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "type",
+          "name",
+          "detail"
+        ],
+        "description": "One thing an item adds to Signalbox.",
+        "properties": {
+          "type": {
+            "type": "string",
+            "description": "track kind, track type, instrument, effect, mixer controls, panel, view, output, hardware, theme or layout."
+          },
+          "name": {
+            "type": "string"
+          },
+          "detail": {
+            "type": "string",
+            "description": "A few words more, or empty."
+          }
+        }
+      },
+      "LibraryItem": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "One thing installed on this computer, described for people who don't write code.",
+        "required": [
+          "id",
+          "type",
+          "name",
+          "description",
+          "version",
+          "source",
+          "from",
+          "fromName",
+          "path",
+          "enabled",
+          "active",
+          "status",
+          "problem",
+          "inUse",
+          "can",
+          "adds",
+          "permissions",
+          "hardware"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/LibraryItemId"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "extension",
+              "kind",
+              "signal-type",
+              "module",
+              "theme",
+              "layout"
+            ],
+            "description": "extension: a program that adds features; kind: a kind of track; signal-type: a ready-made signal track (lights, motors) an extension offers; module: a Faust or WebAssembly instrument or effect; theme: colours and fonts; layout: an arrangement of the window."
+          },
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string",
+            "description": "One plain sentence on what it is."
+          },
+          "version": {
+            "type": "string",
+            "description": "Extensions only; empty otherwise."
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "built-in",
+              "user",
+              "extension",
+              "client"
+            ],
+            "description": "Where it came from: it ships with Signalbox, it is in one of the user's folders (or an installed extension), an extension registered it, or another API client registered it."
+          },
+          "from": {
+            "type": "string",
+            "description": "The extension it came with, or empty."
+          },
+          "fromName": {
+            "type": "string",
+            "description": "That extension's name, or empty."
+          },
+          "path": {
+            "type": "string",
+            "description": "Its folder or file on this computer, or empty when it has none (built-ins, registered ones)."
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "active": {
+            "type": "boolean",
+            "description": "Themes and layouts: the one in use."
+          },
+          "status": {
+            "type": "string",
+            "description": "on, off, in use, error, or an extension's state (running, starting, waiting, crashed, stopped)."
+          },
+          "problem": {
+            "type": "string",
+            "description": "What is wrong, or empty."
+          },
+          "inUse": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "How many tracks (kinds) or slots (modules) of the open project use it."
+          },
+          "can": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "toggle",
+              "reload",
+              "reveal",
+              "remove",
+              "use"
+            ],
+            "description": "What can be done with it: library.setEnabled, library.reload, show its folder, library.remove, and switch to it (theme.set / layout.set).",
+            "properties": {
+              "toggle": {
+                "type": "boolean"
+              },
+              "reload": {
+                "type": "boolean"
+              },
+              "reveal": {
+                "type": "boolean"
+              },
+              "remove": {
+                "type": "boolean"
+              },
+              "use": {
+                "type": "boolean"
+              }
+            }
+          },
+          "adds": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LibraryAdd"
+            }
+          },
+          "permissions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Permission"
+            },
+            "description": "Extensions: what it may do."
+          },
+          "hardware": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Devices it works with: an extension's, from its manifest, and the same list on the track types and kinds it registered."
           }
         }
       }

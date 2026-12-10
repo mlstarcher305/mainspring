@@ -19,7 +19,7 @@ target_sources(SignalboxApp PRIVATE
   Source/DeviceView.cpp
   Source/AudioEditor.cpp
   Source/MixerView.cpp
-  Source/ExtensionBrowser.cpp
+  Source/ExtensionManager.cpp
   Source/ExtensionPage.cpp
   Source/PluginSandbox.cpp
   Source/Widgets.cpp
@@ -96,6 +96,8 @@ add_custom_command(TARGET SignalboxApp POST_BUILD
   COMMAND ${CMAKE_COMMAND} -E copy_directory "${PROJECT_SOURCE_DIR}/docs/api" "${www_dest}/docs/api"
   # The example extensions, offered in the Extensions window (www/../extensions).
   COMMAND ${CMAKE_COMMAND} -E copy_directory "${PROJECT_SOURCE_DIR}/extensions" "${www_dest}/../extensions"
+  # The starter Faust and Wasm sounds, listed in Settings > Extensions and the slot menus.
+  COMMAND ${CMAKE_COMMAND} -E copy_directory "${PROJECT_SOURCE_DIR}/modules" "${www_dest}/../modules"
   VERBATIM)
 
 if(APPLE)

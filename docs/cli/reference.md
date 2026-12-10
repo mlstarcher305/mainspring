@@ -2014,3 +2014,64 @@ Example, nothing in the folder yet:
 ```sh
 signalbox kinds reload
 ```
+
+## library
+
+### signalbox library list
+
+List everything installed on this computer: extensions, track kinds, signal track types, sound modules, themes and layouts. Only from this computer.
+
+```
+signalbox library list [--type <string>]
+```
+
+- `--type` ("extension" | "kind" | "signal-type" | "module" | "theme" | "layout"): Only items of this type.
+
+Example, the track kinds:
+
+```sh
+signalbox library list --type kind
+```
+
+### signalbox library set-enabled
+
+Turn an extension, track kind or sound module on or off, and remember the choice. Only from this computer.
+
+```
+signalbox library set-enabled <item> <enabled>
+```
+
+- `<item>` (string): The item's id from library.list.
+- `<enabled>` (boolean): True to turn it on.
+
+Example, turn off the signal track kind:
+
+```sh
+signalbox library set-enabled kind:signal false
+```
+
+### signalbox library reload
+
+Read an item's files again: restart an extension, or read the kinds folder again. Only from this computer.
+
+```
+signalbox library reload [--item <string>]
+```
+
+- `--item` (string): The item's id from library.list; leave out for every folder.
+
+Example, read every folder again:
+
+```sh
+signalbox library reload
+```
+
+### signalbox library remove
+
+Remove something installed: forget an extension, or move a theme, layout, kind package or module out of the user's folders. Only from this computer.
+
+```
+signalbox library remove <item>
+```
+
+- `<item>` (string): The item's id from library.list.

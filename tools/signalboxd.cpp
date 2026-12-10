@@ -47,7 +47,7 @@ void onSignal(int) { quit = true; }
 }  // namespace
 
 int main(int argc, char** argv) {
-    std::string scenePath, token, www, extensionsFile, themesDir, kindsDir;
+    std::string scenePath, token, www, extensionsFile, themesDir, kindsDir, modulesDir;
     bool extensions = true;
     int port = 7400, oscPort = 7401;
     bool allowRemote = false, readyJson = false;
@@ -67,12 +67,14 @@ int main(int argc, char** argv) {
         else if (a == "--no-extensions") extensions = false;
         else if (a == "--themes-dir") themesDir = next();
         else if (a == "--kinds-dir") kindsDir = next();
+        else if (a == "--modules-dir") modulesDir = next();
         else if (a == "--help" || a == "-h") {
             std::printf("usage: signalboxd [SCENE.json] [--port 7400] [--osc-port 7401 (-1 for none)] [--allow-remote]\n"
                         "                   [--token TOKEN] [--www DIR] [--ready-json]\n"
                         "                   [--extensions-file FILE (default ~/.signalbox/extensions.json) | --no-extensions]\n"
                         "                   [--themes-dir DIR (default ~/.signalbox/themes; - for none)]\n"
-                        "                   [--kinds-dir DIR (default ~/.signalbox/kinds; - for none)]\n");
+                        "                   [--kinds-dir DIR (default ~/.signalbox/kinds; - for none)]\n"
+                        "                   [--modules-dir DIR (default ~/.signalbox/modules; - for none)]\n");
             return 0;
         } else if (a.size() > 1 && a[0] == '-') {
             std::fprintf(stderr, "unknown option %s\n", a.c_str());
@@ -141,6 +143,9 @@ int main(int argc, char** argv) {
     opt.extensionsFile = extensionsFile;
     opt.themesDir = themesDir;
     opt.kindsDir = kindsDir;
+    opt.modulesDir = modulesDir;
+    if (std::error_code ec; fs::is_directory(fs::path(www) / "modules", ec))
+        opt.bundledModulesDir = (fs::path(www) / "modules").string();
     api::ApiHost host(session, opt);
     std::string err;
     if (!host.start(&err)) {

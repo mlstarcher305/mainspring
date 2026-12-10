@@ -87,6 +87,8 @@ tracks made from them stay.
 `kinds.setEnabled` turns a kind off or on, and Signalbox remembers the choice in
 `~/.signalbox/kinds/settings.json`. A kind that is off is not offered when you add a track. Tracks that
 already use it keep working. The bundled audio, MIDI and signal kinds can be turned off too.
+In the app, **Settings > Extensions > Track types** (also Track > Manage track types...) lists every
+kind with a switch, and Reload, Show in Finder and Remove for packages in the kinds folder.
 
 A package with the id `audio` replaces the bundled audio kind. `kinds.list` shows it with `replaces: true`,
 and the bundled one comes back if the package goes away.

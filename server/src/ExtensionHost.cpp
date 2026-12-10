@@ -162,6 +162,14 @@ ExtensionManifest ExtensionManifest::load(const fs::path& folder, const std::str
             m.permissions.push_back(p.get<std::string>());
         }
     }
+    if (j.contains("hardware")) {
+        if (!j["hardware"].is_array()) invalid("\"hardware\" must be a list of device names");
+        for (const auto& h : j["hardware"]) {
+            if (!h.is_string() || h.get<std::string>().empty() || h.get<std::string>().size() > 80)
+                invalid("\"hardware\" must be a list of device names (1 to 80 characters each)");
+            m.hardware.push_back(h.get<std::string>());
+        }
+    }
     if (j.contains("themes")) {
         if (!j["themes"].is_array()) invalid("\"themes\" must be a list of theme files");
         for (const auto& t : j["themes"]) {
@@ -310,6 +318,7 @@ json ExtensionHost::toJson(const Ext& e) const {
             {"permissions", e.m.permissions},
             {"panel", e.m.panel.empty() ? std::string() : "/extensions/" + e.m.id + "/"},
             {"views", viewsJson(e.m.id, e.m)},
+            {"hardware", e.m.hardware},
             {"error", e.error}};
 }
 

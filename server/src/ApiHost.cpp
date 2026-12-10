@@ -27,6 +27,11 @@ std::string defaultKindsDir() {
     return home ? (fs::path(home) / ".signalbox" / "kinds").string() : std::string();
 }
 
+std::string defaultModulesDir() {
+    const char* home = std::getenv("HOME");
+    return home ? (fs::path(home) / ".signalbox" / "modules").string() : std::string();
+}
+
 std::string defaultTokenFile() {
     const char* home = std::getenv("HOME");
     if (!home) return std::string();
@@ -74,6 +79,8 @@ ApiHost::ApiHost(Session& session, Options options) : session_(session), options
     if (options_.tokenFile.empty()) options_.tokenFile = defaultTokenFile();
     if (options_.kindsDir.empty()) options_.kindsDir = defaultKindsDir();
     if (options_.kindsDir == "-") options_.kindsDir.clear();
+    if (options_.modulesDir.empty()) options_.modulesDir = defaultModulesDir();
+    if (options_.modulesDir == "-") options_.modulesDir.clear();
     reloadKinds();
     if (options_.token.empty()) options_.token = loadOrCreateToken(options_.tokenFile);
     if (options_.extensions) {
@@ -106,6 +113,7 @@ bool ApiHost::start(std::string* error) {
     }
     themes_->bind(*api_);
     layouts_->bind(*api_);
+    bindLibrary();
     ServerOptions so;
     so.httpPort = options_.httpPort;
     so.oscPort = options_.oscPort;
