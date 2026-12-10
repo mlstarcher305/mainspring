@@ -774,6 +774,7 @@ void MainComponent::timerCallback() {
     if (api_) api_->tick();
     state_ = session_->state();
     if (session_->showSafe() != showShown_) applyShowSafe(session_->showSafe());
+    if (state_.projectPath != recentSeen_) rememberProject(state_.projectPath);
 
     std::vector<std::string> ids;
     for (const auto& c : state_.clocks) ids.push_back(c.id);
@@ -1442,6 +1443,78 @@ void MainComponent::closeEditorsFor(const std::string& trackId) {
 
 // ------------------------------------------------------------------ project files
 
+namespace {
+juce::File recentFile() {
+    return juce::File::getSpecialLocation(juce::File::userHomeDirectory).getChildFile(".signalbox").getChildFile("recent.json");
+}
+}  // namespace
+
+void MainComponent::rememberProject(const std::string& path) {
+    if (recentSeen_ == "\x01") {
+        // First call: read the saved list.
+        try {
+            const auto j = nlohmann::json::parse(recentFile().loadFileAsString().toStdString());
+            for (const auto& p : j.value("projects", nlohmann::json::array()))
+                if (p.is_string()) recent_.add(juce::String(p.get<std::string>()));
+        } catch (...) {
+        }
+    }
+    recentSeen_ = path;
+    if (!path.empty()) {
+        recent_.removeString(juce::String(path));
+        recent_.insert(0, juce::String(path));
+    }
+    // Projects that moved or were deleted drop out.
+    for (int i = recent_.size(); --i >= 0;)
+        if (!juce::File(recent_[i]).exists()) recent_.remove(i);
+    while (recent_.size() > 10) recent_.remove(recent_.size() - 1);
+    nlohmann::json j = {{"projects", nlohmann::json::array()}};
+    for (const auto& p : recent_) j["projects"].push_back(p.toStdString());
+    recentFile().getParentDirectory().createDirectory();
+    recentFile().replaceWithText(juce::String(j.dump(2)));
+}
+
+void MainComponent::openRecent(const juce::File& project) {
+    if (showShown_) return;
+    auto go = [safe = juce::Component::SafePointer<MainComponent>(this), project] {
+        if (!safe) return;
+        safe->editors_.clear();
+        std::string error;
+        if (safe->session_->open(project.getFullPathName().toStdString(), error))
+            safe->log("Opened " + project.getFullPathName());
+        else
+            safe->log("Could not open " + project.getFullPathName() + ": " + juce::String(error));
+    };
+    if (state_.dirty) saveProject(false, go);
+    else go();
+}
+
+namespace {
+int commandForAction(const juce::String& action) {
+    if (action == "audio") return MainComponent::cmdAddAudio;
+    if (action == "midi") return MainComponent::cmdAddMidi;
+    if (action == "import") return MainComponent::cmdImport;
+    if (action == "open") return MainComponent::cmdOpen;
+    if (action == "demo") return MainComponent::cmdDemoTwoClocks;
+    if (action == "play") return MainComponent::cmdPlayStop;
+    if (action == "browser") return MainComponent::cmdViewBrowser;
+    if (action == "marker") return MainComponent::cmdAddMarker;
+    if (action == "settings") return MainComponent::cmdSettings;
+    return 0;
+}
+}  // namespace
+
+void MainComponent::startAction(const juce::String& action) {
+    if (const int id = commandForAction(action)) commands_.invokeDirectly(id, true);
+}
+
+juce::String MainComponent::keyFor(const juce::String& action) {
+    const int id = commandForAction(action);
+    if (id == 0) return {};
+    const auto keys = commands_.getKeyMappings()->getKeyPressesAssignedToCommand(id);
+    return keys.isEmpty() ? juce::String() : keys.getFirst().getTextDescriptionWithIcons();
+}
+
 void MainComponent::newProject() {
     auto go = [safe = juce::Component::SafePointer<MainComponent>(this)] {
         if (!safe) return;
@@ -1878,6 +1951,18 @@ juce::PopupMenu MainComponent::menuNamed(const juce::String& name) {
     if (name == "File") {
         m.addCommandItem(c, cmdNew);
         m.addCommandItem(c, cmdOpen);
+        juce::PopupMenu recent;
+        for (const auto& path : recent_)
+            recent.addItem(juce::File(path).getFileNameWithoutExtension(), !showShown_,
+                           false, [this, path] { openRecent(juce::File(path)); });
+        if (!recent_.isEmpty()) {
+            recent.addSeparator();
+            recent.addItem("Clear the list", [this] {
+                recent_.clear();
+                rememberProject({});
+            });
+        }
+        m.addSubMenu("Open Recent", recent, !recent_.isEmpty());
         m.addSeparator();
         m.addCommandItem(c, cmdSave);
         m.addCommandItem(c, cmdSaveAs);

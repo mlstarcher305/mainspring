@@ -1526,6 +1526,148 @@ private:
     bool updating_ = false;
 };
 
+// What an empty project shows in place of tracks: the ways to start, the
+// projects opened lately and a few keys worth knowing. Files dropped on it
+// land in the arrange view (the drop target is the parent), so it also says so.
+class ArrangeView::EmptyState final : public juce::Component {
+public:
+    explicit EmptyState(ArrangeView& owner) : owner_(owner) {
+        auto make = [this](juce::TextButton& b, const juce::String& text, const juce::String& action) {
+            b.setButtonText(text);
+            b.onClick = [this, action] { owner_.host_.startAction(action); };
+            addAndMakeVisible(b);
+            actions_.push_back({&b, action});
+        };
+        make(audio_, "Audio track", "audio");
+        make(midi_, "MIDI track", "midi");
+        make(import_, "Import files...", "import");
+        make(open_, "Open a project...", "open");
+        make(demo_, "Try the demo", "demo");
+        setRole(audio_, "accent");
+        setRole(midi_, "accent");
+    }
+
+    // Rebuilds the recent list and shortcut hints (call when it shows).
+    void refresh() {
+        for (auto& a : actions_) {
+            const auto key = owner_.host_.keyFor(a.action);
+            a.button->setTooltip(key.isEmpty() ? juce::String() : a.button->getButtonText() + "  (" + key + ")");
+            a.button->setEnabled(!owner_.locked_);
+        }
+        recent_.clear();
+        for (const auto& path : owner_.host_.recentProjects()) {
+            if (recent_.size() >= 5) break;
+            const juce::File f(path);
+            auto* link = recent_.add(new juce::HyperlinkButton(f.getFileNameWithoutExtension(), {}));
+            link->setTooltip(path);
+            link->setFont(juce::FontOptions(13.0f), false, juce::Justification::left);
+            link->setColour(juce::HyperlinkButton::textColourId, T().accent);
+            link->onClick = [this, f] { owner_.host_.openRecent(f); };
+            link->setEnabled(!owner_.locked_);
+            addAndMakeVisible(link);
+        }
+        tips_.clear();
+        auto tip = [this](const juce::String& action, const juce::String& what) {
+            const auto key = owner_.host_.keyFor(action);
+            if (key.isNotEmpty()) tips_.add(key + "  " + what);
+        };
+        tip("play", "plays and stops");
+        tip("browser", "shows the file browser");
+        tip("marker", "adds a marker at the playhead");
+        tip("settings", "opens Settings (Shortcuts lists every key)");
+        resized();
+        repaint();
+    }
+
+    void paint(juce::Graphics& g) override {
+        const auto& t = T();
+        const auto card = cardBounds();
+        g.setColour(t.panelAlt);
+        g.fillRoundedRectangle(card.toFloat(), 8.0f);
+        g.setColour(t.border);
+        g.drawRoundedRectangle(card.toFloat().reduced(0.5f), 8.0f, 1.0f);
+
+        auto r = card.reduced(24, 20);
+        g.setColour(t.text);
+        g.setFont(juce::FontOptions(22.0f, juce::Font::bold));
+        g.drawText(owner_.locked_ ? "Nothing here yet" : "Start a song", r.removeFromTop(30), juce::Justification::left);
+        g.setColour(t.textDim);
+        g.setFont(juce::FontOptions(13.0f));
+        g.drawFittedText(owner_.locked_ ? "Show-safe is on, so nothing can be added. Turn it off with the Show button."
+                         : owner_.state_.tracks.empty()
+                             ? "Add a track, or drop audio files and Faust modules anywhere here."
+                             : "Arm a track and record, double-click a MIDI lane to draw notes, or drop audio files "
+                               "and Faust modules on a track.",
+                         r.removeFromTop(36), juce::Justification::topLeft, 2, 1.0f);
+        if (!recent_.isEmpty()) {
+            g.setColour(t.textDim);
+            g.setFont(juce::FontOptions(11.0f, juce::Font::bold));
+            g.drawText("RECENT", recentLabel_, juce::Justification::left);
+        }
+        if (!tips_.isEmpty()) {
+            g.setColour(t.border);
+            g.drawHorizontalLine(tipsArea_.getY() - 8, static_cast<float>(tipsArea_.getX()),
+                                 static_cast<float>(tipsArea_.getRight()));
+            g.setColour(t.textDim);
+            g.setFont(juce::FontOptions(12.0f));
+            auto tr = tipsArea_;
+            for (const auto& line : tips_) g.drawText(line, tr.removeFromTop(18), juce::Justification::left, true);
+        }
+    }
+
+    // Only the card takes the mouse: around it, clicks and drops reach the tracks.
+    bool hitTest(int x, int y) override { return cardBounds().contains(x, y); }
+
+    // The height the card wants (the arrange view hides it when there's no room).
+    int wantedHeight() const {
+        return 20 + 30 + 36 + 6 + 30 + 8 + 26 + 14 + (recent_.isEmpty() ? 0 : 16 + 22 * recent_.size() + 10) +
+               (tips_.isEmpty() ? 0 : 16 + 18 * tips_.size()) + 20 + 32;
+    }
+
+    void resized() override {
+        auto r = cardBounds().reduced(24, 20);
+        r.removeFromTop(30 + 36 + 6);
+        auto row = r.removeFromTop(30);
+        const int half = (row.getWidth() - 8) / 2;
+        audio_.setBounds(row.removeFromLeft(half));
+        midi_.setBounds(row.removeFromRight(half));
+        r.removeFromTop(8);
+        row = r.removeFromTop(26);
+        const int third = (row.getWidth() - 16) / 3;
+        import_.setBounds(row.removeFromLeft(third));
+        demo_.setBounds(row.removeFromRight(third));
+        open_.setBounds(row.withSizeKeepingCentre(third, row.getHeight()));
+        r.removeFromTop(14);
+        if (!recent_.isEmpty()) {
+            recentLabel_ = r.removeFromTop(16);
+            for (auto* link : recent_) link->setBounds(r.removeFromTop(22));
+            r.removeFromTop(10);
+        }
+        tipsArea_ = r.withTrimmedTop(8).withHeight(18 * tips_.size());
+    }
+
+private:
+    juce::Rectangle<int> cardBounds() const {
+        const int h = wantedHeight() - 32;
+        const int w = std::min(480, getWidth() - 32);
+        auto area = getLocalBounds().reduced(16);
+        // A little above centre, where the eye lands first.
+        const int y = std::max(area.getY(), area.getY() + (area.getHeight() - h) * 2 / 5);
+        return {area.getCentreX() - w / 2, y, w, std::min(h, area.getHeight())};
+    }
+
+    struct Action {
+        juce::TextButton* button;
+        juce::String action;
+    };
+    ArrangeView& owner_;
+    juce::TextButton audio_, midi_, import_, open_, demo_;
+    std::vector<Action> actions_;
+    juce::OwnedArray<juce::HyperlinkButton> recent_;
+    juce::StringArray tips_;
+    juce::Rectangle<int> recentLabel_, tipsArea_;
+};
+
 class ArrangeView::Rows final : public juce::Component {
 public:
     explicit Rows(ArrangeView& owner) : owner_(owner) {}
@@ -1561,6 +1703,7 @@ ArrangeView::ArrangeView(ArrangeHost& host) : host_(host) {
     ruler_ = std::make_unique<Ruler>(*this);
     markerLane_ = std::make_unique<MarkerLane>(*this);
     rows_ = std::make_unique<Rows>(*this);
+    empty_ = std::make_unique<EmptyState>(*this);
     setTrackLayout(nlohmann::json::object());
     addAndMakeVisible(*ruler_);
     addAndMakeVisible(*markerLane_);
@@ -1570,6 +1713,7 @@ ArrangeView::ArrangeView(ArrangeHost& host) : host_(host) {
     hScroll_.addListener(this);
     hScroll_.setAutoHide(false);
     addAndMakeVisible(hScroll_);
+    addChildComponent(*empty_);
     setWantsKeyboardFocus(true);
 }
 
@@ -1637,6 +1781,17 @@ void ArrangeView::update(const SessionState& state) {
     // Tracks the tree missed (shouldn't happen) still show.
     for (const auto& t : state_.tracks)
         if (!placed.count(t.id)) entries.push_back({false, t.id, 0, {}, {}});
+
+    // Nothing recorded or placed yet: the ways to start show below the tracks.
+    bool anyClips = false;
+    for (const auto& t : state_.tracks) anyClips = anyClips || !t.clips.empty();
+    const bool start = !anyClips;
+    if (start != startWanted_ || state_.tracks.size() != startTracks_) {
+        startWanted_ = start;
+        startTracks_ = state_.tracks.size();
+        if (start) empty_->refresh();
+        placeEmptyState();
+    }
 
     juce::String key;
     for (const auto& e : entries) key << (e.group ? "g:" : "t:") << e.id << ";";
@@ -1744,6 +1899,14 @@ void ArrangeView::scrollBarMoved(juce::ScrollBar*, double newRangeStart) {
     for (auto* r : rows_->order) r->repaint();
 }
 
+void ArrangeView::placeEmptyState() {
+    // Below the tracks, when it fits; hidden once anything is on the timeline.
+    auto area = viewport_.getBounds().withTrimmedTop(rows_->totalHeight());
+    const bool fits = area.getHeight() >= empty_->wantedHeight() || state_.tracks.empty();
+    empty_->setBounds(area);
+    empty_->setVisible(startWanted_ && fits && area.getHeight() > 120);
+}
+
 void ArrangeView::zoom(float factor, float anchorX) {
     const double anchor = xToSeconds(anchorX);
     pixelsPerSecond_ = juce::jlimit(2.0, 800.0, pixelsPerSecond_ * factor);
@@ -1765,6 +1928,7 @@ void ArrangeView::resized() {
     markerLane_->setBounds(markers.getX() + laneLeft(), markers.getY(), laneWidth(), markers.getHeight());
     hScroll_.setBounds(bottom.getX() + laneLeft(), bottom.getY(), laneWidth(), bottom.getHeight());
     rows_->resized();
+    placeEmptyState();
     updateScrollRange();
 }
 
@@ -1777,10 +1941,6 @@ void ArrangeView::paint(juce::Graphics& g) {
                                    : "Tracks   (right-click a header for its layout)",
                hx + 8, 0,
                headerWidth_ - 8, kRulerHeight + kMarkerHeight, juce::Justification::left, true);
-    if (rows_->rows.isEmpty()) {
-        g.drawText("No tracks yet. Use Add track.", getLocalBounds().withTrimmedTop(kRulerHeight + kMarkerHeight + 20),
-                   juce::Justification::centredTop);
-    }
 }
 
 // ------------------------------------------------------------------ track layout
@@ -1991,6 +2151,7 @@ std::optional<std::pair<double, double>> ArrangeView::loopCandidate() const {
 void ArrangeView::setLocked(bool locked) {
     if (locked_ == locked) return;
     locked_ = locked;
+    if (empty_->isVisible()) empty_->refresh();
     update(state_);
     repaint();
 }
