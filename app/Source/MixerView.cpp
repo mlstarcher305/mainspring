@@ -133,7 +133,7 @@ public:
     void setRowMode(bool row, int depth) {
         row_ = row;
         depth_ = depth;
-        for (auto& b : slots_) b->setVisible(!row_);
+        for (size_t i = 0; i < slots_.size(); ++i) slots_[i]->setVisible(!row_ && !(i == 0 && noInstrument_));
         sends_.setVisible(!row_);
         collapse_.setVisible(!row_);
         output_.setVisible(!row_);
@@ -197,6 +197,14 @@ public:
 
         // Slots.
         if (track) {
+            // Only tracks that hold MIDI play an instrument: audio tracks get
+            // inserts alone (unless something was put there before).
+            const bool noInstrument = !track->holdsType("midi") && !track->slots.empty() && track->slots[0].spec.empty();
+            if (noInstrument != noInstrument_ && !slots_.empty()) {
+                noInstrument_ = noInstrument;
+                slots_[0]->setVisible(!row_ && !noInstrument_);
+                resized();
+            }
             for (size_t s = 0; s < slots_.size() && s < track->slots.size(); ++s) {
                 const auto& sl = track->slots[s];
                 juce::String label = sl.spec.empty() ? juce::String(s == 0 ? "+ instrument" : "-")
@@ -459,7 +467,8 @@ public:
         auto r = getLocalBounds().reduced(5);
         header_ = r.removeFromTop(37);
         r.removeFromTop(3);
-        for (auto& s : slots_) s->setBounds(r.removeFromTop(kRow).reduced(0, 1));
+        for (auto& s : slots_)
+            if (s->isVisible()) s->setBounds(r.removeFromTop(kRow).reduced(0, 1));
         if (!slots_.empty()) r.removeFromTop(3);
         {
             auto row = r.removeFromTop(kRow + 2);
@@ -793,6 +802,7 @@ private:
     std::vector<std::pair<juce::String, int>> chips_;
     juce::Rectangle<int> header_, latencyArea_;
     std::vector<std::unique_ptr<juce::TextButton>> slots_;
+    bool noInstrument_ = false;  // an audio track: no instrument slot shown
     juce::TextButton sends_{"Sends"}, auto_{"auto"}, collapse_{"hide"};
     juce::ComboBox output_;
     LevelMeter meter_;

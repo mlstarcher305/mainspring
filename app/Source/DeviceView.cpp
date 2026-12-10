@@ -429,9 +429,11 @@ void DeviceView::refresh() {
     const auto state = session_.state();
     bool isTrack = false;
     std::vector<SlotView> slots;
+    size_t first = 0;  // audio tracks have no instrument card
     for (const auto& t : state.tracks)
         if (t.id == strip_) {
             isTrack = true;
+            if (!t.holdsType("midi") && !t.slots.empty() && t.slots[0].spec.empty()) first = 1;
             for (const auto& sl : t.slots) {
                 SlotView v;
                 if (!sl.spec.empty()) v.name = sl.loadedName.empty() ? juce::String(sl.spec.name) : juce::String(sl.loadedName);
@@ -452,7 +454,7 @@ void DeviceView::refresh() {
                 }
     StripInfo info;
     session_.stripInfo(strip_, info);
-    juce::String sig = juce::String(strip_) + (isTrack ? "|t" : "|b") + (locked_ ? "|locked" : "");
+    juce::String sig = juce::String(strip_) + (isTrack ? "|t" : "|b") + (locked_ ? "|locked" : "") + "|" + juce::String(static_cast<int>(first));
     for (size_t i = 0; i < slots.size(); ++i) {
         auto& v = slots[i];
         if (i < info.slotBypass.size()) v.bypass = info.slotBypass[i];
@@ -464,14 +466,14 @@ void DeviceView::refresh() {
     if (sig != signature_) {
         signature_ = sig;
         cardList_.clear();
-        for (size_t i = 0; i < slots.size(); ++i) {
+        for (size_t i = first; i < slots.size(); ++i) {
             auto c = std::make_unique<Card>(*this, strip_, static_cast<int>(i), isTrack, slots[i]);
             cards_.addAndMakeVisible(*c);
             cardList_.push_back(std::move(c));
         }
         resized();
     }
-    for (size_t i = 0; i < cardList_.size() && i < slots.size(); ++i) cardList_[i]->update(slots[i]);
+    for (size_t i = 0; i < cardList_.size() && i + first < slots.size(); ++i) cardList_[i]->update(slots[i + first]);
 }
 
 }  // namespace signalbox::app
