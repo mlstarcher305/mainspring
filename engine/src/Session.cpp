@@ -15,6 +15,7 @@
 #include <sstream>
 
 #include "signalbox/Instruments.h"
+#include "signalbox/Sampler.h"
 #include "signalbox/Scene.h"
 #include "signalbox/Wav.h"
 
@@ -98,6 +99,10 @@ Session::Session() {
         "builtin",
         [](const SlotSpec& spec, double, int) {
             SlotLoadResult r;
+            if (spec.name == "sampler") {
+                r.processor = Sampler::load(spec.path, r.error);
+                return r;
+            }
             r.processor = makeBuiltinInstrument(spec.name);
             if (!r.processor) r.error = "no built-in instrument called '" + spec.name + "'";
             return r;
