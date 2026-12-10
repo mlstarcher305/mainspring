@@ -55,9 +55,6 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#clocks.setMeter">clocks.setMeter</a>
 <a href="#clocks.link">clocks.link</a>
 <a href="#clocks.unlink">clocks.unlink</a>
-<h2>sync</h2>
-<a href="#sync.get">sync.get</a>
-<a href="#sync.set">sync.set</a>
 <h2>tracks</h2>
 <a href="#tracks.list">tracks.list</a>
 <a href="#tracks.get">tracks.get</a>
@@ -74,6 +71,7 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#clips.setNotes">clips.setNotes</a>
 <a href="#clips.move">clips.move</a>
 <a href="#clips.setLength">clips.setLength</a>
+<a href="#clips.remove">clips.remove</a>
 <a href="#clips.trim">clips.trim</a>
 <a href="#clips.split">clips.split</a>
 <a href="#clips.duplicate">clips.duplicate</a>
@@ -88,18 +86,7 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#clips.transients">clips.transients</a>
 <a href="#clips.slice">clips.slice</a>
 <a href="#clips.peaks">clips.peaks</a>
-<a href="#clips.remove">clips.remove</a>
 <a href="#clips.setControls">clips.setControls</a>
-<h2>ports</h2>
-<a href="#ports.register">ports.register</a>
-<a href="#ports.unregister">ports.unregister</a>
-<a href="#ports.list">ports.list</a>
-<h2>signals</h2>
-<a href="#signals.registerType">signals.registerType</a>
-<a href="#signals.listTypes">signals.listTypes</a>
-<a href="#signals.get">signals.get</a>
-<a href="#signals.set">signals.set</a>
-<a href="#signals.setLane">signals.setLane</a>
 <h2>mixer</h2>
 <a href="#mixer.get">mixer.get</a>
 <a href="#mixer.addBus">mixer.addBus</a>
@@ -139,20 +126,6 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#project.save">project.save</a>
 <a href="#project.open">project.open</a>
 <a href="#project.preload">project.preload</a>
-<h2>show</h2>
-<a href="#show.get">show.get</a>
-<a href="#show.set">show.set</a>
-<h2>bus</h2>
-<a href="#bus.post">bus.post</a>
-<h2>extensions</h2>
-<a href="#extensions.list">extensions.list</a>
-<a href="#extensions.install">extensions.install</a>
-<a href="#extensions.uninstall">extensions.uninstall</a>
-<a href="#extensions.setEnabled">extensions.setEnabled</a>
-<a href="#extensions.restart">extensions.restart</a>
-<h2>events</h2>
-<a href="#events.subscribe">events.subscribe</a>
-<a href="#events.unsubscribe">events.unsubscribe</a>
 <h2>theme</h2>
 <a href="#theme.list">theme.list</a>
 <a href="#theme.get">theme.get</a>
@@ -161,6 +134,34 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#theme.remove">theme.remove</a>
 <a href="#theme.tokens">theme.tokens</a>
 <a href="#theme.check">theme.check</a>
+<h2>extensions</h2>
+<a href="#extensions.list">extensions.list</a>
+<a href="#extensions.install">extensions.install</a>
+<a href="#extensions.uninstall">extensions.uninstall</a>
+<a href="#extensions.setEnabled">extensions.setEnabled</a>
+<a href="#extensions.restart">extensions.restart</a>
+<a href="#extensions.logs">extensions.logs</a>
+<h2>events</h2>
+<a href="#events.subscribe">events.subscribe</a>
+<a href="#events.unsubscribe">events.unsubscribe</a>
+<h2>sync</h2>
+<a href="#sync.get">sync.get</a>
+<a href="#sync.set">sync.set</a>
+<h2>ports</h2>
+<a href="#ports.register">ports.register</a>
+<a href="#ports.unregister">ports.unregister</a>
+<a href="#ports.list">ports.list</a>
+<h2>signals</h2>
+<a href="#signals.registerType">signals.registerType</a>
+<a href="#signals.listTypes">signals.listTypes</a>
+<a href="#signals.get">signals.get</a>
+<a href="#signals.set">signals.set</a>
+<a href="#signals.setLane">signals.setLane</a>
+<h2>show</h2>
+<a href="#show.get">show.get</a>
+<a href="#show.set">show.set</a>
+<h2>bus</h2>
+<a href="#bus.post">bus.post</a>
 <h2>Event notifications</h2>
 <a href="#event-transport.changed">transport.changed</a>
 <a href="#event-clocks.tick">clocks.tick</a>
@@ -714,55 +715,6 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   &quot;beat&quot;: 1
 }</pre></div></div>
 <div class="lbl">OSC</div><pre>/signalbox/clocks/unlink &quot;b&quot;</pre>
-</section>
-<h2 class="sec">sync</h2>
-<section class="m" id="sync.get"><h3>sync.get</h3><p class="sum">Which clocks send MIDI clock, follow MIDI clock and follow Ableton Link.</p>
-<div class="tags"><span class="tag">WebSocket only</span></div>
-<div>Result: <code><a href="#type-SyncState">SyncState</a></code></div>
-<div class="lbl" style="margin-top:14px;font-weight:600">Read the sync settings</div>
-<pre>await ms.sync.get();</pre>
-<div class="ex"><div><div class="lbl">Request</div>
-<pre>{
-  &quot;jsonrpc&quot;: &quot;2.0&quot;,
-  &quot;id&quot;: 1,
-  &quot;method&quot;: &quot;sync.get&quot;,
-  &quot;params&quot;: {}
-}</pre></div><div><div class="lbl">Result</div><pre>{
-  &quot;midiClockOut&quot;: &quot;&quot;,
-  &quot;midiClockIn&quot;: &quot;&quot;,
-  &quot;link&quot;: &quot;&quot;,
-  &quot;linkAvailable&quot;: false,
-  &quot;linkPeers&quot;: 0,
-  &quot;midiClockInBpm&quot;: 0
-}</pre></div></div>
-</section>
-<section class="m" id="sync.set"><h3>sync.set</h3><p class="sum">Choose which clocks send MIDI clock, follow MIDI clock and follow Ableton Link. Leave a field out to keep it.</p>
-<div class="tags"><span class="tag">WebSocket only</span></div>
-<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
-<tr><td><code>midiClockOut</code></td><td><code>string</code></td><td>Clock to send as MIDI clock.</td></tr>
-<tr><td><code>midiClockIn</code></td><td><code>string</code></td><td>Clock to follow incoming MIDI clock.</td></tr>
-<tr><td><code>link</code></td><td><code>string</code></td><td>Clock to follow Ableton Link.</td></tr>
-</table>
-<div>Result: <code><a href="#type-SyncState">SyncState</a></code></div>
-<div style="margin-top:6px">Errors: <code>1001</code> Not found</div>
-<div class="lbl" style="margin-top:14px;font-weight:600">Send clock A as MIDI clock</div>
-<pre>await ms.sync.set({ midiClockOut: &quot;a&quot; });</pre>
-<div class="ex"><div><div class="lbl">Request</div>
-<pre>{
-  &quot;jsonrpc&quot;: &quot;2.0&quot;,
-  &quot;id&quot;: 1,
-  &quot;method&quot;: &quot;sync.set&quot;,
-  &quot;params&quot;: {
-    &quot;midiClockOut&quot;: &quot;a&quot;
-  }
-}</pre></div><div><div class="lbl">Result</div><pre>{
-  &quot;midiClockOut&quot;: &quot;a&quot;,
-  &quot;midiClockIn&quot;: &quot;&quot;,
-  &quot;link&quot;: &quot;&quot;,
-  &quot;linkAvailable&quot;: false,
-  &quot;linkPeers&quot;: 0,
-  &quot;midiClockInBpm&quot;: 0
-}</pre></div></div>
 </section>
 <h2 class="sec">tracks</h2>
 <section class="m" id="tracks.list"><h3>tracks.list</h3><p class="sum">List every track in order, without clips and slots.</p>
@@ -1489,6 +1441,30 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   &quot;notes&quot;: []
 }</pre></div></div>
 <div class="lbl">OSC</div><pre>/signalbox/clips/setLength &quot;drums&quot; &quot;c1&quot; 8</pre>
+</section>
+<section class="m" id="clips.remove"><h3>clips.remove</h3><p class="sum">Remove a clip.</p>
+<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">OSC /signalbox/clips/remove track clip</span><span class="tag">sends clips.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>track</code> <span class="req">required</span></td><td><code>TrackId</code></td><td>The track's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>clip</code> <span class="req">required</span></td><td><code>ClipId</code></td><td>The clip's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+</table>
+<div>Result: <code>{ removed: ClipId; }</code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1010</code> Show-safe mode is on</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Remove clip c1 <span style="font-weight:400">(after clips.addMidi)</span></div>
+<pre>await ms.clips.remove({ track: &quot;drums&quot;, clip: &quot;c1&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;clips.remove&quot;,
+  &quot;params&quot;: {
+    &quot;track&quot;: &quot;drums&quot;,
+    &quot;clip&quot;: &quot;c1&quot;
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;removed&quot;: &quot;c1&quot;
+}</pre></div></div>
+<div class="lbl">OSC</div><pre>/signalbox/clips/remove &quot;drums&quot; &quot;c1&quot;</pre>
 </section>
 <section class="m" id="clips.trim"><h3>clips.trim</h3><p class="sum">Trim a clip to a new start and end.</p>
 <p class="desc">Positions are quarters on the track's clock. The sound stays where it was in time: trimming the front cuts it away instead of sliding it. Undoable.</p>
@@ -2281,30 +2257,6 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   }
 }</pre></div><div><div class="lbl">Error</div><pre>error 1001 (NotFound)</pre></div></div>
 </section>
-<section class="m" id="clips.remove"><h3>clips.remove</h3><p class="sum">Remove a clip.</p>
-<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">OSC /signalbox/clips/remove track clip</span><span class="tag">sends clips.changed</span></div>
-<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
-<tr><td><code>track</code> <span class="req">required</span></td><td><code>TrackId</code></td><td>The track's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
-<tr><td><code>clip</code> <span class="req">required</span></td><td><code>ClipId</code></td><td>The clip's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
-</table>
-<div>Result: <code>{ removed: ClipId; }</code></div>
-<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1010</code> Show-safe mode is on</div>
-<div class="lbl" style="margin-top:14px;font-weight:600">Remove clip c1 <span style="font-weight:400">(after clips.addMidi)</span></div>
-<pre>await ms.clips.remove({ track: &quot;drums&quot;, clip: &quot;c1&quot; });</pre>
-<div class="ex"><div><div class="lbl">Request</div>
-<pre>{
-  &quot;jsonrpc&quot;: &quot;2.0&quot;,
-  &quot;id&quot;: 1,
-  &quot;method&quot;: &quot;clips.remove&quot;,
-  &quot;params&quot;: {
-    &quot;track&quot;: &quot;drums&quot;,
-    &quot;clip&quot;: &quot;c1&quot;
-  }
-}</pre></div><div><div class="lbl">Result</div><pre>{
-  &quot;removed&quot;: &quot;c1&quot;
-}</pre></div></div>
-<div class="lbl">OSC</div><pre>/signalbox/clips/remove &quot;drums&quot; &quot;c1&quot;</pre>
-</section>
 <section class="m" id="clips.setControls"><h3>clips.setControls</h3><p class="sum">Replace a MIDI clip's controller points: CCs, pitch bend and pressure.</p>
 <p class="desc">Each point sends one MIDI message when the clip plays it (at the same moment, before any note that starts there). Loops and offsets apply as for notes. Undoable.</p>
 <div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends clips.changed</span></div>
@@ -2381,275 +2333,6 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
     &quot;controls&quot;: []
   }
 }</pre></div><div><div class="lbl">Error</div><pre>error 1001 (NotFound)</pre></div></div>
-</section>
-<h2 class="sec">ports</h2>
-<section class="m" id="ports.register"><h3>ports.register</h3><p class="sum">Register an output port: this connection then receives a ports.frame event for it about rateHz times a second, ahead of time.</p>
-<p class="desc">For drivers such as DMX lighting. The port goes away when this connection closes. Registering an id again from the same connection updates it.</p>
-<div class="tags"><span class="tag">WebSocket only</span></div>
-<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
-<tr><td><code>id</code> <span class="req">required</span></td><td><code>string</code></td><td>The port's id, unique in this session. <span style="color:var(--muted)">(1 to 100 characters)</span></td></tr>
-<tr><td><code>name</code></td><td><code>string</code></td><td>A display name. Default: the id. <span style="color:var(--muted)">(up to 200 characters)</span></td></tr>
-<tr><td><code>rateHz</code></td><td><code>number</code></td><td>Default 40. <span style="color:var(--muted)">(≥ 1, ≤ 1000)</span></td></tr>
-<tr><td><code>latencyMs</code></td><td><code>number</code></td><td>Default 0. <span style="color:var(--muted)">(≥ 0, ≤ 2000)</span></td></tr>
-<tr><td><code>leadMs</code></td><td><code>number</code></td><td>Default 120. <span style="color:var(--muted)">(≥ 10, ≤ 2000)</span></td></tr>
-<tr><td><code>mirror</code></td><td><code>string</code></td><td>Receive the frames of the tracks routed to this other port as well, e.g. a visualizer next to a driver.</td></tr>
-</table>
-<div>Result: <code><a href="#type-Port">Port</a></code></div>
-<div style="margin-top:6px">Errors: <code>1004</code> Invalid value</div>
-<div class="lbl" style="margin-top:14px;font-weight:600">Register a DMX port</div>
-<pre>await ms.ports.register({ id: &quot;dmx&quot;, name: &quot;DMX&quot; });</pre>
-<div class="ex"><div><div class="lbl">Request</div>
-<pre>{
-  &quot;jsonrpc&quot;: &quot;2.0&quot;,
-  &quot;id&quot;: 1,
-  &quot;method&quot;: &quot;ports.register&quot;,
-  &quot;params&quot;: {
-    &quot;id&quot;: &quot;dmx&quot;,
-    &quot;name&quot;: &quot;DMX&quot;
-  }
-}</pre></div><div><div class="lbl">Result</div><pre>{
-  &quot;id&quot;: &quot;dmx&quot;,
-  &quot;name&quot;: &quot;DMX&quot;,
-  &quot;rateHz&quot;: 40,
-  &quot;latencyMs&quot;: 0,
-  &quot;leadMs&quot;: 120,
-  &quot;mirror&quot;: &quot;&quot;
-}</pre></div></div>
-</section>
-<section class="m" id="ports.unregister"><h3>ports.unregister</h3><p class="sum">Remove an output port this connection registered.</p>
-<div class="tags"><span class="tag">WebSocket only</span></div>
-<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
-<tr><td><code>id</code> <span class="req">required</span></td><td><code>string</code></td><td>The port's id.</td></tr>
-</table>
-<div>Result: <code>{ removed: string; }</code></div>
-<div style="margin-top:6px">Errors: <code>1001</code> Not found</div>
-<div class="lbl" style="margin-top:14px;font-weight:600">Remove the DMX port <span style="font-weight:400">(after ports.register)</span></div>
-<pre>await ms.ports.unregister({ id: &quot;dmx&quot; });</pre>
-<div class="ex"><div><div class="lbl">Request</div>
-<pre>{
-  &quot;jsonrpc&quot;: &quot;2.0&quot;,
-  &quot;id&quot;: 1,
-  &quot;method&quot;: &quot;ports.unregister&quot;,
-  &quot;params&quot;: {
-    &quot;id&quot;: &quot;dmx&quot;
-  }
-}</pre></div><div><div class="lbl">Result</div><pre>{
-  &quot;removed&quot;: &quot;dmx&quot;
-}</pre></div></div>
-</section>
-<section class="m" id="ports.list"><h3>ports.list</h3><p class="sum">List the output ports registered now.</p>
-<div class="tags"><span class="tag">WebSocket only</span></div>
-<div>Result: <code>{ ports: Port[]; }</code></div>
-<div class="lbl" style="margin-top:14px;font-weight:600">No ports yet</div>
-<pre>await ms.ports.list();</pre>
-<div class="ex"><div><div class="lbl">Request</div>
-<pre>{
-  &quot;jsonrpc&quot;: &quot;2.0&quot;,
-  &quot;id&quot;: 1,
-  &quot;method&quot;: &quot;ports.list&quot;,
-  &quot;params&quot;: {}
-}</pre></div><div><div class="lbl">Result</div><pre>{
-  &quot;ports&quot;: []
-}</pre></div></div>
-</section>
-<h2 class="sec">signals</h2>
-<section class="m" id="signals.registerType"><h3>signals.registerType</h3><p class="sum">Offer a kind of signal track (its lanes, port and mixer controls) that people can add from the app or tracks.add.</p>
-<p class="desc">Goes away when this connection closes; tracks already made from it stay.</p>
-<div class="tags"><span class="tag">WebSocket only</span></div>
-<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
-<tr><td><code>id</code> <span class="req">required</span></td><td><code>string</code></td><td>The type's id; use your extension id as a prefix, e.g. org.example.dmx/light. <span style="color:var(--muted)">(1 to 200 characters)</span></td></tr>
-<tr><td><code>name</code> <span class="req">required</span></td><td><code>string</code></td><td>A display name, also the base of new tracks' names. <span style="color:var(--muted)">(up to 200 characters)</span></td></tr>
-<tr><td><code>port</code></td><td><code>string</code></td><td>Port for new tracks.</td></tr>
-<tr><td><code>loop</code></td><td><code>number</code></td><td>Loop length for new tracks in quarters; 0 for none. <span style="color:var(--muted)">(≥ 0)</span></td></tr>
-<tr><td><code>lanes</code> <span class="req">required</span></td><td><code>SignalLane[]</code></td><td>Template lanes for new tracks.</td></tr>
-<tr><td><code>controls</code></td><td><code>unknown[]</code></td><td>Mixer controls for tracks of this type, kept as declared.</td></tr>
-</table>
-<div>Result: <code><a href="#type-TrackType">TrackType</a></code></div>
-<div style="margin-top:6px">Errors: <code>1004</code> Invalid value</div>
-<div class="lbl" style="margin-top:14px;font-weight:600">Offer a one-channel light</div>
-<pre>await ms.signals.registerType({ id: &quot;org.example/light&quot;, name: &quot;Light&quot;, port: &quot;dmx&quot;, lanes: [{id: &quot;dim&quot;, name: &quot;Dimmer&quot;, min: 0, max: 255, address: &quot;1/1&quot;}] });</pre>
-<div class="ex"><div><div class="lbl">Request</div>
-<pre>{
-  &quot;jsonrpc&quot;: &quot;2.0&quot;,
-  &quot;id&quot;: 1,
-  &quot;method&quot;: &quot;signals.registerType&quot;,
-  &quot;params&quot;: {
-    &quot;id&quot;: &quot;org.example/light&quot;,
-    &quot;name&quot;: &quot;Light&quot;,
-    &quot;port&quot;: &quot;dmx&quot;,
-    &quot;lanes&quot;: [
-      {
-        &quot;id&quot;: &quot;dim&quot;,
-        &quot;name&quot;: &quot;Dimmer&quot;,
-        &quot;min&quot;: 0,
-        &quot;max&quot;: 255,
-        &quot;address&quot;: &quot;1/1&quot;
-      }
-    ]
-  }
-}</pre></div><div><div class="lbl">Result</div><pre>{
-  &quot;id&quot;: &quot;org.example/light&quot;,
-  &quot;name&quot;: &quot;Light&quot;,
-  &quot;port&quot;: &quot;dmx&quot;,
-  &quot;loop&quot;: 0,
-  &quot;lanes&quot;: [
-    {
-      &quot;id&quot;: &quot;dim&quot;,
-      &quot;name&quot;: &quot;Dimmer&quot;,
-      &quot;kind&quot;: &quot;curve&quot;,
-      &quot;min&quot;: 0,
-      &quot;max&quot;: 255,
-      &quot;default&quot;: 0,
-      &quot;address&quot;: &quot;1/1&quot;,
-      &quot;points&quot;: [],
-      &quot;cues&quot;: []
-    }
-  ]
-}</pre></div></div>
-</section>
-<section class="m" id="signals.listTypes"><h3>signals.listTypes</h3><p class="sum">List the signal track types offered now.</p>
-<div class="tags"><span class="tag">WebSocket only</span></div>
-<div>Result: <code>{ types: TrackType[]; }</code></div>
-<div class="lbl" style="margin-top:14px;font-weight:600">No types yet</div>
-<pre>await ms.signals.listTypes();</pre>
-<div class="ex"><div><div class="lbl">Request</div>
-<pre>{
-  &quot;jsonrpc&quot;: &quot;2.0&quot;,
-  &quot;id&quot;: 1,
-  &quot;method&quot;: &quot;signals.listTypes&quot;,
-  &quot;params&quot;: {}
-}</pre></div><div><div class="lbl">Result</div><pre>{
-  &quot;types&quot;: []
-}</pre></div></div>
-</section>
-<section class="m" id="signals.get"><h3>signals.get</h3><p class="sum">A signal track's lanes, loop and port.</p>
-<div class="tags"><span class="tag">WebSocket only</span></div>
-<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
-<tr><td><code>track</code> <span class="req">required</span></td><td><code>TrackId</code></td><td>A signal track's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
-</table>
-<div>Result: <code><a href="#type-SignalTrack">SignalTrack</a></code></div>
-<div style="margin-top:6px">Errors: <code>1001</code> Not found</div>
-<div class="lbl" style="margin-top:14px;font-weight:600">Read a new signal track <span style="font-weight:400">(after tracks.add)</span></div>
-<pre>await ms.signals.get({ track: &quot;t3&quot; });</pre>
-<div class="ex"><div><div class="lbl">Request</div>
-<pre>{
-  &quot;jsonrpc&quot;: &quot;2.0&quot;,
-  &quot;id&quot;: 1,
-  &quot;method&quot;: &quot;signals.get&quot;,
-  &quot;params&quot;: {
-    &quot;track&quot;: &quot;t3&quot;
-  }
-}</pre></div><div><div class="lbl">Result</div><pre>{
-  &quot;type&quot;: &quot;&quot;,
-  &quot;port&quot;: &quot;&quot;,
-  &quot;loop&quot;: 0,
-  &quot;lanes&quot;: [
-    {
-      &quot;id&quot;: &quot;value&quot;,
-      &quot;name&quot;: &quot;Value&quot;,
-      &quot;kind&quot;: &quot;curve&quot;,
-      &quot;min&quot;: 0,
-      &quot;max&quot;: 1,
-      &quot;default&quot;: 0,
-      &quot;address&quot;: &quot;&quot;,
-      &quot;points&quot;: [],
-      &quot;cues&quot;: []
-    }
-  ]
-}</pre></div></div>
-</section>
-<section class="m" id="signals.set"><h3>signals.set</h3><p class="sum">Change a signal track's port, loop or lanes (all lanes at once). Leave a field out to keep it. One undo step.</p>
-<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends clips.changed</span></div>
-<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
-<tr><td><code>track</code> <span class="req">required</span></td><td><code>TrackId</code></td><td>A signal track's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
-<tr><td><code>port</code></td><td><code>string</code></td><td>Output port id; &quot;&quot; for none.</td></tr>
-<tr><td><code>loop</code></td><td><code>number</code></td><td>Repeat every this many quarters; 0 plays once. <span style="color:var(--muted)">(≥ 0)</span></td></tr>
-<tr><td><code>lanes</code></td><td><code>SignalLane[]</code></td><td>Every lane, replacing the current ones.</td></tr>
-</table>
-<div>Result: <code><a href="#type-SignalTrack">SignalTrack</a></code></div>
-<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value, <code>1010</code> Show-safe mode is on</div>
-<div class="lbl" style="margin-top:14px;font-weight:600">Loop a 7/8 bar on the DMX port <span style="font-weight:400">(after tracks.add)</span></div>
-<pre>await ms.signals.set({ track: &quot;t3&quot;, port: &quot;dmx&quot;, loop: 3.5 });</pre>
-<div class="ex"><div><div class="lbl">Request</div>
-<pre>{
-  &quot;jsonrpc&quot;: &quot;2.0&quot;,
-  &quot;id&quot;: 1,
-  &quot;method&quot;: &quot;signals.set&quot;,
-  &quot;params&quot;: {
-    &quot;track&quot;: &quot;t3&quot;,
-    &quot;port&quot;: &quot;dmx&quot;,
-    &quot;loop&quot;: 3.5
-  }
-}</pre></div><div><div class="lbl">Result</div><pre>{
-  &quot;type&quot;: &quot;&quot;,
-  &quot;port&quot;: &quot;dmx&quot;,
-  &quot;loop&quot;: 3.5,
-  &quot;lanes&quot;: [
-    {
-      &quot;id&quot;: &quot;value&quot;,
-      &quot;name&quot;: &quot;Value&quot;,
-      &quot;kind&quot;: &quot;curve&quot;,
-      &quot;min&quot;: 0,
-      &quot;max&quot;: 1,
-      &quot;default&quot;: 0,
-      &quot;address&quot;: &quot;&quot;,
-      &quot;points&quot;: [],
-      &quot;cues&quot;: []
-    }
-  ]
-}</pre></div></div>
-</section>
-<section class="m" id="signals.setLane"><h3>signals.setLane</h3><p class="sum">Add or replace one lane of a signal track (matched by id). One undo step.</p>
-<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends clips.changed</span></div>
-<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
-<tr><td><code>track</code> <span class="req">required</span></td><td><code>TrackId</code></td><td>A signal track's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
-<tr><td><code>lane</code> <span class="req">required</span></td><td><code>SignalLane</code></td><td>The lane; an existing lane with the same id is replaced.</td></tr>
-</table>
-<div>Result: <code><a href="#type-SignalLane">SignalLane</a></code></div>
-<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value, <code>1010</code> Show-safe mode is on</div>
-<div class="lbl" style="margin-top:14px;font-weight:600">Fade up over a bar <span style="font-weight:400">(after tracks.add)</span></div>
-<pre>await ms.signals.setLane({ track: &quot;t3&quot;, lane: {id: &quot;value&quot;, points: [{quarter: 0, value: 0}, {quarter: 4, value: 1}]} });</pre>
-<div class="ex"><div><div class="lbl">Request</div>
-<pre>{
-  &quot;jsonrpc&quot;: &quot;2.0&quot;,
-  &quot;id&quot;: 1,
-  &quot;method&quot;: &quot;signals.setLane&quot;,
-  &quot;params&quot;: {
-    &quot;track&quot;: &quot;t3&quot;,
-    &quot;lane&quot;: {
-      &quot;id&quot;: &quot;value&quot;,
-      &quot;points&quot;: [
-        {
-          &quot;quarter&quot;: 0,
-          &quot;value&quot;: 0
-        },
-        {
-          &quot;quarter&quot;: 4,
-          &quot;value&quot;: 1
-        }
-      ]
-    }
-  }
-}</pre></div><div><div class="lbl">Result</div><pre>{
-  &quot;id&quot;: &quot;value&quot;,
-  &quot;name&quot;: &quot;value&quot;,
-  &quot;kind&quot;: &quot;curve&quot;,
-  &quot;min&quot;: 0,
-  &quot;max&quot;: 1,
-  &quot;default&quot;: 0,
-  &quot;address&quot;: &quot;&quot;,
-  &quot;points&quot;: [
-    {
-      &quot;quarter&quot;: 0,
-      &quot;value&quot;: 0
-    },
-    {
-      &quot;quarter&quot;: 4,
-      &quot;value&quot;: 1
-    }
-  ],
-  &quot;cues&quot;: []
-}</pre></div></div>
 </section>
 <h2 class="sec">mixer</h2>
 <section class="m" id="mixer.get"><h3>mixer.get</h3><p class="sum">Get the buses and the delay the mix adds.</p>
@@ -4558,285 +4241,6 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   }
 }</pre></div><div><div class="lbl">Error</div><pre>error 1006 (Failed)</pre></div></div>
 </section>
-<h2 class="sec">show</h2>
-<section class="m" id="show.get"><h3>show.get</h3><p class="sum">Performance mode: whether show-safe is on, and the preloaded next project.</p>
-<div class="tags"><span class="tag">WebSocket only</span></div>
-<div>Result: <code><a href="#type-ShowState">ShowState</a></code></div>
-<div class="lbl" style="margin-top:14px;font-weight:600">Read the show state</div>
-<pre>await ms.show.get();</pre>
-<div class="ex"><div><div class="lbl">Request</div>
-<pre>{
-  &quot;jsonrpc&quot;: &quot;2.0&quot;,
-  &quot;id&quot;: 1,
-  &quot;method&quot;: &quot;show.get&quot;,
-  &quot;params&quot;: {}
-}</pre></div><div><div class="lbl">Result</div><pre>{
-  &quot;safe&quot;: false,
-  &quot;preload&quot;: null
-}</pre></div></div>
-</section>
-<section class="m" id="show.set"><h3>show.set</h3><p class="sum">Turn show-safe mode on or off.</p>
-<p class="desc">While it is on, methods that change the project's structure (adding or removing tracks, clips, buses and slots, changing meters and links, installing extensions, starting an export) are refused with error 1010, from the API and in the app. Playing, stopping, tempo, mixing, muting and opening projects still work. It is not saved in the project.</p>
-<div class="tags"><span class="tag">OSC /signalbox/show/set safe</span><span class="tag">sends show.changed</span></div>
-<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
-<tr><td><code>safe</code> <span class="req">required</span></td><td><code>boolean</code></td><td>True to lock structural edits.</td></tr>
-</table>
-<div>Result: <code><a href="#type-ShowState">ShowState</a></code></div>
-<div class="lbl" style="margin-top:14px;font-weight:600">Lock the show</div>
-<pre>await ms.show.set({ safe: true });</pre>
-<div class="ex"><div><div class="lbl">Request</div>
-<pre>{
-  &quot;jsonrpc&quot;: &quot;2.0&quot;,
-  &quot;id&quot;: 1,
-  &quot;method&quot;: &quot;show.set&quot;,
-  &quot;params&quot;: {
-    &quot;safe&quot;: true
-  }
-}</pre></div><div><div class="lbl">Result</div><pre>{
-  &quot;safe&quot;: true,
-  &quot;preload&quot;: null
-}</pre></div></div>
-<div class="lbl">OSC</div><pre>/signalbox/show/set true</pre>
-</section>
-<h2 class="sec">bus</h2>
-<section class="m" id="bus.post"><h3>bus.post</h3><p class="sum">Send a message to every client listening for bus.message: a way for an extension's panel and its process (or two extensions) to talk.</p>
-<p class="desc">Messages are not stored: only connections subscribed at the time get them, the sender included. Keep them small (64 KB at most).</p>
-<div class="tags"><span class="tag">WebSocket only</span><span class="tag">sends bus.message</span></div>
-<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
-<tr><td><code>topic</code> <span class="req">required</span></td><td><code>string</code></td><td>What the message is about; use your extension id, or id/something. <span style="color:var(--muted)">(1 to 200 characters)</span></td></tr>
-<tr><td><code>data</code></td><td><code>unknown</code></td><td>Anything JSON.</td></tr>
-</table>
-<div>Result: <code>{ /** How many connections it went to. */ delivered: number; }</code></div>
-<div class="lbl" style="margin-top:14px;font-weight:600">Ask a setlist for its state</div>
-<pre>await ms.bus.post({ topic: &quot;org.example.demo&quot;, data: {want: &quot;state&quot;} });</pre>
-<div class="ex"><div><div class="lbl">Request</div>
-<pre>{
-  &quot;jsonrpc&quot;: &quot;2.0&quot;,
-  &quot;id&quot;: 1,
-  &quot;method&quot;: &quot;bus.post&quot;,
-  &quot;params&quot;: {
-    &quot;topic&quot;: &quot;org.example.demo&quot;,
-    &quot;data&quot;: {
-      &quot;want&quot;: &quot;state&quot;
-    }
-  }
-}</pre></div><div><div class="lbl">Result</div><pre>{
-  &quot;delivered&quot;: 1
-}</pre></div></div>
-</section>
-<h2 class="sec">extensions</h2>
-<section class="m" id="extensions.list"><h3>extensions.list</h3><p class="sum">List installed extensions and whether each is running.</p>
-<div class="tags"><span class="tag">WebSocket only</span></div>
-<div>Result: <code>{ extensions: Extension[]; }</code></div>
-<div class="lbl" style="margin-top:14px;font-weight:600">List extensions</div>
-<pre>await ms.extensions.list();</pre>
-<div class="ex"><div><div class="lbl">Request</div>
-<pre>{
-  &quot;jsonrpc&quot;: &quot;2.0&quot;,
-  &quot;id&quot;: 1,
-  &quot;method&quot;: &quot;extensions.list&quot;,
-  &quot;params&quot;: {}
-}</pre></div><div><div class="lbl">Result</div><pre>{
-  &quot;extensions&quot;: []
-}</pre></div></div>
-</section>
-<section class="m" id="extensions.install"><h3>extensions.install</h3><p class="sum">Install an extension from a folder on this computer and start it.</p>
-<p class="desc">Signalbox keeps a reference to the folder (it does not copy it), checks the manifest, starts the extension in its own process with a token limited to the permissions the manifest asks for, and restarts it if it exits. Installing an id that is already installed replaces it. Only from programs on this computer.</p>
-<div class="tags"><span class="tag">this computer only</span><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends extensions.changed</span></div>
-<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
-<tr><td><code>path</code> <span class="req">required</span></td><td><code>string</code></td><td>The extension's folder, holding signalbox-extension.json. <span style="color:var(--muted)">(1 to 4096 characters)</span></td></tr>
-</table>
-<div>Result: <code><a href="#type-Extension">Extension</a></code></div>
-<div style="margin-top:6px">Errors: <code>1008</code> Invalid extension, <code>1007</code> Only from this computer, <code>1010</code> Show-safe mode is on</div>
-<div class="lbl" style="margin-top:14px;font-weight:600">Install the step sequencer</div>
-<pre>await ms.extensions.install({ path: &quot;{repo}/extensions/step-sequencer&quot; });</pre>
-<div class="ex"><div><div class="lbl">Request</div>
-<pre>{
-  &quot;jsonrpc&quot;: &quot;2.0&quot;,
-  &quot;id&quot;: 1,
-  &quot;method&quot;: &quot;extensions.install&quot;,
-  &quot;params&quot;: {
-    &quot;path&quot;: &quot;{repo}/extensions/step-sequencer&quot;
-  }
-}</pre></div><div><div class="lbl">Result</div><pre>{
-  &quot;id&quot;: &quot;org.signalbox.step-sequencer&quot;,
-  &quot;name&quot;: &quot;Step sequencer&quot;,
-  &quot;version&quot;: &quot;0.1.0&quot;,
-  &quot;description&quot;: &quot;A 16-step drum and note sequencer with its own panel.&quot;,
-  &quot;path&quot;: &quot;{repo}/extensions/step-sequencer&quot;,
-  &quot;enabled&quot;: true,
-  &quot;state&quot;: &quot;running&quot;,
-  &quot;restarts&quot;: 0,
-  &quot;permissions&quot;: [
-    &quot;transport&quot;,
-    &quot;clocks&quot;,
-    &quot;tracks&quot;,
-    &quot;clips&quot;,
-    &quot;slots&quot;
-  ],
-  &quot;panel&quot;: &quot;/extensions/org.signalbox.step-sequencer/&quot;,
-  &quot;error&quot;: &quot;&quot;
-}</pre></div></div>
-<div class="lbl" style="margin-top:14px;font-weight:600">A folder without a manifest is refused</div>
-<pre>await ms.extensions.install({ path: &quot;/no/such/extension&quot; });</pre>
-<div class="ex"><div><div class="lbl">Request</div>
-<pre>{
-  &quot;jsonrpc&quot;: &quot;2.0&quot;,
-  &quot;id&quot;: 1,
-  &quot;method&quot;: &quot;extensions.install&quot;,
-  &quot;params&quot;: {
-    &quot;path&quot;: &quot;/no/such/extension&quot;
-  }
-}</pre></div><div><div class="lbl">Error</div><pre>error 1008 (InvalidExtension)</pre></div></div>
-</section>
-<section class="m" id="extensions.uninstall"><h3>extensions.uninstall</h3><p class="sum">Stop and forget an extension. Its folder is left alone.</p>
-<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends extensions.changed</span></div>
-<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
-<tr><td><code>extension</code> <span class="req">required</span></td><td><code>ExtensionId</code></td><td>The extension's id. <span style="color:var(--muted)">(3 to 128 characters)</span></td></tr>
-</table>
-<div>Result: <code>{ removed: ExtensionId; }</code></div>
-<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1010</code> Show-safe mode is on</div>
-<div class="lbl" style="margin-top:14px;font-weight:600">Uninstall the step sequencer <span style="font-weight:400">(after extensions.install)</span></div>
-<pre>await ms.extensions.uninstall({ extension: &quot;org.signalbox.step-sequencer&quot; });</pre>
-<div class="ex"><div><div class="lbl">Request</div>
-<pre>{
-  &quot;jsonrpc&quot;: &quot;2.0&quot;,
-  &quot;id&quot;: 1,
-  &quot;method&quot;: &quot;extensions.uninstall&quot;,
-  &quot;params&quot;: {
-    &quot;extension&quot;: &quot;org.signalbox.step-sequencer&quot;
-  }
-}</pre></div><div><div class="lbl">Result</div><pre>{
-  &quot;removed&quot;: &quot;org.signalbox.step-sequencer&quot;
-}</pre></div></div>
-</section>
-<section class="m" id="extensions.setEnabled"><h3>extensions.setEnabled</h3><p class="sum">Start or stop an extension, and remember the choice.</p>
-<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends extensions.changed</span></div>
-<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
-<tr><td><code>extension</code> <span class="req">required</span></td><td><code>ExtensionId</code></td><td>The extension's id. <span style="color:var(--muted)">(3 to 128 characters)</span></td></tr>
-<tr><td><code>enabled</code> <span class="req">required</span></td><td><code>boolean</code></td><td>True to run it.</td></tr>
-</table>
-<div>Result: <code><a href="#type-Extension">Extension</a></code></div>
-<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1010</code> Show-safe mode is on</div>
-<div class="lbl" style="margin-top:14px;font-weight:600">Disable the step sequencer <span style="font-weight:400">(after extensions.install)</span></div>
-<pre>await ms.extensions.setEnabled({ extension: &quot;org.signalbox.step-sequencer&quot;, enabled: false });</pre>
-<div class="ex"><div><div class="lbl">Request</div>
-<pre>{
-  &quot;jsonrpc&quot;: &quot;2.0&quot;,
-  &quot;id&quot;: 1,
-  &quot;method&quot;: &quot;extensions.setEnabled&quot;,
-  &quot;params&quot;: {
-    &quot;extension&quot;: &quot;org.signalbox.step-sequencer&quot;,
-    &quot;enabled&quot;: false
-  }
-}</pre></div><div><div class="lbl">Result</div><pre>{
-  &quot;id&quot;: &quot;org.signalbox.step-sequencer&quot;,
-  &quot;name&quot;: &quot;Step sequencer&quot;,
-  &quot;version&quot;: &quot;0.1.0&quot;,
-  &quot;description&quot;: &quot;A 16-step drum and note sequencer with its own panel.&quot;,
-  &quot;path&quot;: &quot;{repo}/extensions/step-sequencer&quot;,
-  &quot;enabled&quot;: false,
-  &quot;state&quot;: &quot;stopped&quot;,
-  &quot;restarts&quot;: 0,
-  &quot;permissions&quot;: [
-    &quot;transport&quot;,
-    &quot;clocks&quot;,
-    &quot;tracks&quot;,
-    &quot;clips&quot;,
-    &quot;slots&quot;
-  ],
-  &quot;panel&quot;: &quot;/extensions/org.signalbox.step-sequencer/&quot;,
-  &quot;error&quot;: &quot;&quot;
-}</pre></div></div>
-</section>
-<section class="m" id="extensions.restart"><h3>extensions.restart</h3><p class="sum">Restart an extension's process, picking up changed files.</p>
-<p class="desc">Extensions are also restarted on their own when a file in their folder changes (hot reload), and when they exit unexpectedly (with a growing delay if they keep crashing).</p>
-<div class="tags"><span class="tag">WebSocket only</span><span class="tag">sends extensions.changed</span></div>
-<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
-<tr><td><code>extension</code> <span class="req">required</span></td><td><code>ExtensionId</code></td><td>The extension's id. <span style="color:var(--muted)">(3 to 128 characters)</span></td></tr>
-</table>
-<div>Result: <code><a href="#type-Extension">Extension</a></code></div>
-<div style="margin-top:6px">Errors: <code>1001</code> Not found</div>
-<div class="lbl" style="margin-top:14px;font-weight:600">Restart the step sequencer <span style="font-weight:400">(after extensions.install)</span></div>
-<pre>await ms.extensions.restart({ extension: &quot;org.signalbox.step-sequencer&quot; });</pre>
-<div class="ex"><div><div class="lbl">Request</div>
-<pre>{
-  &quot;jsonrpc&quot;: &quot;2.0&quot;,
-  &quot;id&quot;: 1,
-  &quot;method&quot;: &quot;extensions.restart&quot;,
-  &quot;params&quot;: {
-    &quot;extension&quot;: &quot;org.signalbox.step-sequencer&quot;
-  }
-}</pre></div><div><div class="lbl">Result</div><pre>{
-  &quot;id&quot;: &quot;org.signalbox.step-sequencer&quot;,
-  &quot;name&quot;: &quot;Step sequencer&quot;,
-  &quot;version&quot;: &quot;0.1.0&quot;,
-  &quot;description&quot;: &quot;A 16-step drum and note sequencer with its own panel.&quot;,
-  &quot;path&quot;: &quot;{repo}/extensions/step-sequencer&quot;,
-  &quot;enabled&quot;: true,
-  &quot;state&quot;: &quot;running&quot;,
-  &quot;restarts&quot;: 0,
-  &quot;permissions&quot;: [
-    &quot;transport&quot;,
-    &quot;clocks&quot;,
-    &quot;tracks&quot;,
-    &quot;clips&quot;,
-    &quot;slots&quot;
-  ],
-  &quot;panel&quot;: &quot;/extensions/org.signalbox.step-sequencer/&quot;,
-  &quot;error&quot;: &quot;&quot;
-}</pre></div></div>
-</section>
-<h2 class="sec">events</h2>
-<section class="m" id="events.subscribe"><h3>events.subscribe</h3><p class="sum">Start receiving events.</p>
-<p class="desc">Adds the named events to this connection's subscriptions. The server then sends a notification whose method is the event name each time the event happens. Over OSC this method is not available.</p>
-<div class="tags"><span class="tag">WebSocket only</span></div>
-<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
-<tr><td><code>events</code> <span class="req">required</span></td><td><code>EventName[]</code></td><td>Event names, from the Events section. <span style="color:var(--muted)">(at least 1 item, each one of &quot;transport.changed&quot;, &quot;clocks.tick&quot;, &quot;clocks.changed&quot;, &quot;tracks.changed&quot;, &quot;track.changed&quot;, &quot;clips.changed&quot;, &quot;slot.changed&quot;, &quot;mixer.changed&quot;, &quot;export.progress&quot;, &quot;project.changed&quot;, &quot;recording.finished&quot;, &quot;session.error&quot;, &quot;extensions.changed&quot;, &quot;extensions.log&quot;, &quot;ports.frame&quot;, &quot;show.changed&quot;, &quot;bus.message&quot;, &quot;theme.changed&quot;)</span></td></tr>
-</table>
-<div>Result: <code><a href="#type-Subscriptions">Subscriptions</a></code></div>
-<div class="lbl" style="margin-top:14px;font-weight:600">Follow the clocks</div>
-<pre>await ms.events.subscribe({ events: [&quot;clocks.tick&quot;, &quot;transport.changed&quot;] });</pre>
-<div class="ex"><div><div class="lbl">Request</div>
-<pre>{
-  &quot;jsonrpc&quot;: &quot;2.0&quot;,
-  &quot;id&quot;: 1,
-  &quot;method&quot;: &quot;events.subscribe&quot;,
-  &quot;params&quot;: {
-    &quot;events&quot;: [
-      &quot;clocks.tick&quot;,
-      &quot;transport.changed&quot;
-    ]
-  }
-}</pre></div><div><div class="lbl">Result</div><pre>{
-  &quot;events&quot;: [
-    &quot;clocks.tick&quot;,
-    &quot;transport.changed&quot;
-  ]
-}</pre></div></div>
-</section>
-<section class="m" id="events.unsubscribe"><h3>events.unsubscribe</h3><p class="sum">Stop receiving events.</p>
-<div class="tags"><span class="tag">WebSocket only</span></div>
-<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
-<tr><td><code>events</code> <span class="req">required</span></td><td><code>EventName[]</code></td><td>Event names to drop. <span style="color:var(--muted)">(at least 1 item, each one of &quot;transport.changed&quot;, &quot;clocks.tick&quot;, &quot;clocks.changed&quot;, &quot;tracks.changed&quot;, &quot;track.changed&quot;, &quot;clips.changed&quot;, &quot;slot.changed&quot;, &quot;mixer.changed&quot;, &quot;export.progress&quot;, &quot;project.changed&quot;, &quot;recording.finished&quot;, &quot;session.error&quot;, &quot;extensions.changed&quot;, &quot;extensions.log&quot;, &quot;ports.frame&quot;, &quot;show.changed&quot;, &quot;bus.message&quot;, &quot;theme.changed&quot;)</span></td></tr>
-</table>
-<div>Result: <code><a href="#type-Subscriptions">Subscriptions</a></code></div>
-<div class="lbl" style="margin-top:14px;font-weight:600">Drop clock ticks</div>
-<pre>await ms.events.unsubscribe({ events: [&quot;clocks.tick&quot;] });</pre>
-<div class="ex"><div><div class="lbl">Request</div>
-<pre>{
-  &quot;jsonrpc&quot;: &quot;2.0&quot;,
-  &quot;id&quot;: 1,
-  &quot;method&quot;: &quot;events.unsubscribe&quot;,
-  &quot;params&quot;: {
-    &quot;events&quot;: [
-      &quot;clocks.tick&quot;
-    ]
-  }
-}</pre></div><div><div class="lbl">Result</div><pre>{
-  &quot;events&quot;: []
-}</pre></div></div>
-</section>
 <h2 class="sec">theme</h2>
 <section class="m" id="theme.list"><h3>theme.list</h3><p class="sum">List the themes there are and which one is in use.</p>
 <p class="desc">Built-in themes first, then the user's themes folder (~/.signalbox/themes), then themes that extensions ship.</p>
@@ -5092,6 +4496,634 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   &quot;problems&quot;: [
     &quot;Unknown token colors.acent (see theme.tokens)&quot;
   ]
+}</pre></div></div>
+</section>
+<h2 class="sec">extensions</h2>
+<section class="m" id="extensions.list"><h3>extensions.list</h3><p class="sum">List installed extensions and whether each is running.</p>
+<div class="tags"><span class="tag">WebSocket only</span></div>
+<div>Result: <code>{ extensions: Extension[]; }</code></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">List extensions</div>
+<pre>await ms.extensions.list();</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;extensions.list&quot;,
+  &quot;params&quot;: {}
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;extensions&quot;: []
+}</pre></div></div>
+</section>
+<section class="m" id="extensions.install"><h3>extensions.install</h3><p class="sum">Install an extension from a folder on this computer and start it.</p>
+<p class="desc">Signalbox keeps a reference to the folder (it does not copy it), checks the manifest, starts the extension in its own process with a token limited to the permissions the manifest asks for, and restarts it if it exits. Installing an id that is already installed replaces it. Only from programs on this computer.</p>
+<div class="tags"><span class="tag">this computer only</span><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends extensions.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>path</code> <span class="req">required</span></td><td><code>string</code></td><td>The extension's folder, holding signalbox-extension.json. <span style="color:var(--muted)">(1 to 4096 characters)</span></td></tr>
+</table>
+<div>Result: <code><a href="#type-Extension">Extension</a></code></div>
+<div style="margin-top:6px">Errors: <code>1008</code> Invalid extension, <code>1007</code> Only from this computer, <code>1010</code> Show-safe mode is on</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Install the step sequencer</div>
+<pre>await ms.extensions.install({ path: &quot;{repo}/extensions/step-sequencer&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;extensions.install&quot;,
+  &quot;params&quot;: {
+    &quot;path&quot;: &quot;{repo}/extensions/step-sequencer&quot;
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;id&quot;: &quot;org.signalbox.step-sequencer&quot;,
+  &quot;name&quot;: &quot;Step sequencer&quot;,
+  &quot;version&quot;: &quot;0.1.0&quot;,
+  &quot;description&quot;: &quot;A 16-step drum and note sequencer with its own panel.&quot;,
+  &quot;path&quot;: &quot;{repo}/extensions/step-sequencer&quot;,
+  &quot;enabled&quot;: true,
+  &quot;state&quot;: &quot;running&quot;,
+  &quot;restarts&quot;: 0,
+  &quot;permissions&quot;: [
+    &quot;transport&quot;,
+    &quot;clocks&quot;,
+    &quot;tracks&quot;,
+    &quot;clips&quot;,
+    &quot;slots&quot;
+  ],
+  &quot;panel&quot;: &quot;/extensions/org.signalbox.step-sequencer/&quot;,
+  &quot;error&quot;: &quot;&quot;
+}</pre></div></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">A folder without a manifest is refused</div>
+<pre>await ms.extensions.install({ path: &quot;/no/such/extension&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;extensions.install&quot;,
+  &quot;params&quot;: {
+    &quot;path&quot;: &quot;/no/such/extension&quot;
+  }
+}</pre></div><div><div class="lbl">Error</div><pre>error 1008 (InvalidExtension)</pre></div></div>
+</section>
+<section class="m" id="extensions.uninstall"><h3>extensions.uninstall</h3><p class="sum">Stop and forget an extension. Its folder is left alone.</p>
+<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends extensions.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>extension</code> <span class="req">required</span></td><td><code>ExtensionId</code></td><td>The extension's id. <span style="color:var(--muted)">(3 to 128 characters)</span></td></tr>
+</table>
+<div>Result: <code>{ removed: ExtensionId; }</code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1010</code> Show-safe mode is on</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Uninstall the step sequencer <span style="font-weight:400">(after extensions.install)</span></div>
+<pre>await ms.extensions.uninstall({ extension: &quot;org.signalbox.step-sequencer&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;extensions.uninstall&quot;,
+  &quot;params&quot;: {
+    &quot;extension&quot;: &quot;org.signalbox.step-sequencer&quot;
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;removed&quot;: &quot;org.signalbox.step-sequencer&quot;
+}</pre></div></div>
+</section>
+<section class="m" id="extensions.setEnabled"><h3>extensions.setEnabled</h3><p class="sum">Start or stop an extension, and remember the choice.</p>
+<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends extensions.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>extension</code> <span class="req">required</span></td><td><code>ExtensionId</code></td><td>The extension's id. <span style="color:var(--muted)">(3 to 128 characters)</span></td></tr>
+<tr><td><code>enabled</code> <span class="req">required</span></td><td><code>boolean</code></td><td>True to run it.</td></tr>
+</table>
+<div>Result: <code><a href="#type-Extension">Extension</a></code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1010</code> Show-safe mode is on</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Disable the step sequencer <span style="font-weight:400">(after extensions.install)</span></div>
+<pre>await ms.extensions.setEnabled({ extension: &quot;org.signalbox.step-sequencer&quot;, enabled: false });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;extensions.setEnabled&quot;,
+  &quot;params&quot;: {
+    &quot;extension&quot;: &quot;org.signalbox.step-sequencer&quot;,
+    &quot;enabled&quot;: false
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;id&quot;: &quot;org.signalbox.step-sequencer&quot;,
+  &quot;name&quot;: &quot;Step sequencer&quot;,
+  &quot;version&quot;: &quot;0.1.0&quot;,
+  &quot;description&quot;: &quot;A 16-step drum and note sequencer with its own panel.&quot;,
+  &quot;path&quot;: &quot;{repo}/extensions/step-sequencer&quot;,
+  &quot;enabled&quot;: false,
+  &quot;state&quot;: &quot;stopped&quot;,
+  &quot;restarts&quot;: 0,
+  &quot;permissions&quot;: [
+    &quot;transport&quot;,
+    &quot;clocks&quot;,
+    &quot;tracks&quot;,
+    &quot;clips&quot;,
+    &quot;slots&quot;
+  ],
+  &quot;panel&quot;: &quot;/extensions/org.signalbox.step-sequencer/&quot;,
+  &quot;error&quot;: &quot;&quot;
+}</pre></div></div>
+</section>
+<section class="m" id="extensions.restart"><h3>extensions.restart</h3><p class="sum">Restart an extension's process, picking up changed files.</p>
+<p class="desc">Extensions are also restarted on their own when a file in their folder changes (hot reload), and when they exit unexpectedly (with a growing delay if they keep crashing).</p>
+<div class="tags"><span class="tag">WebSocket only</span><span class="tag">sends extensions.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>extension</code> <span class="req">required</span></td><td><code>ExtensionId</code></td><td>The extension's id. <span style="color:var(--muted)">(3 to 128 characters)</span></td></tr>
+</table>
+<div>Result: <code><a href="#type-Extension">Extension</a></code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Restart the step sequencer <span style="font-weight:400">(after extensions.install)</span></div>
+<pre>await ms.extensions.restart({ extension: &quot;org.signalbox.step-sequencer&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;extensions.restart&quot;,
+  &quot;params&quot;: {
+    &quot;extension&quot;: &quot;org.signalbox.step-sequencer&quot;
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;id&quot;: &quot;org.signalbox.step-sequencer&quot;,
+  &quot;name&quot;: &quot;Step sequencer&quot;,
+  &quot;version&quot;: &quot;0.1.0&quot;,
+  &quot;description&quot;: &quot;A 16-step drum and note sequencer with its own panel.&quot;,
+  &quot;path&quot;: &quot;{repo}/extensions/step-sequencer&quot;,
+  &quot;enabled&quot;: true,
+  &quot;state&quot;: &quot;running&quot;,
+  &quot;restarts&quot;: 0,
+  &quot;permissions&quot;: [
+    &quot;transport&quot;,
+    &quot;clocks&quot;,
+    &quot;tracks&quot;,
+    &quot;clips&quot;,
+    &quot;slots&quot;
+  ],
+  &quot;panel&quot;: &quot;/extensions/org.signalbox.step-sequencer/&quot;,
+  &quot;error&quot;: &quot;&quot;
+}</pre></div></div>
+</section>
+<section class="m" id="extensions.logs"><h3>extensions.logs</h3><p class="sum">Read the last lines an extension printed, and Signalbox's notes about it.</p>
+<p class="desc">Signalbox keeps the last 500 lines for each installed extension (stdout, stderr and host notes such as started, reloaded or exited), oldest first, so you can see why an extension failed without having been subscribed to extensions.log at the time. The lines are kept in memory only and start empty when Signalbox starts.</p>
+<div class="tags"><span class="tag">WebSocket only</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>extension</code> <span class="req">required</span></td><td><code>ExtensionId</code></td><td>The extension's id. <span style="color:var(--muted)">(3 to 128 characters)</span></td></tr>
+<tr><td><code>lines</code></td><td><code>number</code></td><td>How many of the most recent lines to return (default 100). <span style="color:var(--muted)">(≥ 1, ≤ 500)</span></td></tr>
+</table>
+<div>Result: <code>{ extension: ExtensionId; lines: Array&lt;{ stream: &quot;stdout&quot; | &quot;stderr&quot; | &quot;host&quot;; line: string; /** When the line arrived, in milliseconds since the Unix epoch. */ atMs: number; }&gt;; }</code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Why did the step sequencer stop? <span style="font-weight:400">(after extensions.install)</span></div>
+<pre>await ms.extensions.logs({ extension: &quot;org.signalbox.step-sequencer&quot;, lines: 20 });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;extensions.logs&quot;,
+  &quot;params&quot;: {
+    &quot;extension&quot;: &quot;org.signalbox.step-sequencer&quot;,
+    &quot;lines&quot;: 20
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;extension&quot;: &quot;org.signalbox.step-sequencer&quot;,
+  &quot;lines&quot;: [
+    {
+      &quot;stream&quot;: &quot;host&quot;,
+      &quot;line&quot;: &quot;started&quot;,
+      &quot;atMs&quot;: 1765310400000
+    }
+  ]
+}</pre></div></div>
+</section>
+<h2 class="sec">events</h2>
+<section class="m" id="events.subscribe"><h3>events.subscribe</h3><p class="sum">Start receiving events.</p>
+<p class="desc">Adds the named events to this connection's subscriptions. The server then sends a notification whose method is the event name each time the event happens. Over OSC this method is not available.</p>
+<div class="tags"><span class="tag">WebSocket only</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>events</code> <span class="req">required</span></td><td><code>EventName[]</code></td><td>Event names, from the Events section. <span style="color:var(--muted)">(at least 1 item, each one of &quot;transport.changed&quot;, &quot;clocks.tick&quot;, &quot;clocks.changed&quot;, &quot;tracks.changed&quot;, &quot;track.changed&quot;, &quot;clips.changed&quot;, &quot;slot.changed&quot;, &quot;mixer.changed&quot;, &quot;export.progress&quot;, &quot;project.changed&quot;, &quot;recording.finished&quot;, &quot;session.error&quot;, &quot;extensions.changed&quot;, &quot;extensions.log&quot;, &quot;ports.frame&quot;, &quot;show.changed&quot;, &quot;bus.message&quot;, &quot;theme.changed&quot;)</span></td></tr>
+</table>
+<div>Result: <code><a href="#type-Subscriptions">Subscriptions</a></code></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Follow the clocks</div>
+<pre>await ms.events.subscribe({ events: [&quot;clocks.tick&quot;, &quot;transport.changed&quot;] });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;events.subscribe&quot;,
+  &quot;params&quot;: {
+    &quot;events&quot;: [
+      &quot;clocks.tick&quot;,
+      &quot;transport.changed&quot;
+    ]
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;events&quot;: [
+    &quot;clocks.tick&quot;,
+    &quot;transport.changed&quot;
+  ]
+}</pre></div></div>
+</section>
+<section class="m" id="events.unsubscribe"><h3>events.unsubscribe</h3><p class="sum">Stop receiving events.</p>
+<div class="tags"><span class="tag">WebSocket only</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>events</code> <span class="req">required</span></td><td><code>EventName[]</code></td><td>Event names to drop. <span style="color:var(--muted)">(at least 1 item, each one of &quot;transport.changed&quot;, &quot;clocks.tick&quot;, &quot;clocks.changed&quot;, &quot;tracks.changed&quot;, &quot;track.changed&quot;, &quot;clips.changed&quot;, &quot;slot.changed&quot;, &quot;mixer.changed&quot;, &quot;export.progress&quot;, &quot;project.changed&quot;, &quot;recording.finished&quot;, &quot;session.error&quot;, &quot;extensions.changed&quot;, &quot;extensions.log&quot;, &quot;ports.frame&quot;, &quot;show.changed&quot;, &quot;bus.message&quot;, &quot;theme.changed&quot;)</span></td></tr>
+</table>
+<div>Result: <code><a href="#type-Subscriptions">Subscriptions</a></code></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Drop clock ticks</div>
+<pre>await ms.events.unsubscribe({ events: [&quot;clocks.tick&quot;] });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;events.unsubscribe&quot;,
+  &quot;params&quot;: {
+    &quot;events&quot;: [
+      &quot;clocks.tick&quot;
+    ]
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;events&quot;: []
+}</pre></div></div>
+</section>
+<h2 class="sec">sync</h2>
+<section class="m" id="sync.get"><h3>sync.get</h3><p class="sum">Which clocks send MIDI clock, follow MIDI clock and follow Ableton Link.</p>
+<div class="tags"><span class="tag">WebSocket only</span></div>
+<div>Result: <code><a href="#type-SyncState">SyncState</a></code></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Read the sync settings</div>
+<pre>await ms.sync.get();</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;sync.get&quot;,
+  &quot;params&quot;: {}
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;midiClockOut&quot;: &quot;&quot;,
+  &quot;midiClockIn&quot;: &quot;&quot;,
+  &quot;link&quot;: &quot;&quot;,
+  &quot;linkAvailable&quot;: false,
+  &quot;linkPeers&quot;: 0,
+  &quot;midiClockInBpm&quot;: 0
+}</pre></div></div>
+</section>
+<section class="m" id="sync.set"><h3>sync.set</h3><p class="sum">Choose which clocks send MIDI clock, follow MIDI clock and follow Ableton Link. Leave a field out to keep it.</p>
+<div class="tags"><span class="tag">WebSocket only</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>midiClockOut</code></td><td><code>string</code></td><td>Clock to send as MIDI clock.</td></tr>
+<tr><td><code>midiClockIn</code></td><td><code>string</code></td><td>Clock to follow incoming MIDI clock.</td></tr>
+<tr><td><code>link</code></td><td><code>string</code></td><td>Clock to follow Ableton Link.</td></tr>
+</table>
+<div>Result: <code><a href="#type-SyncState">SyncState</a></code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Send clock A as MIDI clock</div>
+<pre>await ms.sync.set({ midiClockOut: &quot;a&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;sync.set&quot;,
+  &quot;params&quot;: {
+    &quot;midiClockOut&quot;: &quot;a&quot;
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;midiClockOut&quot;: &quot;a&quot;,
+  &quot;midiClockIn&quot;: &quot;&quot;,
+  &quot;link&quot;: &quot;&quot;,
+  &quot;linkAvailable&quot;: false,
+  &quot;linkPeers&quot;: 0,
+  &quot;midiClockInBpm&quot;: 0
+}</pre></div></div>
+</section>
+<h2 class="sec">ports</h2>
+<section class="m" id="ports.register"><h3>ports.register</h3><p class="sum">Register an output port: this connection then receives a ports.frame event for it about rateHz times a second, ahead of time.</p>
+<p class="desc">For drivers such as DMX lighting. The port goes away when this connection closes. Registering an id again from the same connection updates it.</p>
+<div class="tags"><span class="tag">WebSocket only</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>id</code> <span class="req">required</span></td><td><code>string</code></td><td>The port's id, unique in this session. <span style="color:var(--muted)">(1 to 100 characters)</span></td></tr>
+<tr><td><code>name</code></td><td><code>string</code></td><td>A display name. Default: the id. <span style="color:var(--muted)">(up to 200 characters)</span></td></tr>
+<tr><td><code>rateHz</code></td><td><code>number</code></td><td>Default 40. <span style="color:var(--muted)">(≥ 1, ≤ 1000)</span></td></tr>
+<tr><td><code>latencyMs</code></td><td><code>number</code></td><td>Default 0. <span style="color:var(--muted)">(≥ 0, ≤ 2000)</span></td></tr>
+<tr><td><code>leadMs</code></td><td><code>number</code></td><td>Default 120. <span style="color:var(--muted)">(≥ 10, ≤ 2000)</span></td></tr>
+<tr><td><code>mirror</code></td><td><code>string</code></td><td>Receive the frames of the tracks routed to this other port as well, e.g. a visualizer next to a driver.</td></tr>
+</table>
+<div>Result: <code><a href="#type-Port">Port</a></code></div>
+<div style="margin-top:6px">Errors: <code>1004</code> Invalid value</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Register a DMX port</div>
+<pre>await ms.ports.register({ id: &quot;dmx&quot;, name: &quot;DMX&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;ports.register&quot;,
+  &quot;params&quot;: {
+    &quot;id&quot;: &quot;dmx&quot;,
+    &quot;name&quot;: &quot;DMX&quot;
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;id&quot;: &quot;dmx&quot;,
+  &quot;name&quot;: &quot;DMX&quot;,
+  &quot;rateHz&quot;: 40,
+  &quot;latencyMs&quot;: 0,
+  &quot;leadMs&quot;: 120,
+  &quot;mirror&quot;: &quot;&quot;
+}</pre></div></div>
+</section>
+<section class="m" id="ports.unregister"><h3>ports.unregister</h3><p class="sum">Remove an output port this connection registered.</p>
+<div class="tags"><span class="tag">WebSocket only</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>id</code> <span class="req">required</span></td><td><code>string</code></td><td>The port's id.</td></tr>
+</table>
+<div>Result: <code>{ removed: string; }</code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Remove the DMX port <span style="font-weight:400">(after ports.register)</span></div>
+<pre>await ms.ports.unregister({ id: &quot;dmx&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;ports.unregister&quot;,
+  &quot;params&quot;: {
+    &quot;id&quot;: &quot;dmx&quot;
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;removed&quot;: &quot;dmx&quot;
+}</pre></div></div>
+</section>
+<section class="m" id="ports.list"><h3>ports.list</h3><p class="sum">List the output ports registered now.</p>
+<div class="tags"><span class="tag">WebSocket only</span></div>
+<div>Result: <code>{ ports: Port[]; }</code></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">No ports yet</div>
+<pre>await ms.ports.list();</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;ports.list&quot;,
+  &quot;params&quot;: {}
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;ports&quot;: []
+}</pre></div></div>
+</section>
+<h2 class="sec">signals</h2>
+<section class="m" id="signals.registerType"><h3>signals.registerType</h3><p class="sum">Offer a kind of signal track (its lanes, port and mixer controls) that people can add from the app or tracks.add.</p>
+<p class="desc">Goes away when this connection closes; tracks already made from it stay.</p>
+<div class="tags"><span class="tag">WebSocket only</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>id</code> <span class="req">required</span></td><td><code>string</code></td><td>The type's id; use your extension id as a prefix, e.g. org.example.dmx/light. <span style="color:var(--muted)">(1 to 200 characters)</span></td></tr>
+<tr><td><code>name</code> <span class="req">required</span></td><td><code>string</code></td><td>A display name, also the base of new tracks' names. <span style="color:var(--muted)">(up to 200 characters)</span></td></tr>
+<tr><td><code>port</code></td><td><code>string</code></td><td>Port for new tracks.</td></tr>
+<tr><td><code>loop</code></td><td><code>number</code></td><td>Loop length for new tracks in quarters; 0 for none. <span style="color:var(--muted)">(≥ 0)</span></td></tr>
+<tr><td><code>lanes</code> <span class="req">required</span></td><td><code>SignalLane[]</code></td><td>Template lanes for new tracks.</td></tr>
+<tr><td><code>controls</code></td><td><code>unknown[]</code></td><td>Mixer controls for tracks of this type, kept as declared.</td></tr>
+</table>
+<div>Result: <code><a href="#type-TrackType">TrackType</a></code></div>
+<div style="margin-top:6px">Errors: <code>1004</code> Invalid value</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Offer a one-channel light</div>
+<pre>await ms.signals.registerType({ id: &quot;org.example/light&quot;, name: &quot;Light&quot;, port: &quot;dmx&quot;, lanes: [{id: &quot;dim&quot;, name: &quot;Dimmer&quot;, min: 0, max: 255, address: &quot;1/1&quot;}] });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;signals.registerType&quot;,
+  &quot;params&quot;: {
+    &quot;id&quot;: &quot;org.example/light&quot;,
+    &quot;name&quot;: &quot;Light&quot;,
+    &quot;port&quot;: &quot;dmx&quot;,
+    &quot;lanes&quot;: [
+      {
+        &quot;id&quot;: &quot;dim&quot;,
+        &quot;name&quot;: &quot;Dimmer&quot;,
+        &quot;min&quot;: 0,
+        &quot;max&quot;: 255,
+        &quot;address&quot;: &quot;1/1&quot;
+      }
+    ]
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;id&quot;: &quot;org.example/light&quot;,
+  &quot;name&quot;: &quot;Light&quot;,
+  &quot;port&quot;: &quot;dmx&quot;,
+  &quot;loop&quot;: 0,
+  &quot;lanes&quot;: [
+    {
+      &quot;id&quot;: &quot;dim&quot;,
+      &quot;name&quot;: &quot;Dimmer&quot;,
+      &quot;kind&quot;: &quot;curve&quot;,
+      &quot;min&quot;: 0,
+      &quot;max&quot;: 255,
+      &quot;default&quot;: 0,
+      &quot;address&quot;: &quot;1/1&quot;,
+      &quot;points&quot;: [],
+      &quot;cues&quot;: []
+    }
+  ]
+}</pre></div></div>
+</section>
+<section class="m" id="signals.listTypes"><h3>signals.listTypes</h3><p class="sum">List the signal track types offered now.</p>
+<div class="tags"><span class="tag">WebSocket only</span></div>
+<div>Result: <code>{ types: TrackType[]; }</code></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">No types yet</div>
+<pre>await ms.signals.listTypes();</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;signals.listTypes&quot;,
+  &quot;params&quot;: {}
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;types&quot;: []
+}</pre></div></div>
+</section>
+<section class="m" id="signals.get"><h3>signals.get</h3><p class="sum">A signal track's lanes, loop and port.</p>
+<div class="tags"><span class="tag">WebSocket only</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>track</code> <span class="req">required</span></td><td><code>TrackId</code></td><td>A signal track's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+</table>
+<div>Result: <code><a href="#type-SignalTrack">SignalTrack</a></code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Read a new signal track <span style="font-weight:400">(after tracks.add)</span></div>
+<pre>await ms.signals.get({ track: &quot;t3&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;signals.get&quot;,
+  &quot;params&quot;: {
+    &quot;track&quot;: &quot;t3&quot;
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;type&quot;: &quot;&quot;,
+  &quot;port&quot;: &quot;&quot;,
+  &quot;loop&quot;: 0,
+  &quot;lanes&quot;: [
+    {
+      &quot;id&quot;: &quot;value&quot;,
+      &quot;name&quot;: &quot;Value&quot;,
+      &quot;kind&quot;: &quot;curve&quot;,
+      &quot;min&quot;: 0,
+      &quot;max&quot;: 1,
+      &quot;default&quot;: 0,
+      &quot;address&quot;: &quot;&quot;,
+      &quot;points&quot;: [],
+      &quot;cues&quot;: []
+    }
+  ]
+}</pre></div></div>
+</section>
+<section class="m" id="signals.set"><h3>signals.set</h3><p class="sum">Change a signal track's port, loop or lanes (all lanes at once). Leave a field out to keep it. One undo step.</p>
+<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends clips.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>track</code> <span class="req">required</span></td><td><code>TrackId</code></td><td>A signal track's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>port</code></td><td><code>string</code></td><td>Output port id; &quot;&quot; for none.</td></tr>
+<tr><td><code>loop</code></td><td><code>number</code></td><td>Repeat every this many quarters; 0 plays once. <span style="color:var(--muted)">(≥ 0)</span></td></tr>
+<tr><td><code>lanes</code></td><td><code>SignalLane[]</code></td><td>Every lane, replacing the current ones.</td></tr>
+</table>
+<div>Result: <code><a href="#type-SignalTrack">SignalTrack</a></code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value, <code>1010</code> Show-safe mode is on</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Loop a 7/8 bar on the DMX port <span style="font-weight:400">(after tracks.add)</span></div>
+<pre>await ms.signals.set({ track: &quot;t3&quot;, port: &quot;dmx&quot;, loop: 3.5 });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;signals.set&quot;,
+  &quot;params&quot;: {
+    &quot;track&quot;: &quot;t3&quot;,
+    &quot;port&quot;: &quot;dmx&quot;,
+    &quot;loop&quot;: 3.5
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;type&quot;: &quot;&quot;,
+  &quot;port&quot;: &quot;dmx&quot;,
+  &quot;loop&quot;: 3.5,
+  &quot;lanes&quot;: [
+    {
+      &quot;id&quot;: &quot;value&quot;,
+      &quot;name&quot;: &quot;Value&quot;,
+      &quot;kind&quot;: &quot;curve&quot;,
+      &quot;min&quot;: 0,
+      &quot;max&quot;: 1,
+      &quot;default&quot;: 0,
+      &quot;address&quot;: &quot;&quot;,
+      &quot;points&quot;: [],
+      &quot;cues&quot;: []
+    }
+  ]
+}</pre></div></div>
+</section>
+<section class="m" id="signals.setLane"><h3>signals.setLane</h3><p class="sum">Add or replace one lane of a signal track (matched by id). One undo step.</p>
+<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends clips.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>track</code> <span class="req">required</span></td><td><code>TrackId</code></td><td>A signal track's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>lane</code> <span class="req">required</span></td><td><code>SignalLane</code></td><td>The lane; an existing lane with the same id is replaced.</td></tr>
+</table>
+<div>Result: <code><a href="#type-SignalLane">SignalLane</a></code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value, <code>1010</code> Show-safe mode is on</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Fade up over a bar <span style="font-weight:400">(after tracks.add)</span></div>
+<pre>await ms.signals.setLane({ track: &quot;t3&quot;, lane: {id: &quot;value&quot;, points: [{quarter: 0, value: 0}, {quarter: 4, value: 1}]} });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;signals.setLane&quot;,
+  &quot;params&quot;: {
+    &quot;track&quot;: &quot;t3&quot;,
+    &quot;lane&quot;: {
+      &quot;id&quot;: &quot;value&quot;,
+      &quot;points&quot;: [
+        {
+          &quot;quarter&quot;: 0,
+          &quot;value&quot;: 0
+        },
+        {
+          &quot;quarter&quot;: 4,
+          &quot;value&quot;: 1
+        }
+      ]
+    }
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;id&quot;: &quot;value&quot;,
+  &quot;name&quot;: &quot;value&quot;,
+  &quot;kind&quot;: &quot;curve&quot;,
+  &quot;min&quot;: 0,
+  &quot;max&quot;: 1,
+  &quot;default&quot;: 0,
+  &quot;address&quot;: &quot;&quot;,
+  &quot;points&quot;: [
+    {
+      &quot;quarter&quot;: 0,
+      &quot;value&quot;: 0
+    },
+    {
+      &quot;quarter&quot;: 4,
+      &quot;value&quot;: 1
+    }
+  ],
+  &quot;cues&quot;: []
+}</pre></div></div>
+</section>
+<h2 class="sec">show</h2>
+<section class="m" id="show.get"><h3>show.get</h3><p class="sum">Performance mode: whether show-safe is on, and the preloaded next project.</p>
+<div class="tags"><span class="tag">WebSocket only</span></div>
+<div>Result: <code><a href="#type-ShowState">ShowState</a></code></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Read the show state</div>
+<pre>await ms.show.get();</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;show.get&quot;,
+  &quot;params&quot;: {}
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;safe&quot;: false,
+  &quot;preload&quot;: null
+}</pre></div></div>
+</section>
+<section class="m" id="show.set"><h3>show.set</h3><p class="sum">Turn show-safe mode on or off.</p>
+<p class="desc">While it is on, methods that change the project's structure (adding or removing tracks, clips, buses and slots, changing meters and links, installing extensions, starting an export) are refused with error 1010, from the API and in the app. Playing, stopping, tempo, mixing, muting and opening projects still work. It is not saved in the project.</p>
+<div class="tags"><span class="tag">OSC /signalbox/show/set safe</span><span class="tag">sends show.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>safe</code> <span class="req">required</span></td><td><code>boolean</code></td><td>True to lock structural edits.</td></tr>
+</table>
+<div>Result: <code><a href="#type-ShowState">ShowState</a></code></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Lock the show</div>
+<pre>await ms.show.set({ safe: true });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;show.set&quot;,
+  &quot;params&quot;: {
+    &quot;safe&quot;: true
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;safe&quot;: true,
+  &quot;preload&quot;: null
+}</pre></div></div>
+<div class="lbl">OSC</div><pre>/signalbox/show/set true</pre>
+</section>
+<h2 class="sec">bus</h2>
+<section class="m" id="bus.post"><h3>bus.post</h3><p class="sum">Send a message to every client listening for bus.message: a way for an extension's panel and its process (or two extensions) to talk.</p>
+<p class="desc">Messages are not stored: only connections subscribed at the time get them, the sender included. Keep them small (64 KB at most).</p>
+<div class="tags"><span class="tag">WebSocket only</span><span class="tag">sends bus.message</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>topic</code> <span class="req">required</span></td><td><code>string</code></td><td>What the message is about; use your extension id, or id/something. <span style="color:var(--muted)">(1 to 200 characters)</span></td></tr>
+<tr><td><code>data</code></td><td><code>unknown</code></td><td>Anything JSON.</td></tr>
+</table>
+<div>Result: <code>{ /** How many connections it went to. */ delivered: number; }</code></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Ask a setlist for its state</div>
+<pre>await ms.bus.post({ topic: &quot;org.example.demo&quot;, data: {want: &quot;state&quot;} });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;bus.post&quot;,
+  &quot;params&quot;: {
+    &quot;topic&quot;: &quot;org.example.demo&quot;,
+    &quot;data&quot;: {
+      &quot;want&quot;: &quot;state&quot;
+    }
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;delivered&quot;: 1
 }</pre></div></div>
 </section>
 <h2 class="sec">Events</h2>

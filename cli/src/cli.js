@@ -199,7 +199,7 @@ export function mainHelp() {
     '  call <method> [json]   call any method by its API name with JSON params',
     '  commands               every command as JSON (for agents and scripts)',
     '  schema                 the API schema (OpenRPC JSON)',
-    '  ext logs [id]          follow extension output',
+    '  ext logs [id]          recent extension output, then follow it (--lines N)',
     '  daemon [args]          run the headless engine (signalboxd)',
     '  render <scene> <wav>   render a scene offline (signalbox-render)',
     '  mcp                    run the MCP server for AI agents on stdio',
@@ -280,7 +280,8 @@ export async function run(argv, io) {
       return passThrough(process.execPath, [bin, ...argv.slice(argv.indexOf(first) + 1)]);
     }
     if (first === 'watch') return await watch([second, ...rest].filter(Boolean), flags, io);
-    if ((first === 'ext' || first === 'extensions') && second === 'logs') return await extLogs(rest[0], flags, io);
+    // `ext logs` follows output; `extensions logs` is the API method (recent lines, once).
+    if (first === 'ext' && second === 'logs') return await extLogs(rest[0], flags, io);
     if (first === 'call') {
       if (!second) throw new UsageError('usage: signalbox call <method> [json params]');
       const params = rest[0] !== undefined ? JSON.parse(readValue(rest[0], io)) : {};
@@ -361,6 +362,13 @@ async function watch(names, flags, io) {
 
 async function extLogs(id, flags, io) {
   const c = await open(flags);
+  const show = (e) => io.out(flags.human ? `${e.extension} [${e.stream}] ${e.line}` : JSON.stringify(e));
+  // Start with what was printed before we were listening.
+  const ids = id ? [id] : (await c.call('extensions.list', {})).extensions.map((x) => x.id);
+  for (const x of ids) {
+    const { lines } = await c.call('extensions.logs', { extension: x, lines: Number(flags.lines ?? 20) });
+    for (const l of lines) show({ extension: x, stream: l.stream, line: l.line });
+  }
   await new Promise((resolve) => {
     c.on('extensions.log', (e) => {
       if (!id || e.extension === id) io.out(flags.human ? `${e.extension} [${e.stream}] ${e.line}` : JSON.stringify(e));

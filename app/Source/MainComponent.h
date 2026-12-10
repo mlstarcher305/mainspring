@@ -33,6 +33,9 @@ class MainComponent final : public juce::Component,
                             private juce::AudioIODeviceCallback,
                             private juce::Timer {
 public:
+    // Open (or bring to the front) the mixer and extension windows.
+    void showMixer();
+    void showExtensions();
     MainComponent();
     ~MainComponent() override;
 
@@ -85,7 +88,6 @@ private:
     void closeEditor(const std::string& key);
     void closeEditorsFor(const std::string& trackId);
     void toggleRecord();
-    void showMixer();
     // The dock under the arrange view shows one of: the mix view, the piano
     // roll, or the log.
     enum class DockTab { Mix, Devices, Editor, Log };
@@ -115,7 +117,7 @@ private:
     juce::TextButton newButton_{"New"}, openButton_{"Open..."}, saveButton_{"Save"}, demoButton_{"Demos"}, undoButton_{"Undo"}, redoButton_{"Redo"},
         stopButton_{"Stop"}, playButton_{"Play"}, recordButton_{"Record"}, loopButton_{"Loop"},
         addButton_{"Add track"}, audioButton_{"Audio"}, scanButton_{"Scan"}, mixerButton_{"Mixer"},
-        themeButton_{"Theme"}, mixTab_{"Mix"}, devicesTab_{"Devices"}, editorTab_{"Editor"}, logTab_{"Log"};
+        themeButton_{"Theme"}, mixTab_{"Mix"}, devicesTab_{"Devices"}, editorTab_{"Editor"}, logTab_{"Log"}, extensionsButton_{"Extensions"};
     juce::ToggleButton toneButton_{"Test tone"};
     // The public API (M5): WebSocket and OSC, same calls as the window.
     std::unique_ptr<api::ApiHost> api_;
@@ -130,6 +132,7 @@ private:
     juce::Component* editor_ = nullptr;  // the one the Editor tab shows
 
     std::map<std::string, std::unique_ptr<juce::DocumentWindow>> editors_;
+    std::unique_ptr<juce::DocumentWindow> extensionsWindow_;  // M11, ExtensionBrowser.cpp
     std::unique_ptr<MixerView> mixer_;  // docked, MixerView.cpp
     std::unique_ptr<DeviceView> devices_;  // docked, DeviceView.cpp
     class DockGrip;

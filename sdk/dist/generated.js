@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 /** The API version this SDK was generated for. */
 export const API_VERSION = "0.1.0";
-export const METHOD_NAMES = ["session.hello", "transport.play", "transport.stop", "transport.get", "transport.record", "transport.locate", "transport.setLoop", "clocks.list", "clocks.get", "clocks.add", "clocks.setTempo", "clocks.setMeter", "clocks.link", "clocks.unlink", "sync.get", "sync.set", "tracks.list", "tracks.get", "tracks.add", "tracks.remove", "tracks.move", "tracks.update", "tracks.setInput", "slots.set", "clips.addMidi", "clips.addAudio", "clips.setNotes", "clips.move", "clips.setLength", "clips.trim", "clips.split", "clips.duplicate", "clips.setLoop", "clips.setFades", "clips.setGain", "clips.setFollowTempo", "clips.rename", "clips.setEnvelope", "clips.reverse", "clips.normalize", "clips.transients", "clips.slice", "clips.peaks", "clips.remove", "ports.register", "ports.unregister", "ports.list", "signals.registerType", "signals.listTypes", "signals.get", "signals.set", "signals.setLane", "mixer.get", "mixer.addBus", "mixer.removeBus", "mixer.updateBus", "mixer.setBusSlot", "mixer.strip", "mixer.setOutput", "mixer.setSend", "mixer.setAutomation", "mixer.setAutomationEnabled", "mixer.parameters", "mixer.setParameter", "export.start", "export.get", "export.cancel", "project.get", "project.new", "project.save", "project.open", "project.preload", "show.get", "show.set", "bus.post", "extensions.list", "extensions.install", "extensions.uninstall", "extensions.setEnabled", "extensions.restart", "events.subscribe", "events.unsubscribe", "theme.list", "theme.get", "theme.set", "theme.save", "theme.remove", "theme.tokens", "theme.check", "clips.setControls", "mixer.controls", "mixer.setControl", "mixer.pinControl", "mixer.unpinControl", "mixer.declareControls", "mixer.groups", "mixer.addGroup", "mixer.updateGroup", "mixer.removeGroup", "mixer.learn", "mixer.unlearn", "mixer.meters", "mixer.resetMeters", "mixer.setSlotBypass", "mixer.setSlotMix", "mixer.moveSlot"];
+export const METHOD_NAMES = ["session.hello", "transport.play", "transport.stop", "transport.get", "transport.record", "transport.locate", "transport.setLoop", "clocks.list", "clocks.get", "clocks.add", "clocks.setTempo", "clocks.setMeter", "clocks.link", "clocks.unlink", "tracks.list", "tracks.get", "tracks.add", "tracks.remove", "tracks.move", "tracks.update", "tracks.setInput", "slots.set", "clips.addMidi", "clips.addAudio", "clips.setNotes", "clips.move", "clips.setLength", "clips.remove", "mixer.get", "mixer.addBus", "mixer.removeBus", "mixer.updateBus", "mixer.setBusSlot", "mixer.strip", "mixer.setOutput", "mixer.setSend", "mixer.setAutomation", "mixer.setAutomationEnabled", "mixer.parameters", "mixer.setParameter", "export.start", "export.get", "export.cancel", "project.get", "project.new", "project.save", "project.open", "theme.list", "theme.get", "theme.set", "theme.save", "theme.remove", "theme.tokens", "theme.check", "extensions.list", "extensions.install", "extensions.uninstall", "extensions.setEnabled", "extensions.restart", "extensions.logs", "events.subscribe", "events.unsubscribe", "sync.get", "sync.set", "clips.trim", "clips.split", "clips.duplicate", "clips.setLoop", "clips.setFades", "clips.setGain", "clips.setFollowTempo", "clips.rename", "clips.setEnvelope", "clips.reverse", "clips.normalize", "clips.transients", "clips.slice", "clips.peaks", "ports.register", "ports.unregister", "ports.list", "signals.registerType", "signals.listTypes", "signals.get", "signals.set", "signals.setLane", "project.preload", "show.get", "show.set", "bus.post", "clips.setControls", "mixer.controls", "mixer.setControl", "mixer.pinControl", "mixer.unpinControl", "mixer.declareControls", "mixer.groups", "mixer.addGroup", "mixer.updateGroup", "mixer.removeGroup", "mixer.learn", "mixer.unlearn", "mixer.meters", "mixer.resetMeters", "mixer.setSlotBypass", "mixer.setSlotMix", "mixer.moveSlot"];
 export const EVENT_NAMES = ["transport.changed", "clocks.tick", "clocks.changed", "tracks.changed", "track.changed", "clips.changed", "slot.changed", "mixer.changed", "export.progress", "project.changed", "recording.finished", "session.error", "extensions.changed", "extensions.log", "ports.frame", "show.changed", "bus.message", "theme.changed"];
 // ---------------------------------------------------------------- typed facade
 /** Typed methods, grouped by namespace: `api.clocks.setTempo({ clock: "a", bpm: 140 })`. */
@@ -87,17 +87,6 @@ export class GeneratedApi {
          */
         unlink: (params) => this.caller.call("clocks.unlink", params ?? {}),
     };
-    sync = {
-        /**
-         * Which clocks send MIDI clock, follow MIDI clock and follow Ableton Link.
-         */
-        get: () => this.caller.call("sync.get", {}),
-        /**
-         * Choose which clocks send MIDI clock, follow MIDI clock and follow Ableton Link. Leave a field out to keep it.
-         * Errors: NotFound.
-         */
-        set: (params) => this.caller.call("sync.set", params ?? {}),
-    };
     tracks = {
         /**
          * List every track in order, without clips and slots.
@@ -171,6 +160,11 @@ export class GeneratedApi {
          * Errors: NotFound, ShowLocked.
          */
         setLength: (params) => this.caller.call("clips.setLength", params ?? {}),
+        /**
+         * Remove a clip.
+         * Errors: NotFound, ShowLocked.
+         */
+        remove: (params) => this.caller.call("clips.remove", params ?? {}),
         /**
          * Trim a clip to a new start and end.
          * Positions are quarters on the track's clock. The sound stays where it was in time: trimming the front cuts it away instead of sliding it. Undoable.
@@ -256,60 +250,11 @@ export class GeneratedApi {
          */
         peaks: (params) => this.caller.call("clips.peaks", params ?? {}),
         /**
-         * Remove a clip.
-         * Errors: NotFound, ShowLocked.
-         */
-        remove: (params) => this.caller.call("clips.remove", params ?? {}),
-        /**
          * Replace a MIDI clip's controller points: CCs, pitch bend and pressure.
          * Each point sends one MIDI message when the clip plays it (at the same moment, before any note that starts there). Loops and offsets apply as for notes. Undoable.
          * Errors: NotFound, InvalidValue, ShowLocked.
          */
         setControls: (params) => this.caller.call("clips.setControls", params ?? {}),
-    };
-    ports = {
-        /**
-         * Register an output port: this connection then receives a ports.frame event for it about rateHz times a second, ahead of time.
-         * For drivers such as DMX lighting. The port goes away when this connection closes. Registering an id again from the same connection updates it.
-         * Errors: InvalidValue.
-         */
-        register: (params) => this.caller.call("ports.register", params ?? {}),
-        /**
-         * Remove an output port this connection registered.
-         * Errors: NotFound.
-         */
-        unregister: (params) => this.caller.call("ports.unregister", params ?? {}),
-        /**
-         * List the output ports registered now.
-         */
-        list: () => this.caller.call("ports.list", {}),
-    };
-    signals = {
-        /**
-         * Offer a kind of signal track (its lanes, port and mixer controls) that people can add from the app or tracks.add.
-         * Goes away when this connection closes; tracks already made from it stay.
-         * Errors: InvalidValue.
-         */
-        registerType: (params) => this.caller.call("signals.registerType", params ?? {}),
-        /**
-         * List the signal track types offered now.
-         */
-        listTypes: () => this.caller.call("signals.listTypes", {}),
-        /**
-         * A signal track's lanes, loop and port.
-         * Errors: NotFound.
-         */
-        get: (params) => this.caller.call("signals.get", params ?? {}),
-        /**
-         * Change a signal track's port, loop or lanes (all lanes at once). Leave a field out to keep it. One undo step.
-         * Errors: NotFound, InvalidValue, ShowLocked.
-         */
-        set: (params) => this.caller.call("signals.set", params ?? {}),
-        /**
-         * Add or replace one lane of a signal track (matched by id). One undo step.
-         * Errors: NotFound, InvalidValue, ShowLocked.
-         */
-        setLane: (params) => this.caller.call("signals.setLane", params ?? {}),
     };
     mixer = {
         /**
@@ -505,63 +450,6 @@ export class GeneratedApi {
          */
         preload: (params) => this.caller.call("project.preload", params ?? {}),
     };
-    show = {
-        /**
-         * Performance mode: whether show-safe is on, and the preloaded next project.
-         */
-        get: () => this.caller.call("show.get", {}),
-        /**
-         * Turn show-safe mode on or off.
-         * While it is on, methods that change the project's structure (adding or removing tracks, clips, buses and slots, changing meters and links, installing extensions, starting an export) are refused with error 1010, from the API and in the app. Playing, stopping, tempo, mixing, muting and opening projects still work. It is not saved in the project.
-         */
-        set: (params) => this.caller.call("show.set", params ?? {}),
-    };
-    bus = {
-        /**
-         * Send a message to every client listening for bus.message: a way for an extension's panel and its process (or two extensions) to talk.
-         * Messages are not stored: only connections subscribed at the time get them, the sender included. Keep them small (64 KB at most).
-         */
-        post: (params) => this.caller.call("bus.post", params ?? {}),
-    };
-    extensions = {
-        /**
-         * List installed extensions and whether each is running.
-         */
-        list: () => this.caller.call("extensions.list", {}),
-        /**
-         * Install an extension from a folder on this computer and start it.
-         * Signalbox keeps a reference to the folder (it does not copy it), checks the manifest, starts the extension in its own process with a token limited to the permissions the manifest asks for, and restarts it if it exits. Installing an id that is already installed replaces it. Only from programs on this computer.
-         * Errors: InvalidExtension, LocalOnly, ShowLocked.
-         */
-        install: (params) => this.caller.call("extensions.install", params ?? {}),
-        /**
-         * Stop and forget an extension. Its folder is left alone.
-         * Errors: NotFound, ShowLocked.
-         */
-        uninstall: (params) => this.caller.call("extensions.uninstall", params ?? {}),
-        /**
-         * Start or stop an extension, and remember the choice.
-         * Errors: NotFound, ShowLocked.
-         */
-        setEnabled: (params) => this.caller.call("extensions.setEnabled", params ?? {}),
-        /**
-         * Restart an extension's process, picking up changed files.
-         * Extensions are also restarted on their own when a file in their folder changes (hot reload), and when they exit unexpectedly (with a growing delay if they keep crashing).
-         * Errors: NotFound.
-         */
-        restart: (params) => this.caller.call("extensions.restart", params ?? {}),
-    };
-    events = {
-        /**
-         * Start receiving events.
-         * Adds the named events to this connection's subscriptions. The server then sends a notification whose method is the event name each time the event happens. Over OSC this method is not available.
-         */
-        subscribe: (params) => this.caller.call("events.subscribe", params ?? {}),
-        /**
-         * Stop receiving events.
-         */
-        unsubscribe: (params) => this.caller.call("events.unsubscribe", params ?? {}),
-    };
     theme = {
         /**
          * List the themes there are and which one is in use.
@@ -597,6 +485,124 @@ export class GeneratedApi {
          * Check a theme without saving it.
          */
         check: (params) => this.caller.call("theme.check", params ?? {}),
+    };
+    extensions = {
+        /**
+         * List installed extensions and whether each is running.
+         */
+        list: () => this.caller.call("extensions.list", {}),
+        /**
+         * Install an extension from a folder on this computer and start it.
+         * Signalbox keeps a reference to the folder (it does not copy it), checks the manifest, starts the extension in its own process with a token limited to the permissions the manifest asks for, and restarts it if it exits. Installing an id that is already installed replaces it. Only from programs on this computer.
+         * Errors: InvalidExtension, LocalOnly, ShowLocked.
+         */
+        install: (params) => this.caller.call("extensions.install", params ?? {}),
+        /**
+         * Stop and forget an extension. Its folder is left alone.
+         * Errors: NotFound, ShowLocked.
+         */
+        uninstall: (params) => this.caller.call("extensions.uninstall", params ?? {}),
+        /**
+         * Start or stop an extension, and remember the choice.
+         * Errors: NotFound, ShowLocked.
+         */
+        setEnabled: (params) => this.caller.call("extensions.setEnabled", params ?? {}),
+        /**
+         * Restart an extension's process, picking up changed files.
+         * Extensions are also restarted on their own when a file in their folder changes (hot reload), and when they exit unexpectedly (with a growing delay if they keep crashing).
+         * Errors: NotFound.
+         */
+        restart: (params) => this.caller.call("extensions.restart", params ?? {}),
+        /**
+         * Read the last lines an extension printed, and Signalbox's notes about it.
+         * Signalbox keeps the last 500 lines for each installed extension (stdout, stderr and host notes such as started, reloaded or exited), oldest first, so you can see why an extension failed without having been subscribed to extensions.log at the time. The lines are kept in memory only and start empty when Signalbox starts.
+         * Errors: NotFound.
+         */
+        logs: (params) => this.caller.call("extensions.logs", params ?? {}),
+    };
+    events = {
+        /**
+         * Start receiving events.
+         * Adds the named events to this connection's subscriptions. The server then sends a notification whose method is the event name each time the event happens. Over OSC this method is not available.
+         */
+        subscribe: (params) => this.caller.call("events.subscribe", params ?? {}),
+        /**
+         * Stop receiving events.
+         */
+        unsubscribe: (params) => this.caller.call("events.unsubscribe", params ?? {}),
+    };
+    sync = {
+        /**
+         * Which clocks send MIDI clock, follow MIDI clock and follow Ableton Link.
+         */
+        get: () => this.caller.call("sync.get", {}),
+        /**
+         * Choose which clocks send MIDI clock, follow MIDI clock and follow Ableton Link. Leave a field out to keep it.
+         * Errors: NotFound.
+         */
+        set: (params) => this.caller.call("sync.set", params ?? {}),
+    };
+    ports = {
+        /**
+         * Register an output port: this connection then receives a ports.frame event for it about rateHz times a second, ahead of time.
+         * For drivers such as DMX lighting. The port goes away when this connection closes. Registering an id again from the same connection updates it.
+         * Errors: InvalidValue.
+         */
+        register: (params) => this.caller.call("ports.register", params ?? {}),
+        /**
+         * Remove an output port this connection registered.
+         * Errors: NotFound.
+         */
+        unregister: (params) => this.caller.call("ports.unregister", params ?? {}),
+        /**
+         * List the output ports registered now.
+         */
+        list: () => this.caller.call("ports.list", {}),
+    };
+    signals = {
+        /**
+         * Offer a kind of signal track (its lanes, port and mixer controls) that people can add from the app or tracks.add.
+         * Goes away when this connection closes; tracks already made from it stay.
+         * Errors: InvalidValue.
+         */
+        registerType: (params) => this.caller.call("signals.registerType", params ?? {}),
+        /**
+         * List the signal track types offered now.
+         */
+        listTypes: () => this.caller.call("signals.listTypes", {}),
+        /**
+         * A signal track's lanes, loop and port.
+         * Errors: NotFound.
+         */
+        get: (params) => this.caller.call("signals.get", params ?? {}),
+        /**
+         * Change a signal track's port, loop or lanes (all lanes at once). Leave a field out to keep it. One undo step.
+         * Errors: NotFound, InvalidValue, ShowLocked.
+         */
+        set: (params) => this.caller.call("signals.set", params ?? {}),
+        /**
+         * Add or replace one lane of a signal track (matched by id). One undo step.
+         * Errors: NotFound, InvalidValue, ShowLocked.
+         */
+        setLane: (params) => this.caller.call("signals.setLane", params ?? {}),
+    };
+    show = {
+        /**
+         * Performance mode: whether show-safe is on, and the preloaded next project.
+         */
+        get: () => this.caller.call("show.get", {}),
+        /**
+         * Turn show-safe mode on or off.
+         * While it is on, methods that change the project's structure (adding or removing tracks, clips, buses and slots, changing meters and links, installing extensions, starting an export) are refused with error 1010, from the API and in the app. Playing, stopping, tempo, mixing, muting and opening projects still work. It is not saved in the project.
+         */
+        set: (params) => this.caller.call("show.set", params ?? {}),
+    };
+    bus = {
+        /**
+         * Send a message to every client listening for bus.message: a way for an extension's panel and its process (or two extensions) to talk.
+         * Messages are not stored: only connections subscribed at the time get them, the sender included. Keep them small (64 KB at most).
+         */
+        post: (params) => this.caller.call("bus.post", params ?? {}),
     };
     constructor(caller) {
         this.caller = caller;

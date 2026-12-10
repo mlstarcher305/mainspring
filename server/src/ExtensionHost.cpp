@@ -14,6 +14,7 @@
 #include <chrono>
 #include <cstdlib>
 #include <cstring>
+#include <deque>
 #include <fstream>
 #include <regex>
 #include <set>
@@ -196,6 +197,7 @@ struct ExtensionHost::Ext {
     int crashesInRow = 0;
     std::string error;
     std::string lastStderr;
+    mutable std::deque<json> recent;  // the last kRecentLines log lines, for extensions.logs
 
     pid_t pid = -1;
     int outFd = -1, errFd = -1, inFd = -1;
@@ -281,9 +283,31 @@ ExtensionHost::Ext& ExtensionHost::get(const std::string& id) {
     return *it->second;
 }
 
+namespace {
+constexpr size_t kRecentLines = 500;
+int64_t epochMs() {
+    using namespace std::chrono;
+    return duration_cast<milliseconds>(system_clock::now().time_since_epoch()).count();
+}
+}  // namespace
+
+void ExtensionHost::remember(const Ext& e, const char* stream, const std::string& line) {
+    e.recent.push_back(json{{"stream", stream}, {"line", line}, {"atMs", epochMs()}});
+    while (e.recent.size() > kRecentLines) e.recent.pop_front();
+}
+
+json ExtensionHost::recentLog(const std::string& id, size_t lines) {
+    Ext& e = get(id);
+    json out = json::array();
+    const size_t from = e.recent.size() > lines ? e.recent.size() - lines : 0;
+    for (size_t i = from; i < e.recent.size(); ++i) out.push_back(e.recent[i]);
+    return out;
+}
+
 void ExtensionHost::changed(const Ext& e) { pending_.emplace_back("extensions.changed", toJson(e)); }
 
 void ExtensionHost::hostLine(const Ext& e, const std::string& line) {
+    remember(e, "host", line);
     pending_.emplace_back("extensions.log", json{{"extension", e.m.id}, {"stream", "host"}, {"line", line}});
     log("Extension " + e.m.id + ": " + line);
 }
@@ -368,6 +392,11 @@ void ExtensionHost::bind(Api& api) {
             changed(e);
         }
         return toJson(e);
+    });
+
+    api.on("extensions.logs", [this](const json& p, CallContext&) {
+        const std::string id = p.at("extension").get<std::string>();
+        return json{{"extension", id}, {"lines", recentLog(id, p.value("lines", 100))}};
     });
 
     api.on("extensions.restart", [this](const json& p, CallContext&) {
@@ -580,6 +609,7 @@ void ExtensionHost::readOutput(Ext& e, bool drain) {
             if (!line.empty() && line.back() == '\r') line.pop_back();
             if (line.size() > 4000) line = line.substr(0, 4000) + "…";
             if (std::strcmp(stream, "stderr") == 0 && !line.empty()) e.lastStderr = line;
+            remember(e, stream, line);
             if (++lines <= 200)
                 pending_.emplace_back("extensions.log", json{{"extension", e.m.id}, {"stream", stream}, {"line", line}});
             if (std::strcmp(stream, "stderr") == 0) log("[" + e.m.id + "] " + line);

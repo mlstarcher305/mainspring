@@ -75,6 +75,9 @@ public:
     void stopAll();
 
     json list() const;
+    // The last `lines` log lines of an installed extension, oldest first:
+    // [{stream, line, atMs}]. Throws ApiError(NotFound) for an unknown id.
+    json recentLog(const std::string& id, size_t lines = 100);
     std::string findNode() const;
     // Theme files of enabled extensions: (extension id, absolute path).
     std::vector<std::pair<std::string, std::string>> themeFiles() const;
@@ -89,6 +92,7 @@ private:
     void readOutput(Ext& e, bool drain);
     void changed(const Ext& e);
     void hostLine(const Ext& e, const std::string& line);
+    void remember(const Ext& e, const char* stream, const std::string& line);
     void save() const;
     void load();
     void updateMounts();

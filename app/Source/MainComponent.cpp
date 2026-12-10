@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Matthew Starcher and Signalbox contributors.
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "MainComponent.h"
+#include "ExtensionBrowser.h"
 
 #include <cmath>
 
@@ -260,7 +261,7 @@ MainComponent::MainComponent() {
 
     for (auto* b : {&newButton_, &openButton_, &saveButton_, &demoButton_, &undoButton_, &redoButton_, &stopButton_, &playButton_, &recordButton_,
                     &loopButton_, &addButton_, &audioButton_, &scanButton_, &themeButton_, &mixTab_,
-                    &devicesTab_, &editorTab_, &logTab_})
+                    &devicesTab_, &editorTab_, &logTab_, &extensionsButton_})
         addAndMakeVisible(*b);
     addAndMakeVisible(toneButton_);
     addAndMakeVisible(remoteButton_);
@@ -303,6 +304,7 @@ MainComponent::MainComponent() {
     audioButton_.onClick = [this] { showAudioSettings(); };
     scanButton_.onClick = [this] { scanPlugins(); };
     mixerButton_.onClick = [this] { showMixer(); };
+    extensionsButton_.onClick = [this] { showExtensions(); };
     mixTab_.onClick = [this] { setDock(DockTab::Mix); };
     editorTab_.onClick = [this] { setDock(DockTab::Editor); };
     devicesTab_.onClick = [this] { setDock(DockTab::Devices); };
@@ -462,6 +464,7 @@ MainComponent::~MainComponent() {
     editors_.clear();
     mixer_.reset();
     devices_.reset();
+    extensionsWindow_.reset();
     deviceManager_.removeAudioCallback(this);
     deviceManager_.removeMidiInputDeviceCallback({}, &midiCollector_);
     deviceManager_.removeMidiInputDeviceCallback({}, controlInput_.get());
@@ -596,6 +599,7 @@ void MainComponent::resized() {
     positionLabel_.setBounds(top.removeFromLeft(120));
     addButton_.setBounds(top.removeFromLeft(86).reduced(2, 1));
     themeButton_.setBounds(top.removeFromLeft(64).reduced(2, 1));
+    extensionsButton_.setBounds(top.removeFromLeft(86).reduced(2, 1));
     showButton_.setBounds(top.removeFromLeft(60).reduced(2, 1));
     top.removeFromLeft(12);
     audioButton_.setBounds(top.removeFromLeft(60).reduced(2, 1));
@@ -1014,6 +1018,41 @@ void MainComponent::showTrackSlotMenu(const std::string& trackId, int slot, juce
                         else if (r >= 1000 && static_cast<size_t>(r - 1000) < specs->size())
                             safe->setSlot(trackId, slot, (*specs)[static_cast<size_t>(r - 1000)]);
                     });
+}
+
+namespace {
+class ExtensionsWindow final : public juce::DocumentWindow {
+public:
+    explicit ExtensionsWindow(juce::Component* content)
+        : DocumentWindow("Extensions", Theme::current().window, DocumentWindow::closeButton) {
+        setUsingNativeTitleBar(true);
+        setContentOwned(content, true);
+        setResizable(true, false);
+        setResizeLimits(560, 420, 2000, 1600);
+        centreWithSize(getWidth(), getHeight());
+    }
+    void closeButtonPressed() override { setVisible(false); }
+};
+}  // namespace
+
+void MainComponent::showExtensions() {
+    if (!api_) return;
+    if (!extensionsWindow_) {
+        // The examples are copied into the app at build time, next to www/;
+        // a build run from the repository finds them in extensions/.
+        const auto exe = juce::File::getSpecialLocation(juce::File::currentApplicationFile);
+#if JUCE_MAC
+        auto bundled = exe.getChildFile("Contents/Resources/extensions");
+#else
+        auto bundled = exe.getParentDirectory().getChildFile("extensions");
+#endif
+        if (!bundled.isDirectory()) bundled = juce::File::getCurrentWorkingDirectory().getChildFile("extensions");
+        const auto installRoot =
+            juce::File::getSpecialLocation(juce::File::userHomeDirectory).getChildFile(".signalbox/extensions");
+        extensionsWindow_ = std::make_unique<ExtensionsWindow>(new ExtensionBrowser(*api_, bundled, installRoot));
+    }
+    extensionsWindow_->setVisible(true);
+    extensionsWindow_->toFront(true);
 }
 
 void MainComponent::showBusSlotMenu(const std::string& busId, int slot, juce::Component& target) {

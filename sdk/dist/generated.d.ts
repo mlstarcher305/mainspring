@@ -667,19 +667,6 @@ export interface ClocksUnlinkParams {
 }
 /** Result of clocks.unlink. */
 export type ClocksUnlinkResult = ClockState;
-/** Result of sync.get. */
-export type SyncGetResult = SyncState;
-/** Parameters of sync.set. */
-export interface SyncSetParams {
-    /** Clock to send as MIDI clock. */
-    midiClockOut?: string;
-    /** Clock to follow incoming MIDI clock. */
-    midiClockIn?: string;
-    /** Clock to follow Ableton Link. */
-    link?: string;
-}
-/** Result of sync.set. */
-export type SyncSetResult = SyncState;
 /** Result of tracks.list. */
 export type TracksListResult = {
     tracks: TrackSummary[];
@@ -838,6 +825,328 @@ export interface ClipsSetLengthParams {
 }
 /** Result of clips.setLength. */
 export type ClipsSetLengthResult = Clip;
+/** Parameters of clips.remove. */
+export interface ClipsRemoveParams {
+    /** The track's id. */
+    track: TrackId;
+    /** The clip's id. */
+    clip: ClipId;
+}
+/** Result of clips.remove. */
+export type ClipsRemoveResult = {
+    removed: ClipId;
+};
+/** Result of mixer.get. */
+export type MixerGetResult = MixerState;
+/** Parameters of mixer.addBus. */
+export interface MixerAddBusParams {
+    /** Display name. */
+    name?: string;
+}
+/** Result of mixer.addBus. */
+export type MixerAddBusResult = Bus;
+/** Parameters of mixer.removeBus. */
+export interface MixerRemoveBusParams {
+    /** The bus. */
+    bus: BusId;
+}
+/** Result of mixer.removeBus. */
+export type MixerRemoveBusResult = MixerState;
+/** Parameters of mixer.updateBus. */
+export interface MixerUpdateBusParams {
+    /** The bus. */
+    bus: BusId;
+    /** Display name. */
+    name?: string;
+    /** Linear gain, 1 for unity. */
+    gain?: number;
+    /** -1 for left, 0 for centre, 1 for right. */
+    pan?: number;
+    /** True to silence it. */
+    muted?: boolean;
+    /** The clock its automation follows. */
+    clock?: ClockId;
+}
+/** Result of mixer.updateBus. */
+export type MixerUpdateBusResult = Bus;
+/** Parameters of mixer.setBusSlot. */
+export interface MixerSetBusSlotParams {
+    /** The bus. */
+    bus: BusId;
+    /** 0 to 3, in order. */
+    slot: number;
+    /** "faust", "plugin", "builtin", or "" to empty the slot. */
+    kind: SlotKind;
+    /** A display name, or the built-in name. */
+    name?: string;
+    /** Faust source code, for kind faust. */
+    code?: string;
+    /** A .dsp file on this computer, for kind faust. Only from programs on this computer. */
+    path?: string;
+    /** The plugin's identifier, for kind plugin. */
+    pluginId?: string;
+}
+/** Result of mixer.setBusSlot. */
+export type MixerSetBusSlotResult = Bus;
+/** Parameters of mixer.strip. */
+export interface MixerStripParams {
+    /** A track id, a bus id or "master". */
+    strip: StripId;
+}
+/** Result of mixer.strip. */
+export type MixerStripResult = Strip;
+/** Parameters of mixer.setOutput. */
+export interface MixerSetOutputParams {
+    /** The track's id. */
+    track: TrackId;
+    /** "master" or a bus id. */
+    bus: BusId;
+}
+/** Result of mixer.setOutput. */
+export type MixerSetOutputResult = Strip;
+/** Parameters of mixer.setSend. */
+export interface MixerSetSendParams {
+    /** The track's id. */
+    track: TrackId;
+    /** 0 to 3. */
+    index: number;
+    /** The bus it feeds, or "" to turn the send off. */
+    bus: string;
+    /** Linear level, 1 for unity. */
+    level?: number;
+    /** True to send before the track's gain, pan and mute. Default false. */
+    preFader?: boolean;
+}
+/** Result of mixer.setSend. */
+export type MixerSetSendResult = Strip;
+/** Parameters of mixer.setAutomation. */
+export interface MixerSetAutomationParams {
+    /** A track id, a bus id or "master". */
+    strip: StripId;
+    /** What the lane moves. */
+    target: AutomationTarget;
+    /** The points, in any order. An empty list removes the lane. */
+    points: AutomationPoint[];
+}
+/** Result of mixer.setAutomation. */
+export type MixerSetAutomationResult = Strip;
+/** Parameters of mixer.setAutomationEnabled. */
+export interface MixerSetAutomationEnabledParams {
+    /** A track id, a bus id or "master". */
+    strip: StripId;
+    /** False to ignore the automation. */
+    enabled: boolean;
+}
+/** Result of mixer.setAutomationEnabled. */
+export type MixerSetAutomationEnabledResult = Strip;
+/** Parameters of mixer.parameters. */
+export interface MixerParametersParams {
+    /** A track id, a bus id or "master". */
+    strip: StripId;
+    /** The slot: 0 to 4 on tracks, 0 to 3 on buses. */
+    slot: number;
+}
+/** Result of mixer.parameters. */
+export type MixerParametersResult = {
+    parameters: Parameter[];
+};
+/** Parameters of mixer.setParameter. */
+export interface MixerSetParameterParams {
+    /** A track id, a bus id or "master". */
+    strip: StripId;
+    /** The slot: 0 to 4 on tracks, 0 to 3 on buses. */
+    slot: number;
+    /** The parameter's id, from mixer.parameters. */
+    id: string;
+    /** The new value, in the parameter's range. */
+    value: number;
+}
+/** Result of mixer.setParameter. */
+export type MixerSetParameterResult = Parameter;
+/** Parameters of export.start. */
+export interface ExportStartParams {
+    /** Where the files go; created if needed. */
+    folder: string;
+    /** File name for the mix, without extension. Default "mix". Stems are named after it and the track or bus. */
+    name?: string;
+    /** Default wav24. */
+    format?: ExportFormat;
+    /** Write the master output. Default true. */
+    mix?: boolean;
+    /** Write one file per track and bus, lined up with the mix so they sum to it. Default false. */
+    stems?: boolean;
+    /** Where to start. Default 0. */
+    startSeconds?: number;
+    /** Where to stop. Default: the end of the last clip plus the tail. */
+    endSeconds?: number;
+    /** Extra time after the last clip, for reverb and delay tails. Default 2. */
+    tailSeconds?: number;
+}
+/** Result of export.start. */
+export type ExportStartResult = ExportStatus;
+/** Result of export.get. */
+export type ExportGetResult = ExportStatus;
+/** Result of export.cancel. */
+export type ExportCancelResult = ExportStatus;
+/** Parameters of project.get. */
+export interface ProjectGetParams {
+    /** True to include the full project document (the same JSON as project.json on disk). Default false. */
+    document?: boolean;
+}
+/** Result of project.get. */
+export type ProjectGetResult = ProjectState;
+/** Result of project.new. */
+export type ProjectNewResult = ProjectState;
+/** Parameters of project.save. */
+export interface ProjectSaveParams {
+    /** The project folder; created if needed. Holds project.json and an audio folder. */
+    folder: string;
+}
+/** Result of project.save. */
+export type ProjectSaveResult = ProjectState;
+/** Parameters of project.open. */
+export interface ProjectOpenParams {
+    /** The folder or file. */
+    path: string;
+}
+/** Result of project.open. */
+export type ProjectOpenResult = ProjectState;
+/** Result of theme.list. */
+export type ThemeListResult = {
+    themes: ThemeSummary[];
+    active: ThemeId;
+};
+/** Parameters of theme.get. */
+export interface ThemeGetParams {
+    /** The theme; default the one in use. */
+    id?: ThemeId;
+}
+/** Result of theme.get. */
+export type ThemeGetResult = Theme;
+/** Parameters of theme.set. */
+export interface ThemeSetParams {
+    /** The theme. */
+    id: ThemeId;
+}
+/** Result of theme.set. */
+export type ThemeSetResult = Theme;
+/** Parameters of theme.save. */
+export interface ThemeSaveParams {
+    /** The theme, as in a theme file. */
+    theme: ThemeFile;
+    /** Also switch to it. */
+    activate?: boolean;
+}
+/** Result of theme.save. */
+export type ThemeSaveResult = Theme;
+/** Parameters of theme.remove. */
+export interface ThemeRemoveParams {
+    /** The theme. */
+    id: ThemeId;
+}
+/** Result of theme.remove. */
+export type ThemeRemoveResult = {
+    removed: boolean;
+};
+/** Result of theme.tokens. */
+export type ThemeTokensResult = {
+    tokens: Array<{
+        group: "colors" | "fonts" | "metrics";
+        name: string;
+        default: string | number;
+        description: string;
+    }>;
+};
+/** Parameters of theme.check. */
+export interface ThemeCheckParams {
+    /** The theme, as in a theme file. */
+    theme: Record<string, unknown>;
+}
+/** Result of theme.check. */
+export type ThemeCheckResult = {
+    ok: boolean;
+    problems: string[];
+};
+/** Result of extensions.list. */
+export type ExtensionsListResult = {
+    extensions: Extension[];
+};
+/** Parameters of extensions.install. */
+export interface ExtensionsInstallParams {
+    /** The extension's folder, holding signalbox-extension.json. */
+    path: string;
+}
+/** Result of extensions.install. */
+export type ExtensionsInstallResult = Extension;
+/** Parameters of extensions.uninstall. */
+export interface ExtensionsUninstallParams {
+    /** The extension's id. */
+    extension: ExtensionId;
+}
+/** Result of extensions.uninstall. */
+export type ExtensionsUninstallResult = {
+    removed: ExtensionId;
+};
+/** Parameters of extensions.setEnabled. */
+export interface ExtensionsSetEnabledParams {
+    /** The extension's id. */
+    extension: ExtensionId;
+    /** True to run it. */
+    enabled: boolean;
+}
+/** Result of extensions.setEnabled. */
+export type ExtensionsSetEnabledResult = Extension;
+/** Parameters of extensions.restart. */
+export interface ExtensionsRestartParams {
+    /** The extension's id. */
+    extension: ExtensionId;
+}
+/** Result of extensions.restart. */
+export type ExtensionsRestartResult = Extension;
+/** Parameters of extensions.logs. */
+export interface ExtensionsLogsParams {
+    /** The extension's id. */
+    extension: ExtensionId;
+    /** How many of the most recent lines to return (default 100). */
+    lines?: number;
+}
+/** Result of extensions.logs. */
+export type ExtensionsLogsResult = {
+    extension: ExtensionId;
+    lines: Array<{
+        stream: "stdout" | "stderr" | "host";
+        line: string;
+        /** When the line arrived, in milliseconds since the Unix epoch. */
+        atMs: number;
+    }>;
+};
+/** Parameters of events.subscribe. */
+export interface EventsSubscribeParams {
+    /** Event names, from the Events section. */
+    events: EventName[];
+}
+/** Result of events.subscribe. */
+export type EventsSubscribeResult = Subscriptions;
+/** Parameters of events.unsubscribe. */
+export interface EventsUnsubscribeParams {
+    /** Event names to drop. */
+    events: EventName[];
+}
+/** Result of events.unsubscribe. */
+export type EventsUnsubscribeResult = Subscriptions;
+/** Result of sync.get. */
+export type SyncGetResult = SyncState;
+/** Parameters of sync.set. */
+export interface SyncSetParams {
+    /** Clock to send as MIDI clock. */
+    midiClockOut?: string;
+    /** Clock to follow incoming MIDI clock. */
+    midiClockIn?: string;
+    /** Clock to follow Ableton Link. */
+    link?: string;
+}
+/** Result of sync.set. */
+export type SyncSetResult = SyncState;
 /** Parameters of clips.trim. */
 export interface ClipsTrimParams {
     /** The track's id. */
@@ -1016,17 +1325,6 @@ export type ClipsPeaksResult = {
     min: number[];
     max: number[];
 };
-/** Parameters of clips.remove. */
-export interface ClipsRemoveParams {
-    /** The track's id. */
-    track: TrackId;
-    /** The clip's id. */
-    clip: ClipId;
-}
-/** Result of clips.remove. */
-export type ClipsRemoveResult = {
-    removed: ClipId;
-};
 /** Parameters of ports.register. */
 export interface PortsRegisterParams {
     /** The port's id, unique in this session. */
@@ -1107,181 +1405,6 @@ export interface SignalsSetLaneParams {
 }
 /** Result of signals.setLane. */
 export type SignalsSetLaneResult = SignalLane;
-/** Result of mixer.get. */
-export type MixerGetResult = MixerState;
-/** Parameters of mixer.addBus. */
-export interface MixerAddBusParams {
-    /** Display name. */
-    name?: string;
-}
-/** Result of mixer.addBus. */
-export type MixerAddBusResult = Bus;
-/** Parameters of mixer.removeBus. */
-export interface MixerRemoveBusParams {
-    /** The bus. */
-    bus: BusId;
-}
-/** Result of mixer.removeBus. */
-export type MixerRemoveBusResult = MixerState;
-/** Parameters of mixer.updateBus. */
-export interface MixerUpdateBusParams {
-    /** The bus. */
-    bus: BusId;
-    /** Display name. */
-    name?: string;
-    /** Linear gain, 1 for unity. */
-    gain?: number;
-    /** -1 for left, 0 for centre, 1 for right. */
-    pan?: number;
-    /** True to silence it. */
-    muted?: boolean;
-    /** The clock its automation follows. */
-    clock?: ClockId;
-}
-/** Result of mixer.updateBus. */
-export type MixerUpdateBusResult = Bus;
-/** Parameters of mixer.setBusSlot. */
-export interface MixerSetBusSlotParams {
-    /** The bus. */
-    bus: BusId;
-    /** 0 to 3, in order. */
-    slot: number;
-    /** "faust", "plugin", "builtin", or "" to empty the slot. */
-    kind: SlotKind;
-    /** A display name, or the built-in name. */
-    name?: string;
-    /** Faust source code, for kind faust. */
-    code?: string;
-    /** A .dsp file on this computer, for kind faust. Only from programs on this computer. */
-    path?: string;
-    /** The plugin's identifier, for kind plugin. */
-    pluginId?: string;
-}
-/** Result of mixer.setBusSlot. */
-export type MixerSetBusSlotResult = Bus;
-/** Parameters of mixer.strip. */
-export interface MixerStripParams {
-    /** A track id, a bus id or "master". */
-    strip: StripId;
-}
-/** Result of mixer.strip. */
-export type MixerStripResult = Strip;
-/** Parameters of mixer.setOutput. */
-export interface MixerSetOutputParams {
-    /** The track's id. */
-    track: TrackId;
-    /** "master" or a bus id. */
-    bus: BusId;
-}
-/** Result of mixer.setOutput. */
-export type MixerSetOutputResult = Strip;
-/** Parameters of mixer.setSend. */
-export interface MixerSetSendParams {
-    /** The track's id. */
-    track: TrackId;
-    /** 0 to 3. */
-    index: number;
-    /** The bus it feeds, or "" to turn the send off. */
-    bus: string;
-    /** Linear level, 1 for unity. */
-    level?: number;
-    /** True to send before the track's gain, pan and mute. Default false. */
-    preFader?: boolean;
-}
-/** Result of mixer.setSend. */
-export type MixerSetSendResult = Strip;
-/** Parameters of mixer.setAutomation. */
-export interface MixerSetAutomationParams {
-    /** A track id, a bus id or "master". */
-    strip: StripId;
-    /** What the lane moves. */
-    target: AutomationTarget;
-    /** The points, in any order. An empty list removes the lane. */
-    points: AutomationPoint[];
-}
-/** Result of mixer.setAutomation. */
-export type MixerSetAutomationResult = Strip;
-/** Parameters of mixer.setAutomationEnabled. */
-export interface MixerSetAutomationEnabledParams {
-    /** A track id, a bus id or "master". */
-    strip: StripId;
-    /** False to ignore the automation. */
-    enabled: boolean;
-}
-/** Result of mixer.setAutomationEnabled. */
-export type MixerSetAutomationEnabledResult = Strip;
-/** Parameters of mixer.parameters. */
-export interface MixerParametersParams {
-    /** A track id, a bus id or "master". */
-    strip: StripId;
-    /** The slot: 0 to 4 on tracks, 0 to 3 on buses. */
-    slot: number;
-}
-/** Result of mixer.parameters. */
-export type MixerParametersResult = {
-    parameters: Parameter[];
-};
-/** Parameters of mixer.setParameter. */
-export interface MixerSetParameterParams {
-    /** A track id, a bus id or "master". */
-    strip: StripId;
-    /** The slot: 0 to 4 on tracks, 0 to 3 on buses. */
-    slot: number;
-    /** The parameter's id, from mixer.parameters. */
-    id: string;
-    /** The new value, in the parameter's range. */
-    value: number;
-}
-/** Result of mixer.setParameter. */
-export type MixerSetParameterResult = Parameter;
-/** Parameters of export.start. */
-export interface ExportStartParams {
-    /** Where the files go; created if needed. */
-    folder: string;
-    /** File name for the mix, without extension. Default "mix". Stems are named after it and the track or bus. */
-    name?: string;
-    /** Default wav24. */
-    format?: ExportFormat;
-    /** Write the master output. Default true. */
-    mix?: boolean;
-    /** Write one file per track and bus, lined up with the mix so they sum to it. Default false. */
-    stems?: boolean;
-    /** Where to start. Default 0. */
-    startSeconds?: number;
-    /** Where to stop. Default: the end of the last clip plus the tail. */
-    endSeconds?: number;
-    /** Extra time after the last clip, for reverb and delay tails. Default 2. */
-    tailSeconds?: number;
-}
-/** Result of export.start. */
-export type ExportStartResult = ExportStatus;
-/** Result of export.get. */
-export type ExportGetResult = ExportStatus;
-/** Result of export.cancel. */
-export type ExportCancelResult = ExportStatus;
-/** Parameters of project.get. */
-export interface ProjectGetParams {
-    /** True to include the full project document (the same JSON as project.json on disk). Default false. */
-    document?: boolean;
-}
-/** Result of project.get. */
-export type ProjectGetResult = ProjectState;
-/** Result of project.new. */
-export type ProjectNewResult = ProjectState;
-/** Parameters of project.save. */
-export interface ProjectSaveParams {
-    /** The project folder; created if needed. Holds project.json and an audio folder. */
-    folder: string;
-}
-/** Result of project.save. */
-export type ProjectSaveResult = ProjectState;
-/** Parameters of project.open. */
-export interface ProjectOpenParams {
-    /** The folder or file. */
-    path: string;
-}
-/** Result of project.open. */
-export type ProjectOpenResult = ProjectState;
 /** Parameters of project.preload. */
 export interface ProjectPreloadParams {
     /** The folder or file, as for project.open. */
@@ -1309,112 +1432,6 @@ export interface BusPostParams {
 export type BusPostResult = {
     /** How many connections it went to. */
     delivered: number;
-};
-/** Result of extensions.list. */
-export type ExtensionsListResult = {
-    extensions: Extension[];
-};
-/** Parameters of extensions.install. */
-export interface ExtensionsInstallParams {
-    /** The extension's folder, holding signalbox-extension.json. */
-    path: string;
-}
-/** Result of extensions.install. */
-export type ExtensionsInstallResult = Extension;
-/** Parameters of extensions.uninstall. */
-export interface ExtensionsUninstallParams {
-    /** The extension's id. */
-    extension: ExtensionId;
-}
-/** Result of extensions.uninstall. */
-export type ExtensionsUninstallResult = {
-    removed: ExtensionId;
-};
-/** Parameters of extensions.setEnabled. */
-export interface ExtensionsSetEnabledParams {
-    /** The extension's id. */
-    extension: ExtensionId;
-    /** True to run it. */
-    enabled: boolean;
-}
-/** Result of extensions.setEnabled. */
-export type ExtensionsSetEnabledResult = Extension;
-/** Parameters of extensions.restart. */
-export interface ExtensionsRestartParams {
-    /** The extension's id. */
-    extension: ExtensionId;
-}
-/** Result of extensions.restart. */
-export type ExtensionsRestartResult = Extension;
-/** Parameters of events.subscribe. */
-export interface EventsSubscribeParams {
-    /** Event names, from the Events section. */
-    events: EventName[];
-}
-/** Result of events.subscribe. */
-export type EventsSubscribeResult = Subscriptions;
-/** Parameters of events.unsubscribe. */
-export interface EventsUnsubscribeParams {
-    /** Event names to drop. */
-    events: EventName[];
-}
-/** Result of events.unsubscribe. */
-export type EventsUnsubscribeResult = Subscriptions;
-/** Result of theme.list. */
-export type ThemeListResult = {
-    themes: ThemeSummary[];
-    active: ThemeId;
-};
-/** Parameters of theme.get. */
-export interface ThemeGetParams {
-    /** The theme; default the one in use. */
-    id?: ThemeId;
-}
-/** Result of theme.get. */
-export type ThemeGetResult = Theme;
-/** Parameters of theme.set. */
-export interface ThemeSetParams {
-    /** The theme. */
-    id: ThemeId;
-}
-/** Result of theme.set. */
-export type ThemeSetResult = Theme;
-/** Parameters of theme.save. */
-export interface ThemeSaveParams {
-    /** The theme, as in a theme file. */
-    theme: ThemeFile;
-    /** Also switch to it. */
-    activate?: boolean;
-}
-/** Result of theme.save. */
-export type ThemeSaveResult = Theme;
-/** Parameters of theme.remove. */
-export interface ThemeRemoveParams {
-    /** The theme. */
-    id: ThemeId;
-}
-/** Result of theme.remove. */
-export type ThemeRemoveResult = {
-    removed: boolean;
-};
-/** Result of theme.tokens. */
-export type ThemeTokensResult = {
-    tokens: Array<{
-        group: "colors" | "fonts" | "metrics";
-        name: string;
-        default: string | number;
-        description: string;
-    }>;
-};
-/** Parameters of theme.check. */
-export interface ThemeCheckParams {
-    /** The theme, as in a theme file. */
-    theme: Record<string, unknown>;
-}
-/** Result of theme.check. */
-export type ThemeCheckResult = {
-    ok: boolean;
-    problems: string[];
 };
 /** Parameters of clips.setControls. */
 export interface ClipsSetControlsParams {
@@ -1632,14 +1649,6 @@ export interface Methods {
         params: ClocksUnlinkParams;
         result: ClocksUnlinkResult;
     };
-    "sync.get": {
-        params: Record<string, never>;
-        result: SyncGetResult;
-    };
-    "sync.set": {
-        params: SyncSetParams;
-        result: SyncSetResult;
-    };
     "tracks.list": {
         params: Record<string, never>;
         result: TracksListResult;
@@ -1692,97 +1701,9 @@ export interface Methods {
         params: ClipsSetLengthParams;
         result: ClipsSetLengthResult;
     };
-    "clips.trim": {
-        params: ClipsTrimParams;
-        result: ClipsTrimResult;
-    };
-    "clips.split": {
-        params: ClipsSplitParams;
-        result: ClipsSplitResult;
-    };
-    "clips.duplicate": {
-        params: ClipsDuplicateParams;
-        result: ClipsDuplicateResult;
-    };
-    "clips.setLoop": {
-        params: ClipsSetLoopParams;
-        result: ClipsSetLoopResult;
-    };
-    "clips.setFades": {
-        params: ClipsSetFadesParams;
-        result: ClipsSetFadesResult;
-    };
-    "clips.setGain": {
-        params: ClipsSetGainParams;
-        result: ClipsSetGainResult;
-    };
-    "clips.setFollowTempo": {
-        params: ClipsSetFollowTempoParams;
-        result: ClipsSetFollowTempoResult;
-    };
-    "clips.rename": {
-        params: ClipsRenameParams;
-        result: ClipsRenameResult;
-    };
-    "clips.setEnvelope": {
-        params: ClipsSetEnvelopeParams;
-        result: ClipsSetEnvelopeResult;
-    };
-    "clips.reverse": {
-        params: ClipsReverseParams;
-        result: ClipsReverseResult;
-    };
-    "clips.normalize": {
-        params: ClipsNormalizeParams;
-        result: ClipsNormalizeResult;
-    };
-    "clips.transients": {
-        params: ClipsTransientsParams;
-        result: ClipsTransientsResult;
-    };
-    "clips.slice": {
-        params: ClipsSliceParams;
-        result: ClipsSliceResult;
-    };
-    "clips.peaks": {
-        params: ClipsPeaksParams;
-        result: ClipsPeaksResult;
-    };
     "clips.remove": {
         params: ClipsRemoveParams;
         result: ClipsRemoveResult;
-    };
-    "ports.register": {
-        params: PortsRegisterParams;
-        result: PortsRegisterResult;
-    };
-    "ports.unregister": {
-        params: PortsUnregisterParams;
-        result: PortsUnregisterResult;
-    };
-    "ports.list": {
-        params: Record<string, never>;
-        result: PortsListResult;
-    };
-    "signals.registerType": {
-        params: SignalsRegisterTypeParams;
-        result: SignalsRegisterTypeResult;
-    };
-    "signals.listTypes": {
-        params: Record<string, never>;
-        result: SignalsListTypesResult;
-    };
-    "signals.get": {
-        params: SignalsGetParams;
-        result: SignalsGetResult;
-    };
-    "signals.set": {
-        params: SignalsSetParams;
-        result: SignalsSetResult;
-    };
-    "signals.setLane": {
-        params: SignalsSetLaneParams;
-        result: SignalsSetLaneResult;
     };
     "mixer.get": {
         params: Record<string, never>;
@@ -1860,50 +1781,6 @@ export interface Methods {
         params: ProjectOpenParams;
         result: ProjectOpenResult;
     };
-    "project.preload": {
-        params: ProjectPreloadParams;
-        result: ProjectPreloadResult;
-    };
-    "show.get": {
-        params: Record<string, never>;
-        result: ShowGetResult;
-    };
-    "show.set": {
-        params: ShowSetParams;
-        result: ShowSetResult;
-    };
-    "bus.post": {
-        params: BusPostParams;
-        result: BusPostResult;
-    };
-    "extensions.list": {
-        params: Record<string, never>;
-        result: ExtensionsListResult;
-    };
-    "extensions.install": {
-        params: ExtensionsInstallParams;
-        result: ExtensionsInstallResult;
-    };
-    "extensions.uninstall": {
-        params: ExtensionsUninstallParams;
-        result: ExtensionsUninstallResult;
-    };
-    "extensions.setEnabled": {
-        params: ExtensionsSetEnabledParams;
-        result: ExtensionsSetEnabledResult;
-    };
-    "extensions.restart": {
-        params: ExtensionsRestartParams;
-        result: ExtensionsRestartResult;
-    };
-    "events.subscribe": {
-        params: EventsSubscribeParams;
-        result: EventsSubscribeResult;
-    };
-    "events.unsubscribe": {
-        params: EventsUnsubscribeParams;
-        result: EventsUnsubscribeResult;
-    };
     "theme.list": {
         params: Record<string, never>;
         result: ThemeListResult;
@@ -1931,6 +1808,150 @@ export interface Methods {
     "theme.check": {
         params: ThemeCheckParams;
         result: ThemeCheckResult;
+    };
+    "extensions.list": {
+        params: Record<string, never>;
+        result: ExtensionsListResult;
+    };
+    "extensions.install": {
+        params: ExtensionsInstallParams;
+        result: ExtensionsInstallResult;
+    };
+    "extensions.uninstall": {
+        params: ExtensionsUninstallParams;
+        result: ExtensionsUninstallResult;
+    };
+    "extensions.setEnabled": {
+        params: ExtensionsSetEnabledParams;
+        result: ExtensionsSetEnabledResult;
+    };
+    "extensions.restart": {
+        params: ExtensionsRestartParams;
+        result: ExtensionsRestartResult;
+    };
+    "extensions.logs": {
+        params: ExtensionsLogsParams;
+        result: ExtensionsLogsResult;
+    };
+    "events.subscribe": {
+        params: EventsSubscribeParams;
+        result: EventsSubscribeResult;
+    };
+    "events.unsubscribe": {
+        params: EventsUnsubscribeParams;
+        result: EventsUnsubscribeResult;
+    };
+    "sync.get": {
+        params: Record<string, never>;
+        result: SyncGetResult;
+    };
+    "sync.set": {
+        params: SyncSetParams;
+        result: SyncSetResult;
+    };
+    "clips.trim": {
+        params: ClipsTrimParams;
+        result: ClipsTrimResult;
+    };
+    "clips.split": {
+        params: ClipsSplitParams;
+        result: ClipsSplitResult;
+    };
+    "clips.duplicate": {
+        params: ClipsDuplicateParams;
+        result: ClipsDuplicateResult;
+    };
+    "clips.setLoop": {
+        params: ClipsSetLoopParams;
+        result: ClipsSetLoopResult;
+    };
+    "clips.setFades": {
+        params: ClipsSetFadesParams;
+        result: ClipsSetFadesResult;
+    };
+    "clips.setGain": {
+        params: ClipsSetGainParams;
+        result: ClipsSetGainResult;
+    };
+    "clips.setFollowTempo": {
+        params: ClipsSetFollowTempoParams;
+        result: ClipsSetFollowTempoResult;
+    };
+    "clips.rename": {
+        params: ClipsRenameParams;
+        result: ClipsRenameResult;
+    };
+    "clips.setEnvelope": {
+        params: ClipsSetEnvelopeParams;
+        result: ClipsSetEnvelopeResult;
+    };
+    "clips.reverse": {
+        params: ClipsReverseParams;
+        result: ClipsReverseResult;
+    };
+    "clips.normalize": {
+        params: ClipsNormalizeParams;
+        result: ClipsNormalizeResult;
+    };
+    "clips.transients": {
+        params: ClipsTransientsParams;
+        result: ClipsTransientsResult;
+    };
+    "clips.slice": {
+        params: ClipsSliceParams;
+        result: ClipsSliceResult;
+    };
+    "clips.peaks": {
+        params: ClipsPeaksParams;
+        result: ClipsPeaksResult;
+    };
+    "ports.register": {
+        params: PortsRegisterParams;
+        result: PortsRegisterResult;
+    };
+    "ports.unregister": {
+        params: PortsUnregisterParams;
+        result: PortsUnregisterResult;
+    };
+    "ports.list": {
+        params: Record<string, never>;
+        result: PortsListResult;
+    };
+    "signals.registerType": {
+        params: SignalsRegisterTypeParams;
+        result: SignalsRegisterTypeResult;
+    };
+    "signals.listTypes": {
+        params: Record<string, never>;
+        result: SignalsListTypesResult;
+    };
+    "signals.get": {
+        params: SignalsGetParams;
+        result: SignalsGetResult;
+    };
+    "signals.set": {
+        params: SignalsSetParams;
+        result: SignalsSetResult;
+    };
+    "signals.setLane": {
+        params: SignalsSetLaneParams;
+        result: SignalsSetLaneResult;
+    };
+    "project.preload": {
+        params: ProjectPreloadParams;
+        result: ProjectPreloadResult;
+    };
+    "show.get": {
+        params: Record<string, never>;
+        result: ShowGetResult;
+    };
+    "show.set": {
+        params: ShowSetParams;
+        result: ShowSetResult;
+    };
+    "bus.post": {
+        params: BusPostParams;
+        result: BusPostResult;
     };
     "clips.setControls": {
         params: ClipsSetControlsParams;
@@ -2148,17 +2169,6 @@ export declare class GeneratedApi {
          */
         unlink: (params: ClocksUnlinkParams) => Promise<ClocksUnlinkResult>;
     };
-    readonly sync: {
-        /**
-         * Which clocks send MIDI clock, follow MIDI clock and follow Ableton Link.
-         */
-        get: () => Promise<SyncGetResult>;
-        /**
-         * Choose which clocks send MIDI clock, follow MIDI clock and follow Ableton Link. Leave a field out to keep it.
-         * Errors: NotFound.
-         */
-        set: (params?: SyncSetParams) => Promise<SyncSetResult>;
-    };
     readonly tracks: {
         /**
          * List every track in order, without clips and slots.
@@ -2232,6 +2242,11 @@ export declare class GeneratedApi {
          * Errors: NotFound, ShowLocked.
          */
         setLength: (params: ClipsSetLengthParams) => Promise<ClipsSetLengthResult>;
+        /**
+         * Remove a clip.
+         * Errors: NotFound, ShowLocked.
+         */
+        remove: (params: ClipsRemoveParams) => Promise<ClipsRemoveResult>;
         /**
          * Trim a clip to a new start and end.
          * Positions are quarters on the track's clock. The sound stays where it was in time: trimming the front cuts it away instead of sliding it. Undoable.
@@ -2317,60 +2332,11 @@ export declare class GeneratedApi {
          */
         peaks: (params: ClipsPeaksParams) => Promise<ClipsPeaksResult>;
         /**
-         * Remove a clip.
-         * Errors: NotFound, ShowLocked.
-         */
-        remove: (params: ClipsRemoveParams) => Promise<ClipsRemoveResult>;
-        /**
          * Replace a MIDI clip's controller points: CCs, pitch bend and pressure.
          * Each point sends one MIDI message when the clip plays it (at the same moment, before any note that starts there). Loops and offsets apply as for notes. Undoable.
          * Errors: NotFound, InvalidValue, ShowLocked.
          */
         setControls: (params: ClipsSetControlsParams) => Promise<ClipsSetControlsResult>;
-    };
-    readonly ports: {
-        /**
-         * Register an output port: this connection then receives a ports.frame event for it about rateHz times a second, ahead of time.
-         * For drivers such as DMX lighting. The port goes away when this connection closes. Registering an id again from the same connection updates it.
-         * Errors: InvalidValue.
-         */
-        register: (params: PortsRegisterParams) => Promise<PortsRegisterResult>;
-        /**
-         * Remove an output port this connection registered.
-         * Errors: NotFound.
-         */
-        unregister: (params: PortsUnregisterParams) => Promise<PortsUnregisterResult>;
-        /**
-         * List the output ports registered now.
-         */
-        list: () => Promise<PortsListResult>;
-    };
-    readonly signals: {
-        /**
-         * Offer a kind of signal track (its lanes, port and mixer controls) that people can add from the app or tracks.add.
-         * Goes away when this connection closes; tracks already made from it stay.
-         * Errors: InvalidValue.
-         */
-        registerType: (params: SignalsRegisterTypeParams) => Promise<SignalsRegisterTypeResult>;
-        /**
-         * List the signal track types offered now.
-         */
-        listTypes: () => Promise<SignalsListTypesResult>;
-        /**
-         * A signal track's lanes, loop and port.
-         * Errors: NotFound.
-         */
-        get: (params: SignalsGetParams) => Promise<SignalsGetResult>;
-        /**
-         * Change a signal track's port, loop or lanes (all lanes at once). Leave a field out to keep it. One undo step.
-         * Errors: NotFound, InvalidValue, ShowLocked.
-         */
-        set: (params: SignalsSetParams) => Promise<SignalsSetResult>;
-        /**
-         * Add or replace one lane of a signal track (matched by id). One undo step.
-         * Errors: NotFound, InvalidValue, ShowLocked.
-         */
-        setLane: (params: SignalsSetLaneParams) => Promise<SignalsSetLaneResult>;
     };
     readonly mixer: {
         /**
@@ -2566,63 +2532,6 @@ export declare class GeneratedApi {
          */
         preload: (params: ProjectPreloadParams) => Promise<ProjectPreloadResult>;
     };
-    readonly show: {
-        /**
-         * Performance mode: whether show-safe is on, and the preloaded next project.
-         */
-        get: () => Promise<ShowGetResult>;
-        /**
-         * Turn show-safe mode on or off.
-         * While it is on, methods that change the project's structure (adding or removing tracks, clips, buses and slots, changing meters and links, installing extensions, starting an export) are refused with error 1010, from the API and in the app. Playing, stopping, tempo, mixing, muting and opening projects still work. It is not saved in the project.
-         */
-        set: (params: ShowSetParams) => Promise<ShowSetResult>;
-    };
-    readonly bus: {
-        /**
-         * Send a message to every client listening for bus.message: a way for an extension's panel and its process (or two extensions) to talk.
-         * Messages are not stored: only connections subscribed at the time get them, the sender included. Keep them small (64 KB at most).
-         */
-        post: (params: BusPostParams) => Promise<BusPostResult>;
-    };
-    readonly extensions: {
-        /**
-         * List installed extensions and whether each is running.
-         */
-        list: () => Promise<ExtensionsListResult>;
-        /**
-         * Install an extension from a folder on this computer and start it.
-         * Signalbox keeps a reference to the folder (it does not copy it), checks the manifest, starts the extension in its own process with a token limited to the permissions the manifest asks for, and restarts it if it exits. Installing an id that is already installed replaces it. Only from programs on this computer.
-         * Errors: InvalidExtension, LocalOnly, ShowLocked.
-         */
-        install: (params: ExtensionsInstallParams) => Promise<ExtensionsInstallResult>;
-        /**
-         * Stop and forget an extension. Its folder is left alone.
-         * Errors: NotFound, ShowLocked.
-         */
-        uninstall: (params: ExtensionsUninstallParams) => Promise<ExtensionsUninstallResult>;
-        /**
-         * Start or stop an extension, and remember the choice.
-         * Errors: NotFound, ShowLocked.
-         */
-        setEnabled: (params: ExtensionsSetEnabledParams) => Promise<ExtensionsSetEnabledResult>;
-        /**
-         * Restart an extension's process, picking up changed files.
-         * Extensions are also restarted on their own when a file in their folder changes (hot reload), and when they exit unexpectedly (with a growing delay if they keep crashing).
-         * Errors: NotFound.
-         */
-        restart: (params: ExtensionsRestartParams) => Promise<ExtensionsRestartResult>;
-    };
-    readonly events: {
-        /**
-         * Start receiving events.
-         * Adds the named events to this connection's subscriptions. The server then sends a notification whose method is the event name each time the event happens. Over OSC this method is not available.
-         */
-        subscribe: (params: EventsSubscribeParams) => Promise<EventsSubscribeResult>;
-        /**
-         * Stop receiving events.
-         */
-        unsubscribe: (params: EventsUnsubscribeParams) => Promise<EventsUnsubscribeResult>;
-    };
     readonly theme: {
         /**
          * List the themes there are and which one is in use.
@@ -2658,6 +2567,124 @@ export declare class GeneratedApi {
          * Check a theme without saving it.
          */
         check: (params: ThemeCheckParams) => Promise<ThemeCheckResult>;
+    };
+    readonly extensions: {
+        /**
+         * List installed extensions and whether each is running.
+         */
+        list: () => Promise<ExtensionsListResult>;
+        /**
+         * Install an extension from a folder on this computer and start it.
+         * Signalbox keeps a reference to the folder (it does not copy it), checks the manifest, starts the extension in its own process with a token limited to the permissions the manifest asks for, and restarts it if it exits. Installing an id that is already installed replaces it. Only from programs on this computer.
+         * Errors: InvalidExtension, LocalOnly, ShowLocked.
+         */
+        install: (params: ExtensionsInstallParams) => Promise<ExtensionsInstallResult>;
+        /**
+         * Stop and forget an extension. Its folder is left alone.
+         * Errors: NotFound, ShowLocked.
+         */
+        uninstall: (params: ExtensionsUninstallParams) => Promise<ExtensionsUninstallResult>;
+        /**
+         * Start or stop an extension, and remember the choice.
+         * Errors: NotFound, ShowLocked.
+         */
+        setEnabled: (params: ExtensionsSetEnabledParams) => Promise<ExtensionsSetEnabledResult>;
+        /**
+         * Restart an extension's process, picking up changed files.
+         * Extensions are also restarted on their own when a file in their folder changes (hot reload), and when they exit unexpectedly (with a growing delay if they keep crashing).
+         * Errors: NotFound.
+         */
+        restart: (params: ExtensionsRestartParams) => Promise<ExtensionsRestartResult>;
+        /**
+         * Read the last lines an extension printed, and Signalbox's notes about it.
+         * Signalbox keeps the last 500 lines for each installed extension (stdout, stderr and host notes such as started, reloaded or exited), oldest first, so you can see why an extension failed without having been subscribed to extensions.log at the time. The lines are kept in memory only and start empty when Signalbox starts.
+         * Errors: NotFound.
+         */
+        logs: (params: ExtensionsLogsParams) => Promise<ExtensionsLogsResult>;
+    };
+    readonly events: {
+        /**
+         * Start receiving events.
+         * Adds the named events to this connection's subscriptions. The server then sends a notification whose method is the event name each time the event happens. Over OSC this method is not available.
+         */
+        subscribe: (params: EventsSubscribeParams) => Promise<EventsSubscribeResult>;
+        /**
+         * Stop receiving events.
+         */
+        unsubscribe: (params: EventsUnsubscribeParams) => Promise<EventsUnsubscribeResult>;
+    };
+    readonly sync: {
+        /**
+         * Which clocks send MIDI clock, follow MIDI clock and follow Ableton Link.
+         */
+        get: () => Promise<SyncGetResult>;
+        /**
+         * Choose which clocks send MIDI clock, follow MIDI clock and follow Ableton Link. Leave a field out to keep it.
+         * Errors: NotFound.
+         */
+        set: (params?: SyncSetParams) => Promise<SyncSetResult>;
+    };
+    readonly ports: {
+        /**
+         * Register an output port: this connection then receives a ports.frame event for it about rateHz times a second, ahead of time.
+         * For drivers such as DMX lighting. The port goes away when this connection closes. Registering an id again from the same connection updates it.
+         * Errors: InvalidValue.
+         */
+        register: (params: PortsRegisterParams) => Promise<PortsRegisterResult>;
+        /**
+         * Remove an output port this connection registered.
+         * Errors: NotFound.
+         */
+        unregister: (params: PortsUnregisterParams) => Promise<PortsUnregisterResult>;
+        /**
+         * List the output ports registered now.
+         */
+        list: () => Promise<PortsListResult>;
+    };
+    readonly signals: {
+        /**
+         * Offer a kind of signal track (its lanes, port and mixer controls) that people can add from the app or tracks.add.
+         * Goes away when this connection closes; tracks already made from it stay.
+         * Errors: InvalidValue.
+         */
+        registerType: (params: SignalsRegisterTypeParams) => Promise<SignalsRegisterTypeResult>;
+        /**
+         * List the signal track types offered now.
+         */
+        listTypes: () => Promise<SignalsListTypesResult>;
+        /**
+         * A signal track's lanes, loop and port.
+         * Errors: NotFound.
+         */
+        get: (params: SignalsGetParams) => Promise<SignalsGetResult>;
+        /**
+         * Change a signal track's port, loop or lanes (all lanes at once). Leave a field out to keep it. One undo step.
+         * Errors: NotFound, InvalidValue, ShowLocked.
+         */
+        set: (params: SignalsSetParams) => Promise<SignalsSetResult>;
+        /**
+         * Add or replace one lane of a signal track (matched by id). One undo step.
+         * Errors: NotFound, InvalidValue, ShowLocked.
+         */
+        setLane: (params: SignalsSetLaneParams) => Promise<SignalsSetLaneResult>;
+    };
+    readonly show: {
+        /**
+         * Performance mode: whether show-safe is on, and the preloaded next project.
+         */
+        get: () => Promise<ShowGetResult>;
+        /**
+         * Turn show-safe mode on or off.
+         * While it is on, methods that change the project's structure (adding or removing tracks, clips, buses and slots, changing meters and links, installing extensions, starting an export) are refused with error 1010, from the API and in the app. Playing, stopping, tempo, mixing, muting and opening projects still work. It is not saved in the project.
+         */
+        set: (params: ShowSetParams) => Promise<ShowSetResult>;
+    };
+    readonly bus: {
+        /**
+         * Send a message to every client listening for bus.message: a way for an extension's panel and its process (or two extensions) to talk.
+         * Messages are not stored: only connections subscribed at the time get them, the sender included. Keep them small (64 KB at most).
+         */
+        post: (params: BusPostParams) => Promise<BusPostResult>;
     };
     constructor(caller: Caller);
 }

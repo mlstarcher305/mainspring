@@ -1041,111 +1041,6 @@
       "x-show-lock": true
     },
     {
-      "name": "sync.get",
-      "summary": "Which clocks send MIDI clock, follow MIDI clock and follow Ableton Link.",
-      "params": [],
-      "result": {
-        "name": "sync",
-        "schema": {
-          "$ref": "#/components/schemas/SyncState"
-        }
-      },
-      "x-osc": null,
-      "examples": [
-        {
-          "name": "Read the sync settings",
-          "params": [],
-          "result": {
-            "name": "sync",
-            "value": {
-              "midiClockOut": "",
-              "midiClockIn": "",
-              "link": "",
-              "linkAvailable": false,
-              "linkPeers": 0,
-              "midiClockInBpm": 0
-            }
-          },
-          "x-check": [
-            "/midiClockOut",
-            "/link"
-          ]
-        }
-      ],
-      "x-permission": "clocks"
-    },
-    {
-      "name": "sync.set",
-      "summary": "Choose which clocks send MIDI clock, follow MIDI clock and follow Ableton Link. Leave a field out to keep it.",
-      "params": [
-        {
-          "name": "midiClockOut",
-          "required": false,
-          "schema": {
-            "type": "string",
-            "description": "A clock id, or \"\" to turn it off."
-          },
-          "description": "Clock to send as MIDI clock."
-        },
-        {
-          "name": "midiClockIn",
-          "required": false,
-          "schema": {
-            "type": "string",
-            "description": "A clock id, or \"\" to turn it off."
-          },
-          "description": "Clock to follow incoming MIDI clock."
-        },
-        {
-          "name": "link",
-          "required": false,
-          "schema": {
-            "type": "string",
-            "description": "A clock id, or \"\" to turn it off."
-          },
-          "description": "Clock to follow Ableton Link."
-        }
-      ],
-      "result": {
-        "name": "sync",
-        "schema": {
-          "$ref": "#/components/schemas/SyncState"
-        }
-      },
-      "errors": [
-        {
-          "$ref": "#/components/errors/NotFound"
-        }
-      ],
-      "x-osc": null,
-      "examples": [
-        {
-          "name": "Send clock A as MIDI clock",
-          "params": [
-            {
-              "name": "midiClockOut",
-              "value": "a"
-            }
-          ],
-          "result": {
-            "name": "sync",
-            "value": {
-              "midiClockOut": "a",
-              "midiClockIn": "",
-              "link": "",
-              "linkAvailable": false,
-              "linkPeers": 0,
-              "midiClockInBpm": 0
-            }
-          },
-          "x-check": [
-            "/midiClockOut"
-          ]
-        }
-      ],
-      "x-permission": "clocks"
-    },
-    {
       "name": "tracks.list",
       "summary": "List every track in order, without clips and slots.",
       "params": [],
@@ -2726,6 +2621,3214 @@
       ],
       "x-permission": "clips",
       "x-show-lock": true
+    },
+    {
+      "name": "clips.remove",
+      "summary": "Remove a clip.",
+      "params": [
+        {
+          "name": "track",
+          "description": "The track's id.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/TrackId"
+          }
+        },
+        {
+          "name": "clip",
+          "description": "The clip's id.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/ClipId"
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "required": [
+            "removed"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "removed": {
+              "$ref": "#/components/schemas/ClipId"
+            }
+          }
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/ShowLocked"
+        }
+      ],
+      "x-osc": {
+        "args": [
+          "track",
+          "clip"
+        ]
+      },
+      "x-emits": [
+        "clips.changed"
+      ],
+      "examples": [
+        {
+          "name": "Remove clip c1",
+          "params": [
+            {
+              "name": "track",
+              "value": "drums"
+            },
+            {
+              "name": "clip",
+              "value": "c1"
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "removed": "c1"
+            }
+          },
+          "x-check": [
+            "/removed"
+          ],
+          "x-setup": [
+            {
+              "method": "clips.addMidi",
+              "params": {
+                "track": "drums",
+                "start": 0,
+                "length": 4
+              }
+            }
+          ]
+        }
+      ],
+      "x-permission": "clips",
+      "x-show-lock": true
+    },
+    {
+      "name": "mixer.get",
+      "summary": "Get the buses and the delay the mix adds.",
+      "params": [],
+      "result": {
+        "name": "result",
+        "schema": {
+          "$ref": "#/components/schemas/MixerState"
+        }
+      },
+      "errors": [],
+      "x-osc": {
+        "args": []
+      },
+      "x-emits": [],
+      "examples": [
+        {
+          "name": "The default mix",
+          "params": [],
+          "result": {
+            "name": "result",
+            "value": {
+              "latency": 0,
+              "buses": [
+                {
+                  "id": "master",
+                  "name": "Master",
+                  "gain": 1,
+                  "pan": 0,
+                  "muted": false,
+                  "clock": "a",
+                  "peak": 0,
+                  "slots": [
+                    {
+                      "index": 0,
+                      "kind": "",
+                      "name": "",
+                      "loaded": "",
+                      "error": ""
+                    },
+                    {
+                      "index": 1,
+                      "kind": "",
+                      "name": "",
+                      "loaded": "",
+                      "error": ""
+                    },
+                    {
+                      "index": 2,
+                      "kind": "",
+                      "name": "",
+                      "loaded": "",
+                      "error": ""
+                    },
+                    {
+                      "index": 3,
+                      "kind": "",
+                      "name": "",
+                      "loaded": "",
+                      "error": ""
+                    }
+                  ]
+                }
+              ]
+            }
+          },
+          "x-check": [
+            "/latency",
+            "/buses/0/id"
+          ]
+        }
+      ],
+      "x-permission": "mixer"
+    },
+    {
+      "name": "mixer.addBus",
+      "summary": "Add a bus: a mix of tracks with its own effects that feeds the master bus.",
+      "params": [
+        {
+          "name": "name",
+          "description": "Display name.",
+          "required": false,
+          "schema": {
+            "type": "string",
+            "maxLength": 200
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "$ref": "#/components/schemas/Bus"
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/Limit"
+        },
+        {
+          "$ref": "#/components/errors/ShowLocked"
+        }
+      ],
+      "x-osc": {
+        "args": [
+          "name"
+        ]
+      },
+      "x-emits": [
+        "mixer.changed"
+      ],
+      "examples": [
+        {
+          "name": "Add a reverb bus",
+          "params": [
+            {
+              "name": "name",
+              "value": "Reverb"
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "id": "b1",
+              "name": "Reverb",
+              "gain": 1,
+              "pan": 0,
+              "muted": false,
+              "clock": "a",
+              "peak": 0,
+              "slots": [
+                {
+                  "index": 0,
+                  "kind": "",
+                  "name": "",
+                  "loaded": "",
+                  "error": ""
+                },
+                {
+                  "index": 1,
+                  "kind": "",
+                  "name": "",
+                  "loaded": "",
+                  "error": ""
+                },
+                {
+                  "index": 2,
+                  "kind": "",
+                  "name": "",
+                  "loaded": "",
+                  "error": ""
+                },
+                {
+                  "index": 3,
+                  "kind": "",
+                  "name": "",
+                  "loaded": "",
+                  "error": ""
+                }
+              ]
+            }
+          },
+          "x-check": [
+            "/id",
+            "/name"
+          ]
+        }
+      ],
+      "x-permission": "mixer",
+      "x-show-lock": true
+    },
+    {
+      "name": "mixer.removeBus",
+      "summary": "Remove a bus. Tracks that went to it go to the master bus; sends to it turn off.",
+      "params": [
+        {
+          "name": "bus",
+          "description": "The bus.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/BusId"
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "$ref": "#/components/schemas/MixerState"
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/InvalidValue"
+        },
+        {
+          "$ref": "#/components/errors/ShowLocked"
+        }
+      ],
+      "x-osc": {
+        "args": [
+          "bus"
+        ]
+      },
+      "x-emits": [
+        "mixer.changed"
+      ],
+      "examples": [
+        {
+          "name": "Remove a bus",
+          "params": [
+            {
+              "name": "bus",
+              "value": "b1"
+            }
+          ],
+          "x-setup": [
+            {
+              "method": "mixer.addBus",
+              "params": {
+                "name": "Reverb"
+              }
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "latency": 0,
+              "buses": [
+                {
+                  "id": "master",
+                  "name": "Master",
+                  "gain": 1,
+                  "pan": 0,
+                  "muted": false,
+                  "clock": "a",
+                  "peak": 0,
+                  "slots": [
+                    {
+                      "index": 0,
+                      "kind": "",
+                      "name": "",
+                      "loaded": "",
+                      "error": ""
+                    },
+                    {
+                      "index": 1,
+                      "kind": "",
+                      "name": "",
+                      "loaded": "",
+                      "error": ""
+                    },
+                    {
+                      "index": 2,
+                      "kind": "",
+                      "name": "",
+                      "loaded": "",
+                      "error": ""
+                    },
+                    {
+                      "index": 3,
+                      "kind": "",
+                      "name": "",
+                      "loaded": "",
+                      "error": ""
+                    }
+                  ]
+                }
+              ]
+            }
+          },
+          "x-check": [
+            "/buses/0/id"
+          ]
+        },
+        {
+          "name": "The master bus cannot be removed",
+          "params": [
+            {
+              "name": "bus",
+              "value": "master"
+            }
+          ],
+          "x-error": 1004
+        }
+      ],
+      "x-permission": "mixer",
+      "x-show-lock": true
+    },
+    {
+      "name": "mixer.updateBus",
+      "summary": "Change a bus's settings. Only the settings you pass change.",
+      "params": [
+        {
+          "name": "bus",
+          "description": "The bus.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/BusId"
+          }
+        },
+        {
+          "name": "name",
+          "description": "Display name.",
+          "required": false,
+          "schema": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          }
+        },
+        {
+          "name": "gain",
+          "description": "Linear gain, 1 for unity.",
+          "required": false,
+          "schema": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 4
+          }
+        },
+        {
+          "name": "pan",
+          "description": "-1 for left, 0 for centre, 1 for right.",
+          "required": false,
+          "schema": {
+            "type": "number",
+            "minimum": -1,
+            "maximum": 1
+          }
+        },
+        {
+          "name": "muted",
+          "description": "True to silence it.",
+          "required": false,
+          "schema": {
+            "type": "boolean"
+          }
+        },
+        {
+          "name": "clock",
+          "description": "The clock its automation follows.",
+          "required": false,
+          "schema": {
+            "$ref": "#/components/schemas/ClockId"
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "$ref": "#/components/schemas/Bus"
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        }
+      ],
+      "x-osc": {
+        "args": [
+          "bus",
+          "gain",
+          "pan",
+          "muted"
+        ]
+      },
+      "x-emits": [
+        "mixer.changed"
+      ],
+      "examples": [
+        {
+          "name": "Turn the master down",
+          "params": [
+            {
+              "name": "bus",
+              "value": "master"
+            },
+            {
+              "name": "gain",
+              "value": 0.5
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "id": "master",
+              "name": "Master",
+              "gain": 0.5,
+              "pan": 0,
+              "muted": false,
+              "clock": "a",
+              "peak": 0,
+              "slots": [
+                {
+                  "index": 0,
+                  "kind": "",
+                  "name": "",
+                  "loaded": "",
+                  "error": ""
+                },
+                {
+                  "index": 1,
+                  "kind": "",
+                  "name": "",
+                  "loaded": "",
+                  "error": ""
+                },
+                {
+                  "index": 2,
+                  "kind": "",
+                  "name": "",
+                  "loaded": "",
+                  "error": ""
+                },
+                {
+                  "index": 3,
+                  "kind": "",
+                  "name": "",
+                  "loaded": "",
+                  "error": ""
+                }
+              ]
+            }
+          },
+          "x-check": [
+            "/id",
+            "/gain"
+          ]
+        }
+      ],
+      "x-permission": "mixer"
+    },
+    {
+      "name": "mixer.setBusSlot",
+      "summary": "Put an effect in one of a bus's four insert slots, or empty it.",
+      "description": "Unlike track slots, bus effects load before the call returns. Faust needs the \"faust\" capability, plugins the \"plugins\" capability.",
+      "params": [
+        {
+          "name": "bus",
+          "description": "The bus.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/BusId"
+          }
+        },
+        {
+          "name": "slot",
+          "description": "0 to 3, in order.",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 3
+          }
+        },
+        {
+          "name": "kind",
+          "description": "\"faust\", \"plugin\", \"builtin\", or \"\" to empty the slot.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/SlotKind"
+          }
+        },
+        {
+          "name": "name",
+          "description": "A display name, or the built-in name.",
+          "required": false,
+          "schema": {
+            "type": "string",
+            "maxLength": 200
+          }
+        },
+        {
+          "name": "code",
+          "description": "Faust source code, for kind faust.",
+          "required": false,
+          "schema": {
+            "type": "string",
+            "maxLength": 200000
+          }
+        },
+        {
+          "name": "path",
+          "description": "A .dsp file on this computer, for kind faust. Only from programs on this computer.",
+          "required": false,
+          "schema": {
+            "type": "string",
+            "maxLength": 4096
+          }
+        },
+        {
+          "name": "pluginId",
+          "description": "The plugin's identifier, for kind plugin.",
+          "required": false,
+          "schema": {
+            "type": "string",
+            "maxLength": 1000
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "$ref": "#/components/schemas/Bus"
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/InvalidValue"
+        },
+        {
+          "$ref": "#/components/errors/Unavailable"
+        },
+        {
+          "$ref": "#/components/errors/LocalOnly"
+        },
+        {
+          "$ref": "#/components/errors/ShowLocked"
+        }
+      ],
+      "x-osc": {
+        "args": [
+          "bus",
+          "slot",
+          "kind",
+          "name"
+        ]
+      },
+      "x-emits": [
+        "mixer.changed"
+      ],
+      "examples": [
+        {
+          "name": "Empty a slot",
+          "params": [
+            {
+              "name": "bus",
+              "value": "master"
+            },
+            {
+              "name": "slot",
+              "value": 0
+            },
+            {
+              "name": "kind",
+              "value": ""
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "id": "master",
+              "name": "Master",
+              "gain": 1,
+              "pan": 0,
+              "muted": false,
+              "clock": "a",
+              "peak": 0,
+              "slots": [
+                {
+                  "index": 0,
+                  "kind": "",
+                  "name": "",
+                  "loaded": "",
+                  "error": ""
+                },
+                {
+                  "index": 1,
+                  "kind": "",
+                  "name": "",
+                  "loaded": "",
+                  "error": ""
+                },
+                {
+                  "index": 2,
+                  "kind": "",
+                  "name": "",
+                  "loaded": "",
+                  "error": ""
+                },
+                {
+                  "index": 3,
+                  "kind": "",
+                  "name": "",
+                  "loaded": "",
+                  "error": ""
+                }
+              ]
+            }
+          },
+          "x-check": [
+            "/id",
+            "/slots/0/kind"
+          ]
+        }
+      ],
+      "x-permission": "mixer",
+      "x-show-lock": true
+    },
+    {
+      "name": "mixer.strip",
+      "summary": "Get the routing, sends and automation of a track, a bus or the master bus.",
+      "params": [
+        {
+          "name": "strip",
+          "description": "A track id, a bus id or \"master\".",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/StripId"
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "$ref": "#/components/schemas/Strip"
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        }
+      ],
+      "x-osc": {
+        "args": [
+          "strip"
+        ]
+      },
+      "x-emits": [],
+      "examples": [
+        {
+          "name": "A track's routing",
+          "params": [
+            {
+              "name": "strip",
+              "value": "drums"
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "strip": "drums",
+              "output": "master",
+              "sends": [
+                {
+                  "index": 0,
+                  "bus": "",
+                  "level": 0,
+                  "preFader": false
+                },
+                {
+                  "index": 1,
+                  "bus": "",
+                  "level": 0,
+                  "preFader": false
+                },
+                {
+                  "index": 2,
+                  "bus": "",
+                  "level": 0,
+                  "preFader": false
+                },
+                {
+                  "index": 3,
+                  "bus": "",
+                  "level": 0,
+                  "preFader": false
+                }
+              ],
+              "automationEnabled": true,
+              "automation": [],
+              "latency": 0
+            }
+          },
+          "x-check": [
+            "/strip",
+            "/output"
+          ]
+        }
+      ],
+      "x-permission": "mixer"
+    },
+    {
+      "name": "mixer.setOutput",
+      "summary": "Send a track's output to the master bus or to a bus.",
+      "params": [
+        {
+          "name": "track",
+          "description": "The track's id.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/TrackId"
+          }
+        },
+        {
+          "name": "bus",
+          "description": "\"master\" or a bus id.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/BusId"
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "$ref": "#/components/schemas/Strip"
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/ShowLocked"
+        }
+      ],
+      "x-osc": {
+        "args": [
+          "track",
+          "bus"
+        ]
+      },
+      "x-emits": [
+        "mixer.changed"
+      ],
+      "examples": [
+        {
+          "name": "Route the drums to a bus",
+          "params": [
+            {
+              "name": "track",
+              "value": "drums"
+            },
+            {
+              "name": "bus",
+              "value": "b1"
+            }
+          ],
+          "x-setup": [
+            {
+              "method": "mixer.addBus",
+              "params": {
+                "name": "Reverb"
+              }
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "strip": "drums",
+              "output": "b1",
+              "sends": [
+                {
+                  "index": 0,
+                  "bus": "",
+                  "level": 0,
+                  "preFader": false
+                },
+                {
+                  "index": 1,
+                  "bus": "",
+                  "level": 0,
+                  "preFader": false
+                },
+                {
+                  "index": 2,
+                  "bus": "",
+                  "level": 0,
+                  "preFader": false
+                },
+                {
+                  "index": 3,
+                  "bus": "",
+                  "level": 0,
+                  "preFader": false
+                }
+              ],
+              "automationEnabled": true,
+              "automation": [],
+              "latency": 0
+            }
+          },
+          "x-check": [
+            "/output"
+          ]
+        }
+      ],
+      "x-permission": "mixer",
+      "x-show-lock": true
+    },
+    {
+      "name": "mixer.setSend",
+      "summary": "Set one of a track's four sends: a copy of its audio at some level to a bus.",
+      "params": [
+        {
+          "name": "track",
+          "description": "The track's id.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/TrackId"
+          }
+        },
+        {
+          "name": "index",
+          "description": "0 to 3.",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 3
+          }
+        },
+        {
+          "name": "bus",
+          "description": "The bus it feeds, or \"\" to turn the send off.",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "maxLength": 64
+          }
+        },
+        {
+          "name": "level",
+          "description": "Linear level, 1 for unity.",
+          "required": false,
+          "schema": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 4
+          }
+        },
+        {
+          "name": "preFader",
+          "description": "True to send before the track's gain, pan and mute. Default false.",
+          "required": false,
+          "schema": {
+            "type": "boolean"
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "$ref": "#/components/schemas/Strip"
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        }
+      ],
+      "x-osc": {
+        "args": [
+          "track",
+          "index",
+          "bus",
+          "level"
+        ]
+      },
+      "x-emits": [
+        "mixer.changed"
+      ],
+      "examples": [
+        {
+          "name": "Send the bells to the reverb",
+          "params": [
+            {
+              "name": "track",
+              "value": "bells"
+            },
+            {
+              "name": "index",
+              "value": 0
+            },
+            {
+              "name": "bus",
+              "value": "b1"
+            },
+            {
+              "name": "level",
+              "value": 0.5
+            }
+          ],
+          "x-setup": [
+            {
+              "method": "mixer.addBus",
+              "params": {
+                "name": "Reverb"
+              }
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "strip": "bells",
+              "output": "master",
+              "sends": [
+                {
+                  "index": 0,
+                  "bus": "b1",
+                  "level": 0.5,
+                  "preFader": false
+                },
+                {
+                  "index": 1,
+                  "bus": "",
+                  "level": 0,
+                  "preFader": false
+                },
+                {
+                  "index": 2,
+                  "bus": "",
+                  "level": 0,
+                  "preFader": false
+                },
+                {
+                  "index": 3,
+                  "bus": "",
+                  "level": 0,
+                  "preFader": false
+                }
+              ],
+              "automationEnabled": true,
+              "automation": [],
+              "latency": 0
+            }
+          },
+          "x-check": [
+            "/sends/0/bus",
+            "/sends/0/level"
+          ]
+        }
+      ],
+      "x-permission": "mixer"
+    },
+    {
+      "name": "mixer.setAutomation",
+      "summary": "Replace one automation lane of a track, a bus or the master bus.",
+      "description": "Values between points ramp in a straight line unless a point has step true. Before the first point the lane holds the first value, after the last the last value. Positions are quarters on the strip's clock (a track's own clock, or the bus's clock).",
+      "params": [
+        {
+          "name": "strip",
+          "description": "A track id, a bus id or \"master\".",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/StripId"
+          }
+        },
+        {
+          "name": "target",
+          "description": "What the lane moves.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/AutomationTarget"
+          }
+        },
+        {
+          "name": "points",
+          "description": "The points, in any order. An empty list removes the lane.",
+          "required": true,
+          "schema": {
+            "type": "array",
+            "maxItems": 100000,
+            "items": {
+              "$ref": "#/components/schemas/AutomationPoint"
+            }
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "$ref": "#/components/schemas/Strip"
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/InvalidValue"
+        },
+        {
+          "$ref": "#/components/errors/ShowLocked"
+        }
+      ],
+      "x-osc": null,
+      "x-emits": [
+        "mixer.changed"
+      ],
+      "examples": [
+        {
+          "name": "Fade the drums in over a bar",
+          "params": [
+            {
+              "name": "strip",
+              "value": "drums"
+            },
+            {
+              "name": "target",
+              "value": "gain"
+            },
+            {
+              "name": "points",
+              "value": [
+                {
+                  "quarter": 0,
+                  "value": 0
+                },
+                {
+                  "quarter": 4,
+                  "value": 1
+                }
+              ]
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "strip": "drums",
+              "output": "master",
+              "sends": [
+                {
+                  "index": 0,
+                  "bus": "",
+                  "level": 0,
+                  "preFader": false
+                },
+                {
+                  "index": 1,
+                  "bus": "",
+                  "level": 0,
+                  "preFader": false
+                },
+                {
+                  "index": 2,
+                  "bus": "",
+                  "level": 0,
+                  "preFader": false
+                },
+                {
+                  "index": 3,
+                  "bus": "",
+                  "level": 0,
+                  "preFader": false
+                }
+              ],
+              "automationEnabled": true,
+              "automation": [
+                {
+                  "target": "gain",
+                  "points": [
+                    {
+                      "quarter": 0,
+                      "value": 0,
+                      "step": false
+                    },
+                    {
+                      "quarter": 4,
+                      "value": 1,
+                      "step": false
+                    }
+                  ]
+                }
+              ],
+              "latency": 0
+            }
+          },
+          "x-check": [
+            "/automation/0/target",
+            "/automation/0/points/1/value"
+          ]
+        },
+        {
+          "name": "A send that does not exist on a bus is refused",
+          "params": [
+            {
+              "name": "strip",
+              "value": "master"
+            },
+            {
+              "name": "target",
+              "value": "send:0"
+            },
+            {
+              "name": "points",
+              "value": [
+                {
+                  "quarter": 0,
+                  "value": 1
+                }
+              ]
+            }
+          ],
+          "x-error": 1004
+        }
+      ],
+      "x-permission": "mixer",
+      "x-show-lock": true
+    },
+    {
+      "name": "mixer.setAutomationEnabled",
+      "summary": "Turn a strip's automation on or off.",
+      "params": [
+        {
+          "name": "strip",
+          "description": "A track id, a bus id or \"master\".",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/StripId"
+          }
+        },
+        {
+          "name": "enabled",
+          "description": "False to ignore the automation.",
+          "required": true,
+          "schema": {
+            "type": "boolean"
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "$ref": "#/components/schemas/Strip"
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        }
+      ],
+      "x-osc": {
+        "args": [
+          "strip",
+          "enabled"
+        ]
+      },
+      "x-emits": [
+        "mixer.changed"
+      ],
+      "examples": [
+        {
+          "name": "Ignore the drums' automation",
+          "params": [
+            {
+              "name": "strip",
+              "value": "drums"
+            },
+            {
+              "name": "enabled",
+              "value": false
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "strip": "drums",
+              "output": "master",
+              "sends": [
+                {
+                  "index": 0,
+                  "bus": "",
+                  "level": 0,
+                  "preFader": false
+                },
+                {
+                  "index": 1,
+                  "bus": "",
+                  "level": 0,
+                  "preFader": false
+                },
+                {
+                  "index": 2,
+                  "bus": "",
+                  "level": 0,
+                  "preFader": false
+                },
+                {
+                  "index": 3,
+                  "bus": "",
+                  "level": 0,
+                  "preFader": false
+                }
+              ],
+              "automationEnabled": false,
+              "automation": [],
+              "latency": 0
+            }
+          },
+          "x-check": [
+            "/automationEnabled"
+          ]
+        }
+      ],
+      "x-permission": "mixer"
+    },
+    {
+      "name": "mixer.parameters",
+      "summary": "List the parameters of the instrument or effect in a slot, with their values.",
+      "description": "Built-in instruments, Faust modules (their sliders, knobs and buttons) and plugins have parameters. An empty slot has none.",
+      "params": [
+        {
+          "name": "strip",
+          "description": "A track id, a bus id or \"master\".",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/StripId"
+          }
+        },
+        {
+          "name": "slot",
+          "description": "The slot: 0 to 4 on tracks, 0 to 3 on buses.",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 4
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "required": [
+            "parameters"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "parameters": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/Parameter"
+              }
+            }
+          }
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        }
+      ],
+      "x-osc": {
+        "args": [
+          "strip",
+          "slot"
+        ]
+      },
+      "x-emits": [],
+      "examples": [
+        {
+          "name": "The bells' synth parameters",
+          "params": [
+            {
+              "name": "strip",
+              "value": "bells"
+            },
+            {
+              "name": "slot",
+              "value": 0
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "parameters": [
+                {
+                  "slot": 0,
+                  "id": "tone",
+                  "name": "Tone",
+                  "min": 0,
+                  "max": 1,
+                  "default": 0.25,
+                  "value": 0.25
+                },
+                {
+                  "slot": 0,
+                  "id": "release",
+                  "name": "Release (s)",
+                  "min": 0.01,
+                  "max": 2,
+                  "default": 0.12,
+                  "value": 0.12
+                }
+              ]
+            }
+          },
+          "x-check": [
+            "/parameters/0/id"
+          ]
+        }
+      ],
+      "x-permission": "mixer"
+    },
+    {
+      "name": "mixer.setParameter",
+      "summary": "Set a parameter of the instrument or effect in a slot.",
+      "description": "The value is kept with the project and set again when the slot reloads. An automation lane for the same parameter overrides it while automation is on.",
+      "params": [
+        {
+          "name": "strip",
+          "description": "A track id, a bus id or \"master\".",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/StripId"
+          }
+        },
+        {
+          "name": "slot",
+          "description": "The slot: 0 to 4 on tracks, 0 to 3 on buses.",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 4
+          }
+        },
+        {
+          "name": "id",
+          "description": "The parameter's id, from mixer.parameters.",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          }
+        },
+        {
+          "name": "value",
+          "description": "The new value, in the parameter's range.",
+          "required": true,
+          "schema": {
+            "type": "number"
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "$ref": "#/components/schemas/Parameter"
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        }
+      ],
+      "x-osc": {
+        "args": [
+          "strip",
+          "slot",
+          "id",
+          "value"
+        ]
+      },
+      "x-emits": [
+        "mixer.changed"
+      ],
+      "examples": [
+        {
+          "name": "Brighten the bells",
+          "params": [
+            {
+              "name": "strip",
+              "value": "bells"
+            },
+            {
+              "name": "slot",
+              "value": 0
+            },
+            {
+              "name": "id",
+              "value": "tone"
+            },
+            {
+              "name": "value",
+              "value": 0.8
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "slot": 0,
+              "id": "tone",
+              "name": "Tone",
+              "min": 0,
+              "max": 1,
+              "default": 0.25,
+              "value": 0.8
+            }
+          },
+          "x-check": [
+            "/id",
+            "/value"
+          ]
+        },
+        {
+          "name": "An unknown parameter is not found",
+          "params": [
+            {
+              "name": "strip",
+              "value": "bells"
+            },
+            {
+              "name": "slot",
+              "value": 0
+            },
+            {
+              "name": "id",
+              "value": "nope"
+            },
+            {
+              "name": "value",
+              "value": 1
+            }
+          ],
+          "x-error": 1001
+        }
+      ],
+      "x-permission": "mixer"
+    },
+    {
+      "name": "export.start",
+      "summary": "Render the project to audio files: the mix, and optionally one stem per track and bus.",
+      "description": "Rendering happens offline, in the background, faster than real time, while you keep playing. It renders a copy of the project as it is when you call. export.progress reports progress and the files when it is done. Only from programs on this computer.",
+      "params": [
+        {
+          "name": "folder",
+          "description": "Where the files go; created if needed.",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4096
+          }
+        },
+        {
+          "name": "name",
+          "description": "File name for the mix, without extension. Default \"mix\". Stems are named after it and the track or bus.",
+          "required": false,
+          "schema": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          }
+        },
+        {
+          "name": "format",
+          "description": "Default wav24.",
+          "required": false,
+          "schema": {
+            "$ref": "#/components/schemas/ExportFormat"
+          }
+        },
+        {
+          "name": "mix",
+          "description": "Write the master output. Default true.",
+          "required": false,
+          "schema": {
+            "type": "boolean"
+          }
+        },
+        {
+          "name": "stems",
+          "description": "Write one file per track and bus, lined up with the mix so they sum to it. Default false.",
+          "required": false,
+          "schema": {
+            "type": "boolean"
+          }
+        },
+        {
+          "name": "startSeconds",
+          "description": "Where to start. Default 0.",
+          "required": false,
+          "schema": {
+            "type": "number",
+            "minimum": 0
+          }
+        },
+        {
+          "name": "endSeconds",
+          "description": "Where to stop. Default: the end of the last clip plus the tail.",
+          "required": false,
+          "schema": {
+            "type": "number",
+            "minimum": 0
+          }
+        },
+        {
+          "name": "tailSeconds",
+          "description": "Extra time after the last clip, for reverb and delay tails. Default 2.",
+          "required": false,
+          "schema": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 60
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "$ref": "#/components/schemas/ExportStatus"
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/InvalidValue"
+        },
+        {
+          "$ref": "#/components/errors/LocalOnly"
+        },
+        {
+          "$ref": "#/components/errors/ShowLocked"
+        }
+      ],
+      "x-osc": null,
+      "x-emits": [
+        "export.progress"
+      ],
+      "examples": [
+        {
+          "name": "Export the mix and stems",
+          "params": [
+            {
+              "name": "folder",
+              "value": "{tmp}/bounce"
+            },
+            {
+              "name": "stems",
+              "value": true
+            },
+            {
+              "name": "endSeconds",
+              "value": 1
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "running": true,
+              "finished": false,
+              "progress": 0,
+              "error": "",
+              "files": [],
+              "seconds": 1
+            }
+          },
+          "x-check": [
+            "/running"
+          ]
+        }
+      ],
+      "x-local-only": true,
+      "x-permission": "export",
+      "x-show-lock": true
+    },
+    {
+      "name": "export.get",
+      "summary": "Get the progress of the current or last export.",
+      "params": [],
+      "result": {
+        "name": "result",
+        "schema": {
+          "$ref": "#/components/schemas/ExportStatus"
+        }
+      },
+      "errors": [],
+      "x-osc": {
+        "args": []
+      },
+      "x-emits": [],
+      "examples": [
+        {
+          "name": "No export yet",
+          "params": [],
+          "result": {
+            "name": "result",
+            "value": {
+              "running": false,
+              "finished": false,
+              "progress": 0,
+              "error": "",
+              "files": [],
+              "seconds": 0
+            }
+          },
+          "x-check": [
+            "/running"
+          ]
+        }
+      ],
+      "x-permission": "export"
+    },
+    {
+      "name": "export.cancel",
+      "summary": "Stop the export that is running. Nothing is written.",
+      "params": [],
+      "result": {
+        "name": "result",
+        "schema": {
+          "$ref": "#/components/schemas/ExportStatus"
+        }
+      },
+      "errors": [],
+      "x-osc": {
+        "args": []
+      },
+      "x-emits": [
+        "export.progress"
+      ],
+      "examples": [
+        {
+          "name": "Cancel a long export",
+          "params": [],
+          "result": {
+            "name": "result",
+            "value": {
+              "running": false,
+              "finished": true,
+              "progress": 0,
+              "error": "cancelled",
+              "files": [],
+              "seconds": 600
+            }
+          },
+          "x-check": [
+            "/running"
+          ],
+          "x-setup": [
+            {
+              "method": "export.start",
+              "params": {
+                "folder": "{tmp}/long-bounce",
+                "endSeconds": 600
+              }
+            }
+          ]
+        }
+      ],
+      "x-permission": "export"
+    },
+    {
+      "name": "project.get",
+      "summary": "Read the project: where it is saved, whether it has unsaved changes, and optionally the whole project document.",
+      "params": [
+        {
+          "name": "document",
+          "description": "True to include the full project document (the same JSON as project.json on disk). Default false.",
+          "required": false,
+          "schema": {
+            "type": "boolean"
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "$ref": "#/components/schemas/ProjectState"
+        }
+      },
+      "x-osc": null,
+      "examples": [
+        {
+          "name": "Read the project",
+          "params": [],
+          "result": {
+            "name": "result",
+            "value": {
+              "path": "",
+              "dirty": false,
+              "sampleRate": 48000
+            }
+          },
+          "x-check": [
+            "/path"
+          ]
+        }
+      ],
+      "x-permission": "project"
+    },
+    {
+      "name": "project.new",
+      "summary": "Start a new, empty project: one clock, one audio track, one MIDI track.",
+      "description": "Unsaved changes in the current project are lost.",
+      "params": [],
+      "result": {
+        "name": "result",
+        "schema": {
+          "$ref": "#/components/schemas/ProjectState"
+        }
+      },
+      "x-osc": null,
+      "x-emits": [
+        "project.changed",
+        "tracks.changed"
+      ],
+      "examples": [
+        {
+          "name": "New project",
+          "params": [],
+          "result": {
+            "name": "result",
+            "value": {
+              "path": "",
+              "dirty": false,
+              "sampleRate": 48000
+            }
+          },
+          "x-check": [
+            "/path",
+            "/dirty"
+          ]
+        }
+      ],
+      "x-permission": "project",
+      "x-show-lock": true,
+      "errors": [
+        {
+          "$ref": "#/components/errors/ShowLocked"
+        }
+      ]
+    },
+    {
+      "name": "project.save",
+      "summary": "Save the project to a folder on this computer.",
+      "description": "Only from programs on this computer.",
+      "params": [
+        {
+          "name": "folder",
+          "description": "The project folder; created if needed. Holds project.json and an audio folder.",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4096
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "$ref": "#/components/schemas/ProjectState"
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/Failed"
+        },
+        {
+          "$ref": "#/components/errors/LocalOnly"
+        }
+      ],
+      "x-osc": null,
+      "x-emits": [
+        "project.changed"
+      ],
+      "examples": [
+        {
+          "name": "Save to a folder",
+          "params": [
+            {
+              "name": "folder",
+              "value": "{tmp}/my-song"
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "path": "{tmp}/my-song",
+              "dirty": false,
+              "sampleRate": 48000
+            }
+          },
+          "x-check": [
+            "/path",
+            "/dirty"
+          ]
+        },
+        {
+          "name": "A folder that cannot be written is refused",
+          "params": [
+            {
+              "name": "folder",
+              "value": "/proc/signalbox-cannot-write-here"
+            }
+          ],
+          "x-error": 1006
+        }
+      ],
+      "x-local-only": true,
+      "x-permission": "project"
+    },
+    {
+      "name": "project.open",
+      "summary": "Open a project folder, a project.json or a scene file from this computer.",
+      "description": "Only from programs on this computer. Unsaved changes in the current project are lost.",
+      "params": [
+        {
+          "name": "path",
+          "description": "The folder or file.",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4096
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "$ref": "#/components/schemas/ProjectState"
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/Failed"
+        },
+        {
+          "$ref": "#/components/errors/LocalOnly"
+        }
+      ],
+      "x-osc": null,
+      "x-emits": [
+        "project.changed",
+        "tracks.changed"
+      ],
+      "examples": [
+        {
+          "name": "Open a saved project",
+          "params": [
+            {
+              "name": "path",
+              "value": "{tmp}/my-song"
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "path": "{tmp}/my-song",
+              "dirty": false,
+              "sampleRate": 48000
+            }
+          },
+          "x-check": [
+            "/dirty"
+          ],
+          "x-setup": [
+            {
+              "method": "project.save",
+              "params": {
+                "folder": "{tmp}/my-song"
+              }
+            }
+          ]
+        },
+        {
+          "name": "A missing project is refused",
+          "params": [
+            {
+              "name": "path",
+              "value": "/no/such/project"
+            }
+          ],
+          "x-error": 1006
+        }
+      ],
+      "x-local-only": true,
+      "x-permission": "project"
+    },
+    {
+      "name": "theme.list",
+      "summary": "List the themes there are and which one is in use.",
+      "description": "Built-in themes first, then the user's themes folder (~/.signalbox/themes), then themes that extensions ship.",
+      "params": [],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "required": [
+            "themes",
+            "active"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "themes": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/ThemeSummary"
+              }
+            },
+            "active": {
+              "$ref": "#/components/schemas/ThemeId"
+            }
+          }
+        }
+      },
+      "errors": [],
+      "x-osc": {
+        "args": []
+      },
+      "x-emits": [],
+      "examples": [
+        {
+          "name": "The built-in themes",
+          "params": [],
+          "result": {
+            "name": "result",
+            "value": {
+              "active": "dark",
+              "themes": [
+                {
+                  "id": "dark",
+                  "name": "Dark",
+                  "source": "built-in",
+                  "active": true,
+                  "dark": true
+                },
+                {
+                  "id": "flare",
+                  "name": "Flare",
+                  "source": "built-in",
+                  "active": false,
+                  "dark": true
+                },
+                {
+                  "id": "light",
+                  "name": "Light",
+                  "source": "built-in",
+                  "active": false,
+                  "dark": false
+                }
+              ]
+            }
+          },
+          "x-check": [
+            "/active",
+            "/themes/0/id",
+            "/themes/2/dark"
+          ]
+        }
+      ],
+      "x-permission": "theme"
+    },
+    {
+      "name": "theme.get",
+      "summary": "Get a theme with every token filled in (the one in use when no id is given).",
+      "params": [
+        {
+          "name": "id",
+          "description": "The theme; default the one in use.",
+          "required": false,
+          "schema": {
+            "$ref": "#/components/schemas/ThemeId"
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "$ref": "#/components/schemas/Theme"
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/InvalidValue"
+        }
+      ],
+      "x-osc": {
+        "args": [
+          "id"
+        ]
+      },
+      "x-emits": [],
+      "examples": [
+        {
+          "name": "The light theme's accent colour",
+          "params": [
+            {
+              "name": "id",
+              "value": "light"
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "id": "light",
+              "name": "Light",
+              "source": "built-in",
+              "dark": false,
+              "description": "Light panels for bright rooms.",
+              "colors": {
+                "accent": "#1f7ae0ff"
+              },
+              "fonts": {
+                "family": ""
+              },
+              "metrics": {
+                "radius": 4
+              }
+            }
+          },
+          "x-check": [
+            "/id",
+            "/colors/accent",
+            "/dark"
+          ]
+        },
+        {
+          "name": "An unknown theme is not found",
+          "params": [
+            {
+              "name": "id",
+              "value": "nope"
+            }
+          ],
+          "x-error": 1001
+        }
+      ],
+      "x-permission": "theme"
+    },
+    {
+      "name": "theme.set",
+      "summary": "Switch to a theme. The app redraws at once and remembers the choice.",
+      "params": [
+        {
+          "name": "id",
+          "description": "The theme.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/ThemeId"
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "$ref": "#/components/schemas/Theme"
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/InvalidValue"
+        }
+      ],
+      "x-osc": {
+        "args": [
+          "id"
+        ]
+      },
+      "x-emits": [
+        "theme.changed"
+      ],
+      "examples": [
+        {
+          "name": "Switch to the light theme",
+          "params": [
+            {
+              "name": "id",
+              "value": "light"
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "id": "light",
+              "name": "Light",
+              "source": "built-in",
+              "dark": false,
+              "colors": {},
+              "fonts": {},
+              "metrics": {}
+            }
+          },
+          "x-check": [
+            "/id"
+          ]
+        }
+      ],
+      "x-permission": "theme"
+    },
+    {
+      "name": "theme.save",
+      "summary": "Save a theme to the user's themes folder, replacing one with the same id.",
+      "description": "The theme lists only the tokens it changes; the rest come from its base. Built-in and extension themes cannot be replaced: save under another id.",
+      "params": [
+        {
+          "name": "theme",
+          "description": "The theme, as in a theme file.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/ThemeFile"
+          }
+        },
+        {
+          "name": "activate",
+          "description": "Also switch to it.",
+          "required": false,
+          "schema": {
+            "type": "boolean"
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "$ref": "#/components/schemas/Theme"
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/InvalidValue"
+        },
+        {
+          "$ref": "#/components/errors/Unavailable"
+        }
+      ],
+      "x-osc": null,
+      "x-emits": [
+        "theme.changed"
+      ],
+      "examples": [
+        {
+          "name": "A dark theme with an orange accent",
+          "params": [
+            {
+              "name": "theme",
+              "value": {
+                "id": "ember",
+                "name": "Ember",
+                "colors": {
+                  "accent": "#ff7a1a",
+                  "controlFill": "#ff7a1a"
+                }
+              }
+            },
+            {
+              "name": "activate",
+              "value": true
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "id": "ember",
+              "name": "Ember",
+              "source": "user",
+              "dark": true,
+              "colors": {
+                "accent": "#ff7a1aff",
+                "panel": "#1f2125ff"
+              },
+              "fonts": {},
+              "metrics": {}
+            }
+          },
+          "x-check": [
+            "/id",
+            "/source",
+            "/colors/accent",
+            "/colors/panel"
+          ]
+        },
+        {
+          "name": "Unknown tokens are refused",
+          "params": [
+            {
+              "name": "theme",
+              "value": {
+                "id": "oops",
+                "colors": {
+                  "acent": "#ff0000"
+                }
+              }
+            }
+          ],
+          "x-error": 1004
+        }
+      ],
+      "x-permission": "theme"
+    },
+    {
+      "name": "theme.remove",
+      "summary": "Remove a theme from the user's themes folder.",
+      "params": [
+        {
+          "name": "id",
+          "description": "The theme.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/ThemeId"
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "required": [
+            "removed"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "removed": {
+              "type": "boolean"
+            }
+          }
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/InvalidValue"
+        }
+      ],
+      "x-osc": {
+        "args": [
+          "id"
+        ]
+      },
+      "x-emits": [
+        "theme.changed"
+      ],
+      "examples": [
+        {
+          "name": "Remove a saved theme",
+          "params": [
+            {
+              "name": "id",
+              "value": "ember"
+            }
+          ],
+          "x-setup": [
+            {
+              "method": "theme.save",
+              "params": {
+                "theme": {
+                  "id": "ember"
+                }
+              }
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "removed": true
+            }
+          },
+          "x-check": [
+            "/removed"
+          ]
+        },
+        {
+          "name": "Built-in themes stay",
+          "params": [
+            {
+              "name": "id",
+              "value": "dark"
+            }
+          ],
+          "x-error": 1004
+        }
+      ],
+      "x-permission": "theme"
+    },
+    {
+      "name": "theme.tokens",
+      "summary": "List every token a theme can set, with its default and what it colours or sizes.",
+      "params": [],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "required": [
+            "tokens"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "tokens": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": [
+                  "group",
+                  "name",
+                  "default",
+                  "description"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "group": {
+                    "type": "string",
+                    "enum": [
+                      "colors",
+                      "fonts",
+                      "metrics"
+                    ]
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "default": {
+                    "type": [
+                      "string",
+                      "number"
+                    ]
+                  },
+                  "description": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "errors": [],
+      "x-osc": {
+        "args": []
+      },
+      "x-emits": [],
+      "examples": [
+        {
+          "name": "The first token",
+          "params": [],
+          "result": {
+            "name": "result",
+            "value": {
+              "tokens": [
+                {
+                  "group": "colors",
+                  "name": "window",
+                  "default": "#16171a",
+                  "description": "Window background behind everything"
+                }
+              ]
+            }
+          },
+          "x-check": [
+            "/tokens/0/name"
+          ]
+        }
+      ],
+      "x-permission": "theme"
+    },
+    {
+      "name": "theme.check",
+      "summary": "Check a theme without saving it.",
+      "params": [
+        {
+          "name": "theme",
+          "description": "The theme, as in a theme file.",
+          "required": true,
+          "schema": {
+            "type": "object"
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "required": [
+            "ok",
+            "problems"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "ok": {
+              "type": "boolean"
+            },
+            "problems": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      },
+      "errors": [],
+      "x-osc": null,
+      "x-emits": [],
+      "examples": [
+        {
+          "name": "A misspelt token",
+          "params": [
+            {
+              "name": "theme",
+              "value": {
+                "id": "oops",
+                "colors": {
+                  "acent": "#ff0000"
+                }
+              }
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "ok": false,
+              "problems": [
+                "Unknown token colors.acent (see theme.tokens)"
+              ]
+            }
+          },
+          "x-check": [
+            "/ok",
+            "/problems/0"
+          ]
+        }
+      ],
+      "x-permission": "theme"
+    },
+    {
+      "name": "extensions.list",
+      "summary": "List installed extensions and whether each is running.",
+      "params": [],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "required": [
+            "extensions"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "extensions": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/Extension"
+              }
+            }
+          }
+        }
+      },
+      "x-osc": null,
+      "x-permission": "extensions",
+      "examples": [
+        {
+          "name": "List extensions",
+          "params": [],
+          "result": {
+            "name": "result",
+            "value": {
+              "extensions": []
+            }
+          },
+          "x-check": [
+            "/extensions"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "extensions.install",
+      "summary": "Install an extension from a folder on this computer and start it.",
+      "description": "Signalbox keeps a reference to the folder (it does not copy it), checks the manifest, starts the extension in its own process with a token limited to the permissions the manifest asks for, and restarts it if it exits. Installing an id that is already installed replaces it. Only from programs on this computer.",
+      "params": [
+        {
+          "name": "path",
+          "description": "The extension's folder, holding signalbox-extension.json.",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4096
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "$ref": "#/components/schemas/Extension"
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/InvalidExtension"
+        },
+        {
+          "$ref": "#/components/errors/LocalOnly"
+        },
+        {
+          "$ref": "#/components/errors/ShowLocked"
+        }
+      ],
+      "x-osc": null,
+      "x-permission": "extensions",
+      "x-emits": [
+        "extensions.changed"
+      ],
+      "x-local-only": true,
+      "examples": [
+        {
+          "name": "Install the step sequencer",
+          "params": [
+            {
+              "name": "path",
+              "value": "{repo}/extensions/step-sequencer"
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "id": "org.signalbox.step-sequencer",
+              "name": "Step sequencer",
+              "version": "0.1.0",
+              "description": "A 16-step drum and note sequencer with its own panel.",
+              "path": "{repo}/extensions/step-sequencer",
+              "enabled": true,
+              "state": "running",
+              "restarts": 0,
+              "permissions": [
+                "transport",
+                "clocks",
+                "tracks",
+                "clips",
+                "slots"
+              ],
+              "panel": "/extensions/org.signalbox.step-sequencer/",
+              "error": ""
+            }
+          },
+          "x-check": [
+            "/id",
+            "/enabled",
+            "/permissions"
+          ]
+        },
+        {
+          "name": "A folder without a manifest is refused",
+          "params": [
+            {
+              "name": "path",
+              "value": "/no/such/extension"
+            }
+          ],
+          "x-error": 1008
+        }
+      ],
+      "x-show-lock": true
+    },
+    {
+      "name": "extensions.uninstall",
+      "summary": "Stop and forget an extension. Its folder is left alone.",
+      "params": [
+        {
+          "name": "extension",
+          "description": "The extension's id.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/ExtensionId"
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "required": [
+            "removed"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "removed": {
+              "$ref": "#/components/schemas/ExtensionId"
+            }
+          }
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/ShowLocked"
+        }
+      ],
+      "x-osc": null,
+      "x-permission": "extensions",
+      "x-emits": [
+        "extensions.changed"
+      ],
+      "examples": [
+        {
+          "name": "Uninstall the step sequencer",
+          "params": [
+            {
+              "name": "extension",
+              "value": "org.signalbox.step-sequencer"
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "removed": "org.signalbox.step-sequencer"
+            }
+          },
+          "x-check": [
+            "/removed"
+          ],
+          "x-setup": [
+            {
+              "method": "extensions.install",
+              "params": {
+                "path": "{repo}/extensions/step-sequencer"
+              }
+            }
+          ]
+        }
+      ],
+      "x-show-lock": true
+    },
+    {
+      "name": "extensions.setEnabled",
+      "summary": "Start or stop an extension, and remember the choice.",
+      "params": [
+        {
+          "name": "extension",
+          "description": "The extension's id.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/ExtensionId"
+          }
+        },
+        {
+          "name": "enabled",
+          "description": "True to run it.",
+          "required": true,
+          "schema": {
+            "type": "boolean"
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "$ref": "#/components/schemas/Extension"
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/ShowLocked"
+        }
+      ],
+      "x-osc": null,
+      "x-permission": "extensions",
+      "x-emits": [
+        "extensions.changed"
+      ],
+      "examples": [
+        {
+          "name": "Disable the step sequencer",
+          "params": [
+            {
+              "name": "extension",
+              "value": "org.signalbox.step-sequencer"
+            },
+            {
+              "name": "enabled",
+              "value": false
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "id": "org.signalbox.step-sequencer",
+              "name": "Step sequencer",
+              "version": "0.1.0",
+              "description": "A 16-step drum and note sequencer with its own panel.",
+              "path": "{repo}/extensions/step-sequencer",
+              "enabled": false,
+              "state": "stopped",
+              "restarts": 0,
+              "permissions": [
+                "transport",
+                "clocks",
+                "tracks",
+                "clips",
+                "slots"
+              ],
+              "panel": "/extensions/org.signalbox.step-sequencer/",
+              "error": ""
+            }
+          },
+          "x-check": [
+            "/enabled",
+            "/state"
+          ],
+          "x-setup": [
+            {
+              "method": "extensions.install",
+              "params": {
+                "path": "{repo}/extensions/step-sequencer"
+              }
+            }
+          ]
+        }
+      ],
+      "x-show-lock": true
+    },
+    {
+      "name": "extensions.restart",
+      "summary": "Restart an extension's process, picking up changed files.",
+      "description": "Extensions are also restarted on their own when a file in their folder changes (hot reload), and when they exit unexpectedly (with a growing delay if they keep crashing).",
+      "params": [
+        {
+          "name": "extension",
+          "description": "The extension's id.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/ExtensionId"
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "$ref": "#/components/schemas/Extension"
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        }
+      ],
+      "x-osc": null,
+      "x-permission": "extensions",
+      "x-emits": [
+        "extensions.changed"
+      ],
+      "examples": [
+        {
+          "name": "Restart the step sequencer",
+          "params": [
+            {
+              "name": "extension",
+              "value": "org.signalbox.step-sequencer"
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "id": "org.signalbox.step-sequencer",
+              "name": "Step sequencer",
+              "version": "0.1.0",
+              "description": "A 16-step drum and note sequencer with its own panel.",
+              "path": "{repo}/extensions/step-sequencer",
+              "enabled": true,
+              "state": "running",
+              "restarts": 0,
+              "permissions": [
+                "transport",
+                "clocks",
+                "tracks",
+                "clips",
+                "slots"
+              ],
+              "panel": "/extensions/org.signalbox.step-sequencer/",
+              "error": ""
+            }
+          },
+          "x-check": [
+            "/id",
+            "/enabled"
+          ],
+          "x-setup": [
+            {
+              "method": "extensions.install",
+              "params": {
+                "path": "{repo}/extensions/step-sequencer"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "extensions.logs",
+      "summary": "Read the last lines an extension printed, and Signalbox's notes about it.",
+      "description": "Signalbox keeps the last 500 lines for each installed extension (stdout, stderr and host notes such as started, reloaded or exited), oldest first, so you can see why an extension failed without having been subscribed to extensions.log at the time. The lines are kept in memory only and start empty when Signalbox starts.",
+      "params": [
+        {
+          "name": "extension",
+          "description": "The extension's id.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/ExtensionId"
+          }
+        },
+        {
+          "name": "lines",
+          "description": "How many of the most recent lines to return (default 100).",
+          "required": false,
+          "schema": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 500
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "required": [
+            "extension",
+            "lines"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "extension": {
+              "$ref": "#/components/schemas/ExtensionId"
+            },
+            "lines": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": [
+                  "stream",
+                  "line",
+                  "atMs"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "stream": {
+                    "type": "string",
+                    "enum": [
+                      "stdout",
+                      "stderr",
+                      "host"
+                    ]
+                  },
+                  "line": {
+                    "type": "string"
+                  },
+                  "atMs": {
+                    "type": "integer",
+                    "description": "When the line arrived, in milliseconds since the Unix epoch."
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        }
+      ],
+      "x-osc": null,
+      "x-permission": "extensions",
+      "examples": [
+        {
+          "name": "Why did the step sequencer stop?",
+          "params": [
+            {
+              "name": "extension",
+              "value": "org.signalbox.step-sequencer"
+            },
+            {
+              "name": "lines",
+              "value": 20
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "extension": "org.signalbox.step-sequencer",
+              "lines": [
+                {
+                  "stream": "host",
+                  "line": "started",
+                  "atMs": 1765310400000
+                }
+              ]
+            }
+          },
+          "x-check": [
+            "/extension"
+          ],
+          "x-setup": [
+            {
+              "method": "extensions.install",
+              "params": {
+                "path": "{repo}/extensions/step-sequencer"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "events.subscribe",
+      "summary": "Start receiving events.",
+      "description": "Adds the named events to this connection's subscriptions. The server then sends a notification whose method is the event name each time the event happens. Over OSC this method is not available.",
+      "params": [
+        {
+          "name": "events",
+          "description": "Event names, from the Events section.",
+          "required": true,
+          "schema": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EventName"
+            },
+            "minItems": 1
+          }
+        }
+      ],
+      "result": {
+        "name": "subscriptions",
+        "schema": {
+          "$ref": "#/components/schemas/Subscriptions"
+        }
+      },
+      "x-osc": null,
+      "examples": [
+        {
+          "name": "Follow the clocks",
+          "params": [
+            {
+              "name": "events",
+              "value": [
+                "clocks.tick",
+                "transport.changed"
+              ]
+            }
+          ],
+          "result": {
+            "name": "subscriptions",
+            "value": {
+              "events": [
+                "clocks.tick",
+                "transport.changed"
+              ]
+            }
+          },
+          "x-check": [
+            "/events"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "events.unsubscribe",
+      "summary": "Stop receiving events.",
+      "params": [
+        {
+          "name": "events",
+          "description": "Event names to drop.",
+          "required": true,
+          "schema": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EventName"
+            },
+            "minItems": 1
+          }
+        }
+      ],
+      "result": {
+        "name": "subscriptions",
+        "schema": {
+          "$ref": "#/components/schemas/Subscriptions"
+        }
+      },
+      "x-osc": null,
+      "examples": [
+        {
+          "name": "Drop clock ticks",
+          "params": [
+            {
+              "name": "events",
+              "value": [
+                "clocks.tick"
+              ]
+            }
+          ],
+          "result": {
+            "name": "subscriptions",
+            "value": {
+              "events": []
+            }
+          },
+          "x-check": [
+            "/events"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "sync.get",
+      "summary": "Which clocks send MIDI clock, follow MIDI clock and follow Ableton Link.",
+      "params": [],
+      "result": {
+        "name": "sync",
+        "schema": {
+          "$ref": "#/components/schemas/SyncState"
+        }
+      },
+      "x-osc": null,
+      "examples": [
+        {
+          "name": "Read the sync settings",
+          "params": [],
+          "result": {
+            "name": "sync",
+            "value": {
+              "midiClockOut": "",
+              "midiClockIn": "",
+              "link": "",
+              "linkAvailable": false,
+              "linkPeers": 0,
+              "midiClockInBpm": 0
+            }
+          },
+          "x-check": [
+            "/midiClockOut",
+            "/link"
+          ]
+        }
+      ],
+      "x-permission": "clocks"
+    },
+    {
+      "name": "sync.set",
+      "summary": "Choose which clocks send MIDI clock, follow MIDI clock and follow Ableton Link. Leave a field out to keep it.",
+      "params": [
+        {
+          "name": "midiClockOut",
+          "required": false,
+          "schema": {
+            "type": "string",
+            "description": "A clock id, or \"\" to turn it off."
+          },
+          "description": "Clock to send as MIDI clock."
+        },
+        {
+          "name": "midiClockIn",
+          "required": false,
+          "schema": {
+            "type": "string",
+            "description": "A clock id, or \"\" to turn it off."
+          },
+          "description": "Clock to follow incoming MIDI clock."
+        },
+        {
+          "name": "link",
+          "required": false,
+          "schema": {
+            "type": "string",
+            "description": "A clock id, or \"\" to turn it off."
+          },
+          "description": "Clock to follow Ableton Link."
+        }
+      ],
+      "result": {
+        "name": "sync",
+        "schema": {
+          "$ref": "#/components/schemas/SyncState"
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        }
+      ],
+      "x-osc": null,
+      "examples": [
+        {
+          "name": "Send clock A as MIDI clock",
+          "params": [
+            {
+              "name": "midiClockOut",
+              "value": "a"
+            }
+          ],
+          "result": {
+            "name": "sync",
+            "value": {
+              "midiClockOut": "a",
+              "midiClockIn": "",
+              "link": "",
+              "linkAvailable": false,
+              "linkPeers": 0,
+              "midiClockInBpm": 0
+            }
+          },
+          "x-check": [
+            "/midiClockOut"
+          ]
+        }
+      ],
+      "x-permission": "clocks"
     },
     {
       "name": "clips.trim",
@@ -4715,96 +7818,6 @@
       ]
     },
     {
-      "name": "clips.remove",
-      "summary": "Remove a clip.",
-      "params": [
-        {
-          "name": "track",
-          "description": "The track's id.",
-          "required": true,
-          "schema": {
-            "$ref": "#/components/schemas/TrackId"
-          }
-        },
-        {
-          "name": "clip",
-          "description": "The clip's id.",
-          "required": true,
-          "schema": {
-            "$ref": "#/components/schemas/ClipId"
-          }
-        }
-      ],
-      "result": {
-        "name": "result",
-        "schema": {
-          "type": "object",
-          "required": [
-            "removed"
-          ],
-          "additionalProperties": false,
-          "properties": {
-            "removed": {
-              "$ref": "#/components/schemas/ClipId"
-            }
-          }
-        }
-      },
-      "errors": [
-        {
-          "$ref": "#/components/errors/NotFound"
-        },
-        {
-          "$ref": "#/components/errors/ShowLocked"
-        }
-      ],
-      "x-osc": {
-        "args": [
-          "track",
-          "clip"
-        ]
-      },
-      "x-emits": [
-        "clips.changed"
-      ],
-      "examples": [
-        {
-          "name": "Remove clip c1",
-          "params": [
-            {
-              "name": "track",
-              "value": "drums"
-            },
-            {
-              "name": "clip",
-              "value": "c1"
-            }
-          ],
-          "result": {
-            "name": "result",
-            "value": {
-              "removed": "c1"
-            }
-          },
-          "x-check": [
-            "/removed"
-          ],
-          "x-setup": [
-            {
-              "method": "clips.addMidi",
-              "params": {
-                "track": "drums",
-                "start": 0,
-                "length": 4
-              }
-            }
-          ]
-        }
-      ],
-      "x-permission": "clips",
-      "x-show-lock": true
-    },
-    {
       "name": "ports.register",
       "summary": "Register an output port: this connection then receives a ports.frame event for it about rateHz times a second, ahead of time.",
       "description": "For drivers such as DMX lighting. The port goes away when this connection closes. Registering an id again from the same connection updates it.",
@@ -5485,1885 +8498,6 @@
       "x-show-lock": true
     },
     {
-      "name": "mixer.get",
-      "summary": "Get the buses and the delay the mix adds.",
-      "params": [],
-      "result": {
-        "name": "result",
-        "schema": {
-          "$ref": "#/components/schemas/MixerState"
-        }
-      },
-      "errors": [],
-      "x-osc": {
-        "args": []
-      },
-      "x-emits": [],
-      "examples": [
-        {
-          "name": "The default mix",
-          "params": [],
-          "result": {
-            "name": "result",
-            "value": {
-              "latency": 0,
-              "buses": [
-                {
-                  "id": "master",
-                  "name": "Master",
-                  "gain": 1,
-                  "pan": 0,
-                  "muted": false,
-                  "clock": "a",
-                  "peak": 0,
-                  "slots": [
-                    {
-                      "index": 0,
-                      "kind": "",
-                      "name": "",
-                      "loaded": "",
-                      "error": ""
-                    },
-                    {
-                      "index": 1,
-                      "kind": "",
-                      "name": "",
-                      "loaded": "",
-                      "error": ""
-                    },
-                    {
-                      "index": 2,
-                      "kind": "",
-                      "name": "",
-                      "loaded": "",
-                      "error": ""
-                    },
-                    {
-                      "index": 3,
-                      "kind": "",
-                      "name": "",
-                      "loaded": "",
-                      "error": ""
-                    }
-                  ]
-                }
-              ]
-            }
-          },
-          "x-check": [
-            "/latency",
-            "/buses/0/id"
-          ]
-        }
-      ],
-      "x-permission": "mixer"
-    },
-    {
-      "name": "mixer.addBus",
-      "summary": "Add a bus: a mix of tracks with its own effects that feeds the master bus.",
-      "params": [
-        {
-          "name": "name",
-          "description": "Display name.",
-          "required": false,
-          "schema": {
-            "type": "string",
-            "maxLength": 200
-          }
-        }
-      ],
-      "result": {
-        "name": "result",
-        "schema": {
-          "$ref": "#/components/schemas/Bus"
-        }
-      },
-      "errors": [
-        {
-          "$ref": "#/components/errors/Limit"
-        },
-        {
-          "$ref": "#/components/errors/ShowLocked"
-        }
-      ],
-      "x-osc": {
-        "args": [
-          "name"
-        ]
-      },
-      "x-emits": [
-        "mixer.changed"
-      ],
-      "examples": [
-        {
-          "name": "Add a reverb bus",
-          "params": [
-            {
-              "name": "name",
-              "value": "Reverb"
-            }
-          ],
-          "result": {
-            "name": "result",
-            "value": {
-              "id": "b1",
-              "name": "Reverb",
-              "gain": 1,
-              "pan": 0,
-              "muted": false,
-              "clock": "a",
-              "peak": 0,
-              "slots": [
-                {
-                  "index": 0,
-                  "kind": "",
-                  "name": "",
-                  "loaded": "",
-                  "error": ""
-                },
-                {
-                  "index": 1,
-                  "kind": "",
-                  "name": "",
-                  "loaded": "",
-                  "error": ""
-                },
-                {
-                  "index": 2,
-                  "kind": "",
-                  "name": "",
-                  "loaded": "",
-                  "error": ""
-                },
-                {
-                  "index": 3,
-                  "kind": "",
-                  "name": "",
-                  "loaded": "",
-                  "error": ""
-                }
-              ]
-            }
-          },
-          "x-check": [
-            "/id",
-            "/name"
-          ]
-        }
-      ],
-      "x-permission": "mixer",
-      "x-show-lock": true
-    },
-    {
-      "name": "mixer.removeBus",
-      "summary": "Remove a bus. Tracks that went to it go to the master bus; sends to it turn off.",
-      "params": [
-        {
-          "name": "bus",
-          "description": "The bus.",
-          "required": true,
-          "schema": {
-            "$ref": "#/components/schemas/BusId"
-          }
-        }
-      ],
-      "result": {
-        "name": "result",
-        "schema": {
-          "$ref": "#/components/schemas/MixerState"
-        }
-      },
-      "errors": [
-        {
-          "$ref": "#/components/errors/NotFound"
-        },
-        {
-          "$ref": "#/components/errors/InvalidValue"
-        },
-        {
-          "$ref": "#/components/errors/ShowLocked"
-        }
-      ],
-      "x-osc": {
-        "args": [
-          "bus"
-        ]
-      },
-      "x-emits": [
-        "mixer.changed"
-      ],
-      "examples": [
-        {
-          "name": "Remove a bus",
-          "params": [
-            {
-              "name": "bus",
-              "value": "b1"
-            }
-          ],
-          "x-setup": [
-            {
-              "method": "mixer.addBus",
-              "params": {
-                "name": "Reverb"
-              }
-            }
-          ],
-          "result": {
-            "name": "result",
-            "value": {
-              "latency": 0,
-              "buses": [
-                {
-                  "id": "master",
-                  "name": "Master",
-                  "gain": 1,
-                  "pan": 0,
-                  "muted": false,
-                  "clock": "a",
-                  "peak": 0,
-                  "slots": [
-                    {
-                      "index": 0,
-                      "kind": "",
-                      "name": "",
-                      "loaded": "",
-                      "error": ""
-                    },
-                    {
-                      "index": 1,
-                      "kind": "",
-                      "name": "",
-                      "loaded": "",
-                      "error": ""
-                    },
-                    {
-                      "index": 2,
-                      "kind": "",
-                      "name": "",
-                      "loaded": "",
-                      "error": ""
-                    },
-                    {
-                      "index": 3,
-                      "kind": "",
-                      "name": "",
-                      "loaded": "",
-                      "error": ""
-                    }
-                  ]
-                }
-              ]
-            }
-          },
-          "x-check": [
-            "/buses/0/id"
-          ]
-        },
-        {
-          "name": "The master bus cannot be removed",
-          "params": [
-            {
-              "name": "bus",
-              "value": "master"
-            }
-          ],
-          "x-error": 1004
-        }
-      ],
-      "x-permission": "mixer",
-      "x-show-lock": true
-    },
-    {
-      "name": "mixer.updateBus",
-      "summary": "Change a bus's settings. Only the settings you pass change.",
-      "params": [
-        {
-          "name": "bus",
-          "description": "The bus.",
-          "required": true,
-          "schema": {
-            "$ref": "#/components/schemas/BusId"
-          }
-        },
-        {
-          "name": "name",
-          "description": "Display name.",
-          "required": false,
-          "schema": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 200
-          }
-        },
-        {
-          "name": "gain",
-          "description": "Linear gain, 1 for unity.",
-          "required": false,
-          "schema": {
-            "type": "number",
-            "minimum": 0,
-            "maximum": 4
-          }
-        },
-        {
-          "name": "pan",
-          "description": "-1 for left, 0 for centre, 1 for right.",
-          "required": false,
-          "schema": {
-            "type": "number",
-            "minimum": -1,
-            "maximum": 1
-          }
-        },
-        {
-          "name": "muted",
-          "description": "True to silence it.",
-          "required": false,
-          "schema": {
-            "type": "boolean"
-          }
-        },
-        {
-          "name": "clock",
-          "description": "The clock its automation follows.",
-          "required": false,
-          "schema": {
-            "$ref": "#/components/schemas/ClockId"
-          }
-        }
-      ],
-      "result": {
-        "name": "result",
-        "schema": {
-          "$ref": "#/components/schemas/Bus"
-        }
-      },
-      "errors": [
-        {
-          "$ref": "#/components/errors/NotFound"
-        }
-      ],
-      "x-osc": {
-        "args": [
-          "bus",
-          "gain",
-          "pan",
-          "muted"
-        ]
-      },
-      "x-emits": [
-        "mixer.changed"
-      ],
-      "examples": [
-        {
-          "name": "Turn the master down",
-          "params": [
-            {
-              "name": "bus",
-              "value": "master"
-            },
-            {
-              "name": "gain",
-              "value": 0.5
-            }
-          ],
-          "result": {
-            "name": "result",
-            "value": {
-              "id": "master",
-              "name": "Master",
-              "gain": 0.5,
-              "pan": 0,
-              "muted": false,
-              "clock": "a",
-              "peak": 0,
-              "slots": [
-                {
-                  "index": 0,
-                  "kind": "",
-                  "name": "",
-                  "loaded": "",
-                  "error": ""
-                },
-                {
-                  "index": 1,
-                  "kind": "",
-                  "name": "",
-                  "loaded": "",
-                  "error": ""
-                },
-                {
-                  "index": 2,
-                  "kind": "",
-                  "name": "",
-                  "loaded": "",
-                  "error": ""
-                },
-                {
-                  "index": 3,
-                  "kind": "",
-                  "name": "",
-                  "loaded": "",
-                  "error": ""
-                }
-              ]
-            }
-          },
-          "x-check": [
-            "/id",
-            "/gain"
-          ]
-        }
-      ],
-      "x-permission": "mixer"
-    },
-    {
-      "name": "mixer.setBusSlot",
-      "summary": "Put an effect in one of a bus's four insert slots, or empty it.",
-      "description": "Unlike track slots, bus effects load before the call returns. Faust needs the \"faust\" capability, plugins the \"plugins\" capability.",
-      "params": [
-        {
-          "name": "bus",
-          "description": "The bus.",
-          "required": true,
-          "schema": {
-            "$ref": "#/components/schemas/BusId"
-          }
-        },
-        {
-          "name": "slot",
-          "description": "0 to 3, in order.",
-          "required": true,
-          "schema": {
-            "type": "integer",
-            "minimum": 0,
-            "maximum": 3
-          }
-        },
-        {
-          "name": "kind",
-          "description": "\"faust\", \"plugin\", \"builtin\", or \"\" to empty the slot.",
-          "required": true,
-          "schema": {
-            "$ref": "#/components/schemas/SlotKind"
-          }
-        },
-        {
-          "name": "name",
-          "description": "A display name, or the built-in name.",
-          "required": false,
-          "schema": {
-            "type": "string",
-            "maxLength": 200
-          }
-        },
-        {
-          "name": "code",
-          "description": "Faust source code, for kind faust.",
-          "required": false,
-          "schema": {
-            "type": "string",
-            "maxLength": 200000
-          }
-        },
-        {
-          "name": "path",
-          "description": "A .dsp file on this computer, for kind faust. Only from programs on this computer.",
-          "required": false,
-          "schema": {
-            "type": "string",
-            "maxLength": 4096
-          }
-        },
-        {
-          "name": "pluginId",
-          "description": "The plugin's identifier, for kind plugin.",
-          "required": false,
-          "schema": {
-            "type": "string",
-            "maxLength": 1000
-          }
-        }
-      ],
-      "result": {
-        "name": "result",
-        "schema": {
-          "$ref": "#/components/schemas/Bus"
-        }
-      },
-      "errors": [
-        {
-          "$ref": "#/components/errors/NotFound"
-        },
-        {
-          "$ref": "#/components/errors/InvalidValue"
-        },
-        {
-          "$ref": "#/components/errors/Unavailable"
-        },
-        {
-          "$ref": "#/components/errors/LocalOnly"
-        },
-        {
-          "$ref": "#/components/errors/ShowLocked"
-        }
-      ],
-      "x-osc": {
-        "args": [
-          "bus",
-          "slot",
-          "kind",
-          "name"
-        ]
-      },
-      "x-emits": [
-        "mixer.changed"
-      ],
-      "examples": [
-        {
-          "name": "Empty a slot",
-          "params": [
-            {
-              "name": "bus",
-              "value": "master"
-            },
-            {
-              "name": "slot",
-              "value": 0
-            },
-            {
-              "name": "kind",
-              "value": ""
-            }
-          ],
-          "result": {
-            "name": "result",
-            "value": {
-              "id": "master",
-              "name": "Master",
-              "gain": 1,
-              "pan": 0,
-              "muted": false,
-              "clock": "a",
-              "peak": 0,
-              "slots": [
-                {
-                  "index": 0,
-                  "kind": "",
-                  "name": "",
-                  "loaded": "",
-                  "error": ""
-                },
-                {
-                  "index": 1,
-                  "kind": "",
-                  "name": "",
-                  "loaded": "",
-                  "error": ""
-                },
-                {
-                  "index": 2,
-                  "kind": "",
-                  "name": "",
-                  "loaded": "",
-                  "error": ""
-                },
-                {
-                  "index": 3,
-                  "kind": "",
-                  "name": "",
-                  "loaded": "",
-                  "error": ""
-                }
-              ]
-            }
-          },
-          "x-check": [
-            "/id",
-            "/slots/0/kind"
-          ]
-        }
-      ],
-      "x-permission": "mixer",
-      "x-show-lock": true
-    },
-    {
-      "name": "mixer.strip",
-      "summary": "Get the routing, sends and automation of a track, a bus or the master bus.",
-      "params": [
-        {
-          "name": "strip",
-          "description": "A track id, a bus id or \"master\".",
-          "required": true,
-          "schema": {
-            "$ref": "#/components/schemas/StripId"
-          }
-        }
-      ],
-      "result": {
-        "name": "result",
-        "schema": {
-          "$ref": "#/components/schemas/Strip"
-        }
-      },
-      "errors": [
-        {
-          "$ref": "#/components/errors/NotFound"
-        }
-      ],
-      "x-osc": {
-        "args": [
-          "strip"
-        ]
-      },
-      "x-emits": [],
-      "examples": [
-        {
-          "name": "A track's routing",
-          "params": [
-            {
-              "name": "strip",
-              "value": "drums"
-            }
-          ],
-          "result": {
-            "name": "result",
-            "value": {
-              "strip": "drums",
-              "output": "master",
-              "sends": [
-                {
-                  "index": 0,
-                  "bus": "",
-                  "level": 0,
-                  "preFader": false
-                },
-                {
-                  "index": 1,
-                  "bus": "",
-                  "level": 0,
-                  "preFader": false
-                },
-                {
-                  "index": 2,
-                  "bus": "",
-                  "level": 0,
-                  "preFader": false
-                },
-                {
-                  "index": 3,
-                  "bus": "",
-                  "level": 0,
-                  "preFader": false
-                }
-              ],
-              "automationEnabled": true,
-              "automation": [],
-              "latency": 0
-            }
-          },
-          "x-check": [
-            "/strip",
-            "/output"
-          ]
-        }
-      ],
-      "x-permission": "mixer"
-    },
-    {
-      "name": "mixer.setOutput",
-      "summary": "Send a track's output to the master bus or to a bus.",
-      "params": [
-        {
-          "name": "track",
-          "description": "The track's id.",
-          "required": true,
-          "schema": {
-            "$ref": "#/components/schemas/TrackId"
-          }
-        },
-        {
-          "name": "bus",
-          "description": "\"master\" or a bus id.",
-          "required": true,
-          "schema": {
-            "$ref": "#/components/schemas/BusId"
-          }
-        }
-      ],
-      "result": {
-        "name": "result",
-        "schema": {
-          "$ref": "#/components/schemas/Strip"
-        }
-      },
-      "errors": [
-        {
-          "$ref": "#/components/errors/NotFound"
-        },
-        {
-          "$ref": "#/components/errors/ShowLocked"
-        }
-      ],
-      "x-osc": {
-        "args": [
-          "track",
-          "bus"
-        ]
-      },
-      "x-emits": [
-        "mixer.changed"
-      ],
-      "examples": [
-        {
-          "name": "Route the drums to a bus",
-          "params": [
-            {
-              "name": "track",
-              "value": "drums"
-            },
-            {
-              "name": "bus",
-              "value": "b1"
-            }
-          ],
-          "x-setup": [
-            {
-              "method": "mixer.addBus",
-              "params": {
-                "name": "Reverb"
-              }
-            }
-          ],
-          "result": {
-            "name": "result",
-            "value": {
-              "strip": "drums",
-              "output": "b1",
-              "sends": [
-                {
-                  "index": 0,
-                  "bus": "",
-                  "level": 0,
-                  "preFader": false
-                },
-                {
-                  "index": 1,
-                  "bus": "",
-                  "level": 0,
-                  "preFader": false
-                },
-                {
-                  "index": 2,
-                  "bus": "",
-                  "level": 0,
-                  "preFader": false
-                },
-                {
-                  "index": 3,
-                  "bus": "",
-                  "level": 0,
-                  "preFader": false
-                }
-              ],
-              "automationEnabled": true,
-              "automation": [],
-              "latency": 0
-            }
-          },
-          "x-check": [
-            "/output"
-          ]
-        }
-      ],
-      "x-permission": "mixer",
-      "x-show-lock": true
-    },
-    {
-      "name": "mixer.setSend",
-      "summary": "Set one of a track's four sends: a copy of its audio at some level to a bus.",
-      "params": [
-        {
-          "name": "track",
-          "description": "The track's id.",
-          "required": true,
-          "schema": {
-            "$ref": "#/components/schemas/TrackId"
-          }
-        },
-        {
-          "name": "index",
-          "description": "0 to 3.",
-          "required": true,
-          "schema": {
-            "type": "integer",
-            "minimum": 0,
-            "maximum": 3
-          }
-        },
-        {
-          "name": "bus",
-          "description": "The bus it feeds, or \"\" to turn the send off.",
-          "required": true,
-          "schema": {
-            "type": "string",
-            "maxLength": 64
-          }
-        },
-        {
-          "name": "level",
-          "description": "Linear level, 1 for unity.",
-          "required": false,
-          "schema": {
-            "type": "number",
-            "minimum": 0,
-            "maximum": 4
-          }
-        },
-        {
-          "name": "preFader",
-          "description": "True to send before the track's gain, pan and mute. Default false.",
-          "required": false,
-          "schema": {
-            "type": "boolean"
-          }
-        }
-      ],
-      "result": {
-        "name": "result",
-        "schema": {
-          "$ref": "#/components/schemas/Strip"
-        }
-      },
-      "errors": [
-        {
-          "$ref": "#/components/errors/NotFound"
-        }
-      ],
-      "x-osc": {
-        "args": [
-          "track",
-          "index",
-          "bus",
-          "level"
-        ]
-      },
-      "x-emits": [
-        "mixer.changed"
-      ],
-      "examples": [
-        {
-          "name": "Send the bells to the reverb",
-          "params": [
-            {
-              "name": "track",
-              "value": "bells"
-            },
-            {
-              "name": "index",
-              "value": 0
-            },
-            {
-              "name": "bus",
-              "value": "b1"
-            },
-            {
-              "name": "level",
-              "value": 0.5
-            }
-          ],
-          "x-setup": [
-            {
-              "method": "mixer.addBus",
-              "params": {
-                "name": "Reverb"
-              }
-            }
-          ],
-          "result": {
-            "name": "result",
-            "value": {
-              "strip": "bells",
-              "output": "master",
-              "sends": [
-                {
-                  "index": 0,
-                  "bus": "b1",
-                  "level": 0.5,
-                  "preFader": false
-                },
-                {
-                  "index": 1,
-                  "bus": "",
-                  "level": 0,
-                  "preFader": false
-                },
-                {
-                  "index": 2,
-                  "bus": "",
-                  "level": 0,
-                  "preFader": false
-                },
-                {
-                  "index": 3,
-                  "bus": "",
-                  "level": 0,
-                  "preFader": false
-                }
-              ],
-              "automationEnabled": true,
-              "automation": [],
-              "latency": 0
-            }
-          },
-          "x-check": [
-            "/sends/0/bus",
-            "/sends/0/level"
-          ]
-        }
-      ],
-      "x-permission": "mixer"
-    },
-    {
-      "name": "mixer.setAutomation",
-      "summary": "Replace one automation lane of a track, a bus or the master bus.",
-      "description": "Values between points ramp in a straight line unless a point has step true. Before the first point the lane holds the first value, after the last the last value. Positions are quarters on the strip's clock (a track's own clock, or the bus's clock).",
-      "params": [
-        {
-          "name": "strip",
-          "description": "A track id, a bus id or \"master\".",
-          "required": true,
-          "schema": {
-            "$ref": "#/components/schemas/StripId"
-          }
-        },
-        {
-          "name": "target",
-          "description": "What the lane moves.",
-          "required": true,
-          "schema": {
-            "$ref": "#/components/schemas/AutomationTarget"
-          }
-        },
-        {
-          "name": "points",
-          "description": "The points, in any order. An empty list removes the lane.",
-          "required": true,
-          "schema": {
-            "type": "array",
-            "maxItems": 100000,
-            "items": {
-              "$ref": "#/components/schemas/AutomationPoint"
-            }
-          }
-        }
-      ],
-      "result": {
-        "name": "result",
-        "schema": {
-          "$ref": "#/components/schemas/Strip"
-        }
-      },
-      "errors": [
-        {
-          "$ref": "#/components/errors/NotFound"
-        },
-        {
-          "$ref": "#/components/errors/InvalidValue"
-        },
-        {
-          "$ref": "#/components/errors/ShowLocked"
-        }
-      ],
-      "x-osc": null,
-      "x-emits": [
-        "mixer.changed"
-      ],
-      "examples": [
-        {
-          "name": "Fade the drums in over a bar",
-          "params": [
-            {
-              "name": "strip",
-              "value": "drums"
-            },
-            {
-              "name": "target",
-              "value": "gain"
-            },
-            {
-              "name": "points",
-              "value": [
-                {
-                  "quarter": 0,
-                  "value": 0
-                },
-                {
-                  "quarter": 4,
-                  "value": 1
-                }
-              ]
-            }
-          ],
-          "result": {
-            "name": "result",
-            "value": {
-              "strip": "drums",
-              "output": "master",
-              "sends": [
-                {
-                  "index": 0,
-                  "bus": "",
-                  "level": 0,
-                  "preFader": false
-                },
-                {
-                  "index": 1,
-                  "bus": "",
-                  "level": 0,
-                  "preFader": false
-                },
-                {
-                  "index": 2,
-                  "bus": "",
-                  "level": 0,
-                  "preFader": false
-                },
-                {
-                  "index": 3,
-                  "bus": "",
-                  "level": 0,
-                  "preFader": false
-                }
-              ],
-              "automationEnabled": true,
-              "automation": [
-                {
-                  "target": "gain",
-                  "points": [
-                    {
-                      "quarter": 0,
-                      "value": 0,
-                      "step": false
-                    },
-                    {
-                      "quarter": 4,
-                      "value": 1,
-                      "step": false
-                    }
-                  ]
-                }
-              ],
-              "latency": 0
-            }
-          },
-          "x-check": [
-            "/automation/0/target",
-            "/automation/0/points/1/value"
-          ]
-        },
-        {
-          "name": "A send that does not exist on a bus is refused",
-          "params": [
-            {
-              "name": "strip",
-              "value": "master"
-            },
-            {
-              "name": "target",
-              "value": "send:0"
-            },
-            {
-              "name": "points",
-              "value": [
-                {
-                  "quarter": 0,
-                  "value": 1
-                }
-              ]
-            }
-          ],
-          "x-error": 1004
-        }
-      ],
-      "x-permission": "mixer",
-      "x-show-lock": true
-    },
-    {
-      "name": "mixer.setAutomationEnabled",
-      "summary": "Turn a strip's automation on or off.",
-      "params": [
-        {
-          "name": "strip",
-          "description": "A track id, a bus id or \"master\".",
-          "required": true,
-          "schema": {
-            "$ref": "#/components/schemas/StripId"
-          }
-        },
-        {
-          "name": "enabled",
-          "description": "False to ignore the automation.",
-          "required": true,
-          "schema": {
-            "type": "boolean"
-          }
-        }
-      ],
-      "result": {
-        "name": "result",
-        "schema": {
-          "$ref": "#/components/schemas/Strip"
-        }
-      },
-      "errors": [
-        {
-          "$ref": "#/components/errors/NotFound"
-        }
-      ],
-      "x-osc": {
-        "args": [
-          "strip",
-          "enabled"
-        ]
-      },
-      "x-emits": [
-        "mixer.changed"
-      ],
-      "examples": [
-        {
-          "name": "Ignore the drums' automation",
-          "params": [
-            {
-              "name": "strip",
-              "value": "drums"
-            },
-            {
-              "name": "enabled",
-              "value": false
-            }
-          ],
-          "result": {
-            "name": "result",
-            "value": {
-              "strip": "drums",
-              "output": "master",
-              "sends": [
-                {
-                  "index": 0,
-                  "bus": "",
-                  "level": 0,
-                  "preFader": false
-                },
-                {
-                  "index": 1,
-                  "bus": "",
-                  "level": 0,
-                  "preFader": false
-                },
-                {
-                  "index": 2,
-                  "bus": "",
-                  "level": 0,
-                  "preFader": false
-                },
-                {
-                  "index": 3,
-                  "bus": "",
-                  "level": 0,
-                  "preFader": false
-                }
-              ],
-              "automationEnabled": false,
-              "automation": [],
-              "latency": 0
-            }
-          },
-          "x-check": [
-            "/automationEnabled"
-          ]
-        }
-      ],
-      "x-permission": "mixer"
-    },
-    {
-      "name": "mixer.parameters",
-      "summary": "List the parameters of the instrument or effect in a slot, with their values.",
-      "description": "Built-in instruments, Faust modules (their sliders, knobs and buttons) and plugins have parameters. An empty slot has none.",
-      "params": [
-        {
-          "name": "strip",
-          "description": "A track id, a bus id or \"master\".",
-          "required": true,
-          "schema": {
-            "$ref": "#/components/schemas/StripId"
-          }
-        },
-        {
-          "name": "slot",
-          "description": "The slot: 0 to 4 on tracks, 0 to 3 on buses.",
-          "required": true,
-          "schema": {
-            "type": "integer",
-            "minimum": 0,
-            "maximum": 4
-          }
-        }
-      ],
-      "result": {
-        "name": "result",
-        "schema": {
-          "type": "object",
-          "required": [
-            "parameters"
-          ],
-          "additionalProperties": false,
-          "properties": {
-            "parameters": {
-              "type": "array",
-              "items": {
-                "$ref": "#/components/schemas/Parameter"
-              }
-            }
-          }
-        }
-      },
-      "errors": [
-        {
-          "$ref": "#/components/errors/NotFound"
-        }
-      ],
-      "x-osc": {
-        "args": [
-          "strip",
-          "slot"
-        ]
-      },
-      "x-emits": [],
-      "examples": [
-        {
-          "name": "The bells' synth parameters",
-          "params": [
-            {
-              "name": "strip",
-              "value": "bells"
-            },
-            {
-              "name": "slot",
-              "value": 0
-            }
-          ],
-          "result": {
-            "name": "result",
-            "value": {
-              "parameters": [
-                {
-                  "slot": 0,
-                  "id": "tone",
-                  "name": "Tone",
-                  "min": 0,
-                  "max": 1,
-                  "default": 0.25,
-                  "value": 0.25
-                },
-                {
-                  "slot": 0,
-                  "id": "release",
-                  "name": "Release (s)",
-                  "min": 0.01,
-                  "max": 2,
-                  "default": 0.12,
-                  "value": 0.12
-                }
-              ]
-            }
-          },
-          "x-check": [
-            "/parameters/0/id"
-          ]
-        }
-      ],
-      "x-permission": "mixer"
-    },
-    {
-      "name": "mixer.setParameter",
-      "summary": "Set a parameter of the instrument or effect in a slot.",
-      "description": "The value is kept with the project and set again when the slot reloads. An automation lane for the same parameter overrides it while automation is on.",
-      "params": [
-        {
-          "name": "strip",
-          "description": "A track id, a bus id or \"master\".",
-          "required": true,
-          "schema": {
-            "$ref": "#/components/schemas/StripId"
-          }
-        },
-        {
-          "name": "slot",
-          "description": "The slot: 0 to 4 on tracks, 0 to 3 on buses.",
-          "required": true,
-          "schema": {
-            "type": "integer",
-            "minimum": 0,
-            "maximum": 4
-          }
-        },
-        {
-          "name": "id",
-          "description": "The parameter's id, from mixer.parameters.",
-          "required": true,
-          "schema": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 200
-          }
-        },
-        {
-          "name": "value",
-          "description": "The new value, in the parameter's range.",
-          "required": true,
-          "schema": {
-            "type": "number"
-          }
-        }
-      ],
-      "result": {
-        "name": "result",
-        "schema": {
-          "$ref": "#/components/schemas/Parameter"
-        }
-      },
-      "errors": [
-        {
-          "$ref": "#/components/errors/NotFound"
-        }
-      ],
-      "x-osc": {
-        "args": [
-          "strip",
-          "slot",
-          "id",
-          "value"
-        ]
-      },
-      "x-emits": [
-        "mixer.changed"
-      ],
-      "examples": [
-        {
-          "name": "Brighten the bells",
-          "params": [
-            {
-              "name": "strip",
-              "value": "bells"
-            },
-            {
-              "name": "slot",
-              "value": 0
-            },
-            {
-              "name": "id",
-              "value": "tone"
-            },
-            {
-              "name": "value",
-              "value": 0.8
-            }
-          ],
-          "result": {
-            "name": "result",
-            "value": {
-              "slot": 0,
-              "id": "tone",
-              "name": "Tone",
-              "min": 0,
-              "max": 1,
-              "default": 0.25,
-              "value": 0.8
-            }
-          },
-          "x-check": [
-            "/id",
-            "/value"
-          ]
-        },
-        {
-          "name": "An unknown parameter is not found",
-          "params": [
-            {
-              "name": "strip",
-              "value": "bells"
-            },
-            {
-              "name": "slot",
-              "value": 0
-            },
-            {
-              "name": "id",
-              "value": "nope"
-            },
-            {
-              "name": "value",
-              "value": 1
-            }
-          ],
-          "x-error": 1001
-        }
-      ],
-      "x-permission": "mixer"
-    },
-    {
-      "name": "export.start",
-      "summary": "Render the project to audio files: the mix, and optionally one stem per track and bus.",
-      "description": "Rendering happens offline, in the background, faster than real time, while you keep playing. It renders a copy of the project as it is when you call. export.progress reports progress and the files when it is done. Only from programs on this computer.",
-      "params": [
-        {
-          "name": "folder",
-          "description": "Where the files go; created if needed.",
-          "required": true,
-          "schema": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 4096
-          }
-        },
-        {
-          "name": "name",
-          "description": "File name for the mix, without extension. Default \"mix\". Stems are named after it and the track or bus.",
-          "required": false,
-          "schema": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 200
-          }
-        },
-        {
-          "name": "format",
-          "description": "Default wav24.",
-          "required": false,
-          "schema": {
-            "$ref": "#/components/schemas/ExportFormat"
-          }
-        },
-        {
-          "name": "mix",
-          "description": "Write the master output. Default true.",
-          "required": false,
-          "schema": {
-            "type": "boolean"
-          }
-        },
-        {
-          "name": "stems",
-          "description": "Write one file per track and bus, lined up with the mix so they sum to it. Default false.",
-          "required": false,
-          "schema": {
-            "type": "boolean"
-          }
-        },
-        {
-          "name": "startSeconds",
-          "description": "Where to start. Default 0.",
-          "required": false,
-          "schema": {
-            "type": "number",
-            "minimum": 0
-          }
-        },
-        {
-          "name": "endSeconds",
-          "description": "Where to stop. Default: the end of the last clip plus the tail.",
-          "required": false,
-          "schema": {
-            "type": "number",
-            "minimum": 0
-          }
-        },
-        {
-          "name": "tailSeconds",
-          "description": "Extra time after the last clip, for reverb and delay tails. Default 2.",
-          "required": false,
-          "schema": {
-            "type": "number",
-            "minimum": 0,
-            "maximum": 60
-          }
-        }
-      ],
-      "result": {
-        "name": "result",
-        "schema": {
-          "$ref": "#/components/schemas/ExportStatus"
-        }
-      },
-      "errors": [
-        {
-          "$ref": "#/components/errors/InvalidValue"
-        },
-        {
-          "$ref": "#/components/errors/LocalOnly"
-        },
-        {
-          "$ref": "#/components/errors/ShowLocked"
-        }
-      ],
-      "x-osc": null,
-      "x-emits": [
-        "export.progress"
-      ],
-      "examples": [
-        {
-          "name": "Export the mix and stems",
-          "params": [
-            {
-              "name": "folder",
-              "value": "{tmp}/bounce"
-            },
-            {
-              "name": "stems",
-              "value": true
-            },
-            {
-              "name": "endSeconds",
-              "value": 1
-            }
-          ],
-          "result": {
-            "name": "result",
-            "value": {
-              "running": true,
-              "finished": false,
-              "progress": 0,
-              "error": "",
-              "files": [],
-              "seconds": 1
-            }
-          },
-          "x-check": [
-            "/running"
-          ]
-        }
-      ],
-      "x-local-only": true,
-      "x-permission": "export",
-      "x-show-lock": true
-    },
-    {
-      "name": "export.get",
-      "summary": "Get the progress of the current or last export.",
-      "params": [],
-      "result": {
-        "name": "result",
-        "schema": {
-          "$ref": "#/components/schemas/ExportStatus"
-        }
-      },
-      "errors": [],
-      "x-osc": {
-        "args": []
-      },
-      "x-emits": [],
-      "examples": [
-        {
-          "name": "No export yet",
-          "params": [],
-          "result": {
-            "name": "result",
-            "value": {
-              "running": false,
-              "finished": false,
-              "progress": 0,
-              "error": "",
-              "files": [],
-              "seconds": 0
-            }
-          },
-          "x-check": [
-            "/running"
-          ]
-        }
-      ],
-      "x-permission": "export"
-    },
-    {
-      "name": "export.cancel",
-      "summary": "Stop the export that is running. Nothing is written.",
-      "params": [],
-      "result": {
-        "name": "result",
-        "schema": {
-          "$ref": "#/components/schemas/ExportStatus"
-        }
-      },
-      "errors": [],
-      "x-osc": {
-        "args": []
-      },
-      "x-emits": [
-        "export.progress"
-      ],
-      "examples": [
-        {
-          "name": "Cancel a long export",
-          "params": [],
-          "result": {
-            "name": "result",
-            "value": {
-              "running": false,
-              "finished": true,
-              "progress": 0,
-              "error": "cancelled",
-              "files": [],
-              "seconds": 600
-            }
-          },
-          "x-check": [
-            "/running"
-          ],
-          "x-setup": [
-            {
-              "method": "export.start",
-              "params": {
-                "folder": "{tmp}/long-bounce",
-                "endSeconds": 600
-              }
-            }
-          ]
-        }
-      ],
-      "x-permission": "export"
-    },
-    {
-      "name": "project.get",
-      "summary": "Read the project: where it is saved, whether it has unsaved changes, and optionally the whole project document.",
-      "params": [
-        {
-          "name": "document",
-          "description": "True to include the full project document (the same JSON as project.json on disk). Default false.",
-          "required": false,
-          "schema": {
-            "type": "boolean"
-          }
-        }
-      ],
-      "result": {
-        "name": "result",
-        "schema": {
-          "$ref": "#/components/schemas/ProjectState"
-        }
-      },
-      "x-osc": null,
-      "examples": [
-        {
-          "name": "Read the project",
-          "params": [],
-          "result": {
-            "name": "result",
-            "value": {
-              "path": "",
-              "dirty": false,
-              "sampleRate": 48000
-            }
-          },
-          "x-check": [
-            "/path"
-          ]
-        }
-      ],
-      "x-permission": "project"
-    },
-    {
-      "name": "project.new",
-      "summary": "Start a new, empty project: one clock, one audio track, one MIDI track.",
-      "description": "Unsaved changes in the current project are lost.",
-      "params": [],
-      "result": {
-        "name": "result",
-        "schema": {
-          "$ref": "#/components/schemas/ProjectState"
-        }
-      },
-      "x-osc": null,
-      "x-emits": [
-        "project.changed",
-        "tracks.changed"
-      ],
-      "examples": [
-        {
-          "name": "New project",
-          "params": [],
-          "result": {
-            "name": "result",
-            "value": {
-              "path": "",
-              "dirty": false,
-              "sampleRate": 48000
-            }
-          },
-          "x-check": [
-            "/path",
-            "/dirty"
-          ]
-        }
-      ],
-      "x-permission": "project",
-      "x-show-lock": true,
-      "errors": [
-        {
-          "$ref": "#/components/errors/ShowLocked"
-        }
-      ]
-    },
-    {
-      "name": "project.save",
-      "summary": "Save the project to a folder on this computer.",
-      "description": "Only from programs on this computer.",
-      "params": [
-        {
-          "name": "folder",
-          "description": "The project folder; created if needed. Holds project.json and an audio folder.",
-          "required": true,
-          "schema": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 4096
-          }
-        }
-      ],
-      "result": {
-        "name": "result",
-        "schema": {
-          "$ref": "#/components/schemas/ProjectState"
-        }
-      },
-      "errors": [
-        {
-          "$ref": "#/components/errors/Failed"
-        },
-        {
-          "$ref": "#/components/errors/LocalOnly"
-        }
-      ],
-      "x-osc": null,
-      "x-emits": [
-        "project.changed"
-      ],
-      "examples": [
-        {
-          "name": "Save to a folder",
-          "params": [
-            {
-              "name": "folder",
-              "value": "{tmp}/my-song"
-            }
-          ],
-          "result": {
-            "name": "result",
-            "value": {
-              "path": "{tmp}/my-song",
-              "dirty": false,
-              "sampleRate": 48000
-            }
-          },
-          "x-check": [
-            "/path",
-            "/dirty"
-          ]
-        },
-        {
-          "name": "A folder that cannot be written is refused",
-          "params": [
-            {
-              "name": "folder",
-              "value": "/proc/signalbox-cannot-write-here"
-            }
-          ],
-          "x-error": 1006
-        }
-      ],
-      "x-local-only": true,
-      "x-permission": "project"
-    },
-    {
-      "name": "project.open",
-      "summary": "Open a project folder, a project.json or a scene file from this computer.",
-      "description": "Only from programs on this computer. Unsaved changes in the current project are lost.",
-      "params": [
-        {
-          "name": "path",
-          "description": "The folder or file.",
-          "required": true,
-          "schema": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 4096
-          }
-        }
-      ],
-      "result": {
-        "name": "result",
-        "schema": {
-          "$ref": "#/components/schemas/ProjectState"
-        }
-      },
-      "errors": [
-        {
-          "$ref": "#/components/errors/Failed"
-        },
-        {
-          "$ref": "#/components/errors/LocalOnly"
-        }
-      ],
-      "x-osc": null,
-      "x-emits": [
-        "project.changed",
-        "tracks.changed"
-      ],
-      "examples": [
-        {
-          "name": "Open a saved project",
-          "params": [
-            {
-              "name": "path",
-              "value": "{tmp}/my-song"
-            }
-          ],
-          "result": {
-            "name": "result",
-            "value": {
-              "path": "{tmp}/my-song",
-              "dirty": false,
-              "sampleRate": 48000
-            }
-          },
-          "x-check": [
-            "/dirty"
-          ],
-          "x-setup": [
-            {
-              "method": "project.save",
-              "params": {
-                "folder": "{tmp}/my-song"
-              }
-            }
-          ]
-        },
-        {
-          "name": "A missing project is refused",
-          "params": [
-            {
-              "name": "path",
-              "value": "/no/such/project"
-            }
-          ],
-          "x-error": 1006
-        }
-      ],
-      "x-local-only": true,
-      "x-permission": "project"
-    },
-    {
       "name": "project.preload",
       "summary": "Read the next project ahead of time, while this one keeps playing, so project.open of the same path starts at once.",
       "description": "Reads the project file, its audio clips and its Faust modules and plugins (in the background; show.get says when they are ready). Only one project is preloaded at a time: preloading another replaces it, and opening a different project drops it. If the file changes before it opens, it is read again. Only from programs on this computer.",
@@ -7591,1024 +8725,6 @@
           "x-check": []
         }
       ]
-    },
-    {
-      "name": "extensions.list",
-      "summary": "List installed extensions and whether each is running.",
-      "params": [],
-      "result": {
-        "name": "result",
-        "schema": {
-          "type": "object",
-          "required": [
-            "extensions"
-          ],
-          "additionalProperties": false,
-          "properties": {
-            "extensions": {
-              "type": "array",
-              "items": {
-                "$ref": "#/components/schemas/Extension"
-              }
-            }
-          }
-        }
-      },
-      "x-osc": null,
-      "x-permission": "extensions",
-      "examples": [
-        {
-          "name": "List extensions",
-          "params": [],
-          "result": {
-            "name": "result",
-            "value": {
-              "extensions": []
-            }
-          },
-          "x-check": [
-            "/extensions"
-          ]
-        }
-      ]
-    },
-    {
-      "name": "extensions.install",
-      "summary": "Install an extension from a folder on this computer and start it.",
-      "description": "Signalbox keeps a reference to the folder (it does not copy it), checks the manifest, starts the extension in its own process with a token limited to the permissions the manifest asks for, and restarts it if it exits. Installing an id that is already installed replaces it. Only from programs on this computer.",
-      "params": [
-        {
-          "name": "path",
-          "description": "The extension's folder, holding signalbox-extension.json.",
-          "required": true,
-          "schema": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 4096
-          }
-        }
-      ],
-      "result": {
-        "name": "result",
-        "schema": {
-          "$ref": "#/components/schemas/Extension"
-        }
-      },
-      "errors": [
-        {
-          "$ref": "#/components/errors/InvalidExtension"
-        },
-        {
-          "$ref": "#/components/errors/LocalOnly"
-        },
-        {
-          "$ref": "#/components/errors/ShowLocked"
-        }
-      ],
-      "x-osc": null,
-      "x-permission": "extensions",
-      "x-emits": [
-        "extensions.changed"
-      ],
-      "x-local-only": true,
-      "examples": [
-        {
-          "name": "Install the step sequencer",
-          "params": [
-            {
-              "name": "path",
-              "value": "{repo}/extensions/step-sequencer"
-            }
-          ],
-          "result": {
-            "name": "result",
-            "value": {
-              "id": "org.signalbox.step-sequencer",
-              "name": "Step sequencer",
-              "version": "0.1.0",
-              "description": "A 16-step drum and note sequencer with its own panel.",
-              "path": "{repo}/extensions/step-sequencer",
-              "enabled": true,
-              "state": "running",
-              "restarts": 0,
-              "permissions": [
-                "transport",
-                "clocks",
-                "tracks",
-                "clips",
-                "slots"
-              ],
-              "panel": "/extensions/org.signalbox.step-sequencer/",
-              "error": ""
-            }
-          },
-          "x-check": [
-            "/id",
-            "/enabled",
-            "/permissions"
-          ]
-        },
-        {
-          "name": "A folder without a manifest is refused",
-          "params": [
-            {
-              "name": "path",
-              "value": "/no/such/extension"
-            }
-          ],
-          "x-error": 1008
-        }
-      ],
-      "x-show-lock": true
-    },
-    {
-      "name": "extensions.uninstall",
-      "summary": "Stop and forget an extension. Its folder is left alone.",
-      "params": [
-        {
-          "name": "extension",
-          "description": "The extension's id.",
-          "required": true,
-          "schema": {
-            "$ref": "#/components/schemas/ExtensionId"
-          }
-        }
-      ],
-      "result": {
-        "name": "result",
-        "schema": {
-          "type": "object",
-          "required": [
-            "removed"
-          ],
-          "additionalProperties": false,
-          "properties": {
-            "removed": {
-              "$ref": "#/components/schemas/ExtensionId"
-            }
-          }
-        }
-      },
-      "errors": [
-        {
-          "$ref": "#/components/errors/NotFound"
-        },
-        {
-          "$ref": "#/components/errors/ShowLocked"
-        }
-      ],
-      "x-osc": null,
-      "x-permission": "extensions",
-      "x-emits": [
-        "extensions.changed"
-      ],
-      "examples": [
-        {
-          "name": "Uninstall the step sequencer",
-          "params": [
-            {
-              "name": "extension",
-              "value": "org.signalbox.step-sequencer"
-            }
-          ],
-          "result": {
-            "name": "result",
-            "value": {
-              "removed": "org.signalbox.step-sequencer"
-            }
-          },
-          "x-check": [
-            "/removed"
-          ],
-          "x-setup": [
-            {
-              "method": "extensions.install",
-              "params": {
-                "path": "{repo}/extensions/step-sequencer"
-              }
-            }
-          ]
-        }
-      ],
-      "x-show-lock": true
-    },
-    {
-      "name": "extensions.setEnabled",
-      "summary": "Start or stop an extension, and remember the choice.",
-      "params": [
-        {
-          "name": "extension",
-          "description": "The extension's id.",
-          "required": true,
-          "schema": {
-            "$ref": "#/components/schemas/ExtensionId"
-          }
-        },
-        {
-          "name": "enabled",
-          "description": "True to run it.",
-          "required": true,
-          "schema": {
-            "type": "boolean"
-          }
-        }
-      ],
-      "result": {
-        "name": "result",
-        "schema": {
-          "$ref": "#/components/schemas/Extension"
-        }
-      },
-      "errors": [
-        {
-          "$ref": "#/components/errors/NotFound"
-        },
-        {
-          "$ref": "#/components/errors/ShowLocked"
-        }
-      ],
-      "x-osc": null,
-      "x-permission": "extensions",
-      "x-emits": [
-        "extensions.changed"
-      ],
-      "examples": [
-        {
-          "name": "Disable the step sequencer",
-          "params": [
-            {
-              "name": "extension",
-              "value": "org.signalbox.step-sequencer"
-            },
-            {
-              "name": "enabled",
-              "value": false
-            }
-          ],
-          "result": {
-            "name": "result",
-            "value": {
-              "id": "org.signalbox.step-sequencer",
-              "name": "Step sequencer",
-              "version": "0.1.0",
-              "description": "A 16-step drum and note sequencer with its own panel.",
-              "path": "{repo}/extensions/step-sequencer",
-              "enabled": false,
-              "state": "stopped",
-              "restarts": 0,
-              "permissions": [
-                "transport",
-                "clocks",
-                "tracks",
-                "clips",
-                "slots"
-              ],
-              "panel": "/extensions/org.signalbox.step-sequencer/",
-              "error": ""
-            }
-          },
-          "x-check": [
-            "/enabled",
-            "/state"
-          ],
-          "x-setup": [
-            {
-              "method": "extensions.install",
-              "params": {
-                "path": "{repo}/extensions/step-sequencer"
-              }
-            }
-          ]
-        }
-      ],
-      "x-show-lock": true
-    },
-    {
-      "name": "extensions.restart",
-      "summary": "Restart an extension's process, picking up changed files.",
-      "description": "Extensions are also restarted on their own when a file in their folder changes (hot reload), and when they exit unexpectedly (with a growing delay if they keep crashing).",
-      "params": [
-        {
-          "name": "extension",
-          "description": "The extension's id.",
-          "required": true,
-          "schema": {
-            "$ref": "#/components/schemas/ExtensionId"
-          }
-        }
-      ],
-      "result": {
-        "name": "result",
-        "schema": {
-          "$ref": "#/components/schemas/Extension"
-        }
-      },
-      "errors": [
-        {
-          "$ref": "#/components/errors/NotFound"
-        }
-      ],
-      "x-osc": null,
-      "x-permission": "extensions",
-      "x-emits": [
-        "extensions.changed"
-      ],
-      "examples": [
-        {
-          "name": "Restart the step sequencer",
-          "params": [
-            {
-              "name": "extension",
-              "value": "org.signalbox.step-sequencer"
-            }
-          ],
-          "result": {
-            "name": "result",
-            "value": {
-              "id": "org.signalbox.step-sequencer",
-              "name": "Step sequencer",
-              "version": "0.1.0",
-              "description": "A 16-step drum and note sequencer with its own panel.",
-              "path": "{repo}/extensions/step-sequencer",
-              "enabled": true,
-              "state": "running",
-              "restarts": 0,
-              "permissions": [
-                "transport",
-                "clocks",
-                "tracks",
-                "clips",
-                "slots"
-              ],
-              "panel": "/extensions/org.signalbox.step-sequencer/",
-              "error": ""
-            }
-          },
-          "x-check": [
-            "/id",
-            "/enabled"
-          ],
-          "x-setup": [
-            {
-              "method": "extensions.install",
-              "params": {
-                "path": "{repo}/extensions/step-sequencer"
-              }
-            }
-          ]
-        }
-      ]
-    },
-    {
-      "name": "events.subscribe",
-      "summary": "Start receiving events.",
-      "description": "Adds the named events to this connection's subscriptions. The server then sends a notification whose method is the event name each time the event happens. Over OSC this method is not available.",
-      "params": [
-        {
-          "name": "events",
-          "description": "Event names, from the Events section.",
-          "required": true,
-          "schema": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/EventName"
-            },
-            "minItems": 1
-          }
-        }
-      ],
-      "result": {
-        "name": "subscriptions",
-        "schema": {
-          "$ref": "#/components/schemas/Subscriptions"
-        }
-      },
-      "x-osc": null,
-      "examples": [
-        {
-          "name": "Follow the clocks",
-          "params": [
-            {
-              "name": "events",
-              "value": [
-                "clocks.tick",
-                "transport.changed"
-              ]
-            }
-          ],
-          "result": {
-            "name": "subscriptions",
-            "value": {
-              "events": [
-                "clocks.tick",
-                "transport.changed"
-              ]
-            }
-          },
-          "x-check": [
-            "/events"
-          ]
-        }
-      ]
-    },
-    {
-      "name": "events.unsubscribe",
-      "summary": "Stop receiving events.",
-      "params": [
-        {
-          "name": "events",
-          "description": "Event names to drop.",
-          "required": true,
-          "schema": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/EventName"
-            },
-            "minItems": 1
-          }
-        }
-      ],
-      "result": {
-        "name": "subscriptions",
-        "schema": {
-          "$ref": "#/components/schemas/Subscriptions"
-        }
-      },
-      "x-osc": null,
-      "examples": [
-        {
-          "name": "Drop clock ticks",
-          "params": [
-            {
-              "name": "events",
-              "value": [
-                "clocks.tick"
-              ]
-            }
-          ],
-          "result": {
-            "name": "subscriptions",
-            "value": {
-              "events": []
-            }
-          },
-          "x-check": [
-            "/events"
-          ]
-        }
-      ]
-    },
-    {
-      "name": "theme.list",
-      "summary": "List the themes there are and which one is in use.",
-      "description": "Built-in themes first, then the user's themes folder (~/.signalbox/themes), then themes that extensions ship.",
-      "params": [],
-      "result": {
-        "name": "result",
-        "schema": {
-          "type": "object",
-          "required": [
-            "themes",
-            "active"
-          ],
-          "additionalProperties": false,
-          "properties": {
-            "themes": {
-              "type": "array",
-              "items": {
-                "$ref": "#/components/schemas/ThemeSummary"
-              }
-            },
-            "active": {
-              "$ref": "#/components/schemas/ThemeId"
-            }
-          }
-        }
-      },
-      "errors": [],
-      "x-osc": {
-        "args": []
-      },
-      "x-emits": [],
-      "examples": [
-        {
-          "name": "The built-in themes",
-          "params": [],
-          "result": {
-            "name": "result",
-            "value": {
-              "active": "dark",
-              "themes": [
-                {
-                  "id": "dark",
-                  "name": "Dark",
-                  "source": "built-in",
-                  "active": true,
-                  "dark": true
-                },
-                {
-                  "id": "flare",
-                  "name": "Flare",
-                  "source": "built-in",
-                  "active": false,
-                  "dark": true
-                },
-                {
-                  "id": "light",
-                  "name": "Light",
-                  "source": "built-in",
-                  "active": false,
-                  "dark": false
-                }
-              ]
-            }
-          },
-          "x-check": [
-            "/active",
-            "/themes/0/id",
-            "/themes/2/dark"
-          ]
-        }
-      ],
-      "x-permission": "theme"
-    },
-    {
-      "name": "theme.get",
-      "summary": "Get a theme with every token filled in (the one in use when no id is given).",
-      "params": [
-        {
-          "name": "id",
-          "description": "The theme; default the one in use.",
-          "required": false,
-          "schema": {
-            "$ref": "#/components/schemas/ThemeId"
-          }
-        }
-      ],
-      "result": {
-        "name": "result",
-        "schema": {
-          "$ref": "#/components/schemas/Theme"
-        }
-      },
-      "errors": [
-        {
-          "$ref": "#/components/errors/NotFound"
-        },
-        {
-          "$ref": "#/components/errors/InvalidValue"
-        }
-      ],
-      "x-osc": {
-        "args": [
-          "id"
-        ]
-      },
-      "x-emits": [],
-      "examples": [
-        {
-          "name": "The light theme's accent colour",
-          "params": [
-            {
-              "name": "id",
-              "value": "light"
-            }
-          ],
-          "result": {
-            "name": "result",
-            "value": {
-              "id": "light",
-              "name": "Light",
-              "source": "built-in",
-              "dark": false,
-              "description": "Light panels for bright rooms.",
-              "colors": {
-                "accent": "#1f7ae0ff"
-              },
-              "fonts": {
-                "family": ""
-              },
-              "metrics": {
-                "radius": 4
-              }
-            }
-          },
-          "x-check": [
-            "/id",
-            "/colors/accent",
-            "/dark"
-          ]
-        },
-        {
-          "name": "An unknown theme is not found",
-          "params": [
-            {
-              "name": "id",
-              "value": "nope"
-            }
-          ],
-          "x-error": 1001
-        }
-      ],
-      "x-permission": "theme"
-    },
-    {
-      "name": "theme.set",
-      "summary": "Switch to a theme. The app redraws at once and remembers the choice.",
-      "params": [
-        {
-          "name": "id",
-          "description": "The theme.",
-          "required": true,
-          "schema": {
-            "$ref": "#/components/schemas/ThemeId"
-          }
-        }
-      ],
-      "result": {
-        "name": "result",
-        "schema": {
-          "$ref": "#/components/schemas/Theme"
-        }
-      },
-      "errors": [
-        {
-          "$ref": "#/components/errors/NotFound"
-        },
-        {
-          "$ref": "#/components/errors/InvalidValue"
-        }
-      ],
-      "x-osc": {
-        "args": [
-          "id"
-        ]
-      },
-      "x-emits": [
-        "theme.changed"
-      ],
-      "examples": [
-        {
-          "name": "Switch to the light theme",
-          "params": [
-            {
-              "name": "id",
-              "value": "light"
-            }
-          ],
-          "result": {
-            "name": "result",
-            "value": {
-              "id": "light",
-              "name": "Light",
-              "source": "built-in",
-              "dark": false,
-              "colors": {},
-              "fonts": {},
-              "metrics": {}
-            }
-          },
-          "x-check": [
-            "/id"
-          ]
-        }
-      ],
-      "x-permission": "theme"
-    },
-    {
-      "name": "theme.save",
-      "summary": "Save a theme to the user's themes folder, replacing one with the same id.",
-      "description": "The theme lists only the tokens it changes; the rest come from its base. Built-in and extension themes cannot be replaced: save under another id.",
-      "params": [
-        {
-          "name": "theme",
-          "description": "The theme, as in a theme file.",
-          "required": true,
-          "schema": {
-            "$ref": "#/components/schemas/ThemeFile"
-          }
-        },
-        {
-          "name": "activate",
-          "description": "Also switch to it.",
-          "required": false,
-          "schema": {
-            "type": "boolean"
-          }
-        }
-      ],
-      "result": {
-        "name": "result",
-        "schema": {
-          "$ref": "#/components/schemas/Theme"
-        }
-      },
-      "errors": [
-        {
-          "$ref": "#/components/errors/InvalidValue"
-        },
-        {
-          "$ref": "#/components/errors/Unavailable"
-        }
-      ],
-      "x-osc": null,
-      "x-emits": [
-        "theme.changed"
-      ],
-      "examples": [
-        {
-          "name": "A dark theme with an orange accent",
-          "params": [
-            {
-              "name": "theme",
-              "value": {
-                "id": "ember",
-                "name": "Ember",
-                "colors": {
-                  "accent": "#ff7a1a",
-                  "controlFill": "#ff7a1a"
-                }
-              }
-            },
-            {
-              "name": "activate",
-              "value": true
-            }
-          ],
-          "result": {
-            "name": "result",
-            "value": {
-              "id": "ember",
-              "name": "Ember",
-              "source": "user",
-              "dark": true,
-              "colors": {
-                "accent": "#ff7a1aff",
-                "panel": "#1f2125ff"
-              },
-              "fonts": {},
-              "metrics": {}
-            }
-          },
-          "x-check": [
-            "/id",
-            "/source",
-            "/colors/accent",
-            "/colors/panel"
-          ]
-        },
-        {
-          "name": "Unknown tokens are refused",
-          "params": [
-            {
-              "name": "theme",
-              "value": {
-                "id": "oops",
-                "colors": {
-                  "acent": "#ff0000"
-                }
-              }
-            }
-          ],
-          "x-error": 1004
-        }
-      ],
-      "x-permission": "theme"
-    },
-    {
-      "name": "theme.remove",
-      "summary": "Remove a theme from the user's themes folder.",
-      "params": [
-        {
-          "name": "id",
-          "description": "The theme.",
-          "required": true,
-          "schema": {
-            "$ref": "#/components/schemas/ThemeId"
-          }
-        }
-      ],
-      "result": {
-        "name": "result",
-        "schema": {
-          "type": "object",
-          "required": [
-            "removed"
-          ],
-          "additionalProperties": false,
-          "properties": {
-            "removed": {
-              "type": "boolean"
-            }
-          }
-        }
-      },
-      "errors": [
-        {
-          "$ref": "#/components/errors/NotFound"
-        },
-        {
-          "$ref": "#/components/errors/InvalidValue"
-        }
-      ],
-      "x-osc": {
-        "args": [
-          "id"
-        ]
-      },
-      "x-emits": [
-        "theme.changed"
-      ],
-      "examples": [
-        {
-          "name": "Remove a saved theme",
-          "params": [
-            {
-              "name": "id",
-              "value": "ember"
-            }
-          ],
-          "x-setup": [
-            {
-              "method": "theme.save",
-              "params": {
-                "theme": {
-                  "id": "ember"
-                }
-              }
-            }
-          ],
-          "result": {
-            "name": "result",
-            "value": {
-              "removed": true
-            }
-          },
-          "x-check": [
-            "/removed"
-          ]
-        },
-        {
-          "name": "Built-in themes stay",
-          "params": [
-            {
-              "name": "id",
-              "value": "dark"
-            }
-          ],
-          "x-error": 1004
-        }
-      ],
-      "x-permission": "theme"
-    },
-    {
-      "name": "theme.tokens",
-      "summary": "List every token a theme can set, with its default and what it colours or sizes.",
-      "params": [],
-      "result": {
-        "name": "result",
-        "schema": {
-          "type": "object",
-          "required": [
-            "tokens"
-          ],
-          "additionalProperties": false,
-          "properties": {
-            "tokens": {
-              "type": "array",
-              "items": {
-                "type": "object",
-                "required": [
-                  "group",
-                  "name",
-                  "default",
-                  "description"
-                ],
-                "additionalProperties": false,
-                "properties": {
-                  "group": {
-                    "type": "string",
-                    "enum": [
-                      "colors",
-                      "fonts",
-                      "metrics"
-                    ]
-                  },
-                  "name": {
-                    "type": "string"
-                  },
-                  "default": {
-                    "type": [
-                      "string",
-                      "number"
-                    ]
-                  },
-                  "description": {
-                    "type": "string"
-                  }
-                }
-              }
-            }
-          }
-        }
-      },
-      "errors": [],
-      "x-osc": {
-        "args": []
-      },
-      "x-emits": [],
-      "examples": [
-        {
-          "name": "The first token",
-          "params": [],
-          "result": {
-            "name": "result",
-            "value": {
-              "tokens": [
-                {
-                  "group": "colors",
-                  "name": "window",
-                  "default": "#16171a",
-                  "description": "Window background behind everything"
-                }
-              ]
-            }
-          },
-          "x-check": [
-            "/tokens/0/name"
-          ]
-        }
-      ],
-      "x-permission": "theme"
-    },
-    {
-      "name": "theme.check",
-      "summary": "Check a theme without saving it.",
-      "params": [
-        {
-          "name": "theme",
-          "description": "The theme, as in a theme file.",
-          "required": true,
-          "schema": {
-            "type": "object"
-          }
-        }
-      ],
-      "result": {
-        "name": "result",
-        "schema": {
-          "type": "object",
-          "required": [
-            "ok",
-            "problems"
-          ],
-          "additionalProperties": false,
-          "properties": {
-            "ok": {
-              "type": "boolean"
-            },
-            "problems": {
-              "type": "array",
-              "items": {
-                "type": "string"
-              }
-            }
-          }
-        }
-      },
-      "errors": [],
-      "x-osc": null,
-      "x-emits": [],
-      "examples": [
-        {
-          "name": "A misspelt token",
-          "params": [
-            {
-              "name": "theme",
-              "value": {
-                "id": "oops",
-                "colors": {
-                  "acent": "#ff0000"
-                }
-              }
-            }
-          ],
-          "result": {
-            "name": "result",
-            "value": {
-              "ok": false,
-              "problems": [
-                "Unknown token colors.acent (see theme.tokens)"
-              ]
-            }
-          },
-          "x-check": [
-            "/ok",
-            "/problems/0"
-          ]
-        }
-      ],
-      "x-permission": "theme"
     },
     {
       "name": "clips.setControls",

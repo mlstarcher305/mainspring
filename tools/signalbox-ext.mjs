@@ -5,7 +5,7 @@
 //   node signalbox-ext.mjs list
 //   node signalbox-ext.mjs install ./extensions/step-sequencer
 //   node signalbox-ext.mjs restart|enable|disable|uninstall org.signalbox.step-sequencer
-//   node signalbox-ext.mjs logs [extension-id]        (follows output until Ctrl-C)
+//   node signalbox-ext.mjs logs [extension-id]        (last 20 lines, then follows until Ctrl-C)
 //
 // Talks to the Signalbox app (or signalboxd) on this computer, at
 // ws://127.0.0.1:7400/api unless --url or SIGNALBOX_URL says otherwise.
@@ -79,7 +79,11 @@ try {
     case 'disable':
       show(await ms.extensions.setEnabled({ extension: need(), enabled: command === 'enable' }));
       break;
-    case 'logs':
+    case 'logs': {
+      // The last lines first, then everything new.
+      const ids = target ? [target] : (await ms.extensions.list()).extensions.map((x) => x.id);
+      for (const id of ids)
+        for (const l of (await ms.extensions.logs({ extension: id, lines: 20 })).lines) console.log(`[${id}] ${l.stream}: ${l.line}`);
       ms.on('extensions.log', (e) => {
         if (!target || e.extension === target) console.log(`[${e.extension}] ${e.stream}: ${e.line}`);
       });
@@ -89,6 +93,7 @@ try {
       console.log('Following extension output; Ctrl-C to stop.');
       await new Promise(() => {});
       break;
+    }
     default:
       console.error(`Unknown command ${command}; try --help`);
       process.exit(2);

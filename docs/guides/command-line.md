@@ -67,7 +67,7 @@ playing: false
 |---|---|
 | `signalbox watch [event ...]` | Prints events as JSON lines until Ctrl-C. `--count N` and `--seconds S` stop sooner. With no names, watches the transport and the clocks. |
 | `signalbox call <method> [json]` | Calls any method by its API name: `signalbox call clocks.setTempo '{"clock":"a","bpm":90}'` |
-| `signalbox ext logs [id]` | Follows extension output (all extensions, or one) |
+| `signalbox ext logs [id]` | Prints each extension's last 20 lines (`--lines N`), then follows its output (all extensions, or one). `signalbox extensions logs <id>` prints the recent lines once. |
 | `signalbox commands` | Every command with its parameters, as JSON |
 | `signalbox schema` | The API schema (OpenRPC JSON) |
 | `signalbox daemon [args]` | Runs the headless engine, `signalboxd`, with its own arguments (`signalbox daemon -` for an empty project) |

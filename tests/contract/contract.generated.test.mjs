@@ -101,16 +101,6 @@ describe("clocks.unlink", () => {
   test('unknown params are refused', () => withServer([], (s) => expectError(s, "clocks.unlink", { notAParam: 1 }, -32602)));
 });
 
-describe("sync.get", () => {
-  test("example: Read the sync settings", () => withServer([], (s) => expectResult(s, "sync.get", {}, {"midiClockOut":"","midiClockIn":"","link":"","linkAvailable":false,"linkPeers":0,"midiClockInBpm":0}, ["/midiClockOut","/link"])));
-  test('unknown params are refused', () => withServer([], (s) => expectError(s, "sync.get", { notAParam: 1 }, -32602)));
-});
-
-describe("sync.set", () => {
-  test("example: Send clock A as MIDI clock", () => withServer([], (s) => expectResult(s, "sync.set", {"midiClockOut":"a"}, {"midiClockOut":"a","midiClockIn":"","link":"","linkAvailable":false,"linkPeers":0,"midiClockInBpm":0}, ["/midiClockOut"])));
-  test('unknown params are refused', () => withServer([], (s) => expectError(s, "sync.set", { notAParam: 1 }, -32602)));
-});
-
 describe("tracks.list", () => {
   test("example: List tracks", () => withServer([], (s) => expectResult(s, "tracks.list", {}, {"tracks":[{"id":"drums","name":"drums","kind":"midi","clock":"a","gain":0.8,"pan":0,"muted":false,"solo":false,"armed":false},{"id":"bells","name":"bells","kind":"midi","clock":"b","gain":0.8,"pan":0,"muted":false,"solo":false,"armed":false}]}, ["/tracks/0/id","/tracks/1/id"])));
   test('unknown params are refused', () => withServer([], (s) => expectError(s, "tracks.list", { notAParam: 1 }, -32602)));
@@ -208,176 +198,12 @@ describe("clips.setLength", () => {
   test('unknown params are refused', () => withServer([], (s) => expectError(s, "clips.setLength", { notAParam: 1 }, -32602)));
 });
 
-describe("clips.trim", () => {
-  test("example: Keep the middle of a MIDI clip", () => withServer([{"method":"clips.addMidi","params":{"track":"bells","start":0,"length":4}}], (s) => expectResult(s, "clips.trim", {"track":"bells","clip":"c1","start":1,"end":3}, {"id":"c1","type":"midi","name":"","start":1,"length":2,"notes":[],"offset":1}, ["/start","/length","/offset"])));
-  test("emits clips.changed", () => withServer([{"method":"clips.addMidi","params":{"track":"bells","start":0,"length":4}}], (s) => expectEvent(s, "clips.trim", {"track":"bells","clip":"c1","start":1,"end":3}, "clips.changed")));
-  test("example: An unknown clip is not found", () => withServer([], (s) => expectError(s, "clips.trim", {"track":"bells","clip":"nope","start":0,"end":1}, 1001)));
-  test('missing required params are refused', () => withServer([], (s) => expectError(s, "clips.trim", {}, -32602)));
-  test('unknown params are refused', () => withServer([], (s) => expectError(s, "clips.trim", { notAParam: 1 }, -32602)));
-});
-
-describe("clips.split", () => {
-  test("example: Cut a four-quarter clip in the middle", () => withServer([{"method":"clips.addMidi","params":{"track":"bells","start":0,"length":4}}], (s) => expectResult(s, "clips.split", {"track":"bells","clip":"c1","at":2}, {"clips":[{"id":"c1","type":"midi","name":"","start":0,"length":2,"notes":[]},{"id":"c2","type":"midi","name":"","start":2,"length":2,"notes":[],"offset":2}]}, ["/clips/0/length","/clips/1/start","/clips/1/offset"])));
-  test("emits clips.changed", () => withServer([{"method":"clips.addMidi","params":{"track":"bells","start":0,"length":4}}], (s) => expectEvent(s, "clips.split", {"track":"bells","clip":"c1","at":2}, "clips.changed")));
-  test("example: A cut outside the clip is refused", () => withServer([{"method":"clips.addMidi","params":{"track":"bells","start":0,"length":4}}], (s) => expectError(s, "clips.split", {"track":"bells","clip":"c1","at":9}, 1004)));
-  test("example: An unknown clip is not found", () => withServer([], (s) => expectError(s, "clips.split", {"track":"bells","clip":"nope","at":1}, 1001)));
-  test('missing required params are refused', () => withServer([], (s) => expectError(s, "clips.split", {}, -32602)));
-  test('unknown params are refused', () => withServer([], (s) => expectError(s, "clips.split", { notAParam: 1 }, -32602)));
-});
-
-describe("clips.duplicate", () => {
-  test("example: Copy a clip to quarter 8", () => withServer([{"method":"clips.addMidi","params":{"track":"bells","start":0,"length":4}}], (s) => expectResult(s, "clips.duplicate", {"track":"bells","clip":"c1","start":8}, {"id":"c2","type":"midi","name":"","start":8,"length":4,"notes":[]}, ["/start","/length"])));
-  test("emits clips.changed", () => withServer([{"method":"clips.addMidi","params":{"track":"bells","start":0,"length":4}}], (s) => expectEvent(s, "clips.duplicate", {"track":"bells","clip":"c1","start":8}, "clips.changed")));
-  test("example: An unknown clip is not found", () => withServer([], (s) => expectError(s, "clips.duplicate", {"track":"bells","clip":"nope","start":0}, 1001)));
-  test('missing required params are refused', () => withServer([], (s) => expectError(s, "clips.duplicate", {}, -32602)));
-  test('unknown params are refused', () => withServer([], (s) => expectError(s, "clips.duplicate", { notAParam: 1 }, -32602)));
-});
-
-describe("clips.setLoop", () => {
-  test("example: Loop the first bar", () => withServer([{"method":"clips.addMidi","params":{"track":"bells","start":0,"length":4}}], (s) => expectResult(s, "clips.setLoop", {"track":"bells","clip":"c1","loop":1}, {"id":"c1","type":"midi","name":"","start":0,"length":4,"notes":[],"loop":1}, ["/loop"])));
-  test("emits clips.changed", () => withServer([{"method":"clips.addMidi","params":{"track":"bells","start":0,"length":4}}], (s) => expectEvent(s, "clips.setLoop", {"track":"bells","clip":"c1","loop":1}, "clips.changed")));
-  test("example: An audio clip at its own speed cannot loop", () => withServer([{"method":"clips.addAudio","params":{"track":"bells","file":"{repo}/modules/samples/bell-c4.wav","start":0}}], (s) => expectError(s, "clips.setLoop", {"track":"bells","clip":"c1","loop":1}, 1004)));
-  test("example: An unknown clip is not found", () => withServer([], (s) => expectError(s, "clips.setLoop", {"track":"bells","clip":"nope","loop":1}, 1001)));
-  test('missing required params are refused', () => withServer([], (s) => expectError(s, "clips.setLoop", {}, -32602)));
-  test('unknown params are refused', () => withServer([], (s) => expectError(s, "clips.setLoop", { notAParam: 1 }, -32602)));
-});
-
-describe("clips.setFades", () => {
-  test("example: Fade a sample in and out", () => withServer([{"method":"clips.addAudio","params":{"track":"bells","file":"{repo}/modules/samples/bell-c4.wav","start":0}}], (s) => expectResult(s, "clips.setFades", {"track":"bells","clip":"c1","fadeIn":0.01,"fadeOut":0.5}, {"id":"c1","type":"audio","name":"","start":0,"length":0,"notes":[],"fadeIn":0.01,"fadeOut":0.5}, ["/fadeIn","/fadeOut"])));
-  test("emits clips.changed", () => withServer([{"method":"clips.addAudio","params":{"track":"bells","file":"{repo}/modules/samples/bell-c4.wav","start":0}}], (s) => expectEvent(s, "clips.setFades", {"track":"bells","clip":"c1","fadeIn":0.01,"fadeOut":0.5}, "clips.changed")));
-  test("example: MIDI clips have no fades", () => withServer([{"method":"clips.addMidi","params":{"track":"bells","start":0,"length":4}}], (s) => expectError(s, "clips.setFades", {"track":"bells","clip":"c1","fadeIn":1}, 1004)));
-  test("example: An unknown clip is not found", () => withServer([], (s) => expectError(s, "clips.setFades", {"track":"bells","clip":"nope"}, 1001)));
-  test('missing required params are refused', () => withServer([], (s) => expectError(s, "clips.setFades", {}, -32602)));
-  test('unknown params are refused', () => withServer([], (s) => expectError(s, "clips.setFades", { notAParam: 1 }, -32602)));
-});
-
-describe("clips.setGain", () => {
-  test("example: Halve a sample's level", () => withServer([{"method":"clips.addAudio","params":{"track":"bells","file":"{repo}/modules/samples/bell-c4.wav","start":0}}], (s) => expectResult(s, "clips.setGain", {"track":"bells","clip":"c1","gain":0.5}, {"id":"c1","type":"audio","name":"","start":0,"length":0,"notes":[],"gain":0.5}, ["/gain"])));
-  test("emits clips.changed", () => withServer([{"method":"clips.addAudio","params":{"track":"bells","file":"{repo}/modules/samples/bell-c4.wav","start":0}}], (s) => expectEvent(s, "clips.setGain", {"track":"bells","clip":"c1","gain":0.5}, "clips.changed")));
-  test("example: An unknown clip is not found", () => withServer([], (s) => expectError(s, "clips.setGain", {"track":"bells","clip":"nope","gain":1}, 1001)));
-  test('missing required params are refused', () => withServer([], (s) => expectError(s, "clips.setGain", {}, -32602)));
-  test('unknown params are refused', () => withServer([], (s) => expectError(s, "clips.setGain", { notAParam: 1 }, -32602)));
-});
-
-describe("clips.setFollowTempo", () => {
-  test("example: A sample recorded at 100 bpm", () => withServer([{"method":"clips.addAudio","params":{"track":"bells","file":"{repo}/modules/samples/bell-c4.wav","start":0}}], (s) => expectResult(s, "clips.setFollowTempo", {"track":"bells","clip":"c1","on":true,"bpm":100}, {"id":"c1","type":"audio","name":"","start":0,"length":0,"notes":[],"followTempo":{"bpm":100}}, ["/followTempo"])));
-  test("emits clips.changed", () => withServer([{"method":"clips.addAudio","params":{"track":"bells","file":"{repo}/modules/samples/bell-c4.wav","start":0}}], (s) => expectEvent(s, "clips.setFollowTempo", {"track":"bells","clip":"c1","on":true,"bpm":100}, "clips.changed")));
-  test("example: An unknown clip is not found", () => withServer([], (s) => expectError(s, "clips.setFollowTempo", {"track":"bells","clip":"nope","on":true}, 1001)));
-  test('missing required params are refused', () => withServer([], (s) => expectError(s, "clips.setFollowTempo", {}, -32602)));
-  test('unknown params are refused', () => withServer([], (s) => expectError(s, "clips.setFollowTempo", { notAParam: 1 }, -32602)));
-});
-
-describe("clips.rename", () => {
-  test("example: Name a clip", () => withServer([{"method":"clips.addMidi","params":{"track":"bells","start":0,"length":4}}], (s) => expectResult(s, "clips.rename", {"track":"bells","clip":"c1","name":"Verse"}, {"id":"c1","type":"midi","name":"Verse","start":0,"length":4,"notes":[]}, ["/name"])));
-  test("emits clips.changed", () => withServer([{"method":"clips.addMidi","params":{"track":"bells","start":0,"length":4}}], (s) => expectEvent(s, "clips.rename", {"track":"bells","clip":"c1","name":"Verse"}, "clips.changed")));
-  test("example: An unknown clip is not found", () => withServer([], (s) => expectError(s, "clips.rename", {"track":"bells","clip":"nope","name":"x"}, 1001)));
-  test('missing required params are refused', () => withServer([], (s) => expectError(s, "clips.rename", {}, -32602)));
-  test('unknown params are refused', () => withServer([], (s) => expectError(s, "clips.rename", { notAParam: 1 }, -32602)));
-});
-
-describe("clips.setEnvelope", () => {
-  test("example: Duck the tail of a sample", () => withServer([{"method":"clips.addAudio","params":{"track":"bells","file":"{repo}/modules/samples/bell-c4.wav","start":0}}], (s) => expectResult(s, "clips.setEnvelope", {"track":"bells","clip":"c1","envelope":[{"at":0.5,"gain":1},{"at":0,"gain":1},{"at":1,"gain":0.25}]}, {"id":"c1","type":"audio","name":"","start":0,"length":0,"notes":[],"envelope":[{"at":0,"gain":1},{"at":0.5,"gain":1},{"at":1,"gain":0.25}]}, ["/envelope"])));
-  test("emits clips.changed", () => withServer([{"method":"clips.addAudio","params":{"track":"bells","file":"{repo}/modules/samples/bell-c4.wav","start":0}}], (s) => expectEvent(s, "clips.setEnvelope", {"track":"bells","clip":"c1","envelope":[{"at":0.5,"gain":1},{"at":0,"gain":1},{"at":1,"gain":0.25}]}, "clips.changed")));
-  test("example: MIDI clips have no envelope", () => withServer([{"method":"clips.addMidi","params":{"track":"bells","start":0,"length":4}}], (s) => expectError(s, "clips.setEnvelope", {"track":"bells","clip":"c1","envelope":[]}, 1004)));
-  test("example: An unknown clip is not found", () => withServer([], (s) => expectError(s, "clips.setEnvelope", {"track":"bells","clip":"nope","envelope":[]}, 1001)));
-  test('missing required params are refused', () => withServer([], (s) => expectError(s, "clips.setEnvelope", {}, -32602)));
-  test('unknown params are refused', () => withServer([], (s) => expectError(s, "clips.setEnvelope", { notAParam: 1 }, -32602)));
-});
-
-describe("clips.reverse", () => {
-  test("example: Reverse a sample", () => withServer([{"method":"clips.addAudio","params":{"track":"bells","file":"{repo}/modules/samples/bell-c4.wav","start":0}}], (s) => expectResult(s, "clips.reverse", {"track":"bells","clip":"c1"}, {"id":"c1","type":"audio","name":"","start":0,"length":0,"notes":[],"source":{"offset":0,"frames":76800,"length":76800,"sampleRate":48000,"channels":2}}, ["/source"])));
-  test("emits clips.changed", () => withServer([{"method":"clips.addAudio","params":{"track":"bells","file":"{repo}/modules/samples/bell-c4.wav","start":0}}], (s) => expectEvent(s, "clips.reverse", {"track":"bells","clip":"c1"}, "clips.changed")));
-  test("example: An unknown clip is not found", () => withServer([], (s) => expectError(s, "clips.reverse", {"track":"bells","clip":"nope"}, 1001)));
-  test('missing required params are refused', () => withServer([], (s) => expectError(s, "clips.reverse", {}, -32602)));
-  test('unknown params are refused', () => withServer([], (s) => expectError(s, "clips.reverse", { notAParam: 1 }, -32602)));
-});
-
-describe("clips.normalize", () => {
-  test("example: Normalize to -1 dBFS", () => withServer([{"method":"clips.addAudio","params":{"track":"bells","file":"{repo}/modules/samples/bell-c4.wav","start":0}}], (s) => expectResult(s, "clips.normalize", {"track":"bells","clip":"c1","peak":-1}, {"id":"c1","type":"audio","name":"","start":0,"length":0,"notes":[],"gain":1}, [])));
-  test("emits clips.changed", () => withServer([{"method":"clips.addAudio","params":{"track":"bells","file":"{repo}/modules/samples/bell-c4.wav","start":0}}], (s) => expectEvent(s, "clips.normalize", {"track":"bells","clip":"c1","peak":-1}, "clips.changed")));
-  test("example: An unknown clip is not found", () => withServer([], (s) => expectError(s, "clips.normalize", {"track":"bells","clip":"nope"}, 1001)));
-  test('missing required params are refused', () => withServer([], (s) => expectError(s, "clips.normalize", {}, -32602)));
-  test('unknown params are refused', () => withServer([], (s) => expectError(s, "clips.normalize", { notAParam: 1 }, -32602)));
-});
-
-describe("clips.transients", () => {
-  test("example: A single bell has no cut points after its start", () => withServer([{"method":"clips.addAudio","params":{"track":"bells","file":"{repo}/modules/samples/bell-c4.wav","start":0}}], (s) => expectResult(s, "clips.transients", {"track":"bells","clip":"c1"}, {"transients":[]}, ["/transients"])));
-  test("example: An unknown clip is not found", () => withServer([], (s) => expectError(s, "clips.transients", {"track":"bells","clip":"nope"}, 1001)));
-  test('missing required params are refused', () => withServer([], (s) => expectError(s, "clips.transients", {}, -32602)));
-  test('unknown params are refused', () => withServer([], (s) => expectError(s, "clips.transients", { notAParam: 1 }, -32602)));
-});
-
-describe("clips.slice", () => {
-  test("example: Cut a clip into quarters", () => withServer([{"method":"clips.addMidi","params":{"track":"bells","start":0,"length":4}}], (s) => expectResult(s, "clips.slice", {"track":"bells","clip":"c1","at":[3,1,2,7]}, {"clips":[{"id":"c1","type":"midi","name":"","start":0,"length":1,"notes":[]},{"id":"c2","type":"midi","name":"","start":1,"length":1,"notes":[],"offset":1},{"id":"c3","type":"midi","name":"","start":2,"length":1,"notes":[],"offset":2},{"id":"c4","type":"midi","name":"","start":3,"length":1,"notes":[],"offset":3}]}, ["/clips/3/start","/clips/3/offset"])));
-  test("emits clips.changed", () => withServer([{"method":"clips.addMidi","params":{"track":"bells","start":0,"length":4}}], (s) => expectEvent(s, "clips.slice", {"track":"bells","clip":"c1","at":[3,1,2,7]}, "clips.changed")));
-  test("example: No position inside the clip is refused", () => withServer([{"method":"clips.addMidi","params":{"track":"bells","start":0,"length":4}}], (s) => expectError(s, "clips.slice", {"track":"bells","clip":"c1","at":[9]}, 1004)));
-  test("example: An unknown clip is not found", () => withServer([], (s) => expectError(s, "clips.slice", {"track":"bells","clip":"nope"}, 1001)));
-  test('missing required params are refused', () => withServer([], (s) => expectError(s, "clips.slice", {}, -32602)));
-  test('unknown params are refused', () => withServer([], (s) => expectError(s, "clips.slice", { notAParam: 1 }, -32602)));
-});
-
-describe("clips.peaks", () => {
-  test("example: Four points of a bell", () => withServer([{"method":"clips.addAudio","params":{"track":"bells","file":"{repo}/modules/samples/bell-c4.wav","start":0}}], (s) => expectResult(s, "clips.peaks", {"track":"bells","clip":"c1","points":4}, {"from":0,"to":76800,"min":[0,0,0,0],"max":[0,0,0,0]}, ["/from","/to"])));
-  test("example: MIDI clips have no waveform", () => withServer([{"method":"clips.addMidi","params":{"track":"bells","start":0,"length":4}}], (s) => expectError(s, "clips.peaks", {"track":"bells","clip":"c1"}, 1004)));
-  test("example: An unknown clip is not found", () => withServer([], (s) => expectError(s, "clips.peaks", {"track":"bells","clip":"nope"}, 1001)));
-  test('missing required params are refused', () => withServer([], (s) => expectError(s, "clips.peaks", {}, -32602)));
-  test('unknown params are refused', () => withServer([], (s) => expectError(s, "clips.peaks", { notAParam: 1 }, -32602)));
-});
-
 describe("clips.remove", () => {
   test("example: Remove clip c1", () => withServer([{"method":"clips.addMidi","params":{"track":"drums","start":0,"length":4}}], (s) => expectResult(s, "clips.remove", {"track":"drums","clip":"c1"}, {"removed":"c1"}, ["/removed"])));
   test("emits clips.changed", () => withServer([{"method":"clips.addMidi","params":{"track":"drums","start":0,"length":4}}], (s) => expectEvent(s, "clips.remove", {"track":"drums","clip":"c1"}, "clips.changed")));
   test("over OSC: Remove clip c1", () => withServer([{"method":"clips.addMidi","params":{"track":"drums","start":0,"length":4}}], (s) => expectOscAccepted(s, "clips.remove", ["drums","c1"])));
   test('missing required params are refused', () => withServer([], (s) => expectError(s, "clips.remove", {}, -32602)));
   test('unknown params are refused', () => withServer([], (s) => expectError(s, "clips.remove", { notAParam: 1 }, -32602)));
-});
-
-describe("ports.register", () => {
-  test("example: Register a DMX port", () => withServer([], (s) => expectResult(s, "ports.register", {"id":"dmx","name":"DMX"}, {"id":"dmx","name":"DMX","rateHz":40,"latencyMs":0,"leadMs":120,"mirror":""}, ["/id","/rateHz"])));
-  test('missing required params are refused', () => withServer([], (s) => expectError(s, "ports.register", {}, -32602)));
-  test('unknown params are refused', () => withServer([], (s) => expectError(s, "ports.register", { notAParam: 1 }, -32602)));
-});
-
-describe("ports.unregister", () => {
-  test("example: Remove the DMX port", () => withServer([{"method":"ports.register","params":{"id":"dmx"}}], (s) => expectResult(s, "ports.unregister", {"id":"dmx"}, {"removed":"dmx"}, ["/removed"])));
-  test('missing required params are refused', () => withServer([], (s) => expectError(s, "ports.unregister", {}, -32602)));
-  test('unknown params are refused', () => withServer([], (s) => expectError(s, "ports.unregister", { notAParam: 1 }, -32602)));
-});
-
-describe("ports.list", () => {
-  test("example: No ports yet", () => withServer([], (s) => expectResult(s, "ports.list", {}, {"ports":[]}, ["/ports"])));
-  test('unknown params are refused', () => withServer([], (s) => expectError(s, "ports.list", { notAParam: 1 }, -32602)));
-});
-
-describe("signals.registerType", () => {
-  test("example: Offer a one-channel light", () => withServer([], (s) => expectResult(s, "signals.registerType", {"id":"org.example/light","name":"Light","port":"dmx","lanes":[{"id":"dim","name":"Dimmer","min":0,"max":255,"address":"1/1"}]}, {"id":"org.example/light","name":"Light","port":"dmx","loop":0,"lanes":[{"id":"dim","name":"Dimmer","kind":"curve","min":0,"max":255,"default":0,"address":"1/1","points":[],"cues":[]}]}, ["/id","/lanes/0/address"])));
-  test('missing required params are refused', () => withServer([], (s) => expectError(s, "signals.registerType", {}, -32602)));
-  test('unknown params are refused', () => withServer([], (s) => expectError(s, "signals.registerType", { notAParam: 1 }, -32602)));
-});
-
-describe("signals.listTypes", () => {
-  test("example: No types yet", () => withServer([], (s) => expectResult(s, "signals.listTypes", {}, {"types":[]}, ["/types"])));
-  test('unknown params are refused', () => withServer([], (s) => expectError(s, "signals.listTypes", { notAParam: 1 }, -32602)));
-});
-
-describe("signals.get", () => {
-  test("example: Read a new signal track", () => withServer([{"method":"tracks.add","params":{"kind":"signal","name":"Lights"}}], (s) => expectResult(s, "signals.get", {"track":"t3"}, {"type":"","port":"","loop":0,"lanes":[{"id":"value","name":"Value","kind":"curve","min":0,"max":1,"default":0,"address":"","points":[],"cues":[]}]}, ["/lanes/0/id"])));
-  test('missing required params are refused', () => withServer([], (s) => expectError(s, "signals.get", {}, -32602)));
-  test('unknown params are refused', () => withServer([], (s) => expectError(s, "signals.get", { notAParam: 1 }, -32602)));
-});
-
-describe("signals.set", () => {
-  test("example: Loop a 7/8 bar on the DMX port", () => withServer([{"method":"tracks.add","params":{"kind":"signal","name":"Lights"}}], (s) => expectResult(s, "signals.set", {"track":"t3","port":"dmx","loop":3.5}, {"type":"","port":"dmx","loop":3.5,"lanes":[{"id":"value","name":"Value","kind":"curve","min":0,"max":1,"default":0,"address":"","points":[],"cues":[]}]}, ["/port","/loop"])));
-  test("emits clips.changed", () => withServer([{"method":"tracks.add","params":{"kind":"signal","name":"Lights"}}], (s) => expectEvent(s, "signals.set", {"track":"t3","port":"dmx","loop":3.5}, "clips.changed")));
-  test('missing required params are refused', () => withServer([], (s) => expectError(s, "signals.set", {}, -32602)));
-  test('unknown params are refused', () => withServer([], (s) => expectError(s, "signals.set", { notAParam: 1 }, -32602)));
-});
-
-describe("signals.setLane", () => {
-  test("example: Fade up over a bar", () => withServer([{"method":"tracks.add","params":{"kind":"signal","name":"Lights"}}], (s) => expectResult(s, "signals.setLane", {"track":"t3","lane":{"id":"value","points":[{"quarter":0,"value":0},{"quarter":4,"value":1}]}}, {"id":"value","name":"value","kind":"curve","min":0,"max":1,"default":0,"address":"","points":[{"quarter":0,"value":0},{"quarter":4,"value":1}],"cues":[]}, ["/points/1/value"])));
-  test("emits clips.changed", () => withServer([{"method":"tracks.add","params":{"kind":"signal","name":"Lights"}}], (s) => expectEvent(s, "signals.setLane", {"track":"t3","lane":{"id":"value","points":[{"quarter":0,"value":0},{"quarter":4,"value":1}]}}, "clips.changed")));
-  test('missing required params are refused', () => withServer([], (s) => expectError(s, "signals.setLane", {}, -32602)));
-  test('unknown params are refused', () => withServer([], (s) => expectError(s, "signals.setLane", { notAParam: 1 }, -32602)));
 });
 
 describe("mixer.get", () => {
@@ -522,80 +348,6 @@ describe("project.open", () => {
   test('unknown params are refused', () => withServer([], (s) => expectError(s, "project.open", { notAParam: 1 }, -32602)));
 });
 
-describe("project.preload", () => {
-  test("example: Preload the next song", () => withServer([{"method":"project.save","params":{"folder":"{tmp}/next-song"}}], (s) => expectResult(s, "project.preload", {"path":"{tmp}/next-song"}, {"path":"{tmp}/next-song","ready":true,"slots":0,"slotsReady":0,"audioFiles":0,"errors":[]}, ["/path","/audioFiles"])));
-  test("emits show.changed", () => withServer([{"method":"project.save","params":{"folder":"{tmp}/next-song"}}], (s) => expectEvent(s, "project.preload", {"path":"{tmp}/next-song"}, "show.changed")));
-  test("example: A missing project", () => withServer([], (s) => expectError(s, "project.preload", {"path":"{tmp}/no-such-song"}, 1006)));
-  test('missing required params are refused', () => withServer([], (s) => expectError(s, "project.preload", {}, -32602)));
-  test('unknown params are refused', () => withServer([], (s) => expectError(s, "project.preload", { notAParam: 1 }, -32602)));
-});
-
-describe("show.get", () => {
-  test("example: Read the show state", () => withServer([], (s) => expectResult(s, "show.get", {}, {"safe":false,"preload":null}, ["/safe","/preload"])));
-  test('unknown params are refused', () => withServer([], (s) => expectError(s, "show.get", { notAParam: 1 }, -32602)));
-});
-
-describe("show.set", () => {
-  test("example: Lock the show", () => withServer([], (s) => expectResult(s, "show.set", {"safe":true}, {"safe":true,"preload":null}, ["/safe"])));
-  test("emits show.changed", () => withServer([], (s) => expectEvent(s, "show.set", {"safe":true}, "show.changed")));
-  test("over OSC: Lock the show", () => withServer([], (s) => expectOscAccepted(s, "show.set", [true])));
-  test('missing required params are refused', () => withServer([], (s) => expectError(s, "show.set", {}, -32602)));
-  test('unknown params are refused', () => withServer([], (s) => expectError(s, "show.set", { notAParam: 1 }, -32602)));
-});
-
-describe("bus.post", () => {
-  test("example: Ask a setlist for its state", () => withServer([], (s) => expectResult(s, "bus.post", {"topic":"org.example.demo","data":{"want":"state"}}, {"delivered":1}, [])));
-  test("emits bus.message", () => withServer([], (s) => expectEvent(s, "bus.post", {"topic":"org.example.demo","data":{"want":"state"}}, "bus.message")));
-  test('missing required params are refused', () => withServer([], (s) => expectError(s, "bus.post", {}, -32602)));
-  test('unknown params are refused', () => withServer([], (s) => expectError(s, "bus.post", { notAParam: 1 }, -32602)));
-});
-
-describe("extensions.list", () => {
-  test("example: List extensions", () => withServer([], (s) => expectResult(s, "extensions.list", {}, {"extensions":[]}, ["/extensions"])));
-  test('unknown params are refused', () => withServer([], (s) => expectError(s, "extensions.list", { notAParam: 1 }, -32602)));
-});
-
-describe("extensions.install", () => {
-  test("example: Install the step sequencer", () => withServer([], (s) => expectResult(s, "extensions.install", {"path":"{repo}/extensions/step-sequencer"}, {"id":"org.signalbox.step-sequencer","name":"Step sequencer","version":"0.1.0","description":"A 16-step drum and note sequencer with its own panel.","path":"{repo}/extensions/step-sequencer","enabled":true,"state":"running","restarts":0,"permissions":["transport","clocks","tracks","clips","slots"],"panel":"/extensions/org.signalbox.step-sequencer/","error":""}, ["/id","/enabled","/permissions"])));
-  test("emits extensions.changed", () => withServer([], (s) => expectEvent(s, "extensions.install", {"path":"{repo}/extensions/step-sequencer"}, "extensions.changed")));
-  test("example: A folder without a manifest is refused", () => withServer([], (s) => expectError(s, "extensions.install", {"path":"/no/such/extension"}, 1008)));
-  test('missing required params are refused', () => withServer([], (s) => expectError(s, "extensions.install", {}, -32602)));
-  test('unknown params are refused', () => withServer([], (s) => expectError(s, "extensions.install", { notAParam: 1 }, -32602)));
-});
-
-describe("extensions.uninstall", () => {
-  test("example: Uninstall the step sequencer", () => withServer([{"method":"extensions.install","params":{"path":"{repo}/extensions/step-sequencer"}}], (s) => expectResult(s, "extensions.uninstall", {"extension":"org.signalbox.step-sequencer"}, {"removed":"org.signalbox.step-sequencer"}, ["/removed"])));
-  test("emits extensions.changed", () => withServer([{"method":"extensions.install","params":{"path":"{repo}/extensions/step-sequencer"}}], (s) => expectEvent(s, "extensions.uninstall", {"extension":"org.signalbox.step-sequencer"}, "extensions.changed")));
-  test('missing required params are refused', () => withServer([], (s) => expectError(s, "extensions.uninstall", {}, -32602)));
-  test('unknown params are refused', () => withServer([], (s) => expectError(s, "extensions.uninstall", { notAParam: 1 }, -32602)));
-});
-
-describe("extensions.setEnabled", () => {
-  test("example: Disable the step sequencer", () => withServer([{"method":"extensions.install","params":{"path":"{repo}/extensions/step-sequencer"}}], (s) => expectResult(s, "extensions.setEnabled", {"extension":"org.signalbox.step-sequencer","enabled":false}, {"id":"org.signalbox.step-sequencer","name":"Step sequencer","version":"0.1.0","description":"A 16-step drum and note sequencer with its own panel.","path":"{repo}/extensions/step-sequencer","enabled":false,"state":"stopped","restarts":0,"permissions":["transport","clocks","tracks","clips","slots"],"panel":"/extensions/org.signalbox.step-sequencer/","error":""}, ["/enabled","/state"])));
-  test("emits extensions.changed", () => withServer([{"method":"extensions.install","params":{"path":"{repo}/extensions/step-sequencer"}}], (s) => expectEvent(s, "extensions.setEnabled", {"extension":"org.signalbox.step-sequencer","enabled":false}, "extensions.changed")));
-  test('missing required params are refused', () => withServer([], (s) => expectError(s, "extensions.setEnabled", {}, -32602)));
-  test('unknown params are refused', () => withServer([], (s) => expectError(s, "extensions.setEnabled", { notAParam: 1 }, -32602)));
-});
-
-describe("extensions.restart", () => {
-  test("example: Restart the step sequencer", () => withServer([{"method":"extensions.install","params":{"path":"{repo}/extensions/step-sequencer"}}], (s) => expectResult(s, "extensions.restart", {"extension":"org.signalbox.step-sequencer"}, {"id":"org.signalbox.step-sequencer","name":"Step sequencer","version":"0.1.0","description":"A 16-step drum and note sequencer with its own panel.","path":"{repo}/extensions/step-sequencer","enabled":true,"state":"running","restarts":0,"permissions":["transport","clocks","tracks","clips","slots"],"panel":"/extensions/org.signalbox.step-sequencer/","error":""}, ["/id","/enabled"])));
-  test("emits extensions.changed", () => withServer([{"method":"extensions.install","params":{"path":"{repo}/extensions/step-sequencer"}}], (s) => expectEvent(s, "extensions.restart", {"extension":"org.signalbox.step-sequencer"}, "extensions.changed")));
-  test('missing required params are refused', () => withServer([], (s) => expectError(s, "extensions.restart", {}, -32602)));
-  test('unknown params are refused', () => withServer([], (s) => expectError(s, "extensions.restart", { notAParam: 1 }, -32602)));
-});
-
-describe("events.subscribe", () => {
-  test("example: Follow the clocks", () => withServer([], (s) => expectResult(s, "events.subscribe", {"events":["clocks.tick","transport.changed"]}, {"events":["clocks.tick","transport.changed"]}, ["/events"])));
-  test('missing required params are refused', () => withServer([], (s) => expectError(s, "events.subscribe", {}, -32602)));
-  test('unknown params are refused', () => withServer([], (s) => expectError(s, "events.subscribe", { notAParam: 1 }, -32602)));
-});
-
-describe("events.unsubscribe", () => {
-  test("example: Drop clock ticks", () => withServer([], (s) => expectResult(s, "events.unsubscribe", {"events":["clocks.tick"]}, {"events":[]}, ["/events"])));
-  test('missing required params are refused', () => withServer([], (s) => expectError(s, "events.unsubscribe", {}, -32602)));
-  test('unknown params are refused', () => withServer([], (s) => expectError(s, "events.unsubscribe", { notAParam: 1 }, -32602)));
-});
-
 describe("theme.list", () => {
   test("example: The built-in themes", () => withServer([], (s) => expectResult(s, "theme.list", {}, {"active":"dark","themes":[{"id":"dark","name":"Dark","source":"built-in","active":true,"dark":true},{"id":"flare","name":"Flare","source":"built-in","active":false,"dark":true},{"id":"light","name":"Light","source":"built-in","active":false,"dark":false}]}, ["/active","/themes/0/id","/themes/2/dark"])));
   test("over OSC: The built-in themes", () => withServer([], (s) => expectOscAccepted(s, "theme.list", [])));
@@ -644,6 +396,260 @@ describe("theme.check", () => {
   test("example: A misspelt token", () => withServer([], (s) => expectResult(s, "theme.check", {"theme":{"id":"oops","colors":{"acent":"#ff0000"}}}, {"ok":false,"problems":["Unknown token colors.acent (see theme.tokens)"]}, ["/ok","/problems/0"])));
   test('missing required params are refused', () => withServer([], (s) => expectError(s, "theme.check", {}, -32602)));
   test('unknown params are refused', () => withServer([], (s) => expectError(s, "theme.check", { notAParam: 1 }, -32602)));
+});
+
+describe("extensions.list", () => {
+  test("example: List extensions", () => withServer([], (s) => expectResult(s, "extensions.list", {}, {"extensions":[]}, ["/extensions"])));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "extensions.list", { notAParam: 1 }, -32602)));
+});
+
+describe("extensions.install", () => {
+  test("example: Install the step sequencer", () => withServer([], (s) => expectResult(s, "extensions.install", {"path":"{repo}/extensions/step-sequencer"}, {"id":"org.signalbox.step-sequencer","name":"Step sequencer","version":"0.1.0","description":"A 16-step drum and note sequencer with its own panel.","path":"{repo}/extensions/step-sequencer","enabled":true,"state":"running","restarts":0,"permissions":["transport","clocks","tracks","clips","slots"],"panel":"/extensions/org.signalbox.step-sequencer/","error":""}, ["/id","/enabled","/permissions"])));
+  test("emits extensions.changed", () => withServer([], (s) => expectEvent(s, "extensions.install", {"path":"{repo}/extensions/step-sequencer"}, "extensions.changed")));
+  test("example: A folder without a manifest is refused", () => withServer([], (s) => expectError(s, "extensions.install", {"path":"/no/such/extension"}, 1008)));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "extensions.install", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "extensions.install", { notAParam: 1 }, -32602)));
+});
+
+describe("extensions.uninstall", () => {
+  test("example: Uninstall the step sequencer", () => withServer([{"method":"extensions.install","params":{"path":"{repo}/extensions/step-sequencer"}}], (s) => expectResult(s, "extensions.uninstall", {"extension":"org.signalbox.step-sequencer"}, {"removed":"org.signalbox.step-sequencer"}, ["/removed"])));
+  test("emits extensions.changed", () => withServer([{"method":"extensions.install","params":{"path":"{repo}/extensions/step-sequencer"}}], (s) => expectEvent(s, "extensions.uninstall", {"extension":"org.signalbox.step-sequencer"}, "extensions.changed")));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "extensions.uninstall", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "extensions.uninstall", { notAParam: 1 }, -32602)));
+});
+
+describe("extensions.setEnabled", () => {
+  test("example: Disable the step sequencer", () => withServer([{"method":"extensions.install","params":{"path":"{repo}/extensions/step-sequencer"}}], (s) => expectResult(s, "extensions.setEnabled", {"extension":"org.signalbox.step-sequencer","enabled":false}, {"id":"org.signalbox.step-sequencer","name":"Step sequencer","version":"0.1.0","description":"A 16-step drum and note sequencer with its own panel.","path":"{repo}/extensions/step-sequencer","enabled":false,"state":"stopped","restarts":0,"permissions":["transport","clocks","tracks","clips","slots"],"panel":"/extensions/org.signalbox.step-sequencer/","error":""}, ["/enabled","/state"])));
+  test("emits extensions.changed", () => withServer([{"method":"extensions.install","params":{"path":"{repo}/extensions/step-sequencer"}}], (s) => expectEvent(s, "extensions.setEnabled", {"extension":"org.signalbox.step-sequencer","enabled":false}, "extensions.changed")));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "extensions.setEnabled", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "extensions.setEnabled", { notAParam: 1 }, -32602)));
+});
+
+describe("extensions.restart", () => {
+  test("example: Restart the step sequencer", () => withServer([{"method":"extensions.install","params":{"path":"{repo}/extensions/step-sequencer"}}], (s) => expectResult(s, "extensions.restart", {"extension":"org.signalbox.step-sequencer"}, {"id":"org.signalbox.step-sequencer","name":"Step sequencer","version":"0.1.0","description":"A 16-step drum and note sequencer with its own panel.","path":"{repo}/extensions/step-sequencer","enabled":true,"state":"running","restarts":0,"permissions":["transport","clocks","tracks","clips","slots"],"panel":"/extensions/org.signalbox.step-sequencer/","error":""}, ["/id","/enabled"])));
+  test("emits extensions.changed", () => withServer([{"method":"extensions.install","params":{"path":"{repo}/extensions/step-sequencer"}}], (s) => expectEvent(s, "extensions.restart", {"extension":"org.signalbox.step-sequencer"}, "extensions.changed")));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "extensions.restart", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "extensions.restart", { notAParam: 1 }, -32602)));
+});
+
+describe("extensions.logs", () => {
+  test("example: Why did the step sequencer stop?", () => withServer([{"method":"extensions.install","params":{"path":"{repo}/extensions/step-sequencer"}}], (s) => expectResult(s, "extensions.logs", {"extension":"org.signalbox.step-sequencer","lines":20}, {"extension":"org.signalbox.step-sequencer","lines":[{"stream":"host","line":"started","atMs":1765310400000}]}, ["/extension"])));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "extensions.logs", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "extensions.logs", { notAParam: 1 }, -32602)));
+});
+
+describe("events.subscribe", () => {
+  test("example: Follow the clocks", () => withServer([], (s) => expectResult(s, "events.subscribe", {"events":["clocks.tick","transport.changed"]}, {"events":["clocks.tick","transport.changed"]}, ["/events"])));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "events.subscribe", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "events.subscribe", { notAParam: 1 }, -32602)));
+});
+
+describe("events.unsubscribe", () => {
+  test("example: Drop clock ticks", () => withServer([], (s) => expectResult(s, "events.unsubscribe", {"events":["clocks.tick"]}, {"events":[]}, ["/events"])));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "events.unsubscribe", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "events.unsubscribe", { notAParam: 1 }, -32602)));
+});
+
+describe("sync.get", () => {
+  test("example: Read the sync settings", () => withServer([], (s) => expectResult(s, "sync.get", {}, {"midiClockOut":"","midiClockIn":"","link":"","linkAvailable":false,"linkPeers":0,"midiClockInBpm":0}, ["/midiClockOut","/link"])));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "sync.get", { notAParam: 1 }, -32602)));
+});
+
+describe("sync.set", () => {
+  test("example: Send clock A as MIDI clock", () => withServer([], (s) => expectResult(s, "sync.set", {"midiClockOut":"a"}, {"midiClockOut":"a","midiClockIn":"","link":"","linkAvailable":false,"linkPeers":0,"midiClockInBpm":0}, ["/midiClockOut"])));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "sync.set", { notAParam: 1 }, -32602)));
+});
+
+describe("clips.trim", () => {
+  test("example: Keep the middle of a MIDI clip", () => withServer([{"method":"clips.addMidi","params":{"track":"bells","start":0,"length":4}}], (s) => expectResult(s, "clips.trim", {"track":"bells","clip":"c1","start":1,"end":3}, {"id":"c1","type":"midi","name":"","start":1,"length":2,"notes":[],"offset":1}, ["/start","/length","/offset"])));
+  test("emits clips.changed", () => withServer([{"method":"clips.addMidi","params":{"track":"bells","start":0,"length":4}}], (s) => expectEvent(s, "clips.trim", {"track":"bells","clip":"c1","start":1,"end":3}, "clips.changed")));
+  test("example: An unknown clip is not found", () => withServer([], (s) => expectError(s, "clips.trim", {"track":"bells","clip":"nope","start":0,"end":1}, 1001)));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "clips.trim", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "clips.trim", { notAParam: 1 }, -32602)));
+});
+
+describe("clips.split", () => {
+  test("example: Cut a four-quarter clip in the middle", () => withServer([{"method":"clips.addMidi","params":{"track":"bells","start":0,"length":4}}], (s) => expectResult(s, "clips.split", {"track":"bells","clip":"c1","at":2}, {"clips":[{"id":"c1","type":"midi","name":"","start":0,"length":2,"notes":[]},{"id":"c2","type":"midi","name":"","start":2,"length":2,"notes":[],"offset":2}]}, ["/clips/0/length","/clips/1/start","/clips/1/offset"])));
+  test("emits clips.changed", () => withServer([{"method":"clips.addMidi","params":{"track":"bells","start":0,"length":4}}], (s) => expectEvent(s, "clips.split", {"track":"bells","clip":"c1","at":2}, "clips.changed")));
+  test("example: A cut outside the clip is refused", () => withServer([{"method":"clips.addMidi","params":{"track":"bells","start":0,"length":4}}], (s) => expectError(s, "clips.split", {"track":"bells","clip":"c1","at":9}, 1004)));
+  test("example: An unknown clip is not found", () => withServer([], (s) => expectError(s, "clips.split", {"track":"bells","clip":"nope","at":1}, 1001)));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "clips.split", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "clips.split", { notAParam: 1 }, -32602)));
+});
+
+describe("clips.duplicate", () => {
+  test("example: Copy a clip to quarter 8", () => withServer([{"method":"clips.addMidi","params":{"track":"bells","start":0,"length":4}}], (s) => expectResult(s, "clips.duplicate", {"track":"bells","clip":"c1","start":8}, {"id":"c2","type":"midi","name":"","start":8,"length":4,"notes":[]}, ["/start","/length"])));
+  test("emits clips.changed", () => withServer([{"method":"clips.addMidi","params":{"track":"bells","start":0,"length":4}}], (s) => expectEvent(s, "clips.duplicate", {"track":"bells","clip":"c1","start":8}, "clips.changed")));
+  test("example: An unknown clip is not found", () => withServer([], (s) => expectError(s, "clips.duplicate", {"track":"bells","clip":"nope","start":0}, 1001)));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "clips.duplicate", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "clips.duplicate", { notAParam: 1 }, -32602)));
+});
+
+describe("clips.setLoop", () => {
+  test("example: Loop the first bar", () => withServer([{"method":"clips.addMidi","params":{"track":"bells","start":0,"length":4}}], (s) => expectResult(s, "clips.setLoop", {"track":"bells","clip":"c1","loop":1}, {"id":"c1","type":"midi","name":"","start":0,"length":4,"notes":[],"loop":1}, ["/loop"])));
+  test("emits clips.changed", () => withServer([{"method":"clips.addMidi","params":{"track":"bells","start":0,"length":4}}], (s) => expectEvent(s, "clips.setLoop", {"track":"bells","clip":"c1","loop":1}, "clips.changed")));
+  test("example: An audio clip at its own speed cannot loop", () => withServer([{"method":"clips.addAudio","params":{"track":"bells","file":"{repo}/modules/samples/bell-c4.wav","start":0}}], (s) => expectError(s, "clips.setLoop", {"track":"bells","clip":"c1","loop":1}, 1004)));
+  test("example: An unknown clip is not found", () => withServer([], (s) => expectError(s, "clips.setLoop", {"track":"bells","clip":"nope","loop":1}, 1001)));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "clips.setLoop", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "clips.setLoop", { notAParam: 1 }, -32602)));
+});
+
+describe("clips.setFades", () => {
+  test("example: Fade a sample in and out", () => withServer([{"method":"clips.addAudio","params":{"track":"bells","file":"{repo}/modules/samples/bell-c4.wav","start":0}}], (s) => expectResult(s, "clips.setFades", {"track":"bells","clip":"c1","fadeIn":0.01,"fadeOut":0.5}, {"id":"c1","type":"audio","name":"","start":0,"length":0,"notes":[],"fadeIn":0.01,"fadeOut":0.5}, ["/fadeIn","/fadeOut"])));
+  test("emits clips.changed", () => withServer([{"method":"clips.addAudio","params":{"track":"bells","file":"{repo}/modules/samples/bell-c4.wav","start":0}}], (s) => expectEvent(s, "clips.setFades", {"track":"bells","clip":"c1","fadeIn":0.01,"fadeOut":0.5}, "clips.changed")));
+  test("example: MIDI clips have no fades", () => withServer([{"method":"clips.addMidi","params":{"track":"bells","start":0,"length":4}}], (s) => expectError(s, "clips.setFades", {"track":"bells","clip":"c1","fadeIn":1}, 1004)));
+  test("example: An unknown clip is not found", () => withServer([], (s) => expectError(s, "clips.setFades", {"track":"bells","clip":"nope"}, 1001)));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "clips.setFades", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "clips.setFades", { notAParam: 1 }, -32602)));
+});
+
+describe("clips.setGain", () => {
+  test("example: Halve a sample's level", () => withServer([{"method":"clips.addAudio","params":{"track":"bells","file":"{repo}/modules/samples/bell-c4.wav","start":0}}], (s) => expectResult(s, "clips.setGain", {"track":"bells","clip":"c1","gain":0.5}, {"id":"c1","type":"audio","name":"","start":0,"length":0,"notes":[],"gain":0.5}, ["/gain"])));
+  test("emits clips.changed", () => withServer([{"method":"clips.addAudio","params":{"track":"bells","file":"{repo}/modules/samples/bell-c4.wav","start":0}}], (s) => expectEvent(s, "clips.setGain", {"track":"bells","clip":"c1","gain":0.5}, "clips.changed")));
+  test("example: An unknown clip is not found", () => withServer([], (s) => expectError(s, "clips.setGain", {"track":"bells","clip":"nope","gain":1}, 1001)));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "clips.setGain", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "clips.setGain", { notAParam: 1 }, -32602)));
+});
+
+describe("clips.setFollowTempo", () => {
+  test("example: A sample recorded at 100 bpm", () => withServer([{"method":"clips.addAudio","params":{"track":"bells","file":"{repo}/modules/samples/bell-c4.wav","start":0}}], (s) => expectResult(s, "clips.setFollowTempo", {"track":"bells","clip":"c1","on":true,"bpm":100}, {"id":"c1","type":"audio","name":"","start":0,"length":0,"notes":[],"followTempo":{"bpm":100}}, ["/followTempo"])));
+  test("emits clips.changed", () => withServer([{"method":"clips.addAudio","params":{"track":"bells","file":"{repo}/modules/samples/bell-c4.wav","start":0}}], (s) => expectEvent(s, "clips.setFollowTempo", {"track":"bells","clip":"c1","on":true,"bpm":100}, "clips.changed")));
+  test("example: An unknown clip is not found", () => withServer([], (s) => expectError(s, "clips.setFollowTempo", {"track":"bells","clip":"nope","on":true}, 1001)));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "clips.setFollowTempo", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "clips.setFollowTempo", { notAParam: 1 }, -32602)));
+});
+
+describe("clips.rename", () => {
+  test("example: Name a clip", () => withServer([{"method":"clips.addMidi","params":{"track":"bells","start":0,"length":4}}], (s) => expectResult(s, "clips.rename", {"track":"bells","clip":"c1","name":"Verse"}, {"id":"c1","type":"midi","name":"Verse","start":0,"length":4,"notes":[]}, ["/name"])));
+  test("emits clips.changed", () => withServer([{"method":"clips.addMidi","params":{"track":"bells","start":0,"length":4}}], (s) => expectEvent(s, "clips.rename", {"track":"bells","clip":"c1","name":"Verse"}, "clips.changed")));
+  test("example: An unknown clip is not found", () => withServer([], (s) => expectError(s, "clips.rename", {"track":"bells","clip":"nope","name":"x"}, 1001)));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "clips.rename", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "clips.rename", { notAParam: 1 }, -32602)));
+});
+
+describe("clips.setEnvelope", () => {
+  test("example: Duck the tail of a sample", () => withServer([{"method":"clips.addAudio","params":{"track":"bells","file":"{repo}/modules/samples/bell-c4.wav","start":0}}], (s) => expectResult(s, "clips.setEnvelope", {"track":"bells","clip":"c1","envelope":[{"at":0.5,"gain":1},{"at":0,"gain":1},{"at":1,"gain":0.25}]}, {"id":"c1","type":"audio","name":"","start":0,"length":0,"notes":[],"envelope":[{"at":0,"gain":1},{"at":0.5,"gain":1},{"at":1,"gain":0.25}]}, ["/envelope"])));
+  test("emits clips.changed", () => withServer([{"method":"clips.addAudio","params":{"track":"bells","file":"{repo}/modules/samples/bell-c4.wav","start":0}}], (s) => expectEvent(s, "clips.setEnvelope", {"track":"bells","clip":"c1","envelope":[{"at":0.5,"gain":1},{"at":0,"gain":1},{"at":1,"gain":0.25}]}, "clips.changed")));
+  test("example: MIDI clips have no envelope", () => withServer([{"method":"clips.addMidi","params":{"track":"bells","start":0,"length":4}}], (s) => expectError(s, "clips.setEnvelope", {"track":"bells","clip":"c1","envelope":[]}, 1004)));
+  test("example: An unknown clip is not found", () => withServer([], (s) => expectError(s, "clips.setEnvelope", {"track":"bells","clip":"nope","envelope":[]}, 1001)));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "clips.setEnvelope", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "clips.setEnvelope", { notAParam: 1 }, -32602)));
+});
+
+describe("clips.reverse", () => {
+  test("example: Reverse a sample", () => withServer([{"method":"clips.addAudio","params":{"track":"bells","file":"{repo}/modules/samples/bell-c4.wav","start":0}}], (s) => expectResult(s, "clips.reverse", {"track":"bells","clip":"c1"}, {"id":"c1","type":"audio","name":"","start":0,"length":0,"notes":[],"source":{"offset":0,"frames":76800,"length":76800,"sampleRate":48000,"channels":2}}, ["/source"])));
+  test("emits clips.changed", () => withServer([{"method":"clips.addAudio","params":{"track":"bells","file":"{repo}/modules/samples/bell-c4.wav","start":0}}], (s) => expectEvent(s, "clips.reverse", {"track":"bells","clip":"c1"}, "clips.changed")));
+  test("example: An unknown clip is not found", () => withServer([], (s) => expectError(s, "clips.reverse", {"track":"bells","clip":"nope"}, 1001)));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "clips.reverse", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "clips.reverse", { notAParam: 1 }, -32602)));
+});
+
+describe("clips.normalize", () => {
+  test("example: Normalize to -1 dBFS", () => withServer([{"method":"clips.addAudio","params":{"track":"bells","file":"{repo}/modules/samples/bell-c4.wav","start":0}}], (s) => expectResult(s, "clips.normalize", {"track":"bells","clip":"c1","peak":-1}, {"id":"c1","type":"audio","name":"","start":0,"length":0,"notes":[],"gain":1}, [])));
+  test("emits clips.changed", () => withServer([{"method":"clips.addAudio","params":{"track":"bells","file":"{repo}/modules/samples/bell-c4.wav","start":0}}], (s) => expectEvent(s, "clips.normalize", {"track":"bells","clip":"c1","peak":-1}, "clips.changed")));
+  test("example: An unknown clip is not found", () => withServer([], (s) => expectError(s, "clips.normalize", {"track":"bells","clip":"nope"}, 1001)));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "clips.normalize", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "clips.normalize", { notAParam: 1 }, -32602)));
+});
+
+describe("clips.transients", () => {
+  test("example: A single bell has no cut points after its start", () => withServer([{"method":"clips.addAudio","params":{"track":"bells","file":"{repo}/modules/samples/bell-c4.wav","start":0}}], (s) => expectResult(s, "clips.transients", {"track":"bells","clip":"c1"}, {"transients":[]}, ["/transients"])));
+  test("example: An unknown clip is not found", () => withServer([], (s) => expectError(s, "clips.transients", {"track":"bells","clip":"nope"}, 1001)));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "clips.transients", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "clips.transients", { notAParam: 1 }, -32602)));
+});
+
+describe("clips.slice", () => {
+  test("example: Cut a clip into quarters", () => withServer([{"method":"clips.addMidi","params":{"track":"bells","start":0,"length":4}}], (s) => expectResult(s, "clips.slice", {"track":"bells","clip":"c1","at":[3,1,2,7]}, {"clips":[{"id":"c1","type":"midi","name":"","start":0,"length":1,"notes":[]},{"id":"c2","type":"midi","name":"","start":1,"length":1,"notes":[],"offset":1},{"id":"c3","type":"midi","name":"","start":2,"length":1,"notes":[],"offset":2},{"id":"c4","type":"midi","name":"","start":3,"length":1,"notes":[],"offset":3}]}, ["/clips/3/start","/clips/3/offset"])));
+  test("emits clips.changed", () => withServer([{"method":"clips.addMidi","params":{"track":"bells","start":0,"length":4}}], (s) => expectEvent(s, "clips.slice", {"track":"bells","clip":"c1","at":[3,1,2,7]}, "clips.changed")));
+  test("example: No position inside the clip is refused", () => withServer([{"method":"clips.addMidi","params":{"track":"bells","start":0,"length":4}}], (s) => expectError(s, "clips.slice", {"track":"bells","clip":"c1","at":[9]}, 1004)));
+  test("example: An unknown clip is not found", () => withServer([], (s) => expectError(s, "clips.slice", {"track":"bells","clip":"nope"}, 1001)));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "clips.slice", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "clips.slice", { notAParam: 1 }, -32602)));
+});
+
+describe("clips.peaks", () => {
+  test("example: Four points of a bell", () => withServer([{"method":"clips.addAudio","params":{"track":"bells","file":"{repo}/modules/samples/bell-c4.wav","start":0}}], (s) => expectResult(s, "clips.peaks", {"track":"bells","clip":"c1","points":4}, {"from":0,"to":76800,"min":[0,0,0,0],"max":[0,0,0,0]}, ["/from","/to"])));
+  test("example: MIDI clips have no waveform", () => withServer([{"method":"clips.addMidi","params":{"track":"bells","start":0,"length":4}}], (s) => expectError(s, "clips.peaks", {"track":"bells","clip":"c1"}, 1004)));
+  test("example: An unknown clip is not found", () => withServer([], (s) => expectError(s, "clips.peaks", {"track":"bells","clip":"nope"}, 1001)));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "clips.peaks", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "clips.peaks", { notAParam: 1 }, -32602)));
+});
+
+describe("ports.register", () => {
+  test("example: Register a DMX port", () => withServer([], (s) => expectResult(s, "ports.register", {"id":"dmx","name":"DMX"}, {"id":"dmx","name":"DMX","rateHz":40,"latencyMs":0,"leadMs":120,"mirror":""}, ["/id","/rateHz"])));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "ports.register", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "ports.register", { notAParam: 1 }, -32602)));
+});
+
+describe("ports.unregister", () => {
+  test("example: Remove the DMX port", () => withServer([{"method":"ports.register","params":{"id":"dmx"}}], (s) => expectResult(s, "ports.unregister", {"id":"dmx"}, {"removed":"dmx"}, ["/removed"])));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "ports.unregister", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "ports.unregister", { notAParam: 1 }, -32602)));
+});
+
+describe("ports.list", () => {
+  test("example: No ports yet", () => withServer([], (s) => expectResult(s, "ports.list", {}, {"ports":[]}, ["/ports"])));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "ports.list", { notAParam: 1 }, -32602)));
+});
+
+describe("signals.registerType", () => {
+  test("example: Offer a one-channel light", () => withServer([], (s) => expectResult(s, "signals.registerType", {"id":"org.example/light","name":"Light","port":"dmx","lanes":[{"id":"dim","name":"Dimmer","min":0,"max":255,"address":"1/1"}]}, {"id":"org.example/light","name":"Light","port":"dmx","loop":0,"lanes":[{"id":"dim","name":"Dimmer","kind":"curve","min":0,"max":255,"default":0,"address":"1/1","points":[],"cues":[]}]}, ["/id","/lanes/0/address"])));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "signals.registerType", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "signals.registerType", { notAParam: 1 }, -32602)));
+});
+
+describe("signals.listTypes", () => {
+  test("example: No types yet", () => withServer([], (s) => expectResult(s, "signals.listTypes", {}, {"types":[]}, ["/types"])));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "signals.listTypes", { notAParam: 1 }, -32602)));
+});
+
+describe("signals.get", () => {
+  test("example: Read a new signal track", () => withServer([{"method":"tracks.add","params":{"kind":"signal","name":"Lights"}}], (s) => expectResult(s, "signals.get", {"track":"t3"}, {"type":"","port":"","loop":0,"lanes":[{"id":"value","name":"Value","kind":"curve","min":0,"max":1,"default":0,"address":"","points":[],"cues":[]}]}, ["/lanes/0/id"])));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "signals.get", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "signals.get", { notAParam: 1 }, -32602)));
+});
+
+describe("signals.set", () => {
+  test("example: Loop a 7/8 bar on the DMX port", () => withServer([{"method":"tracks.add","params":{"kind":"signal","name":"Lights"}}], (s) => expectResult(s, "signals.set", {"track":"t3","port":"dmx","loop":3.5}, {"type":"","port":"dmx","loop":3.5,"lanes":[{"id":"value","name":"Value","kind":"curve","min":0,"max":1,"default":0,"address":"","points":[],"cues":[]}]}, ["/port","/loop"])));
+  test("emits clips.changed", () => withServer([{"method":"tracks.add","params":{"kind":"signal","name":"Lights"}}], (s) => expectEvent(s, "signals.set", {"track":"t3","port":"dmx","loop":3.5}, "clips.changed")));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "signals.set", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "signals.set", { notAParam: 1 }, -32602)));
+});
+
+describe("signals.setLane", () => {
+  test("example: Fade up over a bar", () => withServer([{"method":"tracks.add","params":{"kind":"signal","name":"Lights"}}], (s) => expectResult(s, "signals.setLane", {"track":"t3","lane":{"id":"value","points":[{"quarter":0,"value":0},{"quarter":4,"value":1}]}}, {"id":"value","name":"value","kind":"curve","min":0,"max":1,"default":0,"address":"","points":[{"quarter":0,"value":0},{"quarter":4,"value":1}],"cues":[]}, ["/points/1/value"])));
+  test("emits clips.changed", () => withServer([{"method":"tracks.add","params":{"kind":"signal","name":"Lights"}}], (s) => expectEvent(s, "signals.setLane", {"track":"t3","lane":{"id":"value","points":[{"quarter":0,"value":0},{"quarter":4,"value":1}]}}, "clips.changed")));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "signals.setLane", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "signals.setLane", { notAParam: 1 }, -32602)));
+});
+
+describe("project.preload", () => {
+  test("example: Preload the next song", () => withServer([{"method":"project.save","params":{"folder":"{tmp}/next-song"}}], (s) => expectResult(s, "project.preload", {"path":"{tmp}/next-song"}, {"path":"{tmp}/next-song","ready":true,"slots":0,"slotsReady":0,"audioFiles":0,"errors":[]}, ["/path","/audioFiles"])));
+  test("emits show.changed", () => withServer([{"method":"project.save","params":{"folder":"{tmp}/next-song"}}], (s) => expectEvent(s, "project.preload", {"path":"{tmp}/next-song"}, "show.changed")));
+  test("example: A missing project", () => withServer([], (s) => expectError(s, "project.preload", {"path":"{tmp}/no-such-song"}, 1006)));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "project.preload", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "project.preload", { notAParam: 1 }, -32602)));
+});
+
+describe("show.get", () => {
+  test("example: Read the show state", () => withServer([], (s) => expectResult(s, "show.get", {}, {"safe":false,"preload":null}, ["/safe","/preload"])));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "show.get", { notAParam: 1 }, -32602)));
+});
+
+describe("show.set", () => {
+  test("example: Lock the show", () => withServer([], (s) => expectResult(s, "show.set", {"safe":true}, {"safe":true,"preload":null}, ["/safe"])));
+  test("emits show.changed", () => withServer([], (s) => expectEvent(s, "show.set", {"safe":true}, "show.changed")));
+  test("over OSC: Lock the show", () => withServer([], (s) => expectOscAccepted(s, "show.set", [true])));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "show.set", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "show.set", { notAParam: 1 }, -32602)));
+});
+
+describe("bus.post", () => {
+  test("example: Ask a setlist for its state", () => withServer([], (s) => expectResult(s, "bus.post", {"topic":"org.example.demo","data":{"want":"state"}}, {"delivered":1}, [])));
+  test("emits bus.message", () => withServer([], (s) => expectEvent(s, "bus.post", {"topic":"org.example.demo","data":{"want":"state"}}, "bus.message")));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "bus.post", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "bus.post", { notAParam: 1 }, -32602)));
 });
 
 describe("clips.setControls", () => {

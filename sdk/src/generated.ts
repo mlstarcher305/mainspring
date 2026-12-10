@@ -763,22 +763,6 @@ export interface ClocksUnlinkParams {
 /** Result of clocks.unlink. */
 export type ClocksUnlinkResult = ClockState;
 
-/** Result of sync.get. */
-export type SyncGetResult = SyncState;
-
-/** Parameters of sync.set. */
-export interface SyncSetParams {
-  /** Clock to send as MIDI clock. */
-  midiClockOut?: string;
-  /** Clock to follow incoming MIDI clock. */
-  midiClockIn?: string;
-  /** Clock to follow Ableton Link. */
-  link?: string;
-}
-
-/** Result of sync.set. */
-export type SyncSetResult = SyncState;
-
 /** Result of tracks.list. */
 export type TracksListResult = {
   tracks: TrackSummary[];
@@ -962,212 +946,6 @@ export interface ClipsSetLengthParams {
 /** Result of clips.setLength. */
 export type ClipsSetLengthResult = Clip;
 
-/** Parameters of clips.trim. */
-export interface ClipsTrimParams {
-  /** The track's id. */
-  track: TrackId;
-  /** The clip's id. */
-  clip: ClipId;
-  /** The new start, in quarters on the track's clock. */
-  start: number;
-  /** The new end, in quarters on the track's clock. */
-  end: number;
-}
-
-/** Result of clips.trim. */
-export type ClipsTrimResult = Clip;
-
-/** Parameters of clips.split. */
-export interface ClipsSplitParams {
-  /** The track's id. */
-  track: TrackId;
-  /** The clip's id. */
-  clip: ClipId;
-  /** Where to cut, in quarters on the track's clock. Must be inside the clip. */
-  at: number;
-}
-
-/** Result of clips.split. */
-export type ClipsSplitResult = {
-  /** The pieces, left to right. */
-  clips: Clip[];
-};
-
-/** Parameters of clips.duplicate. */
-export interface ClipsDuplicateParams {
-  /** The track's id. */
-  track: TrackId;
-  /** The clip's id. */
-  clip: ClipId;
-  /** Where the copy starts, in quarters on the track's clock. */
-  start: number;
-}
-
-/** Result of clips.duplicate. */
-export type ClipsDuplicateResult = Clip;
-
-/** Parameters of clips.setLoop. */
-export interface ClipsSetLoopParams {
-  /** The track's id. */
-  track: TrackId;
-  /** The clip's id. */
-  clip: ClipId;
-  /** Loop length in quarters; 0 turns looping off. */
-  loop: number;
-}
-
-/** Result of clips.setLoop. */
-export type ClipsSetLoopResult = Clip;
-
-/** Parameters of clips.setFades. */
-export interface ClipsSetFadesParams {
-  /** The track's id. */
-  track: TrackId;
-  /** The clip's id. */
-  clip: ClipId;
-  /** Fade-in in seconds. */
-  fadeIn?: number;
-  /** Fade-out in seconds. */
-  fadeOut?: number;
-}
-
-/** Result of clips.setFades. */
-export type ClipsSetFadesResult = Clip;
-
-/** Parameters of clips.setGain. */
-export interface ClipsSetGainParams {
-  /** The track's id. */
-  track: TrackId;
-  /** The clip's id. */
-  clip: ClipId;
-  /** Linear gain, 0 to 8 (1 leaves the sound as it is). */
-  gain: number;
-}
-
-/** Result of clips.setGain. */
-export type ClipsSetGainResult = Clip;
-
-/** Parameters of clips.setFollowTempo. */
-export interface ClipsSetFollowTempoParams {
-  /** The track's id. */
-  track: TrackId;
-  /** The clip's id. */
-  clip: ClipId;
-  /** true to follow the tempo, false for the source's own speed. */
-  on: boolean;
-  /** The tempo the source was played at. Left out: the tempo at the clip now, so nothing changes until the tempo does. */
-  bpm?: number;
-}
-
-/** Result of clips.setFollowTempo. */
-export type ClipsSetFollowTempoResult = Clip;
-
-/** Parameters of clips.rename. */
-export interface ClipsRenameParams {
-  /** The track's id. */
-  track: TrackId;
-  /** The clip's id. */
-  clip: ClipId;
-  /** The new name. */
-  name: string;
-}
-
-/** Result of clips.rename. */
-export type ClipsRenameResult = Clip;
-
-/** Parameters of clips.setEnvelope. */
-export interface ClipsSetEnvelopeParams {
-  /** The track's id. */
-  track: TrackId;
-  /** The clip's id. */
-  clip: ClipId;
-  /** The new points, in any order. */
-  envelope: GainPoint[];
-}
-
-/** Result of clips.setEnvelope. */
-export type ClipsSetEnvelopeResult = Clip;
-
-/** Parameters of clips.reverse. */
-export interface ClipsReverseParams {
-  /** The track's id. */
-  track: TrackId;
-  /** The clip's id. */
-  clip: ClipId;
-}
-
-/** Result of clips.reverse. */
-export type ClipsReverseResult = Clip;
-
-/** Parameters of clips.normalize. */
-export interface ClipsNormalizeParams {
-  /** The track's id. */
-  track: TrackId;
-  /** The clip's id. */
-  clip: ClipId;
-  /** The level to reach, in dBFS. */
-  peak?: number;
-}
-
-/** Result of clips.normalize. */
-export type ClipsNormalizeResult = Clip;
-
-/** Parameters of clips.transients. */
-export interface ClipsTransientsParams {
-  /** The track's id. */
-  track: TrackId;
-  /** The clip's id. */
-  clip: ClipId;
-  /** 0 finds only strong hits, 1 soft attacks too. */
-  sensitivity?: number;
-}
-
-/** Result of clips.transients. */
-export type ClipsTransientsResult = {
-  /** Quarters on the track's clock, in order. */
-  transients: number[];
-};
-
-/** Parameters of clips.slice. */
-export interface ClipsSliceParams {
-  /** The track's id. */
-  track: TrackId;
-  /** The clip's id. */
-  clip: ClipId;
-  /** Where to cut, in quarters on the track's clock. Positions outside the clip are skipped. */
-  at?: number[];
-  /** Without `at`: how readily transients are found, 0 to 1. */
-  sensitivity?: number;
-}
-
-/** Result of clips.slice. */
-export type ClipsSliceResult = {
-  /** The pieces, left to right. */
-  clips: Clip[];
-};
-
-/** Parameters of clips.peaks. */
-export interface ClipsPeaksParams {
-  /** The track's id. */
-  track: TrackId;
-  /** The clip's id. */
-  clip: ClipId;
-  /** How many pieces. */
-  points?: number;
-  /** First source frame. Default: the start of the source. */
-  from?: number;
-  /** Source frame to stop before. Default: the end of the source. */
-  to?: number;
-}
-
-/** Result of clips.peaks. */
-export type ClipsPeaksResult = {
-  from: number;
-  to: number;
-  min: number[];
-  max: number[];
-};
-
 /** Parameters of clips.remove. */
 export interface ClipsRemoveParams {
   /** The track's id. */
@@ -1180,100 +958,6 @@ export interface ClipsRemoveParams {
 export type ClipsRemoveResult = {
   removed: ClipId;
 };
-
-/** Parameters of ports.register. */
-export interface PortsRegisterParams {
-  /** The port's id, unique in this session. */
-  id: string;
-  /** A display name. Default: the id. */
-  name?: string;
-  /** Default 40. */
-  rateHz?: number;
-  /** Default 0. */
-  latencyMs?: number;
-  /** Default 120. */
-  leadMs?: number;
-  /** Receive the frames of the tracks routed to this other port as well, e.g. a visualizer next to a driver. */
-  mirror?: string;
-}
-
-/** Result of ports.register. */
-export type PortsRegisterResult = Port;
-
-/** Parameters of ports.unregister. */
-export interface PortsUnregisterParams {
-  /** The port's id. */
-  id: string;
-}
-
-/** Result of ports.unregister. */
-export type PortsUnregisterResult = {
-  removed: string;
-};
-
-/** Result of ports.list. */
-export type PortsListResult = {
-  ports: Port[];
-};
-
-/** Parameters of signals.registerType. */
-export interface SignalsRegisterTypeParams {
-  /** The type's id; use your extension id as a prefix, e.g. org.example.dmx/light. */
-  id: string;
-  /** A display name, also the base of new tracks' names. */
-  name: string;
-  /** Port for new tracks. */
-  port?: string;
-  /** Loop length for new tracks in quarters; 0 for none. */
-  loop?: number;
-  /** Template lanes for new tracks. */
-  lanes: SignalLane[];
-  /** Mixer controls for tracks of this type, kept as declared. */
-  controls?: unknown[];
-}
-
-/** Result of signals.registerType. */
-export type SignalsRegisterTypeResult = TrackType;
-
-/** Result of signals.listTypes. */
-export type SignalsListTypesResult = {
-  types: TrackType[];
-};
-
-/** Parameters of signals.get. */
-export interface SignalsGetParams {
-  /** A signal track's id. */
-  track: TrackId;
-}
-
-/** Result of signals.get. */
-export type SignalsGetResult = SignalTrack;
-
-/** Parameters of signals.set. */
-export interface SignalsSetParams {
-  /** A signal track's id. */
-  track: TrackId;
-  /** Output port id; "" for none. */
-  port?: string;
-  /** Repeat every this many quarters; 0 plays once. */
-  loop?: number;
-  /** Every lane, replacing the current ones. */
-  lanes?: SignalLane[];
-}
-
-/** Result of signals.set. */
-export type SignalsSetResult = SignalTrack;
-
-/** Parameters of signals.setLane. */
-export interface SignalsSetLaneParams {
-  /** A signal track's id. */
-  track: TrackId;
-  /** The lane; an existing lane with the same id is replaced. */
-  lane: SignalLane;
-}
-
-/** Result of signals.setLane. */
-export type SignalsSetLaneResult = SignalLane;
 
 /** Result of mixer.get. */
 export type MixerGetResult = MixerState;
@@ -1484,104 +1168,6 @@ export interface ProjectOpenParams {
 /** Result of project.open. */
 export type ProjectOpenResult = ProjectState;
 
-/** Parameters of project.preload. */
-export interface ProjectPreloadParams {
-  /** The folder or file, as for project.open. */
-  path: string;
-}
-
-/** Result of project.preload. */
-export type ProjectPreloadResult = PreloadState;
-
-/** Result of show.get. */
-export type ShowGetResult = ShowState;
-
-/** Parameters of show.set. */
-export interface ShowSetParams {
-  /** True to lock structural edits. */
-  safe: boolean;
-}
-
-/** Result of show.set. */
-export type ShowSetResult = ShowState;
-
-/** Parameters of bus.post. */
-export interface BusPostParams {
-  /** What the message is about; use your extension id, or id/something. */
-  topic: string;
-  /** Anything JSON. */
-  data?: unknown;
-}
-
-/** Result of bus.post. */
-export type BusPostResult = {
-  /** How many connections it went to. */
-  delivered: number;
-};
-
-/** Result of extensions.list. */
-export type ExtensionsListResult = {
-  extensions: Extension[];
-};
-
-/** Parameters of extensions.install. */
-export interface ExtensionsInstallParams {
-  /** The extension's folder, holding signalbox-extension.json. */
-  path: string;
-}
-
-/** Result of extensions.install. */
-export type ExtensionsInstallResult = Extension;
-
-/** Parameters of extensions.uninstall. */
-export interface ExtensionsUninstallParams {
-  /** The extension's id. */
-  extension: ExtensionId;
-}
-
-/** Result of extensions.uninstall. */
-export type ExtensionsUninstallResult = {
-  removed: ExtensionId;
-};
-
-/** Parameters of extensions.setEnabled. */
-export interface ExtensionsSetEnabledParams {
-  /** The extension's id. */
-  extension: ExtensionId;
-  /** True to run it. */
-  enabled: boolean;
-}
-
-/** Result of extensions.setEnabled. */
-export type ExtensionsSetEnabledResult = Extension;
-
-/** Parameters of extensions.restart. */
-export interface ExtensionsRestartParams {
-  /** The extension's id. */
-  extension: ExtensionId;
-}
-
-/** Result of extensions.restart. */
-export type ExtensionsRestartResult = Extension;
-
-/** Parameters of events.subscribe. */
-export interface EventsSubscribeParams {
-  /** Event names, from the Events section. */
-  events: EventName[];
-}
-
-/** Result of events.subscribe. */
-export type EventsSubscribeResult = Subscriptions;
-
-/** Parameters of events.unsubscribe. */
-export interface EventsUnsubscribeParams {
-  /** Event names to drop. */
-  events: EventName[];
-}
-
-/** Result of events.unsubscribe. */
-export type EventsUnsubscribeResult = Subscriptions;
-
 /** Result of theme.list. */
 export type ThemeListResult = {
   themes: ThemeSummary[];
@@ -1648,6 +1234,439 @@ export interface ThemeCheckParams {
 export type ThemeCheckResult = {
   ok: boolean;
   problems: string[];
+};
+
+/** Result of extensions.list. */
+export type ExtensionsListResult = {
+  extensions: Extension[];
+};
+
+/** Parameters of extensions.install. */
+export interface ExtensionsInstallParams {
+  /** The extension's folder, holding signalbox-extension.json. */
+  path: string;
+}
+
+/** Result of extensions.install. */
+export type ExtensionsInstallResult = Extension;
+
+/** Parameters of extensions.uninstall. */
+export interface ExtensionsUninstallParams {
+  /** The extension's id. */
+  extension: ExtensionId;
+}
+
+/** Result of extensions.uninstall. */
+export type ExtensionsUninstallResult = {
+  removed: ExtensionId;
+};
+
+/** Parameters of extensions.setEnabled. */
+export interface ExtensionsSetEnabledParams {
+  /** The extension's id. */
+  extension: ExtensionId;
+  /** True to run it. */
+  enabled: boolean;
+}
+
+/** Result of extensions.setEnabled. */
+export type ExtensionsSetEnabledResult = Extension;
+
+/** Parameters of extensions.restart. */
+export interface ExtensionsRestartParams {
+  /** The extension's id. */
+  extension: ExtensionId;
+}
+
+/** Result of extensions.restart. */
+export type ExtensionsRestartResult = Extension;
+
+/** Parameters of extensions.logs. */
+export interface ExtensionsLogsParams {
+  /** The extension's id. */
+  extension: ExtensionId;
+  /** How many of the most recent lines to return (default 100). */
+  lines?: number;
+}
+
+/** Result of extensions.logs. */
+export type ExtensionsLogsResult = {
+  extension: ExtensionId;
+  lines: Array<{
+    stream: "stdout" | "stderr" | "host";
+    line: string;
+    /** When the line arrived, in milliseconds since the Unix epoch. */
+    atMs: number;
+  }>;
+};
+
+/** Parameters of events.subscribe. */
+export interface EventsSubscribeParams {
+  /** Event names, from the Events section. */
+  events: EventName[];
+}
+
+/** Result of events.subscribe. */
+export type EventsSubscribeResult = Subscriptions;
+
+/** Parameters of events.unsubscribe. */
+export interface EventsUnsubscribeParams {
+  /** Event names to drop. */
+  events: EventName[];
+}
+
+/** Result of events.unsubscribe. */
+export type EventsUnsubscribeResult = Subscriptions;
+
+/** Result of sync.get. */
+export type SyncGetResult = SyncState;
+
+/** Parameters of sync.set. */
+export interface SyncSetParams {
+  /** Clock to send as MIDI clock. */
+  midiClockOut?: string;
+  /** Clock to follow incoming MIDI clock. */
+  midiClockIn?: string;
+  /** Clock to follow Ableton Link. */
+  link?: string;
+}
+
+/** Result of sync.set. */
+export type SyncSetResult = SyncState;
+
+/** Parameters of clips.trim. */
+export interface ClipsTrimParams {
+  /** The track's id. */
+  track: TrackId;
+  /** The clip's id. */
+  clip: ClipId;
+  /** The new start, in quarters on the track's clock. */
+  start: number;
+  /** The new end, in quarters on the track's clock. */
+  end: number;
+}
+
+/** Result of clips.trim. */
+export type ClipsTrimResult = Clip;
+
+/** Parameters of clips.split. */
+export interface ClipsSplitParams {
+  /** The track's id. */
+  track: TrackId;
+  /** The clip's id. */
+  clip: ClipId;
+  /** Where to cut, in quarters on the track's clock. Must be inside the clip. */
+  at: number;
+}
+
+/** Result of clips.split. */
+export type ClipsSplitResult = {
+  /** The pieces, left to right. */
+  clips: Clip[];
+};
+
+/** Parameters of clips.duplicate. */
+export interface ClipsDuplicateParams {
+  /** The track's id. */
+  track: TrackId;
+  /** The clip's id. */
+  clip: ClipId;
+  /** Where the copy starts, in quarters on the track's clock. */
+  start: number;
+}
+
+/** Result of clips.duplicate. */
+export type ClipsDuplicateResult = Clip;
+
+/** Parameters of clips.setLoop. */
+export interface ClipsSetLoopParams {
+  /** The track's id. */
+  track: TrackId;
+  /** The clip's id. */
+  clip: ClipId;
+  /** Loop length in quarters; 0 turns looping off. */
+  loop: number;
+}
+
+/** Result of clips.setLoop. */
+export type ClipsSetLoopResult = Clip;
+
+/** Parameters of clips.setFades. */
+export interface ClipsSetFadesParams {
+  /** The track's id. */
+  track: TrackId;
+  /** The clip's id. */
+  clip: ClipId;
+  /** Fade-in in seconds. */
+  fadeIn?: number;
+  /** Fade-out in seconds. */
+  fadeOut?: number;
+}
+
+/** Result of clips.setFades. */
+export type ClipsSetFadesResult = Clip;
+
+/** Parameters of clips.setGain. */
+export interface ClipsSetGainParams {
+  /** The track's id. */
+  track: TrackId;
+  /** The clip's id. */
+  clip: ClipId;
+  /** Linear gain, 0 to 8 (1 leaves the sound as it is). */
+  gain: number;
+}
+
+/** Result of clips.setGain. */
+export type ClipsSetGainResult = Clip;
+
+/** Parameters of clips.setFollowTempo. */
+export interface ClipsSetFollowTempoParams {
+  /** The track's id. */
+  track: TrackId;
+  /** The clip's id. */
+  clip: ClipId;
+  /** true to follow the tempo, false for the source's own speed. */
+  on: boolean;
+  /** The tempo the source was played at. Left out: the tempo at the clip now, so nothing changes until the tempo does. */
+  bpm?: number;
+}
+
+/** Result of clips.setFollowTempo. */
+export type ClipsSetFollowTempoResult = Clip;
+
+/** Parameters of clips.rename. */
+export interface ClipsRenameParams {
+  /** The track's id. */
+  track: TrackId;
+  /** The clip's id. */
+  clip: ClipId;
+  /** The new name. */
+  name: string;
+}
+
+/** Result of clips.rename. */
+export type ClipsRenameResult = Clip;
+
+/** Parameters of clips.setEnvelope. */
+export interface ClipsSetEnvelopeParams {
+  /** The track's id. */
+  track: TrackId;
+  /** The clip's id. */
+  clip: ClipId;
+  /** The new points, in any order. */
+  envelope: GainPoint[];
+}
+
+/** Result of clips.setEnvelope. */
+export type ClipsSetEnvelopeResult = Clip;
+
+/** Parameters of clips.reverse. */
+export interface ClipsReverseParams {
+  /** The track's id. */
+  track: TrackId;
+  /** The clip's id. */
+  clip: ClipId;
+}
+
+/** Result of clips.reverse. */
+export type ClipsReverseResult = Clip;
+
+/** Parameters of clips.normalize. */
+export interface ClipsNormalizeParams {
+  /** The track's id. */
+  track: TrackId;
+  /** The clip's id. */
+  clip: ClipId;
+  /** The level to reach, in dBFS. */
+  peak?: number;
+}
+
+/** Result of clips.normalize. */
+export type ClipsNormalizeResult = Clip;
+
+/** Parameters of clips.transients. */
+export interface ClipsTransientsParams {
+  /** The track's id. */
+  track: TrackId;
+  /** The clip's id. */
+  clip: ClipId;
+  /** 0 finds only strong hits, 1 soft attacks too. */
+  sensitivity?: number;
+}
+
+/** Result of clips.transients. */
+export type ClipsTransientsResult = {
+  /** Quarters on the track's clock, in order. */
+  transients: number[];
+};
+
+/** Parameters of clips.slice. */
+export interface ClipsSliceParams {
+  /** The track's id. */
+  track: TrackId;
+  /** The clip's id. */
+  clip: ClipId;
+  /** Where to cut, in quarters on the track's clock. Positions outside the clip are skipped. */
+  at?: number[];
+  /** Without `at`: how readily transients are found, 0 to 1. */
+  sensitivity?: number;
+}
+
+/** Result of clips.slice. */
+export type ClipsSliceResult = {
+  /** The pieces, left to right. */
+  clips: Clip[];
+};
+
+/** Parameters of clips.peaks. */
+export interface ClipsPeaksParams {
+  /** The track's id. */
+  track: TrackId;
+  /** The clip's id. */
+  clip: ClipId;
+  /** How many pieces. */
+  points?: number;
+  /** First source frame. Default: the start of the source. */
+  from?: number;
+  /** Source frame to stop before. Default: the end of the source. */
+  to?: number;
+}
+
+/** Result of clips.peaks. */
+export type ClipsPeaksResult = {
+  from: number;
+  to: number;
+  min: number[];
+  max: number[];
+};
+
+/** Parameters of ports.register. */
+export interface PortsRegisterParams {
+  /** The port's id, unique in this session. */
+  id: string;
+  /** A display name. Default: the id. */
+  name?: string;
+  /** Default 40. */
+  rateHz?: number;
+  /** Default 0. */
+  latencyMs?: number;
+  /** Default 120. */
+  leadMs?: number;
+  /** Receive the frames of the tracks routed to this other port as well, e.g. a visualizer next to a driver. */
+  mirror?: string;
+}
+
+/** Result of ports.register. */
+export type PortsRegisterResult = Port;
+
+/** Parameters of ports.unregister. */
+export interface PortsUnregisterParams {
+  /** The port's id. */
+  id: string;
+}
+
+/** Result of ports.unregister. */
+export type PortsUnregisterResult = {
+  removed: string;
+};
+
+/** Result of ports.list. */
+export type PortsListResult = {
+  ports: Port[];
+};
+
+/** Parameters of signals.registerType. */
+export interface SignalsRegisterTypeParams {
+  /** The type's id; use your extension id as a prefix, e.g. org.example.dmx/light. */
+  id: string;
+  /** A display name, also the base of new tracks' names. */
+  name: string;
+  /** Port for new tracks. */
+  port?: string;
+  /** Loop length for new tracks in quarters; 0 for none. */
+  loop?: number;
+  /** Template lanes for new tracks. */
+  lanes: SignalLane[];
+  /** Mixer controls for tracks of this type, kept as declared. */
+  controls?: unknown[];
+}
+
+/** Result of signals.registerType. */
+export type SignalsRegisterTypeResult = TrackType;
+
+/** Result of signals.listTypes. */
+export type SignalsListTypesResult = {
+  types: TrackType[];
+};
+
+/** Parameters of signals.get. */
+export interface SignalsGetParams {
+  /** A signal track's id. */
+  track: TrackId;
+}
+
+/** Result of signals.get. */
+export type SignalsGetResult = SignalTrack;
+
+/** Parameters of signals.set. */
+export interface SignalsSetParams {
+  /** A signal track's id. */
+  track: TrackId;
+  /** Output port id; "" for none. */
+  port?: string;
+  /** Repeat every this many quarters; 0 plays once. */
+  loop?: number;
+  /** Every lane, replacing the current ones. */
+  lanes?: SignalLane[];
+}
+
+/** Result of signals.set. */
+export type SignalsSetResult = SignalTrack;
+
+/** Parameters of signals.setLane. */
+export interface SignalsSetLaneParams {
+  /** A signal track's id. */
+  track: TrackId;
+  /** The lane; an existing lane with the same id is replaced. */
+  lane: SignalLane;
+}
+
+/** Result of signals.setLane. */
+export type SignalsSetLaneResult = SignalLane;
+
+/** Parameters of project.preload. */
+export interface ProjectPreloadParams {
+  /** The folder or file, as for project.open. */
+  path: string;
+}
+
+/** Result of project.preload. */
+export type ProjectPreloadResult = PreloadState;
+
+/** Result of show.get. */
+export type ShowGetResult = ShowState;
+
+/** Parameters of show.set. */
+export interface ShowSetParams {
+  /** True to lock structural edits. */
+  safe: boolean;
+}
+
+/** Result of show.set. */
+export type ShowSetResult = ShowState;
+
+/** Parameters of bus.post. */
+export interface BusPostParams {
+  /** What the message is about; use your extension id, or id/something. */
+  topic: string;
+  /** Anything JSON. */
+  data?: unknown;
+}
+
+/** Result of bus.post. */
+export type BusPostResult = {
+  /** How many connections it went to. */
+  delivered: number;
 };
 
 /** Parameters of clips.setControls. */
@@ -1855,8 +1874,6 @@ export interface Methods {
   "clocks.setMeter": { params: ClocksSetMeterParams; result: ClocksSetMeterResult };
   "clocks.link": { params: ClocksLinkParams; result: ClocksLinkResult };
   "clocks.unlink": { params: ClocksUnlinkParams; result: ClocksUnlinkResult };
-  "sync.get": { params: Record<string, never>; result: SyncGetResult };
-  "sync.set": { params: SyncSetParams; result: SyncSetResult };
   "tracks.list": { params: Record<string, never>; result: TracksListResult };
   "tracks.get": { params: TracksGetParams; result: TracksGetResult };
   "tracks.add": { params: TracksAddParams; result: TracksAddResult };
@@ -1870,29 +1887,7 @@ export interface Methods {
   "clips.setNotes": { params: ClipsSetNotesParams; result: ClipsSetNotesResult };
   "clips.move": { params: ClipsMoveParams; result: ClipsMoveResult };
   "clips.setLength": { params: ClipsSetLengthParams; result: ClipsSetLengthResult };
-  "clips.trim": { params: ClipsTrimParams; result: ClipsTrimResult };
-  "clips.split": { params: ClipsSplitParams; result: ClipsSplitResult };
-  "clips.duplicate": { params: ClipsDuplicateParams; result: ClipsDuplicateResult };
-  "clips.setLoop": { params: ClipsSetLoopParams; result: ClipsSetLoopResult };
-  "clips.setFades": { params: ClipsSetFadesParams; result: ClipsSetFadesResult };
-  "clips.setGain": { params: ClipsSetGainParams; result: ClipsSetGainResult };
-  "clips.setFollowTempo": { params: ClipsSetFollowTempoParams; result: ClipsSetFollowTempoResult };
-  "clips.rename": { params: ClipsRenameParams; result: ClipsRenameResult };
-  "clips.setEnvelope": { params: ClipsSetEnvelopeParams; result: ClipsSetEnvelopeResult };
-  "clips.reverse": { params: ClipsReverseParams; result: ClipsReverseResult };
-  "clips.normalize": { params: ClipsNormalizeParams; result: ClipsNormalizeResult };
-  "clips.transients": { params: ClipsTransientsParams; result: ClipsTransientsResult };
-  "clips.slice": { params: ClipsSliceParams; result: ClipsSliceResult };
-  "clips.peaks": { params: ClipsPeaksParams; result: ClipsPeaksResult };
   "clips.remove": { params: ClipsRemoveParams; result: ClipsRemoveResult };
-  "ports.register": { params: PortsRegisterParams; result: PortsRegisterResult };
-  "ports.unregister": { params: PortsUnregisterParams; result: PortsUnregisterResult };
-  "ports.list": { params: Record<string, never>; result: PortsListResult };
-  "signals.registerType": { params: SignalsRegisterTypeParams; result: SignalsRegisterTypeResult };
-  "signals.listTypes": { params: Record<string, never>; result: SignalsListTypesResult };
-  "signals.get": { params: SignalsGetParams; result: SignalsGetResult };
-  "signals.set": { params: SignalsSetParams; result: SignalsSetResult };
-  "signals.setLane": { params: SignalsSetLaneParams; result: SignalsSetLaneResult };
   "mixer.get": { params: Record<string, never>; result: MixerGetResult };
   "mixer.addBus": { params: MixerAddBusParams; result: MixerAddBusResult };
   "mixer.removeBus": { params: MixerRemoveBusParams; result: MixerRemoveBusResult };
@@ -1912,17 +1907,6 @@ export interface Methods {
   "project.new": { params: Record<string, never>; result: ProjectNewResult };
   "project.save": { params: ProjectSaveParams; result: ProjectSaveResult };
   "project.open": { params: ProjectOpenParams; result: ProjectOpenResult };
-  "project.preload": { params: ProjectPreloadParams; result: ProjectPreloadResult };
-  "show.get": { params: Record<string, never>; result: ShowGetResult };
-  "show.set": { params: ShowSetParams; result: ShowSetResult };
-  "bus.post": { params: BusPostParams; result: BusPostResult };
-  "extensions.list": { params: Record<string, never>; result: ExtensionsListResult };
-  "extensions.install": { params: ExtensionsInstallParams; result: ExtensionsInstallResult };
-  "extensions.uninstall": { params: ExtensionsUninstallParams; result: ExtensionsUninstallResult };
-  "extensions.setEnabled": { params: ExtensionsSetEnabledParams; result: ExtensionsSetEnabledResult };
-  "extensions.restart": { params: ExtensionsRestartParams; result: ExtensionsRestartResult };
-  "events.subscribe": { params: EventsSubscribeParams; result: EventsSubscribeResult };
-  "events.unsubscribe": { params: EventsUnsubscribeParams; result: EventsUnsubscribeResult };
   "theme.list": { params: Record<string, never>; result: ThemeListResult };
   "theme.get": { params: ThemeGetParams; result: ThemeGetResult };
   "theme.set": { params: ThemeSetParams; result: ThemeSetResult };
@@ -1930,6 +1914,42 @@ export interface Methods {
   "theme.remove": { params: ThemeRemoveParams; result: ThemeRemoveResult };
   "theme.tokens": { params: Record<string, never>; result: ThemeTokensResult };
   "theme.check": { params: ThemeCheckParams; result: ThemeCheckResult };
+  "extensions.list": { params: Record<string, never>; result: ExtensionsListResult };
+  "extensions.install": { params: ExtensionsInstallParams; result: ExtensionsInstallResult };
+  "extensions.uninstall": { params: ExtensionsUninstallParams; result: ExtensionsUninstallResult };
+  "extensions.setEnabled": { params: ExtensionsSetEnabledParams; result: ExtensionsSetEnabledResult };
+  "extensions.restart": { params: ExtensionsRestartParams; result: ExtensionsRestartResult };
+  "extensions.logs": { params: ExtensionsLogsParams; result: ExtensionsLogsResult };
+  "events.subscribe": { params: EventsSubscribeParams; result: EventsSubscribeResult };
+  "events.unsubscribe": { params: EventsUnsubscribeParams; result: EventsUnsubscribeResult };
+  "sync.get": { params: Record<string, never>; result: SyncGetResult };
+  "sync.set": { params: SyncSetParams; result: SyncSetResult };
+  "clips.trim": { params: ClipsTrimParams; result: ClipsTrimResult };
+  "clips.split": { params: ClipsSplitParams; result: ClipsSplitResult };
+  "clips.duplicate": { params: ClipsDuplicateParams; result: ClipsDuplicateResult };
+  "clips.setLoop": { params: ClipsSetLoopParams; result: ClipsSetLoopResult };
+  "clips.setFades": { params: ClipsSetFadesParams; result: ClipsSetFadesResult };
+  "clips.setGain": { params: ClipsSetGainParams; result: ClipsSetGainResult };
+  "clips.setFollowTempo": { params: ClipsSetFollowTempoParams; result: ClipsSetFollowTempoResult };
+  "clips.rename": { params: ClipsRenameParams; result: ClipsRenameResult };
+  "clips.setEnvelope": { params: ClipsSetEnvelopeParams; result: ClipsSetEnvelopeResult };
+  "clips.reverse": { params: ClipsReverseParams; result: ClipsReverseResult };
+  "clips.normalize": { params: ClipsNormalizeParams; result: ClipsNormalizeResult };
+  "clips.transients": { params: ClipsTransientsParams; result: ClipsTransientsResult };
+  "clips.slice": { params: ClipsSliceParams; result: ClipsSliceResult };
+  "clips.peaks": { params: ClipsPeaksParams; result: ClipsPeaksResult };
+  "ports.register": { params: PortsRegisterParams; result: PortsRegisterResult };
+  "ports.unregister": { params: PortsUnregisterParams; result: PortsUnregisterResult };
+  "ports.list": { params: Record<string, never>; result: PortsListResult };
+  "signals.registerType": { params: SignalsRegisterTypeParams; result: SignalsRegisterTypeResult };
+  "signals.listTypes": { params: Record<string, never>; result: SignalsListTypesResult };
+  "signals.get": { params: SignalsGetParams; result: SignalsGetResult };
+  "signals.set": { params: SignalsSetParams; result: SignalsSetResult };
+  "signals.setLane": { params: SignalsSetLaneParams; result: SignalsSetLaneResult };
+  "project.preload": { params: ProjectPreloadParams; result: ProjectPreloadResult };
+  "show.get": { params: Record<string, never>; result: ShowGetResult };
+  "show.set": { params: ShowSetParams; result: ShowSetResult };
+  "bus.post": { params: BusPostParams; result: BusPostResult };
   "clips.setControls": { params: ClipsSetControlsParams; result: ClipsSetControlsResult };
   "mixer.controls": { params: MixerControlsParams; result: MixerControlsResult };
   "mixer.setControl": { params: MixerSetControlParams; result: MixerSetControlResult };
@@ -2014,7 +2034,7 @@ export interface Events {
 
 export type MethodName = keyof Methods;
 
-export const METHOD_NAMES: MethodName[] = ["session.hello","transport.play","transport.stop","transport.get","transport.record","transport.locate","transport.setLoop","clocks.list","clocks.get","clocks.add","clocks.setTempo","clocks.setMeter","clocks.link","clocks.unlink","sync.get","sync.set","tracks.list","tracks.get","tracks.add","tracks.remove","tracks.move","tracks.update","tracks.setInput","slots.set","clips.addMidi","clips.addAudio","clips.setNotes","clips.move","clips.setLength","clips.trim","clips.split","clips.duplicate","clips.setLoop","clips.setFades","clips.setGain","clips.setFollowTempo","clips.rename","clips.setEnvelope","clips.reverse","clips.normalize","clips.transients","clips.slice","clips.peaks","clips.remove","ports.register","ports.unregister","ports.list","signals.registerType","signals.listTypes","signals.get","signals.set","signals.setLane","mixer.get","mixer.addBus","mixer.removeBus","mixer.updateBus","mixer.setBusSlot","mixer.strip","mixer.setOutput","mixer.setSend","mixer.setAutomation","mixer.setAutomationEnabled","mixer.parameters","mixer.setParameter","export.start","export.get","export.cancel","project.get","project.new","project.save","project.open","project.preload","show.get","show.set","bus.post","extensions.list","extensions.install","extensions.uninstall","extensions.setEnabled","extensions.restart","events.subscribe","events.unsubscribe","theme.list","theme.get","theme.set","theme.save","theme.remove","theme.tokens","theme.check","clips.setControls","mixer.controls","mixer.setControl","mixer.pinControl","mixer.unpinControl","mixer.declareControls","mixer.groups","mixer.addGroup","mixer.updateGroup","mixer.removeGroup","mixer.learn","mixer.unlearn","mixer.meters","mixer.resetMeters","mixer.setSlotBypass","mixer.setSlotMix","mixer.moveSlot"];
+export const METHOD_NAMES: MethodName[] = ["session.hello","transport.play","transport.stop","transport.get","transport.record","transport.locate","transport.setLoop","clocks.list","clocks.get","clocks.add","clocks.setTempo","clocks.setMeter","clocks.link","clocks.unlink","tracks.list","tracks.get","tracks.add","tracks.remove","tracks.move","tracks.update","tracks.setInput","slots.set","clips.addMidi","clips.addAudio","clips.setNotes","clips.move","clips.setLength","clips.remove","mixer.get","mixer.addBus","mixer.removeBus","mixer.updateBus","mixer.setBusSlot","mixer.strip","mixer.setOutput","mixer.setSend","mixer.setAutomation","mixer.setAutomationEnabled","mixer.parameters","mixer.setParameter","export.start","export.get","export.cancel","project.get","project.new","project.save","project.open","theme.list","theme.get","theme.set","theme.save","theme.remove","theme.tokens","theme.check","extensions.list","extensions.install","extensions.uninstall","extensions.setEnabled","extensions.restart","extensions.logs","events.subscribe","events.unsubscribe","sync.get","sync.set","clips.trim","clips.split","clips.duplicate","clips.setLoop","clips.setFades","clips.setGain","clips.setFollowTempo","clips.rename","clips.setEnvelope","clips.reverse","clips.normalize","clips.transients","clips.slice","clips.peaks","ports.register","ports.unregister","ports.list","signals.registerType","signals.listTypes","signals.get","signals.set","signals.setLane","project.preload","show.get","show.set","bus.post","clips.setControls","mixer.controls","mixer.setControl","mixer.pinControl","mixer.unpinControl","mixer.declareControls","mixer.groups","mixer.addGroup","mixer.updateGroup","mixer.removeGroup","mixer.learn","mixer.unlearn","mixer.meters","mixer.resetMeters","mixer.setSlotBypass","mixer.setSlotMix","mixer.moveSlot"];
 export const EVENT_NAMES: EventName[] = ["transport.changed","clocks.tick","clocks.changed","tracks.changed","track.changed","clips.changed","slot.changed","mixer.changed","export.progress","project.changed","recording.finished","session.error","extensions.changed","extensions.log","ports.frame","show.changed","bus.message","theme.changed"];
 
 // ---------------------------------------------------------------- typed facade
@@ -2100,17 +2120,6 @@ export class GeneratedApi {
      */
     unlink: (params: ClocksUnlinkParams): Promise<ClocksUnlinkResult> => this.caller.call("clocks.unlink", params ?? {}),
   };
-  readonly sync = {
-    /**
-     * Which clocks send MIDI clock, follow MIDI clock and follow Ableton Link.
-     */
-    get: (): Promise<SyncGetResult> => this.caller.call("sync.get", {}),
-    /**
-     * Choose which clocks send MIDI clock, follow MIDI clock and follow Ableton Link. Leave a field out to keep it.
-     * Errors: NotFound.
-     */
-    set: (params?: SyncSetParams): Promise<SyncSetResult> => this.caller.call("sync.set", params ?? {}),
-  };
   readonly tracks = {
     /**
      * List every track in order, without clips and slots.
@@ -2184,6 +2193,11 @@ export class GeneratedApi {
      * Errors: NotFound, ShowLocked.
      */
     setLength: (params: ClipsSetLengthParams): Promise<ClipsSetLengthResult> => this.caller.call("clips.setLength", params ?? {}),
+    /**
+     * Remove a clip.
+     * Errors: NotFound, ShowLocked.
+     */
+    remove: (params: ClipsRemoveParams): Promise<ClipsRemoveResult> => this.caller.call("clips.remove", params ?? {}),
     /**
      * Trim a clip to a new start and end.
      * Positions are quarters on the track's clock. The sound stays where it was in time: trimming the front cuts it away instead of sliding it. Undoable.
@@ -2269,60 +2283,11 @@ export class GeneratedApi {
      */
     peaks: (params: ClipsPeaksParams): Promise<ClipsPeaksResult> => this.caller.call("clips.peaks", params ?? {}),
     /**
-     * Remove a clip.
-     * Errors: NotFound, ShowLocked.
-     */
-    remove: (params: ClipsRemoveParams): Promise<ClipsRemoveResult> => this.caller.call("clips.remove", params ?? {}),
-    /**
      * Replace a MIDI clip's controller points: CCs, pitch bend and pressure.
      * Each point sends one MIDI message when the clip plays it (at the same moment, before any note that starts there). Loops and offsets apply as for notes. Undoable.
      * Errors: NotFound, InvalidValue, ShowLocked.
      */
     setControls: (params: ClipsSetControlsParams): Promise<ClipsSetControlsResult> => this.caller.call("clips.setControls", params ?? {}),
-  };
-  readonly ports = {
-    /**
-     * Register an output port: this connection then receives a ports.frame event for it about rateHz times a second, ahead of time.
-     * For drivers such as DMX lighting. The port goes away when this connection closes. Registering an id again from the same connection updates it.
-     * Errors: InvalidValue.
-     */
-    register: (params: PortsRegisterParams): Promise<PortsRegisterResult> => this.caller.call("ports.register", params ?? {}),
-    /**
-     * Remove an output port this connection registered.
-     * Errors: NotFound.
-     */
-    unregister: (params: PortsUnregisterParams): Promise<PortsUnregisterResult> => this.caller.call("ports.unregister", params ?? {}),
-    /**
-     * List the output ports registered now.
-     */
-    list: (): Promise<PortsListResult> => this.caller.call("ports.list", {}),
-  };
-  readonly signals = {
-    /**
-     * Offer a kind of signal track (its lanes, port and mixer controls) that people can add from the app or tracks.add.
-     * Goes away when this connection closes; tracks already made from it stay.
-     * Errors: InvalidValue.
-     */
-    registerType: (params: SignalsRegisterTypeParams): Promise<SignalsRegisterTypeResult> => this.caller.call("signals.registerType", params ?? {}),
-    /**
-     * List the signal track types offered now.
-     */
-    listTypes: (): Promise<SignalsListTypesResult> => this.caller.call("signals.listTypes", {}),
-    /**
-     * A signal track's lanes, loop and port.
-     * Errors: NotFound.
-     */
-    get: (params: SignalsGetParams): Promise<SignalsGetResult> => this.caller.call("signals.get", params ?? {}),
-    /**
-     * Change a signal track's port, loop or lanes (all lanes at once). Leave a field out to keep it. One undo step.
-     * Errors: NotFound, InvalidValue, ShowLocked.
-     */
-    set: (params: SignalsSetParams): Promise<SignalsSetResult> => this.caller.call("signals.set", params ?? {}),
-    /**
-     * Add or replace one lane of a signal track (matched by id). One undo step.
-     * Errors: NotFound, InvalidValue, ShowLocked.
-     */
-    setLane: (params: SignalsSetLaneParams): Promise<SignalsSetLaneResult> => this.caller.call("signals.setLane", params ?? {}),
   };
   readonly mixer = {
     /**
@@ -2518,63 +2483,6 @@ export class GeneratedApi {
      */
     preload: (params: ProjectPreloadParams): Promise<ProjectPreloadResult> => this.caller.call("project.preload", params ?? {}),
   };
-  readonly show = {
-    /**
-     * Performance mode: whether show-safe is on, and the preloaded next project.
-     */
-    get: (): Promise<ShowGetResult> => this.caller.call("show.get", {}),
-    /**
-     * Turn show-safe mode on or off.
-     * While it is on, methods that change the project's structure (adding or removing tracks, clips, buses and slots, changing meters and links, installing extensions, starting an export) are refused with error 1010, from the API and in the app. Playing, stopping, tempo, mixing, muting and opening projects still work. It is not saved in the project.
-     */
-    set: (params: ShowSetParams): Promise<ShowSetResult> => this.caller.call("show.set", params ?? {}),
-  };
-  readonly bus = {
-    /**
-     * Send a message to every client listening for bus.message: a way for an extension's panel and its process (or two extensions) to talk.
-     * Messages are not stored: only connections subscribed at the time get them, the sender included. Keep them small (64 KB at most).
-     */
-    post: (params: BusPostParams): Promise<BusPostResult> => this.caller.call("bus.post", params ?? {}),
-  };
-  readonly extensions = {
-    /**
-     * List installed extensions and whether each is running.
-     */
-    list: (): Promise<ExtensionsListResult> => this.caller.call("extensions.list", {}),
-    /**
-     * Install an extension from a folder on this computer and start it.
-     * Signalbox keeps a reference to the folder (it does not copy it), checks the manifest, starts the extension in its own process with a token limited to the permissions the manifest asks for, and restarts it if it exits. Installing an id that is already installed replaces it. Only from programs on this computer.
-     * Errors: InvalidExtension, LocalOnly, ShowLocked.
-     */
-    install: (params: ExtensionsInstallParams): Promise<ExtensionsInstallResult> => this.caller.call("extensions.install", params ?? {}),
-    /**
-     * Stop and forget an extension. Its folder is left alone.
-     * Errors: NotFound, ShowLocked.
-     */
-    uninstall: (params: ExtensionsUninstallParams): Promise<ExtensionsUninstallResult> => this.caller.call("extensions.uninstall", params ?? {}),
-    /**
-     * Start or stop an extension, and remember the choice.
-     * Errors: NotFound, ShowLocked.
-     */
-    setEnabled: (params: ExtensionsSetEnabledParams): Promise<ExtensionsSetEnabledResult> => this.caller.call("extensions.setEnabled", params ?? {}),
-    /**
-     * Restart an extension's process, picking up changed files.
-     * Extensions are also restarted on their own when a file in their folder changes (hot reload), and when they exit unexpectedly (with a growing delay if they keep crashing).
-     * Errors: NotFound.
-     */
-    restart: (params: ExtensionsRestartParams): Promise<ExtensionsRestartResult> => this.caller.call("extensions.restart", params ?? {}),
-  };
-  readonly events = {
-    /**
-     * Start receiving events.
-     * Adds the named events to this connection's subscriptions. The server then sends a notification whose method is the event name each time the event happens. Over OSC this method is not available.
-     */
-    subscribe: (params: EventsSubscribeParams): Promise<EventsSubscribeResult> => this.caller.call("events.subscribe", params ?? {}),
-    /**
-     * Stop receiving events.
-     */
-    unsubscribe: (params: EventsUnsubscribeParams): Promise<EventsUnsubscribeResult> => this.caller.call("events.unsubscribe", params ?? {}),
-  };
   readonly theme = {
     /**
      * List the themes there are and which one is in use.
@@ -2610,6 +2518,124 @@ export class GeneratedApi {
      * Check a theme without saving it.
      */
     check: (params: ThemeCheckParams): Promise<ThemeCheckResult> => this.caller.call("theme.check", params ?? {}),
+  };
+  readonly extensions = {
+    /**
+     * List installed extensions and whether each is running.
+     */
+    list: (): Promise<ExtensionsListResult> => this.caller.call("extensions.list", {}),
+    /**
+     * Install an extension from a folder on this computer and start it.
+     * Signalbox keeps a reference to the folder (it does not copy it), checks the manifest, starts the extension in its own process with a token limited to the permissions the manifest asks for, and restarts it if it exits. Installing an id that is already installed replaces it. Only from programs on this computer.
+     * Errors: InvalidExtension, LocalOnly, ShowLocked.
+     */
+    install: (params: ExtensionsInstallParams): Promise<ExtensionsInstallResult> => this.caller.call("extensions.install", params ?? {}),
+    /**
+     * Stop and forget an extension. Its folder is left alone.
+     * Errors: NotFound, ShowLocked.
+     */
+    uninstall: (params: ExtensionsUninstallParams): Promise<ExtensionsUninstallResult> => this.caller.call("extensions.uninstall", params ?? {}),
+    /**
+     * Start or stop an extension, and remember the choice.
+     * Errors: NotFound, ShowLocked.
+     */
+    setEnabled: (params: ExtensionsSetEnabledParams): Promise<ExtensionsSetEnabledResult> => this.caller.call("extensions.setEnabled", params ?? {}),
+    /**
+     * Restart an extension's process, picking up changed files.
+     * Extensions are also restarted on their own when a file in their folder changes (hot reload), and when they exit unexpectedly (with a growing delay if they keep crashing).
+     * Errors: NotFound.
+     */
+    restart: (params: ExtensionsRestartParams): Promise<ExtensionsRestartResult> => this.caller.call("extensions.restart", params ?? {}),
+    /**
+     * Read the last lines an extension printed, and Signalbox's notes about it.
+     * Signalbox keeps the last 500 lines for each installed extension (stdout, stderr and host notes such as started, reloaded or exited), oldest first, so you can see why an extension failed without having been subscribed to extensions.log at the time. The lines are kept in memory only and start empty when Signalbox starts.
+     * Errors: NotFound.
+     */
+    logs: (params: ExtensionsLogsParams): Promise<ExtensionsLogsResult> => this.caller.call("extensions.logs", params ?? {}),
+  };
+  readonly events = {
+    /**
+     * Start receiving events.
+     * Adds the named events to this connection's subscriptions. The server then sends a notification whose method is the event name each time the event happens. Over OSC this method is not available.
+     */
+    subscribe: (params: EventsSubscribeParams): Promise<EventsSubscribeResult> => this.caller.call("events.subscribe", params ?? {}),
+    /**
+     * Stop receiving events.
+     */
+    unsubscribe: (params: EventsUnsubscribeParams): Promise<EventsUnsubscribeResult> => this.caller.call("events.unsubscribe", params ?? {}),
+  };
+  readonly sync = {
+    /**
+     * Which clocks send MIDI clock, follow MIDI clock and follow Ableton Link.
+     */
+    get: (): Promise<SyncGetResult> => this.caller.call("sync.get", {}),
+    /**
+     * Choose which clocks send MIDI clock, follow MIDI clock and follow Ableton Link. Leave a field out to keep it.
+     * Errors: NotFound.
+     */
+    set: (params?: SyncSetParams): Promise<SyncSetResult> => this.caller.call("sync.set", params ?? {}),
+  };
+  readonly ports = {
+    /**
+     * Register an output port: this connection then receives a ports.frame event for it about rateHz times a second, ahead of time.
+     * For drivers such as DMX lighting. The port goes away when this connection closes. Registering an id again from the same connection updates it.
+     * Errors: InvalidValue.
+     */
+    register: (params: PortsRegisterParams): Promise<PortsRegisterResult> => this.caller.call("ports.register", params ?? {}),
+    /**
+     * Remove an output port this connection registered.
+     * Errors: NotFound.
+     */
+    unregister: (params: PortsUnregisterParams): Promise<PortsUnregisterResult> => this.caller.call("ports.unregister", params ?? {}),
+    /**
+     * List the output ports registered now.
+     */
+    list: (): Promise<PortsListResult> => this.caller.call("ports.list", {}),
+  };
+  readonly signals = {
+    /**
+     * Offer a kind of signal track (its lanes, port and mixer controls) that people can add from the app or tracks.add.
+     * Goes away when this connection closes; tracks already made from it stay.
+     * Errors: InvalidValue.
+     */
+    registerType: (params: SignalsRegisterTypeParams): Promise<SignalsRegisterTypeResult> => this.caller.call("signals.registerType", params ?? {}),
+    /**
+     * List the signal track types offered now.
+     */
+    listTypes: (): Promise<SignalsListTypesResult> => this.caller.call("signals.listTypes", {}),
+    /**
+     * A signal track's lanes, loop and port.
+     * Errors: NotFound.
+     */
+    get: (params: SignalsGetParams): Promise<SignalsGetResult> => this.caller.call("signals.get", params ?? {}),
+    /**
+     * Change a signal track's port, loop or lanes (all lanes at once). Leave a field out to keep it. One undo step.
+     * Errors: NotFound, InvalidValue, ShowLocked.
+     */
+    set: (params: SignalsSetParams): Promise<SignalsSetResult> => this.caller.call("signals.set", params ?? {}),
+    /**
+     * Add or replace one lane of a signal track (matched by id). One undo step.
+     * Errors: NotFound, InvalidValue, ShowLocked.
+     */
+    setLane: (params: SignalsSetLaneParams): Promise<SignalsSetLaneResult> => this.caller.call("signals.setLane", params ?? {}),
+  };
+  readonly show = {
+    /**
+     * Performance mode: whether show-safe is on, and the preloaded next project.
+     */
+    get: (): Promise<ShowGetResult> => this.caller.call("show.get", {}),
+    /**
+     * Turn show-safe mode on or off.
+     * While it is on, methods that change the project's structure (adding or removing tracks, clips, buses and slots, changing meters and links, installing extensions, starting an export) are refused with error 1010, from the API and in the app. Playing, stopping, tempo, mixing, muting and opening projects still work. It is not saved in the project.
+     */
+    set: (params: ShowSetParams): Promise<ShowSetResult> => this.caller.call("show.set", params ?? {}),
+  };
+  readonly bus = {
+    /**
+     * Send a message to every client listening for bus.message: a way for an extension's panel and its process (or two extensions) to talk.
+     * Messages are not stored: only connections subscribed at the time get them, the sender included. Keep them small (64 KB at most).
+     */
+    post: (params: BusPostParams): Promise<BusPostResult> => this.caller.call("bus.post", params ?? {}),
   };
 
   constructor(protected readonly caller: Caller) {}

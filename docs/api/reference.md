@@ -711,86 +711,6 @@ await ms.clocks.unlink({ clock: "b" });
 }
 ```
 
-### sync.get
-
-Which clocks send MIDI clock, follow MIDI clock and follow Ableton Link.
-
-No parameters.
-
-Result: `SyncState`
-
-OSC: not available.
-
-Example, Read the sync settings:
-
-```ts
-await ms.sync.get();
-```
-
-```json
-{
-  "jsonrpc": "2.0",
-  "id": 1,
-  "method": "sync.get",
-  "params": {}
-}
-```
-
-```json
-{
-  "midiClockOut": "",
-  "midiClockIn": "",
-  "link": "",
-  "linkAvailable": false,
-  "linkPeers": 0,
-  "midiClockInBpm": 0
-}
-```
-
-### sync.set
-
-Choose which clocks send MIDI clock, follow MIDI clock and follow Ableton Link. Leave a field out to keep it.
-
-| Parameter | Type | Required | Description |
-|---|---|---|---|
-| `midiClockOut` | `string` | no | Clock to send as MIDI clock. |
-| `midiClockIn` | `string` | no | Clock to follow incoming MIDI clock. |
-| `link` | `string` | no | Clock to follow Ableton Link. |
-
-Result: `SyncState`
-
-Errors: 1001 Not found (Names the clock or track that does not exist.)
-
-OSC: not available.
-
-Example, Send clock A as MIDI clock:
-
-```ts
-await ms.sync.set({ midiClockOut: "a" });
-```
-
-```json
-{
-  "jsonrpc": "2.0",
-  "id": 1,
-  "method": "sync.set",
-  "params": {
-    "midiClockOut": "a"
-  }
-}
-```
-
-```json
-{
-  "midiClockOut": "a",
-  "midiClockIn": "",
-  "link": "",
-  "linkAvailable": false,
-  "linkPeers": 0,
-  "midiClockInBpm": 0
-}
-```
-
 ### tracks.list
 
 List every track in order, without clips and slots.
@@ -1751,1231 +1671,6 @@ await ms.clips.setLength({ track: "drums", clip: "c1", length: 8 });
 }
 ```
 
-### clips.trim
-
-Trim a clip to a new start and end. Positions are quarters on the track's clock. The sound stays where it was in time: trimming the front cuts it away instead of sliding it. Undoable.
-
-| Parameter | Type | Required | Description |
-|---|---|---|---|
-| `track` | `TrackId` | yes | The track's id. (1 to 64 characters) |
-| `clip` | `ClipId` | yes | The clip's id. (1 to 64 characters) |
-| `start` | `number` | yes | The new start, in quarters on the track's clock. (≥ 0) |
-| `end` | `number` | yes | The new end, in quarters on the track's clock. (≥ 0) |
-
-Result: `Clip`
-
-Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
-
-OSC: not available.
-
-Sends: `clips.changed`
-
-Example, Keep the middle of a MIDI clip (after clips.addMidi):
-
-```ts
-await ms.clips.trim({ track: "bells", clip: "c1", start: 1, end: 3 });
-```
-
-```json
-{
-  "jsonrpc": "2.0",
-  "id": 1,
-  "method": "clips.trim",
-  "params": {
-    "track": "bells",
-    "clip": "c1",
-    "start": 1,
-    "end": 3
-  }
-}
-```
-
-```json
-{
-  "id": "c1",
-  "type": "midi",
-  "name": "",
-  "start": 1,
-  "length": 2,
-  "notes": [],
-  "offset": 1
-}
-```
-
-Example, An unknown clip is not found:
-
-```ts
-await ms.clips.trim({ track: "bells", clip: "nope", start: 0, end: 1 });
-```
-
-```json
-{
-  "jsonrpc": "2.0",
-  "id": 1,
-  "method": "clips.trim",
-  "params": {
-    "track": "bells",
-    "clip": "nope",
-    "start": 0,
-    "end": 1
-  }
-}
-```
-
-```json
-// error 1001
-```
-
-### clips.split
-
-Split a clip in two. The left piece keeps the clip's id. Undoable.
-
-| Parameter | Type | Required | Description |
-|---|---|---|---|
-| `track` | `TrackId` | yes | The track's id. (1 to 64 characters) |
-| `clip` | `ClipId` | yes | The clip's id. (1 to 64 characters) |
-| `at` | `number` | yes | Where to cut, in quarters on the track's clock. Must be inside the clip. (≥ 0) |
-
-Result: `{ /** The pieces, left to right. */ clips: Clip[]; }`
-
-Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
-
-OSC: not available.
-
-Sends: `clips.changed`
-
-Example, Cut a four-quarter clip in the middle (after clips.addMidi):
-
-```ts
-await ms.clips.split({ track: "bells", clip: "c1", at: 2 });
-```
-
-```json
-{
-  "jsonrpc": "2.0",
-  "id": 1,
-  "method": "clips.split",
-  "params": {
-    "track": "bells",
-    "clip": "c1",
-    "at": 2
-  }
-}
-```
-
-```json
-{
-  "clips": [
-    {
-      "id": "c1",
-      "type": "midi",
-      "name": "",
-      "start": 0,
-      "length": 2,
-      "notes": []
-    },
-    {
-      "id": "c2",
-      "type": "midi",
-      "name": "",
-      "start": 2,
-      "length": 2,
-      "notes": [],
-      "offset": 2
-    }
-  ]
-}
-```
-
-Example, A cut outside the clip is refused (after clips.addMidi):
-
-```ts
-await ms.clips.split({ track: "bells", clip: "c1", at: 9 });
-```
-
-```json
-{
-  "jsonrpc": "2.0",
-  "id": 1,
-  "method": "clips.split",
-  "params": {
-    "track": "bells",
-    "clip": "c1",
-    "at": 9
-  }
-}
-```
-
-```json
-// error 1004
-```
-
-Example, An unknown clip is not found:
-
-```ts
-await ms.clips.split({ track: "bells", clip: "nope", at: 1 });
-```
-
-```json
-{
-  "jsonrpc": "2.0",
-  "id": 1,
-  "method": "clips.split",
-  "params": {
-    "track": "bells",
-    "clip": "nope",
-    "at": 1
-  }
-}
-```
-
-```json
-// error 1001
-```
-
-### clips.duplicate
-
-Copy a clip to another place on its track. Undoable.
-
-| Parameter | Type | Required | Description |
-|---|---|---|---|
-| `track` | `TrackId` | yes | The track's id. (1 to 64 characters) |
-| `clip` | `ClipId` | yes | The clip's id. (1 to 64 characters) |
-| `start` | `number` | yes | Where the copy starts, in quarters on the track's clock. (≥ 0) |
-
-Result: `Clip`
-
-Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
-
-OSC: not available.
-
-Sends: `clips.changed`
-
-Example, Copy a clip to quarter 8 (after clips.addMidi):
-
-```ts
-await ms.clips.duplicate({ track: "bells", clip: "c1", start: 8 });
-```
-
-```json
-{
-  "jsonrpc": "2.0",
-  "id": 1,
-  "method": "clips.duplicate",
-  "params": {
-    "track": "bells",
-    "clip": "c1",
-    "start": 8
-  }
-}
-```
-
-```json
-{
-  "id": "c2",
-  "type": "midi",
-  "name": "",
-  "start": 8,
-  "length": 4,
-  "notes": []
-}
-```
-
-Example, An unknown clip is not found:
-
-```ts
-await ms.clips.duplicate({ track: "bells", clip: "nope", start: 0 });
-```
-
-```json
-{
-  "jsonrpc": "2.0",
-  "id": 1,
-  "method": "clips.duplicate",
-  "params": {
-    "track": "bells",
-    "clip": "nope",
-    "start": 0
-  }
-}
-```
-
-```json
-// error 1001
-```
-
-### clips.setLoop
-
-Loop the start of a clip's content. Content [0, loop) repeats for as long as the clip lasts. MIDI clips and audio clips that follow the tempo. Undoable.
-
-| Parameter | Type | Required | Description |
-|---|---|---|---|
-| `track` | `TrackId` | yes | The track's id. (1 to 64 characters) |
-| `clip` | `ClipId` | yes | The clip's id. (1 to 64 characters) |
-| `loop` | `number` | yes | Loop length in quarters; 0 turns looping off. (≥ 0) |
-
-Result: `Clip`
-
-Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
-
-OSC: not available.
-
-Sends: `clips.changed`
-
-Example, Loop the first bar (after clips.addMidi):
-
-```ts
-await ms.clips.setLoop({ track: "bells", clip: "c1", loop: 1 });
-```
-
-```json
-{
-  "jsonrpc": "2.0",
-  "id": 1,
-  "method": "clips.setLoop",
-  "params": {
-    "track": "bells",
-    "clip": "c1",
-    "loop": 1
-  }
-}
-```
-
-```json
-{
-  "id": "c1",
-  "type": "midi",
-  "name": "",
-  "start": 0,
-  "length": 4,
-  "notes": [],
-  "loop": 1
-}
-```
-
-Example, An audio clip at its own speed cannot loop (after clips.addAudio):
-
-```ts
-await ms.clips.setLoop({ track: "bells", clip: "c1", loop: 1 });
-```
-
-```json
-{
-  "jsonrpc": "2.0",
-  "id": 1,
-  "method": "clips.setLoop",
-  "params": {
-    "track": "bells",
-    "clip": "c1",
-    "loop": 1
-  }
-}
-```
-
-```json
-// error 1004
-```
-
-Example, An unknown clip is not found:
-
-```ts
-await ms.clips.setLoop({ track: "bells", clip: "nope", loop: 1 });
-```
-
-```json
-{
-  "jsonrpc": "2.0",
-  "id": 1,
-  "method": "clips.setLoop",
-  "params": {
-    "track": "bells",
-    "clip": "nope",
-    "loop": 1
-  }
-}
-```
-
-```json
-// error 1001
-```
-
-### clips.setFades
-
-Set an audio clip's fade-in and fade-out. Equal-power fades, in seconds. Undoable.
-
-| Parameter | Type | Required | Description |
-|---|---|---|---|
-| `track` | `TrackId` | yes | The track's id. (1 to 64 characters) |
-| `clip` | `ClipId` | yes | The clip's id. (1 to 64 characters) |
-| `fadeIn` | `number` | no | Fade-in in seconds. (≥ 0) |
-| `fadeOut` | `number` | no | Fade-out in seconds. (≥ 0) |
-
-Result: `Clip`
-
-Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
-
-OSC: not available.
-
-Sends: `clips.changed`
-
-Example, Fade a sample in and out (after clips.addAudio):
-
-```ts
-await ms.clips.setFades({ track: "bells", clip: "c1", fadeIn: 0.01, fadeOut: 0.5 });
-```
-
-```json
-{
-  "jsonrpc": "2.0",
-  "id": 1,
-  "method": "clips.setFades",
-  "params": {
-    "track": "bells",
-    "clip": "c1",
-    "fadeIn": 0.01,
-    "fadeOut": 0.5
-  }
-}
-```
-
-```json
-{
-  "id": "c1",
-  "type": "audio",
-  "name": "",
-  "start": 0,
-  "length": 0,
-  "notes": [],
-  "fadeIn": 0.01,
-  "fadeOut": 0.5
-}
-```
-
-Example, MIDI clips have no fades (after clips.addMidi):
-
-```ts
-await ms.clips.setFades({ track: "bells", clip: "c1", fadeIn: 1 });
-```
-
-```json
-{
-  "jsonrpc": "2.0",
-  "id": 1,
-  "method": "clips.setFades",
-  "params": {
-    "track": "bells",
-    "clip": "c1",
-    "fadeIn": 1
-  }
-}
-```
-
-```json
-// error 1004
-```
-
-Example, An unknown clip is not found:
-
-```ts
-await ms.clips.setFades({ track: "bells", clip: "nope" });
-```
-
-```json
-{
-  "jsonrpc": "2.0",
-  "id": 1,
-  "method": "clips.setFades",
-  "params": {
-    "track": "bells",
-    "clip": "nope"
-  }
-}
-```
-
-```json
-// error 1001
-```
-
-### clips.setGain
-
-Set a clip's gain. Audio clips. Undoable.
-
-| Parameter | Type | Required | Description |
-|---|---|---|---|
-| `track` | `TrackId` | yes | The track's id. (1 to 64 characters) |
-| `clip` | `ClipId` | yes | The clip's id. (1 to 64 characters) |
-| `gain` | `number` | yes | Linear gain, 0 to 8 (1 leaves the sound as it is). (≥ 0, ≤ 8) |
-
-Result: `Clip`
-
-Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
-
-OSC: not available.
-
-Sends: `clips.changed`
-
-Example, Halve a sample's level (after clips.addAudio):
-
-```ts
-await ms.clips.setGain({ track: "bells", clip: "c1", gain: 0.5 });
-```
-
-```json
-{
-  "jsonrpc": "2.0",
-  "id": 1,
-  "method": "clips.setGain",
-  "params": {
-    "track": "bells",
-    "clip": "c1",
-    "gain": 0.5
-  }
-}
-```
-
-```json
-{
-  "id": "c1",
-  "type": "audio",
-  "name": "",
-  "start": 0,
-  "length": 0,
-  "notes": [],
-  "gain": 0.5
-}
-```
-
-Example, An unknown clip is not found:
-
-```ts
-await ms.clips.setGain({ track: "bells", clip: "nope", gain: 1 });
-```
-
-```json
-{
-  "jsonrpc": "2.0",
-  "id": 1,
-  "method": "clips.setGain",
-  "params": {
-    "track": "bells",
-    "clip": "nope",
-    "gain": 1
-  }
-}
-```
-
-```json
-// error 1001
-```
-
-### clips.setFollowTempo
-
-Make an audio clip follow the track's tempo, or play at its own speed. Following the tempo time-stretches the sound (pitch stays). The clip then has a length, offset and loop in quarters like a MIDI clip. Undoable.
-
-| Parameter | Type | Required | Description |
-|---|---|---|---|
-| `track` | `TrackId` | yes | The track's id. (1 to 64 characters) |
-| `clip` | `ClipId` | yes | The clip's id. (1 to 64 characters) |
-| `on` | `boolean` | yes | true to follow the tempo, false for the source's own speed. |
-| `bpm` | `number` | no | The tempo the source was played at. Left out: the tempo at the clip now, so nothing changes until the tempo does. (> 0) |
-
-Result: `Clip`
-
-Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
-
-OSC: not available.
-
-Sends: `clips.changed`
-
-Example, A sample recorded at 100 bpm (after clips.addAudio):
-
-```ts
-await ms.clips.setFollowTempo({ track: "bells", clip: "c1", on: true, bpm: 100 });
-```
-
-```json
-{
-  "jsonrpc": "2.0",
-  "id": 1,
-  "method": "clips.setFollowTempo",
-  "params": {
-    "track": "bells",
-    "clip": "c1",
-    "on": true,
-    "bpm": 100
-  }
-}
-```
-
-```json
-{
-  "id": "c1",
-  "type": "audio",
-  "name": "",
-  "start": 0,
-  "length": 0,
-  "notes": [],
-  "followTempo": {
-    "bpm": 100
-  }
-}
-```
-
-Example, An unknown clip is not found:
-
-```ts
-await ms.clips.setFollowTempo({ track: "bells", clip: "nope", on: true });
-```
-
-```json
-{
-  "jsonrpc": "2.0",
-  "id": 1,
-  "method": "clips.setFollowTempo",
-  "params": {
-    "track": "bells",
-    "clip": "nope",
-    "on": true
-  }
-}
-```
-
-```json
-// error 1001
-```
-
-### clips.rename
-
-Rename a clip. Undoable.
-
-| Parameter | Type | Required | Description |
-|---|---|---|---|
-| `track` | `TrackId` | yes | The track's id. (1 to 64 characters) |
-| `clip` | `ClipId` | yes | The clip's id. (1 to 64 characters) |
-| `name` | `string` | yes | The new name. (up to 200 characters) |
-
-Result: `Clip`
-
-Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
-
-OSC: not available.
-
-Sends: `clips.changed`
-
-Example, Name a clip (after clips.addMidi):
-
-```ts
-await ms.clips.rename({ track: "bells", clip: "c1", name: "Verse" });
-```
-
-```json
-{
-  "jsonrpc": "2.0",
-  "id": 1,
-  "method": "clips.rename",
-  "params": {
-    "track": "bells",
-    "clip": "c1",
-    "name": "Verse"
-  }
-}
-```
-
-```json
-{
-  "id": "c1",
-  "type": "midi",
-  "name": "Verse",
-  "start": 0,
-  "length": 4,
-  "notes": []
-}
-```
-
-Example, An unknown clip is not found:
-
-```ts
-await ms.clips.rename({ track: "bells", clip: "nope", name: "x" });
-```
-
-```json
-{
-  "jsonrpc": "2.0",
-  "id": 1,
-  "method": "clips.rename",
-  "params": {
-    "track": "bells",
-    "clip": "nope",
-    "name": "x"
-  }
-}
-```
-
-```json
-// error 1001
-```
-
-### clips.setEnvelope
-
-Replace an audio clip's gain envelope. Points are placed by source time, so the shape stays on the sound when the clip is trimmed, split or stretched. An empty list makes the clip flat again. Undoable.
-
-| Parameter | Type | Required | Description |
-|---|---|---|---|
-| `track` | `TrackId` | yes | The track's id. (1 to 64 characters) |
-| `clip` | `ClipId` | yes | The clip's id. (1 to 64 characters) |
-| `envelope` | `GainPoint[]` | yes | The new points, in any order. |
-
-Result: `Clip`
-
-Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
-
-OSC: not available.
-
-Sends: `clips.changed`
-
-Example, Duck the tail of a sample (after clips.addAudio):
-
-```ts
-await ms.clips.setEnvelope({ track: "bells", clip: "c1", envelope: [{at: 0.5, gain: 1}, {at: 0, gain: 1}, {at: 1, gain: 0.25}] });
-```
-
-```json
-{
-  "jsonrpc": "2.0",
-  "id": 1,
-  "method": "clips.setEnvelope",
-  "params": {
-    "track": "bells",
-    "clip": "c1",
-    "envelope": [
-      {
-        "at": 0.5,
-        "gain": 1
-      },
-      {
-        "at": 0,
-        "gain": 1
-      },
-      {
-        "at": 1,
-        "gain": 0.25
-      }
-    ]
-  }
-}
-```
-
-```json
-{
-  "id": "c1",
-  "type": "audio",
-  "name": "",
-  "start": 0,
-  "length": 0,
-  "notes": [],
-  "envelope": [
-    {
-      "at": 0,
-      "gain": 1
-    },
-    {
-      "at": 0.5,
-      "gain": 1
-    },
-    {
-      "at": 1,
-      "gain": 0.25
-    }
-  ]
-}
-```
-
-Example, MIDI clips have no envelope (after clips.addMidi):
-
-```ts
-await ms.clips.setEnvelope({ track: "bells", clip: "c1", envelope: [] });
-```
-
-```json
-{
-  "jsonrpc": "2.0",
-  "id": 1,
-  "method": "clips.setEnvelope",
-  "params": {
-    "track": "bells",
-    "clip": "c1",
-    "envelope": []
-  }
-}
-```
-
-```json
-// error 1004
-```
-
-Example, An unknown clip is not found:
-
-```ts
-await ms.clips.setEnvelope({ track: "bells", clip: "nope", envelope: [] });
-```
-
-```json
-{
-  "jsonrpc": "2.0",
-  "id": 1,
-  "method": "clips.setEnvelope",
-  "params": {
-    "track": "bells",
-    "clip": "nope",
-    "envelope": []
-  }
-}
-```
-
-```json
-// error 1001
-```
-
-### clips.reverse
-
-Play an audio clip backwards. Writes a reversed copy of the source next to the project's audio and points the clip at it; the same stretch of sound plays in the same place, back to front. The envelope is mirrored with it. Undoable.
-
-| Parameter | Type | Required | Description |
-|---|---|---|---|
-| `track` | `TrackId` | yes | The track's id. (1 to 64 characters) |
-| `clip` | `ClipId` | yes | The clip's id. (1 to 64 characters) |
-
-Result: `Clip`
-
-Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
-
-OSC: not available.
-
-Sends: `clips.changed`
-
-Example, Reverse a sample (after clips.addAudio):
-
-```ts
-await ms.clips.reverse({ track: "bells", clip: "c1" });
-```
-
-```json
-{
-  "jsonrpc": "2.0",
-  "id": 1,
-  "method": "clips.reverse",
-  "params": {
-    "track": "bells",
-    "clip": "c1"
-  }
-}
-```
-
-```json
-{
-  "id": "c1",
-  "type": "audio",
-  "name": "",
-  "start": 0,
-  "length": 0,
-  "notes": [],
-  "source": {
-    "offset": 0,
-    "frames": 76800,
-    "length": 76800,
-    "sampleRate": 48000,
-    "channels": 2
-  }
-}
-```
-
-Example, An unknown clip is not found:
-
-```ts
-await ms.clips.reverse({ track: "bells", clip: "nope" });
-```
-
-```json
-{
-  "jsonrpc": "2.0",
-  "id": 1,
-  "method": "clips.reverse",
-  "params": {
-    "track": "bells",
-    "clip": "nope"
-  }
-}
-```
-
-```json
-// error 1001
-```
-
-### clips.normalize
-
-Set an audio clip's gain so its loudest moment reaches a level. Measures the loudest sample the clip plays (after its envelope) and sets the clip gain. The audio file is not changed. Undoable.
-
-| Parameter | Type | Required | Description |
-|---|---|---|---|
-| `track` | `TrackId` | yes | The track's id. (1 to 64 characters) |
-| `clip` | `ClipId` | yes | The clip's id. (1 to 64 characters) |
-| `peak` | `number` | no | The level to reach, in dBFS. (≥ -60, ≤ 6) |
-
-Result: `Clip`
-
-Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
-
-OSC: not available.
-
-Sends: `clips.changed`
-
-Example, Normalize to -1 dBFS (after clips.addAudio):
-
-```ts
-await ms.clips.normalize({ track: "bells", clip: "c1", peak: -1 });
-```
-
-```json
-{
-  "jsonrpc": "2.0",
-  "id": 1,
-  "method": "clips.normalize",
-  "params": {
-    "track": "bells",
-    "clip": "c1",
-    "peak": -1
-  }
-}
-```
-
-```json
-{
-  "id": "c1",
-  "type": "audio",
-  "name": "",
-  "start": 0,
-  "length": 0,
-  "notes": [],
-  "gain": 1
-}
-```
-
-Example, An unknown clip is not found:
-
-```ts
-await ms.clips.normalize({ track: "bells", clip: "nope" });
-```
-
-```json
-{
-  "jsonrpc": "2.0",
-  "id": 1,
-  "method": "clips.normalize",
-  "params": {
-    "track": "bells",
-    "clip": "nope"
-  }
-}
-```
-
-```json
-// error 1001
-```
-
-### clips.transients
-
-Find where sounds start inside an audio clip. Drum hits, plucks and note attacks, as quarters on the track's clock, at least 50 ms apart. Nothing within 10 ms of the clip start is listed. Nothing changes; use clips.slice to cut there.
-
-| Parameter | Type | Required | Description |
-|---|---|---|---|
-| `track` | `TrackId` | yes | The track's id. (1 to 64 characters) |
-| `clip` | `ClipId` | yes | The clip's id. (1 to 64 characters) |
-| `sensitivity` | `number` | no | 0 finds only strong hits, 1 soft attacks too. (≥ 0, ≤ 1) |
-
-Result: `{ /** Quarters on the track's clock, in order. */ transients: number[]; }`
-
-Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.)
-
-OSC: not available.
-
-Example, A single bell has no cut points after its start (after clips.addAudio):
-
-```ts
-await ms.clips.transients({ track: "bells", clip: "c1" });
-```
-
-```json
-{
-  "jsonrpc": "2.0",
-  "id": 1,
-  "method": "clips.transients",
-  "params": {
-    "track": "bells",
-    "clip": "c1"
-  }
-}
-```
-
-```json
-{
-  "transients": []
-}
-```
-
-Example, An unknown clip is not found:
-
-```ts
-await ms.clips.transients({ track: "bells", clip: "nope" });
-```
-
-```json
-{
-  "jsonrpc": "2.0",
-  "id": 1,
-  "method": "clips.transients",
-  "params": {
-    "track": "bells",
-    "clip": "nope"
-  }
-}
-```
-
-```json
-// error 1001
-```
-
-### clips.slice
-
-Cut a clip into pieces. Splits at each position inside the clip, or, with no positions, at the transients clips.transients finds. One undo step for the whole slice.
-
-| Parameter | Type | Required | Description |
-|---|---|---|---|
-| `track` | `TrackId` | yes | The track's id. (1 to 64 characters) |
-| `clip` | `ClipId` | yes | The clip's id. (1 to 64 characters) |
-| `at` | `number[]` | no | Where to cut, in quarters on the track's clock. Positions outside the clip are skipped. |
-| `sensitivity` | `number` | no | Without `at`: how readily transients are found, 0 to 1. (≥ 0, ≤ 1) |
-
-Result: `{ /** The pieces, left to right. */ clips: Clip[]; }`
-
-Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
-
-OSC: not available.
-
-Sends: `clips.changed`
-
-Example, Cut a clip into quarters (after clips.addMidi):
-
-```ts
-await ms.clips.slice({ track: "bells", clip: "c1", at: [3, 1, 2, 7] });
-```
-
-```json
-{
-  "jsonrpc": "2.0",
-  "id": 1,
-  "method": "clips.slice",
-  "params": {
-    "track": "bells",
-    "clip": "c1",
-    "at": [
-      3,
-      1,
-      2,
-      7
-    ]
-  }
-}
-```
-
-```json
-{
-  "clips": [
-    {
-      "id": "c1",
-      "type": "midi",
-      "name": "",
-      "start": 0,
-      "length": 1,
-      "notes": []
-    },
-    {
-      "id": "c2",
-      "type": "midi",
-      "name": "",
-      "start": 1,
-      "length": 1,
-      "notes": [],
-      "offset": 1
-    },
-    {
-      "id": "c3",
-      "type": "midi",
-      "name": "",
-      "start": 2,
-      "length": 1,
-      "notes": [],
-      "offset": 2
-    },
-    {
-      "id": "c4",
-      "type": "midi",
-      "name": "",
-      "start": 3,
-      "length": 1,
-      "notes": [],
-      "offset": 3
-    }
-  ]
-}
-```
-
-Example, No position inside the clip is refused (after clips.addMidi):
-
-```ts
-await ms.clips.slice({ track: "bells", clip: "c1", at: [9] });
-```
-
-```json
-{
-  "jsonrpc": "2.0",
-  "id": 1,
-  "method": "clips.slice",
-  "params": {
-    "track": "bells",
-    "clip": "c1",
-    "at": [
-      9
-    ]
-  }
-}
-```
-
-```json
-// error 1004
-```
-
-Example, An unknown clip is not found:
-
-```ts
-await ms.clips.slice({ track: "bells", clip: "nope" });
-```
-
-```json
-{
-  "jsonrpc": "2.0",
-  "id": 1,
-  "method": "clips.slice",
-  "params": {
-    "track": "bells",
-    "clip": "nope"
-  }
-}
-```
-
-```json
-// error 1001
-```
-
-### clips.peaks
-
-Read an audio clip's waveform for drawing. The lowest and highest sample of each of `points` equal pieces of the source (all channels together). Nothing changes.
-
-| Parameter | Type | Required | Description |
-|---|---|---|---|
-| `track` | `TrackId` | yes | The track's id. (1 to 64 characters) |
-| `clip` | `ClipId` | yes | The clip's id. (1 to 64 characters) |
-| `points` | `number` | no | How many pieces. (≥ 1, ≤ 8192) |
-| `from` | `number` | no | First source frame. Default: the start of the source. (≥ 0) |
-| `to` | `number` | no | Source frame to stop before. Default: the end of the source. (≥ 0) |
-
-Result: `{ from: number; to: number; min: number[]; max: number[]; }`
-
-Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.)
-
-OSC: not available.
-
-Example, Four points of a bell (after clips.addAudio):
-
-```ts
-await ms.clips.peaks({ track: "bells", clip: "c1", points: 4 });
-```
-
-```json
-{
-  "jsonrpc": "2.0",
-  "id": 1,
-  "method": "clips.peaks",
-  "params": {
-    "track": "bells",
-    "clip": "c1",
-    "points": 4
-  }
-}
-```
-
-```json
-{
-  "from": 0,
-  "to": 76800,
-  "min": [
-    0,
-    0,
-    0,
-    0
-  ],
-  "max": [
-    0,
-    0,
-    0,
-    0
-  ]
-}
-```
-
-Example, MIDI clips have no waveform (after clips.addMidi):
-
-```ts
-await ms.clips.peaks({ track: "bells", clip: "c1" });
-```
-
-```json
-{
-  "jsonrpc": "2.0",
-  "id": 1,
-  "method": "clips.peaks",
-  "params": {
-    "track": "bells",
-    "clip": "c1"
-  }
-}
-```
-
-```json
-// error 1004
-```
-
-Example, An unknown clip is not found:
-
-```ts
-await ms.clips.peaks({ track: "bells", clip: "nope" });
-```
-
-```json
-{
-  "jsonrpc": "2.0",
-  "id": 1,
-  "method": "clips.peaks",
-  "params": {
-    "track": "bells",
-    "clip": "nope"
-  }
-}
-```
-
-```json
-// error 1001
-```
-
 ### clips.remove
 
 Remove a clip.
@@ -3014,403 +1709,6 @@ await ms.clips.remove({ track: "drums", clip: "c1" });
 ```json
 {
   "removed": "c1"
-}
-```
-
-### ports.register
-
-Register an output port: this connection then receives a ports.frame event for it about rateHz times a second, ahead of time. For drivers such as DMX lighting. The port goes away when this connection closes. Registering an id again from the same connection updates it.
-
-| Parameter | Type | Required | Description |
-|---|---|---|---|
-| `id` | `string` | yes | The port's id, unique in this session. (1 to 100 characters) |
-| `name` | `string` | no | A display name. Default: the id. (up to 200 characters) |
-| `rateHz` | `number` | no | Default 40. (≥ 1, ≤ 1000) |
-| `latencyMs` | `number` | no | Default 0. (≥ 0, ≤ 2000) |
-| `leadMs` | `number` | no | Default 120. (≥ 10, ≤ 2000) |
-| `mirror` | `string` | no | Receive the frames of the tracks routed to this other port as well, e.g. a visualizer next to a driver. |
-
-Result: `Port`
-
-Errors: 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.)
-
-OSC: not available.
-
-Example, Register a DMX port:
-
-```ts
-await ms.ports.register({ id: "dmx", name: "DMX" });
-```
-
-```json
-{
-  "jsonrpc": "2.0",
-  "id": 1,
-  "method": "ports.register",
-  "params": {
-    "id": "dmx",
-    "name": "DMX"
-  }
-}
-```
-
-```json
-{
-  "id": "dmx",
-  "name": "DMX",
-  "rateHz": 40,
-  "latencyMs": 0,
-  "leadMs": 120,
-  "mirror": ""
-}
-```
-
-### ports.unregister
-
-Remove an output port this connection registered.
-
-| Parameter | Type | Required | Description |
-|---|---|---|---|
-| `id` | `string` | yes | The port's id. |
-
-Result: `{ removed: string; }`
-
-Errors: 1001 Not found (Names the clock or track that does not exist.)
-
-OSC: not available.
-
-Example, Remove the DMX port (after ports.register):
-
-```ts
-await ms.ports.unregister({ id: "dmx" });
-```
-
-```json
-{
-  "jsonrpc": "2.0",
-  "id": 1,
-  "method": "ports.unregister",
-  "params": {
-    "id": "dmx"
-  }
-}
-```
-
-```json
-{
-  "removed": "dmx"
-}
-```
-
-### ports.list
-
-List the output ports registered now.
-
-No parameters.
-
-Result: `{ ports: Port[]; }`
-
-OSC: not available.
-
-Example, No ports yet:
-
-```ts
-await ms.ports.list();
-```
-
-```json
-{
-  "jsonrpc": "2.0",
-  "id": 1,
-  "method": "ports.list",
-  "params": {}
-}
-```
-
-```json
-{
-  "ports": []
-}
-```
-
-### signals.registerType
-
-Offer a kind of signal track (its lanes, port and mixer controls) that people can add from the app or tracks.add. Goes away when this connection closes; tracks already made from it stay.
-
-| Parameter | Type | Required | Description |
-|---|---|---|---|
-| `id` | `string` | yes | The type's id; use your extension id as a prefix, e.g. org.example.dmx/light. (1 to 200 characters) |
-| `name` | `string` | yes | A display name, also the base of new tracks' names. (up to 200 characters) |
-| `port` | `string` | no | Port for new tracks. |
-| `loop` | `number` | no | Loop length for new tracks in quarters; 0 for none. (≥ 0) |
-| `lanes` | `SignalLane[]` | yes | Template lanes for new tracks. |
-| `controls` | `unknown[]` | no | Mixer controls for tracks of this type, kept as declared. |
-
-Result: `TrackType`
-
-Errors: 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.)
-
-OSC: not available.
-
-Example, Offer a one-channel light:
-
-```ts
-await ms.signals.registerType({ id: "org.example/light", name: "Light", port: "dmx", lanes: [{id: "dim", name: "Dimmer", min: 0, max: 255, address: "1/1"}] });
-```
-
-```json
-{
-  "jsonrpc": "2.0",
-  "id": 1,
-  "method": "signals.registerType",
-  "params": {
-    "id": "org.example/light",
-    "name": "Light",
-    "port": "dmx",
-    "lanes": [
-      {
-        "id": "dim",
-        "name": "Dimmer",
-        "min": 0,
-        "max": 255,
-        "address": "1/1"
-      }
-    ]
-  }
-}
-```
-
-```json
-{
-  "id": "org.example/light",
-  "name": "Light",
-  "port": "dmx",
-  "loop": 0,
-  "lanes": [
-    {
-      "id": "dim",
-      "name": "Dimmer",
-      "kind": "curve",
-      "min": 0,
-      "max": 255,
-      "default": 0,
-      "address": "1/1",
-      "points": [],
-      "cues": []
-    }
-  ]
-}
-```
-
-### signals.listTypes
-
-List the signal track types offered now.
-
-No parameters.
-
-Result: `{ types: TrackType[]; }`
-
-OSC: not available.
-
-Example, No types yet:
-
-```ts
-await ms.signals.listTypes();
-```
-
-```json
-{
-  "jsonrpc": "2.0",
-  "id": 1,
-  "method": "signals.listTypes",
-  "params": {}
-}
-```
-
-```json
-{
-  "types": []
-}
-```
-
-### signals.get
-
-A signal track's lanes, loop and port.
-
-| Parameter | Type | Required | Description |
-|---|---|---|---|
-| `track` | `TrackId` | yes | A signal track's id. (1 to 64 characters) |
-
-Result: `SignalTrack`
-
-Errors: 1001 Not found (Names the clock or track that does not exist.)
-
-OSC: not available.
-
-Example, Read a new signal track (after tracks.add):
-
-```ts
-await ms.signals.get({ track: "t3" });
-```
-
-```json
-{
-  "jsonrpc": "2.0",
-  "id": 1,
-  "method": "signals.get",
-  "params": {
-    "track": "t3"
-  }
-}
-```
-
-```json
-{
-  "type": "",
-  "port": "",
-  "loop": 0,
-  "lanes": [
-    {
-      "id": "value",
-      "name": "Value",
-      "kind": "curve",
-      "min": 0,
-      "max": 1,
-      "default": 0,
-      "address": "",
-      "points": [],
-      "cues": []
-    }
-  ]
-}
-```
-
-### signals.set
-
-Change a signal track's port, loop or lanes (all lanes at once). Leave a field out to keep it. One undo step.
-
-| Parameter | Type | Required | Description |
-|---|---|---|---|
-| `track` | `TrackId` | yes | A signal track's id. (1 to 64 characters) |
-| `port` | `string` | no | Output port id; "" for none. |
-| `loop` | `number` | no | Repeat every this many quarters; 0 plays once. (≥ 0) |
-| `lanes` | `SignalLane[]` | no | Every lane, replacing the current ones. |
-
-Result: `SignalTrack`
-
-Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
-
-OSC: not available.
-
-Sends: `clips.changed`
-
-Example, Loop a 7/8 bar on the DMX port (after tracks.add):
-
-```ts
-await ms.signals.set({ track: "t3", port: "dmx", loop: 3.5 });
-```
-
-```json
-{
-  "jsonrpc": "2.0",
-  "id": 1,
-  "method": "signals.set",
-  "params": {
-    "track": "t3",
-    "port": "dmx",
-    "loop": 3.5
-  }
-}
-```
-
-```json
-{
-  "type": "",
-  "port": "dmx",
-  "loop": 3.5,
-  "lanes": [
-    {
-      "id": "value",
-      "name": "Value",
-      "kind": "curve",
-      "min": 0,
-      "max": 1,
-      "default": 0,
-      "address": "",
-      "points": [],
-      "cues": []
-    }
-  ]
-}
-```
-
-### signals.setLane
-
-Add or replace one lane of a signal track (matched by id). One undo step.
-
-| Parameter | Type | Required | Description |
-|---|---|---|---|
-| `track` | `TrackId` | yes | A signal track's id. (1 to 64 characters) |
-| `lane` | `SignalLane` | yes | The lane; an existing lane with the same id is replaced. |
-
-Result: `SignalLane`
-
-Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
-
-OSC: not available.
-
-Sends: `clips.changed`
-
-Example, Fade up over a bar (after tracks.add):
-
-```ts
-await ms.signals.setLane({ track: "t3", lane: {id: "value", points: [{quarter: 0, value: 0}, {quarter: 4, value: 1}]} });
-```
-
-```json
-{
-  "jsonrpc": "2.0",
-  "id": 1,
-  "method": "signals.setLane",
-  "params": {
-    "track": "t3",
-    "lane": {
-      "id": "value",
-      "points": [
-        {
-          "quarter": 0,
-          "value": 0
-        },
-        {
-          "quarter": 4,
-          "value": 1
-        }
-      ]
-    }
-  }
-}
-```
-
-```json
-{
-  "id": "value",
-  "name": "value",
-  "kind": "curve",
-  "min": 0,
-  "max": 1,
-  "default": 0,
-  "address": "",
-  "points": [
-    {
-      "quarter": 0,
-      "value": 0
-    },
-    {
-      "quarter": 4,
-      "value": 1
-    }
-  ],
-  "cues": []
 }
 ```
 
@@ -4693,518 +2991,6 @@ await ms.project.open({ path: "/no/such/project" });
 // error 1006
 ```
 
-### project.preload
-
-Read the next project ahead of time, while this one keeps playing, so project.open of the same path starts at once. Reads the project file, its audio clips and its Faust modules and plugins (in the background; show.get says when they are ready). Only one project is preloaded at a time: preloading another replaces it, and opening a different project drops it. If the file changes before it opens, it is read again. Only from programs on this computer.
-
-| Parameter | Type | Required | Description |
-|---|---|---|---|
-| `path` | `string` | yes | The folder or file, as for project.open. (1 to 4096 characters) |
-
-Result: `PreloadState`
-
-Errors: 1006 Failed (A file operation failed; the message says why.); 1007 Only from this computer (File access is only allowed to programs on the same computer as Signalbox.)
-
-OSC: not available.
-
-Sends: `show.changed`
-
-Example, Preload the next song (after project.save):
-
-```ts
-await ms.project.preload({ path: "{tmp}/next-song" });
-```
-
-```json
-{
-  "jsonrpc": "2.0",
-  "id": 1,
-  "method": "project.preload",
-  "params": {
-    "path": "{tmp}/next-song"
-  }
-}
-```
-
-```json
-{
-  "path": "{tmp}/next-song",
-  "ready": true,
-  "slots": 0,
-  "slotsReady": 0,
-  "audioFiles": 0,
-  "errors": []
-}
-```
-
-Example, A missing project:
-
-```ts
-await ms.project.preload({ path: "{tmp}/no-such-song" });
-```
-
-```json
-{
-  "jsonrpc": "2.0",
-  "id": 1,
-  "method": "project.preload",
-  "params": {
-    "path": "{tmp}/no-such-song"
-  }
-}
-```
-
-```json
-// error 1006
-```
-
-### show.get
-
-Performance mode: whether show-safe is on, and the preloaded next project.
-
-No parameters.
-
-Result: `ShowState`
-
-OSC: not available.
-
-Example, Read the show state:
-
-```ts
-await ms.show.get();
-```
-
-```json
-{
-  "jsonrpc": "2.0",
-  "id": 1,
-  "method": "show.get",
-  "params": {}
-}
-```
-
-```json
-{
-  "safe": false,
-  "preload": null
-}
-```
-
-### show.set
-
-Turn show-safe mode on or off. While it is on, methods that change the project's structure (adding or removing tracks, clips, buses and slots, changing meters and links, installing extensions, starting an export) are refused with error 1010, from the API and in the app. Playing, stopping, tempo, mixing, muting and opening projects still work. It is not saved in the project.
-
-| Parameter | Type | Required | Description |
-|---|---|---|---|
-| `safe` | `boolean` | yes | True to lock structural edits. |
-
-Result: `ShowState`
-
-OSC: `/signalbox/show/set` with arguments `safe`
-
-Sends: `show.changed`
-
-Example, Lock the show:
-
-```ts
-await ms.show.set({ safe: true });
-```
-
-```json
-{
-  "jsonrpc": "2.0",
-  "id": 1,
-  "method": "show.set",
-  "params": {
-    "safe": true
-  }
-}
-```
-
-```json
-{
-  "safe": true,
-  "preload": null
-}
-```
-
-### bus.post
-
-Send a message to every client listening for bus.message: a way for an extension's panel and its process (or two extensions) to talk. Messages are not stored: only connections subscribed at the time get them, the sender included. Keep them small (64 KB at most).
-
-| Parameter | Type | Required | Description |
-|---|---|---|---|
-| `topic` | `string` | yes | What the message is about; use your extension id, or id/something. (1 to 200 characters) |
-| `data` | `unknown` | no | Anything JSON. |
-
-Result: `{ /** How many connections it went to. */ delivered: number; }`
-
-OSC: not available.
-
-Sends: `bus.message`
-
-Example, Ask a setlist for its state:
-
-```ts
-await ms.bus.post({ topic: "org.example.demo", data: {want: "state"} });
-```
-
-```json
-{
-  "jsonrpc": "2.0",
-  "id": 1,
-  "method": "bus.post",
-  "params": {
-    "topic": "org.example.demo",
-    "data": {
-      "want": "state"
-    }
-  }
-}
-```
-
-```json
-{
-  "delivered": 1
-}
-```
-
-### extensions.list
-
-List installed extensions and whether each is running.
-
-No parameters.
-
-Result: `{ extensions: Extension[]; }`
-
-OSC: not available.
-
-Example, List extensions:
-
-```ts
-await ms.extensions.list();
-```
-
-```json
-{
-  "jsonrpc": "2.0",
-  "id": 1,
-  "method": "extensions.list",
-  "params": {}
-}
-```
-
-```json
-{
-  "extensions": []
-}
-```
-
-### extensions.install
-
-Install an extension from a folder on this computer and start it. Signalbox keeps a reference to the folder (it does not copy it), checks the manifest, starts the extension in its own process with a token limited to the permissions the manifest asks for, and restarts it if it exits. Installing an id that is already installed replaces it. Only from programs on this computer.
-
-| Parameter | Type | Required | Description |
-|---|---|---|---|
-| `path` | `string` | yes | The extension's folder, holding signalbox-extension.json. (1 to 4096 characters) |
-
-Result: `Extension`
-
-Errors: 1008 Invalid extension (The folder has no valid signalbox-extension.json; the message says what is wrong.); 1007 Only from this computer (File access is only allowed to programs on the same computer as Signalbox.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
-
-OSC: not available.
-
-Sends: `extensions.changed`
-
-Example, Install the step sequencer:
-
-```ts
-await ms.extensions.install({ path: "{repo}/extensions/step-sequencer" });
-```
-
-```json
-{
-  "jsonrpc": "2.0",
-  "id": 1,
-  "method": "extensions.install",
-  "params": {
-    "path": "{repo}/extensions/step-sequencer"
-  }
-}
-```
-
-```json
-{
-  "id": "org.signalbox.step-sequencer",
-  "name": "Step sequencer",
-  "version": "0.1.0",
-  "description": "A 16-step drum and note sequencer with its own panel.",
-  "path": "{repo}/extensions/step-sequencer",
-  "enabled": true,
-  "state": "running",
-  "restarts": 0,
-  "permissions": [
-    "transport",
-    "clocks",
-    "tracks",
-    "clips",
-    "slots"
-  ],
-  "panel": "/extensions/org.signalbox.step-sequencer/",
-  "error": ""
-}
-```
-
-Example, A folder without a manifest is refused:
-
-```ts
-await ms.extensions.install({ path: "/no/such/extension" });
-```
-
-```json
-{
-  "jsonrpc": "2.0",
-  "id": 1,
-  "method": "extensions.install",
-  "params": {
-    "path": "/no/such/extension"
-  }
-}
-```
-
-```json
-// error 1008
-```
-
-### extensions.uninstall
-
-Stop and forget an extension. Its folder is left alone.
-
-| Parameter | Type | Required | Description |
-|---|---|---|---|
-| `extension` | `ExtensionId` | yes | The extension's id. (3 to 128 characters) |
-
-Result: `{ removed: ExtensionId; }`
-
-Errors: 1001 Not found (Names the clock or track that does not exist.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
-
-OSC: not available.
-
-Sends: `extensions.changed`
-
-Example, Uninstall the step sequencer (after extensions.install):
-
-```ts
-await ms.extensions.uninstall({ extension: "org.signalbox.step-sequencer" });
-```
-
-```json
-{
-  "jsonrpc": "2.0",
-  "id": 1,
-  "method": "extensions.uninstall",
-  "params": {
-    "extension": "org.signalbox.step-sequencer"
-  }
-}
-```
-
-```json
-{
-  "removed": "org.signalbox.step-sequencer"
-}
-```
-
-### extensions.setEnabled
-
-Start or stop an extension, and remember the choice.
-
-| Parameter | Type | Required | Description |
-|---|---|---|---|
-| `extension` | `ExtensionId` | yes | The extension's id. (3 to 128 characters) |
-| `enabled` | `boolean` | yes | True to run it. |
-
-Result: `Extension`
-
-Errors: 1001 Not found (Names the clock or track that does not exist.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
-
-OSC: not available.
-
-Sends: `extensions.changed`
-
-Example, Disable the step sequencer (after extensions.install):
-
-```ts
-await ms.extensions.setEnabled({ extension: "org.signalbox.step-sequencer", enabled: false });
-```
-
-```json
-{
-  "jsonrpc": "2.0",
-  "id": 1,
-  "method": "extensions.setEnabled",
-  "params": {
-    "extension": "org.signalbox.step-sequencer",
-    "enabled": false
-  }
-}
-```
-
-```json
-{
-  "id": "org.signalbox.step-sequencer",
-  "name": "Step sequencer",
-  "version": "0.1.0",
-  "description": "A 16-step drum and note sequencer with its own panel.",
-  "path": "{repo}/extensions/step-sequencer",
-  "enabled": false,
-  "state": "stopped",
-  "restarts": 0,
-  "permissions": [
-    "transport",
-    "clocks",
-    "tracks",
-    "clips",
-    "slots"
-  ],
-  "panel": "/extensions/org.signalbox.step-sequencer/",
-  "error": ""
-}
-```
-
-### extensions.restart
-
-Restart an extension's process, picking up changed files. Extensions are also restarted on their own when a file in their folder changes (hot reload), and when they exit unexpectedly (with a growing delay if they keep crashing).
-
-| Parameter | Type | Required | Description |
-|---|---|---|---|
-| `extension` | `ExtensionId` | yes | The extension's id. (3 to 128 characters) |
-
-Result: `Extension`
-
-Errors: 1001 Not found (Names the clock or track that does not exist.)
-
-OSC: not available.
-
-Sends: `extensions.changed`
-
-Example, Restart the step sequencer (after extensions.install):
-
-```ts
-await ms.extensions.restart({ extension: "org.signalbox.step-sequencer" });
-```
-
-```json
-{
-  "jsonrpc": "2.0",
-  "id": 1,
-  "method": "extensions.restart",
-  "params": {
-    "extension": "org.signalbox.step-sequencer"
-  }
-}
-```
-
-```json
-{
-  "id": "org.signalbox.step-sequencer",
-  "name": "Step sequencer",
-  "version": "0.1.0",
-  "description": "A 16-step drum and note sequencer with its own panel.",
-  "path": "{repo}/extensions/step-sequencer",
-  "enabled": true,
-  "state": "running",
-  "restarts": 0,
-  "permissions": [
-    "transport",
-    "clocks",
-    "tracks",
-    "clips",
-    "slots"
-  ],
-  "panel": "/extensions/org.signalbox.step-sequencer/",
-  "error": ""
-}
-```
-
-### events.subscribe
-
-Start receiving events. Adds the named events to this connection's subscriptions. The server then sends a notification whose method is the event name each time the event happens. Over OSC this method is not available.
-
-| Parameter | Type | Required | Description |
-|---|---|---|---|
-| `events` | `EventName[]` | yes | Event names, from the Events section. (at least 1 item, each one of "transport.changed", "clocks.tick", "clocks.changed", "tracks.changed", "track.changed", "clips.changed", "slot.changed", "mixer.changed", "export.progress", "project.changed", "recording.finished", "session.error", "extensions.changed", "extensions.log", "ports.frame", "show.changed", "bus.message", "theme.changed") |
-
-Result: `Subscriptions`
-
-OSC: not available.
-
-Example, Follow the clocks:
-
-```ts
-await ms.events.subscribe({ events: ["clocks.tick", "transport.changed"] });
-```
-
-```json
-{
-  "jsonrpc": "2.0",
-  "id": 1,
-  "method": "events.subscribe",
-  "params": {
-    "events": [
-      "clocks.tick",
-      "transport.changed"
-    ]
-  }
-}
-```
-
-```json
-{
-  "events": [
-    "clocks.tick",
-    "transport.changed"
-  ]
-}
-```
-
-### events.unsubscribe
-
-Stop receiving events.
-
-| Parameter | Type | Required | Description |
-|---|---|---|---|
-| `events` | `EventName[]` | yes | Event names to drop. (at least 1 item, each one of "transport.changed", "clocks.tick", "clocks.changed", "tracks.changed", "track.changed", "clips.changed", "slot.changed", "mixer.changed", "export.progress", "project.changed", "recording.finished", "session.error", "extensions.changed", "extensions.log", "ports.frame", "show.changed", "bus.message", "theme.changed") |
-
-Result: `Subscriptions`
-
-OSC: not available.
-
-Example, Drop clock ticks:
-
-```ts
-await ms.events.unsubscribe({ events: ["clocks.tick"] });
-```
-
-```json
-{
-  "jsonrpc": "2.0",
-  "id": 1,
-  "method": "events.unsubscribe",
-  "params": {
-    "events": [
-      "clocks.tick"
-    ]
-  }
-}
-```
-
-```json
-{
-  "events": []
-}
-```
-
 ### theme.list
 
 List the themes there are and which one is in use. Built-in themes first, then the user's themes folder (~/.signalbox/themes), then themes that extensions ship.
@@ -5596,6 +3382,2266 @@ await ms.theme.check({ theme: {id: "oops", colors: {acent: "#ff0000"}} });
   "problems": [
     "Unknown token colors.acent (see theme.tokens)"
   ]
+}
+```
+
+### extensions.list
+
+List installed extensions and whether each is running.
+
+No parameters.
+
+Result: `{ extensions: Extension[]; }`
+
+OSC: not available.
+
+Example, List extensions:
+
+```ts
+await ms.extensions.list();
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "extensions.list",
+  "params": {}
+}
+```
+
+```json
+{
+  "extensions": []
+}
+```
+
+### extensions.install
+
+Install an extension from a folder on this computer and start it. Signalbox keeps a reference to the folder (it does not copy it), checks the manifest, starts the extension in its own process with a token limited to the permissions the manifest asks for, and restarts it if it exits. Installing an id that is already installed replaces it. Only from programs on this computer.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `path` | `string` | yes | The extension's folder, holding signalbox-extension.json. (1 to 4096 characters) |
+
+Result: `Extension`
+
+Errors: 1008 Invalid extension (The folder has no valid signalbox-extension.json; the message says what is wrong.); 1007 Only from this computer (File access is only allowed to programs on the same computer as Signalbox.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `extensions.changed`
+
+Example, Install the step sequencer:
+
+```ts
+await ms.extensions.install({ path: "{repo}/extensions/step-sequencer" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "extensions.install",
+  "params": {
+    "path": "{repo}/extensions/step-sequencer"
+  }
+}
+```
+
+```json
+{
+  "id": "org.signalbox.step-sequencer",
+  "name": "Step sequencer",
+  "version": "0.1.0",
+  "description": "A 16-step drum and note sequencer with its own panel.",
+  "path": "{repo}/extensions/step-sequencer",
+  "enabled": true,
+  "state": "running",
+  "restarts": 0,
+  "permissions": [
+    "transport",
+    "clocks",
+    "tracks",
+    "clips",
+    "slots"
+  ],
+  "panel": "/extensions/org.signalbox.step-sequencer/",
+  "error": ""
+}
+```
+
+Example, A folder without a manifest is refused:
+
+```ts
+await ms.extensions.install({ path: "/no/such/extension" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "extensions.install",
+  "params": {
+    "path": "/no/such/extension"
+  }
+}
+```
+
+```json
+// error 1008
+```
+
+### extensions.uninstall
+
+Stop and forget an extension. Its folder is left alone.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `extension` | `ExtensionId` | yes | The extension's id. (3 to 128 characters) |
+
+Result: `{ removed: ExtensionId; }`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `extensions.changed`
+
+Example, Uninstall the step sequencer (after extensions.install):
+
+```ts
+await ms.extensions.uninstall({ extension: "org.signalbox.step-sequencer" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "extensions.uninstall",
+  "params": {
+    "extension": "org.signalbox.step-sequencer"
+  }
+}
+```
+
+```json
+{
+  "removed": "org.signalbox.step-sequencer"
+}
+```
+
+### extensions.setEnabled
+
+Start or stop an extension, and remember the choice.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `extension` | `ExtensionId` | yes | The extension's id. (3 to 128 characters) |
+| `enabled` | `boolean` | yes | True to run it. |
+
+Result: `Extension`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `extensions.changed`
+
+Example, Disable the step sequencer (after extensions.install):
+
+```ts
+await ms.extensions.setEnabled({ extension: "org.signalbox.step-sequencer", enabled: false });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "extensions.setEnabled",
+  "params": {
+    "extension": "org.signalbox.step-sequencer",
+    "enabled": false
+  }
+}
+```
+
+```json
+{
+  "id": "org.signalbox.step-sequencer",
+  "name": "Step sequencer",
+  "version": "0.1.0",
+  "description": "A 16-step drum and note sequencer with its own panel.",
+  "path": "{repo}/extensions/step-sequencer",
+  "enabled": false,
+  "state": "stopped",
+  "restarts": 0,
+  "permissions": [
+    "transport",
+    "clocks",
+    "tracks",
+    "clips",
+    "slots"
+  ],
+  "panel": "/extensions/org.signalbox.step-sequencer/",
+  "error": ""
+}
+```
+
+### extensions.restart
+
+Restart an extension's process, picking up changed files. Extensions are also restarted on their own when a file in their folder changes (hot reload), and when they exit unexpectedly (with a growing delay if they keep crashing).
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `extension` | `ExtensionId` | yes | The extension's id. (3 to 128 characters) |
+
+Result: `Extension`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.)
+
+OSC: not available.
+
+Sends: `extensions.changed`
+
+Example, Restart the step sequencer (after extensions.install):
+
+```ts
+await ms.extensions.restart({ extension: "org.signalbox.step-sequencer" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "extensions.restart",
+  "params": {
+    "extension": "org.signalbox.step-sequencer"
+  }
+}
+```
+
+```json
+{
+  "id": "org.signalbox.step-sequencer",
+  "name": "Step sequencer",
+  "version": "0.1.0",
+  "description": "A 16-step drum and note sequencer with its own panel.",
+  "path": "{repo}/extensions/step-sequencer",
+  "enabled": true,
+  "state": "running",
+  "restarts": 0,
+  "permissions": [
+    "transport",
+    "clocks",
+    "tracks",
+    "clips",
+    "slots"
+  ],
+  "panel": "/extensions/org.signalbox.step-sequencer/",
+  "error": ""
+}
+```
+
+### extensions.logs
+
+Read the last lines an extension printed, and Signalbox's notes about it. Signalbox keeps the last 500 lines for each installed extension (stdout, stderr and host notes such as started, reloaded or exited), oldest first, so you can see why an extension failed without having been subscribed to extensions.log at the time. The lines are kept in memory only and start empty when Signalbox starts.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `extension` | `ExtensionId` | yes | The extension's id. (3 to 128 characters) |
+| `lines` | `number` | no | How many of the most recent lines to return (default 100). (≥ 1, ≤ 500) |
+
+Result: `{ extension: ExtensionId; lines: Array<{ stream: "stdout" | "stderr" | "host"; line: string; /** When the line arrived, in milliseconds since the Unix epoch. */ atMs: number; }>; }`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.)
+
+OSC: not available.
+
+Example, Why did the step sequencer stop? (after extensions.install):
+
+```ts
+await ms.extensions.logs({ extension: "org.signalbox.step-sequencer", lines: 20 });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "extensions.logs",
+  "params": {
+    "extension": "org.signalbox.step-sequencer",
+    "lines": 20
+  }
+}
+```
+
+```json
+{
+  "extension": "org.signalbox.step-sequencer",
+  "lines": [
+    {
+      "stream": "host",
+      "line": "started",
+      "atMs": 1765310400000
+    }
+  ]
+}
+```
+
+### events.subscribe
+
+Start receiving events. Adds the named events to this connection's subscriptions. The server then sends a notification whose method is the event name each time the event happens. Over OSC this method is not available.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `events` | `EventName[]` | yes | Event names, from the Events section. (at least 1 item, each one of "transport.changed", "clocks.tick", "clocks.changed", "tracks.changed", "track.changed", "clips.changed", "slot.changed", "mixer.changed", "export.progress", "project.changed", "recording.finished", "session.error", "extensions.changed", "extensions.log", "ports.frame", "show.changed", "bus.message", "theme.changed") |
+
+Result: `Subscriptions`
+
+OSC: not available.
+
+Example, Follow the clocks:
+
+```ts
+await ms.events.subscribe({ events: ["clocks.tick", "transport.changed"] });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "events.subscribe",
+  "params": {
+    "events": [
+      "clocks.tick",
+      "transport.changed"
+    ]
+  }
+}
+```
+
+```json
+{
+  "events": [
+    "clocks.tick",
+    "transport.changed"
+  ]
+}
+```
+
+### events.unsubscribe
+
+Stop receiving events.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `events` | `EventName[]` | yes | Event names to drop. (at least 1 item, each one of "transport.changed", "clocks.tick", "clocks.changed", "tracks.changed", "track.changed", "clips.changed", "slot.changed", "mixer.changed", "export.progress", "project.changed", "recording.finished", "session.error", "extensions.changed", "extensions.log", "ports.frame", "show.changed", "bus.message", "theme.changed") |
+
+Result: `Subscriptions`
+
+OSC: not available.
+
+Example, Drop clock ticks:
+
+```ts
+await ms.events.unsubscribe({ events: ["clocks.tick"] });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "events.unsubscribe",
+  "params": {
+    "events": [
+      "clocks.tick"
+    ]
+  }
+}
+```
+
+```json
+{
+  "events": []
+}
+```
+
+### sync.get
+
+Which clocks send MIDI clock, follow MIDI clock and follow Ableton Link.
+
+No parameters.
+
+Result: `SyncState`
+
+OSC: not available.
+
+Example, Read the sync settings:
+
+```ts
+await ms.sync.get();
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "sync.get",
+  "params": {}
+}
+```
+
+```json
+{
+  "midiClockOut": "",
+  "midiClockIn": "",
+  "link": "",
+  "linkAvailable": false,
+  "linkPeers": 0,
+  "midiClockInBpm": 0
+}
+```
+
+### sync.set
+
+Choose which clocks send MIDI clock, follow MIDI clock and follow Ableton Link. Leave a field out to keep it.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `midiClockOut` | `string` | no | Clock to send as MIDI clock. |
+| `midiClockIn` | `string` | no | Clock to follow incoming MIDI clock. |
+| `link` | `string` | no | Clock to follow Ableton Link. |
+
+Result: `SyncState`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.)
+
+OSC: not available.
+
+Example, Send clock A as MIDI clock:
+
+```ts
+await ms.sync.set({ midiClockOut: "a" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "sync.set",
+  "params": {
+    "midiClockOut": "a"
+  }
+}
+```
+
+```json
+{
+  "midiClockOut": "a",
+  "midiClockIn": "",
+  "link": "",
+  "linkAvailable": false,
+  "linkPeers": 0,
+  "midiClockInBpm": 0
+}
+```
+
+### clips.trim
+
+Trim a clip to a new start and end. Positions are quarters on the track's clock. The sound stays where it was in time: trimming the front cuts it away instead of sliding it. Undoable.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `track` | `TrackId` | yes | The track's id. (1 to 64 characters) |
+| `clip` | `ClipId` | yes | The clip's id. (1 to 64 characters) |
+| `start` | `number` | yes | The new start, in quarters on the track's clock. (≥ 0) |
+| `end` | `number` | yes | The new end, in quarters on the track's clock. (≥ 0) |
+
+Result: `Clip`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `clips.changed`
+
+Example, Keep the middle of a MIDI clip (after clips.addMidi):
+
+```ts
+await ms.clips.trim({ track: "bells", clip: "c1", start: 1, end: 3 });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.trim",
+  "params": {
+    "track": "bells",
+    "clip": "c1",
+    "start": 1,
+    "end": 3
+  }
+}
+```
+
+```json
+{
+  "id": "c1",
+  "type": "midi",
+  "name": "",
+  "start": 1,
+  "length": 2,
+  "notes": [],
+  "offset": 1
+}
+```
+
+Example, An unknown clip is not found:
+
+```ts
+await ms.clips.trim({ track: "bells", clip: "nope", start: 0, end: 1 });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.trim",
+  "params": {
+    "track": "bells",
+    "clip": "nope",
+    "start": 0,
+    "end": 1
+  }
+}
+```
+
+```json
+// error 1001
+```
+
+### clips.split
+
+Split a clip in two. The left piece keeps the clip's id. Undoable.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `track` | `TrackId` | yes | The track's id. (1 to 64 characters) |
+| `clip` | `ClipId` | yes | The clip's id. (1 to 64 characters) |
+| `at` | `number` | yes | Where to cut, in quarters on the track's clock. Must be inside the clip. (≥ 0) |
+
+Result: `{ /** The pieces, left to right. */ clips: Clip[]; }`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `clips.changed`
+
+Example, Cut a four-quarter clip in the middle (after clips.addMidi):
+
+```ts
+await ms.clips.split({ track: "bells", clip: "c1", at: 2 });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.split",
+  "params": {
+    "track": "bells",
+    "clip": "c1",
+    "at": 2
+  }
+}
+```
+
+```json
+{
+  "clips": [
+    {
+      "id": "c1",
+      "type": "midi",
+      "name": "",
+      "start": 0,
+      "length": 2,
+      "notes": []
+    },
+    {
+      "id": "c2",
+      "type": "midi",
+      "name": "",
+      "start": 2,
+      "length": 2,
+      "notes": [],
+      "offset": 2
+    }
+  ]
+}
+```
+
+Example, A cut outside the clip is refused (after clips.addMidi):
+
+```ts
+await ms.clips.split({ track: "bells", clip: "c1", at: 9 });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.split",
+  "params": {
+    "track": "bells",
+    "clip": "c1",
+    "at": 9
+  }
+}
+```
+
+```json
+// error 1004
+```
+
+Example, An unknown clip is not found:
+
+```ts
+await ms.clips.split({ track: "bells", clip: "nope", at: 1 });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.split",
+  "params": {
+    "track": "bells",
+    "clip": "nope",
+    "at": 1
+  }
+}
+```
+
+```json
+// error 1001
+```
+
+### clips.duplicate
+
+Copy a clip to another place on its track. Undoable.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `track` | `TrackId` | yes | The track's id. (1 to 64 characters) |
+| `clip` | `ClipId` | yes | The clip's id. (1 to 64 characters) |
+| `start` | `number` | yes | Where the copy starts, in quarters on the track's clock. (≥ 0) |
+
+Result: `Clip`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `clips.changed`
+
+Example, Copy a clip to quarter 8 (after clips.addMidi):
+
+```ts
+await ms.clips.duplicate({ track: "bells", clip: "c1", start: 8 });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.duplicate",
+  "params": {
+    "track": "bells",
+    "clip": "c1",
+    "start": 8
+  }
+}
+```
+
+```json
+{
+  "id": "c2",
+  "type": "midi",
+  "name": "",
+  "start": 8,
+  "length": 4,
+  "notes": []
+}
+```
+
+Example, An unknown clip is not found:
+
+```ts
+await ms.clips.duplicate({ track: "bells", clip: "nope", start: 0 });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.duplicate",
+  "params": {
+    "track": "bells",
+    "clip": "nope",
+    "start": 0
+  }
+}
+```
+
+```json
+// error 1001
+```
+
+### clips.setLoop
+
+Loop the start of a clip's content. Content [0, loop) repeats for as long as the clip lasts. MIDI clips and audio clips that follow the tempo. Undoable.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `track` | `TrackId` | yes | The track's id. (1 to 64 characters) |
+| `clip` | `ClipId` | yes | The clip's id. (1 to 64 characters) |
+| `loop` | `number` | yes | Loop length in quarters; 0 turns looping off. (≥ 0) |
+
+Result: `Clip`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `clips.changed`
+
+Example, Loop the first bar (after clips.addMidi):
+
+```ts
+await ms.clips.setLoop({ track: "bells", clip: "c1", loop: 1 });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.setLoop",
+  "params": {
+    "track": "bells",
+    "clip": "c1",
+    "loop": 1
+  }
+}
+```
+
+```json
+{
+  "id": "c1",
+  "type": "midi",
+  "name": "",
+  "start": 0,
+  "length": 4,
+  "notes": [],
+  "loop": 1
+}
+```
+
+Example, An audio clip at its own speed cannot loop (after clips.addAudio):
+
+```ts
+await ms.clips.setLoop({ track: "bells", clip: "c1", loop: 1 });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.setLoop",
+  "params": {
+    "track": "bells",
+    "clip": "c1",
+    "loop": 1
+  }
+}
+```
+
+```json
+// error 1004
+```
+
+Example, An unknown clip is not found:
+
+```ts
+await ms.clips.setLoop({ track: "bells", clip: "nope", loop: 1 });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.setLoop",
+  "params": {
+    "track": "bells",
+    "clip": "nope",
+    "loop": 1
+  }
+}
+```
+
+```json
+// error 1001
+```
+
+### clips.setFades
+
+Set an audio clip's fade-in and fade-out. Equal-power fades, in seconds. Undoable.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `track` | `TrackId` | yes | The track's id. (1 to 64 characters) |
+| `clip` | `ClipId` | yes | The clip's id. (1 to 64 characters) |
+| `fadeIn` | `number` | no | Fade-in in seconds. (≥ 0) |
+| `fadeOut` | `number` | no | Fade-out in seconds. (≥ 0) |
+
+Result: `Clip`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `clips.changed`
+
+Example, Fade a sample in and out (after clips.addAudio):
+
+```ts
+await ms.clips.setFades({ track: "bells", clip: "c1", fadeIn: 0.01, fadeOut: 0.5 });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.setFades",
+  "params": {
+    "track": "bells",
+    "clip": "c1",
+    "fadeIn": 0.01,
+    "fadeOut": 0.5
+  }
+}
+```
+
+```json
+{
+  "id": "c1",
+  "type": "audio",
+  "name": "",
+  "start": 0,
+  "length": 0,
+  "notes": [],
+  "fadeIn": 0.01,
+  "fadeOut": 0.5
+}
+```
+
+Example, MIDI clips have no fades (after clips.addMidi):
+
+```ts
+await ms.clips.setFades({ track: "bells", clip: "c1", fadeIn: 1 });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.setFades",
+  "params": {
+    "track": "bells",
+    "clip": "c1",
+    "fadeIn": 1
+  }
+}
+```
+
+```json
+// error 1004
+```
+
+Example, An unknown clip is not found:
+
+```ts
+await ms.clips.setFades({ track: "bells", clip: "nope" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.setFades",
+  "params": {
+    "track": "bells",
+    "clip": "nope"
+  }
+}
+```
+
+```json
+// error 1001
+```
+
+### clips.setGain
+
+Set a clip's gain. Audio clips. Undoable.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `track` | `TrackId` | yes | The track's id. (1 to 64 characters) |
+| `clip` | `ClipId` | yes | The clip's id. (1 to 64 characters) |
+| `gain` | `number` | yes | Linear gain, 0 to 8 (1 leaves the sound as it is). (≥ 0, ≤ 8) |
+
+Result: `Clip`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `clips.changed`
+
+Example, Halve a sample's level (after clips.addAudio):
+
+```ts
+await ms.clips.setGain({ track: "bells", clip: "c1", gain: 0.5 });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.setGain",
+  "params": {
+    "track": "bells",
+    "clip": "c1",
+    "gain": 0.5
+  }
+}
+```
+
+```json
+{
+  "id": "c1",
+  "type": "audio",
+  "name": "",
+  "start": 0,
+  "length": 0,
+  "notes": [],
+  "gain": 0.5
+}
+```
+
+Example, An unknown clip is not found:
+
+```ts
+await ms.clips.setGain({ track: "bells", clip: "nope", gain: 1 });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.setGain",
+  "params": {
+    "track": "bells",
+    "clip": "nope",
+    "gain": 1
+  }
+}
+```
+
+```json
+// error 1001
+```
+
+### clips.setFollowTempo
+
+Make an audio clip follow the track's tempo, or play at its own speed. Following the tempo time-stretches the sound (pitch stays). The clip then has a length, offset and loop in quarters like a MIDI clip. Undoable.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `track` | `TrackId` | yes | The track's id. (1 to 64 characters) |
+| `clip` | `ClipId` | yes | The clip's id. (1 to 64 characters) |
+| `on` | `boolean` | yes | true to follow the tempo, false for the source's own speed. |
+| `bpm` | `number` | no | The tempo the source was played at. Left out: the tempo at the clip now, so nothing changes until the tempo does. (> 0) |
+
+Result: `Clip`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `clips.changed`
+
+Example, A sample recorded at 100 bpm (after clips.addAudio):
+
+```ts
+await ms.clips.setFollowTempo({ track: "bells", clip: "c1", on: true, bpm: 100 });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.setFollowTempo",
+  "params": {
+    "track": "bells",
+    "clip": "c1",
+    "on": true,
+    "bpm": 100
+  }
+}
+```
+
+```json
+{
+  "id": "c1",
+  "type": "audio",
+  "name": "",
+  "start": 0,
+  "length": 0,
+  "notes": [],
+  "followTempo": {
+    "bpm": 100
+  }
+}
+```
+
+Example, An unknown clip is not found:
+
+```ts
+await ms.clips.setFollowTempo({ track: "bells", clip: "nope", on: true });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.setFollowTempo",
+  "params": {
+    "track": "bells",
+    "clip": "nope",
+    "on": true
+  }
+}
+```
+
+```json
+// error 1001
+```
+
+### clips.rename
+
+Rename a clip. Undoable.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `track` | `TrackId` | yes | The track's id. (1 to 64 characters) |
+| `clip` | `ClipId` | yes | The clip's id. (1 to 64 characters) |
+| `name` | `string` | yes | The new name. (up to 200 characters) |
+
+Result: `Clip`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `clips.changed`
+
+Example, Name a clip (after clips.addMidi):
+
+```ts
+await ms.clips.rename({ track: "bells", clip: "c1", name: "Verse" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.rename",
+  "params": {
+    "track": "bells",
+    "clip": "c1",
+    "name": "Verse"
+  }
+}
+```
+
+```json
+{
+  "id": "c1",
+  "type": "midi",
+  "name": "Verse",
+  "start": 0,
+  "length": 4,
+  "notes": []
+}
+```
+
+Example, An unknown clip is not found:
+
+```ts
+await ms.clips.rename({ track: "bells", clip: "nope", name: "x" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.rename",
+  "params": {
+    "track": "bells",
+    "clip": "nope",
+    "name": "x"
+  }
+}
+```
+
+```json
+// error 1001
+```
+
+### clips.setEnvelope
+
+Replace an audio clip's gain envelope. Points are placed by source time, so the shape stays on the sound when the clip is trimmed, split or stretched. An empty list makes the clip flat again. Undoable.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `track` | `TrackId` | yes | The track's id. (1 to 64 characters) |
+| `clip` | `ClipId` | yes | The clip's id. (1 to 64 characters) |
+| `envelope` | `GainPoint[]` | yes | The new points, in any order. |
+
+Result: `Clip`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `clips.changed`
+
+Example, Duck the tail of a sample (after clips.addAudio):
+
+```ts
+await ms.clips.setEnvelope({ track: "bells", clip: "c1", envelope: [{at: 0.5, gain: 1}, {at: 0, gain: 1}, {at: 1, gain: 0.25}] });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.setEnvelope",
+  "params": {
+    "track": "bells",
+    "clip": "c1",
+    "envelope": [
+      {
+        "at": 0.5,
+        "gain": 1
+      },
+      {
+        "at": 0,
+        "gain": 1
+      },
+      {
+        "at": 1,
+        "gain": 0.25
+      }
+    ]
+  }
+}
+```
+
+```json
+{
+  "id": "c1",
+  "type": "audio",
+  "name": "",
+  "start": 0,
+  "length": 0,
+  "notes": [],
+  "envelope": [
+    {
+      "at": 0,
+      "gain": 1
+    },
+    {
+      "at": 0.5,
+      "gain": 1
+    },
+    {
+      "at": 1,
+      "gain": 0.25
+    }
+  ]
+}
+```
+
+Example, MIDI clips have no envelope (after clips.addMidi):
+
+```ts
+await ms.clips.setEnvelope({ track: "bells", clip: "c1", envelope: [] });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.setEnvelope",
+  "params": {
+    "track": "bells",
+    "clip": "c1",
+    "envelope": []
+  }
+}
+```
+
+```json
+// error 1004
+```
+
+Example, An unknown clip is not found:
+
+```ts
+await ms.clips.setEnvelope({ track: "bells", clip: "nope", envelope: [] });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.setEnvelope",
+  "params": {
+    "track": "bells",
+    "clip": "nope",
+    "envelope": []
+  }
+}
+```
+
+```json
+// error 1001
+```
+
+### clips.reverse
+
+Play an audio clip backwards. Writes a reversed copy of the source next to the project's audio and points the clip at it; the same stretch of sound plays in the same place, back to front. The envelope is mirrored with it. Undoable.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `track` | `TrackId` | yes | The track's id. (1 to 64 characters) |
+| `clip` | `ClipId` | yes | The clip's id. (1 to 64 characters) |
+
+Result: `Clip`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `clips.changed`
+
+Example, Reverse a sample (after clips.addAudio):
+
+```ts
+await ms.clips.reverse({ track: "bells", clip: "c1" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.reverse",
+  "params": {
+    "track": "bells",
+    "clip": "c1"
+  }
+}
+```
+
+```json
+{
+  "id": "c1",
+  "type": "audio",
+  "name": "",
+  "start": 0,
+  "length": 0,
+  "notes": [],
+  "source": {
+    "offset": 0,
+    "frames": 76800,
+    "length": 76800,
+    "sampleRate": 48000,
+    "channels": 2
+  }
+}
+```
+
+Example, An unknown clip is not found:
+
+```ts
+await ms.clips.reverse({ track: "bells", clip: "nope" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.reverse",
+  "params": {
+    "track": "bells",
+    "clip": "nope"
+  }
+}
+```
+
+```json
+// error 1001
+```
+
+### clips.normalize
+
+Set an audio clip's gain so its loudest moment reaches a level. Measures the loudest sample the clip plays (after its envelope) and sets the clip gain. The audio file is not changed. Undoable.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `track` | `TrackId` | yes | The track's id. (1 to 64 characters) |
+| `clip` | `ClipId` | yes | The clip's id. (1 to 64 characters) |
+| `peak` | `number` | no | The level to reach, in dBFS. (≥ -60, ≤ 6) |
+
+Result: `Clip`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `clips.changed`
+
+Example, Normalize to -1 dBFS (after clips.addAudio):
+
+```ts
+await ms.clips.normalize({ track: "bells", clip: "c1", peak: -1 });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.normalize",
+  "params": {
+    "track": "bells",
+    "clip": "c1",
+    "peak": -1
+  }
+}
+```
+
+```json
+{
+  "id": "c1",
+  "type": "audio",
+  "name": "",
+  "start": 0,
+  "length": 0,
+  "notes": [],
+  "gain": 1
+}
+```
+
+Example, An unknown clip is not found:
+
+```ts
+await ms.clips.normalize({ track: "bells", clip: "nope" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.normalize",
+  "params": {
+    "track": "bells",
+    "clip": "nope"
+  }
+}
+```
+
+```json
+// error 1001
+```
+
+### clips.transients
+
+Find where sounds start inside an audio clip. Drum hits, plucks and note attacks, as quarters on the track's clock, at least 50 ms apart. Nothing within 10 ms of the clip start is listed. Nothing changes; use clips.slice to cut there.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `track` | `TrackId` | yes | The track's id. (1 to 64 characters) |
+| `clip` | `ClipId` | yes | The clip's id. (1 to 64 characters) |
+| `sensitivity` | `number` | no | 0 finds only strong hits, 1 soft attacks too. (≥ 0, ≤ 1) |
+
+Result: `{ /** Quarters on the track's clock, in order. */ transients: number[]; }`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.)
+
+OSC: not available.
+
+Example, A single bell has no cut points after its start (after clips.addAudio):
+
+```ts
+await ms.clips.transients({ track: "bells", clip: "c1" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.transients",
+  "params": {
+    "track": "bells",
+    "clip": "c1"
+  }
+}
+```
+
+```json
+{
+  "transients": []
+}
+```
+
+Example, An unknown clip is not found:
+
+```ts
+await ms.clips.transients({ track: "bells", clip: "nope" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.transients",
+  "params": {
+    "track": "bells",
+    "clip": "nope"
+  }
+}
+```
+
+```json
+// error 1001
+```
+
+### clips.slice
+
+Cut a clip into pieces. Splits at each position inside the clip, or, with no positions, at the transients clips.transients finds. One undo step for the whole slice.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `track` | `TrackId` | yes | The track's id. (1 to 64 characters) |
+| `clip` | `ClipId` | yes | The clip's id. (1 to 64 characters) |
+| `at` | `number[]` | no | Where to cut, in quarters on the track's clock. Positions outside the clip are skipped. |
+| `sensitivity` | `number` | no | Without `at`: how readily transients are found, 0 to 1. (≥ 0, ≤ 1) |
+
+Result: `{ /** The pieces, left to right. */ clips: Clip[]; }`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `clips.changed`
+
+Example, Cut a clip into quarters (after clips.addMidi):
+
+```ts
+await ms.clips.slice({ track: "bells", clip: "c1", at: [3, 1, 2, 7] });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.slice",
+  "params": {
+    "track": "bells",
+    "clip": "c1",
+    "at": [
+      3,
+      1,
+      2,
+      7
+    ]
+  }
+}
+```
+
+```json
+{
+  "clips": [
+    {
+      "id": "c1",
+      "type": "midi",
+      "name": "",
+      "start": 0,
+      "length": 1,
+      "notes": []
+    },
+    {
+      "id": "c2",
+      "type": "midi",
+      "name": "",
+      "start": 1,
+      "length": 1,
+      "notes": [],
+      "offset": 1
+    },
+    {
+      "id": "c3",
+      "type": "midi",
+      "name": "",
+      "start": 2,
+      "length": 1,
+      "notes": [],
+      "offset": 2
+    },
+    {
+      "id": "c4",
+      "type": "midi",
+      "name": "",
+      "start": 3,
+      "length": 1,
+      "notes": [],
+      "offset": 3
+    }
+  ]
+}
+```
+
+Example, No position inside the clip is refused (after clips.addMidi):
+
+```ts
+await ms.clips.slice({ track: "bells", clip: "c1", at: [9] });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.slice",
+  "params": {
+    "track": "bells",
+    "clip": "c1",
+    "at": [
+      9
+    ]
+  }
+}
+```
+
+```json
+// error 1004
+```
+
+Example, An unknown clip is not found:
+
+```ts
+await ms.clips.slice({ track: "bells", clip: "nope" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.slice",
+  "params": {
+    "track": "bells",
+    "clip": "nope"
+  }
+}
+```
+
+```json
+// error 1001
+```
+
+### clips.peaks
+
+Read an audio clip's waveform for drawing. The lowest and highest sample of each of `points` equal pieces of the source (all channels together). Nothing changes.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `track` | `TrackId` | yes | The track's id. (1 to 64 characters) |
+| `clip` | `ClipId` | yes | The clip's id. (1 to 64 characters) |
+| `points` | `number` | no | How many pieces. (≥ 1, ≤ 8192) |
+| `from` | `number` | no | First source frame. Default: the start of the source. (≥ 0) |
+| `to` | `number` | no | Source frame to stop before. Default: the end of the source. (≥ 0) |
+
+Result: `{ from: number; to: number; min: number[]; max: number[]; }`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.)
+
+OSC: not available.
+
+Example, Four points of a bell (after clips.addAudio):
+
+```ts
+await ms.clips.peaks({ track: "bells", clip: "c1", points: 4 });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.peaks",
+  "params": {
+    "track": "bells",
+    "clip": "c1",
+    "points": 4
+  }
+}
+```
+
+```json
+{
+  "from": 0,
+  "to": 76800,
+  "min": [
+    0,
+    0,
+    0,
+    0
+  ],
+  "max": [
+    0,
+    0,
+    0,
+    0
+  ]
+}
+```
+
+Example, MIDI clips have no waveform (after clips.addMidi):
+
+```ts
+await ms.clips.peaks({ track: "bells", clip: "c1" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.peaks",
+  "params": {
+    "track": "bells",
+    "clip": "c1"
+  }
+}
+```
+
+```json
+// error 1004
+```
+
+Example, An unknown clip is not found:
+
+```ts
+await ms.clips.peaks({ track: "bells", clip: "nope" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.peaks",
+  "params": {
+    "track": "bells",
+    "clip": "nope"
+  }
+}
+```
+
+```json
+// error 1001
+```
+
+### ports.register
+
+Register an output port: this connection then receives a ports.frame event for it about rateHz times a second, ahead of time. For drivers such as DMX lighting. The port goes away when this connection closes. Registering an id again from the same connection updates it.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `id` | `string` | yes | The port's id, unique in this session. (1 to 100 characters) |
+| `name` | `string` | no | A display name. Default: the id. (up to 200 characters) |
+| `rateHz` | `number` | no | Default 40. (≥ 1, ≤ 1000) |
+| `latencyMs` | `number` | no | Default 0. (≥ 0, ≤ 2000) |
+| `leadMs` | `number` | no | Default 120. (≥ 10, ≤ 2000) |
+| `mirror` | `string` | no | Receive the frames of the tracks routed to this other port as well, e.g. a visualizer next to a driver. |
+
+Result: `Port`
+
+Errors: 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.)
+
+OSC: not available.
+
+Example, Register a DMX port:
+
+```ts
+await ms.ports.register({ id: "dmx", name: "DMX" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "ports.register",
+  "params": {
+    "id": "dmx",
+    "name": "DMX"
+  }
+}
+```
+
+```json
+{
+  "id": "dmx",
+  "name": "DMX",
+  "rateHz": 40,
+  "latencyMs": 0,
+  "leadMs": 120,
+  "mirror": ""
+}
+```
+
+### ports.unregister
+
+Remove an output port this connection registered.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `id` | `string` | yes | The port's id. |
+
+Result: `{ removed: string; }`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.)
+
+OSC: not available.
+
+Example, Remove the DMX port (after ports.register):
+
+```ts
+await ms.ports.unregister({ id: "dmx" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "ports.unregister",
+  "params": {
+    "id": "dmx"
+  }
+}
+```
+
+```json
+{
+  "removed": "dmx"
+}
+```
+
+### ports.list
+
+List the output ports registered now.
+
+No parameters.
+
+Result: `{ ports: Port[]; }`
+
+OSC: not available.
+
+Example, No ports yet:
+
+```ts
+await ms.ports.list();
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "ports.list",
+  "params": {}
+}
+```
+
+```json
+{
+  "ports": []
+}
+```
+
+### signals.registerType
+
+Offer a kind of signal track (its lanes, port and mixer controls) that people can add from the app or tracks.add. Goes away when this connection closes; tracks already made from it stay.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `id` | `string` | yes | The type's id; use your extension id as a prefix, e.g. org.example.dmx/light. (1 to 200 characters) |
+| `name` | `string` | yes | A display name, also the base of new tracks' names. (up to 200 characters) |
+| `port` | `string` | no | Port for new tracks. |
+| `loop` | `number` | no | Loop length for new tracks in quarters; 0 for none. (≥ 0) |
+| `lanes` | `SignalLane[]` | yes | Template lanes for new tracks. |
+| `controls` | `unknown[]` | no | Mixer controls for tracks of this type, kept as declared. |
+
+Result: `TrackType`
+
+Errors: 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.)
+
+OSC: not available.
+
+Example, Offer a one-channel light:
+
+```ts
+await ms.signals.registerType({ id: "org.example/light", name: "Light", port: "dmx", lanes: [{id: "dim", name: "Dimmer", min: 0, max: 255, address: "1/1"}] });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "signals.registerType",
+  "params": {
+    "id": "org.example/light",
+    "name": "Light",
+    "port": "dmx",
+    "lanes": [
+      {
+        "id": "dim",
+        "name": "Dimmer",
+        "min": 0,
+        "max": 255,
+        "address": "1/1"
+      }
+    ]
+  }
+}
+```
+
+```json
+{
+  "id": "org.example/light",
+  "name": "Light",
+  "port": "dmx",
+  "loop": 0,
+  "lanes": [
+    {
+      "id": "dim",
+      "name": "Dimmer",
+      "kind": "curve",
+      "min": 0,
+      "max": 255,
+      "default": 0,
+      "address": "1/1",
+      "points": [],
+      "cues": []
+    }
+  ]
+}
+```
+
+### signals.listTypes
+
+List the signal track types offered now.
+
+No parameters.
+
+Result: `{ types: TrackType[]; }`
+
+OSC: not available.
+
+Example, No types yet:
+
+```ts
+await ms.signals.listTypes();
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "signals.listTypes",
+  "params": {}
+}
+```
+
+```json
+{
+  "types": []
+}
+```
+
+### signals.get
+
+A signal track's lanes, loop and port.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `track` | `TrackId` | yes | A signal track's id. (1 to 64 characters) |
+
+Result: `SignalTrack`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.)
+
+OSC: not available.
+
+Example, Read a new signal track (after tracks.add):
+
+```ts
+await ms.signals.get({ track: "t3" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "signals.get",
+  "params": {
+    "track": "t3"
+  }
+}
+```
+
+```json
+{
+  "type": "",
+  "port": "",
+  "loop": 0,
+  "lanes": [
+    {
+      "id": "value",
+      "name": "Value",
+      "kind": "curve",
+      "min": 0,
+      "max": 1,
+      "default": 0,
+      "address": "",
+      "points": [],
+      "cues": []
+    }
+  ]
+}
+```
+
+### signals.set
+
+Change a signal track's port, loop or lanes (all lanes at once). Leave a field out to keep it. One undo step.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `track` | `TrackId` | yes | A signal track's id. (1 to 64 characters) |
+| `port` | `string` | no | Output port id; "" for none. |
+| `loop` | `number` | no | Repeat every this many quarters; 0 plays once. (≥ 0) |
+| `lanes` | `SignalLane[]` | no | Every lane, replacing the current ones. |
+
+Result: `SignalTrack`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `clips.changed`
+
+Example, Loop a 7/8 bar on the DMX port (after tracks.add):
+
+```ts
+await ms.signals.set({ track: "t3", port: "dmx", loop: 3.5 });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "signals.set",
+  "params": {
+    "track": "t3",
+    "port": "dmx",
+    "loop": 3.5
+  }
+}
+```
+
+```json
+{
+  "type": "",
+  "port": "dmx",
+  "loop": 3.5,
+  "lanes": [
+    {
+      "id": "value",
+      "name": "Value",
+      "kind": "curve",
+      "min": 0,
+      "max": 1,
+      "default": 0,
+      "address": "",
+      "points": [],
+      "cues": []
+    }
+  ]
+}
+```
+
+### signals.setLane
+
+Add or replace one lane of a signal track (matched by id). One undo step.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `track` | `TrackId` | yes | A signal track's id. (1 to 64 characters) |
+| `lane` | `SignalLane` | yes | The lane; an existing lane with the same id is replaced. |
+
+Result: `SignalLane`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `clips.changed`
+
+Example, Fade up over a bar (after tracks.add):
+
+```ts
+await ms.signals.setLane({ track: "t3", lane: {id: "value", points: [{quarter: 0, value: 0}, {quarter: 4, value: 1}]} });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "signals.setLane",
+  "params": {
+    "track": "t3",
+    "lane": {
+      "id": "value",
+      "points": [
+        {
+          "quarter": 0,
+          "value": 0
+        },
+        {
+          "quarter": 4,
+          "value": 1
+        }
+      ]
+    }
+  }
+}
+```
+
+```json
+{
+  "id": "value",
+  "name": "value",
+  "kind": "curve",
+  "min": 0,
+  "max": 1,
+  "default": 0,
+  "address": "",
+  "points": [
+    {
+      "quarter": 0,
+      "value": 0
+    },
+    {
+      "quarter": 4,
+      "value": 1
+    }
+  ],
+  "cues": []
+}
+```
+
+### project.preload
+
+Read the next project ahead of time, while this one keeps playing, so project.open of the same path starts at once. Reads the project file, its audio clips and its Faust modules and plugins (in the background; show.get says when they are ready). Only one project is preloaded at a time: preloading another replaces it, and opening a different project drops it. If the file changes before it opens, it is read again. Only from programs on this computer.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `path` | `string` | yes | The folder or file, as for project.open. (1 to 4096 characters) |
+
+Result: `PreloadState`
+
+Errors: 1006 Failed (A file operation failed; the message says why.); 1007 Only from this computer (File access is only allowed to programs on the same computer as Signalbox.)
+
+OSC: not available.
+
+Sends: `show.changed`
+
+Example, Preload the next song (after project.save):
+
+```ts
+await ms.project.preload({ path: "{tmp}/next-song" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "project.preload",
+  "params": {
+    "path": "{tmp}/next-song"
+  }
+}
+```
+
+```json
+{
+  "path": "{tmp}/next-song",
+  "ready": true,
+  "slots": 0,
+  "slotsReady": 0,
+  "audioFiles": 0,
+  "errors": []
+}
+```
+
+Example, A missing project:
+
+```ts
+await ms.project.preload({ path: "{tmp}/no-such-song" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "project.preload",
+  "params": {
+    "path": "{tmp}/no-such-song"
+  }
+}
+```
+
+```json
+// error 1006
+```
+
+### show.get
+
+Performance mode: whether show-safe is on, and the preloaded next project.
+
+No parameters.
+
+Result: `ShowState`
+
+OSC: not available.
+
+Example, Read the show state:
+
+```ts
+await ms.show.get();
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "show.get",
+  "params": {}
+}
+```
+
+```json
+{
+  "safe": false,
+  "preload": null
+}
+```
+
+### show.set
+
+Turn show-safe mode on or off. While it is on, methods that change the project's structure (adding or removing tracks, clips, buses and slots, changing meters and links, installing extensions, starting an export) are refused with error 1010, from the API and in the app. Playing, stopping, tempo, mixing, muting and opening projects still work. It is not saved in the project.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `safe` | `boolean` | yes | True to lock structural edits. |
+
+Result: `ShowState`
+
+OSC: `/signalbox/show/set` with arguments `safe`
+
+Sends: `show.changed`
+
+Example, Lock the show:
+
+```ts
+await ms.show.set({ safe: true });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "show.set",
+  "params": {
+    "safe": true
+  }
+}
+```
+
+```json
+{
+  "safe": true,
+  "preload": null
+}
+```
+
+### bus.post
+
+Send a message to every client listening for bus.message: a way for an extension's panel and its process (or two extensions) to talk. Messages are not stored: only connections subscribed at the time get them, the sender included. Keep them small (64 KB at most).
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `topic` | `string` | yes | What the message is about; use your extension id, or id/something. (1 to 200 characters) |
+| `data` | `unknown` | no | Anything JSON. |
+
+Result: `{ /** How many connections it went to. */ delivered: number; }`
+
+OSC: not available.
+
+Sends: `bus.message`
+
+Example, Ask a setlist for its state:
+
+```ts
+await ms.bus.post({ topic: "org.example.demo", data: {want: "state"} });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "bus.post",
+  "params": {
+    "topic": "org.example.demo",
+    "data": {
+      "want": "state"
+    }
+  }
+}
+```
+
+```json
+{
+  "delivered": 1
 }
 ```
 
