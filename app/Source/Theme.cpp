@@ -187,6 +187,7 @@ void ThemeLookAndFeel::drawButtonBackground(juce::Graphics& g, juce::Button& b, 
     const auto role = b.getProperties()["role"].toString();
     if (role.isNotEmpty() && b.getToggleState()) {
         c = role == "mute" ? t.mute : role == "solo" ? t.solo : role == "record" ? t.record
+          : role == "show" ? t.show
           : role == "automation" || role == "play" ? t.automation : t.accent;
     }
     c = c.withMultipliedAlpha(b.isEnabled() ? 1.0f : 0.5f);

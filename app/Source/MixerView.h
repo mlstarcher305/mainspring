@@ -44,6 +44,10 @@ public:
     void resized() override;
     void paint(juce::Graphics& g) override;
 
+    // Show-safe: faders, knobs, mutes and solos stay live; adding buses and
+    // groups, routing, the effect chain, pins and MIDI learn are locked.
+    void setLocked(bool locked);
+
     class Strip;
 
 private:
@@ -67,6 +71,7 @@ private:
     std::vector<std::string> keys_;                           // what the strips show, in order
     std::unique_ptr<juce::FileChooser> chooser_;
     bool exportWasRunning_ = false;
+    bool locked_ = false;
 };
 
 }  // namespace signalbox::app

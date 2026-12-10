@@ -37,6 +37,12 @@ public:
     // Shows this strip's chain (a track id, a bus id or "master").
     void showStrip(const std::string& strip);
     const std::string& strip() const { return strip_; }
+    // Show-safe: on/off, wet/dry and parameter knobs stay live; loading,
+    // clearing, reordering, pinning and MIDI learn are locked.
+    void setLocked(bool locked) {
+        locked_ = locked;
+        refresh();
+    }
 
     void resized() override;
     void paint(juce::Graphics& g) override;
@@ -60,6 +66,7 @@ private:
     juce::Component cards_;
     std::vector<std::unique_ptr<Card>> cardList_;
     juce::String signature_;  // what the cards were built for
+    bool locked_ = false;
 };
 
 }  // namespace signalbox::app

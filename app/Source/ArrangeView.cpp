@@ -166,6 +166,11 @@ public:
         for (size_t i = 0; i < clockIds.size(); ++i)
             if (clockIds[i] == t.clock) clock_.setSelectedId(static_cast<int>(i) + 1, juce::dontSendNotification);
         arm_.setToggleState(t.armed, juce::dontSendNotification);
+        const bool open = !owner_.locked_;
+        for (juce::Component* c : {static_cast<juce::Component*>(&clock_), static_cast<juce::Component*>(&input_),
+                                   static_cast<juce::Component*>(&instrument_), static_cast<juce::Component*>(&remove_)})
+            c->setEnabled(open);
+        name_.setEditable(false, open);
         mute_.setToggleState(t.muted, juce::dontSendNotification);
         solo_.setToggleState(t.solo, juce::dontSendNotification);
         if (!gain_.isMouseButtonDown()) gain_.setValue(t.gain, juce::dontSendNotification);
@@ -495,6 +500,10 @@ public:
             const auto r = clipBounds(*it);
             if (!r.expanded(3.0f, 0.0f).contains(p)) continue;
             owner_.selectedClip_ = it->id;
+            if (owner_.locked_) {  // show-safe: select only
+                owner_.repaint();
+                return;
+            }
             if (e.mods.isPopupMenu()) {
                 clipMenu(*it);
                 return;
@@ -516,7 +525,7 @@ public:
 
     void mouseMove(const juce::MouseEvent& e) override {
         auto cur = juce::MouseCursor::NormalCursor;
-        if (e.x >= kHeaderWidth) {
+        if (e.x >= kHeaderWidth && !owner_.locked_) {
             const auto p = e.position.translated(-static_cast<float>(kHeaderWidth), 0);
             for (auto it = info_.clips.rbegin(); it != info_.clips.rend(); ++it) {
                 const auto r = clipBounds(*it);
@@ -583,7 +592,7 @@ public:
     }
 
     void mouseDoubleClick(const juce::MouseEvent& e) override {
-        if (e.x < kHeaderWidth) return;
+        if (e.x < kHeaderWidth || owner_.locked_) return;
         if (!owner_.selectedClip_.empty()) {
             for (const auto& c : info_.clips)
                 if (c.id == owner_.selectedClip_) {
@@ -859,7 +868,15 @@ void ArrangeView::paint(juce::Graphics& g) {
     }
 }
 
+void ArrangeView::setLocked(bool locked) {
+    if (locked_ == locked) return;
+    locked_ = locked;
+    update(state_);
+    repaint();
+}
+
 bool ArrangeView::keyPressed(const juce::KeyPress& key) {
+    if (locked_) return false;
     const bool cmd = key.getModifiers().isCommandDown();
     if (cmd && !selectedClip_.empty() && (key.getKeyCode() == 'E' || key.getKeyCode() == 'D')) {
         Session& s = host_.session();

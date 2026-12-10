@@ -49,7 +49,7 @@ the problem next to its name and the app keeps drawing with the last good versio
 - **Surfaces**: `window`, `panel`, `panelAlt`, `header`, `border`, `field`
 - **Text**: `text`, `textDim`, `textOnAccent`
 - **Controls**: `accent`, `button`, `buttonOn`, `control`, `controlFill`, `thumb`
-- **States**: `mute`, `solo`, `record`, `automation`, `bypass`, `selection`, `error`, `warning`
+- **States**: `mute`, `solo`, `record`, `automation`, `bypass`, `selection`, `show` (show-safe mode), `error`, `warning`
 - **Timeline**: `playhead`, `loopRegion`, `ruler`, `gridBar`, `gridBeat`, `gridSub`, `clipMidi`, `clipAudio`, `clipText`
 - **Editors**: `note`, `noteSelected`, `velocity`, `waveform`, `envelope`, `keyWhite`, `keyBlack`, `scaleRow`
 - **Meters**: `meterBack`, `meterLow`, `meterMid`, `meterHigh`, `meterRms`

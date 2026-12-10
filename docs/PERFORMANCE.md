@@ -41,6 +41,24 @@ setlist can change songs). Methods that are locked say "refused in show-safe
 mode" in the [API reference](api/reference.md). Show-safe is not saved in the
 project; it lasts until it is turned off or Signalbox quits.
 
+### In the app
+
+The **Show** button in the toolbar turns show-safe on and off (so does
+`show.set` from the API, and the button follows it). While it is on, the
+button reads **SHOW** and the window gets a frame in the theme's `show`
+colour. What stays live: play, stop, record, loop, tempo, every fader, pan,
+mute, solo, knob and effect on/off or wet/dry, and opening projects. What is
+locked:
+
+- the toolbar's New, Undo, Redo and Add track (Cmd-Z does nothing);
+- in the tracks: moving, trimming, deleting or editing clips (clicking only
+  selects), a track's clock, input, instrument, name and removal;
+- clock meters, links and tempo changes (the BPM itself stays live);
+- the piano roll and audio editor (an open one closes);
+- in the mix view: + Bus, + Group, Export, routing, sends, slots, the strip
+  name menu, MIDI learn and pins;
+- in Devices: loading, clearing and reordering devices, MIDI learn and pins.
+
 ## The Setlist extension
 
 Install it like any extension (`node tools/signalbox-ext.mjs install

@@ -45,6 +45,7 @@ public:
             if (isTrack_) view_.host_.trackSlotMenu(strip_, slot_, menu_);
             else view_.host_.busSlotMenu(strip_, slot_, menu_);
         };
+        menu_.setEnabled(!view_.locked_);  // show-safe: the chain stays as it is
         addAndMakeVisible(menu_);
         if (empty_) return;
 
@@ -167,7 +168,7 @@ public:
 
     // Dragging a card by its header moves it in the chain.
     void mouseDrag(const juce::MouseEvent& e) override {
-        if (empty_ || instrument_ || !header_.contains(e.getMouseDownPosition())) return;
+        if (empty_ || instrument_ || view_.locked_ || !header_.contains(e.getMouseDownPosition())) return;
         if (e.getDistanceFromDragStart() < 6) return;
         view_.startDragging("slot:" + juce::String(slot_), this);
     }
@@ -239,9 +240,10 @@ private:
         if (!knob) return;
         juce::PopupMenu m;
         m.addSectionHeader(juce::String(knob->spec.label));
-        m.addItem(1, learned.empty() ? juce::String("MIDI learn") : "MIDI learn again (now " + juce::String(learned) + ")");
-        if (!learned.empty()) m.addItem(2, "Forget MIDI (" + juce::String(learned) + ")");
-        m.addItem(3, pinned ? "Take off the mix strip" : "Put on the mix strip");
+        const bool open = !view_.locked_;
+        m.addItem(1, learned.empty() ? juce::String("MIDI learn") : "MIDI learn again (now " + juce::String(learned) + ")", open);
+        if (!learned.empty()) m.addItem(2, "Forget MIDI (" + juce::String(learned) + ")", open);
+        m.addItem(3, pinned ? "Take off the mix strip" : "Put on the mix strip", open);
         m.addSeparator();
         m.addItem(4, "Reset to " + formatControl(knob->spec, knob->spec.defaultValue));
         m.showMenuAsync(juce::PopupMenu::Options(), [safe = juce::Component::SafePointer<Card>(this), target, pinned,
@@ -411,7 +413,7 @@ void DeviceView::refresh() {
                 }
     StripInfo info;
     session_.stripInfo(strip_, info);
-    juce::String sig = juce::String(strip_) + (isTrack ? "|t" : "|b");
+    juce::String sig = juce::String(strip_) + (isTrack ? "|t" : "|b") + (locked_ ? "|locked" : "");
     for (size_t i = 0; i < slots.size(); ++i) {
         auto& v = slots[i];
         if (i < info.slotBypass.size()) v.bypass = info.slotBypass[i];

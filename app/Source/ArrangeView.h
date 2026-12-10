@@ -46,11 +46,18 @@ public:
     void paint(juce::Graphics& g) override;
     bool keyPressed(const juce::KeyPress& key) override;
 
+    // Show-safe: clips can be selected but not moved, trimmed, deleted or
+    // edited, and track structure (clock, input, arm, instrument, removal,
+    // name) is locked. Mute, solo, level and monitoring stay live.
+    void setLocked(bool locked);
+    bool locked() const { return locked_; }
+
     static constexpr int kHeaderWidth = 380;
     static constexpr int kRowHeight = 72;
     static constexpr int kRulerHeight = 26;
 
 private:
+    bool locked_ = false;
     class Ruler;
     class TrackRow;
     class Rows;
