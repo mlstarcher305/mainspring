@@ -1140,6 +1140,45 @@ TEST_SUITE("session") {
         }
     }
 
+    TEST_CASE("an audio file at another sample rate plays at its own pitch and length") {
+        const fs::path dir = tempDir("rates");
+        AudioData src;
+        src.sampleRate = 44100.0;
+        src.channels.assign(1, std::vector<float>(44100));
+        for (size_t i = 0; i < src.channels[0].size(); ++i)
+            src.channels[0][i] = 0.5f * std::sin(static_cast<float>(i) * 2.0f * 3.14159265f * 1000.0f / 44100.0f);
+        const std::string file = (dir / "sine44.wav").string();
+        REQUIRE(writeWav(file, src));
+        Session s;
+        s.prepare(kRate, kBlock, 0, 2);
+        loadOrFail(s, kRecordProject);
+        s.setMuted("click", true);
+        std::string error;
+        const std::string c = s.addAudioClip("rec", file, 0.0, error);
+        REQUIRE(!c.empty());
+        CHECK(s.clipEnd("rec", c) == doctest::Approx(2.0));  // 1 s at 120
+        OfflineDevice dev{s};
+        s.play();
+        dev.run(static_cast<int64_t>(1.5 * kRate));
+        const auto& out = dev.out[0];
+        size_t first = 0, last = 0, n = 0;
+        for (size_t i = 4800; i < 43200; ++i)
+            if (out[i - 1] < 0.0f && out[i] >= 0.0f) {
+                if (n == 0) first = i;
+                last = i;
+                ++n;
+            }
+        REQUIRE(n > 10);
+        CHECK(static_cast<double>(n - 1) * kRate / static_cast<double>(last - first) == doctest::Approx(1000.0).epsilon(0.002));
+        int64_t end = -1;
+        for (size_t i = out.size(); i-- > 0;)
+            if (std::abs(out[i]) > 1e-3f) {
+                end = static_cast<int64_t>(i);
+                break;
+            }
+        CHECK(std::abs(end - static_cast<int64_t>(kRate)) < 8);
+    }
+
     // ---- M7 tempo and meter changes
 
     TEST_CASE("tempo changes and ramps along a clock move the notes with them") {
