@@ -1109,6 +1109,7 @@ Change a track's settings. Only the settings you pass change.
 | `solo` | `boolean` | no | True to solo the track. |
 | `armed` | `boolean` | no | True to record into this track when recording starts. |
 | `monitor` | `MonitorMode` | no | When to hear the track's input: off, auto (while armed) or on. (one of "off", "auto", "on") |
+| `player` | `ClipPlayer` | no | How the track plays audio clips that follow the tempo: stretch (pitch kept) or varispeed (pitch follows speed, like tape). (one of "stretch", "varispeed") |
 
 Result: `Track`
 
@@ -7837,6 +7838,7 @@ await ms.kinds.list();
       },
       "monitor": "auto",
       "gain": 0.8,
+      "player": "stretch",
       "slots": [],
       "signal": null,
       "editor": "audio",
@@ -7897,6 +7899,7 @@ await ms.kinds.get({ kind: "audio" });
   },
   "monitor": "auto",
   "gain": 0.8,
+  "player": "stretch",
   "slots": [],
   "signal": null,
   "editor": "audio",
@@ -7988,6 +7991,7 @@ await ms.kinds.register({ kind: {id: "org.example.tape", name: "Tape", holds: ["
   },
   "monitor": "auto",
   "gain": 0.8,
+  "player": "stretch",
   "slots": [
     {
       "slot": 1,
@@ -8106,6 +8110,7 @@ await ms.kinds.setEnabled({ kind: "signal", enabled: false });
   },
   "monitor": "auto",
   "gain": 0.8,
+  "player": "stretch",
   "slots": [],
   "signal": null,
   "editor": "audio",
@@ -8165,6 +8170,7 @@ await ms.kinds.reload();
       },
       "monitor": "auto",
       "gain": 0.8,
+      "player": "stretch",
       "slots": [],
       "signal": null,
       "editor": "audio",
@@ -9114,6 +9120,14 @@ When a track's input is heard: never, while armed, or always.
 type MonitorMode = "off" | "auto" | "on";
 ```
 
+### ClipPlayer
+
+How a track plays audio clips that follow the tempo. stretch keeps their pitch while the tempo moves (the time stretcher). varispeed plays them faster or slower like tape, so pitch follows speed; on a varispeed track new audio clips follow the tempo from the start. Clips at their own speed play the same either way.
+
+```ts
+type ClipPlayer = "stretch" | "varispeed";
+```
+
 ### SlotKind
 
 ```ts
@@ -9150,6 +9164,7 @@ type Track = {
   solo: boolean;
   armed: boolean;
   monitor: MonitorMode;
+  player?: ClipPlayer;
   input: {
     /** Audio input channel from 0, -1 for none. */
     left: number;
@@ -9949,6 +9964,7 @@ type TrackKindPackage = {
   monitor?: MonitorMode;
   /** Starting fader, linear (default 0.8). */
   gain?: number;
+  player?: ClipPlayer;
   /** What new tracks start with in their slots. */
   slots?: TrackKindSlot[];
   /** For kinds that hold signal: the lanes, port and loop new tracks start with. */
@@ -9984,6 +10000,7 @@ type TrackKindInfo = {
   monitor: MonitorMode;
   /** Starting fader, linear (default 0.8). */
   gain: number;
+  player: ClipPlayer;
   /** What new tracks start with in their slots. */
   slots: TrackKindSlot[];
   /** For kinds that hold signal: the lanes, port and loop new tracks start with. */

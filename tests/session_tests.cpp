@@ -1026,6 +1026,120 @@ TEST_SUITE("session") {
         CHECK(s.clipEnd("rec", c) == doctest::Approx(6.0));
     }
 
+    TEST_CASE("a varispeed track plays tempo-following clips like tape: pitch follows speed") {
+        const fs::path dir = tempDir("varispeed");
+        // 2 s of a 1 kHz sine, as if recorded at 120.
+        AudioData src;
+        src.sampleRate = kRate;
+        src.channels.assign(1, std::vector<float>(static_cast<size_t>(2 * kRate)));
+        for (size_t i = 0; i < src.channels[0].size(); ++i)
+            src.channels[0][i] = 0.5f * std::sin(static_cast<float>(i) * 2.0f * 3.14159265f * 1000.0f / 48000.0f);
+        const std::string file = (dir / "sine.wav").string();
+        REQUIRE(writeWav(file, src));
+
+        // Frequency from rising zero crossings over [a, b), and how long the sound lasts.
+        auto freq = [](const std::vector<float>& x, size_t a, size_t b) {
+            size_t first = 0, last = 0, n = 0;
+            for (size_t i = a + 1; i < b && i < x.size(); ++i)
+                if (x[i - 1] < 0.0f && x[i] >= 0.0f) {
+                    if (n == 0) first = i;
+                    last = i;
+                    ++n;
+                }
+            return n < 2 ? 0.0 : (static_cast<double>(n - 1) * kRate) / static_cast<double>(last - first);
+        };
+        auto lastSound = [](const std::vector<float>& x) {
+            for (size_t i = x.size(); i-- > 0;)
+                if (std::abs(x[i]) > 1e-3f) return static_cast<int64_t>(i);
+            return int64_t{-1};
+        };
+        auto render = [&](ClipPlayer player, double bpm, double seconds, std::string* json = nullptr) {
+            Session s;
+            s.prepare(kRate, kBlock, 0, 2);
+            loadOrFail(s, kRecordProject);
+            s.setMuted("click", true);
+            REQUIRE(s.setPlayer("rec", player));
+            std::string error;
+            const std::string c = s.addAudioClip("rec", file, 0.0, error);
+            REQUIRE(!c.empty());
+            if (player == ClipPlayer::Stretch) REQUIRE(s.setClipStretch("rec", c, true, 120.0));
+            s.setTempo("A", bpm);
+            if (json) *json = s.toJson();
+            OfflineDevice dev{s};
+            s.play();
+            dev.run(static_cast<int64_t>(seconds * kRate));
+            return dev.out[0];
+        };
+
+        // On a varispeed track a new clip follows the tempo by itself, at the tempo it came in at.
+        {
+            Session s;
+            s.prepare(kRate, kBlock, 0, 2);
+            loadOrFail(s, kRecordProject);
+            REQUIRE(s.setPlayer("rec", ClipPlayer::Varispeed));
+            std::string error;
+            const std::string c = s.addAudioClip("rec", file, 0.0, error);
+            const TrackInfo* t = nullptr;
+            const SessionState st = s.state();
+            for (const auto& ti : st.tracks)
+                if (ti.id == "rec") t = &ti;
+            REQUIRE(t);
+            CHECK(t->player == ClipPlayer::Varispeed);
+            REQUIRE(t->clips.size() == 1);
+            CHECK(t->clips[0].stretch);
+            CHECK(t->clips[0].sourceBpm == doctest::Approx(120.0));
+            CHECK(s.clipEnd("rec", c) == doctest::Approx(4.0));  // 2 s at 120
+        }
+
+        for (double bpm : {90.0, 120.0, 150.0}) {
+            CAPTURE(bpm);
+            const double speed = bpm / 120.0;
+            const auto out = render(ClipPlayer::Varispeed, bpm, 3.0);
+            CHECK(freq(out, 2400, 24000) == doctest::Approx(1000.0 * speed).epsilon(0.002));
+            // The clip lasts its 4 quarters: 2 s of source at `speed`.
+            CHECK(std::abs(lastSound(out) - static_cast<int64_t>(2.0 * kRate / speed)) < 64);
+            // The stretch player keeps the pitch at the same tempo.
+            CHECK(freq(render(ClipPlayer::Stretch, bpm, 3.0), 9600, 33600) == doctest::Approx(1000.0).epsilon(0.002));
+        }
+
+        // At the source tempo, varispeed gives back the source itself.
+        {
+            const auto out = render(ClipPlayer::Varispeed, 120.0, 2.5);
+            float worst = 0.0f;
+            for (size_t i = 0; i < static_cast<size_t>(2 * kRate); ++i)
+                worst = std::max(worst, std::abs(out[i] - src.channels[0][i] * 0.8f));
+            CHECK(worst < 1e-5f);
+        }
+
+        // Same samples every time, and the player is saved with the project.
+        {
+            std::string json;
+            const auto a = render(ClipPlayer::Varispeed, 137.0, 2.0, &json);
+            CHECK(a == render(ClipPlayer::Varispeed, 137.0, 2.0));
+            CHECK(json.find("\"player\": \"varispeed\"") != std::string::npos);
+            Session o;
+            o.prepare(kRate, kBlock, 0, 2);
+            std::string error;
+            REQUIRE(o.loadJson(json, "", error));
+            OfflineDevice dev{o};
+            o.play();
+            dev.run(static_cast<int64_t>(2.0 * kRate));
+            CHECK(dev.out[0] == a);
+        }
+
+        // Swapping the player is an undo step; a stretch track writes nothing new to the file.
+        {
+            Session s;
+            s.prepare(kRate, kBlock, 0, 2);
+            loadOrFail(s, kRecordProject);
+            CHECK(s.toJson().find("\"player\"") == std::string::npos);
+            REQUIRE(s.setPlayer("rec", ClipPlayer::Varispeed));
+            CHECK(s.toJson().find("\"player\"") != std::string::npos);
+            REQUIRE(s.undo());
+            CHECK(s.toJson().find("\"player\"") == std::string::npos);
+        }
+    }
+
     // ---- M7 tempo and meter changes
 
     TEST_CASE("tempo changes and ramps along a clock move the notes with them") {

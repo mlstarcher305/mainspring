@@ -1647,6 +1647,14 @@
           "schema": {
             "$ref": "#/components/schemas/MonitorMode"
           }
+        },
+        {
+          "name": "player",
+          "description": "How the track plays audio clips that follow the tempo: stretch (pitch kept) or varispeed (pitch follows speed, like tape).",
+          "required": false,
+          "schema": {
+            "$ref": "#/components/schemas/ClipPlayer"
+          }
         }
       ],
       "result": {
@@ -11666,6 +11674,7 @@
                   },
                   "monitor": "auto",
                   "gain": 0.8,
+                  "player": "stretch",
                   "slots": [],
                   "signal": null,
                   "editor": "audio",
@@ -11738,6 +11747,7 @@
               },
               "monitor": "auto",
               "gain": 0.8,
+              "player": "stretch",
               "slots": [],
               "signal": null,
               "editor": "audio",
@@ -11851,6 +11861,7 @@
               },
               "monitor": "auto",
               "gain": 0.8,
+              "player": "stretch",
               "slots": [
                 {
                   "slot": 1,
@@ -12037,6 +12048,7 @@
               },
               "monitor": "auto",
               "gain": 0.8,
+              "player": "stretch",
               "slots": [],
               "signal": null,
               "editor": "audio",
@@ -12124,6 +12136,7 @@
                   },
                   "monitor": "auto",
                   "gain": 0.8,
+                  "player": "stretch",
                   "slots": [],
                   "signal": null,
                   "editor": "audio",
@@ -13443,6 +13456,14 @@
         ],
         "description": "When a track's input is heard: never, while armed, or always."
       },
+      "ClipPlayer": {
+        "type": "string",
+        "enum": [
+          "stretch",
+          "varispeed"
+        ],
+        "description": "How a track plays audio clips that follow the tempo. stretch keeps their pitch while the tempo moves (the time stretcher). varispeed plays them faster or slower like tape, so pitch follows speed; on a varispeed track new audio clips follow the tempo from the start. Clips at their own speed play the same either way."
+      },
       "SlotKind": {
         "type": "string",
         "enum": [
@@ -13551,6 +13572,9 @@
           },
           "monitor": {
             "$ref": "#/components/schemas/MonitorMode"
+          },
+          "player": {
+            "$ref": "#/components/schemas/ClipPlayer"
           },
           "input": {
             "type": "object",
@@ -15419,6 +15443,9 @@
             "maximum": 4,
             "description": "Starting fader, linear (default 0.8)."
           },
+          "player": {
+            "$ref": "#/components/schemas/ClipPlayer"
+          },
           "slots": {
             "type": "array",
             "items": {
@@ -15467,6 +15494,7 @@
           "inputs",
           "monitor",
           "gain",
+          "player",
           "slots",
           "signal",
           "editor",
@@ -15525,6 +15553,9 @@
             "minimum": 0,
             "maximum": 4,
             "description": "Starting fader, linear (default 0.8)."
+          },
+          "player": {
+            "$ref": "#/components/schemas/ClipPlayer"
           },
           "slots": {
             "type": "array",

@@ -102,6 +102,9 @@ export type TrackKind = string;
 /** When a track's input is heard: never, while armed, or always. */
 export type MonitorMode = "off" | "auto" | "on";
 
+/** How a track plays audio clips that follow the tempo. stretch keeps their pitch while the tempo moves (the time stretcher). varispeed plays them faster or slower like tape, so pitch follows speed; on a varispeed track new audio clips follow the tempo from the start. Clips at their own speed play the same either way. */
+export type ClipPlayer = "stretch" | "varispeed";
+
 export type SlotKind = "" | "builtin" | "faust" | "plugin" | "wasm";
 
 export interface TrackSummary {
@@ -127,6 +130,7 @@ export interface Track {
   solo: boolean;
   armed: boolean;
   monitor: MonitorMode;
+  player?: ClipPlayer;
   input: {
     /** Audio input channel from 0, -1 for none. */
     left: number;
@@ -711,6 +715,7 @@ export interface TrackKindPackage {
   monitor?: MonitorMode;
   /** Starting fader, linear (default 0.8). */
   gain?: number;
+  player?: ClipPlayer;
   /** What new tracks start with in their slots. */
   slots?: TrackKindSlot[];
   /** For kinds that hold signal: the lanes, port and loop new tracks start with. */
@@ -742,6 +747,7 @@ export interface TrackKindInfo {
   monitor: MonitorMode;
   /** Starting fader, linear (default 0.8). */
   gain: number;
+  player: ClipPlayer;
   /** What new tracks start with in their slots. */
   slots: TrackKindSlot[];
   /** For kinds that hold signal: the lanes, port and loop new tracks start with. */
@@ -1046,6 +1052,8 @@ export interface TracksUpdateParams {
   armed?: boolean;
   /** When to hear the track's input: off, auto (while armed) or on. */
   monitor?: MonitorMode;
+  /** How the track plays audio clips that follow the tempo: stretch (pitch kept) or varispeed (pitch follows speed, like tape). */
+  player?: ClipPlayer;
 }
 
 /** Result of tracks.update. */

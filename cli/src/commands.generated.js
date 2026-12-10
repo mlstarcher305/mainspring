@@ -655,6 +655,18 @@ export const commands = [
           "on"
         ],
         "description": "When to hear the track's input: off, auto (while armed) or on."
+      },
+      {
+        "name": "player",
+        "flag": "player",
+        "required": false,
+        "positional": false,
+        "type": "string",
+        "enum": [
+          "stretch",
+          "varispeed"
+        ],
+        "description": "How the track plays audio clips that follow the tempo: stretch (pitch kept) or varispeed (pitch follows speed, like tape)."
       }
     ],
     "example": {

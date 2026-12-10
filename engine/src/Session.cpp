@@ -35,6 +35,15 @@ const char* monitorModeName(MonitorMode m) {
     }
 }
 
+const char* clipPlayerName(ClipPlayer p) { return p == ClipPlayer::Varispeed ? "varispeed" : "stretch"; }
+
+bool clipPlayerFromString(const std::string& s, ClipPlayer& out) {
+    if (s == "stretch") out = ClipPlayer::Stretch;
+    else if (s == "varispeed") out = ClipPlayer::Varispeed;
+    else return false;
+    return true;
+}
+
 namespace {
 
 MonitorMode monitorFromString(const std::string& s) {
@@ -553,6 +562,7 @@ SessionState Session::state() const {
         ti.inputLeft = tr.inputLeft.load();
         ti.inputRight = tr.inputRight.load();
         ti.midiInput = tr.midiInput.load();
+        ti.player = static_cast<ClipPlayer>(tr.player.load());
         ti.peak = tr.peak.load();
         ti.clips = m.clips;
         ti.signal = m.signal;
@@ -697,6 +707,9 @@ void Session::applyTrackDefaults(Track& t, const TrackKindDef& kind) {
     t.midiInput.store(kind.midiInput);
     t.monitor.store(static_cast<int>(monitorFromString(kind.monitor)));
     t.gain.store(kind.gain);
+    ClipPlayer player = ClipPlayer::Stretch;
+    clipPlayerFromString(kind.player, player);
+    t.player.store(static_cast<int>(player));
 }
 
 std::string Session::uniqueTrackName(const std::string& base) const {
@@ -877,6 +890,7 @@ SIGNALBOX_TRACK_SETTER(setPan, "Pan", float, t.pan.store(std::clamp(v, -1.0f, 1.
 SIGNALBOX_TRACK_SETTER(setMuted, "Mute", bool, t.muted.store(v))
 SIGNALBOX_TRACK_SETTER(setSolo, "Solo", bool, t.solo.store(v))
 SIGNALBOX_TRACK_SETTER(setMonitor, "Monitoring", MonitorMode, t.monitor.store(static_cast<int>(v)))
+SIGNALBOX_TRACK_SETTER(setPlayer, "Clip player", ClipPlayer, t.player.store(static_cast<int>(v)))
 #undef SIGNALBOX_TRACK_SETTER
 
 bool Session::setArmed(const std::string& id, bool armed) {
@@ -1048,6 +1062,7 @@ std::string Session::addAudioClip(const std::string& trackId, const std::string&
     audioCache_[c.file] = audio;
     c.sourceFrames = static_cast<int64_t>(audio->numFrames());
     c.audio = std::move(audio);
+    followTempoIfVarispeed(*m, c);
     m->clips.push_back(c);
     pushClips(*m);
     notify(SessionEvent::Kind::Clips, trackId);
@@ -1290,6 +1305,22 @@ double Session::tempoAt(const std::string& clock, double quarter) const {
     return dt > 0 ? 60.0 / dt : 120.0;
 }
 
+// On a varispeed track a new audio clip follows the tempo from the start,
+// at the tempo it was made at, so it sounds as recorded until the clock
+// moves, and then its speed and pitch move with it like tape.
+void Session::followTempoIfVarispeed(const TrackModel& m, Clip& c) {
+    const int idx = engineTrack(m.id);
+    if (idx < 0 || c.type != Clip::Type::Audio || !c.audio || c.stretch) return;
+    if (engine_->track(idx).player.load() != static_cast<int>(ClipPlayer::Varispeed)) return;
+    const double bpm = tempoAt(m.clock, c.start);
+    if (bpm <= 0) return;
+    c.length = static_cast<double>(c.sourceFrames) / c.audio->sampleRate * bpm / 60.0;
+    c.offset = 0.0;
+    c.loopLength = 0.0;
+    c.stretch = true;
+    c.sourceBpm = bpm;
+}
+
 bool Session::setClipStretch(const std::string& trackId, const std::string& clipId, bool on, double sourceBpm) {
     EditScope editScope(*this, on ? "Follow tempo" : "Own speed");
     TrackModel* m = findModel(trackId);
@@ -1432,6 +1463,7 @@ void Session::finishTakes() {
                 c.sourceOffset = offset;
                 c.sourceFrames = frames - offset;
                 c.audio = std::move(audio);
+                followTempoIfVarispeed(*m, c);
                 m->clips.push_back(std::move(c));
                 added = true;
             }
@@ -1714,6 +1746,9 @@ std::string Session::toJson() const {
                    {"solo", t.solo.load()},
                    {"monitor", monitorModeName(static_cast<MonitorMode>(t.monitor.load()))},
                    {"input", {{"audio", {t.inputLeft.load(), t.inputRight.load()}}, {"midi", t.midiInput.load()}}}};
+        // Written only when it isn't the default, so older files stay as they were.
+        if (t.player.load() != static_cast<int>(ClipPlayer::Stretch))
+            tj["player"] = clipPlayerName(static_cast<ClipPlayer>(t.player.load()));
         if (m.hasPattern) tj["pattern"] = patternToJson(m.pattern);
         if (m.holdsSignal) tj["signal"] = signalTrackToJson(m.signal);
         json slots = json::array();
@@ -1916,6 +1951,9 @@ Session::TrackModel Session::parseTrackJson(const json& t, const std::vector<Clo
     st.muted = t.value("muted", false);
     st.solo = t.value("solo", false);
     st.monitor = monitorFromString(t.value("monitor", std::string("auto")));
+    // A track keeps its own player; older files take the kind's.
+    if (!clipPlayerFromString(t.value("player", std::string()), st.player) && kind)
+        clipPlayerFromString(kind->player, st.player);
     if (t.contains("input")) {
         const auto& in = t["input"];
         if (in.contains("audio") && in["audio"].is_array() && in["audio"].size() == 2) {
@@ -1953,6 +1991,7 @@ void Session::applySettings(Track& t, const TrackSettings& st) {
     t.muted.store(st.muted);
     t.solo.store(st.solo);
     t.monitor.store(static_cast<int>(st.monitor));
+    t.player.store(static_cast<int>(st.player));
     t.inputLeft.store(st.left);
     t.inputRight.store(st.right);
     t.midiInput.store(st.midi);
