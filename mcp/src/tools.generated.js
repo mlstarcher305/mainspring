@@ -517,6 +517,105 @@ export const tools = [
     }
   },
   {
+    "name": "tracks_freeze",
+    "method": "tracks.freeze",
+    "description": "Freeze a track: play a render of it in place of its instrument and inserts.\n\nRenders the track offline from its start, before its fader and pan, in the background (watch the track's freeze.rendering). When done the track plays the render and its instrument and inserts stop using CPU; its clips and slots are kept, and freeze.stale says when they have changed since. Signal tracks make no audio and cannot be frozen. One undo step.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (Freeze the bells): {\"track\":\"bells\",\"seconds\":2}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "track": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The track's id."
+        },
+        "tail": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 60,
+          "description": "Seconds rendered past the end of the last clip, for reverb and release tails. Default 2."
+        },
+        "seconds": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 1800,
+          "description": "Render this many seconds from the start instead (for a track without clips, such as a drone)."
+        }
+      },
+      "required": [
+        "track"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "tracks_bounce",
+    "method": "tracks.bounce",
+    "description": "Bounce a track in place: render it onto a new audio track and mute this one.\n\nRenders like tracks.freeze, then adds an audio track right after this one holding the render, with this track's fader, pan and output, and mutes this track. One undo step.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (Bounce the bells): {\"track\":\"bells\",\"seconds\":2}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "track": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The track's id."
+        },
+        "tail": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 60,
+          "description": "Seconds rendered past the end of the last clip, for reverb and release tails. Default 2."
+        },
+        "seconds": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 1800,
+          "description": "Render this many seconds from the start instead (for a track without clips, such as a drone)."
+        }
+      },
+      "required": [
+        "track"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "tracks_unfreeze",
+    "method": "tracks.unfreeze",
+    "description": "Unfreeze a track, or stop a freeze or bounce that is rendering.\n\nThe track plays its own clips through its instrument and inserts again. The render's file stays in the project's audio folder, so undo can bring it back. One undo step.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (Unfreeze the bells): {\"track\":\"bells\"}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "track": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The track's id."
+        }
+      },
+      "required": [
+        "track"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
     "name": "tracks_update",
     "method": "tracks.update",
     "description": "Change a track's settings.\n\nOnly the settings you pass change.\n\nCan fail with: 1001 Not found.\n\nExample (Mute the bells): {\"track\":\"bells\",\"muted\":true}",

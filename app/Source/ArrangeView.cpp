@@ -655,6 +655,32 @@ public:
         return true;
     }
 
+    // Freeze state, over the lane: a progress bar while rendering, then a
+    // badge saying the track plays its render (and when that render is stale).
+    void paintOverChildren(juce::Graphics& g) override {
+        if (!info_.frozen && info_.freezing < 0.0) return;
+        const auto lane = getLocalBounds().withTrimmedLeft(owner_.laneLeft()).withWidth(owner_.laneWidth());
+        if (info_.frozen) {
+            // Frozen: the lane is dimmed a little, like a locked thing.
+            g.setColour(T().window.withAlpha(0.25f));
+            g.fillRect(lane);
+        }
+        juce::String text = info_.freezing >= 0.0 ? "Rendering " + juce::String(juce::roundToInt(info_.freezing * 100.0)) + "%"
+                            : info_.frozenStale     ? juce::String("Frozen, out of date: freeze again")
+                                                    : juce::String("Frozen");
+        g.setFont(juce::FontOptions(11.0f, juce::Font::bold));
+        const int tw = juce::GlyphArrangement::getStringWidthInt(g.getCurrentFont(), text) + 16;
+        auto r = juce::Rectangle<int>(lane.getRight() - tw - 8, 4, tw, 16);
+        g.setColour(info_.frozenStale ? T().mute : T().accent);
+        g.fillRoundedRectangle(r.toFloat(), 8.0f);
+        g.setColour(T().textOnAccent);
+        g.drawText(text, r, juce::Justification::centred);
+        if (info_.freezing >= 0.0) {
+            g.setColour(T().accent.withAlpha(0.8f));
+            g.fillRect(lane.getX(), getHeight() - 3, juce::roundToInt(lane.getWidth() * info_.freezing), 3);
+        }
+    }
+
     void paint(juce::Graphics& g) override {
         const auto& st = owner_.state_;
         const bool selected = owner_.selectedTrack_ == id_;
@@ -2145,6 +2171,37 @@ juce::PopupMenu ArrangeView::headerMenu(const std::string& trackId) {
     m.addItem("Show takes on lanes", true, takesShown_.count(trackId) > 0, [safe, trackId] {
         if (safe) safe->toggleTakeLanes(trackId);
     });
+    if (track && !track->holdsSignal) {
+        // Freeze: play a render of the track and rest its instrument and inserts.
+        auto report = [safe](const char* what, bool ok, const std::string& error) {
+            if (safe && !ok) safe->host_.log(juce::String("Couldn't ") + what + ": " + juce::String(error));
+        };
+        if (track->freezing >= 0.0) {
+            m.addItem("Cancel rendering", true, false, [safe, trackId] {
+                if (safe) safe->host_.session().cancelFreeze(trackId);
+            });
+        } else if (track->frozen) {
+            if (track->frozenStale)
+                m.addItem("Freeze again (out of date)", open, false, [safe, trackId, report] {
+                    std::string error;
+                    if (safe) report("freeze", safe->host_.session().freezeTrack(trackId, 2.0, 0.0, error), error);
+                });
+            m.addItem("Unfreeze", open, false, [safe, trackId, report] {
+                std::string error;
+                if (safe) report("unfreeze", safe->host_.session().unfreezeTrack(trackId, error), error);
+            });
+        } else {
+            m.addItem("Freeze", open && !track->clips.empty(), false, [safe, trackId, report] {
+                std::string error;
+                if (safe) report("freeze", safe->host_.session().freezeTrack(trackId, 2.0, 0.0, error), error);
+            });
+        }
+        m.addItem("Bounce in place (new audio track)", open && track->freezing < 0.0 && !track->clips.empty(), false,
+                  [safe, trackId, report] {
+                      std::string error;
+                      if (safe) report("bounce", safe->host_.session().bounceTrack(trackId, 2.0, 0.0, error), error);
+                  });
+    }
     if (track && std::find(track->holds.begin(), track->holds.end(), "audio") != track->holds.end()) {
         juce::PopupMenu player;
         const bool vari = track->player == ClipPlayer::Varispeed;

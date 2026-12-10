@@ -175,7 +175,8 @@ class MixTap {
 public:
     virtual ~MixTap() = default;
     // kind: 0 track (index into the track list), 1 bus (key), 2 hardware
-    // output pair (0 is outputs 1-2).
+    // output pair (0 is outputs 1-2), 3 a track before its fader and pan
+    // (what freezing records).
     // `latency` is the delay the signal already carries.
     virtual void strip(int kind, int index, const float* const* audio, int channels, int n, int latency) = 0;
 };

@@ -277,6 +277,57 @@ TEST_SUITE("modules") {
         CHECK(count >= 2);
     }
 
+    TEST_CASE("every Faust file in the example kind packages compiles without warnings") {
+        int count = 0;
+        for (const auto& entry : fs::recursive_directory_iterator(std::string(SIGNALBOX_EXAMPLES_DIR) + "/kinds")) {
+            if (entry.path().extension() != ".dsp") continue;
+            ++count;
+            const auto rel = fs::relative(entry.path(), SIGNALBOX_MODULES_DIR).string();
+            auto r = load(rel);
+            INFO(rel);
+            CHECK(r.warnings.empty());
+        }
+        CHECK(count >= 2);
+    }
+
+    TEST_CASE("drum machine kind: each GM drum note plays its own drum, which rings out by itself") {
+        const std::string rel = fs::relative(std::string(SIGNALBOX_EXAMPLES_DIR) + "/kinds/drums/drums.dsp",
+                                             SIGNALBOX_MODULES_DIR).string();
+        auto m = load(rel);
+        CHECK(m.processor->isInstrument());
+        // One short note (10 ms) per drum, half a second apart.
+        const int drums[] = {36, 37, 38, 39, 42, 46, 45, 48};
+        std::vector<Note> notes;
+        for (int i = 0; i < 8; ++i) notes.push_back({0.5 * i + 0.1, 0.5 * i + 0.11, drums[i]});
+        notes.push_back({0.02, 0.03, 60});  // not a drum: silence
+        auto r = render(*m.processor, 4.1, nullptr, notes);
+        const auto& a = r.audio;
+        CHECK(allFinite(a));
+        CHECK(peak(a) < 1.0);
+        CHECK(rms(a, 0.0, 0.09) < 1e-6);
+        std::vector<double> body;
+        for (int i = 0; i < 8; ++i) {
+            CAPTURE(drums[i]);
+            const double t = 0.5 * i + 0.1;
+            body.push_back(rms(a, t, t + 0.05));
+            CHECK(body.back() > 0.01);                  // sounds although the note was only 10 ms
+            CHECK(rms(a, t + 0.45, t + 0.5) < body.back() * 0.5);  // and dies away before the next
+        }
+        // The kick is low and the closed hat bright: count zero crossings.
+        auto crossings = [&](double from, double to) {
+            int n = 0;
+            for (size_t i = static_cast<size_t>(from * kRate) + 1; i < static_cast<size_t>(to * kRate); ++i)
+                n += (a.channels[0][i - 1] < 0) != (a.channels[0][i] < 0);
+            return n / (to - from) / 2.0;  // roughly Hz
+        };
+        CHECK(crossings(0.15, 0.3) < 120.0);
+        CHECK(crossings(2.1, 2.14) > 3000.0);
+        // The open hat lasts longer than the closed one.
+        CHECK(rms(a, 2.6 + 0.12, 2.6 + 0.2) > rms(a, 2.1 + 0.12, 2.1 + 0.2) * 4);
+        checkSpeed("drums", r);
+        checkReference("drums", a);
+    }
+
     TEST_CASE("synth: plays MIDI notes at the right pitch, polyphonically, and releases") {
         // No sub-octave (it would make the true fundamental an octave lower)
         // and a short release so the gap between notes is clearly silent.

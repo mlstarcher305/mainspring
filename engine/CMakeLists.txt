@@ -31,6 +31,7 @@ add_library(signalbox_engine STATIC
   src/SessionMixing.cpp
   src/SessionMarkers.cpp
   src/SessionExport.cpp
+  src/SessionFreeze.cpp
   src/SessionAudioEdit.cpp
   src/SessionTakes.cpp
   src/Transients.cpp

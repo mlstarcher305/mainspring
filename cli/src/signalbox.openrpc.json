@@ -1566,6 +1566,284 @@
       "x-show-lock": true
     },
     {
+      "name": "tracks.freeze",
+      "summary": "Freeze a track: play a render of it in place of its instrument and inserts.",
+      "description": "Renders the track offline from its start, before its fader and pan, in the background (watch the track's freeze.rendering). When done the track plays the render and its instrument and inserts stop using CPU; its clips and slots are kept, and freeze.stale says when they have changed since. Signal tracks make no audio and cannot be frozen. One undo step.",
+      "params": [
+        {
+          "name": "track",
+          "description": "The track's id.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/TrackId"
+          }
+        },
+        {
+          "name": "tail",
+          "description": "Seconds rendered past the end of the last clip, for reverb and release tails. Default 2.",
+          "required": false,
+          "schema": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 60
+          }
+        },
+        {
+          "name": "seconds",
+          "description": "Render this many seconds from the start instead (for a track without clips, such as a drone).",
+          "required": false,
+          "schema": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "maximum": 1800
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "required": [
+            "track",
+            "rendering"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "track": {
+              "$ref": "#/components/schemas/TrackId"
+            },
+            "rendering": {
+              "const": true
+            }
+          }
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/InvalidValue"
+        },
+        {
+          "$ref": "#/components/errors/ShowLocked"
+        }
+      ],
+      "x-osc": {
+        "args": [
+          "track"
+        ]
+      },
+      "x-emits": [
+        "track.changed"
+      ],
+      "examples": [
+        {
+          "name": "Freeze the bells",
+          "params": [
+            {
+              "name": "track",
+              "value": "bells"
+            },
+            {
+              "name": "seconds",
+              "value": 2
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "track": "bells",
+              "rendering": true
+            }
+          },
+          "x-check": [
+            "/track",
+            "/rendering"
+          ]
+        }
+      ],
+      "x-permission": "tracks",
+      "x-show-lock": true
+    },
+    {
+      "name": "tracks.bounce",
+      "summary": "Bounce a track in place: render it onto a new audio track and mute this one.",
+      "description": "Renders like tracks.freeze, then adds an audio track right after this one holding the render, with this track's fader, pan and output, and mutes this track. One undo step.",
+      "params": [
+        {
+          "name": "track",
+          "description": "The track's id.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/TrackId"
+          }
+        },
+        {
+          "name": "tail",
+          "description": "Seconds rendered past the end of the last clip, for reverb and release tails. Default 2.",
+          "required": false,
+          "schema": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 60
+          }
+        },
+        {
+          "name": "seconds",
+          "description": "Render this many seconds from the start instead (for a track without clips, such as a drone).",
+          "required": false,
+          "schema": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "maximum": 1800
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "required": [
+            "track",
+            "rendering"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "track": {
+              "$ref": "#/components/schemas/TrackId"
+            },
+            "rendering": {
+              "const": true
+            }
+          }
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/InvalidValue"
+        },
+        {
+          "$ref": "#/components/errors/ShowLocked"
+        }
+      ],
+      "x-osc": {
+        "args": [
+          "track"
+        ]
+      },
+      "x-emits": [
+        "track.changed"
+      ],
+      "examples": [
+        {
+          "name": "Bounce the bells",
+          "params": [
+            {
+              "name": "track",
+              "value": "bells"
+            },
+            {
+              "name": "seconds",
+              "value": 2
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "track": "bells",
+              "rendering": true
+            }
+          },
+          "x-check": [
+            "/track",
+            "/rendering"
+          ]
+        }
+      ],
+      "x-permission": "tracks",
+      "x-show-lock": true
+    },
+    {
+      "name": "tracks.unfreeze",
+      "summary": "Unfreeze a track, or stop a freeze or bounce that is rendering.",
+      "description": "The track plays its own clips through its instrument and inserts again. The render's file stays in the project's audio folder, so undo can bring it back. One undo step.",
+      "params": [
+        {
+          "name": "track",
+          "description": "The track's id.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/TrackId"
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "required": [
+            "track",
+            "frozen"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "track": {
+              "$ref": "#/components/schemas/TrackId"
+            },
+            "frozen": {
+              "const": false
+            }
+          }
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/InvalidValue"
+        },
+        {
+          "$ref": "#/components/errors/ShowLocked"
+        }
+      ],
+      "x-osc": {
+        "args": [
+          "track"
+        ]
+      },
+      "x-emits": [
+        "track.changed"
+      ],
+      "examples": [
+        {
+          "name": "Unfreeze the bells",
+          "params": [
+            {
+              "name": "track",
+              "value": "bells"
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "track": "bells",
+              "frozen": false
+            }
+          },
+          "x-check": [
+            "/frozen"
+          ]
+        }
+      ],
+      "x-permission": "tracks",
+      "x-show-lock": true
+    },
+    {
       "name": "tracks.update",
       "summary": "Change a track's settings.",
       "description": "Only the settings you pass change.",
@@ -14341,6 +14619,9 @@
                 "type": "string"
               }
             }
+          },
+          "freeze": {
+            "$ref": "#/components/schemas/TrackFreeze"
           }
         }
       },
@@ -16614,6 +16895,35 @@
             "items": {
               "$ref": "#/components/schemas/Marker"
             }
+          }
+        }
+      },
+      "TrackFreeze": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "Present when the track is frozen or rendering. A frozen track plays a render of itself in place of its instrument and inserts, which stay loaded so unfreezing is instant.",
+        "required": [
+          "frozen",
+          "stale",
+          "rendering"
+        ],
+        "properties": {
+          "frozen": {
+            "type": "boolean",
+            "description": "The track plays its render."
+          },
+          "stale": {
+            "type": "boolean",
+            "description": "Its clips or slots changed since it was frozen: freeze it again to hear them."
+          },
+          "rendering": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 1,
+            "description": "Progress of a freeze or bounce being rendered, or null."
           }
         }
       }

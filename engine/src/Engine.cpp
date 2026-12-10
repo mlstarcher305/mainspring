@@ -333,6 +333,19 @@ void Track::render(const Clock& clock, int64_t startSample, int numFrames, bool 
         for (int note = 0; note < 128; ++note) midi_.push_back({0, 0x80, static_cast<uint8_t>(note), 0});
     }
     const ClipSet* clips = clips_.load(std::memory_order_acquire);
+    if (frozen.load(std::memory_order_relaxed)) {
+        // The frozen render is plain audio: nothing else runs.
+        wasFrozen_ = true;
+        if (playing && clips) renderAudioClips(*clips, clock, startSample, numFrames);
+        else if (StretchPool* pool = stretch_.load(std::memory_order_acquire)) pool->releaseAll();
+        return;
+    }
+    if (wasFrozen_) {
+        // Back from frozen: the instrument may still hold notes from before.
+        wasFrozen_ = false;
+        if (!stopNotes)
+            for (int note = 0; note < 128; ++note) midi_.push_back({0, 0x80, static_cast<uint8_t>(note), 0});
+    }
     if (playing) {
         gatherEvents(clock, startSample, numFrames);
         if (clips) gatherClips(*clips, clock, startSample, numFrames);

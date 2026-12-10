@@ -13,6 +13,7 @@
 #include <memory>
 #include <mutex>
 #include <nlohmann/json_fwd.hpp>
+#include <optional>
 #include <span>
 #include <string>
 #include <thread>
@@ -106,6 +107,12 @@ struct TrackInfo {
     std::vector<Clip> clips;  // audio clips share their sample data
     std::vector<SlotInfo> slots;
     SignalTrack signal;  // lanes, for signal tracks
+    // Freezing (SessionFreeze.cpp): a frozen track plays a render of itself
+    // and its instrument and inserts stop running. `frozenClip` is that render.
+    bool frozen = false;
+    bool frozenStale = false;   // clips or slots changed since it was frozen
+    double freezing = -1.0;     // 0..1 while a freeze or bounce renders, else -1
+    std::optional<Clip> frozenClip;
 };
 
 struct ClockInfo {
@@ -538,6 +545,19 @@ public:
     ExportStatus exportStatus() const;
     void cancelExport();
 
+    // ---- freeze and bounce in place (SessionFreeze.cpp). A track is
+    // rendered offline from its start, before its fader and pan, `tail`
+    // seconds past its last clip (or for `seconds` when given). Freezing
+    // then plays that render in place of the track's instrument and inserts
+    // (they stay loaded, so unfreezing is instant); bouncing puts it on a new
+    // audio track after this one and mutes this one. Renders run a slice per
+    // idle(); TrackInfo.freezing shows progress. Signal tracks make no audio
+    // and cannot be frozen.
+    bool freezeTrack(const std::string& id, double tail, double seconds, std::string& error);
+    bool bounceTrack(const std::string& id, double tail, double seconds, std::string& error);
+    bool unfreezeTrack(const std::string& id, std::string& error);
+    bool cancelFreeze(const std::string& id);
+
 private:
     friend struct SessionMixer;
     friend struct SessionExporter;
@@ -574,7 +594,15 @@ private:
         std::array<int64_t, kNumSlots> fileTimes{};
         Pattern pattern;
         bool hasPattern = false;
+        std::optional<Clip> frozen;   // the render a frozen track plays
+        std::string frozenSource;     // its clips and slots when frozen, to tell if it is stale
     };
+    std::string freezeSource(const TrackModel& m) const;
+    bool startTrackRender(const std::string& id, double tail, double seconds, bool bounce, std::string& error);
+    void freezeIdle();
+    void finishTrackRender(struct FreezeJob& job);
+    nlohmann::json clipJson(const Clip& c) const;
+    std::unique_ptr<struct SessionFreezer> freezer_;
     struct ClockModel {
         std::string id;
         double bpm = 120.0;  // base tempo

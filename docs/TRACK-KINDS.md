@@ -82,6 +82,14 @@ signalbox kinds reload
 signalbox tracks add org.signalbox.examples.tape
 ```
 
+Two example packages are in [examples/kinds/](../examples/kinds/):
+
+- **Tape** (`tape`): an audio track with a Faust tape insert (drive, wow, tone) and the varispeed clip
+  player.
+- **Drum machine** (`drums`): a MIDI track whose instrument is eight synthesized drums on the General MIDI
+  drum notes (36 kick, 37 rim, 38 snare, 39 clap, 42 and 46 hats, 45 and 48 toms), with a knob per drum on
+  its strip. No samples: each drum is a few lines of Faust in `drums.dsp` you can change while it plays.
+
 An extension can also offer kinds while it runs, with `kinds.register`. They go away when it stops, and
 tracks made from them stay.
 
