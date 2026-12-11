@@ -88,6 +88,7 @@ private:
     std::vector<ParameterValueInfo> params_;
     std::vector<std::unique_ptr<ChainRow>> rows_;
     std::vector<std::unique_ptr<DeviceTile>> tiles_;
+    std::string selectedDevice_;  // the device tile clicked last (Delete removes it)
     std::vector<std::unique_ptr<ModRow>> modRows_;
     std::unique_ptr<ModEditor> modEditor_;
     juce::TextButton chainsTab_{"Chains"}, modsTab_{"Modulators"};

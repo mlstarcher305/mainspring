@@ -55,6 +55,16 @@ struct SlotSpec {
     bool empty() const { return kind.empty(); }
 };
 
+// What a device holds, to copy it somewhere else: its spec with its saved
+// state, the parameter values set (by parameter id), on/off and wet/dry.
+struct DeviceCopy {
+    SlotSpec spec;
+    std::map<std::string, float> params;
+    bool bypass = false;
+    float mix = 1.0f;
+    bool instrument = false;  // it makes sound from notes (goes in an instrument slot)
+};
+
 struct SlotLoadResult {
     std::unique_ptr<Processor> processor;
     std::string error;
@@ -403,6 +413,10 @@ public:
     bool setMidiEffect(const std::string& trackId, int index, const SlotSpec& spec, std::string& error);
     bool removeMidiEffect(const std::string& trackId, int index, std::string& error);
     bool moveMidiEffect(const std::string& trackId, int from, int to, std::string& error);
+    // A MIDI effect's copy (spec with state, values, on/off), and pasting
+    // one in at `index` (-1: the end).
+    bool copyMidiEffect(const std::string& trackId, int index, DeviceCopy& out) const;
+    bool pasteMidiEffect(const std::string& trackId, int index, const DeviceCopy& copy, std::string& error);
     bool setMidiEffectBypass(const std::string& trackId, int index, bool bypass, std::string& error);
     bool setMidiEffectParameter(const std::string& trackId, int index, const std::string& paramId, float value,
                                 std::string& error);
@@ -654,6 +668,16 @@ public:
     bool setSlotBypass(const std::string& strip, int slot, bool bypass, std::string& error);
     bool setSlotMix(const std::string& strip, int slot, float mix, std::string& error);
     bool moveSlot(const std::string& strip, int from, int to, std::string& error);
+    // Puts every slot in a new order in one step: order[newIndex] = oldIndex,
+    // listing each slot once (a track's instrument slot stays first).
+    // Parameters, automation, overrides and controls follow their device.
+    bool reorderSlots(const std::string& strip, const std::vector<int>& order, std::string& error);
+    // Copy and paste a device: copyDevice reads what a track's or group's
+    // slot holds (false when empty); pasteDevice loads a copy into a slot
+    // (at or past the end grows the chain), replacing what was there, with
+    // the copied parameter values, on/off and wet/dry. One undo step.
+    bool copyDevice(const std::string& strip, int slot, DeviceCopy& out) const;
+    bool pasteDevice(const std::string& strip, int slot, const DeviceCopy& copy, std::string& error);
     // Takes a slot out of a track (inserts, not the instrument) or a sum
     // group: what it held stops, the slots after it move up one with what
     // they hold still running, and its parameters, automation and controls

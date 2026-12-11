@@ -292,10 +292,11 @@ public:
         const auto& t = T();
         auto r = getLocalBounds().reduced(3).toFloat();
         const bool replacing = dragOver_ && dropZone_ == 0;
+        const bool selected = view_.isSelected(key());
         g.setColour(replacing ? t.selection : t.panel);
         g.fillRoundedRectangle(r, t.radius);
-        g.setColour(replacing ? t.accent : t.border);
-        g.drawRoundedRectangle(r, t.radius, replacing ? 2.0f : t.borderWidth);
+        g.setColour(replacing || selected ? t.accent : t.border);
+        g.drawRoundedRectangle(r, t.radius, replacing || selected ? 2.0f : t.borderWidth);
         const juce::String slotName = instrument_ ? "Instrument" : "Slot " + juce::String(isTrack_ ? slot_ : slot_ + 1);
         if (folded()) {
             // A title strip: the name runs up the strip, under the buttons.
@@ -331,7 +332,7 @@ public:
         } else if (!rack_ && (knobs_.empty() || (visibleKnobCount() == 0 && !filterShown()))) {
             g.setColour(t.textDim);
             g.setFont(t.font(t.smallFontSize));
-            g.drawFittedText(plugin_ ? "No parameters. Double-click to open its window." : "No parameters",
+            g.drawFittedText("No parameters",
                              getLocalBounds().reduced(10).withTrimmedTop(kCardHeader), juce::Justification::centred, 3);
         }
         // Knob labels: one line each, cut with "..." (the tooltip has the whole name).
@@ -437,11 +438,22 @@ public:
         else if (rack_ || hiddenInCompact() > 0 || state_.view == "full") setView(state_.view == "full" ? "compact" : "full");
     }
 
-    // Dragging a card by its header moves it in the chain.
+    std::string key() const override { return empty_ ? std::string() : "s" + std::to_string(slot_); }
+
+    // A click selects it (Shift adds a range, Cmd adds or takes away one);
+    // dragging it (anywhere but a control) moves it, Alt-drag copies it.
+    void mouseDown(const juce::MouseEvent& e) override {
+        dragged_ = false;
+        view_.grabKeyboardFocus();
+        if (!key().empty()) view_.press(key(), e.mods);
+    }
+    void mouseUp(const juce::MouseEvent& e) override {
+        if (!dragged_ && !key().empty()) view_.release(key(), e.mods);
+    }
     void mouseDrag(const juce::MouseEvent& e) override {
-        if (empty_ || instrument_ || view_.locked_) return;
-        if (!folded() && !header_.contains(e.getMouseDownPosition())) return;
+        if (empty_ || instrument_ || view_.locked_ || dragged_) return;
         if (e.getDistanceFromDragStart() < 6) return;
+        dragged_ = true;
         view_.startDragging("slot:" + juce::String(slot_), this);
     }
     bool isInterestedInDragSource(const SourceDetails& d) override {
@@ -487,12 +499,10 @@ public:
             return;
         }
         const int from = d.description.toString().fromFirstOccurrenceOf("slot:", false, false).getIntValue();
-        if (zone != 0) {
-            view_.moveBefore(from, at);
-            return;
-        }
-        std::string error;
-        if (!view_.session_.moveSlot(strip_, from, slot_, error)) logError(error);
+        const bool copy = juce::ModifierKeys::currentModifiers.isAltDown();
+        // Over the middle: it takes this card's place (this one moves aside).
+        const int to = zone != 0 ? at : (from < slot_ ? slot_ + 1 : slot_);
+        view_.placeSlots(from, to, copy);
     }
     void paintOverChildren(juce::Graphics& g) override {
         if (!dragOver_ || dropZone_ == 0) return;
@@ -719,6 +729,7 @@ private:
     bool isTrack_, instrument_, empty_, plugin_, rack_;
     bool bypassed_ = false, dragOver_ = false, updating_ = false, ownMix_ = false;
     int dropZone_ = 0;  // while dragging over: -1 insert before, 1 insert after, 0 replace
+    bool dragged_ = false;
     juce::String name_, error_;
     CardState state_;
     IconButton power_{"power", "On or off"};
@@ -749,7 +760,7 @@ struct FxView {
 
 // One MIDI effect in front of the instrument: power, name, its key controls
 // (choices as drop-downs, the rest as knobs); expand for every control.
-class DeviceView::FxCard final : public DeviceView::Tile {
+class DeviceView::FxCard final : public DeviceView::Tile, public juce::DragAndDropTarget {
 public:
     FxCard(DeviceView& view, std::string track, int index, const FxView& fx)
         : view_(view), track_(std::move(track)), index_(index), plugin_(fx.kind == "plugin"), name_(fx.name) {
@@ -877,7 +888,7 @@ public:
         } else if (controls_.empty()) {
             g.setColour(t.textDim);
             g.setFont(t.font(t.smallFontSize));
-            g.drawFittedText(plugin_ ? "No parameters. Double-click to open its window." : "No parameters",
+            g.drawFittedText("No parameters",
                              getLocalBounds().reduced(10).withTrimmedTop(kCardHeader), juce::Justification::centred, 3);
         }
         g.setFont(t.font(std::max(9.0f, t.smallFontSize - 1.0f)));
@@ -924,7 +935,59 @@ public:
         else if (expand_.isVisible()) expand_.onClick();
     }
 
+    std::string key() const override { return "f" + std::to_string(index_); }
+    void mouseDown(const juce::MouseEvent& e) override {
+        dragged_ = false;
+        view_.grabKeyboardFocus();
+        view_.press(key(), e.mods);
+    }
+    void mouseUp(const juce::MouseEvent& e) override {
+        if (!dragged_) view_.release(key(), e.mods);
+    }
+    void mouseDrag(const juce::MouseEvent& e) override {
+        if (view_.locked_ || dragged_ || e.getDistanceFromDragStart() < 6) return;
+        dragged_ = true;
+        view_.startDragging("fx:" + juce::String(index_), this);
+    }
+    // MIDI effects dropped here go before it (left half) or after it.
+    bool isInterestedInDragSource(const SourceDetails& d) override {
+        return !view_.locked_ && d.description.toString().startsWith("fx:");
+    }
+    void itemDragEnter(const SourceDetails& d) override { itemDragMove(d); }
+    void itemDragMove(const SourceDetails& d) override {
+        const int along = view_.stacked_ ? d.localPosition.y : d.localPosition.x;
+        const int zone = along < (view_.stacked_ ? getHeight() : getWidth()) / 2 ? -1 : 1;
+        if (zone != dropZone_) {
+            dropZone_ = zone;
+            repaint();
+        }
+    }
+    void itemDragExit(const SourceDetails&) override {
+        dropZone_ = 0;
+        repaint();
+    }
+    void itemDropped(const SourceDetails& d) override {
+        const int zone = dropZone_;
+        dropZone_ = 0;
+        repaint();
+        const int from = d.description.toString().fromFirstOccurrenceOf("fx:", false, false).getIntValue();
+        view_.placeFx(from, zone < 0 ? index_ : index_ + 1, juce::ModifierKeys::currentModifiers.isAltDown());
+    }
+    void paintOverChildren(juce::Graphics& g) override {
+        if (view_.isSelected(key())) {
+            g.setColour(T().accent);
+            g.drawRoundedRectangle(getLocalBounds().reduced(3).toFloat(), T().radius, 2.0f);
+        }
+        if (dropZone_ == 0) return;
+        auto r = getLocalBounds();
+        g.setColour(T().accent);
+        if (view_.stacked_) g.fillRect(dropZone_ < 0 ? r.removeFromTop(4) : r.removeFromBottom(4));
+        else g.fillRect(dropZone_ < 0 ? r.removeFromLeft(4) : r.removeFromRight(4));
+    }
+
 private:
+    bool dragged_ = false;
+    int dropZone_ = 0;
     struct Control {
         std::string paramId;
         juce::String label;
@@ -993,7 +1056,7 @@ private:
 };
 
 // The narrow "+" card that adds a MIDI effect in front of the instrument.
-class DeviceView::AddFxCard final : public DeviceView::Tile {
+class DeviceView::AddFxCard final : public DeviceView::Tile, public juce::DragAndDropTarget {
 public:
     AddFxCard(DeviceView& view, std::string track, bool any) : view_(view), track_(std::move(track)), any_(any) {
         add_.setButtonText(any_ ? "+" : "+ MIDI FX");
@@ -1003,6 +1066,13 @@ public:
         };
         add_.setEnabled(!view_.locked_);
         addAndMakeVisible(add_);
+    }
+    bool isInterestedInDragSource(const SourceDetails& d) override {
+        return !view_.locked_ && d.description.toString().startsWith("fx:");
+    }
+    void itemDropped(const SourceDetails& d) override {
+        view_.placeFx(d.description.toString().fromFirstOccurrenceOf("fx:", false, false).getIntValue(), 1 << 20,
+                      juce::ModifierKeys::currentModifiers.isAltDown());
     }
     int preferredWidth(int) const override { return any_ ? 34 : 86; }
     int preferredHeight(int) const override { return 34; }
@@ -1062,7 +1132,8 @@ public:
         dragOver_ = false;
         repaint();
         if (const auto item = LibraryItem::fromDrag(d)) view_.insertItem(view_.nextSlot_, *item);
-        else view_.moveBefore(d.description.toString().fromFirstOccurrenceOf("slot:", false, false).getIntValue(), view_.nextSlot_);
+        else view_.placeSlots(d.description.toString().fromFirstOccurrenceOf("slot:", false, false).getIntValue(), view_.nextSlot_,
+                              juce::ModifierKeys::currentModifiers.isAltDown());
     }
 
 private:
@@ -1097,18 +1168,317 @@ void DeviceView::insertItem(int at, const LibraryItem& item) {
     if (!session_.moveSlot(strip_, end, at, error) && host_.log) host_.log("Devices: " + juce::String(error));
 }
 
-void DeviceView::moveBefore(int from, int at) {
-    // Taking `from` out first shifts everything after it back one.
-    int to = from < at ? at - 1 : at;
-    to = std::min(to, nextSlot_ - 1);
-    if (to == from) return;
+void DeviceView::moveBefore(int from, int at) { placeSlots(from, at, false); }
+
+// ------------------------------------------------------------------ selection and editing
+
+namespace {
+// What Cmd-C holds: slot devices and MIDI effects, with their settings.
+struct Clipboard {
+    std::vector<DeviceCopy> slots, fx;
+};
+Clipboard& clipboard() {
+    static Clipboard c;
+    return c;
+}
+
+std::vector<int> indexesOf(const std::set<std::string>& keys, char kind) {
+    std::vector<int> out;
+    for (const auto& k : keys)
+        if (!k.empty() && k[0] == kind) out.push_back(std::atoi(k.c_str() + 1));
+    std::sort(out.begin(), out.end());
+    return out;
+}
+}  // namespace
+
+int DeviceView::slotCount() const {
+    for (const auto& t : session_.state().tracks)
+        if (t.id == strip_) return static_cast<int>(t.slots.size());
+    for (const auto& b : session_.buses())
+        if (b.id == strip_) return static_cast<int>(b.slots.size());
+    return 0;
+}
+
+std::vector<int> DeviceView::selectedSlots() const { return indexesOf(selected_, 's'); }
+std::vector<int> DeviceView::selectedFx() const { return indexesOf(selected_, 'f'); }
+
+void DeviceView::setSelection(std::set<std::string> keys) {
+    selected_ = std::move(keys);
+    for (auto* t : tiles()) t->repaint();
+}
+
+void DeviceView::press(const std::string& key, const juce::ModifierKeys& mods) {
+    if (mods.isCommandDown()) {
+        auto keys = selected_;
+        if (!keys.erase(key)) keys.insert(key);
+        anchor_ = key;
+        setSelection(std::move(keys));
+    } else if (mods.isShiftDown() && !anchor_.empty()) {
+        // Everything between the anchor and here, in the order they show.
+        std::set<std::string> keys;
+        bool in = false;
+        for (auto* t : tiles()) {
+            const auto k = t->key();
+            if (k.empty()) continue;
+            const bool end = k == key || k == anchor_;
+            if (end || in) keys.insert(k);
+            if (end && key != anchor_) in = !in;
+        }
+        setSelection(std::move(keys));
+    } else if (!isSelected(key)) {
+        anchor_ = key;
+        setSelection({key});
+    }
+}
+
+void DeviceView::release(const std::string& key, const juce::ModifierKeys& mods) {
+    // A plain click on one of several selected: just that one.
+    if (!mods.isCommandDown() && !mods.isShiftDown() && selected_.size() > 1) {
+        anchor_ = key;
+        setSelection({key});
+    }
+}
+
+void DeviceView::mouseDown(const juce::MouseEvent& e) {
+    if (e.eventComponent == &cards_ || e.eventComponent == this) {
+        grabKeyboardFocus();
+        setSelection({});
+    }
+}
+
+void DeviceView::placeSlots(int dragged, int at, bool copy) {
+    if (locked_) return;
+    // The dragged card, or all selected slot cards when it is one of them.
+    std::vector<int> moving = isSelected("s" + std::to_string(dragged)) ? selectedSlots() : std::vector<int>{dragged};
+    const bool isTrack = std::any_of(session_.state().tracks.begin(), session_.state().tracks.end(),
+                                     [&](const TrackInfo& t) { return t.id == strip_; });
+    const int first = isTrack ? 1 : 0;
+    moving.erase(std::remove_if(moving.begin(), moving.end(), [&](int i) { return i < first; }), moving.end());
+    if (moving.empty()) return;
+    at = std::max(at, first);
     std::string error;
-    if (!session_.moveSlot(strip_, from, to, error) && host_.log) host_.log("Devices: " + juce::String(error));
+    auto fail = [&] {
+        if (!error.empty() && host_.log) host_.log("Devices: " + juce::String(error));
+    };
+    if (host_.closeEditors) host_.closeEditors(strip_);
+    if (copy) {
+        // Paste copies on the end, then move them into place: one undo step.
+        session_.beginEdit("Copy devices");
+        std::vector<DeviceCopy> copies;
+        for (int i : moving) {
+            DeviceCopy c;
+            if (session_.copyDevice(strip_, i, c)) copies.push_back(std::move(c));
+        }
+        int end = std::max(nextSlot_, first);  // past the last device, all empty
+        std::vector<int> added;
+        for (const auto& c : copies) {
+            if (!session_.pasteDevice(strip_, end, c, error)) break;
+            added.push_back(end++);
+        }
+        moving = added;
+    } else {
+        session_.beginEdit("Move devices");
+    }
+    const int count = slotCount();
+    std::vector<int> rest;
+    for (int i = 0; i < count; ++i)
+        if (std::find(moving.begin(), moving.end(), i) == moving.end()) rest.push_back(i);
+    // They go in where `at` was, before the first of the rest at or after it.
+    const auto pos = static_cast<size_t>(std::count_if(rest.begin(), rest.end(), [&](int i) { return i < at; }));
+    std::vector<int> order(rest.begin(), rest.begin() + static_cast<long>(pos));
+    order.insert(order.end(), moving.begin(), moving.end());
+    order.insert(order.end(), rest.begin() + static_cast<long>(pos), rest.end());
+    if (!moving.empty() && !session_.reorderSlots(strip_, order, error)) fail();
+    session_.endEdit();
+    std::set<std::string> keys;
+    for (size_t k = 0; k < moving.size(); ++k) keys.insert("s" + std::to_string(pos + k));
+    anchor_ = keys.empty() ? std::string() : *keys.begin();
+    setSelection(std::move(keys));
+}
+
+void DeviceView::placeFx(int dragged, int at, bool copy) {
+    if (locked_) return;
+    std::vector<int> moving = isSelected("f" + std::to_string(dragged)) ? selectedFx() : std::vector<int>{dragged};
+    const int count = static_cast<int>(session_.midiEffects(strip_).size());
+    at = std::clamp(at, 0, count);
+    std::string error;
+    std::vector<int> placed;
+    if (copy) {
+        session_.beginEdit("Copy MIDI effects");
+        std::vector<DeviceCopy> copies;
+        for (int i : moving) {
+            DeviceCopy c;
+            if (session_.copyMidiEffect(strip_, i, c)) copies.push_back(std::move(c));
+        }
+        for (size_t k = 0; k < copies.size(); ++k)
+            if (session_.pasteMidiEffect(strip_, at + static_cast<int>(k), copies[k], error))
+                placed.push_back(at + static_cast<int>(k));
+    } else {
+        session_.beginEdit("Move MIDI effects");
+        // Take them out from the back, then put them in, in order.
+        std::vector<int> rest;
+        for (int i = 0; i < count; ++i)
+            if (std::find(moving.begin(), moving.end(), i) == moving.end()) rest.push_back(i);
+        const int pos = static_cast<int>(std::count_if(rest.begin(), rest.end(), [&](int i) { return i < at; }));
+        // Moving one at a time: each to its final index, left to right.
+        std::vector<int> current(static_cast<size_t>(count));
+        for (int i = 0; i < count; ++i) current[static_cast<size_t>(i)] = i;
+        for (size_t k = 0; k < moving.size(); ++k) {
+            const int target = pos + static_cast<int>(k);
+            const auto from = static_cast<int>(std::find(current.begin(), current.end(), moving[k]) - current.begin());
+            if (from != target && !session_.moveMidiEffect(strip_, from, target, error)) break;
+            const int v = current[static_cast<size_t>(from)];
+            current.erase(current.begin() + from);
+            current.insert(current.begin() + target, v);
+            placed.push_back(target);
+        }
+    }
+    session_.endEdit();
+    if (!error.empty() && host_.log) host_.log("MIDI effects: " + juce::String(error));
+    std::set<std::string> keys;
+    for (int i : placed) keys.insert("f" + std::to_string(i));
+    setSelection(std::move(keys));
+}
+
+void DeviceView::deleteSelected() {
+    if (locked_ || selected_.empty()) return;
+    const auto slots = selectedSlots();
+    const auto fx = selectedFx();
+    std::string error;
+    if (host_.closeEditors) host_.closeEditors(strip_);
+    session_.beginEdit(selected_.size() > 1 ? "Delete devices" : "Delete device");
+    for (auto it = slots.rbegin(); it != slots.rend(); ++it) {
+        const bool isTrack = std::any_of(session_.state().tracks.begin(), session_.state().tracks.end(),
+                                         [&](const TrackInfo& t) { return t.id == strip_; });
+        if (isTrack && *it == Session::kInstrumentSlot) session_.setSlot(strip_, *it, {});  // the instrument empties
+        else if (!session_.removeSlot(strip_, *it, error)) break;
+    }
+    for (auto it = fx.rbegin(); it != fx.rend(); ++it)
+        if (!session_.removeMidiEffect(strip_, *it, error)) break;
+    session_.endEdit();
+    if (!error.empty() && host_.log) host_.log("Devices: " + juce::String(error));
+    setSelection({});
+}
+
+void DeviceView::copySelected() {
+    auto& c = clipboard();
+    c = {};
+    for (int i : selectedSlots()) {
+        DeviceCopy d;
+        if (session_.copyDevice(strip_, i, d)) c.slots.push_back(std::move(d));
+    }
+    for (int i : selectedFx()) {
+        DeviceCopy d;
+        if (session_.copyMidiEffect(strip_, i, d)) c.fx.push_back(std::move(d));
+    }
+    const auto n = c.slots.size() + c.fx.size();
+    if (n > 0 && host_.log) host_.log("Copied " + juce::String(static_cast<int>(n)) + (n == 1 ? " device" : " devices"));
+}
+
+void DeviceView::paste() {
+    if (locked_) return;
+    const auto& c = clipboard();
+    if (c.slots.empty() && c.fx.empty()) return;
+    const auto st = session_.state();
+    const TrackInfo* track = nullptr;
+    for (const auto& t : st.tracks)
+        if (t.id == strip_) track = &t;
+    const bool midi = track && (track->holdsType("midi") || !track->midiEffects.empty());
+    const int first = track ? 1 : 0;
+    // Effects go after the last selected device, or on the end.
+    const auto sel = selectedSlots();
+    int at = sel.empty() ? std::max(nextSlot_, first) : std::max(sel.back() + 1, first);
+    const auto fxSel = selectedFx();
+    int fxAt = fxSel.empty() ? -1 : fxSel.back() + 1;
+    std::string error;
+    if (host_.closeEditors) host_.closeEditors(strip_);
+    session_.beginEdit("Paste devices");
+    std::vector<int> added;
+    int end = std::max(nextSlot_, first);
+    std::set<std::string> keys;
+    for (const auto& d : c.slots) {
+        if (d.instrument) {
+            // An instrument replaces this track's instrument (MIDI tracks only).
+            if (track && midi && session_.pasteDevice(strip_, Session::kInstrumentSlot, d, error)) keys.insert("s0");
+            continue;
+        }
+        if (!session_.pasteDevice(strip_, end, d, error)) break;
+        added.push_back(end++);
+    }
+    if (!added.empty()) {
+        const int count = slotCount();
+        std::vector<int> rest;
+        for (int i = 0; i < count; ++i)
+            if (std::find(added.begin(), added.end(), i) == added.end()) rest.push_back(i);
+        const auto pos = static_cast<size_t>(std::count_if(rest.begin(), rest.end(), [&](int i) { return i < at; }));
+        std::vector<int> order(rest.begin(), rest.begin() + static_cast<long>(pos));
+        order.insert(order.end(), added.begin(), added.end());
+        order.insert(order.end(), rest.begin() + static_cast<long>(pos), rest.end());
+        if (!session_.reorderSlots(strip_, order, error) && host_.log) host_.log("Devices: " + juce::String(error));
+        for (size_t k = 0; k < added.size(); ++k) keys.insert("s" + std::to_string(pos + k));
+    }
+    if (track && midi)
+        for (const auto& d : c.fx) {
+            const int index = fxAt < 0 ? static_cast<int>(session_.midiEffects(strip_).size()) : fxAt;
+            if (!session_.pasteMidiEffect(strip_, index, d, error)) break;
+            keys.insert("f" + std::to_string(index));
+            if (fxAt >= 0) ++fxAt;
+        }
+    session_.endEdit();
+    if (!error.empty() && host_.log) host_.log("Paste: " + juce::String(error));
+    setSelection(std::move(keys));
+}
+
+void DeviceView::duplicateSelected() {
+    if (locked_ || selected_.empty()) return;
+    const auto saved = clipboard();
+    copySelected();
+    paste();
+    clipboard() = saved;
+}
+
+bool DeviceView::keyPressed(const juce::KeyPress& key) {
+    const auto mods = key.getModifiers();
+    if (key == juce::KeyPress::deleteKey || key == juce::KeyPress::backspaceKey) {
+        if (selected_.empty()) return false;
+        deleteSelected();
+        return true;
+    }
+    if (key == juce::KeyPress::escapeKey && !selected_.empty()) {
+        setSelection({});
+        return true;
+    }
+    if (!mods.isCommandDown()) return false;
+    // The key code, not the text: with Ctrl held some systems send a control character.
+    const auto c = juce::CharacterFunctions::toLowerCase(static_cast<juce::juce_wchar>(key.getKeyCode()));
+    if (c == 'c' && !selected_.empty()) {
+        copySelected();
+        return true;
+    }
+    if (c == 'v' && (!clipboard().slots.empty() || !clipboard().fx.empty())) {
+        paste();
+        return true;
+    }
+    if (c == 'd' && !selected_.empty()) {
+        duplicateSelected();
+        return true;
+    }
+    if (c == 'a') {
+        std::set<std::string> keys;
+        for (auto* t : tiles())
+            if (!t->key().empty()) keys.insert(t->key());
+        setSelection(std::move(keys));
+        return true;
+    }
+    return false;
 }
 
 namespace {
-const char* const kWideHint = "Signal flows left to right. Double-click a device to open it; drag it by its name to "
-                              "move it; right-click a knob to make it a key knob, MIDI-learn it or put it on the mix strip.";
+// Shown as tooltips only (no instructions stay on screen).
+const char* const kTipActions = "Click a device to select it (Shift or Cmd for more; Delete removes, Cmd-C/V/D copy, paste and "
+                                "duplicate); drag it to move it (Alt-drag copies); double-click to open it; right-click a knob "
+                                "for key knobs and MIDI learn.";
+const juce::String kWideHint = juce::String("Signal flows left to right. ") + kTipActions;
 }  // namespace
 
 DeviceView::CardState DeviceView::cardState(int slot, const juce::String& name) const {
@@ -1151,10 +1521,10 @@ DeviceView::DeviceView(Session& session, Host host) : session_(session), host_(s
         const int i = stripBox_.getSelectedId() - 1;
         if (i >= 0 && i < static_cast<int>(stripIds_.size())) showStrip(stripIds_[static_cast<size_t>(i)]);
     };
-    hint_.setText(kWideHint, juce::dontSendNotification);
-    hint_.setColour(juce::Label::textColourId, T().textDim);
+    cards_.setTooltip(kWideHint);
+    setWantsKeyboardFocus(true);
+    cards_.addMouseListener(this, false);  // a click between cards clears the selection
     addAndMakeVisible(stripBox_);
-    addAndMakeVisible(hint_);
     viewport_.setViewedComponent(&cards_, false);
     viewport_.setScrollBarsShown(false, true);
     addAndMakeVisible(viewport_);
@@ -1169,6 +1539,8 @@ void DeviceView::showStrip(const std::string& strip) {
     if (strip == strip_) return;
     strip_ = strip;
     signature_.clear();
+    selected_.clear();
+    anchor_.clear();
     refresh();
 }
 
@@ -1186,15 +1558,11 @@ void DeviceView::resized() {
     if (stacked != stacked_) {
         stacked_ = stacked;
         viewport_.setScrollBarsShown(stacked_, !stacked_);
-        hint_.setText(stacked_ ? juce::String("Audio flows top to bottom. Drag a card by its name to reorder.")
-                               : juce::String(kWideHint),
-                      juce::dontSendNotification);
+        cards_.setTooltip(stacked_ ? juce::String("Audio flows top to bottom. ") + kTipActions : juce::String(kWideHint));
     }
     auto top = r.removeFromTop(kTopBar).reduced(6, 4);
     if (stacked_) {
         stripBox_.setBounds(top);
-        hint_.setBounds(r.removeFromBottom(24).reduced(6, 2));
-        hint_.setMinimumHorizontalScale(0.6f);
         viewport_.setBounds(r);
         const int w = r.getWidth() - viewport_.getScrollBarThickness();
         int y = 4;
@@ -1207,8 +1575,6 @@ void DeviceView::resized() {
         return;
     }
     stripBox_.setBounds(top.removeFromLeft(200));
-    top.removeFromLeft(10);
-    hint_.setBounds(top);
     viewport_.setBounds(r);
     const int h = std::max(120, r.getHeight() - viewport_.getScrollBarThickness());
     int x = 4;
@@ -1371,6 +1737,11 @@ void DeviceView::refresh() {
         }
         addSlot_ = std::make_unique<AddSlotCard>(*this, isTrack, next > (isTrack ? 1 : 0));
         cards_.addAndMakeVisible(*addSlot_);
+        // Keep only selected devices that are still there.
+        std::set<std::string> still;
+        for (auto* t : tiles())
+            if (selected_.count(t->key())) still.insert(t->key());
+        selected_ = std::move(still);
         resized();
     }
     for (size_t k = 0; k < cardList_.size() && k < shown.size(); ++k) cardList_[k]->update(slots[shown[k]]);

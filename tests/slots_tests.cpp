@@ -194,6 +194,57 @@ TEST_CASE("a long chain saves and opens, gaps and all") {
     fs::remove_all(dir);
 }
 
+TEST_CASE("devices reorder in one step, and copy and paste with their settings") {
+    Session s;
+    addLoaders(s);
+    s.prepare(kRate, kBlock, 0, 2);
+    const std::string t = s.addTrack(TrackKind::Midi, "Chain");
+    REQUIRE(s.setSlot(t, 0, spec("dc")));
+    REQUIRE(s.setSlot(t, 1, spec("times", "x2")));
+    REQUIRE(s.setSlot(t, 2, spec("times", "x3")));
+    REQUIRE(s.setSlot(t, 3, spec("times", "x5")));
+    const float all = level(s);
+    std::string error;
+    REQUIRE(s.setParameter(t, 1, "factor", 4.0f, error));
+    REQUIRE(s.setAutomation(t, "mix:3", {{0.0, 1.0f}}, error));
+
+    // 3 and 1 to the front, in that order: x5 x4 x3.
+    const auto undoBefore = s.undoLabel();
+    REQUIRE_MESSAGE(s.reorderSlots(t, {0, 3, 1, 2, 4}, error), error);
+    {
+        const auto st = s.state();
+        const auto* tr = find(st, t);
+        CHECK(tr->slots[1].spec.name == "x5");
+        CHECK(tr->slots[2].spec.name == "x2");
+        CHECK(tr->slots[3].spec.name == "x3");
+    }
+    CHECK(s.parameters(t, 2)[0].value == 4.0f);  // the value went with its device
+    StripInfo info;
+    REQUIRE(s.stripInfo(t, info));
+    REQUIRE(info.automation.size() == 1);
+    CHECK(info.automation[0].target == "mix:1");
+    CHECK(level(s) == doctest::Approx(all * 4.0f / 2.0f).epsilon(0.001));
+    CHECK_FALSE(s.reorderSlots(t, {1, 0, 2, 3, 4}, error));  // the instrument stays first
+    CHECK_FALSE(s.reorderSlots(t, {0, 1, 1, 2, 3}, error));
+    CHECK_FALSE(s.reorderSlots(t, {0, 1, 2}, error));
+
+    // Copy x4 (slot 2) and paste it on the end: one more x4.
+    DeviceCopy copy;
+    REQUIRE(s.copyDevice(t, 2, copy));
+    CHECK(copy.params.at("factor") == 4.0f);
+    CHECK_FALSE(copy.instrument);
+    CHECK_FALSE(s.copyDevice(t, 4, copy));  // empty
+    REQUIRE(s.copyDevice(t, 2, copy));
+    REQUIRE_MESSAGE(s.pasteDevice(t, 4, copy, error), error);
+    CHECK(s.parameters(t, 4)[0].value == 4.0f);
+    CHECK(level(s) == doctest::Approx(all * 8.0f).epsilon(0.001));
+    REQUIRE(s.undo());  // one undo step takes the paste away
+    CHECK(level(s) == doctest::Approx(all * 2.0f).epsilon(0.001));
+    REQUIRE(s.undo());  // and one takes the reorder back
+    CHECK(find(s.state(), t)->slots[1].spec.name == "x2");
+    CHECK(s.undoLabel() == undoBefore);
+}
+
 TEST_CASE("groups take any number of effects too") {
     Session s;
     addLoaders(s);

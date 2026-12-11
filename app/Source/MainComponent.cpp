@@ -400,6 +400,13 @@ MainComponent::MainComponent() {
     devHost.midiFxMenu = [this](const std::string& track, int index, juce::Component& t) { showMidiFxMenu(track, index, t); };
     devHost.openMidiFxEditor = [this](const std::string& track, int index) { openMidiFxEditor(track, index); };
     devHost.log = [this](const juce::String& line) { log(line); };
+    devHost.closeEditors = [this](const std::string& strip) {
+        for (auto it = editors_.begin(); it != editors_.end();) {
+            const auto& k = it->first;  // "strip:slot"; windows of rack devices and MIDI effects check themselves
+            const bool slotWindow = k.rfind(strip + ":", 0) == 0 && k.find('/') == std::string::npos;
+            it = slotWindow ? editors_.erase(it) : std::next(it);
+        }
+    };
     devHost.dropItem = [this](const std::string& strip, int slot, const LibraryItem& item) {
         dropItem(strip, slot, item, state_.transport.positionSeconds);
     };
