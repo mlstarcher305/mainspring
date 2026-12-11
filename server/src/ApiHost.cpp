@@ -89,6 +89,8 @@ ApiHost::ApiHost(Session& session, Options options) : session_(session), options
     if (options_.samplesDir.empty()) options_.samplesDir = defaultSamplesDir();
     if (options_.samplesDir == "-") options_.samplesDir.clear();
     samples_ = std::make_unique<SampleLibrary>(options_.samplesDir);
+    // Files may have changed while Signalbox was closed.
+    if (!samples_->roots().empty()) samples_->scan();
     reloadKinds();
     if (options_.token.empty()) options_.token = loadOrCreateToken(options_.tokenFile);
     if (options_.extensions) {

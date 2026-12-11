@@ -4,6 +4,8 @@
 #include "MainComponent.h"
 
 #include "LibraryStore.h"
+#include "MissingAudio.h"
+#include "SamplesSection.h"
 #include "Importer.h"
 #include "ExtensionManager.h"
 
@@ -408,6 +410,15 @@ MainComponent::MainComponent() {
                               return std::make_unique<BrowserView>(std::move(browserHost));
                           },
                           80});
+    // Samples: the indexed sample library (SamplesSection.cpp, samples.* in the API).
+    library_->addSection({"samples", "Samples",
+                          [this] {
+                              SamplesSection::Host h;
+                              h.api = [this] { return api_.get(); };
+                              h.session = session_.get();
+                              return std::make_unique<SamplesSection>(std::move(h));
+                          },
+                          60});
     editorHost_ = std::make_unique<EditorHost>();
 
     sessionLog_.reset(juce::FileLogger::createDateStampedLogger("Signalbox", "session_", ".log",
@@ -477,6 +488,28 @@ void MainComponent::startApi() {
         });
     };
     api_ = std::make_unique<api::ApiHost>(*session_, opt);
+    // The sample library reads what JUCE reads (AIFF, FLAC, Ogg, MP3, ...),
+    // on its scan thread, so each call has its own format manager.
+    api_->samples().setDecoder([](const std::string& path, double maxSeconds, AudioData& out, std::string& error) {
+        juce::AudioFormatManager formats;
+        formats.registerBasicFormats();
+        std::unique_ptr<juce::AudioFormatReader> reader(formats.createReaderFor(juce::File(juce::String::fromUTF8(path.c_str()))));
+        if (!reader || reader->sampleRate <= 0) {
+            error = "can't read this file";
+            return false;
+        }
+        auto frames = reader->lengthInSamples;
+        if (maxSeconds > 0) frames = std::min<juce::int64>(frames, static_cast<juce::int64>(maxSeconds * reader->sampleRate));
+        frames = std::min<juce::int64>(frames, juce::int64{1} << 28);
+        const int channels = static_cast<int>(juce::jlimit(1u, 2u, reader->numChannels));
+        juce::AudioBuffer<float> buffer(channels, static_cast<int>(frames));
+        reader->read(&buffer, 0, static_cast<int>(frames), 0, true, channels > 1);
+        out.sampleRate = reader->sampleRate;
+        out.channels.assign(static_cast<size_t>(channels), {});
+        for (int c = 0; c < channels; ++c)
+            out.channels[static_cast<size_t>(c)].assign(buffer.getReadPointer(c), buffer.getReadPointer(c) + frames);
+        return true;
+    });
     // Themes: draw with the chosen one now, and again whenever it changes
     // (picked here, set through the API, or its file edited).
     Theme::apply(api_->themes().active());
@@ -848,6 +881,13 @@ void MainComponent::timerCallback() {
     state_ = session_->state();
     if (session_->showSafe() != showShown_) applyShowSafe(session_->showSafe());
     if (state_.projectPath != recentSeen_) rememberProject(state_.projectPath);
+    if (state_.projectPath != missingSeen_) {
+        // A project just opened (or was saved somewhere new): are its files there?
+        missingSeen_ = state_.projectPath;
+        if (!missingSeen_.empty())
+            findMissingAudio(*session_, api_ ? &api_->samples() : nullptr, importFolder(),
+                             [this](const juce::String& line) { log(line); }, true);
+    }
 
     std::vector<std::string> ids;
     for (const auto& c : state_.clocks) ids.push_back(c.id);
@@ -1737,7 +1777,7 @@ void MainComponent::getAllCommands(juce::Array<juce::CommandID>& ids) {
                   cmdViewDevices, cmdViewLog, cmdCloseDock, cmdSettings, cmdExtensions, cmdScanPlugins,
                   cmdAudioSettings, cmdGoToStart, cmdGoToEnd, cmdZoomIn, cmdZoomOut, cmdZoomFit, cmdSplit,
                   cmdDuplicate, cmdDelete, cmdFoldGroups, cmdUnfoldGroups, cmdShortcuts,
-                  cmdAddMarker, cmdPrevMarker, cmdNextMarker, cmdViewBrowser, cmdImport});
+                  cmdAddMarker, cmdPrevMarker, cmdNextMarker, cmdViewBrowser, cmdImport, cmdFindMissing});
 }
 
 void MainComponent::getCommandInfo(juce::CommandID id, juce::ApplicationCommandInfo& info) {
@@ -1865,6 +1905,10 @@ void MainComponent::getCommandInfo(juce::CommandID id, juce::ApplicationCommandI
             info.addDefaultKeypress('b', 0);
             info.setTicked(workbench_.isShowing("browser"));
             break;
+        case cmdFindMissing:
+            info.setInfo("Find Missing Audio...", "Look for audio files this project uses that have moved", "File", 0);
+            info.setActive(editable);
+            break;
         case cmdImport:
             info.setInfo("Import Audio...", "Put audio files on the selected track at the playhead (or new tracks)", "File", 0);
             info.addDefaultKeypress('i', cmd);
@@ -1982,6 +2026,10 @@ bool MainComponent::perform(const InvocationInfo& info) {
                                   });
             break;
         }
+        case cmdFindMissing:
+            findMissingAudio(*session_, api_ ? &api_->samples() : nullptr, importFolder(),
+                             [this](const juce::String& line) { log(line); }, false);
+            break;
         case cmdPrevMarker: arrange_.jumpToMarker(-1); break;
         case cmdNextMarker: arrange_.jumpToMarker(1); break;
         case cmdGoToEnd: s.locateSeconds(arrange_.contentEndSeconds()); break;
@@ -2043,6 +2091,7 @@ juce::PopupMenu MainComponent::menuNamed(const juce::String& name) {
         m.addCommandItem(c, cmdSaveAs);
         m.addSeparator();
         m.addCommandItem(c, cmdImport);
+        m.addCommandItem(c, cmdFindMissing);
         m.addSeparator();
         m.addCommandItem(c, cmdDemoTwoClocks);
     } else if (name == "Edit") {

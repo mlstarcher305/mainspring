@@ -39,7 +39,9 @@ target_sources(SignalboxApp PRIVATE
   Source/Importer.cpp
   Source/LibraryStore.cpp
   Source/LibraryItemList.cpp
-  Source/LibraryView.cpp)
+  Source/LibraryView.cpp
+  Source/SamplesSection.cpp
+  Source/MissingAudio.cpp)
 
 target_compile_definitions(SignalboxApp PRIVATE
   SIGNALBOX_VERSION="${PROJECT_VERSION}"
