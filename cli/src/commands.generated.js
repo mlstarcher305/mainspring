@@ -1058,8 +1058,8 @@ export const commands = [
     "namespace": "racks",
     "verb": "set",
     "method": "racks.set",
-    "summary": "Change a rack: add or remove chains and devices, set zones, map macros.",
-    "description": "Send the whole rack back with your changes. Devices whose id and source stay the same keep running (with their sound and settings); new ones load now, removed ones stop. Give new chains and devices new ids (c and d followed by a number, see nextId). A macro moves each mapped device parameter from min (macro at 0) to max (macro at 1). One undo step.",
+    "summary": "Change a rack: add or remove chains and devices, set zones, map macros, add modulators.",
+    "description": "Send the whole rack back with your changes. Devices whose id and source stay the same keep running (with their sound and settings); new ones load now, removed ones stop. Give new chains, devices and modulators new ids (c, d and m followed by a number, see nextId). A macro moves each mapped device parameter from min (macro at 0) to max (macro at 1). One undo step. Modulators move macros by themselves; their settings are parameters (see Rack).",
     "params": [
       {
         "name": "strip",
@@ -1083,7 +1083,7 @@ export const commands = [
         "required": true,
         "positional": true,
         "type": "json",
-        "description": "The rack as racks.get gives it (errors is ignored)."
+        "description": "The rack as racks.get gives it (errors and now are ignored)."
       }
     ],
     "example": {

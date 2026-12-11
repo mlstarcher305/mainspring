@@ -954,6 +954,12 @@ json SessionApi::rackJson(const std::string& strip, int slot) const {
     json errors = json::object();
     for (const auto& [id, e] : session_.rackErrors(strip, slot)) errors[id] = e;
     out["errors"] = errors;
+    if (const auto* r = dynamic_cast<const Rack*>(session_.stripSlotProcessor(strip, slot))) {
+        json macros = json::array(), mods = json::array();
+        for (size_t i = 0; i < spec.macros.size(); ++i) macros.push_back(r->macroNow(static_cast<int>(i)));
+        for (size_t i = 0; i < spec.modulators.size(); ++i) mods.push_back(r->modulatorNow(static_cast<int>(i)));
+        out["now"] = {{"macros", macros}, {"modulators", mods}};
+    }
     return out;
 }
 

@@ -975,7 +975,7 @@ export const tools = [
   {
     "name": "racks_set",
     "method": "racks.set",
-    "description": "Change a rack: add or remove chains and devices, set zones, map macros.\n\nSend the whole rack back with your changes. Devices whose id and source stay the same keep running (with their sound and settings); new ones load now, removed ones stop. Give new chains and devices new ids (c and d followed by a number, see nextId). A macro moves each mapped device parameter from min (macro at 0) to max (macro at 1). One undo step.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1003 Capability unavailable; 1007 Only from this computer; 1010 Show-safe mode is on.\n\nExample (A dry chain and a wet chain picked by the chain selector): {\"strip\":\"drums\",\"slot\":1,\"rack\":{\"type\":\"audio\",\"chains\":[{\"id\":\"c1\",\"name\":\"Dry\",\"devices\":[]},{\"id\":\"c2\",\"name\":\"Wet\",\"select\":[64,127],\"devices\":[]}],\"macros\":[{\"name\":\"Space\"}]}}",
+    "description": "Change a rack: add or remove chains and devices, set zones, map macros, add modulators.\n\nSend the whole rack back with your changes. Devices whose id and source stay the same keep running (with their sound and settings); new ones load now, removed ones stop. Give new chains, devices and modulators new ids (c, d and m followed by a number, see nextId). A macro moves each mapped device parameter from min (macro at 0) to max (macro at 1). One undo step. Modulators move macros by themselves; their settings are parameters (see Rack).\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1003 Capability unavailable; 1007 Only from this computer; 1010 Show-safe mode is on.\n\nExample (A dry chain and a wet chain picked by the chain selector): {\"strip\":\"drums\",\"slot\":1,\"rack\":{\"type\":\"audio\",\"chains\":[{\"id\":\"c1\",\"name\":\"Dry\",\"devices\":[]},{\"id\":\"c2\",\"name\":\"Wet\",\"select\":[64,127],\"devices\":[]}],\"macros\":[{\"name\":\"Space\"}]}}",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -993,7 +993,7 @@ export const tools = [
         },
         "rack": {
           "type": "object",
-          "description": "The rack as racks.get gives it (errors is ignored).",
+          "description": "The rack as racks.get gives it (errors and now are ignored).",
           "required": [
             "type",
             "chains",
@@ -1010,7 +1010,7 @@ export const tools = [
             "nextId": {
               "type": "integer",
               "minimum": 1,
-              "description": "Next free number for new chain (c) and device (d) ids."
+              "description": "Next free number for new chain (c), device (d) and modulator (m) ids."
             },
             "chains": {
               "type": "array",
@@ -1134,12 +1134,93 @@ export const tools = [
                 }
               }
             },
+            "modulators": {
+              "type": "array",
+              "maxItems": 16,
+              "description": "Modulators that move macros by themselves. Each adds its output times amount to the macros it targets. Their settings are parameters <id>.<setting> (all: on, depth; lfo: shape, sync, rate, division, phase; random: sync, rate, division, smooth; steps: division, glide, s1..sN; envelope: attack, decay, sustain, release in ms; follower: attack, release, gain; signal: value, smooth). A signal modulator's value is a plain 0..1 input, so automation, signal lanes, MIDI learn, OSC and extensions can all drive macros through it.",
+              "items": {
+                "type": "object",
+                "required": [
+                  "id",
+                  "type"
+                ],
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "description": "Like m1. Stays the same for the modulator's life."
+                  },
+                  "type": {
+                    "type": "string",
+                    "enum": [
+                      "lfo",
+                      "random",
+                      "steps",
+                      "envelope",
+                      "follower",
+                      "signal"
+                    ],
+                    "description": "lfo: a wave, free in Hz or locked to the track's own clock. random: sample and hold, smoothable. steps: a step sequencer on the clock. envelope: opens on the notes the rack hears. follower: follows the audio level. signal: a 0..1 input anything can set."
+                  },
+                  "name": {
+                    "type": "string",
+                    "maxLength": 200
+                  },
+                  "steps": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 32,
+                    "description": "Steps: how many (default 8)."
+                  },
+                  "targets": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "required": [
+                        "macro"
+                      ],
+                      "properties": {
+                        "macro": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 16,
+                          "description": "Which macro, 1 for macro1."
+                        },
+                        "amount": {
+                          "type": "number",
+                          "minimum": -1,
+                          "maximum": 1,
+                          "description": "How far it moves the macro: output times amount (default 0.5)."
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            },
             "errors": {
               "type": "object",
               "additionalProperties": {
                 "type": "string"
               },
               "description": "Devices that failed to load, by id, with why. Read only."
+            },
+            "now": {
+              "type": "object",
+              "description": "Read only: where each macro is now with its modulation (0..1), and each modulator's output (lfo and random -1..1, the others 0..1).",
+              "properties": {
+                "macros": {
+                  "type": "array",
+                  "items": {
+                    "type": "number"
+                  }
+                },
+                "modulators": {
+                  "type": "array",
+                  "items": {
+                    "type": "number"
+                  }
+                }
+              }
             }
           }
         }

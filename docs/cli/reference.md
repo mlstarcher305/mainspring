@@ -498,7 +498,7 @@ signalbox racks get drums 1
 
 ### signalbox racks set
 
-Change a rack: add or remove chains and devices, set zones, map macros.
+Change a rack: add or remove chains and devices, set zones, map macros, add modulators.
 
 ```
 signalbox racks set <strip> <slot> <rack>
@@ -506,7 +506,7 @@ signalbox racks set <strip> <slot> <rack>
 
 - `<strip>` (string): The track or group.
 - `<slot>` (integer): The slot that holds the rack.
-- `<rack>` (json): The rack as racks.get gives it (errors is ignored).
+- `<rack>` (json): The rack as racks.get gives it (errors and now are ignored).
 
 Example, a dry chain and a wet chain picked by the chain selector:
 

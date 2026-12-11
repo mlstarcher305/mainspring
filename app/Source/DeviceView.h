@@ -99,6 +99,7 @@ private:
         std::string view = "compact";  // "compact", "full" or "folded"
         std::vector<std::string> keys;  // parameter ids shown when compact; empty: guess
         bool keysChosen = false;
+        bool rackMods = false;  // a rack shows its modulators, not its chains
     };
     CardState cardState(int slot, const juce::String& name) const;
     void setCardState(int slot, const juce::String& name, const CardState& state);
@@ -119,6 +120,8 @@ private:
     bool locked_ = false;
     bool stacked_ = false;  // narrow and tall: cards top to bottom
     std::map<std::string, std::string> selectedChains_;  // "strip:slot" -> the rack chain shown
+    std::map<std::string, std::string> selectedMods_;    // "strip:slot" -> the rack modulator shown
+    std::map<std::string, bool> showMods_;               // "strip:slot" -> the rack shows its modulators
 };
 
 }  // namespace signalbox::app

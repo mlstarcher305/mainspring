@@ -4,6 +4,7 @@
 #include "RackPanel.h"
 
 #include <algorithm>
+#include <cctype>
 
 #include "DeviceView.h"
 #include "Icons.h"
@@ -262,6 +263,515 @@ private:
     IconButton power_{"power", "On or off"};
     ControlSlider volume_;
     juce::Rectangle<int> nameArea_;
+};
+
+
+// ------------------------------------------------------------------ modulators
+
+namespace {
+
+const char* modTitle(const std::string& type) {
+    if (type == "lfo") return "LFO";
+    if (type == "random") return "Random";
+    if (type == "steps") return "Steps";
+    if (type == "envelope") return "Envelope";
+    if (type == "follower") return "Follower";
+    if (type == "signal") return "Signal";
+    return "Modulator";
+}
+
+const char* modHelp(const std::string& type) {
+    if (type == "lfo") return "A wave, free in Hz or locked to this track's clock.";
+    if (type == "random") return "A new random value each step; Smooth glides between them.";
+    if (type == "steps") return "A step sequencer on this track's clock. Drag the bars.";
+    if (type == "envelope") return "Opens when a note starts, closes when the notes end.";
+    if (type == "follower") return "Follows how loud the audio is.";
+    if (type == "signal") return "A 0..1 input: automate it, draw it in a signal lane, MIDI-learn it, or send it over OSC.";
+    return "";
+}
+
+juce::String modName(const RackSpec::Modulator& m) {
+    return m.name.empty() ? juce::String(modTitle(m.type)) + " " + juce::String(m.id.substr(1)) : juce::String(m.name);
+}
+
+int macroNumberOf(const std::string& id) {
+    if (id.rfind("macro", 0) != 0) return -1;
+    return juce::String(id.substr(5)).getIntValue() - 1;
+}
+
+}  // namespace
+
+// One modulator in the list: power, name and type, and what it puts out now.
+class RackPanel::ModRow final : public juce::Component {
+public:
+    ModRow(RackPanel& panel, const RackSpec::Modulator& m, int index) : panel_(panel), id_(m.id), index_(index), type_(m.type) {
+        name_ = modName(m);
+        bipolar_ = m.type == "lfo" || m.type == "random";
+        juce::StringArray to;
+        for (const auto& t : m.targets) to.add(macroName(t.macro));
+        targets_ = to.isEmpty() ? juce::String("not assigned yet") : "-> " + to.joinIntoString(", ");
+        power_.setClickingTogglesState(true);
+        setRole(power_, "accent");
+        power_.setTooltip("Modulator on or off");
+        power_.onClick = [this] {
+            std::string error;
+            panel_.host_.session->setParameter(panel_.host_.strip, panel_.host_.slot, id_ + ".on", power_.getToggleState() ? 1.0f : 0.0f, error);
+        };
+        addAndMakeVisible(power_);
+    }
+
+    juce::String macroName(int macro) const {
+        if (macro >= 0 && static_cast<size_t>(macro) < panel_.spec_.macros.size() && !panel_.spec_.macros[static_cast<size_t>(macro)].name.empty())
+            return juce::String(panel_.spec_.macros[static_cast<size_t>(macro)].name);
+        return "Macro " + juce::String(macro + 1);
+    }
+
+    void update(const std::vector<ParameterValueInfo>& params) {
+        if (auto* on = findParam(params, id_ + ".on")) power_.setToggleState(on->value >= 0.5f, juce::dontSendNotification);
+        const float now = panel_.host_.modulatorNow ? panel_.host_.modulatorNow(index_) : 0.0f;
+        if (std::abs(now - now_) > 1e-3f) {
+            now_ = now;
+            repaint();
+        }
+    }
+
+    void paint(juce::Graphics& g) override {
+        const auto& t = T();
+        const bool sel = panel_.host_.selectedMod && *panel_.host_.selectedMod == id_;
+        g.setColour(sel ? t.selection.withAlpha(0.18f) : t.panelAlt);
+        g.fillRoundedRectangle(getLocalBounds().reduced(1).toFloat(), t.radius);
+        if (sel) {
+            g.setColour(t.selection);
+            g.drawRoundedRectangle(getLocalBounds().reduced(1).toFloat(), t.radius, 1.0f);
+        }
+        auto text = nameArea_;
+        g.setFont(t.font(t.smallFontSize - 1.0f));
+        g.setColour(t.textDim);
+        g.drawText(targets_, text.removeFromBottom(11), juce::Justification::centredLeft, true);
+        g.setColour(power_.getToggleState() ? t.text : t.textDim);
+        g.setFont(t.font(t.fontSize - 1.0f, sel));
+        g.drawText(name_, text, juce::Justification::centredLeft, true);
+        // What it puts out now.
+        auto m = meter_.toFloat();
+        g.setColour(t.window);
+        g.fillRoundedRectangle(m, 2.0f);
+        g.setColour(power_.getToggleState() ? t.accent : t.textDim);
+        if (bipolar_) {
+            const float mid = m.getCentreX(), x = mid + now_ * m.getWidth() * 0.5f;
+            g.fillRect(juce::Rectangle<float>::leftTopRightBottom(std::min(mid, x), m.getY(), std::max(mid, x), m.getBottom()));
+        } else {
+            g.fillRoundedRectangle(m.withWidth(m.getWidth() * std::clamp(now_, 0.0f, 1.0f)), 2.0f);
+        }
+    }
+
+    void resized() override {
+        auto r = getLocalBounds().reduced(3);
+        power_.setBounds(r.removeFromLeft(22).withSizeKeepingCentre(22, 22));
+        r.removeFromLeft(4);
+        meter_ = r.removeFromRight(46).withSizeKeepingCentre(46, 8);
+        r.removeFromRight(4);
+        nameArea_ = r;
+    }
+
+    void mouseDown(const juce::MouseEvent& e) override {
+        if (e.mods.isPopupMenu()) {
+            menu();
+            return;
+        }
+        if (panel_.host_.selectedMod) *panel_.host_.selectedMod = id_;
+        panel_.rebuildMods();
+    }
+    void mouseDoubleClick(const juce::MouseEvent&) override {
+        if (!panel_.host_.locked) rename();
+    }
+
+private:
+    void rename() {
+        const auto* m = panel_.spec_.modulator(id_);
+        if (!m) return;
+        auto& prompt = panel_.prompt_;
+        prompt = std::make_unique<juce::AlertWindow>("Rename modulator", "", juce::MessageBoxIconType::NoIcon);
+        prompt->addTextEditor("name", juce::String(m->name));
+        prompt->addButton("Rename", 1, juce::KeyPress(juce::KeyPress::returnKey));
+        prompt->addButton("Cancel", 0, juce::KeyPress(juce::KeyPress::escapeKey));
+        prompt->enterModalState(true, juce::ModalCallbackFunction::create([safe = juce::Component::SafePointer<RackPanel>(&panel_), id = id_](int r) {
+            if (!safe || r != 1 || !safe->prompt_) return;
+            const auto name = safe->prompt_->getTextEditorContents("name").trim().toStdString();
+            safe->edit(
+                [&](RackSpec& s) {
+                    for (auto& m : s.modulators)
+                        if (m.id == id) m.name = name;
+                },
+                "rename the modulator");
+        }));
+    }
+
+    void menu() {
+        const bool open = !panel_.host_.locked;
+        juce::PopupMenu m;
+        m.addSectionHeader(name_);
+        m.addItem("Rename...", open, false, [this] { rename(); });
+        m.addItem("Duplicate", open && panel_.spec_.modulators.size() < static_cast<size_t>(RackSpec::kMaxModulators), false,
+                  [p = &panel_, id = id_] {
+                      p->edit(
+                          [&](RackSpec& s) {
+                              const auto* m = s.modulator(id);
+                              if (!m) return;
+                              auto copy = *m;
+                              copy.id = s.newId("m");
+                              s.modulators.push_back(copy);
+                          },
+                          "duplicate the modulator");
+                  });
+        m.addSeparator();
+        m.addItem("Remove", open, false, [p = &panel_, id = id_] {
+            p->edit(
+                [&](RackSpec& s) {
+                    s.modulators.erase(std::remove_if(s.modulators.begin(), s.modulators.end(), [&](const auto& x) { return x.id == id; }),
+                                       s.modulators.end());
+                },
+                "remove the modulator");
+        });
+        m.showMenuAsync(juce::PopupMenu::Options());
+    }
+
+    RackPanel& panel_;
+    std::string id_;
+    int index_;
+    std::string type_;
+    juce::String name_, targets_;
+    bool bipolar_ = false;
+    float now_ = 0.0f;
+    IconButton power_{"power", "On or off"};
+    juce::Rectangle<int> nameArea_, meter_;
+};
+
+// A step sequencer's steps as bars: click or drag to set them.
+class StepBars final : public juce::Component {
+public:
+    std::function<void(int step, float value)> onSet;
+    void setValues(std::vector<float> v) {
+        if (v == values_) return;
+        values_ = std::move(v);
+        repaint();
+    }
+    void setPlaying(int step) {
+        if (step == playing_) return;
+        playing_ = step;
+        repaint();
+    }
+    void paint(juce::Graphics& g) override {
+        const auto& t = T();
+        auto r = getLocalBounds().toFloat();
+        g.setColour(t.window);
+        g.fillRoundedRectangle(r, t.radius);
+        const int n = static_cast<int>(values_.size());
+        if (n == 0) return;
+        const float w = r.getWidth() / static_cast<float>(n);
+        for (int i = 0; i < n; ++i) {
+            auto bar = juce::Rectangle<float>(r.getX() + w * static_cast<float>(i), r.getY(), w, r.getHeight()).reduced(1.5f, 2.0f);
+            const float h = bar.getHeight() * std::clamp(values_[static_cast<size_t>(i)], 0.0f, 1.0f);
+            g.setColour(i == playing_ ? t.accent : t.accent.withAlpha(0.55f));
+            g.fillRect(bar.withTrimmedTop(bar.getHeight() - h));
+        }
+    }
+    void mouseDown(const juce::MouseEvent& e) override { set(e); }
+    void mouseDrag(const juce::MouseEvent& e) override { set(e); }
+
+private:
+    void set(const juce::MouseEvent& e) {
+        const int n = static_cast<int>(values_.size());
+        if (n == 0 || getWidth() <= 0) return;
+        const int i = std::clamp(e.x * n / getWidth(), 0, n - 1);
+        const float v = std::clamp(1.0f - static_cast<float>(e.y) / static_cast<float>(std::max(1, getHeight())), 0.0f, 1.0f);
+        values_[static_cast<size_t>(i)] = v;
+        repaint();
+        if (onSet) onSet(i, v);
+    }
+    std::vector<float> values_;
+    int playing_ = -1;
+};
+
+// The chosen modulator's settings (knobs and drop-downs, live parameters),
+// its steps, and the macros it moves with how much (right-click an amount
+// to stop modulating that macro).
+class RackPanel::ModEditor final : public juce::Component {
+public:
+    ModEditor(RackPanel& panel, const RackSpec::Modulator& m) : panel_(panel), id_(m.id), type_(m.type) {
+        help_ = modHelp(m.type);
+        const std::string prefix = m.id + ".";
+        for (const auto& p : panel_.params_) {
+            if (p.info.id.rfind(prefix, 0) != 0) continue;
+            const std::string key = p.info.id.substr(prefix.size());
+            if (key == "on") continue;
+            if (key.size() > 1 && key[0] == 's' && std::isdigit(static_cast<unsigned char>(key[1]))) {
+                stepIds_.push_back(p.info.id);
+                continue;
+            }
+            addSetting(p, key);
+        }
+        if (!stepIds_.empty()) {
+            steps_ = std::make_unique<StepBars>();
+            steps_->onSet = [this](int i, float v) { set(stepIds_[static_cast<size_t>(i)], v); };
+            addAndMakeVisible(*steps_);
+        }
+        for (const auto& t : m.targets) addTarget(t);
+        addTarget_.setTooltip("Modulate a macro");
+        addTarget_.onClick = [this] { targetMenu(); };
+        addTarget_.setEnabled(!panel_.host_.locked);
+        addAndMakeVisible(addTarget_);
+    }
+
+    int preferredWidth(int height) const {
+        const int rows = std::max(1, (height - 46 - (steps_ ? 60 : 0)) / kRowKnobH);
+        const int n = static_cast<int>(settings_.size());
+        const int cols = std::max(1, (n + rows - 1) / rows);
+        const int targetsW = static_cast<int>(targets_.size()) * kKnobW + 60;
+        return std::max({cols * kKnobW + 12, targetsW, steps_ ? 16 * static_cast<int>(stepIds_.size()) + 12 : 0, 260});
+    }
+
+    void update(const std::vector<ParameterValueInfo>& params, const std::pair<std::string, std::string>& learning) {
+        updating_ = true;
+        for (auto& s : settings_) {
+            auto* p = findParam(params, s.paramId);
+            if (!p) continue;
+            if (s.slider && !s.slider->isMouseButtonDown()) s.slider->setValue(p->value, juce::dontSendNotification);
+            if (s.box) s.box->setSelectedId(juce::roundToInt(p->value) + 1, juce::dontSendNotification);
+            if (s.slider) {
+                const bool on = learning.first == panel_.host_.strip && learning.second == s.target;
+                if (s.slider->highlighted != on) {
+                    s.slider->highlighted = on;
+                    s.slider->repaint();
+                }
+            }
+        }
+        if (steps_) {
+            std::vector<float> v;
+            for (const auto& id : stepIds_)
+                if (auto* p = findParam(params, id)) v.push_back(p->value);
+            if (!steps_->isMouseButtonDown()) steps_->setValues(v);
+        }
+        updating_ = false;
+    }
+
+    void paint(juce::Graphics& g) override {
+        const auto& t = T();
+        g.setColour(t.textDim);
+        g.setFont(t.font(t.smallFontSize));
+        g.drawText(help_, helpArea_, juce::Justification::centredLeft, true);
+        g.setFont(t.font(std::max(9.0f, t.smallFontSize - 1.0f)));
+        for (const auto& s : settings_)
+            if (!s.labelArea.isEmpty()) g.drawText(s.label, s.labelArea.reduced(2, 0), juce::Justification::centredTop, true);
+        g.setColour(t.border);
+        g.drawHorizontalLine(targetsLine_, 0.0f, static_cast<float>(getWidth()));
+        g.setColour(t.textDim);
+        g.drawText("Moves", targetsLabel_, juce::Justification::centredLeft, true);
+        for (const auto& tg : targets_) g.drawText(tg.label, tg.labelArea.reduced(2, 0), juce::Justification::centredTop, true);
+        if (targets_.empty()) {
+            g.setFont(t.font(t.smallFontSize));
+            g.drawText("No macros yet: press + to pick one", targetsArea_.withTrimmedLeft(40), juce::Justification::centredLeft, true);
+        }
+    }
+
+    void resized() override {
+        auto r = getLocalBounds().reduced(4);
+        helpArea_ = r.removeFromTop(16);
+        r.removeFromTop(2);
+        // Targets along the bottom.
+        targetsArea_ = r.removeFromBottom(kRowKnobH);
+        targetsLine_ = targetsArea_.getY() - 3;
+        auto ta = targetsArea_;
+        targetsLabel_ = ta.removeFromLeft(40).withHeight(20);
+        for (auto& tg : targets_) {
+            auto cell = ta.removeFromLeft(kKnobW);
+            tg.labelArea = cell.removeFromBottom(kLabelH);
+            tg.slider->setBounds(cell.reduced(10, 2));
+        }
+        addTarget_.setBounds(ta.removeFromLeft(30).withSizeKeepingCentre(26, 26));
+        r.removeFromBottom(6);
+        if (steps_) {
+            steps_->setBounds(r.removeFromBottom(54));
+            r.removeFromBottom(4);
+        }
+        const int rows = std::max(1, r.getHeight() / kRowKnobH);
+        int n = 0;
+        for (auto& s : settings_) {
+            const int col = n / rows, row = n % rows;
+            ++n;
+            auto cell = juce::Rectangle<int>(r.getX() + col * kKnobW, r.getY() + row * kRowKnobH, kKnobW, kRowKnobH);
+            s.labelArea = cell.removeFromBottom(kLabelH);
+            if (s.slider) s.slider->setBounds(cell.reduced(10, 2));
+            if (s.box) s.box->setBounds(cell.removeFromBottom(28).withSizeKeepingCentre(kKnobW - 6, 24));
+        }
+        repaint();
+    }
+
+    void setPlayingStep(int step) {
+        if (steps_) steps_->setPlaying(step);
+    }
+    const std::string& id() const { return id_; }
+
+private:
+    static constexpr int kRowKnobH = 60;
+    static constexpr int kKnobW = 64;
+    static constexpr int kLabelH = 14;
+
+    struct Setting {
+        std::string paramId, target;
+        juce::String label;
+        std::unique_ptr<ControlSlider> slider;
+        std::unique_ptr<juce::ComboBox> box;
+        juce::Rectangle<int> labelArea;
+    };
+    struct Target {
+        int macro = 0;
+        juce::String label;
+        std::unique_ptr<juce::Slider> slider;
+        juce::Rectangle<int> labelArea;
+    };
+
+    void set(const std::string& paramId, float v) {
+        if (updating_) return;
+        std::string error;
+        if (!panel_.host_.session->setParameter(panel_.host_.strip, panel_.host_.slot, paramId, v, error) && panel_.host_.log)
+            panel_.host_.log("Rack: " + juce::String(error));
+    }
+
+    void addSetting(const ParameterValueInfo& p, const std::string& key) {
+        Setting s;
+        s.paramId = p.info.id;
+        s.target = "param:" + std::to_string(panel_.host_.slot) + ":" + p.info.id;
+        s.label = shortName(p.info.name);
+        // Free-running settings only matter when not synced, and the other way round; both stay visible.
+        if (!p.info.choices.empty()) {
+            s.box = std::make_unique<juce::ComboBox>();
+            for (size_t k = 0; k < p.info.choices.size(); ++k) s.box->addItem(juce::String(p.info.choices[k]), static_cast<int>(k) + 1);
+            auto* box = s.box.get();
+            const std::string id = p.info.id;
+            box->onChange = [this, box, id] { set(id, static_cast<float>(box->getSelectedId() - 1)); };
+            addAndMakeVisible(*s.box);
+        } else {
+            ControlSpec c;
+            c.id = c.target = s.target;
+            c.label = p.info.name;
+            c.min = p.info.min;
+            c.max = p.info.max > p.info.min ? p.info.max : p.info.min + 1.0f;
+            c.defaultValue = p.info.defaultValue;
+            if (key == "rate") c.mid = 2.0f;
+            if (key == "attack" || key == "decay" || key == "release") c.mid = c.max / 10.0f;
+            s.slider = std::make_unique<ControlSlider>();
+            s.slider->configure(c, false);
+            auto* sl = s.slider.get();
+            const std::string id = p.info.id;
+            sl->onValueChange = [this, sl, id] { set(id, static_cast<float>(sl->getValue())); };
+            sl->onMenu = [this, target = s.target] {
+                juce::PopupMenu m;
+                addControlItems(m, *panel_.host_.session, panel_.host_.strip, target, panel_.host_.locked);
+                m.showMenuAsync(juce::PopupMenu::Options(), [safe = juce::Component::SafePointer<ModEditor>(this), target](int r) {
+                    if (safe && r > 0)
+                        handleControlItem(r, *safe->panel_.host_.session, safe->panel_.host_.strip, target, safe->panel_.host_.log);
+                });
+            };
+            addAndMakeVisible(*s.slider);
+        }
+        settings_.push_back(std::move(s));
+    }
+
+    juce::String macroName(int macro) const {
+        const auto& ms = panel_.spec_.macros;
+        if (macro >= 0 && static_cast<size_t>(macro) < ms.size() && !ms[static_cast<size_t>(macro)].name.empty())
+            return juce::String(ms[static_cast<size_t>(macro)].name);
+        return "Macro " + juce::String(macro + 1);
+    }
+
+    void addTarget(const RackSpec::ModTarget& t) {
+        Target tg;
+        tg.macro = t.macro;
+        tg.label = macroName(t.macro);
+        tg.slider = std::make_unique<juce::Slider>(juce::Slider::RotaryHorizontalVerticalDrag, juce::Slider::NoTextBox);
+        tg.slider->setRange(-1.0, 1.0, 0.01);
+        tg.slider->setValue(t.amount, juce::dontSendNotification);
+        tg.slider->setDoubleClickReturnValue(true, 0.5);
+        tg.slider->setTooltip("How far it moves " + tg.label + " (right-click to stop)");
+        tg.slider->setPopupDisplayEnabled(true, true, nullptr);
+        tg.slider->setEnabled(!panel_.host_.locked);
+        auto* sl = tg.slider.get();
+        const int macro = t.macro;
+        // One undo step per drag, sent when it ends.
+        sl->onDragEnd = [this, sl, macro] { setAmount(macro, static_cast<float>(sl->getValue())); };
+        sl->onValueChange = [this, sl, macro] {
+            if (!sl->isMouseButtonDown()) setAmount(macro, static_cast<float>(sl->getValue()));
+        };
+        sl->addMouseListener(this, false);
+        addAndMakeVisible(*tg.slider);
+        targets_.push_back(std::move(tg));
+    }
+
+    void mouseDown(const juce::MouseEvent& e) override {
+        if (!e.mods.isPopupMenu() || panel_.host_.locked) return;
+        for (const auto& tg : targets_)
+            if (e.eventComponent == tg.slider.get()) {
+                juce::PopupMenu m;
+                const int macro = tg.macro;
+                m.addSectionHeader(tg.label);
+                m.addItem("Stop modulating " + tg.label, [p = &panel_, id = id_, macro] {
+                    p->edit(
+                        [&](RackSpec& s) {
+                            for (auto& mod : s.modulators)
+                                if (mod.id == id)
+                                    mod.targets.erase(std::remove_if(mod.targets.begin(), mod.targets.end(),
+                                                                     [&](const auto& t) { return t.macro == macro; }),
+                                                      mod.targets.end());
+                        },
+                        "stop the modulation");
+                });
+                m.showMenuAsync(juce::PopupMenu::Options());
+            }
+    }
+
+    void setAmount(int macro, float amount) {
+        panel_.edit(
+            [&](RackSpec& s) {
+                for (auto& mod : s.modulators)
+                    if (mod.id == id_)
+                        for (auto& t : mod.targets)
+                            if (t.macro == macro) t.amount = amount;
+            },
+            "set the amount");
+    }
+
+    void targetMenu() {
+        juce::PopupMenu m;
+        m.addSectionHeader("Modulate");
+        const auto* mod = panel_.spec_.modulator(id_);
+        for (size_t i = 0; i < panel_.spec_.macros.size(); ++i) {
+            bool already = false;
+            if (mod)
+                for (const auto& t : mod->targets) already = already || t.macro == static_cast<int>(i);
+            const int macro = static_cast<int>(i);
+            m.addItem(macroName(macro), !already, already, [p = &panel_, id = id_, macro] {
+                p->edit(
+                    [&](RackSpec& s) {
+                        for (auto& x : s.modulators)
+                            if (x.id == id) x.targets.push_back({macro, 0.5f});
+                    },
+                    "add the modulation");
+            });
+        }
+        m.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(addTarget_));
+    }
+
+    RackPanel& panel_;
+    std::string id_, type_;
+    juce::String help_;
+    bool updating_ = false;
+    std::vector<Setting> settings_;
+    std::vector<std::string> stepIds_;
+    std::unique_ptr<StepBars> steps_;
+    std::vector<Target> targets_;
+    juce::TextButton addTarget_{"+"};
+    juce::Rectangle<int> helpArea_, targetsArea_, targetsLabel_;
+    int targetsLine_ = 0;
 };
 
 // ------------------------------------------------------------------ DeviceTile
@@ -568,6 +1078,26 @@ RackPanel::RackPanel(Host host, const RackSpec& spec, std::map<std::string, std:
     addChain_.onClick = [this] { addChain(); };
     addChain_.setEnabled(!host_.locked && spec_.chains.size() < static_cast<size_t>(RackSpec::kMaxChains));
     addAndMakeVisible(addChain_);
+    chainsTab_.setClickingTogglesState(false);
+    chainsTab_.onClick = [this] { showMods(false); };
+    modsTab_.onClick = [this] { showMods(true); };
+    if (!spec_.modulators.empty()) modsTab_.setButtonText("Modulators (" + juce::String(spec_.modulators.size()) + ")");
+    modsTab_.setTooltip("LFOs, random, steps, envelopes, followers and signals that move the macros by themselves");
+    addAndMakeVisible(chainsTab_);
+    addAndMakeVisible(modsTab_);
+    addMod_.setTooltip("Add a modulator that moves macros by itself");
+    addMod_.setEnabled(!host_.locked && spec_.modulators.size() < static_cast<size_t>(RackSpec::kMaxModulators));
+    addMod_.onClick = [this] {
+        juce::PopupMenu m;
+        for (const auto& type : RackSpec::modulatorTypes())
+            m.addItem(juce::String(modTitle(type)) + "  -  " + modHelp(type), [safe = juce::Component::SafePointer<RackPanel>(this), type] {
+                if (safe) safe->addModulator(type);
+            });
+        m.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(addMod_));
+    };
+    addChildComponent(addMod_);
+    if (host_.selectedMod && !spec_.modulator(*host_.selectedMod))
+        *host_.selectedMod = spec_.modulators.empty() ? std::string() : spec_.modulators.front().id;
     addDevice_.setTooltip("Add a device to the end of this chain");
     addDevice_.onClick = [this] {
         const auto* c = selected();
@@ -585,6 +1115,62 @@ RackPanel::RackPanel(Host host, const RackSpec& spec, std::map<std::string, std:
     };
     addChildComponent(addDevice_);
     rebuildDevices();
+    rebuildMods();
+}
+
+void RackPanel::showMods(bool on) {
+    if (host_.showMods) *host_.showMods = on;
+    if (host_.onShowMods) host_.onShowMods(on);
+    rebuildDevices();
+    rebuildMods();
+}
+
+const RackSpec::Modulator* RackPanel::selectedModulator() const {
+    if (!host_.selectedMod) return spec_.modulators.empty() ? nullptr : &spec_.modulators.front();
+    return spec_.modulator(*host_.selectedMod);
+}
+
+void RackPanel::rebuildMods() {
+    modRows_.clear();
+    modEditor_.reset();
+    const bool shown = modsShown();
+    for (auto& r : rows_) r->setVisible(!shown);
+    addChain_.setVisible(!shown);
+    addMod_.setVisible(shown);
+    for (auto& t : tiles_) t->setVisible(!shown);
+    if (shown) {
+        addDevice_.setVisible(false);
+        for (size_t i = 0; i < spec_.modulators.size(); ++i) {
+            auto row = std::make_unique<ModRow>(*this, spec_.modulators[i], static_cast<int>(i));
+            addAndMakeVisible(*row);
+            modRows_.push_back(std::move(row));
+        }
+        if (const auto* m = selectedModulator()) {
+            modEditor_ = std::make_unique<ModEditor>(*this, *m);
+            addAndMakeVisible(*modEditor_);
+        }
+    }
+    const auto& t = T();
+    chainsTab_.setColour(juce::TextButton::buttonColourId, shown ? t.panelAlt : t.selection.withAlpha(0.35f));
+    modsTab_.setColour(juce::TextButton::buttonColourId, shown ? t.selection.withAlpha(0.35f) : t.panelAlt);
+    resized();
+    repaint();
+}
+
+void RackPanel::addModulator(const std::string& type) {
+    std::string newId;
+    edit(
+        [&](RackSpec& s) {
+            RackSpec::Modulator m;
+            m.id = s.newId("m");
+            m.type = type;
+            // Start on the first macro, so it does something right away.
+            if (!s.macros.empty()) m.targets.push_back({0, 0.5f});
+            newId = m.id;
+            s.modulators.push_back(m);
+        },
+        "add a modulator");
+    if (host_.selectedMod && !newId.empty()) *host_.selectedMod = newId;
 }
 
 RackPanel::~RackPanel() = default;
@@ -597,9 +1183,9 @@ const RackSpec::Chain* RackPanel::selected() const {
 void RackPanel::rebuildDevices() {
     tiles_.clear();
     const auto* c = selected();
-    addDevice_.setVisible(c != nullptr);
+    addDevice_.setVisible(c != nullptr && !modsShown());
     addDevice_.setEnabled(!host_.locked && c && c->devices.size() < static_cast<size_t>(RackSpec::kMaxDevices));
-    if (c)
+    if (c && !modsShown())
         for (size_t i = 0; i < c->devices.size(); ++i) {
             auto t = std::make_unique<DeviceTile>(*this, c->devices[i], spec_.type == "instrument", i == 0);
             t->setMapped(spec_);
@@ -611,6 +1197,7 @@ void RackPanel::rebuildDevices() {
 
 int RackPanel::preferredWidth(int height) const {
     int w = kListW + 10;
+    if (modsShown()) return w + (modEditor_ ? modEditor_->preferredWidth(height) : 260) + 10;
     for (const auto& t : tiles_) w += t->preferredWidth(height) + 4;
     return w + 44;
 }
@@ -619,6 +1206,10 @@ void RackPanel::update(const std::vector<ParameterValueInfo>& params, const std:
     params_ = params;
     for (auto& r : rows_) r->update(params);
     for (auto& t : tiles_) t->update(params, learning);
+    for (auto& r : modRows_) r->update(params);
+    if (modEditor_) {
+        modEditor_->update(params, learning);
+    }
 }
 
 void RackPanel::paint(juce::Graphics& g) {
@@ -627,6 +1218,16 @@ void RackPanel::paint(juce::Graphics& g) {
     g.fillRoundedRectangle(listArea_.toFloat(), t.radius);
     g.setColour(t.border);
     g.drawVerticalLine(listArea_.getRight() + 4, static_cast<float>(listArea_.getY()), static_cast<float>(listArea_.getBottom()));
+    if (modsShown()) {
+        if (modRows_.empty()) {
+            g.setColour(t.textDim);
+            g.setFont(t.font(t.smallFontSize));
+            g.drawFittedText("No modulators yet. Press + Modulator to add an LFO, random, steps, an envelope, a follower or a signal input; "
+                             "it moves the macros you pick by itself.",
+                             devicesArea_.reduced(8), juce::Justification::centredLeft, 4);
+        }
+        return;
+    }
     if (tiles_.empty() && selected()) {
         g.setColour(t.textDim);
         g.setFont(t.font(t.smallFontSize));
@@ -639,11 +1240,24 @@ void RackPanel::resized() {
     auto r = getLocalBounds();
     listArea_ = r.removeFromLeft(kListW);
     auto list = listArea_.reduced(3);
+    auto tabs = list.removeFromTop(24);
+    chainsTab_.setBounds(tabs.removeFromLeft(tabs.getWidth() * 2 / 5));
+    modsTab_.setBounds(tabs);
+    list.removeFromTop(4);
     addChain_.setBounds(list.removeFromBottom(24));
+    addMod_.setBounds(addChain_.getBounds());
     list.removeFromBottom(3);
-    for (auto& row : rows_) row->setBounds(list.removeFromTop(kRowH + (row->getHeight() > 0 ? 0 : 0)));
+    if (modsShown()) {
+        for (auto& row : modRows_) row->setBounds(list.removeFromTop(kRowH + 4));
+    } else {
+        for (auto& row : rows_) row->setBounds(list.removeFromTop(kRowH));
+    }
     r.removeFromLeft(10);
     devicesArea_ = r;
+    if (modsShown()) {
+        if (modEditor_) modEditor_->setBounds(r);
+        return;
+    }
     int x = r.getX();
     for (auto& t : tiles_) {
         const int w = t->preferredWidth(r.getHeight());

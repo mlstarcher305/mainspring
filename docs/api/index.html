@@ -1777,13 +1777,13 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 }</pre></div></div>
 <div class="lbl">OSC</div><pre>/signalbox/racks/get &quot;drums&quot; 1</pre>
 </section>
-<section class="m" id="racks.set"><h3>racks.set</h3><p class="sum">Change a rack: add or remove chains and devices, set zones, map macros.</p>
-<p class="desc">Send the whole rack back with your changes. Devices whose id and source stay the same keep running (with their sound and settings); new ones load now, removed ones stop. Give new chains and devices new ids (c and d followed by a number, see nextId). A macro moves each mapped device parameter from min (macro at 0) to max (macro at 1). One undo step.</p>
+<section class="m" id="racks.set"><h3>racks.set</h3><p class="sum">Change a rack: add or remove chains and devices, set zones, map macros, add modulators.</p>
+<p class="desc">Send the whole rack back with your changes. Devices whose id and source stay the same keep running (with their sound and settings); new ones load now, removed ones stop. Give new chains, devices and modulators new ids (c, d and m followed by a number, see nextId). A macro moves each mapped device parameter from min (macro at 0) to max (macro at 1). One undo step. Modulators move macros by themselves; their settings are parameters (see Rack).</p>
 <div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends slot.changed</span></div>
 <table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
 <tr><td><code>strip</code> <span class="req">required</span></td><td><code>StripId</code></td><td>The track or group. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
 <tr><td><code>slot</code> <span class="req">required</span></td><td><code>number</code></td><td>The slot that holds the rack. <span style="color:var(--muted)">(≥ 0, ≤ 127)</span></td></tr>
-<tr><td><code>rack</code> <span class="req">required</span></td><td><code>Rack</code></td><td>The rack as racks.get gives it (errors is ignored).</td></tr>
+<tr><td><code>rack</code> <span class="req">required</span></td><td><code>Rack</code></td><td>The rack as racks.get gives it (errors and now are ignored).</td></tr>
 </table>
 <div>Result: <code><a href="#type-Rack">Rack</a></code></div>
 <div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value, <code>1003</code> Capability unavailable, <code>1007</code> Only from this computer, <code>1010</code> Show-safe mode is on</div>
@@ -9160,10 +9160,10 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   numerator: number;
   denominator: 1 | 2 | 4 | 8 | 16 | 32;
 };</pre></section>
-<section class="m" id="type-Rack"><h3>Rack</h3><p class="desc">A rack: chains of devices side by side in one slot (slot kind &quot;rack&quot;, its spec in the slot's code). An audio rack gives every chain the slot's input and adds their outputs; an instrument rack sends each note to the chains whose key and velocity zones take it. Everything playable is a parameter of the slot: macro1..macroN (0..1), select (chain selector 0..127), &lt;chain&gt;.vol (0..2), &lt;chain&gt;.pan, &lt;chain&gt;.on, &lt;device&gt;.on and &lt;device&gt;.&lt;param id&gt;, so mixer.setParameter, automation and MIDI learn work on them.</p>
+<section class="m" id="type-Rack"><h3>Rack</h3><p class="desc">A rack: chains of devices side by side in one slot (slot kind &quot;rack&quot;, its spec in the slot's code). An audio rack gives every chain the slot's input and adds their outputs; an instrument rack sends each note to the chains whose key and velocity zones take it. Everything playable is a parameter of the slot: macro1..macroN (0..1), select (chain selector 0..127), &lt;chain&gt;.vol (0..2), &lt;chain&gt;.pan, &lt;chain&gt;.on, &lt;device&gt;.on, &lt;device&gt;.&lt;param id&gt; and &lt;modulator&gt;.&lt;setting&gt;, so mixer.setParameter, automation and MIDI learn work on them. Modulators (LFO, random, steps, envelope, follower, signal) move macros by themselves on top of where the knobs sit.</p>
 <pre>type Rack = {
   type: &quot;audio&quot; | &quot;instrument&quot;;
-  /** Next free number for new chain (c) and device (d) ids. */
+  /** Next free number for new chain (c), device (d) and modulator (m) ids. */
   nextId?: number;
   chains: {
     /** Like c1. Stays the same for the chain's life. */
@@ -9195,8 +9195,29 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
       max?: number;
     }[];
   }[];
+  /** Modulators that move macros by themselves. Each adds its output times amount to the macros it targets. Their settings are parameters &lt;id&gt;.&lt;setting&gt; (all: on, depth; lfo: shape, sync, rate, division, phase; random: sync, rate, division, smooth; steps: division, glide, s1..sN; envelope: attack, decay, sustain, release in ms; follower: attack, release, gain; signal: value, smooth). A signal modulator's value is a plain 0..1 input, so automation, signal lanes, MIDI learn, OSC and extensions can all drive macros through it. */
+  modulators?: Array&lt;{
+    /** Like m1. Stays the same for the modulator's life. */
+    id: string;
+    /** lfo: a wave, free in Hz or locked to the track's own clock. random: sample and hold, smoothable. steps: a step sequencer on the clock. envelope: opens on the notes the rack hears. follower: follows the audio level. signal: a 0..1 input anything can set. */
+    type: &quot;lfo&quot; | &quot;random&quot; | &quot;steps&quot; | &quot;envelope&quot; | &quot;follower&quot; | &quot;signal&quot;;
+    name?: string;
+    /** Steps: how many (default 8). */
+    steps?: number;
+    targets?: {
+      /** Which macro, 1 for macro1. */
+      macro: number;
+      /** How far it moves the macro: output times amount (default 0.5). */
+      amount?: number;
+    }[];
+  }&gt;;
   /** Devices that failed to load, by id, with why. Read only. */
   errors?: Record&lt;string, unknown&gt;;
+  /** Read only: where each macro is now with its modulation (0..1), and each modulator's output (lfo and random -1..1, the others 0..1). */
+  now?: {
+    macros?: number[];
+    modulators?: number[];
+  };
 };</pre></section>
 <section class="m" id="type-ExtensionLogLine"><h3>ExtensionLogLine</h3>
 <pre>type ExtensionLogLine = {

@@ -24,6 +24,30 @@ and its macro knobs each move any number of the devices' parameters at once.
   device's settings, to `~/.signalbox/racks/<name>.json`. Saved racks are
   listed under **rack presets** in the slot menus.
 
+## Modulators
+
+Modulators move a rack's macros by themselves. Open the rack and switch
+the list to **Modulators**, press **+ Modulator**, and pick one:
+
+| type | what it does |
+| --- | --- |
+| LFO | a wave (sine, triangle, saws, square), free in Hz or locked to the track's own clock |
+| Random | a new value each step (free or on the clock); Smooth glides between them |
+| Steps | a step sequencer on the track's clock (1 to 32 steps); drag the bars |
+| Envelope | attack, decay, sustain, release, opened by the notes the rack hears |
+| Follower | follows how loud the audio is (the rack's input, or an instrument rack's output) |
+| Signal | a plain 0..1 input: automate it, draw it in a signal lane, MIDI-learn it, send it over OSC or set it from an extension |
+
+Under **Moves**, press **+** to pick a macro and turn the amount knob
+(-1..1) for how far it moves it; right-click an amount to stop. Each
+modulator adds its output times the amount (times its Depth) to where the
+macro knob sits, so you can still turn the knob by hand. A thin bar under a
+modulated macro shows where it is now. Modulators run once per audio block.
+
+A modulator's settings are rack parameters too, so they can be automated,
+MIDI-learned and turned in Show mode (adding or removing modulators is
+locked there, like the rest of the rack's structure).
+
 ## Parameters
 
 A rack's parameters can be automated, MIDI-learned and put on the mix strip
@@ -36,6 +60,7 @@ like any other device's, as `param:SLOT:ID`:
 | `c1.vol`, `c1.pan`, `c1.on` | a chain's volume (0..2), pan and on/off |
 | `d1.on` | a device's on/off |
 | `d1.<param>` | a device's own parameters |
+| `m1.on`, `m1.depth`, `m1.rate`, ... | a modulator's settings (see the Rack schema for each type's list) |
 
 ## API
 

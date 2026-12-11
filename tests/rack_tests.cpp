@@ -77,10 +77,32 @@ struct Block {
     explicit Block(int n, float v) : l(static_cast<size_t>(n), v), r(static_cast<size_t>(n), v), ptrs{l.data(), r.data()} {}
 };
 
-float run(Rack& rack, float in, std::span<const MidiEvent> midi = {}) {
+float run(Rack& rack, float in, std::span<const MidiEvent> midi = {}, const TimeInfo& time = TimeInfo{}) {
     Block b(64, in);
-    rack.process(b.ptrs, 2, 64, midi, TimeInfo{});
+    rack.process(b.ptrs, 2, 64, midi, time);
     return b.l[63];
+}
+
+TimeInfo playingAt(double quarter) {
+    TimeInfo t;
+    t.playing = true;
+    t.quarterPosition = quarter;
+    return t;
+}
+
+// A rack with one gain device whose gain macro 1 moves from 0 to 4, and one
+// modulator of this type on macro 1 with this amount.
+RackSpec modRack(const std::string& type, float amount) {
+    RackSpec s = RackSpec::empty("audio");
+    const std::string d = s.newId("d");
+    s.chains[0].devices.push_back({d, spec("gain1")});
+    s.macros[0].maps.push_back({d, "gain", 0.0f, 4.0f});
+    RackSpec::Modulator m;
+    m.id = "m1";
+    m.type = type;
+    m.targets.push_back({0, amount});
+    s.modulators.push_back(m);
+    return s;
 }
 
 int index(const Rack& r, const std::string& id) {
@@ -389,5 +411,106 @@ TEST_SUITE("rack") {
         CHECK(rs.chains[0].devices.size() == 1);
         CHECK(level(s) == doctest::Approx(0.01f * 2.5f * 0.8f).epsilon(0.001));  // a new track's fader is at 0.8
         std::filesystem::remove_all(dir);
+    }
+
+    TEST_CASE("a signal modulator moves its macro on top of the knob") {
+        Rack rack;
+        rack.prepare(48000.0, 64);
+        std::string error;
+        REQUIRE(rack.apply(modRack("signal", 1.0f), loader(), error));
+        CHECK(index(rack, "m1.value") >= 0);
+        CHECK(index(rack, "m1.on") >= 0);
+        rack.setParameter(index(rack, "macro1"), 0.25f);
+        CHECK(run(rack, 1.0f) == doctest::Approx(1.0f));  // signal at 0
+        rack.setParameter(index(rack, "m1.value"), 0.5f);
+        CHECK(run(rack, 1.0f) == doctest::Approx(3.0f));  // (0.25 + 0.5) * 4
+        CHECK(rack.macroNow(0) == doctest::Approx(0.75f));
+        CHECK(rack.modulatorNow(0) == doctest::Approx(0.5f));
+        rack.setParameter(index(rack, "m1.depth"), 0.5f);
+        CHECK(run(rack, 1.0f) == doctest::Approx(2.0f));  // (0.25 + 0.25) * 4
+        rack.setParameter(index(rack, "m1.on"), 0.0f);
+        CHECK(run(rack, 1.0f) == doctest::Approx(1.0f));
+        // Turning the knob while modulated keeps the modulation.
+        rack.setParameter(index(rack, "m1.on"), 1.0f);
+        run(rack, 1.0f);
+        rack.setParameter(index(rack, "macro1"), 0.5f);
+        CHECK(run(rack, 1.0f) == doctest::Approx(3.0f));
+    }
+
+    TEST_CASE("a tempo LFO follows the track's clock") {
+        Rack rack;
+        rack.prepare(48000.0, 64);
+        std::string error;
+        REQUIRE(rack.apply(modRack("lfo", 0.25f), loader(), error));
+        rack.setParameter(index(rack, "m1.shape"), 4.0f);     // square
+        rack.setParameter(index(rack, "m1.division"), 4.0f);  // 1/4
+        rack.setParameter(index(rack, "macro1"), 0.5f);
+        CHECK(run(rack, 1.0f, {}, playingAt(0.1)) == doctest::Approx(3.0f));  // (0.5 + 0.25) * 4
+        CHECK(run(rack, 1.0f, {}, playingAt(2.6)) == doctest::Approx(1.0f));  // (0.5 - 0.25) * 4
+        // Free: rate in Hz, running from where it was.
+        rack.setParameter(index(rack, "m1.sync"), 0.0f);
+        rack.setParameter(index(rack, "m1.rate"), 2.0f);
+        const float a = run(rack, 1.0f);
+        CHECK((a == doctest::Approx(3.0f) || a == doctest::Approx(1.0f)));
+    }
+
+    TEST_CASE("steps play their values on the clock") {
+        Rack rack;
+        rack.prepare(48000.0, 64);
+        RackSpec s = modRack("steps", 1.0f);
+        s.modulators[0].steps = 2;
+        std::string error;
+        REQUIRE(rack.apply(s, loader(), error));
+        CHECK(index(rack, "m1.s2") >= 0);
+        CHECK(index(rack, "m1.s3") < 0);
+        rack.setParameter(index(rack, "m1.division"), 4.0f);  // 1/4
+        rack.setParameter(index(rack, "m1.s1"), 0.75f);
+        rack.setParameter(index(rack, "m1.s2"), 0.25f);
+        CHECK(run(rack, 1.0f, {}, playingAt(0.5)) == doctest::Approx(3.0f));
+        CHECK(run(rack, 1.0f, {}, playingAt(1.5)) == doctest::Approx(1.0f));
+        CHECK(run(rack, 1.0f, {}, playingAt(2.5)) == doctest::Approx(3.0f));
+    }
+
+    TEST_CASE("an envelope opens on notes and closes after") {
+        Rack rack;
+        rack.prepare(48000.0, 64);
+        std::string error;
+        REQUIRE(rack.apply(modRack("envelope", 1.0f), loader(), error));
+        rack.setParameter(index(rack, "m1.attack"), 0.0f);
+        rack.setParameter(index(rack, "m1.sustain"), 1.0f);
+        rack.setParameter(index(rack, "m1.release"), 0.0f);
+        CHECK(run(rack, 1.0f) == doctest::Approx(0.0f));
+        const MidiEvent on{0, 0x90, 60, 100}, off{0, 0x80, 60, 0};
+        CHECK(run(rack, 1.0f, std::span<const MidiEvent>(&on, 1)) == doctest::Approx(4.0f));
+        CHECK(run(rack, 1.0f) == doctest::Approx(4.0f));  // held
+        CHECK(run(rack, 1.0f, std::span<const MidiEvent>(&off, 1)) == doctest::Approx(0.0f));
+    }
+
+    TEST_CASE("a follower tracks the input level") {
+        Rack rack;
+        rack.prepare(48000.0, 64);
+        std::string error;
+        REQUIRE(rack.apply(modRack("follower", 1.0f), loader(), error));
+        rack.setParameter(index(rack, "m1.attack"), 0.0f);
+        rack.setParameter(index(rack, "m1.release"), 0.0f);
+        CHECK(run(rack, 0.5f) == doctest::Approx(0.5f * 2.0f));  // macro 0.5 -> gain 2
+        CHECK(run(rack, 0.25f) == doctest::Approx(0.25f * 1.0f));
+    }
+
+    TEST_CASE("modulators round-trip through JSON and are checked") {
+        RackSpec s = modRack("lfo", -0.5f);
+        s.modulators[0].name = "Wobble";
+        RackSpec back;
+        std::string error;
+        REQUIRE(RackSpec::parse(s.toJson(), back, error));
+        REQUIRE(back.modulators.size() == 1);
+        CHECK(back.modulators[0].id == "m1");
+        CHECK(back.modulators[0].name == "Wobble");
+        CHECK(back.modulators[0].targets[0].macro == 0);
+        CHECK(back.modulators[0].targets[0].amount == doctest::Approx(-0.5f));
+        CHECK(back.newId("m") == "m3");
+        CHECK_FALSE(RackSpec::parse(R"({"modulators":[{"id":"m1","type":"wobbler"}]})", back, error));
+        CHECK_FALSE(RackSpec::parse(R"({"modulators":[{"id":"m1","type":"lfo","targets":[{"macro":9}]}]})", back, error));
+        CHECK_FALSE(RackSpec::parse(R"({"modulators":[{"id":"x1","type":"lfo"}]})", back, error));
     }
 }

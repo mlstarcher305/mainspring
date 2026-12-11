@@ -36,6 +36,12 @@ public:
         std::function<void(const std::string& deviceId)> openDeviceEditor;
         std::function<void(const juce::String&)> log;
         std::string* selectedChain = nullptr;  // kept by the Devices view between rebuilds
+        std::string* selectedMod = nullptr;    // likewise, the modulator shown
+        bool* showMods = nullptr;              // the list shows modulators, not chains
+        std::function<void(bool)> onShowMods;  // to remember the choice
+        // Live values (any thread): a modulator's output and a macro's place with modulation.
+        std::function<float(int)> modulatorNow;
+        std::function<float(int)> macroNow;
     };
 
     RackPanel(Host host, const RackSpec& spec, std::map<std::string, std::string> errors,
@@ -54,6 +60,8 @@ public:
 
     class ChainRow;
     class DeviceTile;
+    class ModRow;
+    class ModEditor;
 
     // Edits a copy of the rack and sends it to the session.
     void edit(const std::function<void(RackSpec&)>& change, const char* what);
@@ -61,6 +69,13 @@ public:
 private:
     friend class ChainRow;
     friend class DeviceTile;
+    friend class ModRow;
+    friend class ModEditor;
+    bool modsShown() const { return host_.showMods && *host_.showMods; }
+    void showMods(bool on);
+    void rebuildMods();
+    void addModulator(const std::string& type);
+    const RackSpec::Modulator* selectedModulator() const;
     void rebuildDevices();
     const RackSpec::Chain* selected() const;
     void editZone(const std::string& chainId, const char* which, juce::Component& target);
@@ -73,6 +88,10 @@ private:
     std::vector<ParameterValueInfo> params_;
     std::vector<std::unique_ptr<ChainRow>> rows_;
     std::vector<std::unique_ptr<DeviceTile>> tiles_;
+    std::vector<std::unique_ptr<ModRow>> modRows_;
+    std::unique_ptr<ModEditor> modEditor_;
+    juce::TextButton chainsTab_{"Chains"}, modsTab_{"Modulators"};
+    juce::TextButton addMod_{"+ Modulator"};
     juce::TextButton addChain_{"+ Chain"};
     juce::TextButton addDevice_{"+"};
     juce::Rectangle<int> listArea_, devicesArea_;

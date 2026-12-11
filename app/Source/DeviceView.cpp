@@ -10,6 +10,7 @@
 
 #include "Icons.h"
 #include "RackPanel.h"
+#include "signalbox/Rack.h"
 #include "Theme.h"
 #include "Widgets.h"
 
@@ -189,7 +190,23 @@ public:
                 if (view_.host_.openRackDeviceEditor) view_.host_.openRackDeviceEditor(strip_, slot_, id);
             };
             h.log = view_.host_.log;
-            h.selectedChain = &view_.selectedChains_[strip_ + ":" + std::to_string(slot_)];
+            const std::string key = strip_ + ":" + std::to_string(slot_);
+            h.selectedChain = &view_.selectedChains_[key];
+            h.selectedMod = &view_.selectedMods_[key];
+            if (!view_.showMods_.count(key)) view_.showMods_[key] = state_.rackMods;
+            h.showMods = &view_.showMods_[key];
+            h.onShowMods = [this](bool on) {
+                state_.rackMods = on;
+                view_.setCardState(slot_, name_, state_);
+            };
+            h.modulatorNow = [this](int i) {
+                auto* r = dynamic_cast<Rack*>(view_.session_.stripSlotProcessor(strip_, slot_));
+                return r ? r->modulatorNow(i) : 0.0f;
+            };
+            h.macroNow = [this](int i) {
+                auto* r = dynamic_cast<Rack*>(view_.session_.stripSlotProcessor(strip_, slot_));
+                return r ? r->macroNow(i) : 0.0f;
+            };
             rackPanel_ = std::make_unique<RackPanel>(h, rackSpec_, view_.session_.rackErrors(strip_, slot_), sv.params);
             addChildComponent(*rackPanel_);
         } else if (!state_.keysChosen) {
@@ -241,6 +258,21 @@ public:
         for (; k < knobs_.size(); ++k)
             if (knobs_[k].index >= 0 && static_cast<size_t>(knobs_[k].index) < sv.params.size())
                 setValue(knobs_[k], sv.params[static_cast<size_t>(knobs_[k].index)].value, learning);
+        if (rack_ && !rackSpec_.modulators.empty()) {
+            // Where each modulated macro is now, drawn under its knob.
+            auto* r = dynamic_cast<Rack*>(view_.session_.stripSlotProcessor(strip_, slot_));
+            bool changed = false;
+            for (auto& k : knobs_) {
+                const int m = macroIndex(k.paramId);
+                if (m < 0 || !modulated(m)) continue;
+                const float now = r ? r->macroNow(m) : -1.0f;
+                if (std::abs(now - k.modNow) > 2e-3f) {
+                    k.modNow = now;
+                    changed = true;
+                }
+            }
+            if (changed) repaint();
+        }
         if (rackPanel_ && rackPanel_->isVisible()) {
             rackPanel_->update(sv.params, learning);
             // Picking another chain changes how wide the card needs to be.
@@ -307,6 +339,14 @@ public:
             if (!k.slider->isVisible()) continue;
             g.setColour(bypassed_ ? t.textDim.withAlpha(0.6f) : t.textDim);
             g.drawText(juce::String(k.spec.label), k.labelArea.reduced(3, 0), juce::Justification::centredTop, true);
+            if (k.modNow >= 0.0f) {
+                // A modulated macro: a thin bar under the knob shows where it is now.
+                auto bar = k.slider->getBounds().toFloat().removeFromBottom(3.0f).reduced(8.0f, 0.0f).translated(0.0f, 2.0f);
+                g.setColour(t.window);
+                g.fillRoundedRectangle(bar, 1.5f);
+                g.setColour(t.accent.withAlpha(0.9f));
+                g.fillRoundedRectangle(bar.withWidth(bar.getWidth() * std::clamp(k.modNow, 0.0f, 1.0f)), 1.5f);
+            }
         }
     }
 
@@ -434,6 +474,7 @@ private:
         ControlSpec spec;
         std::string paramId;  // empty for the wet/dry knob
         int index = -1;       // in the slot's parameter list
+        float modNow = -1.0f; // a modulated macro: where it is now (-1: not modulated)
         std::unique_ptr<ControlSlider> slider;
         juce::Rectangle<int> labelArea;
     };
@@ -443,6 +484,13 @@ private:
     }
 
     bool rackOpen() const { return rackPanel_ != nullptr && state_.view == "full"; }
+
+    bool modulated(int macro) const {
+        for (const auto& m : rackSpec_.modulators)
+            for (const auto& t : m.targets)
+                if (t.macro == macro) return true;
+        return false;
+    }
 
     // "macro3" -> 2; anything else -> -1.
     static int macroIndex(const std::string& id) {
@@ -952,6 +1000,7 @@ DeviceView::CardState DeviceView::cardState(int slot, const juce::String& name) 
     if (!c.is_object() || c.value("name", std::string()) != name.toStdString()) return out;  // something else loaded since
     const auto v = c.value("view", std::string("compact"));
     if (v == "full" || v == "folded" || v == "compact") out.view = v;
+    out.rackMods = c.value("tab", std::string()) == "modulators";
     if (c.contains("keys") && c["keys"].is_array()) {
         out.keysChosen = true;
         for (const auto& k : c["keys"])
@@ -968,6 +1017,7 @@ void DeviceView::setCardState(int slot, const juce::String& name, const CardStat
     if (!strip.is_object()) strip = nlohmann::json::object();
     nlohmann::json c = {{"name", name.toStdString()}, {"view", state.view}};
     if (state.keysChosen) c["keys"] = state.keys;
+    if (state.rackMods) c["tab"] = "modulators";
     strip[std::to_string(slot)] = c;
     session_.setUiJson(ui.dump());
 }

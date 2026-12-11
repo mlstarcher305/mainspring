@@ -177,8 +177,8 @@ export class GeneratedApi {
          */
         get: (params) => this.caller.call("racks.get", params ?? {}),
         /**
-         * Change a rack: add or remove chains and devices, set zones, map macros.
-         * Send the whole rack back with your changes. Devices whose id and source stay the same keep running (with their sound and settings); new ones load now, removed ones stop. Give new chains and devices new ids (c and d followed by a number, see nextId). A macro moves each mapped device parameter from min (macro at 0) to max (macro at 1). One undo step.
+         * Change a rack: add or remove chains and devices, set zones, map macros, add modulators.
+         * Send the whole rack back with your changes. Devices whose id and source stay the same keep running (with their sound and settings); new ones load now, removed ones stop. Give new chains, devices and modulators new ids (c, d and m followed by a number, see nextId). A macro moves each mapped device parameter from min (macro at 0) to max (macro at 1). One undo step. Modulators move macros by themselves; their settings are parameters (see Rack).
          * Errors: NotFound, InvalidValue, Unavailable, LocalOnly, ShowLocked.
          */
         set: (params) => this.caller.call("racks.set", params ?? {}),

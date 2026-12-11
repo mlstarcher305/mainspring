@@ -1862,13 +1862,13 @@ await ms.racks.get({ strip: "drums", slot: 1 });
 
 ### racks.set
 
-Change a rack: add or remove chains and devices, set zones, map macros. Send the whole rack back with your changes. Devices whose id and source stay the same keep running (with their sound and settings); new ones load now, removed ones stop. Give new chains and devices new ids (c and d followed by a number, see nextId). A macro moves each mapped device parameter from min (macro at 0) to max (macro at 1). One undo step.
+Change a rack: add or remove chains and devices, set zones, map macros, add modulators. Send the whole rack back with your changes. Devices whose id and source stay the same keep running (with their sound and settings); new ones load now, removed ones stop. Give new chains, devices and modulators new ids (c, d and m followed by a number, see nextId). A macro moves each mapped device parameter from min (macro at 0) to max (macro at 1). One undo step. Modulators move macros by themselves; their settings are parameters (see Rack).
 
 | Parameter | Type | Required | Description |
 |---|---|---|---|
 | `strip` | `StripId` | yes | The track or group. (1 to 64 characters) |
 | `slot` | `number` | yes | The slot that holds the rack. (≥ 0, ≤ 127) |
-| `rack` | `Rack` | yes | The rack as racks.get gives it (errors is ignored). |
+| `rack` | `Rack` | yes | The rack as racks.get gives it (errors and now are ignored). |
 
 Result: `Rack`
 
@@ -12406,12 +12406,12 @@ type MeterChange = {
 
 ### Rack
 
-A rack: chains of devices side by side in one slot (slot kind "rack", its spec in the slot's code). An audio rack gives every chain the slot's input and adds their outputs; an instrument rack sends each note to the chains whose key and velocity zones take it. Everything playable is a parameter of the slot: macro1..macroN (0..1), select (chain selector 0..127), <chain>.vol (0..2), <chain>.pan, <chain>.on, <device>.on and <device>.<param id>, so mixer.setParameter, automation and MIDI learn work on them.
+A rack: chains of devices side by side in one slot (slot kind "rack", its spec in the slot's code). An audio rack gives every chain the slot's input and adds their outputs; an instrument rack sends each note to the chains whose key and velocity zones take it. Everything playable is a parameter of the slot: macro1..macroN (0..1), select (chain selector 0..127), <chain>.vol (0..2), <chain>.pan, <chain>.on, <device>.on, <device>.<param id> and <modulator>.<setting>, so mixer.setParameter, automation and MIDI learn work on them. Modulators (LFO, random, steps, envelope, follower, signal) move macros by themselves on top of where the knobs sit.
 
 ```ts
 type Rack = {
   type: "audio" | "instrument";
-  /** Next free number for new chain (c) and device (d) ids. */
+  /** Next free number for new chain (c), device (d) and modulator (m) ids. */
   nextId?: number;
   chains: {
     /** Like c1. Stays the same for the chain's life. */
@@ -12443,8 +12443,29 @@ type Rack = {
       max?: number;
     }[];
   }[];
+  /** Modulators that move macros by themselves. Each adds its output times amount to the macros it targets. Their settings are parameters <id>.<setting> (all: on, depth; lfo: shape, sync, rate, division, phase; random: sync, rate, division, smooth; steps: division, glide, s1..sN; envelope: attack, decay, sustain, release in ms; follower: attack, release, gain; signal: value, smooth). A signal modulator's value is a plain 0..1 input, so automation, signal lanes, MIDI learn, OSC and extensions can all drive macros through it. */
+  modulators?: Array<{
+    /** Like m1. Stays the same for the modulator's life. */
+    id: string;
+    /** lfo: a wave, free in Hz or locked to the track's own clock. random: sample and hold, smoothable. steps: a step sequencer on the clock. envelope: opens on the notes the rack hears. follower: follows the audio level. signal: a 0..1 input anything can set. */
+    type: "lfo" | "random" | "steps" | "envelope" | "follower" | "signal";
+    name?: string;
+    /** Steps: how many (default 8). */
+    steps?: number;
+    targets?: {
+      /** Which macro, 1 for macro1. */
+      macro: number;
+      /** How far it moves the macro: output times amount (default 0.5). */
+      amount?: number;
+    }[];
+  }>;
   /** Devices that failed to load, by id, with why. Read only. */
   errors?: Record<string, unknown>;
+  /** Read only: where each macro is now with its modulation (0..1), and each modulator's output (lfo and random -1..1, the others 0..1). */
+  now?: {
+    macros?: number[];
+    modulators?: number[];
+  };
 };
 ```
 

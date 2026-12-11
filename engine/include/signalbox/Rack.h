@@ -36,7 +36,16 @@ namespace signalbox {
 //   <chain>.on             a chain on (1) or off (0)
 //   <device>.on            a device on (1) or bypassed (0)
 //   <device>.<param id>    any parameter of a device in the rack
-// Chain and device ids ("c1", "d4") never change once given out.
+//   <mod>.<setting>        a modulator's settings (rate, depth, ...)
+// Chain, device and modulator ids ("c1", "d4", "m2") never change once given out.
+//
+// Modulators move macros by themselves: an LFO (free in Hz or locked to the
+// track's own clock), random (sample and hold, smoothable), a step
+// sequencer, an envelope from the notes the rack hears, an envelope
+// follower on the audio, and "signal", a plain 0..1 input that anything able
+// to set a parameter can drive (automation and signal lanes, MIDI, OSC and
+// the API, extensions). Each modulator adds its output times an amount
+// (-1..1) to the macros it targets, on top of where the macro knob sits.
 //
 // The structure is a RackSpec, kept as JSON in the slot's SlotSpec::code
 // (slot kind "rack"). Changing it with apply() reuses the devices that stay
@@ -63,27 +72,44 @@ struct RackSpec {
         std::string name;  // "" shows "Macro N"
         std::vector<Mapping> maps;
     };
+    struct ModTarget {
+        int macro = 0;        // macro index (0-based; "macro": 1 in JSON is the first)
+        float amount = 0.5f;  // -1 .. 1, how far the modulator moves it
+    };
+    struct Modulator {
+        std::string id;   // "m1", "m2", ...
+        std::string type; // "lfo", "random", "steps", "envelope", "follower", "signal"
+        std::string name;
+        int steps = 8;    // steps: how many (1 .. 32)
+        std::vector<ModTarget> targets;
+    };
 
     std::string type = "audio";  // "audio" or "instrument"
     std::vector<Chain> chains;
     std::vector<Macro> macros;  // 1 .. 16; a new rack has 8
+    std::vector<Modulator> modulators;
     int nextId = 1;             // for new chain and device ids
 
     static constexpr int kMaxMacros = 16;
     static constexpr int kMaxChains = 32;
     static constexpr int kMaxDevices = 64;  // per chain
+    static constexpr int kMaxModulators = 16;
+    static constexpr int kMaxSteps = 32;
+    // The modulator types, and the settings (parameter ids after "<mod>.") each has.
+    static const std::vector<std::string>& modulatorTypes();
 
     // A new, empty rack: one chain, 8 macros.
     static RackSpec empty(const std::string& type);
     // Reads and checks the JSON in SlotSpec::code; false with a reason when it is not a rack.
     static bool parse(const std::string& json, RackSpec& out, std::string& error);
     std::string toJson() const;
-    // The next unused id with this prefix ("c" or "d"); bumps nextId.
+    // The next unused id with this prefix ("c", "d" or "m"); bumps nextId.
     std::string newId(const char* prefix);
     const Chain* chain(const std::string& id) const;
     Chain* chain(const std::string& id);
     const Device* device(const std::string& id) const;
     Device* device(const std::string& id);
+    const Modulator* modulator(const std::string& id) const;
 };
 
 class Rack final : public Processor {
@@ -120,6 +146,11 @@ public:
     std::vector<ParameterInfo> parameters() const override { return infos_; }
     void setParameter(int index, float value) override;
     int latencySamples() const override;
+    // Any thread, for meters and knob rings: where each macro is now with its
+    // modulation (0..1), and each modulator's output (lfo and random -1..1,
+    // the others 0..1), by index.
+    float macroNow(int macro) const;
+    float modulatorNow(int modulator) const;
     // Each device's own saveState(), by device id.
     std::string saveState() const override;
     void loadState(const std::string& state) override;
@@ -128,6 +159,7 @@ private:
     struct Layout;
     void publish(std::unique_ptr<Layout> next, std::vector<std::unique_ptr<Processor>> removed);
     void applyMacro(Layout& l, int macro, float value);
+    void runModulators(Layout& l, const float* const* in, int nch, int n, std::span<const MidiEvent> midi, const TimeInfo& time);
 
     RackSpec spec_;
     std::string title_ = "Rack";
@@ -143,6 +175,10 @@ private:
     // Audio thread scratch, sized in prepare().
     std::vector<std::vector<float>> chain_, dry_, sum_;
     std::vector<MidiEvent> midi_;
+
+    std::atomic<float> macroNow_[RackSpec::kMaxMacros] = {};
+    std::atomic<float> modNow_[RackSpec::kMaxModulators] = {};
+    float lastOut_ = 0.0f;  // audio thread: the rack's output level last block (followers in instrument racks)
 
     std::atomic<Layout*> layout_{nullptr};
     AudioEpoch epoch_;
