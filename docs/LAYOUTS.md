@@ -161,6 +161,13 @@ clips. A layout's `tracks` decides the rest:
 | `kind` | The track's kind, in its colour | 60 |
 | `meter` | A level meter on the header's `left` or `right` edge | 5 |
 
+Groups (Main included) get a row of their own in the track list, laid out from the same `elements`: name,
+`mute`, `solo` (solos every track inside), `volume` (the group's main fader), `fx` and `meter`. Elements only
+tracks have keep their place empty, so group and track controls line up. A fold arrow leads the first row.
+Drag a track or group by its header or name to move it: onto a group to put it inside, between rows to place
+it there, below the last row to take it out of every group. Cmd- or Shift-click headers to select several and
+press Cmd-G to group them.
+
 Right-click a header's empty space for its menu: **Height** (small, medium, large, extra large, or every track
 this height), and **Track header**, which moves the header to the other side and shows, hides, aligns or
 re-rows each control. Drag the bottom edge of a header to set that track's height. Heights belong to the

@@ -49,10 +49,11 @@ public:
 };
 
 // The arrange view: a ruler, then one row per track: a header with the
-// track's controls and a lane with its clips on a timeline. Groups show as
-// folder rows above the tracks inside them, with the group's strip in the
-// header and an overview of its clips in the lane; folding one hides what is
-// inside (kept in the project, "ui".foldedGroups).
+// track's controls and a lane with its clips on a timeline. Every group,
+// Main included, is a row like a track above what it holds, with the group's
+// strip in the header and an overview of its clips in the lane; folding one
+// hides what is inside (kept in the project, "ui".foldedGroups). Headers drag
+// to move tracks and groups into, out of and between groups.
 //
 // The row's structure is fixed (a header beside a lane), and the layout's
 // "tracks" part (api/Layouts.h) decides the rest: which side the header is
@@ -95,11 +96,18 @@ public:
     void fileDragMove(const juce::StringArray& files, int x, int y) override;
     void fileDragExit(const juce::StringArray& files) override;
     void filesDropped(const juce::StringArray& files, int x, int y) override;
+    // The selected row: a track or a group (its id), "" when none. More
+    // rows join it with Cmd- or Shift-click on their headers.
     std::string selectedTrack() const { return selectedTrack_; }
     void selectTrack(const std::string& id) {
         selectedTrack_ = id;
+        moreRows_.clear();
         repaint();
     }
+    // Cmd-G: the selected tracks and groups go into a new group, which sits
+    // where they were. Not when show-safe is on or nothing is selected.
+    bool canGroupSelection() const;
+    void groupSelection();
 
     // Show-safe: clips can be selected but not moved, trimmed, deleted or
     // edited, and track structure (clock, input, arm, instrument, removal,
@@ -197,7 +205,32 @@ private:
         std::vector<int> guides;          // their colours, outermost first
         std::vector<std::string> tracks;  // a folder: every track inside, at any depth
         std::string target;               // an automation lane of strip `id` when not empty
+        std::string parent;               // the group it sits in ("" at the top level)
     };
+    // Selection of rows (tracks and groups).
+    std::set<std::string> moreRows_;  // selected besides selectedTrack_
+    bool isRowSelected(const std::string& id) const { return id == selectedTrack_ || moreRows_.count(id) > 0; }
+    void selectRow(const std::string& id, const juce::ModifierKeys& mods);
+    // The selected rows, top to bottom, leaving out any inside another selected group.
+    std::vector<std::string> selectedRows() const;
+    // Dragging a track or group header up and down: into a group, out of
+    // one, or to another place among the tracks.
+    struct RowDrop {
+        bool valid = false;
+        bool into = false;           // into the group framed by `box`
+        std::string parent;          // the group it would go into ("" : no group)
+        int lineY = 0, depth = 0;    // the line between rows, and how far it is indented
+        juce::Rectangle<int> box;
+        size_t before = 0;           // the entry it would go in front of (entries_.size(): the end)
+    };
+    std::optional<std::string> rowDrag_;
+    bool rowDragGroup_ = false;
+    RowDrop rowDrop_;
+    RowDrop rowDropAt(int y) const;
+    bool rowDragging() const { return rowDrag_.has_value(); }
+    void rowDragMove(const std::string& id, bool group, int y);
+    void rowDragEnd(int y);
+    int rowsY(const juce::MouseEvent& e) const;  // a mouse event's height in the rows
     void toggleFolded(const std::string& group);
     // Where a drop at (x, y) lands: a track id ("" below the tracks) and seconds.
     std::pair<std::string, double> dropTarget(juce::Point<int> p) const;
