@@ -999,6 +999,9 @@ void MainComponent::showInstrumentMenu(const std::string& trackId, juce::Compone
     m.addSubMenu("Faust and Wasm instruments", sounds);
     m.addItem(3, "Faust file...");
     m.addSeparator();
+    m.addItem(6, "Sampler: load a sample...");
+    m.addItem(7, "Sampler: load a kit folder...");
+    m.addSeparator();
     {
         SlotSpec current;
         for (const auto& t : state_.tracks)
@@ -1019,6 +1022,9 @@ void MainComponent::showInstrumentMenu(const std::string& trackId, juce::Compone
                             spec.name = r == 1 ? "synth" : "click";
                         } else if (r == 3) {
                             safe->chooseFaustFile(trackId, 0);
+                            return;
+                        } else if (r == 6 || r == 7) {
+                            safe->chooseSamplerSource(trackId, r == 7);
                             return;
                         } else if (r >= 1000) {
                             spec = (*specs)[static_cast<size_t>(r - 1000)];
@@ -1351,6 +1357,27 @@ void MainComponent::showBusSlotMenu(const std::string& busId, int slot, juce::Co
 void MainComponent::setSlot(const std::string& trackId, int slot, const SlotSpec& spec) {
     closeEditor(slotKey(trackId, slot));
     session_->setSlot(trackId, slot, spec);
+}
+
+void MainComponent::chooseSamplerSource(const std::string& trackId, bool kit) {
+    chooser_ = std::make_unique<juce::FileChooser>(kit ? "Choose a folder of WAV files (one per note)"
+                                                       : "Choose a WAV file to play across the keyboard",
+                                                   juce::File(), kit ? juce::String() : juce::String("*.wav"));
+    const int flags = juce::FileBrowserComponent::openMode |
+                      (kit ? juce::FileBrowserComponent::canSelectDirectories : juce::FileBrowserComponent::canSelectFiles);
+    chooser_->launchAsync(flags, [safe = juce::Component::SafePointer<MainComponent>(this), trackId](const juce::FileChooser& fc) {
+        const auto f = fc.getResult();
+        if (!safe || !f.exists()) return;
+        safe->setSlot(trackId, 0, samplerSpec(f));
+    });
+}
+
+SlotSpec MainComponent::samplerSpec(const juce::File& source) {
+    SlotSpec spec;
+    spec.kind = "builtin";
+    spec.name = "sampler";
+    spec.path = source.getFullPathName().toStdString();
+    return spec;
 }
 
 void MainComponent::chooseFaustFile(const std::string& trackId, int slot) {

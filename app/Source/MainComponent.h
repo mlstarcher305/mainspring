@@ -147,6 +147,9 @@ private:
     void openProject();
     void saveProject(bool saveAs, std::function<void()> then = {});
     void chooseFaustFile(const std::string& trackId, int slot);
+    // The built-in sampler on a track's instrument slot: one WAV across the keys, or a kit folder.
+    void chooseSamplerSource(const std::string& trackId, bool kit);
+    static SlotSpec samplerSpec(const juce::File& source);
     void setSlot(const std::string& trackId, int slot, const SlotSpec& spec);
     void addPluginItems(juce::PopupMenu& menu, bool instruments, int baseId, std::vector<SlotSpec>& specs);
     void addModuleItems(juce::PopupMenu& menu, bool instruments, int baseId, std::vector<SlotSpec>& specs);

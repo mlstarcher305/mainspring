@@ -98,6 +98,16 @@ std::string Importer::import(const juce::File& file, const std::string& trackId,
             return {};
         }
     }
+    if (track && track->holdsType("midi") && !track->holdsType("audio")) {
+        // A sound dropped on a MIDI track: the built-in sampler plays it across the keys.
+        SlotSpec spec;
+        spec.kind = "builtin";
+        spec.name = "sampler";
+        spec.path = wav.getFullPathName().toStdString();
+        setSlot(trackId, Session::kInstrumentSlot, spec);
+        if (log) log("Loaded " + file.getFileName() + " into the sampler on " + juce::String(track->name) + ".");
+        return trackId;
+    }
     session.beginEdit("Import audio");
     std::string target = trackId;
     if (!track || !track->holdsType("audio"))
