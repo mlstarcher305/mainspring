@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Matthew Starcher and Signalbox contributors.
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "PianoRoll.h"
+#include "Snap.h"
 #include "Theme.h"
 
 #include <algorithm>
@@ -292,7 +293,7 @@ double PianoRoll::gridStep() const {
 }
 
 double PianoRoll::snap(double q, bool free) const {
-    if (free) return q;
+    if (free || !snap::on()) return q;
     const double step = gridStep();
     return std::round(q / step) * step;
 }
@@ -638,7 +639,7 @@ void PianoRoll::mouseDoubleClick(const juce::MouseEvent& e) {
     // Add a note on the grid line at or before the mouse.
     const double step = gridStep();
     double at = xToQuarter(e.position.x);
-    at = e.mods.isAltDown() ? at : std::floor(at / step) * step;
+    at = e.mods.isAltDown() || !snap::on() ? at : std::floor(at / step) * step;
     notes.push_back({std::max(0.0, at), std::max(lastLength_, 1.0 / 64.0), toScale(yToPitch(e.position.y)), lastVelocity_});
     selected_ = {static_cast<int>(notes.size()) - 1};
     commit(notes);

@@ -25,6 +25,10 @@ WAV file at the end. Keys are for macOS (Ctrl instead of Cmd elsewhere).
    Cmd-V. Each Cmd-V lays another copy right after the last one. Cmd-D puts a
    copy right after the clip itself; Cmd-E splits at the playhead; Delete
    removes.
+   Clips, notes, the loop and markers snap to the grid. The magnet button in
+   the toolbar (Cmd-4) turns snapping off and on; the menu beside it picks
+   the grid (Adaptive follows the zoom, or Bar, 1/4, 1/8, 1/16, triplets).
+   Hold Alt (Option) while dragging to place something freely just once.
 7. **Loop while you work.** Drag across the top half of the ruler to set a
    loop, or select a clip and press Cmd-L. Space plays and stops.
 8. **Mix.** The mixer button (top right) opens the faders. Click an empty slot

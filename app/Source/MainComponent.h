@@ -97,7 +97,7 @@ public:
         cmdGoToStart, cmdGoToEnd, cmdZoomIn, cmdZoomOut, cmdZoomFit,
         cmdSplit, cmdDuplicate, cmdDelete, cmdFoldGroups, cmdUnfoldGroups,
         cmdShortcuts, cmdAddMarker, cmdPrevMarker, cmdNextMarker, cmdViewBrowser, cmdImport,
-        cmdExportMix, cmdCopy, cmdPaste, cmdAddDrums,
+        cmdExportMix, cmdCopy, cmdPaste, cmdAddDrums, cmdSnap,
     };
     juce::ApplicationCommandManager& commands() { return commands_; }
 
@@ -200,6 +200,9 @@ private:
     IconButton loopButton_{"loop", "Loop on or off (Cmd-L). Drag in the top of the ruler to set the loop; drag across "
                                    "the lanes and press Cmd-L to loop that range."};
     IconButton syncButton_{"sync", "Ableton Link, MIDI clock in and MIDI clock out"};
+    IconButton snapButton_{"snap", "Snap to grid on or off (Cmd-4). Hold Alt (Option) while dragging to move freely."};
+    juce::ComboBox gridBox_;
+    void updateSnapControls();
     // Show-safe mode (performance): the button, and what the window last applied.
     IconButton showButton_{"show", "Show-safe mode for playing live: the project's structure is locked (no editing, "
                                    "adding or removing) while transport, tempo, faders, mutes and knobs stay live. "

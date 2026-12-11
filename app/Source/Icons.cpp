@@ -64,6 +64,18 @@ std::vector<Path> parts(const juce::String& name) {
         }
         add(line);
         add(head);
+    } else if (name == "snap") {
+        // A magnet: a U with two pole tips.
+        Path u;
+        u.startNewSubPath(6.0f, 4.0f);
+        u.lineTo(6.0f, 12.0f);
+        u.cubicTo(6.0f, 20.5f, 18.0f, 20.5f, 18.0f, 12.0f);
+        u.lineTo(18.0f, 4.0f);
+        add(stroked(u, 3.2f));
+        Path tips;
+        tips.addRectangle(3.8f, 3.0f, 4.4f, 3.0f);
+        tips.addRectangle(15.8f, 3.0f, 4.4f, 3.0f);
+        add(tips);
     } else if (name == "add") {
         Path p;
         p.addRoundedRectangle(11.0f, 4.5f, 2.0f, 15.0f, 1.0f);

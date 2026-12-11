@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Matthew Starcher and Signalbox contributors.
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "ArrangeView.h"
+#include "Snap.h"
 #include "BrowserView.h"
 #include "Importer.h"
 #include "Theme.h"
@@ -1075,16 +1076,8 @@ public:
         const float x = e.position.x - laneLeftF();
         const double q = session().quarterAt(info_.clock, owner_.xToSeconds(x));
         const double delta = q - dragGrabQuarter_;
-        auto snap = [&](double v) {
-            if (e.mods.isAltDown()) return v;  // hold Alt to move freely
-            if (const ClockInfo* c = findClock(owner_.state_, info_.clock); c && c->map) {
-                // Snap within the bar, so odd meters keep their beats.
-                const double barStart = c->map->barStartAtOrBefore(v);
-                const double step = c->map->meterAt(v).quartersPerMeterBeat() / snapDivision();
-                return barStart + std::round((v - barStart) / step) * step;
-            }
-            return v;
-        };
+        // Hold Alt to move freely; the toolbar's snap button turns it off.
+        auto snap = [&](double v) { return owner_.snapQuarter(info_.clock, v, e.mods.isAltDown()); };
         switch (dragMode_) {
             case DragMode::Move:
                 session().moveClip(id_, dragClip_, std::max(0.0, snap(dragStartQuarter_ + delta)));
@@ -1224,14 +1217,6 @@ private:
         }), true);
     }
 
-    // Finer snapping when zoomed in: beats, then halves, quarters of a beat.
-    double snapDivision() const {
-        const ClockInfo* c = findClock(owner_.state_, info_.clock);
-        if (!c) return 1.0;
-        const double beatSeconds = 60.0 / std::max(1.0, c->bpm) * c->baseMeter.quartersPerMeterBeat();
-        const double beatPx = beatSeconds * owner_.pixelsPerSecond_;
-        return beatPx > 160 ? 4.0 : beatPx > 80 ? 2.0 : 1.0;
-    }
 
     void clipMenu(const Clip& c) {
         juce::PopupMenu m;
@@ -2290,21 +2275,22 @@ std::string ArrangeView::referenceClock() const {
     return state_.clocks.empty() ? std::string() : state_.clocks.front().id;
 }
 
-double ArrangeView::snapSeconds(double seconds, bool free) const {
-    if (free) return seconds;
-    const auto clock = referenceClock();
+double ArrangeView::snapQuarter(const std::string& clock, double q, bool free) const {
+    if (free || !snap::on()) return q;
     const ClockInfo* c = findClock(state_, clock);
-    if (!c || !c->map) return seconds;
-    auto& session = host_.session();
-    const double q = session.quarterAt(clock, seconds);
+    if (!c || !c->map) return q;
     const Meter m = c->map->meterAt(q);
     const double beatSeconds = 60.0 / std::max(1.0, c->bpm) * m.quartersPerMeterBeat();
-    const double beatPx = beatSeconds * pixelsPerSecond_;
-    // Bars when zoomed far out, beats, then halves and quarters of a beat.
-    const double barStart = c->map->barStartAtOrBefore(q);
-    const double step = beatPx < 10 ? m.quartersPerBar() : m.quartersPerMeterBeat() / (beatPx > 160 ? 4.0 : beatPx > 80 ? 2.0 : 1.0);
-    const double snapped = barStart + std::round((q - barStart) / step) * step;
-    return std::max(0.0, session.secondsAt(clock, snapped));
+    return snap::toGrid(q, c->map->barStartAtOrBefore(q), m.quartersPerBar(), m.quartersPerMeterBeat(),
+                        beatSeconds * pixelsPerSecond_);
+}
+
+double ArrangeView::snapSeconds(double seconds, bool free) const {
+    if (free || !snap::on()) return seconds;
+    const auto clock = referenceClock();
+    if (!findClock(state_, clock)) return seconds;
+    auto& session = host_.session();
+    return std::max(0.0, session.secondsAt(clock, snapQuarter(clock, session.quarterAt(clock, seconds), false)));
 }
 
 void ArrangeView::setTimeSelection(double a, double b) {

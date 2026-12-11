@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Matthew Starcher and Signalbox contributors.
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "MainComponent.h"
+#include "Snap.h"
 #include "Importer.h"
 #include "ExtensionManager.h"
 
@@ -304,7 +305,7 @@ MainComponent::MainComponent() {
     };
 
     for (auto* b : {&addButton_, &undoButton_, &redoButton_, &stopButton_, &playButton_, &recordButton_, &loopButton_,
-                    &syncButton_, &showButton_, &mixButton_, &devicesButton_, &logButton_, &settingsButton_})
+                    &syncButton_, &snapButton_, &showButton_, &mixButton_, &devicesButton_, &logButton_, &settingsButton_})
         header_->addAndMakeVisible(*b);
     statusLabel_ = std::make_unique<StatusLabel>();
     statusLabel_->onClick = [this] { toggleLog(); };
@@ -332,6 +333,27 @@ MainComponent::MainComponent() {
     stopButton_.onClick = [this] { session_->stop(); };
     recordButton_.onClick = [this] { toggleRecord(); };
     loopButton_.onClick = [this] { toggleLoop(); };
+    setRole(snapButton_, "accent");
+    snapButton_.setClickingTogglesState(false);
+    snapButton_.onClick = [this] { snap::setOn(!snap::on()); };
+    {
+        int id = 1;
+        for (auto g : snap::grids()) gridBox_.addItem(snap::name(g), id++);
+        gridBox_.setTooltip("Snap grid: Adaptive follows the zoom (bars, beats, then finer); or a fixed note value. "
+                            "T = triplets.");
+        gridBox_.onChange = [this] {
+            const int i = gridBox_.getSelectedId() - 1;
+            if (i >= 0 && i < static_cast<int>(snap::grids().size())) snap::setGrid(snap::grids()[static_cast<size_t>(i)]);
+        };
+        header_->addAndMakeVisible(gridBox_);
+        snap::load(appDataDir().getChildFile("snap.json"));
+        snap::addListener(this, [this] {
+            updateSnapControls();
+            snap::save(appDataDir().getChildFile("snap.json"));
+            commands_.commandStatusChanged();
+        });
+        updateSnapControls();
+    }
     showButton_.onClick = [this] { session_->setShowSafe(!session_->showSafe()); };
     mixButton_.onClick = [this] { showMixer(); };
     devicesButton_.onClick = [this] { workbench_.toggleView("devices"); };
@@ -476,6 +498,7 @@ void MainComponent::setAllowRemote(bool allow) {
 
 MainComponent::~MainComponent() {
     stopTimer();
+    snap::removeListener(this);
     layoutChanged();  // floating panels' last positions
 #if JUCE_MAC
     juce::MenuBarModel::setMacMainMenu(nullptr);
@@ -606,6 +629,14 @@ void MainComponent::applyShowSafe(bool on) {
     repaint();
 }
 
+void MainComponent::updateSnapControls() {
+    snapButton_.setToggleState(snap::on(), juce::dontSendNotification);
+    const auto& all = snap::grids();
+    for (size_t i = 0; i < all.size(); ++i)
+        if (all[i] == snap::grid()) gridBox_.setSelectedId(static_cast<int>(i) + 1, juce::dontSendNotification);
+    gridBox_.setEnabled(snap::on());
+}
+
 void MainComponent::layoutToolbar(juce::Rectangle<int> top) {
     const int h = top.getHeight();
     auto place = [&](juce::Component& c, int w) { c.setBounds(top.removeFromLeft(w).reduced(2, 2)); };
@@ -626,6 +657,9 @@ void MainComponent::layoutToolbar(juce::Rectangle<int> top) {
     place(positionLabel_, 116);
     top.removeFromLeft(8);
     place(syncButton_, syncButton_.idealWidth(h - 4) + 4);
+    top.removeFromLeft(8);
+    place(snapButton_, h);
+    gridBox_.setBounds(top.removeFromLeft(96).reduced(2, 6));
     // Right: settings, the log, the views, show-safe; status fills the gap.
     placeRight(settingsButton_, h);
     placeRight(logButton_, h);
@@ -1749,7 +1783,7 @@ void MainComponent::getAllCommands(juce::Array<juce::CommandID>& ids) {
                   cmdAddClick, cmdAddSignal, cmdAddClock, cmdPlayStop, cmdRecord, cmdLoop, cmdShowSafe, cmdViewMix,
                   cmdViewDevices, cmdViewLog, cmdCloseDock, cmdSettings, cmdExtensions, cmdScanPlugins,
                   cmdAudioSettings, cmdGoToStart, cmdGoToEnd, cmdZoomIn, cmdZoomOut, cmdZoomFit, cmdSplit,
-                  cmdCopy, cmdPaste, cmdDuplicate, cmdDelete, cmdFoldGroups, cmdUnfoldGroups, cmdShortcuts,
+                  cmdCopy, cmdPaste, cmdSnap, cmdDuplicate, cmdDelete, cmdFoldGroups, cmdUnfoldGroups, cmdShortcuts,
                   cmdAddMarker, cmdPrevMarker, cmdNextMarker, cmdViewBrowser, cmdImport});
 }
 
@@ -1934,6 +1968,12 @@ void MainComponent::getCommandInfo(juce::CommandID id, juce::ApplicationCommandI
             info.addDefaultKeypress('e', cmd);
             info.setActive(editable && arrange_.hasSelectedClip());
             break;
+        case cmdSnap:
+            info.setInfo("Snap to Grid", "Clips, notes, the loop and markers snap to the grid (hold Alt to move freely)",
+                         "Edit", 0);
+            info.addDefaultKeypress('4', cmd);
+            info.setTicked(snap::on());
+            break;
         case cmdCopy:
             info.setInfo("Copy Clip", "Copy the selected clip", "Edit", 0);
             info.addDefaultKeypress('c', cmd);
@@ -2027,6 +2067,7 @@ bool MainComponent::perform(const InvocationInfo& info) {
         case cmdSplit: arrange_.editSelectedClip(ArrangeView::ClipEdit::Split); break;
         case cmdDuplicate: arrange_.editSelectedClip(ArrangeView::ClipEdit::Duplicate); break;
         case cmdCopy: arrange_.copySelectedClip(); break;
+        case cmdSnap: snap::setOn(!snap::on()); break;
         case cmdPaste: arrange_.pasteClip(); break;
         case cmdDelete: arrange_.editSelectedClip(ArrangeView::ClipEdit::Delete); break;
         default: return false;
@@ -2087,6 +2128,7 @@ juce::PopupMenu MainComponent::menuNamed(const juce::String& name) {
         m.addCommandItem(c, cmdRedo);
         m.addSeparator();
         m.addCommandItem(c, cmdSplit);
+        m.addCommandItem(c, cmdSnap);
         m.addCommandItem(c, cmdCopy);
         m.addCommandItem(c, cmdPaste);
         m.addCommandItem(c, cmdDuplicate);

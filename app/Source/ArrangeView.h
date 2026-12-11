@@ -186,6 +186,8 @@ private:
     // Snaps a time to the reference clock's beats (finer when zoomed in).
     // `free` (Alt held) leaves it where it is.
     double snapSeconds(double seconds, bool free) const;
+    // A quarter on `clock`, on the toolbar's grid (unchanged when snap is off or `free`).
+    double snapQuarter(const std::string& clock, double q, bool free) const;
     void setTimeSelection(double a, double b);
     const std::vector<float>& peaksFor(const AudioData& audio);
 
