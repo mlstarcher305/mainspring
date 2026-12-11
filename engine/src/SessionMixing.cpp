@@ -394,7 +394,7 @@ void SessionMixer::fitBusSlots(Session& s, BusModel& b, int n) {
     b.strip.fit(static_cast<size_t>(n));
 }
 
-bool SessionMixer::loadBusSlot(Session& s, BusModel& b, int slot, const SlotSpec& spec, std::string& error) {
+bool SessionMixer::loadBusSlot(Session& s, BusModel& b, int slot, const SlotSpec& spec, std::string& error, bool inPlace) {
     Bus* bus = s.engine_->mixer().bus(b.key);
     if (!bus || slot < 0 || slot >= static_cast<int>(kMaxStripSlots)) {
         error = "no such bus slot";
@@ -402,6 +402,17 @@ bool SessionMixer::loadBusSlot(Session& s, BusModel& b, int slot, const SlotSpec
     }
     if (slot >= bus->inserts().size()) fitBusSlots(s, b, slot + 1);
     const auto i = static_cast<size_t>(slot);
+    // A rack changing shape stays loaded: only its new devices load.
+    if (inPlace && spec.kind == "rack" && b.slots[i].kind == "rack" && b.processors[i]) {
+        std::string why;
+        if (s.reconcileRack(b.processors[i], spec, why)) {
+            b.slots[i] = spec;
+            b.errors[i].clear();
+            b.strip.paramInfos[i] = b.processors[i]->parameters();
+            push(s, b.id);
+            return true;
+        }
+    }
     std::unique_ptr<Processor> p;
     if (!spec.empty()) {
         auto it = s.loaders_.find(spec.kind);
@@ -688,7 +699,7 @@ void Session::applyMixerJson(const std::string& text) {
             if (freshEngine || !sameSpec(spec, b->slots[static_cast<size_t>(i)])) {
                 std::string error;
                 if (!spec.empty() || !b->slots[static_cast<size_t>(i)].empty()) {
-                    if (!SessionMixer::loadBusSlot(*this, *b, i, spec, error)) {
+                    if (!SessionMixer::loadBusSlot(*this, *b, i, spec, error, !freshEngine)) {
                         b->slots[static_cast<size_t>(i)] = spec;  // keep it, with its error
                         notify(SessionEvent::Kind::Error, b->id, i, error);
                     }
