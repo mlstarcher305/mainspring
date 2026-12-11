@@ -4,6 +4,7 @@
 #include "PianoRoll.h"
 #include "Snap.h"
 #include "Theme.h"
+#include "signalbox/LaneOrder.h"
 
 #include <algorithm>
 #include <nlohmann/json.hpp>
@@ -203,8 +204,8 @@ bool PianoRoll::update(const SessionState& state) {
     {
         // Rows: a drum instrument names its notes. A trigger track (and, when
         // Lanes is on, any track) shows one lane per trigger instead of keys:
-        // the drum rack's pads in pad order, then triggers added by hand,
-        // then any other note the clip plays.
+        // the drum rack's pads, triggers added by hand and any other note the
+        // clip plays, low to high unless the track keeps its own order.
         drums_ = false;
         padNames_.clear();
         padColours_.clear();
@@ -241,6 +242,7 @@ bool PianoRoll::update(const SessionState& state) {
         }
         if (lanes.empty())  // nothing yet: the first 16 notes of the General MIDI drum map, unnamed
             for (int p = 36; p < 52; ++p) lanes.push_back(p);
+        lanes = orderLanes(std::move(lanes), savedLaneOrder());
         if (lanes != lanes_) {
             lanes_ = std::move(lanes);
             topRow_ = std::clamp(topRow_, 0, std::max(0, static_cast<int>(lanes_.size()) - 1));
@@ -484,6 +486,33 @@ void PianoRoll::setUserTriggers(const std::vector<std::pair<int, std::string>>& 
     repaint();
 }
 
+std::vector<int> PianoRoll::savedLaneOrder() const {
+    std::vector<int> out;
+    const auto ui = nlohmann::json::parse(session_.uiJson(), nullptr, false);
+    if (!ui.is_object() || !ui.contains("laneOrder") || !ui["laneOrder"].is_object()) return out;
+    const auto it = ui["laneOrder"].find(trackId_);
+    if (it == ui["laneOrder"].end() || !it->is_array()) return out;
+    for (const auto& n : *it)
+        if (n.is_number_integer()) out.push_back(std::clamp(n.get<int>(), 0, 127));
+    return out;
+}
+
+void PianoRoll::setLaneOrder(const std::vector<int>& order) {
+    auto ui = nlohmann::json::parse(session_.uiJson(), nullptr, false);
+    if (!ui.is_object()) ui = nlohmann::json::object();
+    if (!ui.contains("laneOrder") || !ui["laneOrder"].is_object()) ui["laneOrder"] = nlohmann::json::object();
+    if (order.empty() || isNoteOrder(order)) ui["laneOrder"].erase(trackId_);
+    else ui["laneOrder"][trackId_] = order;
+    if (ui["laneOrder"].empty()) ui.erase("laneOrder");
+    session_.setUiJson(ui.dump());
+    update(session_.state());
+    repaint();
+}
+
+int PianoRoll::laneRowAt(float y) const {
+    return topRow_ + static_cast<int>(std::floor((y - static_cast<float>(gridArea().getY())) / rowH()));
+}
+
 // Right-click on a lane's name: add a trigger (any note, with a name),
 // rename this one, or remove one added by hand.
 void PianoRoll::laneMenu(int pitch) {
@@ -494,8 +523,14 @@ void PianoRoll::laneMenu(int pitch) {
     m.addItem(1, "Add a trigger...");
     m.addItem(2, "Rename...");
     m.addItem(3, "Remove this trigger", mine);
+    m.addSeparator();
+    m.addItem(4, "Sort lanes by note", !savedLaneOrder().empty());
     m.showMenuAsync(juce::PopupMenu::Options().withMousePosition(), [safe = juce::Component::SafePointer<PianoRoll>(this), pitch](int r) {
         if (!safe || r <= 0) return;
+        if (r == 4) {
+            safe->setLaneOrder({});
+            return;
+        }
         if (r == 3) {
             auto list = safe->userTriggers();
             list.erase(std::remove_if(list.begin(), list.end(), [pitch](const auto& t) { return t.first == pitch; }), list.end());
@@ -558,6 +593,19 @@ void PianoRoll::paintLanes(juce::Graphics& g) {
         g.drawText(pitchName(p), label.withTrimmedRight(4.0f), juce::Justification::centredRight);
         g.setColour(T().gridBar.withAlpha(0.35f));
         g.drawHorizontalLine(static_cast<int>(y + rh), static_cast<float>(area.getX()), static_cast<float>(area.getRight()));
+    }
+    if (drag_ == Drag::Lane && laneDragRow_ >= 0 && laneDropRow_ >= 0 && laneDragRow_ < static_cast<int>(lanes_.size())) {
+        // The lane being dragged, and a line where it will land.
+        const float top = static_cast<float>(area.getY());
+        const float from = top + static_cast<float>(laneDragRow_ - topRow_) * rh;
+        g.setColour(T().accent.withAlpha(0.25f));
+        g.fillRect(juce::Rectangle<float>(0.0f, from, static_cast<float>(keysWidth()) - 2.0f, rh - 1.0f));
+        if (laneDropRow_ != laneDragRow_) {
+            const int edge = laneDropRow_ > laneDragRow_ ? laneDropRow_ + 1 : laneDropRow_;
+            const float y = top + static_cast<float>(edge - topRow_) * rh;
+            g.setColour(T().accent);
+            g.fillRect(juce::Rectangle<float>(0.0f, y - 1.0f, static_cast<float>(area.getRight()), 2.0f));
+        }
     }
     g.restoreState();
 }
@@ -788,7 +836,16 @@ void PianoRoll::mouseDown(const juce::MouseEvent& e) {
         return;
     }
     if (laneMode() && e.position.x < static_cast<float>(keysWidth()) && gridArea().toFloat().getVerticalRange().contains(e.position.y)) {
-        if (e.mods.isPopupMenu()) laneMenu(yToPitch(e.position.y));
+        if (e.mods.isPopupMenu()) {
+            laneMenu(yToPitch(e.position.y));
+            return;
+        }
+        // Drag a lane's name up or down to reorder the lanes.
+        const int row = laneRowAt(e.position.y);
+        if (row >= 0 && row < static_cast<int>(lanes_.size())) {
+            drag_ = Drag::Lane;
+            laneDragRow_ = laneDropRow_ = row;
+        }
         return;
     }
     if (velocityArea().toFloat().contains(e.position)) {
@@ -842,6 +899,14 @@ void PianoRoll::mouseDrag(const juce::MouseEvent& e) {
         // The quarter that was under the press follows the mouse.
         viewStart_ = std::max(0.0, anchor - (e.position.x - static_cast<float>(gridArea().getX())) / pixelsPerQuarter_);
         repaint();
+        return;
+    }
+    if (drag_ == Drag::Lane) {
+        const int row = std::clamp(laneRowAt(e.position.y), 0, std::max(0, static_cast<int>(lanes_.size()) - 1));
+        if (row != laneDropRow_) {
+            laneDropRow_ = row;
+            repaint();
+        }
         return;
     }
     if (drag_ == Drag::Velocity) {
@@ -939,6 +1004,14 @@ void PianoRoll::mouseDrag(const juce::MouseEvent& e) {
 }
 
 void PianoRoll::mouseUp(const juce::MouseEvent&) {
+    if (drag_ == Drag::Lane) {
+        const int from = laneDragRow_, to = laneDropRow_;
+        laneDragRow_ = laneDropRow_ = -1;
+        drag_ = Drag::None;
+        if (from >= 0 && to >= 0 && from != to) setLaneOrder(moveLane(lanes_, from, to));
+        else repaint();
+        return;
+    }
     endDrag();
     if (drag_ == Drag::Box) repaint();
     drag_ = Drag::None;
@@ -976,6 +1049,10 @@ void PianoRoll::mouseMove(const juce::MouseEvent& e) {
     const int idx = gridArea().toFloat().contains(e.position) ? noteAt(e.position, &edge) : -1;
     if (rulerArea().contains(e.getPosition())) {
         setMouseCursor(juce::MouseCursor::UpDownResizeCursor);
+        return;
+    }
+    if (laneMode() && e.position.x < static_cast<float>(keysWidth()) && gridArea().toFloat().getVerticalRange().contains(e.position.y)) {
+        setMouseCursor(juce::MouseCursor::DraggingHandCursor);  // lane names drag to reorder
         return;
     }
     setMouseCursor(idx < 0 ? juce::MouseCursor::NormalCursor
