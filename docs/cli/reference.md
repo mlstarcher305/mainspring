@@ -804,7 +804,7 @@ signalbox mixer reenable-automation [--strip <string>] [--target <string>]
 - `--strip` (string): A track id, a group id or "master". Leave out for every strip.
 - `--target` (string): One lane's target. Leave out for every lane of the strip.
 
-Example, nothing was overridden:
+Example, hand the bells' fader back to its lane:
 
 ```sh
 signalbox mixer reenable-automation

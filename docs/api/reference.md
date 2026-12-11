@@ -3310,7 +3310,7 @@ OSC: `/signalbox/mixer/reenableAutomation`
 
 Sends: `mixer.changed`
 
-Example, Nothing was overridden:
+Example, Hand the bells' fader back to its lane (after mixer.setAutomation, mixer.setControl):
 
 ```ts
 await ms.mixer.reenableAutomation();
@@ -3327,7 +3327,7 @@ await ms.mixer.reenableAutomation();
 
 ```json
 {
-  "reenabled": false
+  "reenabled": true
 }
 ```
 
@@ -3346,8 +3346,6 @@ Result: `Strip`
 Errors: 1001 Not found (Names the clock or track that does not exist.)
 
 OSC: `/signalbox/mixer/touchControl` with arguments `strip`, `target`, `down`
-
-Sends: `mixer.changed`
 
 Example, Grab the bells' fader:
 
@@ -3424,7 +3422,7 @@ OSC: not available.
 
 Sends: `mixer.changed`
 
-Example, Move the bells' automation in the first bar a bar later:
+Example, Move the bells' automation in the first bar a bar later (after mixer.setAutomation):
 
 ```ts
 await ms.mixer.shiftAutomation({ strip: "bells", from: 0, to: 4, delta: 4 });

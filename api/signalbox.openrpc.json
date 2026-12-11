@@ -5016,16 +5016,43 @@
       "x-permission": "mixer",
       "examples": [
         {
-          "name": "Nothing was overridden",
+          "name": "Hand the bells' fader back to its lane",
           "params": [],
           "result": {
             "name": "result",
             "value": {
-              "reenabled": false
+              "reenabled": true
             }
           },
           "x-check": [
             "/reenabled"
+          ],
+          "x-setup": [
+            {
+              "method": "mixer.setAutomation",
+              "params": {
+                "strip": "bells",
+                "target": "gain",
+                "points": [
+                  {
+                    "quarter": 0,
+                    "value": 0.2
+                  },
+                  {
+                    "quarter": 2,
+                    "value": 1
+                  }
+                ]
+              }
+            },
+            {
+              "method": "mixer.setControl",
+              "params": {
+                "strip": "bells",
+                "control": "gain",
+                "value": 0.5
+              }
+            }
           ]
         }
       ]
@@ -5078,9 +5105,6 @@
           "down"
         ]
       },
-      "x-emits": [
-        "mixer.changed"
-      ],
       "x-permission": "mixer",
       "examples": [
         {
@@ -5271,6 +5295,25 @@
           },
           "x-check": [
             "/strip"
+          ],
+          "x-setup": [
+            {
+              "method": "mixer.setAutomation",
+              "params": {
+                "strip": "bells",
+                "target": "gain",
+                "points": [
+                  {
+                    "quarter": 0,
+                    "value": 0.2
+                  },
+                  {
+                    "quarter": 2,
+                    "value": 1
+                  }
+                ]
+              }
+            }
           ]
         }
       ]

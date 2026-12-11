@@ -130,6 +130,14 @@ public:
     // Sets heights and keeps them in the project. Empty id: every track.
     void setRowHeight(const std::string& trackId, int height);
 
+    // Automation lanes under a track or a group: show or hide them, add one
+    // for a target (gain, pan, param:SLOT:ID, ...) or take one away.
+    void toggleAutomation(const std::string& strip);
+    bool automationShown(const std::string& strip) const { return autoOpen_.count(strip) > 0; }
+    void addAutomationLane(const std::string& strip, const std::string& target);
+    void removeAutomationLane(const std::string& strip, const std::string& target);
+    static constexpr int kAutoLaneHeight = 64;
+
 private:
     bool locked_ = false;
     class Ruler;
@@ -138,19 +146,23 @@ private:
     class GroupRow;
     class MarkerLane;
     class EmptyState;
+    class AutoLane;
+    friend class AutoLane;
     friend class MarkerLane;
     friend class EmptyState;
     friend class Ruler;
     friend class TrackRow;
     friend class GroupRow;
 
-    // One row of the arrangement: a track, or a group shown as a folder.
+    // One row of the arrangement: a track, a group shown as a folder, or an
+    // automation lane under either.
     struct Entry {
         bool group = false;
         std::string id;
         int depth = 0;                    // groups (shown as folders) it sits in
         std::vector<int> guides;          // their colours, outermost first
         std::vector<std::string> tracks;  // a folder: every track inside, at any depth
+        std::string target;               // an automation lane of strip `id` when not empty
     };
     void toggleFolded(const std::string& group);
     // Where a drop at (x, y) lands: a track id ("" below the tracks) and seconds.
@@ -192,6 +204,20 @@ private:
     std::set<std::string> takesShown_; // tracks showing takes on lanes (project "ui".takeLanes)
     juce::String lanesKey_;
     static constexpr int kTakeLaneHeight = 30;
+
+    // Automation lanes (project "ui".automationLanes: strip -> targets shown,
+    // and "ui".automationOpen: strips whose lanes show).
+    std::map<std::string, std::vector<std::string>> autoLanes_;
+    std::set<std::string> autoOpen_;
+    bool autoDraw_ = false;  // the pencil: dragging across a lane draws
+    struct AutoClip {
+        std::string target;
+        std::vector<AutomationPoint> points;  // quarters from the first point
+    };
+    std::optional<AutoClip> autoClipboard_;
+    std::unique_ptr<juce::TextButton> reenable_;
+    void saveAutomationLanes();
+    std::vector<std::string> lanesOf(const std::string& strip) const;
     int takeLanesOf(const std::string& trackId) const;
     void toggleTakeLanes(const std::string& trackId);
     double pixelsPerSecond_ = 60.0;

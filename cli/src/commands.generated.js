@@ -1759,7 +1759,7 @@ export const commands = [
       }
     ],
     "example": {
-      "name": "Nothing was overridden",
+      "name": "Hand the bells' fader back to its lane",
       "argv": [
         "mixer",
         "reenable-automation"

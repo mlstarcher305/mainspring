@@ -3845,7 +3845,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 </table>
 <div>Result: <code>{ /** False when nothing was overridden. */ reenabled: boolean; }</code></div>
 <div style="margin-top:6px">Errors: <code>1001</code> Not found</div>
-<div class="lbl" style="margin-top:14px;font-weight:600">Nothing was overridden</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Hand the bells' fader back to its lane <span style="font-weight:400">(after mixer.setAutomation, mixer.setControl)</span></div>
 <pre>await ms.mixer.reenableAutomation();</pre>
 <div class="ex"><div><div class="lbl">Request</div>
 <pre>{
@@ -3854,13 +3854,13 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   &quot;method&quot;: &quot;mixer.reenableAutomation&quot;,
   &quot;params&quot;: {}
 }</pre></div><div><div class="lbl">Result</div><pre>{
-  &quot;reenabled&quot;: false
+  &quot;reenabled&quot;: true
 }</pre></div></div>
 <div class="lbl">OSC</div><pre>/signalbox/mixer/reenableAutomation</pre>
 </section>
 <section class="m" id="mixer.touchControl"><h3>mixer.touchControl</h3><p class="sum">Hold or let go of a control, for touch and latch recording.</p>
 <p class="desc">A surface with touch-sensitive faders calls this when a fader is grabbed (down true) and released (false). Without it a control counts as held while it keeps moving and as let go after half a second without a change.</p>
-<div class="tags"><span class="tag">OSC /signalbox/mixer/touchControl strip target down</span><span class="tag">sends mixer.changed</span></div>
+<div class="tags"><span class="tag">OSC /signalbox/mixer/touchControl strip target down</span></div>
 <table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
 <tr><td><code>strip</code> <span class="req">required</span></td><td><code>StripId</code></td><td>A track id, a group id or &quot;master&quot;. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
 <tr><td><code>target</code> <span class="req">required</span></td><td><code>AutomationTarget</code></td><td>The control's target. <span style="color:var(--muted)">(1 to 300 characters)</span></td></tr>
@@ -3927,7 +3927,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 </table>
 <div>Result: <code><a href="#type-Strip">Strip</a></code></div>
 <div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value, <code>1010</code> Show-safe mode is on</div>
-<div class="lbl" style="margin-top:14px;font-weight:600">Move the bells' automation in the first bar a bar later</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Move the bells' automation in the first bar a bar later <span style="font-weight:400">(after mixer.setAutomation)</span></div>
 <pre>await ms.mixer.shiftAutomation({ strip: &quot;bells&quot;, from: 0, to: 4, delta: 4 });</pre>
 <div class="ex"><div><div class="lbl">Request</div>
 <pre>{

@@ -113,7 +113,7 @@ public:
         addAndMakeVisible(output_);
         if (kind_ != Kind::Vca) {
             auto_.setClickingTogglesState(true);
-            auto_.setTooltip("Play this strip's automation (lanes are set from the API: mixer.setAutomation)");
+            auto_.setTooltip("Play this strip's automation (draw lanes under the track in the arrange view)");
             setRole(auto_, "automation");
             auto_.onClick = [this] { session().setAutomationEnabled(id_, auto_.getToggleState()); };
             addAndMakeVisible(auto_);
@@ -567,6 +567,10 @@ private:
                     if (!updating_) set(cid, static_cast<float>(s->getValue()));
                 };
                 c.slider->onMenu = [this, cid] { showControlMenu(cid); };
+                // Holding a fader is a touch: Touch mode records until it is let go.
+                const std::string target = ci.spec.target;
+                c.slider->onDragStart = [this, target] { session().touchControl(id_, target, true); };
+                c.slider->onDragEnd = [this, target] { session().touchControl(id_, target, false); };
                 addAndMakeVisible(*c.slider);
             }
             controls_.push_back(std::move(c));
