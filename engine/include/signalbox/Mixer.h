@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <array>
 #include <atomic>
+#include <cmath>
 #include <cstdint>
 #include <memory>
 #include <span>
@@ -43,7 +44,48 @@ struct AutomationPoint {
     double quarter = 0.0;  // on the strip's clock
     float value = 0.0f;
     bool step = false;  // hold this value until the next point instead of ramping to it
+    // Bend of the ramp to the next point, -1..1: 0 is a straight line,
+    // above 0 starts slowly and speeds up, below 0 starts fast and eases in.
+    float curve = 0.0f;
 };
+
+// The shape of a ramp: where a ramp with `curve` is at `t` (0..1) of the way.
+inline double automationCurve(double t, float curve) {
+    if (curve == 0.0f) return t;
+    const double e = 1.0 + 4.0 * std::abs(static_cast<double>(curve));
+    return curve > 0.0f ? std::pow(t, e) : 1.0 - std::pow(1.0 - t, e);
+}
+
+// How a strip uses its automation (the mode buttons of other DAWs).
+//   Off    lanes are kept but ignored.
+//   Read   lanes play. Moving an automated control by hand overrides its lane
+//          (it holds the hand-set value) until automation is re-enabled.
+//   Touch  lanes play; while playing, a control held or moved records over
+//          its lane until it is let go, then glides back to the lane.
+//   Latch  like touch, but keeps recording the last value until stop.
+//   Write  records every automated control from play to stop, then becomes latch.
+enum class AutomationMode : uint8_t { Off, Read, Touch, Latch, Write };
+
+inline const char* automationModeName(AutomationMode m) {
+    switch (m) {
+        case AutomationMode::Off: return "off";
+        case AutomationMode::Read: return "read";
+        case AutomationMode::Touch: return "touch";
+        case AutomationMode::Latch: return "latch";
+        case AutomationMode::Write: return "write";
+    }
+    return "read";
+}
+
+inline bool automationModeFrom(const std::string& name, AutomationMode& out) {
+    for (auto m : {AutomationMode::Off, AutomationMode::Read, AutomationMode::Touch, AutomationMode::Latch,
+                   AutomationMode::Write})
+        if (name == automationModeName(m)) {
+            out = m;
+            return true;
+        }
+    return false;
+}
 
 struct AutomationLane {
     AutomationTarget target = AutomationTarget::Gain;
@@ -53,6 +95,10 @@ struct AutomationLane {
 
     float valueAt(double quarter) const;
 };
+
+// The value of a list of points (sorted by quarter) at a quarter: the first
+// value before the first point, the last after the last. 0 when empty.
+float automationValueAt(const std::vector<AutomationPoint>& points, double quarter);
 
 // Every lane of one strip. Swapped in whole; never edited while live.
 struct AutomationSet {

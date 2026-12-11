@@ -307,7 +307,11 @@ public:
                             const std::vector<ClipNote>& notes = {});
     std::string addAudioClip(const std::string& trackId, const std::string& file, double start, std::string& error);
     bool setClipNotes(const std::string& trackId, const std::string& clipId, const std::vector<ClipNote>& notes);
+    // Moves a clip; the automation under it goes along when
+    // automationFollowsClips() is on (and `withAutomation` is true: a drag
+    // passes false while it moves and shifts the automation once at the end).
     bool moveClip(const std::string& trackId, const std::string& clipId, double start);
+    bool moveClip(const std::string& trackId, const std::string& clipId, double start, bool withAutomation);
     // Replaces a MIDI clip's controller points (CC, pitch bend, pressure).
     bool setClipControls(const std::string& trackId, const std::string& clipId, std::vector<ClipControl> controls);
     bool setClipLength(const std::string& trackId, const std::string& clipId, double length);
@@ -460,7 +464,30 @@ public:
     // Replaces a lane (points sorted by quarter on the strip's clock); no points removes it.
     bool setAutomation(const std::string& strip, const std::string& target, std::vector<AutomationPoint> points,
                        std::string& error);
-    bool setAutomationEnabled(const std::string& strip, bool on);
+    bool setAutomationEnabled(const std::string& strip, bool on);  // read or off
+
+    // ---- automation modes, overrides and recording (SessionAutomation.cpp).
+    // See AutomationMode. Hand moves reach automation through every way a
+    // control changes: setControl (on-screen controls, MIDI learn, the API)
+    // and the plain setters (setGain, setParameter, setSend, ...).
+    bool setAutomationMode(const std::string& strip, AutomationMode mode, std::string& error);
+    // Lets overridden lanes play again: one target, every target of a strip
+    // (target ""), or every strip (strip ""). False when nothing was overridden.
+    bool reenableAutomation(const std::string& strip = {}, const std::string& target = {});
+    // Whether any lane anywhere is overridden (the arrange view's re-enable button).
+    bool automationOverridden() const;
+    // A front end holds (down) or lets go of a control, for touch and latch.
+    // Without it a control counts as held while it keeps moving, and let go
+    // after about half a second without a change (MIDI knobs, the API).
+    void touchControl(const std::string& strip, const std::string& target, bool down);
+    // Moving or duplicating a clip takes the automation under it along
+    // (saved with the project; on by default).
+    void setAutomationFollowsClips(bool on);
+    bool automationFollowsClips() const;
+    // Moves the points of every lane of a strip in [from, to) by `delta`
+    // quarters, replacing what was at the destination; with `copy` the
+    // originals stay. One undo step.
+    bool shiftAutomation(const std::string& strip, double from, double to, double delta, bool copy);
     // The device chain: bypass a slot (an effect passes audio through, an
     // instrument goes silent), set its wet/dry mix (0..1), or move a slot's
     // contents to another position (track inserts 1..4, bus slots 0..3),
@@ -604,6 +631,12 @@ private:
     friend struct SessionMixer;
     friend struct SessionExporter;
     friend struct SessionControls;
+    friend struct SessionAutomation;
+    // Automation (SessionAutomation.cpp): recording, message-thread lanes.
+    void automationIdle();
+    // A control was set by hand (not by automation, undo or loading):
+    // overrides its lane, or records it in touch, latch and write.
+    void handMoved(const std::string& strip, const std::string& target, float value, float before);
     // Mixer and export hooks for the rest of Session.
     void onSlotInstalled(const std::string& trackId, int slot, Processor* p);
     std::string mixerJson() const;

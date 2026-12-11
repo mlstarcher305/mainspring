@@ -191,6 +191,21 @@ struct SessionControls {
         if (automated) *automated = false;
         const Kind k = kindOf(s, strip);
         const std::string& t = c.target;
+        SessionMixer::Ref r = SessionMixer::find(s, strip);
+        bool lane = false;
+        if (r.model && r.model->automationOn() && !r.model->overridden.count(t))
+            for (const auto& l : r.model->lanes)
+                if (l.target == t && !l.points.empty()) lane = true;
+        if (automated) *automated = lane;
+        // Lanes set from the message thread (intensity, mix, bypass, ports,
+        // values) show what they last set.
+        if (lane) {
+            auto now = s.mixer_->autoNow.find(strip);
+            if (now != s.mixer_->autoNow.end()) {
+                auto v = now->second.find(t);
+                if (v != now->second.end()) return v->second;
+            }
+        }
         if (k == Kind::Vca || k == Kind::Bus) {
             const BusModel* g = group(s, strip);
             if (t == "intensity") return g->intensity;
@@ -205,12 +220,6 @@ struct SessionControls {
             }
             return c.defaultValue;
         }
-        SessionMixer::Ref r = SessionMixer::find(s, strip);
-        bool lane = false;
-        if (r.model && r.model->automationOn)
-            for (const auto& l : r.model->lanes)
-                if (l.target == t && !l.points.empty()) lane = true;
-        if (automated) *automated = lane;
         if (startsWith(t, "param:")) {
             const auto colon = t.find(':', 6);
             if (colon == std::string::npos) return c.defaultValue;
@@ -250,7 +259,9 @@ struct SessionControls {
         if (k == Kind::Vca || k == Kind::Bus) {
             BusModel* g = group(s, strip);
             if (t == "intensity") {
+                const float was = g->intensity;
                 g->intensity = std::clamp(v, 0.0f, 1.0f);
+                s.handMoved(g->id, t, g->intensity, was);
                 s.markDirty();
                 s.notify(SessionEvent::Kind::Mixer, g->id);
                 return true;
@@ -267,7 +278,10 @@ struct SessionControls {
         }
         if (startsWith(t, "port:") || startsWith(t, "value:")) {
             if (s.controlHook_ && !s.controlHook_(strip, t, v)) return fail(error, "refused by " + t);
-            s.mixer_->values[strip][t] = v;
+            auto& slotV = s.mixer_->values[strip];
+            const float was = slotV.count(t) ? slotV[t] : v;
+            slotV[t] = v;
+            s.handMoved(strip, t, v, was);
             s.markDirty();
             s.notify(SessionEvent::Kind::Mixer, strip);
             return true;
@@ -361,7 +375,10 @@ bool Session::setControl(const std::string& stripIn, const std::string& control,
             return false;
         }
         EditScope scope(*this, label);
-        mixer_->values[strip][t] = v;
+        auto& slotV = mixer_->values[strip];
+        const float was = slotV.count(t) ? slotV[t] : c.defaultValue;
+        slotV[t] = v;
+        handMoved(strip, t, v, was);
         markDirty();
         notify(SessionEvent::Kind::Mixer, strip);
         return true;

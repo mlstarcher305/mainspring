@@ -284,6 +284,10 @@ export interface MixerState {
     mixTarget: string;
     /** Every group, parents before their children. */
     groups: Group[];
+    /** Whether moving or duplicating a clip takes the automation under it along. Default true. */
+    automationFollowsClips?: boolean;
+    /** Whether any strip has a lane overridden by hand (see mixer.reenableAutomation). */
+    automationOverridden?: boolean;
 }
 export interface Send {
     index: number;
@@ -296,12 +300,14 @@ export interface Send {
 export interface AutomationPoint {
     /** Where, in quarter notes on the strip's clock. */
     quarter: number;
-    /** Gain is linear (0 to 4), pan -1 to 1, mute 0 or 1, send level 0 to 4, parameters in their own range. */
+    /** Gain is linear (0 to 4), pan -1 to 1, mute 0 or 1, send level 0 to 4, parameters in their own range; intensity, mix and bypass 0 to 1; values and ports in their control's range. */
     value: number;
     /** True to hold this value until the next point instead of ramping to it. Default false. */
     step?: boolean;
+    /** Bend of the ramp to the next point: 0 (the default) is a straight line, above 0 starts slowly and speeds up, below 0 starts fast and eases in. */
+    curve?: number;
 }
-/** What a lane moves: gain, pan, mute, send:N (a send's level), or param:SLOT:ID (a parameter of the processor in a slot, by its id; see mixer.parameters). */
+/** What a lane moves: gain, pan, mute, send:N (a send's level), param:SLOT:ID (a parameter of the processor in a slot, by its id; see mixer.parameters), played with the audio; or intensity (groups), mix:SLOT, bypass:SLOT, port:PORT:NAME or value:NAME (any control a strip shows, see mixer.controls), set as the playhead moves (about 50 times a second). */
 export type AutomationTarget = string;
 export interface AutomationLane {
     target: AutomationTarget;
@@ -312,7 +318,7 @@ export interface Strip {
     output: Output;
     /** Four sends on tracks; none on groups. */
     sends: Send[];
-    /** False to ignore its automation and use the fixed settings. */
+    /** False when the mode is off (its automation is ignored). */
     automationEnabled: boolean;
     automation: AutomationLane[];
     /** Samples of delay its own effects add. */
@@ -321,6 +327,11 @@ export interface Strip {
     slotBypass?: boolean[];
     /** Per slot: wet/dry mix, 0 dry to 1 wet (the default). */
     slotMix?: number[];
+    automationMode?: AutomationMode;
+    /** Targets whose lane was overridden by moving the control by hand; they hold the hand-set value until mixer.reenableAutomation. */
+    overridden?: string[];
+    /** Targets recording now (touch, latch or write while playing). */
+    recording?: string[];
 }
 export interface Parameter {
     slot: number;
@@ -852,6 +863,8 @@ export interface MeterChange {
     numerator: number;
     denominator: 1 | 2 | 4 | 8 | 16 | 32;
 }
+/** How a strip uses its automation. off: lanes are kept but ignored. read: lanes play; moving an automated control by hand overrides its lane until mixer.reenableAutomation. touch: while playing, a control moved by hand records over its lane until let go (mixer.touchControl, or half a second without a change), then glides back. latch: like touch but keeps recording the last value until stop. write: records every automated control from play to stop, then switches to latch. Show-safe never records. */
+export type AutomationMode = "off" | "read" | "touch" | "latch" | "write";
 /** Parameters of session.hello. */
 export interface SessionHelloParams {
     /** A short name for your program, shown in Signalbox's log. */
@@ -1293,6 +1306,60 @@ export interface MixerSetAutomationEnabledParams {
 }
 /** Result of mixer.setAutomationEnabled. */
 export type MixerSetAutomationEnabledResult = Strip;
+/** Parameters of mixer.setAutomationMode. */
+export interface MixerSetAutomationModeParams {
+    /** A track id, a group id or "master". */
+    strip: StripId;
+    /** The mode. */
+    mode: AutomationMode;
+}
+/** Result of mixer.setAutomationMode. */
+export type MixerSetAutomationModeResult = Strip;
+/** Parameters of mixer.reenableAutomation. */
+export interface MixerReenableAutomationParams {
+    /** A track id, a group id or "master". Leave out for every strip. */
+    strip?: StripId;
+    /** One lane's target. Leave out for every lane of the strip. */
+    target?: AutomationTarget;
+}
+/** Result of mixer.reenableAutomation. */
+export type MixerReenableAutomationResult = {
+    /** False when nothing was overridden. */
+    reenabled: boolean;
+};
+/** Parameters of mixer.touchControl. */
+export interface MixerTouchControlParams {
+    /** A track id, a group id or "master". */
+    strip: StripId;
+    /** The control's target. */
+    target: AutomationTarget;
+    /** True when grabbed, false when let go. */
+    down: boolean;
+}
+/** Result of mixer.touchControl. */
+export type MixerTouchControlResult = Strip;
+/** Parameters of mixer.shiftAutomation. */
+export interface MixerShiftAutomationParams {
+    /** A track id, a group id or "master". */
+    strip: StripId;
+    /** Start of the range, in quarters. */
+    from: number;
+    /** End of the range, in quarters (after from). */
+    to: number;
+    /** Quarters to move by (negative: earlier). */
+    delta: number;
+    /** True to keep the originals. Default false. */
+    copy?: boolean;
+}
+/** Result of mixer.shiftAutomation. */
+export type MixerShiftAutomationResult = Strip;
+/** Parameters of mixer.setAutomationFollowsClips. */
+export interface MixerSetAutomationFollowsClipsParams {
+    /** True to move automation with clips. */
+    on: boolean;
+}
+/** Result of mixer.setAutomationFollowsClips. */
+export type MixerSetAutomationFollowsClipsResult = MixerState;
 /** Parameters of mixer.parameters. */
 export interface MixerParametersParams {
     /** A track id, a bus id or "master". */
@@ -2368,6 +2435,26 @@ export interface Methods {
         params: MixerSetAutomationEnabledParams;
         result: MixerSetAutomationEnabledResult;
     };
+    "mixer.setAutomationMode": {
+        params: MixerSetAutomationModeParams;
+        result: MixerSetAutomationModeResult;
+    };
+    "mixer.reenableAutomation": {
+        params: MixerReenableAutomationParams;
+        result: MixerReenableAutomationResult;
+    };
+    "mixer.touchControl": {
+        params: MixerTouchControlParams;
+        result: MixerTouchControlResult;
+    };
+    "mixer.shiftAutomation": {
+        params: MixerShiftAutomationParams;
+        result: MixerShiftAutomationResult;
+    };
+    "mixer.setAutomationFollowsClips": {
+        params: MixerSetAutomationFollowsClipsParams;
+        result: MixerSetAutomationFollowsClipsResult;
+    };
     "mixer.parameters": {
         params: MixerParametersParams;
         result: MixerParametersResult;
@@ -3177,7 +3264,7 @@ export declare class GeneratedApi {
         setSend: (params: MixerSetSendParams) => Promise<MixerSetSendResult>;
         /**
          * Replace one automation lane of a track, a bus or the master bus.
-         * Values between points ramp in a straight line unless a point has step true. Before the first point the lane holds the first value, after the last the last value. Positions are quarters on the strip's clock (a track's own clock, or the bus's clock).
+         * Values between points ramp (bent by a point's curve) unless a point has step true. Before the first point the lane holds the first value, after the last the last value. Positions are quarters on the strip's clock (a track's own clock, or the group's clock). Any control a strip shows can have a lane (see AutomationTarget).
          * Errors: NotFound, InvalidValue, ShowLocked.
          */
         setAutomation: (params: MixerSetAutomationParams) => Promise<MixerSetAutomationResult>;
@@ -3186,6 +3273,35 @@ export declare class GeneratedApi {
          * Errors: NotFound.
          */
         setAutomationEnabled: (params: MixerSetAutomationEnabledParams) => Promise<MixerSetAutomationEnabledResult>;
+        /**
+         * Choose how a strip uses its automation: off, read, touch, latch or write.
+         * Recordings in progress on the strip end where they are. Undoable.
+         * Errors: NotFound.
+         */
+        setAutomationMode: (params: MixerSetAutomationModeParams) => Promise<MixerSetAutomationModeResult>;
+        /**
+         * Let lanes overridden by hand play again.
+         * One lane (strip and target), every lane of a strip (strip only) or every lane of every strip (no params).
+         * Errors: NotFound.
+         */
+        reenableAutomation: (params?: MixerReenableAutomationParams) => Promise<MixerReenableAutomationResult>;
+        /**
+         * Hold or let go of a control, for touch and latch recording.
+         * A surface with touch-sensitive faders calls this when a fader is grabbed (down true) and released (false). Without it a control counts as held while it keeps moving and as let go after half a second without a change.
+         * Errors: NotFound.
+         */
+        touchControl: (params: MixerTouchControlParams) => Promise<MixerTouchControlResult>;
+        /**
+         * Move or copy every lane's points in a range of a strip.
+         * Points from `from` up to `to` (quarters on the strip's clock) move by `delta` quarters, replacing what was at the destination; with copy true the originals stay. Lanes with no point in the range are left alone. One undo step. clips.move and clips.duplicate do this themselves when automationFollowsClips is on.
+         * Errors: NotFound, InvalidValue, ShowLocked.
+         */
+        shiftAutomation: (params: MixerShiftAutomationParams) => Promise<MixerShiftAutomationResult>;
+        /**
+         * Choose whether moving or duplicating a clip takes the automation under it along.
+         * Saved with the project. On by default.
+         */
+        setAutomationFollowsClips: (params: MixerSetAutomationFollowsClipsParams) => Promise<MixerSetAutomationFollowsClipsResult>;
         /**
          * List the parameters of the instrument or effect in a slot, with their values.
          * Built-in instruments, Faust modules (their sliders, knobs and buttons) and plugins have parameters. An empty slot has none.
