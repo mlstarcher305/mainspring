@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "signalbox/Processor.h"
+#include "signalbox/Retire.h"
 #include "signalbox/SpscQueue.h"
 
 namespace signalbox {
@@ -64,6 +65,13 @@ public:
     // Audio thread: the processor now playing (null when empty) and the
     // delay it adds.
     Processor* activeProcessor() const { return active_; }
+    // Audio thread: true once after the processor playing has changed (for
+    // the mixer to give a new processor its parameter values).
+    bool noticeNewProcessor() {
+        if (active_ == noticed_) return false;
+        noticed_ = active_;
+        return true;
+    }
     int latencySamples() const { return active_ ? active_->latencySamples() : 0; }
 
     // Audio thread.
@@ -84,6 +92,7 @@ private:
     int channels_ = 2;
 
     Processor* active_ = nullptr;
+    const Processor* noticed_ = nullptr;
     Processor* fadingOut_ = nullptr;
     int fadePos_ = 0;
     int fadeLen_ = 0;
@@ -107,6 +116,61 @@ private:
     std::atomic<int> swapsCompleted_{0};
     std::atomic<bool> fadingFlag_{false};
     std::atomic<double> lastBlockSeconds_{0.0};
+};
+
+// A list of slots of any length that the audio thread walks without locks.
+//
+// The message thread owns the Slot objects and changes the list (adding,
+// removing); each change publishes a new immutable view, swapped in between
+// audio blocks. Old views, and slots taken out with whatever they hold, are
+// freed on the message thread once the audio thread can no longer be using
+// them (tracked with the engine's AudioEpoch; with none, freed at once).
+class SlotChain {
+public:
+    explicit SlotChain(int initial = 0);
+    ~SlotChain();
+    SlotChain(const SlotChain&) = delete;
+    SlotChain& operator=(const SlotChain&) = delete;
+
+    // Message thread.
+    void setEpoch(const AudioEpoch* epoch) { epoch_ = epoch; }
+    void prepare(double sampleRate, int maxBlockSize, int numChannels);
+    int size() const { return static_cast<int>(owned_.size()); }
+    Slot& at(int i) { return *owned_[static_cast<size_t>(i)]; }
+    // Adds empty slots at the end, or takes slots off the end.
+    void resize(int n);
+    // Takes out slot `i`; the ones after it move up one.
+    void erase(int i);
+    // Puts an empty slot at `i`; the ones from `i` move down one.
+    void insert(int i);
+    int collectGarbage();
+
+    // Audio thread: the slots, in order.
+    std::span<Slot* const> live() const {
+        const View* v = view_.load(std::memory_order_acquire);
+        return {v->slots.data(), v->slots.size()};
+    }
+
+private:
+    struct View {
+        std::vector<Slot*> slots;
+    };
+    struct Retired {
+        uint64_t ticket;
+        View* view;
+        std::vector<std::unique_ptr<Slot>> slots;
+    };
+    std::unique_ptr<Slot> makeSlot() const;
+    void publish(std::vector<std::unique_ptr<Slot>> removed = {});
+
+    const AudioEpoch* epoch_ = nullptr;
+    bool prepared_ = false;
+    double sampleRate_ = 48000.0;
+    int maxBlock_ = 512;
+    int channels_ = 2;
+    std::vector<std::unique_ptr<Slot>> owned_;
+    std::atomic<View*> view_{nullptr};
+    std::vector<Retired> retired_;
 };
 
 }  // namespace signalbox
