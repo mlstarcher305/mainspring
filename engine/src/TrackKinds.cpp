@@ -103,6 +103,31 @@ bool TrackKinds::parse(const json& j, TrackKindDef& out, std::string& error) {
             }
             d.slots.push_back(ss);
         }
+        d.midiEffectChain = d.holdsMidi();
+        if (j.contains("midiEffects")) {
+            const auto& mj = j["midiEffects"];
+            if (mj.is_boolean()) {
+                d.midiEffectChain = mj.get<bool>();
+            } else if (mj.is_array()) {
+                d.midiEffectChain = true;
+                for (const auto& s : mj) {
+                    TrackKindDef::StartSlot ss;
+                    ss.kind = s.value("kind", "");
+                    ss.name = s.value("name", "");
+                    ss.path = s.value("path", "");
+                    ss.code = s.value("code", "");
+                    ss.pluginId = s.value("pluginId", "");
+                    if (ss.kind.empty()) {
+                        error = "kind " + d.id + ": each starting MIDI effect needs a kind";
+                        return false;
+                    }
+                    d.midiEffects.push_back(ss);
+                }
+            } else {
+                error = "kind " + d.id + ": midiEffects is true, false or a list of effects";
+                return false;
+            }
+        }
         if (j.contains("signal") && j["signal"].is_object()) d.signal = signalTrackFromJson(j["signal"]);
         d.editor = j.value("editor", "");
         d.lane = j.value("lane", "");
@@ -136,6 +161,15 @@ json TrackKinds::toJson(const TrackKindDef& d) {
         if (!s.pluginId.empty()) sj["pluginId"] = s.pluginId;
         slots.push_back(sj);
     }
+    json midiFx = json::array();
+    for (const auto& s : d.midiEffects) {
+        json sj = {{"kind", s.kind}};
+        if (!s.name.empty()) sj["name"] = s.name;
+        if (!s.path.empty()) sj["path"] = s.path;
+        if (!s.code.empty()) sj["code"] = s.code;
+        if (!s.pluginId.empty()) sj["pluginId"] = s.pluginId;
+        midiFx.push_back(sj);
+    }
     json j = {{"id", d.id},
               {"name", d.name},
               {"description", d.description},
@@ -145,6 +179,7 @@ json TrackKinds::toJson(const TrackKindDef& d) {
               {"gain", d.gain},
               {"player", d.player},
               {"slots", slots},
+              {"midiEffects", d.midiEffectChain ? json(midiFx) : json(false)},
               {"editor", d.editor},
               {"lane", d.lane},
               {"colour", d.colour},

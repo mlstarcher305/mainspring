@@ -154,6 +154,11 @@ json SessionApi::trackJson(const TrackInfo& t) {
     j["slots"] = slots;
     if (t.holdsSignal) j["signal"] = signalTrackToJson(t.signal);
     j["look"] = {{"kindName", t.kindName}, {"holds", t.holds}, {"editor", t.editor}, {"lane", t.lane}, {"colour", t.colour}};
+    if (t.midiEffectChain) {
+        json fx = json::array();
+        for (const auto& e : t.midiEffects) fx.push_back(midiEffectJson(e));
+        j["midiEffects"] = fx;
+    }
     if (!t.midiOutput.empty()) j["midiOutput"] = {{"device", t.midiOutput}, {"channel", t.midiOutputChannel}};
     if (t.frozen || t.freezing >= 0.0)
         j["freeze"] = {{"frozen", t.frozen},
@@ -812,6 +817,7 @@ SessionApi::SessionApi(Api& api, Session& session, std::string appVersion, std::
     bindClips();
     bindKinds();
     bindMarkers();
+    bindMidiFx();
 
     // ---- export
     api_.on("export.start", [this](const json& p, CallContext& ctx) {
@@ -918,7 +924,8 @@ SlotSpec SessionApi::slotSpecFrom(const json& p, const CallContext& ctx) const {
     if (spec.kind == "plugin" && !has("plugins"))
         throw ApiError(errc::Unavailable, "Plugins are only available in the desktop app");
     if (spec.kind == "builtin" && spec.name.empty())
-        throw ApiError(errc::InvalidValue, "Built-in instruments need a name: synth, sampler, click or tone");
+        throw ApiError(errc::InvalidValue, "Built-ins need a name: synth, sampler, click or tone; for MIDI effects "
+                                           "arpeggiator, chord, scale or note-length");
     if (spec.kind == "builtin" && !spec.path.empty()) {
         if (spec.name != "sampler") throw ApiError(errc::InvalidValue, "Only the built-in sampler takes a path");
         requireLocal(ctx, "Loading samples from a file");
@@ -980,8 +987,10 @@ json SessionApi::stripJson(const std::string& id) const {
 }
 
 json SessionApi::parameterJson(const ParameterValueInfo& v) {
-    return {{"slot", v.slot},          {"id", v.info.id},  {"name", v.info.name}, {"min", round6(v.info.min)},
-            {"max", round6(v.info.max)}, {"default", round6(v.info.defaultValue)}, {"value", round6(v.value)}};
+    json j = {{"slot", v.slot},          {"id", v.info.id},  {"name", v.info.name}, {"min", round6(v.info.min)},
+              {"max", round6(v.info.max)}, {"default", round6(v.info.defaultValue)}, {"value", round6(v.value)}};
+    if (!v.info.choices.empty()) j["choices"] = v.info.choices;
+    return j;
 }
 
 json SessionApi::exportJson(const ExportStatus& s) {

@@ -22,7 +22,7 @@ its settings.
 | [Tempo drift](tempo-drift/) | A long-running process changing a clock over time, and putting it back when stopped | clocks |
 | [Euclidean rhythm](euclid/) | A generator that writes notes once and exits (exit code 0 means finished) | tracks, clips |
 | [Melody maker](melody-maker/) | Seeded randomness: the same seed always gives the same melody | tracks, clips |
-| [Arpeggiator](arpeggiator/) | Watching `clips.changed` and keeping a derived track in step with a source track | tracks, clips |
+| [MIDI effects pack](midi-effects-pack/) | An extension with no program: it brings three WebAssembly MIDI effects (Transpose, Velocity, Note echo) for the MIDI-effect chain. The old arpeggiator extension is now the built-in Arpeggiator MIDI effect | none |
 | [Polymeter starter](polymeter/) | Several clocks in different meters, one track on each | clocks, tracks, clips |
 | [MIDI file import](midi-import/) | Reading a file from disk and turning it into tracks; a dependency-free MIDI file parser | tracks, clips |
 | [Song end](song-end/) | Following `clocks.tick` and acting on the transport at a bar | transport, clocks |
