@@ -2,6 +2,8 @@
 // Copyright (C) 2026 Matthew Starcher and Signalbox contributors.
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "MainComponent.h"
+
+#include "LibraryStore.h"
 #include "Importer.h"
 #include "ExtensionManager.h"
 
@@ -349,31 +351,64 @@ MainComponent::MainComponent() {
     mixHost.openEditors = [this](const std::string& track) { openEditors(track); };
     mixHost.log = [this](const juce::String& line) { log(line); };
     mixHost.showDevices = [this](const std::string& strip) { showDevices(strip); };
+    mixHost.dropItem = [this](const std::string& strip, int slot, const LibraryItem& item) {
+        dropItem(strip, slot, item, state_.transport.positionSeconds);
+    };
     mixer_ = std::make_unique<MixerView>(*session_, std::move(mixHost));
     DeviceView::Host devHost;
     devHost.busSlotMenu = [this](const std::string& bus, int slot, juce::Component& t) { showBusSlotMenu(bus, slot, t); };
     devHost.trackSlotMenu = [this](const std::string& track, int slot, juce::Component& t) { showTrackSlotMenu(track, slot, t); };
     devHost.openEditors = [this](const std::string& track) { openEditors(track); };
     devHost.log = [this](const juce::String& line) { log(line); };
+    devHost.dropItem = [this](const std::string& strip, int slot, const LibraryItem& item) {
+        dropItem(strip, slot, item, state_.transport.positionSeconds);
+    };
     devices_ = std::make_unique<DeviceView>(*session_, std::move(devHost));
-    BrowserView::Host browserHost;
-    browserHost.projectAudio = [this] {
-        const juce::File project(session_->state().projectPath);
-        return project == juce::File() ? juce::File() : project.getChildFile("audio");
-    };
-    browserHost.modules = [] {
-        const auto exe = juce::File::getSpecialLocation(juce::File::currentApplicationFile);
-#if JUCE_MAC
-        auto m = exe.getChildFile("Contents/Resources/modules");
-#else
-        auto m = exe.getParentDirectory().getChildFile("modules");
+    LibraryView::Host libraryHost;
+    libraryHost.plugins = [this] { return scanner_->list().getTypes(); };
+    libraryHost.modules = [this] {
+        std::vector<LibraryItem> out;
+        if (!api_) return out;
+        for (const auto& m : api_->enabledModules()) {
+            const auto kind = m.value("kind", std::string());
+#if !SIGNALBOX_WITH_FAUST
+            if (kind == "faust") continue;
 #endif
-        return m.isDirectory() ? m : juce::File::getCurrentWorkingDirectory().getChildFile("modules");
+#if !SIGNALBOX_WITH_WASM
+            if (kind == "wasm") continue;
+#endif
+            out.push_back(LibraryItem::module(juce::String(m.value("name", std::string())),
+                                              juce::File(juce::String(m.value("path", std::string()))), kind,
+                                              m.value("instrument", false)));
+        }
+        return out;
     };
-    browserHost.importToSelected = [this](const juce::File& f) {
-        importFiles({f}, arrange_.selectedTrack(), state_.transport.positionSeconds);
+    libraryHost.activate = [this](const LibraryItem& item) {
+        dropItem(arrange_.selectedTrack(), -1, item, state_.transport.positionSeconds);
     };
-    browser_ = std::make_unique<BrowserView>(std::move(browserHost));
+    libraryHost.managePlugins = [this] { showSettings("plugins"); };
+    libraryHost.manageSounds = [this] { showSettings("extensions:sounds"); };
+    library_ = std::make_unique<LibraryView>(std::move(libraryHost));
+    // Folders: the file tree, until a fuller samples section replaces it.
+    library_->addSection({"folders", "Folders",
+                          [this] {
+                              BrowserView::Host browserHost;
+                              browserHost.projectAudio = [this] {
+                                  const juce::File project(session_->state().projectPath);
+                                  return project == juce::File() ? juce::File() : project.getChildFile("audio");
+                              };
+                              browserHost.modules = [] {
+                                  const auto exe = juce::File::getSpecialLocation(juce::File::currentApplicationFile);
+#if JUCE_MAC
+                                  auto m = exe.getChildFile("Contents/Resources/modules");
+#else
+                                  auto m = exe.getParentDirectory().getChildFile("modules");
+#endif
+                                  return m.isDirectory() ? m : juce::File::getCurrentWorkingDirectory().getChildFile("modules");
+                              };
+                              return std::make_unique<BrowserView>(std::move(browserHost));
+                          },
+                          80});
     editorHost_ = std::make_unique<EditorHost>();
 
     sessionLog_.reset(juce::FileLogger::createDateStampedLogger("Signalbox", "session_", ".log",
@@ -550,6 +585,44 @@ void MainComponent::importFiles(const juce::Array<juce::File>& files, const std:
                 track = used;
             }
     }
+}
+
+void MainComponent::dropItem(const std::string& strip, int slot, const LibraryItem& item, double seconds) {
+    if (showShown_) {
+        log("Show-safe is on: nothing can be added now.");
+        return;
+    }
+    // A group strip: effects only, into the given or the first free slot.
+    for (const auto& b : session_->buses()) {
+        if (b.id != strip) continue;
+        if (item.instrument || !item.loadsIntoSlot()) {
+            log("A group takes effects only; " + item.name + " can't go on " + juce::String(b.name) + ".");
+            return;
+        }
+        int target = slot;
+        if (target < 0 || target >= static_cast<int>(b.slots.size()))
+            for (const auto& s : b.slots)
+                if (s.kind.empty()) {
+                    target = s.index;
+                    break;
+                }
+        if (target < 0) {
+            log(juce::String(b.name) + " has no free effect slot for " + item.name + ".");
+            return;
+        }
+        std::string error;
+        if (!session_->setBusSlot(b.id, target, item.spec, error)) log("Group effect: " + juce::String(error));
+        else LibraryStore::get().noteUsed(item);
+        return;
+    }
+    if (item.kind == LibraryItem::Kind::File && !Importer::isFaust(item.file)) {
+        importFiles({item.file}, strip, seconds);
+        LibraryStore::get().noteUsed(item);
+        return;
+    }
+    Importer importer{*session_, importFolder(), [this](const std::string& t, int s, const SlotSpec& spec) { setSlot(t, s, spec); },
+                      [this](const juce::String& line) { log(line); }};
+    if (!importer.importItem(item, strip, seconds, slot).empty()) LibraryStore::get().noteUsed(item);
 }
 
 void MainComponent::log(const juce::String& line) {
@@ -1093,7 +1166,7 @@ void MainComponent::registerViews() {
                                  return juce::String(editor_ == pianoRoll_.get() ? "Piano roll" : "Audio editor");
                              },
                              [this] { return editor_ != nullptr && !showShown_; }});
-    workbench_.registerView({"browser", "Browser", "left", [this] { return static_cast<juce::Component*>(browser_.get()); }, {}, {}});
+    workbench_.registerView({"browser", "Library", "left", [this] { return static_cast<juce::Component*>(library_.get()); }, {}, {}});
     workbench_.registerView({"log", "Log", "floating", [this] { return static_cast<juce::Component*>(&log_); }, {}, {}});
 }
 
@@ -1656,6 +1729,7 @@ void MainComponent::scanPlugins() {
                                 juce::String(safe->scanner_->list().getNumTypes()) + " plugins available.";
             if (!r.blocked.isEmpty()) safe->scanStatus_ << " Blocked: " << r.blocked.joinIntoString(", ");
             safe->log(safe->scanStatus_);
+            safe->library_->refresh();
         });
     });
 }

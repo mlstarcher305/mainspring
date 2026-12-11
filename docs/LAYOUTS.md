@@ -65,12 +65,31 @@ close; the slots, sends, output and automation of a row are in the menu on its n
 chain stacks its cards top to bottom there. In the bottom dock or a wide floating panel both go back
 to side-by-side columns.
 
-The browser (view id `browser`, the left rail by default, key B) lists audio files and Faust modules
-in your Music, Desktop and Documents folders, the project's audio, the bundled modules and any folder
-you add. Drag a file onto a track's lane to put it there (snapped to the beat), or below the tracks for
-a new track; files from the desktop drop the same way, and File > Import Audio (Cmd-I) does it from a
-file dialog. Audio other than WAV is converted to a WAV in the project's audio folder. A Faust module
-becomes the instrument of a MIDI track when it is an instrument, else the track's next free effect.
+The library (view id `browser`, the left rail by default, key B) is one searchable place for
+everything you can put on a track: Favorites, Recent, Instruments (the built-in synth and click,
+Signalbox sounds, plugin instruments), Effects (Signalbox sounds and plugin effects), Folders and
+Tags. The search box matches names, makers, formats and tags, every word must match; Return or the
+down arrow moves into the list. In a narrow rail the categories wrap as chips above the list; wider,
+they stand in a column on the left.
+
+Drag anything from it onto a track's lane, a mixer strip or slot, or a device card: an instrument
+becomes the track's instrument (a new MIDI track when the track can't play one), an effect takes the
+slot you dropped it on or the next free one, and dropping below the tracks makes a new track that
+suits it. Double-click (or Return) puts it on the selected track. The star on a row, or its
+right-click menu, adds it to Favorites; the right-click menu also tags it. Favorites, tags and
+recents are kept in `~/.signalbox/library.json`, keyed by `file:<path>`, `plugin:<plugin id>`,
+`module:<path>` or `builtin:<name>`.
+
+Folders lists audio files and Faust modules in your Music, Desktop and Documents folders, the
+project's audio, the bundled modules and any folder you add. Drop a file onto a track's lane to put it
+there (snapped to the beat), or below the tracks for a new track; files from the desktop drop the same
+way, and File > Import Audio (Cmd-I) does it from a file dialog. Audio other than WAV is converted to
+a WAV in the project's audio folder.
+
+In the app code, a section of the library is a `LibrarySection` (app/Source/LibrarySection.h)
+registered with `LibraryView::addSection`; drags carry a `LibraryItem` (LibraryItem.h), which every
+drop target reads with `LibraryItem::fromDrag`, and `LibraryItemList` is the ready-made list with
+badges, stars and the right-click menu.
 
 ## The file format
 

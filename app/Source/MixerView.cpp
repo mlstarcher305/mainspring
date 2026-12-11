@@ -76,7 +76,7 @@ juce::String controlSignature(const std::vector<ControlInfo>& list) {
 
 // ------------------------------------------------------------------ Strip
 
-class MixerView::Strip final : public juce::Component {
+class MixerView::Strip final : public juce::Component, public juce::DragAndDropTarget {
 public:
     enum class Kind { Track, Group, Vca };
 
@@ -126,6 +126,40 @@ public:
 
     const std::string& id() const { return id_; }
     Kind kind() const { return kind_; }
+
+    // Library items (plugins, sounds, files) dropped on the strip: onto the
+    // slot under the mouse, or wherever they fit.
+    bool isInterestedInDragSource(const SourceDetails& d) override {
+        if (view_.locked_ || kind_ == Kind::Vca || !view_.host_.dropItem) return false;
+        const auto item = LibraryItem::fromDrag(d);
+        return item && (kind_ == Kind::Track || (item->loadsIntoSlot() && !item->instrument));
+    }
+    void itemDragEnter(const SourceDetails& d) override { itemDragMove(d); }
+    void itemDragMove(const SourceDetails& d) override {
+        const int s = slotAt(d.localPosition.toInt());
+        if (s != dropSlot_ || !dragOver_) {
+            dropSlot_ = s;
+            dragOver_ = true;
+            repaint();
+        }
+    }
+    void itemDragExit(const SourceDetails&) override {
+        dragOver_ = false;
+        repaint();
+    }
+    void itemDropped(const SourceDetails& d) override {
+        dragOver_ = false;
+        repaint();
+        if (const auto item = LibraryItem::fromDrag(d)) view_.host_.dropItem(id_, slotAt(d.localPosition.toInt()), *item);
+    }
+    void paintOverChildren(juce::Graphics& g) override {
+        if (!dragOver_) return;
+        g.setColour(Theme::current().accent);
+        if (dropSlot_ >= 0 && dropSlot_ < static_cast<int>(slots_.size()) && slots_[static_cast<size_t>(dropSlot_)]->isVisible())
+            g.drawRect(slots_[static_cast<size_t>(dropSlot_)]->getBounds(), 2);
+        else
+            g.drawRect(getLocalBounds(), 2);
+    }
 
     // Rows mode: the strip lies down as one row (name, toggles, a sideways
     // fader with its meter, the first few knobs). Slots, sends, output and
@@ -803,6 +837,14 @@ private:
     juce::Rectangle<int> header_, latencyArea_;
     std::vector<std::unique_ptr<juce::TextButton>> slots_;
     bool noInstrument_ = false;  // an audio track: no instrument slot shown
+    bool dragOver_ = false;
+    int dropSlot_ = -1;
+
+    int slotAt(juce::Point<int> p) const {
+        for (size_t i = 0; i < slots_.size(); ++i)
+            if (slots_[i]->isVisible() && slots_[i]->getBounds().contains(p)) return static_cast<int>(i);
+        return -1;
+    }
     juce::TextButton sends_{"Sends"}, auto_{"auto"}, collapse_{"hide"};
     juce::ComboBox output_;
     LevelMeter meter_;

@@ -3,6 +3,7 @@
   "name": "Step sequencer",
   "version": "0.1.0",
   "description": "A 16-step drum and note sequencer with its own panel.",
+  "usage": "Adds a Step sequencer panel at the bottom of the window with a 16-step grid and its own track. If you don't see it, press Open panel here or choose View > Panels > Step sequencer. Click squares to turn steps on and press play.",
   "licence": "MIT",
   "api": "^0.1",
   "entry": "main.js",
