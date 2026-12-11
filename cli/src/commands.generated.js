@@ -105,7 +105,7 @@ export const commands = [
     "verb": "locate",
     "method": "transport.locate",
     "summary": "Move the playhead.",
-    "description": "Every clock jumps to where it would be at that moment. Works while playing or stopped.",
+    "description": "Every clock jumps to where it would be at that moment. Works while playing or stopped. While playing with launch quantize on, it waits for the next grid line (see transport.setQuantize).",
     "params": [
       {
         "name": "seconds",
@@ -166,6 +166,40 @@ export const commands = [
         "0",
         "--end-seconds",
         "4"
+      ]
+    }
+  },
+  {
+    "namespace": "transport",
+    "verb": "set-quantize",
+    "method": "transport.setQuantize",
+    "summary": "Set launch quantize: when locates, Stop and cue jumps happen while playing.",
+    "description": "Saved with the project. See LaunchQuantize.",
+    "params": [
+      {
+        "name": "quantize",
+        "flag": "quantize",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "enum": [
+          "none",
+          "1/4",
+          "1/2",
+          "1bar",
+          "2bars",
+          "4bars",
+          "8bars"
+        ],
+        "description": "none, 1/4, 1/2, 1bar, 2bars, 4bars or 8bars."
+      }
+    ],
+    "example": {
+      "name": "Jumps wait for the next bar",
+      "argv": [
+        "transport",
+        "set-quantize",
+        "1bar"
       ]
     }
   },
@@ -5527,6 +5561,331 @@ export const commands = [
         "false"
       ]
     }
+  },
+  {
+    "namespace": "cues",
+    "verb": "list",
+    "method": "cues.list",
+    "summary": "The cue list, in play order, and where the playhead is in it.",
+    "params": [],
+    "example": {
+      "name": "No cues yet",
+      "argv": [
+        "cues",
+        "list"
+      ]
+    }
+  },
+  {
+    "namespace": "cues",
+    "verb": "add",
+    "method": "cues.add",
+    "summary": "Add a cue that starts at a marker.",
+    "description": "Undoable. It ends at the next marker in time unless given an end, and goes on to the next cue unless given another follow action.",
+    "params": [
+      {
+        "name": "marker",
+        "flag": "marker",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The marker it starts at."
+      },
+      {
+        "name": "index",
+        "flag": "index",
+        "required": false,
+        "positional": false,
+        "type": "integer",
+        "description": "Where in the list (0 is first); left out to add it at the end."
+      },
+      {
+        "name": "follow",
+        "flag": "follow",
+        "required": false,
+        "positional": false,
+        "type": "string",
+        "enum": [
+          "next",
+          "stop",
+          "wait",
+          "loop"
+        ],
+        "description": "What happens at its end."
+      },
+      {
+        "name": "wait",
+        "flag": "wait",
+        "required": false,
+        "positional": false,
+        "type": "number",
+        "description": "Seconds before the next cue plays, for follow wait (up to an hour)."
+      },
+      {
+        "name": "end",
+        "flag": "end",
+        "required": false,
+        "positional": false,
+        "type": "json",
+        "description": "The marker it ends at; null or left out for the next marker in time."
+      },
+      {
+        "name": "name",
+        "flag": "name",
+        "required": false,
+        "positional": false,
+        "type": "json",
+        "description": "Its own name; null or left out to use the marker's."
+      }
+    ],
+    "example": {
+      "name": "Cue the verse",
+      "argv": [
+        "cues",
+        "add",
+        "m1"
+      ]
+    }
+  },
+  {
+    "namespace": "cues",
+    "verb": "update",
+    "method": "cues.update",
+    "summary": "Change a cue's marker, end, name, follow action or wait.",
+    "description": "Undoable. Only the fields given change.",
+    "params": [
+      {
+        "name": "id",
+        "flag": "id",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The cue."
+      },
+      {
+        "name": "marker",
+        "flag": "marker",
+        "required": false,
+        "positional": false,
+        "type": "string",
+        "description": "The marker it starts at."
+      },
+      {
+        "name": "follow",
+        "flag": "follow",
+        "required": false,
+        "positional": false,
+        "type": "string",
+        "enum": [
+          "next",
+          "stop",
+          "wait",
+          "loop"
+        ],
+        "description": "What happens at its end."
+      },
+      {
+        "name": "wait",
+        "flag": "wait",
+        "required": false,
+        "positional": false,
+        "type": "number",
+        "description": "Seconds before the next cue plays, for follow wait (up to an hour)."
+      },
+      {
+        "name": "end",
+        "flag": "end",
+        "required": false,
+        "positional": false,
+        "type": "json",
+        "description": "The marker it ends at; null or left out for the next marker in time."
+      },
+      {
+        "name": "name",
+        "flag": "name",
+        "required": false,
+        "positional": false,
+        "type": "json",
+        "description": "Its own name; null or left out to use the marker's."
+      }
+    ],
+    "example": {
+      "name": "Stop after the verse, wait 4 seconds, then play on",
+      "argv": [
+        "cues",
+        "update",
+        "q1",
+        "--follow",
+        "wait",
+        "--wait",
+        "4"
+      ]
+    }
+  },
+  {
+    "namespace": "cues",
+    "verb": "remove",
+    "method": "cues.remove",
+    "summary": "Remove a cue (its marker stays).",
+    "description": "Undoable.",
+    "params": [
+      {
+        "name": "id",
+        "flag": "id",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The cue."
+      }
+    ],
+    "example": {
+      "name": "Remove a cue",
+      "argv": [
+        "cues",
+        "remove",
+        "q1"
+      ]
+    }
+  },
+  {
+    "namespace": "cues",
+    "verb": "move",
+    "method": "cues.move",
+    "summary": "Move a cue to another place in the play order.",
+    "description": "Undoable.",
+    "params": [
+      {
+        "name": "id",
+        "flag": "id",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The cue."
+      },
+      {
+        "name": "index",
+        "flag": "index",
+        "required": true,
+        "positional": true,
+        "type": "integer",
+        "description": "Its new place (0 is first)."
+      }
+    ],
+    "example": {
+      "name": "Play the chorus first",
+      "argv": [
+        "cues",
+        "move",
+        "q2",
+        "0"
+      ]
+    }
+  },
+  {
+    "namespace": "cues",
+    "verb": "from-markers",
+    "method": "cues.fromMarkers",
+    "summary": "Replace the cue list with one cue per marker, in time order, each going on to the next.",
+    "description": "Undoable. A quick start: then reorder and change follow actions.",
+    "params": [],
+    "example": {
+      "name": "Cue every marker",
+      "argv": [
+        "cues",
+        "from-markers"
+      ]
+    }
+  },
+  {
+    "namespace": "cues",
+    "verb": "get",
+    "method": "cues.get",
+    "summary": "Where the playhead is in the cue list.",
+    "params": [],
+    "example": {
+      "name": "Outside every cue",
+      "argv": [
+        "cues",
+        "get"
+      ]
+    }
+  },
+  {
+    "namespace": "cues",
+    "verb": "go",
+    "method": "cues.go",
+    "summary": "Go: the one button for playing a cue list.",
+    "description": "Stopped, it plays the current cue (or the first). While a wait counts down, it plays the next cue now. While playing, it queues the next cue for the end of this one, which also ends a loop and skips a stop.",
+    "params": [],
+    "example": {
+      "name": "Go from the top",
+      "argv": [
+        "cues",
+        "go"
+      ]
+    }
+  },
+  {
+    "namespace": "cues",
+    "verb": "jump",
+    "method": "cues.jump",
+    "summary": "Go to a cue: now, at the next bar, or at the end of the cue playing.",
+    "description": "While stopped it goes there at once, and plays if play is true (otherwise it stands ready there for Go). A queued jump can be dropped with cues.cancel.",
+    "params": [
+      {
+        "name": "cue",
+        "flag": "cue",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The cue."
+      },
+      {
+        "name": "when",
+        "flag": "when",
+        "required": false,
+        "positional": false,
+        "type": "string",
+        "enum": [
+          "now",
+          "bar",
+          "end"
+        ],
+        "description": "now (the default), bar (the next bar line of the first clock) or end (of the cue playing)."
+      },
+      {
+        "name": "play",
+        "flag": "play",
+        "required": false,
+        "positional": false,
+        "type": "boolean",
+        "description": "Start playing when stopped (default true)."
+      }
+    ],
+    "example": {
+      "name": "Stand ready at the chorus",
+      "argv": [
+        "cues",
+        "jump",
+        "q2",
+        "--play",
+        "false"
+      ]
+    }
+  },
+  {
+    "namespace": "cues",
+    "verb": "cancel",
+    "method": "cues.cancel",
+    "summary": "Drop a queued jump and stop a wait from playing.",
+    "params": [],
+    "example": {
+      "name": "Nothing to cancel",
+      "argv": [
+        "cues",
+        "cancel"
+      ]
+    }
   }
 ];
 
@@ -5615,5 +5974,13 @@ export const events = [
   {
     "name": "performance.dropout",
     "summary": "The audio ran late or the device dropped out. Sent at most once a second while it keeps happening."
+  },
+  {
+    "name": "cues.changed",
+    "summary": "The cue list changed: a cue was added, removed, moved or changed, or a marker it uses moved."
+  },
+  {
+    "name": "cues.state",
+    "summary": "The current cue, a queued jump or a wait changed: a cue started, stopped, or is counting down."
   }
 ];

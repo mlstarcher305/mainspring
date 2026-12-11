@@ -296,7 +296,7 @@
     {
       "name": "transport.locate",
       "summary": "Move the playhead.",
-      "description": "Every clock jumps to where it would be at that moment. Works while playing or stopped.",
+      "description": "Every clock jumps to where it would be at that moment. Works while playing or stopped. While playing with launch quantize on, it waits for the next grid line (see transport.setQuantize).",
       "params": [
         {
           "name": "seconds",
@@ -443,6 +443,67 @@
         }
       ],
       "x-permission": "transport"
+    },
+    {
+      "name": "transport.setQuantize",
+      "summary": "Set launch quantize: when locates, Stop and cue jumps happen while playing.",
+      "description": "Saved with the project. See LaunchQuantize.",
+      "params": [
+        {
+          "name": "quantize",
+          "description": "none, 1/4, 1/2, 1bar, 2bars, 4bars or 8bars.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/LaunchQuantize"
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "$ref": "#/components/schemas/TransportState"
+        }
+      },
+      "x-osc": {
+        "args": [
+          "quantize"
+        ]
+      },
+      "x-emits": [
+        "transport.changed"
+      ],
+      "x-permission": "transport",
+      "examples": [
+        {
+          "name": "Jumps wait for the next bar",
+          "params": [
+            {
+              "name": "quantize",
+              "value": "1bar"
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "playing": false,
+              "recording": false,
+              "sampleRate": 48000,
+              "positionSamples": 0,
+              "positionSeconds": 0,
+              "loop": {
+                "enabled": false,
+                "startSeconds": 0,
+                "endSeconds": 0
+              },
+              "quantize": "1bar",
+              "pending": null
+            }
+          },
+          "x-check": [
+            "/quantize"
+          ]
+        }
+      ]
     },
     {
       "name": "clocks.list",
@@ -16465,6 +16526,968 @@
           ]
         }
       ]
+    },
+    {
+      "name": "cues.list",
+      "summary": "The cue list, in play order, and where the playhead is in it.",
+      "params": [],
+      "result": {
+        "name": "result",
+        "schema": {
+          "$ref": "#/components/schemas/CueList"
+        }
+      },
+      "x-osc": null,
+      "x-permission": "clips",
+      "examples": [
+        {
+          "name": "No cues yet",
+          "params": [],
+          "result": {
+            "name": "result",
+            "value": {
+              "cues": [],
+              "state": {
+                "current": null,
+                "queued": null,
+                "queuedWhen": null,
+                "waitLeft": null,
+                "playing": false,
+                "positionSeconds": 0,
+                "startSeconds": null,
+                "endSeconds": null
+              }
+            }
+          },
+          "x-check": [
+            "/cues"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "cues.add",
+      "summary": "Add a cue that starts at a marker.",
+      "description": "Undoable. It ends at the next marker in time unless given an end, and goes on to the next cue unless given another follow action.",
+      "params": [
+        {
+          "name": "marker",
+          "description": "The marker it starts at.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/MarkerId"
+          }
+        },
+        {
+          "name": "index",
+          "description": "Where in the list (0 is first); left out to add it at the end.",
+          "required": false,
+          "schema": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        {
+          "name": "follow",
+          "description": "What happens at its end.",
+          "required": false,
+          "schema": {
+            "$ref": "#/components/schemas/CueFollow"
+          }
+        },
+        {
+          "name": "wait",
+          "description": "Seconds before the next cue plays, for follow wait (up to an hour).",
+          "required": false,
+          "schema": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 3600
+          }
+        },
+        {
+          "name": "end",
+          "description": "The marker it ends at; null or left out for the next marker in time.",
+          "required": false,
+          "schema": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 64
+          }
+        },
+        {
+          "name": "name",
+          "description": "Its own name; null or left out to use the marker's.",
+          "required": false,
+          "schema": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1,
+            "maxLength": 200
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "$ref": "#/components/schemas/Cue"
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/InvalidValue"
+        },
+        {
+          "$ref": "#/components/errors/ShowLocked"
+        }
+      ],
+      "x-osc": null,
+      "x-emits": [
+        "cues.changed"
+      ],
+      "x-permission": "clips",
+      "x-show-lock": true,
+      "examples": [
+        {
+          "name": "Cue the verse",
+          "params": [
+            {
+              "name": "marker",
+              "value": "m1"
+            }
+          ],
+          "x-setup": [
+            {
+              "method": "markers.add",
+              "params": {
+                "seconds": 8,
+                "name": "Verse"
+              }
+            },
+            {
+              "method": "markers.add",
+              "params": {
+                "seconds": 24,
+                "name": "Chorus"
+              }
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "id": "q1",
+              "marker": "m1",
+              "end": null,
+              "name": null,
+              "title": "Verse",
+              "follow": "next",
+              "wait": 0,
+              "startSeconds": 8,
+              "endSeconds": 24
+            }
+          },
+          "x-check": [
+            "/title",
+            "/startSeconds",
+            "/endSeconds",
+            "/follow"
+          ]
+        },
+        {
+          "name": "Vamp the chorus",
+          "params": [
+            {
+              "name": "marker",
+              "value": "m2"
+            },
+            {
+              "name": "follow",
+              "value": "loop"
+            }
+          ],
+          "x-setup": [
+            {
+              "method": "markers.add",
+              "params": {
+                "seconds": 8,
+                "name": "Verse"
+              }
+            },
+            {
+              "method": "markers.add",
+              "params": {
+                "seconds": 24,
+                "name": "Chorus"
+              }
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "id": "q1",
+              "marker": "m2",
+              "end": null,
+              "name": null,
+              "title": "Chorus",
+              "follow": "loop",
+              "wait": 0,
+              "startSeconds": 24,
+              "endSeconds": null
+            }
+          },
+          "x-check": [
+            "/follow",
+            "/endSeconds"
+          ]
+        },
+        {
+          "name": "An unknown marker is not found",
+          "params": [
+            {
+              "name": "marker",
+              "value": "m9"
+            }
+          ],
+          "x-error": 1001
+        }
+      ]
+    },
+    {
+      "name": "cues.update",
+      "summary": "Change a cue's marker, end, name, follow action or wait.",
+      "description": "Undoable. Only the fields given change.",
+      "params": [
+        {
+          "name": "id",
+          "description": "The cue.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/CueId"
+          }
+        },
+        {
+          "name": "marker",
+          "description": "The marker it starts at.",
+          "required": false,
+          "schema": {
+            "$ref": "#/components/schemas/MarkerId"
+          }
+        },
+        {
+          "name": "follow",
+          "description": "What happens at its end.",
+          "required": false,
+          "schema": {
+            "$ref": "#/components/schemas/CueFollow"
+          }
+        },
+        {
+          "name": "wait",
+          "description": "Seconds before the next cue plays, for follow wait (up to an hour).",
+          "required": false,
+          "schema": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 3600
+          }
+        },
+        {
+          "name": "end",
+          "description": "The marker it ends at; null or left out for the next marker in time.",
+          "required": false,
+          "schema": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 64
+          }
+        },
+        {
+          "name": "name",
+          "description": "Its own name; null or left out to use the marker's.",
+          "required": false,
+          "schema": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1,
+            "maxLength": 200
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "$ref": "#/components/schemas/Cue"
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/InvalidValue"
+        },
+        {
+          "$ref": "#/components/errors/ShowLocked"
+        }
+      ],
+      "x-osc": null,
+      "x-emits": [
+        "cues.changed"
+      ],
+      "x-permission": "clips",
+      "x-show-lock": true,
+      "examples": [
+        {
+          "name": "Stop after the verse, wait 4 seconds, then play on",
+          "params": [
+            {
+              "name": "id",
+              "value": "q1"
+            },
+            {
+              "name": "follow",
+              "value": "wait"
+            },
+            {
+              "name": "wait",
+              "value": 4
+            }
+          ],
+          "x-setup": [
+            {
+              "method": "markers.add",
+              "params": {
+                "seconds": 8,
+                "name": "Verse"
+              }
+            },
+            {
+              "method": "markers.add",
+              "params": {
+                "seconds": 24,
+                "name": "Chorus"
+              }
+            },
+            {
+              "method": "cues.add",
+              "params": {
+                "marker": "m1"
+              }
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "id": "q1",
+              "marker": "m1",
+              "end": null,
+              "name": null,
+              "title": "Verse",
+              "follow": "wait",
+              "wait": 4,
+              "startSeconds": 8,
+              "endSeconds": 24
+            }
+          },
+          "x-check": [
+            "/follow",
+            "/wait"
+          ]
+        },
+        {
+          "name": "An unknown cue is not found",
+          "params": [
+            {
+              "name": "id",
+              "value": "q9"
+            },
+            {
+              "name": "follow",
+              "value": "stop"
+            }
+          ],
+          "x-error": 1001
+        }
+      ]
+    },
+    {
+      "name": "cues.remove",
+      "summary": "Remove a cue (its marker stays).",
+      "description": "Undoable.",
+      "params": [
+        {
+          "name": "id",
+          "description": "The cue.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/CueId"
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "removed"
+          ],
+          "properties": {
+            "removed": {
+              "$ref": "#/components/schemas/CueId"
+            }
+          }
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/ShowLocked"
+        }
+      ],
+      "x-osc": null,
+      "x-emits": [
+        "cues.changed"
+      ],
+      "x-permission": "clips",
+      "x-show-lock": true,
+      "examples": [
+        {
+          "name": "Remove a cue",
+          "params": [
+            {
+              "name": "id",
+              "value": "q1"
+            }
+          ],
+          "x-setup": [
+            {
+              "method": "markers.add",
+              "params": {
+                "seconds": 8,
+                "name": "Verse"
+              }
+            },
+            {
+              "method": "markers.add",
+              "params": {
+                "seconds": 24,
+                "name": "Chorus"
+              }
+            },
+            {
+              "method": "cues.add",
+              "params": {
+                "marker": "m1"
+              }
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "removed": "q1"
+            }
+          },
+          "x-check": [
+            "/removed"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "cues.move",
+      "summary": "Move a cue to another place in the play order.",
+      "description": "Undoable.",
+      "params": [
+        {
+          "name": "id",
+          "description": "The cue.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/CueId"
+          }
+        },
+        {
+          "name": "index",
+          "description": "Its new place (0 is first).",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "$ref": "#/components/schemas/CueList"
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/ShowLocked"
+        }
+      ],
+      "x-osc": null,
+      "x-emits": [
+        "cues.changed"
+      ],
+      "x-permission": "clips",
+      "x-show-lock": true,
+      "examples": [
+        {
+          "name": "Play the chorus first",
+          "params": [
+            {
+              "name": "id",
+              "value": "q2"
+            },
+            {
+              "name": "index",
+              "value": 0
+            }
+          ],
+          "x-setup": [
+            {
+              "method": "markers.add",
+              "params": {
+                "seconds": 8,
+                "name": "Verse"
+              }
+            },
+            {
+              "method": "markers.add",
+              "params": {
+                "seconds": 24,
+                "name": "Chorus"
+              }
+            },
+            {
+              "method": "cues.fromMarkers",
+              "params": {}
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "cues": [
+                {
+                  "id": "q2",
+                  "marker": "m2",
+                  "end": null,
+                  "name": null,
+                  "title": "Chorus",
+                  "follow": "next",
+                  "wait": 0,
+                  "startSeconds": 24,
+                  "endSeconds": null
+                },
+                {
+                  "id": "q1",
+                  "marker": "m1",
+                  "end": null,
+                  "name": null,
+                  "title": "Verse",
+                  "follow": "next",
+                  "wait": 0,
+                  "startSeconds": 8,
+                  "endSeconds": 24
+                }
+              ],
+              "state": {
+                "current": null,
+                "queued": null,
+                "queuedWhen": null,
+                "waitLeft": null,
+                "playing": false,
+                "positionSeconds": 0,
+                "startSeconds": null,
+                "endSeconds": null
+              }
+            }
+          },
+          "x-check": [
+            "/cues/0/id",
+            "/cues/1/id"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "cues.fromMarkers",
+      "summary": "Replace the cue list with one cue per marker, in time order, each going on to the next.",
+      "description": "Undoable. A quick start: then reorder and change follow actions.",
+      "params": [],
+      "result": {
+        "name": "result",
+        "schema": {
+          "$ref": "#/components/schemas/CueList"
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/ShowLocked"
+        }
+      ],
+      "x-osc": null,
+      "x-emits": [
+        "cues.changed"
+      ],
+      "x-permission": "clips",
+      "x-show-lock": true,
+      "examples": [
+        {
+          "name": "Cue every marker",
+          "params": [],
+          "x-setup": [
+            {
+              "method": "markers.add",
+              "params": {
+                "seconds": 8,
+                "name": "Verse"
+              }
+            },
+            {
+              "method": "markers.add",
+              "params": {
+                "seconds": 24,
+                "name": "Chorus"
+              }
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "cues": [
+                {
+                  "id": "q1",
+                  "marker": "m1",
+                  "end": null,
+                  "name": null,
+                  "title": "Verse",
+                  "follow": "next",
+                  "wait": 0,
+                  "startSeconds": 8,
+                  "endSeconds": 24
+                },
+                {
+                  "id": "q2",
+                  "marker": "m2",
+                  "end": null,
+                  "name": null,
+                  "title": "Chorus",
+                  "follow": "next",
+                  "wait": 0,
+                  "startSeconds": 24,
+                  "endSeconds": null
+                }
+              ],
+              "state": {
+                "current": null,
+                "queued": null,
+                "queuedWhen": null,
+                "waitLeft": null,
+                "playing": false,
+                "positionSeconds": 0,
+                "startSeconds": null,
+                "endSeconds": null
+              }
+            }
+          },
+          "x-check": [
+            "/cues/0/title",
+            "/cues/1/title",
+            "/cues/0/endSeconds"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "cues.get",
+      "summary": "Where the playhead is in the cue list.",
+      "params": [],
+      "result": {
+        "name": "result",
+        "schema": {
+          "$ref": "#/components/schemas/CueState"
+        }
+      },
+      "x-osc": null,
+      "x-permission": "transport",
+      "examples": [
+        {
+          "name": "Outside every cue",
+          "params": [],
+          "result": {
+            "name": "result",
+            "value": {
+              "current": null,
+              "queued": null,
+              "queuedWhen": null,
+              "waitLeft": null,
+              "playing": false,
+              "positionSeconds": 0,
+              "startSeconds": null,
+              "endSeconds": null
+            }
+          },
+          "x-check": [
+            "/current",
+            "/playing"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "cues.go",
+      "summary": "Go: the one button for playing a cue list.",
+      "description": "Stopped, it plays the current cue (or the first). While a wait counts down, it plays the next cue now. While playing, it queues the next cue for the end of this one, which also ends a loop and skips a stop.",
+      "params": [],
+      "result": {
+        "name": "result",
+        "schema": {
+          "$ref": "#/components/schemas/CueState"
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/InvalidValue"
+        }
+      ],
+      "x-osc": {
+        "args": []
+      },
+      "x-emits": [
+        "cues.state",
+        "transport.changed"
+      ],
+      "x-permission": "transport",
+      "examples": [
+        {
+          "name": "Go from the top",
+          "params": [],
+          "x-setup": [
+            {
+              "method": "markers.add",
+              "params": {
+                "seconds": 8,
+                "name": "Verse"
+              }
+            },
+            {
+              "method": "markers.add",
+              "params": {
+                "seconds": 24,
+                "name": "Chorus"
+              }
+            },
+            {
+              "method": "cues.fromMarkers",
+              "params": {}
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "current": "q1",
+              "queued": null,
+              "queuedWhen": null,
+              "waitLeft": null,
+              "playing": true,
+              "positionSeconds": 8,
+              "startSeconds": 8,
+              "endSeconds": 24
+            }
+          },
+          "x-check": [
+            "/current",
+            "/playing"
+          ]
+        },
+        {
+          "name": "An empty list can't go",
+          "params": [],
+          "x-error": 1004
+        }
+      ]
+    },
+    {
+      "name": "cues.jump",
+      "summary": "Go to a cue: now, at the next bar, or at the end of the cue playing.",
+      "description": "While stopped it goes there at once, and plays if play is true (otherwise it stands ready there for Go). A queued jump can be dropped with cues.cancel.",
+      "params": [
+        {
+          "name": "cue",
+          "description": "The cue.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/CueId"
+          }
+        },
+        {
+          "name": "when",
+          "description": "now (the default), bar (the next bar line of the first clock) or end (of the cue playing).",
+          "required": false,
+          "schema": {
+            "type": "string",
+            "enum": [
+              "now",
+              "bar",
+              "end"
+            ]
+          }
+        },
+        {
+          "name": "play",
+          "description": "Start playing when stopped (default true).",
+          "required": false,
+          "schema": {
+            "type": "boolean"
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "$ref": "#/components/schemas/CueState"
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/InvalidValue"
+        }
+      ],
+      "x-osc": {
+        "args": [
+          "cue",
+          "when"
+        ]
+      },
+      "x-emits": [
+        "cues.state",
+        "transport.changed"
+      ],
+      "x-permission": "transport",
+      "examples": [
+        {
+          "name": "Stand ready at the chorus",
+          "params": [
+            {
+              "name": "cue",
+              "value": "q2"
+            },
+            {
+              "name": "play",
+              "value": false
+            }
+          ],
+          "x-setup": [
+            {
+              "method": "markers.add",
+              "params": {
+                "seconds": 8,
+                "name": "Verse"
+              }
+            },
+            {
+              "method": "markers.add",
+              "params": {
+                "seconds": 24,
+                "name": "Chorus"
+              }
+            },
+            {
+              "method": "cues.fromMarkers",
+              "params": {}
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "current": "q2",
+              "queued": null,
+              "queuedWhen": null,
+              "waitLeft": null,
+              "playing": false,
+              "positionSeconds": 24,
+              "startSeconds": 24,
+              "endSeconds": null
+            }
+          },
+          "x-check": [
+            "/current",
+            "/playing",
+            "/positionSeconds"
+          ]
+        },
+        {
+          "name": "An unknown cue is not found",
+          "params": [
+            {
+              "name": "cue",
+              "value": "q9"
+            }
+          ],
+          "x-error": 1001
+        }
+      ]
+    },
+    {
+      "name": "cues.cancel",
+      "summary": "Drop a queued jump and stop a wait from playing.",
+      "params": [],
+      "result": {
+        "name": "result",
+        "schema": {
+          "$ref": "#/components/schemas/CueState"
+        }
+      },
+      "x-osc": {
+        "args": []
+      },
+      "x-permission": "transport",
+      "examples": [
+        {
+          "name": "Nothing to cancel",
+          "params": [],
+          "result": {
+            "name": "result",
+            "value": {
+              "current": null,
+              "queued": null,
+              "queuedWhen": null,
+              "waitLeft": null,
+              "playing": false,
+              "positionSeconds": 0,
+              "startSeconds": null,
+              "endSeconds": null
+            }
+          },
+          "x-check": [
+            "/queued",
+            "/waitLeft"
+          ]
+        }
+      ]
     }
   ],
   "x-events": [
@@ -17054,6 +18077,55 @@
           }
         ]
       }
+    },
+    {
+      "name": "cues.changed",
+      "summary": "The cue list changed: a cue was added, removed, moved or changed, or a marker it uses moved.",
+      "schema": {
+        "$ref": "#/components/schemas/CueList"
+      },
+      "example": {
+        "cues": [
+          {
+            "id": "q1",
+            "marker": "m1",
+            "end": null,
+            "name": null,
+            "title": "Verse",
+            "follow": "next",
+            "wait": 0,
+            "startSeconds": 8,
+            "endSeconds": 24
+          }
+        ],
+        "state": {
+          "current": null,
+          "queued": null,
+          "queuedWhen": null,
+          "waitLeft": null,
+          "playing": false,
+          "positionSeconds": 0,
+          "startSeconds": null,
+          "endSeconds": null
+        }
+      }
+    },
+    {
+      "name": "cues.state",
+      "summary": "The current cue, a queued jump or a wait changed: a cue started, stopped, or is counting down.",
+      "schema": {
+        "$ref": "#/components/schemas/CueState"
+      },
+      "example": {
+        "current": "q1",
+        "queued": null,
+        "queuedWhen": null,
+        "waitLeft": null,
+        "playing": true,
+        "positionSeconds": 8,
+        "startSeconds": 8,
+        "endSeconds": 24
+      }
     }
   ],
   "components": {
@@ -17099,7 +18171,9 @@
           "theme.changed",
           "layout.changed",
           "markers.changed",
-          "performance.dropout"
+          "performance.dropout",
+          "cues.changed",
+          "cues.state"
         ]
       },
       "Hello": {
@@ -17218,6 +18292,42 @@
               "endSeconds": {
                 "type": "number",
                 "minimum": 0
+              }
+            }
+          },
+          "quantize": {
+            "$ref": "#/components/schemas/LaunchQuantize"
+          },
+          "pending": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "additionalProperties": false,
+            "required": [
+              "kind",
+              "atSeconds",
+              "targetSeconds"
+            ],
+            "description": "A quantized locate or stop waiting for its moment; null when none.",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "locate",
+                  "stop"
+                ]
+              },
+              "atSeconds": {
+                "type": "number",
+                "description": "When it happens (timeline seconds)."
+              },
+              "targetSeconds": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "description": "Where a locate goes."
               }
             }
           }
@@ -20643,6 +21753,189 @@
           "write"
         ],
         "description": "How a strip uses its automation. off: lanes are kept but ignored. read: lanes play; moving an automated control by hand overrides its lane until mixer.reenableAutomation. touch: while playing, a control moved by hand records over its lane until let go (mixer.touchControl, or half a second without a change), then glides back. latch: like touch but keeps recording the last value until stop. write: records every automated control from play to stop, then switches to latch. Show-safe never records."
+      },
+      "CueId": {
+        "type": "string",
+        "description": "A cue's id, such as \"q1\".",
+        "minLength": 1,
+        "maxLength": 64
+      },
+      "CueFollow": {
+        "type": "string",
+        "enum": [
+          "next",
+          "stop",
+          "wait",
+          "loop"
+        ],
+        "description": "What happens when a cue's end is reached: next plays the next cue in the list (straight on when it starts there, otherwise a jump on the exact sample); stop stops, ready at the next cue; wait stops, then plays the next cue after the cue's wait; loop plays the cue again until Go or a jump (a vamp)."
+      },
+      "Cue": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "marker",
+          "end",
+          "name",
+          "title",
+          "follow",
+          "wait",
+          "startSeconds",
+          "endSeconds"
+        ],
+        "description": "A cue in the cue list: it plays from its marker to its end, then does its follow action. The list's order is the play order.",
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/CueId"
+          },
+          "marker": {
+            "$ref": "#/components/schemas/MarkerId"
+          },
+          "end": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The marker it ends at; null for the next marker in time."
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 200,
+            "description": "Its own name; null to use the marker's."
+          },
+          "title": {
+            "type": "string",
+            "description": "What to show: its own name, or else its marker's."
+          },
+          "follow": {
+            "$ref": "#/components/schemas/CueFollow"
+          },
+          "wait": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Seconds to wait before playing the next cue, for follow wait."
+          },
+          "startSeconds": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "Where it starts; null when its marker is gone."
+          },
+          "endSeconds": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "Where it ends; null when nothing comes after it (it plays on)."
+          }
+        }
+      },
+      "CueState": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "current",
+          "queued",
+          "queuedWhen",
+          "waitLeft",
+          "playing",
+          "positionSeconds",
+          "startSeconds",
+          "endSeconds"
+        ],
+        "description": "Where the playhead is in the cue list.",
+        "properties": {
+          "current": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The cue playing, or ready to play when stopped; null outside every cue."
+          },
+          "queued": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "A cue waiting to be jumped to."
+          },
+          "queuedWhen": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "bar",
+              "end",
+              null
+            ],
+            "description": "When the queued jump happens: at the next bar or at the end of the current cue."
+          },
+          "waitLeft": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "Seconds until a wait plays the next cue; null when not waiting."
+          },
+          "playing": {
+            "type": "boolean"
+          },
+          "positionSeconds": {
+            "type": "number"
+          },
+          "startSeconds": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "The current cue's start."
+          },
+          "endSeconds": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "The current cue's end; null when it has none."
+          }
+        }
+      },
+      "CueList": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "cues",
+          "state"
+        ],
+        "properties": {
+          "cues": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Cue"
+            }
+          },
+          "state": {
+            "$ref": "#/components/schemas/CueState"
+          }
+        }
+      },
+      "LaunchQuantize": {
+        "type": "string",
+        "enum": [
+          "none",
+          "1/4",
+          "1/2",
+          "1bar",
+          "2bars",
+          "4bars",
+          "8bars"
+        ],
+        "description": "Launch quantize: while playing, a locate (a click in the ruler), Stop and a cue jump \"now\" wait for the next line of this grid on the first clock (a quarter note, a half note, or 1, 2, 4 or 8 bars), or for the end of the cue or loop pass playing if that comes first. A locate's target is pulled back to the start of its grid step so playback stays in time. A second Stop while one waits stops at once; starting from stopped is never delayed."
       }
     },
     "errors": {

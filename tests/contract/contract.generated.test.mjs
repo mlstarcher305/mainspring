@@ -52,6 +52,14 @@ describe("transport.setLoop", () => {
   test('unknown params are refused', () => withServer([], (s) => expectError(s, "transport.setLoop", { notAParam: 1 }, -32602)));
 });
 
+describe("transport.setQuantize", () => {
+  test("example: Jumps wait for the next bar", () => withServer([], (s) => expectResult(s, "transport.setQuantize", {"quantize":"1bar"}, {"playing":false,"recording":false,"sampleRate":48000,"positionSamples":0,"positionSeconds":0,"loop":{"enabled":false,"startSeconds":0,"endSeconds":0},"quantize":"1bar","pending":null}, ["/quantize"])));
+  test("emits transport.changed", () => withServer([], (s) => expectEvent(s, "transport.setQuantize", {"quantize":"1bar"}, "transport.changed")));
+  test("over OSC: Jumps wait for the next bar", () => withServer([], (s) => expectOscAccepted(s, "transport.setQuantize", ["1bar"])));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "transport.setQuantize", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "transport.setQuantize", { notAParam: 1 }, -32602)));
+});
+
 describe("clocks.list", () => {
   test("example: List clocks", () => withServer([], (s) => expectResult(s, "clocks.list", {}, {"clocks":[{"id":"a","bpm":120,"meter":{"numerator":4,"denominator":4},"link":null,"quarter":0,"bar":1,"beat":1},{"id":"b","bpm":90,"meter":{"numerator":7,"denominator":8},"link":null,"quarter":0,"bar":1,"beat":1}]}, [])));
   test('unknown params are refused', () => withServer([], (s) => expectError(s, "clocks.list", { notAParam: 1 }, -32602)));
@@ -1145,6 +1153,78 @@ describe("mixer.setAutomationFollowsClips", () => {
   test("over OSC: Keep automation where it is when clips move", () => withServer([], (s) => expectOscAccepted(s, "mixer.setAutomationFollowsClips", [false])));
   test('missing required params are refused', () => withServer([], (s) => expectError(s, "mixer.setAutomationFollowsClips", {}, -32602)));
   test('unknown params are refused', () => withServer([], (s) => expectError(s, "mixer.setAutomationFollowsClips", { notAParam: 1 }, -32602)));
+});
+
+describe("cues.list", () => {
+  test("example: No cues yet", () => withServer([], (s) => expectResult(s, "cues.list", {}, {"cues":[],"state":{"current":null,"queued":null,"queuedWhen":null,"waitLeft":null,"playing":false,"positionSeconds":0,"startSeconds":null,"endSeconds":null}}, ["/cues"])));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "cues.list", { notAParam: 1 }, -32602)));
+});
+
+describe("cues.add", () => {
+  test("example: Cue the verse", () => withServer([{"method":"markers.add","params":{"seconds":8,"name":"Verse"}},{"method":"markers.add","params":{"seconds":24,"name":"Chorus"}}], (s) => expectResult(s, "cues.add", {"marker":"m1"}, {"id":"q1","marker":"m1","end":null,"name":null,"title":"Verse","follow":"next","wait":0,"startSeconds":8,"endSeconds":24}, ["/title","/startSeconds","/endSeconds","/follow"])));
+  test("emits cues.changed", () => withServer([{"method":"markers.add","params":{"seconds":8,"name":"Verse"}},{"method":"markers.add","params":{"seconds":24,"name":"Chorus"}}], (s) => expectEvent(s, "cues.add", {"marker":"m1"}, "cues.changed")));
+  test("example: Vamp the chorus", () => withServer([{"method":"markers.add","params":{"seconds":8,"name":"Verse"}},{"method":"markers.add","params":{"seconds":24,"name":"Chorus"}}], (s) => expectResult(s, "cues.add", {"marker":"m2","follow":"loop"}, {"id":"q1","marker":"m2","end":null,"name":null,"title":"Chorus","follow":"loop","wait":0,"startSeconds":24,"endSeconds":null}, ["/follow","/endSeconds"])));
+  test("emits cues.changed", () => withServer([{"method":"markers.add","params":{"seconds":8,"name":"Verse"}},{"method":"markers.add","params":{"seconds":24,"name":"Chorus"}}], (s) => expectEvent(s, "cues.add", {"marker":"m2","follow":"loop"}, "cues.changed")));
+  test("example: An unknown marker is not found", () => withServer([], (s) => expectError(s, "cues.add", {"marker":"m9"}, 1001)));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "cues.add", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "cues.add", { notAParam: 1 }, -32602)));
+});
+
+describe("cues.update", () => {
+  test("example: Stop after the verse, wait 4 seconds, then play on", () => withServer([{"method":"markers.add","params":{"seconds":8,"name":"Verse"}},{"method":"markers.add","params":{"seconds":24,"name":"Chorus"}},{"method":"cues.add","params":{"marker":"m1"}}], (s) => expectResult(s, "cues.update", {"id":"q1","follow":"wait","wait":4}, {"id":"q1","marker":"m1","end":null,"name":null,"title":"Verse","follow":"wait","wait":4,"startSeconds":8,"endSeconds":24}, ["/follow","/wait"])));
+  test("emits cues.changed", () => withServer([{"method":"markers.add","params":{"seconds":8,"name":"Verse"}},{"method":"markers.add","params":{"seconds":24,"name":"Chorus"}},{"method":"cues.add","params":{"marker":"m1"}}], (s) => expectEvent(s, "cues.update", {"id":"q1","follow":"wait","wait":4}, "cues.changed")));
+  test("example: An unknown cue is not found", () => withServer([], (s) => expectError(s, "cues.update", {"id":"q9","follow":"stop"}, 1001)));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "cues.update", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "cues.update", { notAParam: 1 }, -32602)));
+});
+
+describe("cues.remove", () => {
+  test("example: Remove a cue", () => withServer([{"method":"markers.add","params":{"seconds":8,"name":"Verse"}},{"method":"markers.add","params":{"seconds":24,"name":"Chorus"}},{"method":"cues.add","params":{"marker":"m1"}}], (s) => expectResult(s, "cues.remove", {"id":"q1"}, {"removed":"q1"}, ["/removed"])));
+  test("emits cues.changed", () => withServer([{"method":"markers.add","params":{"seconds":8,"name":"Verse"}},{"method":"markers.add","params":{"seconds":24,"name":"Chorus"}},{"method":"cues.add","params":{"marker":"m1"}}], (s) => expectEvent(s, "cues.remove", {"id":"q1"}, "cues.changed")));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "cues.remove", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "cues.remove", { notAParam: 1 }, -32602)));
+});
+
+describe("cues.move", () => {
+  test("example: Play the chorus first", () => withServer([{"method":"markers.add","params":{"seconds":8,"name":"Verse"}},{"method":"markers.add","params":{"seconds":24,"name":"Chorus"}},{"method":"cues.fromMarkers","params":{}}], (s) => expectResult(s, "cues.move", {"id":"q2","index":0}, {"cues":[{"id":"q2","marker":"m2","end":null,"name":null,"title":"Chorus","follow":"next","wait":0,"startSeconds":24,"endSeconds":null},{"id":"q1","marker":"m1","end":null,"name":null,"title":"Verse","follow":"next","wait":0,"startSeconds":8,"endSeconds":24}],"state":{"current":null,"queued":null,"queuedWhen":null,"waitLeft":null,"playing":false,"positionSeconds":0,"startSeconds":null,"endSeconds":null}}, ["/cues/0/id","/cues/1/id"])));
+  test("emits cues.changed", () => withServer([{"method":"markers.add","params":{"seconds":8,"name":"Verse"}},{"method":"markers.add","params":{"seconds":24,"name":"Chorus"}},{"method":"cues.fromMarkers","params":{}}], (s) => expectEvent(s, "cues.move", {"id":"q2","index":0}, "cues.changed")));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "cues.move", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "cues.move", { notAParam: 1 }, -32602)));
+});
+
+describe("cues.fromMarkers", () => {
+  test("example: Cue every marker", () => withServer([{"method":"markers.add","params":{"seconds":8,"name":"Verse"}},{"method":"markers.add","params":{"seconds":24,"name":"Chorus"}}], (s) => expectResult(s, "cues.fromMarkers", {}, {"cues":[{"id":"q1","marker":"m1","end":null,"name":null,"title":"Verse","follow":"next","wait":0,"startSeconds":8,"endSeconds":24},{"id":"q2","marker":"m2","end":null,"name":null,"title":"Chorus","follow":"next","wait":0,"startSeconds":24,"endSeconds":null}],"state":{"current":null,"queued":null,"queuedWhen":null,"waitLeft":null,"playing":false,"positionSeconds":0,"startSeconds":null,"endSeconds":null}}, ["/cues/0/title","/cues/1/title","/cues/0/endSeconds"])));
+  test("emits cues.changed", () => withServer([{"method":"markers.add","params":{"seconds":8,"name":"Verse"}},{"method":"markers.add","params":{"seconds":24,"name":"Chorus"}}], (s) => expectEvent(s, "cues.fromMarkers", {}, "cues.changed")));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "cues.fromMarkers", { notAParam: 1 }, -32602)));
+});
+
+describe("cues.get", () => {
+  test("example: Outside every cue", () => withServer([], (s) => expectResult(s, "cues.get", {}, {"current":null,"queued":null,"queuedWhen":null,"waitLeft":null,"playing":false,"positionSeconds":0,"startSeconds":null,"endSeconds":null}, ["/current","/playing"])));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "cues.get", { notAParam: 1 }, -32602)));
+});
+
+describe("cues.go", () => {
+  test("example: Go from the top", () => withServer([{"method":"markers.add","params":{"seconds":8,"name":"Verse"}},{"method":"markers.add","params":{"seconds":24,"name":"Chorus"}},{"method":"cues.fromMarkers","params":{}}], (s) => expectResult(s, "cues.go", {}, {"current":"q1","queued":null,"queuedWhen":null,"waitLeft":null,"playing":true,"positionSeconds":8,"startSeconds":8,"endSeconds":24}, ["/current","/playing"])));
+  test("emits cues.state", () => withServer([{"method":"markers.add","params":{"seconds":8,"name":"Verse"}},{"method":"markers.add","params":{"seconds":24,"name":"Chorus"}},{"method":"cues.fromMarkers","params":{}}], (s) => expectEvent(s, "cues.go", {}, "cues.state")));
+  test("emits transport.changed", () => withServer([{"method":"markers.add","params":{"seconds":8,"name":"Verse"}},{"method":"markers.add","params":{"seconds":24,"name":"Chorus"}},{"method":"cues.fromMarkers","params":{}}], (s) => expectEvent(s, "cues.go", {}, "transport.changed")));
+  test("over OSC: Go from the top", () => withServer([{"method":"markers.add","params":{"seconds":8,"name":"Verse"}},{"method":"markers.add","params":{"seconds":24,"name":"Chorus"}},{"method":"cues.fromMarkers","params":{}}], (s) => expectOscAccepted(s, "cues.go", [])));
+  test("example: An empty list can't go", () => withServer([], (s) => expectError(s, "cues.go", {}, 1004)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "cues.go", { notAParam: 1 }, -32602)));
+});
+
+describe("cues.jump", () => {
+  test("example: Stand ready at the chorus", () => withServer([{"method":"markers.add","params":{"seconds":8,"name":"Verse"}},{"method":"markers.add","params":{"seconds":24,"name":"Chorus"}},{"method":"cues.fromMarkers","params":{}}], (s) => expectResult(s, "cues.jump", {"cue":"q2","play":false}, {"current":"q2","queued":null,"queuedWhen":null,"waitLeft":null,"playing":false,"positionSeconds":24,"startSeconds":24,"endSeconds":null}, ["/current","/playing","/positionSeconds"])));
+  test("emits cues.state", () => withServer([{"method":"markers.add","params":{"seconds":8,"name":"Verse"}},{"method":"markers.add","params":{"seconds":24,"name":"Chorus"}},{"method":"cues.fromMarkers","params":{}}], (s) => expectEvent(s, "cues.jump", {"cue":"q2","play":false}, "cues.state")));
+  test("emits transport.changed", () => withServer([{"method":"markers.add","params":{"seconds":8,"name":"Verse"}},{"method":"markers.add","params":{"seconds":24,"name":"Chorus"}},{"method":"cues.fromMarkers","params":{}}], (s) => expectEvent(s, "cues.jump", {"cue":"q2","play":false}, "transport.changed")));
+  test("example: An unknown cue is not found", () => withServer([], (s) => expectError(s, "cues.jump", {"cue":"q9"}, 1001)));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "cues.jump", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "cues.jump", { notAParam: 1 }, -32602)));
+});
+
+describe("cues.cancel", () => {
+  test("example: Nothing to cancel", () => withServer([], (s) => expectResult(s, "cues.cancel", {}, {"current":null,"queued":null,"queuedWhen":null,"waitLeft":null,"playing":false,"positionSeconds":0,"startSeconds":null,"endSeconds":null}, ["/queued","/waitLeft"])));
+  test("over OSC: Nothing to cancel", () => withServer([], (s) => expectOscAccepted(s, "cues.cancel", [])));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "cues.cancel", { notAParam: 1 }, -32602)));
 });
 
 describe('protocol', () => {
