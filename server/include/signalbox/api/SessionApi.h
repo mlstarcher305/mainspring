@@ -65,6 +65,8 @@ private:
     json projectJson(const SessionState& s, bool withDocument) const;
     json clipById(const std::string& track, const std::string& clip) const;
     SlotSpec slotSpecFrom(const json& params, const CallContext& ctx) const;
+    // A rack's spec and its devices' load errors (throws NotFound when the slot holds no rack).
+    json rackJson(const std::string& strip, int slot) const;
     static json busToJson(const BusInfo& b);
     json busJson(const std::string& id) const;  // throws NotFound
     json mixerJson() const;

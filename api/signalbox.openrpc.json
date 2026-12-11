@@ -2621,7 +2621,7 @@
         },
         {
           "name": "kind",
-          "description": "What to load: \"builtin\" (by name: synth, sampler, click, tone), \"faust\" (Faust code), \"wasm\" (a WebAssembly module, see docs/WASM.md), \"plugin\" (a VST3 or Audio Unit by pluginId, desktop app only), or \"\" to empty the slot.",
+          "description": "What to load: \"builtin\" (by name: synth, sampler, click, tone), \"faust\" (Faust code), \"wasm\" (a WebAssembly module, see docs/WASM.md), \"plugin\" (a VST3 or Audio Unit by pluginId, desktop app only), \"rack\" (chains of devices side by side; name \"audio\" or \"instrument\" for a new one, code for a saved one, see racks.get), or \"\" to empty the slot.",
           "required": true,
           "schema": {
             "$ref": "#/components/schemas/SlotKind"
@@ -2827,146 +2827,140 @@
       "x-show-lock": true
     },
     {
-      "name": "midifx.list",
-      "summary": "The MIDI effects on a track, in the order notes meet them.",
-      "description": "MIDI effects sit in front of the instrument and change notes as they pass: clip notes, live playing and the track's pattern alike. What comes out of the last one is what the instrument, the inserts and the track's MIDI output get. Recordings keep what was played in, before the effects.",
+      "name": "racks.get",
+      "summary": "Read the rack in a slot: its chains, devices, zones and macros.",
+      "description": "Load a new rack with slots.set kind \"rack\" (name \"audio\" or \"instrument\"), or wrap what a slot holds with racks.group. Its knobs are ordinary parameters of the slot: see mixer.parameters.",
       "params": [
         {
-          "name": "track",
-          "description": "The track's id.",
+          "name": "strip",
+          "description": "The track or group.",
           "required": true,
           "schema": {
-            "$ref": "#/components/schemas/TrackId"
+            "$ref": "#/components/schemas/StripId"
+          }
+        },
+        {
+          "name": "slot",
+          "description": "The slot that holds the rack.",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 127
           }
         }
       ],
       "result": {
         "name": "result",
         "schema": {
-          "$ref": "#/components/schemas/MidiEffectList"
+          "$ref": "#/components/schemas/Rack"
         }
       },
       "errors": [
         {
           "$ref": "#/components/errors/NotFound"
-        },
-        {
-          "$ref": "#/components/errors/InvalidValue"
         }
       ],
       "x-osc": {
         "args": [
-          "track"
+          "strip",
+          "slot"
         ]
       },
-      "x-permission": "tracks",
+      "x-emits": [],
+      "x-permission": "slots",
       "examples": [
         {
-          "name": "The bells start with none",
+          "name": "Read a new audio rack",
           "params": [
             {
-              "name": "track",
-              "value": "bells"
+              "name": "strip",
+              "value": "drums"
+            },
+            {
+              "name": "slot",
+              "value": 1
+            }
+          ],
+          "x-setup": [
+            {
+              "method": "slots.set",
+              "params": {
+                "track": "drums",
+                "slot": 1,
+                "kind": "rack",
+                "name": "audio"
+              }
             }
           ],
           "result": {
             "name": "result",
             "value": {
-              "effects": []
+              "type": "audio",
+              "nextId": 2,
+              "chains": [
+                {
+                  "id": "c1",
+                  "name": "Chain 1",
+                  "devices": []
+                }
+              ],
+              "macros": [
+                {},
+                {},
+                {},
+                {},
+                {},
+                {},
+                {},
+                {}
+              ],
+              "errors": {}
             }
           },
           "x-check": [
-            "/effects"
+            "/type",
+            "/chains/0/id"
           ]
         }
       ]
     },
     {
-      "name": "midifx.add",
-      "summary": "Add a MIDI effect to a track: an arpeggiator, a chord, a scale, a Wasm MIDI effect or a plugin's MIDI effect.",
-      "description": "Built-ins load at once; modules and plugins load in the background (loading is true until they are ready; track.changed says when). Something that is not a MIDI effect stays in its place with an error and passes notes through. Use midifx.catalog for what is installed.",
+      "name": "racks.set",
+      "summary": "Change a rack: add or remove chains and devices, set zones, map macros, add modulators.",
+      "description": "Send the whole rack back with your changes. Devices whose id and source stay the same keep running (with their sound and settings); new ones load now, removed ones stop. Give new chains, devices and modulators new ids (c, d and m followed by a number, see nextId). A macro moves each mapped device parameter from min (macro at 0) to max (macro at 1). One undo step. Modulators move macros by themselves; their settings are parameters (see Rack).",
       "params": [
         {
-          "name": "track",
-          "description": "The track's id.",
+          "name": "strip",
+          "description": "The track or group.",
           "required": true,
           "schema": {
-            "$ref": "#/components/schemas/TrackId"
+            "$ref": "#/components/schemas/StripId"
           }
         },
         {
-          "name": "index",
-          "description": "Where in the chain, from 0; leave it out to add at the end.",
-          "required": false,
+          "name": "slot",
+          "description": "The slot that holds the rack.",
+          "required": true,
           "schema": {
             "type": "integer",
             "minimum": 0,
-            "maximum": 63
+            "maximum": 127
           }
         },
         {
-          "name": "kind",
-          "description": "What to load: \"builtin\" (arpeggiator, chord, scale or note-length), \"wasm\" (a WebAssembly module whose meta says \"midiEffect\": true, see docs/WASM.md) or \"plugin\" (an AU MIDI FX or a VST3 that plays MIDI, desktop app only).",
+          "name": "rack",
+          "description": "The rack as racks.get gives it (errors and now are ignored).",
           "required": true,
           "schema": {
-            "type": "string",
-            "enum": [
-              "builtin",
-              "wasm",
-              "plugin"
-            ]
-          }
-        },
-        {
-          "name": "name",
-          "description": "Built-in effect name, or a display name for a WebAssembly module.",
-          "required": false,
-          "schema": {
-            "type": "string",
-            "maxLength": 200
-          }
-        },
-        {
-          "name": "code",
-          "description": "The module's bytes in base64, for kind wasm.",
-          "required": false,
-          "schema": {
-            "type": "string",
-            "maxLength": 1000000
-          }
-        },
-        {
-          "name": "path",
-          "description": "A .wasm file on this computer. Reloaded when the file changes. Only from programs on this computer.",
-          "required": false,
-          "schema": {
-            "type": "string",
-            "maxLength": 4096
-          }
-        },
-        {
-          "name": "pluginId",
-          "description": "The plugin's identifier, for kind plugin.",
-          "required": false,
-          "schema": {
-            "type": "string",
-            "maxLength": 1000
-          }
-        },
-        {
-          "name": "sandbox",
-          "description": "For plugins: run it in its own process (see slots.set).",
-          "required": false,
-          "schema": {
-            "type": "boolean",
-            "default": false
+            "$ref": "#/components/schemas/Rack"
           }
         }
       ],
       "result": {
         "name": "result",
         "schema": {
-          "$ref": "#/components/schemas/MidiEffect"
+          "$ref": "#/components/schemas/Rack"
         }
       },
       "errors": [
@@ -2975,1135 +2969,224 @@
         },
         {
           "$ref": "#/components/errors/InvalidValue"
-        },
-        {
-          "$ref": "#/components/errors/LocalOnly"
         },
         {
           "$ref": "#/components/errors/Unavailable"
         },
         {
-          "$ref": "#/components/errors/ShowLocked"
-        }
-      ],
-      "x-osc": {
-        "args": [
-          "track",
-          "kind",
-          "name"
-        ]
-      },
-      "x-emits": [
-        "track.changed"
-      ],
-      "x-permission": "slots",
-      "x-show-lock": true,
-      "examples": [
-        {
-          "name": "Arpeggiate the bells",
-          "params": [
-            {
-              "name": "track",
-              "value": "bells"
-            },
-            {
-              "name": "kind",
-              "value": "builtin"
-            },
-            {
-              "name": "name",
-              "value": "arpeggiator"
-            }
-          ],
-          "result": {
-            "name": "result",
-            "value": {
-              "index": 0,
-              "kind": "builtin",
-              "name": "arpeggiator",
-              "loaded": "Arpeggiator",
-              "loading": false,
-              "error": "",
-              "bypass": false,
-              "params": [
-                {
-                  "id": "pattern",
-                  "name": "Pattern",
-                  "min": 0,
-                  "max": 4,
-                  "default": 0,
-                  "value": 0,
-                  "choices": [
-                    "Up",
-                    "Down",
-                    "Up and down",
-                    "Random",
-                    "As played"
-                  ]
-                },
-                {
-                  "id": "rate",
-                  "name": "Rate",
-                  "min": 0,
-                  "max": 5,
-                  "default": 3,
-                  "value": 3,
-                  "choices": [
-                    "1/4",
-                    "1/8",
-                    "1/8 triplet",
-                    "1/16",
-                    "1/16 triplet",
-                    "1/32"
-                  ]
-                },
-                {
-                  "id": "octaves",
-                  "name": "Octaves",
-                  "min": 1,
-                  "max": 4,
-                  "default": 1,
-                  "value": 1
-                },
-                {
-                  "id": "gate",
-                  "name": "Gate",
-                  "min": 0.05,
-                  "max": 1,
-                  "default": 0.5,
-                  "value": 0.5
-                },
-                {
-                  "id": "latch",
-                  "name": "Latch",
-                  "min": 0,
-                  "max": 1,
-                  "default": 0,
-                  "value": 0,
-                  "choices": [
-                    "Off",
-                    "On"
-                  ]
-                }
-              ]
-            }
-          },
-          "x-check": [
-            "/index",
-            "/kind",
-            "/name",
-            "/loaded",
-            "/params/1/choices"
-          ]
-        },
-        {
-          "name": "A built-in needs a known name",
-          "params": [
-            {
-              "name": "track",
-              "value": "bells"
-            },
-            {
-              "name": "kind",
-              "value": "builtin"
-            },
-            {
-              "name": "name",
-              "value": "nope"
-            }
-          ],
-          "result": {
-            "name": "result",
-            "value": {
-              "index": 0,
-              "kind": "builtin",
-              "name": "nope",
-              "loaded": "",
-              "loading": false,
-              "error": "no built-in instrument or MIDI effect called 'nope'",
-              "bypass": false,
-              "params": []
-            }
-          },
-          "x-check": [
-            "/error"
-          ]
-        },
-        {
-          "name": "A Wasm MIDI effect from a file",
-          "params": [
-            {
-              "name": "track",
-              "value": "bells"
-            },
-            {
-              "name": "kind",
-              "value": "wasm"
-            },
-            {
-              "name": "path",
-              "value": "{repo}/extensions/midi-effects-pack/modules/transpose.wasm"
-            }
-          ],
-          "result": {
-            "name": "result",
-            "value": {
-              "index": 0,
-              "kind": "wasm",
-              "name": "",
-              "loaded": "",
-              "loading": true,
-              "error": "",
-              "bypass": false,
-              "params": []
-            }
-          },
-          "x-check": [
-            "/kind"
-          ]
-        }
-      ]
-    },
-    {
-      "name": "midifx.set",
-      "summary": "Replace the MIDI effect in one place of a track's chain.",
-      "description": "Keeps its place and bypass; parameter values start again from the new effect's defaults.",
-      "params": [
-        {
-          "name": "track",
-          "description": "The track's id.",
-          "required": true,
-          "schema": {
-            "$ref": "#/components/schemas/TrackId"
-          }
-        },
-        {
-          "name": "index",
-          "description": "The effect's place in the chain, from 0.",
-          "required": true,
-          "schema": {
-            "type": "integer",
-            "minimum": 0,
-            "maximum": 63
-          }
-        },
-        {
-          "name": "kind",
-          "description": "What to load: \"builtin\" (arpeggiator, chord, scale or note-length), \"wasm\" (a WebAssembly module whose meta says \"midiEffect\": true, see docs/WASM.md) or \"plugin\" (an AU MIDI FX or a VST3 that plays MIDI, desktop app only).",
-          "required": true,
-          "schema": {
-            "type": "string",
-            "enum": [
-              "builtin",
-              "wasm",
-              "plugin"
-            ]
-          }
-        },
-        {
-          "name": "name",
-          "description": "Built-in effect name, or a display name for a WebAssembly module.",
-          "required": false,
-          "schema": {
-            "type": "string",
-            "maxLength": 200
-          }
-        },
-        {
-          "name": "code",
-          "description": "The module's bytes in base64, for kind wasm.",
-          "required": false,
-          "schema": {
-            "type": "string",
-            "maxLength": 1000000
-          }
-        },
-        {
-          "name": "path",
-          "description": "A .wasm file on this computer. Reloaded when the file changes. Only from programs on this computer.",
-          "required": false,
-          "schema": {
-            "type": "string",
-            "maxLength": 4096
-          }
-        },
-        {
-          "name": "pluginId",
-          "description": "The plugin's identifier, for kind plugin.",
-          "required": false,
-          "schema": {
-            "type": "string",
-            "maxLength": 1000
-          }
-        },
-        {
-          "name": "sandbox",
-          "description": "For plugins: run it in its own process (see slots.set).",
-          "required": false,
-          "schema": {
-            "type": "boolean",
-            "default": false
-          }
-        }
-      ],
-      "result": {
-        "name": "result",
-        "schema": {
-          "$ref": "#/components/schemas/MidiEffect"
-        }
-      },
-      "errors": [
-        {
-          "$ref": "#/components/errors/NotFound"
-        },
-        {
-          "$ref": "#/components/errors/InvalidValue"
-        },
-        {
           "$ref": "#/components/errors/LocalOnly"
         },
         {
-          "$ref": "#/components/errors/Unavailable"
-        },
-        {
           "$ref": "#/components/errors/ShowLocked"
         }
       ],
-      "x-osc": {
-        "args": [
-          "track",
-          "index",
-          "kind",
-          "name"
-        ]
-      },
       "x-emits": [
-        "track.changed"
+        "slot.changed"
       ],
       "x-permission": "slots",
       "x-show-lock": true,
       "examples": [
         {
-          "name": "Swap the arpeggiator for a chord",
+          "name": "A dry chain and a wet chain picked by the chain selector",
           "params": [
             {
-              "name": "track",
-              "value": "bells"
+              "name": "strip",
+              "value": "drums"
             },
             {
-              "name": "index",
-              "value": 0
-            },
-            {
-              "name": "kind",
-              "value": "builtin"
-            },
-            {
-              "name": "name",
-              "value": "chord"
-            }
-          ],
-          "x-setup": [
-            {
-              "method": "midifx.add",
-              "params": {
-                "track": "bells",
-                "kind": "builtin",
-                "name": "arpeggiator"
-              }
-            }
-          ],
-          "result": {
-            "name": "result",
-            "value": {
-              "index": 0,
-              "kind": "builtin",
-              "name": "chord",
-              "loaded": "Chord",
-              "loading": false,
-              "error": "",
-              "bypass": false,
-              "params": [
-                {
-                  "id": "shape",
-                  "name": "Shape",
-                  "min": 0,
-                  "max": 11,
-                  "default": 2,
-                  "value": 2,
-                  "choices": [
-                    "Octave",
-                    "Fifth",
-                    "Major",
-                    "Minor",
-                    "Sus2",
-                    "Sus4",
-                    "Major 7",
-                    "Minor 7",
-                    "Dominant 7",
-                    "Diminished",
-                    "Augmented",
-                    "Fifth and octave"
-                  ]
-                }
-              ]
-            }
-          },
-          "x-check": [
-            "/name",
-            "/loaded"
-          ]
-        },
-        {
-          "name": "Nothing there to replace",
-          "params": [
-            {
-              "name": "track",
-              "value": "bells"
-            },
-            {
-              "name": "index",
-              "value": 3
-            },
-            {
-              "name": "kind",
-              "value": "builtin"
-            },
-            {
-              "name": "name",
-              "value": "chord"
-            }
-          ],
-          "x-error": 1001
-        }
-      ]
-    },
-    {
-      "name": "midifx.remove",
-      "summary": "Take a MIDI effect out of a track's chain.",
-      "description": "Notes it was playing stop.",
-      "params": [
-        {
-          "name": "track",
-          "description": "The track's id.",
-          "required": true,
-          "schema": {
-            "$ref": "#/components/schemas/TrackId"
-          }
-        },
-        {
-          "name": "index",
-          "description": "The effect's place in the chain, from 0.",
-          "required": true,
-          "schema": {
-            "type": "integer",
-            "minimum": 0,
-            "maximum": 63
-          }
-        }
-      ],
-      "result": {
-        "name": "result",
-        "schema": {
-          "$ref": "#/components/schemas/MidiEffectList"
-        }
-      },
-      "errors": [
-        {
-          "$ref": "#/components/errors/NotFound"
-        },
-        {
-          "$ref": "#/components/errors/InvalidValue"
-        },
-        {
-          "$ref": "#/components/errors/ShowLocked"
-        }
-      ],
-      "x-osc": {
-        "args": [
-          "track",
-          "index"
-        ]
-      },
-      "x-emits": [
-        "track.changed"
-      ],
-      "x-permission": "slots",
-      "x-show-lock": true,
-      "examples": [
-        {
-          "name": "Remove the arpeggiator",
-          "params": [
-            {
-              "name": "track",
-              "value": "bells"
-            },
-            {
-              "name": "index",
-              "value": 0
-            }
-          ],
-          "x-setup": [
-            {
-              "method": "midifx.add",
-              "params": {
-                "track": "bells",
-                "kind": "builtin",
-                "name": "arpeggiator"
-              }
-            }
-          ],
-          "result": {
-            "name": "result",
-            "value": {
-              "effects": []
-            }
-          },
-          "x-check": [
-            "/effects"
-          ]
-        }
-      ]
-    },
-    {
-      "name": "midifx.move",
-      "summary": "Move a MIDI effect to another place in the chain.",
-      "description": "The effects between shift over. Order matters: a scale before an arpeggiator corrects the held notes, after it corrects each step.",
-      "params": [
-        {
-          "name": "track",
-          "description": "The track's id.",
-          "required": true,
-          "schema": {
-            "$ref": "#/components/schemas/TrackId"
-          }
-        },
-        {
-          "name": "from",
-          "description": "Its place now.",
-          "required": true,
-          "schema": {
-            "type": "integer",
-            "minimum": 0,
-            "maximum": 63
-          }
-        },
-        {
-          "name": "to",
-          "description": "Its new place.",
-          "required": true,
-          "schema": {
-            "type": "integer",
-            "minimum": 0,
-            "maximum": 63
-          }
-        }
-      ],
-      "result": {
-        "name": "result",
-        "schema": {
-          "$ref": "#/components/schemas/MidiEffectList"
-        }
-      },
-      "errors": [
-        {
-          "$ref": "#/components/errors/NotFound"
-        },
-        {
-          "$ref": "#/components/errors/InvalidValue"
-        },
-        {
-          "$ref": "#/components/errors/ShowLocked"
-        }
-      ],
-      "x-osc": {
-        "args": [
-          "track",
-          "from",
-          "to"
-        ]
-      },
-      "x-emits": [
-        "track.changed"
-      ],
-      "x-permission": "slots",
-      "x-show-lock": true,
-      "examples": [
-        {
-          "name": "Put the chord first",
-          "params": [
-            {
-              "name": "track",
-              "value": "bells"
-            },
-            {
-              "name": "from",
+              "name": "slot",
               "value": 1
             },
             {
-              "name": "to",
-              "value": 0
+              "name": "rack",
+              "value": {
+                "type": "audio",
+                "chains": [
+                  {
+                    "id": "c1",
+                    "name": "Dry",
+                    "devices": []
+                  },
+                  {
+                    "id": "c2",
+                    "name": "Wet",
+                    "select": [
+                      64,
+                      127
+                    ],
+                    "devices": []
+                  }
+                ],
+                "macros": [
+                  {
+                    "name": "Space"
+                  }
+                ]
+              }
             }
           ],
           "x-setup": [
             {
-              "method": "midifx.add",
+              "method": "slots.set",
               "params": {
-                "track": "bells",
-                "kind": "builtin",
-                "name": "arpeggiator"
-              }
-            },
-            {
-              "method": "midifx.add",
-              "params": {
-                "track": "bells",
-                "kind": "builtin",
-                "name": "chord"
+                "track": "drums",
+                "slot": 1,
+                "kind": "rack",
+                "name": "audio"
               }
             }
           ],
           "result": {
             "name": "result",
             "value": {
-              "effects": [
+              "type": "audio",
+              "nextId": 3,
+              "chains": [
                 {
-                  "index": 0,
-                  "kind": "builtin",
-                  "name": "chord",
-                  "loaded": "Chord",
-                  "loading": false,
-                  "error": "",
-                  "bypass": false,
-                  "params": [
-                    {
-                      "id": "shape",
-                      "name": "Shape",
-                      "min": 0,
-                      "max": 11,
-                      "default": 2,
-                      "value": 2,
-                      "choices": [
-                        "Octave",
-                        "Fifth",
-                        "Major",
-                        "Minor",
-                        "Sus2",
-                        "Sus4",
-                        "Major 7",
-                        "Minor 7",
-                        "Dominant 7",
-                        "Diminished",
-                        "Augmented",
-                        "Fifth and octave"
-                      ]
-                    }
-                  ]
+                  "id": "c1",
+                  "name": "Dry",
+                  "devices": []
                 },
                 {
-                  "index": 1,
-                  "kind": "builtin",
-                  "name": "arpeggiator",
-                  "loaded": "Arpeggiator",
-                  "loading": false,
-                  "error": "",
-                  "bypass": false,
-                  "params": [
+                  "id": "c2",
+                  "name": "Wet",
+                  "select": [
+                    64,
+                    127
+                  ],
+                  "devices": []
+                }
+              ],
+              "macros": [
+                {
+                  "name": "Space"
+                }
+              ],
+              "errors": {}
+            }
+          },
+          "x-check": [
+            "/chains/1/id",
+            "/chains/1/select",
+            "/macros/0/name"
+          ]
+        }
+      ],
+      "x-osc": null
+    },
+    {
+      "name": "racks.group",
+      "summary": "Put what a slot holds into a new rack, as its first chain.",
+      "description": "The device keeps its settings, parameter values, automation and controls (their targets move from param:SLOT:ID to param:SLOT:dN.ID). An instrument slot becomes an instrument rack, an effect an audio rack. One undo step.",
+      "params": [
+        {
+          "name": "strip",
+          "description": "The track or group.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/StripId"
+          }
+        },
+        {
+          "name": "slot",
+          "description": "The slot that holds the rack.",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 127
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "$ref": "#/components/schemas/Rack"
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/InvalidValue"
+        },
+        {
+          "$ref": "#/components/errors/ShowLocked"
+        }
+      ],
+      "x-emits": [
+        "slot.changed"
+      ],
+      "x-permission": "slots",
+      "x-show-lock": true,
+      "x-osc": {
+        "args": [
+          "strip",
+          "slot"
+        ]
+      },
+      "examples": [
+        {
+          "name": "Wrap the synth in an instrument rack",
+          "params": [
+            {
+              "name": "strip",
+              "value": "drums"
+            },
+            {
+              "name": "slot",
+              "value": 0
+            }
+          ],
+          "x-setup": [
+            {
+              "method": "slots.set",
+              "params": {
+                "track": "drums",
+                "slot": 0,
+                "kind": "builtin",
+                "name": "synth"
+              }
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "type": "instrument",
+              "nextId": 3,
+              "chains": [
+                {
+                  "id": "c1",
+                  "name": "Chain 1",
+                  "devices": [
                     {
-                      "id": "pattern",
-                      "name": "Pattern",
-                      "min": 0,
-                      "max": 4,
-                      "default": 0,
-                      "value": 0,
-                      "choices": [
-                        "Up",
-                        "Down",
-                        "Up and down",
-                        "Random",
-                        "As played"
-                      ]
-                    },
-                    {
-                      "id": "rate",
-                      "name": "Rate",
-                      "min": 0,
-                      "max": 5,
-                      "default": 3,
-                      "value": 3,
-                      "choices": [
-                        "1/4",
-                        "1/8",
-                        "1/8 triplet",
-                        "1/16",
-                        "1/16 triplet",
-                        "1/32"
-                      ]
-                    },
-                    {
-                      "id": "octaves",
-                      "name": "Octaves",
-                      "min": 1,
-                      "max": 4,
-                      "default": 1,
-                      "value": 1
-                    },
-                    {
-                      "id": "gate",
-                      "name": "Gate",
-                      "min": 0.05,
-                      "max": 1,
-                      "default": 0.5,
-                      "value": 0.5
-                    },
-                    {
-                      "id": "latch",
-                      "name": "Latch",
-                      "min": 0,
-                      "max": 1,
-                      "default": 0,
-                      "value": 0,
-                      "choices": [
-                        "Off",
-                        "On"
-                      ]
+                      "id": "d2",
+                      "spec": {
+                        "kind": "builtin",
+                        "name": "synth"
+                      }
                     }
                   ]
                 }
-              ]
+              ],
+              "macros": [
+                {},
+                {},
+                {},
+                {},
+                {},
+                {},
+                {},
+                {}
+              ],
+              "errors": {}
             }
           },
           "x-check": [
-            "/effects/0/name",
-            "/effects/1/name"
-          ]
-        }
-      ]
-    },
-    {
-      "name": "midifx.setBypass",
-      "summary": "Turn a MIDI effect off (notes pass through) or back on.",
-      "description": "Safe during a show. Notes it was playing stop when it changes.",
-      "params": [
-        {
-          "name": "track",
-          "description": "The track's id.",
-          "required": true,
-          "schema": {
-            "$ref": "#/components/schemas/TrackId"
-          }
-        },
-        {
-          "name": "index",
-          "description": "The effect's place in the chain, from 0.",
-          "required": true,
-          "schema": {
-            "type": "integer",
-            "minimum": 0,
-            "maximum": 63
-          }
-        },
-        {
-          "name": "bypass",
-          "description": "True passes notes through untouched.",
-          "required": true,
-          "schema": {
-            "type": "boolean"
-          }
-        }
-      ],
-      "result": {
-        "name": "result",
-        "schema": {
-          "$ref": "#/components/schemas/MidiEffect"
-        }
-      },
-      "errors": [
-        {
-          "$ref": "#/components/errors/NotFound"
-        },
-        {
-          "$ref": "#/components/errors/InvalidValue"
-        }
-      ],
-      "x-osc": {
-        "args": [
-          "track",
-          "index",
-          "bypass"
-        ]
-      },
-      "x-emits": [
-        "track.changed"
-      ],
-      "x-permission": "slots",
-      "examples": [
-        {
-          "name": "Bypass the arpeggiator",
-          "params": [
-            {
-              "name": "track",
-              "value": "bells"
-            },
-            {
-              "name": "index",
-              "value": 0
-            },
-            {
-              "name": "bypass",
-              "value": true
-            }
-          ],
-          "x-setup": [
-            {
-              "method": "midifx.add",
-              "params": {
-                "track": "bells",
-                "kind": "builtin",
-                "name": "arpeggiator"
-              }
-            }
-          ],
-          "result": {
-            "name": "result",
-            "value": {
-              "index": 0,
-              "kind": "builtin",
-              "name": "arpeggiator",
-              "loaded": "Arpeggiator",
-              "loading": false,
-              "error": "",
-              "bypass": true,
-              "params": [
-                {
-                  "id": "pattern",
-                  "name": "Pattern",
-                  "min": 0,
-                  "max": 4,
-                  "default": 0,
-                  "value": 0,
-                  "choices": [
-                    "Up",
-                    "Down",
-                    "Up and down",
-                    "Random",
-                    "As played"
-                  ]
-                },
-                {
-                  "id": "rate",
-                  "name": "Rate",
-                  "min": 0,
-                  "max": 5,
-                  "default": 3,
-                  "value": 3,
-                  "choices": [
-                    "1/4",
-                    "1/8",
-                    "1/8 triplet",
-                    "1/16",
-                    "1/16 triplet",
-                    "1/32"
-                  ]
-                },
-                {
-                  "id": "octaves",
-                  "name": "Octaves",
-                  "min": 1,
-                  "max": 4,
-                  "default": 1,
-                  "value": 1
-                },
-                {
-                  "id": "gate",
-                  "name": "Gate",
-                  "min": 0.05,
-                  "max": 1,
-                  "default": 0.5,
-                  "value": 0.5
-                },
-                {
-                  "id": "latch",
-                  "name": "Latch",
-                  "min": 0,
-                  "max": 1,
-                  "default": 0,
-                  "value": 0,
-                  "choices": [
-                    "Off",
-                    "On"
-                  ]
-                }
-              ]
-            }
-          },
-          "x-check": [
-            "/bypass"
-          ]
-        }
-      ]
-    },
-    {
-      "name": "midifx.setParameter",
-      "summary": "Set a parameter of a MIDI effect.",
-      "description": "The value is clamped to the parameter's range (list parameters round to a whole number) and kept with the project. Safe during a show.",
-      "params": [
-        {
-          "name": "track",
-          "description": "The track's id.",
-          "required": true,
-          "schema": {
-            "$ref": "#/components/schemas/TrackId"
-          }
-        },
-        {
-          "name": "index",
-          "description": "The effect's place in the chain, from 0.",
-          "required": true,
-          "schema": {
-            "type": "integer",
-            "minimum": 0,
-            "maximum": 63
-          }
-        },
-        {
-          "name": "id",
-          "description": "The parameter's id, from midifx.list.",
-          "required": true,
-          "schema": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 200
-          }
-        },
-        {
-          "name": "value",
-          "description": "The new value, in the parameter's range.",
-          "required": true,
-          "schema": {
-            "type": "number"
-          }
-        }
-      ],
-      "result": {
-        "name": "result",
-        "schema": {
-          "$ref": "#/components/schemas/MidiEffect"
-        }
-      },
-      "errors": [
-        {
-          "$ref": "#/components/errors/NotFound"
-        },
-        {
-          "$ref": "#/components/errors/InvalidValue"
-        }
-      ],
-      "x-osc": {
-        "args": [
-          "track",
-          "index",
-          "id",
-          "value"
-        ]
-      },
-      "x-emits": [
-        "track.changed"
-      ],
-      "x-permission": "slots",
-      "examples": [
-        {
-          "name": "Arpeggiate in eighths",
-          "params": [
-            {
-              "name": "track",
-              "value": "bells"
-            },
-            {
-              "name": "index",
-              "value": 0
-            },
-            {
-              "name": "id",
-              "value": "rate"
-            },
-            {
-              "name": "value",
-              "value": 1
-            }
-          ],
-          "x-setup": [
-            {
-              "method": "midifx.add",
-              "params": {
-                "track": "bells",
-                "kind": "builtin",
-                "name": "arpeggiator"
-              }
-            }
-          ],
-          "result": {
-            "name": "result",
-            "value": {
-              "index": 0,
-              "kind": "builtin",
-              "name": "arpeggiator",
-              "loaded": "Arpeggiator",
-              "loading": false,
-              "error": "",
-              "bypass": false,
-              "params": [
-                {
-                  "id": "pattern",
-                  "name": "Pattern",
-                  "min": 0,
-                  "max": 4,
-                  "default": 0,
-                  "value": 0,
-                  "choices": [
-                    "Up",
-                    "Down",
-                    "Up and down",
-                    "Random",
-                    "As played"
-                  ]
-                },
-                {
-                  "id": "rate",
-                  "name": "Rate",
-                  "min": 0,
-                  "max": 5,
-                  "default": 3,
-                  "value": 1,
-                  "choices": [
-                    "1/4",
-                    "1/8",
-                    "1/8 triplet",
-                    "1/16",
-                    "1/16 triplet",
-                    "1/32"
-                  ]
-                },
-                {
-                  "id": "octaves",
-                  "name": "Octaves",
-                  "min": 1,
-                  "max": 4,
-                  "default": 1,
-                  "value": 1
-                },
-                {
-                  "id": "gate",
-                  "name": "Gate",
-                  "min": 0.05,
-                  "max": 1,
-                  "default": 0.5,
-                  "value": 0.5
-                },
-                {
-                  "id": "latch",
-                  "name": "Latch",
-                  "min": 0,
-                  "max": 1,
-                  "default": 0,
-                  "value": 0,
-                  "choices": [
-                    "Off",
-                    "On"
-                  ]
-                }
-              ]
-            }
-          },
-          "x-check": [
-            "/params/1/value"
-          ]
-        },
-        {
-          "name": "An unknown parameter is not found",
-          "params": [
-            {
-              "name": "track",
-              "value": "bells"
-            },
-            {
-              "name": "index",
-              "value": 0
-            },
-            {
-              "name": "id",
-              "value": "nope"
-            },
-            {
-              "name": "value",
-              "value": 1
-            }
-          ],
-          "x-setup": [
-            {
-              "method": "midifx.add",
-              "params": {
-                "track": "bells",
-                "kind": "builtin",
-                "name": "arpeggiator"
-              }
-            }
-          ],
-          "x-error": 1001
-        }
-      ]
-    },
-    {
-      "name": "midifx.catalog",
-      "summary": "What can go in a MIDI-effect chain on this computer.",
-      "description": "The built-in effects, then the WebAssembly MIDI effects that are turned on in Settings > Extensions (from the modules folders and from extensions such as the MIDI effects pack). Plugins are listed by the desktop app's plugin browser.",
-      "params": [],
-      "result": {
-        "name": "result",
-        "schema": {
-          "type": "object",
-          "additionalProperties": false,
-          "required": [
-            "effects"
-          ],
-          "properties": {
-            "effects": {
-              "type": "array",
-              "items": {
-                "$ref": "#/components/schemas/MidiEffectChoice"
-              }
-            }
-          }
-        }
-      },
-      "errors": [],
-      "x-osc": {
-        "args": []
-      },
-      "x-permission": "slots",
-      "examples": [
-        {
-          "name": "The built-in arpeggiator comes first",
-          "params": [],
-          "result": {
-            "name": "result",
-            "value": {
-              "effects": [
-                {
-                  "kind": "builtin",
-                  "name": "arpeggiator",
-                  "title": "Arpeggiator",
-                  "description": "Plays held notes one at a time in a pattern, synced to the track's clock.",
-                  "source": "built-in",
-                  "path": "",
-                  "from": ""
-                }
-              ]
-            }
-          },
-          "x-check": [
-            "/effects/0/name",
-            "/effects/0/kind"
+            "/type",
+            "/chains/0/devices/0/spec/kind",
+            "/chains/0/devices/0/spec/name"
           ]
         }
       ]
@@ -6207,577 +5290,6 @@
         }
       ],
       "x-permission": "mixer"
-    },
-    {
-      "name": "mixer.setAutomationMode",
-      "summary": "Choose how a strip uses its automation: off, read, touch, latch or write.",
-      "description": "Recordings in progress on the strip end where they are. Undoable.",
-      "params": [
-        {
-          "name": "strip",
-          "description": "A track id, a group id or \"master\".",
-          "required": true,
-          "schema": {
-            "$ref": "#/components/schemas/StripId"
-          }
-        },
-        {
-          "name": "mode",
-          "description": "The mode.",
-          "required": true,
-          "schema": {
-            "$ref": "#/components/schemas/AutomationMode"
-          }
-        }
-      ],
-      "result": {
-        "name": "result",
-        "schema": {
-          "$ref": "#/components/schemas/Strip"
-        }
-      },
-      "errors": [
-        {
-          "$ref": "#/components/errors/NotFound"
-        }
-      ],
-      "x-osc": {
-        "args": [
-          "strip",
-          "mode"
-        ]
-      },
-      "x-emits": [
-        "mixer.changed"
-      ],
-      "x-permission": "mixer",
-      "examples": [
-        {
-          "name": "Record the bells' fader by touch",
-          "params": [
-            {
-              "name": "strip",
-              "value": "bells"
-            },
-            {
-              "name": "mode",
-              "value": "touch"
-            }
-          ],
-          "result": {
-            "name": "result",
-            "value": {
-              "strip": "bells",
-              "output": "main",
-              "sends": [
-                {
-                  "index": 0,
-                  "bus": "",
-                  "level": 0,
-                  "preFader": false
-                },
-                {
-                  "index": 1,
-                  "bus": "",
-                  "level": 0,
-                  "preFader": false
-                },
-                {
-                  "index": 2,
-                  "bus": "",
-                  "level": 0,
-                  "preFader": false
-                },
-                {
-                  "index": 3,
-                  "bus": "",
-                  "level": 0,
-                  "preFader": false
-                }
-              ],
-              "automationEnabled": true,
-              "automation": [],
-              "latency": 0,
-              "automationMode": "touch"
-            }
-          },
-          "x-check": [
-            "/automationMode"
-          ]
-        }
-      ]
-    },
-    {
-      "name": "mixer.reenableAutomation",
-      "summary": "Let lanes overridden by hand play again.",
-      "description": "One lane (strip and target), every lane of a strip (strip only) or every lane of every strip (no params).",
-      "params": [
-        {
-          "name": "strip",
-          "description": "A track id, a group id or \"master\". Leave out for every strip.",
-          "required": false,
-          "schema": {
-            "$ref": "#/components/schemas/StripId"
-          }
-        },
-        {
-          "name": "target",
-          "description": "One lane's target. Leave out for every lane of the strip.",
-          "required": false,
-          "schema": {
-            "$ref": "#/components/schemas/AutomationTarget"
-          }
-        }
-      ],
-      "result": {
-        "name": "result",
-        "schema": {
-          "type": "object",
-          "required": [
-            "reenabled"
-          ],
-          "additionalProperties": false,
-          "properties": {
-            "reenabled": {
-              "type": "boolean",
-              "description": "False when nothing was overridden."
-            }
-          }
-        }
-      },
-      "errors": [
-        {
-          "$ref": "#/components/errors/NotFound"
-        }
-      ],
-      "x-osc": {
-        "args": []
-      },
-      "x-emits": [
-        "mixer.changed"
-      ],
-      "x-permission": "mixer",
-      "examples": [
-        {
-          "name": "Hand the bells' fader back to its lane",
-          "params": [],
-          "result": {
-            "name": "result",
-            "value": {
-              "reenabled": true
-            }
-          },
-          "x-check": [
-            "/reenabled"
-          ],
-          "x-setup": [
-            {
-              "method": "mixer.setAutomation",
-              "params": {
-                "strip": "bells",
-                "target": "gain",
-                "points": [
-                  {
-                    "quarter": 0,
-                    "value": 0.2
-                  },
-                  {
-                    "quarter": 2,
-                    "value": 1
-                  }
-                ]
-              }
-            },
-            {
-              "method": "mixer.setControl",
-              "params": {
-                "strip": "bells",
-                "control": "gain",
-                "value": 0.5
-              }
-            }
-          ]
-        }
-      ]
-    },
-    {
-      "name": "mixer.touchControl",
-      "summary": "Hold or let go of a control, for touch and latch recording.",
-      "description": "A surface with touch-sensitive faders calls this when a fader is grabbed (down true) and released (false). Without it a control counts as held while it keeps moving and as let go after half a second without a change.",
-      "params": [
-        {
-          "name": "strip",
-          "description": "A track id, a group id or \"master\".",
-          "required": true,
-          "schema": {
-            "$ref": "#/components/schemas/StripId"
-          }
-        },
-        {
-          "name": "target",
-          "description": "The control's target.",
-          "required": true,
-          "schema": {
-            "$ref": "#/components/schemas/AutomationTarget"
-          }
-        },
-        {
-          "name": "down",
-          "description": "True when grabbed, false when let go.",
-          "required": true,
-          "schema": {
-            "type": "boolean"
-          }
-        }
-      ],
-      "result": {
-        "name": "result",
-        "schema": {
-          "$ref": "#/components/schemas/Strip"
-        }
-      },
-      "errors": [
-        {
-          "$ref": "#/components/errors/NotFound"
-        }
-      ],
-      "x-osc": {
-        "args": [
-          "strip",
-          "target",
-          "down"
-        ]
-      },
-      "x-permission": "mixer",
-      "examples": [
-        {
-          "name": "Grab the bells' fader",
-          "params": [
-            {
-              "name": "strip",
-              "value": "bells"
-            },
-            {
-              "name": "target",
-              "value": "gain"
-            },
-            {
-              "name": "down",
-              "value": true
-            }
-          ],
-          "result": {
-            "name": "result",
-            "value": {
-              "strip": "bells",
-              "output": "main",
-              "sends": [
-                {
-                  "index": 0,
-                  "bus": "",
-                  "level": 0,
-                  "preFader": false
-                },
-                {
-                  "index": 1,
-                  "bus": "",
-                  "level": 0,
-                  "preFader": false
-                },
-                {
-                  "index": 2,
-                  "bus": "",
-                  "level": 0,
-                  "preFader": false
-                },
-                {
-                  "index": 3,
-                  "bus": "",
-                  "level": 0,
-                  "preFader": false
-                }
-              ],
-              "automationEnabled": true,
-              "automation": [],
-              "latency": 0
-            }
-          },
-          "x-check": [
-            "/strip"
-          ]
-        }
-      ]
-    },
-    {
-      "name": "mixer.shiftAutomation",
-      "summary": "Move or copy every lane's points in a range of a strip.",
-      "description": "Points from `from` up to `to` (quarters on the strip's clock) move by `delta` quarters, replacing what was at the destination; with copy true the originals stay. Lanes with no point in the range are left alone. One undo step. clips.move and clips.duplicate do this themselves when automationFollowsClips is on.",
-      "params": [
-        {
-          "name": "strip",
-          "description": "A track id, a group id or \"master\".",
-          "required": true,
-          "schema": {
-            "$ref": "#/components/schemas/StripId"
-          }
-        },
-        {
-          "name": "from",
-          "description": "Start of the range, in quarters.",
-          "required": true,
-          "schema": {
-            "type": "number",
-            "minimum": 0
-          }
-        },
-        {
-          "name": "to",
-          "description": "End of the range, in quarters (after from).",
-          "required": true,
-          "schema": {
-            "type": "number",
-            "minimum": 0
-          }
-        },
-        {
-          "name": "delta",
-          "description": "Quarters to move by (negative: earlier).",
-          "required": true,
-          "schema": {
-            "type": "number"
-          }
-        },
-        {
-          "name": "copy",
-          "description": "True to keep the originals. Default false.",
-          "required": false,
-          "schema": {
-            "type": "boolean"
-          }
-        }
-      ],
-      "result": {
-        "name": "result",
-        "schema": {
-          "$ref": "#/components/schemas/Strip"
-        }
-      },
-      "errors": [
-        {
-          "$ref": "#/components/errors/NotFound"
-        },
-        {
-          "$ref": "#/components/errors/InvalidValue"
-        },
-        {
-          "$ref": "#/components/errors/ShowLocked"
-        }
-      ],
-      "x-osc": null,
-      "x-emits": [
-        "mixer.changed"
-      ],
-      "x-permission": "mixer",
-      "x-show-lock": true,
-      "examples": [
-        {
-          "name": "Move the bells' automation in the first bar a bar later",
-          "params": [
-            {
-              "name": "strip",
-              "value": "bells"
-            },
-            {
-              "name": "from",
-              "value": 0
-            },
-            {
-              "name": "to",
-              "value": 4
-            },
-            {
-              "name": "delta",
-              "value": 4
-            }
-          ],
-          "result": {
-            "name": "result",
-            "value": {
-              "strip": "bells",
-              "output": "main",
-              "sends": [
-                {
-                  "index": 0,
-                  "bus": "",
-                  "level": 0,
-                  "preFader": false
-                },
-                {
-                  "index": 1,
-                  "bus": "",
-                  "level": 0,
-                  "preFader": false
-                },
-                {
-                  "index": 2,
-                  "bus": "",
-                  "level": 0,
-                  "preFader": false
-                },
-                {
-                  "index": 3,
-                  "bus": "",
-                  "level": 0,
-                  "preFader": false
-                }
-              ],
-              "automationEnabled": true,
-              "automation": [],
-              "latency": 0
-            }
-          },
-          "x-check": [
-            "/strip"
-          ],
-          "x-setup": [
-            {
-              "method": "mixer.setAutomation",
-              "params": {
-                "strip": "bells",
-                "target": "gain",
-                "points": [
-                  {
-                    "quarter": 0,
-                    "value": 0.2
-                  },
-                  {
-                    "quarter": 2,
-                    "value": 1
-                  }
-                ]
-              }
-            }
-          ]
-        }
-      ]
-    },
-    {
-      "name": "mixer.setAutomationFollowsClips",
-      "summary": "Choose whether moving or duplicating a clip takes the automation under it along.",
-      "description": "Saved with the project. On by default.",
-      "params": [
-        {
-          "name": "on",
-          "description": "True to move automation with clips.",
-          "required": true,
-          "schema": {
-            "type": "boolean"
-          }
-        }
-      ],
-      "result": {
-        "name": "result",
-        "schema": {
-          "$ref": "#/components/schemas/MixerState"
-        }
-      },
-      "errors": [],
-      "x-osc": {
-        "args": [
-          "on"
-        ]
-      },
-      "x-emits": [
-        "mixer.changed"
-      ],
-      "x-permission": "mixer",
-      "x-show-lock": true,
-      "examples": [
-        {
-          "name": "Keep automation where it is when clips move",
-          "params": [
-            {
-              "name": "on",
-              "value": false
-            }
-          ],
-          "result": {
-            "name": "result",
-            "value": {
-              "latency": 0,
-              "mixTarget": "out:1-2",
-              "buses": [
-                {
-                  "id": "main",
-                  "name": "Main",
-                  "output": "out:1-2",
-                  "gain": 1,
-                  "pan": 0,
-                  "muted": false,
-                  "clock": "a",
-                  "peak": 0,
-                  "slots": [
-                    {
-                      "index": 0,
-                      "kind": "",
-                      "name": "",
-                      "loaded": "",
-                      "error": ""
-                    },
-                    {
-                      "index": 1,
-                      "kind": "",
-                      "name": "",
-                      "loaded": "",
-                      "error": ""
-                    },
-                    {
-                      "index": 2,
-                      "kind": "",
-                      "name": "",
-                      "loaded": "",
-                      "error": ""
-                    },
-                    {
-                      "index": 3,
-                      "kind": "",
-                      "name": "",
-                      "loaded": "",
-                      "error": ""
-                    }
-                  ]
-                }
-              ],
-              "groups": [
-                {
-                  "id": "main",
-                  "name": "Main",
-                  "kind": "sum",
-                  "link": false,
-                  "members": [
-                    "drums",
-                    "bells"
-                  ],
-                  "output": "out:1-2",
-                  "port": "",
-                  "gain": 1,
-                  "pan": 0,
-                  "muted": false,
-                  "intensity": 1,
-                  "colour": 0,
-                  "holdsAudio": true,
-                  "holdsSignal": false,
-                  "clock": "a"
-                }
-              ],
-              "automationFollowsClips": false
-            }
-          },
-          "x-check": [
-            "/automationFollowsClips"
-          ]
-        }
-      ]
     },
     {
       "name": "mixer.parameters",
@@ -14850,6 +13362,138 @@
       "x-show-lock": true
     },
     {
+      "name": "mixer.removeSlot",
+      "summary": "Take a slot out of a strip's effect chain.",
+      "description": "The slots after it shift down one, with their bypass, mix, parameter values, automation and pinned controls; automation and controls of the removed effect go with it. Those effects keep running without a reload. A chain never gets shorter than the default (track slots 0 to 4, bus slots 0 to 3): an empty slot is added at the end instead. The instrument (track slot 0) can only be emptied with slots.set. Undoable.",
+      "params": [
+        {
+          "name": "strip",
+          "description": "The track, bus or \"master\".",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/StripId"
+          }
+        },
+        {
+          "name": "slot",
+          "description": "The slot to take out: 1 and up on tracks, 0 and up on buses.",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 127
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "$ref": "#/components/schemas/Strip"
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/InvalidValue"
+        },
+        {
+          "$ref": "#/components/errors/ShowLocked"
+        }
+      ],
+      "x-emits": [
+        "mixer.changed"
+      ],
+      "x-permission": "mixer",
+      "x-show-lock": true,
+      "x-osc": {
+        "args": [
+          "strip",
+          "slot"
+        ]
+      },
+      "examples": [
+        {
+          "name": "Remove the first insert",
+          "params": [
+            {
+              "name": "strip",
+              "value": "bells"
+            },
+            {
+              "name": "slot",
+              "value": 1
+            }
+          ],
+          "x-setup": [
+            {
+              "method": "mixer.setSlotBypass",
+              "params": {
+                "strip": "bells",
+                "slot": 2,
+                "bypass": true
+              }
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "strip": "bells",
+              "output": "main",
+              "sends": [
+                {
+                  "index": 0,
+                  "bus": "",
+                  "level": 0,
+                  "preFader": false
+                },
+                {
+                  "index": 1,
+                  "bus": "",
+                  "level": 0,
+                  "preFader": false
+                },
+                {
+                  "index": 2,
+                  "bus": "",
+                  "level": 0,
+                  "preFader": false
+                },
+                {
+                  "index": 3,
+                  "bus": "",
+                  "level": 0,
+                  "preFader": false
+                }
+              ],
+              "automationEnabled": true,
+              "automation": [],
+              "latency": 0,
+              "slotBypass": [
+                false,
+                true,
+                false,
+                false,
+                false
+              ],
+              "slotMix": [
+                1,
+                1,
+                1,
+                1,
+                1
+              ]
+            }
+          },
+          "x-check": [
+            "/slotBypass/1",
+            "/slotBypass/2"
+          ]
+        }
+      ]
+    },
+    {
       "name": "kinds.list",
       "summary": "List the track kinds: bundled ones (audio, midi, signal), packages from the kinds folder and ones registered by extensions.",
       "description": "A kind says what a track holds, what it starts with, and how it is shown and mixed. Turned-off kinds are listed with enabled false.",
@@ -16031,33 +14675,585 @@
       "x-show-lock": true
     },
     {
-      "name": "mixer.removeSlot",
-      "summary": "Take a slot out of a strip's effect chain.",
-      "description": "The slots after it shift down one, with their bypass, mix, parameter values, automation and pinned controls; automation and controls of the removed effect go with it. Those effects keep running without a reload. A chain never gets shorter than the default (track slots 0 to 4, bus slots 0 to 3): an empty slot is added at the end instead. The instrument (track slot 0) can only be emptied with slots.set. Undoable.",
+      "name": "midifx.list",
+      "summary": "The MIDI effects on a track, in the order notes meet them.",
+      "description": "MIDI effects sit in front of the instrument and change notes as they pass: clip notes, live playing and the track's pattern alike. What comes out of the last one is what the instrument, the inserts and the track's MIDI output get. Recordings keep what was played in, before the effects.",
       "params": [
         {
-          "name": "strip",
-          "description": "The track, bus or \"master\".",
+          "name": "track",
+          "description": "The track's id.",
           "required": true,
           "schema": {
-            "$ref": "#/components/schemas/StripId"
-          }
-        },
-        {
-          "name": "slot",
-          "description": "The slot to take out: 1 and up on tracks, 0 and up on buses.",
-          "required": true,
-          "schema": {
-            "type": "integer",
-            "minimum": 0,
-            "maximum": 127
+            "$ref": "#/components/schemas/TrackId"
           }
         }
       ],
       "result": {
         "name": "result",
         "schema": {
-          "$ref": "#/components/schemas/Strip"
+          "$ref": "#/components/schemas/MidiEffectList"
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/InvalidValue"
+        }
+      ],
+      "x-osc": {
+        "args": [
+          "track"
+        ]
+      },
+      "x-permission": "tracks",
+      "examples": [
+        {
+          "name": "The bells start with none",
+          "params": [
+            {
+              "name": "track",
+              "value": "bells"
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "effects": []
+            }
+          },
+          "x-check": [
+            "/effects"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "midifx.add",
+      "summary": "Add a MIDI effect to a track: an arpeggiator, a chord, a scale, a Wasm MIDI effect or a plugin's MIDI effect.",
+      "description": "Built-ins load at once; modules and plugins load in the background (loading is true until they are ready; track.changed says when). Something that is not a MIDI effect stays in its place with an error and passes notes through. Use midifx.catalog for what is installed.",
+      "params": [
+        {
+          "name": "track",
+          "description": "The track's id.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/TrackId"
+          }
+        },
+        {
+          "name": "index",
+          "description": "Where in the chain, from 0; leave it out to add at the end.",
+          "required": false,
+          "schema": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 63
+          }
+        },
+        {
+          "name": "kind",
+          "description": "What to load: \"builtin\" (arpeggiator, chord, scale or note-length), \"wasm\" (a WebAssembly module whose meta says \"midiEffect\": true, see docs/WASM.md) or \"plugin\" (an AU MIDI FX or a VST3 that plays MIDI, desktop app only).",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "enum": [
+              "builtin",
+              "wasm",
+              "plugin"
+            ]
+          }
+        },
+        {
+          "name": "name",
+          "description": "Built-in effect name, or a display name for a WebAssembly module.",
+          "required": false,
+          "schema": {
+            "type": "string",
+            "maxLength": 200
+          }
+        },
+        {
+          "name": "code",
+          "description": "The module's bytes in base64, for kind wasm.",
+          "required": false,
+          "schema": {
+            "type": "string",
+            "maxLength": 1000000
+          }
+        },
+        {
+          "name": "path",
+          "description": "A .wasm file on this computer. Reloaded when the file changes. Only from programs on this computer.",
+          "required": false,
+          "schema": {
+            "type": "string",
+            "maxLength": 4096
+          }
+        },
+        {
+          "name": "pluginId",
+          "description": "The plugin's identifier, for kind plugin.",
+          "required": false,
+          "schema": {
+            "type": "string",
+            "maxLength": 1000
+          }
+        },
+        {
+          "name": "sandbox",
+          "description": "For plugins: run it in its own process (see slots.set).",
+          "required": false,
+          "schema": {
+            "type": "boolean",
+            "default": false
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "$ref": "#/components/schemas/MidiEffect"
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/InvalidValue"
+        },
+        {
+          "$ref": "#/components/errors/LocalOnly"
+        },
+        {
+          "$ref": "#/components/errors/Unavailable"
+        },
+        {
+          "$ref": "#/components/errors/ShowLocked"
+        }
+      ],
+      "x-osc": {
+        "args": [
+          "track",
+          "kind",
+          "name"
+        ]
+      },
+      "x-emits": [
+        "track.changed"
+      ],
+      "x-permission": "slots",
+      "x-show-lock": true,
+      "examples": [
+        {
+          "name": "Arpeggiate the bells",
+          "params": [
+            {
+              "name": "track",
+              "value": "bells"
+            },
+            {
+              "name": "kind",
+              "value": "builtin"
+            },
+            {
+              "name": "name",
+              "value": "arpeggiator"
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "index": 0,
+              "kind": "builtin",
+              "name": "arpeggiator",
+              "loaded": "Arpeggiator",
+              "loading": false,
+              "error": "",
+              "bypass": false,
+              "params": [
+                {
+                  "id": "pattern",
+                  "name": "Pattern",
+                  "min": 0,
+                  "max": 4,
+                  "default": 0,
+                  "value": 0,
+                  "choices": [
+                    "Up",
+                    "Down",
+                    "Up and down",
+                    "Random",
+                    "As played"
+                  ]
+                },
+                {
+                  "id": "rate",
+                  "name": "Rate",
+                  "min": 0,
+                  "max": 5,
+                  "default": 3,
+                  "value": 3,
+                  "choices": [
+                    "1/4",
+                    "1/8",
+                    "1/8 triplet",
+                    "1/16",
+                    "1/16 triplet",
+                    "1/32"
+                  ]
+                },
+                {
+                  "id": "octaves",
+                  "name": "Octaves",
+                  "min": 1,
+                  "max": 4,
+                  "default": 1,
+                  "value": 1
+                },
+                {
+                  "id": "gate",
+                  "name": "Gate",
+                  "min": 0.05,
+                  "max": 1,
+                  "default": 0.5,
+                  "value": 0.5
+                },
+                {
+                  "id": "latch",
+                  "name": "Latch",
+                  "min": 0,
+                  "max": 1,
+                  "default": 0,
+                  "value": 0,
+                  "choices": [
+                    "Off",
+                    "On"
+                  ]
+                }
+              ]
+            }
+          },
+          "x-check": [
+            "/index",
+            "/kind",
+            "/name",
+            "/loaded",
+            "/params/1/choices"
+          ]
+        },
+        {
+          "name": "A built-in needs a known name",
+          "params": [
+            {
+              "name": "track",
+              "value": "bells"
+            },
+            {
+              "name": "kind",
+              "value": "builtin"
+            },
+            {
+              "name": "name",
+              "value": "nope"
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "index": 0,
+              "kind": "builtin",
+              "name": "nope",
+              "loaded": "",
+              "loading": false,
+              "error": "no built-in instrument or MIDI effect called 'nope'",
+              "bypass": false,
+              "params": []
+            }
+          },
+          "x-check": [
+            "/error"
+          ]
+        },
+        {
+          "name": "A Wasm MIDI effect from a file",
+          "params": [
+            {
+              "name": "track",
+              "value": "bells"
+            },
+            {
+              "name": "kind",
+              "value": "wasm"
+            },
+            {
+              "name": "path",
+              "value": "{repo}/extensions/midi-effects-pack/modules/transpose.wasm"
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "index": 0,
+              "kind": "wasm",
+              "name": "",
+              "loaded": "",
+              "loading": true,
+              "error": "",
+              "bypass": false,
+              "params": []
+            }
+          },
+          "x-check": [
+            "/kind"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "midifx.set",
+      "summary": "Replace the MIDI effect in one place of a track's chain.",
+      "description": "Keeps its place and bypass; parameter values start again from the new effect's defaults.",
+      "params": [
+        {
+          "name": "track",
+          "description": "The track's id.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/TrackId"
+          }
+        },
+        {
+          "name": "index",
+          "description": "The effect's place in the chain, from 0.",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 63
+          }
+        },
+        {
+          "name": "kind",
+          "description": "What to load: \"builtin\" (arpeggiator, chord, scale or note-length), \"wasm\" (a WebAssembly module whose meta says \"midiEffect\": true, see docs/WASM.md) or \"plugin\" (an AU MIDI FX or a VST3 that plays MIDI, desktop app only).",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "enum": [
+              "builtin",
+              "wasm",
+              "plugin"
+            ]
+          }
+        },
+        {
+          "name": "name",
+          "description": "Built-in effect name, or a display name for a WebAssembly module.",
+          "required": false,
+          "schema": {
+            "type": "string",
+            "maxLength": 200
+          }
+        },
+        {
+          "name": "code",
+          "description": "The module's bytes in base64, for kind wasm.",
+          "required": false,
+          "schema": {
+            "type": "string",
+            "maxLength": 1000000
+          }
+        },
+        {
+          "name": "path",
+          "description": "A .wasm file on this computer. Reloaded when the file changes. Only from programs on this computer.",
+          "required": false,
+          "schema": {
+            "type": "string",
+            "maxLength": 4096
+          }
+        },
+        {
+          "name": "pluginId",
+          "description": "The plugin's identifier, for kind plugin.",
+          "required": false,
+          "schema": {
+            "type": "string",
+            "maxLength": 1000
+          }
+        },
+        {
+          "name": "sandbox",
+          "description": "For plugins: run it in its own process (see slots.set).",
+          "required": false,
+          "schema": {
+            "type": "boolean",
+            "default": false
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "$ref": "#/components/schemas/MidiEffect"
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/InvalidValue"
+        },
+        {
+          "$ref": "#/components/errors/LocalOnly"
+        },
+        {
+          "$ref": "#/components/errors/Unavailable"
+        },
+        {
+          "$ref": "#/components/errors/ShowLocked"
+        }
+      ],
+      "x-osc": {
+        "args": [
+          "track",
+          "index",
+          "kind",
+          "name"
+        ]
+      },
+      "x-emits": [
+        "track.changed"
+      ],
+      "x-permission": "slots",
+      "x-show-lock": true,
+      "examples": [
+        {
+          "name": "Swap the arpeggiator for a chord",
+          "params": [
+            {
+              "name": "track",
+              "value": "bells"
+            },
+            {
+              "name": "index",
+              "value": 0
+            },
+            {
+              "name": "kind",
+              "value": "builtin"
+            },
+            {
+              "name": "name",
+              "value": "chord"
+            }
+          ],
+          "x-setup": [
+            {
+              "method": "midifx.add",
+              "params": {
+                "track": "bells",
+                "kind": "builtin",
+                "name": "arpeggiator"
+              }
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "index": 0,
+              "kind": "builtin",
+              "name": "chord",
+              "loaded": "Chord",
+              "loading": false,
+              "error": "",
+              "bypass": false,
+              "params": [
+                {
+                  "id": "shape",
+                  "name": "Shape",
+                  "min": 0,
+                  "max": 11,
+                  "default": 2,
+                  "value": 2,
+                  "choices": [
+                    "Octave",
+                    "Fifth",
+                    "Major",
+                    "Minor",
+                    "Sus2",
+                    "Sus4",
+                    "Major 7",
+                    "Minor 7",
+                    "Dominant 7",
+                    "Diminished",
+                    "Augmented",
+                    "Fifth and octave"
+                  ]
+                }
+              ]
+            }
+          },
+          "x-check": [
+            "/name",
+            "/loaded"
+          ]
+        },
+        {
+          "name": "Nothing there to replace",
+          "params": [
+            {
+              "name": "track",
+              "value": "bells"
+            },
+            {
+              "name": "index",
+              "value": 3
+            },
+            {
+              "name": "kind",
+              "value": "builtin"
+            },
+            {
+              "name": "name",
+              "value": "chord"
+            }
+          ],
+          "x-error": 1001
+        }
+      ]
+    },
+    {
+      "name": "midifx.remove",
+      "summary": "Take a MIDI effect out of a track's chain.",
+      "description": "Notes it was playing stop.",
+      "params": [
+        {
+          "name": "track",
+          "description": "The track's id.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/TrackId"
+          }
+        },
+        {
+          "name": "index",
+          "description": "The effect's place in the chain, from 0.",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 63
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "$ref": "#/components/schemas/MidiEffectList"
         }
       },
       "errors": [
@@ -16071,38 +15267,749 @@
           "$ref": "#/components/errors/ShowLocked"
         }
       ],
+      "x-osc": {
+        "args": [
+          "track",
+          "index"
+        ]
+      },
+      "x-emits": [
+        "track.changed"
+      ],
+      "x-permission": "slots",
+      "x-show-lock": true,
+      "examples": [
+        {
+          "name": "Remove the arpeggiator",
+          "params": [
+            {
+              "name": "track",
+              "value": "bells"
+            },
+            {
+              "name": "index",
+              "value": 0
+            }
+          ],
+          "x-setup": [
+            {
+              "method": "midifx.add",
+              "params": {
+                "track": "bells",
+                "kind": "builtin",
+                "name": "arpeggiator"
+              }
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "effects": []
+            }
+          },
+          "x-check": [
+            "/effects"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "midifx.move",
+      "summary": "Move a MIDI effect to another place in the chain.",
+      "description": "The effects between shift over. Order matters: a scale before an arpeggiator corrects the held notes, after it corrects each step.",
+      "params": [
+        {
+          "name": "track",
+          "description": "The track's id.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/TrackId"
+          }
+        },
+        {
+          "name": "from",
+          "description": "Its place now.",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 63
+          }
+        },
+        {
+          "name": "to",
+          "description": "Its new place.",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 63
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "$ref": "#/components/schemas/MidiEffectList"
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/InvalidValue"
+        },
+        {
+          "$ref": "#/components/errors/ShowLocked"
+        }
+      ],
+      "x-osc": {
+        "args": [
+          "track",
+          "from",
+          "to"
+        ]
+      },
+      "x-emits": [
+        "track.changed"
+      ],
+      "x-permission": "slots",
+      "x-show-lock": true,
+      "examples": [
+        {
+          "name": "Put the chord first",
+          "params": [
+            {
+              "name": "track",
+              "value": "bells"
+            },
+            {
+              "name": "from",
+              "value": 1
+            },
+            {
+              "name": "to",
+              "value": 0
+            }
+          ],
+          "x-setup": [
+            {
+              "method": "midifx.add",
+              "params": {
+                "track": "bells",
+                "kind": "builtin",
+                "name": "arpeggiator"
+              }
+            },
+            {
+              "method": "midifx.add",
+              "params": {
+                "track": "bells",
+                "kind": "builtin",
+                "name": "chord"
+              }
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "effects": [
+                {
+                  "index": 0,
+                  "kind": "builtin",
+                  "name": "chord",
+                  "loaded": "Chord",
+                  "loading": false,
+                  "error": "",
+                  "bypass": false,
+                  "params": [
+                    {
+                      "id": "shape",
+                      "name": "Shape",
+                      "min": 0,
+                      "max": 11,
+                      "default": 2,
+                      "value": 2,
+                      "choices": [
+                        "Octave",
+                        "Fifth",
+                        "Major",
+                        "Minor",
+                        "Sus2",
+                        "Sus4",
+                        "Major 7",
+                        "Minor 7",
+                        "Dominant 7",
+                        "Diminished",
+                        "Augmented",
+                        "Fifth and octave"
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "index": 1,
+                  "kind": "builtin",
+                  "name": "arpeggiator",
+                  "loaded": "Arpeggiator",
+                  "loading": false,
+                  "error": "",
+                  "bypass": false,
+                  "params": [
+                    {
+                      "id": "pattern",
+                      "name": "Pattern",
+                      "min": 0,
+                      "max": 4,
+                      "default": 0,
+                      "value": 0,
+                      "choices": [
+                        "Up",
+                        "Down",
+                        "Up and down",
+                        "Random",
+                        "As played"
+                      ]
+                    },
+                    {
+                      "id": "rate",
+                      "name": "Rate",
+                      "min": 0,
+                      "max": 5,
+                      "default": 3,
+                      "value": 3,
+                      "choices": [
+                        "1/4",
+                        "1/8",
+                        "1/8 triplet",
+                        "1/16",
+                        "1/16 triplet",
+                        "1/32"
+                      ]
+                    },
+                    {
+                      "id": "octaves",
+                      "name": "Octaves",
+                      "min": 1,
+                      "max": 4,
+                      "default": 1,
+                      "value": 1
+                    },
+                    {
+                      "id": "gate",
+                      "name": "Gate",
+                      "min": 0.05,
+                      "max": 1,
+                      "default": 0.5,
+                      "value": 0.5
+                    },
+                    {
+                      "id": "latch",
+                      "name": "Latch",
+                      "min": 0,
+                      "max": 1,
+                      "default": 0,
+                      "value": 0,
+                      "choices": [
+                        "Off",
+                        "On"
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          },
+          "x-check": [
+            "/effects/0/name",
+            "/effects/1/name"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "midifx.setBypass",
+      "summary": "Turn a MIDI effect off (notes pass through) or back on.",
+      "description": "Safe during a show. Notes it was playing stop when it changes.",
+      "params": [
+        {
+          "name": "track",
+          "description": "The track's id.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/TrackId"
+          }
+        },
+        {
+          "name": "index",
+          "description": "The effect's place in the chain, from 0.",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 63
+          }
+        },
+        {
+          "name": "bypass",
+          "description": "True passes notes through untouched.",
+          "required": true,
+          "schema": {
+            "type": "boolean"
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "$ref": "#/components/schemas/MidiEffect"
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/InvalidValue"
+        }
+      ],
+      "x-osc": {
+        "args": [
+          "track",
+          "index",
+          "bypass"
+        ]
+      },
+      "x-emits": [
+        "track.changed"
+      ],
+      "x-permission": "slots",
+      "examples": [
+        {
+          "name": "Bypass the arpeggiator",
+          "params": [
+            {
+              "name": "track",
+              "value": "bells"
+            },
+            {
+              "name": "index",
+              "value": 0
+            },
+            {
+              "name": "bypass",
+              "value": true
+            }
+          ],
+          "x-setup": [
+            {
+              "method": "midifx.add",
+              "params": {
+                "track": "bells",
+                "kind": "builtin",
+                "name": "arpeggiator"
+              }
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "index": 0,
+              "kind": "builtin",
+              "name": "arpeggiator",
+              "loaded": "Arpeggiator",
+              "loading": false,
+              "error": "",
+              "bypass": true,
+              "params": [
+                {
+                  "id": "pattern",
+                  "name": "Pattern",
+                  "min": 0,
+                  "max": 4,
+                  "default": 0,
+                  "value": 0,
+                  "choices": [
+                    "Up",
+                    "Down",
+                    "Up and down",
+                    "Random",
+                    "As played"
+                  ]
+                },
+                {
+                  "id": "rate",
+                  "name": "Rate",
+                  "min": 0,
+                  "max": 5,
+                  "default": 3,
+                  "value": 3,
+                  "choices": [
+                    "1/4",
+                    "1/8",
+                    "1/8 triplet",
+                    "1/16",
+                    "1/16 triplet",
+                    "1/32"
+                  ]
+                },
+                {
+                  "id": "octaves",
+                  "name": "Octaves",
+                  "min": 1,
+                  "max": 4,
+                  "default": 1,
+                  "value": 1
+                },
+                {
+                  "id": "gate",
+                  "name": "Gate",
+                  "min": 0.05,
+                  "max": 1,
+                  "default": 0.5,
+                  "value": 0.5
+                },
+                {
+                  "id": "latch",
+                  "name": "Latch",
+                  "min": 0,
+                  "max": 1,
+                  "default": 0,
+                  "value": 0,
+                  "choices": [
+                    "Off",
+                    "On"
+                  ]
+                }
+              ]
+            }
+          },
+          "x-check": [
+            "/bypass"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "midifx.setParameter",
+      "summary": "Set a parameter of a MIDI effect.",
+      "description": "The value is clamped to the parameter's range (list parameters round to a whole number) and kept with the project. Safe during a show.",
+      "params": [
+        {
+          "name": "track",
+          "description": "The track's id.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/TrackId"
+          }
+        },
+        {
+          "name": "index",
+          "description": "The effect's place in the chain, from 0.",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 63
+          }
+        },
+        {
+          "name": "id",
+          "description": "The parameter's id, from midifx.list.",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          }
+        },
+        {
+          "name": "value",
+          "description": "The new value, in the parameter's range.",
+          "required": true,
+          "schema": {
+            "type": "number"
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "$ref": "#/components/schemas/MidiEffect"
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/InvalidValue"
+        }
+      ],
+      "x-osc": {
+        "args": [
+          "track",
+          "index",
+          "id",
+          "value"
+        ]
+      },
+      "x-emits": [
+        "track.changed"
+      ],
+      "x-permission": "slots",
+      "examples": [
+        {
+          "name": "Arpeggiate in eighths",
+          "params": [
+            {
+              "name": "track",
+              "value": "bells"
+            },
+            {
+              "name": "index",
+              "value": 0
+            },
+            {
+              "name": "id",
+              "value": "rate"
+            },
+            {
+              "name": "value",
+              "value": 1
+            }
+          ],
+          "x-setup": [
+            {
+              "method": "midifx.add",
+              "params": {
+                "track": "bells",
+                "kind": "builtin",
+                "name": "arpeggiator"
+              }
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "index": 0,
+              "kind": "builtin",
+              "name": "arpeggiator",
+              "loaded": "Arpeggiator",
+              "loading": false,
+              "error": "",
+              "bypass": false,
+              "params": [
+                {
+                  "id": "pattern",
+                  "name": "Pattern",
+                  "min": 0,
+                  "max": 4,
+                  "default": 0,
+                  "value": 0,
+                  "choices": [
+                    "Up",
+                    "Down",
+                    "Up and down",
+                    "Random",
+                    "As played"
+                  ]
+                },
+                {
+                  "id": "rate",
+                  "name": "Rate",
+                  "min": 0,
+                  "max": 5,
+                  "default": 3,
+                  "value": 1,
+                  "choices": [
+                    "1/4",
+                    "1/8",
+                    "1/8 triplet",
+                    "1/16",
+                    "1/16 triplet",
+                    "1/32"
+                  ]
+                },
+                {
+                  "id": "octaves",
+                  "name": "Octaves",
+                  "min": 1,
+                  "max": 4,
+                  "default": 1,
+                  "value": 1
+                },
+                {
+                  "id": "gate",
+                  "name": "Gate",
+                  "min": 0.05,
+                  "max": 1,
+                  "default": 0.5,
+                  "value": 0.5
+                },
+                {
+                  "id": "latch",
+                  "name": "Latch",
+                  "min": 0,
+                  "max": 1,
+                  "default": 0,
+                  "value": 0,
+                  "choices": [
+                    "Off",
+                    "On"
+                  ]
+                }
+              ]
+            }
+          },
+          "x-check": [
+            "/params/1/value"
+          ]
+        },
+        {
+          "name": "An unknown parameter is not found",
+          "params": [
+            {
+              "name": "track",
+              "value": "bells"
+            },
+            {
+              "name": "index",
+              "value": 0
+            },
+            {
+              "name": "id",
+              "value": "nope"
+            },
+            {
+              "name": "value",
+              "value": 1
+            }
+          ],
+          "x-setup": [
+            {
+              "method": "midifx.add",
+              "params": {
+                "track": "bells",
+                "kind": "builtin",
+                "name": "arpeggiator"
+              }
+            }
+          ],
+          "x-error": 1001
+        }
+      ]
+    },
+    {
+      "name": "midifx.catalog",
+      "summary": "What can go in a MIDI-effect chain on this computer.",
+      "description": "The built-in effects, then the WebAssembly MIDI effects that are turned on in Settings > Extensions (from the modules folders and from extensions such as the MIDI effects pack). Plugins are listed by the desktop app's plugin browser.",
+      "params": [],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "effects"
+          ],
+          "properties": {
+            "effects": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/MidiEffectChoice"
+              }
+            }
+          }
+        }
+      },
+      "errors": [],
+      "x-osc": {
+        "args": []
+      },
+      "x-permission": "slots",
+      "examples": [
+        {
+          "name": "The built-in arpeggiator comes first",
+          "params": [],
+          "result": {
+            "name": "result",
+            "value": {
+              "effects": [
+                {
+                  "kind": "builtin",
+                  "name": "arpeggiator",
+                  "title": "Arpeggiator",
+                  "description": "Plays held notes one at a time in a pattern, synced to the track's clock.",
+                  "source": "built-in",
+                  "path": "",
+                  "from": ""
+                }
+              ]
+            }
+          },
+          "x-check": [
+            "/effects/0/name",
+            "/effects/0/kind"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "mixer.setAutomationMode",
+      "summary": "Choose how a strip uses its automation: off, read, touch, latch or write.",
+      "description": "Recordings in progress on the strip end where they are. Undoable.",
+      "params": [
+        {
+          "name": "strip",
+          "description": "A track id, a group id or \"master\".",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/StripId"
+          }
+        },
+        {
+          "name": "mode",
+          "description": "The mode.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/AutomationMode"
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "$ref": "#/components/schemas/Strip"
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        }
+      ],
+      "x-osc": {
+        "args": [
+          "strip",
+          "mode"
+        ]
+      },
       "x-emits": [
         "mixer.changed"
       ],
       "x-permission": "mixer",
-      "x-show-lock": true,
-      "x-osc": {
-        "args": [
-          "strip",
-          "slot"
-        ]
-      },
       "examples": [
         {
-          "name": "Remove the first insert",
+          "name": "Record the bells' fader by touch",
           "params": [
             {
               "name": "strip",
               "value": "bells"
             },
             {
-              "name": "slot",
-              "value": 1
-            }
-          ],
-          "x-setup": [
-            {
-              "method": "mixer.setSlotBypass",
-              "params": {
-                "strip": "bells",
-                "slot": 2,
-                "bypass": true
-              }
+              "name": "mode",
+              "value": "touch"
             }
           ],
           "result": {
@@ -16139,25 +16046,483 @@
               "automationEnabled": true,
               "automation": [],
               "latency": 0,
-              "slotBypass": [
-                false,
-                true,
-                false,
-                false,
-                false
-              ],
-              "slotMix": [
-                1,
-                1,
-                1,
-                1,
-                1
-              ]
+              "automationMode": "touch"
             }
           },
           "x-check": [
-            "/slotBypass/1",
-            "/slotBypass/2"
+            "/automationMode"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "mixer.reenableAutomation",
+      "summary": "Let lanes overridden by hand play again.",
+      "description": "One lane (strip and target), every lane of a strip (strip only) or every lane of every strip (no params).",
+      "params": [
+        {
+          "name": "strip",
+          "description": "A track id, a group id or \"master\". Leave out for every strip.",
+          "required": false,
+          "schema": {
+            "$ref": "#/components/schemas/StripId"
+          }
+        },
+        {
+          "name": "target",
+          "description": "One lane's target. Leave out for every lane of the strip.",
+          "required": false,
+          "schema": {
+            "$ref": "#/components/schemas/AutomationTarget"
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "required": [
+            "reenabled"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "reenabled": {
+              "type": "boolean",
+              "description": "False when nothing was overridden."
+            }
+          }
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        }
+      ],
+      "x-osc": {
+        "args": []
+      },
+      "x-emits": [
+        "mixer.changed"
+      ],
+      "x-permission": "mixer",
+      "examples": [
+        {
+          "name": "Hand the bells' fader back to its lane",
+          "params": [],
+          "result": {
+            "name": "result",
+            "value": {
+              "reenabled": true
+            }
+          },
+          "x-check": [
+            "/reenabled"
+          ],
+          "x-setup": [
+            {
+              "method": "mixer.setAutomation",
+              "params": {
+                "strip": "bells",
+                "target": "gain",
+                "points": [
+                  {
+                    "quarter": 0,
+                    "value": 0.2
+                  },
+                  {
+                    "quarter": 2,
+                    "value": 1
+                  }
+                ]
+              }
+            },
+            {
+              "method": "mixer.setControl",
+              "params": {
+                "strip": "bells",
+                "control": "gain",
+                "value": 0.5
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "mixer.touchControl",
+      "summary": "Hold or let go of a control, for touch and latch recording.",
+      "description": "A surface with touch-sensitive faders calls this when a fader is grabbed (down true) and released (false). Without it a control counts as held while it keeps moving and as let go after half a second without a change.",
+      "params": [
+        {
+          "name": "strip",
+          "description": "A track id, a group id or \"master\".",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/StripId"
+          }
+        },
+        {
+          "name": "target",
+          "description": "The control's target.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/AutomationTarget"
+          }
+        },
+        {
+          "name": "down",
+          "description": "True when grabbed, false when let go.",
+          "required": true,
+          "schema": {
+            "type": "boolean"
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "$ref": "#/components/schemas/Strip"
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        }
+      ],
+      "x-osc": {
+        "args": [
+          "strip",
+          "target",
+          "down"
+        ]
+      },
+      "x-permission": "mixer",
+      "examples": [
+        {
+          "name": "Grab the bells' fader",
+          "params": [
+            {
+              "name": "strip",
+              "value": "bells"
+            },
+            {
+              "name": "target",
+              "value": "gain"
+            },
+            {
+              "name": "down",
+              "value": true
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "strip": "bells",
+              "output": "main",
+              "sends": [
+                {
+                  "index": 0,
+                  "bus": "",
+                  "level": 0,
+                  "preFader": false
+                },
+                {
+                  "index": 1,
+                  "bus": "",
+                  "level": 0,
+                  "preFader": false
+                },
+                {
+                  "index": 2,
+                  "bus": "",
+                  "level": 0,
+                  "preFader": false
+                },
+                {
+                  "index": 3,
+                  "bus": "",
+                  "level": 0,
+                  "preFader": false
+                }
+              ],
+              "automationEnabled": true,
+              "automation": [],
+              "latency": 0
+            }
+          },
+          "x-check": [
+            "/strip"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "mixer.shiftAutomation",
+      "summary": "Move or copy every lane's points in a range of a strip.",
+      "description": "Points from `from` up to `to` (quarters on the strip's clock) move by `delta` quarters, replacing what was at the destination; with copy true the originals stay. Lanes with no point in the range are left alone. One undo step. clips.move and clips.duplicate do this themselves when automationFollowsClips is on.",
+      "params": [
+        {
+          "name": "strip",
+          "description": "A track id, a group id or \"master\".",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/StripId"
+          }
+        },
+        {
+          "name": "from",
+          "description": "Start of the range, in quarters.",
+          "required": true,
+          "schema": {
+            "type": "number",
+            "minimum": 0
+          }
+        },
+        {
+          "name": "to",
+          "description": "End of the range, in quarters (after from).",
+          "required": true,
+          "schema": {
+            "type": "number",
+            "minimum": 0
+          }
+        },
+        {
+          "name": "delta",
+          "description": "Quarters to move by (negative: earlier).",
+          "required": true,
+          "schema": {
+            "type": "number"
+          }
+        },
+        {
+          "name": "copy",
+          "description": "True to keep the originals. Default false.",
+          "required": false,
+          "schema": {
+            "type": "boolean"
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "$ref": "#/components/schemas/Strip"
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/InvalidValue"
+        },
+        {
+          "$ref": "#/components/errors/ShowLocked"
+        }
+      ],
+      "x-osc": null,
+      "x-emits": [
+        "mixer.changed"
+      ],
+      "x-permission": "mixer",
+      "x-show-lock": true,
+      "examples": [
+        {
+          "name": "Move the bells' automation in the first bar a bar later",
+          "params": [
+            {
+              "name": "strip",
+              "value": "bells"
+            },
+            {
+              "name": "from",
+              "value": 0
+            },
+            {
+              "name": "to",
+              "value": 4
+            },
+            {
+              "name": "delta",
+              "value": 4
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "strip": "bells",
+              "output": "main",
+              "sends": [
+                {
+                  "index": 0,
+                  "bus": "",
+                  "level": 0,
+                  "preFader": false
+                },
+                {
+                  "index": 1,
+                  "bus": "",
+                  "level": 0,
+                  "preFader": false
+                },
+                {
+                  "index": 2,
+                  "bus": "",
+                  "level": 0,
+                  "preFader": false
+                },
+                {
+                  "index": 3,
+                  "bus": "",
+                  "level": 0,
+                  "preFader": false
+                }
+              ],
+              "automationEnabled": true,
+              "automation": [],
+              "latency": 0
+            }
+          },
+          "x-check": [
+            "/strip"
+          ],
+          "x-setup": [
+            {
+              "method": "mixer.setAutomation",
+              "params": {
+                "strip": "bells",
+                "target": "gain",
+                "points": [
+                  {
+                    "quarter": 0,
+                    "value": 0.2
+                  },
+                  {
+                    "quarter": 2,
+                    "value": 1
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "mixer.setAutomationFollowsClips",
+      "summary": "Choose whether moving or duplicating a clip takes the automation under it along.",
+      "description": "Saved with the project. On by default.",
+      "params": [
+        {
+          "name": "on",
+          "description": "True to move automation with clips.",
+          "required": true,
+          "schema": {
+            "type": "boolean"
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "$ref": "#/components/schemas/MixerState"
+        }
+      },
+      "errors": [],
+      "x-osc": {
+        "args": [
+          "on"
+        ]
+      },
+      "x-emits": [
+        "mixer.changed"
+      ],
+      "x-permission": "mixer",
+      "x-show-lock": true,
+      "examples": [
+        {
+          "name": "Keep automation where it is when clips move",
+          "params": [
+            {
+              "name": "on",
+              "value": false
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "latency": 0,
+              "mixTarget": "out:1-2",
+              "buses": [
+                {
+                  "id": "main",
+                  "name": "Main",
+                  "output": "out:1-2",
+                  "gain": 1,
+                  "pan": 0,
+                  "muted": false,
+                  "clock": "a",
+                  "peak": 0,
+                  "slots": [
+                    {
+                      "index": 0,
+                      "kind": "",
+                      "name": "",
+                      "loaded": "",
+                      "error": ""
+                    },
+                    {
+                      "index": 1,
+                      "kind": "",
+                      "name": "",
+                      "loaded": "",
+                      "error": ""
+                    },
+                    {
+                      "index": 2,
+                      "kind": "",
+                      "name": "",
+                      "loaded": "",
+                      "error": ""
+                    },
+                    {
+                      "index": 3,
+                      "kind": "",
+                      "name": "",
+                      "loaded": "",
+                      "error": ""
+                    }
+                  ]
+                }
+              ],
+              "groups": [
+                {
+                  "id": "main",
+                  "name": "Main",
+                  "kind": "sum",
+                  "link": false,
+                  "members": [
+                    "drums",
+                    "bells"
+                  ],
+                  "output": "out:1-2",
+                  "port": "",
+                  "gain": 1,
+                  "pan": 0,
+                  "muted": false,
+                  "intensity": 1,
+                  "colour": 0,
+                  "holdsAudio": true,
+                  "holdsSignal": false,
+                  "clock": "a"
+                }
+              ],
+              "automationFollowsClips": false
+            }
+          },
+          "x-check": [
+            "/automationFollowsClips"
           ]
         }
       ]
@@ -18177,7 +18542,8 @@
           "builtin",
           "faust",
           "plugin",
-          "wasm"
+          "wasm",
+          "rack"
         ]
       },
       "TrackSummary": {
@@ -20932,16 +21298,264 @@
           }
         }
       },
-      "AutomationMode": {
-        "type": "string",
-        "enum": [
-          "off",
-          "read",
-          "touch",
-          "latch",
-          "write"
+      "Rack": {
+        "type": "object",
+        "description": "A rack: chains of devices side by side in one slot (slot kind \"rack\", its spec in the slot's code). An audio rack gives every chain the slot's input and adds their outputs; an instrument rack sends each note to the chains whose key and velocity zones take it. Everything playable is a parameter of the slot: macro1..macroN (0..1), select (chain selector 0..127), <chain>.vol (0..2), <chain>.pan, <chain>.on, <device>.on, <device>.<param id> and <modulator>.<setting>, so mixer.setParameter, automation and MIDI learn work on them. Modulators (LFO, random, steps, envelope, follower, signal) move macros by themselves on top of where the knobs sit.",
+        "required": [
+          "type",
+          "chains",
+          "macros"
         ],
-        "description": "How a strip uses its automation. off: lanes are kept but ignored. read: lanes play; moving an automated control by hand overrides its lane until mixer.reenableAutomation. touch: while playing, a control moved by hand records over its lane until let go (mixer.touchControl, or half a second without a change), then glides back. latch: like touch but keeps recording the last value until stop. write: records every automated control from play to stop, then switches to latch. Show-safe never records."
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "audio",
+              "instrument"
+            ]
+          },
+          "nextId": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Next free number for new chain (c), device (d) and modulator (m) ids."
+          },
+          "chains": {
+            "type": "array",
+            "maxItems": 32,
+            "items": {
+              "type": "object",
+              "required": [
+                "id"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "description": "Like c1. Stays the same for the chain's life."
+                },
+                "name": {
+                  "type": "string",
+                  "maxLength": 200
+                },
+                "keys": {
+                  "type": "array",
+                  "items": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 127
+                  },
+                  "minItems": 2,
+                  "maxItems": 2,
+                  "description": "Lowest and highest note this chain plays (instrument racks). Default [0, 127]."
+                },
+                "velocities": {
+                  "type": "array",
+                  "items": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 127
+                  },
+                  "minItems": 2,
+                  "maxItems": 2,
+                  "description": "Velocities this chain plays (instrument racks). Default [1, 127]."
+                },
+                "select": {
+                  "type": "array",
+                  "items": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 127
+                  },
+                  "minItems": 2,
+                  "maxItems": 2,
+                  "description": "Chain selector values that turn this chain on. Default [0, 127]."
+                },
+                "devices": {
+                  "type": "array",
+                  "maxItems": 64,
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "id",
+                      "spec"
+                    ],
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "description": "Like d2. Stays the same for the device's life; devices keep running while ids stay."
+                      },
+                      "spec": {
+                        "type": "object",
+                        "description": "What to load, as for slots.set: kind (builtin, faust, wasm, plugin), name, code, path, pluginId, sandbox, state.",
+                        "required": [
+                          "kind"
+                        ],
+                        "properties": {
+                          "kind": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "macros": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 16,
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "maxLength": 200
+                },
+                "maps": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "device",
+                      "param"
+                    ],
+                    "properties": {
+                      "device": {
+                        "type": "string"
+                      },
+                      "param": {
+                        "type": "string"
+                      },
+                      "min": {
+                        "type": "number",
+                        "description": "The parameter's value at macro 0."
+                      },
+                      "max": {
+                        "type": "number",
+                        "description": "The parameter's value at macro 1."
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "modulators": {
+            "type": "array",
+            "maxItems": 16,
+            "description": "Modulators that move macros by themselves. Each adds its output times amount to the macros it targets. Their settings are parameters <id>.<setting> (all: on, depth; lfo: shape, sync, rate, division, phase; random: sync, rate, division, smooth; steps: division, glide, s1..sN; envelope: attack, decay, sustain, release in ms; follower: attack, release, gain; signal: value, smooth). A signal modulator's value is a plain 0..1 input, so automation, signal lanes, MIDI learn, OSC and extensions can all drive macros through it.",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "type"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "description": "Like m1. Stays the same for the modulator's life."
+                },
+                "type": {
+                  "type": "string",
+                  "enum": [
+                    "lfo",
+                    "random",
+                    "steps",
+                    "envelope",
+                    "follower",
+                    "signal"
+                  ],
+                  "description": "lfo: a wave, free in Hz or locked to the track's own clock. random: sample and hold, smoothable. steps: a step sequencer on the clock. envelope: opens on the notes the rack hears. follower: follows the audio level. signal: a 0..1 input anything can set."
+                },
+                "name": {
+                  "type": "string",
+                  "maxLength": 200
+                },
+                "steps": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 32,
+                  "description": "Steps: how many (default 8)."
+                },
+                "targets": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "macro"
+                    ],
+                    "properties": {
+                      "macro": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 16,
+                        "description": "Which macro, 1 for macro1."
+                      },
+                      "amount": {
+                        "type": "number",
+                        "minimum": -1,
+                        "maximum": 1,
+                        "description": "How far it moves the macro: output times amount (default 0.5)."
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "errors": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Devices that failed to load, by id, with why. Read only."
+          },
+          "now": {
+            "type": "object",
+            "description": "Read only: where each macro is now with its modulation (0..1), and each modulator's output (lfo and random -1..1, the others 0..1).",
+            "properties": {
+              "macros": {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                }
+              },
+              "modulators": {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                }
+              }
+            }
+          }
+        }
+      },
+      "ExtensionLogLine": {
+        "type": "object",
+        "required": [
+          "stream",
+          "line",
+          "atMs"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "stream": {
+            "type": "string",
+            "enum": [
+              "stdout",
+              "stderr",
+              "host"
+            ]
+          },
+          "line": {
+            "type": "string"
+          },
+          "atMs": {
+            "type": "integer",
+            "description": "When the line arrived, in milliseconds since the Unix epoch."
+          }
+        }
       },
       "MidiEffectParam": {
         "type": "object",
@@ -21125,31 +21739,16 @@
           }
         }
       },
-      "ExtensionLogLine": {
-        "type": "object",
-        "required": [
-          "stream",
-          "line",
-          "atMs"
+      "AutomationMode": {
+        "type": "string",
+        "enum": [
+          "off",
+          "read",
+          "touch",
+          "latch",
+          "write"
         ],
-        "additionalProperties": false,
-        "properties": {
-          "stream": {
-            "type": "string",
-            "enum": [
-              "stdout",
-              "stderr",
-              "host"
-            ]
-          },
-          "line": {
-            "type": "string"
-          },
-          "atMs": {
-            "type": "integer",
-            "description": "When the line arrived, in milliseconds since the Unix epoch."
-          }
-        }
+        "description": "How a strip uses its automation. off: lanes are kept but ignored. read: lanes play; moving an automated control by hand overrides its lane until mixer.reenableAutomation. touch: while playing, a control moved by hand records over its lane until let go (mixer.touchControl, or half a second without a change), then glides back. latch: like touch but keeps recording the last value until stop. write: records every automated control from play to stop, then switches to latch. Show-safe never records."
       },
       "CueId": {
         "type": "string",

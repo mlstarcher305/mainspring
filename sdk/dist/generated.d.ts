@@ -95,7 +95,7 @@ export type TrackKind = string;
 export type MonitorMode = "off" | "auto" | "on";
 /** How a track plays audio clips that follow the tempo. stretch keeps their pitch while the tempo moves (the time stretcher). varispeed plays them faster or slower like tape, so pitch follows speed; on a varispeed track new audio clips follow the tempo from the start. Clips at their own speed play the same either way. */
 export type ClipPlayer = "stretch" | "varispeed";
-export type SlotKind = "" | "builtin" | "faust" | "plugin" | "wasm";
+export type SlotKind = "" | "builtin" | "faust" | "plugin" | "wasm" | "rack";
 export interface TrackSummary {
     id: TrackId;
     name: string;
@@ -888,8 +888,71 @@ export interface MeterChange {
     numerator: number;
     denominator: 1 | 2 | 4 | 8 | 16 | 32;
 }
-/** How a strip uses its automation. off: lanes are kept but ignored. read: lanes play; moving an automated control by hand overrides its lane until mixer.reenableAutomation. touch: while playing, a control moved by hand records over its lane until let go (mixer.touchControl, or half a second without a change), then glides back. latch: like touch but keeps recording the last value until stop. write: records every automated control from play to stop, then switches to latch. Show-safe never records. */
-export type AutomationMode = "off" | "read" | "touch" | "latch" | "write";
+/** A rack: chains of devices side by side in one slot (slot kind "rack", its spec in the slot's code). An audio rack gives every chain the slot's input and adds their outputs; an instrument rack sends each note to the chains whose key and velocity zones take it. Everything playable is a parameter of the slot: macro1..macroN (0..1), select (chain selector 0..127), <chain>.vol (0..2), <chain>.pan, <chain>.on, <device>.on, <device>.<param id> and <modulator>.<setting>, so mixer.setParameter, automation and MIDI learn work on them. Modulators (LFO, random, steps, envelope, follower, signal) move macros by themselves on top of where the knobs sit. */
+export interface Rack {
+    type: "audio" | "instrument";
+    /** Next free number for new chain (c), device (d) and modulator (m) ids. */
+    nextId?: number;
+    chains: {
+        /** Like c1. Stays the same for the chain's life. */
+        id: string;
+        name?: string;
+        /** Lowest and highest note this chain plays (instrument racks). Default [0, 127]. */
+        keys?: number[];
+        /** Velocities this chain plays (instrument racks). Default [1, 127]. */
+        velocities?: number[];
+        /** Chain selector values that turn this chain on. Default [0, 127]. */
+        select?: number[];
+        devices?: {
+            /** Like d2. Stays the same for the device's life; devices keep running while ids stay. */
+            id: string;
+            /** What to load, as for slots.set: kind (builtin, faust, wasm, plugin), name, code, path, pluginId, sandbox, state. */
+            spec: {
+                kind: string;
+            };
+        }[];
+    }[];
+    macros: {
+        name?: string;
+        maps?: {
+            device: string;
+            param: string;
+            /** The parameter's value at macro 0. */
+            min?: number;
+            /** The parameter's value at macro 1. */
+            max?: number;
+        }[];
+    }[];
+    /** Modulators that move macros by themselves. Each adds its output times amount to the macros it targets. Their settings are parameters <id>.<setting> (all: on, depth; lfo: shape, sync, rate, division, phase; random: sync, rate, division, smooth; steps: division, glide, s1..sN; envelope: attack, decay, sustain, release in ms; follower: attack, release, gain; signal: value, smooth). A signal modulator's value is a plain 0..1 input, so automation, signal lanes, MIDI learn, OSC and extensions can all drive macros through it. */
+    modulators?: Array<{
+        /** Like m1. Stays the same for the modulator's life. */
+        id: string;
+        /** lfo: a wave, free in Hz or locked to the track's own clock. random: sample and hold, smoothable. steps: a step sequencer on the clock. envelope: opens on the notes the rack hears. follower: follows the audio level. signal: a 0..1 input anything can set. */
+        type: "lfo" | "random" | "steps" | "envelope" | "follower" | "signal";
+        name?: string;
+        /** Steps: how many (default 8). */
+        steps?: number;
+        targets?: {
+            /** Which macro, 1 for macro1. */
+            macro: number;
+            /** How far it moves the macro: output times amount (default 0.5). */
+            amount?: number;
+        }[];
+    }>;
+    /** Devices that failed to load, by id, with why. Read only. */
+    errors?: Record<string, unknown>;
+    /** Read only: where each macro is now with its modulation (0..1), and each modulator's output (lfo and random -1..1, the others 0..1). */
+    now?: {
+        macros?: number[];
+        modulators?: number[];
+    };
+}
+export interface ExtensionLogLine {
+    stream: "stdout" | "stderr" | "host";
+    line: string;
+    /** When the line arrived, in milliseconds since the Unix epoch. */
+    atMs: number;
+}
 export interface MidiEffectParam {
     /** Stable between loads of the same effect. */
     id: string;
@@ -942,12 +1005,8 @@ export interface TrackKindSlotFx {
     code?: string;
     pluginId?: string;
 }
-export interface ExtensionLogLine {
-    stream: "stdout" | "stderr" | "host";
-    line: string;
-    /** When the line arrived, in milliseconds since the Unix epoch. */
-    atMs: number;
-}
+/** How a strip uses its automation. off: lanes are kept but ignored. read: lanes play; moving an automated control by hand overrides its lane until mixer.reenableAutomation. touch: while playing, a control moved by hand records over its lane until let go (mixer.touchControl, or half a second without a change), then glides back. latch: like touch but keeps recording the last value until stop. write: records every automated control from play to stop, then switches to latch. Show-safe never records. */
+export type AutomationMode = "off" | "read" | "touch" | "latch" | "write";
 /** A cue's id, such as "q1". */
 export type CueId = string;
 /** What happens when a cue's end is reached: next plays the next cue in the list (straight on when it starts there, otherwise a jump on the exact sample); stop stops, ready at the next cue; wait stops, then plays the next cue after the cue's wait; loop plays the cue again until Go or a jump (a vamp). */
@@ -1248,7 +1307,7 @@ export interface SlotsSetParams {
     track: TrackId;
     /** 0 is the instrument slot; 1 and up are the insert effects, in order. A slot past the end of the chain grows it (to at most 127), with empty slots between. */
     slot: number;
-    /** What to load: "builtin" (by name: synth, sampler, click, tone), "faust" (Faust code), "wasm" (a WebAssembly module, see docs/WASM.md), "plugin" (a VST3 or Audio Unit by pluginId, desktop app only), or "" to empty the slot. */
+    /** What to load: "builtin" (by name: synth, sampler, click, tone), "faust" (Faust code), "wasm" (a WebAssembly module, see docs/WASM.md), "plugin" (a VST3 or Audio Unit by pluginId, desktop app only), "rack" (chains of devices side by side; name "audio" or "instrument" for a new one, code for a saved one, see racks.get), or "" to empty the slot. */
     kind: SlotKind;
     /** Built-in instrument name (synth, sampler, click, tone), or a display name for Faust code or a WebAssembly module. */
     name?: string;
@@ -1263,103 +1322,35 @@ export interface SlotsSetParams {
 }
 /** Result of slots.set. */
 export type SlotsSetResult = SlotState;
-/** Parameters of midifx.list. */
-export interface MidifxListParams {
-    /** The track's id. */
-    track: TrackId;
+/** Parameters of racks.get. */
+export interface RacksGetParams {
+    /** The track or group. */
+    strip: StripId;
+    /** The slot that holds the rack. */
+    slot: number;
 }
-/** Result of midifx.list. */
-export type MidifxListResult = MidiEffectList;
-/** Parameters of midifx.add. */
-export interface MidifxAddParams {
-    /** The track's id. */
-    track: TrackId;
-    /** Where in the chain, from 0; leave it out to add at the end. */
-    index?: number;
-    /** What to load: "builtin" (arpeggiator, chord, scale or note-length), "wasm" (a WebAssembly module whose meta says "midiEffect": true, see docs/WASM.md) or "plugin" (an AU MIDI FX or a VST3 that plays MIDI, desktop app only). */
-    kind: "builtin" | "wasm" | "plugin";
-    /** Built-in effect name, or a display name for a WebAssembly module. */
-    name?: string;
-    /** The module's bytes in base64, for kind wasm. */
-    code?: string;
-    /** A .wasm file on this computer. Reloaded when the file changes. Only from programs on this computer. */
-    path?: string;
-    /** The plugin's identifier, for kind plugin. */
-    pluginId?: string;
-    /** For plugins: run it in its own process (see slots.set). */
-    sandbox?: boolean;
+/** Result of racks.get. */
+export type RacksGetResult = Rack;
+/** Parameters of racks.set. */
+export interface RacksSetParams {
+    /** The track or group. */
+    strip: StripId;
+    /** The slot that holds the rack. */
+    slot: number;
+    /** The rack as racks.get gives it (errors and now are ignored). */
+    rack: Rack;
 }
-/** Result of midifx.add. */
-export type MidifxAddResult = MidiEffect;
-/** Parameters of midifx.set. */
-export interface MidifxSetParams {
-    /** The track's id. */
-    track: TrackId;
-    /** The effect's place in the chain, from 0. */
-    index: number;
-    /** What to load: "builtin" (arpeggiator, chord, scale or note-length), "wasm" (a WebAssembly module whose meta says "midiEffect": true, see docs/WASM.md) or "plugin" (an AU MIDI FX or a VST3 that plays MIDI, desktop app only). */
-    kind: "builtin" | "wasm" | "plugin";
-    /** Built-in effect name, or a display name for a WebAssembly module. */
-    name?: string;
-    /** The module's bytes in base64, for kind wasm. */
-    code?: string;
-    /** A .wasm file on this computer. Reloaded when the file changes. Only from programs on this computer. */
-    path?: string;
-    /** The plugin's identifier, for kind plugin. */
-    pluginId?: string;
-    /** For plugins: run it in its own process (see slots.set). */
-    sandbox?: boolean;
+/** Result of racks.set. */
+export type RacksSetResult = Rack;
+/** Parameters of racks.group. */
+export interface RacksGroupParams {
+    /** The track or group. */
+    strip: StripId;
+    /** The slot that holds the rack. */
+    slot: number;
 }
-/** Result of midifx.set. */
-export type MidifxSetResult = MidiEffect;
-/** Parameters of midifx.remove. */
-export interface MidifxRemoveParams {
-    /** The track's id. */
-    track: TrackId;
-    /** The effect's place in the chain, from 0. */
-    index: number;
-}
-/** Result of midifx.remove. */
-export type MidifxRemoveResult = MidiEffectList;
-/** Parameters of midifx.move. */
-export interface MidifxMoveParams {
-    /** The track's id. */
-    track: TrackId;
-    /** Its place now. */
-    from: number;
-    /** Its new place. */
-    to: number;
-}
-/** Result of midifx.move. */
-export type MidifxMoveResult = MidiEffectList;
-/** Parameters of midifx.setBypass. */
-export interface MidifxSetBypassParams {
-    /** The track's id. */
-    track: TrackId;
-    /** The effect's place in the chain, from 0. */
-    index: number;
-    /** True passes notes through untouched. */
-    bypass: boolean;
-}
-/** Result of midifx.setBypass. */
-export type MidifxSetBypassResult = MidiEffect;
-/** Parameters of midifx.setParameter. */
-export interface MidifxSetParameterParams {
-    /** The track's id. */
-    track: TrackId;
-    /** The effect's place in the chain, from 0. */
-    index: number;
-    /** The parameter's id, from midifx.list. */
-    id: string;
-    /** The new value, in the parameter's range. */
-    value: number;
-}
-/** Result of midifx.setParameter. */
-export type MidifxSetParameterResult = MidiEffect;
-/** Result of midifx.catalog. */
-export type MidifxCatalogResult = {
-    effects: MidiEffectChoice[];
-};
+/** Result of racks.group. */
+export type RacksGroupResult = Rack;
 /** Parameters of clips.addMidi. */
 export interface ClipsAddMidiParams {
     /** The track's id. */
@@ -1538,60 +1529,6 @@ export interface MixerSetAutomationEnabledParams {
 }
 /** Result of mixer.setAutomationEnabled. */
 export type MixerSetAutomationEnabledResult = Strip;
-/** Parameters of mixer.setAutomationMode. */
-export interface MixerSetAutomationModeParams {
-    /** A track id, a group id or "master". */
-    strip: StripId;
-    /** The mode. */
-    mode: AutomationMode;
-}
-/** Result of mixer.setAutomationMode. */
-export type MixerSetAutomationModeResult = Strip;
-/** Parameters of mixer.reenableAutomation. */
-export interface MixerReenableAutomationParams {
-    /** A track id, a group id or "master". Leave out for every strip. */
-    strip?: StripId;
-    /** One lane's target. Leave out for every lane of the strip. */
-    target?: AutomationTarget;
-}
-/** Result of mixer.reenableAutomation. */
-export type MixerReenableAutomationResult = {
-    /** False when nothing was overridden. */
-    reenabled: boolean;
-};
-/** Parameters of mixer.touchControl. */
-export interface MixerTouchControlParams {
-    /** A track id, a group id or "master". */
-    strip: StripId;
-    /** The control's target. */
-    target: AutomationTarget;
-    /** True when grabbed, false when let go. */
-    down: boolean;
-}
-/** Result of mixer.touchControl. */
-export type MixerTouchControlResult = Strip;
-/** Parameters of mixer.shiftAutomation. */
-export interface MixerShiftAutomationParams {
-    /** A track id, a group id or "master". */
-    strip: StripId;
-    /** Start of the range, in quarters. */
-    from: number;
-    /** End of the range, in quarters (after from). */
-    to: number;
-    /** Quarters to move by (negative: earlier). */
-    delta: number;
-    /** True to keep the originals. Default false. */
-    copy?: boolean;
-}
-/** Result of mixer.shiftAutomation. */
-export type MixerShiftAutomationResult = Strip;
-/** Parameters of mixer.setAutomationFollowsClips. */
-export interface MixerSetAutomationFollowsClipsParams {
-    /** True to move automation with clips. */
-    on: boolean;
-}
-/** Result of mixer.setAutomationFollowsClips. */
-export type MixerSetAutomationFollowsClipsResult = MixerState;
 /** Parameters of mixer.parameters. */
 export interface MixerParametersParams {
     /** A track id, a bus id or "master". */
@@ -2376,6 +2313,15 @@ export interface MixerMoveSlotParams {
 }
 /** Result of mixer.moveSlot. */
 export type MixerMoveSlotResult = Strip;
+/** Parameters of mixer.removeSlot. */
+export interface MixerRemoveSlotParams {
+    /** The track, bus or "master". */
+    strip: StripId;
+    /** The slot to take out: 1 and up on tracks, 0 and up on buses. */
+    slot: number;
+}
+/** Result of mixer.removeSlot. */
+export type MixerRemoveSlotResult = Strip;
 /** Result of kinds.list. */
 export type KindsListResult = {
     kinds: TrackKindInfo[];
@@ -2484,15 +2430,157 @@ export interface TracksSetMidiOutputParams {
 }
 /** Result of tracks.setMidiOutput. */
 export type TracksSetMidiOutputResult = Track;
-/** Parameters of mixer.removeSlot. */
-export interface MixerRemoveSlotParams {
-    /** The track, bus or "master". */
-    strip: StripId;
-    /** The slot to take out: 1 and up on tracks, 0 and up on buses. */
-    slot: number;
+/** Parameters of midifx.list. */
+export interface MidifxListParams {
+    /** The track's id. */
+    track: TrackId;
 }
-/** Result of mixer.removeSlot. */
-export type MixerRemoveSlotResult = Strip;
+/** Result of midifx.list. */
+export type MidifxListResult = MidiEffectList;
+/** Parameters of midifx.add. */
+export interface MidifxAddParams {
+    /** The track's id. */
+    track: TrackId;
+    /** Where in the chain, from 0; leave it out to add at the end. */
+    index?: number;
+    /** What to load: "builtin" (arpeggiator, chord, scale or note-length), "wasm" (a WebAssembly module whose meta says "midiEffect": true, see docs/WASM.md) or "plugin" (an AU MIDI FX or a VST3 that plays MIDI, desktop app only). */
+    kind: "builtin" | "wasm" | "plugin";
+    /** Built-in effect name, or a display name for a WebAssembly module. */
+    name?: string;
+    /** The module's bytes in base64, for kind wasm. */
+    code?: string;
+    /** A .wasm file on this computer. Reloaded when the file changes. Only from programs on this computer. */
+    path?: string;
+    /** The plugin's identifier, for kind plugin. */
+    pluginId?: string;
+    /** For plugins: run it in its own process (see slots.set). */
+    sandbox?: boolean;
+}
+/** Result of midifx.add. */
+export type MidifxAddResult = MidiEffect;
+/** Parameters of midifx.set. */
+export interface MidifxSetParams {
+    /** The track's id. */
+    track: TrackId;
+    /** The effect's place in the chain, from 0. */
+    index: number;
+    /** What to load: "builtin" (arpeggiator, chord, scale or note-length), "wasm" (a WebAssembly module whose meta says "midiEffect": true, see docs/WASM.md) or "plugin" (an AU MIDI FX or a VST3 that plays MIDI, desktop app only). */
+    kind: "builtin" | "wasm" | "plugin";
+    /** Built-in effect name, or a display name for a WebAssembly module. */
+    name?: string;
+    /** The module's bytes in base64, for kind wasm. */
+    code?: string;
+    /** A .wasm file on this computer. Reloaded when the file changes. Only from programs on this computer. */
+    path?: string;
+    /** The plugin's identifier, for kind plugin. */
+    pluginId?: string;
+    /** For plugins: run it in its own process (see slots.set). */
+    sandbox?: boolean;
+}
+/** Result of midifx.set. */
+export type MidifxSetResult = MidiEffect;
+/** Parameters of midifx.remove. */
+export interface MidifxRemoveParams {
+    /** The track's id. */
+    track: TrackId;
+    /** The effect's place in the chain, from 0. */
+    index: number;
+}
+/** Result of midifx.remove. */
+export type MidifxRemoveResult = MidiEffectList;
+/** Parameters of midifx.move. */
+export interface MidifxMoveParams {
+    /** The track's id. */
+    track: TrackId;
+    /** Its place now. */
+    from: number;
+    /** Its new place. */
+    to: number;
+}
+/** Result of midifx.move. */
+export type MidifxMoveResult = MidiEffectList;
+/** Parameters of midifx.setBypass. */
+export interface MidifxSetBypassParams {
+    /** The track's id. */
+    track: TrackId;
+    /** The effect's place in the chain, from 0. */
+    index: number;
+    /** True passes notes through untouched. */
+    bypass: boolean;
+}
+/** Result of midifx.setBypass. */
+export type MidifxSetBypassResult = MidiEffect;
+/** Parameters of midifx.setParameter. */
+export interface MidifxSetParameterParams {
+    /** The track's id. */
+    track: TrackId;
+    /** The effect's place in the chain, from 0. */
+    index: number;
+    /** The parameter's id, from midifx.list. */
+    id: string;
+    /** The new value, in the parameter's range. */
+    value: number;
+}
+/** Result of midifx.setParameter. */
+export type MidifxSetParameterResult = MidiEffect;
+/** Result of midifx.catalog. */
+export type MidifxCatalogResult = {
+    effects: MidiEffectChoice[];
+};
+/** Parameters of mixer.setAutomationMode. */
+export interface MixerSetAutomationModeParams {
+    /** A track id, a group id or "master". */
+    strip: StripId;
+    /** The mode. */
+    mode: AutomationMode;
+}
+/** Result of mixer.setAutomationMode. */
+export type MixerSetAutomationModeResult = Strip;
+/** Parameters of mixer.reenableAutomation. */
+export interface MixerReenableAutomationParams {
+    /** A track id, a group id or "master". Leave out for every strip. */
+    strip?: StripId;
+    /** One lane's target. Leave out for every lane of the strip. */
+    target?: AutomationTarget;
+}
+/** Result of mixer.reenableAutomation. */
+export type MixerReenableAutomationResult = {
+    /** False when nothing was overridden. */
+    reenabled: boolean;
+};
+/** Parameters of mixer.touchControl. */
+export interface MixerTouchControlParams {
+    /** A track id, a group id or "master". */
+    strip: StripId;
+    /** The control's target. */
+    target: AutomationTarget;
+    /** True when grabbed, false when let go. */
+    down: boolean;
+}
+/** Result of mixer.touchControl. */
+export type MixerTouchControlResult = Strip;
+/** Parameters of mixer.shiftAutomation. */
+export interface MixerShiftAutomationParams {
+    /** A track id, a group id or "master". */
+    strip: StripId;
+    /** Start of the range, in quarters. */
+    from: number;
+    /** End of the range, in quarters (after from). */
+    to: number;
+    /** Quarters to move by (negative: earlier). */
+    delta: number;
+    /** True to keep the originals. Default false. */
+    copy?: boolean;
+}
+/** Result of mixer.shiftAutomation. */
+export type MixerShiftAutomationResult = Strip;
+/** Parameters of mixer.setAutomationFollowsClips. */
+export interface MixerSetAutomationFollowsClipsParams {
+    /** True to move automation with clips. */
+    on: boolean;
+}
+/** Result of mixer.setAutomationFollowsClips. */
+export type MixerSetAutomationFollowsClipsResult = MixerState;
 /** Result of cues.list. */
 export type CuesListResult = CueList;
 /** Parameters of cues.add. */
@@ -2680,37 +2768,17 @@ export interface Methods {
         params: SlotsSetParams;
         result: SlotsSetResult;
     };
-    "midifx.list": {
-        params: MidifxListParams;
-        result: MidifxListResult;
+    "racks.get": {
+        params: RacksGetParams;
+        result: RacksGetResult;
     };
-    "midifx.add": {
-        params: MidifxAddParams;
-        result: MidifxAddResult;
+    "racks.set": {
+        params: RacksSetParams;
+        result: RacksSetResult;
     };
-    "midifx.set": {
-        params: MidifxSetParams;
-        result: MidifxSetResult;
-    };
-    "midifx.remove": {
-        params: MidifxRemoveParams;
-        result: MidifxRemoveResult;
-    };
-    "midifx.move": {
-        params: MidifxMoveParams;
-        result: MidifxMoveResult;
-    };
-    "midifx.setBypass": {
-        params: MidifxSetBypassParams;
-        result: MidifxSetBypassResult;
-    };
-    "midifx.setParameter": {
-        params: MidifxSetParameterParams;
-        result: MidifxSetParameterResult;
-    };
-    "midifx.catalog": {
-        params: Record<string, never>;
-        result: MidifxCatalogResult;
+    "racks.group": {
+        params: RacksGroupParams;
+        result: RacksGroupResult;
     };
     "clips.addMidi": {
         params: ClipsAddMidiParams;
@@ -2779,26 +2847,6 @@ export interface Methods {
     "mixer.setAutomationEnabled": {
         params: MixerSetAutomationEnabledParams;
         result: MixerSetAutomationEnabledResult;
-    };
-    "mixer.setAutomationMode": {
-        params: MixerSetAutomationModeParams;
-        result: MixerSetAutomationModeResult;
-    };
-    "mixer.reenableAutomation": {
-        params: MixerReenableAutomationParams;
-        result: MixerReenableAutomationResult;
-    };
-    "mixer.touchControl": {
-        params: MixerTouchControlParams;
-        result: MixerTouchControlResult;
-    };
-    "mixer.shiftAutomation": {
-        params: MixerShiftAutomationParams;
-        result: MixerShiftAutomationResult;
-    };
-    "mixer.setAutomationFollowsClips": {
-        params: MixerSetAutomationFollowsClipsParams;
-        result: MixerSetAutomationFollowsClipsResult;
     };
     "mixer.parameters": {
         params: MixerParametersParams;
@@ -3128,6 +3176,10 @@ export interface Methods {
         params: MixerMoveSlotParams;
         result: MixerMoveSlotResult;
     };
+    "mixer.removeSlot": {
+        params: MixerRemoveSlotParams;
+        result: MixerRemoveSlotResult;
+    };
     "kinds.list": {
         params: Record<string, never>;
         result: KindsListResult;
@@ -3180,9 +3232,57 @@ export interface Methods {
         params: TracksSetMidiOutputParams;
         result: TracksSetMidiOutputResult;
     };
-    "mixer.removeSlot": {
-        params: MixerRemoveSlotParams;
-        result: MixerRemoveSlotResult;
+    "midifx.list": {
+        params: MidifxListParams;
+        result: MidifxListResult;
+    };
+    "midifx.add": {
+        params: MidifxAddParams;
+        result: MidifxAddResult;
+    };
+    "midifx.set": {
+        params: MidifxSetParams;
+        result: MidifxSetResult;
+    };
+    "midifx.remove": {
+        params: MidifxRemoveParams;
+        result: MidifxRemoveResult;
+    };
+    "midifx.move": {
+        params: MidifxMoveParams;
+        result: MidifxMoveResult;
+    };
+    "midifx.setBypass": {
+        params: MidifxSetBypassParams;
+        result: MidifxSetBypassResult;
+    };
+    "midifx.setParameter": {
+        params: MidifxSetParameterParams;
+        result: MidifxSetParameterResult;
+    };
+    "midifx.catalog": {
+        params: Record<string, never>;
+        result: MidifxCatalogResult;
+    };
+    "mixer.setAutomationMode": {
+        params: MixerSetAutomationModeParams;
+        result: MixerSetAutomationModeResult;
+    };
+    "mixer.reenableAutomation": {
+        params: MixerReenableAutomationParams;
+        result: MixerReenableAutomationResult;
+    };
+    "mixer.touchControl": {
+        params: MixerTouchControlParams;
+        result: MixerTouchControlResult;
+    };
+    "mixer.shiftAutomation": {
+        params: MixerShiftAutomationParams;
+        result: MixerShiftAutomationResult;
+    };
+    "mixer.setAutomationFollowsClips": {
+        params: MixerSetAutomationFollowsClipsParams;
+        result: MixerSetAutomationFollowsClipsResult;
     };
     "cues.list": {
         params: Record<string, never>;
@@ -3472,54 +3572,25 @@ export declare class GeneratedApi {
          */
         set: (params: SlotsSetParams) => Promise<SlotsSetResult>;
     };
-    readonly midifx: {
+    readonly racks: {
         /**
-         * The MIDI effects on a track, in the order notes meet them.
-         * MIDI effects sit in front of the instrument and change notes as they pass: clip notes, live playing and the track's pattern alike. What comes out of the last one is what the instrument, the inserts and the track's MIDI output get. Recordings keep what was played in, before the effects.
-         * Errors: NotFound, InvalidValue.
+         * Read the rack in a slot: its chains, devices, zones and macros.
+         * Load a new rack with slots.set kind "rack" (name "audio" or "instrument"), or wrap what a slot holds with racks.group. Its knobs are ordinary parameters of the slot: see mixer.parameters.
+         * Errors: NotFound.
          */
-        list: (params: MidifxListParams) => Promise<MidifxListResult>;
+        get: (params: RacksGetParams) => Promise<RacksGetResult>;
         /**
-         * Add a MIDI effect to a track: an arpeggiator, a chord, a scale, a Wasm MIDI effect or a plugin's MIDI effect.
-         * Built-ins load at once; modules and plugins load in the background (loading is true until they are ready; track.changed says when). Something that is not a MIDI effect stays in its place with an error and passes notes through. Use midifx.catalog for what is installed.
-         * Errors: NotFound, InvalidValue, LocalOnly, Unavailable, ShowLocked.
+         * Change a rack: add or remove chains and devices, set zones, map macros, add modulators.
+         * Send the whole rack back with your changes. Devices whose id and source stay the same keep running (with their sound and settings); new ones load now, removed ones stop. Give new chains, devices and modulators new ids (c, d and m followed by a number, see nextId). A macro moves each mapped device parameter from min (macro at 0) to max (macro at 1). One undo step. Modulators move macros by themselves; their settings are parameters (see Rack).
+         * Errors: NotFound, InvalidValue, Unavailable, LocalOnly, ShowLocked.
          */
-        add: (params: MidifxAddParams) => Promise<MidifxAddResult>;
+        set: (params: RacksSetParams) => Promise<RacksSetResult>;
         /**
-         * Replace the MIDI effect in one place of a track's chain.
-         * Keeps its place and bypass; parameter values start again from the new effect's defaults.
-         * Errors: NotFound, InvalidValue, LocalOnly, Unavailable, ShowLocked.
-         */
-        set: (params: MidifxSetParams) => Promise<MidifxSetResult>;
-        /**
-         * Take a MIDI effect out of a track's chain.
-         * Notes it was playing stop.
+         * Put what a slot holds into a new rack, as its first chain.
+         * The device keeps its settings, parameter values, automation and controls (their targets move from param:SLOT:ID to param:SLOT:dN.ID). An instrument slot becomes an instrument rack, an effect an audio rack. One undo step.
          * Errors: NotFound, InvalidValue, ShowLocked.
          */
-        remove: (params: MidifxRemoveParams) => Promise<MidifxRemoveResult>;
-        /**
-         * Move a MIDI effect to another place in the chain.
-         * The effects between shift over. Order matters: a scale before an arpeggiator corrects the held notes, after it corrects each step.
-         * Errors: NotFound, InvalidValue, ShowLocked.
-         */
-        move: (params: MidifxMoveParams) => Promise<MidifxMoveResult>;
-        /**
-         * Turn a MIDI effect off (notes pass through) or back on.
-         * Safe during a show. Notes it was playing stop when it changes.
-         * Errors: NotFound, InvalidValue.
-         */
-        setBypass: (params: MidifxSetBypassParams) => Promise<MidifxSetBypassResult>;
-        /**
-         * Set a parameter of a MIDI effect.
-         * The value is clamped to the parameter's range (list parameters round to a whole number) and kept with the project. Safe during a show.
-         * Errors: NotFound, InvalidValue.
-         */
-        setParameter: (params: MidifxSetParameterParams) => Promise<MidifxSetParameterResult>;
-        /**
-         * What can go in a MIDI-effect chain on this computer.
-         * The built-in effects, then the WebAssembly MIDI effects that are turned on in Settings > Extensions (from the modules folders and from extensions such as the MIDI effects pack). Plugins are listed by the desktop app's plugin browser.
-         */
-        catalog: () => Promise<MidifxCatalogResult>;
+        group: (params: RacksGroupParams) => Promise<RacksGroupResult>;
     };
     readonly clips: {
         /**
@@ -3721,35 +3792,6 @@ export declare class GeneratedApi {
          */
         setAutomationEnabled: (params: MixerSetAutomationEnabledParams) => Promise<MixerSetAutomationEnabledResult>;
         /**
-         * Choose how a strip uses its automation: off, read, touch, latch or write.
-         * Recordings in progress on the strip end where they are. Undoable.
-         * Errors: NotFound.
-         */
-        setAutomationMode: (params: MixerSetAutomationModeParams) => Promise<MixerSetAutomationModeResult>;
-        /**
-         * Let lanes overridden by hand play again.
-         * One lane (strip and target), every lane of a strip (strip only) or every lane of every strip (no params).
-         * Errors: NotFound.
-         */
-        reenableAutomation: (params?: MixerReenableAutomationParams) => Promise<MixerReenableAutomationResult>;
-        /**
-         * Hold or let go of a control, for touch and latch recording.
-         * A surface with touch-sensitive faders calls this when a fader is grabbed (down true) and released (false). Without it a control counts as held while it keeps moving and as let go after half a second without a change.
-         * Errors: NotFound.
-         */
-        touchControl: (params: MixerTouchControlParams) => Promise<MixerTouchControlResult>;
-        /**
-         * Move or copy every lane's points in a range of a strip.
-         * Points from `from` up to `to` (quarters on the strip's clock) move by `delta` quarters, replacing what was at the destination; with copy true the originals stay. Lanes with no point in the range are left alone. One undo step. clips.move and clips.duplicate do this themselves when automationFollowsClips is on.
-         * Errors: NotFound, InvalidValue, ShowLocked.
-         */
-        shiftAutomation: (params: MixerShiftAutomationParams) => Promise<MixerShiftAutomationResult>;
-        /**
-         * Choose whether moving or duplicating a clip takes the automation under it along.
-         * Saved with the project. On by default.
-         */
-        setAutomationFollowsClips: (params: MixerSetAutomationFollowsClipsParams) => Promise<MixerSetAutomationFollowsClipsResult>;
-        /**
          * List the parameters of the instrument or effect in a slot, with their values.
          * Built-in instruments, Faust modules (their sliders, knobs and buttons) and plugins have parameters. An empty slot has none.
          * Errors: NotFound.
@@ -3851,6 +3893,35 @@ export declare class GeneratedApi {
          * Errors: NotFound, InvalidValue, ShowLocked.
          */
         removeSlot: (params: MixerRemoveSlotParams) => Promise<MixerRemoveSlotResult>;
+        /**
+         * Choose how a strip uses its automation: off, read, touch, latch or write.
+         * Recordings in progress on the strip end where they are. Undoable.
+         * Errors: NotFound.
+         */
+        setAutomationMode: (params: MixerSetAutomationModeParams) => Promise<MixerSetAutomationModeResult>;
+        /**
+         * Let lanes overridden by hand play again.
+         * One lane (strip and target), every lane of a strip (strip only) or every lane of every strip (no params).
+         * Errors: NotFound.
+         */
+        reenableAutomation: (params?: MixerReenableAutomationParams) => Promise<MixerReenableAutomationResult>;
+        /**
+         * Hold or let go of a control, for touch and latch recording.
+         * A surface with touch-sensitive faders calls this when a fader is grabbed (down true) and released (false). Without it a control counts as held while it keeps moving and as let go after half a second without a change.
+         * Errors: NotFound.
+         */
+        touchControl: (params: MixerTouchControlParams) => Promise<MixerTouchControlResult>;
+        /**
+         * Move or copy every lane's points in a range of a strip.
+         * Points from `from` up to `to` (quarters on the strip's clock) move by `delta` quarters, replacing what was at the destination; with copy true the originals stay. Lanes with no point in the range are left alone. One undo step. clips.move and clips.duplicate do this themselves when automationFollowsClips is on.
+         * Errors: NotFound, InvalidValue, ShowLocked.
+         */
+        shiftAutomation: (params: MixerShiftAutomationParams) => Promise<MixerShiftAutomationResult>;
+        /**
+         * Choose whether moving or duplicating a clip takes the automation under it along.
+         * Saved with the project. On by default.
+         */
+        setAutomationFollowsClips: (params: MixerSetAutomationFollowsClipsParams) => Promise<MixerSetAutomationFollowsClipsResult>;
     };
     readonly export: {
         /**
@@ -4179,6 +4250,55 @@ export declare class GeneratedApi {
          * Start the peaks and the late and dropout counts again.
          */
         reset: () => Promise<PerformanceResetResult>;
+    };
+    readonly midifx: {
+        /**
+         * The MIDI effects on a track, in the order notes meet them.
+         * MIDI effects sit in front of the instrument and change notes as they pass: clip notes, live playing and the track's pattern alike. What comes out of the last one is what the instrument, the inserts and the track's MIDI output get. Recordings keep what was played in, before the effects.
+         * Errors: NotFound, InvalidValue.
+         */
+        list: (params: MidifxListParams) => Promise<MidifxListResult>;
+        /**
+         * Add a MIDI effect to a track: an arpeggiator, a chord, a scale, a Wasm MIDI effect or a plugin's MIDI effect.
+         * Built-ins load at once; modules and plugins load in the background (loading is true until they are ready; track.changed says when). Something that is not a MIDI effect stays in its place with an error and passes notes through. Use midifx.catalog for what is installed.
+         * Errors: NotFound, InvalidValue, LocalOnly, Unavailable, ShowLocked.
+         */
+        add: (params: MidifxAddParams) => Promise<MidifxAddResult>;
+        /**
+         * Replace the MIDI effect in one place of a track's chain.
+         * Keeps its place and bypass; parameter values start again from the new effect's defaults.
+         * Errors: NotFound, InvalidValue, LocalOnly, Unavailable, ShowLocked.
+         */
+        set: (params: MidifxSetParams) => Promise<MidifxSetResult>;
+        /**
+         * Take a MIDI effect out of a track's chain.
+         * Notes it was playing stop.
+         * Errors: NotFound, InvalidValue, ShowLocked.
+         */
+        remove: (params: MidifxRemoveParams) => Promise<MidifxRemoveResult>;
+        /**
+         * Move a MIDI effect to another place in the chain.
+         * The effects between shift over. Order matters: a scale before an arpeggiator corrects the held notes, after it corrects each step.
+         * Errors: NotFound, InvalidValue, ShowLocked.
+         */
+        move: (params: MidifxMoveParams) => Promise<MidifxMoveResult>;
+        /**
+         * Turn a MIDI effect off (notes pass through) or back on.
+         * Safe during a show. Notes it was playing stop when it changes.
+         * Errors: NotFound, InvalidValue.
+         */
+        setBypass: (params: MidifxSetBypassParams) => Promise<MidifxSetBypassResult>;
+        /**
+         * Set a parameter of a MIDI effect.
+         * The value is clamped to the parameter's range (list parameters round to a whole number) and kept with the project. Safe during a show.
+         * Errors: NotFound, InvalidValue.
+         */
+        setParameter: (params: MidifxSetParameterParams) => Promise<MidifxSetParameterResult>;
+        /**
+         * What can go in a MIDI-effect chain on this computer.
+         * The built-in effects, then the WebAssembly MIDI effects that are turned on in Settings > Extensions (from the modules folders and from extensions such as the MIDI effects pack). Plugins are listed by the desktop app's plugin browser.
+         */
+        catalog: () => Promise<MidifxCatalogResult>;
     };
     readonly cues: {
         /**

@@ -92,7 +92,7 @@ public:
                     if (view_.host_.showDevices) view_.host_.showDevices(id_);
                     return;
                 }
-                const int next = static_cast<int>(slots_.size());
+                const int next = nextSlot_;
                 if (kind_ == Kind::Track) view_.host_.trackSlotMenu(id_, next, addSlot_);
                 else view_.host_.busSlotMenu(id_, next, addSlot_);
             };
@@ -191,7 +191,7 @@ public:
     void setRowMode(bool row, int depth) {
         row_ = row;
         depth_ = depth;
-        for (size_t i = 0; i < slots_.size(); ++i) slots_[i]->setVisible(!row_ && !(i == 0 && noInstrument_));
+        for (size_t i = 0; i < slots_.size(); ++i) slots_[i]->setVisible(!row_ && slotShown(i));
         addSlot_.setVisible(!row_ && kind_ != Kind::Vca);
         sends_.setVisible(!row_);
         collapse_.setVisible(!row_);
@@ -267,6 +267,11 @@ public:
                 slots_[0]->setVisible(!row_ && !noInstrument_);
                 resized();
             }
+            // Empty inserts don't take a row: the chain shows what is loaded,
+            // and "+ effect" adds after the last one.
+            std::vector<bool> filled;
+            for (const auto& sl : track->slots) filled.push_back(!sl.spec.empty() || !sl.error.empty());
+            setFilled(filled, 1);
             for (size_t s = 0; s < slots_.size() && s < track->slots.size(); ++s) {
                 const auto& sl = track->slots[s];
                 juce::String label = sl.spec.empty() ? juce::String(s == 0 ? "+ instrument" : "-")
@@ -281,6 +286,9 @@ public:
             }
         }
         if (bus) {
+            std::vector<bool> filled;
+            for (const auto& sl : bus->slots) filled.push_back(!sl.kind.empty() || !sl.error.empty());
+            setFilled(filled, 0);
             for (size_t s = 0; s < slots_.size() && s < bus->slots.size(); ++s) {
                 const auto& sl = bus->slots[s];
                 juce::String label = sl.kind.empty() ? juce::String("-")
@@ -530,12 +538,16 @@ public:
         header_ = r.removeFromTop(37);
         r.removeFromTop(3);
         // As many slots as leave the fader room; the rest live in the devices view.
-        const int room = std::max(Session::kNumSlots - (noInstrument_ ? 1 : 0), (r.getHeight() - 200) / kRow - 1);
+        const int room = std::max(Session::kNumSlots - 1, (r.getHeight() - 200) / kRow - 1);
         int shown = 0;
         hiddenSlots_ = 0;
         for (size_t i = 0; i < slots_.size(); ++i) {
             auto& sb = *slots_[i];
-            if (row_ || (i == 0 && noInstrument_)) continue;
+            if (row_) continue;
+            if (!slotShown(i)) {
+                sb.setVisible(false);
+                continue;
+            }
             const bool fits = shown < room;
             sb.setVisible(fits);
             if (fits) {
@@ -891,6 +903,22 @@ private:
     bool noInstrument_ = false;  // an audio track: no instrument slot shown
     juce::TextButton addSlot_;
     int hiddenSlots_ = 0;  // slots the strip had no room for
+    std::vector<bool> filled_;  // which slots hold something
+    int nextSlot_ = 1;          // where "+ effect" adds: after the last loaded slot
+    // A slot gets a row when it holds something, or it is a MIDI track's instrument.
+    bool slotShown(size_t i) const {
+        if (kind_ == Kind::Track && i == 0) return !noInstrument_;
+        return i < filled_.size() && filled_[i];
+    }
+    void setFilled(const std::vector<bool>& filled, int first) {
+        int next = first;
+        for (size_t i = static_cast<size_t>(first); i < filled.size(); ++i)
+            if (filled[i]) next = static_cast<int>(i) + 1;
+        if (filled == filled_ && next == nextSlot_) return;
+        filled_ = filled;
+        nextSlot_ = next;
+        resized();
+    }
     bool dragOver_ = false;
     int dropSlot_ = -1;
 
