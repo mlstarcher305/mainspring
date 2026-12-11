@@ -373,6 +373,8 @@ MainComponent::MainComponent() {
         importFiles({f}, arrange_.selectedTrack(), state_.transport.positionSeconds);
     };
     browser_ = std::make_unique<BrowserView>(std::move(browserHost));
+    cues_ = std::make_unique<CueListView>(*session_, CueListView::Mode::List);
+    stage_ = std::make_unique<CueListView>(*session_, CueListView::Mode::Stage);
     editorHost_ = std::make_unique<EditorHost>();
 
     sessionLog_.reset(juce::FileLogger::createDateStampedLogger("Signalbox", "session_", ".log",
@@ -1082,6 +1084,8 @@ void MainComponent::registerViews() {
                              [this] { return editor_ != nullptr && !showShown_; }});
     workbench_.registerView({"browser", "Browser", "left", [this] { return static_cast<juce::Component*>(browser_.get()); }, {}, {}});
     workbench_.registerView({"log", "Log", "floating", [this] { return static_cast<juce::Component*>(&log_); }, {}, {}});
+    workbench_.registerView({"cues", "Cues", "right", [this] { return static_cast<juce::Component*>(cues_.get()); }, {}, {}});
+    workbench_.registerView({"stage", "Stage", "floating", [this] { return static_cast<juce::Component*>(stage_.get()); }, {}, {}});
 }
 
 void MainComponent::syncExtensionViews() {
@@ -1663,7 +1667,8 @@ void MainComponent::getAllCommands(juce::Array<juce::CommandID>& ids) {
                   cmdViewDevices, cmdViewLog, cmdCloseDock, cmdSettings, cmdExtensions, cmdScanPlugins,
                   cmdAudioSettings, cmdGoToStart, cmdGoToEnd, cmdZoomIn, cmdZoomOut, cmdZoomFit, cmdSplit,
                   cmdDuplicate, cmdDelete, cmdFoldGroups, cmdUnfoldGroups, cmdShortcuts,
-                  cmdAddMarker, cmdPrevMarker, cmdNextMarker, cmdViewBrowser, cmdImport});
+                  cmdAddMarker, cmdPrevMarker, cmdNextMarker, cmdViewBrowser, cmdImport, cmdCueGo, cmdViewCues,
+                  cmdViewStage});
 }
 
 void MainComponent::getCommandInfo(juce::CommandID id, juce::ApplicationCommandInfo& info) {
@@ -1791,6 +1796,19 @@ void MainComponent::getCommandInfo(juce::CommandID id, juce::ApplicationCommandI
             info.addDefaultKeypress('b', 0);
             info.setTicked(workbench_.isShowing("browser"));
             break;
+        case cmdCueGo:
+            info.setInfo("Go", "Cue list: play the cue that is ready, or go on to the next cue at the end of this one", "Transport", 0);
+            info.addDefaultKeypress('g', 0);
+            break;
+        case cmdViewCues:
+            info.setInfo("Cues", "The cue list: markers in play order with follow actions", "View", 0);
+            info.addDefaultKeypress('q', 0);
+            info.setTicked(workbench_.isShowing("cues"));
+            break;
+        case cmdViewStage:
+            info.setInfo("Stage View", "The cue now, the time left and what comes next, in big type", "View", 0);
+            info.setTicked(workbench_.isShowing("stage"));
+            break;
         case cmdImport:
             info.setInfo("Import Audio...", "Put audio files on the selected track at the playhead (or new tracks)", "File", 0);
             info.addDefaultKeypress('i', cmd);
@@ -1896,6 +1914,9 @@ bool MainComponent::perform(const InvocationInfo& info) {
         case cmdGoToStart: s.locateSeconds(0.0); break;
         case cmdAddMarker: arrange_.addMarkerAtPlayhead(); break;
         case cmdViewBrowser: workbench_.toggleView("browser"); break;
+        case cmdCueGo: cues_->go(); break;
+        case cmdViewCues: workbench_.toggleView("cues"); break;
+        case cmdViewStage: workbench_.toggleView("stage"); break;
         case cmdImport: {
             chooser_ = std::make_unique<juce::FileChooser>("Import audio or Faust files", juce::File(),
                                                            Importer::audioPattern() + ";*.dsp");
@@ -2000,6 +2021,7 @@ juce::PopupMenu MainComponent::menuNamed(const juce::String& name) {
         m.addCommandItem(c, cmdPrevMarker);
         m.addCommandItem(c, cmdNextMarker);
         m.addSeparator();
+        m.addCommandItem(c, cmdCueGo);
         m.addCommandItem(c, cmdShowSafe);
         m.addSeparator();
         m.addItem("Sync (Link, MIDI clock)...", [this] { sync_->showMenu(syncButton_); });
@@ -2007,6 +2029,8 @@ juce::PopupMenu MainComponent::menuNamed(const juce::String& name) {
         m.addCommandItem(c, cmdViewMix);
         m.addCommandItem(c, cmdViewDevices);
         m.addCommandItem(c, cmdViewBrowser);
+        m.addCommandItem(c, cmdViewCues);
+        m.addCommandItem(c, cmdViewStage);
         m.addCommandItem(c, cmdCloseDock);
         m.addSeparator();
         m.addCommandItem(c, cmdZoomIn);

@@ -59,6 +59,74 @@ locked:
   name menu, MIDI learn and pins;
 - in Devices: loading, clearing and reordering devices, MIDI learn and pins.
 
+## The cue list
+
+A cue list plays a song (or a whole show on one timeline) as a series of sections, in any order, with a
+decision at the end of each. Every cue starts at a marker and runs to the next marker in time, or to a marker
+you choose. When the playhead reaches a cue's end, its **follow action** decides what happens:
+
+| Follow | At the end of the cue |
+| --- | --- |
+| **Next** | Plays the next cue in the list. When that cue starts right where this one ends, playback just carries on; otherwise it jumps there on the exact sample, with no gap. |
+| **Stop** | Stops, parked at the start of the next cue. **Go** plays it. |
+| **Wait** | Stops like Stop, then plays the next cue by itself after the cue's wait (in seconds). |
+| **Loop** | Plays the cue again, and again, until **Go** (a vamp). Go then lets it finish the pass and go on. |
+
+The last cue in the list stops at its end (unless nothing comes after it, in which case it plays on). Because
+cues are stretches of the timeline, they drive everything on it: audio, MIDI, and signal tracks for lights and
+other gear.
+
+**Go** is the one button a show needs. Stopped, it plays the cue that is ready (the first one, or the one a
+Stop parked at). During a wait, it plays at once. While playing, it queues the next cue for the end of the
+current one, which also ends a loop or skips a Stop. Stopping during a wait only cancels the wait.
+
+**Jumps** go to any cue: **now**, at the **next bar** of the first clock, or at the **end** of the cue
+playing. A queued jump shows in the list and on the stage view until it happens; Cancel (or Escape in the
+cue list) drops it. Jumps work while stopped too: they go there at once, and either play or stand ready.
+
+The engine follows the list itself, in the audio thread, so cue ends, jumps at a bar, loops and the start
+after a wait land on the sample whatever the computer is doing. Moving a marker moves the cues that use it.
+
+### In the app
+
+**View > Cues** (Q) opens the cue list in the right rail:
+
+- **GO** (or the G key anywhere, Return in the cue list) and **Stop**; **Cancel** appears while a jump is
+  queued or a wait counts down.
+- Above the list: the cue now, the time left in it, a progress bar, and what comes next.
+- **From markers** fills the list with one cue per marker, in time order. **+ Cue** adds one from a marker.
+- Click a cue's follow chip (Next, Stop, Wait 4s, Loop) to change it. Drag a row to reorder.
+  Double-click a cue to jump there and play. Right-click for jumps at the next bar or at the end of the
+  cue, "stand ready here", renaming, where it ends, and removing it.
+- While show-safe is on, the list can't be edited, but Go, Stop and jumps stay live.
+
+**View > Stage View** opens the same state in big type for a second screen or across the room: the cue
+now (or NEXT IN with a wait counting down), the time left, a progress bar, what happens at its end, and a
+big GO button.
+
+### From the API, OSC and other devices
+
+`cues.list`, `cues.add`, `cues.update`, `cues.move`, `cues.remove` and `cues.fromMarkers` edit the list
+(refused in show-safe mode); `cues.go`, `cues.jump {cue, when, play}`, `cues.cancel` and `cues.get` run it.
+Events: `cues.changed` when the list changes, `cues.state` when the current cue, a queued jump or a wait
+changes. Over OSC (UDP 7401) a foot switch, a MIDI-to-OSC bridge or a console can send:
+
+```
+/signalbox/cues/go
+/signalbox/cues/jump  q3 bar
+/signalbox/cues/cancel
+```
+
+```js
+await sb.cues.fromMarkers();
+await sb.cues.update({ id: "q2", follow: "loop" });      // vamp the chorus until Go
+await sb.cues.update({ id: "q3", follow: "wait", wait: 4 });
+await sb.cues.go();
+sb.on("cues.state", (s) => console.log(s.current, s.queued, s.waitLeft));
+```
+
+An extension can react to `cues.state` to fire lighting looks, video or anything else as each cue starts.
+
 ## CPU load and dropouts
 
 `performance.get` (or `signalbox performance get`) says how hard the audio callback is working, so you can

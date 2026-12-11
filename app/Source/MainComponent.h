@@ -14,6 +14,7 @@
 #include "SyncDevices.h"
 #include "ArrangeView.h"
 #include "BrowserView.h"
+#include "CueListView.h"
 #include "DeviceView.h"
 #include "ExtensionPage.h"
 #include "MixerView.h"
@@ -48,6 +49,8 @@ class MainComponent final : public juce::Component,
 public:
     // Shows or hides the mix view (M).
     void showMixer();
+    // Shows a registered view ("cues", "stage", an extension's) by id.
+    void showView(const std::string& id) { workbench_.showView(id); }
     // Opens the Settings window at a page ("audio", "plugins", "extensions",
     // "appearance", "remote").
     void showSettings(const juce::String& page = {});
@@ -97,6 +100,7 @@ public:
         cmdGoToStart, cmdGoToEnd, cmdZoomIn, cmdZoomOut, cmdZoomFit,
         cmdSplit, cmdDuplicate, cmdDelete, cmdFoldGroups, cmdUnfoldGroups,
         cmdShortcuts, cmdAddMarker, cmdPrevMarker, cmdNextMarker, cmdViewBrowser, cmdImport,
+        cmdCueGo, cmdViewCues, cmdViewStage,
     };
     juce::ApplicationCommandManager& commands() { return commands_; }
 
@@ -235,6 +239,7 @@ private:
     std::unique_ptr<MixerView> mixer_;  // docked, MixerView.cpp
     std::unique_ptr<DeviceView> devices_;  // docked, DeviceView.cpp
     std::unique_ptr<BrowserView> browser_;  // left rail by default, BrowserView.cpp
+    std::unique_ptr<CueListView> cues_, stage_;  // the cue list (right rail) and its stage view (floating)
     juce::File importFolder() const;  // where converted audio goes
     // Control changes for MIDI learn and learned controls (message thread).
     class ControlInput;
