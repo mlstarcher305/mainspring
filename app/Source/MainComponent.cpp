@@ -412,15 +412,6 @@ MainComponent::MainComponent() {
         dropItem(strip, slot, item, state_.transport.positionSeconds);
     };
     devices_ = std::make_unique<DeviceView>(*session_, std::move(devHost));
-    DrumMachineView::Host drumHost;
-    drumHost.selectedTrack = [this] { return arrange_.selectedTrack(); };
-    drumHost.openClip = [this](const std::string& track) {
-        return pianoRoll_ && pianoRoll_->trackId() == track ? pianoRoll_->clipId() : std::string();
-    };
-    drumHost.openPianoRoll = [this](const std::string& track, const std::string& clip) { openPianoRoll(track, clip); };
-    drumHost.log = [this](const juce::String& line) { log(line); };
-    drumHost.addDrumTrack = [this] { addDrumTrack(); };
-    drums_ = std::make_unique<DrumMachineView>(*session_, std::move(drumHost));
     LibraryView::Host libraryHost;
     // Turned-off plugins and formats stay out of the library (Settings > Plugins).
     libraryHost.plugins = [this] {
@@ -440,9 +431,12 @@ MainComponent::MainComponent() {
 #if !SIGNALBOX_WITH_WASM
             if (kind == "wasm") continue;
 #endif
-            out.push_back(LibraryItem::module(juce::String(m.value("name", std::string())),
-                                              juce::File(juce::String(m.value("path", std::string()))), kind,
-                                              m.value("instrument", false)));
+            auto item = LibraryItem::module(juce::String(m.value("name", std::string())),
+                                            juce::File(juce::String(m.value("path", std::string()))), kind,
+                                            m.value("instrument", false));
+            item.midiEffect = m.value("role", std::string()) == "midi-effect";
+            if (item.midiEffect) item.instrument = false;
+            out.push_back(item);
         }
         return out;
     };
@@ -714,8 +708,8 @@ void MainComponent::dropItem(const std::string& strip, int slot, const LibraryIt
     // A group strip: effects only, into the given or the first free slot.
     for (const auto& b : session_->buses()) {
         if (b.id != strip) continue;
-        if (item.instrument || !item.loadsIntoSlot()) {
-            log("A group takes effects only; " + item.name + " can't go on " + juce::String(b.name) + ".");
+        if (item.instrument || item.midiEffect || !item.loadsIntoSlot()) {
+            log("A group takes audio effects only; " + item.name + " can't go on " + juce::String(b.name) + ".");
             return;
         }
         // A given slot past the end grows the chain; none given takes the
@@ -796,6 +790,8 @@ void MainComponent::applyShowSafe(bool on) {
     arrange_.setLocked(on);
     mixer_->setLocked(on);
     devices_->setLocked(on);
+    for (auto& [key, window] : editors_)
+        if (auto* drums = dynamic_cast<DrumMachineView*>(window->getContentComponent())) drums->setLocked(on);
     workbench_.setLocked(on);  // views stay where they are; layouts can still be switched
     if (on) workbench_.hideView("editor");
     commands_.commandStatusChanged();
@@ -1224,7 +1220,7 @@ void MainComponent::showAddMenu() {
 
 // A trigger track playing the built-in Drum Machine (slot kind "drums", the
 // "boom" kit), so a first song has drums without a plugin or a file dialog.
-// The Drum Machine view opens on it: pads, steps and the pad's sound.
+// Devices shows it; its card opens the pads and steps.
 void MainComponent::addDrumTrack() {
     std::string id;
     if (session_->kinds().enabled("trigger")) {
@@ -1241,7 +1237,7 @@ void MainComponent::addDrumTrack() {
     }
     if (id.empty()) return;
     arrange_.selectTrack(id);
-    showDrums(id);
+    showDevices(id);
     log("Added a drum track.");
 }
 
@@ -1546,7 +1542,6 @@ void MainComponent::showInstrumentMenu(const std::string& trackId, juce::Compone
                             spec = (*specs)[static_cast<size_t>(r - 1000)];
                         }
                         safe->setSlot(trackId, 0, spec);
-                        if (spec.kind == "drums") safe->showDrums(trackId);
                     });
 }
 
@@ -1601,12 +1596,47 @@ void MainComponent::showDevices(const std::string& trackId) {
     workbench_.showView("devices");
 }
 
-void MainComponent::showDrums(const std::string& trackId) {
-    if (!trackId.empty()) {
-        arrange_.selectTrack(trackId);  // the view follows the selected track
-        drums_->showTrack(trackId);
-    }
-    workbench_.showView("drums");
+void MainComponent::openInstrumentEditor(std::string trackId) {
+    // The selected track, or else the first with a Drum Machine (or any instrument).
+    if (trackId.empty()) trackId = arrange_.selectedTrack();
+    if (trackId.empty())
+        for (const auto& t : state_.tracks)
+            if (session_->drumSlot(t.id) >= 0) {
+                trackId = t.id;
+                break;
+            }
+    if (trackId.empty()) return;
+    openSlotEditor(trackId, Session::kInstrumentSlot, false);
+}
+
+// The Drum Machine's own window: the instrument's editor, like a plugin's.
+void MainComponent::openDrumMachine(const std::string& trackId, int slot, const juce::String& trackName) {
+    const auto key = slotKey(trackId, slot);
+    DrumMachineView::Host host;
+    host.openClip = [this](const std::string& track) {
+        return pianoRoll_ && pianoRoll_->trackId() == track ? pianoRoll_->clipId() : std::string();
+    };
+    host.openPianoRoll = [this](const std::string& track, const std::string& clip) { openPianoRoll(track, clip); };
+    host.log = [this](const juce::String& line) { log(line); };
+    auto view = std::make_unique<DrumMachineView>(*session_, std::move(host));
+    view->setLocked(showShown_);
+    view->pinTo(trackId);
+    view->setSize(980, 560);
+    auto close = [safe = juce::Component::SafePointer<MainComponent>(this), key] {
+        // Delete the window after this callback returns.
+        juce::MessageManager::callAsync([safe, key] {
+            if (safe) safe->closeEditor(key);
+        });
+    };
+    view->onGone = close;
+    auto window = std::make_unique<EditorWindow>("Drum Machine on " + trackName);
+    window->onClose = close;
+    window->setResizable(true, false);
+    window->setResizeLimits(640, 380, 4000, 3000);
+    window->setContentOwned(view.release(), true);
+    window->centreWithSize(window->getWidth(), window->getHeight());
+    window->setVisible(true);
+    editors_[key] = std::move(window);
 }
 
 // ------------------------------------------------------------------ views and layouts
@@ -1617,8 +1647,6 @@ void MainComponent::registerViews() {
     workbench_.registerView({"mix", "Mix", "bottom", [this] { return static_cast<juce::Component*>(mixer_.get()); }, {}, {}, "mixer"});
     workbench_.registerView(
         {"devices", "Devices", "bottom", [this] { return static_cast<juce::Component*>(devices_.get()); }, {}, {}, "devices"});
-    workbench_.registerView(
-        {"drums", "Drum Machine", "bottom", [this] { return static_cast<juce::Component*>(drums_.get()); }, {}, {}, "pads"});
     workbench_.registerView({"editor", "Editor", "bottom", [this] { return static_cast<juce::Component*>(editorHost_.get()); },
                              [this] {
                                  return juce::String(editor_ == pianoRoll_.get() ? "Piano roll" : "Audio editor");
@@ -2274,10 +2302,15 @@ void MainComponent::openSlotEditor(const std::string& trackId, int slot, bool ge
     for (const auto& t : state_.tracks)
         if (t.id == trackId) track = &t;
     if (!track || slot < 0 || slot >= static_cast<int>(track->slots.size())) return;
-    if (track->slots[static_cast<size_t>(slot)].spec.kind != "plugin" && !genericIfNone) return;
+    const auto& kind = track->slots[static_cast<size_t>(slot)].spec.kind;
+    if (kind != "plugin" && kind != "drums" && !genericIfNone) return;
     const auto key = slotKey(trackId, slot);
     if (auto it = editors_.find(key); it != editors_.end()) {
         it->second->toFront(true);
+        return;
+    }
+    if (kind == "drums") {
+        openDrumMachine(trackId, slot, juce::String(track->name));
         return;
     }
     if (auto* sandboxed = dynamic_cast<SandboxedPlugin*>(session_->slotProcessor(trackId, slot))) {
@@ -2348,7 +2381,6 @@ void MainComponent::openRecent(const juce::File& project) {
         safe->editors_.clear();
         std::string error;
         if (safe->session_->open(project.getFullPathName().toStdString(), error)) {
-            safe->arrange_.resetStartCard();
             safe->log("Opened " + project.getFullPathName());
         } else
             safe->log("Could not open " + project.getFullPathName() + ": " + juce::String(error));
@@ -2356,39 +2388,11 @@ void MainComponent::openRecent(const juce::File& project) {
     confirmUnsaved(go);
 }
 
-namespace {
-int commandForAction(const juce::String& action) {
-    if (action == "audio") return MainComponent::cmdAddAudio;
-    if (action == "midi") return MainComponent::cmdAddMidi;
-    if (action == "drums") return MainComponent::cmdAddDrums;
-    if (action == "import") return MainComponent::cmdImport;
-    if (action == "open") return MainComponent::cmdOpen;
-    if (action == "demo") return MainComponent::cmdDemoTwoClocks;
-    if (action == "play") return MainComponent::cmdPlayStop;
-    if (action == "browser") return MainComponent::cmdViewBrowser;
-    if (action == "marker") return MainComponent::cmdAddMarker;
-    if (action == "settings") return MainComponent::cmdSettings;
-    return 0;
-}
-}  // namespace
-
-void MainComponent::startAction(const juce::String& action) {
-    if (const int id = commandForAction(action)) commands_.invokeDirectly(id, true);
-}
-
-juce::String MainComponent::keyFor(const juce::String& action) {
-    const int id = commandForAction(action);
-    if (id == 0) return {};
-    const auto keys = commands_.getKeyMappings()->getKeyPressesAssignedToCommand(id);
-    return keys.isEmpty() ? juce::String() : keys.getFirst().getTextDescriptionWithIcons();
-}
-
 void MainComponent::newProject() {
     auto go = [safe = juce::Component::SafePointer<MainComponent>(this)] {
         if (!safe) return;
         safe->editors_.clear();
         safe->session_->newProject();
-        safe->arrange_.resetStartCard();
         safe->log("New project.");
     };
     confirmUnsaved(go);
@@ -2412,8 +2416,7 @@ void MainComponent::chooseProjectToOpen() {
             safe->editors_.clear();
             std::string error;
             if (safe->session_->open(f.getFullPathName().toStdString(), error)) {
-                safe->arrange_.resetStartCard();
-                safe->log("Opened " + f.getFullPathName());
+                    safe->log("Opened " + f.getFullPathName());
             } else
                 safe->log("Could not open " + f.getFullPathName() + ": " + juce::String(error));
         });
@@ -2572,7 +2575,7 @@ void MainComponent::saveShortcuts() {
 void MainComponent::getAllCommands(juce::Array<juce::CommandID>& ids) {
     ids.addArray({cmdNew, cmdOpen, cmdSave, cmdSaveAs, cmdExportMix, cmdDemoTwoClocks, cmdUndo, cmdRedo, cmdAddAudio, cmdAddMidi, cmdAddDrums,
                   cmdAddClick, cmdAddSignal, cmdAddClock, cmdPlayStop, cmdRecord, cmdLoop, cmdShowSafe, cmdViewMix,
-                  cmdViewDevices, cmdViewDrums, cmdViewLog, cmdCloseDock, cmdSettings, cmdExtensions, cmdScanPlugins,
+                  cmdViewDevices, cmdInstrumentEditor, cmdViewLog, cmdCloseDock, cmdSettings, cmdExtensions, cmdScanPlugins,
                   cmdAudioSettings, cmdGoToStart, cmdGoToEnd, cmdZoomIn, cmdZoomOut, cmdZoomFit, cmdSplit,
                   cmdCopy, cmdPaste, cmdSnap, cmdDuplicate, cmdDelete, cmdFoldGroups, cmdUnfoldGroups, cmdShortcuts,
                   cmdAddMarker, cmdPrevMarker, cmdNextMarker, cmdViewBrowser, cmdImport, cmdCueGo, cmdViewCues, cmdViewLoudness,
@@ -2677,10 +2680,9 @@ void MainComponent::getCommandInfo(juce::CommandID id, juce::ApplicationCommandI
             info.addDefaultKeypress('d', 0);
             info.setTicked(workbench_.isShowing("devices"));
             break;
-        case cmdViewDrums:
-            info.setInfo("Drum Machine", "Show the drum pads and step sequencer of the selected drum track", "View", 0);
+        case cmdInstrumentEditor:
+            info.setInfo("Instrument Window", "Open the selected track's instrument in its own window (a plugin's editor, the Drum Machine's pads and steps)", "View", 0);
             info.addDefaultKeypress('k', 0);
-            info.setTicked(workbench_.isShowing("drums"));
             break;
         case cmdViewLog:
             info.setInfo("Log", "Show the log in a floating panel", "View", 0);
@@ -2876,10 +2878,7 @@ bool MainComponent::perform(const InvocationInfo& info) {
         case cmdShowSafe: s.setShowSafe(!s.showSafe()); break;
         case cmdViewMix: showMixer(); break;
         case cmdViewDevices: workbench_.toggleView("devices"); break;
-        case cmdViewDrums:
-            if (workbench_.isShowing("drums")) workbench_.hideView("drums");
-            else showDrums(arrange_.selectedTrack());
-            break;
+        case cmdInstrumentEditor: openInstrumentEditor({}); break;
         case cmdViewLog: toggleLog(); break;
         case cmdCloseDock: workbench_.closeRegion("bottom"); break;
         case cmdSettings: showSettings(); break;
@@ -3033,7 +3032,7 @@ juce::PopupMenu MainComponent::menuNamed(const juce::String& name) {
     } else if (name == "View") {
         m.addCommandItem(c, cmdViewMix);
         m.addCommandItem(c, cmdViewDevices);
-        m.addCommandItem(c, cmdViewDrums);
+        m.addCommandItem(c, cmdInstrumentEditor);
         m.addCommandItem(c, cmdViewBrowser);
         m.addCommandItem(c, cmdViewCues);
         m.addCommandItem(c, cmdViewLoudness);

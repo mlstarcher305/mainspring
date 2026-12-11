@@ -84,7 +84,9 @@ public:
     void showEffectsMenu(const std::string& trackId, juce::Component& target) override;
     void showDevices(const std::string& trackId) override;
     void showLoudness(const std::string& strip) override;
-    void showDrums(const std::string& trackId);
+    // Opens a track's instrument window (the selected track's when empty):
+    // a plugin's editor or the Drum Machine's pads and steps.
+    void openInstrumentEditor(std::string trackId);
     void openEditors(const std::string& trackId) override;
     // One slot's plugin window (brought to front if open already).
     void openSlotEditor(const std::string& trackId, int slot, bool genericIfNone);
@@ -104,10 +106,7 @@ public:
         if (section.isNotEmpty()) library_->showSection(section);
         workbench_.showView("browser");
     }
-    void startAction(const juce::String& action) override;
-    juce::String keyFor(const juce::String& action) override;
-    juce::StringArray recentProjects() override { return recent_; }
-    void openRecent(const juce::File& project) override;
+    void openRecent(const juce::File& project);
 
     // Commands: the menu items and their shortcuts. Every command is also a
     // menu item, so everything stays reachable from the keyboard and the menus.
@@ -116,7 +115,7 @@ public:
         cmdUndo, cmdRedo,
         cmdAddAudio, cmdAddMidi, cmdAddClick, cmdAddSignal, cmdAddClock,
         cmdPlayStop, cmdRecord, cmdLoop, cmdShowSafe,
-        cmdViewMix, cmdViewDevices, cmdViewDrums, cmdViewLog, cmdCloseDock,
+        cmdViewMix, cmdViewDevices, cmdInstrumentEditor, cmdViewLog, cmdCloseDock,
         cmdSettings, cmdExtensions, cmdScanPlugins, cmdAudioSettings,
         cmdGoToStart, cmdGoToEnd, cmdZoomIn, cmdZoomOut, cmdZoomFit,
         cmdSplit, cmdDuplicate, cmdDelete, cmdFoldGroups, cmdUnfoldGroups,
@@ -214,6 +213,7 @@ private:
     int layoutGen_ = -1;  // the store's generation the window last matched
     void showTrackSlotMenu(const std::string& trackId, int slot, juce::Component& target);
     void addDrumTrack();
+    void openDrumMachine(const std::string& trackId, int slot, const juce::String& trackName);
     void confirmUnsaved(std::function<void()> then);
     void chooseProjectToOpen();
     void exportMix();
@@ -302,7 +302,6 @@ private:
     std::unique_ptr<SettingsPanel> settings_;  // shown in the modal
     std::unique_ptr<MixerView> mixer_;  // docked, MixerView.cpp
     std::unique_ptr<DeviceView> devices_;
-    std::unique_ptr<DrumMachineView> drums_;  // docked, DrumMachineView.cpp  // docked, DeviceView.cpp
     std::unique_ptr<LibraryView> library_;  // view "browser", left rail by default, LibraryView.cpp
     std::unique_ptr<PluginCatalog> catalog_;  // ~/.signalbox/plugins.json
     std::unique_ptr<juce::ChangeListener> catalogWatcher_;  // refreshes the library when plugins turn on or off

@@ -221,7 +221,7 @@ public:
         }
         if (e.getDistanceFromDragStart() >= 3) return;
         if (mode_ == Mode::Move) s.setLoop(!enabled_, loopStart_, loopEnd_);  // click the loop: on or off
-        else if (mode_ == Mode::Locate || mode_ == Mode::New) s.locateSeconds(downSeconds_);
+        else if (mode_ == Mode::Locate || mode_ == Mode::New) s.locateSeconds(owner_.snapSeconds(downSeconds_, e.mods.isAltDown()));
     }
 
     void mouseWheelMove(const juce::MouseEvent& e, const juce::MouseWheelDetails& w) override {
@@ -1238,7 +1238,7 @@ public:
         if (!inHeader(e.x) && dragClip_.empty() && !handled_ && !e.mods.isPopupMenu() && e.getDistanceFromDragStart() < 3 &&
             e.getNumberOfClicks() == 1) {
             owner_.clearTimeSelection();
-            session().locateSeconds(std::max(0.0, owner_.xToSeconds(e.position.x - laneLeftF())));
+            session().locateSeconds(owner_.snapSeconds(std::max(0.0, owner_.xToSeconds(e.position.x - laneLeftF())), e.mods.isAltDown()));
         }
         if (dragging_ && dragMode_ == DragMode::Move && session().automationFollowsClips()) {
             // The automation under the clip goes along once, where it was dropped.
@@ -1816,7 +1816,7 @@ public:
         }
         if (e.eventComponent != this) return;
         if (!inHeader(e.getPosition()) && e.getDistanceFromDragStart() < 3 && e.getNumberOfClicks() == 1 && !e.mods.isPopupMenu())
-            session().locateSeconds(std::max(0.0, owner_.xToSeconds(e.position.x - static_cast<float>(owner_.laneLeft()))));
+            session().locateSeconds(owner_.snapSeconds(std::max(0.0, owner_.xToSeconds(e.position.x - static_cast<float>(owner_.laneLeft()))), e.mods.isAltDown()));
     }
 
     void mouseDoubleClick(const juce::MouseEvent& e) override {
@@ -1954,155 +1954,6 @@ private:
     int startHeight_ = 0;
 };
 
-// What an empty project shows in place of tracks: the ways to start, the
-// projects opened lately and a few keys worth knowing. Files dropped on it
-// land in the arrange view (the drop target is the parent), so it also says so.
-class ArrangeView::EmptyState final : public juce::Component {
-public:
-    explicit EmptyState(ArrangeView& owner) : owner_(owner) {
-        auto make = [this](juce::TextButton& b, const juce::String& text, const juce::String& action) {
-            b.setButtonText(text);
-            b.onClick = [this, action] {
-                owner_.dismissStart();  // whatever was picked, the card has done its job
-                owner_.host_.startAction(action);
-            };
-            addAndMakeVisible(b);
-            actions_.push_back({&b, action});
-        };
-        make(audio_, "Audio track", "audio");
-        make(midi_, "MIDI track", "midi");
-        make(drums_, "Drum track", "drums");
-        make(import_, "Import files...", "import");
-        make(open_, "Open a project...", "open");
-        make(demo_, "Try the demo", "demo");
-        setRole(audio_, "accent");
-        setRole(midi_, "accent");
-        setRole(drums_, "accent");
-        close_.setButtonText(juce::String::charToString(0x00d7));
-        close_.setTooltip("Hide (Esc)");
-        close_.onClick = [this] { owner_.dismissStart(); };
-        addAndMakeVisible(close_);
-    }
-
-    // Rebuilds the recent list and shortcut hints (call when it shows).
-    void refresh() {
-        for (auto& a : actions_) {
-            const auto key = owner_.host_.keyFor(a.action);
-            a.button->setTooltip(key.isEmpty() ? juce::String() : a.button->getButtonText() + "  (" + key + ")");
-            a.button->setEnabled(!owner_.locked_);
-        }
-        recent_.clear();
-        for (const auto& path : owner_.host_.recentProjects()) {
-            if (recent_.size() >= 5) break;
-            const juce::File f(path);
-            auto* link = recent_.add(new juce::HyperlinkButton(f.getFileNameWithoutExtension(), {}));
-            link->setTooltip(path);
-            link->setFont(juce::FontOptions(13.0f), false, juce::Justification::left);
-            link->setColour(juce::HyperlinkButton::textColourId, T().accent);
-            link->onClick = [this, f] { owner_.host_.openRecent(f); };
-            link->setEnabled(!owner_.locked_);
-            addAndMakeVisible(link);
-        }
-        tips_.clear();  // no key hints on the card: every button's tooltip names its key
-        resized();
-        repaint();
-    }
-
-    void paint(juce::Graphics& g) override {
-        const auto& t = T();
-        const auto card = cardBounds();
-        g.setColour(t.panelAlt);
-        g.fillRoundedRectangle(card.toFloat(), 8.0f);
-        g.setColour(t.border);
-        g.drawRoundedRectangle(card.toFloat().reduced(0.5f), 8.0f, 1.0f);
-
-        auto r = card.reduced(24, 20);
-        g.setColour(t.text);
-        g.setFont(juce::FontOptions(22.0f, juce::Font::bold));
-        g.drawText(owner_.locked_ ? "Nothing here yet" : "Start a song", r.removeFromTop(30), juce::Justification::left);
-        if (owner_.locked_) {
-            g.setColour(t.textDim);
-            g.setFont(juce::FontOptions(13.0f));
-            g.drawFittedText("Show-safe is on", r.removeFromTop(36), juce::Justification::topLeft, 1, 1.0f);
-        }
-        if (!recent_.isEmpty()) {
-            g.setColour(t.textDim);
-            g.setFont(juce::FontOptions(11.0f, juce::Font::bold));
-            g.drawText("RECENT", recentLabel_, juce::Justification::left);
-        }
-        if (!tips_.isEmpty()) {
-            g.setColour(t.border);
-            g.drawHorizontalLine(tipsArea_.getY() - 8, static_cast<float>(tipsArea_.getX()),
-                                 static_cast<float>(tipsArea_.getRight()));
-            g.setColour(t.textDim);
-            g.setFont(juce::FontOptions(12.0f));
-            auto tr = tipsArea_;
-            for (const auto& line : tips_) g.drawText(line, tr.removeFromTop(18), juce::Justification::left, true);
-        }
-    }
-
-    // Only the card takes the mouse: around it, clicks and drops reach the tracks.
-    bool hitTest(int x, int y) override { return cardBounds().contains(x, y); }
-
-    // The height the card wants (the arrange view hides it when there's no room).
-    int wantedHeight() const {
-        return 20 + 30 + (owner_.locked_ ? 36 : 4) + 6 + 30 + 8 + 26 + 14 + (recent_.isEmpty() ? 0 : 16 + 22 * recent_.size() + 10) +
-               (tips_.isEmpty() ? 0 : 16 + 18 * tips_.size()) + 20 + 32;
-    }
-
-    bool keyPressed(const juce::KeyPress& key) override {
-        if (key != juce::KeyPress::escapeKey) return false;
-        owner_.dismissStart();
-        return true;
-    }
-
-    void resized() override {
-        const auto card = cardBounds();
-        close_.setBounds(card.getRight() - 34, card.getY() + 10, 24, 24);
-        auto r = card.reduced(24, 20);
-        r.removeFromTop(30 + (owner_.locked_ ? 36 : 4) + 6);
-        auto row = r.removeFromTop(30);
-        const int w = (row.getWidth() - 16) / 3;
-        audio_.setBounds(row.removeFromLeft(w));
-        drums_.setBounds(row.removeFromRight(w));
-        midi_.setBounds(row.withSizeKeepingCentre(w, row.getHeight()));
-        r.removeFromTop(8);
-        row = r.removeFromTop(26);
-        const int third = (row.getWidth() - 16) / 3;
-        import_.setBounds(row.removeFromLeft(third));
-        demo_.setBounds(row.removeFromRight(third));
-        open_.setBounds(row.withSizeKeepingCentre(third, row.getHeight()));
-        r.removeFromTop(14);
-        if (!recent_.isEmpty()) {
-            recentLabel_ = r.removeFromTop(16);
-            for (auto* link : recent_) link->setBounds(r.removeFromTop(22));
-            r.removeFromTop(10);
-        }
-        tipsArea_ = r.withTrimmedTop(8).withHeight(18 * tips_.size());
-    }
-
-private:
-    juce::Rectangle<int> cardBounds() const {
-        const int h = wantedHeight() - 32;
-        const int w = std::min(480, getWidth() - 32);
-        auto area = getLocalBounds().reduced(16);
-        // A little above centre, where the eye lands first.
-        const int y = std::max(area.getY(), area.getY() + (area.getHeight() - h) * 2 / 5);
-        return {area.getCentreX() - w / 2, y, w, std::min(h, area.getHeight())};
-    }
-
-    struct Action {
-        juce::TextButton* button;
-        juce::String action;
-    };
-    ArrangeView& owner_;
-    juce::TextButton audio_, midi_, drums_, import_, open_, demo_, close_;
-    std::vector<Action> actions_;
-    juce::OwnedArray<juce::HyperlinkButton> recent_;
-    juce::StringArray tips_;
-    juce::Rectangle<int> recentLabel_, tipsArea_;
-};
-
 class ArrangeView::Rows final : public juce::Component {
 public:
     explicit Rows(ArrangeView& owner) : owner_(owner) {}
@@ -2156,7 +2007,6 @@ ArrangeView::ArrangeView(ArrangeHost& host) : host_(host) {
     ruler_ = std::make_unique<Ruler>(*this);
     markerLane_ = std::make_unique<MarkerLane>(*this);
     rows_ = std::make_unique<Rows>(*this);
-    empty_ = std::make_unique<EmptyState>(*this);
     setTrackLayout(nlohmann::json::object());
     addAndMakeVisible(*ruler_);
     addAndMakeVisible(*markerLane_);
@@ -2166,7 +2016,6 @@ ArrangeView::ArrangeView(ArrangeHost& host) : host_(host) {
     hScroll_.addListener(this);
     hScroll_.setAutoHide(false);
     addAndMakeVisible(hScroll_);
-    addChildComponent(*empty_);
     reenable_ = std::make_unique<juce::TextButton>("Re-enable automation");
     reenable_->setTooltip("Some automated controls were moved by hand and hold that value. Click to play every lane again");
     setRole(*reenable_, "automation");
@@ -2295,20 +2144,6 @@ void ArrangeView::update(const SessionState& state) {
     if (lanesKey != lanesKey_) {
         lanesKey_ = lanesKey;
         resized();
-    }
-
-    // A fresh project: the ways to start show below the tracks until anything
-    // is edited (a clip, a track, any change), the card is used or it is closed.
-    // A new or opened project brings it back (resetStartCard).
-    bool anyClips = false;
-    for (const auto& t : state_.tracks) anyClips = anyClips || !t.clips.empty();
-    if (state_.dirty && startWanted_) startDismissed_ = true;
-    const bool start = !anyClips && liveTakes_.empty() && !startDismissed_ && !state_.dirty;
-    if (start != startWanted_ || state_.tracks.size() != startTracks_) {
-        startWanted_ = start;
-        startTracks_ = state_.tracks.size();
-        if (start) empty_->refresh();
-        placeEmptyState();
     }
 
     // Automation lanes under the tracks and groups that show them.
@@ -2635,25 +2470,6 @@ void ArrangeView::scrollBarMoved(juce::ScrollBar*, double newRangeStart) {
     for (auto* r : rows_->order) r->repaint();
 }
 
-void ArrangeView::dismissStart() {
-    startDismissed_ = true;
-    startWanted_ = false;
-    placeEmptyState();
-}
-
-void ArrangeView::resetStartCard() {
-    startDismissed_ = false;
-    startTracks_ = static_cast<size_t>(-1);  // re-evaluated on the next update
-}
-
-void ArrangeView::placeEmptyState() {
-    // Below the tracks, when it fits; hidden once anything is on the timeline.
-    auto area = viewport_.getBounds().withTrimmedTop(rows_->totalHeight());
-    const bool fits = area.getHeight() >= empty_->wantedHeight() || state_.tracks.empty();
-    empty_->setBounds(area);
-    empty_->setVisible(startWanted_ && fits && area.getHeight() > 120);
-}
-
 void ArrangeView::zoom(float factor, float anchorX) {
     const double anchor = xToSeconds(anchorX);
     pixelsPerSecond_ = juce::jlimit(2.0, 800.0, pixelsPerSecond_ * factor);
@@ -2679,7 +2495,6 @@ void ArrangeView::resized() {
         reenable_->setBounds(hx + headerWidth_ - 176, (kMarkerHeight + kRulerHeight) / 2 - 12, 168, 24);
     }
     rows_->resized();
-    placeEmptyState();
     updateScrollRange();
 }
 
@@ -3050,16 +2865,11 @@ std::optional<std::pair<double, double>> ArrangeView::loopCandidate() const {
 void ArrangeView::setLocked(bool locked) {
     if (locked_ == locked) return;
     locked_ = locked;
-    if (empty_->isVisible()) empty_->refresh();
     update(state_);
     repaint();
 }
 
 bool ArrangeView::keyPressed(const juce::KeyPress& key) {
-    if (key == juce::KeyPress::escapeKey && empty_->isVisible()) {
-        dismissStart();
-        return true;
-    }
     if (key == juce::KeyPress::escapeKey && selEnd_ > selStart_) {
         clearTimeSelection();
         return true;
