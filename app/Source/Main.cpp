@@ -76,7 +76,7 @@ public:
                 const auto what = args[i + 1];
                 if (what == "mixer") main->showMixer();
                 if (what == "devices") main->showDevices({});
-                if (what == "drums") main->showDrums({});
+                if (what == "drums") main->openInstrumentEditor({});
                 if (what == "log") main->toggleLog();
                 if (what == "extensions") main->showExtensions();
                 if (what.startsWith("library")) main->showLibrary(what.fromFirstOccurrenceOf(":", false, false));

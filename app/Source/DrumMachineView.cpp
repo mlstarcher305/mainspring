@@ -534,8 +534,17 @@ void DrumMachineView::refresh(bool force) {
     // shown, else the first with one.
     const std::string selected = host_.selectedTrack ? host_.selectedTrack() : std::string();
     std::string track = track_;
-    if (!selected.empty() && session_.drumSlot(selected) >= 0) track = selected;
-    if (track.empty() || session_.drumSlot(track) < 0) {
+    if (!pinned_ && !selected.empty() && session_.drumSlot(selected) >= 0) track = selected;
+    if (pinned_) {
+        // A window for one track's instrument: it closes once that is gone.
+        const bool has = session_.drumSlot(track_) >= 0;
+        if (hadRack_ && !has && onGone) {
+            hadRack_ = false;
+            onGone();
+            return;
+        }
+        hadRack_ = hadRack_ || has;
+    } else if (track.empty() || session_.drumSlot(track) < 0) {
         track.clear();
         for (const auto& t : s.tracks)
             if (session_.drumSlot(t.id) >= 0) {

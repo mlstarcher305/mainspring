@@ -3,6 +3,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "LibraryView.h"
 
+#include "signalbox/MidiEffects.h"
+
 #include <algorithm>
 
 #include "LibraryItemList.h"
@@ -178,7 +180,10 @@ LibraryView::LibraryView(Host host) : host_(std::move(host)) {
         std::vector<LibraryItem> out;
         if (host_.plugins)
             for (const auto& d : host_.plugins())
-                if (d.isInstrument == instruments) out.push_back(LibraryItem::plugin(d));
+                if (d.isInstrument == instruments) {
+                    auto item = LibraryItem::plugin(d);
+                    if (!item.midiEffect) out.push_back(item);
+                }
         sortByName(out);
         return out;
     };
@@ -186,8 +191,22 @@ LibraryView::LibraryView(Host host) : host_(std::move(host)) {
         std::vector<LibraryItem> out;
         if (host_.modules)
             for (auto& m : host_.modules())
-                if (m.instrument == instruments) out.push_back(m);
+                if (m.instrument == instruments && !m.midiEffect) out.push_back(m);
         sortByName(out);
+        return out;
+    };
+    // MIDI effects (arpeggiator, chord, ...): they go in front of a MIDI
+    // track's instrument wherever they are dropped on it.
+    auto midiEffectItems = [this] {
+        std::vector<LibraryItem> out;
+        for (const auto& b : builtinMidiEffects())
+            out.push_back(LibraryItem::builtinDevice("builtin", juce::String(b.name), juce::String(b.title), {}, false, true));
+        if (host_.modules)
+            for (auto& m : host_.modules())
+                if (m.midiEffect) out.push_back(m);
+        if (host_.plugins)
+            for (const auto& d : host_.plugins())
+                if (auto item = LibraryItem::plugin(d); item.midiEffect) out.push_back(item);
         return out;
     };
     addSection({"favorites", "Favorites",
@@ -209,7 +228,10 @@ LibraryView::LibraryView(Host host) : host_(std::move(host)) {
                     return std::make_unique<ItemsSection>(
                         [pluginItems, moduleItems] {
                             return std::vector<LibraryItemList::Group>{
-                                {"Built in", {LibraryItem::builtin("synth", "Synth"), LibraryItem::builtin("click", "Click")}},
+                                {"Built in",
+                                 {LibraryItem::builtin("synth", "Synth"),
+                                  LibraryItem::builtinDevice("drums", "Drum Machine", "Drum Machine", "boom", true, false),
+                                  LibraryItem::builtin("click", "Click")}},
                                 {"Signalbox sounds", moduleItems(true)},
                                 {"Plugins", pluginItems(true)}};
                         },
@@ -221,10 +243,11 @@ LibraryView::LibraryView(Host host) : host_(std::move(host)) {
                 },
                 30});
     addSection({"effects", "Effects",
-                [this, pluginItems, moduleItems] {
+                [this, pluginItems, moduleItems, midiEffectItems] {
                     return std::make_unique<ItemsSection>(
-                        [pluginItems, moduleItems] {
-                            return std::vector<LibraryItemList::Group>{{"Signalbox sounds", moduleItems(false)},
+                        [pluginItems, moduleItems, midiEffectItems] {
+                            return std::vector<LibraryItemList::Group>{{"MIDI effects", midiEffectItems()},
+                                                                       {"Signalbox sounds", moduleItems(false)},
                                                                        {"Plugins", pluginItems(false)}};
                         },
                         "No effects yet. Scan plugins in Settings, or turn on sounds in Settings > Extensions.", false,

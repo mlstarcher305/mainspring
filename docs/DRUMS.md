@@ -3,10 +3,14 @@
 Signalbox has a built-in drum machine. It is an instrument (slot kind
 `drums`) that holds pads, and every pad plays either a synthesized drum
 voice or a sample. Load it on any MIDI track from the instrument menu
-(Drum Machine > a kit), like any other instrument or plugin.
+(Drum Machine > a kit) or from Library > Instruments, like any other
+instrument or plugin. Its pads and step sequencer are the instrument's own
+window, like a plugin's editor: double-click its card in Devices, click the
+card's window button, or press K (View > Instrument Window) for the selected
+track.
 
 Track > New Drum Track (Cmd-Shift-D) adds a **trigger track** with the
-Drum Machine (Boom kit) and opens View > Drum Machine (K).
+Drum Machine (Boom kit) and shows it in Devices.
 
 ## Trigger tracks
 
@@ -24,7 +28,7 @@ Projects saved with the earlier drum tracks (a MIDI track playing the
 starter Faust drums) open as trigger tracks with the Drum Machine; the
 same General MIDI notes play the same drums.
 
-## The Drum Machine view
+## The Drum Machine window
 
 - **Pads** (left): a 4 by 4 grid, pad 1 at the bottom left like most
   hardware. Click to play (higher on the pad is harder). Keys `1234`,
