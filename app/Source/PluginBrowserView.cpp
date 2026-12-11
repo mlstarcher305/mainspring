@@ -196,7 +196,7 @@ void PluginBrowserView::rebuild() {
     const int total = scanner_.list().getNumTypes();
     const int blocked = scanner_.list().getBlacklistedFiles().size();
     juce::String f;
-    if (total == 0) f = "No plugins yet. Press Scan.";
+    if (total == 0) f = "No plugins yet";
     else {
         f << static_cast<int>(types_.size()) << " of " << total << " plugins";
         if (catalog_.numDisabled() > 0) f << ", " << catalog_.numDisabled() << " off";

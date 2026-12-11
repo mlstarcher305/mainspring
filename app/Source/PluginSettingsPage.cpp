@@ -55,7 +55,7 @@ public:
                       juce::dontSendNotification);
         hint_.setColour(juce::Label::textColourId, T().textDim);
         hint_.setFont(T().font(T().smallFontSize));
-        addAndMakeVisible(hint_);
+        table_.setTooltip(hint_.getText());  // explanations go in tooltips, not on screen
         refresh(true);
     }
     ~Installed() override { table_.setModel(nullptr); }
@@ -80,7 +80,6 @@ public:
         auto r = getLocalBounds();
         search_.setBounds(r.removeFromTop(26).removeFromLeft(360));
         r.removeFromTop(6);
-        hint_.setBounds(r.removeFromBottom(20));
         table_.setBounds(r);
     }
 
@@ -209,7 +208,7 @@ public:
         hint_.setColour(juce::Label::textColourId, T().textDim);
         hint_.setFont(T().font(T().smallFontSize));
         hint_.setJustificationType(juce::Justification::topLeft);
-        addAndMakeVisible(hint_);
+        table_.setTooltip(hint_.getText());  // explanations go in tooltips, not on screen
         refresh();
     }
     ~Problems() override { table_.setModel(nullptr); }
@@ -229,7 +228,6 @@ public:
 
     void resized() override {
         auto r = getLocalBounds();
-        hint_.setBounds(r.removeFromTop(34));
         auto buttons = r.removeFromBottom(30);
         retry_.setBounds(buttons.removeFromLeft(150).reduced(0, 2));
         buttons.removeFromLeft(8);

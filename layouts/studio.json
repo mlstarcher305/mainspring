@@ -4,7 +4,7 @@
   "description": "Mixer, devices and editors in the bottom dock, and the log docked in the right rail.",
   "regions": {
     "left": { "open": false, "size": 300, "views": [], "active": "" },
-    "right": { "open": true, "size": 340, "views": ["log"], "active": "log" },
+    "right": { "open": true, "size": 340, "views": ["browser", "log"], "active": "log" },
     "bottom": { "open": true, "size": 340, "views": ["mix", "devices", "editor"], "active": "mix" }
   },
   "floating": []

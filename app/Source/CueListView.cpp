@@ -339,8 +339,7 @@ void CueListView::paintNow(juce::Graphics& g, juce::Rectangle<int> area) {
     if (cues.empty()) {
         g.setColour(t.textDim);
         g.setFont(t.font(t.fontSize));
-        g.drawFittedText(session_.markers().empty() ? "No cues yet. Add markers on the timeline, then press From markers."
-                                                    : "No cues yet. Press From markers for one cue per marker, or + Cue.",
+        g.drawFittedText("No cues yet",
                          area.reduced(10, 8), juce::Justification::centredLeft, 3);
         return;
     }

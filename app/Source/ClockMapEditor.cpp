@@ -95,7 +95,7 @@ void ClockMapEditor::rebuild() {
     for (const auto& c : session_.state().clocks)
         if (c.id == clock_) linked_ = !c.linkedTo.empty();
     note_.setText(linked_ ? "This clock is linked: it takes its tempo from the other clock. Editing tempo here unlinks it."
-                          : "Click a number to type a new one.",
+                          : "",
                   juce::dontSendNotification);
     rowParts_.clear();
     tempoRowY_.clear();

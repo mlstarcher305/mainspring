@@ -52,8 +52,9 @@ struct ViewSpec {
 //   |  |        +-------------------------+         |  |
 //   |  |        | bottom dock             |         |  |
 //   +--+--------+-------------------------+---------+--+
-//   the icon strips on the far left and right stay when a rail is closed:
-//   one icon per view placed on that rail, click to open or close it
+//   the icon strips on the far left and right, and the tab strip along the
+//   bottom, stay when their region is closed: one entry per view placed
+//   there, click to open it, click again to close the region
 //         floating panels and the modal float above
 class Workbench final : public juce::Component {
 public:
@@ -122,6 +123,7 @@ public:
     static constexpr int kBarHeight = 24;
     static constexpr int kGap = 4;
     static constexpr int kStripWidth = 38;  // the icon strip beside each rail
+    static constexpr int kBottomStripHeight = 28;  // the tab strip under the bottom dock
 
 private:
     struct Region {

@@ -208,6 +208,7 @@ private:
     juce::PopupMenu layoutsMenu();
     juce::PopupMenu viewsMenu();
     void reloadLayout();  // from the store, after a change made elsewhere (the API)
+    void migrateLibraryRight();  // once: the Library moves to the right rail unless customized
     int layoutGen_ = -1;  // the store's generation the window last matched
     void showTrackSlotMenu(const std::string& trackId, int slot, juce::Component& target);
     void addDrumTrack();
@@ -323,6 +324,8 @@ private:
     std::atomic<double> cpuLoad_{0.0};
     std::atomic<int> numInputs_{0};
     double sampleRate_ = 48000.0;
+
+    std::string devicesFollow_;  // the selected track the device chain last followed
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(MainComponent)
 };

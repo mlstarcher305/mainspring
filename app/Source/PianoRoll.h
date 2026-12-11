@@ -22,7 +22,7 @@ namespace signalbox::app {
 // Mouse: double-click an empty spot to add a note, double-click or
 // right-click a note to delete it; drag a note to move it (pitch and time);
 // drag its right end to change its length; drag on an empty spot to select a
-// box; Shift-click adds to the selection. Hold Alt to ignore the grid.
+// box, which also selects that stretch of time (empty space included); Shift-click adds to the selection. Hold Alt to ignore the grid.
 // The lane at the bottom shows velocity or a controller (CC, pitch bend,
 // pressure): drag in it to draw, right-drag to erase. Tools quantizes,
 // humanizes, makes notes legato, fits them to the scale, or stacks chords.
@@ -35,7 +35,8 @@ namespace signalbox::app {
 // remove triggers.
 // Keys: Delete removes the selection, Cmd-A selects all, Up/Down move it a
 // semitone (Shift: an octave), Left/Right move it one grid step, Cmd-D
-// duplicates it right after itself.
+// duplicates it right after itself (after a box: the whole boxed stretch of
+// time, so empty space repeats too), Escape clears the selection.
 class PianoRoll final : public juce::Component, public juce::SettableTooltipClient {
 public:
     explicit PianoRoll(Session& session);
@@ -61,13 +62,19 @@ public:
 
     static constexpr int kToolbarHeight = 28;
     static constexpr int kKeysWidth = 44;
+    static constexpr int kRulerHeight = 16;  // bar numbers; drag up/down to zoom, sideways to scroll
     static constexpr int kVelocityHeight = 72;
 
 private:
-    enum class Drag { None, Move, Resize, Box, Velocity, Controller };
+    enum class Drag { None, Move, Resize, Box, Velocity, Controller, Zoom };
 
     juce::Rectangle<int> gridArea() const;
     juce::Rectangle<int> velocityArea() const;
+    juce::Rectangle<int> rulerArea() const;
+    void zoomX(double factor, float anchorX);
+    void zoomY(float factor, float anchorY);
+    void zoomToFit();
+    void mouseMagnify(const juce::MouseEvent& e, float scale) override;
     float quarterToX(double q) const;
     double xToQuarter(float x) const;
     float pitchToY(int pitch) const;
@@ -105,7 +112,12 @@ private:
     std::vector<ClipNote> dragOriginal_;
     int dragNote_ = -1;
     juce::Point<float> dragFrom_;
+    double zoomFromPpq_ = 0.0, zoomFromStart_ = 0.0;  // the ruler drag's starting view
     juce::Rectangle<float> box_;
+    // The stretch of time the last box covered, in content quarters (empty: equal).
+    double rangeStart_ = 0.0, rangeEnd_ = 0.0;
+    bool hasRange() const { return rangeEnd_ > rangeStart_; }
+    double growTo_ = 0.0;  // commit grows the clip to at least here (content quarters)
 
     double barQuarters_ = 4.0, beatQuarters_ = 1.0;
     float lastVelocity_ = 0.8f;
@@ -142,7 +154,6 @@ private:
     juce::Label title_;
     juce::ComboBox grid_, lane_, root_, scale_;
     juce::TextButton loop_{"Loop"}, close_{"Close"}, tools_{"Tools"}, lanesButton_{"Lanes"};
-    juce::Label hint_;
 };
 
 }  // namespace signalbox::app

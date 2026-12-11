@@ -198,7 +198,7 @@ void ArrangeView::AutoLane::update(const StripInfo& info, const std::string& clo
     reenable_.setVisible(overridden_);
     pencil_.setToggleState(owner_.autoDraw_, juce::dontSendNotification);
     const double q = session().quarterAt(clock_, owner_.state_.transport.positionSeconds);
-    value_.setText(pts_.empty() ? juce::String("no points: click the lane")
+    value_.setText(pts_.empty() ? juce::String("no points")
                                 : (recording_ ? "REC " : "") + format(automationValueAt(pts_, q)),
                    juce::dontSendNotification);
     value_.setColour(juce::Label::textColourId, recording_ ? T().record : overridden_ ? T().textDim : T().text);
@@ -423,8 +423,8 @@ void ArrangeView::AutoLane::paint(juce::Graphics& g) {
     if (pts_.empty()) {
         g.setColour(t.textDim);
         g.setFont(t.font(t.smallFontSize));
-        g.drawText(editable() ? "Click to add a point. Cmd-drag or the pencil draws." : "Show-safe: automation is locked",
-                   lane.reduced(10, 0), juce::Justification::centredLeft);
+        if (!editable())
+            g.drawText("Locked by show-safe", lane.reduced(10, 0), juce::Justification::centredLeft);
     } else {
         // The curve, sampled every few pixels so bends show.
         juce::Path path;

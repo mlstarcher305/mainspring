@@ -63,7 +63,8 @@ BrowserView::BrowserView(Host host) : host_(std::move(host)) {
     hint_.setFont(T().font(T().smallFontSize));
     hint_.setJustificationType(juce::Justification::topLeft);
     hint_.setMinimumHorizontalScale(0.7f);
-    addAndMakeVisible(hint_);
+    // Instructions live in the tooltip, not as text on screen.
+    tree_->setTooltip(hint_.getText());
 
     // The places the user added, and the one last shown.
     const auto j = juce::JSON::parse(settingsFile());
@@ -174,7 +175,6 @@ void BrowserView::paint(juce::Graphics& g) {
 void BrowserView::resized() {
     auto r = getLocalBounds();
     placeBox_.setBounds(r.removeFromTop(kTop).reduced(6, 4));
-    hint_.setBounds(r.removeFromBottom(36).reduced(6, 2));
     tree_->setBounds(r);
 }
 

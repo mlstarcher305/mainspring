@@ -287,12 +287,6 @@ public:
             g.setColour(t.text);
             if (flag.getWidth() > 14) g.drawText(juce::String(m.name), flag.reduced(6, 0), juce::Justification::centredLeft, true);
         }
-        if (markers.empty() && getWidth() > 300) {
-            g.setColour(t.textDim);
-            g.setFont(t.font(t.smallFontSize));
-            g.drawText("Markers: double-click here to add one (Verse, Chorus...)", getLocalBounds().reduced(8, 0),
-                       juce::Justification::centredLeft);
-        }
         owner_.paintPlayhead(g, static_cast<float>(getHeight()));
     }
 
@@ -1211,7 +1205,12 @@ public:
     }
 
     void mouseDoubleClick(const juce::MouseEvent& e) override {
-        if (inHeader(e.x) || owner_.locked_) return;
+        // The header: the track's detail view (its device chain) opens below.
+        if (inHeader(e.x)) {
+            if (!onHeightGrip(e.getPosition())) owner_.host_.showDevices(id_);
+            return;
+        }
+        if (owner_.locked_) return;
         if (!owner_.selectedClip_.empty()) {
             for (const auto& c : info_.clips)
                 if (c.id == owner_.selectedClip_) {
@@ -1220,7 +1219,10 @@ public:
                 }
             return;
         }
-        if (!info_.holdsType("midi")) return;
+        if (!info_.holdsType("midi")) {
+            owner_.host_.showDevices(id_);  // an empty spot on an audio lane: the detail view
+            return;
+        }
         // Double-click an empty spot on a MIDI track: a one-bar clip there.
         const ClockInfo* c = findClock(owner_.state_, info_.clock);
         if (!c || !c->map) return;
@@ -1816,15 +1818,7 @@ public:
             link->setEnabled(!owner_.locked_);
             addAndMakeVisible(link);
         }
-        tips_.clear();
-        auto tip = [this](const juce::String& action, const juce::String& what) {
-            const auto key = owner_.host_.keyFor(action);
-            if (key.isNotEmpty()) tips_.add(key + "  " + what);
-        };
-        tip("play", "plays and stops");
-        tip("browser", "shows the Library");
-        tip("marker", "adds a marker at the playhead");
-        tip("settings", "opens Settings (Shortcuts lists every key)");
+        tips_.clear();  // no key hints on the card: every button's tooltip names its key
         resized();
         repaint();
     }
@@ -1841,14 +1835,11 @@ public:
         g.setColour(t.text);
         g.setFont(juce::FontOptions(22.0f, juce::Font::bold));
         g.drawText(owner_.locked_ ? "Nothing here yet" : "Start a song", r.removeFromTop(30), juce::Justification::left);
-        g.setColour(t.textDim);
-        g.setFont(juce::FontOptions(13.0f));
-        g.drawFittedText(owner_.locked_ ? "Show-safe is on, so nothing can be added. Turn it off with the Show button."
-                         : owner_.state_.tracks.empty()
-                             ? "Add a track, or drop audio files and Faust modules anywhere here."
-                             : "Arm a track and record, double-click a MIDI lane to draw notes, or drop audio files "
-                               "and Faust modules on a track.",
-                         r.removeFromTop(36), juce::Justification::topLeft, 2, 1.0f);
+        if (owner_.locked_) {
+            g.setColour(t.textDim);
+            g.setFont(juce::FontOptions(13.0f));
+            g.drawFittedText("Show-safe is on", r.removeFromTop(36), juce::Justification::topLeft, 1, 1.0f);
+        }
         if (!recent_.isEmpty()) {
             g.setColour(t.textDim);
             g.setFont(juce::FontOptions(11.0f, juce::Font::bold));
@@ -1870,7 +1861,7 @@ public:
 
     // The height the card wants (the arrange view hides it when there's no room).
     int wantedHeight() const {
-        return 20 + 30 + 36 + 6 + 30 + 8 + 26 + 14 + (recent_.isEmpty() ? 0 : 16 + 22 * recent_.size() + 10) +
+        return 20 + 30 + (owner_.locked_ ? 36 : 4) + 6 + 30 + 8 + 26 + 14 + (recent_.isEmpty() ? 0 : 16 + 22 * recent_.size() + 10) +
                (tips_.isEmpty() ? 0 : 16 + 18 * tips_.size()) + 20 + 32;
     }
 
@@ -1884,7 +1875,7 @@ public:
         const auto card = cardBounds();
         close_.setBounds(card.getRight() - 34, card.getY() + 10, 24, 24);
         auto r = card.reduced(24, 20);
-        r.removeFromTop(30 + 36 + 6);
+        r.removeFromTop(30 + (owner_.locked_ ? 36 : 4) + 6);
         auto row = r.removeFromTop(30);
         const int w = (row.getWidth() - 16) / 3;
         audio_.setBounds(row.removeFromLeft(w));
@@ -2296,8 +2287,7 @@ void ArrangeView::paint(juce::Graphics& g) {
     g.setFont(juce::FontOptions(12.0f));
     const int hx = headerRight_ ? laneLeft() + laneWidth() : 0;
     const bool reenable = reenable_ && reenable_->isVisible();
-    g.drawText(headerWidth_ >= 380 && !reenable ? "Tracks   (double-click a clip to edit it, drag in a lane to select a range)"
-                                                : "Tracks   (right-click a header for its layout)",
+    g.drawText("Tracks",
                hx + 8, 0,
                headerWidth_ - 8 - (reenable ? 180 : 0), kRulerHeight + kMarkerHeight, juce::Justification::left, true);
 }
