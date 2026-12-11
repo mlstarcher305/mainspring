@@ -123,7 +123,7 @@ public:
     static constexpr int kBarHeight = 24;
     static constexpr int kGap = 4;
     static constexpr int kStripWidth = 38;  // the icon strip beside each rail
-    static constexpr int kBottomStripHeight = 28;  // the tab strip under the bottom dock
+    static constexpr int kBottomStripHeight = 28;  // the tab strip under the bottom dock, shown while it is closed
 
 private:
     struct Region {
@@ -153,6 +153,8 @@ private:
     void changed();
     juce::Component* content(const std::string& id);  // makes it on first use
     juce::String titleOf(const std::string& id) const;
+    // A view's icon (or its title's first letter) in `box`, for the strips and the dock tabs.
+    void drawViewIcon(juce::Graphics& g, const std::string& id, juce::Rectangle<float> box) const;
     bool availableNow(const std::string& id) const;
     int clampSize(const std::string& region, int size) const;
 

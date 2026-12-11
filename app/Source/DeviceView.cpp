@@ -9,6 +9,7 @@
 #include <nlohmann/json.hpp>
 
 #include "Icons.h"
+#include "LibraryStore.h"
 #include "RackPanel.h"
 #include "signalbox/Rack.h"
 #include "Theme.h"
@@ -102,6 +103,8 @@ public:
     Card(DeviceView& view, std::string strip, int slot, bool isTrack, const SlotView& sv)
         : view_(view), strip_(std::move(strip)), slot_(slot), isTrack_(isTrack), instrument_(isTrack && slot == 0),
           empty_(sv.name.isEmpty()), plugin_(sv.kind == "plugin"), rack_(sv.kind == "rack" && !sv.name.isEmpty()) {
+        // Devices with their own window: plugins, and the Drum Machine's pads and steps.
+        windowed_ = (plugin_ || sv.kind == "drums") && isTrack_;
         name_ = sv.name;
         error_ = sv.error;
         state_ = view_.cardState(slot_, name_);
@@ -131,10 +134,11 @@ public:
         expand_.onClick = [this] { setView(state_.view == "full" ? "compact" : "full"); };
         addChildComponent(expand_);
 
-        editor_.setTooltip("Open the plugin's own window (or double-click the card)");
+        editor_.setTooltip(plugin_ ? "Open the plugin's own window (or double-click the card)"
+                                   : "Open the pads and step sequencer (or double-click the card)");
         editor_.onClick = [this] { openEditor(); };
         addChildComponent(editor_);
-        editor_.setVisible(plugin_ && isTrack_ && view_.host_.openSlotEditor != nullptr);
+        editor_.setVisible(windowed_ && view_.host_.openSlotEditor != nullptr);
 
         filter_.setTextToShowWhenEmpty("Filter parameters", T().textDim);
         filter_.onTextChange = [this] { resized(); };
@@ -380,7 +384,7 @@ public:
             const bool canExpand = rack_ || state_.view == "full" || hiddenInCompact() > 0;
             expand_.setVisible(canExpand);
             if (canExpand) expand_.setBounds(hb.removeFromRight(22));
-            if (editor_.isVisible() || (plugin_ && isTrack_ && view_.host_.openSlotEditor)) {
+            if (editor_.isVisible() || (windowed_ && view_.host_.openSlotEditor)) {
                 editor_.setVisible(true);
                 hb.removeFromRight(2);
                 editor_.setBounds(hb.removeFromRight(22));
@@ -429,12 +433,12 @@ public:
         repaint();
     }
 
-    // Double-click: a plugin opens its own window; anything else, or a
+    // Double-click: a plugin or the Drum Machine opens its own window; anything else, or a
     // folded card, switches view.
     void mouseDoubleClick(const juce::MouseEvent&) override {
         if (empty_) return;
         if (folded()) setView("compact");
-        else if (plugin_ && isTrack_ && view_.host_.openSlotEditor) openEditor();
+        else if (windowed_ && view_.host_.openSlotEditor) openEditor();
         else if (rack_ || hiddenInCompact() > 0 || state_.view == "full") setView(state_.view == "full" ? "compact" : "full");
     }
 
@@ -459,7 +463,7 @@ public:
     bool isInterestedInDragSource(const SourceDetails& d) override {
         if (view_.locked_) return false;
         if (const auto item = LibraryItem::fromDrag(d))
-            return item->loadsIntoSlot() && item->instrument == instrument_ && view_.host_.dropItem != nullptr;
+            return item->loadsIntoSlot() && !item->midiEffect && item->instrument == instrument_ && view_.host_.dropItem != nullptr;
         return d.description.toString().startsWith("slot:") && !instrument_ && d.sourceComponent.get() != this;
     }
     void itemDragEnter(const SourceDetails& d) override {
@@ -735,6 +739,7 @@ private:
     IconButton power_{"power", "On or off"};
     IconButton fold_{"fold", "Fold"};
     IconButton expand_{"expand", "Show all controls"};
+    bool windowed_ = false;
     IconButton editor_{"window", "Open the plugin window"};
     IconButton menu_{"dots", "More"};
     juce::TextEditor filter_;
@@ -949,9 +954,12 @@ public:
         dragged_ = true;
         view_.startDragging("fx:" + juce::String(index_), this);
     }
-    // MIDI effects dropped here go before it (left half) or after it.
+    // MIDI effects dropped here (moved ones, or new ones from the library)
+    // go before it (left half) or after it.
     bool isInterestedInDragSource(const SourceDetails& d) override {
-        return !view_.locked_ && d.description.toString().startsWith("fx:");
+        if (view_.locked_) return false;
+        if (const auto item = LibraryItem::fromDrag(d)) return item->midiEffect;
+        return d.description.toString().startsWith("fx:");
     }
     void itemDragEnter(const SourceDetails& d) override { itemDragMove(d); }
     void itemDragMove(const SourceDetails& d) override {
@@ -970,8 +978,15 @@ public:
         const int zone = dropZone_;
         dropZone_ = 0;
         repaint();
+        const int at = zone < 0 ? index_ : index_ + 1;
+        if (const auto item = LibraryItem::fromDrag(d)) {
+            std::string error;
+            if (!view_.session_.addMidiEffect(track_, at, item->spec, error)) log(error);
+            else LibraryStore::get().noteUsed(*item);
+            return;
+        }
         const int from = d.description.toString().fromFirstOccurrenceOf("fx:", false, false).getIntValue();
-        view_.placeFx(from, zone < 0 ? index_ : index_ + 1, juce::ModifierKeys::currentModifiers.isAltDown());
+        view_.placeFx(from, at, juce::ModifierKeys::currentModifiers.isAltDown());
     }
     void paintOverChildren(juce::Graphics& g) override {
         if (view_.isSelected(key())) {
@@ -1053,94 +1068,6 @@ private:
     IconButton menu_{"dots", "More"};
     std::vector<Control> controls_;
     juce::Rectangle<int> header_, titleArea_;
-};
-
-// The narrow "+" card that adds a MIDI effect in front of the instrument.
-class DeviceView::AddFxCard final : public DeviceView::Tile, public juce::DragAndDropTarget {
-public:
-    AddFxCard(DeviceView& view, std::string track, bool any) : view_(view), track_(std::move(track)), any_(any) {
-        add_.setButtonText(any_ ? "+" : "+ MIDI FX");
-        add_.setTooltip("Add a MIDI effect (arpeggiator, chord, scale...) in front of the instrument");
-        add_.onClick = [this] {
-            if (view_.host_.midiFxMenu) view_.host_.midiFxMenu(track_, -1, add_);
-        };
-        add_.setEnabled(!view_.locked_);
-        addAndMakeVisible(add_);
-    }
-    bool isInterestedInDragSource(const SourceDetails& d) override {
-        return !view_.locked_ && d.description.toString().startsWith("fx:");
-    }
-    void itemDropped(const SourceDetails& d) override {
-        view_.placeFx(d.description.toString().fromFirstOccurrenceOf("fx:", false, false).getIntValue(), 1 << 20,
-                      juce::ModifierKeys::currentModifiers.isAltDown());
-    }
-    int preferredWidth(int) const override { return any_ ? 34 : 86; }
-    int preferredHeight(int) const override { return 34; }
-    void resized() override {
-        auto r = getLocalBounds().reduced(3);
-        add_.setBounds(view_.stacked_ ? r : r.removeFromTop(any_ ? 34 : 60).reduced(0, 6).withY(r.getY() + 4));
-    }
-
-private:
-    DeviceView& view_;
-    std::string track_;
-    bool any_;
-    juce::TextButton add_;
-};
-
-// The "+" card after the last device: adds a device at the end of the
-// chain, which grows as long as you like. Library items and cards dropped
-// here go to the end too.
-class DeviceView::AddSlotCard final : public DeviceView::Tile, public juce::DragAndDropTarget {
-public:
-    AddSlotCard(DeviceView& view, bool isTrack, bool any) : view_(view), isTrack_(isTrack), any_(any) {
-        add_.setButtonText(any_ ? "+" : "+ Add effect");
-        add_.setTooltip("Add an effect after the last one (or drop one here from the library)");
-        add_.onClick = [this] {
-            if (isTrack_) view_.host_.trackSlotMenu(view_.strip_, view_.nextSlot_, add_);
-            else view_.host_.busSlotMenu(view_.strip_, view_.nextSlot_, add_);
-        };
-        add_.setEnabled(!view_.locked_);
-        addAndMakeVisible(add_);
-    }
-    int preferredWidth(int) const override { return any_ ? 40 : 110; }
-    int preferredHeight(int) const override { return 40; }
-    void resized() override {
-        auto r = getLocalBounds().reduced(3);
-        add_.setBounds(view_.stacked_ ? r : r.removeFromTop(60).reduced(0, 6).withY(r.getY() + 4));
-    }
-    void paint(juce::Graphics& g) override {
-        if (!dragOver_) return;
-        g.setColour(T().accent);
-        g.drawRoundedRectangle(getLocalBounds().reduced(2).toFloat(), T().radius, 2.0f);
-    }
-    bool isInterestedInDragSource(const SourceDetails& d) override {
-        if (view_.locked_) return false;
-        if (const auto item = LibraryItem::fromDrag(d))
-            return item->loadsIntoSlot() && !item->instrument && view_.host_.dropItem != nullptr;
-        return d.description.toString().startsWith("slot:");
-    }
-    void itemDragEnter(const SourceDetails&) override {
-        dragOver_ = true;
-        repaint();
-    }
-    void itemDragExit(const SourceDetails&) override {
-        dragOver_ = false;
-        repaint();
-    }
-    void itemDropped(const SourceDetails& d) override {
-        dragOver_ = false;
-        repaint();
-        if (const auto item = LibraryItem::fromDrag(d)) view_.insertItem(view_.nextSlot_, *item);
-        else view_.placeSlots(d.description.toString().fromFirstOccurrenceOf("slot:", false, false).getIntValue(), view_.nextSlot_,
-                              juce::ModifierKeys::currentModifiers.isAltDown());
-    }
-
-private:
-    DeviceView& view_;
-    bool isTrack_, any_;
-    bool dragOver_ = false;
-    juce::TextButton add_;
 };
 
 // ------------------------------------------------------------------ DeviceView
@@ -1243,7 +1170,104 @@ void DeviceView::mouseDown(const juce::MouseEvent& e) {
     if (e.eventComponent == &cards_ || e.eventComponent == this) {
         grabKeyboardFocus();
         setSelection({});
+        if (e.mods.isPopupMenu()) chainMenu();
     }
+}
+
+bool DeviceView::stripIsTrack(bool* midi) const {
+    for (const auto& t : session_.state().tracks)
+        if (t.id == strip_) {
+            if (midi) *midi = t.holdsType("midi");
+            return true;
+        }
+    if (midi) *midi = false;
+    return false;
+}
+
+// Right-click between or after the devices: what can be added here. There are
+// no add buttons on screen; this, the Library and the slot menus add devices.
+void DeviceView::chainMenu() {
+    if (strip_.empty() || locked_) return;
+    bool midi = false;
+    const bool isTrack = stripIsTrack(&midi);
+    juce::PopupMenu m;
+    auto safe = juce::Component::SafePointer<DeviceView>(this);
+    if (isTrack && midi) {
+        m.addItem("Add MIDI Effect...", host_.midiFxMenu != nullptr, false, [safe] {
+            if (safe) safe->host_.midiFxMenu(safe->strip_, -1, safe->cards_);
+        });
+        m.addItem("Change Instrument...", host_.trackSlotMenu != nullptr, false, [safe] {
+            if (safe) safe->host_.trackSlotMenu(safe->strip_, Session::kInstrumentSlot, safe->cards_);
+        });
+    }
+    m.addItem("Add Audio Effect...", [safe, isTrack] {
+        if (!safe) return;
+        if (isTrack) safe->host_.trackSlotMenu(safe->strip_, safe->nextSlot_, safe->cards_);
+        else safe->host_.busSlotMenu(safe->strip_, safe->nextSlot_, safe->cards_);
+    });
+    if (selectedSlots().size() + selectedFx().size() > 0 || !clipboard().slots.empty() || !clipboard().fx.empty()) m.addSeparator();
+    if (!clipboard().slots.empty() || !clipboard().fx.empty()) m.addItem("Paste", [safe] {
+            if (safe) safe->paste();
+        });
+    m.showMenuAsync(juce::PopupMenu::Options().withMousePosition());
+}
+
+// A library item dropped on the chain but not on a device that takes it:
+// it goes where it belongs. MIDI effects join the end of the MIDI-effect
+// chain, an instrument replaces the instrument, an audio effect goes after
+// the last device. Where it can't go, the log says why.
+void DeviceView::placeItem(const LibraryItem& item) {
+    if (!host_.dropItem || strip_.empty()) return;
+    bool midi = false;
+    const bool isTrack = stripIsTrack(&midi);
+    auto warn = [this](const juce::String& line) {
+        if (host_.log) host_.log(line);
+    };
+    if (item.midiEffect) {
+        if (!isTrack || !midi) return warn(item.name + " is a MIDI effect: it goes on a MIDI track, in front of the instrument.");
+        host_.dropItem(strip_, -1, item);
+        return;
+    }
+    if (item.instrument) {
+        if (!isTrack || !midi) return warn(item.name + " is an instrument: it goes on a MIDI track.");
+        host_.dropItem(strip_, Session::kInstrumentSlot, item);
+        return;
+    }
+    if (!item.loadsIntoSlot()) {
+        host_.dropItem(strip_, -1, item);  // a sound file: the importer knows what to do with it
+        return;
+    }
+    insertItem(nextSlot_, item);
+}
+
+bool DeviceView::isInterestedInDragSource(const SourceDetails& d) {
+    if (locked_ || strip_.empty()) return false;
+    if (LibraryItem::fromDrag(d)) return host_.dropItem != nullptr;
+    const auto s = d.description.toString();
+    return s.startsWith("slot:") || s.startsWith("fx:");
+}
+
+void DeviceView::itemDragEnter(const SourceDetails&) {
+    dragOver_ = true;
+    repaint();
+}
+
+void DeviceView::itemDragExit(const SourceDetails&) {
+    dragOver_ = false;
+    repaint();
+}
+
+void DeviceView::itemDropped(const SourceDetails& d) {
+    dragOver_ = false;
+    repaint();
+    if (const auto item = LibraryItem::fromDrag(d)) {
+        placeItem(*item);
+        return;
+    }
+    const auto s = d.description.toString();
+    const bool copy = juce::ModifierKeys::currentModifiers.isAltDown();
+    if (s.startsWith("slot:")) placeSlots(s.fromFirstOccurrenceOf("slot:", false, false).getIntValue(), nextSlot_, copy);
+    else if (s.startsWith("fx:")) placeFx(s.fromFirstOccurrenceOf("fx:", false, false).getIntValue(), 1 << 20, copy);
 }
 
 void DeviceView::placeSlots(int dragged, int at, bool copy) {
@@ -1548,6 +1572,17 @@ void DeviceView::paint(juce::Graphics& g) {
     g.fillAll(T().window);
     g.setColour(T().border);
     g.drawHorizontalLine(kTopBar - 1, 0.0f, static_cast<float>(getWidth()));
+    if (cardList_.empty() && fxList_.empty() && !strip_.empty()) {
+        g.setColour(T().textDim);
+        g.setFont(T().font(T().fontSize, false));
+        g.drawText("No devices", viewport_.getBounds(), juce::Justification::centred);
+    }
+}
+
+void DeviceView::paintOverChildren(juce::Graphics& g) {
+    if (!dragOver_) return;
+    g.setColour(T().accent);
+    g.drawRoundedRectangle(viewport_.getBounds().reduced(2).toFloat(), T().radius, 2.0f);
 }
 
 void DeviceView::resized() {
@@ -1592,7 +1627,6 @@ std::vector<DeviceView::Tile*> DeviceView::tiles() const {
     std::vector<Tile*> out;
     for (const auto& f : fxList_) out.push_back(f.get());  // MIDI meets these first
     for (const auto& c : cardList_) out.push_back(c.get());
-    if (addSlot_) out.push_back(addSlot_.get());
     return out;
 }
 
@@ -1626,7 +1660,6 @@ void DeviceView::refresh() {
     if (strip_.empty()) {
         cardList_.clear();
         fxList_.clear();
-        addSlot_.reset();
         return;
     }
     // What each slot holds, from the track or bus, the strip and its parameters.
@@ -1677,7 +1710,8 @@ void DeviceView::refresh() {
                     slots.push_back(v);
                 }
     // Only what is loaded shows (and the instrument of a MIDI track, loaded
-    // or not); the "+" card after the last device adds more.
+    // or not). Nothing marks the empty places: devices dropped from the
+    // Library go where they belong, and right-click adds one.
     std::vector<size_t> shown;
     int lastLoaded = isTrack ? 0 : -1;
     for (size_t i = first; i < slots.size(); ++i) {
@@ -1718,16 +1752,12 @@ void DeviceView::refresh() {
         signature_ = sig;
         cardList_.clear();
         fxList_.clear();
-        addSlot_.reset();
         if (midi) {
             for (size_t i = 0; i < fx.size(); ++i) {
                 auto c = std::make_unique<FxCard>(*this, strip_, static_cast<int>(i), fx[i]);
                 cards_.addAndMakeVisible(*c);
                 fxList_.push_back(std::move(c));
             }
-            auto add = std::make_unique<AddFxCard>(*this, strip_, !fx.empty());
-            cards_.addAndMakeVisible(*add);
-            fxList_.push_back(std::move(add));
         }
         nextSlot_ = next;
         for (const size_t i : shown) {
@@ -1735,8 +1765,7 @@ void DeviceView::refresh() {
             cards_.addAndMakeVisible(*c);
             cardList_.push_back(std::move(c));
         }
-        addSlot_ = std::make_unique<AddSlotCard>(*this, isTrack, next > (isTrack ? 1 : 0));
-        cards_.addAndMakeVisible(*addSlot_);
+        repaint();  // the empty state
         // Keep only selected devices that are still there.
         std::set<std::string> still;
         for (auto* t : tiles())

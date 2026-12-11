@@ -33,13 +33,18 @@ std::vector<std::string> guessKeyKnobs(const std::vector<ParameterValueInfo>& pa
 //                          or, until then, a guess at the useful ones
 //   full                   every parameter (with a filter for long lists)
 //   folded                 just a title strip
-// Double-click a card to open a plugin's own editor window (other devices
-// toggle between compact and full). Drag a card by its name onto another to
-// move it in the chain. Right-click a knob to put it on the mix strip,
-// MIDI-learn it, or choose it as a key knob.
+// Double-click a card to open its own window (a plugin's editor, the Drum
+// Machine's pads and steps; other devices toggle between compact and full).
+// Drag a card by its name onto another to move it in the chain. Right-click
+// a knob to put it on the mix strip, MIDI-learn it, or choose it as a key
+// knob. Empty places show nothing: devices dropped from the Library go where
+// they belong, and right-clicking the chain adds one.
 //
 // Everything goes through the Session (and its undo), like the other views.
-class DeviceView final : public juce::Component, public juce::DragAndDropContainer, private juce::Timer {
+class DeviceView final : public juce::Component,
+                         public juce::DragAndDropContainer,
+                         public juce::DragAndDropTarget,
+                         private juce::Timer {
 public:
     struct Host {
         std::function<void(const std::string& bus, int slot, juce::Component& target)> busSlotMenu;
@@ -81,6 +86,18 @@ public:
     // paste, Cmd-D duplicates, Esc deselects.
     bool keyPressed(const juce::KeyPress& key) override;
     void mouseDown(const juce::MouseEvent& e) override;
+    void paintOverChildren(juce::Graphics& g) override;
+
+    // Library items dropped anywhere on the chain that no device card takes
+    // go where they belong (see placeItem); dragged cards go to the end.
+    bool isInterestedInDragSource(const SourceDetails& d) override;
+    void itemDragEnter(const SourceDetails& d) override;
+    void itemDragExit(const SourceDetails& d) override;
+    void itemDropped(const SourceDetails& d) override;
+    // Where a library item belongs on this strip: a MIDI effect at the end of
+    // the MIDI-effect chain, an instrument in the instrument slot, an audio
+    // effect after the last device. Logs why when it can't go here.
+    void placeItem(const LibraryItem& item);
 
     // A card in the row: it knows how much room it needs.
     class Tile : public juce::Component {
@@ -88,19 +105,15 @@ public:
         virtual int preferredWidth(int height) const = 0;
         virtual int preferredHeight(int width) const = 0;
         // What selects it: "s<slot>" for a slot's card, "f<index>" for a
-        // MIDI effect; empty for the add buttons.
+        // MIDI effect.
         virtual std::string key() const { return {}; }
     };
     class Card;
     class FxCard;
-    class AddFxCard;
-    class AddSlotCard;
 
 private:
     friend class Card;
     friend class FxCard;
-    friend class AddFxCard;
-    friend class AddSlotCard;
     // A library item dropped between two devices: it goes in at `at`, and the
     // devices from there on move along one. A card dragged to sit before `at`.
     void insertItem(int at, const LibraryItem& item);
@@ -125,6 +138,8 @@ private:
     void timerCallback() override;
     void refresh();
     void rebuildStripList();
+    void chainMenu();
+    bool stripIsTrack(bool* midi) const;
 
     // Per-slot view state, kept in the project's "ui" JSON under "devices".
     struct CardState {
@@ -146,9 +161,9 @@ private:
     struct Cards final : juce::Component, juce::SettableTooltipClient {};
     Cards cards_;
     std::vector<std::unique_ptr<Card>> cardList_;
-    std::vector<std::unique_ptr<Tile>> fxList_;  // MIDI effects, then the add button
-    std::unique_ptr<Tile> addSlot_;              // the "+" after the last device
-    int nextSlot_ = 1;                           // where "+" adds: after the last loaded device
+    std::vector<std::unique_ptr<Tile>> fxList_;  // MIDI effects
+    int nextSlot_ = 1;                           // where a new effect goes: after the last loaded device
+    bool dragOver_ = false;                      // a drop on the chain itself is coming
     std::set<std::string> selected_;             // Tile::key()s
     std::string anchor_;                         // where a Shift-click range starts
     std::map<std::string, bool> fxOpen_;          // "track:index:name" -> showing every control
