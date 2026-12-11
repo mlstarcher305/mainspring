@@ -25,11 +25,11 @@ void PluginScanner::save() {
     if (auto xml = known_.createXml()) xml->writeTo(cacheFile_);
 }
 
-juce::StringArray PluginScanner::scanBatch(juce::AudioPluginFormat& format, const juce::StringArray& ids,
+juce::StringPairArray PluginScanner::scanBatch(juce::AudioPluginFormat& format, const juce::StringArray& ids,
                                            Result& result, const std::function<void(const juce::String&)>& progress,
                                            const std::function<bool()>& shouldStop, std::atomic<int>& checked,
                                            int total) {
-    juce::StringArray failed;
+    juce::StringPairArray failed;
     const auto self = juce::File::getSpecialLocation(juce::File::currentExecutableFile);
     int next = 0;
     while (next < ids.size()) {
@@ -45,7 +45,7 @@ juce::StringArray PluginScanner::scanBatch(juce::AudioPluginFormat& format, cons
         const juce::StringArray cmd{self.getFullPathName(), "--scan-plugins", format.getName(),
                                     listFile.getFullPathName(), outFile.getFullPathName()};
         if (!child.start(cmd, 0)) {
-            for (const auto& id : batch) failed.add(id);
+            for (const auto& id : batch) failed.set(id, "the scan helper could not start");
             listFile.deleteFile();
             outFile.deleteFile();
             break;
@@ -94,7 +94,7 @@ juce::StringArray PluginScanner::scanBatch(juce::AudioPluginFormat& format, cons
                 }
             } else if (line.startsWith(kEnd)) {
                 const auto id = line.fromFirstOccurrenceOf(kEnd, false, false);
-                if (foundHere == 0) failed.add(id);  // loaded, but no plugins inside
+                if (foundHere == 0) failed.set(id, "opened, but holds no plugin Signalbox can use");
                 current.clear();
                 ++completed;
             }
@@ -107,7 +107,8 @@ juce::StringArray PluginScanner::scanBatch(juce::AudioPluginFormat& format, cons
             // carry on with the next one in a fresh helper.
             if (shouldStop && shouldStop()) break;
             const auto culprit = current.isNotEmpty() ? current : batch[completed];
-            failed.add(culprit);
+            failed.set(culprit, hung ? "hung while loading (no answer in " + juce::String(timeoutMs / 1000) + " s)"
+                                     : juce::String("crashed while loading"));
             ++result.scanned;
             ++next;
             checked.fetch_add(1);
@@ -120,9 +121,11 @@ juce::StringArray PluginScanner::scanBatch(juce::AudioPluginFormat& format, cons
 
 PluginScanner::Result PluginScanner::scan(const juce::StringArray& extraPaths, bool useDefaultFolders,
                                           const std::function<void(const juce::String&)>& progress,
-                                          const std::function<bool()>& shouldStop) {
+                                          const std::function<bool()>& shouldStop,
+                                          const juce::StringArray& skipFormats) {
     Result r;
     for (auto* format : formats_.getFormats()) {
+        if (skipFormats.contains(format->getName())) continue;
         // Audio Units are found by asking macOS, not by looking in folders:
         // their "search" lists every installed Audio Unit whatever folder it
         // is given. So they are only included when scanning everything.
@@ -141,40 +144,91 @@ PluginScanner::Result PluginScanner::scan(const juce::StringArray& extraPaths, b
         }
         candidates.removeDuplicates(false);
 
+        // Drop plugins whose files are gone (uninstalled since the last scan).
+        if (useDefaultFolders) {
+            for (const auto& d : known_.getTypesForFormat(*format))
+                if (!candidates.contains(d.fileOrIdentifier) && !format->doesPluginStillExist(d)) {
+                    known_.removeType(d);
+                    ++r.removed;
+                }
+        }
+
         juce::StringArray todo;
         for (const auto& id : candidates)
             if (!known_.getBlacklistedFiles().contains(id) && !known_.isListingUpToDate(id, *format)) todo.add(id);
         if (todo.isEmpty()) continue;
         if (progress) progress(format->getName() + ": " + juce::String(todo.size()) + " to check");
 
-        // Several helpers at once, each on its own share of the list. Loading
-        // a plugin mostly waits on disk and the OS, so this scales well.
-        const int helpers = juce::jlimit(1, juce::jmax(1, parallelHelpers), (todo.size() + 7) / 8);
-        std::vector<juce::StringArray> shares(static_cast<size_t>(helpers));
-        for (int i = 0; i < todo.size(); ++i) shares[static_cast<size_t>(i % helpers)].add(todo[i]);
-        std::vector<Result> results(static_cast<size_t>(helpers));
-        std::vector<juce::StringArray> failed(static_cast<size_t>(helpers));
-        std::atomic<int> checked{0};
-        std::vector<std::thread> threads;
-        for (int h = 0; h < helpers; ++h)
-            threads.emplace_back([&, h] {
-                failed[static_cast<size_t>(h)] = scanBatch(*format, shares[static_cast<size_t>(h)],
-                                                           results[static_cast<size_t>(h)], progress, shouldStop,
-                                                           checked, todo.size());
-            });
-        for (auto& t : threads) t.join();
-        for (size_t h = 0; h < results.size(); ++h) {
-            r.scanned += results[h].scanned;
-            r.added += results[h].added;
-            for (const auto& id : failed[h]) {
-                known_.addToBlacklist(id);
-                r.blocked.add(id);
-            }
-        }
+        scanList(*format, todo, r, progress, shouldStop);
         if (shouldStop && shouldStop()) break;
     }
     save();
     return r;
+}
+
+void PluginScanner::scanList(juce::AudioPluginFormat& format, const juce::StringArray& todo, Result& r,
+                             const std::function<void(const juce::String&)>& progress,
+                             const std::function<bool()>& shouldStop) {
+    // Several helpers at once, each on its own share of the list. Loading
+    // a plugin mostly waits on disk and the OS, so this scales well.
+    const int helpers = juce::jlimit(1, juce::jmax(1, parallelHelpers), (todo.size() + 7) / 8);
+    std::vector<juce::StringArray> shares(static_cast<size_t>(helpers));
+    for (int i = 0; i < todo.size(); ++i) shares[static_cast<size_t>(i % helpers)].add(todo[i]);
+    std::vector<Result> results(static_cast<size_t>(helpers));
+    std::vector<juce::StringPairArray> failed(static_cast<size_t>(helpers));
+    std::atomic<int> checked{0};
+    std::vector<std::thread> threads;
+    for (int h = 0; h < helpers; ++h)
+        threads.emplace_back([&, h] {
+            failed[static_cast<size_t>(h)] = scanBatch(format, shares[static_cast<size_t>(h)], results[static_cast<size_t>(h)],
+                                                       progress, shouldStop, checked, todo.size());
+        });
+    for (auto& t : threads) t.join();
+    for (size_t h = 0; h < results.size(); ++h) {
+        r.scanned += results[h].scanned;
+        r.added += results[h].added;
+        const auto& keys = failed[h].getAllKeys();
+        const auto& values = failed[h].getAllValues();
+        for (int i = 0; i < keys.size(); ++i) {
+            known_.addToBlacklist(keys[i]);
+            r.blocked.add(keys[i]);
+            r.reasons.set(keys[i], values[i]);
+        }
+    }
+}
+
+PluginScanner::Result PluginScanner::retry(const juce::StringArray& ids,
+                                           const std::function<void(const juce::String&)>& progress,
+                                           const std::function<bool()>& shouldStop) {
+    Result r;
+    for (const auto& id : ids) known_.removeFromBlacklist(id);
+    for (auto* format : formats_.getFormats()) {
+        juce::StringArray todo;
+        for (const auto& id : ids)
+            if (format->fileMightContainThisPluginType(id)) todo.addIfNotAlreadyThere(id);
+        if (todo.isEmpty()) continue;
+        // Scan again even if the cache says the file has not changed.
+        for (const auto& d : known_.getTypesForFormat(*format))
+            if (todo.contains(d.fileOrIdentifier)) known_.removeType(d);
+        if (progress) progress(format->getName() + ": trying " + juce::String(todo.size()) + " again");
+        scanList(*format, todo, r, progress, shouldStop);
+    }
+    save();
+    return r;
+}
+
+juce::StringArray PluginScanner::defaultFolders(juce::AudioPluginFormat& format) {
+    juce::StringArray out;
+    if (format.getName() == "AudioUnit") return out;
+    const auto path = format.getDefaultLocationsToSearch();
+    for (int i = 0; i < path.getNumPaths(); ++i) out.add(path.getRawString(i));
+    return out;
+}
+
+void PluginScanner::forgetAll() {
+    known_.clear();
+    known_.clearBlacklistedFiles();
+    save();
 }
 
 int runScannerChild(const juce::StringArray& args) {

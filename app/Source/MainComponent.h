@@ -25,6 +25,8 @@
 #include "SettingsPanel.h"
 #include "Workbench.h"
 #include "PianoRoll.h"
+#include "PluginBrowserView.h"
+#include "PluginCatalog.h"
 #include "PluginScanner.h"
 #include "signalbox/Session.h"
 #include "signalbox/api/ApiHost.h"
@@ -152,6 +154,17 @@ private:
     void rebuildClockRows();
     void showAudioSettings();
     void scanPlugins();
+    // Scans these plugin files again (Settings > Plugins > Problems, the browser).
+    void retryPlugins(const juce::StringArray& files);
+    // Forgets every scan result and block, then scans everything.
+    void rescanAllPlugins();
+    // Records why plugins were blocked and reports a finished scan.
+    void finishScan(const PluginScanner::Result& r, const juce::String& what);
+    // Puts a plugin on the selected track: an instrument in the instrument
+    // slot, an effect in the first free insert. `state` is a preset or empty.
+    void addPluginToSelected(const juce::PluginDescription& d, const std::string& state);
+    // Factory programs, saved presets and "Save preset..." for a plugin slot.
+    void addPresetItems(juce::PopupMenu& menu, const std::string& trackId, int slot);
     void showAddMenu();
     void openDemo();
     void toggleLoop();
@@ -263,6 +276,8 @@ private:
     std::unique_ptr<MixerView> mixer_;  // docked, MixerView.cpp
     std::unique_ptr<DeviceView> devices_;  // docked, DeviceView.cpp
     std::unique_ptr<LibraryView> library_;  // view "browser", left rail by default, LibraryView.cpp
+    std::unique_ptr<PluginCatalog> catalog_;  // ~/.signalbox/plugins.json
+    std::unique_ptr<juce::ChangeListener> catalogWatcher_;  // refreshes the library when plugins turn on or off
     juce::File importFolder() const;  // where converted audio goes
     // Control changes for MIDI learn and learned controls (message thread).
     class ControlInput;
