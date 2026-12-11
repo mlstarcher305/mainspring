@@ -84,11 +84,17 @@ public:
     class Card;
     class FxCard;
     class AddFxCard;
+    class AddSlotCard;
 
 private:
     friend class Card;
     friend class FxCard;
     friend class AddFxCard;
+    friend class AddSlotCard;
+    // A library item dropped between two devices: it goes in at `at`, and the
+    // devices from there on move along one. A card dragged to sit before `at`.
+    void insertItem(int at, const LibraryItem& item);
+    void moveBefore(int from, int at);
     std::vector<Tile*> tiles() const;  // in the order they show
     void timerCallback() override;
     void refresh();
@@ -115,6 +121,8 @@ private:
     juce::Component cards_;
     std::vector<std::unique_ptr<Card>> cardList_;
     std::vector<std::unique_ptr<Tile>> fxList_;  // MIDI effects, then the add button
+    std::unique_ptr<Tile> addSlot_;              // the "+" after the last device
+    int nextSlot_ = 1;                           // where "+" adds: after the last loaded device
     std::map<std::string, bool> fxOpen_;          // "track:index:name" -> showing every control
     juce::String signature_;  // what the cards were built for
     bool locked_ = false;

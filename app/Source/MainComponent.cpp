@@ -633,15 +633,19 @@ void MainComponent::dropItem(const std::string& strip, int slot, const LibraryIt
             log("A group takes effects only; " + item.name + " can't go on " + juce::String(b.name) + ".");
             return;
         }
+        // A given slot past the end grows the chain; none given takes the
+        // first gap, or the end.
         int target = slot;
-        if (target < 0 || target >= static_cast<int>(b.slots.size()))
+        if (target < 0) {
             for (const auto& s : b.slots)
                 if (s.kind.empty()) {
                     target = s.index;
                     break;
                 }
-        if (target < 0) {
-            log(juce::String(b.name) + " has no free effect slot for " + item.name + ".");
+            if (target < 0) target = static_cast<int>(b.slots.size());
+        }
+        if (target >= Session::kMaxSlots) {
+            log(juce::String(b.name) + " has no room left for " + item.name + ".");
             return;
         }
         std::string error;

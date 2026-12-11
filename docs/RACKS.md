@@ -24,6 +24,21 @@ and its macro knobs each move any number of the devices' parameters at once.
   device's settings, to `~/.signalbox/racks/<name>.json`. Saved racks are
   listed under **rack presets** in the slot menus.
 
+## Open-ended chains
+
+A chain has no fixed length. The Devices view shows only what is loaded
+(and a MIDI track's instrument), then a **+** card that adds a device at
+the end. Drag a plugin, sound or rack from the Library:
+
+- onto the **+** card: it goes on the end;
+- onto the left or right edge of a card (an accent line shows where): it
+  goes in between, and the devices after it move along one;
+- onto the middle of a card: it replaces that device.
+
+Dragging a card by its name works the same way. Mixer strips list only the
+loaded slots too, with **+ effect** after the last one, and a Library item
+dropped on a strip goes in the first gap or on the end.
+
 ## Modulators
 
 Modulators move a rack's macros by themselves. Open the rack and switch
