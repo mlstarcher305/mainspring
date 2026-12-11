@@ -21,6 +21,7 @@
 #include <sstream>
 
 #include "signalbox/api/ApiHost.h"
+#include "signalbox/MidiEffects.h"
 
 namespace signalbox::api {
 
@@ -195,6 +196,64 @@ json ApiHost::moduleItems() {
                 std::error_code ec;
                 uses[fs::weakly_canonical(s.spec.path, ec).string()]++;
             }
+    for (const auto& t : session_.state().tracks)
+        for (const auto& fx : t.midiEffects)
+            if (!fx.spec.path.empty()) {
+                std::error_code ec;
+                uses[fs::weakly_canonical(fx.spec.path, ec).string()]++;
+            }
+    // One sound module: an instrument, an effect or a MIDI effect.
+    auto describe = [&](const fs::path& f, const std::string& rel, const std::string& source, const std::string& id) {
+        std::error_code ec;
+        const bool wasm = f.extension() == ".wasm";
+        const std::string folder = rel.find('/') == std::string::npos ? std::string() : rel.substr(0, rel.find('/'));
+        std::string text = wasm ? readText(f) : readText(f, 64 * 1024);
+        auto says = [&](const char* key) {
+            return text.find(std::string("\"") + key + "\":true") != std::string::npos ||
+                   text.find(std::string("\"") + key + "\": true") != std::string::npos;
+        };
+        // Instrument, effect or MIDI effect: the folder says so, else the file does.
+        std::string role = folder == "instruments" ? "instrument" : folder == "effects" ? "effect"
+                           : folder == "midi-effects" ? "midi-effect" : "";
+        if (role.empty()) {
+            if (wasm) role = says("midiEffect") ? "midi-effect" : says("instrument") ? "instrument" : "effect";
+            else role = text.find("[midi:on]") != std::string::npos || text.find("[nvoices:") != std::string::npos
+                            ? "instrument" : "effect";
+        }
+        std::string name, description;
+        if (wasm) {
+            const auto meta = text.find("{\"name\":\"");
+            if (meta != std::string::npos) {
+                const auto start = meta + 9, end = text.find('"', start);
+                if (end != std::string::npos && end - start < 80) name = text.substr(start, end - start);
+            }
+            // The C source beside it usually says what it is.
+            fs::path src = f;
+            src.replace_extension(".c");
+            description = describeFromComments(readText(src, 16 * 1024));
+        } else {
+            name = faustDeclare(text, "name");
+            description = faustDeclare(text, "description");
+            if (description.empty()) description = describeFromComments(text);
+        }
+        if (name.empty()) name = prettyName(f.stem().string());
+        const std::string what = role == "midi-effect" ? "MIDI effect" : role;
+        if (description.empty())
+            description = std::string(wasm ? "A WebAssembly " : "A Faust ") + what + " you can load into a track.";
+        json j = item("module", id, name);
+        j["description"] = description;
+        j["source"] = source;
+        j["path"] = f.string();
+        j["enabled"] = !off.count(id);
+        j["status"] = off.count(id) ? "off" : "on";
+        j["inUse"] = uses[fs::weakly_canonical(f, ec).string()];
+        j["can"] = can(true, false, true, source == "user");
+        j["adds"].push_back(add(what, name, wasm ? "WebAssembly" : "Faust"));
+        j["kind"] = wasm ? "wasm" : "faust";
+        j["instrument"] = role == "instrument";
+        j["role"] = role;
+        return j;
+    };
     auto scan = [&](const std::string& root, const std::string& source) {
         if (root.empty()) return;
         std::error_code ec;
@@ -213,53 +272,20 @@ json ApiHost::moduleItems() {
         std::sort(files.begin(), files.end());
         for (const auto& f : files) {
             const std::string rel = fs::relative(f, root, ec).generic_string();
-            const bool wasm = f.extension() == ".wasm";
-            const std::string folder = rel.find('/') == std::string::npos ? std::string() : rel.substr(0, rel.find('/'));
-            std::string text = wasm ? readText(f) : readText(f, 64 * 1024);
-            // Instrument or effect: the folder says so, else the file does.
-            bool instrument = folder == "instruments";
-            if (folder != "instruments" && folder != "effects") {
-                if (wasm) instrument = text.find("\"instrument\":true") != std::string::npos ||
-                                       text.find("\"instrument\": true") != std::string::npos;
-                else instrument = text.find("[midi:on]") != std::string::npos || text.find("[nvoices:") != std::string::npos;
-            }
-            std::string name, description;
-            if (wasm) {
-                const auto meta = text.find("{\"name\":\"");
-                if (meta != std::string::npos) {
-                    const auto start = meta + 9, end = text.find('"', start);
-                    if (end != std::string::npos && end - start < 80) name = text.substr(start, end - start);
-                }
-                // The C source beside it usually says what it is.
-                fs::path src = f;
-                src.replace_extension(".c");
-                description = describeFromComments(readText(src, 16 * 1024));
-            } else {
-                name = faustDeclare(text, "name");
-                description = faustDeclare(text, "description");
-                if (description.empty()) description = describeFromComments(text);
-            }
-            if (name.empty()) name = prettyName(f.stem().string());
-            const std::string what = instrument ? "instrument" : "effect";
-            if (description.empty())
-                description = std::string(wasm ? "A WebAssembly " : "A Faust ") + what + " you can load into a track.";
-            const std::string id = source + "/" + rel;
-            json j = item("module", id, name);
-            j["description"] = description;
-            j["source"] = source;
-            j["path"] = f.string();
-            j["enabled"] = !off.count(id);
-            j["status"] = off.count(id) ? "off" : "on";
-            j["inUse"] = uses[fs::weakly_canonical(f, ec).string()];
-            j["can"] = can(true, false, true, source == "user");
-            j["adds"].push_back(add(what, name, wasm ? "WebAssembly" : "Faust"));
-            j["kind"] = wasm ? "wasm" : "faust";
-            j["instrument"] = instrument;
-            out.push_back(std::move(j));
+            out.push_back(describe(f, rel, source, source + "/" + rel));
         }
     };
     scan(options_.bundledModulesDir, "built-in");
     scan(options_.modulesDir, "user");
+    // Modules that come with an extension (its manifest's "modules").
+    if (extensions_)
+        for (const auto& [ext, file] : extensions_->moduleFiles()) {
+            const fs::path f(file);
+            json j = describe(f, f.filename().string(), "extension", ext + "/" + f.filename().string());
+            j["from"] = ext;
+            j["can"] = can(true, false, true, false);
+            out.push_back(std::move(j));
+        }
     return out;
 }
 
@@ -271,6 +297,8 @@ json ApiHost::enabledModules() {
                            {"path", m["path"]},
                            {"kind", m["kind"]},
                            {"instrument", m["instrument"]},
+                           {"role", m["role"]},
+                           {"from", m.value("from", std::string())},
                            {"source", m["source"]}});
     return out;
 }
@@ -463,6 +491,14 @@ json ApiHost::library() {
     for (auto& m : moduleItems()) {
         m.erase("kind");
         m.erase("instrument");
+        m.erase("role");
+        // A module an extension brought is listed under the extension too.
+        const std::string ext = m.value("from", std::string());
+        if (!ext.empty()) {
+            for (const auto& a : m["adds"]) addsByExt[ext].push_back(a);
+            for (const auto& e : extensions)
+                if (e.value("id", "") == ext) m["fromName"] = e.value("name", ext);
+        }
         items.push_back(std::move(m));
     }
 
@@ -523,6 +559,20 @@ void ApiHost::bindLibrary() {
         }
     };
 
+    // What can go in a MIDI-effect chain: the built-ins, then the Wasm MIDI
+    // effects that are turned on (from the modules folders and extensions).
+    api_->on("midifx.catalog", [this](const json&, CallContext&) {
+        json out = json::array();
+        for (const auto& b : builtinMidiEffects())
+            out.push_back({{"kind", "builtin"}, {"name", b.name}, {"title", b.title}, {"description", b.description},
+                           {"source", "built-in"}, {"path", ""}, {"from", ""}});
+        for (const auto& m : moduleItems()) {
+            if (m.value("role", "") != "midi-effect" || !m.value("enabled", false) || m.value("kind", "") != "wasm") continue;
+            out.push_back({{"kind", "wasm"}, {"name", m["name"]}, {"title", m["name"]}, {"description", m["description"]},
+                           {"source", m["source"]}, {"path", m["path"]}, {"from", m.value("from", std::string())}});
+        }
+        return json{{"effects", out}};
+    });
     api_->on("library.list", [this](const json& p, CallContext&) {
         json out = library();
         if (p.contains("type")) {

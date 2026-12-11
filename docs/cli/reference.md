@@ -475,6 +475,156 @@ Example, put the synth on the drums:
 signalbox slots set drums 0 builtin --name synth
 ```
 
+## midifx
+
+### signalbox midifx list
+
+The MIDI effects on a track, in the order notes meet them.
+
+```
+signalbox midifx list <track>
+```
+
+- `<track>` (string): The track's id.
+
+Example, the bells start with none:
+
+```sh
+signalbox midifx list bells
+```
+
+### signalbox midifx add
+
+Add a MIDI effect to a track: an arpeggiator, a chord, a scale, a Wasm MIDI effect or a plugin's MIDI effect.
+
+```
+signalbox midifx add <track> <kind> [--index <integer>] [--name <string>] [--code <string>] [--path <string>] [--plugin-id <string>] [--sandbox]
+```
+
+- `<track>` (string): The track's id.
+- `--index` (integer): Where in the chain, from 0; leave it out to add at the end.
+- `<kind>` ("builtin" | "wasm" | "plugin"): What to load: "builtin" (arpeggiator, chord, scale or note-length), "wasm" (a WebAssembly module whose meta says "midiEffect": true, see docs/WASM.md) or "plugin" (an AU MIDI FX or a VST3 that plays MIDI, desktop app only).
+- `--name` (string): Built-in effect name, or a display name for a WebAssembly module.
+- `--code` (string): The module's bytes in base64, for kind wasm.
+- `--path` (string): A .wasm file on this computer. Reloaded when the file changes. Only from programs on this computer.
+- `--plugin-id` (string): The plugin's identifier, for kind plugin.
+- `--sandbox` (boolean): For plugins: run it in its own process (see slots.set).
+
+Example, arpeggiate the bells:
+
+```sh
+signalbox midifx add bells builtin --name arpeggiator
+```
+
+### signalbox midifx set
+
+Replace the MIDI effect in one place of a track's chain.
+
+```
+signalbox midifx set <track> <index> <kind> [--name <string>] [--code <string>] [--path <string>] [--plugin-id <string>] [--sandbox]
+```
+
+- `<track>` (string): The track's id.
+- `<index>` (integer): The effect's place in the chain, from 0.
+- `<kind>` ("builtin" | "wasm" | "plugin"): What to load: "builtin" (arpeggiator, chord, scale or note-length), "wasm" (a WebAssembly module whose meta says "midiEffect": true, see docs/WASM.md) or "plugin" (an AU MIDI FX or a VST3 that plays MIDI, desktop app only).
+- `--name` (string): Built-in effect name, or a display name for a WebAssembly module.
+- `--code` (string): The module's bytes in base64, for kind wasm.
+- `--path` (string): A .wasm file on this computer. Reloaded when the file changes. Only from programs on this computer.
+- `--plugin-id` (string): The plugin's identifier, for kind plugin.
+- `--sandbox` (boolean): For plugins: run it in its own process (see slots.set).
+
+Example, swap the arpeggiator for a chord:
+
+```sh
+signalbox midifx set bells 0 builtin --name chord
+```
+
+### signalbox midifx remove
+
+Take a MIDI effect out of a track's chain.
+
+```
+signalbox midifx remove <track> <index>
+```
+
+- `<track>` (string): The track's id.
+- `<index>` (integer): The effect's place in the chain, from 0.
+
+Example, remove the arpeggiator:
+
+```sh
+signalbox midifx remove bells 0
+```
+
+### signalbox midifx move
+
+Move a MIDI effect to another place in the chain.
+
+```
+signalbox midifx move <track> <from> <to>
+```
+
+- `<track>` (string): The track's id.
+- `<from>` (integer): Its place now.
+- `<to>` (integer): Its new place.
+
+Example, put the chord first:
+
+```sh
+signalbox midifx move bells 1 0
+```
+
+### signalbox midifx set-bypass
+
+Turn a MIDI effect off (notes pass through) or back on.
+
+```
+signalbox midifx set-bypass <track> <index> <bypass>
+```
+
+- `<track>` (string): The track's id.
+- `<index>` (integer): The effect's place in the chain, from 0.
+- `<bypass>` (boolean): True passes notes through untouched.
+
+Example, bypass the arpeggiator:
+
+```sh
+signalbox midifx set-bypass bells 0 true
+```
+
+### signalbox midifx set-parameter
+
+Set a parameter of a MIDI effect.
+
+```
+signalbox midifx set-parameter <track> <index> <id> <value>
+```
+
+- `<track>` (string): The track's id.
+- `<index>` (integer): The effect's place in the chain, from 0.
+- `<id>` (string): The parameter's id, from midifx.list.
+- `<value>` (number): The new value, in the parameter's range.
+
+Example, arpeggiate in eighths:
+
+```sh
+signalbox midifx set-parameter bells 0 rate 1
+```
+
+### signalbox midifx catalog
+
+What can go in a MIDI-effect chain on this computer.
+
+```
+signalbox midifx catalog
+```
+
+Example, the built-in arpeggiator comes first:
+
+```sh
+signalbox midifx catalog
+```
+
 ## clips
 
 ### signalbox clips add-midi

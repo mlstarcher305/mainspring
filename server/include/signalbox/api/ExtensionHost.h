@@ -24,11 +24,17 @@ class Server;
 struct ExtensionManifest {
     std::string id, name, version, description, licence;
     std::string api;    // range of API versions it works with, e.g. "^0.1"
-    std::string entry;  // JavaScript file run with Node.js, relative to the folder
+    // JavaScript file run with Node.js, relative to the folder. Optional for
+    // an extension that only brings files (themes, layouts, sound modules).
+    std::string entry;
     std::string panel;  // folder holding the panel's index.html, or empty
     std::vector<std::string> permissions;
     std::vector<std::string> themes;  // theme JSON files, relative to the folder
     std::vector<std::string> layouts;  // layout JSON files, relative to the folder
+    // Sound modules it brings: Faust (.dsp) or WebAssembly (.wasm) files,
+    // relative to the folder. They show up with the other sound modules
+    // (instruments, effects and MIDI effects) while the extension is on.
+    std::vector<std::string> modules;
     // Devices it works with, in words people know ("ENTTEC DMX USB Pro"),
     // shown in Settings > Extensions. Optional.
     std::vector<std::string> hardware;
@@ -93,6 +99,8 @@ public:
     std::string findNode() const;
     // Theme files of enabled extensions: (extension id, absolute path).
     std::vector<std::pair<std::string, std::string>> themeFiles() const;
+    // (extension id, file) for each sound module of an extension that is on.
+    std::vector<std::pair<std::string, std::string>> moduleFiles() const;
     // Layout files of enabled extensions, the same way.
     std::vector<std::pair<std::string, std::string>> layoutFiles() const;
 

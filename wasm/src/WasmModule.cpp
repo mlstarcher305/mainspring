@@ -82,7 +82,8 @@ public:
         auto find = [&](const char* f) { return wasm_runtime_lookup_function(inst_, f); };
         fBuffer_ = find("sb_buffer");
         fProcess_ = find("sb_process");
-        if (!fBuffer_ || !fProcess_) return "the module must export sb_buffer and sb_process";
+        fProcessMidi_ = find("sb_process_midi");
+        fMidiOut_ = find("sb_midi_out");
         fInit_ = find("sb_init");
         fMeta_ = find("sb_meta");
         fSetParam_ = find("sb_set_param");
@@ -98,6 +99,7 @@ public:
                 if (meta.is_discarded()) return "sb_meta did not return valid JSON";
                 if (meta.contains("name") && meta["name"].is_string()) name_ = meta["name"].get<std::string>();
                 instrument_ = meta.value("instrument", false);
+                midiEffect_ = meta.value("midiEffect", false);
                 for (const auto& p : meta.value("params", json::array())) {
                     ParameterInfo info;
                     info.id = p.value("id", std::string());
@@ -106,9 +108,19 @@ public:
                     info.min = p.value("min", 0.0f);
                     info.max = p.value("max", 1.0f);
                     info.defaultValue = p.value("default", info.min);
+                    if (p.contains("choices") && p["choices"].is_array())
+                        for (const auto& c : p["choices"])
+                            if (c.is_string()) info.choices.push_back(c.get<std::string>());
                     params_.push_back(info);
                 }
             }
+        }
+        if (midiEffect_) {
+            if (!fProcessMidi_ || !fMidiOut_ || !find("sb_midi"))
+                return "a MIDI effect must export sb_midi, sb_process_midi and sb_midi_out (see docs/WASM.md)";
+            instrument_ = false;
+        } else if (!fBuffer_ || !fProcess_) {
+            return "the module must export sb_buffer and sb_process";
         }
         prepare(sampleRate, maxBlock);
         if (!lastError_.empty()) return lastError_;
@@ -133,6 +145,17 @@ public:
                 lastError_ = "sb_init returned " + std::to_string(static_cast<int32_t>(argv[0]));
                 return;
             }
+        }
+        if (midiEffect_) {
+            // Where the module writes the notes it plays, checked once.
+            uint32_t argv[1] = {0};
+            if (!call(fMidiOut_, 0, argv)) return;
+            if (!wasm_runtime_validate_app_addr(inst_, argv[0], kMidiOutMax * 4 * sizeof(int32_t))) {
+                lastError_ = "sb_midi_out() does not hold " + std::to_string(kMidiOutMax) + " events inside the module's memory";
+                return;
+            }
+            midiOut_ = static_cast<int32_t*>(wasm_runtime_addr_app_to_native(inst_, argv[0]));
+            return;
         }
         // Where the module wants its audio, checked once: a block must fit.
         for (int ch = 0; ch < 2; ++ch) {
@@ -182,8 +205,38 @@ public:
         }
     }
 
+    void processMidi(std::span<const MidiEvent> in, MidiSink& out, int numFrames, const TimeInfo& time) override {
+        if (failed_.load(std::memory_order_relaxed) || !midiOut_) {
+            for (const auto& e : in) out.push(e);  // a stopped MIDI effect passes notes through
+            return;
+        }
+        ensureThread();
+        if (fTime_) {
+            uint32_t argv[5];
+            putF64(argv, time.bpm);
+            putF64(argv + 2, time.quarterPosition);
+            argv[4] = time.playing ? 1u : 0u;
+            if (!call(fTime_, 5, argv)) return passThrough(in, out);
+        }
+        for (const auto& e : in) {
+            uint32_t argv[4] = {e.status, e.data1, e.data2, static_cast<uint32_t>(e.offset)};
+            if (!call(fMidi_, 4, argv)) return passThrough(in, out);
+        }
+        uint32_t argv[1] = {static_cast<uint32_t>(numFrames)};
+        if (!call(fProcessMidi_, 1, argv)) return passThrough(in, out);
+        const int count = std::clamp(static_cast<int32_t>(argv[0]), 0, kMidiOutMax);
+        for (int i = 0; i < count; ++i) {
+            const int32_t* ev = midiOut_ + i * 4;
+            const int status = ev[0];
+            if (status < 0x80 || status > 0xEF) continue;  // channel messages only
+            out.push(std::clamp(ev[3], 0, std::max(0, numFrames - 1)), static_cast<uint8_t>(status),
+                     static_cast<uint8_t>(ev[1] & 0x7F), static_cast<uint8_t>(ev[2] & 0x7F));
+        }
+    }
+
     void reset() override {}
     bool isInstrument() const override { return instrument_; }
+    bool isMidiEffect() const override { return midiEffect_; }
     const char* name() const override { return name_.c_str(); }
     std::vector<ParameterInfo> parameters() const override { return params_; }
     void setParameter(int index, float value) override {
@@ -209,6 +262,10 @@ private:
         return false;
     }
 
+    static void passThrough(std::span<const MidiEvent> in, MidiSink& out) {
+        for (const auto& e : in) out.push(e);
+    }
+
     void fail(float* const* audio, int numChannels, int numFrames) {
         if (instrument_)
             for (int c = 0; c < numChannels; ++c) std::fill(audio[c], audio[c] + numFrames, 0.0f);
@@ -224,7 +281,11 @@ private:
     wasm_module_inst_t inst_ = nullptr;
     wasm_exec_env_t env_ = nullptr;
     wasm_function_inst_t fBuffer_ = nullptr, fProcess_ = nullptr, fInit_ = nullptr, fMeta_ = nullptr,
-                         fSetParam_ = nullptr, fMidi_ = nullptr, fTime_ = nullptr, fLatency_ = nullptr;
+                         fSetParam_ = nullptr, fMidi_ = nullptr, fTime_ = nullptr, fLatency_ = nullptr,
+                         fProcessMidi_ = nullptr, fMidiOut_ = nullptr;
+    static constexpr int kMidiOutMax = 512;
+    int32_t* midiOut_ = nullptr;
+    bool midiEffect_ = false;
     float* buffers_[2] = {nullptr, nullptr};
     int maxBlock_ = 512;
     int latency_ = 0;
