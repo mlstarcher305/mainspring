@@ -170,6 +170,8 @@ ExtensionManifest ExtensionManifest::load(const fs::path& folder, const std::str
             m.hardware.push_back(h.get<std::string>());
         }
     }
+    m.usage = str("usage", false);
+    if (m.usage.size() > 2000) invalid("\"usage\" must be at most 2000 characters");
     if (j.contains("themes")) {
         if (!j["themes"].is_array()) invalid("\"themes\" must be a list of theme files");
         for (const auto& t : j["themes"]) {
@@ -319,6 +321,8 @@ json ExtensionHost::toJson(const Ext& e) const {
             {"panel", e.m.panel.empty() ? std::string() : "/extensions/" + e.m.id + "/"},
             {"views", viewsJson(e.m.id, e.m)},
             {"hardware", e.m.hardware},
+            {"usage", e.m.usage},
+            {"lastLine", lastLine(e)},
             {"error", e.error}};
 }
 
@@ -361,6 +365,20 @@ int64_t epochMs() {
 void ExtensionHost::remember(const Ext& e, const char* stream, const std::string& line) {
     e.recent.push_back(json{{"stream", stream}, {"line", line}, {"atMs", epochMs()}});
     while (e.recent.size() > kRecentLines) e.recent.pop_front();
+}
+
+// What it said last: its own latest output since it last started, else the
+// host's latest line about it ("started", "crashed ..."), else null.
+json ExtensionHost::lastLine(const Ext& e) const {
+    json host = nullptr;
+    for (auto it = e.recent.rbegin(); it != e.recent.rend(); ++it) {
+        const std::string line = it->value("line", "");
+        if (line.find_first_not_of(" \t\r") == std::string::npos) continue;
+        if (it->value("stream", "") != "host") return *it;
+        if (host.is_null()) host = *it;
+        if (line.rfind("started", 0) == 0) break;
+    }
+    return host;
 }
 
 json ExtensionHost::recentLog(const std::string& id, size_t lines) {

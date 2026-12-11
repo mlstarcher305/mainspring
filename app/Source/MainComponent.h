@@ -14,6 +14,7 @@
 #include "SyncDevices.h"
 #include "ArrangeView.h"
 #include "BrowserView.h"
+#include "LibraryView.h"
 #include "CueListView.h"
 #include "DeviceView.h"
 #include "ExtensionPage.h"
@@ -83,6 +84,17 @@ public:
     void paintOverChildren(juce::Graphics& g) override;
     void log(const juce::String& line) override;
     void importFiles(const juce::Array<juce::File>& files, const std::string& trackId, double seconds) override;
+    void importItem(const LibraryItem& item, const std::string& trackId, double seconds) override {
+        dropItem(trackId, -1, item, seconds);
+    }
+    // A library item dropped on a strip (track or group), into `slot` when it
+    // is >= 0 and fits. An empty strip means a new track.
+    void dropItem(const std::string& strip, int slot, const LibraryItem& item, double seconds);
+    // Opens the library (view "browser"), on `section` when given.
+    void showLibrary(const juce::String& section = {}) {
+        if (section.isNotEmpty()) library_->showSection(section);
+        workbench_.showView("browser");
+    }
     void startAction(const juce::String& action) override;
     juce::String keyFor(const juce::String& action) override;
     juce::StringArray recentProjects() override { return recent_; }
@@ -241,7 +253,7 @@ private:
     std::unique_ptr<SettingsPanel> settings_;  // shown in the modal
     std::unique_ptr<MixerView> mixer_;  // docked, MixerView.cpp
     std::unique_ptr<DeviceView> devices_;  // docked, DeviceView.cpp
-    std::unique_ptr<BrowserView> browser_;  // left rail by default, BrowserView.cpp
+    std::unique_ptr<LibraryView> library_;  // view "browser", left rail by default, LibraryView.cpp
     std::unique_ptr<CueListView> cues_, stage_;  // the cue list (right rail) and its stage view (floating)
     juce::File importFolder() const;  // where converted audio goes
     // Control changes for MIDI learn and learned controls (message thread).

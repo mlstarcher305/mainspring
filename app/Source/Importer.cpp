@@ -57,34 +57,9 @@ bool Importer::isAudio(const juce::File& f) {
 std::string Importer::import(const juce::File& file, const std::string& trackId, double seconds) {
     const auto st = session.state();
     const TrackInfo* track = findTrack(st, trackId);
-    if (isFaust(file)) {
-        const bool instrument = faustIsInstrument(file);
-        std::string target = trackId;
-        int slot = -1;
-        if (track) {
-            if (instrument && track->holdsType("midi")) {
-                slot = Session::kInstrumentSlot;
-            } else if (!instrument) {
-                for (int s = 1; s < static_cast<int>(track->slots.size()); ++s)
-                    if (track->slots[static_cast<size_t>(s)].spec.empty()) {
-                        slot = s;
-                        break;
-                    }
-            }
-        }
-        if (slot < 0) {
-            // No fitting place on that track: a new track that suits the module.
-            target = session.addTrack(instrument ? "midi" : "audio", file.getFileNameWithoutExtension().toStdString());
-            slot = instrument ? Session::kInstrumentSlot : 1;
-        }
-        SlotSpec spec;
-        spec.kind = "faust";
-        spec.name = file.getFileNameWithoutExtension().toStdString();
-        spec.path = file.getFullPathName().toStdString();
-        setSlot(target, slot, spec);
-        if (log) log("Loaded " + file.getFileName() + (instrument ? " as the instrument" : " as an effect") + ".");
-        return target;
-    }
+    if (isFaust(file))
+        return importItem(LibraryItem::module(file.getFileNameWithoutExtension(), file, "faust", faustIsInstrument(file)),
+                          trackId, seconds);
     if (!isAudio(file)) {
         if (log) log("Signalbox can't import " + file.getFileName() + " (audio files and Faust .dsp files only).");
         return {};
@@ -112,6 +87,53 @@ std::string Importer::import(const juce::File& file, const std::string& trackId,
         if (log) log("Import: " + juce::String(error));
         return {};
     }
+    return target;
+}
+
+std::string Importer::importItem(const LibraryItem& item, const std::string& trackId, double seconds, int wanted) {
+    juce::ignoreUnused(seconds);
+    if (item.kind == LibraryItem::Kind::File) {
+        if (isFaust(item.file))
+            return importItem(LibraryItem::module(item.file.getFileNameWithoutExtension(), item.file, "faust",
+                                                  faustIsInstrument(item.file)),
+                              trackId, seconds, wanted);
+        return import(item.file, trackId, seconds);
+    }
+    const auto st = session.state();
+    const TrackInfo* track = findTrack(st, trackId);
+    std::string target = trackId;
+    int slot = -1;
+    if (track) {
+        const int count = static_cast<int>(track->slots.size());
+        if (wanted >= 0 && wanted < count && (wanted == Session::kInstrumentSlot) == item.instrument &&
+            (!item.instrument || track->holdsType("midi"))) {
+            slot = wanted;
+        } else if (item.instrument && track->holdsType("midi")) {
+            slot = Session::kInstrumentSlot;
+        } else if (!item.instrument) {
+            for (int s = 1; s < count; ++s)
+                if (track->slots[static_cast<size_t>(s)].spec.empty()) {
+                    slot = s;
+                    break;
+                }
+            if (slot < 0 && wanted < 0 && count > 1) {
+                if (log) log(juce::String(track->name) + " has no free effect slot for " + item.name + ".");
+                return {};
+            }
+        }
+    }
+    if (slot < 0) {
+        // No fitting place on that track: a new track that suits the item.
+        target = session.addTrack(item.instrument ? "midi" : "audio", item.name.toStdString(),
+                                  track ? track->clock : std::string());
+        if (target.empty()) {
+            if (log) log("Could not add a track for " + item.name + ".");
+            return {};
+        }
+        slot = item.instrument ? Session::kInstrumentSlot : 1;
+    }
+    setSlot(target, slot, item.spec);
+    if (log) log("Loaded " + item.name + (item.instrument ? " as the instrument" : " as an effect") + ".");
     return target;
 }
 

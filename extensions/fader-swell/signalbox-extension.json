@@ -3,6 +3,7 @@
   "name": "Fader swell",
   "version": "0.1.0",
   "description": "Draws a volume swell, fade or tremolo into a track's gain automation.",
+  "usage": "When turned on, it draws a slow volume swell into the first track's gain automation and switches that automation on, then stops. Play to hear the track rise and fall. To pick the track, the shape (fade-in, fade-out, swell or tremolo) or how long it lasts, press Show in Finder, edit config.json and save; it redraws straight away.",
   "licence": "MIT",
   "api": "^0.1",
   "entry": "main.js",
