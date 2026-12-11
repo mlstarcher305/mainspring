@@ -143,6 +143,10 @@ json SessionApi::trackJson(const TrackInfo& t) {
     json j = trackSummaryJson(t);
     j["monitor"] = monitorName(t.monitor);
     j["player"] = clipPlayerName(t.player);
+    if (t.groove.active()) {
+        j["swing"] = round6(t.groove.swing);
+        j["swingGrid"] = t.groove.grid;
+    }
     j["input"] = {{"left", t.inputLeft}, {"right", t.inputRight}, {"midi", t.midiInput}};
     j["clips"] = json::array();  // filled by callers that know the clock's tempo
     json slots = json::array();
@@ -550,6 +554,10 @@ SessionApi::SessionApi(Api& api, Session& session, std::string appVersion, std::
             clipPlayerFromString(p["player"].get<std::string>(), player);  // the schema allows only known names
             session_.setPlayer(id, player);
         }
+        if (p.contains("swing") || p.contains("swingGrid")) {
+            const Groove now = track(s, p["track"]).groove;
+            session_.setSwing(id, p.value("swing", now.swing), p.value("swingGrid", now.grid));
+        }
         const SessionState after = session_.state();
         return fullTrack(after, track(after, p["track"]));
     });
@@ -883,8 +891,12 @@ SlotSpec SessionApi::slotSpecFrom(const json& p, const CallContext& ctx) const {
     if (spec.kind == "plugin" && !has("plugins"))
         throw ApiError(errc::Unavailable, "Plugins are only available in the desktop app");
     if (spec.kind == "builtin" && spec.name.empty())
-        throw ApiError(errc::InvalidValue,
-                       "Built-ins need a name: synth, click or test-tone; for MIDI effects arpeggiator, chord, scale or note-length");
+        throw ApiError(errc::InvalidValue, "Built-ins need a name: synth, sampler, click or tone; for MIDI effects "
+                                           "arpeggiator, chord, scale or note-length");
+    if (spec.kind == "builtin" && !spec.path.empty()) {
+        if (spec.name != "sampler") throw ApiError(errc::InvalidValue, "Only the built-in sampler takes a path");
+        requireLocal(ctx, "Loading samples from a file");
+    }
     return spec;
 }
 

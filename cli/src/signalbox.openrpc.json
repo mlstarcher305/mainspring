@@ -2158,6 +2158,28 @@
           "schema": {
             "$ref": "#/components/schemas/ClipPlayer"
           }
+        },
+        {
+          "name": "swing",
+          "description": "Swing on the track's MIDI clips: every second step of swingGrid plays late. 0 is straight, 0.333 puts the late step on the triplet, 0.75 is the most.",
+          "required": false,
+          "schema": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 0.75
+          }
+        },
+        {
+          "name": "swingGrid",
+          "description": "The step swing works on, in quarters: 0.5 (eighths, the default) or 0.25 (sixteenths).",
+          "required": false,
+          "schema": {
+            "type": "number",
+            "enum": [
+              0.5,
+              0.25
+            ]
+          }
         }
       ],
       "result": {
@@ -2268,6 +2290,98 @@
           "x-check": [
             "/id",
             "/muted"
+          ]
+        },
+        {
+          "name": "Swing the bells by sixteenths",
+          "params": [
+            {
+              "name": "track",
+              "value": "bells"
+            },
+            {
+              "name": "swing",
+              "value": 0.333
+            },
+            {
+              "name": "swingGrid",
+              "value": 0.25
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "id": "bells",
+              "name": "bells",
+              "kind": "midi",
+              "clock": "b",
+              "gain": 0.8,
+              "pan": 0,
+              "muted": false,
+              "solo": false,
+              "armed": false,
+              "monitor": "auto",
+              "input": {
+                "left": -1,
+                "right": -1,
+                "midi": false
+              },
+              "clips": [],
+              "slots": [
+                {
+                  "index": 0,
+                  "kind": "builtin",
+                  "name": "synth",
+                  "loaded": "synth",
+                  "loading": false,
+                  "error": "",
+                  "bypassedForCpu": false
+                },
+                {
+                  "index": 1,
+                  "kind": "",
+                  "name": "",
+                  "loaded": "",
+                  "loading": false,
+                  "error": "",
+                  "bypassedForCpu": false
+                },
+                {
+                  "index": 2,
+                  "kind": "",
+                  "name": "",
+                  "loaded": "",
+                  "loading": false,
+                  "error": "",
+                  "bypassedForCpu": false
+                },
+                {
+                  "index": 3,
+                  "kind": "",
+                  "name": "",
+                  "loaded": "",
+                  "loading": false,
+                  "error": "",
+                  "bypassedForCpu": false
+                },
+                {
+                  "index": 4,
+                  "kind": "",
+                  "name": "",
+                  "loaded": "",
+                  "loading": false,
+                  "error": "",
+                  "bypassedForCpu": false
+                }
+              ],
+              "swing": 0.333,
+              "swingGrid": 0.25
+            }
+          },
+          "x-check": [
+            "/id",
+            "/swing",
+            "/swingGrid"
           ]
         }
       ],
@@ -2446,7 +2560,7 @@
         },
         {
           "name": "kind",
-          "description": "What to load: \"builtin\" (by name: synth, click, test-tone), \"faust\" (Faust code), \"wasm\" (a WebAssembly module, see docs/WASM.md), \"plugin\" (a VST3 or Audio Unit by pluginId, desktop app only), or \"\" to empty the slot.",
+          "description": "What to load: \"builtin\" (by name: synth, sampler, click, tone), \"faust\" (Faust code), \"wasm\" (a WebAssembly module, see docs/WASM.md), \"plugin\" (a VST3 or Audio Unit by pluginId, desktop app only), or \"\" to empty the slot.",
           "required": true,
           "schema": {
             "$ref": "#/components/schemas/SlotKind"
@@ -2454,7 +2568,7 @@
         },
         {
           "name": "name",
-          "description": "Built-in instrument name, or a display name for Faust code or a WebAssembly module.",
+          "description": "Built-in instrument name (synth, sampler, click, tone), or a display name for Faust code or a WebAssembly module.",
           "required": false,
           "schema": {
             "type": "string",
@@ -2472,7 +2586,7 @@
         },
         {
           "name": "path",
-          "description": "A .dsp file (kind faust) or .wasm file (kind wasm) on this computer. Reloaded when the file changes. Only from programs on this computer.",
+          "description": "A .dsp file (kind faust), a .wasm file (kind wasm), or for the built-in sampler a WAV file (played at the pitch of each note) or a folder of WAV files (a kit, one file per note from 36 up; a name starting with a note number or name such as \"38 snare\" or \"D2 snare\" picks the note). Faust and WebAssembly files are reloaded when they change. Only from programs on this computer.",
           "required": false,
           "schema": {
             "type": "string",
@@ -2603,6 +2717,48 @@
           "x-check": [
             "/index",
             "/kind"
+          ]
+        },
+        {
+          "name": "Play a sample on the bells",
+          "params": [
+            {
+              "name": "track",
+              "value": "bells"
+            },
+            {
+              "name": "slot",
+              "value": 0
+            },
+            {
+              "name": "kind",
+              "value": "builtin"
+            },
+            {
+              "name": "name",
+              "value": "sampler"
+            },
+            {
+              "name": "path",
+              "value": "{repo}/modules/samples/bell-c4.wav"
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "index": 0,
+              "kind": "builtin",
+              "name": "sampler",
+              "loaded": "",
+              "loading": true,
+              "error": "",
+              "bypassedForCpu": false
+            }
+          },
+          "x-check": [
+            "/index",
+            "/kind",
+            "/name"
           ]
         }
       ],
@@ -16410,6 +16566,14 @@
           "freeze": {
             "$ref": "#/components/schemas/TrackFreeze"
           },
+          "swing": {
+            "type": "number",
+            "description": "Swing on the track's MIDI (see tracks.update). Present only when the track swings."
+          },
+          "swingGrid": {
+            "type": "number",
+            "description": "The step swing works on, in quarters (0.5 or 0.25). Present only when the track swings."
+          },
           "midiOutput": {
             "$ref": "#/components/schemas/MidiOutput"
           },
@@ -18676,60 +18840,6 @@
           }
         }
       },
-      "MarkerId": {
-        "type": "string",
-        "minLength": 1,
-        "maxLength": 64,
-        "description": "A marker's id, such as m1."
-      },
-      "Marker": {
-        "type": "object",
-        "additionalProperties": false,
-        "required": [
-          "id",
-          "name",
-          "seconds",
-          "colour"
-        ],
-        "description": "A named place on the timeline, in seconds from the start (the same on every clock).",
-        "properties": {
-          "id": {
-            "$ref": "#/components/schemas/MarkerId"
-          },
-          "name": {
-            "type": "string",
-            "maxLength": 200
-          },
-          "seconds": {
-            "type": "number",
-            "minimum": 0
-          },
-          "colour": {
-            "type": [
-              "integer",
-              "null"
-            ],
-            "minimum": 0,
-            "maximum": 63,
-            "description": "Index into the theme's clock colours; null for the default."
-          }
-        }
-      },
-      "MarkerList": {
-        "type": "object",
-        "additionalProperties": false,
-        "required": [
-          "markers"
-        ],
-        "properties": {
-          "markers": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/Marker"
-            }
-          }
-        }
-      },
       "Performance": {
         "type": "object",
         "required": [
@@ -18834,6 +18944,60 @@
             "minimum": 0,
             "maximum": 1,
             "description": "Progress of a freeze or bounce being rendered, or null."
+          }
+        }
+      },
+      "MarkerId": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 64,
+        "description": "A marker's id, such as m1."
+      },
+      "Marker": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "name",
+          "seconds",
+          "colour"
+        ],
+        "description": "A named place on the timeline, in seconds from the start (the same on every clock).",
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/MarkerId"
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "seconds": {
+            "type": "number",
+            "minimum": 0
+          },
+          "colour": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 63,
+            "description": "Index into the theme's clock colours; null for the default."
+          }
+        }
+      },
+      "MarkerList": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "markers"
+        ],
+        "properties": {
+          "markers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Marker"
+            }
           }
         }
       },

@@ -112,6 +112,10 @@ inserts. The track's own `clips` and `slots` are kept as they were. `frozen.sour
 clips and slots the render was made from, so a front end can tell when they have changed since. Remove
 `frozen` and the track plays normally again.
 
+**Swing.** `"groove": {"swing": 0.333, "grid": 0.5}` plays every second step of `grid` quarters (0.5 eighths,
+0.25 sixteenths) late on the track's MIDI clips. `swing` 0 is straight, 1/3 puts the late step on the
+triplet, 0.75 is the most. Steps count from quarter 0 of the track's clock. Written only when swing is on.
+
 **MIDI output.** A track can also have `"midiOut": {"device": "IAC Driver Bus 1", "channel": 2}`: the MIDI it
 plays (from its clips and its inputs) is sent to that MIDI output device as well as to its instrument.
 `channel` 1-16 rewrites every message to that channel; 0 or missing keeps the channels as they are. The

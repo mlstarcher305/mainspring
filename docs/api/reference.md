@@ -1391,6 +1391,8 @@ Change a track's settings. Only the settings you pass change.
 | `armed` | `boolean` | no | True to record into this track when recording starts. |
 | `monitor` | `MonitorMode` | no | When to hear the track's input: off, auto (while armed) or on. (one of "off", "auto", "on") |
 | `player` | `ClipPlayer` | no | How the track plays audio clips that follow the tempo: stretch (pitch kept) or varispeed (pitch follows speed, like tape). (one of "stretch", "varispeed") |
+| `swing` | `number` | no | Swing on the track's MIDI clips: every second step of swingGrid plays late. 0 is straight, 0.333 puts the late step on the triplet, 0.75 is the most. (≥ 0, ≤ 0.75) |
+| `swingGrid` | `0.5 \| 0.25` | no | The step swing works on, in quarters: 0.5 (eighths, the default) or 0.25 (sixteenths). (one of 0.5, 0.25) |
 
 Result: `Track`
 
@@ -1483,6 +1485,95 @@ await ms.tracks.update({ track: "bells", muted: true });
       "bypassedForCpu": false
     }
   ]
+}
+```
+
+Example, Swing the bells by sixteenths:
+
+```ts
+await ms.tracks.update({ track: "bells", swing: 0.333, swingGrid: 0.25 });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "tracks.update",
+  "params": {
+    "track": "bells",
+    "swing": 0.333,
+    "swingGrid": 0.25
+  }
+}
+```
+
+```json
+{
+  "id": "bells",
+  "name": "bells",
+  "kind": "midi",
+  "clock": "b",
+  "gain": 0.8,
+  "pan": 0,
+  "muted": false,
+  "solo": false,
+  "armed": false,
+  "monitor": "auto",
+  "input": {
+    "left": -1,
+    "right": -1,
+    "midi": false
+  },
+  "clips": [],
+  "slots": [
+    {
+      "index": 0,
+      "kind": "builtin",
+      "name": "synth",
+      "loaded": "synth",
+      "loading": false,
+      "error": "",
+      "bypassedForCpu": false
+    },
+    {
+      "index": 1,
+      "kind": "",
+      "name": "",
+      "loaded": "",
+      "loading": false,
+      "error": "",
+      "bypassedForCpu": false
+    },
+    {
+      "index": 2,
+      "kind": "",
+      "name": "",
+      "loaded": "",
+      "loading": false,
+      "error": "",
+      "bypassedForCpu": false
+    },
+    {
+      "index": 3,
+      "kind": "",
+      "name": "",
+      "loaded": "",
+      "loading": false,
+      "error": "",
+      "bypassedForCpu": false
+    },
+    {
+      "index": 4,
+      "kind": "",
+      "name": "",
+      "loaded": "",
+      "loading": false,
+      "error": "",
+      "bypassedForCpu": false
+    }
+  ],
+  "swing": 0.333,
+  "swingGrid": 0.25
 }
 ```
 
@@ -1599,10 +1690,10 @@ Put an instrument or effect in a track's slot, or empty it. Loading happens in t
 |---|---|---|---|
 | `track` | `TrackId` | yes | The track's id. (1 to 64 characters) |
 | `slot` | `number` | yes | 0 is the instrument slot; 1 to 4 are the insert effects, in order. (≥ 0, ≤ 4) |
-| `kind` | `SlotKind` | yes | What to load: "builtin" (by name: synth, click, test-tone), "faust" (Faust code), "wasm" (a WebAssembly module, see docs/WASM.md), "plugin" (a VST3 or Audio Unit by pluginId, desktop app only), or "" to empty the slot. (one of "", "builtin", "faust", "plugin", "wasm") |
-| `name` | `string` | no | Built-in instrument name, or a display name for Faust code or a WebAssembly module. (up to 200 characters) |
+| `kind` | `SlotKind` | yes | What to load: "builtin" (by name: synth, sampler, click, tone), "faust" (Faust code), "wasm" (a WebAssembly module, see docs/WASM.md), "plugin" (a VST3 or Audio Unit by pluginId, desktop app only), or "" to empty the slot. (one of "", "builtin", "faust", "plugin", "wasm") |
+| `name` | `string` | no | Built-in instrument name (synth, sampler, click, tone), or a display name for Faust code or a WebAssembly module. (up to 200 characters) |
 | `code` | `string` | no | Faust source code, for kind faust; or the module's bytes in base64, for kind wasm. (up to 1000000 characters) |
-| `path` | `string` | no | A .dsp file (kind faust) or .wasm file (kind wasm) on this computer. Reloaded when the file changes. Only from programs on this computer. (up to 4096 characters) |
+| `path` | `string` | no | A .dsp file (kind faust), a .wasm file (kind wasm), or for the built-in sampler a WAV file (played at the pitch of each note) or a folder of WAV files (a kit, one file per note from 36 up; a name starting with a note number or name such as "38 snare" or "D2 snare" picks the note). Faust and WebAssembly files are reloaded when they change. Only from programs on this computer. (up to 4096 characters) |
 | `pluginId` | `string` | no | The plugin's identifier, for kind plugin. (up to 1000 characters) |
 | `sandbox` | `boolean` | no | For plugins: run it in its own process, so a crash or a hang there cannot take Signalbox down (the slot goes silent, or passes audio through for an effect, until it is loaded again). Adds no latency, a little CPU per block. Desktop app on macOS and Linux. |
 
@@ -1671,6 +1762,39 @@ await ms.slots.set({ track: "bells", slot: 1, kind: "wasm", path: "{repo}/module
   "index": 1,
   "kind": "wasm",
   "name": "",
+  "loaded": "",
+  "loading": true,
+  "error": "",
+  "bypassedForCpu": false
+}
+```
+
+Example, Play a sample on the bells:
+
+```ts
+await ms.slots.set({ track: "bells", slot: 0, kind: "builtin", name: "sampler", path: "{repo}/modules/samples/bell-c4.wav" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "slots.set",
+  "params": {
+    "track": "bells",
+    "slot": 0,
+    "kind": "builtin",
+    "name": "sampler",
+    "path": "{repo}/modules/samples/bell-c4.wav"
+  }
+}
+```
+
+```json
+{
+  "index": 0,
+  "kind": "builtin",
+  "name": "sampler",
   "loaded": "",
   "loading": true,
   "error": "",
@@ -10885,6 +11009,10 @@ type Track = {
     colour: string;
   };
   freeze?: TrackFreeze;
+  /** Swing on the track's MIDI (see tracks.update). Present only when the track swings. */
+  swing?: number;
+  /** The step swing works on, in quarters (0.5 or 0.25). Present only when the track swings. */
+  swingGrid?: number;
   midiOutput?: MidiOutput;
   /** The MIDI-effect chain in front of the instrument. Present when the track's kind offers one (kinds that hold MIDI do, unless they say "midiEffects": false). */
   midiEffects?: MidiEffect[];
@@ -11854,36 +11982,6 @@ type LibraryItem = {
 };
 ```
 
-### MarkerId
-
-A marker's id, such as m1.
-
-```ts
-type MarkerId = string;
-```
-
-### Marker
-
-A named place on the timeline, in seconds from the start (the same on every clock).
-
-```ts
-type Marker = {
-  id: MarkerId;
-  name: string;
-  seconds: number;
-  /** Index into the theme's clock colours; null for the default. */
-  colour: number | null;
-};
-```
-
-### MarkerList
-
-```ts
-type MarkerList = {
-  markers: Marker[];
-};
-```
-
 ### Performance
 
 How hard the audio callback is working. Loads are fractions of the time one block of audio lasts: 0.25 means a quarter of it, and above 1 the audio can't keep up.
@@ -11926,6 +12024,36 @@ type TrackFreeze = {
   stale: boolean;
   /** Progress of a freeze or bounce being rendered, or null. */
   rendering: number | null;
+};
+```
+
+### MarkerId
+
+A marker's id, such as m1.
+
+```ts
+type MarkerId = string;
+```
+
+### Marker
+
+A named place on the timeline, in seconds from the start (the same on every clock).
+
+```ts
+type Marker = {
+  id: MarkerId;
+  name: string;
+  seconds: number;
+  /** Index into the theme's clock colours; null for the default. */
+  colour: number | null;
+};
+```
+
+### MarkerList
+
+```ts
+type MarkerList = {
+  markers: Marker[];
 };
 ```
 

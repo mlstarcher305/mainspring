@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Matthew Starcher and Signalbox contributors.
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "signalbox/Instruments.h"
+#include "signalbox/Sampler.h"
 
 #include <algorithm>
 #include <cmath>
@@ -151,6 +152,7 @@ std::unique_ptr<Processor> makeBuiltinInstrument(const std::string& name) {
     if (name == "click") return std::make_unique<ClickInstrument>();
     if (name == "synth") return std::make_unique<SimpleSynth>();
     if (name == "tone") return std::make_unique<TestTone>();
+    if (name == "sampler") return std::make_unique<Sampler>(std::vector<Sampler::Zone>{}, false);  // silent until given a path
     return nullptr;
 }
 

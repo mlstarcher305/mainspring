@@ -1,0 +1,191 @@
+// Signalbox - a time-based platform for sending and receiving signals.
+// Copyright (C) 2026 Matthew Starcher and Signalbox contributors.
+// SPDX-License-Identifier: AGPL-3.0-or-later
+//
+// The built-in sampler: one file played at the pitch of each note, or a
+// folder of files played as a kit.
+
+#include <doctest/doctest.h>
+
+#include <chrono>
+#include <cmath>
+#include <filesystem>
+#include <fstream>
+#include <random>
+#include <thread>
+
+#include "signalbox/Sampler.h"
+#include "signalbox/Session.h"
+
+using namespace signalbox;
+namespace fs = std::filesystem;
+
+namespace {
+
+constexpr double kRate = 48000.0;
+
+// A file of `frames` frames, all at `level`.
+void writeFlat(const fs::path& p, int frames, float level, double rate = kRate) {
+    AudioData a;
+    a.sampleRate = rate;
+    a.channels = {std::vector<float>(static_cast<size_t>(frames), level)};
+    REQUIRE(writeWav(p.string(), a));
+}
+
+fs::path tempDir() {
+    const fs::path dir = fs::temp_directory_path() / ("signalbox-sampler-" + std::to_string(std::random_device{}()));
+    fs::create_directories(dir);
+    return dir;
+}
+
+// Plays `note` at the start and counts the samples that sound, and their peak.
+std::pair<int, float> play(Sampler& s, int note, int frames = 8192) {
+    s.prepare(kRate, frames);
+    std::vector<float> l(static_cast<size_t>(frames)), r(static_cast<size_t>(frames));
+    float* out[2] = {l.data(), r.data()};
+    const MidiEvent on{0, 0x90, static_cast<uint8_t>(note), 127};
+    s.process(out, 2, frames, std::span<const MidiEvent>(&on, 1), TimeInfo{});
+    int count = 0;
+    float peak = 0;
+    for (float v : l) {
+        if (std::abs(v) > 1e-6f) ++count;
+        peak = std::max(peak, std::abs(v));
+    }
+    return {count, peak};
+}
+
+}  // namespace
+
+TEST_SUITE("sampler") {
+
+TEST_CASE("file names name notes") {
+    CHECK(Sampler::noteFromName("36 kick") == 36);
+    CHECK(Sampler::noteFromName("36") == 36);
+    CHECK(Sampler::noteFromName("01 kick") == -1);  // an order, not a note
+    CHECK(Sampler::noteFromName("808 kick") == -1);
+    CHECK(Sampler::noteFromName("D2-snare") == 38);
+    CHECK(Sampler::noteFromName("C#2 rim") == 37);
+    CHECK(Sampler::noteFromName("bell-c4") == 60);
+    CHECK(Sampler::noteFromName("pad_Eb3") == 51);
+    CHECK(Sampler::noteFromName("C-1") == 0);
+    CHECK(Sampler::noteFromName("bass") == -1);
+    CHECK(Sampler::noteFromName("bd") == -1);
+    CHECK(Sampler::noteFromName("kick") == -1);
+    CHECK(Sampler::noteFromName("snare-tight") == -1);
+}
+
+TEST_CASE("one file plays at the pitch of each note, allowing for its sample rate") {
+    const fs::path dir = tempDir();
+    writeFlat(dir / "tone-c4.wav", 1000, 0.5f);
+    writeFlat(dir / "slow.wav", 1000, 0.5f, kRate / 2);
+    std::string error;
+    auto s = Sampler::load((dir / "tone-c4.wav").string(), error);
+    REQUIRE_MESSAGE(s, error);
+    CHECK_FALSE(s->isKit());
+    CHECK(s->zones()[0].note == 60);
+    CHECK(std::abs(play(*s, 60).first - 1000) <= 3);
+    CHECK(std::abs(play(*s, 72).first - 500) <= 3);  // an octave up, twice as fast
+    CHECK(std::abs(play(*s, 48).first - 2000) <= 3);
+    CHECK(play(*s, 60).second == doctest::Approx(0.5f).epsilon(0.01));
+
+    s->setParameter(0, 72.0f);  // root
+    CHECK(std::abs(play(*s, 72).first - 1000) <= 3);
+
+    auto slow = Sampler::load((dir / "slow.wav").string(), error);
+    REQUIRE(slow);
+    CHECK(slow->zones()[0].note == 60);  // no note in the name
+    CHECK(std::abs(play(*slow, 60).first - 2000) <= 3);
+
+    CHECK_FALSE(Sampler::load((dir / "missing.wav").string(), error));
+    CHECK(error.find("missing.wav") != std::string::npos);
+    fs::remove_all(dir);
+}
+
+TEST_CASE("a folder is a kit, one file to a note") {
+    const fs::path dir = tempDir();
+    writeFlat(dir / "kick.wav", 100, 0.5f);
+    writeFlat(dir / "Snare.wav", 200, 0.5f);
+    writeFlat(dir / "37 clap.wav", 300, 0.5f);
+    writeFlat(dir / ".hidden.wav", 50, 0.5f);
+    std::ofstream(dir / "notes.txt") << "not audio";
+    std::string error;
+    auto s = Sampler::load(dir.string(), error);
+    REQUIRE_MESSAGE(s, error);
+    CHECK(s->isKit());
+    REQUIRE(s->zones().size() == 3);
+    CHECK(s->zones()[0].name == "kick");
+    CHECK(s->zones()[0].note == 36);
+    CHECK(s->zones()[1].name == "37 clap");
+    CHECK(s->zones()[2].name == "Snare");
+    CHECK(s->zones()[2].note == 38);  // 37 was taken by name
+    CHECK(std::abs(play(*s, 36).first - 100) <= 3);
+    CHECK(std::abs(play(*s, 38).first - 200) <= 3);  // kits don't repitch
+    CHECK(play(*s, 50).first == 0);
+
+    const fs::path empty = dir / "empty";
+    fs::create_directories(empty);
+    CHECK_FALSE(Sampler::load(empty.string(), error));
+    fs::remove_all(dir);
+}
+
+TEST_CASE("held notes fade on release unless one-shot") {
+    const fs::path dir = tempDir();
+    writeFlat(dir / "long.wav", 48000, 0.5f);
+    std::string error;
+    auto s = Sampler::load((dir / "long.wav").string(), error);
+    REQUIRE(s);
+    s->prepare(kRate, 4096);
+    s->setParameter(3, 0.01f);  // release 10 ms
+    std::vector<float> l(4096), r(4096);
+    float* out[2] = {l.data(), r.data()};
+    const MidiEvent ev[2] = {{0, 0x90, 60, 127}, {1000, 0x80, 60, 0}};
+    s->process(out, 2, 4096, std::span<const MidiEvent>(ev, 2), TimeInfo{});
+    CHECK(std::abs(l[900]) > 0.4f);
+    CHECK(l[2000] == 0.0f);  // 480 samples of release, then silence
+
+    s->setParameter(4, 1.0f);  // one shot
+    s->reset();
+    std::fill(l.begin(), l.end(), 0.0f);
+    s->process(out, 2, 4096, std::span<const MidiEvent>(ev, 2), TimeInfo{});
+    CHECK(std::abs(l[4000]) > 0.4f);
+    fs::remove_all(dir);
+}
+
+TEST_CASE("a track loads the sampler from a path, and says when it can't") {
+    const fs::path dir = tempDir();
+    writeFlat(dir / "hit.wav", 2000, 0.5f);
+    Session s;
+    s.prepare(kRate, 256, 0, 2);
+    const std::string t = s.addTrack(TrackKind::Midi, "Kit");
+    std::vector<std::string> errors;
+    s.addListener([&](const SessionEvent& e) {
+        if (e.kind == SessionEvent::Kind::Error) errors.push_back(e.message);
+    });
+    SlotSpec spec;
+    spec.kind = "builtin";
+    spec.name = "sampler";
+    spec.path = (dir / "hit.wav").string();
+    REQUIRE(s.setSlot(t, 0, spec));
+    auto loaded = [&] {
+        for (const auto& tr : s.state().tracks)
+            if (tr.id == t) return tr.slots[0].loadedName;
+        return std::string();
+    };
+    for (int i = 0; i < 200 && loaded() != "sampler"; ++i) {
+        std::this_thread::sleep_for(std::chrono::milliseconds(5));
+        s.idle();
+    }
+    CHECK(loaded() == "sampler");
+
+    spec.path = (dir / "nope.wav").string();
+    s.setSlot(t, 0, spec);
+    for (int i = 0; i < 200 && errors.empty(); ++i) {
+        std::this_thread::sleep_for(std::chrono::milliseconds(5));
+        s.idle();
+    }
+    REQUIRE(errors.size() == 1);
+    CHECK(errors[0].find("nope.wav") != std::string::npos);
+    fs::remove_all(dir);
+}
+
+}  // TEST_SUITE

@@ -60,6 +60,7 @@ std::string Session::freezeSource(const TrackModel& m) const {
     json slots = json::array();
     for (const auto& s : m.slots) slots.push_back({s.kind, s.name, s.path, s.code, s.pluginId});
     json all = {{"clips", src}, {"slots", slots}, {"clock", m.clock}};
+    if (m.groove.active()) all["groove"] = {m.groove.swing, m.groove.grid};  // older renders stay fresh
     if (!m.midiFx.empty()) {
         // Only when there are any, so tracks frozen before MIDI effects existed stay fresh.
         json fx = json::array();
