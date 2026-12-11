@@ -884,7 +884,7 @@ public:
             const Clip& c = *cp;
             const auto r = clipBounds(c);
             if (r.getRight() < 0 || r.getX() > w) continue;
-            const bool sel = owner_.selectedClip_ == c.id;
+            const bool sel = owner_.isSelected(c.id);
             // A muted take stays visible, faded, so it can be chosen in comping.
             const float fade = c.muted ? 0.35f : 1.0f;
             struct Layer {
@@ -1038,7 +1038,7 @@ public:
             g.setColour((m.colour >= 0 ? T().clockColour(m.colour) : T().accent).withAlpha(0.35f));
             g.drawVerticalLine(static_cast<int>(x), 0.0f, static_cast<float>(h));
         }
-        if (owner_.selEnd_ > owner_.selStart_) {
+        if (owner_.selEnd_ > owner_.selStart_ && owner_.inRange(id_)) {
             const float a = owner_.secondsToX(owner_.selStart_), b = owner_.secondsToX(owner_.selEnd_);
             g.setColour(T().selection.withAlpha(0.14f));
             g.fillRect(juce::Rectangle<float>(a, 0, b - a, static_cast<float>(h)));
@@ -1054,6 +1054,7 @@ public:
         owner_.grabKeyboardFocus();
         dragClip_.clear();
         resizing_ = false;
+        handled_ = false;
         if (inHeader(e.x)) {
             if (e.mods.isPopupMenu() && e.eventComponent == this) {
                 owner_.headerMenu(id_).showMenuAsync(juce::PopupMenu::Options().withMousePosition());
@@ -1070,7 +1071,24 @@ public:
             const Clip& clip = **it;
             const auto r = clipBounds(clip);
             if (!r.expanded(3.0f, 0.0f).contains(p)) continue;
-            owner_.selectedClip_ = clip.id;
+            if (owner_.splitTool_ && !owner_.locked_ && !e.mods.isPopupMenu()) {
+                // The split tool: cut here, and every other selected clip with it.
+                const double at = owner_.snapSeconds(owner_.xToSeconds(p.x), e.mods.isAltDown());
+                std::vector<Session::ClipRef> cut{{id_, clip.id}};
+                if (owner_.isSelected(clip.id)) cut = owner_.selectedClipRefs();
+                session().splitClipsAt(cut, {at});
+                handled_ = true;
+                owner_.repaint();
+                return;
+            }
+            if (e.mods.isShiftDown() && !e.mods.isPopupMenu()) {
+                owner_.toggleSelected(clip.id);
+                handled_ = true;
+                owner_.repaint();
+                return;
+            }
+            if (!owner_.isSelected(clip.id)) owner_.selectOnly(clip.id);
+            else owner_.selectedClip_ = clip.id;  // the clicked one leads; the rest stay selected
             owner_.clearTimeSelection();  // Cmd-L now loops this clip
             if (owner_.locked_) {  // show-safe: select only
                 owner_.repaint();
@@ -1091,7 +1109,7 @@ public:
             owner_.repaint();
             return;
         }
-        owner_.selectedClip_.clear();
+        owner_.selectOnly({});
         selDown_ = owner_.xToSeconds(p.x);
         owner_.repaint();
     }
@@ -1106,6 +1124,10 @@ public:
                 const auto r = clipBounds(**it);
                 if (!r.expanded(3.0f, 0.0f).contains(p)) continue;
                 const auto m = hitMode(**it, r, p);
+                if (owner_.splitTool_) {
+                    cur = juce::MouseCursor::IBeamCursor;
+                    break;
+                }
                 cur = m == DragMode::TrimStart || m == DragMode::TrimEnd ? juce::MouseCursor::LeftRightResizeCursor
                          : m == DragMode::FadeIn || m == DragMode::FadeOut  ? juce::MouseCursor::PointingHandCursor
                                                                              : juce::MouseCursor::DraggingHandCursor;
@@ -1127,8 +1149,10 @@ public:
             // Dragging over empty lane: a time selection (Cmd-L loops it).
             if (inHeader(e.mouseDownPosition.x) || e.mods.isPopupMenu()) return;
             const bool free = e.mods.isAltDown();
+            const int top = getY() + static_cast<int>(e.mouseDownPosition.y), bottom = getY() + static_cast<int>(e.position.y);
             owner_.setTimeSelection(owner_.snapSeconds(std::max(0.0, selDown_), free),
-                                    owner_.snapSeconds(std::max(0.0, owner_.xToSeconds(e.position.x - laneLeftF())), free));
+                                    owner_.snapSeconds(std::max(0.0, owner_.xToSeconds(e.position.x - laneLeftF())), free),
+                                    owner_.tracksBetween(top, bottom));
             return;
         }
         if (!dragging_) {
@@ -1169,7 +1193,7 @@ public:
             owner_.saveHeights();
             return;
         }
-        if (!inHeader(e.x) && dragClip_.empty() && !e.mods.isPopupMenu() && e.getDistanceFromDragStart() < 3 &&
+        if (!inHeader(e.x) && dragClip_.empty() && !handled_ && !e.mods.isPopupMenu() && e.getDistanceFromDragStart() < 3 &&
             e.getNumberOfClicks() == 1) {
             owner_.clearTimeSelection();
             session().locateSeconds(std::max(0.0, owner_.xToSeconds(e.position.x - laneLeftF())));
@@ -1230,6 +1254,7 @@ private:
     int depth_ = 0;
     std::vector<int> guides_;
     double selDown_ = 0.0;
+    bool handled_ = false;  // the click split or (de)selected a clip: it doesn't move the playhead
     // A take being recorded: a red clip from where recording started to the
     // playhead, with the waveform or notes heard so far, like other DAWs.
     void paintLiveTake(juce::Graphics& g, const LiveTake& lt, int w) {
@@ -1355,6 +1380,7 @@ private:
         const double playQ = session().quarterAt(info_.clock, owner_.state_.transport.positionSeconds);
         const double end = clipEndQuarter(session(), info_.clock, c);
         m.addItem(3, "Split at playhead", playQ > c.start && playQ < end);
+        m.addItem(30, "Join selected clips", owner_.canJoin());
         m.addItem(4, "Duplicate after");
         if (c.type == Clip::Type::Midi) {
             m.addItem(5, c.loopLength > 0 ? "Stop looping" : "Loop its first bar");
@@ -1386,6 +1412,9 @@ private:
         m.addSubMenu("Move to lane", lanes);
         m.addItem(22, "Show takes on lanes", true, owner_.takesShown_.count(id_) > 0);
         m.addSeparator();
+        m.addItem(31, "Bounce to a new track");
+        m.addItem(32, "Bounce in place on this track");
+        m.addSeparator();
         m.addItem(1, "Delete clip");
         if (c.type == Clip::Type::Audio) m.addItem(2, "File: " + juce::String(c.file), false);
         juce::Component::SafePointer<TrackRow> safe(this);
@@ -1405,6 +1434,8 @@ private:
             if (r >= 100 && r < 116) s.setClipLane(t, clip.id, r - 100);
             if (r == 1) s.removeClip(t, clip.id);
             if (r == 3) s.splitClip(t, clip.id, playQ);
+            if (r == 30) safe->owner_.editSelectedClip(ArrangeView::ClipEdit::Join);
+            if (r == 31 || r == 32) safe->owner_.bounceSelection(r == 32);
             if (r == 4) safe->owner_.selectedClip_ = s.duplicateClip(t, clip.id, end);
             if (r == 5) {
                 double bar = 4.0;
@@ -2598,9 +2629,10 @@ double ArrangeView::snapSeconds(double seconds, bool free) const {
     return std::max(0.0, session.secondsAt(clock, snapQuarter(clock, session.quarterAt(clock, seconds), false)));
 }
 
-void ArrangeView::setTimeSelection(double a, double b) {
+void ArrangeView::setTimeSelection(double a, double b, std::vector<std::string> tracks) {
     selStart_ = std::min(a, b);
     selEnd_ = std::max(a, b);
+    selTracks_ = std::move(tracks);
     repaint();
     ruler_->repaint();
     markerLane_->repaint();
@@ -2657,24 +2689,182 @@ bool ArrangeView::hasSelectedClip() const {
     return false;
 }
 
-bool ArrangeView::editSelectedClip(ClipEdit edit) {
-    if (locked_ || selectedClip_.empty()) return false;
+bool ArrangeView::isSelected(const std::string& clipId) const {
+    if (clipId.empty() || selectedClip_.empty()) return false;
+    return clipId == selectedClip_ || moreClips_.count(clipId) > 0;
+}
+
+void ArrangeView::selectOnly(const std::string& clipId) {
+    selectedClip_ = clipId;
+    moreClips_.clear();
+}
+
+void ArrangeView::toggleSelected(const std::string& clipId) {
+    if (selectedClip_.empty()) {
+        selectOnly(clipId);
+    } else if (clipId == selectedClip_) {
+        selectedClip_.clear();
+        if (!moreClips_.empty()) {
+            selectedClip_ = *moreClips_.begin();
+            moreClips_.erase(moreClips_.begin());
+        }
+    } else if (!moreClips_.erase(clipId)) {
+        moreClips_.insert(clipId);
+    }
+}
+
+std::vector<Session::ClipRef> ArrangeView::selectedClipRefs() const {
+    std::vector<Session::ClipRef> out;
+    if (selectedClip_.empty()) return out;
+    for (const auto& t : state_.tracks)
+        for (const auto& c : t.clips)
+            if (c.id == selectedClip_) out.insert(out.begin(), {t.id, c.id});
+            else if (moreClips_.count(c.id)) out.push_back({t.id, c.id});
+    return out;
+}
+
+std::vector<std::string> ArrangeView::tracksBetween(int y0, int y1) const {
+    if (y0 > y1) std::swap(y0, y1);
+    std::vector<std::string> out;
+    for (auto* r : rows_->rows)
+        if (r->getBottom() > y0 && r->getY() <= y1) out.push_back(r->trackId());
+    return out;
+}
+
+std::vector<std::string> ArrangeView::rangeTracks() const {
+    if (!selTracks_.empty()) return selTracks_;
+    std::vector<std::string> out;
+    for (const auto& t : state_.tracks)
+        if (!t.holdsSignal) out.push_back(t.id);
+    return out;
+}
+
+bool ArrangeView::canJoin() const {
+    if (locked_) return false;
+    if (hasTimeSelection()) return true;
+    const auto refs = selectedClipRefs();
+    for (size_t i = 0; i < refs.size(); ++i)
+        for (size_t j = i + 1; j < refs.size(); ++j)
+            if (refs[i].track == refs[j].track) return true;
+    return false;
+}
+
+std::vector<std::string> ArrangeView::joinOnTrack(const std::string& trackId, const std::vector<std::string>& clipIds) {
     Session& s = host_.session();
+    std::vector<std::string> midi, audio, made;
+    for (const auto& t : state_.tracks)
+        if (t.id == trackId)
+            for (const auto& c : t.clips)
+                if (std::find(clipIds.begin(), clipIds.end(), c.id) != clipIds.end() && !c.muted)
+                    (c.type == Clip::Type::Midi ? midi : audio).push_back(c.id);
+    for (const auto* ids : {&midi, &audio}) {
+        if (ids->size() < 2) continue;
+        std::string error;
+        const std::string id = s.joinClips(trackId, *ids, error);
+        if (id.empty()) host_.log("Couldn't join clips: " + juce::String(error));
+        else made.push_back(id);
+    }
+    return made;
+}
+
+bool ArrangeView::editSelectedClip(ClipEdit edit) {
+    if (locked_) return false;
+    Session& s = host_.session();
+    if (edit == ClipEdit::Split && hasTimeSelection()) {
+        const auto cut = s.splitClipsAt(s.clipsBetween(rangeTracks(), selStart_, selEnd_), {selStart_, selEnd_});
+        repaint();
+        return !cut.empty();
+    }
+    if (edit == ClipEdit::Join) {
+        std::vector<std::string> made;
+        s.beginEdit("Join clips");
+        if (hasTimeSelection()) {
+            // Cut at the selection's edges, then join what is inside, track by track.
+            const auto tracks = rangeTracks();
+            s.splitClipsAt(s.clipsBetween(tracks, selStart_, selEnd_), {selStart_, selEnd_});
+            state_ = s.state();
+            for (const auto& t : tracks) {
+                std::vector<std::string> inside;
+                for (const auto& r : s.clipsBetween({t}, selStart_, selEnd_)) inside.push_back(r.clip);
+                for (const auto& id : joinOnTrack(t, inside)) made.push_back(id);
+            }
+        } else {
+            std::map<std::string, std::vector<std::string>> byTrack;
+            for (const auto& r : selectedClipRefs()) byTrack[r.track].push_back(r.clip);
+            for (const auto& [t, ids] : byTrack)
+                for (const auto& id : joinOnTrack(t, ids)) made.push_back(id);
+        }
+        s.endEdit();
+        if (!made.empty()) {
+            selectOnly(made.front());
+            for (size_t i = 1; i < made.size(); ++i) moreClips_.insert(made[i]);
+        }
+        repaint();
+        return !made.empty();
+    }
+    if (selectedClip_.empty()) return false;
+    if (edit == ClipEdit::Split) {
+        const auto cut = s.splitClipsAt(selectedClipRefs(), {state_.transport.positionSeconds});
+        repaint();
+        return !cut.empty();
+    }
+    if (edit == ClipEdit::Delete) {
+        const auto refs = selectedClipRefs();
+        if (refs.empty()) return false;
+        s.beginEdit("Delete clips");
+        for (const auto& r : refs) s.removeClip(r.track, r.clip);
+        s.endEdit();
+        selectOnly({});
+        repaint();
+        return true;
+    }
     for (const auto& t : state_.tracks)
         for (const auto& c : t.clips) {
             if (c.id != selectedClip_) continue;
-            if (edit == ClipEdit::Split) {
-                s.splitClip(t.id, c.id, s.quarterAt(t.clock, state_.transport.positionSeconds));
-            } else if (edit == ClipEdit::Duplicate) {
-                selectedClip_ = s.duplicateClip(t.id, c.id, clipEndQuarter(s, t.clock, c));
-            } else {
-                s.removeClip(t.id, c.id);
-                selectedClip_.clear();
-            }
+            selectOnly(s.duplicateClip(t.id, c.id, clipEndQuarter(s, t.clock, c)));
             repaint();
             return true;
         }
     return false;
+}
+
+bool ArrangeView::canBounce() const {
+    if (locked_) return false;
+    if (hasTimeSelection()) return true;
+    return !selectedClipRefs().empty();
+}
+
+bool ArrangeView::bounceSelection(bool sameTrack) {
+    if (locked_) return false;
+    Session& s = host_.session();
+    std::map<std::string, Session::BounceRange> jobs;
+    if (hasTimeSelection()) {
+        for (const auto& r : s.clipsBetween(rangeTracks(), selStart_, selEnd_)) {
+            auto& b = jobs[r.track];
+            b.from = selStart_;
+            b.to = selEnd_;
+        }
+    } else {
+        for (const auto& r : selectedClipRefs()) {
+            auto& b = jobs[r.track];
+            b.clips.push_back(r.clip);
+            b.tail = 1.0;  // the instrument's release and the inserts' tails
+        }
+    }
+    bool any = false;
+    for (auto& [track, range] : jobs) {
+        range.sameTrack = sameTrack;
+        std::string error;
+        if (s.bounceRange(track, range, error)) any = true;
+        else host_.log("Couldn't bounce: " + juce::String(error));
+    }
+    return any;
+}
+
+void ArrangeView::setSplitTool(bool on) {
+    splitTool_ = on;
+    for (auto* r : rows_->rows) r->setMouseCursor(juce::MouseCursor::NormalCursor);
+    repaint();
 }
 
 bool ArrangeView::copySelectedClip() {

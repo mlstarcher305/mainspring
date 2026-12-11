@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #pragma once
 
+#include <algorithm>
 #include <functional>
 #include <juce_gui_basics/juce_gui_basics.h>
 #include <map>
@@ -108,10 +109,25 @@ public:
     void clearTimeSelection();
     bool hasTimeSelection() const { return selEnd_ - selStart_ > 1e-3; }
 
-    // Commands on the selected clip (the window's Edit menu and shortcuts).
-    enum class ClipEdit { Split, Duplicate, Delete };
+    // Commands on the selected clips (the window's Edit menu and shortcuts).
+    // Shift-click adds clips, on any track, to the selection. With a time
+    // selection, Split cuts every clip on the tracks it spans at both of its
+    // edges, and Join joins what lies inside it on each track; otherwise
+    // Split cuts the selected clips at the playhead and Join joins the
+    // selected clips on each track. Duplicate works on the clicked clip.
+    enum class ClipEdit { Split, Duplicate, Delete, Join };
     bool hasSelectedClip() const;
+    bool canJoin() const;
     bool editSelectedClip(ClipEdit edit);  // false when nothing was selected or show-safe is on
+    // Bounce in place: the time selection on the tracks it spans, else the
+    // selected clips, rendered to audio on a new track after each source
+    // track, or on the same track; the source is muted.
+    bool canBounce() const;
+    bool bounceSelection(bool sameTrack);
+    // The split tool: clicking a clip cuts it there (snapped; Alt for free),
+    // and every other selected clip at the same moment.
+    void setSplitTool(bool on);
+    bool splitTool() const { return splitTool_; }
     // Copy and paste: copy keeps the selected clip; paste puts it at the
     // playhead on the selected track (or its own track) and moves the playhead
     // to the pasted clip's end, so pressing paste again lays copies end to end.
@@ -208,7 +224,22 @@ private:
     double snapSeconds(double seconds, bool free) const;
     // A quarter on `clock`, on the toolbar's grid (unchanged when snap is off or `free`).
     double snapQuarter(const std::string& clock, double q, bool free) const;
-    void setTimeSelection(double a, double b);
+    // `tracks`: the tracks the selection spans (empty: all of them).
+    void setTimeSelection(double a, double b, std::vector<std::string> tracks = {});
+    // The tracks whose rows lie between two heights in the rows' coordinates.
+    std::vector<std::string> tracksBetween(int y0, int y1) const;
+    // The tracks a time selection acts on.
+    std::vector<std::string> rangeTracks() const;
+    bool inRange(const std::string& trackId) const {
+        return selTracks_.empty() || std::find(selTracks_.begin(), selTracks_.end(), trackId) != selTracks_.end();
+    }
+    bool isSelected(const std::string& clipId) const;
+    void toggleSelected(const std::string& clipId);
+    void selectOnly(const std::string& clipId);
+    // Selected clips, the clicked one first.
+    std::vector<Session::ClipRef> selectedClipRefs() const;
+    // Joins clips on one track, grouped by type; returns the new ids.
+    std::vector<std::string> joinOnTrack(const std::string& trackId, const std::vector<std::string>& clipIds);
     const std::vector<float>& peaksFor(const AudioData& audio);
     // Takes being recorded now (Session::liveTakes), drawn growing in their lanes.
     std::vector<LiveTake> liveTakes_;
@@ -246,6 +277,9 @@ private:
     double pixelsPerSecond_ = 60.0;
     double viewStart_ = 0.0;
     std::string selectedTrack_, selectedClip_;
+    std::set<std::string> moreClips_;     // selected with Shift-click, besides selectedClip_
+    std::vector<std::string> selTracks_;  // the tracks the time selection spans (empty: all)
+    bool splitTool_ = false;
     struct Copied {
         std::string track;  // where it was copied from
         Clip clip;

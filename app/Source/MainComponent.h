@@ -120,6 +120,7 @@ public:
         cmdCueGo, cmdViewCues, cmdViewStage,
         cmdExportMix, cmdCopy, cmdPaste, cmdAddDrums, cmdSnap,
         cmdFindMissing,
+        cmdJoin, cmdBounceNew, cmdBounceSame, cmdSplitTool,
     };
     juce::ApplicationCommandManager& commands() { return commands_; }
 
