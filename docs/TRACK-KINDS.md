@@ -62,7 +62,7 @@ A kind is a folder with a `signalbox-kind.json`, plus any files its slots use:
 | `monitor` | `"off"`, `"auto"` (hear the input while armed) or `"on"`. |
 | `gain` | Starting fader, linear (1 is 0 dB). Default 0.8. |
 | `player` | How its tracks play audio clips that follow the tempo: `"stretch"` (default) or `"varispeed"`. See [Clip players](#clip-players). |
-| `slots` | What new tracks start with: slot 0 is the instrument, 1 to 4 the inserts. Each is a slot spec as `slots.set` takes it. A relative `path` is inside the package folder. |
+| `slots` | What new tracks start with: slot 0 is the instrument, 1 and up the inserts (a slot past 4 makes the chain longer). Each is a slot spec as `slots.set` takes it. A relative `path` is inside the package folder. |
 | `signal` | For kinds that hold signal: the `port`, `loop` and `lanes` new tracks start with (see SIGNALS.md). |
 | `editor` | What opens on a clip or lane: `"piano-roll"`, `"audio"`, `"signal-lanes"`, `"none"`, or `"panel:<extension id>"` for an extension's own panel. |
 | `lane` | How the arrange lane is drawn: `"notes"`, `"waveform"`, `"signal"` or `"blocks"`. |
@@ -153,6 +153,37 @@ heard) and `lane` (the row it is drawn in within the track). They work the same 
   that overlap the range are split at its edges and muted inside it; the chosen clip is unmuted there. This
   is how you build one performance out of the best parts of several takes. It's one undo step.
 - `clips.setMuted` and `clips.setLane` change a clip by hand.
+
+## The built-in sampler
+
+A `builtin` slot named `sampler` with a `path` plays samples without any code:
+
+- A WAV file plays at the pitch of each note. The root note (where it plays at its own speed) comes from
+  the file name when it ends in a note (`bell-c4.wav` is 60, C4 = 60), else 60, and is a parameter.
+- A folder of WAV files is a kit: one file to a note, played at its own pitch, one-shot. A name that
+  starts with a note number or name (`38 snare.wav`, `D2 snare.wav`) picks the note; the rest fill free
+  notes from 36 (the General MIDI kick) up, in name order. Zero-padded numbers (`01 kick.wav`) only sort.
+
+Parameters: root, tune (cents), attack, release, one shot, start (fraction of the file), volume (dB) and
+velocity (how much velocity counts). A kind can use it like any built-in slot, for example
+`{"slot": 0, "kind": "builtin", "name": "sampler", "path": "kit"}` with the kit folder inside the kind.
+
+```js
+await sb.slots.set({ track: "drums", slot: 0, kind: "builtin", name: "sampler", path: "/Users/me/Kits/909" });
+```
+
+## Swing
+
+Any track can swing its MIDI clips: every second step of a grid (eighths or sixteenths) plays late.
+`tracks.update` with `swing` (0 straight, 0.333 triplet feel, up to 0.75) and `swingGrid` (0.5 or 0.25)
+sets it, undoably, and the track reports both while it swings. Swing is applied when the clips are
+published to the audio thread, so it costs nothing while playing; recorded notes stay straight in the
+clip, which keeps editing and quantizing simple. Tracks on different clocks swing on their own clock's
+grid, so a 3/4 track and a 4/4 track each swing in their own time.
+
+```js
+await sb.tracks.update({ track: "hats", swing: 0.25, swingGrid: 0.25 });
+```
 
 ## What a kind cannot change (yet)
 

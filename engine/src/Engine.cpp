@@ -31,7 +31,6 @@ Pattern Pattern::metronome(const Meter& meter) {
 
 Track::Track(std::string id, int clockIndex, Pattern pattern)
     : id_(std::move(id)), clockIndex_(clockIndex), pattern_(std::move(pattern)) {
-    for (auto& s : inserts_) s = std::make_unique<Slot>();
 
     const double len = pattern_.lengthQuarters;
     if (len <= 0.0) throw std::invalid_argument("pattern length must be positive");
@@ -71,7 +70,7 @@ void Track::prepare(double sampleRate, int maxBlockSize, int numChannels) {
     midi_.clear();
     midi_.reserve(1024);
     instrument_.prepare(sampleRate, maxBlockSize, numChannels);
-    for (auto& s : inserts_) s->prepare(sampleRate, maxBlockSize, numChannels);
+    inserts_.prepare(sampleRate, maxBlockSize, numChannels);
     mix.prepare(2, maxBlockSize);
     if (initialInstrument_) instrument_.requestSwap(std::move(initialInstrument_), 0.0);
     resetPosition();
@@ -85,7 +84,7 @@ void Track::resetPosition() {
 
 int Track::collectGarbage() {
     int n = instrument_.collectGarbage();
-    for (auto& s : inserts_) n += s->collectGarbage();
+    n += inserts_.collectGarbage();
     return n;
 }
 
@@ -444,14 +443,15 @@ void Track::render(const Clock& clock, int64_t startSample, int numFrames, bool 
     else {
         inputPeak.store(0.0f, std::memory_order_relaxed);
     }
-    for (auto& s : inserts_) s->process(bufferPtrs_.data(), ch, numFrames, midi_, time);
+    for (Slot* s : inserts_.live()) s->process(bufferPtrs_.data(), ch, numFrames, midi_, time);
 }
 // ------------------------------------------------------------------ ClipSet
 
-void ClipSet::midiEvents(const Clip& c, std::vector<Event>& out) {
-    if (c.length <= 0) return;
+void ClipSet::midiEvents(const Clip& c, std::vector<Event>& out, size_t maxEvents) {
+    if (!(c.length > 0) || !std::isfinite(c.length)) return;
+    auto full = [&] { return out.size() + 2 > maxEvents; };
     auto add = [&](const ClipNote& n, double on, double limit) {
-        if (on < 0 || on >= c.length) return;
+        if (!(on >= 0 && on < c.length) || full()) return;
         const double off = std::min({on + std::max(n.length, 1e-6), limit, c.length});
         const auto vel = static_cast<uint8_t>(std::clamp(static_cast<int>(n.velocity * 127.0f + 0.5f), 1, 127));
         const auto pitch = static_cast<uint8_t>(std::clamp(n.pitch, 0, 127));
@@ -459,7 +459,7 @@ void ClipSet::midiEvents(const Clip& c, std::vector<Event>& out) {
         out.push_back({off, 0x80, pitch, 0});
     };
     auto addControl = [&](const ClipControl& k, double at) {
-        if (at < 0 || at >= c.length) return;
+        if (!(at >= 0 && at < c.length) || full()) return;
         const float v = std::clamp(k.value, 0.0f, 1.0f);
         if (k.cc == ClipControl::kPitchBend) {
             const int bend = std::clamp(static_cast<int>(std::lround(v * 16383.0f)), 0, 16383);
@@ -481,7 +481,8 @@ void ClipSet::midiEvents(const Clip& c, std::vector<Event>& out) {
     double phase = std::fmod(c.offset, L);
     if (phase < 0) phase += L;
     // Repetition k starts at clip time k*L - phase.
-    for (double repStart = -phase; repStart < c.length; repStart += L) {
+    if (!std::isfinite(phase)) return;
+    for (double repStart = -phase; repStart < c.length && !full(); repStart += L) {
         for (const auto& n : c.notes) {
             if (n.start < 0 || n.start >= L) continue;
             add(n, repStart + n.start, repStart + L);
@@ -491,16 +492,26 @@ void ClipSet::midiEvents(const Clip& c, std::vector<Event>& out) {
     }
 }
 
-std::unique_ptr<ClipSet> ClipSet::build(const std::vector<Clip>& clips) {
+double Groove::warp(double q) const {
+    if (!active()) return q;
+    const double pair = 2.0 * grid;
+    const double base = std::floor(q / pair) * pair;
+    const double p = q - base;
+    const double late = grid * (1.0 + std::clamp(swing, 0.0, kMaxSwing));
+    return p < grid ? base + p * (late / grid) : base + late + (p - grid) * ((pair - late) / grid);
+}
+
+std::unique_ptr<ClipSet> ClipSet::build(const std::vector<Clip>& clips, const Groove& groove) {
     auto set = std::make_unique<ClipSet>();
     std::vector<Event> local;
     for (const auto& c : clips) {
         if (c.muted) continue;
         if (c.type == Clip::Type::Midi) {
             local.clear();
-            midiEvents(c, local);
+            if (set->events.size() >= kMaxEvents) continue;
+            midiEvents(c, local, kMaxEvents - set->events.size());
             for (auto e : local) {
-                e.quarter += c.start;
+                e.quarter = groove.warp(e.quarter + c.start);
                 set->events.push_back(e);
             }
         } else if (c.audio && c.stretch) {
@@ -595,6 +606,7 @@ int Engine::addTrack(std::unique_ptr<Track> track) {
     std::lock_guard<std::mutex> lock(setupMutex_);
     if (track->clockIndex() < 0 || track->clockIndex() >= numClocks())
         throw std::invalid_argument("track refers to a missing clock");
+    track->inserts().setEpoch(&epoch_);
     if (prepared_) track->prepare(sampleRate_, maxBlock_, channels_);
     owned_.push_back(std::move(track));
     publishTracks();
@@ -619,9 +631,9 @@ void Engine::moveTrack(int from, int to) {
     publishTracks();
 }
 
-void Engine::setTrackClips(int index, const std::vector<Clip>& clips) {
+void Engine::setTrackClips(int index, const std::vector<Clip>& clips, const Groove& groove) {
     if (index < 0 || index >= numTracks()) return;
-    auto set = ClipSet::build(clips);
+    auto set = ClipSet::build(clips, groove);
     for (const auto& r : set->regions)
         if (r.stretch) {
             track(index).ensureStretch();

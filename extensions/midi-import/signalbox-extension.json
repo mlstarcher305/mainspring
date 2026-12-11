@@ -3,6 +3,7 @@
   "name": "MIDI file import",
   "version": "0.1.0",
   "description": "Imports a Standard MIDI File into new MIDI tracks, one per track (or channel) in the file.",
+  "usage": "Imports a MIDI file as new MIDI tracks, one per part, then stops. Out of the box it imports a small example song. To import your own, press Show in Finder, put your .mid file in that folder and set file in config.json to its name; it imports as soon as you save. Parts already imported are left alone.",
   "licence": "MIT",
   "api": "^0.1",
   "entry": "main.js",

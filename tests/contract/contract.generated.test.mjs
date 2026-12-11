@@ -177,6 +177,8 @@ describe("tracks.update", () => {
   test("example: Mute the bells", () => withServer([], (s) => expectResult(s, "tracks.update", {"track":"bells","muted":true}, {"id":"bells","name":"bells","kind":"midi","clock":"b","gain":0.8,"pan":0,"muted":true,"solo":false,"armed":false,"monitor":"auto","input":{"left":-1,"right":-1,"midi":false},"clips":[],"slots":[{"index":0,"kind":"builtin","name":"synth","loaded":"synth","loading":false,"error":"","bypassedForCpu":false},{"index":1,"kind":"","name":"","loaded":"","loading":false,"error":"","bypassedForCpu":false},{"index":2,"kind":"","name":"","loaded":"","loading":false,"error":"","bypassedForCpu":false},{"index":3,"kind":"","name":"","loaded":"","loading":false,"error":"","bypassedForCpu":false},{"index":4,"kind":"","name":"","loaded":"","loading":false,"error":"","bypassedForCpu":false}]}, ["/id","/muted"])));
   test("emits track.changed", () => withServer([], (s) => expectEvent(s, "tracks.update", {"track":"bells","muted":true}, "track.changed")));
   test("over OSC: Mute the bells", () => withServer([], (s) => expectOscAccepted(s, "tracks.update", ["bells",null,null,true])));
+  test("example: Swing the bells by sixteenths", () => withServer([], (s) => expectResult(s, "tracks.update", {"track":"bells","swing":0.333,"swingGrid":0.25}, {"id":"bells","name":"bells","kind":"midi","clock":"b","gain":0.8,"pan":0,"muted":false,"solo":false,"armed":false,"monitor":"auto","input":{"left":-1,"right":-1,"midi":false},"clips":[],"slots":[{"index":0,"kind":"builtin","name":"synth","loaded":"synth","loading":false,"error":"","bypassedForCpu":false},{"index":1,"kind":"","name":"","loaded":"","loading":false,"error":"","bypassedForCpu":false},{"index":2,"kind":"","name":"","loaded":"","loading":false,"error":"","bypassedForCpu":false},{"index":3,"kind":"","name":"","loaded":"","loading":false,"error":"","bypassedForCpu":false},{"index":4,"kind":"","name":"","loaded":"","loading":false,"error":"","bypassedForCpu":false}],"swing":0.333,"swingGrid":0.25}, ["/id","/swing","/swingGrid"])));
+  test("emits track.changed", () => withServer([], (s) => expectEvent(s, "tracks.update", {"track":"bells","swing":0.333,"swingGrid":0.25}, "track.changed")));
   test('missing required params are refused', () => withServer([], (s) => expectError(s, "tracks.update", {}, -32602)));
   test('unknown params are refused', () => withServer([], (s) => expectError(s, "tracks.update", { notAParam: 1 }, -32602)));
 });
@@ -194,6 +196,8 @@ describe("slots.set", () => {
   test("over OSC: Put the synth on the drums", () => withServer([], (s) => expectOscAccepted(s, "slots.set", ["drums",0,"builtin","synth"])));
   test("example: Put a WebAssembly effect on the bells", () => withServer([], (s) => expectResult(s, "slots.set", {"track":"bells","slot":1,"kind":"wasm","path":"{repo}/modules/wasm/gain.wasm"}, {"index":1,"kind":"wasm","name":"","loaded":"","loading":true,"error":"","bypassedForCpu":false}, ["/index","/kind"])));
   test("emits slot.changed", () => withServer([], (s) => expectEvent(s, "slots.set", {"track":"bells","slot":1,"kind":"wasm","path":"{repo}/modules/wasm/gain.wasm"}, "slot.changed")));
+  test("example: Play a sample on the bells", () => withServer([], (s) => expectResult(s, "slots.set", {"track":"bells","slot":0,"kind":"builtin","name":"sampler","path":"{repo}/modules/samples/bell-c4.wav"}, {"index":0,"kind":"builtin","name":"sampler","loaded":"","loading":true,"error":"","bypassedForCpu":false}, ["/index","/kind","/name"])));
+  test("emits slot.changed", () => withServer([], (s) => expectEvent(s, "slots.set", {"track":"bells","slot":0,"kind":"builtin","name":"sampler","path":"{repo}/modules/samples/bell-c4.wav"}, "slot.changed")));
   test('missing required params are refused', () => withServer([], (s) => expectError(s, "slots.set", {}, -32602)));
   test('unknown params are refused', () => withServer([], (s) => expectError(s, "slots.set", { notAParam: 1 }, -32602)));
 });
@@ -925,6 +929,14 @@ describe("mixer.moveSlot", () => {
   test("example: The instrument stays first", () => withServer([], (s) => expectError(s, "mixer.moveSlot", {"strip":"bells","from":0,"to":2}, 1004)));
   test('missing required params are refused', () => withServer([], (s) => expectError(s, "mixer.moveSlot", {}, -32602)));
   test('unknown params are refused', () => withServer([], (s) => expectError(s, "mixer.moveSlot", { notAParam: 1 }, -32602)));
+});
+
+describe("mixer.removeSlot", () => {
+  test("example: Remove the first insert", () => withServer([{"method":"mixer.setSlotBypass","params":{"strip":"bells","slot":2,"bypass":true}}], (s) => expectResult(s, "mixer.removeSlot", {"strip":"bells","slot":1}, {"strip":"bells","output":"main","sends":[{"index":0,"bus":"","level":0,"preFader":false},{"index":1,"bus":"","level":0,"preFader":false},{"index":2,"bus":"","level":0,"preFader":false},{"index":3,"bus":"","level":0,"preFader":false}],"automationEnabled":true,"automation":[],"latency":0,"slotBypass":[false,true,false,false,false],"slotMix":[1,1,1,1,1]}, ["/slotBypass/1","/slotBypass/2"])));
+  test("emits mixer.changed", () => withServer([{"method":"mixer.setSlotBypass","params":{"strip":"bells","slot":2,"bypass":true}}], (s) => expectEvent(s, "mixer.removeSlot", {"strip":"bells","slot":1}, "mixer.changed")));
+  test("over OSC: Remove the first insert", () => withServer([{"method":"mixer.setSlotBypass","params":{"strip":"bells","slot":2,"bypass":true}}], (s) => expectOscAccepted(s, "mixer.removeSlot", ["bells",1])));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "mixer.removeSlot", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "mixer.removeSlot", { notAParam: 1 }, -32602)));
 });
 
 describe("kinds.list", () => {

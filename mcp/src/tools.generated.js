@@ -802,6 +802,20 @@ export const tools = [
             "varispeed"
           ],
           "description": "How the track plays audio clips that follow the tempo: stretch (pitch kept) or varispeed (pitch follows speed, like tape)."
+        },
+        "swing": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 0.75,
+          "description": "Swing on the track's MIDI clips: every second step of swingGrid plays late. 0 is straight, 0.333 puts the late step on the triplet, 0.75 is the most."
+        },
+        "swingGrid": {
+          "type": "number",
+          "enum": [
+            0.5,
+            0.25
+          ],
+          "description": "The step swing works on, in quarters: 0.5 (eighths, the default) or 0.25 (sixteenths)."
         }
       },
       "required": [
@@ -873,8 +887,8 @@ export const tools = [
         "slot": {
           "type": "integer",
           "minimum": 0,
-          "maximum": 4,
-          "description": "0 is the instrument slot; 1 to 4 are the insert effects, in order."
+          "maximum": 127,
+          "description": "0 is the instrument slot; 1 and up are the insert effects, in order. A slot past the end of the chain grows it (to at most 127), with empty slots between."
         },
         "kind": {
           "type": "string",
@@ -885,12 +899,12 @@ export const tools = [
             "plugin",
             "wasm"
           ],
-          "description": "What to load: \"builtin\" (by name: synth, click, test-tone), \"faust\" (Faust code), \"wasm\" (a WebAssembly module, see docs/WASM.md), \"plugin\" (a VST3 or Audio Unit by pluginId, desktop app only), or \"\" to empty the slot."
+          "description": "What to load: \"builtin\" (by name: synth, sampler, click, tone), \"faust\" (Faust code), \"wasm\" (a WebAssembly module, see docs/WASM.md), \"plugin\" (a VST3 or Audio Unit by pluginId, desktop app only), or \"\" to empty the slot."
         },
         "name": {
           "type": "string",
           "maxLength": 200,
-          "description": "Built-in instrument name, or a display name for Faust code or a WebAssembly module."
+          "description": "Built-in instrument name (synth, sampler, click, tone), or a display name for Faust code or a WebAssembly module."
         },
         "code": {
           "type": "string",
@@ -900,7 +914,7 @@ export const tools = [
         "path": {
           "type": "string",
           "maxLength": 4096,
-          "description": "A .dsp file (kind faust) or .wasm file (kind wasm) on this computer. Reloaded when the file changes. Only from programs on this computer."
+          "description": "A .dsp file (kind faust), a .wasm file (kind wasm), or for the built-in sampler a WAV file (played at the pitch of each note) or a folder of WAV files (a kit, one file per note from 36 up; a name starting with a note number or name such as \"38 snare\" or \"D2 snare\" picks the note). Faust and WebAssembly files are reloaded when they change. Only from programs on this computer."
         },
         "pluginId": {
           "type": "string",
@@ -1338,7 +1352,7 @@ export const tools = [
   {
     "name": "mixer_setBusSlot",
     "method": "mixer.setBusSlot",
-    "description": "Put an effect in one of a bus's four insert slots, or empty it.\n\nUnlike track slots, bus effects load before the call returns. Faust needs the \"faust\" capability, plugins the \"plugins\" capability.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1003 Capability unavailable; 1007 Only from this computer; 1010 Show-safe mode is on.\n\nExample (Empty a slot): {\"bus\":\"master\",\"slot\":0,\"kind\":\"\"}",
+    "description": "Put an effect in one of a bus's insert slots, or empty it.\n\nUnlike track slots, bus effects load before the call returns. Faust needs the \"faust\" capability, plugins the \"plugins\" capability.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1003 Capability unavailable; 1007 Only from this computer; 1010 Show-safe mode is on.\n\nExample (Empty a slot): {\"bus\":\"master\",\"slot\":0,\"kind\":\"\"}",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -1351,8 +1365,8 @@ export const tools = [
         "slot": {
           "type": "integer",
           "minimum": 0,
-          "maximum": 3,
-          "description": "0 to 3, in order."
+          "maximum": 127,
+          "description": "0 and up, in order. A slot past the end of the chain grows it (to at most 127)."
         },
         "kind": {
           "type": "string",
@@ -1636,8 +1650,8 @@ export const tools = [
         "slot": {
           "type": "integer",
           "minimum": 0,
-          "maximum": 4,
-          "description": "The slot: 0 to 4 on tracks, 0 to 3 on buses."
+          "maximum": 127,
+          "description": "The slot: 0 (instrument) and up on tracks, 0 and up on buses."
         }
       },
       "required": [
@@ -1667,8 +1681,8 @@ export const tools = [
         "slot": {
           "type": "integer",
           "minimum": 0,
-          "maximum": 4,
-          "description": "The slot: 0 to 4 on tracks, 0 to 3 on buses."
+          "maximum": 127,
+          "description": "The slot: 0 (instrument) and up on tracks, 0 and up on buses."
         },
         "id": {
           "type": "string",
@@ -4462,8 +4476,8 @@ export const tools = [
         "slot": {
           "type": "integer",
           "minimum": 0,
-          "maximum": 4,
-          "description": "Track slots 0 (instrument) to 4, bus slots 0 to 3."
+          "maximum": 127,
+          "description": "Track slots 0 (instrument) and up, bus slots 0 and up."
         },
         "bypass": {
           "type": "boolean",
@@ -4499,8 +4513,8 @@ export const tools = [
         "slot": {
           "type": "integer",
           "minimum": 0,
-          "maximum": 4,
-          "description": "Track slots 0 (instrument) to 4, bus slots 0 to 3."
+          "maximum": 127,
+          "description": "Track slots 0 (instrument) and up, bus slots 0 and up."
         },
         "mix": {
           "type": "number",
@@ -4525,7 +4539,7 @@ export const tools = [
   {
     "name": "mixer_moveSlot",
     "method": "mixer.moveSlot",
-    "description": "Move an effect to another position in a strip's chain.\n\nTrack inserts are slots 1 to 4 (the instrument in slot 0 stays put); bus and master slots are 0 to 3. Bypass, mix, parameter values, automation and pinned controls move with their effect. The effects that move are reloaded. Undoable.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (Move the first insert to the end): {\"strip\":\"bells\",\"from\":1,\"to\":4}",
+    "description": "Move an effect to another position in a strip's chain.\n\nTrack inserts are slots 1 and up (the instrument in slot 0 stays put); bus and master slots are 0 and up. Bypass, mix, parameter values, automation and pinned controls move with their effect. The effects that move are reloaded. Undoable.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (Move the first insert to the end): {\"strip\":\"bells\",\"from\":1,\"to\":4}",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -4538,13 +4552,13 @@ export const tools = [
         "from": {
           "type": "integer",
           "minimum": 0,
-          "maximum": 4,
+          "maximum": 127,
           "description": "The slot to move."
         },
         "to": {
           "type": "integer",
           "minimum": 0,
-          "maximum": 4,
+          "maximum": 127,
           "description": "Where it goes; the slots between shift over."
         }
       },
@@ -4552,6 +4566,38 @@ export const tools = [
         "strip",
         "from",
         "to"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "mixer_removeSlot",
+    "method": "mixer.removeSlot",
+    "description": "Take a slot out of a strip's effect chain.\n\nThe slots after it shift down one, with their bypass, mix, parameter values, automation and pinned controls; automation and controls of the removed effect go with it. Those effects keep running without a reload. A chain never gets shorter than the default (track slots 0 to 4, bus slots 0 to 3): an empty slot is added at the end instead. The instrument (track slot 0) can only be emptied with slots.set. Undoable.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (Remove the first insert): {\"strip\":\"bells\",\"slot\":1}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "strip": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The track, bus or \"master\"."
+        },
+        "slot": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 127,
+          "description": "The slot to take out: 1 and up on tracks, 0 and up on buses."
+        }
+      },
+      "required": [
+        "strip",
+        "slot"
       ],
       "additionalProperties": false
     },
@@ -4690,8 +4736,8 @@ export const tools = [
                   "slot": {
                     "type": "integer",
                     "minimum": 0,
-                    "maximum": 4,
-                    "description": "0 the instrument slot, 1 to 4 the inserts."
+                    "maximum": 127,
+                    "description": "0 the instrument slot, 1 and up the inserts."
                   },
                   "kind": {
                     "type": "string",

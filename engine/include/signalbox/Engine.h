@@ -83,6 +83,7 @@ struct EngineInput {
 // Fields marked atomic may be changed from the message thread at any time.
 class Track {
 public:
+    // Insert slots a new track starts with; any number can be added.
     static constexpr int kInsertSlots = 4;
 
     explicit Track(std::string id, int clockIndex = 0, Pattern pattern = {});
@@ -96,7 +97,8 @@ public:
     // Setup time only: the instrument to start with. It is prepared and put
     // in the instrument slot when the track is prepared.
     void setInitialInstrument(std::unique_ptr<Processor> p) { initialInstrument_ = std::move(p); }
-    Slot& insert(int i) { return *inserts_[static_cast<size_t>(i)]; }
+    Slot& insert(int i) { return inserts_.at(i); }
+    SlotChain& inserts() { return inserts_; }
 
     std::atomic<float> gain{0.8f};
     std::atomic<float> pan{0.0f};  // -1 left .. +1 right
@@ -190,7 +192,7 @@ private:
 
     Slot instrument_;
     std::unique_ptr<Processor> initialInstrument_;
-    std::array<std::unique_ptr<Slot>, kInsertSlots> inserts_;
+    SlotChain inserts_{kInsertSlots};
 
     std::vector<std::vector<float>> buffers_;
     std::vector<float*> bufferPtrs_;
@@ -241,7 +243,7 @@ public:
     void removeTrack(int index);
     // Moves a track to a new position in the track list.
     void moveTrack(int from, int to);
-    void setTrackClips(int index, const std::vector<Clip>& clips);
+    void setTrackClips(int index, const std::vector<Clip>& clips, const Groove& groove = {});
     // Arming allocates the track's record buffer the first time.
     void setTrackArmed(int index, bool armed);
     void prepare(double sampleRate, int maxBlockSize, int numChannels = 2);

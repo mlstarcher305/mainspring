@@ -7,6 +7,8 @@
 #include <juce_gui_basics/juce_gui_basics.h>
 #include <map>
 #include <nlohmann/json.hpp>
+
+#include "LibraryItem.h"
 #include <optional>
 #include <set>
 #include <vector>
@@ -33,6 +35,9 @@ public:
     // Brings files (audio, Faust) into the project: onto `trackId` at
     // `seconds`, or onto new tracks when `trackId` is empty.
     virtual void importFiles(const juce::Array<juce::File>& files, const std::string& trackId, double seconds) = 0;
+    // A plugin, sound module or built-in instrument from the library: into
+    // the track's instrument or first free effect slot, or a new track.
+    virtual void importItem(const LibraryItem& item, const std::string& trackId, double seconds) = 0;
     // The empty project's starting points. `action` is "audio", "midi",
     // "import", "open" or "demo"; keyFor gives its current shortcut, if any.
     virtual void startAction(const juce::String& action) = 0;

@@ -14,7 +14,7 @@
       },
       {
         "title": "Tracks",
-        "body": "A track has a kind (audio or midi), follows one clock, holds clips, and plays them through an instrument slot (slot 0) and four insert slots (1 to 4). Everything a track's instruments and effects are told about time comes from its own clock. Tracks, clips and clocks are named by string ids that stay the same while the project is open and are saved with it."
+        "body": "A track has a kind (audio or midi), follows one clock, holds clips, and plays them through an instrument slot (slot 0) and a chain of insert slots (1 and up; 4 to start with, as many as you add). Everything a track's instruments and effects are told about time comes from its own clock. Tracks, clips and clocks are named by string ids that stay the same while the project is open and are saved with it."
       },
       {
         "title": "Clips and positions",
@@ -2158,6 +2158,28 @@
           "schema": {
             "$ref": "#/components/schemas/ClipPlayer"
           }
+        },
+        {
+          "name": "swing",
+          "description": "Swing on the track's MIDI clips: every second step of swingGrid plays late. 0 is straight, 0.333 puts the late step on the triplet, 0.75 is the most.",
+          "required": false,
+          "schema": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 0.75
+          }
+        },
+        {
+          "name": "swingGrid",
+          "description": "The step swing works on, in quarters: 0.5 (eighths, the default) or 0.25 (sixteenths).",
+          "required": false,
+          "schema": {
+            "type": "number",
+            "enum": [
+              0.5,
+              0.25
+            ]
+          }
         }
       ],
       "result": {
@@ -2268,6 +2290,98 @@
           "x-check": [
             "/id",
             "/muted"
+          ]
+        },
+        {
+          "name": "Swing the bells by sixteenths",
+          "params": [
+            {
+              "name": "track",
+              "value": "bells"
+            },
+            {
+              "name": "swing",
+              "value": 0.333
+            },
+            {
+              "name": "swingGrid",
+              "value": 0.25
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "id": "bells",
+              "name": "bells",
+              "kind": "midi",
+              "clock": "b",
+              "gain": 0.8,
+              "pan": 0,
+              "muted": false,
+              "solo": false,
+              "armed": false,
+              "monitor": "auto",
+              "input": {
+                "left": -1,
+                "right": -1,
+                "midi": false
+              },
+              "clips": [],
+              "slots": [
+                {
+                  "index": 0,
+                  "kind": "builtin",
+                  "name": "synth",
+                  "loaded": "synth",
+                  "loading": false,
+                  "error": "",
+                  "bypassedForCpu": false
+                },
+                {
+                  "index": 1,
+                  "kind": "",
+                  "name": "",
+                  "loaded": "",
+                  "loading": false,
+                  "error": "",
+                  "bypassedForCpu": false
+                },
+                {
+                  "index": 2,
+                  "kind": "",
+                  "name": "",
+                  "loaded": "",
+                  "loading": false,
+                  "error": "",
+                  "bypassedForCpu": false
+                },
+                {
+                  "index": 3,
+                  "kind": "",
+                  "name": "",
+                  "loaded": "",
+                  "loading": false,
+                  "error": "",
+                  "bypassedForCpu": false
+                },
+                {
+                  "index": 4,
+                  "kind": "",
+                  "name": "",
+                  "loaded": "",
+                  "loading": false,
+                  "error": "",
+                  "bypassedForCpu": false
+                }
+              ],
+              "swing": 0.333,
+              "swingGrid": 0.25
+            }
+          },
+          "x-check": [
+            "/id",
+            "/swing",
+            "/swingGrid"
           ]
         }
       ],
@@ -2436,17 +2550,17 @@
         },
         {
           "name": "slot",
-          "description": "0 is the instrument slot; 1 to 4 are the insert effects, in order.",
+          "description": "0 is the instrument slot; 1 and up are the insert effects, in order. A slot past the end of the chain grows it (to at most 127), with empty slots between.",
           "required": true,
           "schema": {
             "type": "integer",
             "minimum": 0,
-            "maximum": 4
+            "maximum": 127
           }
         },
         {
           "name": "kind",
-          "description": "What to load: \"builtin\" (by name: synth, click, test-tone), \"faust\" (Faust code), \"wasm\" (a WebAssembly module, see docs/WASM.md), \"plugin\" (a VST3 or Audio Unit by pluginId, desktop app only), or \"\" to empty the slot.",
+          "description": "What to load: \"builtin\" (by name: synth, sampler, click, tone), \"faust\" (Faust code), \"wasm\" (a WebAssembly module, see docs/WASM.md), \"plugin\" (a VST3 or Audio Unit by pluginId, desktop app only), or \"\" to empty the slot.",
           "required": true,
           "schema": {
             "$ref": "#/components/schemas/SlotKind"
@@ -2454,7 +2568,7 @@
         },
         {
           "name": "name",
-          "description": "Built-in instrument name, or a display name for Faust code or a WebAssembly module.",
+          "description": "Built-in instrument name (synth, sampler, click, tone), or a display name for Faust code or a WebAssembly module.",
           "required": false,
           "schema": {
             "type": "string",
@@ -2472,7 +2586,7 @@
         },
         {
           "name": "path",
-          "description": "A .dsp file (kind faust) or .wasm file (kind wasm) on this computer. Reloaded when the file changes. Only from programs on this computer.",
+          "description": "A .dsp file (kind faust), a .wasm file (kind wasm), or for the built-in sampler a WAV file (played at the pitch of each note) or a folder of WAV files (a kit, one file per note from 36 up; a name starting with a note number or name such as \"38 snare\" or \"D2 snare\" picks the note). Faust and WebAssembly files are reloaded when they change. Only from programs on this computer.",
           "required": false,
           "schema": {
             "type": "string",
@@ -2603,6 +2717,48 @@
           "x-check": [
             "/index",
             "/kind"
+          ]
+        },
+        {
+          "name": "Play a sample on the bells",
+          "params": [
+            {
+              "name": "track",
+              "value": "bells"
+            },
+            {
+              "name": "slot",
+              "value": 0
+            },
+            {
+              "name": "kind",
+              "value": "builtin"
+            },
+            {
+              "name": "name",
+              "value": "sampler"
+            },
+            {
+              "name": "path",
+              "value": "{repo}/modules/samples/bell-c4.wav"
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "index": 0,
+              "kind": "builtin",
+              "name": "sampler",
+              "loaded": "",
+              "loading": true,
+              "error": "",
+              "bypassedForCpu": false
+            }
+          },
+          "x-check": [
+            "/index",
+            "/kind",
+            "/name"
           ]
         }
       ],
@@ -3708,7 +3864,7 @@
     },
     {
       "name": "mixer.setBusSlot",
-      "summary": "Put an effect in one of a bus's four insert slots, or empty it.",
+      "summary": "Put an effect in one of a bus's insert slots, or empty it.",
       "description": "Unlike track slots, bus effects load before the call returns. Faust needs the \"faust\" capability, plugins the \"plugins\" capability.",
       "params": [
         {
@@ -3721,12 +3877,12 @@
         },
         {
           "name": "slot",
-          "description": "0 to 3, in order.",
+          "description": "0 and up, in order. A slot past the end of the chain grows it (to at most 127).",
           "required": true,
           "schema": {
             "type": "integer",
             "minimum": 0,
-            "maximum": 3
+            "maximum": 127
           }
         },
         {
@@ -4724,12 +4880,12 @@
         },
         {
           "name": "slot",
-          "description": "The slot: 0 to 4 on tracks, 0 to 3 on buses.",
+          "description": "The slot: 0 (instrument) and up on tracks, 0 and up on buses.",
           "required": true,
           "schema": {
             "type": "integer",
             "minimum": 0,
-            "maximum": 4
+            "maximum": 127
           }
         }
       ],
@@ -4823,12 +4979,12 @@
         },
         {
           "name": "slot",
-          "description": "The slot: 0 to 4 on tracks, 0 to 3 on buses.",
+          "description": "The slot: 0 (instrument) and up on tracks, 0 and up on buses.",
           "required": true,
           "schema": {
             "type": "integer",
             "minimum": 0,
-            "maximum": 4
+            "maximum": 127
           }
         },
         {
@@ -6854,30 +7010,7 @@
             "lines": {
               "type": "array",
               "items": {
-                "type": "object",
-                "required": [
-                  "stream",
-                  "line",
-                  "atMs"
-                ],
-                "additionalProperties": false,
-                "properties": {
-                  "stream": {
-                    "type": "string",
-                    "enum": [
-                      "stdout",
-                      "stderr",
-                      "host"
-                    ]
-                  },
-                  "line": {
-                    "type": "string"
-                  },
-                  "atMs": {
-                    "type": "integer",
-                    "description": "When the line arrived, in milliseconds since the Unix epoch."
-                  }
-                }
+                "$ref": "#/components/schemas/ExtensionLogLine"
               }
             }
           }
@@ -12354,12 +12487,12 @@
         },
         {
           "name": "slot",
-          "description": "Track slots 0 (instrument) to 4, bus slots 0 to 3.",
+          "description": "Track slots 0 (instrument) and up, bus slots 0 and up.",
           "required": true,
           "schema": {
             "type": "integer",
             "minimum": 0,
-            "maximum": 4
+            "maximum": 127
           }
         },
         {
@@ -12502,12 +12635,12 @@
         },
         {
           "name": "slot",
-          "description": "Track slots 0 (instrument) to 4, bus slots 0 to 3.",
+          "description": "Track slots 0 (instrument) and up, bus slots 0 and up.",
           "required": true,
           "schema": {
             "type": "integer",
             "minimum": 0,
-            "maximum": 4
+            "maximum": 127
           }
         },
         {
@@ -12640,7 +12773,7 @@
     {
       "name": "mixer.moveSlot",
       "summary": "Move an effect to another position in a strip's chain.",
-      "description": "Track inserts are slots 1 to 4 (the instrument in slot 0 stays put); bus and master slots are 0 to 3. Bypass, mix, parameter values, automation and pinned controls move with their effect. The effects that move are reloaded. Undoable.",
+      "description": "Track inserts are slots 1 and up (the instrument in slot 0 stays put); bus and master slots are 0 and up. Bypass, mix, parameter values, automation and pinned controls move with their effect. The effects that move are reloaded. Undoable.",
       "params": [
         {
           "name": "strip",
@@ -12657,7 +12790,7 @@
           "schema": {
             "type": "integer",
             "minimum": 0,
-            "maximum": 4
+            "maximum": 127
           }
         },
         {
@@ -12667,7 +12800,7 @@
           "schema": {
             "type": "integer",
             "minimum": 0,
-            "maximum": 4
+            "maximum": 127
           }
         }
       ],
@@ -12801,6 +12934,138 @@
       ],
       "x-permission": "mixer",
       "x-show-lock": true
+    },
+    {
+      "name": "mixer.removeSlot",
+      "summary": "Take a slot out of a strip's effect chain.",
+      "description": "The slots after it shift down one, with their bypass, mix, parameter values, automation and pinned controls; automation and controls of the removed effect go with it. Those effects keep running without a reload. A chain never gets shorter than the default (track slots 0 to 4, bus slots 0 to 3): an empty slot is added at the end instead. The instrument (track slot 0) can only be emptied with slots.set. Undoable.",
+      "params": [
+        {
+          "name": "strip",
+          "description": "The track, bus or \"master\".",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/StripId"
+          }
+        },
+        {
+          "name": "slot",
+          "description": "The slot to take out: 1 and up on tracks, 0 and up on buses.",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 127
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "$ref": "#/components/schemas/Strip"
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/InvalidValue"
+        },
+        {
+          "$ref": "#/components/errors/ShowLocked"
+        }
+      ],
+      "x-emits": [
+        "mixer.changed"
+      ],
+      "x-permission": "mixer",
+      "x-show-lock": true,
+      "x-osc": {
+        "args": [
+          "strip",
+          "slot"
+        ]
+      },
+      "examples": [
+        {
+          "name": "Remove the first insert",
+          "params": [
+            {
+              "name": "strip",
+              "value": "bells"
+            },
+            {
+              "name": "slot",
+              "value": 1
+            }
+          ],
+          "x-setup": [
+            {
+              "method": "mixer.setSlotBypass",
+              "params": {
+                "strip": "bells",
+                "slot": 2,
+                "bypass": true
+              }
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "strip": "bells",
+              "output": "main",
+              "sends": [
+                {
+                  "index": 0,
+                  "bus": "",
+                  "level": 0,
+                  "preFader": false
+                },
+                {
+                  "index": 1,
+                  "bus": "",
+                  "level": 0,
+                  "preFader": false
+                },
+                {
+                  "index": 2,
+                  "bus": "",
+                  "level": 0,
+                  "preFader": false
+                },
+                {
+                  "index": 3,
+                  "bus": "",
+                  "level": 0,
+                  "preFader": false
+                }
+              ],
+              "automationEnabled": true,
+              "automation": [],
+              "latency": 0,
+              "slotBypass": [
+                false,
+                true,
+                false,
+                false,
+                false
+              ],
+              "slotMix": [
+                1,
+                1,
+                1,
+                1,
+                1
+              ]
+            }
+          },
+          "x-check": [
+            "/slotBypass/1",
+            "/slotBypass/2"
+          ]
+        }
+      ]
     },
     {
       "name": "kinds.list",
@@ -15088,7 +15353,7 @@
             "items": {
               "$ref": "#/components/schemas/SlotState"
             },
-            "description": "Always 5: the instrument slot, then 4 inserts."
+            "description": "The instrument slot, then the inserts. 5 slots unless the chain was grown or shrunk; there can be up to 128."
           },
           "signal": {
             "$ref": "#/components/schemas/SignalTrack"
@@ -15128,6 +15393,14 @@
           "freeze": {
             "$ref": "#/components/schemas/TrackFreeze"
           },
+          "swing": {
+            "type": "number",
+            "description": "Swing on the track's MIDI (see tracks.update). Present only when the track swings."
+          },
+          "swingGrid": {
+            "type": "number",
+            "description": "The step swing works on, in quarters (0.5 or 0.25). Present only when the track swings."
+          },
           "midiOutput": {
             "$ref": "#/components/schemas/MidiOutput"
           }
@@ -15149,7 +15422,7 @@
           "index": {
             "type": "integer",
             "minimum": 0,
-            "maximum": 4
+            "maximum": 127
           },
           "kind": {
             "$ref": "#/components/schemas/SlotKind"
@@ -15475,6 +15748,21 @@
               "type": "string"
             },
             "description": "Devices it works with, from its manifest (\"ENTTEC DMX USB Pro\")."
+          },
+          "usage": {
+            "type": "string",
+            "description": "How to use it, in a few plain sentences (manifest \"usage\"), or empty."
+          },
+          "lastLine": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ExtensionLogLine"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The last thing it printed since it last started, else the host's latest line about it, else null."
           }
         }
       },
@@ -15537,7 +15825,7 @@
           "index": {
             "type": "integer",
             "minimum": 0,
-            "maximum": 3
+            "maximum": 127
           },
           "kind": {
             "$ref": "#/components/schemas/SlotKind"
@@ -15797,7 +16085,7 @@
           "slot": {
             "type": "integer",
             "minimum": 0,
-            "maximum": 4
+            "maximum": 127
           },
           "id": {
             "type": "string",
@@ -16862,8 +17150,8 @@
           "slot": {
             "type": "integer",
             "minimum": 0,
-            "maximum": 4,
-            "description": "0 the instrument slot, 1 to 4 the inserts."
+            "maximum": 127,
+            "description": "0 the instrument slot, 1 and up the inserts."
           },
           "kind": {
             "type": "string",
@@ -17349,60 +17637,21 @@
               "type": "string"
             },
             "description": "Devices it works with: an extension's, from its manifest, and the same list on the track types and kinds it registered."
-          }
-        }
-      },
-      "MarkerId": {
-        "type": "string",
-        "minLength": 1,
-        "maxLength": 64,
-        "description": "A marker's id, such as m1."
-      },
-      "Marker": {
-        "type": "object",
-        "additionalProperties": false,
-        "required": [
-          "id",
-          "name",
-          "seconds",
-          "colour"
-        ],
-        "description": "A named place on the timeline, in seconds from the start (the same on every clock).",
-        "properties": {
-          "id": {
-            "$ref": "#/components/schemas/MarkerId"
           },
-          "name": {
+          "usage": {
             "type": "string",
-            "maxLength": 200
+            "description": "Extensions: how to use it, from its manifest."
           },
-          "seconds": {
-            "type": "number",
-            "minimum": 0
-          },
-          "colour": {
-            "type": [
-              "integer",
-              "null"
+          "lastLine": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ExtensionLogLine"
+              },
+              {
+                "type": "null"
+              }
             ],
-            "minimum": 0,
-            "maximum": 63,
-            "description": "Index into the theme's clock colours; null for the default."
-          }
-        }
-      },
-      "MarkerList": {
-        "type": "object",
-        "additionalProperties": false,
-        "required": [
-          "markers"
-        ],
-        "properties": {
-          "markers": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/Marker"
-            }
+            "description": "Extensions: the last thing it printed since it last started, else the host's latest line about it."
           }
         }
       },
@@ -17513,6 +17762,60 @@
           }
         }
       },
+      "MarkerId": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 64,
+        "description": "A marker's id, such as m1."
+      },
+      "Marker": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "name",
+          "seconds",
+          "colour"
+        ],
+        "description": "A named place on the timeline, in seconds from the start (the same on every clock).",
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/MarkerId"
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "seconds": {
+            "type": "number",
+            "minimum": 0
+          },
+          "colour": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 63,
+            "description": "Index into the theme's clock colours; null for the default."
+          }
+        }
+      },
+      "MarkerList": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "markers"
+        ],
+        "properties": {
+          "markers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Marker"
+            }
+          }
+        }
+      },
       "MidiOutput": {
         "type": "object",
         "additionalProperties": false,
@@ -17590,6 +17893,32 @@
               16,
               32
             ]
+          }
+        }
+      },
+      "ExtensionLogLine": {
+        "type": "object",
+        "required": [
+          "stream",
+          "line",
+          "atMs"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "stream": {
+            "type": "string",
+            "enum": [
+              "stdout",
+              "stderr",
+              "host"
+            ]
+          },
+          "line": {
+            "type": "string"
+          },
+          "atMs": {
+            "type": "integer",
+            "description": "When the line arrived, in milliseconds since the Unix epoch."
           }
         }
       }

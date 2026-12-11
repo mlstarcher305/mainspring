@@ -80,7 +80,9 @@ tempo: `"stretch"` (pitch kept, the default, left out when saved) or `"varispeed
 tape); a file without it takes its kind's player. A track may also have a looping `pattern`
 (the scene format's patterns; click tracks use `"metronome"`) and the scene shorthand `"instrument": "synth"`.
 
-**Slots.** Slot 0 is the instrument, 1 to 4 are effects in order. `kind` picks what loads it:
+**Slots.** Slot 0 is the instrument, 1 and up are effects in order. A track has 5 slots unless its chain
+was grown or shrunk; then `"slotCount"` (1 to 128) gives the length, and files without it open as 5.
+Groups and buses save their chain as the length of their `slots` list. `kind` picks what loads it:
 `"builtin"` (with `name`: `synth`, `click` or `test-tone`), `"faust"` (with `path` to a `.dsp` file, reloaded
 when it changes if `watch` is true, or inline `code`), `"plugin"` (with `plugin`, the plugin's identifier
 string, and `name`). A slot may also carry `state`: the processor's own settings as text (for a plugin,
@@ -110,6 +112,10 @@ the track from its start, before its fader and pan, which plays in place of the 
 inserts. The track's own `clips` and `slots` are kept as they were. `frozen.source` is a fingerprint of the
 clips and slots the render was made from, so a front end can tell when they have changed since. Remove
 `frozen` and the track plays normally again.
+
+**Swing.** `"groove": {"swing": 0.333, "grid": 0.5}` plays every second step of `grid` quarters (0.5 eighths,
+0.25 sixteenths) late on the track's MIDI clips. `swing` 0 is straight, 1/3 puts the late step on the
+triplet, 0.75 is the most. Steps count from quarter 0 of the track's clock. Written only when swing is on.
 
 **MIDI output.** A track can also have `"midiOut": {"device": "IAC Driver Bus 1", "channel": 2}`: the MIDI it
 plays (from its clips and its inputs) is sent to that MIDI output device as well as to its instrument.

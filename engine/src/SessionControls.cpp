@@ -665,7 +665,8 @@ bool Session::updateGroup(const GroupInfo& in, std::string& error) {
         if (b->mode == "vca" && b->key >= 0) {
             engine_->mixer().removeBus(b->key);
             b->key = -1;
-            b->slots = {};
+            b->slots.assign(Bus::kInsertSlots, {});
+            b->fitSlots(Bus::kInsertSlots);
             for (auto& [tid, m] : mx.tracks)
                 for (auto& send : m.sends)
                     if (send.bus == gid) send = {};

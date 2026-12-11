@@ -3,6 +3,7 @@
   "name": "Project snapshots",
   "version": "0.1.0",
   "description": "Every few minutes, keeps a timestamped copy of the project document while it has unsaved changes.",
+  "usage": "Runs in the background as a safety net. Every two minutes, if the project has unsaved changes, it keeps a copy in ~/Signalbox/Snapshots (the newest 50). It never saves over your project. To go back, open a snapshot with File > Open. The folder, how often and how many to keep are set in config.json.",
   "licence": "MIT",
   "api": "^0.1",
   "entry": "main.js",

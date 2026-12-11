@@ -103,6 +103,7 @@ struct TrackInfo {
     int inputRight = -1;
     bool midiInput = false;
     ClipPlayer player = ClipPlayer::Stretch;  // how tempo-following audio clips play
+    Groove groove;  // swing on the track's MIDI
     std::string midiOutput;     // MIDI output the track also plays into ("" for none)
     int midiOutputChannel = 0;  // 1-16 forces a channel, 0 keeps each message's own
     float peak = 0.0f;
@@ -231,7 +232,11 @@ struct SessionEvent {
 class Session {
 public:
     static constexpr int kInstrumentSlot = 0;
+    // Slots a new track starts with (the instrument and four inserts). A
+    // track can have any number up to kMaxSlots: setting a slot past the
+    // last adds slots, removeSlot() takes one out.
     static constexpr int kNumSlots = 1 + Track::kInsertSlots;
+    static constexpr int kMaxSlots = 128;
 
     Session();
     ~Session();
@@ -313,6 +318,9 @@ public:
     // On a varispeed track new audio clips (recorded or added) follow the
     // tempo from the start.
     bool setPlayer(const std::string& id, ClipPlayer player);
+    // Swing for the track's MIDI clips (undoable). swing 0..0.75, grid 0.5
+    // (eighths) or 0.25 (sixteenths); anything else is refused.
+    bool setSwing(const std::string& id, double swing, double grid);
     // Sends the track's MIDI (clip notes and controllers, monitored live
     // input) to a named MIDI output as well as its instrument; "" for none.
     // The host opens the outputs: see midiOutput() and midiOutputName().
@@ -321,6 +329,8 @@ public:
     bool setInput(const std::string& id, int left, int right, bool midi);
 
     // ---- slots. Loading finishes later; a Slot event (or Error) reports it.
+    // A slot at or past the end adds slots (up to kMaxSlots), empty ones
+    // filling any gap.
     bool setSlot(const std::string& trackId, int slot, const SlotSpec& spec);
     // The processor last put in a slot (for opening a plugin editor). Valid
     // until the slot changes again.
@@ -492,6 +502,11 @@ public:
     bool setSlotBypass(const std::string& strip, int slot, bool bypass, std::string& error);
     bool setSlotMix(const std::string& strip, int slot, float mix, std::string& error);
     bool moveSlot(const std::string& strip, int from, int to, std::string& error);
+    // Takes a slot out of a track (inserts, not the instrument) or a sum
+    // group: what it held stops, the slots after it move up one with what
+    // they hold still running, and its parameters, automation and controls
+    // go with it. One undo step.
+    bool removeSlot(const std::string& strip, int slot, std::string& error);
     // Parameters of the processor in a slot (track slots 0..4, bus slots 0..3).
     std::vector<ParameterValueInfo> parameters(const std::string& strip, int slot) const;
     bool setParameter(const std::string& strip, int slot, const std::string& paramId, float value, std::string& error);
@@ -652,14 +667,29 @@ private:
         std::string clock;
         SignalTrack signal;
         std::vector<Clip> clips;
-        std::array<SlotSpec, kNumSlots> slots;
-        std::array<std::string, kNumSlots> slotErrors;
-        std::array<std::string, kNumSlots> loadedNames;
-        std::array<Processor*, kNumSlots> processors{};
-        std::array<int, kNumSlots> loading{};
-        std::array<int64_t, kNumSlots> fileTimes{};
+        // Per slot, all the same length (fitSlots()).
+        std::vector<SlotSpec> slots = std::vector<SlotSpec>(kNumSlots);
+        std::vector<std::string> slotErrors = std::vector<std::string>(kNumSlots);
+        std::vector<std::string> loadedNames = std::vector<std::string>(kNumSlots);
+        std::vector<Processor*> processors = std::vector<Processor*>(kNumSlots, nullptr);
+        std::vector<int> loading = std::vector<int>(kNumSlots, 0);
+        std::vector<int64_t> fileTimes = std::vector<int64_t>(kNumSlots, 0);
+        // Names each slot for background loads, so a load still finds its
+        // slot after slots before it are removed. 0 until fitTrackSlots().
+        std::vector<uint64_t> slotIds = std::vector<uint64_t>(kNumSlots, 0);
+        int numSlots() const { return static_cast<int>(slots.size()); }
+        void fitSlots(size_t n) {
+            slots.resize(n);
+            slotErrors.resize(n);
+            loadedNames.resize(n);
+            processors.resize(n, nullptr);
+            loading.resize(n, 0);
+            fileTimes.resize(n, 0);
+            slotIds.resize(n, 0);
+        }
         Pattern pattern;
         bool hasPattern = false;
+        Groove groove;
         std::string midiOut;          // MIDI output device name, "" for none
         int midiOutChannel = 0;
         std::optional<Clip> frozen;   // the render a frozen track plays
@@ -718,6 +748,7 @@ private:
         bool preload = false;  // for preload_: kept, not installed
         std::string trackId;
         int slot = 0;
+        uint64_t slotId = 0;  // TrackModel::slotIds: finds the slot even if it moved
         SlotSpec spec;
         SlotLoader loader;
         double sampleRate = 48000.0;
@@ -746,6 +777,9 @@ private:
     void placeTake(TrackModel& m, const std::string& clipId);
     int64_t audioFramesBetween(const TrackModel& m, const Clip& c, double from, double to) const;
     void installSlot(TrackModel& m, int slot, std::unique_ptr<Processor> p);
+    // Makes a track `n` slots long in the model, the engine and the mixer.
+    void fitTrackSlots(TrackModel& m, int n);
+    uint64_t slotIdCounter_ = 0;
     void applySync();
     // Asks every loaded processor for its state (Processor::saveState) and
     // keeps it in the slot specs, so the next toJson() carries it.

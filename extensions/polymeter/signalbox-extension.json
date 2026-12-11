@@ -3,6 +3,7 @@
   "name": "Polymeter starter",
   "version": "0.1.0",
   "description": "Sets up three clocks in different meters at one tempo, each with its own pulse track, so you can hear them drift apart and meet again.",
+  "usage": "When turned on, it adds three clocks at the same tempo but in different meters (4/4, 5/4 and 7/8 out of the box), each with a pulse track, then stops. Press play and listen to the accents drift apart and line up again. Change the meters, tempo and length in config.json (press Show in Finder).",
   "licence": "MIT",
   "api": "^0.1",
   "entry": "main.js",

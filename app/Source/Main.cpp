@@ -8,6 +8,7 @@
 #include "PluginScanner.h"
 #include "PluginSandbox.h"
 #include "SelfTest.h"
+#include "BinaryData.h"
 #if SIGNALBOX_WITH_FAUST
 #include "signalbox/FaustModule.h"
 #endif
@@ -23,6 +24,11 @@ public:
         setResizable(true, true);
         centreWithSize(getWidth(), getHeight());
         setVisible(true);
+#if JUCE_LINUX || JUCE_BSD
+        // Mac and Windows take the icon from the bundle or the .exe; Linux needs it set per window.
+        if (auto* peer = getPeer())
+            peer->setIcon(juce::ImageCache::getFromMemory(BinaryData::AppIcon256_png, BinaryData::AppIcon256_pngSize));
+#endif
     }
     void closeButtonPressed() override { juce::JUCEApplication::getInstance()->systemRequestedQuit(); }
 };
@@ -64,13 +70,14 @@ public:
 #endif
         juce::LookAndFeel::setDefaultLookAndFeel(&ThemeLookAndFeel::instance());
         window_ = std::make_unique<MainWindow>();
-        // --show mixer|log|extensions|settings[:page] opens that too (handy for screenshots).
+        // --show mixer|log|extensions|library[:section]|settings[:page] opens that too (handy for screenshots).
         if (const int i = args.indexOf("--show"); i >= 0 && i + 1 < args.size())
             if (auto* main = dynamic_cast<MainComponent*>(window_->getContentComponent())) {
                 const auto what = args[i + 1];
                 if (what == "mixer") main->showMixer();
                 if (what == "log") main->toggleLog();
                 if (what == "extensions") main->showExtensions();
+                if (what.startsWith("library")) main->showLibrary(what.fromFirstOccurrenceOf(":", false, false));
                 if (what.startsWith("settings")) main->showSettings(what.fromFirstOccurrenceOf(":", false, false));
             }
     }

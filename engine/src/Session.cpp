@@ -15,6 +15,7 @@
 #include <sstream>
 
 #include "signalbox/Instruments.h"
+#include "signalbox/Sampler.h"
 #include "signalbox/Scene.h"
 #include "signalbox/Wav.h"
 
@@ -98,6 +99,10 @@ Session::Session() {
         "builtin",
         [](const SlotSpec& spec, double, int) {
             SlotLoadResult r;
+            if (spec.name == "sampler") {
+                r.processor = Sampler::load(spec.path, r.error);
+                return r;
+            }
             r.processor = makeBuiltinInstrument(spec.name);
             if (!r.processor) r.error = "no built-in instrument called '" + spec.name + "'";
             return r;
@@ -344,6 +349,10 @@ void Session::idle() {
         if (job->generation != generation_) continue;
         TrackModel* m = findModel(job->trackId);
         if (!m) continue;
+        // Slots before it may have been removed since: find it by its id.
+        const auto found = std::find(m->slotIds.begin(), m->slotIds.end(), job->slotId);
+        if (found == m->slotIds.end()) continue;
+        job->slot = static_cast<int>(found - m->slotIds.begin());
         auto& loading = m->loading[static_cast<size_t>(job->slot)];
         loading = std::max(0, loading - 1);
         if (!sameSource(m->slots[static_cast<size_t>(job->slot)], job->spec)) continue;  // replaced since
@@ -384,7 +393,7 @@ void Session::idle() {
 
 void Session::watchFiles() {
     for (auto& m : tracks_) {
-        for (int s = 0; s < kNumSlots; ++s) {
+        for (int s = 0; s < m.numSlots(); ++s) {
             const SlotSpec& spec = m.slots[static_cast<size_t>(s)];
             if (!isLiveModule(spec.kind) || spec.path.empty() || !spec.watch) continue;
             const int64_t t = fileTime(spec.path);
@@ -613,6 +622,7 @@ SessionState Session::state() const {
         ti.inputRight = tr.inputRight.load();
         ti.midiInput = tr.midiInput.load();
         ti.player = static_cast<ClipPlayer>(tr.player.load());
+        ti.groove = m.groove;
         ti.midiOutput = m.midiOut;
         ti.midiOutputChannel = m.midiOutChannel;
         ti.peak = tr.peak.load();
@@ -625,7 +635,8 @@ SessionState Session::state() const {
             ti.frozenClip = m.frozen;
             ti.frozenStale = freezeSource(m) != m.frozenSource;
         }
-        for (int i = 0; i < kNumSlots; ++i) {
+        const int chain = 1 + tr.inserts().size();
+        for (int i = 0; i < m.numSlots() && i < chain; ++i) {
             SlotInfo si;
             si.index = i;
             si.spec = m.slots[static_cast<size_t>(i)];
@@ -952,6 +963,17 @@ SIGNALBOX_TRACK_SETTER(setMonitor, "Monitoring", MonitorMode, t.monitor.store(st
 SIGNALBOX_TRACK_SETTER(setPlayer, "Clip player", ClipPlayer, t.player.store(static_cast<int>(v)))
 #undef SIGNALBOX_TRACK_SETTER
 
+bool Session::setSwing(const std::string& id, double swing, double grid) {
+    TrackModel* m = findModel(id);
+    if (!m || !(swing >= 0.0 && swing <= Groove::kMaxSwing) || (grid != 0.5 && grid != 0.25)) return false;
+    EditScope editScope(*this, "Swing");
+    m->groove = {swing, grid};
+    pushClips(*m);
+    notify(SessionEvent::Kind::Track, id);
+    markDirty();
+    return true;
+}
+
 bool Session::setArmed(const std::string& id, bool armed) {
     const int idx = engineTrack(id);
     if (idx < 0) return false;
@@ -981,7 +1003,9 @@ bool Session::setInput(const std::string& id, int left, int right, bool midi) {
 bool Session::setSlot(const std::string& trackId, int slot, const SlotSpec& spec) {
     EditScope editScope(*this, "Change slot");
     TrackModel* m = findModel(trackId);
-    if (!m || slot < 0 || slot >= kNumSlots) return false;
+    if (!m || slot < 0 || slot >= kMaxSlots) return false;
+    if (slot >= m->numSlots() || m->slotIds[static_cast<size_t>(slot)] == 0)
+        fitTrackSlots(*m, std::max(slot + 1, m->numSlots()));
     const auto s = static_cast<size_t>(slot);
     m->slots[s] = spec;
     m->slotErrors[s].clear();
@@ -1032,6 +1056,7 @@ bool Session::setSlot(const std::string& trackId, int slot, const SlotSpec& spec
     job->generation = generation_;
     job->trackId = trackId;
     job->slot = slot;
+    job->slotId = m->slotIds[s];
     job->spec = spec;
     job->loader = it->second.loader;
     job->sampleRate = sampleRate_;
@@ -1075,8 +1100,17 @@ void Session::installSlot(TrackModel& m, int slot, std::unique_ptr<Processor> p)
 
 Processor* Session::slotProcessor(const std::string& trackId, int slot) const {
     const TrackModel* m = findModel(trackId);
-    if (!m || slot < 0 || slot >= kNumSlots) return nullptr;
+    if (!m || slot < 0 || slot >= m->numSlots()) return nullptr;
     return m->processors[static_cast<size_t>(slot)];
+}
+
+void Session::fitTrackSlots(TrackModel& m, int n) {
+    n = std::clamp(n, 1, kMaxSlots);
+    m.fitSlots(static_cast<size_t>(n));
+    for (auto& id : m.slotIds)
+        if (id == 0) id = ++slotIdCounter_;
+    if (const int idx = engineTrack(m.id); idx >= 0) engine_->track(idx).inserts().resize(n - 1);
+    mixer_->tracks[m.id].fit(static_cast<size_t>(n));
 }
 
 // ------------------------------------------------------------------ clips
@@ -1124,7 +1158,7 @@ void Session::pushClips(TrackModel& m) {
     if (idx < 0) return;
     // A frozen track plays its render; its own clips wait in the model.
     engine_->track(idx).frozen.store(m.frozen.has_value());
-    engine_->setTrackClips(idx, m.frozen ? std::vector<Clip>{*m.frozen} : m.clips);
+    engine_->setTrackClips(idx, m.frozen ? std::vector<Clip>{*m.frozen} : m.clips, m.frozen ? Groove{} : m.groove);
 }
 
 std::string Session::addMidiClip(const std::string& trackId, double start, double length,
@@ -1216,7 +1250,7 @@ bool Session::moveClip(const std::string& trackId, const std::string& clipId, do
     EditScope editScope(*this, "Move clip");
     TrackModel* m = findModel(trackId);
     Clip* c = m ? findClip(m->clips, clipId) : nullptr;
-    if (!c) return false;
+    if (!c || !std::isfinite(start) || start > 1e7) return false;
     c->start = std::max(0.0, start);
     pushClips(*m);
     notify(SessionEvent::Kind::Clips, trackId);
@@ -1228,7 +1262,7 @@ bool Session::setClipLength(const std::string& trackId, const std::string& clipI
     EditScope editScope(*this, "Clip length");
     TrackModel* m = findModel(trackId);
     Clip* c = m ? findClip(m->clips, clipId) : nullptr;
-    if (!c || length <= 0) return false;
+    if (!c || !(length > 0) || length > 1e6) return false;
     if (!c->inQuarters()) {
         if (!c->audio) return false;
         const int64_t frames = audioFramesBetween(*m, *c, c->start, c->start + length);
@@ -1384,7 +1418,7 @@ bool Session::setClipLoop(const std::string& trackId, const std::string& clipId,
     EditScope editScope(*this, "Clip loop");
     TrackModel* m = findModel(trackId);
     Clip* c = m ? findClip(m->clips, clipId) : nullptr;
-    if (!c || !c->inQuarters() || loopLength < 0) return false;
+    if (!c || !c->inQuarters() || !(loopLength >= 0) || loopLength > 1e6) return false;
     c->loopLength = loopLength;
     clipsChanged(*m);
     return true;
@@ -1853,7 +1887,7 @@ void Session::applyProjectJson(const std::string& text) {
         if (!m) {
             // Re-create a removed track with its id, clips and settings.
             TrackModel fresh = parsed;
-            fresh.slots = {};
+            fresh.slots.assign(fresh.slots.size(), {});
             auto track = std::make_unique<Track>(fresh.id, engineClock(fresh.clock), fresh.hasPattern ? fresh.pattern : Pattern{});
             applySettings(*track, st);
             pushMidiOut(fresh, *track);
@@ -1869,6 +1903,7 @@ void Session::applyProjectJson(const std::string& text) {
             const int idx = engineTrack(id);
             applySettings(engine_->track(idx), st);
             m->clips = parsed.clips;
+            m->groove = parsed.groove;
             m->signal = parsed.signal;
             m->frozen = parsed.frozen;
             m->frozenSource = parsed.frozenSource;
@@ -1879,10 +1914,44 @@ void Session::applyProjectJson(const std::string& text) {
             notify(SessionEvent::Kind::Track, id);
             notify(SessionEvent::Kind::Clips, id);
         }
-        for (int i = 0; i < kNumSlots; ++i) {
+        // A slot that went in or came out goes in or out again, leaving the
+        // others running; slots past the ones wanted go; then each slot that
+        // differs is loaded again.
+        if (const auto [dir, k] = slotListChange(m->slots, parsed.slots, 1); dir != 0) {
+            Track& tr = engine_->track(engineTrack(id));
+            StripModel& strip = mixer_->tracks[id];
+            const auto at = static_cast<long>(k);
+            if (dir > 0) {
+                if (m->numSlots() < k) fitTrackSlots(*m, k);
+                tr.inserts().insert(k - 1);
+                m->slots.insert(m->slots.begin() + at, SlotSpec{});
+                m->slotErrors.insert(m->slotErrors.begin() + at, std::string());
+                m->loadedNames.insert(m->loadedNames.begin() + at, std::string());
+                m->processors.insert(m->processors.begin() + at, nullptr);
+                m->loading.insert(m->loading.begin() + at, 0);
+                m->fileTimes.insert(m->fileTimes.begin() + at, 0);
+                m->slotIds.insert(m->slotIds.begin() + at, ++slotIdCounter_);
+                strip.fit(static_cast<size_t>(m->numSlots()) - 1);
+                strip.paramInfos.insert(strip.paramInfos.begin() + at, std::vector<ParameterInfo>{});
+                strip.bypass.insert(strip.bypass.begin() + at, 0);
+                strip.wet.insert(strip.wet.begin() + at, 1.0f);
+            } else {
+                tr.inserts().erase(k - 1);
+                m->slots.erase(m->slots.begin() + at);
+                m->slotErrors.erase(m->slotErrors.begin() + at);
+                m->loadedNames.erase(m->loadedNames.begin() + at);
+                m->processors.erase(m->processors.begin() + at);
+                m->loading.erase(m->loading.begin() + at);
+                m->fileTimes.erase(m->fileTimes.begin() + at);
+                m->slotIds.erase(m->slotIds.begin() + at);
+                strip.eraseSlot(static_cast<size_t>(k));
+            }
+        }
+        if (m->numSlots() != parsed.numSlots()) fitTrackSlots(*m, parsed.numSlots());
+        for (int i = 0; i < parsed.numSlots(); ++i) {
             const SlotSpec& want = parsed.slots[static_cast<size_t>(i)];
-            const SlotSpec& have = m->slots[static_cast<size_t>(i)];
-            if (!sameSource(want, have) || want.watch != have.watch) setSlot(id, i, want);
+            const SlotSpec have = i < m->numSlots() ? m->slots[static_cast<size_t>(i)] : SlotSpec{};
+            if (!sameSource(want, have) || want.watch != have.watch || i >= m->numSlots()) setSlot(id, i, want);
             m = findModel(id);
         }
         const int at = engineTrack(id);
@@ -2018,11 +2087,14 @@ std::string Session::toJson() const {
         // Written only when it isn't the default, so older files stay as they were.
         if (t.player.load() != static_cast<int>(ClipPlayer::Stretch))
             tj["player"] = clipPlayerName(static_cast<ClipPlayer>(t.player.load()));
+        if (m.groove.active()) tj["groove"] = {{"swing", m.groove.swing}, {"grid", m.groove.grid}};
         if (!m.midiOut.empty()) tj["midiOut"] = {{"device", m.midiOut}, {"channel", m.midiOutChannel}};
         if (m.hasPattern) tj["pattern"] = patternToJson(m.pattern);
         if (m.holdsSignal) tj["signal"] = signalTrackToJson(m.signal);
+        // Written only when it isn't the default, so older files stay as they were.
+        if (m.numSlots() != kNumSlots) tj["slotCount"] = m.numSlots();
         json slots = json::array();
-        for (int i = 0; i < kNumSlots; ++i) {
+        for (int i = 0; i < m.numSlots(); ++i) {
             const SlotSpec& s = m.slots[static_cast<size_t>(i)];
             if (s.empty()) continue;
             json sj = {{"slot", i}, {"kind", s.kind}};
@@ -2203,9 +2275,15 @@ Session::TrackModel Session::parseTrackJson(const json& t, const std::vector<Clo
         st.midi = kind && kind->midiInput && !m.hasPattern;
     }
     if (t.contains("instrument")) m.slots[0] = builtinSpec(t["instrument"].get<std::string>());
+    {
+        int count = std::clamp(t.value("slotCount", kNumSlots), 1, kMaxSlots);
+        for (const auto& s : t.value("slots", json::array())) count = std::max(count, s.value("slot", 0) + 1);
+        if (count > kMaxSlots) throw std::runtime_error("track '" + m.id + "' has more than " + std::to_string(kMaxSlots) + " slots");
+        m.fitSlots(static_cast<size_t>(count));
+    }
     for (const auto& s : t.value("slots", json::array())) {
         const int i = s.at("slot").get<int>();
-        if (i < 0 || i >= kNumSlots) throw std::runtime_error("track '" + m.id + "' has a bad slot number");
+        if (i < 0 || i >= m.numSlots()) throw std::runtime_error("track '" + m.id + "' has a bad slot number");
         SlotSpec spec;
         spec.kind = s.at("kind").get<std::string>();
         spec.name = s.value("name", "");
@@ -2218,6 +2296,10 @@ Session::TrackModel Session::parseTrackJson(const json& t, const std::vector<Clo
         m.slots[static_cast<size_t>(i)] = spec;
     }
     m.clips = clipsFromJson(t, m.name, baseDir);
+    if (t.contains("groove") && t["groove"].is_object()) {
+        m.groove.swing = std::clamp(t["groove"].value("swing", 0.0), 0.0, Groove::kMaxSwing);
+        m.groove.grid = t["groove"].value("grid", 0.5) == 0.25 ? 0.25 : 0.5;
+    }
     if (t.contains("midiOut") && t["midiOut"].is_object()) {
         m.midiOut = t["midiOut"].value("device", std::string());
         m.midiOutChannel = std::clamp(t["midiOut"].value("channel", 0), 0, 16);
@@ -2243,6 +2325,36 @@ void Session::applySettings(Track& t, const TrackSettings& st) {
     t.inputRight.store(st.right);
     t.midiInput.store(st.midi);
 }
+
+namespace {
+
+// What is wrong with a clip read from a file, or empty. Numbers must be
+// finite and within what the engine can play without running away (a tiny
+// loop on a huge clip would otherwise make billions of notes).
+std::string clipProblem(Clip& c) {
+    auto finite = [](double v) { return std::isfinite(v); };
+    if (!finite(c.start) || c.start < 0 || c.start > 1e7) return "start must be 0 to 10,000,000 quarters";
+    if (c.inQuarters()) {
+        if (!finite(c.length) || c.length <= 0 || c.length > 1e6) return "length must be above 0 and at most 1,000,000 quarters";
+        if (!finite(c.offset)) return "offset must be a number";
+        if (!finite(c.loopLength) || c.loopLength < 0 || c.loopLength > 1e6) return "loop must be 0 to 1,000,000 quarters";
+    }
+    for (const auto& n : c.notes)
+        if (!finite(n.start) || !finite(n.length) || !std::isfinite(n.velocity)) return "a note has a time, length or velocity that is not a number";
+    for (const auto& k : c.controls)
+        if (!finite(k.quarter) || !std::isfinite(k.value)) return "a controller point is not a number";
+    if (c.type == Clip::Type::Audio) {
+        if (c.sourceOffset < 0 || c.sourceFrames < 0) return "offset and frames must not be negative";
+        if (!std::isfinite(c.gain) || !finite(c.fadeIn) || !finite(c.fadeOut) || c.fadeIn < 0 || c.fadeOut < 0)
+            return "gain and fades must be numbers, fades not negative";
+        if (c.stretch && (!finite(c.sourceBpm) || c.sourceBpm <= 0 || c.sourceBpm > 10000)) return "stretch bpm must be above 0";
+        for (const auto& p : c.envelope)
+            if (!finite(p.time) || !std::isfinite(p.gain)) return "an envelope point is not a number";
+    }
+    return {};
+}
+
+}  // namespace
 
 std::vector<Clip> Session::clipsFromJson(const json& t, const std::string& trackName, const std::string& baseDir) {
     std::vector<Clip> clips;
@@ -2288,6 +2400,8 @@ std::vector<Clip> Session::clipsFromJson(const json& t, const std::string& track
             std::stable_sort(clip.controls.begin(), clip.controls.end(),
                              [](const ClipControl& a, const ClipControl& b) { return a.quarter < b.quarter; });
         }
+        if (const std::string bad = clipProblem(clip); !bad.empty())
+            throw std::runtime_error("clip '" + (clip.id.empty() ? clip.name : clip.id) + "' on " + trackName + ": " + bad);
         clips.push_back(std::move(clip));
     }
     return clips;
@@ -2306,7 +2420,7 @@ bool Session::loadJson(const std::string& text, const std::string& baseDir, std:
     json j;
     try {
         j = json::parse(text);
-    } catch (const json::parse_error& e) {
+    } catch (const json::exception& e) {  // syntax errors, and numbers too big for a double
         error = std::string("invalid JSON: ") + e.what();
         return false;
     }
@@ -2383,7 +2497,7 @@ bool Session::loadJson(const std::string& text, const std::string& baseDir, std:
             next->track(static_cast<int>(i)).frozen.store(true);
             next->setTrackClips(static_cast<int>(i), {*m.frozen});
         } else {
-            next->setTrackClips(static_cast<int>(i), m.clips);
+            next->setTrackClips(static_cast<int>(i), m.clips, m.groove);
         }
     }
     if (loopEnd > loopStart)
@@ -2403,8 +2517,9 @@ bool Session::loadJson(const std::string& text, const std::string& baseDir, std:
     // Fill the slots. Built-ins load right away; Faust and plugins follow.
     applying_ = true;
     for (auto& m : tracks_) {
+        fitTrackSlots(m, m.numSlots());
         const auto specs = m.slots;
-        for (int i = 0; i < kNumSlots; ++i)
+        for (int i = 0; i < static_cast<int>(specs.size()); ++i)
             if (!specs[static_cast<size_t>(i)].empty()) setSlot(m.id, i, specs[static_cast<size_t>(i)]);
     }
     applying_ = false;
@@ -2434,7 +2549,7 @@ bool Session::preload(const std::string& path, std::string& error) {
     json j;
     try {
         j = json::parse(ss.str());
-    } catch (const json::parse_error& e) {
+    } catch (const json::exception& e) {  // syntax errors, and numbers too big for a double
         error = std::string("invalid JSON: ") + e.what();
         return false;
     }
@@ -2466,7 +2581,7 @@ bool Session::preload(const std::string& path, std::string& error) {
             TrackModel m = parseTrackJson(t, clocks, preload_.baseDir, st);
             for (const auto& c : m.clips)
                 if (c.type == Clip::Type::Audio) ++preload_.audioFiles;
-            for (int i = 0; i < kNumSlots; ++i) {
+            for (int i = 0; i < m.numSlots(); ++i) {
                 const SlotSpec& spec = m.slots[static_cast<size_t>(i)];
                 if (spec.empty()) continue;
                 auto it = loaders_.find(spec.kind);
