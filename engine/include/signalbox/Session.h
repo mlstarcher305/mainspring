@@ -103,6 +103,9 @@ struct TrackInfo {
     int inputRight = -1;
     bool midiInput = false;
     ClipPlayer player = ClipPlayer::Stretch;  // how tempo-following audio clips play
+    Groove groove;  // swing on the track's MIDI
+    std::string midiOutput;     // MIDI output the track also plays into ("" for none)
+    int midiOutputChannel = 0;  // 1-16 forces a channel, 0 keeps each message's own
     float peak = 0.0f;
     std::vector<Clip> clips;  // audio clips share their sample data
     std::vector<SlotInfo> slots;
@@ -326,6 +329,13 @@ public:
     // On a varispeed track new audio clips (recorded or added) follow the
     // tempo from the start.
     bool setPlayer(const std::string& id, ClipPlayer player);
+    // Swing for the track's MIDI clips (undoable). swing 0..0.75, grid 0.5
+    // (eighths) or 0.25 (sixteenths); anything else is refused.
+    bool setSwing(const std::string& id, double swing, double grid);
+    // Sends the track's MIDI (clip notes and controllers, monitored live
+    // input) to a named MIDI output as well as its instrument; "" for none.
+    // The host opens the outputs: see midiOutput() and midiOutputName().
+    bool setMidiOutput(const std::string& id, const std::string& device, int channel);
     // Audio input channels (-1 for none; right -1 for mono) and MIDI input.
     bool setInput(const std::string& id, int left, int right, bool midi);
 
@@ -555,6 +565,13 @@ public:
     // Audio thread, right after process(): the MIDI clock messages of that
     // block, with sample offsets into it.
     std::span<const MidiEvent> syncOutput() const { return {syncOut_.data(), syncOutSize_}; }
+    // Audio thread, right after process(): MIDI that tracks send to outputs
+    // in that block, in time order, with sample offsets into it. `port` is
+    // an index; midiOutputName(port) (main thread) says which output.
+    std::span<const OutgoingMidi> midiOutput() const { return {midiOut_.data(), midiOutSize_}; }
+    std::string midiOutputName(int port) const;
+    // The outputs tracks send to now, for a host to open.
+    std::vector<std::string> midiOutputsInUse() const;
 
     // ---- track kinds. Bundled kinds are always present; a host loads kind
     // folders (~/.signalbox/kinds) and extensions register more at run time.
@@ -701,6 +718,9 @@ private:
         std::array<int64_t, kNumSlots> fileTimes{};
         Pattern pattern;
         bool hasPattern = false;
+        Groove groove;
+        std::string midiOut;          // MIDI output device name, "" for none
+        int midiOutChannel = 0;
         std::optional<Clip> frozen;   // the render a frozen track plays
         std::string frozenSource;     // its clips and slots when frozen, to tell if it is stale
     };
@@ -903,6 +923,11 @@ private:
     SyncInfo sync_;
     ExternalClock* externalSource_ = nullptr;
     std::vector<MidiEvent> syncOut_ = std::vector<MidiEvent>(1024);
+    std::vector<OutgoingMidi> midiOut_ = std::vector<OutgoingMidi>(4096);
+    size_t midiOutSize_ = 0;
+    std::vector<std::string> midiPorts_;  // port index -> device name; only grows
+    int midiPort(const std::string& device);
+    void pushMidiOut(const TrackModel& m, Track& t);
     size_t syncOutSize_ = 0;
 
     // Signals (SessionSignals.cpp).

@@ -427,7 +427,7 @@ signalbox tracks unfreeze bells
 Change a track's settings.
 
 ```
-signalbox tracks update <track> [--name <string>] [--clock <string>] [--gain <number>] [--pan <number>] [--muted] [--solo] [--armed] [--monitor <string>] [--player <string>]
+signalbox tracks update <track> [--name <string>] [--clock <string>] [--gain <number>] [--pan <number>] [--muted] [--solo] [--armed] [--monitor <string>] [--player <string>] [--swing <number>] [--swing-grid <number>]
 ```
 
 - `<track>` (string): The track's id.
@@ -440,6 +440,8 @@ signalbox tracks update <track> [--name <string>] [--clock <string>] [--gain <nu
 - `--armed` (boolean): True to record into this track when recording starts.
 - `--monitor` ("off" | "auto" | "on"): When to hear the track's input: off, auto (while armed) or on.
 - `--player` ("stretch" | "varispeed"): How the track plays audio clips that follow the tempo: stretch (pitch kept) or varispeed (pitch follows speed, like tape).
+- `--swing` (number): Swing on the track's MIDI clips: every second step of swingGrid plays late. 0 is straight, 0.333 puts the late step on the triplet, 0.75 is the most.
+- `--swing-grid` (0.5 | 0.25): The step swing works on, in quarters: 0.5 (eighths, the default) or 0.25 (sixteenths).
 
 Example, mute the bells:
 
@@ -478,10 +480,10 @@ signalbox slots set <track> <slot> <kind> [--name <string>] [--code <string>] [-
 
 - `<track>` (string): The track's id.
 - `<slot>` (integer): 0 is the instrument slot; 1 to 4 are the insert effects, in order.
-- `<kind>` ("" | "builtin" | "faust" | "plugin" | "wasm"): What to load: "builtin" (by name: synth, click, test-tone), "faust" (Faust code), "wasm" (a WebAssembly module, see docs/WASM.md), "plugin" (a VST3 or Audio Unit by pluginId, desktop app only), or "" to empty the slot.
-- `--name` (string): Built-in instrument name, or a display name for Faust code or a WebAssembly module.
+- `<kind>` ("" | "builtin" | "faust" | "plugin" | "wasm"): What to load: "builtin" (by name: synth, sampler, click, tone), "faust" (Faust code), "wasm" (a WebAssembly module, see docs/WASM.md), "plugin" (a VST3 or Audio Unit by pluginId, desktop app only), or "" to empty the slot.
+- `--name` (string): Built-in instrument name (synth, sampler, click, tone), or a display name for Faust code or a WebAssembly module.
 - `--code` (string): Faust source code, for kind faust; or the module's bytes in base64, for kind wasm.
-- `--path` (string): A .dsp file (kind faust) or .wasm file (kind wasm) on this computer. Reloaded when the file changes. Only from programs on this computer.
+- `--path` (string): A .dsp file (kind faust), a .wasm file (kind wasm), or for the built-in sampler a WAV file (played at the pitch of each note) or a folder of WAV files (a kit, one file per note from 36 up; a name starting with a note number or name such as "38 snare" or "D2 snare" picks the note). Faust and WebAssembly files are reloaded when they change. Only from programs on this computer.
 - `--plugin-id` (string): The plugin's identifier, for kind plugin.
 - `--sandbox` (boolean): For plugins: run it in its own process, so a crash or a hang there cannot take Signalbox down (the slot goes silent, or passes audio through for an effect, until it is loaded again). Adds no latency, a little CPU per block. Desktop app on macOS and Linux.
 
@@ -2354,6 +2356,26 @@ Example, start counting again:
 
 ```sh
 signalbox performance reset
+```
+
+## tracks
+
+### signalbox tracks set-midi-output
+
+Send a track's MIDI to an external synth or another program.
+
+```
+signalbox tracks set-midi-output <track> <device> [--channel <integer>]
+```
+
+- `<track>` (string): The track's id.
+- `<device>` (json): The MIDI output's name, or null to stop sending.
+- `--channel` (integer): 1-16 to put everything on one channel; 0 (the default) keeps each message's own.
+
+Example, play the bells on an external synth, channel 2:
+
+```sh
+signalbox tracks set-midi-output bells 'IAC Driver Bus 1' --channel 2
 ```
 
 ## cues

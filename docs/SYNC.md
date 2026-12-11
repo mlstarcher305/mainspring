@@ -44,6 +44,19 @@ send it to.
   sends Stop. A jump (locate, loop) sends Stop, the new position and Continue.
 - Tempo changes and ramps on the clock are followed tick by tick.
 
+## MIDI out per track
+
+Any track can send the MIDI it plays to an outside synth or drum machine: `tracks.setMidiOutput` with a
+device name (as the app lists MIDI outputs) and an optional channel (1-16 forces it, 0 keeps the clip's
+channels). `device: null` stops it. Notes still go to the track's own instrument too, so leave the
+instrument slot empty for a track that only drives hardware. Changing or clearing the output sends
+note-offs for notes it was holding, so nothing hangs. The engine timestamps each message with its sample
+in the block; the app opens the named devices and sends them.
+
+```js
+await sb.tracks.setMidiOutput({ track: "bells", device: "IAC Driver Bus 1", channel: 2 });
+```
+
 ## From the API
 
 `sync.get` and `sync.set` (permission `clocks`):

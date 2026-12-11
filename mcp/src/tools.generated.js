@@ -834,6 +834,20 @@ export const tools = [
             "varispeed"
           ],
           "description": "How the track plays audio clips that follow the tempo: stretch (pitch kept) or varispeed (pitch follows speed, like tape)."
+        },
+        "swing": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 0.75,
+          "description": "Swing on the track's MIDI clips: every second step of swingGrid plays late. 0 is straight, 0.333 puts the late step on the triplet, 0.75 is the most."
+        },
+        "swingGrid": {
+          "type": "number",
+          "enum": [
+            0.5,
+            0.25
+          ],
+          "description": "The step swing works on, in quarters: 0.5 (eighths, the default) or 0.25 (sixteenths)."
         }
       },
       "required": [
@@ -917,12 +931,12 @@ export const tools = [
             "plugin",
             "wasm"
           ],
-          "description": "What to load: \"builtin\" (by name: synth, click, test-tone), \"faust\" (Faust code), \"wasm\" (a WebAssembly module, see docs/WASM.md), \"plugin\" (a VST3 or Audio Unit by pluginId, desktop app only), or \"\" to empty the slot."
+          "description": "What to load: \"builtin\" (by name: synth, sampler, click, tone), \"faust\" (Faust code), \"wasm\" (a WebAssembly module, see docs/WASM.md), \"plugin\" (a VST3 or Audio Unit by pluginId, desktop app only), or \"\" to empty the slot."
         },
         "name": {
           "type": "string",
           "maxLength": 200,
-          "description": "Built-in instrument name, or a display name for Faust code or a WebAssembly module."
+          "description": "Built-in instrument name (synth, sampler, click, tone), or a display name for Faust code or a WebAssembly module."
         },
         "code": {
           "type": "string",
@@ -932,7 +946,7 @@ export const tools = [
         "path": {
           "type": "string",
           "maxLength": 4096,
-          "description": "A .dsp file (kind faust) or .wasm file (kind wasm) on this computer. Reloaded when the file changes. Only from programs on this computer."
+          "description": "A .dsp file (kind faust), a .wasm file (kind wasm), or for the built-in sampler a WAV file (played at the pitch of each note) or a folder of WAV files (a kit, one file per note from 36 up; a name starting with a note number or name such as \"38 snare\" or \"D2 snare\" picks the note). Faust and WebAssembly files are reloaded when they change. Only from programs on this computer."
         },
         "pluginId": {
           "type": "string",
@@ -5107,6 +5121,45 @@ export const tools = [
       "type": "object",
       "properties": {},
       "required": [],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "tracks_setMidiOutput",
+    "method": "tracks.setMidiOutput",
+    "description": "Send a track's MIDI to an external synth or another program.\n\nThe track's notes and controllers (from its clips and the live input it monitors) go to the named MIDI output as well as to its instrument, sample-accurate within each audio block. Empty its instrument slot to hear only the external synth. A note-off goes out only for a note that was sent, and changing or clearing the output ends notes left sounding on the old one. The host opens the output by name; when no output has that name nothing is sent. One undo step.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1010 Show-safe mode is on.\n\nExample (Play the bells on an external synth, channel 2): {\"track\":\"bells\",\"device\":\"IAC Driver Bus 1\",\"channel\":2}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "track": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The track's id."
+        },
+        "device": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "The MIDI output's name, or null to stop sending."
+        },
+        "channel": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 16,
+          "description": "1-16 to put everything on one channel; 0 (the default) keeps each message's own."
+        }
+      },
+      "required": [
+        "track",
+        "device"
+      ],
       "additionalProperties": false
     },
     "annotations": {

@@ -8,6 +8,7 @@
 #include "PluginScanner.h"
 #include "PluginSandbox.h"
 #include "SelfTest.h"
+#include "BinaryData.h"
 #if SIGNALBOX_WITH_FAUST
 #include "signalbox/FaustModule.h"
 #endif
@@ -23,6 +24,11 @@ public:
         setResizable(true, true);
         centreWithSize(getWidth(), getHeight());
         setVisible(true);
+#if JUCE_LINUX || JUCE_BSD
+        // Mac and Windows take the icon from the bundle or the .exe; Linux needs it set per window.
+        if (auto* peer = getPeer())
+            peer->setIcon(juce::ImageCache::getFromMemory(BinaryData::AppIcon256_png, BinaryData::AppIcon256_pngSize));
+#endif
     }
     void closeButtonPressed() override { juce::JUCEApplication::getInstance()->systemRequestedQuit(); }
 };

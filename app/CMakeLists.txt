@@ -6,11 +6,17 @@ juce_add_gui_app(SignalboxApp
   NEEDS_WEB_BROWSER TRUE
   VERSION ${PROJECT_VERSION}
   MICROPHONE_PERMISSION_ENABLED TRUE
-  MICROPHONE_PERMISSION_TEXT "Signalbox records and monitors audio inputs.")
+  MICROPHONE_PERMISSION_TEXT "Signalbox records and monitors audio inputs."
+  # JUCE builds the Mac .icns and Windows .ico from these PNGs: the bold
+  # 64 px one for sizes up to 64 px, the full artwork above that.
+  # Regenerate with tools/make_app_icon.py and tools/make_app_icon_small.py.
+  ICON_BIG ${CMAKE_CURRENT_SOURCE_DIR}/Resources/AppIcon.png
+  ICON_SMALL ${CMAKE_CURRENT_SOURCE_DIR}/Resources/AppIcon-small.png)
 
 juce_add_binary_data(SignalboxAppData
   NAMESPACE BinaryData
-  SOURCES ${PROJECT_SOURCE_DIR}/tests/scenes/two-clocks.json)
+  SOURCES ${PROJECT_SOURCE_DIR}/tests/scenes/two-clocks.json
+          ${CMAKE_CURRENT_SOURCE_DIR}/Resources/AppIcon-256.png)
 
 target_sources(SignalboxApp PRIVATE
   Source/Main.cpp
