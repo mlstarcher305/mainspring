@@ -3,6 +3,7 @@
   "name": "Tempo drift",
   "version": "0.1.0",
   "description": "Slowly drifts one clock's tempo up and down around its starting tempo.",
+  "usage": "Makes a clock's tempo slowly rise and fall around where it started, like a band that breathes. Turn it on and press play to hear it; turn it off and the tempo goes back to where it was. How far and how slowly it drifts are set in config.json (press Show in Finder).",
   "licence": "MIT",
   "api": "^0.1",
   "entry": "main.js",

@@ -7,27 +7,29 @@
 #include <juce_gui_basics/juce_gui_basics.h>
 #include <memory>
 
+#include "LibrarySection.h"
+
 namespace signalbox::app {
 
-// The browser: audio files and Faust modules in a folder tree, to drag onto
-// a track (or below the tracks, for a new one). Double-click a file to put
-// it on the selected track at the playhead. Places: the Music, Desktop and
-// Documents folders, the project's audio, the bundled modules, and any
-// folder added from the place menu (kept in ~/.signalbox/browser.json).
-class BrowserView final : public juce::Component,
-                          public juce::DragAndDropContainer,
-                          private juce::FileBrowserListener {
+// The library's Folders section: audio files and Faust modules in a folder
+// tree, to drag onto a track (or below the tracks, for a new one).
+// Double-click a file to put it on the selected track at the playhead.
+// Places: the Music, Desktop and Documents folders, the project's audio, the
+// bundled modules, and any folder added from the place menu (kept in
+// ~/.signalbox/browser.json). The library's search box narrows the files.
+class BrowserView final : public LibrarySection, private juce::FileBrowserListener {
 public:
     struct Host {
         std::function<juce::File()> projectAudio;   // empty when the project was never saved
         std::function<juce::File()> modules;        // the bundled Faust modules
-        std::function<void(const juce::File&)> importToSelected;
     };
     explicit BrowserView(Host host);
     ~BrowserView() override;
 
     void resized() override;
     void paint(juce::Graphics& g) override;
+    void setSearch(const juce::String& text) override;
+    void refresh() override;
 
     // The drag description a file from this browser carries; the file is the
     // tree's selection (see fileBeingDragged).
@@ -51,7 +53,6 @@ private:
     std::unique_ptr<juce::DirectoryContentsList> list_;
     std::unique_ptr<juce::FileTreeComponent> tree_;
     juce::ComboBox placeBox_;
-    juce::TextEditor search_;
     juce::Label hint_;
     juce::Array<juce::File> places_, userPlaces_;
     juce::File current_;

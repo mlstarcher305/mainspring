@@ -270,6 +270,10 @@ export interface Extension {
   error: string;
   /** Devices it works with, from its manifest ("ENTTEC DMX USB Pro"). */
   hardware?: string[];
+  /** How to use it, in a few plain sentences (manifest "usage"), or empty. */
+  usage?: string;
+  /** The last thing it printed since it last started, else the host's latest line about it, else null. */
+  lastLine?: ExtensionLogLine | null;
 }
 
 export interface ExtensionView {
@@ -865,6 +869,10 @@ export interface LibraryItem {
   permissions: Permission[];
   /** Devices it works with: an extension's, from its manifest, and the same list on the track types and kinds it registered. */
   hardware: string[];
+  /** Extensions: how to use it, from its manifest. */
+  usage?: string;
+  /** Extensions: the last thing it printed since it last started, else the host's latest line about it. */
+  lastLine?: ExtensionLogLine | null;
 }
 
 /** How hard the audio callback is working. Loads are fractions of the time one block of audio lasts: 0.25 means a quarter of it, and above 1 the audio can't keep up. */
@@ -979,6 +987,13 @@ export interface Rack {
   }[];
   /** Devices that failed to load, by id, with why. Read only. */
   errors?: Record<string, unknown>;
+}
+
+export interface ExtensionLogLine {
+  stream: "stdout" | "stderr" | "host";
+  line: string;
+  /** When the line arrived, in milliseconds since the Unix epoch. */
+  atMs: number;
 }
 
 // ---------------------------------------------------------------- methods
@@ -1813,12 +1828,7 @@ export interface ExtensionsLogsParams {
 /** Result of extensions.logs. */
 export type ExtensionsLogsResult = {
   extension: ExtensionId;
-  lines: Array<{
-    stream: "stdout" | "stderr" | "host";
-    line: string;
-    /** When the line arrived, in milliseconds since the Unix epoch. */
-    atMs: number;
-  }>;
+  lines: ExtensionLogLine[];
 };
 
 /** Parameters of events.subscribe. */

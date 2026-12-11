@@ -404,6 +404,9 @@ public:
         view_.startDragging("slot:" + juce::String(slot_), this);
     }
     bool isInterestedInDragSource(const SourceDetails& d) override {
+        if (view_.locked_) return false;
+        if (const auto item = LibraryItem::fromDrag(d))
+            return item->loadsIntoSlot() && item->instrument == instrument_ && view_.host_.dropItem != nullptr;
         return d.description.toString().startsWith("slot:") && !instrument_ && d.sourceComponent.get() != this;
     }
     void itemDragEnter(const SourceDetails&) override {
@@ -417,6 +420,10 @@ public:
     void itemDropped(const SourceDetails& d) override {
         dragOver_ = false;
         repaint();
+        if (const auto item = LibraryItem::fromDrag(d)) {
+            view_.host_.dropItem(strip_, slot_, *item);
+            return;
+        }
         const int from = d.description.toString().fromFirstOccurrenceOf("slot:", false, false).getIntValue();
         std::string error;
         if (!view_.session_.moveSlot(strip_, from, slot_, error)) logError(error);

@@ -3,6 +3,7 @@
   "name": "OSC out",
   "version": "0.1.0",
   "description": "Sends signal tracks as OSC messages to any app or device on the network: curves as float values, cues as messages.",
+  "usage": "Sends curves and cues from signal tracks as OSC messages to another app or device (TouchDesigner, Max, a robot controller and so on). Add a track from the + menu and pick OSC value, OSC XY or OSC cues, then draw in its lanes and press play. It sends to 127.0.0.1 port 9000 unless you change targets in config.json (press Show in Finder).",
   "licence": "MIT",
   "api": "^0.1",
   "entry": "main.js",
