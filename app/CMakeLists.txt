@@ -43,7 +43,10 @@ target_sources(SignalboxApp PRIVATE
   Source/Workbench.cpp
   Source/BrowserView.cpp
   Source/Importer.cpp
-  Source/Snap.cpp)
+  Source/Snap.cpp
+  Source/LibraryStore.cpp
+  Source/LibraryItemList.cpp
+  Source/LibraryView.cpp)
 
 target_compile_definitions(SignalboxApp PRIVATE
   SIGNALBOX_VERSION="${PROJECT_VERSION}"

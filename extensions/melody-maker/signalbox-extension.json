@@ -3,6 +3,7 @@
   "name": "Melody maker",
   "version": "0.1.0",
   "description": "Writes a random but repeatable melody in a chosen scale into a MIDI track. Change the seed for a new one.",
+  "usage": "When turned on, it writes an 8-bar melody into a MIDI track called Melody and stops. Play to hear it. Don't like it? Press Show in Finder and change seed in config.json to any other number for a new melody; scale, root note, length and how busy it is are set there too.",
   "licence": "MIT",
   "api": "^0.1",
   "entry": "main.js",
