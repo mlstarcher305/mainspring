@@ -241,6 +241,7 @@ double DragNumber::snap(double raw, bool fineMode, double coarse, double fine) {
 }
 
 juce::String DragNumber::text() const {
+    if (formatter) return formatter(value_);
     // Whole numbers read as "120"; fine values keep their decimals ("120.25").
     const bool whole = std::abs(value_ - std::round(value_)) < 1e-6;
     const int decimals = fine_ >= 1.0 ? 0 : static_cast<int>(std::ceil(-std::log10(fine_) - 1e-9));
@@ -260,50 +261,88 @@ void DragNumber::commit(double v) {
 void DragNumber::paint(juce::Graphics& g) {
     const auto& t = Theme::current();
     auto r = getLocalBounds().toFloat().reduced(0.5f);
-    g.setColour(dragging_ ? t.field.brighter(0.08f) : isMouseOver() ? t.field.brighter(0.04f) : t.field);
+    auto fill = dragging_ && moved_ ? t.field.brighter(0.08f) : isMouseOver() ? t.field.brighter(0.04f) : t.field;
+    if (automated) fill = fill.interpolatedWith(t.accent, 0.18f);
+    g.setColour(fill);
     g.fillRoundedRectangle(r, t.radius);
-    g.setColour(dragging_ ? t.accent : t.border);
-    g.drawRoundedRectangle(r, t.radius, t.borderWidth > 0 ? t.borderWidth : 1.0f);
+    g.setColour(highlighted || (dragging_ && moved_) ? t.accent : t.border);
+    g.drawRoundedRectangle(r, t.radius, highlighted ? 2.0f : t.borderWidth > 0 ? t.borderWidth : 1.0f);
     if (editor_) return;
     const float size = fontSize_ > 0 ? fontSize_ : std::min(t.titleFontSize, static_cast<float>(getHeight()) * 0.6f);
-    auto area = getLocalBounds().reduced(6, 0);
+    auto area = getLocalBounds().reduced(std::min(6, getWidth() / 10), 0);
+    const auto label = text();
+    const auto font = t.mono(size, true);
     if (suffix_.isNotEmpty()) {
-        g.setFont(t.font(t.smallFontSize));
-        g.setColour(t.textDim);
         const int w = juce::GlyphArrangement::getStringWidthInt(t.font(t.smallFontSize), suffix_) + 2;
-        g.drawText(suffix_, area.removeFromRight(w), juce::Justification::centredRight);
+        // Drop the unit before the number when the field is too narrow for both.
+        if (juce::GlyphArrangement::getStringWidthInt(font, label) + w <= area.getWidth()) {
+            g.setFont(t.font(t.smallFontSize));
+            g.setColour(t.textDim);
+            g.drawText(suffix_, area.removeFromRight(w), juce::Justification::centredRight);
+        }
     }
     g.setColour(isEnabled() ? t.text : t.textDim);
-    g.setFont(t.mono(size, true));
-    g.drawText(text(), area, juce::Justification::centredRight);
+    g.setFont(font);
+    g.drawFittedText(label, area, juce::Justification::centredRight, 1, 0.7f);
 }
 
 void DragNumber::mouseDown(const juce::MouseEvent& e) {
+    menuClick_ = e.mods.isPopupMenu();
+    if (menuClick_) {
+        if (onMenu) onMenu();
+        return;
+    }
     if (!isEnabled()) return;
+    if (e.mods.isAltDown() && hasReset_) {
+        menuClick_ = true;  // a reset, not the start of a drag or a click to type
+        if (onDragStart) onDragStart();
+        commit(reset_);
+        if (onDragEnd) onDragEnd();
+        return;
+    }
     dragging_ = true;
+    moved_ = false;
     raw_ = value_;
     lastY_ = e.position.y;
+    if (onDragStart) onDragStart();
     repaint();
 }
 
 void DragNumber::mouseDrag(const juce::MouseEvent& e) {
-    if (!dragging_) return;
-    const bool fineMode = e.mods.isCommandDown();
-    // Up is more. Coarse: one step every 3 pixels; fine: one fine step per pixel.
+    if (!dragging_ || menuClick_) return;
+    // A click that wobbles a pixel is still a click.
+    if (!moved_ && e.getDistanceFromDragStartY() == 0) return;
+    if (!moved_ && std::abs(e.getDistanceFromDragStartY()) < 2 && clickToType_) return;
+    moved_ = true;
+    const bool fineMode = e.mods.isCommandDown() || e.mods.isShiftDown();
+    // Up is more. Coarse: one step every pixelsPerStep_ pixels; fine: one fine step per pixel.
     const float dy = lastY_ - e.position.y;
     lastY_ = e.position.y;
-    raw_ += fineMode ? dy * fine_ : dy * coarse_ / 3.0;
+    raw_ += fineMode ? dy * fine_ : dy * coarse_ / pixelsPerStep_;
     raw_ = juce::jlimit(min_, max_, raw_);
-    commit(snap(raw_, fineMode, coarse_, fine_));
+    // The ends are always reachable, whatever the step.
+    const double v = raw_ <= min_ ? min_ : raw_ >= max_ ? max_ : snap(raw_, fineMode, coarse_, fine_);
+    commit(v);
 }
 
 void DragNumber::mouseUp(const juce::MouseEvent&) {
+    if (menuClick_) {
+        menuClick_ = false;
+        return;
+    }
+    if (!dragging_) return;
     dragging_ = false;
+    if (onDragEnd) onDragEnd();
     repaint();
+    if (clickToType_ && !moved_) showEditor();
 }
 
-void DragNumber::mouseDoubleClick(const juce::MouseEvent&) {
-    if (!isEnabled()) return;
+void DragNumber::mouseDoubleClick(const juce::MouseEvent& e) {
+    if (!clickToType_ && !e.mods.isAltDown() && !e.mods.isPopupMenu()) showEditor();
+}
+
+void DragNumber::showEditor() {
+    if (!isEnabled() || editor_) return;
     editor_ = std::make_unique<juce::TextEditor>();
     editor_->setJustification(juce::Justification::centredRight);
     editor_->setFont(Theme::current().mono(std::min(Theme::current().titleFontSize, static_cast<float>(getHeight()) * 0.6f), true));
@@ -319,7 +358,7 @@ void DragNumber::mouseDoubleClick(const juce::MouseEvent&) {
 
 void DragNumber::closeEditor(bool apply) {
     if (!editor_) return;
-    const auto typed = editor_->getText().retainCharacters("0123456789.-");
+    const auto typed = editor_->getText();
     // Defer the delete: this is called from the editor's own callbacks.
     juce::MessageManager::callAsync([safe = juce::Component::SafePointer<DragNumber>(this)] {
         if (safe) {
@@ -327,17 +366,83 @@ void DragNumber::closeEditor(bool apply) {
             safe->repaint();
         }
     });
-    if (apply && typed.isNotEmpty()) commit(snap(typed.getDoubleValue(), true, coarse_, fine_));
+    if (!apply) return;
+    if (parser) {
+        if (typed.trim().isEmpty()) return;
+        const double v = parser(typed);
+        if (onDragStart) onDragStart();
+        commit(v <= min_ ? min_ : snap(v, true, coarse_, fine_));
+        if (onDragEnd) onDragEnd();
+        return;
+    }
+    const auto digits = typed.retainCharacters("0123456789.-");
+    if (digits.isNotEmpty()) commit(snap(digits.getDoubleValue(), true, coarse_, fine_));
 }
 
 void DragNumber::mouseWheelMove(const juce::MouseEvent& e, const juce::MouseWheelDetails& w) {
     if (!isEnabled() || std::abs(w.deltaY) < 1e-4f) return;
-    const double step = e.mods.isCommandDown() ? fine_ * 10.0 : coarse_;
-    commit(snap(value_ + (w.deltaY > 0 ? step : -step), e.mods.isCommandDown(), coarse_, fine_));
+    const bool fine = e.mods.isCommandDown() || e.mods.isShiftDown();
+    const double step = fine ? fine_ * 10.0 : coarse_;
+    commit(snap(value_ + (w.deltaY > 0 ? step : -step), fine, coarse_, fine_));
 }
 
 void DragNumber::resized() {
     if (editor_) editor_->setBounds(getLocalBounds().reduced(2));
+}
+
+// ------------------------------------------------------------------ control number
+
+ControlNumber::ControlNumber() {
+    setClickToType(true);
+    DragNumber::onChange = [this](double d) {
+        if (onControlChange) onControlChange(fromDisplay(d));
+    };
+}
+
+double ControlNumber::toDisplay(double v) const {
+    if (!db_) return v;
+    if (v <= 0.0) return kFloorDb;
+    return std::max(kFloorDb, 20.0 * std::log10(v));
+}
+
+double ControlNumber::fromDisplay(double d) const {
+    if (!db_) return d;
+    if (d <= kFloorDb + 1e-9) return 0.0;
+    return std::pow(10.0, d / 20.0);
+}
+
+void ControlNumber::configure(const ControlSpec& c) {
+    spec_ = c;
+    db_ = c.unit == "dB";
+    if (db_) {
+        const double top = c.max > 0 ? 20.0 * std::log10(static_cast<double>(c.max)) : 0.0;
+        setRange(kFloorDb, std::max(0.0, top), 0.5, 0.1);
+        setPixelsPerStep(2.0);  // a quarter dB per pixel; Cmd/Shift: a tenth
+        setSuffix("dB");
+        // Unity is the home for a gain; a range that can't reach it uses its default.
+        setResetValue(c.min <= 1.0f && c.max >= 1.0f ? 0.0 : toDisplay(c.defaultValue));
+        formatter = [](double d) {
+            if (d <= kFloorDb + 1e-9) return juce::String("-inf");
+            if (std::abs(d) < 0.05) return juce::String("0.0");
+            return (d > 0 ? "+" : "") + juce::String(d, 1);
+        };
+        parser = [this](const juce::String& t) { return toDisplay(parseControl(spec_, t)); };
+    } else {
+        const double range = std::max(1e-6, static_cast<double>(c.max - c.min));
+        setRange(c.min, c.max, range / 100.0, range / 1000.0);
+        setPixelsPerStep(1.5);
+        setSuffix({});
+        setResetValue(c.defaultValue);
+        formatter = [c](double v) { return formatControl(c, v); };
+        parser = [c](const juce::String& t) { return parseControl(c, t); };
+    }
+    setTooltip(juce::String(c.label) + ": drag up or down (Cmd or Shift for fine), click to type, Alt-click for "
+               + (db_ ? juce::String("0 dB") : juce::String("the default")) + ". Right-click: MIDI learn and more.");
+}
+
+void ControlNumber::setControlValue(double v) {
+    if (isDragging()) return;
+    setValue(toDisplay(v), false);
 }
 
 }  // namespace signalbox::app

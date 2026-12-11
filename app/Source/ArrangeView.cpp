@@ -484,6 +484,8 @@ std::set<juce::Component*> placeHeader(juce::Rectangle<int> area, int rowHeight,
             placed.insert(c);
         }
         auto put = [&](juce::Component* c, juce::Rectangle<int> b) {
+            // A number field reads best at its own width, not stretched across the row.
+            if (dynamic_cast<DragNumber*>(c) != nullptr) b = b.withWidth(std::min(b.getWidth(), 78));
             c->setBounds(b.reduced(1, small(c) ? 2 : 1));
             c->setVisible(true);
             shown.insert(c);
@@ -534,11 +536,20 @@ public:
         mute_.onClick = [this] { session().setMuted(id_, mute_.getToggleState()); };
         solo_.onClick = [this] { session().setSolo(id_, solo_.getToggleState()); };
 
-        gain_.setSliderStyle(juce::Slider::LinearHorizontal);
-        gain_.setTextBoxStyle(juce::Slider::NoTextBox, false, 0, 0);
-        gain_.setRange(0.0, 1.5, 0.01);
-        gain_.setTooltip("Volume");
-        gain_.onValueChange = [this] { session().setGain(id_, static_cast<float>(gain_.getValue())); };
+        {
+            // The same volume control the mixer shows: a linear gain read in dB.
+            ControlSpec vol;
+            vol.id = vol.target = "gain";
+            vol.label = "Volume";
+            vol.kind = "fader";
+            vol.unit = "dB";
+            vol.min = 0.0f;
+            vol.max = 4.0f;
+            vol.defaultValue = 0.8f;
+            gain_.configure(vol);
+        }
+        gain_.setFontSize(12.0f);
+        gain_.onControlChange = [this](double v) { session().setGain(id_, static_cast<float>(v)); };
         // Held for touch and latch automation recording.
         gain_.onDragStart = [this] { session().touchControl(id_, "gain", true); };
         gain_.onDragEnd = [this] { session().touchControl(id_, "gain", false); };
@@ -598,7 +609,7 @@ public:
         name_.setEditable(false, open);
         mute_.setToggleState(t.muted, juce::dontSendNotification);
         solo_.setToggleState(t.solo, juce::dontSendNotification);
-        if (!gain_.isMouseButtonDown()) gain_.setValue(t.gain, juce::dontSendNotification);
+        gain_.setControlValue(t.gain);
         monitor_.setSelectedId(static_cast<int>(t.monitor) + 1, juce::dontSendNotification);
 
         // Input choices depend on the device; rebuild only when they change.
@@ -1519,7 +1530,7 @@ private:
     juce::ComboBox clock_, input_, monitor_;
     juce::TextButton arm_{"R"}, mute_{"M"}, solo_{"S"}, instrument_{"Instrument"}, effects_{"FX"}, edit_{"Edit"},
         remove_{juce::String::fromUTF8("\xc3\x97")};
-    juce::Slider gain_;
+    ControlNumber gain_;
     juce::Label kind_;
     bool meterShown_ = true, meterLeft_ = false;
     bool resizing_ = false;
@@ -1602,6 +1613,13 @@ public:
         for (size_t i = 0; i < list.size() && i < controls_.size(); ++i) {
             auto& c = controls_[i];
             if (c.slider && !c.slider->isMouseButtonDown()) c.slider->setValue(list[i].value, juce::dontSendNotification);
+            if (c.number) {
+                c.number->setControlValue(list[i].value);
+                if (c.number->automated != list[i].automated) {
+                    c.number->automated = list[i].automated;
+                    c.number->repaint();
+                }
+            }
             if (c.button)
                 c.button->setToggleState(list[i].value >= (list[i].spec.min + list[i].spec.max) * 0.5f, juce::dontSendNotification);
         }
@@ -1653,7 +1671,7 @@ public:
         }
         for (auto& c : controls_) {
             if (id == "mute" && c.button && c.spec.target == "mute") return c.button.get();
-            if (id == "volume" && c.slider && c.spec.main) return c.slider.get();
+            if (id == "volume" && c.number && c.spec.main) return c.number.get();
         }
         return nullptr;
     }
@@ -1685,7 +1703,9 @@ public:
         for (auto& [id, sp] : spacers_)
             if (!shown.count(sp.get())) sp->setVisible(false);
         for (auto& c : controls_) {
-            juce::Component* comp = c.slider ? static_cast<juce::Component*>(c.slider.get()) : c.button.get();
+            juce::Component* comp = c.number   ? static_cast<juce::Component*>(c.number.get())
+                                    : c.slider ? static_cast<juce::Component*>(c.slider.get())
+                                               : c.button.get();
             if (!shown.count(comp)) comp->setVisible(false);  // pan and the rest live in the mixer
         }
     }
@@ -1825,6 +1845,7 @@ private:
     struct Control {
         ControlSpec spec;
         std::unique_ptr<ControlSlider> slider;
+        std::unique_ptr<ControlNumber> number;  // the volume (any fader): a dB field
         std::unique_ptr<ControlButton> button;
     };
 
@@ -1847,6 +1868,17 @@ private:
                     if (!updating_) set(cid, b->getToggleState() ? on : off);
                 };
                 addChildComponent(*c.button);
+            } else if (ci.spec.main || ci.spec.kind == "fader") {
+                c.number = std::make_unique<ControlNumber>();
+                c.number->configure(ci.spec);
+                c.number->setFontSize(12.0f);
+                c.number->onControlChange = [this, cid](double v) {
+                    if (!updating_) set(cid, static_cast<float>(v));
+                };
+                const std::string target = ci.spec.target;
+                c.number->onDragStart = [this, target] { session().touchControl(id_, target, true); };
+                c.number->onDragEnd = [this, target] { session().touchControl(id_, target, false); };
+                addChildComponent(*c.number);
             } else {
                 c.slider = std::make_unique<ControlSlider>();
                 c.slider->configure(ci.spec, false);
@@ -1861,10 +1893,10 @@ private:
         }
         // The first fader stands in when nothing is marked main.
         bool hasMain = false;
-        for (const auto& c : controls_) hasMain = hasMain || (c.spec.main && c.slider);
+        for (const auto& c : controls_) hasMain = hasMain || (c.spec.main && c.number);
         if (!hasMain)
             for (auto& c : controls_)
-                if (c.slider && c.spec.kind == "fader") {
+                if (c.number && c.spec.kind == "fader") {
                     c.spec.main = true;
                     break;
                 }
