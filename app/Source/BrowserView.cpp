@@ -4,6 +4,7 @@
 #include "BrowserView.h"
 
 #include "Importer.h"
+#include "LibraryItem.h"
 #include "Theme.h"
 
 namespace signalbox::app {
@@ -56,13 +57,6 @@ BrowserView::BrowserView(Host host) : host_(std::move(host)) {
         }
     };
     addAndMakeVisible(placeBox_);
-    search_.setTextToShowWhenEmpty("Search", T().textDim);
-    search_.setTooltip("Show only files whose name contains this");
-    search_.onTextChange = [this] {
-        filter_->search = search_.getText().trim();
-        list_->refresh();
-    };
-    addAndMakeVisible(search_);
     hint_.setText("Drag onto a track, or below the tracks for a new one. Double-click: the selected track at the playhead.",
                   juce::dontSendNotification);
     hint_.setColour(juce::Label::textColourId, T().textDim);
@@ -156,20 +150,30 @@ void BrowserView::savePlaces() const {
 }
 
 void BrowserView::fileDoubleClicked(const juce::File& f) {
-    if (Importer::canImport(f) && host_.importToSelected) host_.importToSelected(f);
+    if (Importer::canImport(f)) activate(LibraryItem::fromFile(f));
+}
+
+void BrowserView::setSearch(const juce::String& text) {
+    if (filter_->search == text) return;
+    filter_->search = text;
+    list_->refresh();
+}
+
+void BrowserView::refresh() {
+    // The project may have been saved (its audio folder appears) since.
+    if (host_.projectAudio)
+        if (const auto audio = host_.projectAudio(); audio.isDirectory() && !places_.contains(audio)) rebuildPlaces();
 }
 
 void BrowserView::paint(juce::Graphics& g) {
     g.fillAll(T().window);
     g.setColour(T().border);
-    g.drawHorizontalLine(kTop * 2 - 1, 0.0f, static_cast<float>(getWidth()));
+    g.drawHorizontalLine(kTop - 1, 0.0f, static_cast<float>(getWidth()));
 }
 
 void BrowserView::resized() {
     auto r = getLocalBounds();
-    auto top = r.removeFromTop(kTop * 2).reduced(6, 4);
-    placeBox_.setBounds(top.removeFromTop(top.getHeight() / 2).reduced(0, 1));
-    search_.setBounds(top.reduced(0, 1));
+    placeBox_.setBounds(r.removeFromTop(kTop).reduced(6, 4));
     hint_.setBounds(r.removeFromBottom(36).reduced(6, 2));
     tree_->setBounds(r);
 }

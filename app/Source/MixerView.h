@@ -5,6 +5,8 @@
 
 #include <functional>
 #include <juce_gui_basics/juce_gui_basics.h>
+
+#include "LibraryItem.h"
 #include <memory>
 #include <set>
 #include <string>
@@ -43,6 +45,9 @@ public:
         std::function<void(const std::string& track)> openEditors;
         std::function<void(const std::string& strip)> showDevices;
         std::function<void(const juce::String&)> log;
+        // A library item (plugin, sound, file) dropped on a strip; slot -1
+        // means "wherever it fits".
+        std::function<void(const std::string& strip, int slot, const LibraryItem& item)> dropItem;
     };
 
     MixerView(Session& session, Host host);
