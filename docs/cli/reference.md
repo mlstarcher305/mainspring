@@ -116,6 +116,22 @@ Example, loop the first 4 seconds:
 signalbox transport set-loop true --start-seconds 0 --end-seconds 4
 ```
 
+### signalbox transport set-quantize
+
+Set launch quantize: when locates, Stop and cue jumps happen while playing.
+
+```
+signalbox transport set-quantize <quantize>
+```
+
+- `<quantize>` ("none" | "1/4" | "1/2" | "1bar" | "2bars" | "4bars" | "8bars"): none, 1/4, 1/2, 1bar, 2bars, 4bars or 8bars.
+
+Example, jumps wait for the next bar:
+
+```sh
+signalbox transport set-quantize 1bar
+```
+
 ## clocks
 
 ### signalbox clocks list

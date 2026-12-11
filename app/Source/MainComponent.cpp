@@ -271,6 +271,9 @@ MainComponent::MainComponent() {
     sync_->restore();
     syncButton_.setLabel(sync_->summary());
     syncButton_.onClick = [this] { sync_->showMenu(syncButton_); };
+    setRole(quantizeButton_, "accent");
+    quantizeButton_.setLabel("Q: off");
+    quantizeButton_.onClick = [this] { showQuantizeMenu(); };
     midiEvents_.reserve(1024);
     midiBlock_.ensureSize(4096);
 
@@ -304,7 +307,7 @@ MainComponent::MainComponent() {
     };
 
     for (auto* b : {&addButton_, &undoButton_, &redoButton_, &stopButton_, &playButton_, &recordButton_, &loopButton_,
-                    &syncButton_, &showButton_, &mixButton_, &devicesButton_, &logButton_, &settingsButton_})
+                    &syncButton_, &quantizeButton_, &showButton_, &mixButton_, &devicesButton_, &logButton_, &settingsButton_})
         header_->addAndMakeVisible(*b);
     statusLabel_ = std::make_unique<StatusLabel>();
     statusLabel_->onClick = [this] { toggleLog(); };
@@ -624,6 +627,7 @@ void MainComponent::layoutToolbar(juce::Rectangle<int> top) {
     place(positionLabel_, 116);
     top.removeFromLeft(8);
     place(syncButton_, syncButton_.idealWidth(h - 4) + 4);
+    place(quantizeButton_, quantizeButton_.idealWidth(h - 4) + 4);
     // Right: settings, the log, the views, show-safe; status fills the gap.
     placeRight(settingsButton_, h);
     placeRight(logButton_, h);
@@ -634,6 +638,22 @@ void MainComponent::layoutToolbar(juce::Rectangle<int> top) {
     placeRight(showButton_, showButton_.idealWidth(h - 4) + 4);
     top.removeFromRight(8);
     statusLabel_->setBounds(top);
+}
+
+void MainComponent::showQuantizeMenu() {
+    juce::PopupMenu m;
+    m.addSectionHeader("Launch quantize (first clock)");
+    const char* ids[] = {"none", "1/4", "1/2", "1bar", "2bars", "4bars", "8bars"};
+    const char* names[] = {"Off: jump at once", "1/4 note", "1/2 note", "1 bar", "2 bars", "4 bars", "8 bars"};
+    const auto now = session_->launchQuantize();
+    for (int i = 0; i < 7; ++i) m.addItem(i + 1, names[i], true, now == ids[i]);
+    m.addSeparator();
+    m.addItem(100, "While playing, a click in the ruler, Stop and cue jumps wait for the next line; press Stop twice to stop now", false);
+    juce::Component::SafePointer<MainComponent> safe(this);
+    m.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(&quantizeButton_), [safe](int r) {
+        static const char* idsCopy[] = {"none", "1/4", "1/2", "1bar", "2bars", "4bars", "8bars"};
+        if (safe && r >= 1 && r <= 7) safe->session_->setLaunchQuantize(idsCopy[r - 1]);
+    });
 }
 
 void MainComponent::resized() { workbench_.setBounds(getLocalBounds()); }
@@ -807,6 +827,19 @@ void MainComponent::timerCallback() {
     playButton_.setToggleState(t.playing, juce::dontSendNotification);
     recordButton_.setToggleState(t.recording, juce::dontSendNotification);
     loopButton_.setToggleState(t.loopEnabled, juce::dontSendNotification);
+    {
+        static const std::map<std::string, juce::String> names{{"none", "Q: off"}, {"1/4", "Q: 1/4"}, {"1/2", "Q: 1/2"},
+                                                               {"1bar", "Q: 1 bar"}, {"2bars", "Q: 2 bars"},
+                                                               {"4bars", "Q: 4 bars"}, {"8bars", "Q: 8 bars"}};
+        const auto q = session_->launchQuantize();
+        const auto it = names.find(q);
+        const juce::String label = it != names.end() ? it->second : juce::String("Q: off");
+        quantizeButton_.setToggleState(q != "none", juce::dontSendNotification);
+        if (label != quantizeButton_.label()) {
+            quantizeButton_.setLabel(label);
+            if (header_) header_->resized();
+        }
+    }
     positionLabel_.setText(formatPosition(t.positionSeconds), juce::dontSendNotification);
     undoButton_.setEnabled(!showShown_ && session_->canUndo());
     redoButton_.setEnabled(!showShown_ && session_->canRedo());

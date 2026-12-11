@@ -118,8 +118,45 @@ std::vector<Session::CueSpan> Session::cueSpans() const {
     return spans;
 }
 
+namespace {
+const char* const kQuantizeNames[] = {"none", "1/4", "1/2", "1bar", "2bars", "4bars", "8bars"};
+}
+
+int Session::quantizeMode(const std::string& name) {
+    for (int i = 0; i < 7; ++i)
+        if (name == kQuantizeNames[i]) return i;
+    return -1;
+}
+
+bool Session::setLaunchQuantize(const std::string& mode) {
+    for (int i = 0; i < 7; ++i)
+        if (mode == kQuantizeNames[i]) {
+            if (quantize_ != i) {
+                quantize_ = i;
+                engine_->setLaunchQuantize(i);
+                markDirty();
+                notify(SessionEvent::Kind::Transport);
+            }
+            return true;
+        }
+    return false;
+}
+
+std::string Session::launchQuantize() const { return kQuantizeNames[std::clamp(quantize_, 0, 6)]; }
+
+Session::PendingTransport Session::pendingTransport() const {
+    PendingTransport p;
+    const auto v = engine_->pending();
+    if (v.kind == 0 || sampleRate_ <= 0) return p;
+    p.kind = v.kind == 2 ? "stop" : "locate";
+    p.atSeconds = static_cast<double>(v.at) / sampleRate_;
+    if (v.kind == 1) p.targetSeconds = static_cast<double>(v.target) / sampleRate_;
+    return p;
+}
+
 void Session::syncCuePlan(bool force) {
     const Engine* engine = engine_.get();
+    if (engine_->launchQuantize() != quantize_) engine_->setLaunchQuantize(quantize_);
     if (!force && cuePlanCues_ == cuesGen_ && cuePlanMarkers_ == markersGen_ && cuePlanRate_ == sampleRate_ &&
         cuePlanEngine_ == engine)
         return;

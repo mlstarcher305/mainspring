@@ -36,6 +36,15 @@ export interface TransportState {
         startSeconds: number;
         endSeconds: number;
     };
+    quantize?: LaunchQuantize;
+    /** A quantized locate or stop waiting for its moment; null when none. */
+    pending?: {
+        kind: "locate" | "stop";
+        /** When it happens (timeline seconds). */
+        atSeconds: number;
+        /** Where a locate goes. */
+        targetSeconds: number | null;
+    } | null;
 }
 export interface Meter {
     numerator: number;
@@ -883,6 +892,8 @@ export interface CueList {
     cues: Cue[];
     state: CueState;
 }
+/** Launch quantize: while playing, a locate (a click in the ruler), Stop and a cue jump "now" wait for the next line of this grid on the first clock (a quarter note, a half note, or 1, 2, 4 or 8 bars), or for the end of the cue or loop pass playing if that comes first. A locate's target is pulled back to the start of its grid step so playback stays in time. A second Stop while one waits stops at once; starting from stopped is never delayed. */
+export type LaunchQuantize = "none" | "1/4" | "1/2" | "1bar" | "2bars" | "4bars" | "8bars";
 /** Parameters of session.hello. */
 export interface SessionHelloParams {
     /** A short name for your program, shown in Signalbox's log. */
@@ -921,6 +932,13 @@ export interface TransportSetLoopParams {
 }
 /** Result of transport.setLoop. */
 export type TransportSetLoopResult = TransportState;
+/** Parameters of transport.setQuantize. */
+export interface TransportSetQuantizeParams {
+    /** none, 1/4, 1/2, 1bar, 2bars, 4bars or 8bars. */
+    quantize: LaunchQuantize;
+}
+/** Result of transport.setQuantize. */
+export type TransportSetQuantizeResult = TransportState;
 /** Result of clocks.list. */
 export type ClocksListResult = {
     clocks: ClockState[];
@@ -2309,6 +2327,10 @@ export interface Methods {
         params: TransportSetLoopParams;
         result: TransportSetLoopResult;
     };
+    "transport.setQuantize": {
+        params: TransportSetQuantizeParams;
+        result: TransportSetQuantizeResult;
+    };
     "clocks.list": {
         params: Record<string, never>;
         result: ClocksListResult;
@@ -2984,7 +3006,7 @@ export declare class GeneratedApi {
         record: (params: TransportRecordParams) => Promise<TransportRecordResult>;
         /**
          * Move the playhead.
-         * Every clock jumps to where it would be at that moment. Works while playing or stopped.
+         * Every clock jumps to where it would be at that moment. Works while playing or stopped. While playing with launch quantize on, it waits for the next grid line (see transport.setQuantize).
          */
         locate: (params: TransportLocateParams) => Promise<TransportLocateResult>;
         /**
@@ -2992,6 +3014,11 @@ export declare class GeneratedApi {
          * Errors: InvalidValue.
          */
         setLoop: (params: TransportSetLoopParams) => Promise<TransportSetLoopResult>;
+        /**
+         * Set launch quantize: when locates, Stop and cue jumps happen while playing.
+         * Saved with the project. See LaunchQuantize.
+         */
+        setQuantize: (params: TransportSetQuantizeParams) => Promise<TransportSetQuantizeResult>;
     };
     readonly clocks: {
         /**

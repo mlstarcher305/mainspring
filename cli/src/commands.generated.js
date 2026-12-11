@@ -105,7 +105,7 @@ export const commands = [
     "verb": "locate",
     "method": "transport.locate",
     "summary": "Move the playhead.",
-    "description": "Every clock jumps to where it would be at that moment. Works while playing or stopped.",
+    "description": "Every clock jumps to where it would be at that moment. Works while playing or stopped. While playing with launch quantize on, it waits for the next grid line (see transport.setQuantize).",
     "params": [
       {
         "name": "seconds",
@@ -166,6 +166,40 @@ export const commands = [
         "0",
         "--end-seconds",
         "4"
+      ]
+    }
+  },
+  {
+    "namespace": "transport",
+    "verb": "set-quantize",
+    "method": "transport.setQuantize",
+    "summary": "Set launch quantize: when locates, Stop and cue jumps happen while playing.",
+    "description": "Saved with the project. See LaunchQuantize.",
+    "params": [
+      {
+        "name": "quantize",
+        "flag": "quantize",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "enum": [
+          "none",
+          "1/4",
+          "1/2",
+          "1bar",
+          "2bars",
+          "4bars",
+          "8bars"
+        ],
+        "description": "none, 1/4, 1/2, 1bar, 2bars, 4bars or 8bars."
+      }
+    ],
+    "example": {
+      "name": "Jumps wait for the next bar",
+      "argv": [
+        "transport",
+        "set-quantize",
+        "1bar"
       ]
     }
   },

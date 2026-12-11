@@ -100,7 +100,7 @@ export const tools = [
   {
     "name": "transport_locate",
     "method": "transport.locate",
-    "description": "Move the playhead.\n\nEvery clock jumps to where it would be at that moment. Works while playing or stopped.\n\nExample (Go to 2 seconds): {\"seconds\":2}",
+    "description": "Move the playhead.\n\nEvery clock jumps to where it would be at that moment. Works while playing or stopped. While playing with launch quantize on, it waits for the next grid line (see transport.setQuantize).\n\nExample (Go to 2 seconds): {\"seconds\":2}",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -145,6 +145,38 @@ export const tools = [
       },
       "required": [
         "enabled"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "transport_setQuantize",
+    "method": "transport.setQuantize",
+    "description": "Set launch quantize: when locates, Stop and cue jumps happen while playing.\n\nSaved with the project. See LaunchQuantize.\n\nExample (Jumps wait for the next bar): {\"quantize\":\"1bar\"}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "quantize": {
+          "type": "string",
+          "enum": [
+            "none",
+            "1/4",
+            "1/2",
+            "1bar",
+            "2bars",
+            "4bars",
+            "8bars"
+          ],
+          "description": "none, 1/4, 1/2, 1bar, 2bars, 4bars or 8bars."
+        }
+      },
+      "required": [
+        "quantize"
       ],
       "additionalProperties": false
     },

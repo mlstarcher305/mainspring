@@ -52,6 +52,14 @@ describe("transport.setLoop", () => {
   test('unknown params are refused', () => withServer([], (s) => expectError(s, "transport.setLoop", { notAParam: 1 }, -32602)));
 });
 
+describe("transport.setQuantize", () => {
+  test("example: Jumps wait for the next bar", () => withServer([], (s) => expectResult(s, "transport.setQuantize", {"quantize":"1bar"}, {"playing":false,"recording":false,"sampleRate":48000,"positionSamples":0,"positionSeconds":0,"loop":{"enabled":false,"startSeconds":0,"endSeconds":0},"quantize":"1bar","pending":null}, ["/quantize"])));
+  test("emits transport.changed", () => withServer([], (s) => expectEvent(s, "transport.setQuantize", {"quantize":"1bar"}, "transport.changed")));
+  test("over OSC: Jumps wait for the next bar", () => withServer([], (s) => expectOscAccepted(s, "transport.setQuantize", ["1bar"])));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "transport.setQuantize", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "transport.setQuantize", { notAParam: 1 }, -32602)));
+});
+
 describe("clocks.list", () => {
   test("example: List clocks", () => withServer([], (s) => expectResult(s, "clocks.list", {}, {"clocks":[{"id":"a","bpm":120,"meter":{"numerator":4,"denominator":4},"link":null,"quarter":0,"bar":1,"beat":1},{"id":"b","bpm":90,"meter":{"numerator":7,"denominator":8},"link":null,"quarter":0,"bar":1,"beat":1}]}, [])));
   test('unknown params are refused', () => withServer([], (s) => expectError(s, "clocks.list", { notAParam: 1 }, -32602)));

@@ -296,7 +296,7 @@
     {
       "name": "transport.locate",
       "summary": "Move the playhead.",
-      "description": "Every clock jumps to where it would be at that moment. Works while playing or stopped.",
+      "description": "Every clock jumps to where it would be at that moment. Works while playing or stopped. While playing with launch quantize on, it waits for the next grid line (see transport.setQuantize).",
       "params": [
         {
           "name": "seconds",
@@ -443,6 +443,67 @@
         }
       ],
       "x-permission": "transport"
+    },
+    {
+      "name": "transport.setQuantize",
+      "summary": "Set launch quantize: when locates, Stop and cue jumps happen while playing.",
+      "description": "Saved with the project. See LaunchQuantize.",
+      "params": [
+        {
+          "name": "quantize",
+          "description": "none, 1/4, 1/2, 1bar, 2bars, 4bars or 8bars.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/LaunchQuantize"
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "$ref": "#/components/schemas/TransportState"
+        }
+      },
+      "x-osc": {
+        "args": [
+          "quantize"
+        ]
+      },
+      "x-emits": [
+        "transport.changed"
+      ],
+      "x-permission": "transport",
+      "examples": [
+        {
+          "name": "Jumps wait for the next bar",
+          "params": [
+            {
+              "name": "quantize",
+              "value": "1bar"
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "playing": false,
+              "recording": false,
+              "sampleRate": 48000,
+              "positionSamples": 0,
+              "positionSeconds": 0,
+              "loop": {
+                "enabled": false,
+                "startSeconds": 0,
+                "endSeconds": 0
+              },
+              "quantize": "1bar",
+              "pending": null
+            }
+          },
+          "x-check": [
+            "/quantize"
+          ]
+        }
+      ]
     },
     {
       "name": "clocks.list",
@@ -15599,6 +15660,42 @@
                 "minimum": 0
               }
             }
+          },
+          "quantize": {
+            "$ref": "#/components/schemas/LaunchQuantize"
+          },
+          "pending": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "additionalProperties": false,
+            "required": [
+              "kind",
+              "atSeconds",
+              "targetSeconds"
+            ],
+            "description": "A quantized locate or stop waiting for its moment; null when none.",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "locate",
+                  "stop"
+                ]
+              },
+              "atSeconds": {
+                "type": "number",
+                "description": "When it happens (timeline seconds)."
+              },
+              "targetSeconds": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "description": "Where a locate goes."
+              }
+            }
           }
         }
       },
@@ -18599,6 +18696,19 @@
             "$ref": "#/components/schemas/CueState"
           }
         }
+      },
+      "LaunchQuantize": {
+        "type": "string",
+        "enum": [
+          "none",
+          "1/4",
+          "1/2",
+          "1bar",
+          "2bars",
+          "4bars",
+          "8bars"
+        ],
+        "description": "Launch quantize: while playing, a locate (a click in the ruler), Stop and a cue jump \"now\" wait for the next line of this grid on the first clock (a quarter note, a half note, or 1, 2, 4 or 8 bars), or for the end of the cue or loop pass playing if that comes first. A locate's target is pulled back to the start of its grid step so playback stays in time. A second Stop while one waits stops at once; starting from stopped is never delayed."
       }
     },
     "errors": {

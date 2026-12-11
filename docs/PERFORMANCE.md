@@ -127,6 +127,27 @@ sb.on("cues.state", (s) => console.log(s.current, s.queued, s.waitLeft));
 
 An extension can react to `cues.state` to fire lighting looks, video or anything else as each cue starts.
 
+## Launch quantize
+
+With launch quantize on, changes made while playing wait for the next beat or bar line, so the music stays
+in time (Ableton calls this global quantization). Pick it with the **Q** button in the toolbar, or
+`transport.setQuantize`: off, a 1/4 note, a 1/2 note, or 1, 2, 4 or 8 bars. It is saved with the project.
+
+- **A click in the ruler** (any locate) waits for the next line, then jumps. The place it jumps to is pulled
+  back to the start of its own bar (or note, or group of bars), so you land on a downbeat: with 1 bar, clicking
+  anywhere in bar 9 while bar 4 plays comes in at the top of bar 9 when bar 4 ends.
+- **Stop** waits for the next line. Press it again to stop at once.
+- **Cue jumps "now"** wait for the next line too.
+- Playing from stopped starts at once.
+- The ruler shows what is waiting: a dashed orange line with a flag where a jump will land and "jump in 1.6 s",
+  and a thin line where it happens (or "stop in ..."). `transport.get` and `transport.changed` carry it as
+  `pending`. Cancel in the cue list (or `cues.cancel`) drops it.
+
+The grid is the **first clock's** (the top clock row). Other clocks keep their own tempo; after the jump
+every clock is placed where it belongs at the new position, as with any locate. When a vamp or the loop
+would come round before the next grid line (a 4-bar grid over a 1-bar vamp), the end of the vamp or loop
+pass counts as the line, since the timeline never reaches the grid line from inside it.
+
 ## CPU load and dropouts
 
 `performance.get` (or `signalbox performance get`) says how hard the audio callback is working, so you can

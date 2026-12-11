@@ -250,3 +250,84 @@ TEST_SUITE("cues") {
         CHECK(pos(r.s) == kSec + kSec / 2);
     }
 }
+
+TEST_SUITE("cues") {
+    TEST_CASE("launch quantize: a locate while playing waits for the bar and lands on a bar") {
+        Rig r;  // 120 bpm 4/4: a bar is 2 seconds
+        REQUIRE(r.s.setLaunchQuantize("1bar"));
+        CHECK_FALSE(r.s.setLaunchQuantize("3bars"));
+        r.s.play();
+        run(r.s, kSec / 2);  // at 0.5
+        r.s.locateSeconds(5.3);  // inside the bar 4..6
+        run(r.s, kBlock);
+        auto p = r.s.pendingTransport();
+        CHECK(p.kind == "locate");
+        CHECK(p.atSeconds == doctest::Approx(2.0));
+        CHECK(p.targetSeconds == doctest::Approx(4.0));
+        run(r.s, kSec + kSec / 2 - kBlock);  // reaches 2.0 then 0... it jumps to 4.0
+        CHECK(pos(r.s) == 4 * kSec);
+        CHECK(r.s.pendingTransport().kind.empty());
+        // Stopped, a locate is immediate.
+        r.s.stop();
+        run(r.s, kBlock);
+        r.s.locateSeconds(5.3);
+        run(r.s, kBlock);
+        CHECK(pos(r.s) == static_cast<int64_t>(5.3 * kSec));
+    }
+
+    TEST_CASE("launch quantize: stop waits for the beat; a second stop stops now") {
+        Rig r;
+        REQUIRE(r.s.setLaunchQuantize("1/4"));  // a quarter is half a second
+        r.s.play();
+        run(r.s, kSec / 5);
+        r.s.stop();
+        run(r.s, kBlock);
+        CHECK(r.s.engine().isPlaying());
+        CHECK(r.s.pendingTransport().kind == "stop");
+        run(r.s, kSec / 2);
+        CHECK_FALSE(r.s.engine().isPlaying());
+
+        r.s.play();
+        run(r.s, kSec / 5);
+        r.s.stop();
+        run(r.s, kBlock);
+        r.s.stop();
+        run(r.s, kBlock);
+        CHECK_FALSE(r.s.engine().isPlaying());
+    }
+
+    TEST_CASE("launch quantize: a cue jump now waits for the boundary; saved with the project") {
+        Rig r;
+        const auto a = r.cue(0, CueFollow::Loop);  // 1..2, a 2-beat vamp
+        r.cue(1);                                  // 2..3
+        const auto d = r.cue(3);                   // 4..5
+        REQUIRE(r.s.setLaunchQuantize("1/2"));     // every second
+        r.go();  // stopped: Go is immediate, at 1.0
+        CHECK(pos(r.s) == kSec + kBlock);
+        run(r.s, kSec / 4);  // 1.25 + a block
+        std::string error;
+        REQUIRE(r.s.cueJump(d, "now", true, error));
+        run(r.s, kBlock);
+        CHECK(r.s.cueState().queued == d);
+        CHECK(r.s.cueState().current == a);
+        const int64_t before = pos(r.s);   // about 1.26
+        run(r.s, kSec);                    // the half note line at 2.0 (also the vamp's end) jumps to D
+        CHECK(r.s.cueState().current == d);
+        CHECK(pos(r.s) == 4 * kSec + (before + kSec - 2 * kSec));
+
+        // A 4-bar grid line is far past a short vamp's end: the vamp's end counts.
+        REQUIRE(r.s.setLaunchQuantize("4bars"));
+        REQUIRE(r.s.cueJump(a, "now", true, error));
+        run(r.s, kBlock);
+        REQUIRE(r.s.cueJump(d, "now", true, error));  // still in A at ~1.0 (queued for 2.0)
+        run(r.s, kBlock);
+        CHECK(r.s.cueState().queued == d);
+        run(r.s, kSec);
+        CHECK(r.s.cueState().current == d);
+
+        Session again;
+        again.prepare(kRate, kBlock, 0, 2);
+        REQUIRE_MESSAGE(again.loadJson(r.s.toJson(), {}, error), error);
+        CHECK(again.launchQuantize() == "4bars");
+    }
+}

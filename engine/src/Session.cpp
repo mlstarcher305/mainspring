@@ -1863,6 +1863,7 @@ std::string Session::toJson() const {
                        {{"enabled", engine_->loopEnabled()},
                         {"startSeconds", samplesToSeconds(engine_->loopStart())},
                         {"endSeconds", samplesToSeconds(engine_->loopEnd())}}}};
+    if (quantize_ != 0) j["transport"]["quantize"] = launchQuantize();
     json clocks = json::array();
     for (const auto& c : clocks_) {
         json cj = {{"id", c.id}, {"bpm", c.bpm}, {"meter", {c.meter.numerator, c.meter.denominator}}};
@@ -2235,6 +2236,9 @@ bool Session::loadJson(const std::string& text, const std::string& baseDir, std:
             loopStart = l.value("startSeconds", 0.0);
             loopEnd = l.value("endSeconds", 0.0);
         }
+        quantize_ = 0;
+        if (j.contains("transport") && j["transport"].is_object())
+            quantize_ = std::max(0, quantizeMode(j["transport"].value("quantize", std::string("none"))));
     } catch (const std::exception& e) {
         error = e.what();
         return false;

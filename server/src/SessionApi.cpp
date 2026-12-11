@@ -200,8 +200,21 @@ SessionApi::SessionApi(Api& api, Session& session, std::string appVersion, std::
         t["playing"] = true;
         return t;
     });
+    api_.on("transport.setQuantize", [this](const json& p, CallContext&) {
+        if (!session_.setLaunchQuantize(p["quantize"].get<std::string>()))
+            throw ApiError(errc::InvalidValue, "quantize is none, 1/4, 1/2, 1bar, 2bars, 4bars or 8bars");
+        return transportJson(session_.state());
+    });
     api_.on("transport.stop", [this](const json&, CallContext&) {
+        const SessionState before = session_.state();
+        const bool quantized = before.transport.playing && session_.launchQuantize() != "none" &&
+                               session_.pendingTransport().kind != "stop";
         session_.stop();
+        if (quantized) {
+            // Launch quantize: it stops at the next grid line (a second Stop stops now).
+            settleCues();
+            return transportJson(session_.state());
+        }
         expectPlaying(false);
         json t = transportJson(session_.state());
         t["playing"] = false;
@@ -834,7 +847,17 @@ json SessionApi::transportJson(const SessionState& s) const {
             {"positionSeconds", std::max(0.0, t.positionSeconds)},
             {"loop", {{"enabled", t.loopEnabled},
                       {"startSeconds", std::max(0.0, t.loopStartSeconds)},
-                      {"endSeconds", std::max(0.0, t.loopEndSeconds)}}}};
+                      {"endSeconds", std::max(0.0, t.loopEndSeconds)}}},
+            {"quantize", session_.launchQuantize()},
+            {"pending", pendingJson()}};
+}
+
+json SessionApi::pendingJson() const {
+    const auto p = session_.pendingTransport();
+    if (p.kind.empty()) return nullptr;
+    return {{"kind", p.kind},
+            {"atSeconds", std::max(0.0, p.atSeconds)},
+            {"targetSeconds", p.targetSeconds < 0 ? json(nullptr) : json(p.targetSeconds)}};
 }
 
 json SessionApi::projectJson(const SessionState& s, bool withDocument) const {
@@ -1012,6 +1035,10 @@ void SessionApi::publish(Server& server) {
         const bool arrived = s.transport.playing == (expectedPlaying_ == 1);
         holdTransport = !arrived && std::chrono::steady_clock::now() - expectedSince_ < std::chrono::milliseconds(500);
         if (!holdTransport) expectedPlaying_ = -1;
+    }
+    if (json pend = pendingJson(); pend != lastPending_) {
+        lastPending_ = pend;
+        transportChanged_ = true;
     }
     if (!holdTransport && (transportChanged_ || s.transport.playing != lastPlaying_)) {
         transportChanged_ = false;

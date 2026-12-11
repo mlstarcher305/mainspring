@@ -4,6 +4,7 @@
 #pragma once
 
 #include <array>
+#include <algorithm>
 #include <atomic>
 #include <memory>
 #include <mutex>
@@ -271,6 +272,21 @@ public:
     // recording while playback continues.
     void record(bool on);
 
+    // ---- launch quantize. While playing, a locate (a click in the ruler),
+    // Stop and a cue jump "now" wait for the next boundary of the first
+    // clock: 1 = a quarter note, 2 = a half note, 3..6 = 1, 2, 4, 8 bars,
+    // 0 = off. A locate's target is pulled back to the start of its own
+    // grid step (bar, or note) so playback lands in time. A second Stop while
+    // one is waiting stops at once. Starting from stopped is never delayed.
+    void setLaunchQuantize(int mode) { quantize_.store(std::clamp(mode, 0, 6)); }
+    int launchQuantize() const { return quantize_.load(); }
+    struct PendingView {
+        int kind = 0;           // 0 nothing, 1 locate, 2 stop
+        int64_t at = -1;        // the sample it happens on
+        int64_t target = -1;    // where a locate goes
+    };
+    PendingView pending() const;
+
     // ---- cue list (live playback)
     // A cue is a stretch of the timeline and what happens when the playhead
     // reaches its end. The message thread publishes the cues in play order as
@@ -410,6 +426,12 @@ private:
     void cueArrive(int64_t at, int frameOffset);
     void cueGoNow(int step, bool play);
     void publishCues();
+    // Launch quantize (audio thread).
+    int64_t nextQuantum(int64_t sample) const;
+    int64_t gridQuantum(int64_t sample) const;
+    int64_t snapToQuantum(int64_t sample) const;
+    void doStop();
+    void requantize();
 
     std::array<Clock, kMaxClocks> clocks_;
     std::vector<std::string> clockIds_;
@@ -476,8 +498,13 @@ private:
     int cueCur_ = -1;
     int cueQueued_ = -1;
     int64_t cueQueuedAt_ = -1;
+    bool cueQueuedBar_ = false;  // a timed jump at the next bar (not a launch-quantize step)
     int64_t cueWaitUntil_ = -1;  // in deviceSamples_
     std::atomic<int> cueCurOut_{-1};
+    std::atomic<int> quantize_{0};
+    int64_t pendLocate_ = -1, pendLocateAt_ = -1, pendStopAt_ = -1;
+    std::atomic<int> pendKindOut_{0};
+    std::atomic<int64_t> pendAtOut_{-1}, pendTargetOut_{-1};
     std::atomic<int> cueQueuedOut_{-1};
     std::atomic<int64_t> cueQueuedAtOut_{-1};
     std::atomic<int64_t> cueWaitLeftOut_{-1};

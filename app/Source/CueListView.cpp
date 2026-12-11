@@ -403,11 +403,11 @@ void CueListView::paintStage(juce::Graphics& g) {
     for (size_t i = 0; i < cues.size(); ++i)
         if (cues[i].id == state_.current) cur = static_cast<int>(i);
     const bool waiting = state_.waitLeft >= 0 && !state_.playing;
-    const float big = juce::jlimit(28.0f, 140.0f, r.getHeight() / 5.0f);
+    const float big = juce::jlimit(32.0f, 160.0f, r.getHeight() / 3.8f);
 
     // The cue now (or the one standing ready).
     g.setColour(t.textDim);
-    g.setFont(t.font(big * 0.28f, true));
+    g.setFont(t.font(big * 0.3f, true));
     g.drawText(waiting ? "NEXT IN" : (state_.playing ? "NOW" : "READY"), r.removeFromTop(juce::roundToInt(big * 0.4f)),
                juce::Justification::centredLeft);
     auto titleRow = r.removeFromTop(juce::roundToInt(big * 1.2f));

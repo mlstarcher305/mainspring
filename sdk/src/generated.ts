@@ -48,6 +48,15 @@ export interface TransportState {
     startSeconds: number;
     endSeconds: number;
   };
+  quantize?: LaunchQuantize;
+  /** A quantized locate or stop waiting for its moment; null when none. */
+  pending?: {
+    kind: "locate" | "stop";
+    /** When it happens (timeline seconds). */
+    atSeconds: number;
+    /** Where a locate goes. */
+    targetSeconds: number | null;
+  } | null;
 }
 
 export interface Meter {
@@ -977,6 +986,9 @@ export interface CueList {
   state: CueState;
 }
 
+/** Launch quantize: while playing, a locate (a click in the ruler), Stop and a cue jump "now" wait for the next line of this grid on the first clock (a quarter note, a half note, or 1, 2, 4 or 8 bars), or for the end of the cue or loop pass playing if that comes first. A locate's target is pulled back to the start of its grid step so playback stays in time. A second Stop while one waits stops at once; starting from stopped is never delayed. */
+export type LaunchQuantize = "none" | "1/4" | "1/2" | "1bar" | "2bars" | "4bars" | "8bars";
+
 // ---------------------------------------------------------------- methods
 
 /** Parameters of session.hello. */
@@ -1027,6 +1039,15 @@ export interface TransportSetLoopParams {
 
 /** Result of transport.setLoop. */
 export type TransportSetLoopResult = TransportState;
+
+/** Parameters of transport.setQuantize. */
+export interface TransportSetQuantizeParams {
+  /** none, 1/4, 1/2, 1bar, 2bars, 4bars or 8bars. */
+  quantize: LaunchQuantize;
+}
+
+/** Result of transport.setQuantize. */
+export type TransportSetQuantizeResult = TransportState;
 
 /** Result of clocks.list. */
 export type ClocksListResult = {
@@ -2650,6 +2671,7 @@ export interface Methods {
   "transport.record": { params: TransportRecordParams; result: TransportRecordResult };
   "transport.locate": { params: TransportLocateParams; result: TransportLocateResult };
   "transport.setLoop": { params: TransportSetLoopParams; result: TransportSetLoopResult };
+  "transport.setQuantize": { params: TransportSetQuantizeParams; result: TransportSetQuantizeResult };
   "clocks.list": { params: Record<string, never>; result: ClocksListResult };
   "clocks.get": { params: ClocksGetParams; result: ClocksGetResult };
   "clocks.add": { params: ClocksAddParams; result: ClocksAddResult };
@@ -2871,7 +2893,7 @@ export interface Events {
 
 export type MethodName = keyof Methods;
 
-export const METHOD_NAMES: MethodName[] = ["session.hello","transport.play","transport.stop","transport.get","transport.record","transport.locate","transport.setLoop","clocks.list","clocks.get","clocks.add","clocks.setTempo","clocks.setMeter","clocks.setTempoChanges","clocks.setMeterChanges","clocks.link","clocks.unlink","tracks.list","tracks.get","tracks.add","tracks.remove","tracks.move","tracks.freeze","tracks.bounce","tracks.unfreeze","tracks.update","tracks.setInput","slots.set","clips.addMidi","clips.addAudio","clips.setNotes","clips.move","clips.setLength","clips.remove","mixer.get","mixer.addBus","mixer.removeBus","mixer.updateBus","mixer.setBusSlot","mixer.strip","mixer.setOutput","mixer.setMixTarget","mixer.setSend","mixer.setAutomation","mixer.setAutomationEnabled","mixer.parameters","mixer.setParameter","export.start","export.get","export.cancel","project.get","project.new","project.save","project.open","theme.list","theme.get","theme.set","theme.save","theme.remove","theme.tokens","theme.check","layout.list","layout.get","layout.set","layout.save","layout.remove","layout.check","extensions.list","extensions.install","extensions.uninstall","extensions.setEnabled","extensions.restart","extensions.logs","events.subscribe","events.unsubscribe","sync.get","sync.set","clips.trim","clips.split","clips.duplicate","clips.setLoop","clips.setFades","clips.setGain","clips.setFollowTempo","clips.rename","clips.setMuted","clips.setLane","clips.comp","clips.setEnvelope","clips.reverse","clips.normalize","clips.transients","clips.slice","clips.peaks","ports.register","ports.unregister","ports.list","signals.registerType","signals.listTypes","signals.get","signals.set","signals.setLane","project.preload","show.get","show.set","bus.post","clips.setControls","markers.list","markers.add","markers.update","markers.remove","mixer.controls","mixer.setControl","mixer.pinControl","mixer.unpinControl","mixer.declareControls","mixer.groups","mixer.addGroup","mixer.updateGroup","mixer.removeGroup","mixer.learn","mixer.unlearn","mixer.meters","mixer.resetMeters","mixer.setSlotBypass","mixer.setSlotMix","mixer.moveSlot","kinds.list","kinds.get","kinds.register","kinds.unregister","kinds.setEnabled","kinds.reload","library.list","library.setEnabled","library.reload","library.remove","performance.get","performance.reset","cues.list","cues.add","cues.update","cues.remove","cues.move","cues.fromMarkers","cues.get","cues.go","cues.jump","cues.cancel"];
+export const METHOD_NAMES: MethodName[] = ["session.hello","transport.play","transport.stop","transport.get","transport.record","transport.locate","transport.setLoop","transport.setQuantize","clocks.list","clocks.get","clocks.add","clocks.setTempo","clocks.setMeter","clocks.setTempoChanges","clocks.setMeterChanges","clocks.link","clocks.unlink","tracks.list","tracks.get","tracks.add","tracks.remove","tracks.move","tracks.freeze","tracks.bounce","tracks.unfreeze","tracks.update","tracks.setInput","slots.set","clips.addMidi","clips.addAudio","clips.setNotes","clips.move","clips.setLength","clips.remove","mixer.get","mixer.addBus","mixer.removeBus","mixer.updateBus","mixer.setBusSlot","mixer.strip","mixer.setOutput","mixer.setMixTarget","mixer.setSend","mixer.setAutomation","mixer.setAutomationEnabled","mixer.parameters","mixer.setParameter","export.start","export.get","export.cancel","project.get","project.new","project.save","project.open","theme.list","theme.get","theme.set","theme.save","theme.remove","theme.tokens","theme.check","layout.list","layout.get","layout.set","layout.save","layout.remove","layout.check","extensions.list","extensions.install","extensions.uninstall","extensions.setEnabled","extensions.restart","extensions.logs","events.subscribe","events.unsubscribe","sync.get","sync.set","clips.trim","clips.split","clips.duplicate","clips.setLoop","clips.setFades","clips.setGain","clips.setFollowTempo","clips.rename","clips.setMuted","clips.setLane","clips.comp","clips.setEnvelope","clips.reverse","clips.normalize","clips.transients","clips.slice","clips.peaks","ports.register","ports.unregister","ports.list","signals.registerType","signals.listTypes","signals.get","signals.set","signals.setLane","project.preload","show.get","show.set","bus.post","clips.setControls","markers.list","markers.add","markers.update","markers.remove","mixer.controls","mixer.setControl","mixer.pinControl","mixer.unpinControl","mixer.declareControls","mixer.groups","mixer.addGroup","mixer.updateGroup","mixer.removeGroup","mixer.learn","mixer.unlearn","mixer.meters","mixer.resetMeters","mixer.setSlotBypass","mixer.setSlotMix","mixer.moveSlot","kinds.list","kinds.get","kinds.register","kinds.unregister","kinds.setEnabled","kinds.reload","library.list","library.setEnabled","library.reload","library.remove","performance.get","performance.reset","cues.list","cues.add","cues.update","cues.remove","cues.move","cues.fromMarkers","cues.get","cues.go","cues.jump","cues.cancel"];
 export const EVENT_NAMES: EventName[] = ["transport.changed","clocks.tick","clocks.changed","tracks.changed","track.changed","clips.changed","slot.changed","mixer.changed","export.progress","project.changed","recording.finished","session.error","extensions.changed","extensions.log","ports.frame","show.changed","bus.message","theme.changed","layout.changed","markers.changed","performance.dropout","cues.changed","cues.state"];
 
 // ---------------------------------------------------------------- typed facade
@@ -2907,7 +2929,7 @@ export class GeneratedApi {
     record: (params: TransportRecordParams): Promise<TransportRecordResult> => this.caller.call("transport.record", params ?? {}),
     /**
      * Move the playhead.
-     * Every clock jumps to where it would be at that moment. Works while playing or stopped.
+     * Every clock jumps to where it would be at that moment. Works while playing or stopped. While playing with launch quantize on, it waits for the next grid line (see transport.setQuantize).
      */
     locate: (params: TransportLocateParams): Promise<TransportLocateResult> => this.caller.call("transport.locate", params ?? {}),
     /**
@@ -2915,6 +2937,11 @@ export class GeneratedApi {
      * Errors: InvalidValue.
      */
     setLoop: (params: TransportSetLoopParams): Promise<TransportSetLoopResult> => this.caller.call("transport.setLoop", params ?? {}),
+    /**
+     * Set launch quantize: when locates, Stop and cue jumps happen while playing.
+     * Saved with the project. See LaunchQuantize.
+     */
+    setQuantize: (params: TransportSetQuantizeParams): Promise<TransportSetQuantizeResult> => this.caller.call("transport.setQuantize", params ?? {}),
   };
   readonly clocks = {
     /**

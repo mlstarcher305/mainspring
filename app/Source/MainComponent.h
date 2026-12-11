@@ -198,6 +198,9 @@ private:
     IconButton loopButton_{"loop", "Loop on or off (Cmd-L). Drag in the top of the ruler to set the loop; drag across "
                                    "the lanes and press Cmd-L to loop that range."};
     IconButton syncButton_{"sync", "Ableton Link, MIDI clock in and MIDI clock out"};
+    IconButton quantizeButton_{"quantize", "Launch quantize: while playing, clicks in the ruler, Stop and cue jumps wait for the "
+                                       "next beat or bar of the first clock, so playback stays in time"};
+    void showQuantizeMenu();
     // Show-safe mode (performance): the button, and what the window last applied.
     IconButton showButton_{"show", "Show-safe mode for playing live: the project's structure is locked (no editing, "
                                    "adding or removing) while transport, tempo, faders, mutes and knobs stay live. "

@@ -254,7 +254,7 @@ await ms.transport.record({ on: true });
 
 ### transport.locate
 
-Move the playhead. Every clock jumps to where it would be at that moment. Works while playing or stopped.
+Move the playhead. Every clock jumps to where it would be at that moment. Works while playing or stopped. While playing with launch quantize on, it waits for the next grid line (see transport.setQuantize).
 
 | Parameter | Type | Required | Description |
 |---|---|---|---|
@@ -347,6 +347,54 @@ await ms.transport.setLoop({ enabled: true, startSeconds: 0, endSeconds: 4 });
     "startSeconds": 0,
     "endSeconds": 4
   }
+}
+```
+
+### transport.setQuantize
+
+Set launch quantize: when locates, Stop and cue jumps happen while playing. Saved with the project. See LaunchQuantize.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `quantize` | `LaunchQuantize` | yes | none, 1/4, 1/2, 1bar, 2bars, 4bars or 8bars. (one of "none", "1/4", "1/2", "1bar", "2bars", "4bars", "8bars") |
+
+Result: `TransportState`
+
+OSC: `/signalbox/transport/setQuantize` with arguments `quantize`
+
+Sends: `transport.changed`
+
+Example, Jumps wait for the next bar:
+
+```ts
+await ms.transport.setQuantize({ quantize: "1bar" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "transport.setQuantize",
+  "params": {
+    "quantize": "1bar"
+  }
+}
+```
+
+```json
+{
+  "playing": false,
+  "recording": false,
+  "sampleRate": 48000,
+  "positionSamples": 0,
+  "positionSeconds": 0,
+  "loop": {
+    "enabled": false,
+    "startSeconds": 0,
+    "endSeconds": 0
+  },
+  "quantize": "1bar",
+  "pending": null
 }
 ```
 
@@ -10489,6 +10537,15 @@ type TransportState = {
     startSeconds: number;
     endSeconds: number;
   };
+  quantize?: LaunchQuantize;
+  /** A quantized locate or stop waiting for its moment; null when none. */
+  pending?: {
+    kind: "locate" | "stop";
+    /** When it happens (timeline seconds). */
+    atSeconds: number;
+    /** Where a locate goes. */
+    targetSeconds: number | null;
+  } | null;
 };
 ```
 
@@ -11784,6 +11841,14 @@ type CueList = {
   cues: Cue[];
   state: CueState;
 };
+```
+
+### LaunchQuantize
+
+Launch quantize: while playing, a locate (a click in the ruler), Stop and a cue jump "now" wait for the next line of this grid on the first clock (a quarter note, a half note, or 1, 2, 4 or 8 bars), or for the end of the cue or loop pass playing if that comes first. A locate's target is pulled back to the start of its grid step so playback stays in time. A second Stop while one waits stops at once; starting from stopped is never delayed.
+
+```ts
+type LaunchQuantize = "none" | "1/4" | "1/2" | "1bar" | "2bars" | "4bars" | "8bars";
 ```
 
 ## Error codes

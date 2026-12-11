@@ -47,6 +47,7 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#transport.record">transport.record</a>
 <a href="#transport.locate">transport.locate</a>
 <a href="#transport.setLoop">transport.setLoop</a>
+<a href="#transport.setQuantize">transport.setQuantize</a>
 <h2>clocks</h2>
 <a href="#clocks.list">clocks.list</a>
 <a href="#clocks.get">clocks.get</a>
@@ -321,6 +322,7 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#type-Cue">Cue</a>
 <a href="#type-CueState">CueState</a>
 <a href="#type-CueList">CueList</a>
+<a href="#type-LaunchQuantize">LaunchQuantize</a>
 </nav><main>
 <h1 class="title">Signalbox API</h1><p class="lead">Control Signalbox from outside the app. Every call is JSON-RPC 2.0 over a WebSocket at ws://&lt;host&gt;:7400/api, and most calls can also be sent as OSC messages over UDP to port 7401. This file is the single source of truth: the server validates every request against it, and the TypeScript SDK, the reference docs and the contract tests are generated from it.</p>
 <h2 class="sec">Concepts</h2>
@@ -478,7 +480,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 <div class="lbl">OSC</div><pre>/signalbox/transport/record true</pre>
 </section>
 <section class="m" id="transport.locate"><h3>transport.locate</h3><p class="sum">Move the playhead.</p>
-<p class="desc">Every clock jumps to where it would be at that moment. Works while playing or stopped.</p>
+<p class="desc">Every clock jumps to where it would be at that moment. Works while playing or stopped. While playing with launch quantize on, it waits for the next grid line (see transport.setQuantize).</p>
 <div class="tags"><span class="tag">OSC /signalbox/transport/locate seconds</span><span class="tag">sends transport.changed</span></div>
 <table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
 <tr><td><code>seconds</code> <span class="req">required</span></td><td><code>number</code></td><td>Where to go, in seconds from the start of the timeline. <span style="color:var(--muted)">(≥ 0)</span></td></tr>
@@ -542,6 +544,39 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   }
 }</pre></div></div>
 <div class="lbl">OSC</div><pre>/signalbox/transport/setLoop true 0 4</pre>
+</section>
+<section class="m" id="transport.setQuantize"><h3>transport.setQuantize</h3><p class="sum">Set launch quantize: when locates, Stop and cue jumps happen while playing.</p>
+<p class="desc">Saved with the project. See LaunchQuantize.</p>
+<div class="tags"><span class="tag">OSC /signalbox/transport/setQuantize quantize</span><span class="tag">sends transport.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>quantize</code> <span class="req">required</span></td><td><code>LaunchQuantize</code></td><td>none, 1/4, 1/2, 1bar, 2bars, 4bars or 8bars. <span style="color:var(--muted)">(one of &quot;none&quot;, &quot;1/4&quot;, &quot;1/2&quot;, &quot;1bar&quot;, &quot;2bars&quot;, &quot;4bars&quot;, &quot;8bars&quot;)</span></td></tr>
+</table>
+<div>Result: <code><a href="#type-TransportState">TransportState</a></code></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Jumps wait for the next bar</div>
+<pre>await ms.transport.setQuantize({ quantize: &quot;1bar&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;transport.setQuantize&quot;,
+  &quot;params&quot;: {
+    &quot;quantize&quot;: &quot;1bar&quot;
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;playing&quot;: false,
+  &quot;recording&quot;: false,
+  &quot;sampleRate&quot;: 48000,
+  &quot;positionSamples&quot;: 0,
+  &quot;positionSeconds&quot;: 0,
+  &quot;loop&quot;: {
+    &quot;enabled&quot;: false,
+    &quot;startSeconds&quot;: 0,
+    &quot;endSeconds&quot;: 0
+  },
+  &quot;quantize&quot;: &quot;1bar&quot;,
+  &quot;pending&quot;: null
+}</pre></div></div>
+<div class="lbl">OSC</div><pre>/signalbox/transport/setQuantize &quot;1bar&quot;</pre>
 </section>
 <h2 class="sec">clocks</h2>
 <section class="m" id="clocks.list"><h3>clocks.list</h3><p class="sum">List every clock with its tempo, meter, link and position.</p>
@@ -7659,6 +7694,15 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
     startSeconds: number;
     endSeconds: number;
   };
+  quantize?: LaunchQuantize;
+  /** A quantized locate or stop waiting for its moment; null when none. */
+  pending?: {
+    kind: &quot;locate&quot; | &quot;stop&quot;;
+    /** When it happens (timeline seconds). */
+    atSeconds: number;
+    /** Where a locate goes. */
+    targetSeconds: number | null;
+  } | null;
 };</pre></section>
 <section class="m" id="type-Meter"><h3>Meter</h3>
 <pre>type Meter = {
@@ -8544,6 +8588,8 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   cues: Cue[];
   state: CueState;
 };</pre></section>
+<section class="m" id="type-LaunchQuantize"><h3>LaunchQuantize</h3><p class="desc">Launch quantize: while playing, a locate (a click in the ruler), Stop and a cue jump &quot;now&quot; wait for the next line of this grid on the first clock (a quarter note, a half note, or 1, 2, 4 or 8 bars), or for the end of the cue or loop pass playing if that comes first. A locate's target is pulled back to the start of its grid step so playback stays in time. A second Stop while one waits stops at once; starting from stopped is never delayed.</p>
+<pre>type LaunchQuantize = &quot;none&quot; | &quot;1/4&quot; | &quot;1/2&quot; | &quot;1bar&quot; | &quot;2bars&quot; | &quot;4bars&quot; | &quot;8bars&quot;;</pre></section>
 <h2 class="sec">Error codes</h2><table><tr><th>Code</th><th>Name</th><th>Meaning</th></tr>
 <tr><td><code>1001</code></td><td>NotFound</td><td>Not found: Names the clock or track that does not exist.</td></tr>
 <tr><td><code>1002</code></td><td>InvalidLink</td><td>Invalid link: The link would make a clock follow itself, directly or through other clocks.</td></tr>

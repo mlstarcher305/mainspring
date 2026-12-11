@@ -273,6 +273,19 @@ public:
     void record(bool on);
     void locateSeconds(double seconds);
     void setLoop(bool enabled, double startSeconds, double endSeconds);
+    // Launch quantize: "none", "1/4", "1/2", "1bar", "2bars", "4bars" or
+    // "8bars". While playing, locates, Stop and cue jumps wait for the next
+    // boundary of the first clock (see Engine::setLaunchQuantize). Saved with
+    // the project; not an undo step.
+    bool setLaunchQuantize(const std::string& mode);
+    std::string launchQuantize() const;
+    // A quantized locate or stop waiting for its boundary.
+    struct PendingTransport {
+        std::string kind;            // "", "locate" or "stop"
+        double atSeconds = -1.0;     // when it happens
+        double targetSeconds = -1.0; // where a locate goes
+    };
+    PendingTransport pendingTransport() const;
 
     // ---- clocks
     std::string addClock(double bpm = 120.0, int numerator = 4, int denominator = 4, const std::string& id = {});
@@ -663,6 +676,8 @@ private:
     // What the engine's cue plan was built from, to rebuild it when it changes.
     uint64_t cuePlanCues_ = ~0ull, cuePlanMarkers_ = ~0ull;
     double cuePlanRate_ = 0.0;
+    int quantize_ = 0;  // Engine::setLaunchQuantize's mode
+    static int quantizeMode(const std::string& name);  // -1 when unknown
     const Engine* cuePlanEngine_ = nullptr;
     void cuesFromJson(const nlohmann::json& project);
     nlohmann::json cuesToJson() const;

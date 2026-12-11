@@ -122,6 +122,36 @@ public:
         const float px = owner_.secondsToX(st.transport.positionSeconds);
         g.setColour(T().playhead);
         g.fillRect(juce::Rectangle<float>(px - 1, 0, 2, h));
+
+        // Launch quantize: where a waiting locate will land, and when.
+        const auto pend = owner_.host_.session().pendingTransport();
+        if (!pend.kind.empty()) {
+            const juce::String when = juce::String(std::max(0.0, pend.atSeconds - st.transport.positionSeconds), 1) + " s";
+            g.setFont(T().font(T().smallFontSize, true));
+            if (pend.kind == "locate" && pend.targetSeconds >= 0) {
+                const float tx = owner_.secondsToX(pend.targetSeconds);
+                g.setColour(T().warning);
+                for (float y = 0; y < h; y += 6.0f) g.fillRect(juce::Rectangle<float>(tx - 1, y, 2, 3));
+                juce::Path tri;
+                tri.addTriangle(tx - 6, 0, tx + 6, 0, tx, 8);
+                g.fillPath(tri);
+                const juce::Rectangle<int> label(static_cast<int>(tx) + 4, static_cast<int>(lane), 76, static_cast<int>(h - lane));
+                g.setColour(T().ruler);
+                g.fillRect(label);
+                g.setColour(T().warning);
+                g.drawText("jump in " + when, label.withTrimmedLeft(3), juce::Justification::centredLeft);
+            }
+            const float ax = owner_.secondsToX(pend.atSeconds);
+            g.setColour(T().warning.withAlpha(0.8f));
+            g.fillRect(juce::Rectangle<float>(ax - 0.5f, 0, 1, h));
+            if (pend.kind == "stop") {
+                const juce::Rectangle<int> label(static_cast<int>(ax) + 3, static_cast<int>(lane), 72, static_cast<int>(h - lane));
+                g.setColour(T().ruler);
+                g.fillRect(label);
+                g.setColour(T().warning);
+                g.drawText("stop in " + when, label.withTrimmedLeft(3), juce::Justification::centredLeft);
+            }
+        }
     }
 
     void mouseMove(const juce::MouseEvent& e) override {
