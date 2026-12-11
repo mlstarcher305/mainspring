@@ -21,6 +21,11 @@
 //   sb_midi(i32 status, i32 data1, i32 data2, i32 frame)   before sb_process
 //   sb_time(f64 bpm, f64 quarter, i32 playing)              before sb_process
 //   sb_latency() -> i32                 samples of delay it adds
+// A MIDI effect ("midiEffect": true in its meta) needs no audio exports;
+// instead it gets sb_time and sb_midi for the block, then:
+//   sb_process_midi(i32 frames) -> i32  how many events it wrote
+//   sb_midi_out() -> i32                address of up to 512 events of four
+//                                       i32 each: status, data1, data2, frame
 #pragma once
 
 #include <cstdint>

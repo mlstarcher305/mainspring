@@ -70,6 +70,7 @@ void Track::prepare(double sampleRate, int maxBlockSize, int numChannels) {
     midi_.clear();
     midi_.reserve(1024);
     instrument_.prepare(sampleRate, maxBlockSize, numChannels);
+    midiFx_.prepare(sampleRate, maxBlockSize);
     inserts_.prepare(sampleRate, maxBlockSize, numChannels);
     mix.prepare(2, maxBlockSize);
     if (initialInstrument_) instrument_.requestSwap(std::move(initialInstrument_), 0.0);
@@ -84,6 +85,7 @@ void Track::resetPosition() {
 
 int Track::collectGarbage() {
     int n = instrument_.collectGarbage();
+    n += midiFx_.collectGarbage();
     n += inserts_.collectGarbage();
     return n;
 }
@@ -411,6 +413,8 @@ void Track::render(const Clock& clock, int64_t startSample, int numFrames, bool 
                      [](const MidiEvent& a, const MidiEvent& b) { return a.offset < b.offset; });
 
     const TimeInfo time = TimeInfo::fromClock(clock, startSample, playing);
+    // MIDI effects change the notes before anything plays them.
+    midiFx_.process(midi_, numFrames, time, stopNotes);
     const int ch = static_cast<int>(bufferPtrs_.size());
     instrument_.process(bufferPtrs_.data(), ch, numFrames, midi_, time);
     if (playing && clips) renderAudioClips(*clips, clock, startSample, numFrames);

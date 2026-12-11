@@ -8,7 +8,10 @@ namespace signalbox::app {
 HostedPlugin::HostedPlugin(std::unique_ptr<juce::AudioPluginInstance> instance) : plugin_(std::move(instance)) {
     const auto desc = plugin_->getPluginDescription();
     name_ = desc.name;
-    instrument_ = desc.isInstrument || (plugin_->getTotalNumInputChannels() == 0 && plugin_->acceptsMidi());
+    midiEffect_ = plugin_->isMidiEffect() ||
+                  (plugin_->acceptsMidi() && plugin_->producesMidi() && plugin_->getTotalNumOutputChannels() == 0);
+    instrument_ = !midiEffect_ &&
+                  (desc.isInstrument || (plugin_->getTotalNumInputChannels() == 0 && plugin_->acceptsMidi()));
     plugin_->enableAllBuses();
     plugin_->setPlayHead(this);
 }
@@ -78,6 +81,29 @@ void HostedPlugin::process(float* const* audio, int numChannels, int numFrames, 
             juce::FloatVectorOperations::add(audio[c], src, n);
         else
             juce::FloatVectorOperations::copy(audio[c], src, n);
+    }
+    blocks_.fetch_add(1, std::memory_order_relaxed);
+}
+
+void HostedPlugin::processMidi(std::span<const MidiEvent> in, MidiSink& out, int numFrames, const TimeInfo& time) {
+    time_ = time;
+    lastBpm_.store(time.bpm, std::memory_order_relaxed);
+    const int n = juce::jmin(numFrames, scratch_.getNumSamples());
+    scratch_.clear(0, n);  // some MIDI effects still want an audio bus; it stays silent
+    midi_.clear();
+    for (const auto& e : in) {
+        const juce::uint8 bytes[3] = {e.status, e.data1, e.data2};
+        midi_.addEvent(bytes, 3, e.offset);
+    }
+    juce::AudioBuffer<float> view(scratch_.getArrayOfWritePointers(), scratch_.getNumChannels(), n);
+    plugin_->processBlock(view, midi_);
+    // What the plugin left in the buffer is what it plays.
+    for (const auto meta : midi_) {
+        const auto msg = meta.getMessage();
+        const auto* raw = msg.getRawData();
+        if (msg.getRawDataSize() < 1 || raw[0] < 0x80 || raw[0] >= 0xF0) continue;  // channel messages only
+        out.push(juce::jlimit(0, juce::jmax(0, numFrames - 1), meta.samplePosition), raw[0],
+                 msg.getRawDataSize() > 1 ? raw[1] : 0, msg.getRawDataSize() > 2 ? raw[2] : 0);
     }
     blocks_.fetch_add(1, std::memory_order_relaxed);
 }
