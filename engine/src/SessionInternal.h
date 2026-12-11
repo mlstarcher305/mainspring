@@ -169,7 +169,8 @@ struct SessionMixer {
     static void routeOne(Session& s, const std::string& id, StripMix& mix);
     // Makes a bus `n` insert slots long, in the engine and the model.
     static void fitBusSlots(Session& s, BusModel& b, int n);
-    static bool loadBusSlot(Session& s, BusModel& b, int slot, const SlotSpec& spec, std::string& error);
+    static bool loadBusSlot(Session& s, BusModel& b, int slot, const SlotSpec& spec, std::string& error,
+                            bool inPlace = true);
 };
 
 struct SessionExporter {

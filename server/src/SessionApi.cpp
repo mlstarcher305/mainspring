@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <cmath>
 
+#include "signalbox/Rack.h"
 #include "signalbox/api/Server.h"
 
 namespace signalbox::api {
@@ -586,6 +587,37 @@ SessionApi::SessionApi(Api& api, Session& session, std::string appVersion, std::
         return out;
     });
 
+    // ---- racks
+    api_.on("racks.get", [this](const json& p, CallContext&) {
+        const std::string strip = p["strip"].get<std::string>();
+        stripJson(strip);  // NotFound
+        return rackJson(strip, p["slot"].get<int>());
+    });
+    api_.on("racks.set", [this](const json& p, CallContext& ctx) {
+        const std::string strip = p["strip"].get<std::string>();
+        stripJson(strip);
+        const int slot = p["slot"].get<int>();
+        RackSpec spec;
+        std::string error;
+        if (!RackSpec::parse(p["rack"].dump(), spec, error)) throw ApiError(errc::InvalidValue, error);
+        // Devices load like slots do, with the same rules (files only from this computer, ...).
+        SlotSpec asSlot;
+        asSlot.kind = "rack";
+        asSlot.code = spec.toJson();
+        json check = {{"kind", "rack"}, {"code", asSlot.code}};
+        slotSpecFrom(check, ctx);
+        if (!session_.setRack(strip, slot, spec, error)) throw ApiError(errc::InvalidValue, error);
+        return rackJson(strip, slot);
+    });
+    api_.on("racks.group", [this](const json& p, CallContext&) {
+        const std::string strip = p["strip"].get<std::string>();
+        stripJson(strip);
+        const int slot = p["slot"].get<int>();
+        std::string error;
+        if (!session_.groupIntoRack(strip, slot, error)) throw ApiError(errc::InvalidValue, error);
+        return rackJson(strip, slot);
+    });
+
     // ---- clips
     api_.on("clips.addMidi", [this](const json& p, CallContext&) {
         track(session_.state(), p["track"]);
@@ -925,6 +957,19 @@ SlotSpec SessionApi::slotSpecFrom(const json& p, const CallContext& ctx) const {
         if (spec.code.empty() && spec.path.empty())
             throw ApiError(errc::InvalidValue, "WebAssembly slots need a path or code (the module in base64)");
     }
+    if (spec.kind == "rack" && !spec.code.empty()) {
+        // Every device in it passes the same checks as a slot would.
+        RackSpec rack;
+        std::string error;
+        if (!RackSpec::parse(spec.code, rack, error)) throw ApiError(errc::InvalidValue, "Not a rack: " + error);
+        for (const auto& c : rack.chains)
+            for (const auto& d : c.devices) {
+                json dj = {{"kind", d.spec.kind},           {"name", d.spec.name}, {"code", d.spec.code},
+                           {"path", d.spec.path},           {"pluginId", d.spec.pluginId},
+                           {"sandbox", d.spec.sandbox}};
+                slotSpecFrom(dj, ctx);
+            }
+    }
     if (spec.kind == "plugin" && !has("plugins"))
         throw ApiError(errc::Unavailable, "Plugins are only available in the desktop app");
     if (spec.kind == "builtin" && spec.name.empty())
@@ -935,6 +980,24 @@ SlotSpec SessionApi::slotSpecFrom(const json& p, const CallContext& ctx) const {
         requireLocal(ctx, "Loading samples from a file");
     }
     return spec;
+}
+
+json SessionApi::rackJson(const std::string& strip, int slot) const {
+    RackSpec spec;
+    if (!session_.rack(strip, slot, spec))
+        throw ApiError(errc::NotFound, "Slot " + std::to_string(slot) + " of '" + strip + "' holds no rack",
+                       json{{"strip", strip}, {"slot", slot}});
+    json out = json::parse(spec.toJson());
+    json errors = json::object();
+    for (const auto& [id, e] : session_.rackErrors(strip, slot)) errors[id] = e;
+    out["errors"] = errors;
+    if (const auto* r = dynamic_cast<const Rack*>(session_.stripSlotProcessor(strip, slot))) {
+        json macros = json::array(), mods = json::array();
+        for (size_t i = 0; i < spec.macros.size(); ++i) macros.push_back(r->macroNow(static_cast<int>(i)));
+        for (size_t i = 0; i < spec.modulators.size(); ++i) mods.push_back(r->modulatorNow(static_cast<int>(i)));
+        out["now"] = {{"macros", macros}, {"modulators", mods}};
+    }
+    return out;
 }
 
 json SessionApi::busToJson(const BusInfo& b) {

@@ -120,14 +120,18 @@ std::string Importer::importItem(const LibraryItem& item, const std::string& tra
             slot = wanted;
         } else if (item.instrument && track->holdsType("midi")) {
             slot = Session::kInstrumentSlot;
+        } else if (!item.instrument && wanted >= count && wanted < Session::kMaxSlots) {
+            slot = wanted;  // past the last slot: the chain grows
         } else if (!item.instrument) {
             for (int s = 1; s < count; ++s)
                 if (track->slots[static_cast<size_t>(s)].spec.empty()) {
                     slot = s;
                     break;
                 }
-            if (slot < 0 && wanted < 0 && count > 1) {
-                if (log) log(juce::String(track->name) + " has no free effect slot for " + item.name + ".");
+            // No gap: it goes on the end, as the chain has no fixed length.
+            if (slot < 0 && count < Session::kMaxSlots) slot = std::max(1, count);
+            if (slot < 0) {
+                if (log) log(juce::String(track->name) + " has no room left for " + item.name + ".");
                 return {};
             }
         }

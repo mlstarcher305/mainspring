@@ -99,6 +99,9 @@ Session::Session() {
     registerSlotLoader(
         "drums", [](const SlotSpec& spec, double, int) { return loadDrumSlot(spec); }, true);
     registerSlotLoader(
+        "rack", [this](const SlotSpec& spec, double sampleRate, int maxBlock) { return loadRack(spec, sampleRate, maxBlock); },
+        true);
+    registerSlotLoader(
         "builtin",
         [](const SlotSpec& spec, double, int) {
             SlotLoadResult r;
@@ -1045,6 +1048,18 @@ bool Session::setSlot(const std::string& trackId, int slot, const SlotSpec& spec
         onSlotInstalled(trackId, slot, m->processors[s]);
         notify(SessionEvent::Kind::Slot, trackId, slot);
         return true;
+    }
+    // A rack changing shape stays loaded: only its new devices load.
+    if (spec.kind == "rack" && m->slots[s].kind == "rack" && m->processors[s]) {
+        std::string why;
+        if (reconcileRack(m->processors[s], spec, why)) {
+            m->slots[s] = spec;
+            m->slotErrors[s].clear();
+            markDirty();
+            onSlotInstalled(trackId, slot, m->processors[s]);
+            notify(SessionEvent::Kind::Slot, trackId, slot);
+            return true;
+        }
     }
     m->slots[s] = spec;
     m->slotErrors[s].clear();

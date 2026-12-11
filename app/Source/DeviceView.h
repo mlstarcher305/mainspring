@@ -4,6 +4,7 @@
 #pragma once
 
 #include <functional>
+#include <map>
 #include <juce_gui_basics/juce_gui_basics.h>
 
 #include "LibraryItem.h"
@@ -14,6 +15,11 @@
 #include "signalbox/Session.h"
 
 namespace signalbox::app {
+
+// A first guess at a device's key knobs (at most `max`), until someone picks
+// their own: well-known names first, then other real-looking ones, skipping
+// meters, editor pages and buttons that plugins expose as parameters.
+std::vector<std::string> guessKeyKnobs(const std::vector<ParameterValueInfo>& params, size_t max);
 
 // The device chain of one strip (a track, a bus or the master), docked
 // under the arrange view: one card per slot, left to right in the order the
@@ -40,6 +46,13 @@ public:
         std::function<void(const std::string& track)> openEditors;
         // Opens the plugin editor window of one slot (tracks only for now).
         std::function<void(const std::string& strip, int slot)> openSlotEditor;
+        // Racks: offers devices to add to a chain, and opens a device's window inside a rack.
+        std::function<void(bool instruments, juce::Component& target, std::function<void(const SlotSpec&)>)> chooseDevice;
+        std::function<void(const std::string& strip, int slot, const std::string& deviceId)> openRackDeviceEditor;
+        // MIDI effects (in front of a track's instrument): the menu to add one
+        // (index -1) or replace one, and a plugin effect's own window.
+        std::function<void(const std::string& track, int index, juce::Component& target)> midiFxMenu;
+        std::function<void(const std::string& track, int index)> openMidiFxEditor;
         std::function<void(const juce::String&)> log;
         // A library item (plugin, sound, file) dropped on a strip; slot -1
         // means "wherever it fits".
@@ -62,10 +75,27 @@ public:
     void resized() override;
     void paint(juce::Graphics& g) override;
 
+    // A card in the row: it knows how much room it needs.
+    class Tile : public juce::Component {
+    public:
+        virtual int preferredWidth(int height) const = 0;
+        virtual int preferredHeight(int width) const = 0;
+    };
     class Card;
+    class FxCard;
+    class AddFxCard;
+    class AddSlotCard;
 
 private:
     friend class Card;
+    friend class FxCard;
+    friend class AddFxCard;
+    friend class AddSlotCard;
+    // A library item dropped between two devices: it goes in at `at`, and the
+    // devices from there on move along one. A card dragged to sit before `at`.
+    void insertItem(int at, const LibraryItem& item);
+    void moveBefore(int from, int at);
+    std::vector<Tile*> tiles() const;  // in the order they show
     void timerCallback() override;
     void refresh();
     void rebuildStripList();
@@ -75,6 +105,7 @@ private:
         std::string view = "compact";  // "compact", "full" or "folded"
         std::vector<std::string> keys;  // parameter ids shown when compact; empty: guess
         bool keysChosen = false;
+        bool rackMods = false;  // a rack shows its modulators, not its chains
     };
     CardState cardState(int slot, const juce::String& name) const;
     void setCardState(int slot, const juce::String& name, const CardState& state);
@@ -89,9 +120,16 @@ private:
     juce::Viewport viewport_;
     juce::Component cards_;
     std::vector<std::unique_ptr<Card>> cardList_;
+    std::vector<std::unique_ptr<Tile>> fxList_;  // MIDI effects, then the add button
+    std::unique_ptr<Tile> addSlot_;              // the "+" after the last device
+    int nextSlot_ = 1;                           // where "+" adds: after the last loaded device
+    std::map<std::string, bool> fxOpen_;          // "track:index:name" -> showing every control
     juce::String signature_;  // what the cards were built for
     bool locked_ = false;
     bool stacked_ = false;  // narrow and tall: cards top to bottom
+    std::map<std::string, std::string> selectedChains_;  // "strip:slot" -> the rack chain shown
+    std::map<std::string, std::string> selectedMods_;    // "strip:slot" -> the rack modulator shown
+    std::map<std::string, bool> showMods_;               // "strip:slot" -> the rack shows its modulators
 };
 
 }  // namespace signalbox::app
