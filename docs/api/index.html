@@ -297,11 +297,11 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#type-LibraryItemId">LibraryItemId</a>
 <a href="#type-LibraryAdd">LibraryAdd</a>
 <a href="#type-LibraryItem">LibraryItem</a>
+<a href="#type-Performance">Performance</a>
+<a href="#type-TrackFreeze">TrackFreeze</a>
 <a href="#type-MarkerId">MarkerId</a>
 <a href="#type-Marker">Marker</a>
 <a href="#type-MarkerList">MarkerList</a>
-<a href="#type-Performance">Performance</a>
-<a href="#type-TrackFreeze">TrackFreeze</a>
 <a href="#type-MidiOutput">MidiOutput</a>
 <a href="#type-TempoChange">TempoChange</a>
 <a href="#type-MeterChange">MeterChange</a>
@@ -1282,6 +1282,8 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 <tr><td><code>armed</code></td><td><code>boolean</code></td><td>True to record into this track when recording starts.</td></tr>
 <tr><td><code>monitor</code></td><td><code>MonitorMode</code></td><td>When to hear the track's input: off, auto (while armed) or on. <span style="color:var(--muted)">(one of &quot;off&quot;, &quot;auto&quot;, &quot;on&quot;)</span></td></tr>
 <tr><td><code>player</code></td><td><code>ClipPlayer</code></td><td>How the track plays audio clips that follow the tempo: stretch (pitch kept) or varispeed (pitch follows speed, like tape). <span style="color:var(--muted)">(one of &quot;stretch&quot;, &quot;varispeed&quot;)</span></td></tr>
+<tr><td><code>swing</code></td><td><code>number</code></td><td>Swing on the track's MIDI clips: every second step of swingGrid plays late. 0 is straight, 0.333 puts the late step on the triplet, 0.75 is the most. <span style="color:var(--muted)">(≥ 0, ≤ 0.75)</span></td></tr>
+<tr><td><code>swingGrid</code></td><td><code>0.5 | 0.25</code></td><td>The step swing works on, in quarters: 0.5 (eighths, the default) or 0.25 (sixteenths). <span style="color:var(--muted)">(one of 0.5, 0.25)</span></td></tr>
 </table>
 <div>Result: <code><a href="#type-Track">Track</a></code></div>
 <div style="margin-top:6px">Errors: <code>1001</code> Not found</div>
@@ -1362,6 +1364,86 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   ]
 }</pre></div></div>
 <div class="lbl">OSC</div><pre>/signalbox/tracks/update &quot;bells&quot; nil nil true</pre>
+<div class="lbl" style="margin-top:14px;font-weight:600">Swing the bells by sixteenths</div>
+<pre>await ms.tracks.update({ track: &quot;bells&quot;, swing: 0.333, swingGrid: 0.25 });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;tracks.update&quot;,
+  &quot;params&quot;: {
+    &quot;track&quot;: &quot;bells&quot;,
+    &quot;swing&quot;: 0.333,
+    &quot;swingGrid&quot;: 0.25
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;id&quot;: &quot;bells&quot;,
+  &quot;name&quot;: &quot;bells&quot;,
+  &quot;kind&quot;: &quot;midi&quot;,
+  &quot;clock&quot;: &quot;b&quot;,
+  &quot;gain&quot;: 0.8,
+  &quot;pan&quot;: 0,
+  &quot;muted&quot;: false,
+  &quot;solo&quot;: false,
+  &quot;armed&quot;: false,
+  &quot;monitor&quot;: &quot;auto&quot;,
+  &quot;input&quot;: {
+    &quot;left&quot;: -1,
+    &quot;right&quot;: -1,
+    &quot;midi&quot;: false
+  },
+  &quot;clips&quot;: [],
+  &quot;slots&quot;: [
+    {
+      &quot;index&quot;: 0,
+      &quot;kind&quot;: &quot;builtin&quot;,
+      &quot;name&quot;: &quot;synth&quot;,
+      &quot;loaded&quot;: &quot;synth&quot;,
+      &quot;loading&quot;: false,
+      &quot;error&quot;: &quot;&quot;,
+      &quot;bypassedForCpu&quot;: false
+    },
+    {
+      &quot;index&quot;: 1,
+      &quot;kind&quot;: &quot;&quot;,
+      &quot;name&quot;: &quot;&quot;,
+      &quot;loaded&quot;: &quot;&quot;,
+      &quot;loading&quot;: false,
+      &quot;error&quot;: &quot;&quot;,
+      &quot;bypassedForCpu&quot;: false
+    },
+    {
+      &quot;index&quot;: 2,
+      &quot;kind&quot;: &quot;&quot;,
+      &quot;name&quot;: &quot;&quot;,
+      &quot;loaded&quot;: &quot;&quot;,
+      &quot;loading&quot;: false,
+      &quot;error&quot;: &quot;&quot;,
+      &quot;bypassedForCpu&quot;: false
+    },
+    {
+      &quot;index&quot;: 3,
+      &quot;kind&quot;: &quot;&quot;,
+      &quot;name&quot;: &quot;&quot;,
+      &quot;loaded&quot;: &quot;&quot;,
+      &quot;loading&quot;: false,
+      &quot;error&quot;: &quot;&quot;,
+      &quot;bypassedForCpu&quot;: false
+    },
+    {
+      &quot;index&quot;: 4,
+      &quot;kind&quot;: &quot;&quot;,
+      &quot;name&quot;: &quot;&quot;,
+      &quot;loaded&quot;: &quot;&quot;,
+      &quot;loading&quot;: false,
+      &quot;error&quot;: &quot;&quot;,
+      &quot;bypassedForCpu&quot;: false
+    }
+  ],
+  &quot;swing&quot;: 0.333,
+  &quot;swingGrid&quot;: 0.25
+}</pre></div></div>
+<div class="lbl">OSC</div><pre>/signalbox/tracks/update &quot;bells&quot;</pre>
 </section>
 <section class="m" id="tracks.setInput"><h3>tracks.setInput</h3><p class="sum">Choose a track's inputs.</p>
 <div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends track.changed</span></div>
@@ -7395,6 +7477,10 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
     colour: string;
   };
   freeze?: TrackFreeze;
+  /** Swing on the track's MIDI (see tracks.update). Present only when the track swings. */
+  swing?: number;
+  /** The step swing works on, in quarters (0.5 or 0.25). Present only when the track swings. */
+  swingGrid?: number;
   midiOutput?: MidiOutput;
 };</pre></section>
 <section class="m" id="type-SlotState"><h3>SlotState</h3>
@@ -8072,20 +8158,6 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   /** Devices it works with: an extension's, from its manifest, and the same list on the track types and kinds it registered. */
   hardware: string[];
 };</pre></section>
-<section class="m" id="type-MarkerId"><h3>MarkerId</h3><p class="desc">A marker's id, such as m1.</p>
-<pre>type MarkerId = string;</pre></section>
-<section class="m" id="type-Marker"><h3>Marker</h3><p class="desc">A named place on the timeline, in seconds from the start (the same on every clock).</p>
-<pre>type Marker = {
-  id: MarkerId;
-  name: string;
-  seconds: number;
-  /** Index into the theme's clock colours; null for the default. */
-  colour: number | null;
-};</pre></section>
-<section class="m" id="type-MarkerList"><h3>MarkerList</h3>
-<pre>type MarkerList = {
-  markers: Marker[];
-};</pre></section>
 <section class="m" id="type-Performance"><h3>Performance</h3><p class="desc">How hard the audio callback is working. Loads are fractions of the time one block of audio lasts: 0.25 means a quarter of it, and above 1 the audio can't keep up.</p>
 <pre>type Performance = {
   sampleRate: number;
@@ -8118,6 +8190,20 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   stale: boolean;
   /** Progress of a freeze or bounce being rendered, or null. */
   rendering: number | null;
+};</pre></section>
+<section class="m" id="type-MarkerId"><h3>MarkerId</h3><p class="desc">A marker's id, such as m1.</p>
+<pre>type MarkerId = string;</pre></section>
+<section class="m" id="type-Marker"><h3>Marker</h3><p class="desc">A named place on the timeline, in seconds from the start (the same on every clock).</p>
+<pre>type Marker = {
+  id: MarkerId;
+  name: string;
+  seconds: number;
+  /** Index into the theme's clock colours; null for the default. */
+  colour: number | null;
+};</pre></section>
+<section class="m" id="type-MarkerList"><h3>MarkerList</h3>
+<pre>type MarkerList = {
+  markers: Marker[];
 };</pre></section>
 <section class="m" id="type-MidiOutput"><h3>MidiOutput</h3><p class="desc">Where a track also sends its MIDI: its clip notes and controllers and the live input it monitors.</p>
 <pre>type MidiOutput = {

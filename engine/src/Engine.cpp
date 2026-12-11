@@ -483,7 +483,16 @@ void ClipSet::midiEvents(const Clip& c, std::vector<Event>& out) {
     }
 }
 
-std::unique_ptr<ClipSet> ClipSet::build(const std::vector<Clip>& clips) {
+double Groove::warp(double q) const {
+    if (!active()) return q;
+    const double pair = 2.0 * grid;
+    const double base = std::floor(q / pair) * pair;
+    const double p = q - base;
+    const double late = grid * (1.0 + std::clamp(swing, 0.0, kMaxSwing));
+    return p < grid ? base + p * (late / grid) : base + late + (p - grid) * ((pair - late) / grid);
+}
+
+std::unique_ptr<ClipSet> ClipSet::build(const std::vector<Clip>& clips, const Groove& groove) {
     auto set = std::make_unique<ClipSet>();
     std::vector<Event> local;
     for (const auto& c : clips) {
@@ -492,7 +501,7 @@ std::unique_ptr<ClipSet> ClipSet::build(const std::vector<Clip>& clips) {
             local.clear();
             midiEvents(c, local);
             for (auto e : local) {
-                e.quarter += c.start;
+                e.quarter = groove.warp(e.quarter + c.start);
                 set->events.push_back(e);
             }
         } else if (c.audio && c.stretch) {
@@ -611,9 +620,9 @@ void Engine::moveTrack(int from, int to) {
     publishTracks();
 }
 
-void Engine::setTrackClips(int index, const std::vector<Clip>& clips) {
+void Engine::setTrackClips(int index, const std::vector<Clip>& clips, const Groove& groove) {
     if (index < 0 || index >= numTracks()) return;
-    auto set = ClipSet::build(clips);
+    auto set = ClipSet::build(clips, groove);
     for (const auto& r : set->regions)
         if (r.stretch) {
             track(index).ensureStretch();
