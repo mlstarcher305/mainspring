@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Matthew Starcher and Signalbox contributors.
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "ArrangeAutomation.h"
+#include "Snap.h"
 
 #include "Theme.h"
 
@@ -308,9 +309,9 @@ double ArrangeView::AutoLane::snap(double q, bool free) const {
     if (!c || !c->map) return std::max(0.0, q);
     const Meter m = c->map->meterAt(q);
     const double beatPx = xOfQuarter(q + m.quartersPerMeterBeat()) - xOfQuarter(q);
-    const double step = beatPx < 10 ? m.quartersPerBar() : m.quartersPerMeterBeat() / (beatPx > 160 ? 8.0 : beatPx > 80 ? 4.0 : beatPx > 40 ? 2.0 : 1.0);
-    const double barStart = c->map->barStartAtOrBefore(q);
-    return std::max(0.0, barStart + std::round((q - barStart) / step) * step);
+    // The window's snap setting (toolbar, Cmd-4) applies here like everywhere else.
+    return std::max(0.0, snap::toGrid(q, c->map->barStartAtOrBefore(q), m.quartersPerBar(), m.quartersPerMeterBeat(),
+                                      beatPx, false));
 }
 
 int ArrangeView::AutoLane::pointAt(juce::Point<float> p) const {

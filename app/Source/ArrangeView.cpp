@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "ArrangeView.h"
 #include "ArrangeAutomation.h"
+#include "Snap.h"
 #include "BrowserView.h"
 #include "Importer.h"
 #include "TrackMidiOut.h"
@@ -1108,16 +1109,8 @@ public:
         const float x = e.position.x - laneLeftF();
         const double q = session().quarterAt(info_.clock, owner_.xToSeconds(x));
         const double delta = q - dragGrabQuarter_;
-        auto snap = [&](double v) {
-            if (e.mods.isAltDown()) return v;  // hold Alt to move freely
-            if (const ClockInfo* c = findClock(owner_.state_, info_.clock); c && c->map) {
-                // Snap within the bar, so odd meters keep their beats.
-                const double barStart = c->map->barStartAtOrBefore(v);
-                const double step = c->map->meterAt(v).quartersPerMeterBeat() / snapDivision();
-                return barStart + std::round((v - barStart) / step) * step;
-            }
-            return v;
-        };
+        // Hold Alt to move freely; the toolbar's snap button turns it off.
+        auto snap = [&](double v) { return owner_.snapQuarter(info_.clock, v, e.mods.isAltDown()); };
         switch (dragMode_) {
             case DragMode::Move:
                 session().moveClip(id_, dragClip_, std::max(0.0, snap(dragStartQuarter_ + delta)), false);
@@ -1326,14 +1319,6 @@ private:
         }), true);
     }
 
-    // Finer snapping when zoomed in: beats, then halves, quarters of a beat.
-    double snapDivision() const {
-        const ClockInfo* c = findClock(owner_.state_, info_.clock);
-        if (!c) return 1.0;
-        const double beatSeconds = 60.0 / std::max(1.0, c->bpm) * c->baseMeter.quartersPerMeterBeat();
-        const double beatPx = beatSeconds * owner_.pixelsPerSecond_;
-        return beatPx > 160 ? 4.0 : beatPx > 80 ? 2.0 : 1.0;
-    }
 
     void clipMenu(const Clip& c) {
         juce::PopupMenu m;
@@ -1735,11 +1720,13 @@ public:
         };
         make(audio_, "Audio track", "audio");
         make(midi_, "MIDI track", "midi");
+        make(drums_, "Drum track", "drums");
         make(import_, "Import files...", "import");
         make(open_, "Open a project...", "open");
         make(demo_, "Try the demo", "demo");
         setRole(audio_, "accent");
         setRole(midi_, "accent");
+        setRole(drums_, "accent");
     }
 
     // Rebuilds the recent list and shortcut hints (call when it shows).
@@ -1823,9 +1810,10 @@ public:
         auto r = cardBounds().reduced(24, 20);
         r.removeFromTop(30 + 36 + 6);
         auto row = r.removeFromTop(30);
-        const int half = (row.getWidth() - 8) / 2;
-        audio_.setBounds(row.removeFromLeft(half));
-        midi_.setBounds(row.removeFromRight(half));
+        const int w = (row.getWidth() - 16) / 3;
+        audio_.setBounds(row.removeFromLeft(w));
+        drums_.setBounds(row.removeFromRight(w));
+        midi_.setBounds(row.withSizeKeepingCentre(w, row.getHeight()));
         r.removeFromTop(8);
         row = r.removeFromTop(26);
         const int third = (row.getWidth() - 16) / 3;
@@ -1856,7 +1844,7 @@ private:
         juce::String action;
     };
     ArrangeView& owner_;
-    juce::TextButton audio_, midi_, import_, open_, demo_;
+    juce::TextButton audio_, midi_, drums_, import_, open_, demo_;
     std::vector<Action> actions_;
     juce::OwnedArray<juce::HyperlinkButton> recent_;
     juce::StringArray tips_;
@@ -2533,21 +2521,22 @@ std::string ArrangeView::referenceClock() const {
     return state_.clocks.empty() ? std::string() : state_.clocks.front().id;
 }
 
-double ArrangeView::snapSeconds(double seconds, bool free) const {
-    if (free) return seconds;
-    const auto clock = referenceClock();
+double ArrangeView::snapQuarter(const std::string& clock, double q, bool free) const {
+    if (free || !snap::on()) return q;
     const ClockInfo* c = findClock(state_, clock);
-    if (!c || !c->map) return seconds;
-    auto& session = host_.session();
-    const double q = session.quarterAt(clock, seconds);
+    if (!c || !c->map) return q;
     const Meter m = c->map->meterAt(q);
     const double beatSeconds = 60.0 / std::max(1.0, c->bpm) * m.quartersPerMeterBeat();
-    const double beatPx = beatSeconds * pixelsPerSecond_;
-    // Bars when zoomed far out, beats, then halves and quarters of a beat.
-    const double barStart = c->map->barStartAtOrBefore(q);
-    const double step = beatPx < 10 ? m.quartersPerBar() : m.quartersPerMeterBeat() / (beatPx > 160 ? 4.0 : beatPx > 80 ? 2.0 : 1.0);
-    const double snapped = barStart + std::round((q - barStart) / step) * step;
-    return std::max(0.0, session.secondsAt(clock, snapped));
+    return snap::toGrid(q, c->map->barStartAtOrBefore(q), m.quartersPerBar(), m.quartersPerMeterBeat(),
+                        beatSeconds * pixelsPerSecond_);
+}
+
+double ArrangeView::snapSeconds(double seconds, bool free) const {
+    if (free || !snap::on()) return seconds;
+    const auto clock = referenceClock();
+    if (!findClock(state_, clock)) return seconds;
+    auto& session = host_.session();
+    return std::max(0.0, session.secondsAt(clock, snapQuarter(clock, session.quarterAt(clock, seconds), false)));
 }
 
 void ArrangeView::setTimeSelection(double a, double b) {
@@ -2623,6 +2612,61 @@ bool ArrangeView::editSelectedClip(ClipEdit edit) {
             return true;
         }
     return false;
+}
+
+bool ArrangeView::copySelectedClip() {
+    for (const auto& t : state_.tracks)
+        for (const auto& c : t.clips)
+            if (c.id == selectedClip_) {
+                clipboard_ = Copied{t.id, c};
+                return true;
+            }
+    return false;
+}
+
+bool ArrangeView::pasteClip() {
+    if (locked_ || !clipboard_) return false;
+    Session& s = host_.session();
+    const Clip& c = clipboard_->clip;
+    const bool midi = c.type == Clip::Type::Midi;
+    // The target: the selected track when it holds this kind of clip, else
+    // the track the clip came from.
+    const TrackInfo* target = nullptr;
+    const TrackInfo* source = nullptr;
+    for (const auto& t : state_.tracks) {
+        if (t.id == clipboard_->track) source = &t;
+        if (t.id == selectedTrack_ && t.holdsType(midi ? "midi" : "audio")) target = &t;
+    }
+    if (!target) target = source;
+    if (!target) return false;
+    const double at = s.quarterAt(target->clock, snapSeconds(state_.transport.positionSeconds, false));
+    std::string id;
+    if (midi) {
+        id = s.addMidiClip(target->id, at, c.length, c.notes);
+        if (!id.empty() && !c.controls.empty()) s.setClipControls(target->id, id, c.controls);
+        if (!id.empty() && c.loopLength > 0.0) s.setClipLoop(target->id, id, c.loopLength);
+    } else {
+        bool sourceHasIt = false;
+        if (source)
+            for (const auto& x : source->clips) sourceHasIt = sourceHasIt || x.id == c.id;
+        if (target == source && sourceHasIt) {
+            id = s.duplicateClip(target->id, c.id, at);
+        } else {
+            std::string error;
+            id = s.addAudioClip(target->id, c.file, at, error);
+        }
+    }
+    if (id.empty()) return false;
+    selectedClip_ = id;
+    selectedTrack_ = target->id;
+    // Move on to the end of the new clip, so the next paste follows it.
+    const auto after = s.state();
+    for (const auto& t : after.tracks)
+        if (t.id == target->id)
+            for (const auto& x : t.clips)
+                if (x.id == id) s.locateSeconds(s.secondsAt(t.clock, clipEndQuarter(s, t.clock, x)));
+    repaint();
+    return true;
 }
 
 double ArrangeView::contentEndSeconds() const {

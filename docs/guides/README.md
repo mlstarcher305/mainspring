@@ -6,6 +6,7 @@ and events, see the [API reference](../api/reference.md).
 
 | Guide | You will |
 |---|---|
+| [Make a simple song](make-a-song.md) | Drums, a synth part, a reverb and a WAV file, with only what ships in the app |
 | [Your first script](first-script.md) | Drive Signalbox from a Node script, or from any language that can open a WebSocket |
 | [Build an extension](build-an-extension.md) | Write, install, configure and test an extension, step by step |
 | [The signalbox command](command-line.md) | Drive Signalbox from a terminal or a shell script, with a section for agents |
