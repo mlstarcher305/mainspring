@@ -3,6 +3,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "Icons.h"
 
+#include <tuple>
+
 #include "Theme.h"
 
 namespace signalbox::app {
@@ -104,6 +106,33 @@ std::vector<Path> parts(const juce::String& name) {
         link.addRectangle(7.0f, 11.3f, 3.0f, 1.4f);
         link.addRectangle(14.0f, 11.3f, 3.0f, 1.4f);
         add(link);
+    } else if (name == "library") {
+        // Three books on a shelf, the last one leaning.
+        for (int i = 0; i < 2; ++i) {
+            Path book;
+            book.addRoundedRectangle(4.0f + static_cast<float>(i) * 5.0f, 5.0f, 3.6f, 14.0f, 0.8f);
+            add(book);
+        }
+        Path leaning;
+        leaning.addRoundedRectangle(0.0f, 0.0f, 3.6f, 14.0f, 0.8f);
+        leaning.applyTransform(juce::AffineTransform::rotation(-0.35f).translated(14.0f, 6.2f));
+        add(leaning);
+        Path shelf;
+        shelf.addRoundedRectangle(3.0f, 19.5f, 18.0f, 1.6f, 0.8f);
+        add(shelf);
+    } else if (name == "editor") {
+        // A piano roll: a keyboard edge and a few notes.
+        Path frame;
+        frame.addRoundedRectangle(3.5f, 4.5f, 17.0f, 15.0f, 2.0f);
+        add(stroked(frame, 1.5f));
+        Path keys;
+        keys.addRectangle(7.0f, 5.0f, 1.4f, 14.0f);
+        add(keys);
+        for (auto [x, y, w] : {std::tuple{9.5f, 7.5f, 5.0f}, std::tuple{12.0f, 11.3f, 6.0f}, std::tuple{10.5f, 15.0f, 4.0f}}) {
+            Path note;
+            note.addRoundedRectangle(x, y, w, 2.0f, 0.8f);
+            add(note);
+        }
     } else if (name == "log") {
         Path page;
         page.addRoundedRectangle(5.0f, 3.5f, 14.0f, 17.0f, 2.0f);
