@@ -103,6 +103,7 @@ struct TrackInfo {
     int inputRight = -1;
     bool midiInput = false;
     ClipPlayer player = ClipPlayer::Stretch;  // how tempo-following audio clips play
+    Groove groove;  // swing on the track's MIDI
     std::string midiOutput;     // MIDI output the track also plays into ("" for none)
     int midiOutputChannel = 0;  // 1-16 forces a channel, 0 keeps each message's own
     float peak = 0.0f;
@@ -289,6 +290,9 @@ public:
     // On a varispeed track new audio clips (recorded or added) follow the
     // tempo from the start.
     bool setPlayer(const std::string& id, ClipPlayer player);
+    // Swing for the track's MIDI clips (undoable). swing 0..0.75, grid 0.5
+    // (eighths) or 0.25 (sixteenths); anything else is refused.
+    bool setSwing(const std::string& id, double swing, double grid);
     // Sends the track's MIDI (clip notes and controllers, monitored live
     // input) to a named MIDI output as well as its instrument; "" for none.
     // The host opens the outputs: see midiOutput() and midiOutputName().
@@ -657,6 +661,7 @@ private:
         }
         Pattern pattern;
         bool hasPattern = false;
+        Groove groove;
         std::string midiOut;          // MIDI output device name, "" for none
         int midiOutChannel = 0;
         std::optional<Clip> frozen;   // the render a frozen track plays

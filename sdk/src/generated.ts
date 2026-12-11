@@ -156,6 +156,10 @@ export interface Track {
     colour: string;
   };
   freeze?: TrackFreeze;
+  /** Swing on the track's MIDI (see tracks.update). Present only when the track swings. */
+  swing?: number;
+  /** The step swing works on, in quarters (0.5 or 0.25). Present only when the track swings. */
+  swingGrid?: number;
   midiOutput?: MidiOutput;
 }
 
@@ -863,22 +867,6 @@ export interface LibraryItem {
   hardware: string[];
 }
 
-/** A marker's id, such as m1. */
-export type MarkerId = string;
-
-/** A named place on the timeline, in seconds from the start (the same on every clock). */
-export interface Marker {
-  id: MarkerId;
-  name: string;
-  seconds: number;
-  /** Index into the theme's clock colours; null for the default. */
-  colour: number | null;
-}
-
-export interface MarkerList {
-  markers: Marker[];
-}
-
 /** How hard the audio callback is working. Loads are fractions of the time one block of audio lasts: 0.25 means a quarter of it, and above 1 the audio can't keep up. */
 export interface Performance {
   sampleRate: number;
@@ -912,6 +900,22 @@ export interface TrackFreeze {
   stale: boolean;
   /** Progress of a freeze or bounce being rendered, or null. */
   rendering: number | null;
+}
+
+/** A marker's id, such as m1. */
+export type MarkerId = string;
+
+/** A named place on the timeline, in seconds from the start (the same on every clock). */
+export interface Marker {
+  id: MarkerId;
+  name: string;
+  seconds: number;
+  /** Index into the theme's clock colours; null for the default. */
+  colour: number | null;
+}
+
+export interface MarkerList {
+  markers: Marker[];
 }
 
 /** Where a track also sends its MIDI: its clip notes and controllers and the live input it monitors. */
@@ -1205,6 +1209,10 @@ export interface TracksUpdateParams {
   monitor?: MonitorMode;
   /** How the track plays audio clips that follow the tempo: stretch (pitch kept) or varispeed (pitch follows speed, like tape). */
   player?: ClipPlayer;
+  /** Swing on the track's MIDI clips: every second step of swingGrid plays late. 0 is straight, 0.333 puts the late step on the triplet, 0.75 is the most. */
+  swing?: number;
+  /** The step swing works on, in quarters: 0.5 (eighths, the default) or 0.25 (sixteenths). */
+  swingGrid?: 0.5 | 0.25;
 }
 
 /** Result of tracks.update. */
@@ -1231,13 +1239,13 @@ export interface SlotsSetParams {
   track: TrackId;
   /** 0 is the instrument slot; 1 and up are the insert effects, in order. A slot past the end of the chain grows it (to at most 127), with empty slots between. */
   slot: number;
-  /** What to load: "builtin" (by name: synth, click, test-tone), "faust" (Faust code), "wasm" (a WebAssembly module, see docs/WASM.md), "plugin" (a VST3 or Audio Unit by pluginId, desktop app only), or "" to empty the slot. */
+  /** What to load: "builtin" (by name: synth, sampler, click, tone), "faust" (Faust code), "wasm" (a WebAssembly module, see docs/WASM.md), "plugin" (a VST3 or Audio Unit by pluginId, desktop app only), or "" to empty the slot. */
   kind: SlotKind;
-  /** Built-in instrument name, or a display name for Faust code or a WebAssembly module. */
+  /** Built-in instrument name (synth, sampler, click, tone), or a display name for Faust code or a WebAssembly module. */
   name?: string;
   /** Faust source code, for kind faust; or the module's bytes in base64, for kind wasm. */
   code?: string;
-  /** A .dsp file (kind faust) or .wasm file (kind wasm) on this computer. Reloaded when the file changes. Only from programs on this computer. */
+  /** A .dsp file (kind faust), a .wasm file (kind wasm), or for the built-in sampler a WAV file (played at the pitch of each note) or a folder of WAV files (a kit, one file per note from 36 up; a name starting with a note number or name such as "38 snare" or "D2 snare" picks the note). Faust and WebAssembly files are reloaded when they change. Only from programs on this computer. */
   path?: string;
   /** The plugin's identifier, for kind plugin. */
   pluginId?: string;
