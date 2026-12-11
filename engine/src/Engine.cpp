@@ -382,6 +382,7 @@ void Track::render(const Clock& clock, int64_t startSample, int numFrames, bool 
     if (frozen.load(std::memory_order_relaxed)) {
         // The frozen render is plain audio: nothing else runs.
         wasFrozen_ = true;
+        inputPeak.store(0.0f, std::memory_order_relaxed);
         if (playing && clips) renderAudioClips(*clips, clock, startSample, numFrames);
         else if (StretchPool* pool = stretch_.load(std::memory_order_acquire)) pool->releaseAll();
         return;
@@ -422,6 +423,10 @@ void Track::render(const Clock& clock, int64_t startSample, int numFrames, bool 
     if (hasInput) {
         const float* l = input.audio[inL];
         const float* r = (inR >= 0 && inR < input.numChannels) ? input.audio[inR] : l;
+        float inPeak = 0.0f;
+        for (int i = 0; i < numFrames; ++i) inPeak = std::max({inPeak, std::abs(l[i]), std::abs(r[i])});
+        // Falls slowly, like the track meters (Mixer.cpp).
+        inputPeak.store(std::max(inPeak, inputPeak.load(std::memory_order_relaxed) * 0.97f), std::memory_order_relaxed);
         if (recording) {
             if (AudioRing* ring = audioRing_.load(std::memory_order_acquire)) {
                 const float* src[2] = {l, r};
@@ -434,6 +439,9 @@ void Track::render(const Clock& clock, int64_t startSample, int numFrames, bool 
                 if (ch > 1) bufferPtrs_[1][i] += r[i];
             }
         }
+    }
+    else {
+        inputPeak.store(0.0f, std::memory_order_relaxed);
     }
     for (Slot* s : inserts_.live()) s->process(bufferPtrs_.data(), ch, numFrames, midi_, time);
 }

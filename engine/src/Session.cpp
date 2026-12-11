@@ -626,6 +626,7 @@ SessionState Session::state() const {
         ti.midiOutput = m.midiOut;
         ti.midiOutputChannel = m.midiOutChannel;
         ti.peak = tr.peak.load();
+        ti.inputPeak = tr.inputPeak.load();
         ti.clips = m.clips;
         ti.signal = m.signal;
         if (const FreezeJob* job = freezer_->find(m.id)) ti.freezing = job->progress;
@@ -1550,6 +1551,16 @@ void Session::drainTakes() {
         if (AudioRing* ring = t.audioRecordRing().load()) {
             if (take && take->audio) {
                 ring->drain(take->data);
+                // Keep the peaks up to date so the take can be drawn as it grows.
+                const size_t frames = take->data.empty() ? 0 : take->data[0].size();
+                for (size_t f = take->peakedFrames; f < frames; ++f) {
+                    const size_t b = f / kLivePeakFrames;
+                    if (b >= take->peaks.size()) take->peaks.push_back(0.0f);
+                    float v = take->peaks[b];
+                    for (const auto& ch : take->data) v = std::max(v, std::abs(ch[f]));
+                    take->peaks[b] = v;
+                }
+                take->peakedFrames = frames;
             } else {
                 std::vector<std::vector<float>> discard;
                 ring->drain(discard);
@@ -1558,6 +1569,64 @@ void Session::drainTakes() {
         while (auto ev = t.midiRecordQueue().pop())
             if (take) take->midi.push_back(*ev);
     }
+}
+
+std::vector<LiveTake> Session::liveTakes() const {
+    std::vector<LiveTake> out;
+    if (!takesActive_) return out;
+    const double sr = sampleRate_;
+    const int wraps = engine_->recordWraps();
+    const int64_t now = engine_->position();
+    for (const auto& take : takes_) {
+        LiveTake lt;
+        lt.trackId = take.trackId;
+        lt.audio = take.audio;
+        lt.endSeconds = static_cast<double>(now) / sr;
+        lt.looping = take.loopEnd > take.loopStart;
+        lt.loopStartSeconds = static_cast<double>(take.loopStart) / sr;
+        lt.loopEndSeconds = static_cast<double>(take.loopEnd) / sr;
+        lt.peakSeconds = static_cast<double>(kLivePeakFrames) / sr;
+        // Which recorded frame the current pass starts at, and where that frame
+        // sits on the timeline (the same arithmetic as finishTakes).
+        int64_t firstFrame = 0, at = take.startSample - take.latency;
+        const bool looped = wraps > 0 && lt.looping && take.loopEnd > take.startSample;
+        if (looped) {
+            lt.pass = wraps + 1;
+            const int64_t first = take.loopEnd - take.startSample;
+            const int64_t len = take.loopEnd - take.loopStart;
+            firstFrame = take.latency + first + static_cast<int64_t>(wraps - 1) * len;
+            at = take.loopStart;
+        }
+        // Start on a peak boundary: at most kLivePeakFrames early.
+        const int64_t bucket = firstFrame / static_cast<int64_t>(kLivePeakFrames);
+        at -= firstFrame - bucket * static_cast<int64_t>(kLivePeakFrames);
+        lt.startSeconds = static_cast<double>(at) / sr;
+        if (bucket < static_cast<int64_t>(take.peaks.size()))
+            lt.peaks.assign(take.peaks.begin() + bucket, take.peaks.end());
+        if (!take.audio) lt.startSeconds = static_cast<double>(looped ? take.loopStart : take.startSample) / sr;
+
+        std::array<int, 128> held{};
+        held.fill(-1);
+        for (const auto& ev : take.midi) {
+            const double sec = static_cast<double>(ev.sample - take.midiLatency) / sr;
+            const int type = ev.status & 0xF0;
+            const int pitch = ev.data1 & 0x7F;
+            const bool on = type == 0x90 && ev.data2 > 0;
+            if (!on && type != 0x80 && type != 0x90) continue;
+            if (int& h = held[static_cast<size_t>(pitch)]; h >= 0) {
+                auto& n = lt.notes[static_cast<size_t>(h)];
+                // Released after the loop jumped back: the note ran to the loop end.
+                n.end = sec >= n.start ? sec : lt.loopEndSeconds;
+                h = -1;
+            }
+            if (on) {
+                held[static_cast<size_t>(pitch)] = static_cast<int>(lt.notes.size());
+                lt.notes.push_back({sec, -1.0, pitch, static_cast<float>(ev.data2) / 127.0f});
+            }
+        }
+        out.push_back(std::move(lt));
+    }
+    return out;
 }
 
 void Session::finishTakes() {

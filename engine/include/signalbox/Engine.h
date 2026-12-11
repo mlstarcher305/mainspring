@@ -121,6 +121,9 @@ public:
 
     // Peak level of the last block after inserts and gain (for meters).
     std::atomic<float> peak{0.0f};
+    // Peak of the live audio input over the last block, before anything else
+    // (for input meters on armed tracks). 0 when the track has no input.
+    std::atomic<float> inputPeak{0.0f};
     // How much of the audio callback's time this track's own work takes
     // (clips, instrument and inserts): 1 is the whole budget. `load` is
     // smoothed over about a tenth of a second; `peakLoad` is the highest

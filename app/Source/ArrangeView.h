@@ -187,6 +187,13 @@ private:
     double snapSeconds(double seconds, bool free) const;
     void setTimeSelection(double a, double b);
     const std::vector<float>& peaksFor(const AudioData& audio);
+    // Takes being recorded now (Session::liveTakes), drawn growing in their lanes.
+    std::vector<LiveTake> liveTakes_;
+    const LiveTake* liveTakeFor(const std::string& trackId) const;
+    // Where the earliest take being recorded starts (seconds), if recording.
+    std::optional<double> recordingFrom() const;
+    // The playhead, red and heavier while recording.
+    void paintPlayhead(juce::Graphics& g, float height) const;
 
     ArrangeHost& host_;
     SessionState state_;
