@@ -237,6 +237,10 @@ export interface Extension {
     error: string;
     /** Devices it works with, from its manifest ("ENTTEC DMX USB Pro"). */
     hardware?: string[];
+    /** How to use it, in a few plain sentences (manifest "usage"), or empty. */
+    usage?: string;
+    /** The last thing it printed since it last started, else the host's latest line about it, else null. */
+    lastLine?: ExtensionLogLine | null;
 }
 export interface ExtensionView {
     /** The view's id in the app: <extension id>/<view id>. Layouts place it by this id. */
@@ -784,6 +788,10 @@ export interface LibraryItem {
     permissions: Permission[];
     /** Devices it works with: an extension's, from its manifest, and the same list on the track types and kinds it registered. */
     hardware: string[];
+    /** Extensions: how to use it, from its manifest. */
+    usage?: string;
+    /** Extensions: the last thing it printed since it last started, else the host's latest line about it. */
+    lastLine?: ExtensionLogLine | null;
 }
 /** A marker's id, such as m1. */
 export type MarkerId = string;
@@ -926,6 +934,12 @@ export interface MidiOutput {
     device: string;
     /** 1-16 puts every message on that channel; 0 keeps each message's own. */
     channel: number;
+}
+export interface ExtensionLogLine {
+    stream: "stdout" | "stderr" | "host";
+    line: string;
+    /** When the line arrived, in milliseconds since the Unix epoch. */
+    atMs: number;
 }
 /** Parameters of session.hello. */
 export interface SessionHelloParams {
@@ -1592,12 +1606,7 @@ export interface ExtensionsLogsParams {
 /** Result of extensions.logs. */
 export type ExtensionsLogsResult = {
     extension: ExtensionId;
-    lines: Array<{
-        stream: "stdout" | "stderr" | "host";
-        line: string;
-        /** When the line arrived, in milliseconds since the Unix epoch. */
-        atMs: number;
-    }>;
+    lines: ExtensionLogLine[];
 };
 /** Parameters of events.subscribe. */
 export interface EventsSubscribeParams {
