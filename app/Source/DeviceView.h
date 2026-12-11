@@ -49,6 +49,10 @@ public:
         // Racks: offers devices to add to a chain, and opens a device's window inside a rack.
         std::function<void(bool instruments, juce::Component& target, std::function<void(const SlotSpec&)>)> chooseDevice;
         std::function<void(const std::string& strip, int slot, const std::string& deviceId)> openRackDeviceEditor;
+        // MIDI effects (in front of a track's instrument): the menu to add one
+        // (index -1) or replace one, and a plugin effect's own window.
+        std::function<void(const std::string& track, int index, juce::Component& target)> midiFxMenu;
+        std::function<void(const std::string& track, int index)> openMidiFxEditor;
         std::function<void(const juce::String&)> log;
         // A library item (plugin, sound, file) dropped on a strip; slot -1
         // means "wherever it fits".
@@ -71,10 +75,21 @@ public:
     void resized() override;
     void paint(juce::Graphics& g) override;
 
+    // A card in the row: it knows how much room it needs.
+    class Tile : public juce::Component {
+    public:
+        virtual int preferredWidth(int height) const = 0;
+        virtual int preferredHeight(int width) const = 0;
+    };
     class Card;
+    class FxCard;
+    class AddFxCard;
 
 private:
     friend class Card;
+    friend class FxCard;
+    friend class AddFxCard;
+    std::vector<Tile*> tiles() const;  // in the order they show
     void timerCallback() override;
     void refresh();
     void rebuildStripList();
@@ -98,6 +113,8 @@ private:
     juce::Viewport viewport_;
     juce::Component cards_;
     std::vector<std::unique_ptr<Card>> cardList_;
+    std::vector<std::unique_ptr<Tile>> fxList_;  // MIDI effects, then the add button
+    std::map<std::string, bool> fxOpen_;          // "track:index:name" -> showing every control
     juce::String signature_;  // what the cards were built for
     bool locked_ = false;
     bool stacked_ = false;  // narrow and tall: cards top to bottom

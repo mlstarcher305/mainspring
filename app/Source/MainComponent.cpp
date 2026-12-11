@@ -14,6 +14,7 @@
 #include "PluginSandbox.h"
 #include "ClockMapEditor.h"
 #include "SlotLoaders.h"
+#include "signalbox/MidiEffects.h"
 #include "signalbox/Rack.h"
 #include "Theme.h"
 #include "Widgets.h"
@@ -367,6 +368,8 @@ MainComponent::MainComponent() {
     devHost.openRackDeviceEditor = [this](const std::string& strip, int slot, const std::string& id) {
         openRackDeviceEditor(strip, slot, id);
     };
+    devHost.midiFxMenu = [this](const std::string& track, int index, juce::Component& t) { showMidiFxMenu(track, index, t); };
+    devHost.openMidiFxEditor = [this](const std::string& track, int index) { openMidiFxEditor(track, index); };
     devHost.log = [this](const juce::String& line) { log(line); };
     devHost.dropItem = [this](const std::string& strip, int slot, const LibraryItem& item) {
         dropItem(strip, slot, item, state_.transport.positionSeconds);
@@ -885,6 +888,17 @@ void MainComponent::timerCallback() {
         editors_.erase(key);
         it = rackDeviceWindows_.erase(it);
     }
+    for (auto it = midiFxWindows_.begin(); it != midiFxWindows_.end();) {
+        const auto& key = it->first;  // "track:fx/index"
+        const auto track = key.substr(0, key.rfind(":fx/"));
+        const int index = std::atoi(key.substr(key.rfind('/') + 1).c_str());
+        if (session_->midiEffectProcessor(track, index) == it->second && editors_.count(key)) {
+            ++it;
+            continue;
+        }
+        editors_.erase(key);
+        it = midiFxWindows_.erase(it);
+    }
     for (auto it = editors_.begin(); it != editors_.end();) {
         if (it->first.find('/') != std::string::npos) {
             ++it;
@@ -1072,6 +1086,7 @@ void MainComponent::addModuleItems(juce::PopupMenu& menu, bool instruments, int 
     if (!api_) return;
     for (const auto& m : api_->enabledModules()) {
         if (m.value("instrument", false) != instruments) continue;
+        if (m.value("role", std::string()) == "midi-effect") continue;  // these go in the MIDI-effect menu
         SlotSpec spec;
         spec.kind = m.value("kind", std::string());
 #if !SIGNALBOX_WITH_FAUST
@@ -1611,6 +1626,80 @@ void MainComponent::chooseRackDevice(bool instruments, juce::Component& target, 
                             done((*specs)[static_cast<size_t>(r - 1000)]);
                         }
                     });
+}
+
+void MainComponent::showMidiFxMenu(const std::string& trackId, int index, juce::Component& target) {
+    auto specs = std::make_shared<std::vector<SlotSpec>>();
+    juce::PopupMenu m, modules, plugins;
+    m.addSectionHeader(index < 0 ? "Add a MIDI effect" : "Replace with");
+    for (const auto& b : builtinMidiEffects()) {
+        SlotSpec spec;
+        spec.kind = "builtin";
+        spec.name = b.name;
+        m.addItem(1000 + static_cast<int>(specs->size()), juce::String(b.title) + "  -  " + juce::String(b.description));
+        specs->push_back(spec);
+    }
+#if SIGNALBOX_WITH_WASM
+    if (api_)
+        for (const auto& mod : api_->enabledModules()) {
+            if (mod.value("role", std::string()) != "midi-effect" || mod.value("kind", std::string()) != "wasm") continue;
+            SlotSpec spec;
+            spec.kind = "wasm";
+            spec.name = mod.value("name", std::string());
+            spec.path = mod.value("path", std::string());
+            modules.addItem(1000 + static_cast<int>(specs->size()), juce::String(spec.name));
+            specs->push_back(spec);
+        }
+#endif
+    if (modules.getNumItems() == 0) modules.addItem(-1, "None turned on", false);
+    modules.addSeparator();
+    modules.addItem("Manage sounds...", [safe = juce::Component::SafePointer<MainComponent>(this)] {
+        if (safe) safe->showSettings("extensions:sounds");
+    });
+    m.addSubMenu("Wasm MIDI effects", modules);
+    // Plugins that play MIDI out (AU MIDI FX, some VST3s) show with the effects.
+    addPluginItems(plugins, false, 1000 + 100000, *specs);
+    m.addSubMenu("Plugin (AU MIDI FX or a VST3 that plays MIDI)", plugins);
+    m.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(target),
+                    [safe = juce::Component::SafePointer<MainComponent>(this), trackId, index, specs](int r) {
+                        if (!safe || r <= 0) return;
+                        const int i = r >= 101000 ? r - 101000 : r - 1000;
+                        if (i < 0 || static_cast<size_t>(i) >= specs->size()) return;
+                        std::string error;
+                        const auto& spec = (*specs)[static_cast<size_t>(i)];
+                        const bool ok = index < 0 ? safe->session_->addMidiEffect(trackId, -1, spec, error)
+                                                  : safe->session_->setMidiEffect(trackId, index, spec, error);
+                        if (!ok) safe->log("MIDI effects: " + juce::String(error));
+                    });
+}
+
+void MainComponent::openMidiFxEditor(const std::string& trackId, int index) {
+    auto* p = session_->midiEffectProcessor(trackId, index);
+    if (!p) return;
+    const auto key = trackId + ":fx/" + std::to_string(index);
+    if (auto it = editors_.find(key); it != editors_.end()) {
+        it->second->toFront(true);
+        return;
+    }
+    if (auto* sandboxed = dynamic_cast<SandboxedPlugin*>(p)) {
+        sandboxed->showEditor(juce::String(p->name()));
+        return;
+    }
+    auto* hosted = dynamic_cast<HostedPlugin*>(p);
+    if (!hosted) return;
+    auto* editor = hosted->instance().createEditorAndMakeActive();
+    if (!editor) editor = new juce::GenericAudioProcessorEditor(hosted->instance());
+    auto window = std::make_unique<EditorWindow>(hosted->instance().getName() + " (MIDI effect)");
+    window->onClose = [safe = juce::Component::SafePointer<MainComponent>(this), key] {
+        juce::MessageManager::callAsync([safe, key] {
+            if (safe) safe->closeEditor(key);
+        });
+    };
+    window->setContentOwned(editor, true);
+    window->centreWithSize(editor->getWidth(), editor->getHeight());
+    window->setVisible(true);
+    editors_[key] = std::move(window);
+    midiFxWindows_[key] = p;
 }
 
 void MainComponent::openRackDeviceEditor(const std::string& strip, int slot, const std::string& deviceId) {

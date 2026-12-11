@@ -195,6 +195,9 @@ private:
     void addRackItems(juce::PopupMenu& m, const std::string& strip, int slot, bool instrument,
                       std::function<void(const SlotSpec&)> load);
     void saveRackPreset(const std::string& strip, int slot);
+    // MIDI effects: add one (index -1) or replace one; a plugin effect's window.
+    void showMidiFxMenu(const std::string& trackId, int index, juce::Component& target);
+    void openMidiFxEditor(const std::string& trackId, int index);
     void startApi();
     void setAllowRemote(bool allow);
     juce::File appDataDir() const;
@@ -257,7 +260,8 @@ private:
     std::unique_ptr<EditorHost> editorHost_;
 
     std::map<std::string, std::unique_ptr<juce::DocumentWindow>> editors_;
-    std::map<std::string, Processor*> rackDeviceWindows_;  // editors_ key -> the rack device it shows
+    std::map<std::string, Processor*> rackDeviceWindows_;
+    std::map<std::string, Processor*> midiFxWindows_;  // editors_ key -> the MIDI effect it shows  // editors_ key -> the rack device it shows
     std::unique_ptr<SettingsPanel> settings_;  // shown in the modal
     std::unique_ptr<MixerView> mixer_;  // docked, MixerView.cpp
     std::unique_ptr<DeviceView> devices_;  // docked, DeviceView.cpp

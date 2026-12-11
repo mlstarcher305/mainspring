@@ -44,3 +44,12 @@ slot of kind `rack` whose `code` holds the rack's JSON; `slots.set` with
 kind `rack`, name `audio` or `instrument` and no code loads an empty one.
 `racks.set` takes the whole rack back: devices whose id and source stay the
 same keep running, new ones load, removed ones stop. One undo step each.
+
+## MIDI effects in the Devices view
+
+On a MIDI track the Devices view starts with the track's MIDI effects
+(arpeggiator, chord, scale, note length, Wasm MIDI effects, plugins that
+play MIDI), in the order the notes meet them, then the instrument. **+ MIDI
+FX** adds one; each card's menu replaces, moves or removes it. Choice
+parameters (an arpeggiator's pattern) show as drop-downs. See
+[MIDI-EFFECTS.md](MIDI-EFFECTS.md).

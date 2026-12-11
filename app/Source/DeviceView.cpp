@@ -96,7 +96,7 @@ std::vector<std::string> guessKeyKnobs(const std::vector<ParameterValueInfo>& pa
 
 // ------------------------------------------------------------------ Card
 
-class DeviceView::Card final : public juce::Component, public juce::DragAndDropTarget {
+class DeviceView::Card final : public DeviceView::Tile, public juce::DragAndDropTarget {
 public:
     Card(DeviceView& view, std::string strip, int slot, bool isTrack, const SlotView& sv)
         : view_(view), strip_(std::move(strip)), slot_(slot), isTrack_(isTrack), instrument_(isTrack && slot == 0),
@@ -207,7 +207,7 @@ public:
     bool folded() const { return !empty_ && state_.view == "folded"; }
 
     // The width this card needs when it is `height` tall (side by side).
-    int preferredWidth(int height) const {
+    int preferredWidth(int height) const override {
         if (empty_) return 110;
         if (folded()) return kFoldedW;
         const int rows = std::max(1, (height - 10 - kCardHeader - 4 - (filterShown() ? 26 : 0)) / kKnobH);
@@ -218,7 +218,7 @@ public:
     }
 
     // The height this card needs when it is `width` wide (stacked in a rail).
-    int preferredHeight(int width) const {
+    int preferredHeight(int width) const override {
         if (folded()) return kCardHeader + 10;
         if (!error_.isEmpty() && knobs_.empty()) return kCardHeader + 58;
         if (empty_ || knobs_.empty()) return kCardHeader + 34;
@@ -649,6 +649,290 @@ private:
     int lastWidth_ = 0;
 };
 
+
+// ------------------------------------------------------------------ MIDI effects
+
+namespace {
+struct FxView {
+    juce::String name;
+    std::string kind;
+    juce::String error;
+    bool bypass = false;
+    std::vector<ParameterValueInfo> params;
+};
+}  // namespace
+
+// One MIDI effect in front of the instrument: power, name, its key controls
+// (choices as drop-downs, the rest as knobs); expand for every control.
+class DeviceView::FxCard final : public DeviceView::Tile {
+public:
+    FxCard(DeviceView& view, std::string track, int index, const FxView& fx)
+        : view_(view), track_(std::move(track)), index_(index), plugin_(fx.kind == "plugin"), name_(fx.name) {
+        error_ = fx.error;
+        open_ = view_.fxOpen_[openKey()];
+        power_.setClickingTogglesState(true);
+        power_.setTooltip("On or off. Off lets the notes through untouched.");
+        setRole(power_, "accent");
+        power_.onClick = [this] {
+            std::string error;
+            if (!view_.session_.setMidiEffectBypass(track_, index_, !power_.getToggleState(), error)) log(error);
+        };
+        addAndMakeVisible(power_);
+        expand_.onClick = [this] {
+            open_ = !open_;
+            view_.fxOpen_[openKey()] = open_;
+            expand_.setIcon(open_ ? "collapse" : "expand");
+            view_.resized();
+        };
+        addChildComponent(expand_);
+        editor_.setTooltip("Open the plugin's own window (or double-click the card)");
+        editor_.onClick = [this] { openEditor(); };
+        addChildComponent(editor_);
+        editor_.setVisible(plugin_ && view_.host_.openMidiFxEditor != nullptr);
+        menu_.setTooltip("Replace, move or remove this MIDI effect");
+        menu_.onClick = [this] { showMenu(); };
+        menu_.setEnabled(!view_.locked_);
+        addAndMakeVisible(menu_);
+
+        const auto keys = guessKeys(fx.params, kMaxKeys);
+        for (size_t i = 0; i < fx.params.size() && i < static_cast<size_t>(kMaxParams); ++i) {
+            const auto& p = fx.params[i];
+            Control c;
+            c.paramId = p.info.id;
+            c.label = p.info.name;
+            c.index = static_cast<int>(i);
+            c.key = std::find(keys.begin(), keys.end(), p.info.id) != keys.end() || !p.info.choices.empty();
+            const std::string pid = p.info.id;
+            auto set = [this, pid](float v) {
+                if (updating_) return;
+                std::string error;
+                if (!view_.session_.setMidiEffectParameter(track_, index_, pid, v, error)) log(error);
+            };
+            if (!p.info.choices.empty()) {
+                c.box = std::make_unique<juce::ComboBox>();
+                for (size_t k = 0; k < p.info.choices.size(); ++k) c.box->addItem(juce::String(p.info.choices[k]), static_cast<int>(k) + 1);
+                auto* box = c.box.get();
+                box->onChange = [box, set] { set(static_cast<float>(box->getSelectedId() - 1)); };
+                box->setTooltip(juce::String(p.info.name));
+                addChildComponent(*c.box);
+            } else {
+                ControlSpec spec;
+                spec.id = spec.target = "midifx:" + std::to_string(index_) + ":" + p.info.id;
+                spec.label = p.info.name;
+                spec.min = p.info.min;
+                spec.max = p.info.max > p.info.min ? p.info.max : p.info.min + 1.0f;
+                spec.defaultValue = p.info.defaultValue;
+                c.slider = std::make_unique<ControlSlider>();
+                c.slider->configure(spec, false);
+                auto* s = c.slider.get();
+                s->onValueChange = [s, set] { set(static_cast<float>(s->getValue())); };
+                const float def = p.info.defaultValue;
+                s->onMenu = [this, s, def, name = juce::String(p.info.name)] {
+                    juce::PopupMenu m;
+                    m.addSectionHeader(name);
+                    m.addItem("Reset", [s, def] { s->setValue(def, juce::sendNotificationSync); });
+                    m.showMenuAsync(juce::PopupMenu::Options());
+                };
+                addChildComponent(*c.slider);
+            }
+            controls_.push_back(std::move(c));
+        }
+        expand_.setIcon(open_ ? "collapse" : "expand");
+        expand_.setTooltip("Show every control, or only the key ones");
+        expand_.setVisible(hidden() > 0 || open_);
+    }
+
+    int preferredWidth(int height) const override {
+        const int rows = std::max(1, (height - 10 - kCardHeader - 4) / kKnobH);
+        const int n = shown();
+        const int cols = std::max(1, (n + rows - 1) / rows);
+        return std::max(170, cols * kKnobW + 14);
+    }
+    int preferredHeight(int width) const override {
+        const int cols = std::max(1, (width - 10) / kKnobW);
+        return kCardHeader + 14 + std::max(1, (shown() + cols - 1) / cols) * kKnobH;
+    }
+
+    void update(const FxView& fx) {
+        power_.setToggleState(!fx.bypass, juce::dontSendNotification);
+        if (bypassed_ != fx.bypass) {
+            bypassed_ = fx.bypass;
+            setAlpha(bypassed_ ? 0.6f : 1.0f);
+        }
+        updating_ = true;
+        for (auto& c : controls_) {
+            if (c.index < 0 || static_cast<size_t>(c.index) >= fx.params.size()) continue;
+            const float v = fx.params[static_cast<size_t>(c.index)].value;
+            if (c.slider && !c.slider->isMouseButtonDown()) c.slider->setValue(v, juce::dontSendNotification);
+            if (c.box) c.box->setSelectedId(juce::roundToInt(v) + 1, juce::dontSendNotification);
+        }
+        updating_ = false;
+        if (error_ != fx.error) {
+            error_ = fx.error;
+            repaint();
+        }
+    }
+
+    void paint(juce::Graphics& g) override {
+        const auto& t = T();
+        auto r = getLocalBounds().reduced(3).toFloat();
+        g.setColour(t.panel);
+        g.fillRoundedRectangle(r, t.radius);
+        g.setColour(t.border);
+        g.drawRoundedRectangle(r, t.radius, t.borderWidth);
+        g.setColour(t.panelAlt.interpolatedWith(t.accent, 0.12f));  // MIDI effects read a little differently
+        g.fillRoundedRectangle(header_.toFloat(), t.radius);
+        g.setColour(bypassed_ ? t.textDim : t.text);
+        g.setFont(t.font(t.fontSize - 1.0f, true));
+        g.drawText(name_, titleArea_, juce::Justification::centredLeft, true);
+        if (error_.isNotEmpty()) {
+            g.setColour(t.error);
+            g.setFont(t.font(t.smallFontSize));
+            g.drawFittedText(error_, getLocalBounds().reduced(10).withTrimmedTop(kCardHeader + 4), juce::Justification::topLeft, 4);
+        } else if (controls_.empty()) {
+            g.setColour(t.textDim);
+            g.setFont(t.font(t.smallFontSize));
+            g.drawFittedText(plugin_ ? "No parameters. Double-click to open its window." : "No parameters",
+                             getLocalBounds().reduced(10).withTrimmedTop(kCardHeader), juce::Justification::centred, 3);
+        }
+        g.setFont(t.font(std::max(9.0f, t.smallFontSize - 1.0f)));
+        g.setColour(t.textDim);
+        for (const auto& c : controls_)
+            if (showing(c)) g.drawText(c.label, c.labelArea.reduced(3, 0), juce::Justification::centredTop, true);
+    }
+
+    void resized() override {
+        auto r = getLocalBounds().reduced(5);
+        header_ = r.removeFromTop(kCardHeader);
+        auto hb = header_.reduced(3, 3);
+        menu_.setBounds(hb.removeFromRight(22));
+        power_.setBounds(hb.removeFromLeft(22));
+        hb.removeFromLeft(4);
+        hb.removeFromRight(2);
+        if (expand_.isVisible()) expand_.setBounds(hb.removeFromRight(22));
+        if (editor_.isVisible()) {
+            hb.removeFromRight(2);
+            editor_.setBounds(hb.removeFromRight(22));
+        }
+        titleArea_ = hb;
+        r.removeFromTop(4);
+        if (error_.isNotEmpty()) r.removeFromTop(36);
+        const int rows = std::max(1, r.getHeight() / kKnobH), cols = std::max(1, r.getWidth() / kKnobW);
+        int n = 0;
+        for (auto& c : controls_) {
+            const bool show = showing(c);
+            if (c.slider) c.slider->setVisible(show);
+            if (c.box) c.box->setVisible(show);
+            if (!show) continue;
+            const int col = view_.stacked_ ? n % cols : n / rows, row = view_.stacked_ ? n / cols : n % rows;
+            ++n;
+            auto cell = juce::Rectangle<int>(r.getX() + col * kKnobW, r.getY() + row * kKnobH, kKnobW, kKnobH);
+            c.labelArea = cell.removeFromBottom(kLabelH);
+            if (c.slider) c.slider->setBounds(cell.reduced(8, 2));
+            if (c.box) c.box->setBounds(cell.removeFromBottom(30).withSizeKeepingCentre(kKnobW - 6, 24));
+        }
+        repaint();
+    }
+
+    void mouseDoubleClick(const juce::MouseEvent&) override {
+        if (plugin_) openEditor();
+        else if (expand_.isVisible()) expand_.onClick();
+    }
+
+private:
+    struct Control {
+        std::string paramId;
+        juce::String label;
+        int index = -1;
+        bool key = false;
+        std::unique_ptr<ControlSlider> slider;
+        std::unique_ptr<juce::ComboBox> box;
+        juce::Rectangle<int> labelArea;
+    };
+
+    std::string openKey() const { return track_ + ":" + std::to_string(index_) + ":" + name_.toStdString(); }
+    bool showing(const Control& c) const { return open_ || c.key; }
+    int shown() const {
+        int n = 0;
+        for (const auto& c : controls_) n += showing(c) ? 1 : 0;
+        return n;
+    }
+    int hidden() const {
+        int n = 0;
+        for (const auto& c : controls_) n += c.key ? 0 : 1;
+        return n;
+    }
+
+    void openEditor() {
+        if (view_.host_.openMidiFxEditor) view_.host_.openMidiFxEditor(track_, index_);
+    }
+
+    void showMenu() {
+        const int count = static_cast<int>(view_.session_.midiEffects(track_).size());
+        juce::PopupMenu m;
+        m.addItem("Replace...", [safe = juce::Component::SafePointer<FxCard>(this)] {
+            if (safe && safe->view_.host_.midiFxMenu) safe->view_.host_.midiFxMenu(safe->track_, safe->index_, safe->menu_);
+        });
+        if (plugin_) m.addItem("Open its window", [this] { openEditor(); });
+        m.addItem("Move earlier", index_ > 0, false, [this] { move(index_ - 1); });
+        m.addItem("Move later", index_ + 1 < count, false, [this] { move(index_ + 1); });
+        m.addSeparator();
+        m.addItem("Remove", [view = &view_, track = track_, index = index_] {
+            std::string error;
+            if (!view->session_.removeMidiEffect(track, index, error) && view->host_.log) view->host_.log("MIDI effects: " + juce::String(error));
+        });
+        m.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(menu_));
+    }
+
+    void move(int to) {
+        std::string error;
+        if (!view_.session_.moveMidiEffect(track_, index_, to, error)) log(error);
+    }
+
+    void log(const std::string& error) {
+        if (view_.host_.log) view_.host_.log("MIDI effects: " + juce::String(error));
+    }
+
+    DeviceView& view_;
+    std::string track_;
+    int index_;
+    bool plugin_;
+    bool open_ = false, bypassed_ = false, updating_ = false;
+    juce::String name_, error_;
+    IconButton power_{"power", "On or off"};
+    IconButton expand_{"expand", "Show every control"};
+    IconButton editor_{"window", "Open the plugin window"};
+    IconButton menu_{"dots", "More"};
+    std::vector<Control> controls_;
+    juce::Rectangle<int> header_, titleArea_;
+};
+
+// The narrow "+" card that adds a MIDI effect in front of the instrument.
+class DeviceView::AddFxCard final : public DeviceView::Tile {
+public:
+    AddFxCard(DeviceView& view, std::string track, bool any) : view_(view), track_(std::move(track)), any_(any) {
+        add_.setButtonText(any_ ? "+" : "+ MIDI FX");
+        add_.setTooltip("Add a MIDI effect (arpeggiator, chord, scale...) in front of the instrument");
+        add_.onClick = [this] {
+            if (view_.host_.midiFxMenu) view_.host_.midiFxMenu(track_, -1, add_);
+        };
+        add_.setEnabled(!view_.locked_);
+        addAndMakeVisible(add_);
+    }
+    int preferredWidth(int) const override { return any_ ? 34 : 86; }
+    int preferredHeight(int) const override { return 34; }
+    void resized() override {
+        auto r = getLocalBounds().reduced(3);
+        add_.setBounds(view_.stacked_ ? r : r.removeFromTop(any_ ? 34 : 60).reduced(0, 6).withY(r.getY() + 4));
+    }
+
+private:
+    DeviceView& view_;
+    std::string track_;
+    bool any_;
+    juce::TextButton add_;
+};
+
 // ------------------------------------------------------------------ DeviceView
 
 namespace {
@@ -741,7 +1025,7 @@ void DeviceView::resized() {
         viewport_.setBounds(r);
         const int w = r.getWidth() - viewport_.getScrollBarThickness();
         int y = 4;
-        for (auto& c : cardList_) {
+        for (auto* c : tiles()) {
             const int h = c->preferredHeight(w - 8);
             c->setBounds(2, y, w - 4, h);
             y += h + 2;
@@ -755,7 +1039,7 @@ void DeviceView::resized() {
     viewport_.setBounds(r);
     const int h = std::max(120, r.getHeight() - viewport_.getScrollBarThickness());
     int x = 4;
-    for (auto& c : cardList_) {
+    for (auto* c : tiles()) {
         const int w = c->preferredWidth(h);
         c->setBounds(x, 0, w, h);
         x += w + 4;
@@ -764,6 +1048,13 @@ void DeviceView::resized() {
 }
 
 void DeviceView::timerCallback() { refresh(); }
+
+std::vector<DeviceView::Tile*> DeviceView::tiles() const {
+    std::vector<Tile*> out;
+    for (const auto& f : fxList_) out.push_back(f.get());  // MIDI meets these first
+    for (const auto& c : cardList_) out.push_back(c.get());
+    return out;
+}
 
 void DeviceView::rebuildStripList() {
     const auto state = session_.state();
@@ -794,6 +1085,7 @@ void DeviceView::refresh() {
     rebuildStripList();
     if (strip_.empty()) {
         cardList_.clear();
+        fxList_.clear();
         return;
     }
     // What each slot holds, from the track or bus, the strip and its parameters.
@@ -801,9 +1093,27 @@ void DeviceView::refresh() {
     bool isTrack = false;
     std::vector<SlotView> slots;
     size_t first = 0;  // audio tracks have no instrument card
+    bool midi = false;  // shows the MIDI-effect chain
+    std::vector<FxView> fx;
     for (const auto& t : state.tracks)
         if (t.id == strip_) {
             isTrack = true;
+            midi = t.holdsType("midi") || !t.midiEffects.empty();
+            for (const auto& e : t.midiEffects) {
+                FxView f;
+                f.name = e.spec.empty() ? juce::String() : juce::String(e.loadedName.empty() ? e.spec.name : e.loadedName);
+                if (e.loading) f.name = "Loading " + juce::String(e.spec.name) + "...";
+                f.kind = e.spec.kind;
+                f.error = e.error;
+                f.bypass = e.bypass;
+                for (const auto& p : e.params) {
+                    ParameterValueInfo v;
+                    v.info = p.info;
+                    v.value = p.value;
+                    f.params.push_back(v);
+                }
+                fx.push_back(std::move(f));
+            }
             if (!t.holdsType("midi") && !t.slots.empty() && t.slots[0].spec.empty()) first = 1;
             for (const auto& sl : t.slots) {
                 SlotView v;
@@ -833,6 +1143,11 @@ void DeviceView::refresh() {
     if (const auto ui = nlohmann::json::parse(session_.uiJson(), nullptr, false);
         ui.is_object() && ui.contains("devices") && ui["devices"].is_object() && ui["devices"].contains(strip_))
         sig << "|" << juce::String(ui["devices"][strip_].dump());
+    if (midi) sig << "|midi";
+    for (const auto& f : fx) {
+        sig << "|fx:" << f.name << ":" << juce::String(f.kind) << ":" << f.error;
+        for (const auto& p : f.params) sig << "," << p.info.id;
+    }
     for (size_t i = 0; i < slots.size(); ++i) {
         auto& v = slots[i];
         if (i < info.slotBypass.size()) v.bypass = info.slotBypass[i];
@@ -849,6 +1164,17 @@ void DeviceView::refresh() {
     if (sig != signature_) {
         signature_ = sig;
         cardList_.clear();
+        fxList_.clear();
+        if (midi) {
+            for (size_t i = 0; i < fx.size(); ++i) {
+                auto c = std::make_unique<FxCard>(*this, strip_, static_cast<int>(i), fx[i]);
+                cards_.addAndMakeVisible(*c);
+                fxList_.push_back(std::move(c));
+            }
+            auto add = std::make_unique<AddFxCard>(*this, strip_, !fx.empty());
+            cards_.addAndMakeVisible(*add);
+            fxList_.push_back(std::move(add));
+        }
         for (size_t i = first; i < slots.size(); ++i) {
             auto c = std::make_unique<Card>(*this, strip_, static_cast<int>(i), isTrack, slots[i]);
             cards_.addAndMakeVisible(*c);
@@ -857,6 +1183,8 @@ void DeviceView::refresh() {
         resized();
     }
     for (size_t i = 0; i < cardList_.size() && i + first < slots.size(); ++i) cardList_[i]->update(slots[i + first]);
+    for (size_t i = 0; i < fx.size() && i < fxList_.size(); ++i)
+        if (auto* c = dynamic_cast<FxCard*>(fxList_[i].get())) c->update(fx[i]);
 }
 
 }  // namespace signalbox::app
