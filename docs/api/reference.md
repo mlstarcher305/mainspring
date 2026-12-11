@@ -12,7 +12,7 @@ A clock maps the engine's sample timeline onto musical time. Every track follows
 
 ## Tracks
 
-A track has a kind (audio or midi), follows one clock, holds clips, and plays them through an instrument slot (slot 0) and four insert slots (1 to 4). Everything a track's instruments and effects are told about time comes from its own clock. Tracks, clips and clocks are named by string ids that stay the same while the project is open and are saved with it.
+A track has a kind (audio or midi), follows one clock, holds clips, and plays them through an instrument slot (slot 0) and a chain of insert slots (1 and up; 4 to start with, as many as you add). Everything a track's instruments and effects are told about time comes from its own clock. Tracks, clips and clocks are named by string ids that stay the same while the project is open and are saved with it.
 
 ## Clips and positions
 
@@ -1689,7 +1689,7 @@ Put an instrument or effect in a track's slot, or empty it. Loading happens in t
 | Parameter | Type | Required | Description |
 |---|---|---|---|
 | `track` | `TrackId` | yes | The track's id. (1 to 64 characters) |
-| `slot` | `number` | yes | 0 is the instrument slot; 1 to 4 are the insert effects, in order. (≥ 0, ≤ 4) |
+| `slot` | `number` | yes | 0 is the instrument slot; 1 and up are the insert effects, in order. A slot past the end of the chain grows it (to at most 127), with empty slots between. (≥ 0, ≤ 127) |
 | `kind` | `SlotKind` | yes | What to load: "builtin" (by name: synth, sampler, click, tone), "faust" (Faust code), "wasm" (a WebAssembly module, see docs/WASM.md), "plugin" (a VST3 or Audio Unit by pluginId, desktop app only), or "" to empty the slot. (one of "", "builtin", "faust", "plugin", "wasm") |
 | `name` | `string` | no | Built-in instrument name (synth, sampler, click, tone), or a display name for Faust code or a WebAssembly module. (up to 200 characters) |
 | `code` | `string` | no | Faust source code, for kind faust; or the module's bytes in base64, for kind wasm. (up to 1000000 characters) |
@@ -2499,12 +2499,12 @@ await ms.mixer.updateBus({ bus: "master", gain: 0.5 });
 
 ### mixer.setBusSlot
 
-Put an effect in one of a bus's four insert slots, or empty it. Unlike track slots, bus effects load before the call returns. Faust needs the "faust" capability, plugins the "plugins" capability.
+Put an effect in one of a bus's insert slots, or empty it. Unlike track slots, bus effects load before the call returns. Faust needs the "faust" capability, plugins the "plugins" capability.
 
 | Parameter | Type | Required | Description |
 |---|---|---|---|
 | `bus` | `BusId` | yes | The bus. (1 to 64 characters) |
-| `slot` | `number` | yes | 0 to 3, in order. (≥ 0, ≤ 3) |
+| `slot` | `number` | yes | 0 and up, in order. A slot past the end of the chain grows it (to at most 127). (≥ 0, ≤ 127) |
 | `kind` | `SlotKind` | yes | "faust", "plugin", "builtin", or "" to empty the slot. (one of "", "builtin", "faust", "plugin", "wasm") |
 | `name` | `string` | no | A display name, or the built-in name. (up to 200 characters) |
 | `code` | `string` | no | Faust source code, for kind faust. (up to 200000 characters) |
@@ -3228,7 +3228,7 @@ List the parameters of the instrument or effect in a slot, with their values. Bu
 | Parameter | Type | Required | Description |
 |---|---|---|---|
 | `strip` | `StripId` | yes | A track id, a bus id or "master". (1 to 64 characters) |
-| `slot` | `number` | yes | The slot: 0 to 4 on tracks, 0 to 3 on buses. (≥ 0, ≤ 4) |
+| `slot` | `number` | yes | The slot: 0 (instrument) and up on tracks, 0 and up on buses. (≥ 0, ≤ 127) |
 
 Result: `{ parameters: Parameter[]; }`
 
@@ -3286,7 +3286,7 @@ Set a parameter of the instrument or effect in a slot. The value is kept with th
 | Parameter | Type | Required | Description |
 |---|---|---|---|
 | `strip` | `StripId` | yes | A track id, a bus id or "master". (1 to 64 characters) |
-| `slot` | `number` | yes | The slot: 0 to 4 on tracks, 0 to 3 on buses. (≥ 0, ≤ 4) |
+| `slot` | `number` | yes | The slot: 0 (instrument) and up on tracks, 0 and up on buses. (≥ 0, ≤ 127) |
 | `id` | `string` | yes | The parameter's id, from mixer.parameters. (1 to 200 characters) |
 | `value` | `number` | yes | The new value, in the parameter's range. |
 
@@ -8244,7 +8244,7 @@ Bypass a slot, or bring it back. A bypassed effect passes its input through and 
 | Parameter | Type | Required | Description |
 |---|---|---|---|
 | `strip` | `StripId` | yes | The track, bus or "master". (1 to 64 characters) |
-| `slot` | `number` | yes | Track slots 0 (instrument) to 4, bus slots 0 to 3. (≥ 0, ≤ 4) |
+| `slot` | `number` | yes | Track slots 0 (instrument) and up, bus slots 0 and up. (≥ 0, ≤ 127) |
 | `bypass` | `boolean` | yes | True to bypass. |
 
 Result: `Strip`
@@ -8354,7 +8354,7 @@ Set how much of a slot's effect to hear (wet/dry). Glides over about 10 ms. Has 
 | Parameter | Type | Required | Description |
 |---|---|---|---|
 | `strip` | `StripId` | yes | The track, bus or "master". (1 to 64 characters) |
-| `slot` | `number` | yes | Track slots 0 (instrument) to 4, bus slots 0 to 3. (≥ 0, ≤ 4) |
+| `slot` | `number` | yes | Track slots 0 (instrument) and up, bus slots 0 and up. (≥ 0, ≤ 127) |
 | `mix` | `number` | yes | 0 (dry: the effect's input) to 1 (wet: its output, the default). (≥ 0, ≤ 1) |
 
 Result: `Strip`
@@ -8459,13 +8459,13 @@ await ms.mixer.setSlotMix({ strip: "nope", slot: 1, mix: 0.5 });
 
 ### mixer.moveSlot
 
-Move an effect to another position in a strip's chain. Track inserts are slots 1 to 4 (the instrument in slot 0 stays put); bus and master slots are 0 to 3. Bypass, mix, parameter values, automation and pinned controls move with their effect. The effects that move are reloaded. Undoable.
+Move an effect to another position in a strip's chain. Track inserts are slots 1 and up (the instrument in slot 0 stays put); bus and master slots are 0 and up. Bypass, mix, parameter values, automation and pinned controls move with their effect. The effects that move are reloaded. Undoable.
 
 | Parameter | Type | Required | Description |
 |---|---|---|---|
 | `strip` | `StripId` | yes | The track, bus or "master". (1 to 64 characters) |
-| `from` | `number` | yes | The slot to move. (≥ 0, ≤ 4) |
-| `to` | `number` | yes | Where it goes; the slots between shift over. (≥ 0, ≤ 4) |
+| `from` | `number` | yes | The slot to move. (≥ 0, ≤ 127) |
+| `to` | `number` | yes | Where it goes; the slots between shift over. (≥ 0, ≤ 127) |
 
 Result: `Strip`
 
@@ -8565,6 +8565,91 @@ await ms.mixer.moveSlot({ strip: "bells", from: 0, to: 2 });
 
 ```json
 // error 1004
+```
+
+### mixer.removeSlot
+
+Take a slot out of a strip's effect chain. The slots after it shift down one, with their bypass, mix, parameter values, automation and pinned controls; automation and controls of the removed effect go with it. Those effects keep running without a reload. A chain never gets shorter than the default (track slots 0 to 4, bus slots 0 to 3): an empty slot is added at the end instead. The instrument (track slot 0) can only be emptied with slots.set. Undoable.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `strip` | `StripId` | yes | The track, bus or "master". (1 to 64 characters) |
+| `slot` | `number` | yes | The slot to take out: 1 and up on tracks, 0 and up on buses. (≥ 0, ≤ 127) |
+
+Result: `Strip`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: `/signalbox/mixer/removeSlot` with arguments `strip`, `slot`
+
+Sends: `mixer.changed`
+
+Example, Remove the first insert (after mixer.setSlotBypass):
+
+```ts
+await ms.mixer.removeSlot({ strip: "bells", slot: 1 });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "mixer.removeSlot",
+  "params": {
+    "strip": "bells",
+    "slot": 1
+  }
+}
+```
+
+```json
+{
+  "strip": "bells",
+  "output": "main",
+  "sends": [
+    {
+      "index": 0,
+      "bus": "",
+      "level": 0,
+      "preFader": false
+    },
+    {
+      "index": 1,
+      "bus": "",
+      "level": 0,
+      "preFader": false
+    },
+    {
+      "index": 2,
+      "bus": "",
+      "level": 0,
+      "preFader": false
+    },
+    {
+      "index": 3,
+      "bus": "",
+      "level": 0,
+      "preFader": false
+    }
+  ],
+  "automationEnabled": true,
+  "automation": [],
+  "latency": 0,
+  "slotBypass": [
+    false,
+    true,
+    false,
+    false,
+    false
+  ],
+  "slotMix": [
+    1,
+    1,
+    1,
+    1,
+    1
+  ]
+}
 ```
 
 ### kinds.list
@@ -10203,7 +10288,7 @@ type Track = {
     midi: boolean;
   };
   clips: Clip[];
-  /** Always 5: the instrument slot, then 4 inserts. */
+  /** The instrument slot, then the inserts. 5 slots unless the chain was grown or shrunk; there can be up to 128. */
   slots: SlotState[];
   signal?: SignalTrack;
   /** How front ends show it, from its kind (or worked out from what it holds when the kind is not installed). */
@@ -10969,7 +11054,7 @@ type ClipSource = {
 
 ```ts
 type TrackKindSlot = {
-  /** 0 the instrument slot, 1 to 4 the inserts. */
+  /** 0 the instrument slot, 1 and up the inserts. */
   slot: number;
   /** builtin, faust, wasm or plugin, as slots.set. */
   kind: string;
