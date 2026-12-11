@@ -103,6 +103,12 @@ jobs:
         run: cmake --build build
       - name: Test (engine, Faust hot swaps, plugin hosting)
         run: ctest --test-dir build --output-on-failure
+      - name: App icon is in the bundle
+        run: |
+          plist=build/app/SignalboxApp_artefacts/Release/Signalbox.app/Contents/Info.plist
+          icon=$(/usr/libexec/PlistBuddy -c "Print :CFBundleIconFile" "$plist")
+          test -s "build/app/SignalboxApp_artefacts/Release/Signalbox.app/Contents/Resources/${icon%.icns}.icns"
+          echo "Bundle icon: $icon"
       - name: Package
         run: |
           mkdir -p dist/Signalbox

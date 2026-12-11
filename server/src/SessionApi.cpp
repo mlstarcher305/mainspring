@@ -885,7 +885,11 @@ SlotSpec SessionApi::slotSpecFrom(const json& p, const CallContext& ctx) const {
     if (spec.kind == "plugin" && !has("plugins"))
         throw ApiError(errc::Unavailable, "Plugins are only available in the desktop app");
     if (spec.kind == "builtin" && spec.name.empty())
-        throw ApiError(errc::InvalidValue, "Built-in instruments need a name: synth, click or test-tone");
+        throw ApiError(errc::InvalidValue, "Built-in instruments need a name: synth, sampler, click or tone");
+    if (spec.kind == "builtin" && !spec.path.empty()) {
+        if (spec.name != "sampler") throw ApiError(errc::InvalidValue, "Only the built-in sampler takes a path");
+        requireLocal(ctx, "Loading samples from a file");
+    }
     return spec;
 }
 

@@ -154,6 +154,24 @@ heard) and `lane` (the row it is drawn in within the track). They work the same 
   is how you build one performance out of the best parts of several takes. It's one undo step.
 - `clips.setMuted` and `clips.setLane` change a clip by hand.
 
+## The built-in sampler
+
+A `builtin` slot named `sampler` with a `path` plays samples without any code:
+
+- A WAV file plays at the pitch of each note. The root note (where it plays at its own speed) comes from
+  the file name when it ends in a note (`bell-c4.wav` is 60, C4 = 60), else 60, and is a parameter.
+- A folder of WAV files is a kit: one file to a note, played at its own pitch, one-shot. A name that
+  starts with a note number or name (`38 snare.wav`, `D2 snare.wav`) picks the note; the rest fill free
+  notes from 36 (the General MIDI kick) up, in name order. Zero-padded numbers (`01 kick.wav`) only sort.
+
+Parameters: root, tune (cents), attack, release, one shot, start (fraction of the file), volume (dB) and
+velocity (how much velocity counts). A kind can use it like any built-in slot, for example
+`{"slot": 0, "kind": "builtin", "name": "sampler", "path": "kit"}` with the kit folder inside the kind.
+
+```js
+await sb.slots.set({ track: "drums", slot: 0, kind: "builtin", name: "sampler", path: "/Users/me/Kits/909" });
+```
+
 ## Swing
 
 Any track can swing its MIDI clips: every second step of a grid (eighths or sixteenths) plays late.
