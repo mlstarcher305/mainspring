@@ -35,7 +35,25 @@ the end. Drag a plugin, sound or rack from the Library:
   goes in between, and the devices after it move along one;
 - onto the middle of a card: it replaces that device.
 
-Dragging a card by its name works the same way. Mixer strips list only the
+Dragging a card (anywhere but on a control) works the same way; hold Alt
+while dropping to copy it instead.
+
+Click a card to select it: Shift-click selects a run, Cmd-click (Ctrl on
+Linux and Windows) adds or takes away one, Cmd-A selects them all and Esc
+or a click between cards clears it. Then:
+
+- drag one of them to move them all, keeping their order;
+- **Delete** or **Backspace** removes them (an instrument empties);
+- **Cmd-C** / **Cmd-V** copy and paste them, with their settings, after the
+  last selected device (or on the end), on this strip or another one;
+- **Cmd-D** duplicates them right after.
+
+Each of these is one undo step, and parameter values, automation and
+controls follow the devices that move. MIDI-effect cards select, move,
+copy and delete the same way, and inside a rack a device tile can be
+dragged to another place in its chain or clicked and deleted. Engine:
+`Session::reorderSlots`, `copyDevice` / `pasteDevice` (a `DeviceCopy`) and
+`copyMidiEffect` / `pasteMidiEffect`. Mixer strips list only the
 loaded slots too, with **+ effect** after the last one, and a Library item
 dropped on a strip goes in the first gap or on the end.
 

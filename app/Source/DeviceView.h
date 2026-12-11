@@ -5,6 +5,7 @@
 
 #include <functional>
 #include <map>
+#include <set>
 #include <juce_gui_basics/juce_gui_basics.h>
 
 #include "LibraryItem.h"
@@ -57,6 +58,8 @@ public:
         // A library item (plugin, sound, file) dropped on a strip; slot -1
         // means "wherever it fits".
         std::function<void(const std::string& strip, int slot, const LibraryItem& item)> dropItem;
+        // Closes a strip's plugin windows (its devices are about to move or go).
+        std::function<void(const std::string& strip)> closeEditors;
     };
 
     DeviceView(Session& session, Host host);
@@ -74,12 +77,19 @@ public:
 
     void resized() override;
     void paint(juce::Graphics& g) override;
+    // Selected devices: Delete/Backspace removes them, Cmd-C/V copy and
+    // paste, Cmd-D duplicates, Esc deselects.
+    bool keyPressed(const juce::KeyPress& key) override;
+    void mouseDown(const juce::MouseEvent& e) override;
 
     // A card in the row: it knows how much room it needs.
     class Tile : public juce::Component {
     public:
         virtual int preferredWidth(int height) const = 0;
         virtual int preferredHeight(int width) const = 0;
+        // What selects it: "s<slot>" for a slot's card, "f<index>" for a
+        // MIDI effect; empty for the add buttons.
+        virtual std::string key() const { return {}; }
     };
     class Card;
     class FxCard;
@@ -95,6 +105,22 @@ private:
     // devices from there on move along one. A card dragged to sit before `at`.
     void insertItem(int at, const LibraryItem& item);
     void moveBefore(int from, int at);
+    // Selection. press() on mouse down, release() on a click without a drag.
+    void press(const std::string& key, const juce::ModifierKeys& mods);
+    void release(const std::string& key, const juce::ModifierKeys& mods);
+    bool isSelected(const std::string& key) const { return selected_.count(key) > 0; }
+    void setSelection(std::set<std::string> keys);
+    std::vector<int> selectedSlots() const;  // ascending
+    std::vector<int> selectedFx() const;     // ascending
+    // Dragged cards land before slot `at` (the dragged one, or every
+    // selected one when it is selected); copy keeps the originals.
+    void placeSlots(int dragged, int at, bool copy);
+    void placeFx(int dragged, int at, bool copy);
+    void deleteSelected();
+    void copySelected();
+    void paste();
+    void duplicateSelected();
+    int slotCount() const;
     std::vector<Tile*> tiles() const;  // in the order they show
     void timerCallback() override;
     void refresh();
@@ -116,13 +142,15 @@ private:
     bool chosen_ = false;  // someone picked strip_ (else it follows the first track)
     juce::ComboBox stripBox_;
     std::vector<std::string> stripIds_;
-    juce::Label hint_;
     juce::Viewport viewport_;
-    juce::Component cards_;
+    struct Cards final : juce::Component, juce::SettableTooltipClient {};
+    Cards cards_;
     std::vector<std::unique_ptr<Card>> cardList_;
     std::vector<std::unique_ptr<Tile>> fxList_;  // MIDI effects, then the add button
     std::unique_ptr<Tile> addSlot_;              // the "+" after the last device
     int nextSlot_ = 1;                           // where "+" adds: after the last loaded device
+    std::set<std::string> selected_;             // Tile::key()s
+    std::string anchor_;                         // where a Shift-click range starts
     std::map<std::string, bool> fxOpen_;          // "track:index:name" -> showing every control
     juce::String signature_;  // what the cards were built for
     bool locked_ = false;

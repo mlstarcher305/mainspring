@@ -65,7 +65,7 @@ A kind is a folder with a `signalbox-kind.json`, plus any files its slots use:
 | `slots` | What new tracks start with: slot 0 is the instrument, 1 and up the inserts (a slot past 4 makes the chain longer). Each is a slot spec as `slots.set` takes it. A relative `path` is inside the package folder. |
 | `midiEffects` | Whether its tracks have a MIDI-effect chain in front of the instrument: `true`, `false`, or a list of effects new tracks start with (`[{ "kind": "builtin", "name": "arpeggiator" }]`). Kinds that hold MIDI have one unless they say `false`. See [MIDI-EFFECTS.md](MIDI-EFFECTS.md). |
 | `signal` | For kinds that hold signal: the `port`, `loop` and `lanes` new tracks start with (see SIGNALS.md). |
-| `editor` | What opens on a clip or lane: `"piano-roll"`, `"audio"`, `"signal-lanes"`, `"none"`, or `"panel:<extension id>"` for an extension's own panel. |
+| `editor` | What opens on a clip or lane: `"piano-roll"`, `"triggers"` (the piano roll as one named lane per trigger, no keys), `"audio"`, `"signal-lanes"`, `"none"`, or `"panel:<extension id>"` for an extension's own panel. |
 | `lane` | How the arrange lane is drawn: `"notes"`, `"waveform"`, `"signal"` or `"blocks"`. |
 | `colour` | `"#rrggbb"`, or leave it out for the theme's colour. |
 | `controls` | The mixer strip, as [mixer.declareControls](MIXING.md) takes it. Leave it out for the standard gain, pan, mute, solo and sends. |

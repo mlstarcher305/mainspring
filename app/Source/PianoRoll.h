@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #pragma once
 
+#include <map>
 #include <juce_gui_basics/juce_gui_basics.h>
 #include <functional>
 #include <set>
@@ -28,6 +29,10 @@ namespace signalbox::app {
 // With a scale chosen, rows outside it are shaded and new or moved notes
 // land on it. Notes of the track's other clips show faintly; double-click
 // one to edit that clip.
+// Lanes (the editor of trigger tracks, or the Lanes button): one named row
+// per trigger instead of piano keys, e.g. a drum kit's sounds in pad order.
+// Up/Down then move notes a lane; right-click a lane name to add, rename or
+// remove triggers.
 // Keys: Delete removes the selection, Cmd-A selects all, Up/Down move it a
 // semitone (Shift: an octave), Left/Right move it one grid step, Cmd-D
 // duplicates it right after itself (after a box: the whole boxed stretch of
@@ -123,13 +128,32 @@ private:
     float rowHeight_ = 10.0f;
     int topPitch_ = 84;  // pitch drawn in the top row
     bool drums_ = false;  // the track plays a drum kit: rows are named
+    std::map<int, std::string> padNames_;  // a drum rack's pad names by note (else General MIDI names)
+    std::map<int, juce::Colour> padColours_;
+    // Lanes: one row per trigger, named, instead of piano keys. On by
+    // default on a trigger track (kind editor "triggers"); the Lanes button
+    // switches. Rows: a drum rack's pads in pad order, then the track's own
+    // triggers (project ui JSON "triggers": {track: [{note, name}]}), then
+    // other notes the clip plays.
+    bool triggers_ = false, lanesOn_ = false;
+    std::vector<int> lanes_;  // pitch of each row, top to bottom
+    int topRow_ = 0;
+    bool laneMode() const { return lanesOn_ && !lanes_.empty(); }
+    std::vector<std::pair<int, std::string>> userTriggers() const;
+    void setUserTriggers(const std::vector<std::pair<int, std::string>>& triggers);
+    void laneMenu(int pitch);
+    int keysWidth() const { return laneMode() ? 116 : kKeysWidth; }
+    float rowH() const { return laneMode() ? std::max(rowHeight_, 18.0f) : rowHeight_; }
+    int laneOf(int pitch) const;
+    int shiftPitch(int pitch, int rows) const;  // rows up (lanes in lane mode, semitones otherwise)
+    void paintLanes(juce::Graphics& g);
     static const char* drumName(int pitch);
 
     std::vector<Ghost> ghosts_;
     std::vector<ClipControl> dragControls_;
     juce::Label title_;
     juce::ComboBox grid_, lane_, root_, scale_;
-    juce::TextButton loop_{"Loop"}, close_{"Close"}, tools_{"Tools"};
+    juce::TextButton loop_{"Loop"}, close_{"Close"}, tools_{"Tools"}, lanesButton_{"Lanes"};
 };
 
 }  // namespace signalbox::app

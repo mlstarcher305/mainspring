@@ -98,6 +98,8 @@ Session::Session() {
     exporter_ = std::make_unique<SessionExporter>();
     freezer_ = std::make_unique<SessionFreezer>();
     registerSlotLoader(
+        "drums", [](const SlotSpec& spec, double, int) { return loadDrumSlot(spec); }, true);
+    registerSlotLoader(
         "rack", [this](const SlotSpec& spec, double sampleRate, int maxBlock) { return loadRack(spec, sampleRate, maxBlock); },
         true);
     registerSlotLoader(
@@ -1042,6 +1044,16 @@ bool Session::setSlot(const std::string& trackId, int slot, const SlotSpec& spec
     if (slot >= m->numSlots() || m->slotIds[static_cast<size_t>(slot)] == 0)
         fitTrackSlots(*m, std::max(slot + 1, m->numSlots()));
     const auto s = static_cast<size_t>(slot);
+    // A drum rack given a new kit stays loaded, so sounds ringing go on.
+    if (spec.kind == "drums" && m->slots[s].kind == "drums" && m->processors[s] && applyDrumSlot(m->processors[s], spec)) {
+        m->slots[s] = spec;
+        m->slotErrors[s].clear();
+        m->loadedNames[s] = m->processors[s]->name();
+        markDirty();
+        onSlotInstalled(trackId, slot, m->processors[s]);
+        notify(SessionEvent::Kind::Slot, trackId, slot);
+        return true;
+    }
     // A rack changing shape stays loaded: only its new devices load.
     if (spec.kind == "rack" && m->slots[s].kind == "rack" && m->processors[s]) {
         std::string why;
@@ -2073,8 +2085,11 @@ nlohmann::json Session::clipJson(const Clip& c) const {
         cj["type"] = "midi";
         cj["length"] = c.length;
         json notes = json::array();
-        for (const auto& n : c.notes)
-            notes.push_back({{"at", n.start}, {"pitch", n.pitch}, {"length", n.length}, {"velocity", n.velocity}});
+        for (const auto& n : c.notes) {
+            json nj = {{"at", n.start}, {"pitch", n.pitch}, {"length", n.length}, {"velocity", n.velocity}};
+            if (n.chance < 1.0f) nj["chance"] = n.chance;
+            notes.push_back(nj);
+        }
         cj["notes"] = notes;
         if (!c.controls.empty()) {
             json controls = json::array();
@@ -2322,6 +2337,7 @@ Session::TrackModel Session::parseTrackJson(const json& t, const std::vector<Clo
     // contents (clips, lanes, slots, inputs) are all in the file.
     m.kind = t.value("kind", std::string("midi"));
     if (m.kind.empty()) m.kind = "midi";
+    if (m.kind == "drums") m.kind = "trigger";  // the drum track kind became the trigger track
     const TrackKindDef* kind = kinds_.find(m.kind);
     m.holdsSignal = t.contains("signal") || m.kind == "signal" || (kind && kind->holdsSignal());
     if (t.contains("signal")) m.signal = signalTrackFromJson(t["signal"]);
@@ -2373,6 +2389,20 @@ Session::TrackModel Session::parseTrackJson(const json& t, const std::vector<Clo
         spec.sandbox = s.value("sandbox", false);
         spec.state = s.value("state", "");
         m.slots[static_cast<size_t>(i)] = spec;
+    }
+    // Drum tracks made before the Drum Machine (a MIDI track playing the
+    // starter modules/instruments/drums.dsp) become trigger
+    // tracks with the Drum Machine: the same General MIDI notes still play
+    // the same drums.
+    if (m.kind == "midi" && m.numSlots() > 0 &&
+        m.slots[0].kind == "faust" && std::filesystem::path(m.slots[0].path).filename() == "drums.dsp" &&
+        std::filesystem::path(m.slots[0].path).parent_path().filename() == "instruments") {
+        m.kind = "trigger";
+        SlotSpec drums;
+        drums.kind = "drums";
+        drums.name = "Drum Machine";
+        drums.code = "boom";
+        m.slots[0] = drums;
     }
     m.clips = clipsFromJson(t, m.name, baseDir);
     m.midiFx = midiFxFromJson(t);
@@ -2476,7 +2506,7 @@ std::vector<Clip> Session::clipsFromJson(const json& t, const std::string& track
             clip.loopLength = c.value("loop", 0.0);
             for (const auto& n : c.value("notes", json::array()))
                 clip.notes.push_back({n.at("at").get<double>(), n.value("length", 0.5), n.at("pitch").get<int>(),
-                                      n.value("velocity", 0.8f)});
+                                      n.value("velocity", 0.8f), std::clamp(n.value("chance", 1.0f), 0.0f, 1.0f)});
             for (const auto& k : c.value("controls", json::array()))
                 clip.controls.push_back({k.at("at").get<double>(), k.value("cc", 1), k.value("value", 0.0f)});
             std::stable_sort(clip.controls.begin(), clip.controls.end(),

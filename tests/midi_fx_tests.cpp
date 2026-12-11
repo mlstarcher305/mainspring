@@ -352,6 +352,15 @@ TEST_SUITE("midifx") {
             CHECK(o.size() == 6);  // C E G, each with its octave
             REQUIRE(s.removeMidiEffect("keys", 0, error));
             CHECK(s.midiEffects("keys").size() == 1);
+            // Copy and paste keeps the values and on/off.
+            DeviceCopy copy;
+            REQUIRE(s.copyMidiEffect("keys", 0, copy));
+            REQUIRE(s.pasteMidiEffect("keys", 0, copy, error));
+            const auto again = s.midiEffects("keys");
+            REQUIRE(again.size() == 2);
+            CHECK(again[0].spec.name == "scale");
+            CHECK(again[0].bypass);
+            CHECK_FALSE(s.copyMidiEffect("keys", 5, copy));
         }
         fs::remove_all(dir);
     }

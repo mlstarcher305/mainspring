@@ -1147,14 +1147,46 @@ bool Session::moveSlot(const std::string& strip, int from, int to, std::string& 
         return false;
     }
     if (from == to) return true;
-    EditScope editScope(*this, "Move effect");
-
     // The new order: the slot at `from` goes to `to`, the ones between shift.
     std::vector<int> order;  // order[newIndex] = oldIndex
     for (int i = 0; i <= last; ++i) order.push_back(i);
     const int moving = order[static_cast<size_t>(from)];
     order.erase(order.begin() + from);
     order.insert(order.begin() + to, moving);
+    return reorderSlots(strip, order, error);
+}
+
+bool Session::reorderSlots(const std::string& strip, const std::vector<int>& order, std::string& error) {
+    SessionMixer::Ref r = SessionMixer::find(*this, strip);
+    if (!r.model) {
+        error = "no track or bus " + strip;
+        return false;
+    }
+    const int first = r.isTrack ? 1 : 0;  // the instrument slot stays put
+    const int last = static_cast<int>(r.slots.size()) - 1;
+    if (static_cast<int>(order.size()) != last + 1) {
+        error = "the order must list all " + std::to_string(last + 1) + " slots";
+        return false;
+    }
+    {
+        std::vector<int> sorted = order;
+        std::sort(sorted.begin(), sorted.end());
+        for (int i = 0; i <= last; ++i)
+            if (sorted[static_cast<size_t>(i)] != i) {
+                error = "the order must list each slot once";
+                return false;
+            }
+        for (int i = 0; i < first; ++i)
+            if (order[static_cast<size_t>(i)] != i) {
+                error = "the instrument slot stays where it is";
+                return false;
+            }
+    }
+    bool same = true;
+    for (int i = 0; i <= last; ++i) same = same && order[static_cast<size_t>(i)] == i;
+    if (same) return true;
+    EditScope editScope(*this, "Move effect");
+    captureSlotStates();  // what moves keeps its settings (a plugin's state too)
     auto newIndexOf = [&](int old) {
         for (size_t i = 0; i < order.size(); ++i)
             if (order[i] == old) return static_cast<int>(i);
@@ -1345,6 +1377,68 @@ bool Session::setParameter(const std::string& strip, int slot, const std::string
     const float was = r.model->params.count(key) ? r.model->params[key] : it->defaultValue;
     r.model->params[key] = std::clamp(value, std::min(it->min, it->max), std::max(it->min, it->max));
     handMoved(strip, "param:" + key, r.model->params[key], was);
+    SessionMixer::push(*this, strip);
+    markDirty();
+    notify(SessionEvent::Kind::Mixer, strip, slot);
+    return true;
+}
+
+bool Session::copyDevice(const std::string& strip, int slot, DeviceCopy& out) const {
+    SessionMixer::Ref r = SessionMixer::find(const_cast<Session&>(*this), strip);
+    if (!r.model || slot < 0 || slot >= static_cast<int>(r.slots.size())) return false;
+    const auto s = static_cast<size_t>(slot);
+    out = {};
+    if (r.isTrack) {
+        const TrackModel* tm = findModel(strip);
+        if (!tm || s >= tm->slots.size()) return false;
+        out.spec = tm->slots[s];
+    } else {
+        out.spec = r.bus->slots[s];
+    }
+    if (out.spec.empty()) return false;
+    if (const Processor* p = stripSlotProcessor(strip, slot)) {
+        std::string st = p->saveState();
+        if (!st.empty()) out.spec.state = std::move(st);
+        out.instrument = p->isInstrument();
+    } else {
+        out.instrument = r.isTrack && slot == kInstrumentSlot;
+    }
+    const std::string prefix = std::to_string(slot) + ":";
+    for (const auto& [key, value] : r.model->params)
+        if (key.rfind(prefix, 0) == 0) out.params[key.substr(prefix.size())] = value;
+    if (s < r.model->bypass.size()) out.bypass = r.model->bypass[s];
+    if (s < r.model->wet.size()) out.mix = r.model->wet[s];
+    return true;
+}
+
+bool Session::pasteDevice(const std::string& strip, int slot, const DeviceCopy& copy, std::string& error) {
+    if (copy.spec.empty()) {
+        error = "nothing to paste";
+        return false;
+    }
+    SessionMixer::Ref r = SessionMixer::find(*this, strip);
+    if (!r.model) {
+        error = "no track or bus " + strip;
+        return false;
+    }
+    if (slot < 0 || slot >= kMaxSlots) {
+        error = "slots go up to " + std::to_string(kMaxSlots - 1);
+        return false;
+    }
+    EditScope editScope(*this, "Paste device");
+    if (r.isTrack) {
+        setSlot(strip, slot, copy.spec);
+    } else if (!setBusSlot(strip, slot, copy.spec, error)) {
+        return false;
+    }
+    r = SessionMixer::find(*this, strip);
+    StripModel& m = *r.model;
+    if (static_cast<size_t>(slot) >= m.bypass.size()) m.fit(static_cast<size_t>(slot) + 1);
+    const std::string prefix = std::to_string(slot) + ":";
+    for (auto it = m.params.begin(); it != m.params.end();) it = it->first.rfind(prefix, 0) == 0 ? m.params.erase(it) : std::next(it);
+    for (const auto& [id, value] : copy.params) m.params[prefix + id] = value;
+    m.bypass[static_cast<size_t>(slot)] = copy.bypass;
+    m.wet[static_cast<size_t>(slot)] = copy.mix;
     SessionMixer::push(*this, strip);
     markDirty();
     notify(SessionEvent::Kind::Mixer, strip, slot);

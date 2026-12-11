@@ -6,6 +6,7 @@
 #include "Theme.h"
 
 #include <algorithm>
+#include <nlohmann/json.hpp>
 #include <cmath>
 #include <vector>
 
@@ -122,6 +123,13 @@ PianoRoll::PianoRoll(Session& session) : session_(session) {
     tools_.setTooltip("Quantize, humanize, legato, fit to scale, chords (on the selection, or every note)");
     tools_.onClick = [this] { showTools(); };
     addAndMakeVisible(tools_);
+    lanesButton_.setTooltip("One lane per trigger (the drum kit's sounds, or triggers you add) instead of piano keys");
+    lanesButton_.setClickingTogglesState(true);
+    lanesButton_.onClick = [this] {
+        lanesOn_ = lanesButton_.getToggleState();
+        repaint();
+    };
+    addChildComponent(lanesButton_);
     loop_.setClickingTogglesState(false);
     loop_.setTooltip("Loop the clip's content: its first bar repeats for as long as the clip lasts");
     loop_.onClick = [this] {
@@ -169,6 +177,7 @@ void PianoRoll::setClip(const std::string& trackId, const std::string& clipId) {
     } else {
         topPitch_ = drums_ ? 51 : 79;  // drums: the General MIDI kit from 36 up
     }
+    topRow_ = 0;
     // Fit the clip's content across the view.
     const int w = std::max(200, gridArea().getWidth());
     pixelsPerQuarter_ = std::clamp(w / std::max(1.0, contentLength()), 12.0, 400.0);
@@ -192,12 +201,62 @@ bool PianoRoll::update(const SessionState& state) {
     clip_ = *clip;
     clock_ = track->clock;
     {
-        // A drum instrument: name the drum rows and open on the drum notes.
+        // Rows: a drum instrument names its notes. A trigger track (and, when
+        // Lanes is on, any track) shows one lane per trigger instead of keys:
+        // the drum rack's pads in pad order, then triggers added by hand,
+        // then any other note the clip plays.
         drums_ = false;
-        if (!track->slots.empty()) {
+        padNames_.clear();
+        padColours_.clear();
+        std::vector<int> lanes;
+        if (const int slot = session_.drumSlot(track->id); slot >= 0) {
+            // A drum rack: its own pad names, so a sample pad reads as its file.
+            DrumKit kit;
+            if (session_.drumKit(track->id, slot, kit))
+                for (const auto& pad : kit.pads)
+                    if (pad.source != "empty" && !padNames_.count(pad.note)) {
+                        padNames_[pad.note] = pad.displayName();
+                        const auto hex = pad.displayColour();
+                        if (hex.size() == 7 && hex[0] == '#')
+                            padColours_[pad.note] = juce::Colour::fromString("ff" + juce::String(hex.substr(1)));
+                        lanes.push_back(pad.note);
+                    }
+            drums_ = true;
+        } else if (!track->slots.empty()) {
             const auto& slot0 = track->slots[0];
             const auto name = juce::String(slot0.spec.name + " " + slot0.loadedName).toLowerCase();
             drums_ = name.contains("drum") || name.contains("kit");
+        }
+        for (const auto& [note, name] : userTriggers()) {
+            if (!name.empty()) padNames_[note] = name;
+            if (std::find(lanes.begin(), lanes.end(), note) == lanes.end()) lanes.push_back(note);
+        }
+        std::set<int> others;
+        for (const auto& n : clip_.notes)
+            if (std::find(lanes.begin(), lanes.end(), n.pitch) == lanes.end()) others.insert(n.pitch);
+        for (int p : others) {
+            lanes.push_back(p);
+            if (drums_ && !padNames_.count(p))
+                if (const char* gm = drumName(p)) padNames_[p] = gm;
+        }
+        if (lanes.empty())  // nothing yet: the first 16 notes of the General MIDI drum map, unnamed
+            for (int p = 36; p < 52; ++p) lanes.push_back(p);
+        if (lanes != lanes_) {
+            lanes_ = std::move(lanes);
+            topRow_ = std::clamp(topRow_, 0, std::max(0, static_cast<int>(lanes_.size()) - 1));
+            repaint();
+        }
+        const bool triggers = track->editor == "triggers";
+        if (triggers != triggers_) {
+            triggers_ = triggers;
+            lanesOn_ = triggers;  // a trigger track opens on its lanes, a MIDI track on its keys
+            lanesButton_.setToggleState(lanesOn_, juce::dontSendNotification);
+            repaint();
+        }
+        const bool showToggle = triggers_ || drums_;
+        if (lanesButton_.isVisible() != showToggle) {
+            lanesButton_.setVisible(showToggle);
+            resized();
         }
     }
     hasClip_ = true;
@@ -250,6 +309,10 @@ void PianoRoll::resized() {
     auto top = getLocalBounds().removeFromTop(kToolbarHeight).reduced(4, 2);
     close_.setBounds(top.removeFromRight(56));
     top.removeFromRight(4);
+    if (lanesButton_.isVisible()) {
+        lanesButton_.setBounds(top.removeFromRight(64));
+        top.removeFromRight(4);
+    }
     loop_.setBounds(top.removeFromRight(96));
     top.removeFromRight(4);
     grid_.setBounds(top.removeFromRight(120));
@@ -266,7 +329,7 @@ void PianoRoll::resized() {
 juce::Rectangle<int> PianoRoll::gridArea() const {
     return getLocalBounds()
         .withTrimmedTop(kToolbarHeight + kRulerHeight)
-        .withTrimmedLeft(kKeysWidth)
+        .withTrimmedLeft(keysWidth())
         .withTrimmedBottom(kVelocityHeight);
 }
 
@@ -313,7 +376,7 @@ void PianoRoll::zoomToFit() {
 }
 
 juce::Rectangle<int> PianoRoll::velocityArea() const {
-    return getLocalBounds().removeFromBottom(kVelocityHeight).withTrimmedLeft(kKeysWidth);
+    return getLocalBounds().removeFromBottom(kVelocityHeight).withTrimmedLeft(keysWidth());
 }
 
 float PianoRoll::quarterToX(double q) const {
@@ -325,10 +388,34 @@ double PianoRoll::xToQuarter(float x) const {
 }
 
 float PianoRoll::pitchToY(int pitch) const {
+    if (laneMode()) {
+        const int row = laneOf(pitch);
+        if (row < 0) return -100000.0f;  // not a lane (can't happen: every note's pitch has one)
+        return static_cast<float>(gridArea().getY()) + static_cast<float>(row - topRow_) * rowH();
+    }
     return static_cast<float>(gridArea().getY()) + static_cast<float>(topPitch_ - pitch) * rowHeight_;
 }
 
+int PianoRoll::laneOf(int pitch) const {
+    const auto it = std::find(lanes_.begin(), lanes_.end(), pitch);
+    return it == lanes_.end() ? -1 : static_cast<int>(it - lanes_.begin());
+}
+
+int PianoRoll::shiftPitch(int pitch, int rows) const {
+    if (laneMode()) {
+        const int row = laneOf(pitch);
+        if (row < 0 || lanes_.empty()) return pitch;
+        return lanes_[static_cast<size_t>(std::clamp(row - rows, 0, static_cast<int>(lanes_.size()) - 1))];
+    }
+    return std::clamp(pitch + rows, 0, 127);
+}
+
 int PianoRoll::yToPitch(float y) const {
+    if (laneMode()) {
+        if (lanes_.empty()) return 36;
+        const int row = topRow_ + static_cast<int>(std::floor((y - static_cast<float>(gridArea().getY())) / rowH()));
+        return lanes_[static_cast<size_t>(std::clamp(row, 0, static_cast<int>(lanes_.size()) - 1))];
+    }
     return std::clamp(topPitch_ - static_cast<int>(std::floor((y - static_cast<float>(gridArea().getY())) / rowHeight_)), 0,
                       127);
 }
@@ -359,7 +446,7 @@ double PianoRoll::contentLength() const {
 
 juce::Rectangle<float> PianoRoll::noteBounds(const ClipNote& n) const {
     const float x0 = quarterToX(n.start), x1 = quarterToX(n.start + n.length);
-    return {x0, pitchToY(n.pitch) + 1.0f, std::max(3.0f, x1 - x0), rowHeight_ - 1.0f};
+    return {x0, pitchToY(n.pitch) + 1.0f, std::max(3.0f, x1 - x0), rowH() - 1.0f};
 }
 
 int PianoRoll::noteAt(juce::Point<float> p, bool* onRightEdge) const {
@@ -370,6 +457,109 @@ int PianoRoll::noteAt(juce::Point<float> p, bool* onRightEdge) const {
         return i;
     }
     return -1;
+}
+
+std::vector<std::pair<int, std::string>> PianoRoll::userTriggers() const {
+    std::vector<std::pair<int, std::string>> out;
+    const auto ui = nlohmann::json::parse(session_.uiJson(), nullptr, false);
+    if (!ui.is_object() || !ui.contains("triggers") || !ui["triggers"].is_object()) return out;
+    const auto it = ui["triggers"].find(trackId_);
+    if (it == ui["triggers"].end() || !it->is_array()) return out;
+    for (const auto& t : *it)
+        if (t.is_object() && t.contains("note") && t["note"].is_number_integer())
+            out.emplace_back(std::clamp(t["note"].get<int>(), 0, 127), t.value("name", std::string()));
+    return out;
+}
+
+void PianoRoll::setUserTriggers(const std::vector<std::pair<int, std::string>>& triggers) {
+    auto ui = nlohmann::json::parse(session_.uiJson(), nullptr, false);
+    if (!ui.is_object()) ui = nlohmann::json::object();
+    if (!ui.contains("triggers") || !ui["triggers"].is_object()) ui["triggers"] = nlohmann::json::object();
+    auto list = nlohmann::json::array();
+    for (const auto& [note, name] : triggers) list.push_back({{"note", note}, {"name", name}});
+    if (list.empty()) ui["triggers"].erase(trackId_);
+    else ui["triggers"][trackId_] = list;
+    session_.setUiJson(ui.dump());
+    update(session_.state());
+    repaint();
+}
+
+// Right-click on a lane's name: add a trigger (any note, with a name),
+// rename this one, or remove one added by hand.
+void PianoRoll::laneMenu(int pitch) {
+    const auto triggers = userTriggers();
+    const bool mine = std::any_of(triggers.begin(), triggers.end(), [pitch](const auto& t) { return t.first == pitch; });
+    juce::PopupMenu m;
+    m.addSectionHeader(padNames_.count(pitch) ? juce::String(padNames_.at(pitch)) + " (" + pitchName(pitch) + ")" : pitchName(pitch));
+    m.addItem(1, "Add a trigger...");
+    m.addItem(2, "Rename...");
+    m.addItem(3, "Remove this trigger", mine);
+    m.showMenuAsync(juce::PopupMenu::Options().withMousePosition(), [safe = juce::Component::SafePointer<PianoRoll>(this), pitch](int r) {
+        if (!safe || r <= 0) return;
+        if (r == 3) {
+            auto list = safe->userTriggers();
+            list.erase(std::remove_if(list.begin(), list.end(), [pitch](const auto& t) { return t.first == pitch; }), list.end());
+            safe->setUserTriggers(list);
+            return;
+        }
+        const bool add = r == 1;
+        auto* w = new juce::AlertWindow(add ? "Add a trigger" : "Rename trigger",
+                                        add ? "A lane for one MIDI note (0-127), and its name" : "", juce::MessageBoxIconType::NoIcon);
+        int suggested = pitch;
+        if (add)
+            while (suggested < 127 && std::find(safe->lanes_.begin(), safe->lanes_.end(), suggested) != safe->lanes_.end()) ++suggested;
+        if (add) w->addTextEditor("note", juce::String(suggested), "Note");
+        w->addTextEditor("name", add ? juce::String() : juce::String(safe->padNames_.count(pitch) ? safe->padNames_.at(pitch) : ""), "Name");
+        w->addButton(add ? "Add" : "Rename", 1, juce::KeyPress(juce::KeyPress::returnKey));
+        w->addButton("Cancel", 0, juce::KeyPress(juce::KeyPress::escapeKey));
+        w->enterModalState(true, juce::ModalCallbackFunction::create([safe, w, add, pitch](int ok) {
+                               if (!safe || !ok) return;
+                               const int note = add ? std::clamp(w->getTextEditorContents("note").getIntValue(), 0, 127) : pitch;
+                               const auto name = w->getTextEditorContents("name").trim().toStdString();
+                               auto list = safe->userTriggers();
+                               bool found = false;
+                               for (auto& t : list)
+                                   if (t.first == note) {
+                                       t.second = name;
+                                       found = true;
+                                   }
+                               if (!found) list.emplace_back(note, name);
+                               safe->setUserTriggers(list);
+                           }),
+                           true);
+    });
+}
+
+void PianoRoll::paintLanes(juce::Graphics& g) {
+    const auto area = gridArea();
+    const float rh = rowH();
+    g.saveState();
+    g.reduceClipRegion(0, area.getY(), getWidth(), area.getHeight());
+    for (int row = topRow_; row < static_cast<int>(lanes_.size()); ++row) {
+        const int p = lanes_[static_cast<size_t>(row)];
+        const float y = pitchToY(p);
+        if (y > static_cast<float>(area.getBottom())) break;
+        g.setColour(row % 2 ? T().panel : T().panelAlt);
+        g.fillRect(juce::Rectangle<float>(static_cast<float>(area.getX()), y, static_cast<float>(area.getWidth()), rh));
+        // The sound's name where the keys would be, with its pad's colour.
+        const auto label = juce::Rectangle<float>(0.0f, y, static_cast<float>(keysWidth()) - 2.0f, rh - 1.0f);
+        const auto colour = padColours_.count(p) ? padColours_.at(p) : T().control;
+        g.setColour(colour.withAlpha(0.45f));
+        g.fillRect(label);
+        g.setColour(colour);
+        g.fillRect(label.withWidth(4.0f));
+        const auto named = padNames_.find(p);
+        g.setColour(named != padNames_.end() ? T().text : T().textDim);
+        g.setFont(juce::FontOptions(std::min(12.0f, rh * 0.7f)));
+        g.drawText(named != padNames_.end() ? juce::String(named->second) : pitchName(p), label.withTrimmedLeft(8.0f),
+                   juce::Justification::centredLeft, true);
+        g.setColour(T().textDim.withAlpha(0.7f));
+        g.setFont(juce::FontOptions(std::min(10.0f, rh * 0.6f)));
+        g.drawText(pitchName(p), label.withTrimmedRight(4.0f), juce::Justification::centredRight);
+        g.setColour(T().gridBar.withAlpha(0.35f));
+        g.drawHorizontalLine(static_cast<int>(y + rh), static_cast<float>(area.getX()), static_cast<float>(area.getRight()));
+    }
+    g.restoreState();
 }
 
 void PianoRoll::paint(juce::Graphics& g) {
@@ -383,6 +573,9 @@ void PianoRoll::paint(juce::Graphics& g) {
     const int lowPitch = yToPitch(static_cast<float>(area.getBottom()) - 1.0f);
 
     // Keys and rows.
+    if (laneMode()) {
+        paintLanes(g);
+    } else {
     g.saveState();
     g.reduceClipRegion(0, area.getY(), getWidth(), area.getHeight());
     for (int p = topPitch_; p >= lowPitch; --p) {
@@ -397,7 +590,9 @@ void PianoRoll::paint(juce::Graphics& g) {
         g.setColour(isBlack(p) ? T().keyBlack : T().keyWhite);
         g.fillRect(juce::Rectangle<float>(0.0f, y, kKeysWidth - 2.0f, rowHeight_ - 1.0f));
         if (drums_ && rowHeight_ >= 7.0f) {
-            if (const char* drum = drumName(p)) {
+            const auto named = padNames_.find(p);
+            const char* drum = named != padNames_.end() ? named->second.c_str() : padNames_.empty() ? drumName(p) : nullptr;
+            if (drum) {
                 g.setColour(T().textDim);
                 g.setFont(juce::FontOptions(std::min(11.0f, rowHeight_)));
                 g.drawText(drum, juce::Rectangle<float>(static_cast<float>(area.getX()) + 4.0f, y, 90.0f, rowHeight_),
@@ -414,6 +609,7 @@ void PianoRoll::paint(juce::Graphics& g) {
         }
     }
     g.restoreState();
+    }
 
     g.saveState();
     g.reduceClipRegion(area.getUnion(velocityArea()));
@@ -539,7 +735,7 @@ void PianoRoll::paint(juce::Graphics& g) {
                                   : kLanes[laneIndex].cc == ClipControl::kPitchBend ? juce::String("bend")
                                   : kLanes[laneIndex].cc == ClipControl::kPressure  ? juce::String("press.")
                                                                                      : "CC " + juce::String(kLanes[laneIndex].cc);
-    g.drawText(laneName, 2, velocityArea().getY() + 2, kKeysWidth - 4, 12, juce::Justification::left);
+    g.drawText(laneName, 2, velocityArea().getY() + 2, keysWidth() - 4, 12, juce::Justification::left);
 }
 
 void PianoRoll::commit(std::vector<ClipNote> notes, const char*) {
@@ -589,6 +785,10 @@ void PianoRoll::mouseDown(const juce::MouseEvent& e) {
         drag_ = Drag::Zoom;
         zoomFromPpq_ = pixelsPerQuarter_;
         zoomFromStart_ = viewStart_;
+        return;
+    }
+    if (laneMode() && e.position.x < static_cast<float>(keysWidth()) && gridArea().toFloat().getVerticalRange().contains(e.position.y)) {
+        if (e.mods.isPopupMenu()) laneMenu(yToPitch(e.position.y));
         return;
     }
     if (velocityArea().toFloat().contains(e.position)) {
@@ -715,12 +915,14 @@ void PianoRoll::mouseDrag(const juce::MouseEvent& e) {
     if (drag_ == Drag::Move) {
         beginDrag("Move notes");
         const double shift = std::max(snap(anchor.start + dq, free), 0.0) - anchor.start;
-        const int dp = yToPitch(e.position.y) - yToPitch(dragFrom_.y);
+        // Rows moved: lanes on a drum track, semitones otherwise.
+        const int dp = laneMode() ? laneOf(yToPitch(dragFrom_.y)) - laneOf(yToPitch(e.position.y))
+                                  : yToPitch(e.position.y) - yToPitch(dragFrom_.y);
         for (int i : selected_) {
             auto& n = notes[static_cast<size_t>(i)];
             n.start = std::max(0.0, n.start + shift);
-            n.pitch = std::clamp(n.pitch + dp, 0, 127);
-            if (dp != 0) n.pitch = toScale(n.pitch);
+            n.pitch = shiftPitch(n.pitch, dp);
+            if (dp != 0 && !laneMode()) n.pitch = toScale(n.pitch);
         }
     } else {
         beginDrag("Note length");
@@ -799,6 +1001,10 @@ void PianoRoll::mouseWheelMove(const juce::MouseEvent& e, const juce::MouseWheel
     } else if (e.mods.isShiftDown() || std::abs(w.deltaX) > std::abs(w.deltaY)) {
         const float d = std::abs(w.deltaX) > std::abs(w.deltaY) ? w.deltaX : w.deltaY;
         viewStart_ = std::max(0.0, viewStart_ - d * 200.0 / pixelsPerQuarter_);
+    } else if (laneMode()) {
+        const int rows = static_cast<int>(std::floor(gridArea().getHeight() / rowH()));
+        const int maxTop = std::max(0, static_cast<int>(lanes_.size()) - rows);
+        topRow_ = std::clamp(topRow_ - (w.deltaY > 0 ? 1 : -1) * std::max(1, static_cast<int>(std::round(std::abs(w.deltaY) * 8.0f))), 0, maxTop);
     } else {
         topPitch_ = std::clamp(topPitch_ + static_cast<int>(std::round(w.deltaY * 24.0f)), 12, 127);
     }
@@ -867,8 +1073,8 @@ bool PianoRoll::keyPressed(const juce::KeyPress& key) {
         return true;
     }
     if (code == juce::KeyPress::upKey || code == juce::KeyPress::downKey) {
-        const int d = (code == juce::KeyPress::upKey ? 1 : -1) * (mods.isShiftDown() ? 12 : 1);
-        for (int i : selected_) notes[static_cast<size_t>(i)].pitch = std::clamp(notes[static_cast<size_t>(i)].pitch + d, 0, 127);
+        const int d = (code == juce::KeyPress::upKey ? 1 : -1) * (mods.isShiftDown() && !laneMode() ? 12 : 1);
+        for (int i : selected_) notes[static_cast<size_t>(i)].pitch = shiftPitch(notes[static_cast<size_t>(i)].pitch, d);
         commit(notes);
         return true;
     }

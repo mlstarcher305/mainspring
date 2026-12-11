@@ -283,7 +283,7 @@ const char* modTitle(const std::string& type) {
 const char* modHelp(const std::string& type) {
     if (type == "lfo") return "A wave, free in Hz or locked to this track's clock.";
     if (type == "random") return "A new random value each step; Smooth glides between them.";
-    if (type == "steps") return "A step sequencer on this track's clock. Drag the bars.";
+    if (type == "steps") return "A step sequencer on this track's clock.";
     if (type == "envelope") return "Opens when a note starts, closes when the notes end.";
     if (type == "follower") return "Follows how loud the audio is.";
     if (type == "signal") return "A 0..1 input: automate it, draw it in a signal lane, MIDI-learn it, or send it over OSC.";
@@ -447,7 +447,7 @@ private:
 };
 
 // A step sequencer's steps as bars: click or drag to set them.
-class StepBars final : public juce::Component {
+class StepBars final : public juce::Component, public juce::SettableTooltipClient {
 public:
     std::function<void(int step, float value)> onSet;
     void setValues(std::vector<float> v) {
@@ -512,6 +512,7 @@ public:
         }
         if (!stepIds_.empty()) {
             steps_ = std::make_unique<StepBars>();
+            steps_->setTooltip("Drag across the bars to set each step");
             steps_->onSet = [this](int i, float v) { set(stepIds_[static_cast<size_t>(i)], v); };
             addAndMakeVisible(*steps_);
         }
@@ -569,7 +570,7 @@ public:
         for (const auto& tg : targets_) g.drawText(tg.label, tg.labelArea.reduced(2, 0), juce::Justification::centredTop, true);
         if (targets_.empty()) {
             g.setFont(t.font(t.smallFontSize));
-            g.drawText("No macros yet: press + to pick one", targetsArea_.withTrimmedLeft(40), juce::Justification::centredLeft, true);
+            g.drawText("No macros yet", targetsArea_.withTrimmedLeft(40), juce::Justification::centredLeft, true);
         }
     }
 
@@ -776,7 +777,7 @@ private:
 
 // ------------------------------------------------------------------ DeviceTile
 
-class RackPanel::DeviceTile final : public juce::Component {
+class RackPanel::DeviceTile final : public juce::Component, public juce::DragAndDropTarget {
 public:
     DeviceTile(RackPanel& panel, const RackSpec::Device& d, bool instrumentChain, bool first)
         : panel_(panel), id_(d.id), plugin_(d.spec.kind == "plugin") {
@@ -824,6 +825,95 @@ public:
         more_.setVisible(static_cast<int>(knobs_.size()) > keys_);
         menu_.onClick = [this] { menu(); };
         addAndMakeVisible(menu_);
+        setWantsKeyboardFocus(true);
+    }
+
+    // Click selects it (Delete or Backspace then takes it out); drag it to
+    // another place in the chain.
+    void mouseDown(const juce::MouseEvent&) override {
+        dragged_ = false;
+        panel_.selectedDevice_ = id_;
+        for (auto& t : panel_.tiles_) t->repaint();
+        grabKeyboardFocus();
+    }
+    void mouseDrag(const juce::MouseEvent& e) override {
+        if (panel_.host_.locked || dragged_ || e.getDistanceFromDragStart() < 6) return;
+        dragged_ = true;
+        if (auto* c = juce::DragAndDropContainer::findParentDragContainerFor(this))
+            c->startDragging("rackdev:" + juce::String(id_), this);
+    }
+    bool keyPressed(const juce::KeyPress& key) override {
+        if ((key == juce::KeyPress::deleteKey || key == juce::KeyPress::backspaceKey) && !panel_.host_.locked) {
+            remove(panel_, id_);
+            return true;
+        }
+        return false;
+    }
+    void focusLost(FocusChangeType) override { repaint(); }
+    bool isInterestedInDragSource(const SourceDetails& d) override {
+        return !panel_.host_.locked && d.description.toString().startsWith("rackdev:") && d.sourceComponent.get() != this;
+    }
+    void itemDragEnter(const SourceDetails& d) override { itemDragMove(d); }
+    void itemDragMove(const SourceDetails& d) override {
+        const int zone = d.localPosition.x < getWidth() / 2 ? -1 : 1;
+        if (zone != dropZone_) {
+            dropZone_ = zone;
+            repaint();
+        }
+    }
+    void itemDragExit(const SourceDetails&) override {
+        dropZone_ = 0;
+        repaint();
+    }
+    void itemDropped(const SourceDetails& d) override {
+        const bool after = dropZone_ > 0;
+        dropZone_ = 0;
+        repaint();
+        const std::string moving = d.description.toString().fromFirstOccurrenceOf("rackdev:", false, false).toStdString();
+        const std::string target = id_;
+        panel_.selectedDevice_ = moving;
+        panel_.edit(
+            [moving, target, after](RackSpec& s) {
+                for (auto& c : s.chains) {
+                    auto from = std::find_if(c.devices.begin(), c.devices.end(), [&](const auto& x) { return x.id == moving; });
+                    if (from == c.devices.end()) continue;
+                    auto dev = *from;
+                    c.devices.erase(from);
+                    auto to = std::find_if(c.devices.begin(), c.devices.end(), [&](const auto& x) { return x.id == target; });
+                    if (to == c.devices.end()) return;  // not in the same chain
+                    c.devices.insert(after ? std::next(to) : to, dev);
+                    return;
+                }
+            },
+            "move the device");
+    }
+    void paintOverChildren(juce::Graphics& g) override {
+        const auto& t = T();
+        if (panel_.selectedDevice_ == id_) {
+            g.setColour(t.accent);
+            g.drawRoundedRectangle(getLocalBounds().reduced(2).toFloat(), t.radius, 2.0f);
+        }
+        if (dropZone_ != 0) {
+            auto r = getLocalBounds();
+            g.setColour(t.accent);
+            g.fillRect(dropZone_ < 0 ? r.removeFromLeft(4) : r.removeFromRight(4));
+        }
+    }
+
+    static void remove(RackPanel& panel, const std::string& id) {
+        panel.edit(
+            [id](RackSpec& s) {
+                for (auto& c : s.chains) {
+                    auto it = std::find_if(c.devices.begin(), c.devices.end(), [&](const auto& d) { return d.id == id; });
+                    if (it == c.devices.end()) continue;
+                    c.devices.erase(it);
+                    for (auto& mac : s.macros)
+                        mac.maps.erase(std::remove_if(mac.maps.begin(), mac.maps.end(), [&](const auto& p) { return p.device == id; }),
+                                       mac.maps.end());
+                    return;
+                }
+            },
+            "remove the device");
     }
 
     int preferredWidth(int height) const {
@@ -1051,6 +1141,8 @@ private:
     RackPanel& panel_;
     std::string id_;
     bool plugin_;
+    bool dragged_ = false;
+    int dropZone_ = 0;
     bool updating_ = false, off_ = false, all_ = false;
     int keys_ = 0;
     juce::String title_, error_;
@@ -1085,7 +1177,7 @@ RackPanel::RackPanel(Host host, const RackSpec& spec, std::map<std::string, std:
     modsTab_.setTooltip("LFOs, random, steps, envelopes, followers and signals that move the macros by themselves");
     addAndMakeVisible(chainsTab_);
     addAndMakeVisible(modsTab_);
-    addMod_.setTooltip("Add a modulator that moves macros by itself");
+    addMod_.setTooltip("Add a modulator (LFO, random, steps, envelope, follower or signal input) that moves macros by itself");
     addMod_.setEnabled(!host_.locked && spec_.modulators.size() < static_cast<size_t>(RackSpec::kMaxModulators));
     addMod_.onClick = [this] {
         juce::PopupMenu m;
@@ -1098,7 +1190,7 @@ RackPanel::RackPanel(Host host, const RackSpec& spec, std::map<std::string, std:
     addChildComponent(addMod_);
     if (host_.selectedMod && !spec_.modulator(*host_.selectedMod))
         *host_.selectedMod = spec_.modulators.empty() ? std::string() : spec_.modulators.front().id;
-    addDevice_.setTooltip("Add a device to the end of this chain");
+    addDevice_.setTooltip("Add a device to the end of this chain. Drag devices to reorder them; click one and press Delete to take it out.");
     addDevice_.onClick = [this] {
         const auto* c = selected();
         if (!c || !host_.chooseDevice) return;
@@ -1222,17 +1314,14 @@ void RackPanel::paint(juce::Graphics& g) {
         if (modRows_.empty()) {
             g.setColour(t.textDim);
             g.setFont(t.font(t.smallFontSize));
-            g.drawFittedText("No modulators yet. Press + Modulator to add an LFO, random, steps, an envelope, a follower or a signal input; "
-                             "it moves the macros you pick by itself.",
-                             devicesArea_.reduced(8), juce::Justification::centredLeft, 4);
+            g.drawFittedText("No modulators yet", devicesArea_.reduced(8), juce::Justification::centredLeft, 1);
         }
         return;
     }
     if (tiles_.empty() && selected()) {
         g.setColour(t.textDim);
         g.setFont(t.font(t.smallFontSize));
-        g.drawFittedText(spec_.type == "instrument" ? "Empty chain: press + to add an instrument" : "Empty chain: the audio passes through. Press + to add an effect.",
-                         devicesArea_.withTrimmedRight(40).reduced(8), juce::Justification::centredLeft, 3);
+        g.drawFittedText("Empty chain", devicesArea_.withTrimmedRight(40).reduced(8), juce::Justification::centredLeft, 1);
     }
 }
 
