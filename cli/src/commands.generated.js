@@ -4935,6 +4935,397 @@ export const commands = [
         "2"
       ]
     }
+  },
+  {
+    "namespace": "midifx",
+    "verb": "list",
+    "method": "midifx.list",
+    "summary": "The MIDI effects on a track, in the order notes meet them.",
+    "description": "MIDI effects sit in front of the instrument and change notes as they pass: clip notes, live playing and the track's pattern alike. What comes out of the last one is what the instrument, the inserts and the track's MIDI output get. Recordings keep what was played in, before the effects.",
+    "params": [
+      {
+        "name": "track",
+        "flag": "track",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The track's id."
+      }
+    ],
+    "example": {
+      "name": "The bells start with none",
+      "argv": [
+        "midifx",
+        "list",
+        "bells"
+      ]
+    }
+  },
+  {
+    "namespace": "midifx",
+    "verb": "add",
+    "method": "midifx.add",
+    "summary": "Add a MIDI effect to a track: an arpeggiator, a chord, a scale, a Wasm MIDI effect or a plugin's MIDI effect.",
+    "description": "Built-ins load at once; modules and plugins load in the background (loading is true until they are ready; track.changed says when). Something that is not a MIDI effect stays in its place with an error and passes notes through. Use midifx.catalog for what is installed.",
+    "params": [
+      {
+        "name": "track",
+        "flag": "track",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The track's id."
+      },
+      {
+        "name": "index",
+        "flag": "index",
+        "required": false,
+        "positional": false,
+        "type": "integer",
+        "description": "Where in the chain, from 0; leave it out to add at the end."
+      },
+      {
+        "name": "kind",
+        "flag": "kind",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "enum": [
+          "builtin",
+          "wasm",
+          "plugin"
+        ],
+        "description": "What to load: \"builtin\" (arpeggiator, chord, scale or note-length), \"wasm\" (a WebAssembly module whose meta says \"midiEffect\": true, see docs/WASM.md) or \"plugin\" (an AU MIDI FX or a VST3 that plays MIDI, desktop app only)."
+      },
+      {
+        "name": "name",
+        "flag": "name",
+        "required": false,
+        "positional": false,
+        "type": "string",
+        "description": "Built-in effect name, or a display name for a WebAssembly module."
+      },
+      {
+        "name": "code",
+        "flag": "code",
+        "required": false,
+        "positional": false,
+        "type": "string",
+        "description": "The module's bytes in base64, for kind wasm."
+      },
+      {
+        "name": "path",
+        "flag": "path",
+        "required": false,
+        "positional": false,
+        "type": "string",
+        "description": "A .wasm file on this computer. Reloaded when the file changes. Only from programs on this computer."
+      },
+      {
+        "name": "pluginId",
+        "flag": "plugin-id",
+        "required": false,
+        "positional": false,
+        "type": "string",
+        "description": "The plugin's identifier, for kind plugin."
+      },
+      {
+        "name": "sandbox",
+        "flag": "sandbox",
+        "required": false,
+        "positional": false,
+        "type": "boolean",
+        "description": "For plugins: run it in its own process (see slots.set)."
+      }
+    ],
+    "example": {
+      "name": "Arpeggiate the bells",
+      "argv": [
+        "midifx",
+        "add",
+        "bells",
+        "builtin",
+        "--name",
+        "arpeggiator"
+      ]
+    }
+  },
+  {
+    "namespace": "midifx",
+    "verb": "set",
+    "method": "midifx.set",
+    "summary": "Replace the MIDI effect in one place of a track's chain.",
+    "description": "Keeps its place and bypass; parameter values start again from the new effect's defaults.",
+    "params": [
+      {
+        "name": "track",
+        "flag": "track",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The track's id."
+      },
+      {
+        "name": "index",
+        "flag": "index",
+        "required": true,
+        "positional": true,
+        "type": "integer",
+        "description": "The effect's place in the chain, from 0."
+      },
+      {
+        "name": "kind",
+        "flag": "kind",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "enum": [
+          "builtin",
+          "wasm",
+          "plugin"
+        ],
+        "description": "What to load: \"builtin\" (arpeggiator, chord, scale or note-length), \"wasm\" (a WebAssembly module whose meta says \"midiEffect\": true, see docs/WASM.md) or \"plugin\" (an AU MIDI FX or a VST3 that plays MIDI, desktop app only)."
+      },
+      {
+        "name": "name",
+        "flag": "name",
+        "required": false,
+        "positional": false,
+        "type": "string",
+        "description": "Built-in effect name, or a display name for a WebAssembly module."
+      },
+      {
+        "name": "code",
+        "flag": "code",
+        "required": false,
+        "positional": false,
+        "type": "string",
+        "description": "The module's bytes in base64, for kind wasm."
+      },
+      {
+        "name": "path",
+        "flag": "path",
+        "required": false,
+        "positional": false,
+        "type": "string",
+        "description": "A .wasm file on this computer. Reloaded when the file changes. Only from programs on this computer."
+      },
+      {
+        "name": "pluginId",
+        "flag": "plugin-id",
+        "required": false,
+        "positional": false,
+        "type": "string",
+        "description": "The plugin's identifier, for kind plugin."
+      },
+      {
+        "name": "sandbox",
+        "flag": "sandbox",
+        "required": false,
+        "positional": false,
+        "type": "boolean",
+        "description": "For plugins: run it in its own process (see slots.set)."
+      }
+    ],
+    "example": {
+      "name": "Swap the arpeggiator for a chord",
+      "argv": [
+        "midifx",
+        "set",
+        "bells",
+        "0",
+        "builtin",
+        "--name",
+        "chord"
+      ]
+    }
+  },
+  {
+    "namespace": "midifx",
+    "verb": "remove",
+    "method": "midifx.remove",
+    "summary": "Take a MIDI effect out of a track's chain.",
+    "description": "Notes it was playing stop.",
+    "params": [
+      {
+        "name": "track",
+        "flag": "track",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The track's id."
+      },
+      {
+        "name": "index",
+        "flag": "index",
+        "required": true,
+        "positional": true,
+        "type": "integer",
+        "description": "The effect's place in the chain, from 0."
+      }
+    ],
+    "example": {
+      "name": "Remove the arpeggiator",
+      "argv": [
+        "midifx",
+        "remove",
+        "bells",
+        "0"
+      ]
+    }
+  },
+  {
+    "namespace": "midifx",
+    "verb": "move",
+    "method": "midifx.move",
+    "summary": "Move a MIDI effect to another place in the chain.",
+    "description": "The effects between shift over. Order matters: a scale before an arpeggiator corrects the held notes, after it corrects each step.",
+    "params": [
+      {
+        "name": "track",
+        "flag": "track",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The track's id."
+      },
+      {
+        "name": "from",
+        "flag": "from",
+        "required": true,
+        "positional": true,
+        "type": "integer",
+        "description": "Its place now."
+      },
+      {
+        "name": "to",
+        "flag": "to",
+        "required": true,
+        "positional": true,
+        "type": "integer",
+        "description": "Its new place."
+      }
+    ],
+    "example": {
+      "name": "Put the chord first",
+      "argv": [
+        "midifx",
+        "move",
+        "bells",
+        "1",
+        "0"
+      ]
+    }
+  },
+  {
+    "namespace": "midifx",
+    "verb": "set-bypass",
+    "method": "midifx.setBypass",
+    "summary": "Turn a MIDI effect off (notes pass through) or back on.",
+    "description": "Safe during a show. Notes it was playing stop when it changes.",
+    "params": [
+      {
+        "name": "track",
+        "flag": "track",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The track's id."
+      },
+      {
+        "name": "index",
+        "flag": "index",
+        "required": true,
+        "positional": true,
+        "type": "integer",
+        "description": "The effect's place in the chain, from 0."
+      },
+      {
+        "name": "bypass",
+        "flag": "bypass",
+        "required": true,
+        "positional": true,
+        "type": "boolean",
+        "description": "True passes notes through untouched."
+      }
+    ],
+    "example": {
+      "name": "Bypass the arpeggiator",
+      "argv": [
+        "midifx",
+        "set-bypass",
+        "bells",
+        "0",
+        "true"
+      ]
+    }
+  },
+  {
+    "namespace": "midifx",
+    "verb": "set-parameter",
+    "method": "midifx.setParameter",
+    "summary": "Set a parameter of a MIDI effect.",
+    "description": "The value is clamped to the parameter's range (list parameters round to a whole number) and kept with the project. Safe during a show.",
+    "params": [
+      {
+        "name": "track",
+        "flag": "track",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The track's id."
+      },
+      {
+        "name": "index",
+        "flag": "index",
+        "required": true,
+        "positional": true,
+        "type": "integer",
+        "description": "The effect's place in the chain, from 0."
+      },
+      {
+        "name": "id",
+        "flag": "id",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The parameter's id, from midifx.list."
+      },
+      {
+        "name": "value",
+        "flag": "value",
+        "required": true,
+        "positional": true,
+        "type": "number",
+        "description": "The new value, in the parameter's range."
+      }
+    ],
+    "example": {
+      "name": "Arpeggiate in eighths",
+      "argv": [
+        "midifx",
+        "set-parameter",
+        "bells",
+        "0",
+        "rate",
+        "1"
+      ]
+    }
+  },
+  {
+    "namespace": "midifx",
+    "verb": "catalog",
+    "method": "midifx.catalog",
+    "summary": "What can go in a MIDI-effect chain on this computer.",
+    "description": "The built-in effects, then the WebAssembly MIDI effects that are turned on in Settings > Extensions (from the modules folders and from extensions such as the MIDI effects pack). Plugins are listed by the desktop app's plugin browser.",
+    "params": [],
+    "example": {
+      "name": "The built-in arpeggiator comes first",
+      "argv": [
+        "midifx",
+        "catalog"
+      ]
+    }
   }
 ];
 

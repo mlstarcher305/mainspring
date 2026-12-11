@@ -148,8 +148,10 @@ ExtensionManifest ExtensionManifest::load(const fs::path& folder, const std::str
     m.api = str("api", true);
     if (!apiVersionMatches(m.api, apiVersion))
         invalid(m.id + " needs API " + m.api + ", and this Signalbox has API " + apiVersion);
-    m.entry = str("entry", true);
-    if (!fs::is_regular_file(inside(folder, m.entry, "\"entry\""), ec)) invalid("Entry file not found: " + m.entry);
+    const bool bringsFiles = j.contains("themes") || j.contains("layouts") || j.contains("modules");
+    m.entry = str("entry", !bringsFiles);
+    if (!m.entry.empty() && !fs::is_regular_file(inside(folder, m.entry, "\"entry\""), ec))
+        invalid("Entry file not found: " + m.entry);
     m.panel = str("panel", false);
     if (!m.panel.empty() && !fs::is_regular_file(inside(folder, m.panel, "\"panel\"") / "index.html", ec))
         invalid("The panel folder needs an index.html: " + m.panel);
@@ -179,6 +181,17 @@ ExtensionManifest ExtensionManifest::load(const fs::path& folder, const std::str
             if (!fs::is_regular_file(inside(folder, t.get<std::string>(), "A theme"), ec))
                 invalid("Theme file not found: " + t.get<std::string>());
             m.themes.push_back(t.get<std::string>());
+        }
+    }
+    if (j.contains("modules")) {
+        if (!j["modules"].is_array()) invalid("\"modules\" must be a list of .dsp or .wasm files");
+        for (const auto& t : j["modules"]) {
+            if (!t.is_string()) invalid("\"modules\" must be a list of .dsp or .wasm files");
+            const fs::path f = inside(folder, t.get<std::string>(), "A module");
+            if (f.extension() != ".dsp" && f.extension() != ".wasm")
+                invalid("A module is a .dsp or .wasm file, not " + t.get<std::string>());
+            if (!fs::is_regular_file(f, ec)) invalid("Module file not found: " + t.get<std::string>());
+            m.modules.push_back(t.get<std::string>());
         }
     }
     if (j.contains("layouts")) {
@@ -337,6 +350,14 @@ std::vector<std::pair<std::string, std::string>> ExtensionHost::themeFiles() con
     for (const auto& [id, e] : exts_)
         if (e->enabled)
             for (const auto& t : e->m.themes) out.emplace_back(id, (e->path / t).lexically_normal().string());
+    return out;
+}
+
+std::vector<std::pair<std::string, std::string>> ExtensionHost::moduleFiles() const {
+    std::vector<std::pair<std::string, std::string>> out;
+    for (const auto& [id, e] : exts_)
+        if (e->enabled)
+            for (const auto& t : e->m.modules) out.emplace_back(id, (e->path / t).lexically_normal().string());
     return out;
 }
 
@@ -546,6 +567,12 @@ void ExtensionHost::spawn(Ext& e) {
     e.restartAfterStop = false;
     e.restartAtMs = 0;
     if (!e.error.empty() && e.state != "waiting") e.error.clear();
+    if (e.m.entry.empty()) {
+        // Nothing to run: it only brings files (themes, layouts, sound modules).
+        e.state = "stopped";
+        hostLine(e, "adds files only; there is no program to run");
+        return;
+    }
     const std::string node = findNode();
     if (node.empty()) {
         e.state = "crashed";

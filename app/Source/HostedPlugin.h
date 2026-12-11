@@ -26,6 +26,10 @@ public:
                  const TimeInfo& time) override;
     void reset() override;
     bool isInstrument() const override { return instrument_; }
+    // An AU MIDI FX ('aumi'), or a plugin (a VST3 note effect) with MIDI in
+    // and out and no audio out: it goes in the MIDI-effect chain.
+    bool isMidiEffect() const override { return midiEffect_; }
+    void processMidi(std::span<const MidiEvent> in, MidiSink& out, int numFrames, const TimeInfo& time) override;
     const char* name() const override { return name_.toRawUTF8(); }
     // Plugin parameters in their normalised 0..1 range, by the plugin's own id.
     std::vector<ParameterInfo> parameters() const override;
@@ -49,6 +53,7 @@ private:
     std::unique_ptr<juce::AudioPluginInstance> plugin_;
     juce::String name_;
     bool instrument_ = false;
+    bool midiEffect_ = false;
     juce::AudioBuffer<float> scratch_;
     juce::MidiBuffer midi_;
     TimeInfo time_{};

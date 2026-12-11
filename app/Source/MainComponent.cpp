@@ -913,6 +913,10 @@ void MainComponent::timerCallback() {
     recordButton_.setToggleState(t.recording, juce::dontSendNotification);
     loopButton_.setToggleState(t.loopEnabled, juce::dontSendNotification);
     positionLabel_.setText(formatPosition(t.positionSeconds), juce::dontSendNotification);
+    // Recording: the record button pulses and the play position turns red.
+    const bool pulse = t.recording && (juce::Time::getMillisecondCounter() / 500) % 2 == 1;
+    recordButton_.setAlpha(pulse ? 0.55f : 1.0f);
+    positionLabel_.setColour(juce::Label::textColourId, t.recording ? Theme::current().record : Theme::current().text);
     undoButton_.setEnabled(!showShown_ && session_->canUndo());
     redoButton_.setEnabled(!showShown_ && session_->canRedo());
     mixButton_.setToggleState(workbench_.isShowing("mix"), juce::dontSendNotification);
