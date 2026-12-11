@@ -14,6 +14,7 @@ add_executable(signalbox-engine-tests
   kinds_tests.cpp
   groups_tests.cpp
   freeze_tests.cpp
+  samples_tests.cpp
   robust_tests.cpp
   sampler_tests.cpp
   drums_tests.cpp
@@ -22,7 +23,8 @@ add_executable(signalbox-engine-tests
   midi_fx_tests.cpp
   slots_tests.cpp
   rack_tests.cpp
-  automation_tests.cpp)
+  automation_tests.cpp
+  cue_tests.cpp)
 target_link_libraries(signalbox-engine-tests PRIVATE signalbox::engine doctest::doctest)
 target_compile_definitions(signalbox-engine-tests PRIVATE
   SIGNALBOX_SCENES_DIR="${CMAKE_CURRENT_SOURCE_DIR}/scenes"
@@ -38,7 +40,7 @@ target_compile_definitions(signalbox-api-tests PRIVATE SIGNALBOX_EXAMPLES_DIR="$
 add_test(NAME api.server COMMAND signalbox-api-tests)
 
 # Each doctest test suite becomes its own CTest entry so failures are easy to read.
-foreach(suite clock timing render slot session mixer sync signal show controls kinds groups freeze sampler drums swing midiout robust slots midifx rack automation)
+foreach(suite clock timing render slot session mixer sync signal show controls kinds groups freeze samples sampler drums swing midiout robust slots midifx rack automation cues)
   add_test(NAME engine.${suite} COMMAND signalbox-engine-tests --test-suite=${suite})
 endforeach()
 

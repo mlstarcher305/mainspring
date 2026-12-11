@@ -24,6 +24,7 @@
 #include "signalbox/TimeMap.h"
 #include "signalbox/Engine.h"
 #include "signalbox/MixerTypes.h"
+#include "signalbox/Preview.h"
 #include "signalbox/Retire.h"
 #include "signalbox/Signals.h"
 #include "signalbox/TrackKinds.h"
@@ -208,6 +209,36 @@ struct MarkerInfo {
     int colour = -1;  // index into the theme's clock colours; -1 for the default
 };
 
+// A cue in the cue list (live playback): it plays from its marker to its
+// end (another marker, or by default the next marker in time), then does its
+// follow action. The list's order is the play order, so a song can be played
+// in another order than the timeline's, repeat a section, or skip one.
+// Saved as "cues" in project.json.
+enum class CueFollow {
+    Next,  // play the next cue in the list
+    Stop,  // stop, ready at the next cue
+    Wait,  // stop, then play the next cue after `wait` seconds
+    Loop,  // play this cue again until Go (a vamp)
+};
+struct CueInfo {
+    std::string id;
+    std::string marker;     // where it starts
+    std::string endMarker;  // where it ends; "" for the next marker in time
+    std::string name;       // "" to show the marker's name
+    CueFollow follow = CueFollow::Next;
+    double wait = 0.0;      // seconds, for Wait
+};
+// Where the playhead is in the cue list.
+struct CueState {
+    std::string current;  // the cue playing (or ready to play), "" for none
+    std::string queued;   // a jump waiting for its moment
+    std::string queuedWhen;  // "bar" or "end"
+    double waitLeft = -1.0;  // seconds until a Wait plays, -1 when not waiting
+    bool playing = false;
+    double startSeconds = -1.0, endSeconds = -1.0;  // the current cue's span (-1: none / no end)
+    double positionSeconds = 0.0;
+};
+
 // A recording in progress on one armed track, so front ends can draw it as
 // it grows (Session::liveTakes). Times are seconds on the timeline.
 struct LiveTake {
@@ -303,6 +334,19 @@ public:
     std::vector<LiveTake> liveTakes() const;
     void locateSeconds(double seconds);
     void setLoop(bool enabled, double startSeconds, double endSeconds);
+    // Launch quantize: "none", "1/4", "1/2", "1bar", "2bars", "4bars" or
+    // "8bars". While playing, locates, Stop and cue jumps wait for the next
+    // boundary of the first clock (see Engine::setLaunchQuantize). Saved with
+    // the project; not an undo step.
+    bool setLaunchQuantize(const std::string& mode);
+    std::string launchQuantize() const;
+    // A quantized locate or stop waiting for its boundary.
+    struct PendingTransport {
+        std::string kind;            // "", "locate" or "stop"
+        double atSeconds = -1.0;     // when it happens
+        double targetSeconds = -1.0; // where a locate goes
+    };
+    PendingTransport pendingTransport() const;
 
     // ---- clocks
     std::string addClock(double bpm = 120.0, int numerator = 4, int denominator = 4, const std::string& id = {});
@@ -467,6 +511,22 @@ public:
     // falls inside it. Returns the ids of every piece, left to right.
     std::vector<std::string> sliceClip(const std::string& trackId, const std::string& clipId, std::vector<double> at,
                                        std::string& error);
+    // ---- missing audio. A project whose audio files have moved still opens:
+    // their clips play silence and are listed here until relinked.
+    struct MissingAudio {
+        std::string file;  // the path the project expects
+        int64_t frames = 0;  // what the clips need, to tell candidates apart
+        std::vector<std::pair<std::string, std::string>> clips;  // (track, clip)
+    };
+    std::vector<MissingAudio> missingAudio() const;
+    // Points every clip that uses `from` at `to` (a WAV file), keeping where
+    // each clip starts and which part of the source it plays. One undo step.
+    // Returns how many clips changed, or -1 with `error`.
+    int relinkAudio(const std::string& from, const std::string& to, std::string& error);
+
+    // ---- auditioning (the sample browser), mixed after everything else.
+    Preview& preview() { return *preview_; }
+
     // Where a clip ends, in quarters on its track's clock.
     double clipEnd(const std::string& trackId, const std::string& clipId) const;
 
@@ -531,6 +591,32 @@ public:
     bool removeMarker(const std::string& id);
     // Bumped by every marker change (to notice them without a listener).
     uint64_t markersGeneration() const { return markersGen_; }
+    // ---- cue list (SessionCues.cpp). Edits are undoable; ids are "q1", "q2", ...
+    const std::vector<CueInfo>& cues() const { return cues_; }
+    // Inserts at `index` (-1 or past the end appends). Returns the id, or "" with `error`.
+    std::string addCue(const CueInfo& cue, int index, std::string& error);
+    bool updateCue(const CueInfo& cue, std::string& error);
+    bool removeCue(const std::string& id);
+    bool moveCue(const std::string& id, int index);
+    // Replaces the list with one cue per marker in time order, each going on
+    // to the next (a quick start from the markers lane).
+    void cuesFromMarkers();
+    uint64_t cuesGeneration() const { return cuesGen_; }
+    // Each cue's span on the timeline, in list order (-1 where it has none).
+    struct CueSpan {
+        double start = -1.0, end = -1.0;
+    };
+    std::vector<CueSpan> cueSpans() const;
+    CueState cueState() const;
+    // Go: stopped, plays the current cue (or the first); waiting, plays now;
+    // playing, goes on to the next cue at the end of this one (which also
+    // ends a loop and skips a stop).
+    bool cueGo(std::string& error);
+    // Goes to a cue: when is "now", "bar" or "end" (of the cue playing).
+    // Stopped, it goes there and plays if `play`, else waits there ready.
+    bool cueJump(const std::string& id, const std::string& when, bool play, std::string& error);
+    // Forgets a queued jump and a running wait.
+    void cueCancel();
     // Where recordings go while the project has not been saved yet.
     void setScratchDirectory(const std::string& dir) { scratchDir_ = dir; }
 
@@ -777,6 +863,19 @@ private:
     uint64_t markersGen_ = 0;
     void markersFromJson(const nlohmann::json& project);
     nlohmann::json markersToJson() const;
+    std::vector<CueInfo> cues_;
+    int cueCounter_ = 0;
+    uint64_t cuesGen_ = 0;
+    // What the engine's cue plan was built from, to rebuild it when it changes.
+    uint64_t cuePlanCues_ = ~0ull, cuePlanMarkers_ = ~0ull;
+    double cuePlanRate_ = 0.0;
+    int quantize_ = 0;  // Engine::setLaunchQuantize's mode
+    static int quantizeMode(const std::string& name);  // -1 when unknown
+    const Engine* cuePlanEngine_ = nullptr;
+    void cuesFromJson(const nlohmann::json& project);
+    nlohmann::json cuesToJson() const;
+    void syncCuePlan(bool force = false);
+    int cueIndex(const std::string& id) const;
     void exportIdle();
 
     struct TrackModel {
@@ -860,7 +959,9 @@ private:
     static void applySettings(Track& t, const TrackSettings& st);
     void followTempoIfVarispeed(const TrackModel& m, Clip& c);
     std::vector<Clip> clipsFromJson(const nlohmann::json& t, const std::string& trackName, const std::string& baseDir);
-    std::shared_ptr<const AudioData> loadAudio(const std::string& file);
+    // A missing file gives `missingFrames` of silence (a second when 0) instead of an error.
+    std::shared_ptr<const AudioData> loadAudio(const std::string& file, int64_t missingFrames = 0);
+    std::unique_ptr<Preview> preview_;
     struct Take {
         std::string trackId;
         int64_t startSample = 0;

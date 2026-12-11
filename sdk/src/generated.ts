@@ -17,7 +17,7 @@ export type TrackId = string;
 /** Tempo in quarter notes per minute. */
 export type Bpm = number;
 
-export type EventName = "transport.changed" | "clocks.tick" | "clocks.changed" | "tracks.changed" | "track.changed" | "clips.changed" | "slot.changed" | "mixer.changed" | "export.progress" | "project.changed" | "recording.finished" | "session.error" | "extensions.changed" | "extensions.log" | "ports.frame" | "show.changed" | "bus.message" | "theme.changed" | "layout.changed" | "markers.changed" | "performance.dropout" | "drums.pads";
+export type EventName = "transport.changed" | "clocks.tick" | "clocks.changed" | "tracks.changed" | "track.changed" | "clips.changed" | "slot.changed" | "mixer.changed" | "export.progress" | "project.changed" | "recording.finished" | "session.error" | "extensions.changed" | "extensions.log" | "ports.frame" | "show.changed" | "bus.message" | "theme.changed" | "layout.changed" | "markers.changed" | "performance.dropout" | "samples.changed" | "cues.changed" | "cues.state" | "drums.pads";
 
 export interface Hello {
   app: "Signalbox";
@@ -48,6 +48,15 @@ export interface TransportState {
     startSeconds: number;
     endSeconds: number;
   };
+  quantize?: LaunchQuantize;
+  /** A quantized locate or stop waiting for its moment; null when none. */
+  pending?: {
+    kind: "locate" | "stop";
+    /** When it happens (timeline seconds). */
+    atSeconds: number;
+    /** Where a locate goes. */
+    targetSeconds: number | null;
+  } | null;
 }
 
 export interface Meter {
@@ -251,7 +260,7 @@ export interface TrackList {
 export type ExtensionId = string;
 
 /** A namespace of methods an extension may call. session.* and events.* are always allowed; project includes file access only for extensions, which run on this computer. */
-export type Permission = "transport" | "clocks" | "tracks" | "clips" | "slots" | "mixer" | "export" | "project" | "extensions" | "signals" | "show" | "theme" | "layout";
+export type Permission = "transport" | "clocks" | "tracks" | "clips" | "slots" | "mixer" | "export" | "project" | "extensions" | "signals" | "show" | "theme" | "layout" | "samples";
 
 export interface Extension {
   id: ExtensionId;
@@ -898,6 +907,22 @@ export interface LibraryItem {
   lastLine?: ExtensionLogLine | null;
 }
 
+/** A marker's id, such as m1. */
+export type MarkerId = string;
+
+/** A named place on the timeline, in seconds from the start (the same on every clock). */
+export interface Marker {
+  id: MarkerId;
+  name: string;
+  seconds: number;
+  /** Index into the theme's clock colours; null for the default. */
+  colour: number | null;
+}
+
+export interface MarkerList {
+  markers: Marker[];
+}
+
 /** How hard the audio callback is working. Loads are fractions of the time one block of audio lasts: 0.25 means a quarter of it, and above 1 the audio can't keep up. */
 export interface Performance {
   sampleRate: number;
@@ -933,30 +958,6 @@ export interface TrackFreeze {
   rendering: number | null;
 }
 
-/** A marker's id, such as m1. */
-export type MarkerId = string;
-
-/** A named place on the timeline, in seconds from the start (the same on every clock). */
-export interface Marker {
-  id: MarkerId;
-  name: string;
-  seconds: number;
-  /** Index into the theme's clock colours; null for the default. */
-  colour: number | null;
-}
-
-export interface MarkerList {
-  markers: Marker[];
-}
-
-/** Where a track also sends its MIDI: its clip notes and controllers and the live input it monitors. */
-export interface MidiOutput {
-  /** The MIDI output's name, as the computer shows it (for example "IAC Driver Bus 1"). */
-  device: string;
-  /** 1-16 puts every message on that channel; 0 keeps each message's own. */
-  channel: number;
-}
-
 /** A tempo from a quarter on. With ramp, the tempo moves in a straight line (per quarter) to the next change's tempo. */
 export interface TempoChange {
   /** Quarter on the clock where this tempo starts. */
@@ -971,6 +972,102 @@ export interface MeterChange {
   bar: number;
   numerator: number;
   denominator: 1 | 2 | 4 | 8 | 16 | 32;
+}
+
+/** A sample file's absolute path on the computer running Signalbox. */
+export type SamplePath = string;
+
+/** A loop repeats in time with a tempo; a one-shot is a single sound (a hit, a note, an effect). */
+export type SampleType = "loop" | "one-shot";
+
+/** A sample in the library: what analysis found, with the user's corrections, tags and favorites applied. */
+export interface Sample {
+  path: SamplePath;
+  /** File name without the extension. */
+  name: string;
+  /** wav, aiff, flac, ogg or mp3. */
+  format: string;
+  /** The library folder it was found under; empty for a file tagged from elsewhere. */
+  root: string;
+  /** Folders between the library folder and the file, separated by /. */
+  folder: string;
+  seconds: number;
+  sampleRate: number;
+  channels: number;
+  /** Tempo, null when it has none (most one-shots). */
+  bpm: number | null;
+  /** Where the tempo came from: the file or folder name, listening to it, or the user. */
+  bpmFrom: "name" | "audio" | "user" | "";
+  /** Musical key such as C, F#m (sharps, m for minor); null when unknown. */
+  key: string | null;
+  keyFrom: "name" | "audio" | "user" | "";
+  type: SampleType;
+  /** kick, snare, clap, hihat, cymbal, tom, percussion, drums, bass, vocal, fx, pad, guitar, keys, strings, brass, synth, or empty. */
+  category: string;
+  /** Highest sample, 1 = full scale. */
+  peak: number;
+  /** RMS of the loudest 400 ms, 1 = full scale. */
+  loudness: number;
+  /** The waveform's outline: 96 peaks from start to end, 255 = full scale. */
+  overview: number[];
+  favorite: boolean;
+  tags: string[];
+  collections: string[];
+  /** How often it was dragged into a project or loaded into a sampler. */
+  uses: number;
+  /** When it was last used, seconds since 1970; 0 = never. */
+  lastUsed: number;
+  /** Why it could not be read, or empty. */
+  error: string;
+}
+
+export interface SampleScan {
+  scanning: boolean;
+  /** The library folder being scanned now. */
+  folder: string;
+  /** Files looked at in this scan. */
+  seen: number;
+  /** Of those, the new or changed ones that were analysed. */
+  analysed: number;
+  /** Samples in the library. */
+  samples: number;
+}
+
+export interface SampleRoots {
+  roots: {
+    path: string;
+    name: string;
+    samples: number;
+    /** False when the folder is gone (an unplugged drive). */
+    exists: boolean;
+  }[];
+  scan: SampleScan;
+}
+
+export interface SamplePreview {
+  playing: boolean;
+  path: string;
+  /** Where it is in the sample. */
+  seconds: number;
+  length: number;
+  /** 1 = the sample's own tempo; tempo sync stretches it to the project's. */
+  speed: number;
+  loop: boolean;
+}
+
+/** Where a track also sends its MIDI: its clip notes and controllers and the live input it monitors. */
+export interface MidiOutput {
+  /** The MIDI output's name, as the computer shows it (for example "IAC Driver Bus 1"). */
+  device: string;
+  /** 1-16 puts every message on that channel; 0 keeps each message's own. */
+  channel: number;
+}
+
+export interface ExtensionLogLine {
+  stream: "stdout" | "stderr" | "host";
+  line: string;
+  /** When the line arrived, in milliseconds since the Unix epoch. */
+  atMs: number;
 }
 
 /** A rack: chains of devices side by side in one slot (slot kind "rack", its spec in the slot's code). An audio rack gives every chain the slot's input and adds their outputs; an instrument rack sends each note to the chains whose key and velocity zones take it. Everything playable is a parameter of the slot: macro1..macroN (0..1), select (chain selector 0..127), <chain>.vol (0..2), <chain>.pan, <chain>.on, <device>.on, <device>.<param id> and <modulator>.<setting>, so mixer.setParameter, automation and MIDI learn work on them. Modulators (LFO, random, steps, envelope, follower, signal) move macros by themselves on top of where the knobs sit. */
@@ -1033,13 +1130,6 @@ export interface Rack {
   };
 }
 
-export interface ExtensionLogLine {
-  stream: "stdout" | "stderr" | "host";
-  line: string;
-  /** When the line arrived, in milliseconds since the Unix epoch. */
-  atMs: number;
-}
-
 export interface MidiEffectParam {
   /** Stable between loads of the same effect. */
   id: string;
@@ -1099,6 +1189,57 @@ export interface TrackKindSlotFx {
 
 /** How a strip uses its automation. off: lanes are kept but ignored. read: lanes play; moving an automated control by hand overrides its lane until mixer.reenableAutomation. touch: while playing, a control moved by hand records over its lane until let go (mixer.touchControl, or half a second without a change), then glides back. latch: like touch but keeps recording the last value until stop. write: records every automated control from play to stop, then switches to latch. Show-safe never records. */
 export type AutomationMode = "off" | "read" | "touch" | "latch" | "write";
+
+/** A cue's id, such as "q1". */
+export type CueId = string;
+
+/** What happens when a cue's end is reached: next plays the next cue in the list (straight on when it starts there, otherwise a jump on the exact sample); stop stops, ready at the next cue; wait stops, then plays the next cue after the cue's wait; loop plays the cue again until Go or a jump (a vamp). */
+export type CueFollow = "next" | "stop" | "wait" | "loop";
+
+/** A cue in the cue list: it plays from its marker to its end, then does its follow action. The list's order is the play order. */
+export interface Cue {
+  id: CueId;
+  marker: MarkerId;
+  /** The marker it ends at; null for the next marker in time. */
+  end: string | null;
+  /** Its own name; null to use the marker's. */
+  name: string | null;
+  /** What to show: its own name, or else its marker's. */
+  title: string;
+  follow: CueFollow;
+  /** Seconds to wait before playing the next cue, for follow wait. */
+  wait: number;
+  /** Where it starts; null when its marker is gone. */
+  startSeconds: number | null;
+  /** Where it ends; null when nothing comes after it (it plays on). */
+  endSeconds: number | null;
+}
+
+/** Where the playhead is in the cue list. */
+export interface CueState {
+  /** The cue playing, or ready to play when stopped; null outside every cue. */
+  current: string | null;
+  /** A cue waiting to be jumped to. */
+  queued: string | null;
+  /** When the queued jump happens: at the next bar or at the end of the current cue. */
+  queuedWhen: "bar" | "end" | null;
+  /** Seconds until a wait plays the next cue; null when not waiting. */
+  waitLeft: number | null;
+  playing: boolean;
+  positionSeconds: number;
+  /** The current cue's start. */
+  startSeconds: number | null;
+  /** The current cue's end; null when it has none. */
+  endSeconds: number | null;
+}
+
+export interface CueList {
+  cues: Cue[];
+  state: CueState;
+}
+
+/** Launch quantize: while playing, a locate (a click in the ruler), Stop and a cue jump "now" wait for the next line of this grid on the first clock (a quarter note, a half note, or 1, 2, 4 or 8 bars), or for the end of the cue or loop pass playing if that comes first. A locate's target is pulled back to the start of its grid step so playback stays in time. A second Stop while one waits stops at once; starting from stopped is never delayed. */
+export type LaunchQuantize = "none" | "1/4" | "1/2" | "1bar" | "2bars" | "4bars" | "8bars";
 
 /** One pad of a drum rack. Pads are laid out 4 by 4 in banks of 16, like a hardware drum machine: pad 0 bottom-left, 3 bottom-right, 12 top-left. The sound values (tune ... start) are the slot's parameters p<N>.<name>, N = index + 1, so they automate and MIDI-learn like any parameter. */
 export interface DrumPad {
@@ -1546,41 +1687,6 @@ export interface SlotsSetParams {
 
 /** Result of slots.set. */
 export type SlotsSetResult = SlotState;
-
-/** Parameters of racks.get. */
-export interface RacksGetParams {
-  /** The track or group. */
-  strip: StripId;
-  /** The slot that holds the rack. */
-  slot: number;
-}
-
-/** Result of racks.get. */
-export type RacksGetResult = Rack;
-
-/** Parameters of racks.set. */
-export interface RacksSetParams {
-  /** The track or group. */
-  strip: StripId;
-  /** The slot that holds the rack. */
-  slot: number;
-  /** The rack as racks.get gives it (errors and now are ignored). */
-  rack: Rack;
-}
-
-/** Result of racks.set. */
-export type RacksSetResult = Rack;
-
-/** Parameters of racks.group. */
-export interface RacksGroupParams {
-  /** The track or group. */
-  strip: StripId;
-  /** The slot that holds the rack. */
-  slot: number;
-}
-
-/** Result of racks.group. */
-export type RacksGroupResult = Rack;
 
 /** Parameters of clips.addMidi. */
 export interface ClipsAddMidiParams {
@@ -2854,6 +2960,205 @@ export type PerformanceGetResult = Performance;
 /** Result of performance.reset. */
 export type PerformanceResetResult = Performance;
 
+/** Result of samples.roots. */
+export type SamplesRootsResult = SampleRoots;
+
+/** Parameters of samples.addRoot. */
+export interface SamplesAddRootParams {
+  /** The folder. */
+  path: string;
+}
+
+/** Result of samples.addRoot. */
+export type SamplesAddRootResult = SampleRoots;
+
+/** Parameters of samples.removeRoot. */
+export interface SamplesRemoveRootParams {
+  /** The folder, as samples.roots lists it. */
+  path: string;
+}
+
+/** Result of samples.removeRoot. */
+export type SamplesRemoveRootResult = SampleRoots;
+
+/** Parameters of samples.scan. */
+export interface SamplesScanParams {
+  /** One library folder; left out, all of them. */
+  path?: string;
+}
+
+/** Result of samples.scan. */
+export type SamplesScanResult = SampleScan;
+
+/** Parameters of samples.search. */
+export interface SamplesSearchParams {
+  /** Words to look for. */
+  text?: string;
+  /** Only loops or only one-shots. */
+  type?: "loop" | "one-shot" | "";
+  /** Only this category (see Sample.category). */
+  category?: string;
+  /** Slowest tempo. */
+  bpmMin?: number;
+  /** Fastest tempo. */
+  bpmMax?: number;
+  /** Only this key (C, F#m, Bb minor ...). */
+  key?: string;
+  /** Also the relative major or minor (Am with C). */
+  keyRelative?: boolean;
+  /** Only favorites. */
+  favorites?: boolean;
+  /** Only samples with this tag. */
+  tag?: string;
+  /** Only samples in this collection. */
+  collection?: string;
+  /** Only under this library folder. */
+  root?: string;
+  /** Only samples this short or shorter. */
+  maxSeconds?: number;
+  /** Order: name (default), bpm, key, length, recent (last used first), added (newest file first). */
+  sort?: "name" | "bpm" | "key" | "length" | "recent" | "added";
+  /** Skip this many (paging). */
+  offset?: number;
+  /** At most this many (default 100). */
+  limit?: number;
+}
+
+/** Result of samples.search. */
+export type SamplesSearchResult = {
+  /** How many match, before offset and limit. */
+  total: number;
+  samples: Sample[];
+};
+
+/** Parameters of samples.get. */
+export interface SamplesGetParams {
+  /** The file. */
+  path: SamplePath;
+}
+
+/** Result of samples.get. */
+export type SamplesGetResult = Sample;
+
+/** Parameters of samples.update. */
+export interface SamplesUpdateParams {
+  /** The file. */
+  path: SamplePath;
+  /** Star it. */
+  favorite?: boolean;
+  /** Its tags, all of them. */
+  tags?: string[];
+  /** The collections it is in, all of them. */
+  collections?: string[];
+  /** Its tempo; 0 for none; null: back to the detected one. */
+  bpm?: number | null;
+  /** Its key; empty for none; null: back to the detected one. */
+  key?: string | null;
+  /** Loop or one-shot; null: back to the detected one. */
+  type?: SampleType | null;
+  /** Its category; null: back to the detected one. */
+  category?: string | null;
+}
+
+/** Result of samples.update. */
+export type SamplesUpdateResult = Sample;
+
+/** Result of samples.facets. */
+export type SamplesFacetsResult = {
+  total: number;
+  loops: number;
+  oneShots: number;
+  favorites: number;
+  categories: {
+    name: string;
+    count: number;
+  }[];
+  keys: {
+    name: string;
+    count: number;
+  }[];
+  tags: {
+    name: string;
+    count: number;
+  }[];
+  collections: {
+    name: string;
+    count: number;
+  }[];
+};
+
+/** Parameters of samples.renameCollection. */
+export interface SamplesRenameCollectionParams {
+  /** The collection. */
+  from: string;
+  /** Its new name; empty removes it. */
+  to: string;
+}
+
+/** Result of samples.renameCollection. */
+export type SamplesRenameCollectionResult = {
+  /** Samples changed. */
+  changed: number;
+};
+
+/** Parameters of samples.preview. */
+export interface SamplesPreviewParams {
+  /** Any audio file on this computer. */
+  path: SamplePath;
+  /** Follow the project tempo. */
+  sync?: boolean;
+  /** Repeat until stopped. */
+  loop?: boolean;
+  /** Level, default 0.7. */
+  gain?: number;
+  /** Start this many seconds in. */
+  start?: number;
+}
+
+/** Result of samples.preview. */
+export type SamplesPreviewResult = SamplePreview;
+
+/** Result of samples.stopPreview. */
+export type SamplesStopPreviewResult = SamplePreview;
+
+/** Result of samples.previewState. */
+export type SamplesPreviewStateResult = SamplePreview;
+
+/** Result of samples.missing. */
+export type SamplesMissingResult = {
+  files: {
+    file: string;
+    clips: {
+      track: TrackId;
+      clip: ClipId;
+    }[];
+    /** Library files with the same name, the likeliest first. */
+    candidates: string[];
+  }[];
+};
+
+/** Parameters of samples.relink. */
+export interface SamplesRelinkParams {
+  /** The file the clips use now. */
+  from: string;
+  /** The WAV file to use instead. */
+  to: string;
+}
+
+/** Result of samples.relink. */
+export type SamplesRelinkResult = {
+  /** Clips changed. */
+  clips: number;
+};
+
+/** Result of samples.relinkFound. */
+export type SamplesRelinkFoundResult = {
+  /** Files relinked. */
+  relinked: number;
+  /** Files still missing. */
+  remaining: number;
+};
+
 /** Parameters of tracks.setMidiOutput. */
 export interface TracksSetMidiOutputParams {
   /** The track's id. */
@@ -2866,6 +3171,41 @@ export interface TracksSetMidiOutputParams {
 
 /** Result of tracks.setMidiOutput. */
 export type TracksSetMidiOutputResult = Track;
+
+/** Parameters of racks.get. */
+export interface RacksGetParams {
+  /** The track or group. */
+  strip: StripId;
+  /** The slot that holds the rack. */
+  slot: number;
+}
+
+/** Result of racks.get. */
+export type RacksGetResult = Rack;
+
+/** Parameters of racks.set. */
+export interface RacksSetParams {
+  /** The track or group. */
+  strip: StripId;
+  /** The slot that holds the rack. */
+  slot: number;
+  /** The rack as racks.get gives it (errors and now are ignored). */
+  rack: Rack;
+}
+
+/** Result of racks.set. */
+export type RacksSetResult = Rack;
+
+/** Parameters of racks.group. */
+export interface RacksGroupParams {
+  /** The track or group. */
+  strip: StripId;
+  /** The slot that holds the rack. */
+  slot: number;
+}
+
+/** Result of racks.group. */
+export type RacksGroupResult = Rack;
 
 /** Parameters of midifx.list. */
 export interface MidifxListParams {
@@ -3043,6 +3383,103 @@ export interface MixerSetAutomationFollowsClipsParams {
 /** Result of mixer.setAutomationFollowsClips. */
 export type MixerSetAutomationFollowsClipsResult = MixerState;
 
+/** Parameters of transport.setQuantize. */
+export interface TransportSetQuantizeParams {
+  /** none, 1/4, 1/2, 1bar, 2bars, 4bars or 8bars. */
+  quantize: LaunchQuantize;
+}
+
+/** Result of transport.setQuantize. */
+export type TransportSetQuantizeResult = TransportState;
+
+/** Result of cues.list. */
+export type CuesListResult = CueList;
+
+/** Parameters of cues.add. */
+export interface CuesAddParams {
+  /** The marker it starts at. */
+  marker: MarkerId;
+  /** Where in the list (0 is first); left out to add it at the end. */
+  index?: number;
+  /** What happens at its end. */
+  follow?: CueFollow;
+  /** Seconds before the next cue plays, for follow wait (up to an hour). */
+  wait?: number;
+  /** The marker it ends at; null or left out for the next marker in time. */
+  end?: string | null;
+  /** Its own name; null or left out to use the marker's. */
+  name?: string | null;
+}
+
+/** Result of cues.add. */
+export type CuesAddResult = Cue;
+
+/** Parameters of cues.update. */
+export interface CuesUpdateParams {
+  /** The cue. */
+  id: CueId;
+  /** The marker it starts at. */
+  marker?: MarkerId;
+  /** What happens at its end. */
+  follow?: CueFollow;
+  /** Seconds before the next cue plays, for follow wait (up to an hour). */
+  wait?: number;
+  /** The marker it ends at; null or left out for the next marker in time. */
+  end?: string | null;
+  /** Its own name; null or left out to use the marker's. */
+  name?: string | null;
+}
+
+/** Result of cues.update. */
+export type CuesUpdateResult = Cue;
+
+/** Parameters of cues.remove. */
+export interface CuesRemoveParams {
+  /** The cue. */
+  id: CueId;
+}
+
+/** Result of cues.remove. */
+export type CuesRemoveResult = {
+  removed: CueId;
+};
+
+/** Parameters of cues.move. */
+export interface CuesMoveParams {
+  /** The cue. */
+  id: CueId;
+  /** Its new place (0 is first). */
+  index: number;
+}
+
+/** Result of cues.move. */
+export type CuesMoveResult = CueList;
+
+/** Result of cues.fromMarkers. */
+export type CuesFromMarkersResult = CueList;
+
+/** Result of cues.get. */
+export type CuesGetResult = CueState;
+
+/** Result of cues.go. */
+export type CuesGoResult = CueState;
+
+/** Parameters of cues.jump. */
+export interface CuesJumpParams {
+  /** The cue. */
+  cue: CueId;
+  /** now (the default), bar (the next bar line of the first clock) or end (of the cue playing). */
+  when?: "now" | "bar" | "end";
+  /** Start playing when stopped (default true). */
+  play?: boolean;
+}
+
+/** Result of cues.jump. */
+export type CuesJumpResult = CueState;
+
+/** Result of cues.cancel. */
+export type CuesCancelResult = CueState;
+
 /** Parameters of drums.get. */
 export interface DrumsGetParams {
   /** The track's id. */
@@ -3173,9 +3610,6 @@ export interface Methods {
   "tracks.update": { params: TracksUpdateParams; result: TracksUpdateResult };
   "tracks.setInput": { params: TracksSetInputParams; result: TracksSetInputResult };
   "slots.set": { params: SlotsSetParams; result: SlotsSetResult };
-  "racks.get": { params: RacksGetParams; result: RacksGetResult };
-  "racks.set": { params: RacksSetParams; result: RacksSetResult };
-  "racks.group": { params: RacksGroupParams; result: RacksGroupResult };
   "clips.addMidi": { params: ClipsAddMidiParams; result: ClipsAddMidiResult };
   "clips.addAudio": { params: ClipsAddAudioParams; result: ClipsAddAudioResult };
   "clips.setNotes": { params: ClipsSetNotesParams; result: ClipsSetNotesResult };
@@ -3288,7 +3722,25 @@ export interface Methods {
   "library.remove": { params: LibraryRemoveParams; result: LibraryRemoveResult };
   "performance.get": { params: Record<string, never>; result: PerformanceGetResult };
   "performance.reset": { params: Record<string, never>; result: PerformanceResetResult };
+  "samples.roots": { params: Record<string, never>; result: SamplesRootsResult };
+  "samples.addRoot": { params: SamplesAddRootParams; result: SamplesAddRootResult };
+  "samples.removeRoot": { params: SamplesRemoveRootParams; result: SamplesRemoveRootResult };
+  "samples.scan": { params: SamplesScanParams; result: SamplesScanResult };
+  "samples.search": { params: SamplesSearchParams; result: SamplesSearchResult };
+  "samples.get": { params: SamplesGetParams; result: SamplesGetResult };
+  "samples.update": { params: SamplesUpdateParams; result: SamplesUpdateResult };
+  "samples.facets": { params: Record<string, never>; result: SamplesFacetsResult };
+  "samples.renameCollection": { params: SamplesRenameCollectionParams; result: SamplesRenameCollectionResult };
+  "samples.preview": { params: SamplesPreviewParams; result: SamplesPreviewResult };
+  "samples.stopPreview": { params: Record<string, never>; result: SamplesStopPreviewResult };
+  "samples.previewState": { params: Record<string, never>; result: SamplesPreviewStateResult };
+  "samples.missing": { params: Record<string, never>; result: SamplesMissingResult };
+  "samples.relink": { params: SamplesRelinkParams; result: SamplesRelinkResult };
+  "samples.relinkFound": { params: Record<string, never>; result: SamplesRelinkFoundResult };
   "tracks.setMidiOutput": { params: TracksSetMidiOutputParams; result: TracksSetMidiOutputResult };
+  "racks.get": { params: RacksGetParams; result: RacksGetResult };
+  "racks.set": { params: RacksSetParams; result: RacksSetResult };
+  "racks.group": { params: RacksGroupParams; result: RacksGroupResult };
   "midifx.list": { params: MidifxListParams; result: MidifxListResult };
   "midifx.add": { params: MidifxAddParams; result: MidifxAddResult };
   "midifx.set": { params: MidifxSetParams; result: MidifxSetResult };
@@ -3302,6 +3754,17 @@ export interface Methods {
   "mixer.touchControl": { params: MixerTouchControlParams; result: MixerTouchControlResult };
   "mixer.shiftAutomation": { params: MixerShiftAutomationParams; result: MixerShiftAutomationResult };
   "mixer.setAutomationFollowsClips": { params: MixerSetAutomationFollowsClipsParams; result: MixerSetAutomationFollowsClipsResult };
+  "transport.setQuantize": { params: TransportSetQuantizeParams; result: TransportSetQuantizeResult };
+  "cues.list": { params: Record<string, never>; result: CuesListResult };
+  "cues.add": { params: CuesAddParams; result: CuesAddResult };
+  "cues.update": { params: CuesUpdateParams; result: CuesUpdateResult };
+  "cues.remove": { params: CuesRemoveParams; result: CuesRemoveResult };
+  "cues.move": { params: CuesMoveParams; result: CuesMoveResult };
+  "cues.fromMarkers": { params: Record<string, never>; result: CuesFromMarkersResult };
+  "cues.get": { params: Record<string, never>; result: CuesGetResult };
+  "cues.go": { params: Record<string, never>; result: CuesGoResult };
+  "cues.jump": { params: CuesJumpParams; result: CuesJumpResult };
+  "cues.cancel": { params: Record<string, never>; result: CuesCancelResult };
   "drums.get": { params: DrumsGetParams; result: DrumsGetResult };
   "drums.set": { params: DrumsSetParams; result: DrumsSetResult };
   "drums.setPad": { params: DrumsSetPadParams; result: DrumsSetPadResult };
@@ -3380,6 +3843,12 @@ export interface Events {
   "markers.changed": MarkerList;
   /** The audio ran late or the device dropped out. Sent at most once a second while it keeps happening. */
   "performance.dropout": Performance;
+  /** The sample library changed: a scan made progress or finished, or a sample was tagged, starred or corrected. At most a few times a second. */
+  "samples.changed": SampleScan;
+  /** The cue list changed: a cue was added, removed, moved or changed, or a marker it uses moved. */
+  "cues.changed": CueList;
+  /** The current cue, a queued jump or a wait changed: a cue started, stopped, or is counting down. */
+  "cues.state": CueState;
   /** Pads of a drum rack started or stopped sounding: for lights on pad controllers. Sent at most about 20 times a second, only to subscribers. */
   "drums.pads": {
   track: TrackId;
@@ -3391,8 +3860,8 @@ export interface Events {
 
 export type MethodName = keyof Methods;
 
-export const METHOD_NAMES: MethodName[] = ["session.hello","transport.play","transport.stop","transport.get","transport.record","transport.locate","transport.setLoop","clocks.list","clocks.get","clocks.add","clocks.setTempo","clocks.setMeter","clocks.setTempoChanges","clocks.setMeterChanges","clocks.link","clocks.unlink","tracks.list","tracks.get","tracks.add","tracks.remove","tracks.move","tracks.freeze","tracks.bounce","tracks.unfreeze","tracks.update","tracks.setInput","slots.set","racks.get","racks.set","racks.group","clips.addMidi","clips.addAudio","clips.setNotes","clips.move","clips.setLength","clips.remove","mixer.get","mixer.addBus","mixer.removeBus","mixer.updateBus","mixer.setBusSlot","mixer.strip","mixer.setOutput","mixer.setMixTarget","mixer.setSend","mixer.setAutomation","mixer.setAutomationEnabled","mixer.parameters","mixer.setParameter","export.start","export.get","export.cancel","project.get","project.new","project.save","project.open","theme.list","theme.get","theme.set","theme.save","theme.remove","theme.tokens","theme.check","layout.list","layout.get","layout.set","layout.save","layout.remove","layout.check","extensions.list","extensions.install","extensions.uninstall","extensions.setEnabled","extensions.restart","extensions.logs","events.subscribe","events.unsubscribe","sync.get","sync.set","clips.trim","clips.split","clips.duplicate","clips.setLoop","clips.setFades","clips.setGain","clips.setFollowTempo","clips.rename","clips.setMuted","clips.setLane","clips.comp","clips.setEnvelope","clips.reverse","clips.normalize","clips.transients","clips.slice","clips.peaks","ports.register","ports.unregister","ports.list","signals.registerType","signals.listTypes","signals.get","signals.set","signals.setLane","project.preload","show.get","show.set","bus.post","clips.setControls","markers.list","markers.add","markers.update","markers.remove","mixer.controls","mixer.setControl","mixer.pinControl","mixer.unpinControl","mixer.declareControls","mixer.groups","mixer.addGroup","mixer.updateGroup","mixer.removeGroup","mixer.learn","mixer.unlearn","mixer.meters","mixer.resetMeters","mixer.setSlotBypass","mixer.setSlotMix","mixer.moveSlot","mixer.removeSlot","kinds.list","kinds.get","kinds.register","kinds.unregister","kinds.setEnabled","kinds.reload","library.list","library.setEnabled","library.reload","library.remove","performance.get","performance.reset","tracks.setMidiOutput","midifx.list","midifx.add","midifx.set","midifx.remove","midifx.move","midifx.setBypass","midifx.setParameter","midifx.catalog","mixer.setAutomationMode","mixer.reenableAutomation","mixer.touchControl","mixer.shiftAutomation","mixer.setAutomationFollowsClips","drums.get","drums.set","drums.setPad","drums.hit","drums.lights","drums.catalog"];
-export const EVENT_NAMES: EventName[] = ["transport.changed","clocks.tick","clocks.changed","tracks.changed","track.changed","clips.changed","slot.changed","mixer.changed","export.progress","project.changed","recording.finished","session.error","extensions.changed","extensions.log","ports.frame","show.changed","bus.message","theme.changed","layout.changed","markers.changed","performance.dropout","drums.pads"];
+export const METHOD_NAMES: MethodName[] = ["session.hello","transport.play","transport.stop","transport.get","transport.record","transport.locate","transport.setLoop","clocks.list","clocks.get","clocks.add","clocks.setTempo","clocks.setMeter","clocks.setTempoChanges","clocks.setMeterChanges","clocks.link","clocks.unlink","tracks.list","tracks.get","tracks.add","tracks.remove","tracks.move","tracks.freeze","tracks.bounce","tracks.unfreeze","tracks.update","tracks.setInput","slots.set","clips.addMidi","clips.addAudio","clips.setNotes","clips.move","clips.setLength","clips.remove","mixer.get","mixer.addBus","mixer.removeBus","mixer.updateBus","mixer.setBusSlot","mixer.strip","mixer.setOutput","mixer.setMixTarget","mixer.setSend","mixer.setAutomation","mixer.setAutomationEnabled","mixer.parameters","mixer.setParameter","export.start","export.get","export.cancel","project.get","project.new","project.save","project.open","theme.list","theme.get","theme.set","theme.save","theme.remove","theme.tokens","theme.check","layout.list","layout.get","layout.set","layout.save","layout.remove","layout.check","extensions.list","extensions.install","extensions.uninstall","extensions.setEnabled","extensions.restart","extensions.logs","events.subscribe","events.unsubscribe","sync.get","sync.set","clips.trim","clips.split","clips.duplicate","clips.setLoop","clips.setFades","clips.setGain","clips.setFollowTempo","clips.rename","clips.setMuted","clips.setLane","clips.comp","clips.setEnvelope","clips.reverse","clips.normalize","clips.transients","clips.slice","clips.peaks","ports.register","ports.unregister","ports.list","signals.registerType","signals.listTypes","signals.get","signals.set","signals.setLane","project.preload","show.get","show.set","bus.post","clips.setControls","markers.list","markers.add","markers.update","markers.remove","mixer.controls","mixer.setControl","mixer.pinControl","mixer.unpinControl","mixer.declareControls","mixer.groups","mixer.addGroup","mixer.updateGroup","mixer.removeGroup","mixer.learn","mixer.unlearn","mixer.meters","mixer.resetMeters","mixer.setSlotBypass","mixer.setSlotMix","mixer.moveSlot","mixer.removeSlot","kinds.list","kinds.get","kinds.register","kinds.unregister","kinds.setEnabled","kinds.reload","library.list","library.setEnabled","library.reload","library.remove","performance.get","performance.reset","samples.roots","samples.addRoot","samples.removeRoot","samples.scan","samples.search","samples.get","samples.update","samples.facets","samples.renameCollection","samples.preview","samples.stopPreview","samples.previewState","samples.missing","samples.relink","samples.relinkFound","tracks.setMidiOutput","racks.get","racks.set","racks.group","midifx.list","midifx.add","midifx.set","midifx.remove","midifx.move","midifx.setBypass","midifx.setParameter","midifx.catalog","mixer.setAutomationMode","mixer.reenableAutomation","mixer.touchControl","mixer.shiftAutomation","mixer.setAutomationFollowsClips","transport.setQuantize","cues.list","cues.add","cues.update","cues.remove","cues.move","cues.fromMarkers","cues.get","cues.go","cues.jump","cues.cancel","drums.get","drums.set","drums.setPad","drums.hit","drums.lights","drums.catalog"];
+export const EVENT_NAMES: EventName[] = ["transport.changed","clocks.tick","clocks.changed","tracks.changed","track.changed","clips.changed","slot.changed","mixer.changed","export.progress","project.changed","recording.finished","session.error","extensions.changed","extensions.log","ports.frame","show.changed","bus.message","theme.changed","layout.changed","markers.changed","performance.dropout","samples.changed","cues.changed","cues.state","drums.pads"];
 
 // ---------------------------------------------------------------- typed facade
 
@@ -3427,7 +3896,7 @@ export class GeneratedApi {
     record: (params: TransportRecordParams): Promise<TransportRecordResult> => this.caller.call("transport.record", params ?? {}),
     /**
      * Move the playhead.
-     * Every clock jumps to where it would be at that moment. Works while playing or stopped.
+     * Every clock jumps to where it would be at that moment. Works while playing or stopped. While playing with launch quantize on, it waits for the next grid line (see transport.setQuantize).
      */
     locate: (params: TransportLocateParams): Promise<TransportLocateResult> => this.caller.call("transport.locate", params ?? {}),
     /**
@@ -3435,6 +3904,11 @@ export class GeneratedApi {
      * Errors: InvalidValue.
      */
     setLoop: (params: TransportSetLoopParams): Promise<TransportSetLoopResult> => this.caller.call("transport.setLoop", params ?? {}),
+    /**
+     * Set launch quantize: when locates, Stop and cue jumps happen while playing.
+     * Saved with the project. See LaunchQuantize.
+     */
+    setQuantize: (params: TransportSetQuantizeParams): Promise<TransportSetQuantizeResult> => this.caller.call("transport.setQuantize", params ?? {}),
   };
   readonly clocks = {
     /**
@@ -3558,26 +4032,6 @@ export class GeneratedApi {
      * Errors: NotFound, Unavailable, LocalOnly, ShowLocked.
      */
     set: (params: SlotsSetParams): Promise<SlotsSetResult> => this.caller.call("slots.set", params ?? {}),
-  };
-  readonly racks = {
-    /**
-     * Read the rack in a slot: its chains, devices, zones and macros.
-     * Load a new rack with slots.set kind "rack" (name "audio" or "instrument"), or wrap what a slot holds with racks.group. Its knobs are ordinary parameters of the slot: see mixer.parameters.
-     * Errors: NotFound.
-     */
-    get: (params: RacksGetParams): Promise<RacksGetResult> => this.caller.call("racks.get", params ?? {}),
-    /**
-     * Change a rack: add or remove chains and devices, set zones, map macros, add modulators.
-     * Send the whole rack back with your changes. Devices whose id and source stay the same keep running (with their sound and settings); new ones load now, removed ones stop. Give new chains, devices and modulators new ids (c, d and m followed by a number, see nextId). A macro moves each mapped device parameter from min (macro at 0) to max (macro at 1). One undo step. Modulators move macros by themselves; their settings are parameters (see Rack).
-     * Errors: NotFound, InvalidValue, Unavailable, LocalOnly, ShowLocked.
-     */
-    set: (params: RacksSetParams): Promise<RacksSetResult> => this.caller.call("racks.set", params ?? {}),
-    /**
-     * Put what a slot holds into a new rack, as its first chain.
-     * The device keeps its settings, parameter values, automation and controls (their targets move from param:SLOT:ID to param:SLOT:dN.ID). An instrument slot becomes an instrument rack, an effect an audio rack. One undo step.
-     * Errors: NotFound, InvalidValue, ShowLocked.
-     */
-    group: (params: RacksGroupParams): Promise<RacksGroupResult> => this.caller.call("racks.group", params ?? {}),
   };
   readonly clips = {
     /**
@@ -4238,6 +4692,107 @@ export class GeneratedApi {
      */
     reset: (): Promise<PerformanceResetResult> => this.caller.call("performance.reset", {}),
   };
+  readonly samples = {
+    /**
+     * List the library folders and how the scan is going.
+     * Library folders are the user's sample folders; everything under them is indexed in the background.
+     */
+    roots: (): Promise<SamplesRootsResult> => this.caller.call("samples.roots", {}),
+    /**
+     * Add a sample folder to the library and scan it.
+     * Scanning runs in the background (samples.changed reports progress). A folder inside one already in the library is refused; a parent of folders in the library takes their place.
+     * Errors: InvalidValue, LocalOnly.
+     */
+    addRoot: (params: SamplesAddRootParams): Promise<SamplesAddRootResult> => this.caller.call("samples.addRoot", params ?? {}),
+    /**
+     * Take a folder out of the library.
+     * Its samples leave the index; tags and favorites are kept and come back if the folder is added again. No files are touched.
+     * Errors: NotFound, LocalOnly.
+     */
+    removeRoot: (params: SamplesRemoveRootParams): Promise<SamplesRemoveRootResult> => this.caller.call("samples.removeRoot", params ?? {}),
+    /**
+     * Look for new, changed and deleted files in the library folders.
+     * Returns at once; only new or changed files are analysed again.
+     */
+    scan: (params?: SamplesScanParams): Promise<SamplesScanResult> => this.caller.call("samples.scan", params ?? {}),
+    /**
+     * Find samples by words, type, tempo, key, tags and more.
+     * Every word must appear in the name, folders, category, tags, collections or key; a word starting with - must not. With a tempo range, samples without a tempo are left out.
+     * Errors: InvalidValue.
+     */
+    search: (params?: SamplesSearchParams): Promise<SamplesSearchResult> => this.caller.call("samples.search", params ?? {}),
+    /**
+     * One sample's details.
+     * Errors: NotFound.
+     */
+    get: (params: SamplesGetParams): Promise<SamplesGetResult> => this.caller.call("samples.get", params ?? {}),
+    /**
+     * Favorite, tag or file a sample, or correct its tempo, key, type or category.
+     * Only the fields given change. tags and collections replace the lists. null puts tempo, key, type or category back to what analysis found. A file outside the library can be tagged from this computer too; it is analysed on the spot.
+     * Errors: NotFound, LocalOnly.
+     */
+    update: (params: SamplesUpdateParams): Promise<SamplesUpdateResult> => this.caller.call("samples.update", params ?? {}),
+    /**
+     * What the library holds: counts by category, key, tag and collection.
+     * Useful for filter menus.
+     */
+    facets: (): Promise<SamplesFacetsResult> => this.caller.call("samples.facets", {}),
+    /**
+     * Rename a collection, or remove it (empty name) from every sample.
+     */
+    renameCollection: (params: SamplesRenameCollectionParams): Promise<SamplesRenameCollectionResult> => this.caller.call("samples.renameCollection", params ?? {}),
+    /**
+     * Audition a sample on the main outputs, transport running or not.
+     * Starting another sample replaces the one playing. With sync, a sample with a tempo is stretched to the project tempo (pitch kept) and, when the transport runs, starts in time with the beat.
+     * Errors: NotFound, InvalidValue, LocalOnly.
+     */
+    preview: (params: SamplesPreviewParams): Promise<SamplesPreviewResult> => this.caller.call("samples.preview", params ?? {}),
+    /**
+     * Stop auditioning.
+     */
+    stopPreview: (): Promise<SamplesStopPreviewResult> => this.caller.call("samples.stopPreview", {}),
+    /**
+     * What is being auditioned, and where it is.
+     */
+    previewState: (): Promise<SamplesPreviewStateResult> => this.caller.call("samples.previewState", {}),
+    /**
+     * Audio files the open project uses that can't be found, with library files of the same name.
+     * Clips whose file is missing play silence until relinked; saving keeps the path they expect.
+     */
+    missing: (): Promise<SamplesMissingResult> => this.caller.call("samples.missing", {}),
+    /**
+     * Point every clip that uses a missing (or any) file at another WAV file.
+     * Each clip keeps where it starts and which part of the source it plays. Undoable.
+     * Errors: InvalidValue, LocalOnly, ShowLocked.
+     */
+    relink: (params: SamplesRelinkParams): Promise<SamplesRelinkResult> => this.caller.call("samples.relink", params ?? {}),
+    /**
+     * Relink every missing file that the library has a likely match for.
+     * A match is a library file with the same name (the same size wins). Undoable, one step per file. Each relinked track sends track.changed.
+     * Errors: ShowLocked.
+     */
+    relinkFound: (): Promise<SamplesRelinkFoundResult> => this.caller.call("samples.relinkFound", {}),
+  };
+  readonly racks = {
+    /**
+     * Read the rack in a slot: its chains, devices, zones and macros.
+     * Load a new rack with slots.set kind "rack" (name "audio" or "instrument"), or wrap what a slot holds with racks.group. Its knobs are ordinary parameters of the slot: see mixer.parameters.
+     * Errors: NotFound.
+     */
+    get: (params: RacksGetParams): Promise<RacksGetResult> => this.caller.call("racks.get", params ?? {}),
+    /**
+     * Change a rack: add or remove chains and devices, set zones, map macros, add modulators.
+     * Send the whole rack back with your changes. Devices whose id and source stay the same keep running (with their sound and settings); new ones load now, removed ones stop. Give new chains, devices and modulators new ids (c, d and m followed by a number, see nextId). A macro moves each mapped device parameter from min (macro at 0) to max (macro at 1). One undo step. Modulators move macros by themselves; their settings are parameters (see Rack).
+     * Errors: NotFound, InvalidValue, Unavailable, LocalOnly, ShowLocked.
+     */
+    set: (params: RacksSetParams): Promise<RacksSetResult> => this.caller.call("racks.set", params ?? {}),
+    /**
+     * Put what a slot holds into a new rack, as its first chain.
+     * The device keeps its settings, parameter values, automation and controls (their targets move from param:SLOT:ID to param:SLOT:dN.ID). An instrument slot becomes an instrument rack, an effect an audio rack. One undo step.
+     * Errors: NotFound, InvalidValue, ShowLocked.
+     */
+    group: (params: RacksGroupParams): Promise<RacksGroupResult> => this.caller.call("racks.group", params ?? {}),
+  };
   readonly midifx = {
     /**
      * The MIDI effects on a track, in the order notes meet them.
@@ -4286,6 +4841,62 @@ export class GeneratedApi {
      * The built-in effects, then the WebAssembly MIDI effects that are turned on in Settings > Extensions (from the modules folders and from extensions such as the MIDI effects pack). Plugins are listed by the desktop app's plugin browser.
      */
     catalog: (): Promise<MidifxCatalogResult> => this.caller.call("midifx.catalog", {}),
+  };
+  readonly cues = {
+    /**
+     * The cue list, in play order, and where the playhead is in it.
+     */
+    list: (): Promise<CuesListResult> => this.caller.call("cues.list", {}),
+    /**
+     * Add a cue that starts at a marker.
+     * Undoable. It ends at the next marker in time unless given an end, and goes on to the next cue unless given another follow action.
+     * Errors: NotFound, InvalidValue, ShowLocked.
+     */
+    add: (params: CuesAddParams): Promise<CuesAddResult> => this.caller.call("cues.add", params ?? {}),
+    /**
+     * Change a cue's marker, end, name, follow action or wait.
+     * Undoable. Only the fields given change.
+     * Errors: NotFound, InvalidValue, ShowLocked.
+     */
+    update: (params: CuesUpdateParams): Promise<CuesUpdateResult> => this.caller.call("cues.update", params ?? {}),
+    /**
+     * Remove a cue (its marker stays).
+     * Undoable.
+     * Errors: NotFound, ShowLocked.
+     */
+    remove: (params: CuesRemoveParams): Promise<CuesRemoveResult> => this.caller.call("cues.remove", params ?? {}),
+    /**
+     * Move a cue to another place in the play order.
+     * Undoable.
+     * Errors: NotFound, ShowLocked.
+     */
+    move: (params: CuesMoveParams): Promise<CuesMoveResult> => this.caller.call("cues.move", params ?? {}),
+    /**
+     * Replace the cue list with one cue per marker, in time order, each going on to the next.
+     * Undoable. A quick start: then reorder and change follow actions.
+     * Errors: ShowLocked.
+     */
+    fromMarkers: (): Promise<CuesFromMarkersResult> => this.caller.call("cues.fromMarkers", {}),
+    /**
+     * Where the playhead is in the cue list.
+     */
+    get: (): Promise<CuesGetResult> => this.caller.call("cues.get", {}),
+    /**
+     * Go: the one button for playing a cue list.
+     * Stopped, it plays the current cue (or the first). While a wait counts down, it plays the next cue now. While playing, it queues the next cue for the end of this one, which also ends a loop and skips a stop.
+     * Errors: InvalidValue.
+     */
+    go: (): Promise<CuesGoResult> => this.caller.call("cues.go", {}),
+    /**
+     * Go to a cue: now, at the next bar, or at the end of the cue playing.
+     * While stopped it goes there at once, and plays if play is true (otherwise it stands ready there for Go). A queued jump can be dropped with cues.cancel.
+     * Errors: NotFound, InvalidValue.
+     */
+    jump: (params: CuesJumpParams): Promise<CuesJumpResult> => this.caller.call("cues.jump", params ?? {}),
+    /**
+     * Drop a queued jump and stop a wait from playing.
+     */
+    cancel: (): Promise<CuesCancelResult> => this.caller.call("cues.cancel", {}),
   };
   readonly drums = {
     /**

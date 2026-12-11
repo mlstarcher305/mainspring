@@ -49,11 +49,14 @@ target_sources(SignalboxApp PRIVATE
   Source/SettingsPanel.cpp
   Source/Workbench.cpp
   Source/BrowserView.cpp
+  Source/CueListView.cpp
   Source/Importer.cpp
   Source/Snap.cpp
   Source/LibraryStore.cpp
   Source/LibraryItemList.cpp
-  Source/LibraryView.cpp)
+  Source/LibraryView.cpp
+  Source/SamplesSection.cpp
+  Source/MissingAudio.cpp)
 
 target_compile_definitions(SignalboxApp PRIVATE
   SIGNALBOX_VERSION="${PROJECT_VERSION}"

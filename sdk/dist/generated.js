@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: MIT
 /** The API version this SDK was generated for. */
 export const API_VERSION = "0.1.0";
-export const METHOD_NAMES = ["session.hello", "transport.play", "transport.stop", "transport.get", "transport.record", "transport.locate", "transport.setLoop", "clocks.list", "clocks.get", "clocks.add", "clocks.setTempo", "clocks.setMeter", "clocks.setTempoChanges", "clocks.setMeterChanges", "clocks.link", "clocks.unlink", "tracks.list", "tracks.get", "tracks.add", "tracks.remove", "tracks.move", "tracks.freeze", "tracks.bounce", "tracks.unfreeze", "tracks.update", "tracks.setInput", "slots.set", "racks.get", "racks.set", "racks.group", "clips.addMidi", "clips.addAudio", "clips.setNotes", "clips.move", "clips.setLength", "clips.remove", "mixer.get", "mixer.addBus", "mixer.removeBus", "mixer.updateBus", "mixer.setBusSlot", "mixer.strip", "mixer.setOutput", "mixer.setMixTarget", "mixer.setSend", "mixer.setAutomation", "mixer.setAutomationEnabled", "mixer.parameters", "mixer.setParameter", "export.start", "export.get", "export.cancel", "project.get", "project.new", "project.save", "project.open", "theme.list", "theme.get", "theme.set", "theme.save", "theme.remove", "theme.tokens", "theme.check", "layout.list", "layout.get", "layout.set", "layout.save", "layout.remove", "layout.check", "extensions.list", "extensions.install", "extensions.uninstall", "extensions.setEnabled", "extensions.restart", "extensions.logs", "events.subscribe", "events.unsubscribe", "sync.get", "sync.set", "clips.trim", "clips.split", "clips.duplicate", "clips.setLoop", "clips.setFades", "clips.setGain", "clips.setFollowTempo", "clips.rename", "clips.setMuted", "clips.setLane", "clips.comp", "clips.setEnvelope", "clips.reverse", "clips.normalize", "clips.transients", "clips.slice", "clips.peaks", "ports.register", "ports.unregister", "ports.list", "signals.registerType", "signals.listTypes", "signals.get", "signals.set", "signals.setLane", "project.preload", "show.get", "show.set", "bus.post", "clips.setControls", "markers.list", "markers.add", "markers.update", "markers.remove", "mixer.controls", "mixer.setControl", "mixer.pinControl", "mixer.unpinControl", "mixer.declareControls", "mixer.groups", "mixer.addGroup", "mixer.updateGroup", "mixer.removeGroup", "mixer.learn", "mixer.unlearn", "mixer.meters", "mixer.resetMeters", "mixer.setSlotBypass", "mixer.setSlotMix", "mixer.moveSlot", "mixer.removeSlot", "kinds.list", "kinds.get", "kinds.register", "kinds.unregister", "kinds.setEnabled", "kinds.reload", "library.list", "library.setEnabled", "library.reload", "library.remove", "performance.get", "performance.reset", "tracks.setMidiOutput", "midifx.list", "midifx.add", "midifx.set", "midifx.remove", "midifx.move", "midifx.setBypass", "midifx.setParameter", "midifx.catalog", "mixer.setAutomationMode", "mixer.reenableAutomation", "mixer.touchControl", "mixer.shiftAutomation", "mixer.setAutomationFollowsClips", "drums.get", "drums.set", "drums.setPad", "drums.hit", "drums.lights", "drums.catalog"];
-export const EVENT_NAMES = ["transport.changed", "clocks.tick", "clocks.changed", "tracks.changed", "track.changed", "clips.changed", "slot.changed", "mixer.changed", "export.progress", "project.changed", "recording.finished", "session.error", "extensions.changed", "extensions.log", "ports.frame", "show.changed", "bus.message", "theme.changed", "layout.changed", "markers.changed", "performance.dropout", "drums.pads"];
+export const METHOD_NAMES = ["session.hello", "transport.play", "transport.stop", "transport.get", "transport.record", "transport.locate", "transport.setLoop", "clocks.list", "clocks.get", "clocks.add", "clocks.setTempo", "clocks.setMeter", "clocks.setTempoChanges", "clocks.setMeterChanges", "clocks.link", "clocks.unlink", "tracks.list", "tracks.get", "tracks.add", "tracks.remove", "tracks.move", "tracks.freeze", "tracks.bounce", "tracks.unfreeze", "tracks.update", "tracks.setInput", "slots.set", "clips.addMidi", "clips.addAudio", "clips.setNotes", "clips.move", "clips.setLength", "clips.remove", "mixer.get", "mixer.addBus", "mixer.removeBus", "mixer.updateBus", "mixer.setBusSlot", "mixer.strip", "mixer.setOutput", "mixer.setMixTarget", "mixer.setSend", "mixer.setAutomation", "mixer.setAutomationEnabled", "mixer.parameters", "mixer.setParameter", "export.start", "export.get", "export.cancel", "project.get", "project.new", "project.save", "project.open", "theme.list", "theme.get", "theme.set", "theme.save", "theme.remove", "theme.tokens", "theme.check", "layout.list", "layout.get", "layout.set", "layout.save", "layout.remove", "layout.check", "extensions.list", "extensions.install", "extensions.uninstall", "extensions.setEnabled", "extensions.restart", "extensions.logs", "events.subscribe", "events.unsubscribe", "sync.get", "sync.set", "clips.trim", "clips.split", "clips.duplicate", "clips.setLoop", "clips.setFades", "clips.setGain", "clips.setFollowTempo", "clips.rename", "clips.setMuted", "clips.setLane", "clips.comp", "clips.setEnvelope", "clips.reverse", "clips.normalize", "clips.transients", "clips.slice", "clips.peaks", "ports.register", "ports.unregister", "ports.list", "signals.registerType", "signals.listTypes", "signals.get", "signals.set", "signals.setLane", "project.preload", "show.get", "show.set", "bus.post", "clips.setControls", "markers.list", "markers.add", "markers.update", "markers.remove", "mixer.controls", "mixer.setControl", "mixer.pinControl", "mixer.unpinControl", "mixer.declareControls", "mixer.groups", "mixer.addGroup", "mixer.updateGroup", "mixer.removeGroup", "mixer.learn", "mixer.unlearn", "mixer.meters", "mixer.resetMeters", "mixer.setSlotBypass", "mixer.setSlotMix", "mixer.moveSlot", "mixer.removeSlot", "kinds.list", "kinds.get", "kinds.register", "kinds.unregister", "kinds.setEnabled", "kinds.reload", "library.list", "library.setEnabled", "library.reload", "library.remove", "performance.get", "performance.reset", "samples.roots", "samples.addRoot", "samples.removeRoot", "samples.scan", "samples.search", "samples.get", "samples.update", "samples.facets", "samples.renameCollection", "samples.preview", "samples.stopPreview", "samples.previewState", "samples.missing", "samples.relink", "samples.relinkFound", "tracks.setMidiOutput", "racks.get", "racks.set", "racks.group", "midifx.list", "midifx.add", "midifx.set", "midifx.remove", "midifx.move", "midifx.setBypass", "midifx.setParameter", "midifx.catalog", "mixer.setAutomationMode", "mixer.reenableAutomation", "mixer.touchControl", "mixer.shiftAutomation", "mixer.setAutomationFollowsClips", "transport.setQuantize", "cues.list", "cues.add", "cues.update", "cues.remove", "cues.move", "cues.fromMarkers", "cues.get", "cues.go", "cues.jump", "cues.cancel", "drums.get", "drums.set", "drums.setPad", "drums.hit", "drums.lights", "drums.catalog"];
+export const EVENT_NAMES = ["transport.changed", "clocks.tick", "clocks.changed", "tracks.changed", "track.changed", "clips.changed", "slot.changed", "mixer.changed", "export.progress", "project.changed", "recording.finished", "session.error", "extensions.changed", "extensions.log", "ports.frame", "show.changed", "bus.message", "theme.changed", "layout.changed", "markers.changed", "performance.dropout", "samples.changed", "cues.changed", "cues.state", "drums.pads"];
 // ---------------------------------------------------------------- typed facade
 /** Typed methods, grouped by namespace: `api.clocks.setTempo({ clock: "a", bpm: 140 })`. */
 export class GeneratedApi {
@@ -37,7 +37,7 @@ export class GeneratedApi {
         record: (params) => this.caller.call("transport.record", params ?? {}),
         /**
          * Move the playhead.
-         * Every clock jumps to where it would be at that moment. Works while playing or stopped.
+         * Every clock jumps to where it would be at that moment. Works while playing or stopped. While playing with launch quantize on, it waits for the next grid line (see transport.setQuantize).
          */
         locate: (params) => this.caller.call("transport.locate", params ?? {}),
         /**
@@ -45,6 +45,11 @@ export class GeneratedApi {
          * Errors: InvalidValue.
          */
         setLoop: (params) => this.caller.call("transport.setLoop", params ?? {}),
+        /**
+         * Set launch quantize: when locates, Stop and cue jumps happen while playing.
+         * Saved with the project. See LaunchQuantize.
+         */
+        setQuantize: (params) => this.caller.call("transport.setQuantize", params ?? {}),
     };
     clocks = {
         /**
@@ -168,26 +173,6 @@ export class GeneratedApi {
          * Errors: NotFound, Unavailable, LocalOnly, ShowLocked.
          */
         set: (params) => this.caller.call("slots.set", params ?? {}),
-    };
-    racks = {
-        /**
-         * Read the rack in a slot: its chains, devices, zones and macros.
-         * Load a new rack with slots.set kind "rack" (name "audio" or "instrument"), or wrap what a slot holds with racks.group. Its knobs are ordinary parameters of the slot: see mixer.parameters.
-         * Errors: NotFound.
-         */
-        get: (params) => this.caller.call("racks.get", params ?? {}),
-        /**
-         * Change a rack: add or remove chains and devices, set zones, map macros, add modulators.
-         * Send the whole rack back with your changes. Devices whose id and source stay the same keep running (with their sound and settings); new ones load now, removed ones stop. Give new chains, devices and modulators new ids (c, d and m followed by a number, see nextId). A macro moves each mapped device parameter from min (macro at 0) to max (macro at 1). One undo step. Modulators move macros by themselves; their settings are parameters (see Rack).
-         * Errors: NotFound, InvalidValue, Unavailable, LocalOnly, ShowLocked.
-         */
-        set: (params) => this.caller.call("racks.set", params ?? {}),
-        /**
-         * Put what a slot holds into a new rack, as its first chain.
-         * The device keeps its settings, parameter values, automation and controls (their targets move from param:SLOT:ID to param:SLOT:dN.ID). An instrument slot becomes an instrument rack, an effect an audio rack. One undo step.
-         * Errors: NotFound, InvalidValue, ShowLocked.
-         */
-        group: (params) => this.caller.call("racks.group", params ?? {}),
     };
     clips = {
         /**
@@ -848,6 +833,107 @@ export class GeneratedApi {
          */
         reset: () => this.caller.call("performance.reset", {}),
     };
+    samples = {
+        /**
+         * List the library folders and how the scan is going.
+         * Library folders are the user's sample folders; everything under them is indexed in the background.
+         */
+        roots: () => this.caller.call("samples.roots", {}),
+        /**
+         * Add a sample folder to the library and scan it.
+         * Scanning runs in the background (samples.changed reports progress). A folder inside one already in the library is refused; a parent of folders in the library takes their place.
+         * Errors: InvalidValue, LocalOnly.
+         */
+        addRoot: (params) => this.caller.call("samples.addRoot", params ?? {}),
+        /**
+         * Take a folder out of the library.
+         * Its samples leave the index; tags and favorites are kept and come back if the folder is added again. No files are touched.
+         * Errors: NotFound, LocalOnly.
+         */
+        removeRoot: (params) => this.caller.call("samples.removeRoot", params ?? {}),
+        /**
+         * Look for new, changed and deleted files in the library folders.
+         * Returns at once; only new or changed files are analysed again.
+         */
+        scan: (params) => this.caller.call("samples.scan", params ?? {}),
+        /**
+         * Find samples by words, type, tempo, key, tags and more.
+         * Every word must appear in the name, folders, category, tags, collections or key; a word starting with - must not. With a tempo range, samples without a tempo are left out.
+         * Errors: InvalidValue.
+         */
+        search: (params) => this.caller.call("samples.search", params ?? {}),
+        /**
+         * One sample's details.
+         * Errors: NotFound.
+         */
+        get: (params) => this.caller.call("samples.get", params ?? {}),
+        /**
+         * Favorite, tag or file a sample, or correct its tempo, key, type or category.
+         * Only the fields given change. tags and collections replace the lists. null puts tempo, key, type or category back to what analysis found. A file outside the library can be tagged from this computer too; it is analysed on the spot.
+         * Errors: NotFound, LocalOnly.
+         */
+        update: (params) => this.caller.call("samples.update", params ?? {}),
+        /**
+         * What the library holds: counts by category, key, tag and collection.
+         * Useful for filter menus.
+         */
+        facets: () => this.caller.call("samples.facets", {}),
+        /**
+         * Rename a collection, or remove it (empty name) from every sample.
+         */
+        renameCollection: (params) => this.caller.call("samples.renameCollection", params ?? {}),
+        /**
+         * Audition a sample on the main outputs, transport running or not.
+         * Starting another sample replaces the one playing. With sync, a sample with a tempo is stretched to the project tempo (pitch kept) and, when the transport runs, starts in time with the beat.
+         * Errors: NotFound, InvalidValue, LocalOnly.
+         */
+        preview: (params) => this.caller.call("samples.preview", params ?? {}),
+        /**
+         * Stop auditioning.
+         */
+        stopPreview: () => this.caller.call("samples.stopPreview", {}),
+        /**
+         * What is being auditioned, and where it is.
+         */
+        previewState: () => this.caller.call("samples.previewState", {}),
+        /**
+         * Audio files the open project uses that can't be found, with library files of the same name.
+         * Clips whose file is missing play silence until relinked; saving keeps the path they expect.
+         */
+        missing: () => this.caller.call("samples.missing", {}),
+        /**
+         * Point every clip that uses a missing (or any) file at another WAV file.
+         * Each clip keeps where it starts and which part of the source it plays. Undoable.
+         * Errors: InvalidValue, LocalOnly, ShowLocked.
+         */
+        relink: (params) => this.caller.call("samples.relink", params ?? {}),
+        /**
+         * Relink every missing file that the library has a likely match for.
+         * A match is a library file with the same name (the same size wins). Undoable, one step per file. Each relinked track sends track.changed.
+         * Errors: ShowLocked.
+         */
+        relinkFound: () => this.caller.call("samples.relinkFound", {}),
+    };
+    racks = {
+        /**
+         * Read the rack in a slot: its chains, devices, zones and macros.
+         * Load a new rack with slots.set kind "rack" (name "audio" or "instrument"), or wrap what a slot holds with racks.group. Its knobs are ordinary parameters of the slot: see mixer.parameters.
+         * Errors: NotFound.
+         */
+        get: (params) => this.caller.call("racks.get", params ?? {}),
+        /**
+         * Change a rack: add or remove chains and devices, set zones, map macros, add modulators.
+         * Send the whole rack back with your changes. Devices whose id and source stay the same keep running (with their sound and settings); new ones load now, removed ones stop. Give new chains, devices and modulators new ids (c, d and m followed by a number, see nextId). A macro moves each mapped device parameter from min (macro at 0) to max (macro at 1). One undo step. Modulators move macros by themselves; their settings are parameters (see Rack).
+         * Errors: NotFound, InvalidValue, Unavailable, LocalOnly, ShowLocked.
+         */
+        set: (params) => this.caller.call("racks.set", params ?? {}),
+        /**
+         * Put what a slot holds into a new rack, as its first chain.
+         * The device keeps its settings, parameter values, automation and controls (their targets move from param:SLOT:ID to param:SLOT:dN.ID). An instrument slot becomes an instrument rack, an effect an audio rack. One undo step.
+         * Errors: NotFound, InvalidValue, ShowLocked.
+         */
+        group: (params) => this.caller.call("racks.group", params ?? {}),
+    };
     midifx = {
         /**
          * The MIDI effects on a track, in the order notes meet them.
@@ -896,6 +982,62 @@ export class GeneratedApi {
          * The built-in effects, then the WebAssembly MIDI effects that are turned on in Settings > Extensions (from the modules folders and from extensions such as the MIDI effects pack). Plugins are listed by the desktop app's plugin browser.
          */
         catalog: () => this.caller.call("midifx.catalog", {}),
+    };
+    cues = {
+        /**
+         * The cue list, in play order, and where the playhead is in it.
+         */
+        list: () => this.caller.call("cues.list", {}),
+        /**
+         * Add a cue that starts at a marker.
+         * Undoable. It ends at the next marker in time unless given an end, and goes on to the next cue unless given another follow action.
+         * Errors: NotFound, InvalidValue, ShowLocked.
+         */
+        add: (params) => this.caller.call("cues.add", params ?? {}),
+        /**
+         * Change a cue's marker, end, name, follow action or wait.
+         * Undoable. Only the fields given change.
+         * Errors: NotFound, InvalidValue, ShowLocked.
+         */
+        update: (params) => this.caller.call("cues.update", params ?? {}),
+        /**
+         * Remove a cue (its marker stays).
+         * Undoable.
+         * Errors: NotFound, ShowLocked.
+         */
+        remove: (params) => this.caller.call("cues.remove", params ?? {}),
+        /**
+         * Move a cue to another place in the play order.
+         * Undoable.
+         * Errors: NotFound, ShowLocked.
+         */
+        move: (params) => this.caller.call("cues.move", params ?? {}),
+        /**
+         * Replace the cue list with one cue per marker, in time order, each going on to the next.
+         * Undoable. A quick start: then reorder and change follow actions.
+         * Errors: ShowLocked.
+         */
+        fromMarkers: () => this.caller.call("cues.fromMarkers", {}),
+        /**
+         * Where the playhead is in the cue list.
+         */
+        get: () => this.caller.call("cues.get", {}),
+        /**
+         * Go: the one button for playing a cue list.
+         * Stopped, it plays the current cue (or the first). While a wait counts down, it plays the next cue now. While playing, it queues the next cue for the end of this one, which also ends a loop and skips a stop.
+         * Errors: InvalidValue.
+         */
+        go: () => this.caller.call("cues.go", {}),
+        /**
+         * Go to a cue: now, at the next bar, or at the end of the cue playing.
+         * While stopped it goes there at once, and plays if play is true (otherwise it stands ready there for Go). A queued jump can be dropped with cues.cancel.
+         * Errors: NotFound, InvalidValue.
+         */
+        jump: (params) => this.caller.call("cues.jump", params ?? {}),
+        /**
+         * Drop a queued jump and stop a wait from playing.
+         */
+        cancel: () => this.caller.call("cues.cancel", {}),
     };
     drums = {
         /**

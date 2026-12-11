@@ -38,6 +38,14 @@ test('arguments become typed params', () => {
   assert.deepEqual(buildParams(notes, b.words, b.flags), { track: 'x', clip: 'y', notes: [] });
 });
 
+test('a flag that is a switch in one command can take a value in another', () => {
+  const set = splitArgs(['signals', 'set', 't3', '--loop', '3.5']);
+  assert.deepEqual(buildParams(findCommand('signals', 'set'), set.words.slice(2), set.flags), { track: 't3', loop: 3.5 });
+  const preview = splitArgs(['samples', 'preview', '--loop', '/x/a.wav']);
+  assert.deepEqual(preview.flags, { loop: true });
+  assert.deepEqual(preview.words.slice(2), ['/x/a.wav']);
+});
+
 test('bad arguments are usage errors (exit 2) before anything is sent', async () => {
   for (const args of [['clocks', 'set-tempo', 'a', 'fast'], ['clocks', 'set-tempo', 'a'], ['tracks', 'add'], ['clocks', 'set-tempo', 'a', '120', '--nope', '1'], ['nonsense'], ['clocks', 'fly']]) {
     const c = capture();

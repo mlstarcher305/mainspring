@@ -38,6 +38,7 @@ add_library(signalbox_engine STATIC
   src/SessionRacks.cpp
   src/SessionAutomation.cpp
   src/SessionMarkers.cpp
+  src/SessionCues.cpp
   src/SessionExport.cpp
   src/SessionFreeze.cpp
   src/SessionAudioEdit.cpp
@@ -47,6 +48,10 @@ add_library(signalbox_engine STATIC
   src/Sync.cpp
   src/SessionSignals.cpp
   src/TrackKinds.cpp
+  src/SampleAnalysis.cpp
+  src/SampleLibrary.cpp
+  src/Preview.cpp
+  src/SessionRelink.cpp
   ${CMAKE_CURRENT_BINARY_DIR}/generated/BundledKinds.h)
 add_library(signalbox::engine ALIAS signalbox_engine)
 target_include_directories(signalbox_engine PUBLIC include PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/generated)

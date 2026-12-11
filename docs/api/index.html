@@ -47,6 +47,7 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#transport.record">transport.record</a>
 <a href="#transport.locate">transport.locate</a>
 <a href="#transport.setLoop">transport.setLoop</a>
+<a href="#transport.setQuantize">transport.setQuantize</a>
 <h2>clocks</h2>
 <a href="#clocks.list">clocks.list</a>
 <a href="#clocks.get">clocks.get</a>
@@ -71,10 +72,6 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#tracks.setMidiOutput">tracks.setMidiOutput</a>
 <h2>slots</h2>
 <a href="#slots.set">slots.set</a>
-<h2>racks</h2>
-<a href="#racks.get">racks.get</a>
-<a href="#racks.set">racks.set</a>
-<a href="#racks.group">racks.group</a>
 <h2>clips</h2>
 <a href="#clips.addMidi">clips.addMidi</a>
 <a href="#clips.addAudio">clips.addAudio</a>
@@ -209,6 +206,26 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <h2>performance</h2>
 <a href="#performance.get">performance.get</a>
 <a href="#performance.reset">performance.reset</a>
+<h2>samples</h2>
+<a href="#samples.roots">samples.roots</a>
+<a href="#samples.addRoot">samples.addRoot</a>
+<a href="#samples.removeRoot">samples.removeRoot</a>
+<a href="#samples.scan">samples.scan</a>
+<a href="#samples.search">samples.search</a>
+<a href="#samples.get">samples.get</a>
+<a href="#samples.update">samples.update</a>
+<a href="#samples.facets">samples.facets</a>
+<a href="#samples.renameCollection">samples.renameCollection</a>
+<a href="#samples.preview">samples.preview</a>
+<a href="#samples.stopPreview">samples.stopPreview</a>
+<a href="#samples.previewState">samples.previewState</a>
+<a href="#samples.missing">samples.missing</a>
+<a href="#samples.relink">samples.relink</a>
+<a href="#samples.relinkFound">samples.relinkFound</a>
+<h2>racks</h2>
+<a href="#racks.get">racks.get</a>
+<a href="#racks.set">racks.set</a>
+<a href="#racks.group">racks.group</a>
 <h2>midifx</h2>
 <a href="#midifx.list">midifx.list</a>
 <a href="#midifx.add">midifx.add</a>
@@ -218,6 +235,17 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#midifx.setBypass">midifx.setBypass</a>
 <a href="#midifx.setParameter">midifx.setParameter</a>
 <a href="#midifx.catalog">midifx.catalog</a>
+<h2>cues</h2>
+<a href="#cues.list">cues.list</a>
+<a href="#cues.add">cues.add</a>
+<a href="#cues.update">cues.update</a>
+<a href="#cues.remove">cues.remove</a>
+<a href="#cues.move">cues.move</a>
+<a href="#cues.fromMarkers">cues.fromMarkers</a>
+<a href="#cues.get">cues.get</a>
+<a href="#cues.go">cues.go</a>
+<a href="#cues.jump">cues.jump</a>
+<a href="#cues.cancel">cues.cancel</a>
 <h2>drums</h2>
 <a href="#drums.get">drums.get</a>
 <a href="#drums.set">drums.set</a>
@@ -247,6 +275,9 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#event-layout.changed">layout.changed</a>
 <a href="#event-markers.changed">markers.changed</a>
 <a href="#event-performance.dropout">performance.dropout</a>
+<a href="#event-samples.changed">samples.changed</a>
+<a href="#event-cues.changed">cues.changed</a>
+<a href="#event-cues.state">cues.state</a>
 <a href="#event-drums.pads">drums.pads</a>
 <h2>Types</h2>
 <a href="#type-ClockId">ClockId</a>
@@ -324,22 +355,34 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#type-LibraryItemId">LibraryItemId</a>
 <a href="#type-LibraryAdd">LibraryAdd</a>
 <a href="#type-LibraryItem">LibraryItem</a>
-<a href="#type-Performance">Performance</a>
-<a href="#type-TrackFreeze">TrackFreeze</a>
 <a href="#type-MarkerId">MarkerId</a>
 <a href="#type-Marker">Marker</a>
 <a href="#type-MarkerList">MarkerList</a>
-<a href="#type-MidiOutput">MidiOutput</a>
+<a href="#type-Performance">Performance</a>
+<a href="#type-TrackFreeze">TrackFreeze</a>
 <a href="#type-TempoChange">TempoChange</a>
 <a href="#type-MeterChange">MeterChange</a>
-<a href="#type-Rack">Rack</a>
+<a href="#type-SamplePath">SamplePath</a>
+<a href="#type-SampleType">SampleType</a>
+<a href="#type-Sample">Sample</a>
+<a href="#type-SampleScan">SampleScan</a>
+<a href="#type-SampleRoots">SampleRoots</a>
+<a href="#type-SamplePreview">SamplePreview</a>
+<a href="#type-MidiOutput">MidiOutput</a>
 <a href="#type-ExtensionLogLine">ExtensionLogLine</a>
+<a href="#type-Rack">Rack</a>
 <a href="#type-MidiEffectParam">MidiEffectParam</a>
 <a href="#type-MidiEffect">MidiEffect</a>
 <a href="#type-MidiEffectList">MidiEffectList</a>
 <a href="#type-MidiEffectChoice">MidiEffectChoice</a>
 <a href="#type-TrackKindSlotFx">TrackKindSlotFx</a>
 <a href="#type-AutomationMode">AutomationMode</a>
+<a href="#type-CueId">CueId</a>
+<a href="#type-CueFollow">CueFollow</a>
+<a href="#type-Cue">Cue</a>
+<a href="#type-CueState">CueState</a>
+<a href="#type-CueList">CueList</a>
+<a href="#type-LaunchQuantize">LaunchQuantize</a>
 <a href="#type-DrumPad">DrumPad</a>
 <a href="#type-DrumKit">DrumKit</a>
 <a href="#type-DrumPadChange">DrumPadChange</a>
@@ -501,7 +544,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 <div class="lbl">OSC</div><pre>/signalbox/transport/record true</pre>
 </section>
 <section class="m" id="transport.locate"><h3>transport.locate</h3><p class="sum">Move the playhead.</p>
-<p class="desc">Every clock jumps to where it would be at that moment. Works while playing or stopped.</p>
+<p class="desc">Every clock jumps to where it would be at that moment. Works while playing or stopped. While playing with launch quantize on, it waits for the next grid line (see transport.setQuantize).</p>
 <div class="tags"><span class="tag">OSC /signalbox/transport/locate seconds</span><span class="tag">sends transport.changed</span></div>
 <table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
 <tr><td><code>seconds</code> <span class="req">required</span></td><td><code>number</code></td><td>Where to go, in seconds from the start of the timeline. <span style="color:var(--muted)">(≥ 0)</span></td></tr>
@@ -565,6 +608,39 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   }
 }</pre></div></div>
 <div class="lbl">OSC</div><pre>/signalbox/transport/setLoop true 0 4</pre>
+</section>
+<section class="m" id="transport.setQuantize"><h3>transport.setQuantize</h3><p class="sum">Set launch quantize: when locates, Stop and cue jumps happen while playing.</p>
+<p class="desc">Saved with the project. See LaunchQuantize.</p>
+<div class="tags"><span class="tag">OSC /signalbox/transport/setQuantize quantize</span><span class="tag">sends transport.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>quantize</code> <span class="req">required</span></td><td><code>LaunchQuantize</code></td><td>none, 1/4, 1/2, 1bar, 2bars, 4bars or 8bars. <span style="color:var(--muted)">(one of &quot;none&quot;, &quot;1/4&quot;, &quot;1/2&quot;, &quot;1bar&quot;, &quot;2bars&quot;, &quot;4bars&quot;, &quot;8bars&quot;)</span></td></tr>
+</table>
+<div>Result: <code><a href="#type-TransportState">TransportState</a></code></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Jumps wait for the next bar</div>
+<pre>await ms.transport.setQuantize({ quantize: &quot;1bar&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;transport.setQuantize&quot;,
+  &quot;params&quot;: {
+    &quot;quantize&quot;: &quot;1bar&quot;
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;playing&quot;: false,
+  &quot;recording&quot;: false,
+  &quot;sampleRate&quot;: 48000,
+  &quot;positionSamples&quot;: 0,
+  &quot;positionSeconds&quot;: 0,
+  &quot;loop&quot;: {
+    &quot;enabled&quot;: false,
+    &quot;startSeconds&quot;: 0,
+    &quot;endSeconds&quot;: 0
+  },
+  &quot;quantize&quot;: &quot;1bar&quot;,
+  &quot;pending&quot;: null
+}</pre></div></div>
+<div class="lbl">OSC</div><pre>/signalbox/transport/setQuantize &quot;1bar&quot;</pre>
 </section>
 <h2 class="sec">clocks</h2>
 <section class="m" id="clocks.list"><h3>clocks.list</h3><p class="sum">List every clock with its tempo, meter, link and position.</p>
@@ -1749,175 +1825,6 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   &quot;bypassedForCpu&quot;: false
 }</pre></div></div>
 <div class="lbl">OSC</div><pre>/signalbox/slots/set &quot;bells&quot; 0 &quot;builtin&quot; &quot;sampler&quot;</pre>
-</section>
-<h2 class="sec">racks</h2>
-<section class="m" id="racks.get"><h3>racks.get</h3><p class="sum">Read the rack in a slot: its chains, devices, zones and macros.</p>
-<p class="desc">Load a new rack with slots.set kind &quot;rack&quot; (name &quot;audio&quot; or &quot;instrument&quot;), or wrap what a slot holds with racks.group. Its knobs are ordinary parameters of the slot: see mixer.parameters.</p>
-<div class="tags"><span class="tag">OSC /signalbox/racks/get strip slot</span></div>
-<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
-<tr><td><code>strip</code> <span class="req">required</span></td><td><code>StripId</code></td><td>The track or group. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
-<tr><td><code>slot</code> <span class="req">required</span></td><td><code>number</code></td><td>The slot that holds the rack. <span style="color:var(--muted)">(≥ 0, ≤ 127)</span></td></tr>
-</table>
-<div>Result: <code><a href="#type-Rack">Rack</a></code></div>
-<div style="margin-top:6px">Errors: <code>1001</code> Not found</div>
-<div class="lbl" style="margin-top:14px;font-weight:600">Read a new audio rack <span style="font-weight:400">(after slots.set)</span></div>
-<pre>await ms.racks.get({ strip: &quot;drums&quot;, slot: 1 });</pre>
-<div class="ex"><div><div class="lbl">Request</div>
-<pre>{
-  &quot;jsonrpc&quot;: &quot;2.0&quot;,
-  &quot;id&quot;: 1,
-  &quot;method&quot;: &quot;racks.get&quot;,
-  &quot;params&quot;: {
-    &quot;strip&quot;: &quot;drums&quot;,
-    &quot;slot&quot;: 1
-  }
-}</pre></div><div><div class="lbl">Result</div><pre>{
-  &quot;type&quot;: &quot;audio&quot;,
-  &quot;nextId&quot;: 2,
-  &quot;chains&quot;: [
-    {
-      &quot;id&quot;: &quot;c1&quot;,
-      &quot;name&quot;: &quot;Chain 1&quot;,
-      &quot;devices&quot;: []
-    }
-  ],
-  &quot;macros&quot;: [
-    {},
-    {},
-    {},
-    {},
-    {},
-    {},
-    {},
-    {}
-  ],
-  &quot;errors&quot;: {}
-}</pre></div></div>
-<div class="lbl">OSC</div><pre>/signalbox/racks/get &quot;drums&quot; 1</pre>
-</section>
-<section class="m" id="racks.set"><h3>racks.set</h3><p class="sum">Change a rack: add or remove chains and devices, set zones, map macros, add modulators.</p>
-<p class="desc">Send the whole rack back with your changes. Devices whose id and source stay the same keep running (with their sound and settings); new ones load now, removed ones stop. Give new chains, devices and modulators new ids (c, d and m followed by a number, see nextId). A macro moves each mapped device parameter from min (macro at 0) to max (macro at 1). One undo step. Modulators move macros by themselves; their settings are parameters (see Rack).</p>
-<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends slot.changed</span></div>
-<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
-<tr><td><code>strip</code> <span class="req">required</span></td><td><code>StripId</code></td><td>The track or group. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
-<tr><td><code>slot</code> <span class="req">required</span></td><td><code>number</code></td><td>The slot that holds the rack. <span style="color:var(--muted)">(≥ 0, ≤ 127)</span></td></tr>
-<tr><td><code>rack</code> <span class="req">required</span></td><td><code>Rack</code></td><td>The rack as racks.get gives it (errors and now are ignored).</td></tr>
-</table>
-<div>Result: <code><a href="#type-Rack">Rack</a></code></div>
-<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value, <code>1003</code> Capability unavailable, <code>1007</code> Only from this computer, <code>1010</code> Show-safe mode is on</div>
-<div class="lbl" style="margin-top:14px;font-weight:600">A dry chain and a wet chain picked by the chain selector <span style="font-weight:400">(after slots.set)</span></div>
-<pre>await ms.racks.set({ strip: &quot;drums&quot;, slot: 1, rack: {type: &quot;audio&quot;, chains: [{id: &quot;c1&quot;, name: &quot;Dry&quot;, devices: []}, {id: &quot;c2&quot;, name: &quot;Wet&quot;, select: [64, 127], devices: []}], macros: [{name: &quot;Space&quot;}]} });</pre>
-<div class="ex"><div><div class="lbl">Request</div>
-<pre>{
-  &quot;jsonrpc&quot;: &quot;2.0&quot;,
-  &quot;id&quot;: 1,
-  &quot;method&quot;: &quot;racks.set&quot;,
-  &quot;params&quot;: {
-    &quot;strip&quot;: &quot;drums&quot;,
-    &quot;slot&quot;: 1,
-    &quot;rack&quot;: {
-      &quot;type&quot;: &quot;audio&quot;,
-      &quot;chains&quot;: [
-        {
-          &quot;id&quot;: &quot;c1&quot;,
-          &quot;name&quot;: &quot;Dry&quot;,
-          &quot;devices&quot;: []
-        },
-        {
-          &quot;id&quot;: &quot;c2&quot;,
-          &quot;name&quot;: &quot;Wet&quot;,
-          &quot;select&quot;: [
-            64,
-            127
-          ],
-          &quot;devices&quot;: []
-        }
-      ],
-      &quot;macros&quot;: [
-        {
-          &quot;name&quot;: &quot;Space&quot;
-        }
-      ]
-    }
-  }
-}</pre></div><div><div class="lbl">Result</div><pre>{
-  &quot;type&quot;: &quot;audio&quot;,
-  &quot;nextId&quot;: 3,
-  &quot;chains&quot;: [
-    {
-      &quot;id&quot;: &quot;c1&quot;,
-      &quot;name&quot;: &quot;Dry&quot;,
-      &quot;devices&quot;: []
-    },
-    {
-      &quot;id&quot;: &quot;c2&quot;,
-      &quot;name&quot;: &quot;Wet&quot;,
-      &quot;select&quot;: [
-        64,
-        127
-      ],
-      &quot;devices&quot;: []
-    }
-  ],
-  &quot;macros&quot;: [
-    {
-      &quot;name&quot;: &quot;Space&quot;
-    }
-  ],
-  &quot;errors&quot;: {}
-}</pre></div></div>
-</section>
-<section class="m" id="racks.group"><h3>racks.group</h3><p class="sum">Put what a slot holds into a new rack, as its first chain.</p>
-<p class="desc">The device keeps its settings, parameter values, automation and controls (their targets move from param:SLOT:ID to param:SLOT:dN.ID). An instrument slot becomes an instrument rack, an effect an audio rack. One undo step.</p>
-<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">OSC /signalbox/racks/group strip slot</span><span class="tag">sends slot.changed</span></div>
-<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
-<tr><td><code>strip</code> <span class="req">required</span></td><td><code>StripId</code></td><td>The track or group. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
-<tr><td><code>slot</code> <span class="req">required</span></td><td><code>number</code></td><td>The slot that holds the rack. <span style="color:var(--muted)">(≥ 0, ≤ 127)</span></td></tr>
-</table>
-<div>Result: <code><a href="#type-Rack">Rack</a></code></div>
-<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value, <code>1010</code> Show-safe mode is on</div>
-<div class="lbl" style="margin-top:14px;font-weight:600">Wrap the synth in an instrument rack <span style="font-weight:400">(after slots.set)</span></div>
-<pre>await ms.racks.group({ strip: &quot;drums&quot;, slot: 0 });</pre>
-<div class="ex"><div><div class="lbl">Request</div>
-<pre>{
-  &quot;jsonrpc&quot;: &quot;2.0&quot;,
-  &quot;id&quot;: 1,
-  &quot;method&quot;: &quot;racks.group&quot;,
-  &quot;params&quot;: {
-    &quot;strip&quot;: &quot;drums&quot;,
-    &quot;slot&quot;: 0
-  }
-}</pre></div><div><div class="lbl">Result</div><pre>{
-  &quot;type&quot;: &quot;instrument&quot;,
-  &quot;nextId&quot;: 3,
-  &quot;chains&quot;: [
-    {
-      &quot;id&quot;: &quot;c1&quot;,
-      &quot;name&quot;: &quot;Chain 1&quot;,
-      &quot;devices&quot;: [
-        {
-          &quot;id&quot;: &quot;d2&quot;,
-          &quot;spec&quot;: {
-            &quot;kind&quot;: &quot;builtin&quot;,
-            &quot;name&quot;: &quot;synth&quot;
-          }
-        }
-      ]
-    }
-  ],
-  &quot;macros&quot;: [
-    {},
-    {},
-    {},
-    {},
-    {},
-    {},
-    {},
-    {}
-  ],
-  &quot;errors&quot;: {}
-}</pre></div></div>
-<div class="lbl">OSC</div><pre>/signalbox/racks/group &quot;drums&quot; 0</pre>
 </section>
 <h2 class="sec">clips</h2>
 <section class="m" id="clips.addMidi"><h3>clips.addMidi</h3><p class="sum">Add a MIDI clip to a track.</p>
@@ -6400,7 +6307,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 <p class="desc">Adds the named events to this connection's subscriptions. The server then sends a notification whose method is the event name each time the event happens. Over OSC this method is not available.</p>
 <div class="tags"><span class="tag">WebSocket only</span></div>
 <table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
-<tr><td><code>events</code> <span class="req">required</span></td><td><code>EventName[]</code></td><td>Event names, from the Events section. <span style="color:var(--muted)">(at least 1 item, each one of &quot;transport.changed&quot;, &quot;clocks.tick&quot;, &quot;clocks.changed&quot;, &quot;tracks.changed&quot;, &quot;track.changed&quot;, &quot;clips.changed&quot;, &quot;slot.changed&quot;, &quot;mixer.changed&quot;, &quot;export.progress&quot;, &quot;project.changed&quot;, &quot;recording.finished&quot;, &quot;session.error&quot;, &quot;extensions.changed&quot;, &quot;extensions.log&quot;, &quot;ports.frame&quot;, &quot;show.changed&quot;, &quot;bus.message&quot;, &quot;theme.changed&quot;, &quot;layout.changed&quot;, &quot;markers.changed&quot;, &quot;performance.dropout&quot;, &quot;drums.pads&quot;)</span></td></tr>
+<tr><td><code>events</code> <span class="req">required</span></td><td><code>EventName[]</code></td><td>Event names, from the Events section. <span style="color:var(--muted)">(at least 1 item, each one of &quot;transport.changed&quot;, &quot;clocks.tick&quot;, &quot;clocks.changed&quot;, &quot;tracks.changed&quot;, &quot;track.changed&quot;, &quot;clips.changed&quot;, &quot;slot.changed&quot;, &quot;mixer.changed&quot;, &quot;export.progress&quot;, &quot;project.changed&quot;, &quot;recording.finished&quot;, &quot;session.error&quot;, &quot;extensions.changed&quot;, &quot;extensions.log&quot;, &quot;ports.frame&quot;, &quot;show.changed&quot;, &quot;bus.message&quot;, &quot;theme.changed&quot;, &quot;layout.changed&quot;, &quot;markers.changed&quot;, &quot;performance.dropout&quot;, &quot;samples.changed&quot;, &quot;cues.changed&quot;, &quot;cues.state&quot;, &quot;drums.pads&quot;)</span></td></tr>
 </table>
 <div>Result: <code><a href="#type-Subscriptions">Subscriptions</a></code></div>
 <div class="lbl" style="margin-top:14px;font-weight:600">Follow the clocks</div>
@@ -6426,7 +6333,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 <section class="m" id="events.unsubscribe"><h3>events.unsubscribe</h3><p class="sum">Stop receiving events.</p>
 <div class="tags"><span class="tag">WebSocket only</span></div>
 <table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
-<tr><td><code>events</code> <span class="req">required</span></td><td><code>EventName[]</code></td><td>Event names to drop. <span style="color:var(--muted)">(at least 1 item, each one of &quot;transport.changed&quot;, &quot;clocks.tick&quot;, &quot;clocks.changed&quot;, &quot;tracks.changed&quot;, &quot;track.changed&quot;, &quot;clips.changed&quot;, &quot;slot.changed&quot;, &quot;mixer.changed&quot;, &quot;export.progress&quot;, &quot;project.changed&quot;, &quot;recording.finished&quot;, &quot;session.error&quot;, &quot;extensions.changed&quot;, &quot;extensions.log&quot;, &quot;ports.frame&quot;, &quot;show.changed&quot;, &quot;bus.message&quot;, &quot;theme.changed&quot;, &quot;layout.changed&quot;, &quot;markers.changed&quot;, &quot;performance.dropout&quot;, &quot;drums.pads&quot;)</span></td></tr>
+<tr><td><code>events</code> <span class="req">required</span></td><td><code>EventName[]</code></td><td>Event names to drop. <span style="color:var(--muted)">(at least 1 item, each one of &quot;transport.changed&quot;, &quot;clocks.tick&quot;, &quot;clocks.changed&quot;, &quot;tracks.changed&quot;, &quot;track.changed&quot;, &quot;clips.changed&quot;, &quot;slot.changed&quot;, &quot;mixer.changed&quot;, &quot;export.progress&quot;, &quot;project.changed&quot;, &quot;recording.finished&quot;, &quot;session.error&quot;, &quot;extensions.changed&quot;, &quot;extensions.log&quot;, &quot;ports.frame&quot;, &quot;show.changed&quot;, &quot;bus.message&quot;, &quot;theme.changed&quot;, &quot;layout.changed&quot;, &quot;markers.changed&quot;, &quot;performance.dropout&quot;, &quot;samples.changed&quot;, &quot;cues.changed&quot;, &quot;cues.state&quot;, &quot;drums.pads&quot;)</span></td></tr>
 </table>
 <div>Result: <code><a href="#type-Subscriptions">Subscriptions</a></code></div>
 <div class="lbl" style="margin-top:14px;font-weight:600">Drop clock ticks</div>
@@ -7459,6 +7366,539 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 }</pre></div></div>
 <div class="lbl">OSC</div><pre>/signalbox/performance/reset</pre>
 </section>
+<h2 class="sec">samples</h2>
+<section class="m" id="samples.roots"><h3>samples.roots</h3><p class="sum">List the library folders and how the scan is going.</p>
+<p class="desc">Library folders are the user's sample folders; everything under them is indexed in the background.</p>
+<div class="tags"><span class="tag">WebSocket only</span></div>
+<div>Result: <code><a href="#type-SampleRoots">SampleRoots</a></code></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">A new library</div>
+<pre>await ms.samples.roots();</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;samples.roots&quot;,
+  &quot;params&quot;: {}
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;roots&quot;: [],
+  &quot;scan&quot;: {
+    &quot;scanning&quot;: false,
+    &quot;folder&quot;: &quot;&quot;,
+    &quot;seen&quot;: 0,
+    &quot;analysed&quot;: 0,
+    &quot;samples&quot;: 0
+  }
+}</pre></div></div>
+</section>
+<section class="m" id="samples.addRoot"><h3>samples.addRoot</h3><p class="sum">Add a sample folder to the library and scan it.</p>
+<p class="desc">Scanning runs in the background (samples.changed reports progress). A folder inside one already in the library is refused; a parent of folders in the library takes their place.</p>
+<div class="tags"><span class="tag">this computer only</span><span class="tag">WebSocket only</span><span class="tag">sends samples.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>path</code> <span class="req">required</span></td><td><code>string</code></td><td>The folder. <span style="color:var(--muted)">(1 to ∞ characters)</span></td></tr>
+</table>
+<div>Result: <code><a href="#type-SampleRoots">SampleRoots</a></code></div>
+<div style="margin-top:6px">Errors: <code>1004</code> Invalid value, <code>1007</code> Only from this computer</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Add a folder</div>
+<pre>await ms.samples.addRoot({ path: &quot;{repo}/tests/references&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;samples.addRoot&quot;,
+  &quot;params&quot;: {
+    &quot;path&quot;: &quot;{repo}/tests/references&quot;
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;roots&quot;: [
+    {
+      &quot;path&quot;: &quot;{repo}/tests/references&quot;,
+      &quot;name&quot;: &quot;references&quot;,
+      &quot;samples&quot;: 0,
+      &quot;exists&quot;: true
+    }
+  ],
+  &quot;scan&quot;: {
+    &quot;scanning&quot;: false,
+    &quot;folder&quot;: &quot;&quot;,
+    &quot;seen&quot;: 0,
+    &quot;analysed&quot;: 0,
+    &quot;samples&quot;: 0
+  }
+}</pre></div></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Not a folder</div>
+<pre>await ms.samples.addRoot({ path: &quot;{tmp}/nothing-here&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;samples.addRoot&quot;,
+  &quot;params&quot;: {
+    &quot;path&quot;: &quot;{tmp}/nothing-here&quot;
+  }
+}</pre></div><div><div class="lbl">Error</div><pre>error 1004 (InvalidValue)</pre></div></div>
+</section>
+<section class="m" id="samples.removeRoot"><h3>samples.removeRoot</h3><p class="sum">Take a folder out of the library.</p>
+<p class="desc">Its samples leave the index; tags and favorites are kept and come back if the folder is added again. No files are touched.</p>
+<div class="tags"><span class="tag">this computer only</span><span class="tag">WebSocket only</span><span class="tag">sends samples.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>path</code> <span class="req">required</span></td><td><code>string</code></td><td>The folder, as samples.roots lists it. <span style="color:var(--muted)">(1 to ∞ characters)</span></td></tr>
+</table>
+<div>Result: <code><a href="#type-SampleRoots">SampleRoots</a></code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1007</code> Only from this computer</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Not in the library</div>
+<pre>await ms.samples.removeRoot({ path: &quot;{tmp}&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;samples.removeRoot&quot;,
+  &quot;params&quot;: {
+    &quot;path&quot;: &quot;{tmp}&quot;
+  }
+}</pre></div><div><div class="lbl">Error</div><pre>error 1001 (NotFound)</pre></div></div>
+</section>
+<section class="m" id="samples.scan"><h3>samples.scan</h3><p class="sum">Look for new, changed and deleted files in the library folders.</p>
+<p class="desc">Returns at once; only new or changed files are analysed again.</p>
+<div class="tags"><span class="tag">WebSocket only</span><span class="tag">sends samples.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>path</code></td><td><code>string</code></td><td>One library folder; left out, all of them.</td></tr>
+</table>
+<div>Result: <code><a href="#type-SampleScan">SampleScan</a></code></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Nothing to scan</div>
+<pre>await ms.samples.scan();</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;samples.scan&quot;,
+  &quot;params&quot;: {}
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;scanning&quot;: false,
+  &quot;folder&quot;: &quot;&quot;,
+  &quot;seen&quot;: 0,
+  &quot;analysed&quot;: 0,
+  &quot;samples&quot;: 0
+}</pre></div></div>
+</section>
+<section class="m" id="samples.search"><h3>samples.search</h3><p class="sum">Find samples by words, type, tempo, key, tags and more.</p>
+<p class="desc">Every word must appear in the name, folders, category, tags, collections or key; a word starting with - must not. With a tempo range, samples without a tempo are left out.</p>
+<div class="tags"><span class="tag">WebSocket only</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>text</code></td><td><code>string</code></td><td>Words to look for. <span style="color:var(--muted)">(up to 500 characters)</span></td></tr>
+<tr><td><code>type</code></td><td><code>&quot;loop&quot; | &quot;one-shot&quot; | &quot;&quot;</code></td><td>Only loops or only one-shots. <span style="color:var(--muted)">(one of &quot;loop&quot;, &quot;one-shot&quot;, &quot;&quot;)</span></td></tr>
+<tr><td><code>category</code></td><td><code>string</code></td><td>Only this category (see Sample.category).</td></tr>
+<tr><td><code>bpmMin</code></td><td><code>number</code></td><td>Slowest tempo. <span style="color:var(--muted)">(≥ 0)</span></td></tr>
+<tr><td><code>bpmMax</code></td><td><code>number</code></td><td>Fastest tempo. <span style="color:var(--muted)">(≥ 0)</span></td></tr>
+<tr><td><code>key</code></td><td><code>string</code></td><td>Only this key (C, F#m, Bb minor ...). <span style="color:var(--muted)">(up to 20 characters)</span></td></tr>
+<tr><td><code>keyRelative</code></td><td><code>boolean</code></td><td>Also the relative major or minor (Am with C).</td></tr>
+<tr><td><code>favorites</code></td><td><code>boolean</code></td><td>Only favorites.</td></tr>
+<tr><td><code>tag</code></td><td><code>string</code></td><td>Only samples with this tag.</td></tr>
+<tr><td><code>collection</code></td><td><code>string</code></td><td>Only samples in this collection.</td></tr>
+<tr><td><code>root</code></td><td><code>string</code></td><td>Only under this library folder.</td></tr>
+<tr><td><code>maxSeconds</code></td><td><code>number</code></td><td>Only samples this short or shorter. <span style="color:var(--muted)">(≥ 0)</span></td></tr>
+<tr><td><code>sort</code></td><td><code>&quot;name&quot; | &quot;bpm&quot; | &quot;key&quot; | &quot;length&quot; | &quot;recent&quot; | &quot;added&quot;</code></td><td>Order: name (default), bpm, key, length, recent (last used first), added (newest file first). <span style="color:var(--muted)">(one of &quot;name&quot;, &quot;bpm&quot;, &quot;key&quot;, &quot;length&quot;, &quot;recent&quot;, &quot;added&quot;)</span></td></tr>
+<tr><td><code>offset</code></td><td><code>number</code></td><td>Skip this many (paging). <span style="color:var(--muted)">(≥ 0)</span></td></tr>
+<tr><td><code>limit</code></td><td><code>number</code></td><td>At most this many (default 100). <span style="color:var(--muted)">(≥ 1, ≤ 1000)</span></td></tr>
+</table>
+<div>Result: <code>{ /** How many match, before offset and limit. */ total: number; samples: Sample[]; }</code></div>
+<div style="margin-top:6px">Errors: <code>1004</code> Invalid value</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">An empty library</div>
+<pre>await ms.samples.search({ text: &quot;kick&quot;, type: &quot;one-shot&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;samples.search&quot;,
+  &quot;params&quot;: {
+    &quot;text&quot;: &quot;kick&quot;,
+    &quot;type&quot;: &quot;one-shot&quot;
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;total&quot;: 0,
+  &quot;samples&quot;: []
+}</pre></div></div>
+</section>
+<section class="m" id="samples.get"><h3>samples.get</h3><p class="sum">One sample's details.</p>
+<div class="tags"><span class="tag">WebSocket only</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>path</code> <span class="req">required</span></td><td><code>SamplePath</code></td><td>The file. <span style="color:var(--muted)">(1 to 4096 characters)</span></td></tr>
+</table>
+<div>Result: <code><a href="#type-Sample">Sample</a></code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Not in the library</div>
+<pre>await ms.samples.get({ path: &quot;/no/such/file.wav&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;samples.get&quot;,
+  &quot;params&quot;: {
+    &quot;path&quot;: &quot;/no/such/file.wav&quot;
+  }
+}</pre></div><div><div class="lbl">Error</div><pre>error 1001 (NotFound)</pre></div></div>
+</section>
+<section class="m" id="samples.update"><h3>samples.update</h3><p class="sum">Favorite, tag or file a sample, or correct its tempo, key, type or category.</p>
+<p class="desc">Only the fields given change. tags and collections replace the lists. null puts tempo, key, type or category back to what analysis found. A file outside the library can be tagged from this computer too; it is analysed on the spot.</p>
+<div class="tags"><span class="tag">WebSocket only</span><span class="tag">sends samples.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>path</code> <span class="req">required</span></td><td><code>SamplePath</code></td><td>The file. <span style="color:var(--muted)">(1 to 4096 characters)</span></td></tr>
+<tr><td><code>favorite</code></td><td><code>boolean</code></td><td>Star it.</td></tr>
+<tr><td><code>tags</code></td><td><code>string[]</code></td><td>Its tags, all of them. <span style="color:var(--muted)">(each up to 100 characters)</span></td></tr>
+<tr><td><code>collections</code></td><td><code>string[]</code></td><td>The collections it is in, all of them. <span style="color:var(--muted)">(each up to 100 characters)</span></td></tr>
+<tr><td><code>bpm</code></td><td><code>number | null</code></td><td>Its tempo; 0 for none; null: back to the detected one. <span style="color:var(--muted)">(≥ 0, ≤ 999)</span></td></tr>
+<tr><td><code>key</code></td><td><code>string | null</code></td><td>Its key; empty for none; null: back to the detected one. <span style="color:var(--muted)">(up to 20 characters)</span></td></tr>
+<tr><td><code>type</code></td><td><code>SampleType | null</code></td><td>Loop or one-shot; null: back to the detected one.</td></tr>
+<tr><td><code>category</code></td><td><code>string | null</code></td><td>Its category; null: back to the detected one. <span style="color:var(--muted)">(up to 50 characters)</span></td></tr>
+</table>
+<div>Result: <code><a href="#type-Sample">Sample</a></code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1007</code> Only from this computer</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Not a file</div>
+<pre>await ms.samples.update({ path: &quot;{tmp}/none.wav&quot;, favorite: true });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;samples.update&quot;,
+  &quot;params&quot;: {
+    &quot;path&quot;: &quot;{tmp}/none.wav&quot;,
+    &quot;favorite&quot;: true
+  }
+}</pre></div><div><div class="lbl">Error</div><pre>error 1001 (NotFound)</pre></div></div>
+</section>
+<section class="m" id="samples.facets"><h3>samples.facets</h3><p class="sum">What the library holds: counts by category, key, tag and collection.</p>
+<p class="desc">Useful for filter menus.</p>
+<div class="tags"><span class="tag">WebSocket only</span></div>
+<div>Result: <code>{ total: number; loops: number; oneShots: number; favorites: number; categories: { name: string; count: number; }[]; keys: { name: string; count: number; }[]; tags: { name: string; count: number; }[]; collections: { name: string; count: number; }[]; }</code></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">An empty library</div>
+<pre>await ms.samples.facets();</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;samples.facets&quot;,
+  &quot;params&quot;: {}
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;total&quot;: 0,
+  &quot;loops&quot;: 0,
+  &quot;oneShots&quot;: 0,
+  &quot;favorites&quot;: 0,
+  &quot;categories&quot;: [],
+  &quot;keys&quot;: [],
+  &quot;tags&quot;: [],
+  &quot;collections&quot;: []
+}</pre></div></div>
+</section>
+<section class="m" id="samples.renameCollection"><h3>samples.renameCollection</h3><p class="sum">Rename a collection, or remove it (empty name) from every sample.</p>
+<div class="tags"><span class="tag">WebSocket only</span><span class="tag">sends samples.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>from</code> <span class="req">required</span></td><td><code>string</code></td><td>The collection. <span style="color:var(--muted)">(1 to ∞ characters)</span></td></tr>
+<tr><td><code>to</code> <span class="req">required</span></td><td><code>string</code></td><td>Its new name; empty removes it.</td></tr>
+</table>
+<div>Result: <code>{ /** Samples changed. */ changed: number; }</code></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">No such collection</div>
+<pre>await ms.samples.renameCollection({ from: &quot;Old&quot;, to: &quot;New&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;samples.renameCollection&quot;,
+  &quot;params&quot;: {
+    &quot;from&quot;: &quot;Old&quot;,
+    &quot;to&quot;: &quot;New&quot;
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;changed&quot;: 0
+}</pre></div></div>
+</section>
+<section class="m" id="samples.preview"><h3>samples.preview</h3><p class="sum">Audition a sample on the main outputs, transport running or not.</p>
+<p class="desc">Starting another sample replaces the one playing. With sync, a sample with a tempo is stretched to the project tempo (pitch kept) and, when the transport runs, starts in time with the beat.</p>
+<div class="tags"><span class="tag">this computer only</span><span class="tag">WebSocket only</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>path</code> <span class="req">required</span></td><td><code>SamplePath</code></td><td>Any audio file on this computer. <span style="color:var(--muted)">(1 to 4096 characters)</span></td></tr>
+<tr><td><code>sync</code></td><td><code>boolean</code></td><td>Follow the project tempo.</td></tr>
+<tr><td><code>loop</code></td><td><code>boolean</code></td><td>Repeat until stopped.</td></tr>
+<tr><td><code>gain</code></td><td><code>number</code></td><td>Level, default 0.7. <span style="color:var(--muted)">(≥ 0, ≤ 2)</span></td></tr>
+<tr><td><code>start</code></td><td><code>number</code></td><td>Start this many seconds in. <span style="color:var(--muted)">(≥ 0)</span></td></tr>
+</table>
+<div>Result: <code><a href="#type-SamplePreview">SamplePreview</a></code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value, <code>1007</code> Only from this computer</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">No such file</div>
+<pre>await ms.samples.preview({ path: &quot;{tmp}/none.wav&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;samples.preview&quot;,
+  &quot;params&quot;: {
+    &quot;path&quot;: &quot;{tmp}/none.wav&quot;
+  }
+}</pre></div><div><div class="lbl">Error</div><pre>error 1001 (NotFound)</pre></div></div>
+</section>
+<section class="m" id="samples.stopPreview"><h3>samples.stopPreview</h3><p class="sum">Stop auditioning.</p>
+<div class="tags"><span class="tag">WebSocket only</span></div>
+<div>Result: <code><a href="#type-SamplePreview">SamplePreview</a></code></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Stop</div>
+<pre>await ms.samples.stopPreview();</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;samples.stopPreview&quot;,
+  &quot;params&quot;: {}
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;playing&quot;: false,
+  &quot;path&quot;: &quot;&quot;,
+  &quot;seconds&quot;: 0,
+  &quot;length&quot;: 0,
+  &quot;speed&quot;: 1,
+  &quot;loop&quot;: false
+}</pre></div></div>
+</section>
+<section class="m" id="samples.previewState"><h3>samples.previewState</h3><p class="sum">What is being auditioned, and where it is.</p>
+<div class="tags"><span class="tag">WebSocket only</span></div>
+<div>Result: <code><a href="#type-SamplePreview">SamplePreview</a></code></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Nothing playing</div>
+<pre>await ms.samples.previewState();</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;samples.previewState&quot;,
+  &quot;params&quot;: {}
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;playing&quot;: false,
+  &quot;path&quot;: &quot;&quot;,
+  &quot;seconds&quot;: 0,
+  &quot;length&quot;: 0,
+  &quot;speed&quot;: 1,
+  &quot;loop&quot;: false
+}</pre></div></div>
+</section>
+<section class="m" id="samples.missing"><h3>samples.missing</h3><p class="sum">Audio files the open project uses that can't be found, with library files of the same name.</p>
+<p class="desc">Clips whose file is missing play silence until relinked; saving keeps the path they expect.</p>
+<div class="tags"><span class="tag">WebSocket only</span></div>
+<div>Result: <code>{ files: { file: string; clips: { track: TrackId; clip: ClipId; }[]; /** Library files with the same name, the likeliest first. */ candidates: string[]; }[]; }</code></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Nothing missing</div>
+<pre>await ms.samples.missing();</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;samples.missing&quot;,
+  &quot;params&quot;: {}
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;files&quot;: []
+}</pre></div></div>
+</section>
+<section class="m" id="samples.relink"><h3>samples.relink</h3><p class="sum">Point every clip that uses a missing (or any) file at another WAV file.</p>
+<p class="desc">Each clip keeps where it starts and which part of the source it plays. Undoable.</p>
+<div class="tags"><span class="tag">this computer only</span><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends track.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>from</code> <span class="req">required</span></td><td><code>string</code></td><td>The file the clips use now. <span style="color:var(--muted)">(1 to ∞ characters)</span></td></tr>
+<tr><td><code>to</code> <span class="req">required</span></td><td><code>string</code></td><td>The WAV file to use instead. <span style="color:var(--muted)">(1 to ∞ characters)</span></td></tr>
+</table>
+<div>Result: <code>{ /** Clips changed. */ clips: number; }</code></div>
+<div style="margin-top:6px">Errors: <code>1004</code> Invalid value, <code>1007</code> Only from this computer, <code>1010</code> Show-safe mode is on</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">No clip uses it</div>
+<pre>await ms.samples.relink({ from: &quot;{tmp}/a.wav&quot;, to: &quot;{tmp}/b.wav&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;samples.relink&quot;,
+  &quot;params&quot;: {
+    &quot;from&quot;: &quot;{tmp}/a.wav&quot;,
+    &quot;to&quot;: &quot;{tmp}/b.wav&quot;
+  }
+}</pre></div><div><div class="lbl">Error</div><pre>error 1004 (InvalidValue)</pre></div></div>
+</section>
+<section class="m" id="samples.relinkFound"><h3>samples.relinkFound</h3><p class="sum">Relink every missing file that the library has a likely match for.</p>
+<p class="desc">A match is a library file with the same name (the same size wins). Undoable, one step per file. Each relinked track sends track.changed.</p>
+<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span></div>
+<div>Result: <code>{ /** Files relinked. */ relinked: number; /** Files still missing. */ remaining: number; }</code></div>
+<div style="margin-top:6px">Errors: <code>1010</code> Show-safe mode is on</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Nothing missing</div>
+<pre>await ms.samples.relinkFound();</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;samples.relinkFound&quot;,
+  &quot;params&quot;: {}
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;relinked&quot;: 0,
+  &quot;remaining&quot;: 0
+}</pre></div></div>
+</section>
+<h2 class="sec">racks</h2>
+<section class="m" id="racks.get"><h3>racks.get</h3><p class="sum">Read the rack in a slot: its chains, devices, zones and macros.</p>
+<p class="desc">Load a new rack with slots.set kind &quot;rack&quot; (name &quot;audio&quot; or &quot;instrument&quot;), or wrap what a slot holds with racks.group. Its knobs are ordinary parameters of the slot: see mixer.parameters.</p>
+<div class="tags"><span class="tag">OSC /signalbox/racks/get strip slot</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>strip</code> <span class="req">required</span></td><td><code>StripId</code></td><td>The track or group. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>slot</code> <span class="req">required</span></td><td><code>number</code></td><td>The slot that holds the rack. <span style="color:var(--muted)">(≥ 0, ≤ 127)</span></td></tr>
+</table>
+<div>Result: <code><a href="#type-Rack">Rack</a></code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Read a new audio rack <span style="font-weight:400">(after slots.set)</span></div>
+<pre>await ms.racks.get({ strip: &quot;drums&quot;, slot: 1 });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;racks.get&quot;,
+  &quot;params&quot;: {
+    &quot;strip&quot;: &quot;drums&quot;,
+    &quot;slot&quot;: 1
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;type&quot;: &quot;audio&quot;,
+  &quot;nextId&quot;: 2,
+  &quot;chains&quot;: [
+    {
+      &quot;id&quot;: &quot;c1&quot;,
+      &quot;name&quot;: &quot;Chain 1&quot;,
+      &quot;devices&quot;: []
+    }
+  ],
+  &quot;macros&quot;: [
+    {},
+    {},
+    {},
+    {},
+    {},
+    {},
+    {},
+    {}
+  ],
+  &quot;errors&quot;: {}
+}</pre></div></div>
+<div class="lbl">OSC</div><pre>/signalbox/racks/get &quot;drums&quot; 1</pre>
+</section>
+<section class="m" id="racks.set"><h3>racks.set</h3><p class="sum">Change a rack: add or remove chains and devices, set zones, map macros, add modulators.</p>
+<p class="desc">Send the whole rack back with your changes. Devices whose id and source stay the same keep running (with their sound and settings); new ones load now, removed ones stop. Give new chains, devices and modulators new ids (c, d and m followed by a number, see nextId). A macro moves each mapped device parameter from min (macro at 0) to max (macro at 1). One undo step. Modulators move macros by themselves; their settings are parameters (see Rack).</p>
+<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends slot.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>strip</code> <span class="req">required</span></td><td><code>StripId</code></td><td>The track or group. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>slot</code> <span class="req">required</span></td><td><code>number</code></td><td>The slot that holds the rack. <span style="color:var(--muted)">(≥ 0, ≤ 127)</span></td></tr>
+<tr><td><code>rack</code> <span class="req">required</span></td><td><code>Rack</code></td><td>The rack as racks.get gives it (errors and now are ignored).</td></tr>
+</table>
+<div>Result: <code><a href="#type-Rack">Rack</a></code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value, <code>1003</code> Capability unavailable, <code>1007</code> Only from this computer, <code>1010</code> Show-safe mode is on</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">A dry chain and a wet chain picked by the chain selector <span style="font-weight:400">(after slots.set)</span></div>
+<pre>await ms.racks.set({ strip: &quot;drums&quot;, slot: 1, rack: {type: &quot;audio&quot;, chains: [{id: &quot;c1&quot;, name: &quot;Dry&quot;, devices: []}, {id: &quot;c2&quot;, name: &quot;Wet&quot;, select: [64, 127], devices: []}], macros: [{name: &quot;Space&quot;}]} });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;racks.set&quot;,
+  &quot;params&quot;: {
+    &quot;strip&quot;: &quot;drums&quot;,
+    &quot;slot&quot;: 1,
+    &quot;rack&quot;: {
+      &quot;type&quot;: &quot;audio&quot;,
+      &quot;chains&quot;: [
+        {
+          &quot;id&quot;: &quot;c1&quot;,
+          &quot;name&quot;: &quot;Dry&quot;,
+          &quot;devices&quot;: []
+        },
+        {
+          &quot;id&quot;: &quot;c2&quot;,
+          &quot;name&quot;: &quot;Wet&quot;,
+          &quot;select&quot;: [
+            64,
+            127
+          ],
+          &quot;devices&quot;: []
+        }
+      ],
+      &quot;macros&quot;: [
+        {
+          &quot;name&quot;: &quot;Space&quot;
+        }
+      ]
+    }
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;type&quot;: &quot;audio&quot;,
+  &quot;nextId&quot;: 3,
+  &quot;chains&quot;: [
+    {
+      &quot;id&quot;: &quot;c1&quot;,
+      &quot;name&quot;: &quot;Dry&quot;,
+      &quot;devices&quot;: []
+    },
+    {
+      &quot;id&quot;: &quot;c2&quot;,
+      &quot;name&quot;: &quot;Wet&quot;,
+      &quot;select&quot;: [
+        64,
+        127
+      ],
+      &quot;devices&quot;: []
+    }
+  ],
+  &quot;macros&quot;: [
+    {
+      &quot;name&quot;: &quot;Space&quot;
+    }
+  ],
+  &quot;errors&quot;: {}
+}</pre></div></div>
+</section>
+<section class="m" id="racks.group"><h3>racks.group</h3><p class="sum">Put what a slot holds into a new rack, as its first chain.</p>
+<p class="desc">The device keeps its settings, parameter values, automation and controls (their targets move from param:SLOT:ID to param:SLOT:dN.ID). An instrument slot becomes an instrument rack, an effect an audio rack. One undo step.</p>
+<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">OSC /signalbox/racks/group strip slot</span><span class="tag">sends slot.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>strip</code> <span class="req">required</span></td><td><code>StripId</code></td><td>The track or group. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>slot</code> <span class="req">required</span></td><td><code>number</code></td><td>The slot that holds the rack. <span style="color:var(--muted)">(≥ 0, ≤ 127)</span></td></tr>
+</table>
+<div>Result: <code><a href="#type-Rack">Rack</a></code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value, <code>1010</code> Show-safe mode is on</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Wrap the synth in an instrument rack <span style="font-weight:400">(after slots.set)</span></div>
+<pre>await ms.racks.group({ strip: &quot;drums&quot;, slot: 0 });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;racks.group&quot;,
+  &quot;params&quot;: {
+    &quot;strip&quot;: &quot;drums&quot;,
+    &quot;slot&quot;: 0
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;type&quot;: &quot;instrument&quot;,
+  &quot;nextId&quot;: 3,
+  &quot;chains&quot;: [
+    {
+      &quot;id&quot;: &quot;c1&quot;,
+      &quot;name&quot;: &quot;Chain 1&quot;,
+      &quot;devices&quot;: [
+        {
+          &quot;id&quot;: &quot;d2&quot;,
+          &quot;spec&quot;: {
+            &quot;kind&quot;: &quot;builtin&quot;,
+            &quot;name&quot;: &quot;synth&quot;
+          }
+        }
+      ]
+    }
+  ],
+  &quot;macros&quot;: [
+    {},
+    {},
+    {},
+    {},
+    {},
+    {},
+    {},
+    {}
+  ],
+  &quot;errors&quot;: {}
+}</pre></div></div>
+<div class="lbl">OSC</div><pre>/signalbox/racks/group &quot;drums&quot; 0</pre>
+</section>
 <h2 class="sec">midifx</h2>
 <section class="m" id="midifx.list"><h3>midifx.list</h3><p class="sum">The MIDI effects on a track, in the order notes meet them.</p>
 <p class="desc">MIDI effects sit in front of the instrument and change notes as they pass: clip notes, live playing and the track's pattern alike. What comes out of the last one is what the instrument, the inserts and the track's MIDI output get. Recordings keep what was played in, before the effects.</p>
@@ -8093,6 +8533,403 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   ]
 }</pre></div></div>
 <div class="lbl">OSC</div><pre>/signalbox/midifx/catalog</pre>
+</section>
+<h2 class="sec">cues</h2>
+<section class="m" id="cues.list"><h3>cues.list</h3><p class="sum">The cue list, in play order, and where the playhead is in it.</p>
+<div class="tags"><span class="tag">WebSocket only</span></div>
+<div>Result: <code><a href="#type-CueList">CueList</a></code></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">No cues yet</div>
+<pre>await ms.cues.list();</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;cues.list&quot;,
+  &quot;params&quot;: {}
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;cues&quot;: [],
+  &quot;state&quot;: {
+    &quot;current&quot;: null,
+    &quot;queued&quot;: null,
+    &quot;queuedWhen&quot;: null,
+    &quot;waitLeft&quot;: null,
+    &quot;playing&quot;: false,
+    &quot;positionSeconds&quot;: 0,
+    &quot;startSeconds&quot;: null,
+    &quot;endSeconds&quot;: null
+  }
+}</pre></div></div>
+</section>
+<section class="m" id="cues.add"><h3>cues.add</h3><p class="sum">Add a cue that starts at a marker.</p>
+<p class="desc">Undoable. It ends at the next marker in time unless given an end, and goes on to the next cue unless given another follow action.</p>
+<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends cues.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>marker</code> <span class="req">required</span></td><td><code>MarkerId</code></td><td>The marker it starts at. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>index</code></td><td><code>number</code></td><td>Where in the list (0 is first); left out to add it at the end. <span style="color:var(--muted)">(≥ 0)</span></td></tr>
+<tr><td><code>follow</code></td><td><code>CueFollow</code></td><td>What happens at its end. <span style="color:var(--muted)">(one of &quot;next&quot;, &quot;stop&quot;, &quot;wait&quot;, &quot;loop&quot;)</span></td></tr>
+<tr><td><code>wait</code></td><td><code>number</code></td><td>Seconds before the next cue plays, for follow wait (up to an hour). <span style="color:var(--muted)">(≥ 0, ≤ 3600)</span></td></tr>
+<tr><td><code>end</code></td><td><code>string | null</code></td><td>The marker it ends at; null or left out for the next marker in time. <span style="color:var(--muted)">(up to 64 characters)</span></td></tr>
+<tr><td><code>name</code></td><td><code>string | null</code></td><td>Its own name; null or left out to use the marker's. <span style="color:var(--muted)">(1 to 200 characters)</span></td></tr>
+</table>
+<div>Result: <code><a href="#type-Cue">Cue</a></code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value, <code>1010</code> Show-safe mode is on</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Cue the verse <span style="font-weight:400">(after markers.add, markers.add)</span></div>
+<pre>await ms.cues.add({ marker: &quot;m1&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;cues.add&quot;,
+  &quot;params&quot;: {
+    &quot;marker&quot;: &quot;m1&quot;
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;id&quot;: &quot;q1&quot;,
+  &quot;marker&quot;: &quot;m1&quot;,
+  &quot;end&quot;: null,
+  &quot;name&quot;: null,
+  &quot;title&quot;: &quot;Verse&quot;,
+  &quot;follow&quot;: &quot;next&quot;,
+  &quot;wait&quot;: 0,
+  &quot;startSeconds&quot;: 8,
+  &quot;endSeconds&quot;: 24
+}</pre></div></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Vamp the chorus <span style="font-weight:400">(after markers.add, markers.add)</span></div>
+<pre>await ms.cues.add({ marker: &quot;m2&quot;, follow: &quot;loop&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;cues.add&quot;,
+  &quot;params&quot;: {
+    &quot;marker&quot;: &quot;m2&quot;,
+    &quot;follow&quot;: &quot;loop&quot;
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;id&quot;: &quot;q1&quot;,
+  &quot;marker&quot;: &quot;m2&quot;,
+  &quot;end&quot;: null,
+  &quot;name&quot;: null,
+  &quot;title&quot;: &quot;Chorus&quot;,
+  &quot;follow&quot;: &quot;loop&quot;,
+  &quot;wait&quot;: 0,
+  &quot;startSeconds&quot;: 24,
+  &quot;endSeconds&quot;: null
+}</pre></div></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">An unknown marker is not found</div>
+<pre>await ms.cues.add({ marker: &quot;m9&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;cues.add&quot;,
+  &quot;params&quot;: {
+    &quot;marker&quot;: &quot;m9&quot;
+  }
+}</pre></div><div><div class="lbl">Error</div><pre>error 1001 (NotFound)</pre></div></div>
+</section>
+<section class="m" id="cues.update"><h3>cues.update</h3><p class="sum">Change a cue's marker, end, name, follow action or wait.</p>
+<p class="desc">Undoable. Only the fields given change.</p>
+<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends cues.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>id</code> <span class="req">required</span></td><td><code>CueId</code></td><td>The cue. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>marker</code></td><td><code>MarkerId</code></td><td>The marker it starts at. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>follow</code></td><td><code>CueFollow</code></td><td>What happens at its end. <span style="color:var(--muted)">(one of &quot;next&quot;, &quot;stop&quot;, &quot;wait&quot;, &quot;loop&quot;)</span></td></tr>
+<tr><td><code>wait</code></td><td><code>number</code></td><td>Seconds before the next cue plays, for follow wait (up to an hour). <span style="color:var(--muted)">(≥ 0, ≤ 3600)</span></td></tr>
+<tr><td><code>end</code></td><td><code>string | null</code></td><td>The marker it ends at; null or left out for the next marker in time. <span style="color:var(--muted)">(up to 64 characters)</span></td></tr>
+<tr><td><code>name</code></td><td><code>string | null</code></td><td>Its own name; null or left out to use the marker's. <span style="color:var(--muted)">(1 to 200 characters)</span></td></tr>
+</table>
+<div>Result: <code><a href="#type-Cue">Cue</a></code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value, <code>1010</code> Show-safe mode is on</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Stop after the verse, wait 4 seconds, then play on <span style="font-weight:400">(after markers.add, markers.add, cues.add)</span></div>
+<pre>await ms.cues.update({ id: &quot;q1&quot;, follow: &quot;wait&quot;, wait: 4 });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;cues.update&quot;,
+  &quot;params&quot;: {
+    &quot;id&quot;: &quot;q1&quot;,
+    &quot;follow&quot;: &quot;wait&quot;,
+    &quot;wait&quot;: 4
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;id&quot;: &quot;q1&quot;,
+  &quot;marker&quot;: &quot;m1&quot;,
+  &quot;end&quot;: null,
+  &quot;name&quot;: null,
+  &quot;title&quot;: &quot;Verse&quot;,
+  &quot;follow&quot;: &quot;wait&quot;,
+  &quot;wait&quot;: 4,
+  &quot;startSeconds&quot;: 8,
+  &quot;endSeconds&quot;: 24
+}</pre></div></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">An unknown cue is not found</div>
+<pre>await ms.cues.update({ id: &quot;q9&quot;, follow: &quot;stop&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;cues.update&quot;,
+  &quot;params&quot;: {
+    &quot;id&quot;: &quot;q9&quot;,
+    &quot;follow&quot;: &quot;stop&quot;
+  }
+}</pre></div><div><div class="lbl">Error</div><pre>error 1001 (NotFound)</pre></div></div>
+</section>
+<section class="m" id="cues.remove"><h3>cues.remove</h3><p class="sum">Remove a cue (its marker stays).</p>
+<p class="desc">Undoable.</p>
+<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends cues.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>id</code> <span class="req">required</span></td><td><code>CueId</code></td><td>The cue. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+</table>
+<div>Result: <code>{ removed: CueId; }</code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1010</code> Show-safe mode is on</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Remove a cue <span style="font-weight:400">(after markers.add, markers.add, cues.add)</span></div>
+<pre>await ms.cues.remove({ id: &quot;q1&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;cues.remove&quot;,
+  &quot;params&quot;: {
+    &quot;id&quot;: &quot;q1&quot;
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;removed&quot;: &quot;q1&quot;
+}</pre></div></div>
+</section>
+<section class="m" id="cues.move"><h3>cues.move</h3><p class="sum">Move a cue to another place in the play order.</p>
+<p class="desc">Undoable.</p>
+<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends cues.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>id</code> <span class="req">required</span></td><td><code>CueId</code></td><td>The cue. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>index</code> <span class="req">required</span></td><td><code>number</code></td><td>Its new place (0 is first). <span style="color:var(--muted)">(≥ 0)</span></td></tr>
+</table>
+<div>Result: <code><a href="#type-CueList">CueList</a></code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1010</code> Show-safe mode is on</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Play the chorus first <span style="font-weight:400">(after markers.add, markers.add, cues.fromMarkers)</span></div>
+<pre>await ms.cues.move({ id: &quot;q2&quot;, index: 0 });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;cues.move&quot;,
+  &quot;params&quot;: {
+    &quot;id&quot;: &quot;q2&quot;,
+    &quot;index&quot;: 0
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;cues&quot;: [
+    {
+      &quot;id&quot;: &quot;q2&quot;,
+      &quot;marker&quot;: &quot;m2&quot;,
+      &quot;end&quot;: null,
+      &quot;name&quot;: null,
+      &quot;title&quot;: &quot;Chorus&quot;,
+      &quot;follow&quot;: &quot;next&quot;,
+      &quot;wait&quot;: 0,
+      &quot;startSeconds&quot;: 24,
+      &quot;endSeconds&quot;: null
+    },
+    {
+      &quot;id&quot;: &quot;q1&quot;,
+      &quot;marker&quot;: &quot;m1&quot;,
+      &quot;end&quot;: null,
+      &quot;name&quot;: null,
+      &quot;title&quot;: &quot;Verse&quot;,
+      &quot;follow&quot;: &quot;next&quot;,
+      &quot;wait&quot;: 0,
+      &quot;startSeconds&quot;: 8,
+      &quot;endSeconds&quot;: 24
+    }
+  ],
+  &quot;state&quot;: {
+    &quot;current&quot;: null,
+    &quot;queued&quot;: null,
+    &quot;queuedWhen&quot;: null,
+    &quot;waitLeft&quot;: null,
+    &quot;playing&quot;: false,
+    &quot;positionSeconds&quot;: 0,
+    &quot;startSeconds&quot;: null,
+    &quot;endSeconds&quot;: null
+  }
+}</pre></div></div>
+</section>
+<section class="m" id="cues.fromMarkers"><h3>cues.fromMarkers</h3><p class="sum">Replace the cue list with one cue per marker, in time order, each going on to the next.</p>
+<p class="desc">Undoable. A quick start: then reorder and change follow actions.</p>
+<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends cues.changed</span></div>
+<div>Result: <code><a href="#type-CueList">CueList</a></code></div>
+<div style="margin-top:6px">Errors: <code>1010</code> Show-safe mode is on</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Cue every marker <span style="font-weight:400">(after markers.add, markers.add)</span></div>
+<pre>await ms.cues.fromMarkers();</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;cues.fromMarkers&quot;,
+  &quot;params&quot;: {}
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;cues&quot;: [
+    {
+      &quot;id&quot;: &quot;q1&quot;,
+      &quot;marker&quot;: &quot;m1&quot;,
+      &quot;end&quot;: null,
+      &quot;name&quot;: null,
+      &quot;title&quot;: &quot;Verse&quot;,
+      &quot;follow&quot;: &quot;next&quot;,
+      &quot;wait&quot;: 0,
+      &quot;startSeconds&quot;: 8,
+      &quot;endSeconds&quot;: 24
+    },
+    {
+      &quot;id&quot;: &quot;q2&quot;,
+      &quot;marker&quot;: &quot;m2&quot;,
+      &quot;end&quot;: null,
+      &quot;name&quot;: null,
+      &quot;title&quot;: &quot;Chorus&quot;,
+      &quot;follow&quot;: &quot;next&quot;,
+      &quot;wait&quot;: 0,
+      &quot;startSeconds&quot;: 24,
+      &quot;endSeconds&quot;: null
+    }
+  ],
+  &quot;state&quot;: {
+    &quot;current&quot;: null,
+    &quot;queued&quot;: null,
+    &quot;queuedWhen&quot;: null,
+    &quot;waitLeft&quot;: null,
+    &quot;playing&quot;: false,
+    &quot;positionSeconds&quot;: 0,
+    &quot;startSeconds&quot;: null,
+    &quot;endSeconds&quot;: null
+  }
+}</pre></div></div>
+</section>
+<section class="m" id="cues.get"><h3>cues.get</h3><p class="sum">Where the playhead is in the cue list.</p>
+<div class="tags"><span class="tag">WebSocket only</span></div>
+<div>Result: <code><a href="#type-CueState">CueState</a></code></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Outside every cue</div>
+<pre>await ms.cues.get();</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;cues.get&quot;,
+  &quot;params&quot;: {}
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;current&quot;: null,
+  &quot;queued&quot;: null,
+  &quot;queuedWhen&quot;: null,
+  &quot;waitLeft&quot;: null,
+  &quot;playing&quot;: false,
+  &quot;positionSeconds&quot;: 0,
+  &quot;startSeconds&quot;: null,
+  &quot;endSeconds&quot;: null
+}</pre></div></div>
+</section>
+<section class="m" id="cues.go"><h3>cues.go</h3><p class="sum">Go: the one button for playing a cue list.</p>
+<p class="desc">Stopped, it plays the current cue (or the first). While a wait counts down, it plays the next cue now. While playing, it queues the next cue for the end of this one, which also ends a loop and skips a stop.</p>
+<div class="tags"><span class="tag">OSC /signalbox/cues/go</span><span class="tag">sends cues.state</span><span class="tag">sends transport.changed</span></div>
+<div>Result: <code><a href="#type-CueState">CueState</a></code></div>
+<div style="margin-top:6px">Errors: <code>1004</code> Invalid value</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Go from the top <span style="font-weight:400">(after markers.add, markers.add, cues.fromMarkers)</span></div>
+<pre>await ms.cues.go();</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;cues.go&quot;,
+  &quot;params&quot;: {}
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;current&quot;: &quot;q1&quot;,
+  &quot;queued&quot;: null,
+  &quot;queuedWhen&quot;: null,
+  &quot;waitLeft&quot;: null,
+  &quot;playing&quot;: true,
+  &quot;positionSeconds&quot;: 8,
+  &quot;startSeconds&quot;: 8,
+  &quot;endSeconds&quot;: 24
+}</pre></div></div>
+<div class="lbl">OSC</div><pre>/signalbox/cues/go</pre>
+<div class="lbl" style="margin-top:14px;font-weight:600">An empty list can't go</div>
+<pre>await ms.cues.go();</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;cues.go&quot;,
+  &quot;params&quot;: {}
+}</pre></div><div><div class="lbl">Error</div><pre>error 1004 (InvalidValue)</pre></div></div>
+<div class="lbl">OSC</div><pre>/signalbox/cues/go</pre>
+</section>
+<section class="m" id="cues.jump"><h3>cues.jump</h3><p class="sum">Go to a cue: now, at the next bar, or at the end of the cue playing.</p>
+<p class="desc">While stopped it goes there at once, and plays if play is true (otherwise it stands ready there for Go). A queued jump can be dropped with cues.cancel.</p>
+<div class="tags"><span class="tag">OSC /signalbox/cues/jump cue when</span><span class="tag">sends cues.state</span><span class="tag">sends transport.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>cue</code> <span class="req">required</span></td><td><code>CueId</code></td><td>The cue. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>when</code></td><td><code>&quot;now&quot; | &quot;bar&quot; | &quot;end&quot;</code></td><td>now (the default), bar (the next bar line of the first clock) or end (of the cue playing). <span style="color:var(--muted)">(one of &quot;now&quot;, &quot;bar&quot;, &quot;end&quot;)</span></td></tr>
+<tr><td><code>play</code></td><td><code>boolean</code></td><td>Start playing when stopped (default true).</td></tr>
+</table>
+<div>Result: <code><a href="#type-CueState">CueState</a></code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Stand ready at the chorus <span style="font-weight:400">(after markers.add, markers.add, cues.fromMarkers)</span></div>
+<pre>await ms.cues.jump({ cue: &quot;q2&quot;, play: false });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;cues.jump&quot;,
+  &quot;params&quot;: {
+    &quot;cue&quot;: &quot;q2&quot;,
+    &quot;play&quot;: false
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;current&quot;: &quot;q2&quot;,
+  &quot;queued&quot;: null,
+  &quot;queuedWhen&quot;: null,
+  &quot;waitLeft&quot;: null,
+  &quot;playing&quot;: false,
+  &quot;positionSeconds&quot;: 24,
+  &quot;startSeconds&quot;: 24,
+  &quot;endSeconds&quot;: null
+}</pre></div></div>
+<div class="lbl">OSC</div><pre>/signalbox/cues/jump &quot;q2&quot;</pre>
+<div class="lbl" style="margin-top:14px;font-weight:600">An unknown cue is not found</div>
+<pre>await ms.cues.jump({ cue: &quot;q9&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;cues.jump&quot;,
+  &quot;params&quot;: {
+    &quot;cue&quot;: &quot;q9&quot;
+  }
+}</pre></div><div><div class="lbl">Error</div><pre>error 1001 (NotFound)</pre></div></div>
+<div class="lbl">OSC</div><pre>/signalbox/cues/jump &quot;q9&quot;</pre>
+</section>
+<section class="m" id="cues.cancel"><h3>cues.cancel</h3><p class="sum">Drop a queued jump and stop a wait from playing.</p>
+<div class="tags"><span class="tag">OSC /signalbox/cues/cancel</span></div>
+<div>Result: <code><a href="#type-CueState">CueState</a></code></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Nothing to cancel</div>
+<pre>await ms.cues.cancel();</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;cues.cancel&quot;,
+  &quot;params&quot;: {}
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;current&quot;: null,
+  &quot;queued&quot;: null,
+  &quot;queuedWhen&quot;: null,
+  &quot;waitLeft&quot;: null,
+  &quot;playing&quot;: false,
+  &quot;positionSeconds&quot;: 0,
+  &quot;startSeconds&quot;: null,
+  &quot;endSeconds&quot;: null
+}</pre></div></div>
+<div class="lbl">OSC</div><pre>/signalbox/cues/cancel</pre>
 </section>
 <h2 class="sec">drums</h2>
 <section class="m" id="drums.get"><h3>drums.get</h3><p class="sum">A drum rack's kit: its pads, what each plays, how it sounds and what it is doing.</p>
@@ -8900,6 +9737,66 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
     ]
   }
 }</pre></section>
+<section class="m" id="event-samples.changed"><h3>samples.changed</h3><p class="sum">The sample library changed: a scan made progress or finished, or a sample was tagged, starred or corrected. At most a few times a second.</p>
+<pre>ms.on('samples.changed', (data) =&gt; { ... });</pre>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;method&quot;: &quot;samples.changed&quot;,
+  &quot;params&quot;: {
+    &quot;scanning&quot;: true,
+    &quot;folder&quot;: &quot;/Users/me/Samples&quot;,
+    &quot;seen&quot;: 420,
+    &quot;analysed&quot;: 37,
+    &quot;samples&quot;: 1520
+  }
+}</pre></section>
+<section class="m" id="event-cues.changed"><h3>cues.changed</h3><p class="sum">The cue list changed: a cue was added, removed, moved or changed, or a marker it uses moved.</p>
+<pre>ms.on('cues.changed', (data) =&gt; { ... });</pre>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;method&quot;: &quot;cues.changed&quot;,
+  &quot;params&quot;: {
+    &quot;cues&quot;: [
+      {
+        &quot;id&quot;: &quot;q1&quot;,
+        &quot;marker&quot;: &quot;m1&quot;,
+        &quot;end&quot;: null,
+        &quot;name&quot;: null,
+        &quot;title&quot;: &quot;Verse&quot;,
+        &quot;follow&quot;: &quot;next&quot;,
+        &quot;wait&quot;: 0,
+        &quot;startSeconds&quot;: 8,
+        &quot;endSeconds&quot;: 24
+      }
+    ],
+    &quot;state&quot;: {
+      &quot;current&quot;: null,
+      &quot;queued&quot;: null,
+      &quot;queuedWhen&quot;: null,
+      &quot;waitLeft&quot;: null,
+      &quot;playing&quot;: false,
+      &quot;positionSeconds&quot;: 0,
+      &quot;startSeconds&quot;: null,
+      &quot;endSeconds&quot;: null
+    }
+  }
+}</pre></section>
+<section class="m" id="event-cues.state"><h3>cues.state</h3><p class="sum">The current cue, a queued jump or a wait changed: a cue started, stopped, or is counting down.</p>
+<pre>ms.on('cues.state', (data) =&gt; { ... });</pre>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;method&quot;: &quot;cues.state&quot;,
+  &quot;params&quot;: {
+    &quot;current&quot;: &quot;q1&quot;,
+    &quot;queued&quot;: null,
+    &quot;queuedWhen&quot;: null,
+    &quot;waitLeft&quot;: null,
+    &quot;playing&quot;: true,
+    &quot;positionSeconds&quot;: 8,
+    &quot;startSeconds&quot;: 8,
+    &quot;endSeconds&quot;: 24
+  }
+}</pre></section>
 <section class="m" id="event-drums.pads"><h3>drums.pads</h3><p class="sum">Pads of a drum rack started or stopped sounding: for lights on pad controllers. Sent at most about 20 times a second, only to subscribers.</p>
 <pre>ms.on('drums.pads', (data) =&gt; { ... });</pre>
 <pre>{
@@ -8927,7 +9824,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 <section class="m" id="type-Bpm"><h3>Bpm</h3><p class="desc">Tempo in quarter notes per minute.</p>
 <pre>type Bpm = number;</pre></section>
 <section class="m" id="type-EventName"><h3>EventName</h3>
-<pre>type EventName = &quot;transport.changed&quot; | &quot;clocks.tick&quot; | &quot;clocks.changed&quot; | &quot;tracks.changed&quot; | &quot;track.changed&quot; | &quot;clips.changed&quot; | &quot;slot.changed&quot; | &quot;mixer.changed&quot; | &quot;export.progress&quot; | &quot;project.changed&quot; | &quot;recording.finished&quot; | &quot;session.error&quot; | &quot;extensions.changed&quot; | &quot;extensions.log&quot; | &quot;ports.frame&quot; | &quot;show.changed&quot; | &quot;bus.message&quot; | &quot;theme.changed&quot; | &quot;layout.changed&quot; | &quot;markers.changed&quot; | &quot;performance.dropout&quot; | &quot;drums.pads&quot;;</pre></section>
+<pre>type EventName = &quot;transport.changed&quot; | &quot;clocks.tick&quot; | &quot;clocks.changed&quot; | &quot;tracks.changed&quot; | &quot;track.changed&quot; | &quot;clips.changed&quot; | &quot;slot.changed&quot; | &quot;mixer.changed&quot; | &quot;export.progress&quot; | &quot;project.changed&quot; | &quot;recording.finished&quot; | &quot;session.error&quot; | &quot;extensions.changed&quot; | &quot;extensions.log&quot; | &quot;ports.frame&quot; | &quot;show.changed&quot; | &quot;bus.message&quot; | &quot;theme.changed&quot; | &quot;layout.changed&quot; | &quot;markers.changed&quot; | &quot;performance.dropout&quot; | &quot;samples.changed&quot; | &quot;cues.changed&quot; | &quot;cues.state&quot; | &quot;drums.pads&quot;;</pre></section>
 <section class="m" id="type-Hello"><h3>Hello</h3>
 <pre>type Hello = {
   app: &quot;Signalbox&quot;;
@@ -8958,6 +9855,15 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
     startSeconds: number;
     endSeconds: number;
   };
+  quantize?: LaunchQuantize;
+  /** A quantized locate or stop waiting for its moment; null when none. */
+  pending?: {
+    kind: &quot;locate&quot; | &quot;stop&quot;;
+    /** When it happens (timeline seconds). */
+    atSeconds: number;
+    /** Where a locate goes. */
+    targetSeconds: number | null;
+  } | null;
 };</pre></section>
 <section class="m" id="type-Meter"><h3>Meter</h3>
 <pre>type Meter = {
@@ -9155,7 +10061,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 <section class="m" id="type-ExtensionId"><h3>ExtensionId</h3><p class="desc">Reverse-domain id such as org.example.my-extension: lowercase letters, digits, dots and hyphens.</p>
 <pre>type ExtensionId = string;</pre></section>
 <section class="m" id="type-Permission"><h3>Permission</h3><p class="desc">A namespace of methods an extension may call. session.* and events.* are always allowed; project includes file access only for extensions, which run on this computer.</p>
-<pre>type Permission = &quot;transport&quot; | &quot;clocks&quot; | &quot;tracks&quot; | &quot;clips&quot; | &quot;slots&quot; | &quot;mixer&quot; | &quot;export&quot; | &quot;project&quot; | &quot;extensions&quot; | &quot;signals&quot; | &quot;show&quot; | &quot;theme&quot; | &quot;layout&quot;;</pre></section>
+<pre>type Permission = &quot;transport&quot; | &quot;clocks&quot; | &quot;tracks&quot; | &quot;clips&quot; | &quot;slots&quot; | &quot;mixer&quot; | &quot;export&quot; | &quot;project&quot; | &quot;extensions&quot; | &quot;signals&quot; | &quot;show&quot; | &quot;theme&quot; | &quot;layout&quot; | &quot;samples&quot;;</pre></section>
 <section class="m" id="type-Extension"><h3>Extension</h3>
 <pre>type Extension = {
   id: ExtensionId;
@@ -9774,6 +10680,20 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   /** Extensions: the last thing it printed since it last started, else the host's latest line about it. */
   lastLine?: ExtensionLogLine | null;
 };</pre></section>
+<section class="m" id="type-MarkerId"><h3>MarkerId</h3><p class="desc">A marker's id, such as m1.</p>
+<pre>type MarkerId = string;</pre></section>
+<section class="m" id="type-Marker"><h3>Marker</h3><p class="desc">A named place on the timeline, in seconds from the start (the same on every clock).</p>
+<pre>type Marker = {
+  id: MarkerId;
+  name: string;
+  seconds: number;
+  /** Index into the theme's clock colours; null for the default. */
+  colour: number | null;
+};</pre></section>
+<section class="m" id="type-MarkerList"><h3>MarkerList</h3>
+<pre>type MarkerList = {
+  markers: Marker[];
+};</pre></section>
 <section class="m" id="type-Performance"><h3>Performance</h3><p class="desc">How hard the audio callback is working. Loads are fractions of the time one block of audio lasts: 0.25 means a quarter of it, and above 1 the audio can't keep up.</p>
 <pre>type Performance = {
   sampleRate: number;
@@ -9807,27 +10727,6 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   /** Progress of a freeze or bounce being rendered, or null. */
   rendering: number | null;
 };</pre></section>
-<section class="m" id="type-MarkerId"><h3>MarkerId</h3><p class="desc">A marker's id, such as m1.</p>
-<pre>type MarkerId = string;</pre></section>
-<section class="m" id="type-Marker"><h3>Marker</h3><p class="desc">A named place on the timeline, in seconds from the start (the same on every clock).</p>
-<pre>type Marker = {
-  id: MarkerId;
-  name: string;
-  seconds: number;
-  /** Index into the theme's clock colours; null for the default. */
-  colour: number | null;
-};</pre></section>
-<section class="m" id="type-MarkerList"><h3>MarkerList</h3>
-<pre>type MarkerList = {
-  markers: Marker[];
-};</pre></section>
-<section class="m" id="type-MidiOutput"><h3>MidiOutput</h3><p class="desc">Where a track also sends its MIDI: its clip notes and controllers and the live input it monitors.</p>
-<pre>type MidiOutput = {
-  /** The MIDI output's name, as the computer shows it (for example &quot;IAC Driver Bus 1&quot;). */
-  device: string;
-  /** 1-16 puts every message on that channel; 0 keeps each message's own. */
-  channel: number;
-};</pre></section>
 <section class="m" id="type-TempoChange"><h3>TempoChange</h3><p class="desc">A tempo from a quarter on. With ramp, the tempo moves in a straight line (per quarter) to the next change's tempo.</p>
 <pre>type TempoChange = {
   /** Quarter on the clock where this tempo starts. */
@@ -9841,6 +10740,98 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   bar: number;
   numerator: number;
   denominator: 1 | 2 | 4 | 8 | 16 | 32;
+};</pre></section>
+<section class="m" id="type-SamplePath"><h3>SamplePath</h3><p class="desc">A sample file's absolute path on the computer running Signalbox.</p>
+<pre>type SamplePath = string;</pre></section>
+<section class="m" id="type-SampleType"><h3>SampleType</h3><p class="desc">A loop repeats in time with a tempo; a one-shot is a single sound (a hit, a note, an effect).</p>
+<pre>type SampleType = &quot;loop&quot; | &quot;one-shot&quot;;</pre></section>
+<section class="m" id="type-Sample"><h3>Sample</h3><p class="desc">A sample in the library: what analysis found, with the user's corrections, tags and favorites applied.</p>
+<pre>type Sample = {
+  path: SamplePath;
+  /** File name without the extension. */
+  name: string;
+  /** wav, aiff, flac, ogg or mp3. */
+  format: string;
+  /** The library folder it was found under; empty for a file tagged from elsewhere. */
+  root: string;
+  /** Folders between the library folder and the file, separated by /. */
+  folder: string;
+  seconds: number;
+  sampleRate: number;
+  channels: number;
+  /** Tempo, null when it has none (most one-shots). */
+  bpm: number | null;
+  /** Where the tempo came from: the file or folder name, listening to it, or the user. */
+  bpmFrom: &quot;name&quot; | &quot;audio&quot; | &quot;user&quot; | &quot;&quot;;
+  /** Musical key such as C, F#m (sharps, m for minor); null when unknown. */
+  key: string | null;
+  keyFrom: &quot;name&quot; | &quot;audio&quot; | &quot;user&quot; | &quot;&quot;;
+  type: SampleType;
+  /** kick, snare, clap, hihat, cymbal, tom, percussion, drums, bass, vocal, fx, pad, guitar, keys, strings, brass, synth, or empty. */
+  category: string;
+  /** Highest sample, 1 = full scale. */
+  peak: number;
+  /** RMS of the loudest 400 ms, 1 = full scale. */
+  loudness: number;
+  /** The waveform's outline: 96 peaks from start to end, 255 = full scale. */
+  overview: number[];
+  favorite: boolean;
+  tags: string[];
+  collections: string[];
+  /** How often it was dragged into a project or loaded into a sampler. */
+  uses: number;
+  /** When it was last used, seconds since 1970; 0 = never. */
+  lastUsed: number;
+  /** Why it could not be read, or empty. */
+  error: string;
+};</pre></section>
+<section class="m" id="type-SampleScan"><h3>SampleScan</h3>
+<pre>type SampleScan = {
+  scanning: boolean;
+  /** The library folder being scanned now. */
+  folder: string;
+  /** Files looked at in this scan. */
+  seen: number;
+  /** Of those, the new or changed ones that were analysed. */
+  analysed: number;
+  /** Samples in the library. */
+  samples: number;
+};</pre></section>
+<section class="m" id="type-SampleRoots"><h3>SampleRoots</h3>
+<pre>type SampleRoots = {
+  roots: {
+    path: string;
+    name: string;
+    samples: number;
+    /** False when the folder is gone (an unplugged drive). */
+    exists: boolean;
+  }[];
+  scan: SampleScan;
+};</pre></section>
+<section class="m" id="type-SamplePreview"><h3>SamplePreview</h3>
+<pre>type SamplePreview = {
+  playing: boolean;
+  path: string;
+  /** Where it is in the sample. */
+  seconds: number;
+  length: number;
+  /** 1 = the sample's own tempo; tempo sync stretches it to the project's. */
+  speed: number;
+  loop: boolean;
+};</pre></section>
+<section class="m" id="type-MidiOutput"><h3>MidiOutput</h3><p class="desc">Where a track also sends its MIDI: its clip notes and controllers and the live input it monitors.</p>
+<pre>type MidiOutput = {
+  /** The MIDI output's name, as the computer shows it (for example &quot;IAC Driver Bus 1&quot;). */
+  device: string;
+  /** 1-16 puts every message on that channel; 0 keeps each message's own. */
+  channel: number;
+};</pre></section>
+<section class="m" id="type-ExtensionLogLine"><h3>ExtensionLogLine</h3>
+<pre>type ExtensionLogLine = {
+  stream: &quot;stdout&quot; | &quot;stderr&quot; | &quot;host&quot;;
+  line: string;
+  /** When the line arrived, in milliseconds since the Unix epoch. */
+  atMs: number;
 };</pre></section>
 <section class="m" id="type-Rack"><h3>Rack</h3><p class="desc">A rack: chains of devices side by side in one slot (slot kind &quot;rack&quot;, its spec in the slot's code). An audio rack gives every chain the slot's input and adds their outputs; an instrument rack sends each note to the chains whose key and velocity zones take it. Everything playable is a parameter of the slot: macro1..macroN (0..1), select (chain selector 0..127), &lt;chain&gt;.vol (0..2), &lt;chain&gt;.pan, &lt;chain&gt;.on, &lt;device&gt;.on, &lt;device&gt;.&lt;param id&gt; and &lt;modulator&gt;.&lt;setting&gt;, so mixer.setParameter, automation and MIDI learn work on them. Modulators (LFO, random, steps, envelope, follower, signal) move macros by themselves on top of where the knobs sit.</p>
 <pre>type Rack = {
@@ -9901,13 +10892,6 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
     modulators?: number[];
   };
 };</pre></section>
-<section class="m" id="type-ExtensionLogLine"><h3>ExtensionLogLine</h3>
-<pre>type ExtensionLogLine = {
-  stream: &quot;stdout&quot; | &quot;stderr&quot; | &quot;host&quot;;
-  line: string;
-  /** When the line arrived, in milliseconds since the Unix epoch. */
-  atMs: number;
-};</pre></section>
 <section class="m" id="type-MidiEffectParam"><h3>MidiEffectParam</h3>
 <pre>type MidiEffectParam = {
   /** Stable between loads of the same effect. */
@@ -9965,6 +10949,52 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 };</pre></section>
 <section class="m" id="type-AutomationMode"><h3>AutomationMode</h3><p class="desc">How a strip uses its automation. off: lanes are kept but ignored. read: lanes play; moving an automated control by hand overrides its lane until mixer.reenableAutomation. touch: while playing, a control moved by hand records over its lane until let go (mixer.touchControl, or half a second without a change), then glides back. latch: like touch but keeps recording the last value until stop. write: records every automated control from play to stop, then switches to latch. Show-safe never records.</p>
 <pre>type AutomationMode = &quot;off&quot; | &quot;read&quot; | &quot;touch&quot; | &quot;latch&quot; | &quot;write&quot;;</pre></section>
+<section class="m" id="type-CueId"><h3>CueId</h3><p class="desc">A cue's id, such as &quot;q1&quot;.</p>
+<pre>type CueId = string;</pre></section>
+<section class="m" id="type-CueFollow"><h3>CueFollow</h3><p class="desc">What happens when a cue's end is reached: next plays the next cue in the list (straight on when it starts there, otherwise a jump on the exact sample); stop stops, ready at the next cue; wait stops, then plays the next cue after the cue's wait; loop plays the cue again until Go or a jump (a vamp).</p>
+<pre>type CueFollow = &quot;next&quot; | &quot;stop&quot; | &quot;wait&quot; | &quot;loop&quot;;</pre></section>
+<section class="m" id="type-Cue"><h3>Cue</h3><p class="desc">A cue in the cue list: it plays from its marker to its end, then does its follow action. The list's order is the play order.</p>
+<pre>type Cue = {
+  id: CueId;
+  marker: MarkerId;
+  /** The marker it ends at; null for the next marker in time. */
+  end: string | null;
+  /** Its own name; null to use the marker's. */
+  name: string | null;
+  /** What to show: its own name, or else its marker's. */
+  title: string;
+  follow: CueFollow;
+  /** Seconds to wait before playing the next cue, for follow wait. */
+  wait: number;
+  /** Where it starts; null when its marker is gone. */
+  startSeconds: number | null;
+  /** Where it ends; null when nothing comes after it (it plays on). */
+  endSeconds: number | null;
+};</pre></section>
+<section class="m" id="type-CueState"><h3>CueState</h3><p class="desc">Where the playhead is in the cue list.</p>
+<pre>type CueState = {
+  /** The cue playing, or ready to play when stopped; null outside every cue. */
+  current: string | null;
+  /** A cue waiting to be jumped to. */
+  queued: string | null;
+  /** When the queued jump happens: at the next bar or at the end of the current cue. */
+  queuedWhen: &quot;bar&quot; | &quot;end&quot; | null;
+  /** Seconds until a wait plays the next cue; null when not waiting. */
+  waitLeft: number | null;
+  playing: boolean;
+  positionSeconds: number;
+  /** The current cue's start. */
+  startSeconds: number | null;
+  /** The current cue's end; null when it has none. */
+  endSeconds: number | null;
+};</pre></section>
+<section class="m" id="type-CueList"><h3>CueList</h3>
+<pre>type CueList = {
+  cues: Cue[];
+  state: CueState;
+};</pre></section>
+<section class="m" id="type-LaunchQuantize"><h3>LaunchQuantize</h3><p class="desc">Launch quantize: while playing, a locate (a click in the ruler), Stop and a cue jump &quot;now&quot; wait for the next line of this grid on the first clock (a quarter note, a half note, or 1, 2, 4 or 8 bars), or for the end of the cue or loop pass playing if that comes first. A locate's target is pulled back to the start of its grid step so playback stays in time. A second Stop while one waits stops at once; starting from stopped is never delayed.</p>
+<pre>type LaunchQuantize = &quot;none&quot; | &quot;1/4&quot; | &quot;1/2&quot; | &quot;1bar&quot; | &quot;2bars&quot; | &quot;4bars&quot; | &quot;8bars&quot;;</pre></section>
 <section class="m" id="type-DrumPad"><h3>DrumPad</h3><p class="desc">One pad of a drum rack. Pads are laid out 4 by 4 in banks of 16, like a hardware drum machine: pad 0 bottom-left, 3 bottom-right, 12 top-left. The sound values (tune ... start) are the slot's parameters p&lt;N&gt;.&lt;name&gt;, N = index + 1, so they automate and MIDI-learn like any parameter.</p>
 <pre>type DrumPad = {
   /** The pad's number from 0: 16 to a bank, bank A first. */

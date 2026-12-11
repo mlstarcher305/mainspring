@@ -32,6 +32,11 @@ std::string defaultModulesDir() {
     return home ? (fs::path(home) / ".signalbox" / "modules").string() : std::string();
 }
 
+std::string defaultSamplesDir() {
+    const char* home = std::getenv("HOME");
+    return home ? (fs::path(home) / ".signalbox" / "samples").string() : std::string();
+}
+
 std::string defaultTokenFile() {
     const char* home = std::getenv("HOME");
     if (!home) return std::string();
@@ -81,6 +86,11 @@ ApiHost::ApiHost(Session& session, Options options) : session_(session), options
     if (options_.kindsDir == "-") options_.kindsDir.clear();
     if (options_.modulesDir.empty()) options_.modulesDir = defaultModulesDir();
     if (options_.modulesDir == "-") options_.modulesDir.clear();
+    if (options_.samplesDir.empty()) options_.samplesDir = defaultSamplesDir();
+    if (options_.samplesDir == "-") options_.samplesDir.clear();
+    samples_ = std::make_unique<SampleLibrary>(options_.samplesDir);
+    // Files may have changed while Signalbox was closed.
+    if (!samples_->roots().empty()) samples_->scan();
     reloadKinds();
     if (options_.token.empty()) options_.token = loadOrCreateToken(options_.tokenFile);
     if (options_.extensions) {
@@ -114,6 +124,7 @@ bool ApiHost::start(std::string* error) {
     themes_->bind(*api_);
     layouts_->bind(*api_);
     bindLibrary();
+    bindSamples();
     ServerOptions so;
     so.httpPort = options_.httpPort;
     so.oscPort = options_.oscPort;
@@ -170,6 +181,18 @@ void ApiHost::tick() {
         sessionApi_->publish(*server_);
         if (themes_->takeChanged()) server_->publish("theme.changed", {{"active", themes_->activeId()}});
         if (layouts_->takeChanged()) server_->publish("layout.changed", {{"active", layouts_->baseId()}});
+        if (previewBpm_ > 0.0) {
+            const auto st = session_.state();
+            if (!session_.preview().state().playing || st.clocks.empty()) previewBpm_ = 0.0;
+            else session_.preview().setSpeed(st.clocks.front().bpm / previewBpm_);
+        }
+        if (const auto g = samples_->generation(); g != samplesSeen_ && now - samplesPublishMs_ >= 250) {
+            samplesSeen_ = g;
+            samplesPublishMs_ = now;
+            const auto st = samples_->status();
+            server_->publish("samples.changed", {{"scanning", st.scanning}, {"folder", st.folder}, {"seen", st.seen},
+                                                 {"analysed", st.analysed}, {"samples", st.samples}});
+        }
     }
 }
 

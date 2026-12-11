@@ -583,6 +583,7 @@ Engine::Engine() {
 
 Engine::~Engine() {
     retired_.freeAll();
+    delete cuePlan_.load();
     delete live_.load();
 }
 
@@ -694,6 +695,10 @@ void Engine::prepare(double sampleRate, int maxBlockSize, int numChannels) {
     recording_.store(false);
     position_.store(0);
     playStart_ = 0;
+    cueSeen_ = nullptr;
+    cueCur_ = cueQueued_ = -1;
+    cueQueuedAt_ = cueWaitUntil_ = -1;
+    pendLocate_ = pendLocateAt_ = pendStopAt_ = -1;
     const int n = numClocks();
     for (int i = 0; i < n; ++i)
         if (!clocks_[static_cast<size_t>(i)].isLinked()) clocks_[static_cast<size_t>(i)].resetForSampleRate(sampleRate);
@@ -771,6 +776,214 @@ void Engine::setLoop(bool enabled, int64_t startSample, int64_t endSample) {
     c.s0 = std::max<int64_t>(0, startSample);
     c.s1 = std::max<int64_t>(c.s0, endSample);
     send(c);
+}
+
+void Engine::setCuePlan(std::unique_ptr<CuePlan> plan) {
+    const CuePlan* old = cuePlan_.exchange(plan.release(), std::memory_order_acq_rel);
+    if (old) retired_.retire(const_cast<CuePlan*>(old));
+}
+
+void Engine::cueJump(int step, CueWhen when, bool play) {
+    Command c;
+    c.type = CommandType::CueJump;
+    c.a = step;
+    c.b = static_cast<int>(when);
+    c.other = play ? 1 : 0;
+    send(c);
+}
+
+Engine::CueView Engine::cueView() const {
+    CueView v;
+    v.current = cueCurOut_.load(std::memory_order_relaxed);
+    v.queued = cueQueuedOut_.load(std::memory_order_relaxed);
+    v.queuedAt = cueQueuedAtOut_.load(std::memory_order_relaxed);
+    v.waitLeft = cueWaitLeftOut_.load(std::memory_order_relaxed);
+    return v;
+}
+
+// The step the playhead is in: the current one if it still is, else the
+// first in play order that holds `sample`, else none.
+int Engine::cueFind(int64_t sample) const {
+    const CuePlan* plan = cuePlan_.load(std::memory_order_acquire);
+    if (!plan) return -1;
+    auto holds = [&](int i) {
+        if (i < 0 || i >= static_cast<int>(plan->steps.size())) return false;
+        const CueStep& st = plan->steps[static_cast<size_t>(i)];
+        return st.start >= 0 && st.start <= sample && (st.end < 0 || sample < st.end);
+    };
+    if (holds(cueCur_)) return cueCur_;
+    for (int i = 0; i < static_cast<int>(plan->steps.size()); ++i)
+        if (holds(i)) return i;
+    return -1;
+}
+
+void Engine::cueGoNow(int step, bool play) {
+    const CuePlan* plan = cuePlan_.load(std::memory_order_acquire);
+    if (!plan || step < 0 || step >= static_cast<int>(plan->steps.size())) return;
+    const CueStep& st = plan->steps[static_cast<size_t>(step)];
+    if (st.start < 0) return;
+    cueWaitUntil_ = -1;
+    cueQueued_ = -1;
+    cueQueuedAt_ = -1;
+    relocate(st.start);
+    cueCur_ = step;
+    if (!playing_.load()) {
+        playStart_ = st.start;
+        if (play) playing_.store(true);
+    }
+}
+
+// The playhead reached the end of the current cue, or a queued jump's moment.
+void Engine::cueArrive(int64_t at, int frameOffset) {
+    const CuePlan* plan = cuePlan_.load(std::memory_order_acquire);
+    if (!plan || !playing_.load()) return;
+    if (cueQueued_ >= 0 && (cueQueuedAt_ < 0 || cueQueuedAt_ <= at)) {
+        const int q = cueQueued_;
+        cueGoNow(q, true);
+        return;
+    }
+    if (cueCur_ < 0 || cueCur_ >= static_cast<int>(plan->steps.size())) return;
+    const CueStep& st = plan->steps[static_cast<size_t>(cueCur_)];
+    const int n = st.next >= 0 && st.next < static_cast<int>(plan->steps.size()) ? st.next : -1;
+    switch (st.follow) {
+        case CueFollow::Loop:
+            relocate(st.start);
+            return;
+        case CueFollow::Next:
+            if (n < 0) {
+                pauseInPlace();
+                cueCur_ = -1;
+                return;
+            }
+            // Back to back on the timeline: play straight on, nothing to reset.
+            if (plan->steps[static_cast<size_t>(n)].start != at) relocate(plan->steps[static_cast<size_t>(n)].start);
+            cueCur_ = n;
+            return;
+        case CueFollow::Stop:
+        case CueFollow::Wait:
+            pauseInPlace();
+            if (n < 0) {
+                cueCur_ = -1;
+                return;
+            }
+            relocate(plan->steps[static_cast<size_t>(n)].start);
+            playStart_ = plan->steps[static_cast<size_t>(n)].start;
+            cueCur_ = n;
+            if (st.follow == CueFollow::Wait) cueWaitUntil_ = deviceSamples_ + frameOffset + std::max<int64_t>(0, st.wait);
+            return;
+    }
+}
+
+void Engine::doStop() {
+    pendStopAt_ = -1;
+    if (recording_.load()) {
+        recordEnd_.store(position_.load(std::memory_order_relaxed));
+        recording_.store(false, std::memory_order_release);
+        recordPasses_.fetch_add(1);
+    }
+    if (playing_.load()) {
+        playing_.store(false);
+        relocate(playStart_);
+    } else {
+        playStart_ = 0;
+        relocate(0);
+    }
+    stopNotes_ = true;
+    cueCur_ = cueFind(position_.load(std::memory_order_relaxed));
+}
+
+// After the playhead jumped (a loop or a cue's follow action), timed jumps
+// and quantized actions wait for the next boundary from the new place.
+void Engine::requantize() {
+    const int64_t pos = position_.load(std::memory_order_relaxed);
+    if (pendStopAt_ >= 0) pendStopAt_ = nextQuantum(pos);
+    if (pendLocateAt_ >= 0) pendLocateAt_ = nextQuantum(pos);
+    if (cueQueued_ >= 0 && cueQueuedAt_ >= 0)
+        cueQueuedAt_ = cueQueuedBar_ && activeClocks_.load(std::memory_order_relaxed) > 0 ? clocks_[0].nextBarSample(pos)
+                                                                                          : nextQuantum(pos);
+}
+
+// When a quantized action waiting at `sample` happens: the next grid boundary,
+// or the end of the cue or the loop pass playing, whichever is first (a short
+// vamp may never reach a 4-bar line on the timeline, but its end is musical).
+int64_t Engine::nextQuantum(int64_t sample) const {
+    int64_t at = gridQuantum(sample);
+    if (const CuePlan* plan = cuePlan_.load(std::memory_order_acquire);
+        plan && cueCur_ >= 0 && cueCur_ < static_cast<int>(plan->steps.size())) {
+        const int64_t end = plan->steps[static_cast<size_t>(cueCur_)].end;
+        if (end > sample) at = std::min(at, end);
+    }
+    if (loopOn_.load(std::memory_order_relaxed) && loopEnd_.load(std::memory_order_relaxed) > sample &&
+        loopStart_.load(std::memory_order_relaxed) <= sample)
+        at = std::min(at, loopEnd_.load(std::memory_order_relaxed));
+    return at;
+}
+
+// The next launch-quantize grid line at or after `sample`, on the first clock.
+int64_t Engine::gridQuantum(int64_t sample) const {
+    const int mode = quantize_.load(std::memory_order_relaxed);
+    if (mode <= 0 || activeClocks_.load(std::memory_order_relaxed) <= 0) return sample;
+    const Clock& c = clocks_[0];
+    const double q = c.quarterAt(sample);
+    if (mode <= 2) {
+        const double step = mode == 1 ? 1.0 : 2.0;
+        return c.sampleAt(std::ceil(q / step - 1e-9) * step);
+    }
+    const int bars = 1 << (mode - 3);  // 1, 2, 4, 8
+    double b = c.nextBarAtOrAfter(q);
+    for (int i = 0; i < 16; ++i) {
+        const int index = c.map() ? c.map()->barAt(b)
+                                  : static_cast<int>(std::floor(b / c.meter().quartersPerBar() + 1e-9));
+        if (index % bars == 0) break;
+        b = c.nextBarAtOrAfter(b + 1e-6);
+    }
+    return c.sampleAt(b);
+}
+
+// A timeline sample pulled back to the start of its quantize step (its bar,
+// or its group of bars, or its note) on the first clock, so a quantized jump
+// lands in time. Linked first clocks are left alone.
+int64_t Engine::snapToQuantum(int64_t sample) const {
+    const int mode = quantize_.load(std::memory_order_relaxed);
+    if (mode <= 0 || activeClocks_.load(std::memory_order_relaxed) <= 0) return sample;
+    const Clock& c = clocks_[0];
+    if (c.isLinked()) return sample;
+    const double q = c.timelineQuarter(sample);
+    double snapped;
+    if (mode <= 2) {
+        const double step = mode == 1 ? 1.0 : 2.0;
+        snapped = std::floor(q / step + 1e-9) * step;
+    } else {
+        const int bars = 1 << (mode - 3);
+        snapped = c.barStartAtOrBefore(q);
+        for (int i = 0; i < 16 && snapped > 0; ++i) {
+            const int index = c.map() ? c.map()->barAt(snapped)
+                                      : static_cast<int>(std::floor(snapped / c.meter().quartersPerBar() + 1e-9));
+            if (index % bars == 0) break;
+            snapped = c.barStartAtOrBefore(snapped - 1e-6);
+        }
+    }
+    const double seconds = c.map() && !c.map()->constantTempo() ? c.map()->secondsAt(snapped) : snapped * 60.0 / c.bpm();
+    return std::max<int64_t>(0, static_cast<int64_t>(std::llround(seconds * sampleRate_)));
+}
+
+Engine::PendingView Engine::pending() const {
+    PendingView v;
+    v.kind = pendKindOut_.load(std::memory_order_relaxed);
+    v.at = pendAtOut_.load(std::memory_order_relaxed);
+    v.target = pendTargetOut_.load(std::memory_order_relaxed);
+    return v;
+}
+
+void Engine::publishCues() {
+    pendKindOut_.store(pendStopAt_ >= 0 ? 2 : (pendLocateAt_ >= 0 ? 1 : 0), std::memory_order_relaxed);
+    pendAtOut_.store(pendStopAt_ >= 0 ? pendStopAt_ : pendLocateAt_, std::memory_order_relaxed);
+    pendTargetOut_.store(pendLocate_, std::memory_order_relaxed);
+    cueCurOut_.store(cueCur_, std::memory_order_relaxed);
+    cueQueuedOut_.store(cueQueued_, std::memory_order_relaxed);
+    cueQueuedAtOut_.store(cueQueued_ >= 0 ? cueQueuedAt_ : -1, std::memory_order_relaxed);
+    cueWaitLeftOut_.store(cueWaitUntil_ >= 0 ? std::max<int64_t>(0, cueWaitUntil_ - deviceSamples_) : -1,
+                          std::memory_order_relaxed);
 }
 
 void Engine::record(bool on) {
@@ -851,26 +1064,74 @@ void Engine::applyCommand(const Command& c, int64_t at) {
             if (!playing_.load()) {
                 playStart_ = position_.load(std::memory_order_relaxed);
                 playing_.store(true);
+                cueWaitUntil_ = -1;
+                cueCur_ = cueFind(playStart_);
+            } else {
+                pendStopAt_ = -1;  // Play while a quantized stop waits: keep playing
             }
             break;
         case CommandType::Stop:
-            if (recording_.load()) {
-                recordEnd_.store(position_.load(std::memory_order_relaxed));
-                recording_.store(false, std::memory_order_release);
-                recordPasses_.fetch_add(1);
+            cueQueued_ = -1;
+            cueQueuedAt_ = -1;
+            pendLocate_ = pendLocateAt_ = -1;
+            if (cueWaitUntil_ >= 0 && !playing_.load()) {
+                // Stopping during a cue's wait only cancels the wait.
+                cueWaitUntil_ = -1;
+                break;
             }
-            if (playing_.load()) {
-                playing_.store(false);
-                relocate(playStart_);
-            } else {
-                playStart_ = 0;
-                relocate(0);
+            cueWaitUntil_ = -1;
+            if (c.b == 0 && playing_.load() && quantize_.load(std::memory_order_relaxed) > 0 && pendStopAt_ < 0) {
+                // Launch quantize: stop on the next boundary (a second Stop stops now).
+                pendStopAt_ = nextQuantum(position_.load(std::memory_order_relaxed));
+                break;
             }
-            stopNotes_ = true;
+            doStop();
             break;
         case CommandType::Locate:
+            if (playing_.load() && quantize_.load(std::memory_order_relaxed) > 0) {
+                pendLocate_ = snapToQuantum(c.s0);
+                pendLocateAt_ = nextQuantum(position_.load(std::memory_order_relaxed));
+                cueQueued_ = -1;
+                cueQueuedAt_ = -1;
+                break;
+            }
             relocate(c.s0);
             if (!playing_.load()) playStart_ = c.s0;
+            pendLocate_ = pendLocateAt_ = -1;
+            cueQueued_ = -1;
+            cueQueuedAt_ = -1;
+            cueWaitUntil_ = -1;
+            cueCur_ = cueFind(c.s0);
+            break;
+        case CommandType::CueJump: {
+            const auto when = static_cast<CueWhen>(c.b);
+            const CuePlan* plan = cuePlan_.load(std::memory_order_acquire);
+            if (!plan || c.a < 0 || c.a >= static_cast<int>(plan->steps.size())) break;
+            if (playing_.load() && when == CueWhen::Now && quantize_.load(std::memory_order_relaxed) > 0) {
+                cueQueued_ = c.a;  // launch quantize: on the next boundary
+                cueQueuedAt_ = nextQuantum(position_.load(std::memory_order_relaxed));
+                cueQueuedBar_ = false;
+                pendLocate_ = pendLocateAt_ = -1;
+            } else if (!playing_.load() || when == CueWhen::Now) {
+                cueGoNow(c.a, c.other != 0 || playing_.load());
+            } else if (when == CueWhen::Bar && activeClocks_.load(std::memory_order_relaxed) > 0) {
+                cueQueued_ = c.a;
+                cueQueuedAt_ = clocks_[0].nextBarSample(position_.load(std::memory_order_relaxed));
+                cueQueuedBar_ = true;
+            } else if (cueCur_ >= 0 && cueCur_ < static_cast<int>(plan->steps.size()) &&
+                       plan->steps[static_cast<size_t>(cueCur_)].end >= 0) {
+                cueQueued_ = c.a;
+                cueQueuedAt_ = -1;
+            } else {
+                cueGoNow(c.a, true);  // no cue end to wait for
+            }
+            break;
+        }
+        case CommandType::CueCancel:
+            pendLocate_ = pendLocateAt_ = pendStopAt_ = -1;
+            cueQueued_ = -1;
+            cueQueuedAt_ = -1;
+            cueWaitUntil_ = -1;
             break;
         case CommandType::SetLoop:
             loopStart_.store(c.s0);
@@ -1012,9 +1273,28 @@ void Engine::process(const float* const* in, int numInputs, float* const* out, i
     followMidiClock(midiIn);
     followExternalClock(numFrames);
 
+    // A new cue plan: forget what was queued for the old one and find where
+    // the playhead is in the new one.
+    if (const CuePlan* plan = cuePlan_.load(std::memory_order_acquire); plan != cueSeen_) {
+        cueSeen_ = plan;
+        cueQueued_ = -1;
+        cueQueuedAt_ = -1;
+        if (!plan) cueWaitUntil_ = -1;
+        cueCur_ = cueFind(position_.load(std::memory_order_relaxed));
+    }
+
     int done = 0;
     while (done < numFrames) {
         const int chunk = std::min(numFrames - done, maxBlock_);
+
+        // A cue's wait is over: play.
+        if (cueWaitUntil_ >= 0 && deviceSamples_ + done >= cueWaitUntil_) {
+            cueWaitUntil_ = -1;
+            if (!playing_.load()) {
+                playStart_ = position_.load(std::memory_order_relaxed);
+                playing_.store(true);
+            }
+        }
 
         // Collect new commands. Transport commands apply at the chunk start;
         // the rest resolve "as soon as possible" and "next bar" to a sample.
@@ -1027,6 +1307,8 @@ void Engine::process(const float* const* in, int numInputs, float* const* out, i
                 case CommandType::SetLoop:
                 case CommandType::Record:
                 case CommandType::ActivateClock:
+                case CommandType::CueJump:
+                case CommandType::CueCancel:
                     applyCommand(cmd, position_.load(std::memory_order_relaxed));
                     continue;
                 default:
@@ -1046,7 +1328,7 @@ void Engine::process(const float* const* in, int numInputs, float* const* out, i
 
         // `t` walks the timeline through this chunk. When stopped, rendering
         // stays at the playhead but timed commands still come due.
-        const bool playing = playing_.load(std::memory_order_relaxed);
+        bool playing = playing_.load(std::memory_order_relaxed);
         int64_t t = position_.load(std::memory_order_relaxed);
         int off = done;
         const int chunkStart = done;
@@ -1072,6 +1354,44 @@ void Engine::process(const float* const* in, int numInputs, float* const* out, i
                 nextAt = le;
                 loopHit = true;
             }
+            // The end of the current cue, or a queued cue jump's moment (cues
+            // win over the transport loop when both fall on one sample).
+            bool cueHit = false;
+            if (playing) {
+                if (const CuePlan* plan = cuePlan_.load(std::memory_order_acquire)) {
+                    // Whichever comes first: a timed jump, or the cue's end
+                    // (where its follow action runs, or an "end" jump).
+                    int64_t cb = -1;
+                    if (cueCur_ >= 0 && cueCur_ < static_cast<int>(plan->steps.size())) {
+                        const int64_t end = plan->steps[static_cast<size_t>(cueCur_)].end;
+                        if (end >= 0 && t < end) cb = end;
+                    }
+                    if (cueQueued_ >= 0 && cueQueuedAt_ >= 0) {
+                        const int64_t qa = std::max(cueQueuedAt_, t);
+                        cb = cb < 0 ? qa : std::min(cb, qa);
+                    }
+                    if (cb >= 0 && cb <= nextAt) {
+                        if (cb < nextAt) nextIdx = pending_.size();
+                        nextAt = cb;
+                        cueHit = true;
+                        loopHit = false;
+                    }
+                }
+            }
+            // A quantized stop or locate waiting for its boundary.
+            bool quantHit = false;
+            if (playing && (pendStopAt_ >= 0 || pendLocateAt_ >= 0)) {
+                int64_t qb = pendStopAt_ >= 0 ? pendStopAt_ : pendLocateAt_;
+                if (pendStopAt_ >= 0 && pendLocateAt_ >= 0) qb = std::min(pendStopAt_, pendLocateAt_);
+                qb = std::max(qb, t);
+                if (qb <= nextAt) {
+                    cueHit = cueHit && qb == nextAt;
+                    if (qb < nextAt) nextIdx = pending_.size();
+                    nextAt = qb;
+                    quantHit = true;
+                    loopHit = false;
+                }
+            }
             const int n = static_cast<int>(nextAt - t);
             renderSpan(*list, out, numOutputs, off, n, playing ? t : position_.load(std::memory_order_relaxed), in,
                        numInputs, midiIn, chunkStart);
@@ -1089,12 +1409,38 @@ void Engine::process(const float* const* in, int numInputs, float* const* out, i
                 if (recording_.load(std::memory_order_relaxed)) recordWraps_.fetch_add(1, std::memory_order_relaxed);
                 relocate(ls);
                 t = ls;
+                cueCur_ = cueFind(ls);
+                requantize();
+            }
+            if (quantHit && playing_.load(std::memory_order_relaxed)) {
+                if (pendStopAt_ >= 0 && pendStopAt_ <= t) {
+                    pendLocate_ = pendLocateAt_ = -1;
+                    doStop();
+                    cueHit = false;
+                } else if (pendLocateAt_ >= 0 && pendLocateAt_ <= t) {
+                    const int64_t to = pendLocate_;
+                    pendLocate_ = pendLocateAt_ = -1;
+                    relocate(to);
+                    cueCur_ = cueFind(to);
+                    cueHit = false;
+                }
+                playing = playing_.load(std::memory_order_relaxed);
+                t = position_.load(std::memory_order_relaxed);
+            }
+            if (cueHit) {
+                const int64_t before = position_.load(std::memory_order_relaxed);
+                cueArrive(t, off);
+                if (position_.load(std::memory_order_relaxed) != before) requantize();
+                // A cue may have stopped the transport for the rest of the chunk.
+                playing = playing_.load(std::memory_order_relaxed);
+                t = position_.load(std::memory_order_relaxed);
             }
         }
         done += chunk;
     }
 
     deviceSamples_ += numFrames;
+    publishCues();
     {
         const double wall =
             std::chrono::duration<double, std::milli>(std::chrono::system_clock::now().time_since_epoch()).count();

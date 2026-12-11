@@ -149,6 +149,17 @@ std::vector<Path> parts(const juce::String& name) {
             line.addRoundedRectangle(8.0f, 7.5f + static_cast<float>(i) * 3.2f, i == 3 ? 5.0f : 8.0f, 1.4f, 0.7f);
             add(line);
         }
+    } else if (name == "cues") {
+        // A cue list: numbered rows with a play mark on the first.
+        Path mark;
+        mark.addTriangle(4.0f, 5.0f, 4.0f, 10.0f, 8.5f, 7.5f);
+        add(mark);
+        for (int i = 0; i < 4; ++i) {
+            const float y = 6.8f + static_cast<float>(i) * 3.8f;
+            Path line;
+            line.addRoundedRectangle(i == 0 ? 10.5f : 6.0f, y, i == 0 ? 9.5f : 14.0f, 1.5f, 0.75f);
+            add(line);
+        }
     } else if (name == "settings") {
         // A gear: one polygon for the teeth, with the hole cut out.
         Path gear;
@@ -168,6 +179,19 @@ std::vector<Path> parts(const juce::String& name) {
         gear.addEllipse(cx - 3.2f, cy - 3.2f, 6.4f, 6.4f);
         gear.setUsingNonZeroWinding(false);
         add(gear);
+    } else if (name == "quantize") {
+        // Grid lines with an arrow landing on one: "wait for the next line".
+        for (float x : {5.0f, 12.0f, 19.0f}) {
+            Path line;
+            line.startNewSubPath(x, 4.0f);
+            line.lineTo(x, 20.0f);
+            add(stroked(line, x == 12.0f ? 2.2f : 1.2f));
+        }
+        Path arrow;
+        arrow.startNewSubPath(3.0f, 12.0f);
+        arrow.lineTo(9.0f, 12.0f);
+        add(stroked(arrow, 2.0f));
+        add(triangle(8.0f, 8.5f, 8.0f, 15.5f, 11.5f, 12.0f));
     } else if (name == "sync") {
         Path a, b;
         a.addCentredArc(12.0f, 12.0f, 7.5f, 7.5f, 0.0f, 0.35f, 2.6f, true);

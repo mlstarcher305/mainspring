@@ -5,6 +5,8 @@
 #include "Snap.h"
 
 #include "LibraryStore.h"
+#include "MissingAudio.h"
+#include "SamplesSection.h"
 #include "Importer.h"
 #include "ExtensionManager.h"
 
@@ -279,6 +281,9 @@ MainComponent::MainComponent() {
     sync_->restore();
     syncButton_.setLabel(sync_->summary());
     syncButton_.onClick = [this] { sync_->showMenu(syncButton_); };
+    setRole(quantizeButton_, "accent");
+    quantizeButton_.setLabel("Q: off");
+    quantizeButton_.onClick = [this] { showQuantizeMenu(); };
     midiEvents_.reserve(1024);
     midiBlock_.ensureSize(4096);
 
@@ -312,7 +317,7 @@ MainComponent::MainComponent() {
     };
 
     for (auto* b : {&addButton_, &undoButton_, &redoButton_, &stopButton_, &playButton_, &recordButton_, &loopButton_,
-                    &syncButton_, &snapButton_, &showButton_, &mixButton_, &devicesButton_, &logButton_, &settingsButton_})
+                    &syncButton_, &snapButton_, &quantizeButton_, &showButton_, &mixButton_, &devicesButton_, &logButton_, &settingsButton_})
         header_->addAndMakeVisible(*b);
     statusLabel_ = std::make_unique<StatusLabel>();
     statusLabel_->onClick = [this] { toggleLog(); };
@@ -479,6 +484,17 @@ MainComponent::MainComponent() {
     };
     catalogWatcher_ = std::make_unique<CatalogWatcher>(*this);
     catalog_->addChangeListener(catalogWatcher_.get());
+    // Samples: the indexed sample library (SamplesSection.cpp, samples.* in the API).
+    library_->addSection({"samples", "Samples",
+                          [this] {
+                              SamplesSection::Host h;
+                              h.api = [this] { return api_.get(); };
+                              h.session = session_.get();
+                              return std::make_unique<SamplesSection>(std::move(h));
+                          },
+                          60});
+    cues_ = std::make_unique<CueListView>(*session_, CueListView::Mode::List);
+    stage_ = std::make_unique<CueListView>(*session_, CueListView::Mode::Stage);
     editorHost_ = std::make_unique<EditorHost>();
 
     sessionLog_.reset(juce::FileLogger::createDateStampedLogger("Signalbox", "session_", ".log",
@@ -548,6 +564,28 @@ void MainComponent::startApi() {
         });
     };
     api_ = std::make_unique<api::ApiHost>(*session_, opt);
+    // The sample library reads what JUCE reads (AIFF, FLAC, Ogg, MP3, ...),
+    // on its scan thread, so each call has its own format manager.
+    api_->samples().setDecoder([](const std::string& path, double maxSeconds, AudioData& out, std::string& error) {
+        juce::AudioFormatManager formats;
+        formats.registerBasicFormats();
+        std::unique_ptr<juce::AudioFormatReader> reader(formats.createReaderFor(juce::File(juce::String::fromUTF8(path.c_str()))));
+        if (!reader || reader->sampleRate <= 0) {
+            error = "can't read this file";
+            return false;
+        }
+        auto frames = reader->lengthInSamples;
+        if (maxSeconds > 0) frames = std::min<juce::int64>(frames, static_cast<juce::int64>(maxSeconds * reader->sampleRate));
+        frames = std::min<juce::int64>(frames, juce::int64{1} << 28);
+        const int channels = static_cast<int>(juce::jlimit(1u, 2u, reader->numChannels));
+        juce::AudioBuffer<float> buffer(channels, static_cast<int>(frames));
+        reader->read(&buffer, 0, static_cast<int>(frames), 0, true, channels > 1);
+        out.sampleRate = reader->sampleRate;
+        out.channels.assign(static_cast<size_t>(channels), {});
+        for (int c = 0; c < channels; ++c)
+            out.channels[static_cast<size_t>(c)].assign(buffer.getReadPointer(c), buffer.getReadPointer(c) + frames);
+        return true;
+    });
     // Themes: draw with the chosen one now, and again whenever it changes
     // (picked here, set through the API, or its file edited).
     Theme::apply(api_->themes().active());
@@ -788,6 +826,7 @@ void MainComponent::layoutToolbar(juce::Rectangle<int> top) {
     top.removeFromLeft(8);
     place(snapButton_, h);
     gridBox_.setBounds(top.removeFromLeft(96).reduced(2, 6));
+    place(quantizeButton_, quantizeButton_.idealWidth(h - 4) + 4);
     // Right: settings, the log, the views, show-safe; status fills the gap.
     placeRight(settingsButton_, h);
     placeRight(logButton_, h);
@@ -798,6 +837,22 @@ void MainComponent::layoutToolbar(juce::Rectangle<int> top) {
     placeRight(showButton_, showButton_.idealWidth(h - 4) + 4);
     top.removeFromRight(8);
     statusLabel_->setBounds(top);
+}
+
+void MainComponent::showQuantizeMenu() {
+    juce::PopupMenu m;
+    m.addSectionHeader("Launch quantize (first clock)");
+    const char* ids[] = {"none", "1/4", "1/2", "1bar", "2bars", "4bars", "8bars"};
+    const char* names[] = {"Off: jump at once", "1/4 note", "1/2 note", "1 bar", "2 bars", "4 bars", "8 bars"};
+    const auto now = session_->launchQuantize();
+    for (int i = 0; i < 7; ++i) m.addItem(i + 1, names[i], true, now == ids[i]);
+    m.addSeparator();
+    m.addItem(100, "While playing, a click in the ruler, Stop and cue jumps wait for the next line; press Stop twice to stop now", false);
+    juce::Component::SafePointer<MainComponent> safe(this);
+    m.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(&quantizeButton_), [safe](int r) {
+        static const char* idsCopy[] = {"none", "1/4", "1/2", "1bar", "2bars", "4bars", "8bars"};
+        if (safe && r >= 1 && r <= 7) safe->session_->setLaunchQuantize(idsCopy[r - 1]);
+    });
 }
 
 void MainComponent::resized() { workbench_.setBounds(getLocalBounds()); }
@@ -943,6 +998,13 @@ void MainComponent::timerCallback() {
     state_ = session_->state();
     if (session_->showSafe() != showShown_) applyShowSafe(session_->showSafe());
     if (state_.projectPath != recentSeen_) rememberProject(state_.projectPath);
+    if (state_.projectPath != missingSeen_) {
+        // A project just opened (or was saved somewhere new): are its files there?
+        missingSeen_ = state_.projectPath;
+        if (!missingSeen_.empty())
+            findMissingAudio(*session_, api_ ? &api_->samples() : nullptr, importFolder(),
+                             [this](const juce::String& line) { log(line); }, true);
+    }
     if (exportWatch_) {
         const auto ex = session_->exportStatus();
         if (!ex.running) {
@@ -1018,6 +1080,19 @@ void MainComponent::timerCallback() {
     playButton_.setToggleState(t.playing, juce::dontSendNotification);
     recordButton_.setToggleState(t.recording, juce::dontSendNotification);
     loopButton_.setToggleState(t.loopEnabled, juce::dontSendNotification);
+    {
+        static const std::map<std::string, juce::String> names{{"none", "Q: off"}, {"1/4", "Q: 1/4"}, {"1/2", "Q: 1/2"},
+                                                               {"1bar", "Q: 1 bar"}, {"2bars", "Q: 2 bars"},
+                                                               {"4bars", "Q: 4 bars"}, {"8bars", "Q: 8 bars"}};
+        const auto q = session_->launchQuantize();
+        const auto it = names.find(q);
+        const juce::String label = it != names.end() ? it->second : juce::String("Q: off");
+        quantizeButton_.setToggleState(q != "none", juce::dontSendNotification);
+        if (label != quantizeButton_.label()) {
+            quantizeButton_.setLabel(label);
+            if (header_) header_->resized();
+        }
+    }
     positionLabel_.setText(formatPosition(t.positionSeconds), juce::dontSendNotification);
     // Recording: the record button pulses and the play position turns red.
     const bool pulse = t.recording && (juce::Time::getMillisecondCounter() / 500) % 2 == 1;
@@ -1517,10 +1592,12 @@ void MainComponent::registerViews() {
                              [this] { return editor_ != nullptr && !showShown_; }, "editor"});
     workbench_.registerView({"browser", "Library", "left", [this] { return static_cast<juce::Component*>(library_.get()); }, {}, {}, "library"});
     workbench_.registerView({"log", "Log", "floating", [this] { return static_cast<juce::Component*>(&log_); }, {}, {}, "log"});
+    workbench_.registerView({"cues", "Cues", "right", [this] { return static_cast<juce::Component*>(cues_.get()); }, {}, {}, "cues"});
+    workbench_.registerView({"stage", "Stage", "floating", [this] { return static_cast<juce::Component*>(stage_.get()); }, {}, {}, "show"});
     // Icon tooltips on the rails name the key that toggles the view.
     workbench_.shortcutFor = [this](const std::string& id) {
         const int cmd = id == "browser" ? cmdViewBrowser : id == "mix" ? cmdViewMix : id == "devices" ? cmdViewDevices
-                        : id == "log"   ? cmdViewLog : 0;
+                        : id == "log"   ? cmdViewLog : id == "cues" ? cmdViewCues : id == "stage" ? cmdViewStage : 0;
         if (cmd == 0) return juce::String();
         const auto keys = commands_.getKeyMappings()->getKeyPressesAssignedToCommand(cmd);
         return keys.isEmpty() ? juce::String() : keys.getFirst().getTextDescriptionWithIcons();
@@ -2438,7 +2515,8 @@ void MainComponent::getAllCommands(juce::Array<juce::CommandID>& ids) {
                   cmdViewDevices, cmdViewDrums, cmdViewLog, cmdCloseDock, cmdSettings, cmdExtensions, cmdScanPlugins,
                   cmdAudioSettings, cmdGoToStart, cmdGoToEnd, cmdZoomIn, cmdZoomOut, cmdZoomFit, cmdSplit,
                   cmdCopy, cmdPaste, cmdSnap, cmdDuplicate, cmdDelete, cmdFoldGroups, cmdUnfoldGroups, cmdShortcuts,
-                  cmdAddMarker, cmdPrevMarker, cmdNextMarker, cmdViewBrowser, cmdImport});
+                  cmdAddMarker, cmdPrevMarker, cmdNextMarker, cmdViewBrowser, cmdImport, cmdCueGo, cmdViewCues,
+                  cmdViewStage, cmdFindMissing});
 }
 
 void MainComponent::getCommandInfo(juce::CommandID id, juce::ApplicationCommandInfo& info) {
@@ -2580,6 +2658,23 @@ void MainComponent::getCommandInfo(juce::CommandID id, juce::ApplicationCommandI
             info.addDefaultKeypress('b', 0);
             info.setTicked(workbench_.isShowing("browser"));
             break;
+        case cmdFindMissing:
+            info.setInfo("Find Missing Audio...", "Look for audio files this project uses that have moved", "File", 0);
+            info.setActive(editable);
+            break;
+        case cmdCueGo:
+            info.setInfo("Go", "Cue list: play the cue that is ready, or go on to the next cue at the end of this one", "Transport", 0);
+            info.addDefaultKeypress('g', 0);
+            break;
+        case cmdViewCues:
+            info.setInfo("Cues", "The cue list: markers in play order with follow actions", "View", 0);
+            info.addDefaultKeypress('q', 0);
+            info.setTicked(workbench_.isShowing("cues"));
+            break;
+        case cmdViewStage:
+            info.setInfo("Stage View", "The cue now, the time left and what comes next, in big type", "View", 0);
+            info.setTicked(workbench_.isShowing("stage"));
+            break;
         case cmdImport:
             info.setInfo("Import Audio...", "Put audio files on the selected track at the playhead (or new tracks)", "File", 0);
             info.addDefaultKeypress('i', cmd);
@@ -2707,6 +2802,9 @@ bool MainComponent::perform(const InvocationInfo& info) {
         case cmdGoToStart: s.locateSeconds(0.0); break;
         case cmdAddMarker: arrange_.addMarkerAtPlayhead(); break;
         case cmdViewBrowser: workbench_.toggleView("browser"); break;
+        case cmdCueGo: cues_->go(); break;
+        case cmdViewCues: workbench_.toggleView("cues"); break;
+        case cmdViewStage: workbench_.toggleView("stage"); break;
         case cmdImport: {
             chooser_ = std::make_unique<juce::FileChooser>("Import audio or Faust files", juce::File(),
                                                            Importer::audioPattern() + ";*.dsp");
@@ -2719,6 +2817,10 @@ bool MainComponent::perform(const InvocationInfo& info) {
                                   });
             break;
         }
+        case cmdFindMissing:
+            findMissingAudio(*session_, api_ ? &api_->samples() : nullptr, importFolder(),
+                             [this](const juce::String& line) { log(line); }, false);
+            break;
         case cmdPrevMarker: arrange_.jumpToMarker(-1); break;
         case cmdNextMarker: arrange_.jumpToMarker(1); break;
         case cmdGoToEnd: s.locateSeconds(arrange_.contentEndSeconds()); break;
@@ -2783,6 +2885,7 @@ juce::PopupMenu MainComponent::menuNamed(const juce::String& name) {
         m.addCommandItem(c, cmdSaveAs);
         m.addSeparator();
         m.addCommandItem(c, cmdImport);
+        m.addCommandItem(c, cmdFindMissing);
         m.addCommandItem(c, cmdExportMix);
         m.addSeparator();
         m.addCommandItem(c, cmdDemoTwoClocks);
@@ -2819,6 +2922,7 @@ juce::PopupMenu MainComponent::menuNamed(const juce::String& name) {
         m.addCommandItem(c, cmdPrevMarker);
         m.addCommandItem(c, cmdNextMarker);
         m.addSeparator();
+        m.addCommandItem(c, cmdCueGo);
         m.addCommandItem(c, cmdShowSafe);
         m.addSeparator();
         m.addItem("Sync (Link, MIDI clock)...", [this] { sync_->showMenu(syncButton_); });
@@ -2827,6 +2931,8 @@ juce::PopupMenu MainComponent::menuNamed(const juce::String& name) {
         m.addCommandItem(c, cmdViewDevices);
         m.addCommandItem(c, cmdViewDrums);
         m.addCommandItem(c, cmdViewBrowser);
+        m.addCommandItem(c, cmdViewCues);
+        m.addCommandItem(c, cmdViewStage);
         m.addCommandItem(c, cmdCloseDock);
         m.addSeparator();
         m.addCommandItem(c, cmdZoomIn);

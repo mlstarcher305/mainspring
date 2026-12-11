@@ -103,6 +103,7 @@ struct Clip {
     std::vector<GainPoint> envelope;  // by source time; empty = flat
     bool stretch = false;  // follow the track's tempo
     double sourceBpm = 120.0;
+    bool missing = false;  // the file was not found when the project opened: silence
 
     // Clips measured in quarters: MIDI, and audio that follows the tempo.
     bool inQuarters() const { return type == Type::Midi || stretch; }

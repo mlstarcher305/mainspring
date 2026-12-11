@@ -100,7 +100,7 @@ export const tools = [
   {
     "name": "transport_locate",
     "method": "transport.locate",
-    "description": "Move the playhead.\n\nEvery clock jumps to where it would be at that moment. Works while playing or stopped.\n\nExample (Go to 2 seconds): {\"seconds\":2}",
+    "description": "Move the playhead.\n\nEvery clock jumps to where it would be at that moment. Works while playing or stopped. While playing with launch quantize on, it waits for the next grid line (see transport.setQuantize).\n\nExample (Go to 2 seconds): {\"seconds\":2}",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -933,335 +933,6 @@ export const tools = [
         "track",
         "slot",
         "kind"
-      ],
-      "additionalProperties": false
-    },
-    "annotations": {
-      "readOnlyHint": false,
-      "destructiveHint": false,
-      "openWorldHint": false
-    }
-  },
-  {
-    "name": "racks_get",
-    "method": "racks.get",
-    "description": "Read the rack in a slot: its chains, devices, zones and macros.\n\nLoad a new rack with slots.set kind \"rack\" (name \"audio\" or \"instrument\"), or wrap what a slot holds with racks.group. Its knobs are ordinary parameters of the slot: see mixer.parameters.\n\nCan fail with: 1001 Not found.\n\nExample (Read a new audio rack): {\"strip\":\"drums\",\"slot\":1}",
-    "inputSchema": {
-      "type": "object",
-      "properties": {
-        "strip": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 64,
-          "description": "The track or group."
-        },
-        "slot": {
-          "type": "integer",
-          "minimum": 0,
-          "maximum": 127,
-          "description": "The slot that holds the rack."
-        }
-      },
-      "required": [
-        "strip",
-        "slot"
-      ],
-      "additionalProperties": false
-    },
-    "annotations": {
-      "readOnlyHint": true,
-      "openWorldHint": false
-    }
-  },
-  {
-    "name": "racks_set",
-    "method": "racks.set",
-    "description": "Change a rack: add or remove chains and devices, set zones, map macros, add modulators.\n\nSend the whole rack back with your changes. Devices whose id and source stay the same keep running (with their sound and settings); new ones load now, removed ones stop. Give new chains, devices and modulators new ids (c, d and m followed by a number, see nextId). A macro moves each mapped device parameter from min (macro at 0) to max (macro at 1). One undo step. Modulators move macros by themselves; their settings are parameters (see Rack).\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1003 Capability unavailable; 1007 Only from this computer; 1010 Show-safe mode is on.\n\nExample (A dry chain and a wet chain picked by the chain selector): {\"strip\":\"drums\",\"slot\":1,\"rack\":{\"type\":\"audio\",\"chains\":[{\"id\":\"c1\",\"name\":\"Dry\",\"devices\":[]},{\"id\":\"c2\",\"name\":\"Wet\",\"select\":[64,127],\"devices\":[]}],\"macros\":[{\"name\":\"Space\"}]}}",
-    "inputSchema": {
-      "type": "object",
-      "properties": {
-        "strip": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 64,
-          "description": "The track or group."
-        },
-        "slot": {
-          "type": "integer",
-          "minimum": 0,
-          "maximum": 127,
-          "description": "The slot that holds the rack."
-        },
-        "rack": {
-          "type": "object",
-          "description": "The rack as racks.get gives it (errors and now are ignored).",
-          "required": [
-            "type",
-            "chains",
-            "macros"
-          ],
-          "properties": {
-            "type": {
-              "type": "string",
-              "enum": [
-                "audio",
-                "instrument"
-              ]
-            },
-            "nextId": {
-              "type": "integer",
-              "minimum": 1,
-              "description": "Next free number for new chain (c), device (d) and modulator (m) ids."
-            },
-            "chains": {
-              "type": "array",
-              "maxItems": 32,
-              "items": {
-                "type": "object",
-                "required": [
-                  "id"
-                ],
-                "properties": {
-                  "id": {
-                    "type": "string",
-                    "description": "Like c1. Stays the same for the chain's life."
-                  },
-                  "name": {
-                    "type": "string",
-                    "maxLength": 200
-                  },
-                  "keys": {
-                    "type": "array",
-                    "items": {
-                      "type": "integer",
-                      "minimum": 0,
-                      "maximum": 127
-                    },
-                    "minItems": 2,
-                    "maxItems": 2,
-                    "description": "Lowest and highest note this chain plays (instrument racks). Default [0, 127]."
-                  },
-                  "velocities": {
-                    "type": "array",
-                    "items": {
-                      "type": "integer",
-                      "minimum": 1,
-                      "maximum": 127
-                    },
-                    "minItems": 2,
-                    "maxItems": 2,
-                    "description": "Velocities this chain plays (instrument racks). Default [1, 127]."
-                  },
-                  "select": {
-                    "type": "array",
-                    "items": {
-                      "type": "integer",
-                      "minimum": 0,
-                      "maximum": 127
-                    },
-                    "minItems": 2,
-                    "maxItems": 2,
-                    "description": "Chain selector values that turn this chain on. Default [0, 127]."
-                  },
-                  "devices": {
-                    "type": "array",
-                    "maxItems": 64,
-                    "items": {
-                      "type": "object",
-                      "required": [
-                        "id",
-                        "spec"
-                      ],
-                      "properties": {
-                        "id": {
-                          "type": "string",
-                          "description": "Like d2. Stays the same for the device's life; devices keep running while ids stay."
-                        },
-                        "spec": {
-                          "type": "object",
-                          "description": "What to load, as for slots.set: kind (builtin, faust, wasm, plugin), name, code, path, pluginId, sandbox, state.",
-                          "required": [
-                            "kind"
-                          ],
-                          "properties": {
-                            "kind": {
-                              "type": "string"
-                            }
-                          }
-                        }
-                      }
-                    }
-                  }
-                }
-              }
-            },
-            "macros": {
-              "type": "array",
-              "minItems": 1,
-              "maxItems": 16,
-              "items": {
-                "type": "object",
-                "properties": {
-                  "name": {
-                    "type": "string",
-                    "maxLength": 200
-                  },
-                  "maps": {
-                    "type": "array",
-                    "items": {
-                      "type": "object",
-                      "required": [
-                        "device",
-                        "param"
-                      ],
-                      "properties": {
-                        "device": {
-                          "type": "string"
-                        },
-                        "param": {
-                          "type": "string"
-                        },
-                        "min": {
-                          "type": "number",
-                          "description": "The parameter's value at macro 0."
-                        },
-                        "max": {
-                          "type": "number",
-                          "description": "The parameter's value at macro 1."
-                        }
-                      }
-                    }
-                  }
-                }
-              }
-            },
-            "modulators": {
-              "type": "array",
-              "maxItems": 16,
-              "description": "Modulators that move macros by themselves. Each adds its output times amount to the macros it targets. Their settings are parameters <id>.<setting> (all: on, depth; lfo: shape, sync, rate, division, phase; random: sync, rate, division, smooth; steps: division, glide, s1..sN; envelope: attack, decay, sustain, release in ms; follower: attack, release, gain; signal: value, smooth). A signal modulator's value is a plain 0..1 input, so automation, signal lanes, MIDI learn, OSC and extensions can all drive macros through it.",
-              "items": {
-                "type": "object",
-                "required": [
-                  "id",
-                  "type"
-                ],
-                "properties": {
-                  "id": {
-                    "type": "string",
-                    "description": "Like m1. Stays the same for the modulator's life."
-                  },
-                  "type": {
-                    "type": "string",
-                    "enum": [
-                      "lfo",
-                      "random",
-                      "steps",
-                      "envelope",
-                      "follower",
-                      "signal"
-                    ],
-                    "description": "lfo: a wave, free in Hz or locked to the track's own clock. random: sample and hold, smoothable. steps: a step sequencer on the clock. envelope: opens on the notes the rack hears. follower: follows the audio level. signal: a 0..1 input anything can set."
-                  },
-                  "name": {
-                    "type": "string",
-                    "maxLength": 200
-                  },
-                  "steps": {
-                    "type": "integer",
-                    "minimum": 1,
-                    "maximum": 32,
-                    "description": "Steps: how many (default 8)."
-                  },
-                  "targets": {
-                    "type": "array",
-                    "items": {
-                      "type": "object",
-                      "required": [
-                        "macro"
-                      ],
-                      "properties": {
-                        "macro": {
-                          "type": "integer",
-                          "minimum": 1,
-                          "maximum": 16,
-                          "description": "Which macro, 1 for macro1."
-                        },
-                        "amount": {
-                          "type": "number",
-                          "minimum": -1,
-                          "maximum": 1,
-                          "description": "How far it moves the macro: output times amount (default 0.5)."
-                        }
-                      }
-                    }
-                  }
-                }
-              }
-            },
-            "errors": {
-              "type": "object",
-              "additionalProperties": {
-                "type": "string"
-              },
-              "description": "Devices that failed to load, by id, with why. Read only."
-            },
-            "now": {
-              "type": "object",
-              "description": "Read only: where each macro is now with its modulation (0..1), and each modulator's output (lfo and random -1..1, the others 0..1).",
-              "properties": {
-                "macros": {
-                  "type": "array",
-                  "items": {
-                    "type": "number"
-                  }
-                },
-                "modulators": {
-                  "type": "array",
-                  "items": {
-                    "type": "number"
-                  }
-                }
-              }
-            }
-          }
-        }
-      },
-      "required": [
-        "strip",
-        "slot",
-        "rack"
-      ],
-      "additionalProperties": false
-    },
-    "annotations": {
-      "readOnlyHint": false,
-      "destructiveHint": false,
-      "openWorldHint": false
-    }
-  },
-  {
-    "name": "racks_group",
-    "method": "racks.group",
-    "description": "Put what a slot holds into a new rack, as its first chain.\n\nThe device keeps its settings, parameter values, automation and controls (their targets move from param:SLOT:ID to param:SLOT:dN.ID). An instrument slot becomes an instrument rack, an effect an audio rack. One undo step.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (Wrap the synth in an instrument rack): {\"strip\":\"drums\",\"slot\":0}",
-    "inputSchema": {
-      "type": "object",
-      "properties": {
-        "strip": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 64,
-          "description": "The track or group."
-        },
-        "slot": {
-          "type": "integer",
-          "minimum": 0,
-          "maximum": 127,
-          "description": "The slot that holds the rack."
-        }
-      },
-      "required": [
-        "strip",
-        "slot"
       ],
       "additionalProperties": false
     },
@@ -5518,6 +5189,484 @@ export const tools = [
     }
   },
   {
+    "name": "samples_roots",
+    "method": "samples.roots",
+    "description": "List the library folders and how the scan is going.\n\nLibrary folders are the user's sample folders; everything under them is indexed in the background.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {},
+      "required": [],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "samples_addRoot",
+    "method": "samples.addRoot",
+    "description": "Add a sample folder to the library and scan it.\n\nScanning runs in the background (samples.changed reports progress). A folder inside one already in the library is refused; a parent of folders in the library takes their place.\n\nOnly works for programs on the same computer as Signalbox (this MCP server normally is).\n\nCan fail with: 1004 Invalid value; 1007 Only from this computer.\n\nExample (Add a folder): {\"path\":\"{repo}/tests/references\"}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The folder."
+        }
+      },
+      "required": [
+        "path"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "samples_removeRoot",
+    "method": "samples.removeRoot",
+    "description": "Take a folder out of the library.\n\nIts samples leave the index; tags and favorites are kept and come back if the folder is added again. No files are touched.\n\nOnly works for programs on the same computer as Signalbox (this MCP server normally is).\n\nCan fail with: 1001 Not found; 1007 Only from this computer.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The folder, as samples.roots lists it."
+        }
+      },
+      "required": [
+        "path"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "samples_scan",
+    "method": "samples.scan",
+    "description": "Look for new, changed and deleted files in the library folders.\n\nReturns at once; only new or changed files are analysed again.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string",
+          "description": "One library folder; left out, all of them."
+        }
+      },
+      "required": [],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "samples_search",
+    "method": "samples.search",
+    "description": "Find samples by words, type, tempo, key, tags and more.\n\nEvery word must appear in the name, folders, category, tags, collections or key; a word starting with - must not. With a tempo range, samples without a tempo are left out.\n\nCan fail with: 1004 Invalid value.\n\nExample (An empty library): {\"text\":\"kick\",\"type\":\"one-shot\"}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "text": {
+          "type": "string",
+          "maxLength": 500,
+          "description": "Words to look for."
+        },
+        "type": {
+          "type": "string",
+          "enum": [
+            "loop",
+            "one-shot",
+            ""
+          ],
+          "description": "Only loops or only one-shots."
+        },
+        "category": {
+          "type": "string",
+          "description": "Only this category (see Sample.category)."
+        },
+        "bpmMin": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Slowest tempo."
+        },
+        "bpmMax": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Fastest tempo."
+        },
+        "key": {
+          "type": "string",
+          "maxLength": 20,
+          "description": "Only this key (C, F#m, Bb minor ...)."
+        },
+        "keyRelative": {
+          "type": "boolean",
+          "description": "Also the relative major or minor (Am with C)."
+        },
+        "favorites": {
+          "type": "boolean",
+          "description": "Only favorites."
+        },
+        "tag": {
+          "type": "string",
+          "description": "Only samples with this tag."
+        },
+        "collection": {
+          "type": "string",
+          "description": "Only samples in this collection."
+        },
+        "root": {
+          "type": "string",
+          "description": "Only under this library folder."
+        },
+        "maxSeconds": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Only samples this short or shorter."
+        },
+        "sort": {
+          "type": "string",
+          "enum": [
+            "name",
+            "bpm",
+            "key",
+            "length",
+            "recent",
+            "added"
+          ],
+          "description": "Order: name (default), bpm, key, length, recent (last used first), added (newest file first)."
+        },
+        "offset": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Skip this many (paging)."
+        },
+        "limit": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1000,
+          "description": "At most this many (default 100)."
+        }
+      },
+      "required": [],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "samples_get",
+    "method": "samples.get",
+    "description": "One sample's details.\n\nCan fail with: 1001 Not found.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096,
+          "description": "The file."
+        }
+      },
+      "required": [
+        "path"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "samples_update",
+    "method": "samples.update",
+    "description": "Favorite, tag or file a sample, or correct its tempo, key, type or category.\n\nOnly the fields given change. tags and collections replace the lists. null puts tempo, key, type or category back to what analysis found. A file outside the library can be tagged from this computer too; it is analysed on the spot.\n\nCan fail with: 1001 Not found; 1007 Only from this computer.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096,
+          "description": "The file."
+        },
+        "favorite": {
+          "type": "boolean",
+          "description": "Star it."
+        },
+        "tags": {
+          "type": "array",
+          "maxItems": 100,
+          "items": {
+            "type": "string",
+            "maxLength": 100
+          },
+          "description": "Its tags, all of them."
+        },
+        "collections": {
+          "type": "array",
+          "maxItems": 100,
+          "items": {
+            "type": "string",
+            "maxLength": 100
+          },
+          "description": "The collections it is in, all of them."
+        },
+        "bpm": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 999,
+          "description": "Its tempo; 0 for none; null: back to the detected one."
+        },
+        "key": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 20,
+          "description": "Its key; empty for none; null: back to the detected one."
+        },
+        "type": {
+          "oneOf": [
+            {
+              "type": "string",
+              "enum": [
+                "loop",
+                "one-shot"
+              ],
+              "description": "A loop repeats in time with a tempo; a one-shot is a single sound (a hit, a note, an effect)."
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Loop or one-shot; null: back to the detected one."
+        },
+        "category": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 50,
+          "description": "Its category; null: back to the detected one."
+        }
+      },
+      "required": [
+        "path"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "samples_facets",
+    "method": "samples.facets",
+    "description": "What the library holds: counts by category, key, tag and collection.\n\nUseful for filter menus.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {},
+      "required": [],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "samples_renameCollection",
+    "method": "samples.renameCollection",
+    "description": "Rename a collection, or remove it (empty name) from every sample.\n\nExample (No such collection): {\"from\":\"Old\",\"to\":\"New\"}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "from": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The collection."
+        },
+        "to": {
+          "type": "string",
+          "description": "Its new name; empty removes it."
+        }
+      },
+      "required": [
+        "from",
+        "to"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "samples_preview",
+    "method": "samples.preview",
+    "description": "Audition a sample on the main outputs, transport running or not.\n\nStarting another sample replaces the one playing. With sync, a sample with a tempo is stretched to the project tempo (pitch kept) and, when the transport runs, starts in time with the beat.\n\nOnly works for programs on the same computer as Signalbox (this MCP server normally is).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1007 Only from this computer.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096,
+          "description": "Any audio file on this computer."
+        },
+        "sync": {
+          "type": "boolean",
+          "description": "Follow the project tempo."
+        },
+        "loop": {
+          "type": "boolean",
+          "description": "Repeat until stopped."
+        },
+        "gain": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 2,
+          "description": "Level, default 0.7."
+        },
+        "start": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Start this many seconds in."
+        }
+      },
+      "required": [
+        "path"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "samples_stopPreview",
+    "method": "samples.stopPreview",
+    "description": "Stop auditioning.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {},
+      "required": [],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "samples_previewState",
+    "method": "samples.previewState",
+    "description": "What is being auditioned, and where it is.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {},
+      "required": [],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "samples_missing",
+    "method": "samples.missing",
+    "description": "Audio files the open project uses that can't be found, with library files of the same name.\n\nClips whose file is missing play silence until relinked; saving keeps the path they expect.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {},
+      "required": [],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "samples_relink",
+    "method": "samples.relink",
+    "description": "Point every clip that uses a missing (or any) file at another WAV file.\n\nEach clip keeps where it starts and which part of the source it plays. Undoable.\n\nOnly works for programs on the same computer as Signalbox (this MCP server normally is).\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1004 Invalid value; 1007 Only from this computer; 1010 Show-safe mode is on.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "from": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The file the clips use now."
+        },
+        "to": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The WAV file to use instead."
+        }
+      },
+      "required": [
+        "from",
+        "to"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "samples_relinkFound",
+    "method": "samples.relinkFound",
+    "description": "Relink every missing file that the library has a likely match for.\n\nA match is a library file with the same name (the same size wins). Undoable, one step per file. Each relinked track sends track.changed.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1010 Show-safe mode is on.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {},
+      "required": [],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
     "name": "tracks_setMidiOutput",
     "method": "tracks.setMidiOutput",
     "description": "Send a track's MIDI to an external synth or another program.\n\nThe track's notes and controllers (from its clips and the live input it monitors) go to the named MIDI output as well as to its instrument, sample-accurate within each audio block. Empty its instrument slot to hear only the external synth. A note-off goes out only for a note that was sent, and changing or clearing the output ends notes left sounding on the old one. The host opens the output by name; when no output has that name nothing is sent. One undo step.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1010 Show-safe mode is on.\n\nExample (Play the bells on an external synth, channel 2): {\"track\":\"bells\",\"device\":\"IAC Driver Bus 1\",\"channel\":2}",
@@ -5547,6 +5696,335 @@ export const tools = [
       "required": [
         "track",
         "device"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "racks_get",
+    "method": "racks.get",
+    "description": "Read the rack in a slot: its chains, devices, zones and macros.\n\nLoad a new rack with slots.set kind \"rack\" (name \"audio\" or \"instrument\"), or wrap what a slot holds with racks.group. Its knobs are ordinary parameters of the slot: see mixer.parameters.\n\nCan fail with: 1001 Not found.\n\nExample (Read a new audio rack): {\"strip\":\"drums\",\"slot\":1}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "strip": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The track or group."
+        },
+        "slot": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 127,
+          "description": "The slot that holds the rack."
+        }
+      },
+      "required": [
+        "strip",
+        "slot"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "racks_set",
+    "method": "racks.set",
+    "description": "Change a rack: add or remove chains and devices, set zones, map macros, add modulators.\n\nSend the whole rack back with your changes. Devices whose id and source stay the same keep running (with their sound and settings); new ones load now, removed ones stop. Give new chains, devices and modulators new ids (c, d and m followed by a number, see nextId). A macro moves each mapped device parameter from min (macro at 0) to max (macro at 1). One undo step. Modulators move macros by themselves; their settings are parameters (see Rack).\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1003 Capability unavailable; 1007 Only from this computer; 1010 Show-safe mode is on.\n\nExample (A dry chain and a wet chain picked by the chain selector): {\"strip\":\"drums\",\"slot\":1,\"rack\":{\"type\":\"audio\",\"chains\":[{\"id\":\"c1\",\"name\":\"Dry\",\"devices\":[]},{\"id\":\"c2\",\"name\":\"Wet\",\"select\":[64,127],\"devices\":[]}],\"macros\":[{\"name\":\"Space\"}]}}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "strip": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The track or group."
+        },
+        "slot": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 127,
+          "description": "The slot that holds the rack."
+        },
+        "rack": {
+          "type": "object",
+          "description": "The rack as racks.get gives it (errors and now are ignored).",
+          "required": [
+            "type",
+            "chains",
+            "macros"
+          ],
+          "properties": {
+            "type": {
+              "type": "string",
+              "enum": [
+                "audio",
+                "instrument"
+              ]
+            },
+            "nextId": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "Next free number for new chain (c), device (d) and modulator (m) ids."
+            },
+            "chains": {
+              "type": "array",
+              "maxItems": 32,
+              "items": {
+                "type": "object",
+                "required": [
+                  "id"
+                ],
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "description": "Like c1. Stays the same for the chain's life."
+                  },
+                  "name": {
+                    "type": "string",
+                    "maxLength": 200
+                  },
+                  "keys": {
+                    "type": "array",
+                    "items": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 127
+                    },
+                    "minItems": 2,
+                    "maxItems": 2,
+                    "description": "Lowest and highest note this chain plays (instrument racks). Default [0, 127]."
+                  },
+                  "velocities": {
+                    "type": "array",
+                    "items": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 127
+                    },
+                    "minItems": 2,
+                    "maxItems": 2,
+                    "description": "Velocities this chain plays (instrument racks). Default [1, 127]."
+                  },
+                  "select": {
+                    "type": "array",
+                    "items": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 127
+                    },
+                    "minItems": 2,
+                    "maxItems": 2,
+                    "description": "Chain selector values that turn this chain on. Default [0, 127]."
+                  },
+                  "devices": {
+                    "type": "array",
+                    "maxItems": 64,
+                    "items": {
+                      "type": "object",
+                      "required": [
+                        "id",
+                        "spec"
+                      ],
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "description": "Like d2. Stays the same for the device's life; devices keep running while ids stay."
+                        },
+                        "spec": {
+                          "type": "object",
+                          "description": "What to load, as for slots.set: kind (builtin, faust, wasm, plugin), name, code, path, pluginId, sandbox, state.",
+                          "required": [
+                            "kind"
+                          ],
+                          "properties": {
+                            "kind": {
+                              "type": "string"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "macros": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 16,
+              "items": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "maxLength": 200
+                  },
+                  "maps": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "required": [
+                        "device",
+                        "param"
+                      ],
+                      "properties": {
+                        "device": {
+                          "type": "string"
+                        },
+                        "param": {
+                          "type": "string"
+                        },
+                        "min": {
+                          "type": "number",
+                          "description": "The parameter's value at macro 0."
+                        },
+                        "max": {
+                          "type": "number",
+                          "description": "The parameter's value at macro 1."
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "modulators": {
+              "type": "array",
+              "maxItems": 16,
+              "description": "Modulators that move macros by themselves. Each adds its output times amount to the macros it targets. Their settings are parameters <id>.<setting> (all: on, depth; lfo: shape, sync, rate, division, phase; random: sync, rate, division, smooth; steps: division, glide, s1..sN; envelope: attack, decay, sustain, release in ms; follower: attack, release, gain; signal: value, smooth). A signal modulator's value is a plain 0..1 input, so automation, signal lanes, MIDI learn, OSC and extensions can all drive macros through it.",
+              "items": {
+                "type": "object",
+                "required": [
+                  "id",
+                  "type"
+                ],
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "description": "Like m1. Stays the same for the modulator's life."
+                  },
+                  "type": {
+                    "type": "string",
+                    "enum": [
+                      "lfo",
+                      "random",
+                      "steps",
+                      "envelope",
+                      "follower",
+                      "signal"
+                    ],
+                    "description": "lfo: a wave, free in Hz or locked to the track's own clock. random: sample and hold, smoothable. steps: a step sequencer on the clock. envelope: opens on the notes the rack hears. follower: follows the audio level. signal: a 0..1 input anything can set."
+                  },
+                  "name": {
+                    "type": "string",
+                    "maxLength": 200
+                  },
+                  "steps": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 32,
+                    "description": "Steps: how many (default 8)."
+                  },
+                  "targets": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "required": [
+                        "macro"
+                      ],
+                      "properties": {
+                        "macro": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 16,
+                          "description": "Which macro, 1 for macro1."
+                        },
+                        "amount": {
+                          "type": "number",
+                          "minimum": -1,
+                          "maximum": 1,
+                          "description": "How far it moves the macro: output times amount (default 0.5)."
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "errors": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "string"
+              },
+              "description": "Devices that failed to load, by id, with why. Read only."
+            },
+            "now": {
+              "type": "object",
+              "description": "Read only: where each macro is now with its modulation (0..1), and each modulator's output (lfo and random -1..1, the others 0..1).",
+              "properties": {
+                "macros": {
+                  "type": "array",
+                  "items": {
+                    "type": "number"
+                  }
+                },
+                "modulators": {
+                  "type": "array",
+                  "items": {
+                    "type": "number"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "required": [
+        "strip",
+        "slot",
+        "rack"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "racks_group",
+    "method": "racks.group",
+    "description": "Put what a slot holds into a new rack, as its first chain.\n\nThe device keeps its settings, parameter values, automation and controls (their targets move from param:SLOT:ID to param:SLOT:dN.ID). An instrument slot becomes an instrument rack, an effect an audio rack. One undo step.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (Wrap the synth in an instrument rack): {\"strip\":\"drums\",\"slot\":0}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "strip": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The track or group."
+        },
+        "slot": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 127,
+          "description": "The slot that holds the rack."
+        }
+      },
+      "required": [
+        "strip",
+        "slot"
       ],
       "additionalProperties": false
     },
@@ -6050,6 +6528,337 @@ export const tools = [
     "annotations": {
       "readOnlyHint": false,
       "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "transport_setQuantize",
+    "method": "transport.setQuantize",
+    "description": "Set launch quantize: when locates, Stop and cue jumps happen while playing.\n\nSaved with the project. See LaunchQuantize.\n\nExample (Jumps wait for the next bar): {\"quantize\":\"1bar\"}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "quantize": {
+          "type": "string",
+          "enum": [
+            "none",
+            "1/4",
+            "1/2",
+            "1bar",
+            "2bars",
+            "4bars",
+            "8bars"
+          ],
+          "description": "none, 1/4, 1/2, 1bar, 2bars, 4bars or 8bars."
+        }
+      },
+      "required": [
+        "quantize"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "cues_list",
+    "method": "cues.list",
+    "description": "The cue list, in play order, and where the playhead is in it.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {},
+      "required": [],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "cues_add",
+    "method": "cues.add",
+    "description": "Add a cue that starts at a marker.\n\nUndoable. It ends at the next marker in time unless given an end, and goes on to the next cue unless given another follow action.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (Cue the verse): {\"marker\":\"m1\"}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "marker": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The marker it starts at."
+        },
+        "index": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Where in the list (0 is first); left out to add it at the end."
+        },
+        "follow": {
+          "type": "string",
+          "enum": [
+            "next",
+            "stop",
+            "wait",
+            "loop"
+          ],
+          "description": "What happens at its end."
+        },
+        "wait": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 3600,
+          "description": "Seconds before the next cue plays, for follow wait (up to an hour)."
+        },
+        "end": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 64,
+          "description": "The marker it ends at; null or left out for the next marker in time."
+        },
+        "name": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1,
+          "maxLength": 200,
+          "description": "Its own name; null or left out to use the marker's."
+        }
+      },
+      "required": [
+        "marker"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "cues_update",
+    "method": "cues.update",
+    "description": "Change a cue's marker, end, name, follow action or wait.\n\nUndoable. Only the fields given change.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (Stop after the verse, wait 4 seconds, then play on): {\"id\":\"q1\",\"follow\":\"wait\",\"wait\":4}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "The cue.",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "marker": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The marker it starts at."
+        },
+        "follow": {
+          "type": "string",
+          "enum": [
+            "next",
+            "stop",
+            "wait",
+            "loop"
+          ],
+          "description": "What happens at its end."
+        },
+        "wait": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 3600,
+          "description": "Seconds before the next cue plays, for follow wait (up to an hour)."
+        },
+        "end": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 64,
+          "description": "The marker it ends at; null or left out for the next marker in time."
+        },
+        "name": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1,
+          "maxLength": 200,
+          "description": "Its own name; null or left out to use the marker's."
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "cues_remove",
+    "method": "cues.remove",
+    "description": "Remove a cue (its marker stays).\n\nUndoable.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1010 Show-safe mode is on.\n\nExample (Remove a cue): {\"id\":\"q1\"}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "The cue.",
+          "minLength": 1,
+          "maxLength": 64
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "cues_move",
+    "method": "cues.move",
+    "description": "Move a cue to another place in the play order.\n\nUndoable.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1010 Show-safe mode is on.\n\nExample (Play the chorus first): {\"id\":\"q2\",\"index\":0}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "The cue.",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "index": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Its new place (0 is first)."
+        }
+      },
+      "required": [
+        "id",
+        "index"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "cues_fromMarkers",
+    "method": "cues.fromMarkers",
+    "description": "Replace the cue list with one cue per marker, in time order, each going on to the next.\n\nUndoable. A quick start: then reorder and change follow actions.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1010 Show-safe mode is on.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {},
+      "required": [],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "cues_get",
+    "method": "cues.get",
+    "description": "Where the playhead is in the cue list.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {},
+      "required": [],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "cues_go",
+    "method": "cues.go",
+    "description": "Go: the one button for playing a cue list.\n\nStopped, it plays the current cue (or the first). While a wait counts down, it plays the next cue now. While playing, it queues the next cue for the end of this one, which also ends a loop and skips a stop.\n\nCan fail with: 1004 Invalid value.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {},
+      "required": [],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "cues_jump",
+    "method": "cues.jump",
+    "description": "Go to a cue: now, at the next bar, or at the end of the cue playing.\n\nWhile stopped it goes there at once, and plays if play is true (otherwise it stands ready there for Go). A queued jump can be dropped with cues.cancel.\n\nCan fail with: 1001 Not found; 1004 Invalid value.\n\nExample (Stand ready at the chorus): {\"cue\":\"q2\",\"play\":false}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "cue": {
+          "type": "string",
+          "description": "The cue.",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "when": {
+          "type": "string",
+          "enum": [
+            "now",
+            "bar",
+            "end"
+          ],
+          "description": "now (the default), bar (the next bar line of the first clock) or end (of the cue playing)."
+        },
+        "play": {
+          "type": "boolean",
+          "description": "Start playing when stopped (default true)."
+        }
+      },
+      "required": [
+        "cue"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "cues_cancel",
+    "method": "cues.cancel",
+    "description": "Drop a queued jump and stop a wait from playing.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {},
+      "required": [],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
       "openWorldHint": false
     }
   },
@@ -6637,6 +7446,18 @@ export const events = [
   {
     "name": "performance.dropout",
     "summary": "The audio ran late or the device dropped out. Sent at most once a second while it keeps happening."
+  },
+  {
+    "name": "samples.changed",
+    "summary": "The sample library changed: a scan made progress or finished, or a sample was tagged, starred or corrected. At most a few times a second."
+  },
+  {
+    "name": "cues.changed",
+    "summary": "The cue list changed: a cue was added, removed, moved or changed, or a marker it uses moved."
+  },
+  {
+    "name": "cues.state",
+    "summary": "The current cue, a queued jump or a wait changed: a cue started, stopped, or is counting down."
   },
   {
     "name": "drums.pads",

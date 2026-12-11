@@ -477,60 +477,6 @@ Example, put the synth on the drums:
 signalbox slots set drums 0 builtin --name synth
 ```
 
-## racks
-
-### signalbox racks get
-
-Read the rack in a slot: its chains, devices, zones and macros.
-
-```
-signalbox racks get <strip> <slot>
-```
-
-- `<strip>` (string): The track or group.
-- `<slot>` (integer): The slot that holds the rack.
-
-Example, read a new audio rack:
-
-```sh
-signalbox racks get drums 1
-```
-
-### signalbox racks set
-
-Change a rack: add or remove chains and devices, set zones, map macros, add modulators.
-
-```
-signalbox racks set <strip> <slot> <rack>
-```
-
-- `<strip>` (string): The track or group.
-- `<slot>` (integer): The slot that holds the rack.
-- `<rack>` (json): The rack as racks.get gives it (errors and now are ignored).
-
-Example, a dry chain and a wet chain picked by the chain selector:
-
-```sh
-signalbox racks set drums 1 '{"type":"audio","chains":[{"id":"c1","name":"Dry","devices":[]},{"id":"c2","name":"Wet","select":[64,127],"devices":[]}],"macros":[{"name":"Space"}]}'
-```
-
-### signalbox racks group
-
-Put what a slot holds into a new rack, as its first chain.
-
-```
-signalbox racks group <strip> <slot>
-```
-
-- `<strip>` (string): The track or group.
-- `<slot>` (integer): The slot that holds the rack.
-
-Example, wrap the synth in an instrument rack:
-
-```sh
-signalbox racks group drums 0
-```
-
 ## clips
 
 ### signalbox clips add-midi
@@ -2413,6 +2359,233 @@ Example, start counting again:
 signalbox performance reset
 ```
 
+## samples
+
+### signalbox samples roots
+
+List the library folders and how the scan is going.
+
+```
+signalbox samples roots
+```
+
+Example, a new library:
+
+```sh
+signalbox samples roots
+```
+
+### signalbox samples add-root
+
+Add a sample folder to the library and scan it. Only from this computer.
+
+```
+signalbox samples add-root <path>
+```
+
+- `<path>` (string): The folder.
+
+Example, add a folder:
+
+```sh
+signalbox samples add-root '{repo}/tests/references'
+```
+
+### signalbox samples remove-root
+
+Take a folder out of the library. Only from this computer.
+
+```
+signalbox samples remove-root <path>
+```
+
+- `<path>` (string): The folder, as samples.roots lists it.
+
+### signalbox samples scan
+
+Look for new, changed and deleted files in the library folders.
+
+```
+signalbox samples scan [--path <string>]
+```
+
+- `--path` (string): One library folder; left out, all of them.
+
+Example, nothing to scan:
+
+```sh
+signalbox samples scan
+```
+
+### signalbox samples search
+
+Find samples by words, type, tempo, key, tags and more.
+
+```
+signalbox samples search [--text <string>] [--type <string>] [--category <string>] [--bpm-min <number>] [--bpm-max <number>] [--key <string>] [--key-relative] [--favorites] [--tag <string>] [--collection <string>] [--root <string>] [--max-seconds <number>] [--sort <string>] [--offset <integer>] [--limit <integer>]
+```
+
+- `--text` (string): Words to look for.
+- `--type` ("loop" | "one-shot" | ""): Only loops or only one-shots.
+- `--category` (string): Only this category (see Sample.category).
+- `--bpm-min` (number): Slowest tempo.
+- `--bpm-max` (number): Fastest tempo.
+- `--key` (string): Only this key (C, F#m, Bb minor ...).
+- `--key-relative` (boolean): Also the relative major or minor (Am with C).
+- `--favorites` (boolean): Only favorites.
+- `--tag` (string): Only samples with this tag.
+- `--collection` (string): Only samples in this collection.
+- `--root` (string): Only under this library folder.
+- `--max-seconds` (number): Only samples this short or shorter.
+- `--sort` ("name" | "bpm" | "key" | "length" | "recent" | "added"): Order: name (default), bpm, key, length, recent (last used first), added (newest file first).
+- `--offset` (integer): Skip this many (paging).
+- `--limit` (integer): At most this many (default 100).
+
+Example, an empty library:
+
+```sh
+signalbox samples search --text kick --type one-shot
+```
+
+### signalbox samples get
+
+One sample's details.
+
+```
+signalbox samples get <path>
+```
+
+- `<path>` (string): The file.
+
+### signalbox samples update
+
+Favorite, tag or file a sample, or correct its tempo, key, type or category.
+
+```
+signalbox samples update <path> [--favorite] [--tags <json>] [--collections <json>] [--bpm <json>] [--key <json>] [--type <json>] [--category <json>]
+```
+
+- `<path>` (string): The file.
+- `--favorite` (boolean): Star it.
+- `--tags` (json): Its tags, all of them.
+- `--collections` (json): The collections it is in, all of them.
+- `--bpm` (json): Its tempo; 0 for none; null: back to the detected one.
+- `--key` (json): Its key; empty for none; null: back to the detected one.
+- `--type` (json): Loop or one-shot; null: back to the detected one.
+- `--category` (json): Its category; null: back to the detected one.
+
+### signalbox samples facets
+
+What the library holds: counts by category, key, tag and collection.
+
+```
+signalbox samples facets
+```
+
+Example, an empty library:
+
+```sh
+signalbox samples facets
+```
+
+### signalbox samples rename-collection
+
+Rename a collection, or remove it (empty name) from every sample.
+
+```
+signalbox samples rename-collection <from> <to>
+```
+
+- `<from>` (string): The collection.
+- `<to>` (string): Its new name; empty removes it.
+
+Example, no such collection:
+
+```sh
+signalbox samples rename-collection Old New
+```
+
+### signalbox samples preview
+
+Audition a sample on the main outputs, transport running or not. Only from this computer.
+
+```
+signalbox samples preview <path> [--sync] [--loop] [--gain <number>] [--start <number>]
+```
+
+- `<path>` (string): Any audio file on this computer.
+- `--sync` (boolean): Follow the project tempo.
+- `--loop` (boolean): Repeat until stopped.
+- `--gain` (number): Level, default 0.7.
+- `--start` (number): Start this many seconds in.
+
+### signalbox samples stop-preview
+
+Stop auditioning.
+
+```
+signalbox samples stop-preview
+```
+
+Example, stop:
+
+```sh
+signalbox samples stop-preview
+```
+
+### signalbox samples preview-state
+
+What is being auditioned, and where it is.
+
+```
+signalbox samples preview-state
+```
+
+Example, nothing playing:
+
+```sh
+signalbox samples preview-state
+```
+
+### signalbox samples missing
+
+Audio files the open project uses that can't be found, with library files of the same name.
+
+```
+signalbox samples missing
+```
+
+Example, nothing missing:
+
+```sh
+signalbox samples missing
+```
+
+### signalbox samples relink
+
+Point every clip that uses a missing (or any) file at another WAV file. Only from this computer.
+
+```
+signalbox samples relink <from> <to>
+```
+
+- `<from>` (string): The file the clips use now.
+- `<to>` (string): The WAV file to use instead.
+
+### signalbox samples relink-found
+
+Relink every missing file that the library has a likely match for.
+
+```
+signalbox samples relink-found
+```
+
+Example, nothing missing:
+
+```sh
+signalbox samples relink-found
+```
+
 ## tracks
 
 ### signalbox tracks set-midi-output
@@ -2431,6 +2604,60 @@ Example, play the bells on an external synth, channel 2:
 
 ```sh
 signalbox tracks set-midi-output bells 'IAC Driver Bus 1' --channel 2
+```
+
+## racks
+
+### signalbox racks get
+
+Read the rack in a slot: its chains, devices, zones and macros.
+
+```
+signalbox racks get <strip> <slot>
+```
+
+- `<strip>` (string): The track or group.
+- `<slot>` (integer): The slot that holds the rack.
+
+Example, read a new audio rack:
+
+```sh
+signalbox racks get drums 1
+```
+
+### signalbox racks set
+
+Change a rack: add or remove chains and devices, set zones, map macros, add modulators.
+
+```
+signalbox racks set <strip> <slot> <rack>
+```
+
+- `<strip>` (string): The track or group.
+- `<slot>` (integer): The slot that holds the rack.
+- `<rack>` (json): The rack as racks.get gives it (errors and now are ignored).
+
+Example, a dry chain and a wet chain picked by the chain selector:
+
+```sh
+signalbox racks set drums 1 '{"type":"audio","chains":[{"id":"c1","name":"Dry","devices":[]},{"id":"c2","name":"Wet","select":[64,127],"devices":[]}],"macros":[{"name":"Space"}]}'
+```
+
+### signalbox racks group
+
+Put what a slot holds into a new rack, as its first chain.
+
+```
+signalbox racks group <strip> <slot>
+```
+
+- `<strip>` (string): The track or group.
+- `<slot>` (integer): The slot that holds the rack.
+
+Example, wrap the synth in an instrument rack:
+
+```sh
+signalbox racks group drums 0
 ```
 
 ## midifx
@@ -2671,6 +2898,189 @@ Example, keep automation where it is when clips move:
 
 ```sh
 signalbox mixer set-automation-follows-clips false
+```
+
+## transport
+
+### signalbox transport set-quantize
+
+Set launch quantize: when locates, Stop and cue jumps happen while playing.
+
+```
+signalbox transport set-quantize <quantize>
+```
+
+- `<quantize>` ("none" | "1/4" | "1/2" | "1bar" | "2bars" | "4bars" | "8bars"): none, 1/4, 1/2, 1bar, 2bars, 4bars or 8bars.
+
+Example, jumps wait for the next bar:
+
+```sh
+signalbox transport set-quantize 1bar
+```
+
+## cues
+
+### signalbox cues list
+
+The cue list, in play order, and where the playhead is in it.
+
+```
+signalbox cues list
+```
+
+Example, no cues yet:
+
+```sh
+signalbox cues list
+```
+
+### signalbox cues add
+
+Add a cue that starts at a marker.
+
+```
+signalbox cues add <marker> [--index <integer>] [--follow <string>] [--wait <number>] [--end <json>] [--name <json>]
+```
+
+- `<marker>` (string): The marker it starts at.
+- `--index` (integer): Where in the list (0 is first); left out to add it at the end.
+- `--follow` ("next" | "stop" | "wait" | "loop"): What happens at its end.
+- `--wait` (number): Seconds before the next cue plays, for follow wait (up to an hour).
+- `--end` (json): The marker it ends at; null or left out for the next marker in time.
+- `--name` (json): Its own name; null or left out to use the marker's.
+
+Example, cue the verse:
+
+```sh
+signalbox cues add m1
+```
+
+### signalbox cues update
+
+Change a cue's marker, end, name, follow action or wait.
+
+```
+signalbox cues update <id> [--marker <string>] [--follow <string>] [--wait <number>] [--end <json>] [--name <json>]
+```
+
+- `<id>` (string): The cue.
+- `--marker` (string): The marker it starts at.
+- `--follow` ("next" | "stop" | "wait" | "loop"): What happens at its end.
+- `--wait` (number): Seconds before the next cue plays, for follow wait (up to an hour).
+- `--end` (json): The marker it ends at; null or left out for the next marker in time.
+- `--name` (json): Its own name; null or left out to use the marker's.
+
+Example, stop after the verse, wait 4 seconds, then play on:
+
+```sh
+signalbox cues update q1 --follow wait --wait 4
+```
+
+### signalbox cues remove
+
+Remove a cue (its marker stays).
+
+```
+signalbox cues remove <id>
+```
+
+- `<id>` (string): The cue.
+
+Example, remove a cue:
+
+```sh
+signalbox cues remove q1
+```
+
+### signalbox cues move
+
+Move a cue to another place in the play order.
+
+```
+signalbox cues move <id> <index>
+```
+
+- `<id>` (string): The cue.
+- `<index>` (integer): Its new place (0 is first).
+
+Example, play the chorus first:
+
+```sh
+signalbox cues move q2 0
+```
+
+### signalbox cues from-markers
+
+Replace the cue list with one cue per marker, in time order, each going on to the next.
+
+```
+signalbox cues from-markers
+```
+
+Example, cue every marker:
+
+```sh
+signalbox cues from-markers
+```
+
+### signalbox cues get
+
+Where the playhead is in the cue list.
+
+```
+signalbox cues get
+```
+
+Example, outside every cue:
+
+```sh
+signalbox cues get
+```
+
+### signalbox cues go
+
+Go: the one button for playing a cue list.
+
+```
+signalbox cues go
+```
+
+Example, go from the top:
+
+```sh
+signalbox cues go
+```
+
+### signalbox cues jump
+
+Go to a cue: now, at the next bar, or at the end of the cue playing.
+
+```
+signalbox cues jump <cue> [--when <string>] [--play]
+```
+
+- `<cue>` (string): The cue.
+- `--when` ("now" | "bar" | "end"): now (the default), bar (the next bar line of the first clock) or end (of the cue playing).
+- `--play` (boolean): Start playing when stopped (default true).
+
+Example, stand ready at the chorus:
+
+```sh
+signalbox cues jump q2 --play false
+```
+
+### signalbox cues cancel
+
+Drop a queued jump and stop a wait from playing.
+
+```
+signalbox cues cancel
+```
+
+Example, nothing to cancel:
+
+```sh
+signalbox cues cancel
 ```
 
 ## drums

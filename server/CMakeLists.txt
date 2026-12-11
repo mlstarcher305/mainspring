@@ -40,6 +40,7 @@ add_library(signalbox_api STATIC
   src/SessionApi.cpp
   src/SessionApiKinds.cpp
   src/SessionApiMarkers.cpp
+  src/SessionApiCues.cpp
   src/SessionApiMidiFx.cpp
   src/SessionApiDrums.cpp
   src/SessionApiControls.cpp
@@ -47,6 +48,7 @@ add_library(signalbox_api STATIC
   src/ExtensionHost.cpp
   src/ApiHost.cpp
   src/ApiHostLibrary.cpp
+  src/ApiHostSamples.cpp
   src/Themes.cpp
   src/Layouts.cpp
   "${schema_header}"

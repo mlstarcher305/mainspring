@@ -76,7 +76,12 @@ export function convert(p, text, io = {}) {
 const GLOBAL_FLAGS = new Set(['url', 'token', 'timeout']);
 const GLOBAL_SWITCHES = new Set(['human', 'help', 'quiet']);
 // Flags that are true/false: they take the next word only if it is a boolean.
-const BOOLEAN_FLAGS = new Set(commands.flatMap((c) => c.params.filter((p) => p.type === 'boolean' && !p.positional).map((p) => p.flag)));
+// The same flag can be a switch in one command and take a value in another
+// (samples preview --loop, signals set --loop 3.5), so once the command is
+// known only its own flags count.
+const booleanFlags = (list) => new Set(list.flatMap((c) => c.params.filter((p) => p.type === 'boolean' && !p.positional).map((p) => p.flag)));
+const BOOLEAN_FLAGS = booleanFlags(commands);
+const COMMAND_BOOLEAN_FLAGS = new Map(commands.map((c) => [c, booleanFlags([c])]));
 const BOOLEAN_WORD = /^(true|false|1|0|yes|no|on|off)$/i;
 
 /** Splits argv into words, --name value pairs and switches. */
@@ -98,8 +103,10 @@ export function splitArgs(argv) {
       name = kebab(name);
       if (value === undefined) {
         const next = argv[i + 1];
+        const cmd = words.length >= 2 ? findCommand(words[0], words[1]) : undefined;
+        const switches = cmd ? COMMAND_BOOLEAN_FLAGS.get(cmd) : BOOLEAN_FLAGS;
         const isSwitch =
-          GLOBAL_SWITCHES.has(name) || next === undefined || (next.startsWith('--') && next.length > 2) || (BOOLEAN_FLAGS.has(name) && !BOOLEAN_WORD.test(next));
+          GLOBAL_SWITCHES.has(name) || next === undefined || (next.startsWith('--') && next.length > 2) || (switches.has(name) && !BOOLEAN_WORD.test(next));
         if (isSwitch) value = true;
         else value = argv[++i];
       }
