@@ -2566,7 +2566,7 @@ void MainComponent::getAllCommands(juce::Array<juce::CommandID>& ids) {
                   cmdAudioSettings, cmdGoToStart, cmdGoToEnd, cmdZoomIn, cmdZoomOut, cmdZoomFit, cmdSplit,
                   cmdCopy, cmdPaste, cmdSnap, cmdDuplicate, cmdDelete, cmdFoldGroups, cmdUnfoldGroups, cmdShortcuts,
                   cmdAddMarker, cmdPrevMarker, cmdNextMarker, cmdViewBrowser, cmdImport, cmdCueGo, cmdViewCues,
-                  cmdViewStage, cmdFindMissing, cmdJoin, cmdBounceNew, cmdBounceSame, cmdSplitTool});
+                  cmdViewStage, cmdFindMissing, cmdJoin, cmdBounceNew, cmdBounceSame, cmdSplitTool, cmdGroupTracks});
 }
 
 void MainComponent::getCommandInfo(juce::CommandID id, juce::ApplicationCommandInfo& info) {
@@ -2761,6 +2761,11 @@ void MainComponent::getCommandInfo(juce::CommandID id, juce::ApplicationCommandI
             info.setInfo("Zoom to Fit", "Show the whole song", "View", 0);
             info.addDefaultKeypress('0', cmd);
             break;
+        case cmdGroupTracks:
+            info.setInfo("Group Selected Tracks", "Put the selected tracks and groups in a new group", "Track", 0);
+            info.addDefaultKeypress('g', cmd);
+            info.setActive(editable && arrange_.canGroupSelection());
+            break;
         case cmdFoldGroups:
             info.setInfo("Fold All Groups", "Hide the tracks inside every group", "View", 0);
             break;
@@ -2898,6 +2903,7 @@ bool MainComponent::perform(const InvocationInfo& info) {
         case cmdZoomIn: arrange_.zoomBy(1.4f); break;
         case cmdZoomOut: arrange_.zoomBy(1.0f / 1.4f); break;
         case cmdZoomFit: arrange_.zoomToFit(); break;
+        case cmdGroupTracks: arrange_.groupSelection(); break;
         case cmdFoldGroups: arrange_.foldAll(true); break;
         case cmdUnfoldGroups: arrange_.foldAll(false); break;
         case cmdSplit: arrange_.editSelectedClip(ArrangeView::ClipEdit::Split); break;
@@ -2987,6 +2993,8 @@ juce::PopupMenu MainComponent::menuNamed(const juce::String& name) {
         m.addCommandItem(c, cmdAddSignal);
         m.addSeparator();
         m.addCommandItem(c, cmdAddClock);
+        m.addSeparator();
+        m.addCommandItem(c, cmdGroupTracks);
         m.addSeparator();
         m.addItem("More track types and clocks...", !showShown_, false, [this] { showAddMenu(); });
         m.addItem("Manage track types...", [this] { showSettings("extensions:tracks"); });
