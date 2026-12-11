@@ -3,6 +3,7 @@
   "name": "Faust drone",
   "version": "0.1.0",
   "description": "Adds a drone track played by a Faust instrument you can edit while it sounds.",
+  "usage": "When turned on, it adds a track called Drone that holds a low chord for a long time, played by the Faust instrument in drone.dsp. Press play to hear it. Press Show in Finder and edit drone.dsp while it plays: each time you save, the new sound is loaded. The notes it holds are set in config.json.",
   "licence": "MIT",
   "api": "^0.1",
   "entry": "main.js",

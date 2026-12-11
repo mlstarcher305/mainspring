@@ -6854,30 +6854,7 @@
             "lines": {
               "type": "array",
               "items": {
-                "type": "object",
-                "required": [
-                  "stream",
-                  "line",
-                  "atMs"
-                ],
-                "additionalProperties": false,
-                "properties": {
-                  "stream": {
-                    "type": "string",
-                    "enum": [
-                      "stdout",
-                      "stderr",
-                      "host"
-                    ]
-                  },
-                  "line": {
-                    "type": "string"
-                  },
-                  "atMs": {
-                    "type": "integer",
-                    "description": "When the line arrived, in milliseconds since the Unix epoch."
-                  }
-                }
+                "$ref": "#/components/schemas/ExtensionLogLine"
               }
             }
           }
@@ -15475,6 +15452,21 @@
               "type": "string"
             },
             "description": "Devices it works with, from its manifest (\"ENTTEC DMX USB Pro\")."
+          },
+          "usage": {
+            "type": "string",
+            "description": "How to use it, in a few plain sentences (manifest \"usage\"), or empty."
+          },
+          "lastLine": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ExtensionLogLine"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The last thing it printed since it last started, else the host's latest line about it, else null."
           }
         }
       },
@@ -17349,6 +17341,21 @@
               "type": "string"
             },
             "description": "Devices it works with: an extension's, from its manifest, and the same list on the track types and kinds it registered."
+          },
+          "usage": {
+            "type": "string",
+            "description": "Extensions: how to use it, from its manifest."
+          },
+          "lastLine": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ExtensionLogLine"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Extensions: the last thing it printed since it last started, else the host's latest line about it."
           }
         }
       },
@@ -17590,6 +17597,32 @@
               16,
               32
             ]
+          }
+        }
+      },
+      "ExtensionLogLine": {
+        "type": "object",
+        "required": [
+          "stream",
+          "line",
+          "atMs"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "stream": {
+            "type": "string",
+            "enum": [
+              "stdout",
+              "stderr",
+              "host"
+            ]
+          },
+          "line": {
+            "type": "string"
+          },
+          "atMs": {
+            "type": "integer",
+            "description": "When the line arrived, in milliseconds since the Unix epoch."
           }
         }
       }
