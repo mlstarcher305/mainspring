@@ -15,6 +15,7 @@
 #include <sstream>
 
 #include "signalbox/Instruments.h"
+#include "signalbox/Sampler.h"
 #include "signalbox/Scene.h"
 #include "signalbox/Wav.h"
 
@@ -98,6 +99,10 @@ Session::Session() {
         "builtin",
         [](const SlotSpec& spec, double, int) {
             SlotLoadResult r;
+            if (spec.name == "sampler") {
+                r.processor = Sampler::load(spec.path, r.error);
+                return r;
+            }
             r.processor = makeBuiltinInstrument(spec.name);
             if (!r.processor) r.error = "no built-in instrument called '" + spec.name + "'";
             return r;
@@ -1227,7 +1232,7 @@ bool Session::moveClip(const std::string& trackId, const std::string& clipId, do
     EditScope editScope(*this, "Move clip");
     TrackModel* m = findModel(trackId);
     Clip* c = m ? findClip(m->clips, clipId) : nullptr;
-    if (!c) return false;
+    if (!c || !std::isfinite(start) || start > 1e7) return false;
     c->start = std::max(0.0, start);
     pushClips(*m);
     notify(SessionEvent::Kind::Clips, trackId);
@@ -1239,7 +1244,7 @@ bool Session::setClipLength(const std::string& trackId, const std::string& clipI
     EditScope editScope(*this, "Clip length");
     TrackModel* m = findModel(trackId);
     Clip* c = m ? findClip(m->clips, clipId) : nullptr;
-    if (!c || length <= 0) return false;
+    if (!c || !(length > 0) || length > 1e6) return false;
     if (!c->inQuarters()) {
         if (!c->audio) return false;
         const int64_t frames = audioFramesBetween(*m, *c, c->start, c->start + length);
@@ -1395,7 +1400,7 @@ bool Session::setClipLoop(const std::string& trackId, const std::string& clipId,
     EditScope editScope(*this, "Clip loop");
     TrackModel* m = findModel(trackId);
     Clip* c = m ? findClip(m->clips, clipId) : nullptr;
-    if (!c || !c->inQuarters() || loopLength < 0) return false;
+    if (!c || !c->inQuarters() || !(loopLength >= 0) || loopLength > 1e6) return false;
     c->loopLength = loopLength;
     clipsChanged(*m);
     return true;
@@ -2193,6 +2198,36 @@ void Session::applySettings(Track& t, const TrackSettings& st) {
     t.midiInput.store(st.midi);
 }
 
+namespace {
+
+// What is wrong with a clip read from a file, or empty. Numbers must be
+// finite and within what the engine can play without running away (a tiny
+// loop on a huge clip would otherwise make billions of notes).
+std::string clipProblem(Clip& c) {
+    auto finite = [](double v) { return std::isfinite(v); };
+    if (!finite(c.start) || c.start < 0 || c.start > 1e7) return "start must be 0 to 10,000,000 quarters";
+    if (c.inQuarters()) {
+        if (!finite(c.length) || c.length <= 0 || c.length > 1e6) return "length must be above 0 and at most 1,000,000 quarters";
+        if (!finite(c.offset)) return "offset must be a number";
+        if (!finite(c.loopLength) || c.loopLength < 0 || c.loopLength > 1e6) return "loop must be 0 to 1,000,000 quarters";
+    }
+    for (const auto& n : c.notes)
+        if (!finite(n.start) || !finite(n.length) || !std::isfinite(n.velocity)) return "a note has a time, length or velocity that is not a number";
+    for (const auto& k : c.controls)
+        if (!finite(k.quarter) || !std::isfinite(k.value)) return "a controller point is not a number";
+    if (c.type == Clip::Type::Audio) {
+        if (c.sourceOffset < 0 || c.sourceFrames < 0) return "offset and frames must not be negative";
+        if (!std::isfinite(c.gain) || !finite(c.fadeIn) || !finite(c.fadeOut) || c.fadeIn < 0 || c.fadeOut < 0)
+            return "gain and fades must be numbers, fades not negative";
+        if (c.stretch && (!finite(c.sourceBpm) || c.sourceBpm <= 0 || c.sourceBpm > 10000)) return "stretch bpm must be above 0";
+        for (const auto& p : c.envelope)
+            if (!finite(p.time) || !std::isfinite(p.gain)) return "an envelope point is not a number";
+    }
+    return {};
+}
+
+}  // namespace
+
 std::vector<Clip> Session::clipsFromJson(const json& t, const std::string& trackName, const std::string& baseDir) {
     std::vector<Clip> clips;
     for (const auto& c : t.value("clips", json::array())) {
@@ -2237,6 +2272,8 @@ std::vector<Clip> Session::clipsFromJson(const json& t, const std::string& track
             std::stable_sort(clip.controls.begin(), clip.controls.end(),
                              [](const ClipControl& a, const ClipControl& b) { return a.quarter < b.quarter; });
         }
+        if (const std::string bad = clipProblem(clip); !bad.empty())
+            throw std::runtime_error("clip '" + (clip.id.empty() ? clip.name : clip.id) + "' on " + trackName + ": " + bad);
         clips.push_back(std::move(clip));
     }
     return clips;
@@ -2255,7 +2292,7 @@ bool Session::loadJson(const std::string& text, const std::string& baseDir, std:
     json j;
     try {
         j = json::parse(text);
-    } catch (const json::parse_error& e) {
+    } catch (const json::exception& e) {  // syntax errors, and numbers too big for a double
         error = std::string("invalid JSON: ") + e.what();
         return false;
     }
@@ -2383,7 +2420,7 @@ bool Session::preload(const std::string& path, std::string& error) {
     json j;
     try {
         j = json::parse(ss.str());
-    } catch (const json::parse_error& e) {
+    } catch (const json::exception& e) {  // syntax errors, and numbers too big for a double
         error = std::string("invalid JSON: ") + e.what();
         return false;
     }

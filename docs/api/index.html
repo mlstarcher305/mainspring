@@ -305,6 +305,7 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#type-MidiOutput">MidiOutput</a>
 <a href="#type-TempoChange">TempoChange</a>
 <a href="#type-MeterChange">MeterChange</a>
+<a href="#type-ExtensionLogLine">ExtensionLogLine</a>
 </nav><main>
 <h1 class="title">Signalbox API</h1><p class="lead">Control Signalbox from outside the app. Every call is JSON-RPC 2.0 over a WebSocket at ws://&lt;host&gt;:7400/api, and most calls can also be sent as OSC messages over UDP to port 7401. This file is the single source of truth: the server validates every request against it, and the TypeScript SDK, the reference docs and the contract tests are generated from it.</p>
 <h2 class="sec">Concepts</h2>
@@ -1631,10 +1632,10 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 <table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
 <tr><td><code>track</code> <span class="req">required</span></td><td><code>TrackId</code></td><td>The track's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
 <tr><td><code>slot</code> <span class="req">required</span></td><td><code>number</code></td><td>0 is the instrument slot; 1 to 4 are the insert effects, in order. <span style="color:var(--muted)">(≥ 0, ≤ 4)</span></td></tr>
-<tr><td><code>kind</code> <span class="req">required</span></td><td><code>SlotKind</code></td><td>What to load: &quot;builtin&quot; (by name: synth, click, test-tone), &quot;faust&quot; (Faust code), &quot;wasm&quot; (a WebAssembly module, see docs/WASM.md), &quot;plugin&quot; (a VST3 or Audio Unit by pluginId, desktop app only), or &quot;&quot; to empty the slot. <span style="color:var(--muted)">(one of &quot;&quot;, &quot;builtin&quot;, &quot;faust&quot;, &quot;plugin&quot;, &quot;wasm&quot;)</span></td></tr>
-<tr><td><code>name</code></td><td><code>string</code></td><td>Built-in instrument name, or a display name for Faust code or a WebAssembly module. <span style="color:var(--muted)">(up to 200 characters)</span></td></tr>
+<tr><td><code>kind</code> <span class="req">required</span></td><td><code>SlotKind</code></td><td>What to load: &quot;builtin&quot; (by name: synth, sampler, click, tone), &quot;faust&quot; (Faust code), &quot;wasm&quot; (a WebAssembly module, see docs/WASM.md), &quot;plugin&quot; (a VST3 or Audio Unit by pluginId, desktop app only), or &quot;&quot; to empty the slot. <span style="color:var(--muted)">(one of &quot;&quot;, &quot;builtin&quot;, &quot;faust&quot;, &quot;plugin&quot;, &quot;wasm&quot;)</span></td></tr>
+<tr><td><code>name</code></td><td><code>string</code></td><td>Built-in instrument name (synth, sampler, click, tone), or a display name for Faust code or a WebAssembly module. <span style="color:var(--muted)">(up to 200 characters)</span></td></tr>
 <tr><td><code>code</code></td><td><code>string</code></td><td>Faust source code, for kind faust; or the module's bytes in base64, for kind wasm. <span style="color:var(--muted)">(up to 1000000 characters)</span></td></tr>
-<tr><td><code>path</code></td><td><code>string</code></td><td>A .dsp file (kind faust) or .wasm file (kind wasm) on this computer. Reloaded when the file changes. Only from programs on this computer. <span style="color:var(--muted)">(up to 4096 characters)</span></td></tr>
+<tr><td><code>path</code></td><td><code>string</code></td><td>A .dsp file (kind faust), a .wasm file (kind wasm), or for the built-in sampler a WAV file (played at the pitch of each note) or a folder of WAV files (a kit, one file per note from 36 up; a name starting with a note number or name such as &quot;38 snare&quot; or &quot;D2 snare&quot; picks the note). Faust and WebAssembly files are reloaded when they change. Only from programs on this computer. <span style="color:var(--muted)">(up to 4096 characters)</span></td></tr>
 <tr><td><code>pluginId</code></td><td><code>string</code></td><td>The plugin's identifier, for kind plugin. <span style="color:var(--muted)">(up to 1000 characters)</span></td></tr>
 <tr><td><code>sandbox</code></td><td><code>boolean</code></td><td>For plugins: run it in its own process, so a crash or a hang there cannot take Signalbox down (the slot goes silent, or passes audio through for an effect, until it is loaded again). Adds no latency, a little CPU per block. Desktop app on macOS and Linux.</td></tr>
 </table>
@@ -1686,6 +1687,30 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   &quot;bypassedForCpu&quot;: false
 }</pre></div></div>
 <div class="lbl">OSC</div><pre>/signalbox/slots/set &quot;bells&quot; 1 &quot;wasm&quot;</pre>
+<div class="lbl" style="margin-top:14px;font-weight:600">Play a sample on the bells</div>
+<pre>await ms.slots.set({ track: &quot;bells&quot;, slot: 0, kind: &quot;builtin&quot;, name: &quot;sampler&quot;, path: &quot;{repo}/modules/samples/bell-c4.wav&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;slots.set&quot;,
+  &quot;params&quot;: {
+    &quot;track&quot;: &quot;bells&quot;,
+    &quot;slot&quot;: 0,
+    &quot;kind&quot;: &quot;builtin&quot;,
+    &quot;name&quot;: &quot;sampler&quot;,
+    &quot;path&quot;: &quot;{repo}/modules/samples/bell-c4.wav&quot;
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;index&quot;: 0,
+  &quot;kind&quot;: &quot;builtin&quot;,
+  &quot;name&quot;: &quot;sampler&quot;,
+  &quot;loaded&quot;: &quot;&quot;,
+  &quot;loading&quot;: true,
+  &quot;error&quot;: &quot;&quot;,
+  &quot;bypassedForCpu&quot;: false
+}</pre></div></div>
+<div class="lbl">OSC</div><pre>/signalbox/slots/set &quot;bells&quot; 0 &quot;builtin&quot; &quot;sampler&quot;</pre>
 </section>
 <h2 class="sec">clips</h2>
 <section class="m" id="clips.addMidi"><h3>clips.addMidi</h3><p class="sum">Add a MIDI clip to a track.</p>
@@ -5788,7 +5813,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 <tr><td><code>extension</code> <span class="req">required</span></td><td><code>ExtensionId</code></td><td>The extension's id. <span style="color:var(--muted)">(3 to 128 characters)</span></td></tr>
 <tr><td><code>lines</code></td><td><code>number</code></td><td>How many of the most recent lines to return (default 100). <span style="color:var(--muted)">(≥ 1, ≤ 500)</span></td></tr>
 </table>
-<div>Result: <code>{ extension: ExtensionId; lines: Array&lt;{ stream: &quot;stdout&quot; | &quot;stderr&quot; | &quot;host&quot;; line: string; /** When the line arrived, in milliseconds since the Unix epoch. */ atMs: number; }&gt;; }</code></div>
+<div>Result: <code>{ extension: ExtensionId; lines: ExtensionLogLine[]; }</code></div>
 <div style="margin-top:6px">Errors: <code>1001</code> Not found</div>
 <div class="lbl" style="margin-top:14px;font-weight:600">Why did the step sequencer stop? <span style="font-weight:400">(after extensions.install)</span></div>
 <pre>await ms.extensions.logs({ extension: &quot;org.signalbox.step-sequencer&quot;, lines: 20 });</pre>
@@ -7589,6 +7614,10 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   error: string;
   /** Devices it works with, from its manifest (&quot;ENTTEC DMX USB Pro&quot;). */
   hardware?: string[];
+  /** How to use it, in a few plain sentences (manifest &quot;usage&quot;), or empty. */
+  usage?: string;
+  /** The last thing it printed since it last started, else the host's latest line about it, else null. */
+  lastLine?: ExtensionLogLine | null;
 };</pre></section>
 <section class="m" id="type-ExtensionView"><h3>ExtensionView</h3>
 <pre>type ExtensionView = {
@@ -8157,6 +8186,10 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   permissions: Permission[];
   /** Devices it works with: an extension's, from its manifest, and the same list on the track types and kinds it registered. */
   hardware: string[];
+  /** Extensions: how to use it, from its manifest. */
+  usage?: string;
+  /** Extensions: the last thing it printed since it last started, else the host's latest line about it. */
+  lastLine?: ExtensionLogLine | null;
 };</pre></section>
 <section class="m" id="type-Performance"><h3>Performance</h3><p class="desc">How hard the audio callback is working. Loads are fractions of the time one block of audio lasts: 0.25 means a quarter of it, and above 1 the audio can't keep up.</p>
 <pre>type Performance = {
@@ -8225,6 +8258,13 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   bar: number;
   numerator: number;
   denominator: 1 | 2 | 4 | 8 | 16 | 32;
+};</pre></section>
+<section class="m" id="type-ExtensionLogLine"><h3>ExtensionLogLine</h3>
+<pre>type ExtensionLogLine = {
+  stream: &quot;stdout&quot; | &quot;stderr&quot; | &quot;host&quot;;
+  line: string;
+  /** When the line arrived, in milliseconds since the Unix epoch. */
+  atMs: number;
 };</pre></section>
 <h2 class="sec">Error codes</h2><table><tr><th>Code</th><th>Name</th><th>Meaning</th></tr>
 <tr><td><code>1001</code></td><td>NotFound</td><td>Not found: Names the clock or track that does not exist.</td></tr>

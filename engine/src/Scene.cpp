@@ -63,7 +63,7 @@ Scene loadScene(const std::string& jsonText) {
     json j;
     try {
         j = json::parse(jsonText);
-    } catch (const json::parse_error& e) {
+    } catch (const json::exception& e) {  // syntax errors, and numbers too big for a double
         fail(std::string("invalid JSON: ") + e.what());
     }
 

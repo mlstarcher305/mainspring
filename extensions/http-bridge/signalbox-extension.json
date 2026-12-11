@@ -3,6 +3,7 @@
   "name": "HTTP bridge",
   "version": "0.1.0",
   "description": "A tiny HTTP server so microcontrollers, shell scripts and home automation can start, stop and steer Signalbox with plain HTTP requests.",
+  "usage": "Lets other devices start and stop Signalbox with plain web requests, for example from a microcontroller, a shell script or home automation. Once on, it listens at http://127.0.0.1:7410: POST /play, POST /stop, POST /tempo?clock=a&bpm=128, POST /mute?track=Name&on=1, and GET /state. To let other devices on your network in, set host to 0.0.0.0 in config.json (there is no password, so only on a network you trust).",
   "licence": "MIT",
   "api": "^0.1",
   "entry": "main.js",

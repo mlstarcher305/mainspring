@@ -3,6 +3,7 @@
   "name": "Euclidean rhythm",
   "version": "0.1.0",
   "description": "Writes a Euclidean rhythm (k pulses spread evenly over n steps) into a MIDI track.",
+  "usage": "As soon as it is turned on, it writes a rhythm into a MIDI track called Euclid (5 hits spread over 16 steps) and stops. Play the song to hear it. For a different rhythm, press Show in Finder and change steps, pulses or rotate in config.json; it writes the new pattern as soon as you save.",
   "licence": "MIT",
   "api": "^0.1",
   "entry": "main.js",

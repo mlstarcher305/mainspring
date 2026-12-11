@@ -3,6 +3,7 @@
   "name": "Event logger",
   "version": "0.1.0",
   "description": "Writes Signalbox events to a JSON Lines file, for debugging and for feeding other programs.",
+  "usage": "Runs in the background and writes everything that happens in Signalbox (play, stop, track changes and so on) to a hidden file called .events.jsonl in its folder. Press Show in Finder to find it. Useful when you are building your own extension or want another program to react to Signalbox. Choose which events to log in config.json.",
   "licence": "MIT",
   "api": "^0.1",
   "entry": "main.js",

@@ -3,6 +3,7 @@
   "name": "Song end",
   "version": "0.1.0",
   "description": "Stops the transport (or jumps back to the start) when a clock reaches a chosen bar.",
+  "usage": "Stops the song for you at a chosen bar, so a live set or an installation ends cleanly. Out of the box it stops when clock a reaches bar 33 (the end of a 32-bar song) and goes back to the start. Set the bar, the clock, and whether to stop or start over (action: stop or restart) in config.json (press Show in Finder).",
   "licence": "MIT",
   "api": "^0.1",
   "entry": "main.js",

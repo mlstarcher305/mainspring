@@ -270,6 +270,10 @@ export interface Extension {
   error: string;
   /** Devices it works with, from its manifest ("ENTTEC DMX USB Pro"). */
   hardware?: string[];
+  /** How to use it, in a few plain sentences (manifest "usage"), or empty. */
+  usage?: string;
+  /** The last thing it printed since it last started, else the host's latest line about it, else null. */
+  lastLine?: ExtensionLogLine | null;
 }
 
 export interface ExtensionView {
@@ -865,6 +869,10 @@ export interface LibraryItem {
   permissions: Permission[];
   /** Devices it works with: an extension's, from its manifest, and the same list on the track types and kinds it registered. */
   hardware: string[];
+  /** Extensions: how to use it, from its manifest. */
+  usage?: string;
+  /** Extensions: the last thing it printed since it last started, else the host's latest line about it. */
+  lastLine?: ExtensionLogLine | null;
 }
 
 /** How hard the audio callback is working. Loads are fractions of the time one block of audio lasts: 0.25 means a quarter of it, and above 1 the audio can't keep up. */
@@ -940,6 +948,13 @@ export interface MeterChange {
   bar: number;
   numerator: number;
   denominator: 1 | 2 | 4 | 8 | 16 | 32;
+}
+
+export interface ExtensionLogLine {
+  stream: "stdout" | "stderr" | "host";
+  line: string;
+  /** When the line arrived, in milliseconds since the Unix epoch. */
+  atMs: number;
 }
 
 // ---------------------------------------------------------------- methods
@@ -1239,13 +1254,13 @@ export interface SlotsSetParams {
   track: TrackId;
   /** 0 is the instrument slot; 1 to 4 are the insert effects, in order. */
   slot: number;
-  /** What to load: "builtin" (by name: synth, click, test-tone), "faust" (Faust code), "wasm" (a WebAssembly module, see docs/WASM.md), "plugin" (a VST3 or Audio Unit by pluginId, desktop app only), or "" to empty the slot. */
+  /** What to load: "builtin" (by name: synth, sampler, click, tone), "faust" (Faust code), "wasm" (a WebAssembly module, see docs/WASM.md), "plugin" (a VST3 or Audio Unit by pluginId, desktop app only), or "" to empty the slot. */
   kind: SlotKind;
-  /** Built-in instrument name, or a display name for Faust code or a WebAssembly module. */
+  /** Built-in instrument name (synth, sampler, click, tone), or a display name for Faust code or a WebAssembly module. */
   name?: string;
   /** Faust source code, for kind faust; or the module's bytes in base64, for kind wasm. */
   code?: string;
-  /** A .dsp file (kind faust) or .wasm file (kind wasm) on this computer. Reloaded when the file changes. Only from programs on this computer. */
+  /** A .dsp file (kind faust), a .wasm file (kind wasm), or for the built-in sampler a WAV file (played at the pitch of each note) or a folder of WAV files (a kit, one file per note from 36 up; a name starting with a note number or name such as "38 snare" or "D2 snare" picks the note). Faust and WebAssembly files are reloaded when they change. Only from programs on this computer. */
   path?: string;
   /** The plugin's identifier, for kind plugin. */
   pluginId?: string;
@@ -1739,12 +1754,7 @@ export interface ExtensionsLogsParams {
 /** Result of extensions.logs. */
 export type ExtensionsLogsResult = {
   extension: ExtensionId;
-  lines: Array<{
-    stream: "stdout" | "stderr" | "host";
-    line: string;
-    /** When the line arrived, in milliseconds since the Unix epoch. */
-    atMs: number;
-  }>;
+  lines: ExtensionLogLine[];
 };
 
 /** Parameters of events.subscribe. */

@@ -19,6 +19,7 @@ namespace {
 const Theme& T() { return Theme::current(); }
 
 constexpr int kRowHeight = 66;
+constexpr int kExtensionRowHeight = 86;  // one more line: what it said last
 constexpr int kSectionHeight = 46;
 constexpr int kDetailWidth = 340;
 
@@ -122,6 +123,8 @@ std::pair<juce::String, juce::Colour> statusLook(const json& item) {
     if (s == "in use") return {"In use", T().accent};
     if (s == "starting" || s == "waiting") return {s == "starting" ? "Starting" : "Waiting to restart", T().warning};
     if (s == "crashed" || s == "error") return {s == "crashed" ? "Crashed" : "Problem", T().error};
+    // Enabled but stopped: it did its job and exited (one-shot extensions).
+    if (s == "stopped" && item.value("enabled", false)) return {"Done", T().textDim};
     if (s == "off" || s == "stopped") return {"Off", T().textDim};
     return {juce::String(s).substring(0, 1).toUpperCase() + juce::String(s).substring(1), T().textDim};
 }
@@ -295,6 +298,18 @@ public:
             x += drawPill(g, words, x, y, colour, true) + 5.0f;
         if (const int uses = item_.value("inUse", 0); uses > 0)
             drawPill(g, "Used " + juce::String(uses) + (uses == 1 ? " time" : " times") + " in this project", x, y, T().textDim);
+        // What it said last, so a quiet extension shows what it is waiting for.
+        if (type == "extension") {
+            r.removeFromTop(21);
+            const json last = item_.value("lastLine", json());
+            juce::String text = last.is_object() ? str(last, "line").trim() : juce::String();
+            const std::string stream = last.is_object() ? last.value("stream", "") : "";
+            if (text.isEmpty()) text = item_.value("enabled", false) ? "Nothing printed yet" : "";
+            g.setColour(stream == "stderr" ? T().error : stream == "host" || !last.is_object() ? T().textDim : T().text.withAlpha(0.85f));
+            g.setFont(T().mono(T().smallFontSize));
+            g.drawText(juce::String(juce::CharPointer_UTF8("\xe2\x80\xba ")) + text, r.removeFromTop(16),
+                       juce::Justification::centredLeft, true);
+        }
     }
 
     void mouseUp(const juce::MouseEvent& e) override {
@@ -388,6 +403,10 @@ public:
         };
         para(str(m, "description"), T().text);
         if (!example) para(str(item, "problem"), T().error, T().smallFontSize + 0.5f);
+        if (const auto usage = str(m, "usage"); usage.isNotEmpty()) {
+            heading("How to use it");
+            para(usage, T().text, T().smallFontSize + 1.0f);
+        }
 
         // What it adds, and the hardware it works with.
         json adds = json::array();
@@ -767,7 +786,9 @@ void ExtensionManager::rebuildRows() {
         if (in.empty()) continue;
         any = true;
         place(std::make_unique<SectionHeader>(group.name, group.blurb, static_cast<int>(in.size())), kSectionHeight);
-        for (const auto* it : in) place(std::make_unique<Row>(*this, *it, nullptr), kRowHeight);
+        for (const auto* it : in)
+            place(std::make_unique<Row>(*this, *it, nullptr),
+                  it->value("type", "") == "extension" ? kExtensionRowHeight : kRowHeight);
     }
     // Examples not installed yet come last, under All and Extensions.
     std::vector<const Example*> examples;

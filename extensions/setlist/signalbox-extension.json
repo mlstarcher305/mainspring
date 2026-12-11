@@ -3,6 +3,7 @@
   "name": "Setlist",
   "version": "0.1.0",
   "description": "Performance mode: a setlist of projects, the next song preloaded while this one plays, show-safe lock, and a stage-sized panel.",
+  "usage": "For playing live. Press Open panel for a big stage view: add the projects for your show in order, then tap a song to open it. The next song is loaded in the background while you play, so changing songs is instant. The panel also has a show-safe switch, which locks editing so nothing gets changed by accident. It works from a phone or tablet too.",
   "licence": "MIT",
   "api": "^0.1",
   "entry": "main.js",

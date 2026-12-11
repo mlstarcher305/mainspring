@@ -78,6 +78,7 @@ port 7400; add `--url ws://127.0.0.1:<port>/api` for another port.
 | `views` | no | Pages of the panel shown inside the window, in a side rail, the bottom dock or a floating panel: `[{"id": "pattern", "title": "Step sequencer", "region": "bottom", "page": "index.html"}]`. Needs `panel`. See Views in the window below. |
 | `layouts` | no | Window layout files it ships: `["layouts/live.json"]`. They appear in View > Layouts as `<id>/<layout id>`. See [LAYOUTS.md](LAYOUTS.md). |
 | `hardware` | no | Devices it works with, in words people know: `["ENTTEC DMX USB Pro", "Art-Net"]`. Shown in Settings > Extensions so people can see which extension drives which gear. |
+| `usage` | no | How to use it, in a few plain sentences: what to do in Signalbox to see it work ("Make a MIDI track called Chords ..."). Shown under "How to use it" in Settings > Extensions. Up to 2000 characters. Write it for someone who has never read the code. |
 | `hashes` | no | `{ "main.js": "sha256-<hex>" }`. When present, every listed file must match, or the install is refused. |
 | `signature` | no | Reserved for signed marketplace packages. Must be `null` or left out. |
 
@@ -282,7 +283,7 @@ what it adds:
 
 | Group | What is in it |
 |---|---|
-| Extensions | Programs like this one: their state, an on/off switch, their panel, what they add (track types, outputs, views, themes, layouts) and the hardware they work with, what they may do, and their recent output. |
+| Extensions | Programs like this one: their state, an on/off switch, their panel, what they add (track types, outputs, views, themes, layouts) and the hardware they work with, what they may do, how to use them, and their recent output. Each row also shows the last thing the extension printed, so print a short line whenever something worth knowing happens ("Waiting for a MIDI track named Chords", "Arpeggiated 2 clips"). |
 | Track types | Track kinds (the bundled audio, MIDI and signal kinds, packages in `~/.signalbox/kinds`, kinds an extension registered) and the ready-made signal tracks extensions offer, such as the DMX extension's light types. A track type from an extension shows that extension's hardware. |
 | Sounds | Faust (`.dsp`) and WebAssembly (`.wasm`) instruments and effects: the starters that ship with the app and your own in `~/.signalbox/modules` (`instruments/` and `effects/` subfolders, or anywhere one level down). Those that are on appear in the slot menus. |
 | Themes and layouts | Built-in, yours (`~/.signalbox/themes`, `~/.signalbox/layouts`) and extensions'. |
@@ -299,8 +300,9 @@ to `~/.signalbox/extensions/` first, so their `config.json` is yours to edit.
 The page is a view of the API's `library.*` methods (`library.list`,
 `library.setEnabled`, `library.reload`, `library.remove`), so an MCP client or
 the CLI sees and changes exactly the same list. Give your manifest a
-`description` written for people who don't code, and list the devices it
-drives under `hardware`: both show on the page.
+`description` written for people who don't code, a `usage` that says what
+to do in Signalbox to see it work, and list the devices it drives under
+`hardware`: all three show on the page.
 
 ## Reference extension
 
