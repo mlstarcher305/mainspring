@@ -17,9 +17,13 @@ Drum Machine (Boom kit) and shows it in Devices.
 A trigger track (bundled kind `trigger`) holds MIDI like a MIDI track, but
 its editor shows one named lane per trigger instead of piano keys: hits,
 velocity and length, nothing else. The lanes come from the instrument when
-it names its notes (the Drum Machine's pads, in pad order, coloured like
-the pads), then from triggers you add (right-click a lane name: add,
-rename, remove), then from any other note the clip plays. The track is not
+it names its notes (the Drum Machine's pads, coloured like the pads), from
+triggers you add (right-click a lane name: add, rename, remove) and from
+any other note the clip plays. They run from the lowest note at the top to
+the highest. Drag a lane's name up or down to put the lanes in your own
+order; the project keeps it per track (ui JSON `"laneOrder": {track:
+[note, ...]}`), new lanes slot in by note, and right-click a lane name >
+Sort lanes by note goes back to low to high. The track is not
 tied to drums: swap in any instrument or plugin and name its notes, and
 later the same lanes can fire light cues or OSC. The Lanes button in the
 piano roll switches between lanes and piano keys on any track.

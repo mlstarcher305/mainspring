@@ -20,7 +20,7 @@ namespace {
 const Theme& T() { return Theme::current(); }
 
 constexpr int kHeaderHeight = 32;
-constexpr int kMinStripHeight = 360;
+constexpr int kMinStripHeight = 300;  // the volume is a number now, so the meter can be shorter
 constexpr int kKnobCell = 46;
 constexpr int kRow = 18;
 // Rows mode (a side rail): one strip per row, groups as folders.
@@ -367,6 +367,14 @@ public:
             c.learned = ci.learned;
             c.source = ci.source;
             const bool learning = snap.learning.first == id_ && snap.learning.second == ci.spec.id;
+            if (c.number) {
+                c.number->setControlValue(ci.value);
+                if (c.number->automated != ci.automated || c.number->highlighted != learning) {
+                    c.number->automated = ci.automated;
+                    c.number->highlighted = learning;
+                    c.number->repaint();
+                }
+            }
             if (c.slider) {
                 if (!c.slider->isMouseButtonDown()) c.slider->setValue(ci.value, juce::dontSendNotification);
                 setAutomated(*c.slider, ci.automated);
@@ -524,24 +532,29 @@ public:
         auto knobArea = r.removeFromRight(shownKnobs * kRowKnob);
         for (int i = 0; i < static_cast<int>(knobs.size()); ++i) {
             auto& k = *knobs[static_cast<size_t>(i)];
-            k.slider->setVisible(i < shownKnobs);
-            if (i < shownKnobs) k.slider->setBounds(knobArea.removeFromLeft(kRowKnob).withSizeKeepingCentre(kRowKnob, std::min(26, knobArea.getHeight())));
+            auto* comp = k.component();
+            comp->setVisible(i < shownKnobs);
+            if (i < shownKnobs) comp->setBounds(knobArea.removeFromLeft(kRowKnob).withSizeKeepingCentre(kRowKnob, std::min(26, knobArea.getHeight())));
         }
         if (shownKnobs > 0) r.removeFromRight(4);
-        if (main) main->labelArea = r.removeFromRight(46);
+        // The volume as a dB number, then a group's loudness where it fits,
+        // the meter filling the rest of the line.
+        if (main) {
+            main->number->setBounds(r.removeFromRight(std::min(72, r.getWidth() / 2)).withSizeKeepingCentre(std::min(72, r.getWidth() / 2), std::min(22, r.getHeight())));
+            r.removeFromRight(4);
+        }
         if (kind_ == Kind::Group) {
-            const bool fits = r.getWidth() > 120;
+            const bool fits = r.getWidth() > 100;
             loudness_.setVisible(fits);
             if (fits) {
-                loudness_.setBounds(r.removeFromRight(44).withSizeKeepingCentre(44, 16));
+                loudness_.setBounds(r.removeFromRight(44).withSizeKeepingCentre(44, std::min(16, r.getHeight())));
                 r.removeFromRight(4);
             }
         }
         if (kind_ != Kind::Vca) {
-            meter_.setBounds(r.removeFromBottom(7));
-            r.removeFromBottom(1);
+            meter_.setShowScale(false);
+            meter_.setBounds(r.withSizeKeepingCentre(r.getWidth(), std::min(10, r.getHeight())));
         }
-        if (main) main->slider->setBounds(r);
     }
 
     void resized() override {
@@ -551,8 +564,7 @@ public:
         }
         twist_ = {};
         for (auto& c : controls_) {
-            if (c.slider) c.slider->setVisible(true);
-            if (c.button) c.button->setVisible(true);
+            if (auto* comp = c.component()) comp->setVisible(true);
         }
         auto r = getLocalBounds().reduced(5);
         header_ = r.removeFromTop(37);
@@ -608,7 +620,10 @@ public:
             for (size_t k = i; k < std::min(i + 2, knobs.size()); ++k) {
                 auto cell = row.removeFromLeft(cellW);
                 knobs[k]->labelArea = cell.removeFromBottom(12);
-                knobs[k]->slider->setBounds(cell.withSizeKeepingCentre(std::min(cell.getWidth(), 34), cell.getHeight()));
+                if (knobs[k]->number)
+                    knobs[k]->number->setBounds(cell.withSizeKeepingCentre(cell.getWidth() - 2, std::min(20, cell.getHeight())));
+                else
+                    knobs[k]->slider->setBounds(cell.withSizeKeepingCentre(std::min(cell.getWidth(), 34), cell.getHeight()));
             }
         }
         // Toggles, three to a row, then the output at the bottom.
@@ -627,15 +642,15 @@ public:
         }
         r.removeFromBottom(3);
 
-        // The main fader and the meter share what is left.
-        if (kind_ != Kind::Vca) {
-            const int mw = 12;
-            meter_.setBounds(r.removeFromRight(mw).withTrimmedBottom(12));
-            r.removeFromRight(2);
-        }
+        // The volume as a dB number at the bottom, the meter (with its
+        // scale) standing in what is left above it.
         if (main) {
-            main->labelArea = r.removeFromBottom(12);
-            main->slider->setBounds(r);
+            main->number->setBounds(r.removeFromBottom(kRow + 6).reduced(1, 1));
+            r.removeFromBottom(3);
+        }
+        if (kind_ != Kind::Vca) {
+            meter_.setShowScale(r.getWidth() >= 24 + LevelMeter::kScaleWidth);
+            meter_.setBounds(r.withSizeKeepingCentre(std::min(r.getWidth(), 40), r.getHeight()));
         }
     }
 
@@ -654,9 +669,15 @@ public:
 private:
     struct Control {
         ControlSpec spec;
-        std::unique_ptr<ControlSlider> slider;
+        std::unique_ptr<ControlSlider> slider;  // knobs
+        std::unique_ptr<ControlNumber> number;  // the volume and other faders: a number to drag or type
         std::unique_ptr<ControlButton> button;
         std::string learned, source;
+        juce::Component* component() const {
+            return number ? static_cast<juce::Component*>(number.get())
+                   : slider ? static_cast<juce::Component*>(slider.get())
+                            : static_cast<juce::Component*>(button.get());
+        }
         juce::String valueText;
         juce::Rectangle<int> labelArea;
     };
@@ -687,9 +708,20 @@ private:
                 };
                 c.button->onMenu = [this, cid] { showControlMenu(cid); };
                 addAndMakeVisible(*c.button);
+            } else if (ci.spec.main || ci.spec.kind == "fader") {
+                c.number = std::make_unique<ControlNumber>();
+                c.number->configure(ci.spec);
+                c.number->onControlChange = [this, cid](double v) {
+                    if (!updating_) set(cid, static_cast<float>(v));
+                };
+                c.number->onMenu = [this, cid] { showControlMenu(cid); };
+                const std::string target = ci.spec.target;
+                c.number->onDragStart = [this, target] { session().touchControl(id_, target, true); };
+                c.number->onDragEnd = [this, target] { session().touchControl(id_, target, false); };
+                addAndMakeVisible(*c.number);
             } else {
                 c.slider = std::make_unique<ControlSlider>();
-                c.slider->configure(ci.spec, ci.spec.main || ci.spec.kind == "fader");
+                c.slider->configure(ci.spec, false);
                 auto* s = c.slider.get();
                 c.slider->onValueChange = [this, cid, s] {
                     if (!updating_) set(cid, static_cast<float>(s->getValue()));
@@ -705,10 +737,10 @@ private:
         }
         // A strip without a main control shows its first fader as one.
         bool hasMain = false;
-        for (const auto& c : controls_) hasMain = hasMain || (c.spec.main && c.slider);
+        for (const auto& c : controls_) hasMain = hasMain || (c.spec.main && c.number);
         if (!hasMain)
             for (auto& c : controls_)
-                if (c.slider && c.spec.kind == "fader") {
+                if (c.number && c.spec.kind == "fader") {
                     c.spec.main = true;
                     break;
                 }
@@ -716,17 +748,11 @@ private:
         resized();
     }
 
-    // The main fader stands up in a column and lies down in a row; other
-    // faders become knobs in a row, where there is no room for them.
+    // The volume and other faders are numbers (ControlNumber); the sliders
+    // left are knobs, in a column or a row alike.
     void applyOrientation() {
-        for (auto& c : controls_) {
-            if (!c.slider) continue;
-            const bool fader = c.spec.main || c.spec.kind == "fader";
-            c.slider->setSliderStyle(!fader                   ? juce::Slider::RotaryHorizontalVerticalDrag
-                                     : !row_                  ? juce::Slider::LinearVertical
-                                     : c.spec.main            ? juce::Slider::LinearHorizontal
-                                                              : juce::Slider::RotaryHorizontalVerticalDrag);
-        }
+        for (auto& c : controls_)
+            if (c.slider) c.slider->setSliderStyle(juce::Slider::RotaryHorizontalVerticalDrag);
     }
 
     void set(const std::string& control, float value) {

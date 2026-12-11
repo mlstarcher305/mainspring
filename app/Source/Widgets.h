@@ -7,6 +7,7 @@
 // only with theme tokens, so they restyle with the theme.
 #pragma once
 
+#include <algorithm>
 #include <functional>
 #include <juce_gui_basics/juce_gui_basics.h>
 
@@ -73,10 +74,11 @@ private:
 };
 
 // A number you drag up and down, like a tempo field in Ableton or Logic.
-// Dragging moves in whole steps (`coarse`, 1 for BPM); holding Cmd while
-// dragging moves in fine steps (`fine`, 0.01). Double-click to type a value,
-// the mouse wheel nudges it. onChange fires as it moves.
-class DragNumber final : public juce::Component, public juce::SettableTooltipClient {
+// Dragging moves in whole steps (`coarse`, 1 for BPM); holding Cmd or Shift
+// while dragging moves in fine steps (`fine`, 0.01). Double-click (or, with
+// setClickToType, a plain click) to type a value; Alt-click goes back to the
+// reset value; the mouse wheel nudges it. onChange fires as it moves.
+class DragNumber : public juce::Component, public juce::SettableTooltipClient {
 public:
     DragNumber();
     void setRange(double min, double max, double coarse = 1.0, double fine = 0.01);
@@ -84,8 +86,22 @@ public:
     double getValue() const { return value_; }
     void setSuffix(const juce::String& s) { suffix_ = s; repaint(); }
     void setFontSize(float size) { fontSize_ = size; repaint(); }
+    // Pixels of mouse travel per coarse step (default 3).
+    void setPixelsPerStep(double px) { pixelsPerStep_ = std::max(0.1, px); }
+    // Alt-click sets this value (default: none).
+    void setResetValue(double v) { reset_ = v; hasReset_ = true; }
+    // A click that doesn't drag opens the text box (default: double-click).
+    void setClickToType(bool on) { clickToType_ = on; }
     bool isDragging() const { return dragging_ || editor_ != nullptr; }
     std::function<void(double)> onChange;
+    std::function<void()> onDragStart, onDragEnd;
+    std::function<void()> onMenu;  // right-click; without it right-click does nothing
+    // How the value reads, and what typed text means (both in this field's
+    // units). Default: the number as is, and the digits typed.
+    std::function<juce::String(double)> formatter;
+    std::function<double(const juce::String&)> parser;
+    bool highlighted = false;  // MIDI learn is waiting for this control
+    bool automated = false;    // automation is moving it
 
     void paint(juce::Graphics& g) override;
     void mouseDown(const juce::MouseEvent& e) override;
@@ -98,17 +114,43 @@ public:
     // The value a drag lands on: whole coarse steps, or fine steps with Cmd.
     static double snap(double raw, bool fineMode, double coarse, double fine);
     juce::String text() const;
+    void showEditor();
+
+protected:
+    void commit(double v);
 
 private:
-    void commit(double v);
     void closeEditor(bool apply);
 
     double value_ = 120.0, min_ = 30.0, max_ = 300.0, coarse_ = 1.0, fine_ = 0.01;
     double raw_ = 120.0;  // the unrounded value under the mouse while dragging
+    double pixelsPerStep_ = 3.0, reset_ = 0.0;
     float lastY_ = 0.0f, fontSize_ = 0.0f;
-    bool dragging_ = false;
+    bool dragging_ = false, moved_ = false, menuClick_ = false, hasReset_ = false, clickToType_ = false;
     juce::String suffix_;
     std::unique_ptr<juce::TextEditor> editor_;
+};
+
+// A control's value as a DragNumber: a gain in dB (the value is still the
+// linear gain; the bottom of the range reads -inf), or any other control in
+// its own unit. Drag up/down, Cmd or Shift for fine, click to type, Alt-click
+// for 0 dB (or the control's default). Replaces the old gain faders.
+class ControlNumber final : public DragNumber {
+public:
+    ControlNumber();
+    void configure(const ControlSpec& c);
+    // In the control's own units (linear gain for dB).
+    void setControlValue(double v);
+    double controlValue() const { return fromDisplay(getValue()); }
+    std::function<void(double)> onControlChange;
+
+    static constexpr double kFloorDb = -70.0;  // at or below reads -inf (gain 0)
+    double toDisplay(double v) const;
+    double fromDisplay(double d) const;
+
+private:
+    ControlSpec spec_;
+    bool db_ = false;
 };
 
 }  // namespace signalbox::app

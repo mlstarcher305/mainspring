@@ -4266,11 +4266,13 @@ export declare class GeneratedApi {
         setNotes: (params: ClipsSetNotesParams) => Promise<ClipsSetNotesResult>;
         /**
          * Move a clip.
+         * A clip dropped inside an earlier clip on its lane lands at that clip's end. Clips on one lane never overlap: if the edit would make them, the clip that starts later moves later and the ones after it ripple along, in the same undo step. Undoable.
          * Errors: NotFound, ShowLocked.
          */
         move: (params: ClipsMoveParams) => Promise<ClipsMoveResult>;
         /**
          * Change a MIDI clip's length.
+         * Clips on one lane never overlap: if the edit would make them, the clip that starts later moves later and the ones after it ripple along, in the same undo step. Undoable.
          * Errors: NotFound, ShowLocked.
          */
         setLength: (params: ClipsSetLengthParams) => Promise<ClipsSetLengthResult>;
@@ -4281,7 +4283,7 @@ export declare class GeneratedApi {
         remove: (params: ClipsRemoveParams) => Promise<ClipsRemoveResult>;
         /**
          * Trim a clip to a new start and end.
-         * Positions are quarters on the track's clock. The sound stays where it was in time: trimming the front cuts it away instead of sliding it. Undoable.
+         * Positions are quarters on the track's clock. The sound stays where it was in time: trimming the front cuts it away instead of sliding it. A start moved earlier stops at the end of the clip before it on the lane. Clips on one lane never overlap: if the edit would make them, the clip that starts later moves later and the ones after it ripple along, in the same undo step. Undoable.
          * Errors: NotFound, InvalidValue, ShowLocked.
          */
         trim: (params: ClipsTrimParams) => Promise<ClipsTrimResult>;
@@ -4347,7 +4349,7 @@ export declare class GeneratedApi {
         setMuted: (params: ClipsSetMutedParams) => Promise<ClipsSetMutedResult>;
         /**
          * Move a clip to another lane.
-         * Lanes are rows within one track, so takes can sit above each other. Only how it is drawn changes; muting decides what is heard. Undoable.
+         * Lanes are rows within one track, so takes can sit above each other. Muting decides what is heard. Clips on one lane never overlap: if the edit would make them, the clip that starts later moves later and the ones after it ripple along, in the same undo step. Undoable.
          * Errors: NotFound, InvalidValue, ShowLocked.
          */
         setLane: (params: ClipsSetLaneParams) => Promise<ClipsSetLaneResult>;

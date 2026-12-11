@@ -299,6 +299,7 @@ std::string Session::joinClips(const std::string& trackId, const std::vector<std
     m->clips.erase(std::remove_if(m->clips.begin(), m->clips.end(), [&](const Clip& c) { return seen.count(c.id) > 0; }),
                    m->clips.end());
     m->clips.insert(m->clips.begin() + static_cast<std::ptrdiff_t>(std::min(at, m->clips.size())), joined);
+    keepLaneClear(*m, joined.id);
     clipsChanged(*m);
     return joined.id;
 }
@@ -454,6 +455,7 @@ void Session::finishRangeBounce(FreezeJob& job, Clip render) {
         render.lane = 0;
         m = findModel(job.trackId);
         m->clips.push_back(render);
+        keepLaneClear(*m, render.id);
         clipsChanged(*m);
         endEdit();
         notify(SessionEvent::Kind::Track, job.trackId);

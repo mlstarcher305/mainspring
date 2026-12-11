@@ -504,6 +504,14 @@ public:
     std::string compClip(const std::string& trackId, const std::string& clipId, double start, double end,
                          std::string& error);
     static constexpr int kMaxLanes = 64;
+    // Clips on one lane of a track never overlap. When an edit (move,
+    // lengthen, add, paste, duplicate, join, lane change) would make them,
+    // the clip that starts later moves later, and the ones after it ripple
+    // along as far as needed, in the same undo step. A clip dropped inside an
+    // earlier clip lands at that clip's end; a clip whose start is dragged
+    // earlier stops at the end of the clip before it. Different lanes (takes)
+    // may overlap. Inside beginEdit/endEdit (a drag) clips pushed aside go
+    // back to where they were once the edited clip no longer needs the room.
 
     // ---- audio clip editing (the audio editor). Each is one undo step.
     // Replaces an audio clip's gain envelope (points by source seconds,
@@ -1076,6 +1084,16 @@ private:
     // A new take: on a lane above every clip it overlaps; for audio, older
     // takes under it are muted where it plays.
     void placeTake(TrackModel& m, const std::string& clipId);
+    // Keeps `clipId`'s lane free of overlaps (see kMaxLanes above).
+    void keepLaneClear(TrackModel& m, const std::string& clipId);
+    // The earliest start `c` may take on its lane without running into the
+    // clips that end at or before `oldStart`.
+    double laneFloor(const TrackModel& m, const Clip& c, double oldStart) const;
+    struct LanePush {
+        std::string track, anchor;
+        double rest = 0.0;  // where the clip was before the anchor pushed it
+    };
+    std::map<std::string, LanePush> lanePushes_;  // by clip id, during one edit group
     int64_t audioFramesBetween(const TrackModel& m, const Clip& c, double from, double to) const;
     void installSlot(TrackModel& m, int slot, std::unique_ptr<Processor> p);
     // MIDI effects (SessionMidiFx.cpp).

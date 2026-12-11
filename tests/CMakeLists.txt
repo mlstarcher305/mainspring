@@ -15,6 +15,7 @@ add_executable(signalbox-engine-tests
   groups_tests.cpp
   freeze_tests.cpp
   clip_ops_tests.cpp
+  lane_tests.cpp
   samples_tests.cpp
   robust_tests.cpp
   sampler_tests.cpp

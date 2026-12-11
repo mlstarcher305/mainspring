@@ -22,7 +22,7 @@ namespace signalbox::app {
 // straight to outputs (Main, in a new project) stay pinned on the right.
 //
 // A strip draws whatever controls the Session lists for it
-// (Session::controls): an audio track has a gain fader in dB, pan, mute,
+// (Session::controls): an audio track has its volume in dB (a number to drag or type), pan, mute,
 // solo and a knob per send in use, but a track kind from an extension can
 // declare a fader in %, knobs in rpm and its own buttons, and anyone can pin
 // a plugin parameter to a strip. Every control can be MIDI-learned from its

@@ -66,7 +66,7 @@ public:
     static constexpr int kVelocityHeight = 72;
 
 private:
-    enum class Drag { None, Move, Resize, Box, Velocity, Controller, Zoom };
+    enum class Drag { None, Move, Resize, Box, Velocity, Controller, Zoom, Lane };
 
     juce::Rectangle<int> gridArea() const;
     juce::Rectangle<int> velocityArea() const;
@@ -132,15 +132,21 @@ private:
     std::map<int, juce::Colour> padColours_;
     // Lanes: one row per trigger, named, instead of piano keys. On by
     // default on a trigger track (kind editor "triggers"); the Lanes button
-    // switches. Rows: a drum rack's pads in pad order, then the track's own
-    // triggers (project ui JSON "triggers": {track: [{note, name}]}), then
-    // other notes the clip plays.
+    // switches. Rows: a drum rack's pads, the track's own triggers (project
+    // ui JSON "triggers": {track: [{note, name}]}) and other notes the clip
+    // plays, from the lowest note at the top to the highest, unless the
+    // track keeps its own order (ui JSON "laneOrder": {track: [note, ...]},
+    // set by dragging a lane's name; see signalbox/LaneOrder.h).
     bool triggers_ = false, lanesOn_ = false;
     std::vector<int> lanes_;  // pitch of each row, top to bottom
     int topRow_ = 0;
     bool laneMode() const { return lanesOn_ && !lanes_.empty(); }
     std::vector<std::pair<int, std::string>> userTriggers() const;
     void setUserTriggers(const std::vector<std::pair<int, std::string>>& triggers);
+    std::vector<int> savedLaneOrder() const;
+    void setLaneOrder(const std::vector<int>& order);  // empty: low to high
+    int laneRowAt(float y) const;                      // the row under y, unclamped
+    int laneDragRow_ = -1, laneDropRow_ = -1;          // a lane being dragged by its name
     void laneMenu(int pitch);
     int keysWidth() const { return laneMode() ? 116 : kKeysWidth; }
     float rowH() const { return laneMode() ? std::max(rowHeight_, 18.0f) : rowHeight_; }
