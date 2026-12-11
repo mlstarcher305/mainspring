@@ -727,7 +727,7 @@ void ArrangeView::AutoLane::mouseUp(const juce::MouseEvent& e) {
     // A click on empty lane without moving moves the playhead, like the track lanes.
     if (drag_ == Drag::Select && e.getDistanceFromDragStart() < 3) {
         sel_.assign(pts_.size(), false);
-        session().locateSeconds(std::max(0.0, owner_.xToSeconds(e.position.x - static_cast<float>(owner_.laneLeft()))));
+        session().locateSeconds(owner_.snapSeconds(std::max(0.0, owner_.xToSeconds(e.position.x - static_cast<float>(owner_.laneLeft()))), e.mods.isAltDown()));
     }
     if (inEdit_) session().endEdit();
     inEdit_ = false;

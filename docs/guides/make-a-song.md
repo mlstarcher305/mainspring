@@ -36,7 +36,7 @@ WAV file at the end. Keys are for macOS (Ctrl instead of Cmd elsewhere).
    **EQ** or **Compressor** under Built-in.
 9. **Save.** Cmd-S. A project is a `.signalbox` folder; its recordings are
    inside it.
-10. **Reopen.** File > Open Recent, or the start card's recent list.
+10. **Reopen.** File > Open Recent.
 11. **Export.** File > Export Mix (Cmd-Shift-E), pick a name. The whole song
     plus two seconds of tail is written as a 24-bit WAV, and the file is shown
     in Finder. Stems and other formats are in the mixer's Export button.
