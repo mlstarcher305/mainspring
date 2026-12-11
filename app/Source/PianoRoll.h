@@ -110,6 +110,8 @@ private:
     double viewStart_ = 0.0;  // content quarter at the left edge
     float rowHeight_ = 10.0f;
     int topPitch_ = 84;  // pitch drawn in the top row
+    bool drums_ = false;  // the track plays a drum kit: rows are named
+    static const char* drumName(int pitch);
 
     std::vector<Ghost> ghosts_;
     std::vector<ClipControl> dragControls_;

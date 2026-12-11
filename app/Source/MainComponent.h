@@ -97,6 +97,7 @@ public:
         cmdGoToStart, cmdGoToEnd, cmdZoomIn, cmdZoomOut, cmdZoomFit,
         cmdSplit, cmdDuplicate, cmdDelete, cmdFoldGroups, cmdUnfoldGroups,
         cmdShortcuts, cmdAddMarker, cmdPrevMarker, cmdNextMarker, cmdViewBrowser, cmdImport,
+        cmdExportMix, cmdCopy, cmdPaste, cmdAddDrums,
     };
     juce::ApplicationCommandManager& commands() { return commands_; }
 
@@ -169,6 +170,9 @@ private:
     void reloadLayout();  // from the store, after a change made elsewhere (the API)
     int layoutGen_ = -1;  // the store's generation the window last matched
     void showTrackSlotMenu(const std::string& trackId, int slot, juce::Component& target);
+    void addDrumTrack();
+    void exportMix();
+    bool exportWatch_ = false;
     void showBusSlotMenu(const std::string& busId, int slot, juce::Component& target);
     void startApi();
     void setAllowRemote(bool allow);

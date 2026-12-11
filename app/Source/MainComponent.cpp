@@ -557,8 +557,12 @@ void MainComponent::log(const juce::String& line) {
     if (sessionLog_) sessionLog_->logMessage(stamped);
     // The toolbar shows it for a few seconds; problems mark the log button
     // until the log is opened.
-    flash_ = line.upToFirstOccurrenceOf("\n", false, false);
-    flashMs_ = juce::Time::getMillisecondCounter();
+    // API connection chatter stays in the log, out of the toolbar.
+    const bool chatter = line.startsWith("API: API client") || line.startsWith("API: API listening");
+    if (!chatter) {
+        flash_ = line.upToFirstOccurrenceOf("\n", false, false);
+        flashMs_ = juce::Time::getMillisecondCounter();
+    }
     const auto lower = line.toLowerCase();
     if (!workbench_.isShowing("log") && (lower.startsWith("problem") || lower.startsWith("can't") || lower.startsWith("could not") ||
                        lower.contains("failed") || lower.contains(" error")))
@@ -775,6 +779,18 @@ void MainComponent::timerCallback() {
     state_ = session_->state();
     if (session_->showSafe() != showShown_) applyShowSafe(session_->showSafe());
     if (state_.projectPath != recentSeen_) rememberProject(state_.projectPath);
+    if (exportWatch_) {
+        const auto ex = session_->exportStatus();
+        if (!ex.running) {
+            exportWatch_ = false;
+            if (!ex.error.empty()) log("Export failed: " + juce::String(ex.error));
+            else if (!ex.files.empty()) {
+                const juce::File out(ex.files.front());
+                log("Exported " + out.getFullPathName() + " (" + juce::String(ex.seconds, 1) + " s)");
+                out.revealToUser();
+            }
+        }
+    }
 
     std::vector<std::string> ids;
     for (const auto& c : state_.clocks) ids.push_back(c.id);
@@ -871,6 +887,7 @@ void MainComponent::showAddMenu() {
             m.addItem(1000 + static_cast<int>(k), label);
         }
     }
+    m.addItem(5, "Drum track (drum machine on a MIDI track)", session_->kinds().enabled("midi"));
     m.addItem(4, "Click track (metronome)");
     juce::PopupMenu onClock;
     for (size_t i = 0; i < state_.clocks.size() && i < 60; ++i) {
@@ -902,6 +919,8 @@ void MainComponent::showAddMenu() {
                         } else if (r >= 500 && r < 600) {
                             const auto types = s.trackTypes();
                             if (static_cast<size_t>(r - 500) < types.size()) s.addSignalTrack(types[static_cast<size_t>(r - 500)].id);
+                        } else if (r == 5) {
+                            safe->addDrumTrack();
                         } else if (r == 4) {
                             s.addClickTrack();
                         } else if (r == 3) {
@@ -911,6 +930,64 @@ void MainComponent::showAddMenu() {
                             s.addClickTrack(clocks[static_cast<size_t>(r - 300)].id);
                         }
                     });
+}
+
+// A MIDI track playing the starter drum machine (modules/instruments/drums.dsp),
+// so a first song has drums without a plugin or a file dialog.
+void MainComponent::addDrumTrack() {
+    if (!session_->kinds().enabled("midi")) return;
+    SlotSpec drums;
+    if (api_)
+        for (const auto& m : api_->enabledModules())
+            if (m.value("instrument", false) && m.value("name", std::string()) == "Drums") {
+                drums.kind = m.value("kind", std::string());
+                drums.name = "Drums";
+                drums.path = m.value("path", std::string());
+            }
+    const auto id = session_->addTrack("midi", "Drums");
+    if (id.empty()) return;
+    if (drums.path.empty()) {
+        log("The Drums sound is missing or turned off (Settings > Extensions > Sounds), so this track has the synth.");
+        return;
+    }
+    setSlot(id, 0, drums);
+    log("Added a drum track. Kick is C1 (note 36), snare D1 (38), closed hat F#1 (42), open hat A#1 (46).");
+}
+
+// File > Export Mix: pick a file name, render the whole song to it.
+void MainComponent::exportMix() {
+    if (session_->exportStatus().running) {
+        session_->cancelExport();
+        log("Export cancelled.");
+        return;
+    }
+    const juce::File project(session_->state().projectPath);
+    const auto name = project == juce::File() ? juce::String("song") : project.getFileNameWithoutExtension();
+    const auto start = project == juce::File() ? juce::File::getSpecialLocation(juce::File::userMusicDirectory)
+                                               : project.getParentDirectory();
+    chooser_ = std::make_unique<juce::FileChooser>("Export the mix as a WAV file", start.getChildFile(name + ".wav"),
+                                                   "*.wav;*.flac");
+    chooser_->launchAsync(
+        juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::canSelectFiles |
+            juce::FileBrowserComponent::warnAboutOverwriting,
+        [safe = juce::Component::SafePointer<MainComponent>(this)](const juce::FileChooser& fc) {
+            if (!safe) return;
+            auto file = fc.getResult();
+            if (file == juce::File()) return;
+            const bool flac = file.hasFileExtension("flac");
+            if (!flac && !file.hasFileExtension("wav")) file = file.withFileExtension("wav");
+            ExportOptions o;
+            o.folder = file.getParentDirectory().getFullPathName().toStdString();
+            o.name = file.getFileNameWithoutExtension().toStdString();
+            o.format = flac ? "flac24" : "wav24";
+            std::string error;
+            if (!safe->session_->startExport(o, error)) {
+                safe->log("Export failed: " + juce::String(error));
+                return;
+            }
+            safe->exportWatch_ = true;
+            safe->log("Exporting to " + file.getFullPathName() + " ...");
+        });
 }
 
 void MainComponent::openDemo() {
@@ -983,13 +1060,14 @@ void MainComponent::addModuleItems(juce::PopupMenu& menu, bool instruments, int 
 void MainComponent::showInstrumentMenu(const std::string& trackId, juce::Component& target) {
     auto specs = std::make_shared<std::vector<SlotSpec>>();
     juce::PopupMenu m, plugins;
-    m.addItem(1, "Built-in synth");
-    m.addItem(2, "Built-in click");
+    // The starter sounds come first and at the top level, so a new user finds
+    // a synth, a sampler and drums without opening a submenu.
+    m.addSectionHeader("Built-in");
+    m.addItem(1, "Basic synth");
+    m.addItem(2, "Click");
+    addModuleItems(m, true, 1000, *specs);
     addPluginItems(plugins, true, 1000, *specs);
     m.addSubMenu("Plugin instruments", plugins);
-    juce::PopupMenu sounds;
-    addModuleItems(sounds, true, 1000, *specs);
-    m.addSubMenu("Faust and Wasm instruments", sounds);
     m.addItem(3, "Faust file...");
     m.addSeparator();
     {
@@ -1031,11 +1109,10 @@ void MainComponent::showEffectsMenu(const std::string& trackId, juce::Component&
         const auto& s = track->slots[static_cast<size_t>(slot)];
         juce::PopupMenu sub, plugins;
         // Each slot's item ids start at slot * 100000.
+        sub.addSectionHeader("Built-in");
+        addModuleItems(sub, false, slot * 100000 + 1000, (*specs)[static_cast<size_t>(slot)]);
         addPluginItems(plugins, false, slot * 100000 + 1000, (*specs)[static_cast<size_t>(slot)]);
         sub.addSubMenu("Plugin effects", plugins);
-        juce::PopupMenu sounds;
-        addModuleItems(sounds, false, slot * 100000 + 1000, (*specs)[static_cast<size_t>(slot)]);
-        sub.addSubMenu("Faust and Wasm effects", sounds);
         sub.addItem(slot * 100000 + 1, "Faust file...");
         sub.addItem(slot * 100000 + 2, "Clear", !s.spec.empty());
         sub.addItem(slot * 100000 + 3, "Run in its own process (crash-safe)", s.spec.kind == "plugin", s.spec.sandbox);
@@ -1238,6 +1315,8 @@ void MainComponent::showTrackSlotMenu(const std::string& trackId, int slot, juce
     if (!track || slot >= static_cast<int>(track->slots.size())) return;
     auto specs = std::make_shared<std::vector<SlotSpec>>();
     juce::PopupMenu m, plugins;
+    m.addSectionHeader("Built-in");
+    addModuleItems(m, false, 1000, *specs);
     addPluginItems(plugins, false, 1000, *specs);
     m.addSubMenu("Plugin effects", plugins);
     m.addItem(1, "Faust file...");
@@ -1303,11 +1382,10 @@ void MainComponent::showSettings(const juce::String& page) {
 void MainComponent::showBusSlotMenu(const std::string& busId, int slot, juce::Component& target) {
     auto specs = std::make_shared<std::vector<SlotSpec>>();
     juce::PopupMenu m, plugins;
+    m.addSectionHeader("Built-in");
+    addModuleItems(m, false, 1000, *specs);
     addPluginItems(plugins, false, 1000, *specs);
     m.addSubMenu("Plugin effects", plugins);
-    juce::PopupMenu sounds;
-    addModuleItems(sounds, false, 1000, *specs);
-    m.addSubMenu("Faust and Wasm effects", sounds);
 #if SIGNALBOX_WITH_FAUST
     m.addItem(2, "Faust file...");
 #endif
@@ -1494,6 +1572,7 @@ namespace {
 int commandForAction(const juce::String& action) {
     if (action == "audio") return MainComponent::cmdAddAudio;
     if (action == "midi") return MainComponent::cmdAddMidi;
+    if (action == "drums") return MainComponent::cmdAddDrums;
     if (action == "import") return MainComponent::cmdImport;
     if (action == "open") return MainComponent::cmdOpen;
     if (action == "demo") return MainComponent::cmdDemoTwoClocks;
@@ -1658,11 +1737,11 @@ void MainComponent::saveShortcuts() {
 }
 
 void MainComponent::getAllCommands(juce::Array<juce::CommandID>& ids) {
-    ids.addArray({cmdNew, cmdOpen, cmdSave, cmdSaveAs, cmdDemoTwoClocks, cmdUndo, cmdRedo, cmdAddAudio, cmdAddMidi,
+    ids.addArray({cmdNew, cmdOpen, cmdSave, cmdSaveAs, cmdExportMix, cmdDemoTwoClocks, cmdUndo, cmdRedo, cmdAddAudio, cmdAddMidi, cmdAddDrums,
                   cmdAddClick, cmdAddSignal, cmdAddClock, cmdPlayStop, cmdRecord, cmdLoop, cmdShowSafe, cmdViewMix,
                   cmdViewDevices, cmdViewLog, cmdCloseDock, cmdSettings, cmdExtensions, cmdScanPlugins,
                   cmdAudioSettings, cmdGoToStart, cmdGoToEnd, cmdZoomIn, cmdZoomOut, cmdZoomFit, cmdSplit,
-                  cmdDuplicate, cmdDelete, cmdFoldGroups, cmdUnfoldGroups, cmdShortcuts,
+                  cmdCopy, cmdPaste, cmdDuplicate, cmdDelete, cmdFoldGroups, cmdUnfoldGroups, cmdShortcuts,
                   cmdAddMarker, cmdPrevMarker, cmdNextMarker, cmdViewBrowser, cmdImport});
 }
 
@@ -1689,6 +1768,10 @@ void MainComponent::getCommandInfo(juce::CommandID id, juce::ApplicationCommandI
             info.setInfo("Save As...", "Save the project under a new name", "File", 0);
             info.addDefaultKeypress('s', cmd | shift);
             break;
+        case cmdExportMix:
+            info.setInfo("Export Mix...", "Render the whole song to a WAV file", "File", 0);
+            info.addDefaultKeypress('e', cmd | shift);
+            break;
         case cmdDemoTwoClocks:
             info.setInfo("Open Demo: Two Clocks", "120 BPM 4/4 against 90 BPM 7/8", "File", 0);
             info.setActive(editable);
@@ -1713,6 +1796,11 @@ void MainComponent::getCommandInfo(juce::CommandID id, juce::ApplicationCommandI
         case cmdAddMidi:
             info.setInfo("New MIDI Track", "Add a MIDI track on the first clock", "Track", 0);
             info.addDefaultKeypress('t', cmd | shift);
+            info.setActive(editable && session_->kinds().enabled("midi"));
+            break;
+        case cmdAddDrums:
+            info.setInfo("New Drum Track", "Add a MIDI track playing the built-in drum machine", "Track", 0);
+            info.addDefaultKeypress('d', cmd | shift);
             info.setActive(editable && session_->kinds().enabled("midi"));
             break;
         case cmdAddClick:
@@ -1838,6 +1926,16 @@ void MainComponent::getCommandInfo(juce::CommandID id, juce::ApplicationCommandI
             info.addDefaultKeypress('e', cmd);
             info.setActive(editable && arrange_.hasSelectedClip());
             break;
+        case cmdCopy:
+            info.setInfo("Copy Clip", "Copy the selected clip", "Edit", 0);
+            info.addDefaultKeypress('c', cmd);
+            info.setActive(arrange_.hasSelectedClip());
+            break;
+        case cmdPaste:
+            info.setInfo("Paste Clip", "Paste the copied clip at the playhead on the selected track", "Edit", 0);
+            info.addDefaultKeypress('v', cmd);
+            info.setActive(editable && arrange_.canPaste());
+            break;
         case cmdDuplicate:
             info.setInfo("Duplicate Clip", "Put a copy of the selected clip right after it", "Edit", 0);
             info.addDefaultKeypress('d', cmd);
@@ -1861,6 +1959,7 @@ bool MainComponent::perform(const InvocationInfo& info) {
         case cmdOpen: openProject(); break;
         case cmdSave: saveProject(false); break;
         case cmdSaveAs: saveProject(true); break;
+        case cmdExportMix: exportMix(); break;
         case cmdDemoTwoClocks: openDemo(); break;
         case cmdUndo:
             if (!showShown_) s.undo();
@@ -1870,6 +1969,7 @@ bool MainComponent::perform(const InvocationInfo& info) {
             break;
         case cmdAddAudio: s.addTrack("audio"); break;
         case cmdAddMidi: s.addTrack("midi"); break;
+        case cmdAddDrums: addDrumTrack(); break;
         case cmdAddClick: s.addClickTrack(); break;
         case cmdAddSignal: s.addSignalTrack(""); break;
         case cmdAddClock: {
@@ -1918,6 +2018,8 @@ bool MainComponent::perform(const InvocationInfo& info) {
         case cmdUnfoldGroups: arrange_.foldAll(false); break;
         case cmdSplit: arrange_.editSelectedClip(ArrangeView::ClipEdit::Split); break;
         case cmdDuplicate: arrange_.editSelectedClip(ArrangeView::ClipEdit::Duplicate); break;
+        case cmdCopy: arrange_.copySelectedClip(); break;
+        case cmdPaste: arrange_.pasteClip(); break;
         case cmdDelete: arrange_.editSelectedClip(ArrangeView::ClipEdit::Delete); break;
         default: return false;
     }
@@ -1969,6 +2071,7 @@ juce::PopupMenu MainComponent::menuNamed(const juce::String& name) {
         m.addCommandItem(c, cmdSaveAs);
         m.addSeparator();
         m.addCommandItem(c, cmdImport);
+        m.addCommandItem(c, cmdExportMix);
         m.addSeparator();
         m.addCommandItem(c, cmdDemoTwoClocks);
     } else if (name == "Edit") {
@@ -1976,11 +2079,14 @@ juce::PopupMenu MainComponent::menuNamed(const juce::String& name) {
         m.addCommandItem(c, cmdRedo);
         m.addSeparator();
         m.addCommandItem(c, cmdSplit);
+        m.addCommandItem(c, cmdCopy);
+        m.addCommandItem(c, cmdPaste);
         m.addCommandItem(c, cmdDuplicate);
         m.addCommandItem(c, cmdDelete);
     } else if (name == "Track") {
         m.addCommandItem(c, cmdAddAudio);
         m.addCommandItem(c, cmdAddMidi);
+        m.addCommandItem(c, cmdAddDrums);
         m.addCommandItem(c, cmdAddClick);
         m.addCommandItem(c, cmdAddSignal);
         m.addSeparator();
