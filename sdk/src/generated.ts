@@ -17,7 +17,7 @@ export type TrackId = string;
 /** Tempo in quarter notes per minute. */
 export type Bpm = number;
 
-export type EventName = "transport.changed" | "clocks.tick" | "clocks.changed" | "tracks.changed" | "track.changed" | "clips.changed" | "slot.changed" | "mixer.changed" | "export.progress" | "project.changed" | "recording.finished" | "session.error" | "extensions.changed" | "extensions.log" | "ports.frame" | "show.changed" | "bus.message" | "theme.changed" | "layout.changed" | "markers.changed" | "performance.dropout";
+export type EventName = "transport.changed" | "clocks.tick" | "clocks.changed" | "tracks.changed" | "track.changed" | "clips.changed" | "slot.changed" | "mixer.changed" | "export.progress" | "project.changed" | "recording.finished" | "session.error" | "extensions.changed" | "extensions.log" | "ports.frame" | "show.changed" | "bus.message" | "theme.changed" | "layout.changed" | "markers.changed" | "performance.dropout" | "cues.changed" | "cues.state";
 
 export interface Hello {
   app: "Signalbox";
@@ -927,6 +927,54 @@ export interface MeterChange {
   bar: number;
   numerator: number;
   denominator: 1 | 2 | 4 | 8 | 16 | 32;
+}
+
+/** A cue's id, such as "q1". */
+export type CueId = string;
+
+/** What happens when a cue's end is reached: next plays the next cue in the list (straight on when it starts there, otherwise a jump on the exact sample); stop stops, ready at the next cue; wait stops, then plays the next cue after the cue's wait; loop plays the cue again until Go or a jump (a vamp). */
+export type CueFollow = "next" | "stop" | "wait" | "loop";
+
+/** A cue in the cue list: it plays from its marker to its end, then does its follow action. The list's order is the play order. */
+export interface Cue {
+  id: CueId;
+  marker: MarkerId;
+  /** The marker it ends at; null for the next marker in time. */
+  end: string | null;
+  /** Its own name; null to use the marker's. */
+  name: string | null;
+  /** What to show: its own name, or else its marker's. */
+  title: string;
+  follow: CueFollow;
+  /** Seconds to wait before playing the next cue, for follow wait. */
+  wait: number;
+  /** Where it starts; null when its marker is gone. */
+  startSeconds: number | null;
+  /** Where it ends; null when nothing comes after it (it plays on). */
+  endSeconds: number | null;
+}
+
+/** Where the playhead is in the cue list. */
+export interface CueState {
+  /** The cue playing, or ready to play when stopped; null outside every cue. */
+  current: string | null;
+  /** A cue waiting to be jumped to. */
+  queued: string | null;
+  /** When the queued jump happens: at the next bar or at the end of the current cue. */
+  queuedWhen: "bar" | "end" | null;
+  /** Seconds until a wait plays the next cue; null when not waiting. */
+  waitLeft: number | null;
+  playing: boolean;
+  positionSeconds: number;
+  /** The current cue's start. */
+  startSeconds: number | null;
+  /** The current cue's end; null when it has none. */
+  endSeconds: number | null;
+}
+
+export interface CueList {
+  cues: Cue[];
+  state: CueState;
 }
 
 // ---------------------------------------------------------------- methods
@@ -2505,6 +2553,94 @@ export type PerformanceGetResult = Performance;
 /** Result of performance.reset. */
 export type PerformanceResetResult = Performance;
 
+/** Result of cues.list. */
+export type CuesListResult = CueList;
+
+/** Parameters of cues.add. */
+export interface CuesAddParams {
+  /** The marker it starts at. */
+  marker: MarkerId;
+  /** Where in the list (0 is first); left out to add it at the end. */
+  index?: number;
+  /** What happens at its end. */
+  follow?: CueFollow;
+  /** Seconds before the next cue plays, for follow wait (up to an hour). */
+  wait?: number;
+  /** The marker it ends at; null or left out for the next marker in time. */
+  end?: string | null;
+  /** Its own name; null or left out to use the marker's. */
+  name?: string | null;
+}
+
+/** Result of cues.add. */
+export type CuesAddResult = Cue;
+
+/** Parameters of cues.update. */
+export interface CuesUpdateParams {
+  /** The cue. */
+  id: CueId;
+  /** The marker it starts at. */
+  marker?: MarkerId;
+  /** What happens at its end. */
+  follow?: CueFollow;
+  /** Seconds before the next cue plays, for follow wait (up to an hour). */
+  wait?: number;
+  /** The marker it ends at; null or left out for the next marker in time. */
+  end?: string | null;
+  /** Its own name; null or left out to use the marker's. */
+  name?: string | null;
+}
+
+/** Result of cues.update. */
+export type CuesUpdateResult = Cue;
+
+/** Parameters of cues.remove. */
+export interface CuesRemoveParams {
+  /** The cue. */
+  id: CueId;
+}
+
+/** Result of cues.remove. */
+export type CuesRemoveResult = {
+  removed: CueId;
+};
+
+/** Parameters of cues.move. */
+export interface CuesMoveParams {
+  /** The cue. */
+  id: CueId;
+  /** Its new place (0 is first). */
+  index: number;
+}
+
+/** Result of cues.move. */
+export type CuesMoveResult = CueList;
+
+/** Result of cues.fromMarkers. */
+export type CuesFromMarkersResult = CueList;
+
+/** Result of cues.get. */
+export type CuesGetResult = CueState;
+
+/** Result of cues.go. */
+export type CuesGoResult = CueState;
+
+/** Parameters of cues.jump. */
+export interface CuesJumpParams {
+  /** The cue. */
+  cue: CueId;
+  /** now (the default), bar (the next bar line of the first clock) or end (of the cue playing). */
+  when?: "now" | "bar" | "end";
+  /** Start playing when stopped (default true). */
+  play?: boolean;
+}
+
+/** Result of cues.jump. */
+export type CuesJumpResult = CueState;
+
+/** Result of cues.cancel. */
+export type CuesCancelResult = CueState;
+
 /** Every method, by name: its parameters and its result. */
 export interface Methods {
   "session.hello": { params: SessionHelloParams; result: SessionHelloResult };
@@ -2645,6 +2781,16 @@ export interface Methods {
   "library.remove": { params: LibraryRemoveParams; result: LibraryRemoveResult };
   "performance.get": { params: Record<string, never>; result: PerformanceGetResult };
   "performance.reset": { params: Record<string, never>; result: PerformanceResetResult };
+  "cues.list": { params: Record<string, never>; result: CuesListResult };
+  "cues.add": { params: CuesAddParams; result: CuesAddResult };
+  "cues.update": { params: CuesUpdateParams; result: CuesUpdateResult };
+  "cues.remove": { params: CuesRemoveParams; result: CuesRemoveResult };
+  "cues.move": { params: CuesMoveParams; result: CuesMoveResult };
+  "cues.fromMarkers": { params: Record<string, never>; result: CuesFromMarkersResult };
+  "cues.get": { params: Record<string, never>; result: CuesGetResult };
+  "cues.go": { params: Record<string, never>; result: CuesGoResult };
+  "cues.jump": { params: CuesJumpParams; result: CuesJumpResult };
+  "cues.cancel": { params: Record<string, never>; result: CuesCancelResult };
 }
 
 /** Every event, by name: the data it carries. */
@@ -2717,12 +2863,16 @@ export interface Events {
   "markers.changed": MarkerList;
   /** The audio ran late or the device dropped out. Sent at most once a second while it keeps happening. */
   "performance.dropout": Performance;
+  /** The cue list changed: a cue was added, removed, moved or changed, or a marker it uses moved. */
+  "cues.changed": CueList;
+  /** The current cue, a queued jump or a wait changed: a cue started, stopped, or is counting down. */
+  "cues.state": CueState;
 }
 
 export type MethodName = keyof Methods;
 
-export const METHOD_NAMES: MethodName[] = ["session.hello","transport.play","transport.stop","transport.get","transport.record","transport.locate","transport.setLoop","clocks.list","clocks.get","clocks.add","clocks.setTempo","clocks.setMeter","clocks.setTempoChanges","clocks.setMeterChanges","clocks.link","clocks.unlink","tracks.list","tracks.get","tracks.add","tracks.remove","tracks.move","tracks.freeze","tracks.bounce","tracks.unfreeze","tracks.update","tracks.setInput","slots.set","clips.addMidi","clips.addAudio","clips.setNotes","clips.move","clips.setLength","clips.remove","mixer.get","mixer.addBus","mixer.removeBus","mixer.updateBus","mixer.setBusSlot","mixer.strip","mixer.setOutput","mixer.setMixTarget","mixer.setSend","mixer.setAutomation","mixer.setAutomationEnabled","mixer.parameters","mixer.setParameter","export.start","export.get","export.cancel","project.get","project.new","project.save","project.open","theme.list","theme.get","theme.set","theme.save","theme.remove","theme.tokens","theme.check","layout.list","layout.get","layout.set","layout.save","layout.remove","layout.check","extensions.list","extensions.install","extensions.uninstall","extensions.setEnabled","extensions.restart","extensions.logs","events.subscribe","events.unsubscribe","sync.get","sync.set","clips.trim","clips.split","clips.duplicate","clips.setLoop","clips.setFades","clips.setGain","clips.setFollowTempo","clips.rename","clips.setMuted","clips.setLane","clips.comp","clips.setEnvelope","clips.reverse","clips.normalize","clips.transients","clips.slice","clips.peaks","ports.register","ports.unregister","ports.list","signals.registerType","signals.listTypes","signals.get","signals.set","signals.setLane","project.preload","show.get","show.set","bus.post","clips.setControls","markers.list","markers.add","markers.update","markers.remove","mixer.controls","mixer.setControl","mixer.pinControl","mixer.unpinControl","mixer.declareControls","mixer.groups","mixer.addGroup","mixer.updateGroup","mixer.removeGroup","mixer.learn","mixer.unlearn","mixer.meters","mixer.resetMeters","mixer.setSlotBypass","mixer.setSlotMix","mixer.moveSlot","kinds.list","kinds.get","kinds.register","kinds.unregister","kinds.setEnabled","kinds.reload","library.list","library.setEnabled","library.reload","library.remove","performance.get","performance.reset"];
-export const EVENT_NAMES: EventName[] = ["transport.changed","clocks.tick","clocks.changed","tracks.changed","track.changed","clips.changed","slot.changed","mixer.changed","export.progress","project.changed","recording.finished","session.error","extensions.changed","extensions.log","ports.frame","show.changed","bus.message","theme.changed","layout.changed","markers.changed","performance.dropout"];
+export const METHOD_NAMES: MethodName[] = ["session.hello","transport.play","transport.stop","transport.get","transport.record","transport.locate","transport.setLoop","clocks.list","clocks.get","clocks.add","clocks.setTempo","clocks.setMeter","clocks.setTempoChanges","clocks.setMeterChanges","clocks.link","clocks.unlink","tracks.list","tracks.get","tracks.add","tracks.remove","tracks.move","tracks.freeze","tracks.bounce","tracks.unfreeze","tracks.update","tracks.setInput","slots.set","clips.addMidi","clips.addAudio","clips.setNotes","clips.move","clips.setLength","clips.remove","mixer.get","mixer.addBus","mixer.removeBus","mixer.updateBus","mixer.setBusSlot","mixer.strip","mixer.setOutput","mixer.setMixTarget","mixer.setSend","mixer.setAutomation","mixer.setAutomationEnabled","mixer.parameters","mixer.setParameter","export.start","export.get","export.cancel","project.get","project.new","project.save","project.open","theme.list","theme.get","theme.set","theme.save","theme.remove","theme.tokens","theme.check","layout.list","layout.get","layout.set","layout.save","layout.remove","layout.check","extensions.list","extensions.install","extensions.uninstall","extensions.setEnabled","extensions.restart","extensions.logs","events.subscribe","events.unsubscribe","sync.get","sync.set","clips.trim","clips.split","clips.duplicate","clips.setLoop","clips.setFades","clips.setGain","clips.setFollowTempo","clips.rename","clips.setMuted","clips.setLane","clips.comp","clips.setEnvelope","clips.reverse","clips.normalize","clips.transients","clips.slice","clips.peaks","ports.register","ports.unregister","ports.list","signals.registerType","signals.listTypes","signals.get","signals.set","signals.setLane","project.preload","show.get","show.set","bus.post","clips.setControls","markers.list","markers.add","markers.update","markers.remove","mixer.controls","mixer.setControl","mixer.pinControl","mixer.unpinControl","mixer.declareControls","mixer.groups","mixer.addGroup","mixer.updateGroup","mixer.removeGroup","mixer.learn","mixer.unlearn","mixer.meters","mixer.resetMeters","mixer.setSlotBypass","mixer.setSlotMix","mixer.moveSlot","kinds.list","kinds.get","kinds.register","kinds.unregister","kinds.setEnabled","kinds.reload","library.list","library.setEnabled","library.reload","library.remove","performance.get","performance.reset","cues.list","cues.add","cues.update","cues.remove","cues.move","cues.fromMarkers","cues.get","cues.go","cues.jump","cues.cancel"];
+export const EVENT_NAMES: EventName[] = ["transport.changed","clocks.tick","clocks.changed","tracks.changed","track.changed","clips.changed","slot.changed","mixer.changed","export.progress","project.changed","recording.finished","session.error","extensions.changed","extensions.log","ports.frame","show.changed","bus.message","theme.changed","layout.changed","markers.changed","performance.dropout","cues.changed","cues.state"];
 
 // ---------------------------------------------------------------- typed facade
 
@@ -3506,6 +3656,62 @@ export class GeneratedApi {
      * Start the peaks and the late and dropout counts again.
      */
     reset: (): Promise<PerformanceResetResult> => this.caller.call("performance.reset", {}),
+  };
+  readonly cues = {
+    /**
+     * The cue list, in play order, and where the playhead is in it.
+     */
+    list: (): Promise<CuesListResult> => this.caller.call("cues.list", {}),
+    /**
+     * Add a cue that starts at a marker.
+     * Undoable. It ends at the next marker in time unless given an end, and goes on to the next cue unless given another follow action.
+     * Errors: NotFound, InvalidValue, ShowLocked.
+     */
+    add: (params: CuesAddParams): Promise<CuesAddResult> => this.caller.call("cues.add", params ?? {}),
+    /**
+     * Change a cue's marker, end, name, follow action or wait.
+     * Undoable. Only the fields given change.
+     * Errors: NotFound, InvalidValue, ShowLocked.
+     */
+    update: (params: CuesUpdateParams): Promise<CuesUpdateResult> => this.caller.call("cues.update", params ?? {}),
+    /**
+     * Remove a cue (its marker stays).
+     * Undoable.
+     * Errors: NotFound, ShowLocked.
+     */
+    remove: (params: CuesRemoveParams): Promise<CuesRemoveResult> => this.caller.call("cues.remove", params ?? {}),
+    /**
+     * Move a cue to another place in the play order.
+     * Undoable.
+     * Errors: NotFound, ShowLocked.
+     */
+    move: (params: CuesMoveParams): Promise<CuesMoveResult> => this.caller.call("cues.move", params ?? {}),
+    /**
+     * Replace the cue list with one cue per marker, in time order, each going on to the next.
+     * Undoable. A quick start: then reorder and change follow actions.
+     * Errors: ShowLocked.
+     */
+    fromMarkers: (): Promise<CuesFromMarkersResult> => this.caller.call("cues.fromMarkers", {}),
+    /**
+     * Where the playhead is in the cue list.
+     */
+    get: (): Promise<CuesGetResult> => this.caller.call("cues.get", {}),
+    /**
+     * Go: the one button for playing a cue list.
+     * Stopped, it plays the current cue (or the first). While a wait counts down, it plays the next cue now. While playing, it queues the next cue for the end of this one, which also ends a loop and skips a stop.
+     * Errors: InvalidValue.
+     */
+    go: (): Promise<CuesGoResult> => this.caller.call("cues.go", {}),
+    /**
+     * Go to a cue: now, at the next bar, or at the end of the cue playing.
+     * While stopped it goes there at once, and plays if play is true (otherwise it stands ready there for Go). A queued jump can be dropped with cues.cancel.
+     * Errors: NotFound, InvalidValue.
+     */
+    jump: (params: CuesJumpParams): Promise<CuesJumpResult> => this.caller.call("cues.jump", params ?? {}),
+    /**
+     * Drop a queued jump and stop a wait from playing.
+     */
+    cancel: (): Promise<CuesCancelResult> => this.caller.call("cues.cancel", {}),
   };
 
   constructor(protected readonly caller: Caller) {}

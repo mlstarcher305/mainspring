@@ -5082,6 +5082,305 @@ export const tools = [
       "destructiveHint": false,
       "openWorldHint": false
     }
+  },
+  {
+    "name": "cues_list",
+    "method": "cues.list",
+    "description": "The cue list, in play order, and where the playhead is in it.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {},
+      "required": [],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "cues_add",
+    "method": "cues.add",
+    "description": "Add a cue that starts at a marker.\n\nUndoable. It ends at the next marker in time unless given an end, and goes on to the next cue unless given another follow action.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (Cue the verse): {\"marker\":\"m1\"}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "marker": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The marker it starts at."
+        },
+        "index": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Where in the list (0 is first); left out to add it at the end."
+        },
+        "follow": {
+          "type": "string",
+          "enum": [
+            "next",
+            "stop",
+            "wait",
+            "loop"
+          ],
+          "description": "What happens at its end."
+        },
+        "wait": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 3600,
+          "description": "Seconds before the next cue plays, for follow wait (up to an hour)."
+        },
+        "end": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 64,
+          "description": "The marker it ends at; null or left out for the next marker in time."
+        },
+        "name": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1,
+          "maxLength": 200,
+          "description": "Its own name; null or left out to use the marker's."
+        }
+      },
+      "required": [
+        "marker"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "cues_update",
+    "method": "cues.update",
+    "description": "Change a cue's marker, end, name, follow action or wait.\n\nUndoable. Only the fields given change.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (Stop after the verse, wait 4 seconds, then play on): {\"id\":\"q1\",\"follow\":\"wait\",\"wait\":4}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "The cue.",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "marker": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The marker it starts at."
+        },
+        "follow": {
+          "type": "string",
+          "enum": [
+            "next",
+            "stop",
+            "wait",
+            "loop"
+          ],
+          "description": "What happens at its end."
+        },
+        "wait": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 3600,
+          "description": "Seconds before the next cue plays, for follow wait (up to an hour)."
+        },
+        "end": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 64,
+          "description": "The marker it ends at; null or left out for the next marker in time."
+        },
+        "name": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1,
+          "maxLength": 200,
+          "description": "Its own name; null or left out to use the marker's."
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "cues_remove",
+    "method": "cues.remove",
+    "description": "Remove a cue (its marker stays).\n\nUndoable.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1010 Show-safe mode is on.\n\nExample (Remove a cue): {\"id\":\"q1\"}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "The cue.",
+          "minLength": 1,
+          "maxLength": 64
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "cues_move",
+    "method": "cues.move",
+    "description": "Move a cue to another place in the play order.\n\nUndoable.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1010 Show-safe mode is on.\n\nExample (Play the chorus first): {\"id\":\"q2\",\"index\":0}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "The cue.",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "index": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Its new place (0 is first)."
+        }
+      },
+      "required": [
+        "id",
+        "index"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "cues_fromMarkers",
+    "method": "cues.fromMarkers",
+    "description": "Replace the cue list with one cue per marker, in time order, each going on to the next.\n\nUndoable. A quick start: then reorder and change follow actions.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1010 Show-safe mode is on.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {},
+      "required": [],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "cues_get",
+    "method": "cues.get",
+    "description": "Where the playhead is in the cue list.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {},
+      "required": [],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "cues_go",
+    "method": "cues.go",
+    "description": "Go: the one button for playing a cue list.\n\nStopped, it plays the current cue (or the first). While a wait counts down, it plays the next cue now. While playing, it queues the next cue for the end of this one, which also ends a loop and skips a stop.\n\nCan fail with: 1004 Invalid value.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {},
+      "required": [],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "cues_jump",
+    "method": "cues.jump",
+    "description": "Go to a cue: now, at the next bar, or at the end of the cue playing.\n\nWhile stopped it goes there at once, and plays if play is true (otherwise it stands ready there for Go). A queued jump can be dropped with cues.cancel.\n\nCan fail with: 1001 Not found; 1004 Invalid value.\n\nExample (Stand ready at the chorus): {\"cue\":\"q2\",\"play\":false}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "cue": {
+          "type": "string",
+          "description": "The cue.",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "when": {
+          "type": "string",
+          "enum": [
+            "now",
+            "bar",
+            "end"
+          ],
+          "description": "now (the default), bar (the next bar line of the first clock) or end (of the cue playing)."
+        },
+        "play": {
+          "type": "boolean",
+          "description": "Start playing when stopped (default true)."
+        }
+      },
+      "required": [
+        "cue"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "cues_cancel",
+    "method": "cues.cancel",
+    "description": "Drop a queued jump and stop a wait from playing.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {},
+      "required": [],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "openWorldHint": false
+    }
   }
 ];
 
@@ -5170,5 +5469,13 @@ export const events = [
   {
     "name": "performance.dropout",
     "summary": "The audio ran late or the device dropped out. Sent at most once a second while it keeps happening."
+  },
+  {
+    "name": "cues.changed",
+    "summary": "The cue list changed: a cue was added, removed, moved or changed, or a marker it uses moved."
+  },
+  {
+    "name": "cues.state",
+    "summary": "The current cue, a queued jump or a wait changed: a cue started, stopped, or is counting down."
   }
 ];

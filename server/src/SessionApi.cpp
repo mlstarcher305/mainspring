@@ -762,6 +762,7 @@ SessionApi::SessionApi(Api& api, Session& session, std::string appVersion, std::
     bindClips();
     bindKinds();
     bindMarkers();
+    bindCues();
 
     // ---- export
     api_.on("export.start", [this](const json& p, CallContext& ctx) {
@@ -1024,6 +1025,22 @@ void SessionApi::publish(Server& server) {
     if (session_.markersGeneration() != markersSent_) {
         markersSent_ = session_.markersGeneration();
         server.publish("markers.changed", {{"markers", markersJson()}});
+    }
+    if (session_.cuesGeneration() != cuesSent_ || (!session_.cues().empty() && session_.markersGeneration() != cueMarkersSent_)) {
+        const bool first = cuesSent_ == ~0ull;
+        cuesSent_ = session_.cuesGeneration();
+        cueMarkersSent_ = session_.markersGeneration();
+        if (!first) server.publish("cues.changed", {{"cues", cuesJson()}, {"state", cueStateJson()}});
+    }
+    if (!session_.cues().empty() || !lastCueState_.is_null()) {
+        json st = cueStateJson();
+        st.erase("positionSeconds");  // moves all the time; clocks.tick carries it
+        if (st["waitLeft"].is_number()) st["waitLeft"] = std::ceil(st["waitLeft"].get<double>() * 10.0) / 10.0;
+        if (st != lastCueState_) {
+            const bool first = lastCueState_.is_null();
+            lastCueState_ = st;
+            if (!first || !st["current"].is_null()) server.publish("cues.state", cueStateJson());
+        }
     }
     // Late callbacks or device dropouts: at most one event a second.
     {
