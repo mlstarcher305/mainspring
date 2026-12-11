@@ -157,6 +157,7 @@ void PianoRoll::setClip(const std::string& trackId, const std::string& clipId) {
     trackId_ = trackId;
     clipId_ = clipId;
     selected_.clear();
+    rangeStart_ = rangeEnd_ = 0.0;
     hasClip_ = false;
     update(session_.state());
     viewStart_ = 0.0;
@@ -424,6 +425,18 @@ void PianoRoll::paint(juce::Graphics& g) {
         g.fillRect(juce::Rectangle<float>(quarterToX(playContent_) - 0.5f, static_cast<float>(area.getY()), 1.5f,
                                           static_cast<float>(velocityArea().getBottom() - area.getY())));
     }
+    if (hasRange()) {
+        // The selected stretch of time: shaded top to bottom, edges marked.
+        const float xa = quarterToX(rangeStart_), xb = quarterToX(rangeEnd_);
+        const auto full = juce::Rectangle<float>(xa, static_cast<float>(area.getY()), xb - xa,
+                                                 static_cast<float>(velocityArea().getBottom() - area.getY()));
+        g.setColour(T().noteSelected.withAlpha(0.08f));
+        g.fillRect(full);
+        g.setColour(T().noteSelected.withAlpha(0.7f));
+        g.fillRect(full.withWidth(1.0f));
+        g.fillRect(full.withX(xb - 1.0f).withWidth(1.0f));
+        g.fillRect(full.withHeight(3.0f));
+    }
     if (drag_ == Drag::Box) {
         g.setColour(T().noteSelected.withAlpha(0.15f));
         g.fillRect(box_);
@@ -451,6 +464,7 @@ void PianoRoll::commit(std::vector<ClipNote> notes, const char*) {
     // how often the loop repeats).
     double end = 0.0;
     for (const auto& n : notes) end = std::max(end, n.start + n.length - clip_.offset);
+    end = std::max(end, growTo_ - clip_.offset);  // a duplicated stretch's empty tail counts too
     double grown = 0.0;
     if (clip_.loopLength <= 0.0 && end > clip_.length + 1e-6) {
         grown = end;
@@ -510,6 +524,7 @@ void PianoRoll::mouseDown(const juce::MouseEvent& e) {
             if (!selected_.erase(idx)) selected_.insert(idx);
         } else if (!selected_.count(idx)) {
             selected_ = {idx};
+            rangeStart_ = rangeEnd_ = 0.0;
         }
         dragNote_ = idx;
         drag_ = edge ? Drag::Resize : Drag::Move;
@@ -520,6 +535,7 @@ void PianoRoll::mouseDown(const juce::MouseEvent& e) {
     }
     // An empty spot: drag a box to select.
     if (!e.mods.isShiftDown()) selected_.clear();
+    rangeStart_ = rangeEnd_ = 0.0;
     drag_ = Drag::Box;
     box_ = {};
     repaint();
@@ -578,6 +594,14 @@ void PianoRoll::mouseDrag(const juce::MouseEvent& e) {
     }
     if (drag_ == Drag::Box) {
         box_ = juce::Rectangle<float>(dragFrom_, e.position);
+        // The box also selects its stretch of time, empty space included, on
+        // the grid (Alt: free), so Cmd-D repeats the whole stretch.
+        const double qa = std::max(0.0, xToQuarter(box_.getX())), qb = std::max(0.0, xToQuarter(box_.getRight()));
+        const double step = gridStep();
+        const bool onGrid = !free && snap::on();
+        rangeStart_ = onGrid ? std::floor(qa / step + 1e-9) * step : qa;
+        rangeEnd_ = onGrid ? std::ceil(qb / step - 1e-9) * step : qb;
+        if (rangeEnd_ - rangeStart_ < 1e-9) rangeEnd_ = rangeStart_ = 0.0;
         selected_.clear();
         for (size_t i = 0; i < clip_.notes.size(); ++i)
             if (noteBounds(clip_.notes[i]).intersects(box_)) selected_.insert(static_cast<int>(i));
@@ -670,7 +694,36 @@ void PianoRoll::mouseWheelMove(const juce::MouseEvent& e, const juce::MouseWheel
 bool PianoRoll::keyPressed(const juce::KeyPress& key) {
     if (!hasClip_) return false;
     const auto mods = key.getModifiers();
-    const int code = key.getKeyCode();
+    // Letters can arrive lower-case (Linux): compare them upper-case.
+    const int raw = key.getKeyCode();
+    const int code = raw >= 'a' && raw <= 'z' ? raw - 'a' + 'A' : raw;
+    if (key == juce::KeyPress::escapeKey && (hasRange() || !selected_.empty())) {
+        rangeStart_ = rangeEnd_ = 0.0;
+        selected_.clear();
+        repaint();
+        return true;
+    }
+    if (mods.isCommandDown() && code == 'D' && hasRange()) {
+        // Repeat the selected stretch of time right after itself: its notes
+        // (the selected ones) move by its whole length, empty space included,
+        // and the selection moves on so Cmd-D again keeps going.
+        auto notes = clip_.notes;
+        const double span = rangeEnd_ - rangeStart_;
+        std::set<int> copies;
+        for (int i : selected_) {
+            ClipNote n = notes[static_cast<size_t>(i)];
+            n.start += span;
+            notes.push_back(n);
+            copies.insert(static_cast<int>(notes.size()) - 1);
+        }
+        selected_ = copies;
+        rangeStart_ += span;
+        rangeEnd_ += span;
+        growTo_ = rangeEnd_;
+        commit(notes);
+        growTo_ = 0.0;
+        return true;
+    }
     if (mods.isCommandDown() && code == 'A') {
         selected_.clear();
         for (size_t i = 0; i < clip_.notes.size(); ++i) selected_.insert(static_cast<int>(i));

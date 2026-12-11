@@ -21,7 +21,7 @@ namespace signalbox::app {
 // Mouse: double-click an empty spot to add a note, double-click or
 // right-click a note to delete it; drag a note to move it (pitch and time);
 // drag its right end to change its length; drag on an empty spot to select a
-// box; Shift-click adds to the selection. Hold Alt to ignore the grid.
+// box, which also selects that stretch of time (empty space included); Shift-click adds to the selection. Hold Alt to ignore the grid.
 // The lane at the bottom shows velocity or a controller (CC, pitch bend,
 // pressure): drag in it to draw, right-drag to erase. Tools quantizes,
 // humanizes, makes notes legato, fits them to the scale, or stacks chords.
@@ -30,7 +30,8 @@ namespace signalbox::app {
 // one to edit that clip.
 // Keys: Delete removes the selection, Cmd-A selects all, Up/Down move it a
 // semitone (Shift: an octave), Left/Right move it one grid step, Cmd-D
-// duplicates it right after itself.
+// duplicates it right after itself (after a box: the whole boxed stretch of
+// time, so empty space repeats too), Escape clears the selection.
 class PianoRoll final : public juce::Component, public juce::SettableTooltipClient {
 public:
     explicit PianoRoll(Session& session);
@@ -101,6 +102,10 @@ private:
     int dragNote_ = -1;
     juce::Point<float> dragFrom_;
     juce::Rectangle<float> box_;
+    // The stretch of time the last box covered, in content quarters (empty: equal).
+    double rangeStart_ = 0.0, rangeEnd_ = 0.0;
+    bool hasRange() const { return rangeEnd_ > rangeStart_; }
+    double growTo_ = 0.0;  // commit grows the clip to at least here (content quarters)
 
     double barQuarters_ = 4.0, beatQuarters_ = 1.0;
     float lastVelocity_ = 0.8f;
