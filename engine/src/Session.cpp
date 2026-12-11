@@ -2337,6 +2337,7 @@ Session::TrackModel Session::parseTrackJson(const json& t, const std::vector<Clo
     // contents (clips, lanes, slots, inputs) are all in the file.
     m.kind = t.value("kind", std::string("midi"));
     if (m.kind.empty()) m.kind = "midi";
+    if (m.kind == "drums") m.kind = "trigger";  // the drum track kind became the trigger track
     const TrackKindDef* kind = kinds_.find(m.kind);
     m.holdsSignal = t.contains("signal") || m.kind == "signal" || (kind && kind->holdsSignal());
     if (t.contains("signal")) m.signal = signalTrackFromJson(t["signal"]);
@@ -2388,6 +2389,20 @@ Session::TrackModel Session::parseTrackJson(const json& t, const std::vector<Clo
         spec.sandbox = s.value("sandbox", false);
         spec.state = s.value("state", "");
         m.slots[static_cast<size_t>(i)] = spec;
+    }
+    // Drum tracks made before the Drum Machine (a MIDI track playing the
+    // starter modules/instruments/drums.dsp) become trigger
+    // tracks with the Drum Machine: the same General MIDI notes still play
+    // the same drums.
+    if (m.kind == "midi" && m.numSlots() > 0 &&
+        m.slots[0].kind == "faust" && std::filesystem::path(m.slots[0].path).filename() == "drums.dsp" &&
+        std::filesystem::path(m.slots[0].path).parent_path().filename() == "instruments") {
+        m.kind = "trigger";
+        SlotSpec drums;
+        drums.kind = "drums";
+        drums.name = "Drum Machine";
+        drums.code = "boom";
+        m.slots[0] = drums;
     }
     m.clips = clipsFromJson(t, m.name, baseDir);
     m.midiFx = midiFxFromJson(t);

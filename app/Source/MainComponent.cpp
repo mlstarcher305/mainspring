@@ -1208,13 +1208,13 @@ void MainComponent::showAddMenu() {
                     });
 }
 
-// A MIDI track playing the built-in drum machine (slot kind "drums", the
+// A trigger track playing the built-in Drum Machine (slot kind "drums", the
 // "boom" kit), so a first song has drums without a plugin or a file dialog.
 // The Drum Machine view opens on it: pads, steps and the pad's sound.
 void MainComponent::addDrumTrack() {
     std::string id;
-    if (session_->kinds().enabled("drums")) {
-        id = session_->addTrack("drums", "Drums");  // the kind loads the rack
+    if (session_->kinds().enabled("trigger")) {
+        id = session_->addTrack("trigger", "Drums");  // a trigger track, starting with the Drum Machine
     } else if (session_->kinds().enabled("midi")) {
         id = session_->addTrack("midi", "Drums");
         if (!id.empty()) {
@@ -1228,7 +1228,7 @@ void MainComponent::addDrumTrack() {
     if (id.empty()) return;
     arrange_.selectTrack(id);
     showDrums(id);
-    log("Added a drum track. Click the pads or press 1-4, Q-R, A-F, Z-V to play; click steps to write a pattern.");
+    log("Added a drum track.");
 }
 
 // File > Export Mix: pick a file name, render the whole song to it.
@@ -1479,6 +1479,13 @@ void MainComponent::showInstrumentMenu(const std::string& trackId, juce::Compone
     // a synth, a sampler and drums without opening a submenu.
     m.addSectionHeader("Built-in");
     m.addItem(1, "Basic synth");
+    {
+        // The Drum Machine, on any MIDI track: pick its starting kit.
+        juce::PopupMenu kits;
+        int id = 20;
+        for (const auto& k : DrumKit::presets()) kits.addItem(id++, juce::String(k.name));
+        m.addSubMenu("Drum Machine", kits);
+    }
     m.addItem(2, "Click");
     addModuleItems(m, true, 1000, *specs);
     addPluginItems(plugins, true, 1000, *specs);
@@ -1511,6 +1518,10 @@ void MainComponent::showInstrumentMenu(const std::string& trackId, juce::Compone
                         if (r == 1 || r == 2) {
                             spec.kind = "builtin";
                             spec.name = r == 1 ? "synth" : "click";
+                        } else if (r >= 20 && r < 20 + static_cast<int>(DrumKit::presets().size())) {
+                            spec.kind = "drums";
+                            spec.name = "Drum Machine";
+                            spec.code = DrumKit::presets()[static_cast<size_t>(r - 20)].id;
                         } else if (r == 3) {
                             safe->chooseFaustFile(trackId, 0);
                             return;
@@ -1521,6 +1532,7 @@ void MainComponent::showInstrumentMenu(const std::string& trackId, juce::Compone
                             spec = (*specs)[static_cast<size_t>(r - 1000)];
                         }
                         safe->setSlot(trackId, 0, spec);
+                        if (spec.kind == "drums") safe->showDrums(trackId);
                     });
 }
 
@@ -1571,7 +1583,10 @@ void MainComponent::showDevices(const std::string& trackId) {
 }
 
 void MainComponent::showDrums(const std::string& trackId) {
-    if (!trackId.empty()) drums_->showTrack(trackId);
+    if (!trackId.empty()) {
+        arrange_.selectTrack(trackId);  // the view follows the selected track
+        drums_->showTrack(trackId);
+    }
     workbench_.showView("drums");
 }
 

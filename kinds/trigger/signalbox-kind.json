@@ -1,0 +1,17 @@
+{
+  "id": "trigger",
+  "name": "Trigger",
+  "description": "Fires triggers: one lane per sound or cue, with hits, velocity and length, and no piano keys. Starts with the Drum Machine (its pads become the lanes); swap in any instrument or plugin, or add your own triggers.",
+  "holds": ["midi"],
+  "inputs": { "audio": false, "midi": true },
+  "monitor": "auto",
+  "slots": [{ "slot": 0, "kind": "drums", "name": "Drum Machine", "code": "boom" }],
+  "editor": "triggers",
+  "lane": "notes",
+  "colour": "#b45309",
+  "controls": [
+    { "id": "level", "label": "Level", "kind": "fader", "unit": "dB", "min": 0, "max": 4, "default": 1, "target": "gain" },
+    { "id": "pan", "label": "Pan", "kind": "knob", "min": -1, "max": 1, "default": 0, "target": "pan" },
+    { "id": "mute", "label": "Mute", "kind": "toggle", "min": 0, "max": 1, "default": 0, "target": "mute" }
+  ]
+}
