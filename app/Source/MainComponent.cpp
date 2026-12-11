@@ -353,6 +353,7 @@ MainComponent::MainComponent() {
     devHost.busSlotMenu = [this](const std::string& bus, int slot, juce::Component& t) { showBusSlotMenu(bus, slot, t); };
     devHost.trackSlotMenu = [this](const std::string& track, int slot, juce::Component& t) { showTrackSlotMenu(track, slot, t); };
     devHost.openEditors = [this](const std::string& track) { openEditors(track); };
+    devHost.openSlotEditor = [this](const std::string& strip, int slot) { openSlotEditor(strip, slot, false); };
     devHost.log = [this](const juce::String& line) { log(line); };
     devices_ = std::make_unique<DeviceView>(*session_, std::move(devHost));
     BrowserView::Host browserHost;
@@ -1402,38 +1403,40 @@ void MainComponent::openAudioEditor(const std::string& trackId, const std::strin
 }
 
 void MainComponent::openEditors(const std::string& trackId) {
+    for (int slot = 0; slot < Session::kNumSlots; ++slot) openSlotEditor(trackId, slot, false);
+}
+
+void MainComponent::openSlotEditor(const std::string& trackId, int slot, bool genericIfNone) {
     const TrackInfo* track = nullptr;
     for (const auto& t : state_.tracks)
         if (t.id == trackId) track = &t;
-    if (!track) return;
-    for (int slot = 0; slot < Session::kNumSlots; ++slot) {
-        if (track->slots[static_cast<size_t>(slot)].spec.kind != "plugin") continue;
-        const auto key = slotKey(trackId, slot);
-        if (auto it = editors_.find(key); it != editors_.end()) {
-            it->second->toFront(true);
-            continue;
-        }
-        if (auto* sandboxed = dynamic_cast<SandboxedPlugin*>(session_->slotProcessor(trackId, slot))) {
-            // Its window belongs to the helper process.
-            sandboxed->showEditor(juce::String(sandboxed->name()) + " on " + juce::String(track->name));
-            continue;
-        }
-        auto* hosted = dynamic_cast<HostedPlugin*>(session_->slotProcessor(trackId, slot));
-        if (!hosted) continue;
-        auto* editor = hosted->instance().createEditorAndMakeActive();
-        if (!editor) editor = new juce::GenericAudioProcessorEditor(hosted->instance());
-        auto window = std::make_unique<EditorWindow>(hosted->instance().getName() + " on " + juce::String(track->name));
-        window->onClose = [safe = juce::Component::SafePointer<MainComponent>(this), key] {
-            // Delete the window after this callback returns.
-            juce::MessageManager::callAsync([safe, key] {
-                if (safe) safe->closeEditor(key);
-            });
-        };
-        window->setContentOwned(editor, true);
-        window->centreWithSize(editor->getWidth(), editor->getHeight());
-        window->setVisible(true);
-        editors_[key] = std::move(window);
+    if (!track || slot < 0 || slot >= static_cast<int>(track->slots.size())) return;
+    if (track->slots[static_cast<size_t>(slot)].spec.kind != "plugin" && !genericIfNone) return;
+    const auto key = slotKey(trackId, slot);
+    if (auto it = editors_.find(key); it != editors_.end()) {
+        it->second->toFront(true);
+        return;
     }
+    if (auto* sandboxed = dynamic_cast<SandboxedPlugin*>(session_->slotProcessor(trackId, slot))) {
+        // Its window belongs to the helper process.
+        sandboxed->showEditor(juce::String(sandboxed->name()) + " on " + juce::String(track->name));
+        return;
+    }
+    auto* hosted = dynamic_cast<HostedPlugin*>(session_->slotProcessor(trackId, slot));
+    if (!hosted) return;
+    auto* editor = hosted->instance().createEditorAndMakeActive();
+    if (!editor) editor = new juce::GenericAudioProcessorEditor(hosted->instance());
+    auto window = std::make_unique<EditorWindow>(hosted->instance().getName() + " on " + juce::String(track->name));
+    window->onClose = [safe = juce::Component::SafePointer<MainComponent>(this), key] {
+        // Delete the window after this callback returns.
+        juce::MessageManager::callAsync([safe, key] {
+            if (safe) safe->closeEditor(key);
+        });
+    };
+    window->setContentOwned(editor, true);
+    window->centreWithSize(editor->getWidth(), editor->getHeight());
+    window->setVisible(true);
+    editors_[key] = std::move(window);
 }
 
 void MainComponent::closeEditor(const std::string& key) { editors_.erase(key); }

@@ -16,11 +16,18 @@ namespace signalbox::app {
 // The device chain of one strip (a track, a bus or the master), docked
 // under the arrange view: one card per slot, left to right in the order the
 // audio flows. In a side rail (narrow and tall) the cards stack top to bottom
-// instead. Each card has the slot's name, a bypass button, a wet/dry
-// knob, and a knob for every parameter the module offers, so a Faust module
-// gets a panel without writing any UI. Drag a card by its name onto another
-// to move it in the chain. Right-click a knob to put it on the mix strip or
-// MIDI-learn it.
+// instead.
+//
+// Each card shows one of three views, remembered per slot in the project:
+//   compact (the default)  a power button, the name, and a few key knobs:
+//                          the ones the user chose ("Show when collapsed")
+//                          or, until then, a guess at the useful ones
+//   full                   every parameter (with a filter for long lists)
+//   folded                 just a title strip
+// Double-click a card to open a plugin's own editor window (other devices
+// toggle between compact and full). Drag a card by its name onto another to
+// move it in the chain. Right-click a knob to put it on the mix strip,
+// MIDI-learn it, or choose it as a key knob.
 //
 // Everything goes through the Session (and its undo), like the other views.
 class DeviceView final : public juce::Component, public juce::DragAndDropContainer, private juce::Timer {
@@ -29,6 +36,8 @@ public:
         std::function<void(const std::string& bus, int slot, juce::Component& target)> busSlotMenu;
         std::function<void(const std::string& track, int slot, juce::Component& target)> trackSlotMenu;
         std::function<void(const std::string& track)> openEditors;
+        // Opens the plugin editor window of one slot (tracks only for now).
+        std::function<void(const std::string& strip, int slot)> openSlotEditor;
         std::function<void(const juce::String&)> log;
     };
 
@@ -55,6 +64,15 @@ private:
     void timerCallback() override;
     void refresh();
     void rebuildStripList();
+
+    // Per-slot view state, kept in the project's "ui" JSON under "devices".
+    struct CardState {
+        std::string view = "compact";  // "compact", "full" or "folded"
+        std::vector<std::string> keys;  // parameter ids shown when compact; empty: guess
+        bool keysChosen = false;
+    };
+    CardState cardState(int slot, const juce::String& name) const;
+    void setCardState(int slot, const juce::String& name, const CardState& state);
 
     Session& session_;
     Host host_;
