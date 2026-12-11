@@ -80,6 +80,9 @@ public:
     void paint(juce::Graphics& g) override;
     void paintOverChildren(juce::Graphics& g) override;
     bool keyPressed(const juce::KeyPress& key) override;
+    // Shows the start card again (a new or opened project), until it is used,
+    // closed or the project is edited.
+    void resetStartCard();
 
     // Files dragged from the browser or the desktop: onto a track's lane to
     // put them there, below the tracks for new ones.
@@ -259,7 +262,9 @@ private:
     std::unique_ptr<EmptyState> empty_;
     bool startWanted_ = false;
     size_t startTracks_ = static_cast<size_t>(-1);
+    bool startDismissed_ = false;  // closed, used, or the project was edited
     void placeEmptyState();
+    void dismissStart();
     std::unique_ptr<Rows> rows_;
     juce::Viewport viewport_;
     juce::ScrollBar hScroll_{false};

@@ -254,6 +254,8 @@ export interface ExtensionView {
     region: "left" | "right" | "bottom" | "floating";
     /** URL path of the page, under the extension's panel. */
     url: string;
+    /** Its icon on the rails' icon strips: a built-in icon name (mixer, devices, editor, library, log, settings, phone, show, ...). Empty draws the first letter of the title. */
+    icon?: string;
 }
 /** A group with its own audio (a sum group): "main" in new projects, b1.. in old ones, g1.. for groups added since. "master" still names the main group (the first one going straight to the mix outputs). */
 export type BusId = string;

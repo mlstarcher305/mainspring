@@ -181,6 +181,162 @@ private:
     int startSize_ = 0;
 };
 
+// ------------------------------------------------------------------ icon strip
+
+// The icon strip on the far side of a rail (an "activity bar"). It stays when
+// the rail is closed, so every view on that rail can be found: one icon per
+// view, lit while it shows. A click opens the view, a second click closes the
+// rail; drag an icon to reorder it or onto the other strip to move it there;
+// right-click for the view's menu (hide, move to the bottom dock, float).
+class Workbench::Strip final : public juce::Component, public juce::TooltipClient {
+public:
+    Strip(Workbench& owner, std::string name) : owner_(owner), name_(std::move(name)) {}
+
+    static constexpr int kCell = 36;
+
+    std::vector<std::string> ids() const {
+        const auto* r = owner_.region(name_);
+        return r ? owner_.shownTabs(*r) : std::vector<std::string>();
+    }
+
+    juce::Rectangle<int> cell(int i) const { return {0, 4 + i * kCell, getWidth(), kCell}; }
+
+    int indexAt(int y) const { return std::max(0, (y - 4 + kCell / 2) / kCell); }
+
+    void paint(juce::Graphics& g) override {
+        const auto& t = Theme::current();
+        g.setColour(t.header);
+        g.fillRect(getLocalBounds());
+        g.setColour(t.border);
+        if (name_ == "left") g.drawVerticalLine(getWidth() - 1, 0.0f, static_cast<float>(getHeight()));
+        else g.drawVerticalLine(0, 0.0f, static_cast<float>(getHeight()));
+        const auto list = ids();
+        const auto* r = owner_.region(name_);
+        const auto active = r && r->open ? owner_.activeShown(*r) : std::string();
+        for (int i = 0; i < static_cast<int>(list.size()); ++i) {
+            const auto& id = list[static_cast<size_t>(i)];
+            auto c = cell(i);
+            const bool on = id == active;
+            const bool hot = id == hover_ || id == dragging_;
+            if (on || hot) {
+                g.setColour(on ? t.accent.withAlpha(0.18f) : t.text.withAlpha(0.06f));
+                g.fillRoundedRectangle(c.reduced(4, 2).toFloat(), 5.0f);
+            }
+            if (on) {
+                g.setColour(t.accent);
+                const int x = name_ == "left" ? 0 : getWidth() - 3;
+                g.fillRect(x, c.getY() + 6, 3, c.getHeight() - 12);
+            }
+            g.setColour(on ? t.text : hot ? t.text.withAlpha(0.9f) : t.textDim);
+            drawIcon(g, id, c.withSizeKeepingCentre(22, 22).toFloat());
+        }
+        // Where a dragged icon lands.
+        if (dropIndex_ >= 0) {
+            g.setColour(t.accent);
+            g.fillRect(4, 4 + dropIndex_ * kCell - 1, getWidth() - 8, 2);
+        }
+    }
+
+    void drawIcon(juce::Graphics& g, const std::string& id, juce::Rectangle<float> box) const {
+        const auto* s = owner_.view(id);
+        const juce::String name = s ? s->icon : juce::String();
+        auto p = name.isEmpty() ? juce::Path() : icon(name);
+        if (!p.isEmpty()) {
+            g.fillPath(p, juce::AffineTransform::scale(box.getWidth() / 24.0f).translated(box.getX(), box.getY()));
+            return;
+        }
+        // No icon: the title's first letter in a rounded square.
+        const auto title = owner_.titleOf(id).trim();
+        g.drawRoundedRectangle(box.reduced(1.0f), 4.0f, 1.4f);
+        g.setFont(Theme::current().font(13.0f, true));
+        g.drawText(title.substring(0, 1).toUpperCase(), box, juce::Justification::centred);
+    }
+
+    juce::String getTooltip() override {
+        const auto list = ids();
+        const auto pos = getMouseXYRelative();
+        for (int i = 0; i < static_cast<int>(list.size()); ++i)
+            if (cell(i).contains(pos)) {
+                const auto& id = list[static_cast<size_t>(i)];
+                auto tip = owner_.titleOf(id);
+                if (owner_.shortcutFor)
+                    if (const auto key = owner_.shortcutFor(id); key.isNotEmpty()) tip << "  (" << key << ")";
+                return tip;
+            }
+        return list.empty() ? juce::String("Views moved to this side show here (right-click a tab > Move to)")
+                            : juce::String();
+    }
+
+    std::string idAt(juce::Point<int> p) const {
+        const auto list = ids();
+        for (int i = 0; i < static_cast<int>(list.size()); ++i)
+            if (cell(i).contains(p)) return list[static_cast<size_t>(i)];
+        return {};
+    }
+
+    void mouseMove(const juce::MouseEvent& e) override { setHover(idAt(e.getPosition())); }
+    void mouseExit(const juce::MouseEvent&) override { setHover({}); }
+
+    void mouseDown(const juce::MouseEvent& e) override {
+        pressed_ = idAt(e.getPosition());
+        if (!pressed_.empty() && e.mods.isPopupMenu())
+            owner_.viewMenu(pressed_).showMenuAsync(juce::PopupMenu::Options().withMousePosition());
+    }
+
+    void mouseDrag(const juce::MouseEvent& e) override {
+        if (pressed_.empty() || e.mods.isPopupMenu() || owner_.locked_ || e.getDistanceFromDragStart() < 6) return;
+        dragging_ = pressed_;
+        // Over which strip is the pointer now?
+        const auto at = e.getEventRelativeTo(&owner_).getPosition();
+        for (auto& [name, strip] : owner_.strips_) {
+            const auto local = at - strip->getPosition();
+            strip->setDropIndex(strip->getLocalBounds().expanded(24, 0).contains(local)
+                                    ? std::min(strip->indexAt(local.y), static_cast<int>(strip->ids().size()))
+                                    : -1);
+        }
+        repaint();
+    }
+
+    void mouseUp(const juce::MouseEvent& e) override {
+        const auto id = pressed_;
+        pressed_.clear();
+        if (!dragging_.empty()) {
+            dragging_.clear();
+            for (auto& [name, strip] : owner_.strips_) {
+                const int index = strip->dropIndex_;
+                strip->setDropIndex(-1);
+                if (index >= 0) {
+                    owner_.moveViewTo(id, name, index);
+                    break;
+                }
+            }
+            repaint();
+            return;
+        }
+        if (id.empty() || e.mods.isPopupMenu() || idAt(e.getPosition()) != id) return;
+        if (owner_.isShowing(id)) owner_.closeRegion(name_);
+        else owner_.showView(id);
+    }
+
+    void setDropIndex(int i) {
+        if (dropIndex_ == i) return;
+        dropIndex_ = i;
+        repaint();
+    }
+
+private:
+    void setHover(const std::string& id) {
+        if (hover_ == id) return;
+        hover_ = id;
+        repaint();
+    }
+
+    Workbench& owner_;
+    std::string name_;
+    std::string hover_, pressed_, dragging_;
+    int dropIndex_ = -1;
+};
+
 // ------------------------------------------------------------------ modal
 
 // The modal: a dimmed window with one panel in the middle. It can't be
@@ -263,12 +419,17 @@ Workbench::Workbench() {
         docks_[name] = std::make_unique<Dock>(*this, name);
         addChildComponent(*docks_[name]);
     }
+    for (const auto& name : {"left", "right"}) {
+        strips_[name] = std::make_unique<Strip>(*this, name);
+        addAndMakeVisible(*strips_[name]);
+    }
 }
 
 Workbench::~Workbench() {
     modal_.reset();
     floating_.clear();
     docks_.clear();
+    strips_.clear();
 }
 
 const std::vector<std::pair<std::string, juce::String>>& Workbench::places() {
@@ -464,6 +625,33 @@ void Workbench::moveView(const std::string& id, const std::string& where) {
     showView(id);
 }
 
+void Workbench::moveViewTo(const std::string& id, const std::string& where, int index) {
+    auto* r = region(where);
+    if (locked_ || !view(id) || !r) return;
+    // The index counts the icons showing; find the spot in the full tab order.
+    const auto shown = shownTabs(*r);
+    std::string before;
+    for (int i = index; i < static_cast<int>(shown.size()); ++i)
+        if (shown[static_cast<size_t>(i)] != id) {
+            before = shown[static_cast<size_t>(i)];
+            break;
+        }
+    const bool wasShowing = isShowing(id);
+    const auto from = placeOf(id);
+    if (from != where) {
+        place(id, where);  // appends and makes it the active tab
+        if (auto* old = region(from); old && wasShowing) old->open = false;
+    } else {
+        r->views.erase(std::remove(r->views.begin(), r->views.end(), id), r->views.end());
+        r->views.push_back(id);
+    }
+    r->views.erase(std::remove(r->views.begin(), r->views.end(), id), r->views.end());
+    auto at = before.empty() ? r->views.end() : std::find(r->views.begin(), r->views.end(), before);
+    r->views.insert(at, id);
+    if (from != where && wasShowing) showView(id);
+    else changed();
+}
+
 void Workbench::closeRegion(const std::string& name) {
     if (auto* r = region(name); r && r->open) {
         r->open = false;
@@ -594,6 +782,8 @@ void Workbench::paint(juce::Graphics& g) { g.fillAll(Theme::current().window); }
 void Workbench::resized() {
     auto r = getLocalBounds();
     if (header_) header_->setBounds(r.removeFromTop(headerHeight_ ? headerHeight_() : 40));
+    strips_["left"]->setBounds(r.removeFromLeft(kStripWidth));
+    strips_["right"]->setBounds(r.removeFromRight(kStripWidth));
     r = r.withTrimmedLeft(kMargin).withTrimmedRight(kMargin).withTrimmedBottom(kMargin);
 
     std::set<juce::Component*> shown;
@@ -690,6 +880,7 @@ void Workbench::resized() {
         modal_->toFront(false);
     }
     for (auto& [name, d] : docks_) d->repaint();
+    for (auto& [name, st] : strips_) st->repaint();
 }
 
 bool Workbench::keyPressed(const juce::KeyPress& key) {

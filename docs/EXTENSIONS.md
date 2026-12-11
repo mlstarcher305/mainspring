@@ -238,6 +238,7 @@ the device chain, instead of in a browser tab. List it under `views`:
 | `title` | yes | Shown on its tab, in View > Panels and on a floating panel's title bar. |
 | `region` | no | Where it first goes: `left`, `right` (default), `bottom` or `floating`. People and layouts can move it anywhere. |
 | `page` | no | The file inside the panel folder; default `index.html`. |
+| `icon` | no | Its icon on the icon strips beside the side rails: a built-in icon name (`mixer`, `devices`, `editor`, `library`, `log`, `settings`, `phone`, `show`, `window`, `dots`, ...). Left out, the strip shows the title's first letter. |
 
 When the extension is on, its views appear in View > Panels and the Panel
 button in Settings > Extensions shows the first one in the window. Turning the
