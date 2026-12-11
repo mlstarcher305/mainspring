@@ -151,8 +151,13 @@ struct ClipSet {
 
     static std::unique_ptr<ClipSet> build(const std::vector<Clip>& clips, const Groove& groove = {});
 
-    // The note events one MIDI clip produces, in quarters from the clip start.
-    static void midiEvents(const Clip& clip, std::vector<Event>& out);
+    // At most this many MIDI events on one track; past it, later notes are
+    // dropped rather than let a tiny loop on a long clip eat all memory.
+    static constexpr size_t kMaxEvents = size_t{1} << 21;
+
+    // The note events one MIDI clip produces, in quarters from the clip start,
+    // up to `maxEvents` of them.
+    static void midiEvents(const Clip& clip, std::vector<Event>& out, size_t maxEvents = kMaxEvents);
 };
 
 }  // namespace signalbox

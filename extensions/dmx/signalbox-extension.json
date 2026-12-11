@@ -3,6 +3,7 @@
   "name": "DMX lights",
   "version": "0.1.0",
   "description": "Sends signal tracks to DMX lights over Art-Net or an ENTTEC DMX USB Pro, with a light preview and curve editor.",
+  "usage": "Add a track from the + menu and choose one of the light types (Dimmer, RGB light and so on), then draw curves in its lanes and press play. Press Open panel for a preview of your lights and a curve editor. With no settings it sends Art-Net universe 0 to your local network; for an ENTTEC DMX USB Pro or another Art-Net node, press Show in Finder and edit config.json (README.md there explains each setting).",
   "licence": "MIT",
   "api": "^0.1",
   "entry": "main.js",

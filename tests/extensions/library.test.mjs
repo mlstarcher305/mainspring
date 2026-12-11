@@ -26,6 +26,10 @@ test('an extension lists what it adds: signal track types, its output and hardwa
     for (const t of ['panel', 'track type', 'output', 'hardware']) assert.ok(addTypes.includes(t), `adds a ${t}`);
     assert.ok(dmx.adds.some((a) => a.type === 'track type' && a.name === 'RGB light (3 channels)' && a.detail === 'sends to DMX'));
     assert.deepEqual(dmx.can, { toggle: true, reload: true, reveal: true, remove: true, use: false });
+    assert.match(dmx.usage, /\+ menu/, 'says how to use it');
+    // The row shows the last thing it printed.
+    await waitFor(async () => /light types ready/.test(byId((await ms.library.list()).items, dmx.id).lastLine?.line ?? ''), 5000, 'its last line');
+    assert.equal(byId((await ms.library.list()).items, dmx.id).lastLine.stream, 'stdout');
 
     const rgb = byId(items, 'signal-type:org.signalbox.dmx/rgb');
     assert.equal(rgb.source, 'extension');
@@ -101,3 +105,13 @@ test('sound modules and kind packages: list, turn off, remove to the removed fol
       ms.close();
     }
   }));
+
+test('every example that comes with Signalbox says how to use it', () => {
+  const root = new URL('../../extensions/', import.meta.url);
+  for (const name of readdirSync(root)) {
+    const file = new URL(`${name}/signalbox-extension.json`, root);
+    if (!existsSync(file)) continue;
+    const m = JSON.parse(readFileSync(file, 'utf8'));
+    assert.ok(typeof m.usage === 'string' && m.usage.length > 40, `${name} has a usage text`);
+  }
+});
