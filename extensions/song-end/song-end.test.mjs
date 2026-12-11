@@ -14,7 +14,8 @@ test('stops at the bar', () =>
     // transport.get can still read stopped for a block right after play.
     await waitFor(async () => (await ms.transport.get()).playing, 2000, 'the transport to start');
     await waitFor(async () => !(await ms.transport.get()).playing, 6000, 'the transport to stop');
-    assert.ok(logs.some((l) => l.line.includes('Bar 3: stopped')));
+    // The extension logs after its stop call returns, so the line can come a moment after the transport stops.
+    await waitFor(async () => logs.some((l) => l.line.includes('Bar 3: stopped')), 2000, 'the stop to be logged');
   }));
 
 test('or goes back to the start and keeps playing', () =>
