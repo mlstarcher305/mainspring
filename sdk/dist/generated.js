@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 /** The API version this SDK was generated for. */
 export const API_VERSION = "0.1.0";
-export const METHOD_NAMES = ["session.hello", "transport.play", "transport.stop", "transport.get", "transport.record", "transport.locate", "transport.setLoop", "clocks.list", "clocks.get", "clocks.add", "clocks.setTempo", "clocks.setMeter", "clocks.setTempoChanges", "clocks.setMeterChanges", "clocks.link", "clocks.unlink", "tracks.list", "tracks.get", "tracks.add", "tracks.remove", "tracks.move", "tracks.freeze", "tracks.bounce", "tracks.unfreeze", "tracks.update", "tracks.setInput", "slots.set", "racks.get", "racks.set", "racks.group", "clips.addMidi", "clips.addAudio", "clips.setNotes", "clips.move", "clips.setLength", "clips.remove", "mixer.get", "mixer.addBus", "mixer.removeBus", "mixer.updateBus", "mixer.setBusSlot", "mixer.strip", "mixer.setOutput", "mixer.setMixTarget", "mixer.setSend", "mixer.setAutomation", "mixer.setAutomationEnabled", "mixer.parameters", "mixer.setParameter", "export.start", "export.get", "export.cancel", "project.get", "project.new", "project.save", "project.open", "theme.list", "theme.get", "theme.set", "theme.save", "theme.remove", "theme.tokens", "theme.check", "layout.list", "layout.get", "layout.set", "layout.save", "layout.remove", "layout.check", "extensions.list", "extensions.install", "extensions.uninstall", "extensions.setEnabled", "extensions.restart", "extensions.logs", "events.subscribe", "events.unsubscribe", "sync.get", "sync.set", "clips.trim", "clips.split", "clips.duplicate", "clips.setLoop", "clips.setFades", "clips.setGain", "clips.setFollowTempo", "clips.rename", "clips.setMuted", "clips.setLane", "clips.comp", "clips.setEnvelope", "clips.reverse", "clips.normalize", "clips.transients", "clips.slice", "clips.peaks", "ports.register", "ports.unregister", "ports.list", "signals.registerType", "signals.listTypes", "signals.get", "signals.set", "signals.setLane", "project.preload", "show.get", "show.set", "bus.post", "clips.setControls", "markers.list", "markers.add", "markers.update", "markers.remove", "mixer.controls", "mixer.setControl", "mixer.pinControl", "mixer.unpinControl", "mixer.declareControls", "mixer.groups", "mixer.addGroup", "mixer.updateGroup", "mixer.removeGroup", "mixer.learn", "mixer.unlearn", "mixer.meters", "mixer.resetMeters", "mixer.setSlotBypass", "mixer.setSlotMix", "mixer.moveSlot", "mixer.removeSlot", "kinds.list", "kinds.get", "kinds.register", "kinds.unregister", "kinds.setEnabled", "kinds.reload", "library.list", "library.setEnabled", "library.reload", "library.remove", "performance.get", "performance.reset", "tracks.setMidiOutput", "midifx.list", "midifx.add", "midifx.set", "midifx.remove", "midifx.move", "midifx.setBypass", "midifx.setParameter", "midifx.catalog"];
+export const METHOD_NAMES = ["session.hello", "transport.play", "transport.stop", "transport.get", "transport.record", "transport.locate", "transport.setLoop", "clocks.list", "clocks.get", "clocks.add", "clocks.setTempo", "clocks.setMeter", "clocks.setTempoChanges", "clocks.setMeterChanges", "clocks.link", "clocks.unlink", "tracks.list", "tracks.get", "tracks.add", "tracks.remove", "tracks.move", "tracks.freeze", "tracks.bounce", "tracks.unfreeze", "tracks.update", "tracks.setInput", "slots.set", "racks.get", "racks.set", "racks.group", "clips.addMidi", "clips.addAudio", "clips.setNotes", "clips.move", "clips.setLength", "clips.remove", "mixer.get", "mixer.addBus", "mixer.removeBus", "mixer.updateBus", "mixer.setBusSlot", "mixer.strip", "mixer.setOutput", "mixer.setMixTarget", "mixer.setSend", "mixer.setAutomation", "mixer.setAutomationEnabled", "mixer.parameters", "mixer.setParameter", "export.start", "export.get", "export.cancel", "project.get", "project.new", "project.save", "project.open", "theme.list", "theme.get", "theme.set", "theme.save", "theme.remove", "theme.tokens", "theme.check", "layout.list", "layout.get", "layout.set", "layout.save", "layout.remove", "layout.check", "extensions.list", "extensions.install", "extensions.uninstall", "extensions.setEnabled", "extensions.restart", "extensions.logs", "events.subscribe", "events.unsubscribe", "sync.get", "sync.set", "clips.trim", "clips.split", "clips.duplicate", "clips.setLoop", "clips.setFades", "clips.setGain", "clips.setFollowTempo", "clips.rename", "clips.setMuted", "clips.setLane", "clips.comp", "clips.setEnvelope", "clips.reverse", "clips.normalize", "clips.transients", "clips.slice", "clips.peaks", "ports.register", "ports.unregister", "ports.list", "signals.registerType", "signals.listTypes", "signals.get", "signals.set", "signals.setLane", "project.preload", "show.get", "show.set", "bus.post", "clips.setControls", "markers.list", "markers.add", "markers.update", "markers.remove", "mixer.controls", "mixer.setControl", "mixer.pinControl", "mixer.unpinControl", "mixer.declareControls", "mixer.groups", "mixer.addGroup", "mixer.updateGroup", "mixer.removeGroup", "mixer.learn", "mixer.unlearn", "mixer.meters", "mixer.resetMeters", "mixer.setSlotBypass", "mixer.setSlotMix", "mixer.moveSlot", "mixer.removeSlot", "kinds.list", "kinds.get", "kinds.register", "kinds.unregister", "kinds.setEnabled", "kinds.reload", "library.list", "library.setEnabled", "library.reload", "library.remove", "performance.get", "performance.reset", "tracks.setMidiOutput", "midifx.list", "midifx.add", "midifx.set", "midifx.remove", "midifx.move", "midifx.setBypass", "midifx.setParameter", "midifx.catalog", "mixer.setAutomationMode", "mixer.reenableAutomation", "mixer.touchControl", "mixer.shiftAutomation", "mixer.setAutomationFollowsClips"];
 export const EVENT_NAMES = ["transport.changed", "clocks.tick", "clocks.changed", "tracks.changed", "track.changed", "clips.changed", "slot.changed", "mixer.changed", "export.progress", "project.changed", "recording.finished", "session.error", "extensions.changed", "extensions.log", "ports.frame", "show.changed", "bus.message", "theme.changed", "layout.changed", "markers.changed", "performance.dropout"];
 // ---------------------------------------------------------------- typed facade
 /** Typed methods, grouped by namespace: `api.clocks.setTempo({ clock: "a", bpm: 140 })`. */
@@ -379,7 +379,7 @@ export class GeneratedApi {
         setSend: (params) => this.caller.call("mixer.setSend", params ?? {}),
         /**
          * Replace one automation lane of a track, a bus or the master bus.
-         * Values between points ramp in a straight line unless a point has step true. Before the first point the lane holds the first value, after the last the last value. Positions are quarters on the strip's clock (a track's own clock, or the bus's clock).
+         * Values between points ramp (bent by a point's curve) unless a point has step true. Before the first point the lane holds the first value, after the last the last value. Positions are quarters on the strip's clock (a track's own clock, or the group's clock). Any control a strip shows can have a lane (see AutomationTarget).
          * Errors: NotFound, InvalidValue, ShowLocked.
          */
         setAutomation: (params) => this.caller.call("mixer.setAutomation", params ?? {}),
@@ -490,6 +490,35 @@ export class GeneratedApi {
          * Errors: NotFound, InvalidValue, ShowLocked.
          */
         removeSlot: (params) => this.caller.call("mixer.removeSlot", params ?? {}),
+        /**
+         * Choose how a strip uses its automation: off, read, touch, latch or write.
+         * Recordings in progress on the strip end where they are. Undoable.
+         * Errors: NotFound.
+         */
+        setAutomationMode: (params) => this.caller.call("mixer.setAutomationMode", params ?? {}),
+        /**
+         * Let lanes overridden by hand play again.
+         * One lane (strip and target), every lane of a strip (strip only) or every lane of every strip (no params).
+         * Errors: NotFound.
+         */
+        reenableAutomation: (params) => this.caller.call("mixer.reenableAutomation", params ?? {}),
+        /**
+         * Hold or let go of a control, for touch and latch recording.
+         * A surface with touch-sensitive faders calls this when a fader is grabbed (down true) and released (false). Without it a control counts as held while it keeps moving and as let go after half a second without a change.
+         * Errors: NotFound.
+         */
+        touchControl: (params) => this.caller.call("mixer.touchControl", params ?? {}),
+        /**
+         * Move or copy every lane's points in a range of a strip.
+         * Points from `from` up to `to` (quarters on the strip's clock) move by `delta` quarters, replacing what was at the destination; with copy true the originals stay. Lanes with no point in the range are left alone. One undo step. clips.move and clips.duplicate do this themselves when automationFollowsClips is on.
+         * Errors: NotFound, InvalidValue, ShowLocked.
+         */
+        shiftAutomation: (params) => this.caller.call("mixer.shiftAutomation", params ?? {}),
+        /**
+         * Choose whether moving or duplicating a clip takes the automation under it along.
+         * Saved with the project. On by default.
+         */
+        setAutomationFollowsClips: (params) => this.caller.call("mixer.setAutomationFollowsClips", params ?? {}),
     };
     export = {
         /**

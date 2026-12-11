@@ -109,6 +109,12 @@ public:
     enum class ClipEdit { Split, Duplicate, Delete };
     bool hasSelectedClip() const;
     bool editSelectedClip(ClipEdit edit);  // false when nothing was selected or show-safe is on
+    // Copy and paste: copy keeps the selected clip; paste puts it at the
+    // playhead on the selected track (or its own track) and moves the playhead
+    // to the pasted clip's end, so pressing paste again lays copies end to end.
+    bool copySelectedClip();
+    bool pasteClip();
+    bool canPaste() const { return clipboard_.has_value(); }
     // Zoom (the View menu): by a factor around the playhead, or the whole song.
     void zoomBy(float factor);
     void zoomToFit();
@@ -135,6 +141,14 @@ public:
     // Sets heights and keeps them in the project. Empty id: every track.
     void setRowHeight(const std::string& trackId, int height);
 
+    // Automation lanes under a track or a group: show or hide them, add one
+    // for a target (gain, pan, param:SLOT:ID, ...) or take one away.
+    void toggleAutomation(const std::string& strip);
+    bool automationShown(const std::string& strip) const { return autoOpen_.count(strip) > 0; }
+    void addAutomationLane(const std::string& strip, const std::string& target);
+    void removeAutomationLane(const std::string& strip, const std::string& target);
+    static constexpr int kAutoLaneHeight = 64;
+
 private:
     bool locked_ = false;
     class Ruler;
@@ -143,19 +157,23 @@ private:
     class GroupRow;
     class MarkerLane;
     class EmptyState;
+    class AutoLane;
+    friend class AutoLane;
     friend class MarkerLane;
     friend class EmptyState;
     friend class Ruler;
     friend class TrackRow;
     friend class GroupRow;
 
-    // One row of the arrangement: a track, or a group shown as a folder.
+    // One row of the arrangement: a track, a group shown as a folder, or an
+    // automation lane under either.
     struct Entry {
         bool group = false;
         std::string id;
         int depth = 0;                    // groups (shown as folders) it sits in
         std::vector<int> guides;          // their colours, outermost first
         std::vector<std::string> tracks;  // a folder: every track inside, at any depth
+        std::string target;               // an automation lane of strip `id` when not empty
     };
     void toggleFolded(const std::string& group);
     // Where a drop at (x, y) lands: a track id ("" below the tracks) and seconds.
@@ -185,6 +203,8 @@ private:
     // Snaps a time to the reference clock's beats (finer when zoomed in).
     // `free` (Alt held) leaves it where it is.
     double snapSeconds(double seconds, bool free) const;
+    // A quarter on `clock`, on the toolbar's grid (unchanged when snap is off or `free`).
+    double snapQuarter(const std::string& clock, double q, bool free) const;
     void setTimeSelection(double a, double b);
     const std::vector<float>& peaksFor(const AudioData& audio);
     // Takes being recorded now (Session::liveTakes), drawn growing in their lanes.
@@ -204,11 +224,30 @@ private:
     std::set<std::string> takesShown_; // tracks showing takes on lanes (project "ui".takeLanes)
     juce::String lanesKey_;
     static constexpr int kTakeLaneHeight = 30;
+
+    // Automation lanes (project "ui".automationLanes: strip -> targets shown,
+    // and "ui".automationOpen: strips whose lanes show).
+    std::map<std::string, std::vector<std::string>> autoLanes_;
+    std::set<std::string> autoOpen_;
+    bool autoDraw_ = false;  // the pencil: dragging across a lane draws
+    struct AutoClip {
+        std::string target;
+        std::vector<AutomationPoint> points;  // quarters from the first point
+    };
+    std::optional<AutoClip> autoClipboard_;
+    std::unique_ptr<juce::TextButton> reenable_;
+    void saveAutomationLanes();
+    std::vector<std::string> lanesOf(const std::string& strip) const;
     int takeLanesOf(const std::string& trackId) const;
     void toggleTakeLanes(const std::string& trackId);
     double pixelsPerSecond_ = 60.0;
     double viewStart_ = 0.0;
     std::string selectedTrack_, selectedClip_;
+    struct Copied {
+        std::string track;  // where it was copied from
+        Clip clip;
+    };
+    std::optional<Copied> clipboard_;
     double selStart_ = 0.0, selEnd_ = 0.0;  // time selection in seconds; empty when equal
 
     std::unique_ptr<Ruler> ruler_;

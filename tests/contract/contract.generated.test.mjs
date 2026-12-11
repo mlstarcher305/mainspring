@@ -1110,6 +1110,43 @@ describe("midifx.catalog", () => {
   test('unknown params are refused', () => withServer([], (s) => expectError(s, "midifx.catalog", { notAParam: 1 }, -32602)));
 });
 
+describe("mixer.setAutomationMode", () => {
+  test("example: Record the bells' fader by touch", () => withServer([], (s) => expectResult(s, "mixer.setAutomationMode", {"strip":"bells","mode":"touch"}, {"strip":"bells","output":"main","sends":[{"index":0,"bus":"","level":0,"preFader":false},{"index":1,"bus":"","level":0,"preFader":false},{"index":2,"bus":"","level":0,"preFader":false},{"index":3,"bus":"","level":0,"preFader":false}],"automationEnabled":true,"automation":[],"latency":0,"automationMode":"touch"}, ["/automationMode"])));
+  test("emits mixer.changed", () => withServer([], (s) => expectEvent(s, "mixer.setAutomationMode", {"strip":"bells","mode":"touch"}, "mixer.changed")));
+  test("over OSC: Record the bells' fader by touch", () => withServer([], (s) => expectOscAccepted(s, "mixer.setAutomationMode", ["bells","touch"])));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "mixer.setAutomationMode", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "mixer.setAutomationMode", { notAParam: 1 }, -32602)));
+});
+
+describe("mixer.reenableAutomation", () => {
+  test("example: Hand the bells' fader back to its lane", () => withServer([{"method":"mixer.setAutomation","params":{"strip":"bells","target":"gain","points":[{"quarter":0,"value":0.2},{"quarter":2,"value":1}]}},{"method":"mixer.setControl","params":{"strip":"bells","control":"gain","value":0.5}}], (s) => expectResult(s, "mixer.reenableAutomation", {}, {"reenabled":true}, ["/reenabled"])));
+  test("emits mixer.changed", () => withServer([{"method":"mixer.setAutomation","params":{"strip":"bells","target":"gain","points":[{"quarter":0,"value":0.2},{"quarter":2,"value":1}]}},{"method":"mixer.setControl","params":{"strip":"bells","control":"gain","value":0.5}}], (s) => expectEvent(s, "mixer.reenableAutomation", {}, "mixer.changed")));
+  test("over OSC: Hand the bells' fader back to its lane", () => withServer([{"method":"mixer.setAutomation","params":{"strip":"bells","target":"gain","points":[{"quarter":0,"value":0.2},{"quarter":2,"value":1}]}},{"method":"mixer.setControl","params":{"strip":"bells","control":"gain","value":0.5}}], (s) => expectOscAccepted(s, "mixer.reenableAutomation", [])));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "mixer.reenableAutomation", { notAParam: 1 }, -32602)));
+});
+
+describe("mixer.touchControl", () => {
+  test("example: Grab the bells' fader", () => withServer([], (s) => expectResult(s, "mixer.touchControl", {"strip":"bells","target":"gain","down":true}, {"strip":"bells","output":"main","sends":[{"index":0,"bus":"","level":0,"preFader":false},{"index":1,"bus":"","level":0,"preFader":false},{"index":2,"bus":"","level":0,"preFader":false},{"index":3,"bus":"","level":0,"preFader":false}],"automationEnabled":true,"automation":[],"latency":0}, ["/strip"])));
+  test("over OSC: Grab the bells' fader", () => withServer([], (s) => expectOscAccepted(s, "mixer.touchControl", ["bells","gain",true])));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "mixer.touchControl", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "mixer.touchControl", { notAParam: 1 }, -32602)));
+});
+
+describe("mixer.shiftAutomation", () => {
+  test("example: Move the bells' automation in the first bar a bar later", () => withServer([{"method":"mixer.setAutomation","params":{"strip":"bells","target":"gain","points":[{"quarter":0,"value":0.2},{"quarter":2,"value":1}]}}], (s) => expectResult(s, "mixer.shiftAutomation", {"strip":"bells","from":0,"to":4,"delta":4}, {"strip":"bells","output":"main","sends":[{"index":0,"bus":"","level":0,"preFader":false},{"index":1,"bus":"","level":0,"preFader":false},{"index":2,"bus":"","level":0,"preFader":false},{"index":3,"bus":"","level":0,"preFader":false}],"automationEnabled":true,"automation":[],"latency":0}, ["/strip"])));
+  test("emits mixer.changed", () => withServer([{"method":"mixer.setAutomation","params":{"strip":"bells","target":"gain","points":[{"quarter":0,"value":0.2},{"quarter":2,"value":1}]}}], (s) => expectEvent(s, "mixer.shiftAutomation", {"strip":"bells","from":0,"to":4,"delta":4}, "mixer.changed")));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "mixer.shiftAutomation", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "mixer.shiftAutomation", { notAParam: 1 }, -32602)));
+});
+
+describe("mixer.setAutomationFollowsClips", () => {
+  test("example: Keep automation where it is when clips move", () => withServer([], (s) => expectResult(s, "mixer.setAutomationFollowsClips", {"on":false}, {"latency":0,"mixTarget":"out:1-2","buses":[{"id":"main","name":"Main","output":"out:1-2","gain":1,"pan":0,"muted":false,"clock":"a","peak":0,"slots":[{"index":0,"kind":"","name":"","loaded":"","error":""},{"index":1,"kind":"","name":"","loaded":"","error":""},{"index":2,"kind":"","name":"","loaded":"","error":""},{"index":3,"kind":"","name":"","loaded":"","error":""}]}],"groups":[{"id":"main","name":"Main","kind":"sum","link":false,"members":["drums","bells"],"output":"out:1-2","port":"","gain":1,"pan":0,"muted":false,"intensity":1,"colour":0,"holdsAudio":true,"holdsSignal":false,"clock":"a"}],"automationFollowsClips":false}, ["/automationFollowsClips"])));
+  test("emits mixer.changed", () => withServer([], (s) => expectEvent(s, "mixer.setAutomationFollowsClips", {"on":false}, "mixer.changed")));
+  test("over OSC: Keep automation where it is when clips move", () => withServer([], (s) => expectOscAccepted(s, "mixer.setAutomationFollowsClips", [false])));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "mixer.setAutomationFollowsClips", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "mixer.setAutomationFollowsClips", { notAParam: 1 }, -32602)));
+});
+
 describe('protocol', () => {
   test('unknown methods are refused', () => withServer([], (s) => expectError(s, 'no.suchMethod', {}, -32601)));
 });

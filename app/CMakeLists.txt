@@ -22,6 +22,7 @@ target_sources(SignalboxApp PRIVATE
   Source/Main.cpp
   Source/MainComponent.cpp
   Source/ArrangeView.cpp
+  Source/ArrangeAutomation.cpp
   Source/DeviceView.cpp
   Source/RackPanel.cpp
   Source/AudioEditor.cpp
@@ -45,6 +46,7 @@ target_sources(SignalboxApp PRIVATE
   Source/Workbench.cpp
   Source/BrowserView.cpp
   Source/Importer.cpp
+  Source/Snap.cpp
   Source/LibraryStore.cpp
   Source/LibraryItemList.cpp
   Source/LibraryView.cpp)

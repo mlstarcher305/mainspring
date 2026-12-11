@@ -3241,7 +3241,7 @@ await ms.mixer.setSend({ track: "bells", index: 0, bus: "g1", level: 0.5 });
 
 ### mixer.setAutomation
 
-Replace one automation lane of a track, a bus or the master bus. Values between points ramp in a straight line unless a point has step true. Before the first point the lane holds the first value, after the last the last value. Positions are quarters on the strip's clock (a track's own clock, or the bus's clock).
+Replace one automation lane of a track, a bus or the master bus. Values between points ramp (bent by a point's curve) unless a point has step true. Before the first point the lane holds the first value, after the last the last value. Positions are quarters on the strip's clock (a track's own clock, or the group's clock). Any control a strip shows can have a lane (see AutomationTarget).
 
 | Parameter | Type | Required | Description |
 |---|---|---|---|
@@ -10471,6 +10471,366 @@ await ms.midifx.catalog();
 }
 ```
 
+### mixer.setAutomationMode
+
+Choose how a strip uses its automation: off, read, touch, latch or write. Recordings in progress on the strip end where they are. Undoable.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `strip` | `StripId` | yes | A track id, a group id or "master". (1 to 64 characters) |
+| `mode` | `AutomationMode` | yes | The mode. (one of "off", "read", "touch", "latch", "write") |
+
+Result: `Strip`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.)
+
+OSC: `/signalbox/mixer/setAutomationMode` with arguments `strip`, `mode`
+
+Sends: `mixer.changed`
+
+Example, Record the bells' fader by touch:
+
+```ts
+await ms.mixer.setAutomationMode({ strip: "bells", mode: "touch" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "mixer.setAutomationMode",
+  "params": {
+    "strip": "bells",
+    "mode": "touch"
+  }
+}
+```
+
+```json
+{
+  "strip": "bells",
+  "output": "main",
+  "sends": [
+    {
+      "index": 0,
+      "bus": "",
+      "level": 0,
+      "preFader": false
+    },
+    {
+      "index": 1,
+      "bus": "",
+      "level": 0,
+      "preFader": false
+    },
+    {
+      "index": 2,
+      "bus": "",
+      "level": 0,
+      "preFader": false
+    },
+    {
+      "index": 3,
+      "bus": "",
+      "level": 0,
+      "preFader": false
+    }
+  ],
+  "automationEnabled": true,
+  "automation": [],
+  "latency": 0,
+  "automationMode": "touch"
+}
+```
+
+### mixer.reenableAutomation
+
+Let lanes overridden by hand play again. One lane (strip and target), every lane of a strip (strip only) or every lane of every strip (no params).
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `strip` | `StripId` | no | A track id, a group id or "master". Leave out for every strip. (1 to 64 characters) |
+| `target` | `AutomationTarget` | no | One lane's target. Leave out for every lane of the strip. (1 to 300 characters) |
+
+Result: `{ /** False when nothing was overridden. */ reenabled: boolean; }`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.)
+
+OSC: `/signalbox/mixer/reenableAutomation`
+
+Sends: `mixer.changed`
+
+Example, Hand the bells' fader back to its lane (after mixer.setAutomation, mixer.setControl):
+
+```ts
+await ms.mixer.reenableAutomation();
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "mixer.reenableAutomation",
+  "params": {}
+}
+```
+
+```json
+{
+  "reenabled": true
+}
+```
+
+### mixer.touchControl
+
+Hold or let go of a control, for touch and latch recording. A surface with touch-sensitive faders calls this when a fader is grabbed (down true) and released (false). Without it a control counts as held while it keeps moving and as let go after half a second without a change.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `strip` | `StripId` | yes | A track id, a group id or "master". (1 to 64 characters) |
+| `target` | `AutomationTarget` | yes | The control's target. (1 to 300 characters) |
+| `down` | `boolean` | yes | True when grabbed, false when let go. |
+
+Result: `Strip`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.)
+
+OSC: `/signalbox/mixer/touchControl` with arguments `strip`, `target`, `down`
+
+Example, Grab the bells' fader:
+
+```ts
+await ms.mixer.touchControl({ strip: "bells", target: "gain", down: true });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "mixer.touchControl",
+  "params": {
+    "strip": "bells",
+    "target": "gain",
+    "down": true
+  }
+}
+```
+
+```json
+{
+  "strip": "bells",
+  "output": "main",
+  "sends": [
+    {
+      "index": 0,
+      "bus": "",
+      "level": 0,
+      "preFader": false
+    },
+    {
+      "index": 1,
+      "bus": "",
+      "level": 0,
+      "preFader": false
+    },
+    {
+      "index": 2,
+      "bus": "",
+      "level": 0,
+      "preFader": false
+    },
+    {
+      "index": 3,
+      "bus": "",
+      "level": 0,
+      "preFader": false
+    }
+  ],
+  "automationEnabled": true,
+  "automation": [],
+  "latency": 0
+}
+```
+
+### mixer.shiftAutomation
+
+Move or copy every lane's points in a range of a strip. Points from `from` up to `to` (quarters on the strip's clock) move by `delta` quarters, replacing what was at the destination; with copy true the originals stay. Lanes with no point in the range are left alone. One undo step. clips.move and clips.duplicate do this themselves when automationFollowsClips is on.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `strip` | `StripId` | yes | A track id, a group id or "master". (1 to 64 characters) |
+| `from` | `number` | yes | Start of the range, in quarters. (≥ 0) |
+| `to` | `number` | yes | End of the range, in quarters (after from). (≥ 0) |
+| `delta` | `number` | yes | Quarters to move by (negative: earlier). |
+| `copy` | `boolean` | no | True to keep the originals. Default false. |
+
+Result: `Strip`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `mixer.changed`
+
+Example, Move the bells' automation in the first bar a bar later (after mixer.setAutomation):
+
+```ts
+await ms.mixer.shiftAutomation({ strip: "bells", from: 0, to: 4, delta: 4 });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "mixer.shiftAutomation",
+  "params": {
+    "strip": "bells",
+    "from": 0,
+    "to": 4,
+    "delta": 4
+  }
+}
+```
+
+```json
+{
+  "strip": "bells",
+  "output": "main",
+  "sends": [
+    {
+      "index": 0,
+      "bus": "",
+      "level": 0,
+      "preFader": false
+    },
+    {
+      "index": 1,
+      "bus": "",
+      "level": 0,
+      "preFader": false
+    },
+    {
+      "index": 2,
+      "bus": "",
+      "level": 0,
+      "preFader": false
+    },
+    {
+      "index": 3,
+      "bus": "",
+      "level": 0,
+      "preFader": false
+    }
+  ],
+  "automationEnabled": true,
+  "automation": [],
+  "latency": 0
+}
+```
+
+### mixer.setAutomationFollowsClips
+
+Choose whether moving or duplicating a clip takes the automation under it along. Saved with the project. On by default.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `on` | `boolean` | yes | True to move automation with clips. |
+
+Result: `MixerState`
+
+OSC: `/signalbox/mixer/setAutomationFollowsClips` with arguments `on`
+
+Sends: `mixer.changed`
+
+Example, Keep automation where it is when clips move:
+
+```ts
+await ms.mixer.setAutomationFollowsClips({ on: false });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "mixer.setAutomationFollowsClips",
+  "params": {
+    "on": false
+  }
+}
+```
+
+```json
+{
+  "latency": 0,
+  "mixTarget": "out:1-2",
+  "buses": [
+    {
+      "id": "main",
+      "name": "Main",
+      "output": "out:1-2",
+      "gain": 1,
+      "pan": 0,
+      "muted": false,
+      "clock": "a",
+      "peak": 0,
+      "slots": [
+        {
+          "index": 0,
+          "kind": "",
+          "name": "",
+          "loaded": "",
+          "error": ""
+        },
+        {
+          "index": 1,
+          "kind": "",
+          "name": "",
+          "loaded": "",
+          "error": ""
+        },
+        {
+          "index": 2,
+          "kind": "",
+          "name": "",
+          "loaded": "",
+          "error": ""
+        },
+        {
+          "index": 3,
+          "kind": "",
+          "name": "",
+          "loaded": "",
+          "error": ""
+        }
+      ]
+    }
+  ],
+  "groups": [
+    {
+      "id": "main",
+      "name": "Main",
+      "kind": "sum",
+      "link": false,
+      "members": [
+        "drums",
+        "bells"
+      ],
+      "output": "out:1-2",
+      "port": "",
+      "gain": 1,
+      "pan": 0,
+      "muted": false,
+      "intensity": 1,
+      "colour": 0,
+      "holdsAudio": true,
+      "holdsSignal": false,
+      "clock": "a"
+    }
+  ],
+  "automationFollowsClips": false
+}
+```
+
 ## Events
 
 ### transport.changed
@@ -11543,6 +11903,10 @@ type MixerState = {
   mixTarget: string;
   /** Every group, parents before their children. */
   groups: Group[];
+  /** Whether moving or duplicating a clip takes the automation under it along. Default true. */
+  automationFollowsClips?: boolean;
+  /** Whether any strip has a lane overridden by hand (see mixer.reenableAutomation). */
+  automationOverridden?: boolean;
 };
 ```
 
@@ -11565,16 +11929,18 @@ type Send = {
 type AutomationPoint = {
   /** Where, in quarter notes on the strip's clock. */
   quarter: number;
-  /** Gain is linear (0 to 4), pan -1 to 1, mute 0 or 1, send level 0 to 4, parameters in their own range. */
+  /** Gain is linear (0 to 4), pan -1 to 1, mute 0 or 1, send level 0 to 4, parameters in their own range; intensity, mix and bypass 0 to 1; values and ports in their control's range. */
   value: number;
   /** True to hold this value until the next point instead of ramping to it. Default false. */
   step?: boolean;
+  /** Bend of the ramp to the next point: 0 (the default) is a straight line, above 0 starts slowly and speeds up, below 0 starts fast and eases in. */
+  curve?: number;
 };
 ```
 
 ### AutomationTarget
 
-What a lane moves: gain, pan, mute, send:N (a send's level), or param:SLOT:ID (a parameter of the processor in a slot, by its id; see mixer.parameters).
+What a lane moves: gain, pan, mute, send:N (a send's level), param:SLOT:ID (a parameter of the processor in a slot, by its id; see mixer.parameters), played with the audio; or intensity (groups), mix:SLOT, bypass:SLOT, port:PORT:NAME or value:NAME (any control a strip shows, see mixer.controls), set as the playhead moves (about 50 times a second).
 
 ```ts
 type AutomationTarget = string;
@@ -11597,7 +11963,7 @@ type Strip = {
   output: Output;
   /** Four sends on tracks; none on groups. */
   sends: Send[];
-  /** False to ignore its automation and use the fixed settings. */
+  /** False when the mode is off (its automation is ignored). */
   automationEnabled: boolean;
   automation: AutomationLane[];
   /** Samples of delay its own effects add. */
@@ -11606,6 +11972,11 @@ type Strip = {
   slotBypass?: boolean[];
   /** Per slot: wet/dry mix, 0 dry to 1 wet (the default). */
   slotMix?: number[];
+  automationMode?: AutomationMode;
+  /** Targets whose lane was overridden by moving the control by hand; they hold the hand-set value until mixer.reenableAutomation. */
+  overridden?: string[];
+  /** Targets recording now (touch, latch or write while playing). */
+  recording?: string[];
 };
 ```
 
@@ -12557,6 +12928,14 @@ type TrackKindSlotFx = {
   code?: string;
   pluginId?: string;
 };
+```
+
+### AutomationMode
+
+How a strip uses its automation. off: lanes are kept but ignored. read: lanes play; moving an automated control by hand overrides its lane until mixer.reenableAutomation. touch: while playing, a control moved by hand records over its lane until let go (mixer.touchControl, or half a second without a change), then glides back. latch: like touch but keeps recording the last value until stop. write: records every automated control from play to stop, then switches to latch. Show-safe never records.
+
+```ts
+type AutomationMode = "off" | "read" | "touch" | "latch" | "write";
 ```
 
 ## Error codes

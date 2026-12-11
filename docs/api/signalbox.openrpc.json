@@ -4971,7 +4971,7 @@
     {
       "name": "mixer.setAutomation",
       "summary": "Replace one automation lane of a track, a bus or the master bus.",
-      "description": "Values between points ramp in a straight line unless a point has step true. Before the first point the lane holds the first value, after the last the last value. Positions are quarters on the strip's clock (a track's own clock, or the bus's clock).",
+      "description": "Values between points ramp (bent by a point's curve) unless a point has step true. Before the first point the lane holds the first value, after the last the last value. Positions are quarters on the strip's clock (a track's own clock, or the group's clock). Any control a strip shows can have a lane (see AutomationTarget).",
       "params": [
         {
           "name": "strip",
@@ -15894,6 +15894,577 @@
           ]
         }
       ]
+    },
+    {
+      "name": "mixer.setAutomationMode",
+      "summary": "Choose how a strip uses its automation: off, read, touch, latch or write.",
+      "description": "Recordings in progress on the strip end where they are. Undoable.",
+      "params": [
+        {
+          "name": "strip",
+          "description": "A track id, a group id or \"master\".",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/StripId"
+          }
+        },
+        {
+          "name": "mode",
+          "description": "The mode.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/AutomationMode"
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "$ref": "#/components/schemas/Strip"
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        }
+      ],
+      "x-osc": {
+        "args": [
+          "strip",
+          "mode"
+        ]
+      },
+      "x-emits": [
+        "mixer.changed"
+      ],
+      "x-permission": "mixer",
+      "examples": [
+        {
+          "name": "Record the bells' fader by touch",
+          "params": [
+            {
+              "name": "strip",
+              "value": "bells"
+            },
+            {
+              "name": "mode",
+              "value": "touch"
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "strip": "bells",
+              "output": "main",
+              "sends": [
+                {
+                  "index": 0,
+                  "bus": "",
+                  "level": 0,
+                  "preFader": false
+                },
+                {
+                  "index": 1,
+                  "bus": "",
+                  "level": 0,
+                  "preFader": false
+                },
+                {
+                  "index": 2,
+                  "bus": "",
+                  "level": 0,
+                  "preFader": false
+                },
+                {
+                  "index": 3,
+                  "bus": "",
+                  "level": 0,
+                  "preFader": false
+                }
+              ],
+              "automationEnabled": true,
+              "automation": [],
+              "latency": 0,
+              "automationMode": "touch"
+            }
+          },
+          "x-check": [
+            "/automationMode"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "mixer.reenableAutomation",
+      "summary": "Let lanes overridden by hand play again.",
+      "description": "One lane (strip and target), every lane of a strip (strip only) or every lane of every strip (no params).",
+      "params": [
+        {
+          "name": "strip",
+          "description": "A track id, a group id or \"master\". Leave out for every strip.",
+          "required": false,
+          "schema": {
+            "$ref": "#/components/schemas/StripId"
+          }
+        },
+        {
+          "name": "target",
+          "description": "One lane's target. Leave out for every lane of the strip.",
+          "required": false,
+          "schema": {
+            "$ref": "#/components/schemas/AutomationTarget"
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "required": [
+            "reenabled"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "reenabled": {
+              "type": "boolean",
+              "description": "False when nothing was overridden."
+            }
+          }
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        }
+      ],
+      "x-osc": {
+        "args": []
+      },
+      "x-emits": [
+        "mixer.changed"
+      ],
+      "x-permission": "mixer",
+      "examples": [
+        {
+          "name": "Hand the bells' fader back to its lane",
+          "params": [],
+          "result": {
+            "name": "result",
+            "value": {
+              "reenabled": true
+            }
+          },
+          "x-check": [
+            "/reenabled"
+          ],
+          "x-setup": [
+            {
+              "method": "mixer.setAutomation",
+              "params": {
+                "strip": "bells",
+                "target": "gain",
+                "points": [
+                  {
+                    "quarter": 0,
+                    "value": 0.2
+                  },
+                  {
+                    "quarter": 2,
+                    "value": 1
+                  }
+                ]
+              }
+            },
+            {
+              "method": "mixer.setControl",
+              "params": {
+                "strip": "bells",
+                "control": "gain",
+                "value": 0.5
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "mixer.touchControl",
+      "summary": "Hold or let go of a control, for touch and latch recording.",
+      "description": "A surface with touch-sensitive faders calls this when a fader is grabbed (down true) and released (false). Without it a control counts as held while it keeps moving and as let go after half a second without a change.",
+      "params": [
+        {
+          "name": "strip",
+          "description": "A track id, a group id or \"master\".",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/StripId"
+          }
+        },
+        {
+          "name": "target",
+          "description": "The control's target.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/AutomationTarget"
+          }
+        },
+        {
+          "name": "down",
+          "description": "True when grabbed, false when let go.",
+          "required": true,
+          "schema": {
+            "type": "boolean"
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "$ref": "#/components/schemas/Strip"
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        }
+      ],
+      "x-osc": {
+        "args": [
+          "strip",
+          "target",
+          "down"
+        ]
+      },
+      "x-permission": "mixer",
+      "examples": [
+        {
+          "name": "Grab the bells' fader",
+          "params": [
+            {
+              "name": "strip",
+              "value": "bells"
+            },
+            {
+              "name": "target",
+              "value": "gain"
+            },
+            {
+              "name": "down",
+              "value": true
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "strip": "bells",
+              "output": "main",
+              "sends": [
+                {
+                  "index": 0,
+                  "bus": "",
+                  "level": 0,
+                  "preFader": false
+                },
+                {
+                  "index": 1,
+                  "bus": "",
+                  "level": 0,
+                  "preFader": false
+                },
+                {
+                  "index": 2,
+                  "bus": "",
+                  "level": 0,
+                  "preFader": false
+                },
+                {
+                  "index": 3,
+                  "bus": "",
+                  "level": 0,
+                  "preFader": false
+                }
+              ],
+              "automationEnabled": true,
+              "automation": [],
+              "latency": 0
+            }
+          },
+          "x-check": [
+            "/strip"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "mixer.shiftAutomation",
+      "summary": "Move or copy every lane's points in a range of a strip.",
+      "description": "Points from `from` up to `to` (quarters on the strip's clock) move by `delta` quarters, replacing what was at the destination; with copy true the originals stay. Lanes with no point in the range are left alone. One undo step. clips.move and clips.duplicate do this themselves when automationFollowsClips is on.",
+      "params": [
+        {
+          "name": "strip",
+          "description": "A track id, a group id or \"master\".",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/StripId"
+          }
+        },
+        {
+          "name": "from",
+          "description": "Start of the range, in quarters.",
+          "required": true,
+          "schema": {
+            "type": "number",
+            "minimum": 0
+          }
+        },
+        {
+          "name": "to",
+          "description": "End of the range, in quarters (after from).",
+          "required": true,
+          "schema": {
+            "type": "number",
+            "minimum": 0
+          }
+        },
+        {
+          "name": "delta",
+          "description": "Quarters to move by (negative: earlier).",
+          "required": true,
+          "schema": {
+            "type": "number"
+          }
+        },
+        {
+          "name": "copy",
+          "description": "True to keep the originals. Default false.",
+          "required": false,
+          "schema": {
+            "type": "boolean"
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "$ref": "#/components/schemas/Strip"
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/InvalidValue"
+        },
+        {
+          "$ref": "#/components/errors/ShowLocked"
+        }
+      ],
+      "x-osc": null,
+      "x-emits": [
+        "mixer.changed"
+      ],
+      "x-permission": "mixer",
+      "x-show-lock": true,
+      "examples": [
+        {
+          "name": "Move the bells' automation in the first bar a bar later",
+          "params": [
+            {
+              "name": "strip",
+              "value": "bells"
+            },
+            {
+              "name": "from",
+              "value": 0
+            },
+            {
+              "name": "to",
+              "value": 4
+            },
+            {
+              "name": "delta",
+              "value": 4
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "strip": "bells",
+              "output": "main",
+              "sends": [
+                {
+                  "index": 0,
+                  "bus": "",
+                  "level": 0,
+                  "preFader": false
+                },
+                {
+                  "index": 1,
+                  "bus": "",
+                  "level": 0,
+                  "preFader": false
+                },
+                {
+                  "index": 2,
+                  "bus": "",
+                  "level": 0,
+                  "preFader": false
+                },
+                {
+                  "index": 3,
+                  "bus": "",
+                  "level": 0,
+                  "preFader": false
+                }
+              ],
+              "automationEnabled": true,
+              "automation": [],
+              "latency": 0
+            }
+          },
+          "x-check": [
+            "/strip"
+          ],
+          "x-setup": [
+            {
+              "method": "mixer.setAutomation",
+              "params": {
+                "strip": "bells",
+                "target": "gain",
+                "points": [
+                  {
+                    "quarter": 0,
+                    "value": 0.2
+                  },
+                  {
+                    "quarter": 2,
+                    "value": 1
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "mixer.setAutomationFollowsClips",
+      "summary": "Choose whether moving or duplicating a clip takes the automation under it along.",
+      "description": "Saved with the project. On by default.",
+      "params": [
+        {
+          "name": "on",
+          "description": "True to move automation with clips.",
+          "required": true,
+          "schema": {
+            "type": "boolean"
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "$ref": "#/components/schemas/MixerState"
+        }
+      },
+      "errors": [],
+      "x-osc": {
+        "args": [
+          "on"
+        ]
+      },
+      "x-emits": [
+        "mixer.changed"
+      ],
+      "x-permission": "mixer",
+      "x-show-lock": true,
+      "examples": [
+        {
+          "name": "Keep automation where it is when clips move",
+          "params": [
+            {
+              "name": "on",
+              "value": false
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "latency": 0,
+              "mixTarget": "out:1-2",
+              "buses": [
+                {
+                  "id": "main",
+                  "name": "Main",
+                  "output": "out:1-2",
+                  "gain": 1,
+                  "pan": 0,
+                  "muted": false,
+                  "clock": "a",
+                  "peak": 0,
+                  "slots": [
+                    {
+                      "index": 0,
+                      "kind": "",
+                      "name": "",
+                      "loaded": "",
+                      "error": ""
+                    },
+                    {
+                      "index": 1,
+                      "kind": "",
+                      "name": "",
+                      "loaded": "",
+                      "error": ""
+                    },
+                    {
+                      "index": 2,
+                      "kind": "",
+                      "name": "",
+                      "loaded": "",
+                      "error": ""
+                    },
+                    {
+                      "index": 3,
+                      "kind": "",
+                      "name": "",
+                      "loaded": "",
+                      "error": ""
+                    }
+                  ]
+                }
+              ],
+              "groups": [
+                {
+                  "id": "main",
+                  "name": "Main",
+                  "kind": "sum",
+                  "link": false,
+                  "members": [
+                    "drums",
+                    "bells"
+                  ],
+                  "output": "out:1-2",
+                  "port": "",
+                  "gain": 1,
+                  "pan": 0,
+                  "muted": false,
+                  "intensity": 1,
+                  "colour": 0,
+                  "holdsAudio": true,
+                  "holdsSignal": false,
+                  "clock": "a"
+                }
+              ],
+              "automationFollowsClips": false
+            }
+          },
+          "x-check": [
+            "/automationFollowsClips"
+          ]
+        }
+      ]
     }
   ],
   "x-events": [
@@ -17585,6 +18156,14 @@
               "$ref": "#/components/schemas/Group"
             },
             "description": "Every group, parents before their children."
+          },
+          "automationFollowsClips": {
+            "type": "boolean",
+            "description": "Whether moving or duplicating a clip takes the automation under it along. Default true."
+          },
+          "automationOverridden": {
+            "type": "boolean",
+            "description": "Whether any strip has a lane overridden by hand (see mixer.reenableAutomation)."
           }
         }
       },
@@ -17633,17 +18212,23 @@
           },
           "value": {
             "type": "number",
-            "description": "Gain is linear (0 to 4), pan -1 to 1, mute 0 or 1, send level 0 to 4, parameters in their own range."
+            "description": "Gain is linear (0 to 4), pan -1 to 1, mute 0 or 1, send level 0 to 4, parameters in their own range; intensity, mix and bypass 0 to 1; values and ports in their control's range."
           },
           "step": {
             "type": "boolean",
             "description": "True to hold this value until the next point instead of ramping to it. Default false."
+          },
+          "curve": {
+            "type": "number",
+            "minimum": -1,
+            "maximum": 1,
+            "description": "Bend of the ramp to the next point: 0 (the default) is a straight line, above 0 starts slowly and speeds up, below 0 starts fast and eases in."
           }
         }
       },
       "AutomationTarget": {
         "type": "string",
-        "description": "What a lane moves: gain, pan, mute, send:N (a send's level), or param:SLOT:ID (a parameter of the processor in a slot, by its id; see mixer.parameters).",
+        "description": "What a lane moves: gain, pan, mute, send:N (a send's level), param:SLOT:ID (a parameter of the processor in a slot, by its id; see mixer.parameters), played with the audio; or intensity (groups), mix:SLOT, bypass:SLOT, port:PORT:NAME or value:NAME (any control a strip shows, see mixer.controls), set as the playhead moves (about 50 times a second).",
         "minLength": 1,
         "maxLength": 300
       },
@@ -17693,7 +18278,7 @@
           },
           "automationEnabled": {
             "type": "boolean",
-            "description": "False to ignore its automation and use the fixed settings."
+            "description": "False when the mode is off (its automation is ignored)."
           },
           "automation": {
             "type": "array",
@@ -17721,6 +18306,23 @@
               "maximum": 1
             },
             "description": "Per slot: wet/dry mix, 0 dry to 1 wet (the default)."
+          },
+          "automationMode": {
+            "$ref": "#/components/schemas/AutomationMode"
+          },
+          "overridden": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Targets whose lane was overridden by moving the control by hand; they hold the hand-set value until mixer.reenableAutomation."
+          },
+          "recording": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Targets recording now (touch, latch or write while playing)."
           }
         }
       },
@@ -20026,6 +20628,17 @@
             "type": "string"
           }
         }
+      },
+      "AutomationMode": {
+        "type": "string",
+        "enum": [
+          "off",
+          "read",
+          "touch",
+          "latch",
+          "write"
+        ],
+        "description": "How a strip uses its automation. off: lanes are kept but ignored. read: lanes play; moving an automated control by hand overrides its lane until mixer.reenableAutomation. touch: while playing, a control moved by hand records over its lane until let go (mixer.touchControl, or half a second without a change), then glides back. latch: like touch but keeps recording the last value until stop. write: records every automated control from play to stop, then switches to latch. Show-safe never records."
       }
     },
     "errors": {

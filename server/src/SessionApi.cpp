@@ -780,7 +780,8 @@ SessionApi::SessionApi(Api& api, Session& session, std::string appVersion, std::
         stripJson(strip);
         std::vector<AutomationPoint> points;
         for (const auto& pt : p["points"])
-            points.push_back({pt["quarter"].get<double>(), pt["value"].get<float>(), pt.value("step", false)});
+            points.push_back({pt["quarter"].get<double>(), pt["value"].get<float>(), pt.value("step", false),
+                              pt.value("curve", 0.0f)});
         std::string error;
         if (!session_.setAutomation(strip, p["target"].get<std::string>(), std::move(points), error))
             throw ApiError(errc::InvalidValue, "Could not set the automation: " + error);
@@ -791,6 +792,38 @@ SessionApi::SessionApi(Api& api, Session& session, std::string appVersion, std::
         stripJson(strip);
         session_.setAutomationEnabled(strip, p["enabled"].get<bool>());
         return stripJson(strip);
+    });
+    api_.on("mixer.setAutomationMode", [this](const json& p, CallContext&) {
+        const std::string strip = p["strip"].get<std::string>();
+        stripJson(strip);
+        AutomationMode mode = AutomationMode::Read;
+        automationModeFrom(p["mode"].get<std::string>(), mode);
+        std::string error;
+        if (!session_.setAutomationMode(strip, mode, error)) throw ApiError(errc::InvalidValue, error);
+        return stripJson(strip);
+    });
+    api_.on("mixer.reenableAutomation", [this](const json& p, CallContext&) {
+        const std::string strip = p.value("strip", "");
+        if (!strip.empty()) stripJson(strip);
+        return json{{"reenabled", session_.reenableAutomation(strip, p.value("target", ""))}};
+    });
+    api_.on("mixer.touchControl", [this](const json& p, CallContext&) {
+        const std::string strip = p["strip"].get<std::string>();
+        stripJson(strip);
+        session_.touchControl(strip, p["target"].get<std::string>(), p["down"].get<bool>());
+        return stripJson(strip);
+    });
+    api_.on("mixer.shiftAutomation", [this](const json& p, CallContext&) {
+        const std::string strip = p["strip"].get<std::string>();
+        stripJson(strip);
+        const double from = p["from"].get<double>(), to = p["to"].get<double>();
+        if (!(to > from)) throw ApiError(errc::InvalidValue, "to must be after from");
+        session_.shiftAutomation(strip, from, to, p["delta"].get<double>(), p.value("copy", false));
+        return stripJson(strip);
+    });
+    api_.on("mixer.setAutomationFollowsClips", [this](const json& p, CallContext&) {
+        session_.setAutomationFollowsClips(p["on"].get<bool>());
+        return mixerJson();
     });
     api_.on("mixer.parameters", [this](const json& p, CallContext&) {
         const std::string strip = p["strip"].get<std::string>();
@@ -986,7 +1019,8 @@ json SessionApi::mixerJson() const {
     json groups = json::array();
     for (const auto& g : session_.groups()) groups.push_back(groupToJson(g));
     return {{"latency", std::max(0, session_.mixLatency())}, {"mixTarget", session_.mixTarget()}, {"buses", buses},
-            {"groups", groups}};
+            {"groups", groups}, {"automationFollowsClips", session_.automationFollowsClips()},
+            {"automationOverridden", session_.automationOverridden()}};
 }
 
 json SessionApi::stripJson(const std::string& id) const {
@@ -1000,14 +1034,18 @@ json SessionApi::stripJson(const std::string& id) const {
     json lanes = json::array();
     for (const auto& l : info.automation) {
         json pts = json::array();
-        for (const auto& pt : l.points)
-            pts.push_back({{"quarter", round6(pt.quarter)}, {"value", round6(pt.value)}, {"step", pt.step}});
+        for (const auto& pt : l.points) {
+            json pj = {{"quarter", round6(pt.quarter)}, {"value", round6(pt.value)}, {"step", pt.step}};
+            if (pt.curve != 0.0f) pj["curve"] = round6(pt.curve);
+            pts.push_back(pj);
+        }
         lanes.push_back({{"target", l.target}, {"points", pts}});
     }
     json mix = json::array();
     for (float m : info.slotMix) mix.push_back(round6(m));
     return {{"strip", info.id},     {"output", info.output},     {"sends", sends},
-            {"automationEnabled", info.automationOn}, {"automation", lanes},
+            {"automationEnabled", info.automationOn}, {"automationMode", automationModeName(info.automationMode)},
+            {"overridden", info.overridden}, {"recording", info.recording}, {"automation", lanes},
             {"latency", std::max(0, info.latency)}, {"slotBypass", info.slotBypass}, {"slotMix", mix}};
 }
 

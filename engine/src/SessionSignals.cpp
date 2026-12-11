@@ -304,7 +304,7 @@ void Session::pumpSignals(double nowMs) {
                 for (size_t hops = 0; hops <= mixer_->buses.size(); ++hops) {
                     const BusModel* g = mixer_->group(at);
                     if (!g) break;
-                    intensity *= g->intensity;
+                    intensity *= mixer_->intensityOf(*g);
                     groupMuted = groupMuted || g->muted;
                     if (trackPort.empty()) trackPort = g->port;
                     at = g->strip.output;

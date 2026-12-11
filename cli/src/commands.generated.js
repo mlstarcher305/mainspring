@@ -1735,7 +1735,7 @@ export const commands = [
     "verb": "set-automation",
     "method": "mixer.setAutomation",
     "summary": "Replace one automation lane of a track, a bus or the master bus.",
-    "description": "Values between points ramp in a straight line unless a point has step true. Before the first point the lane holds the first value, after the last the last value. Positions are quarters on the strip's clock (a track's own clock, or the bus's clock).",
+    "description": "Values between points ramp (bent by a point's curve) unless a point has step true. Before the first point the lane holds the first value, after the last the last value. Positions are quarters on the strip's clock (a track's own clock, or the group's clock). Any control a strip shows can have a lane (see AutomationTarget).",
     "params": [
       {
         "name": "strip",
@@ -5324,6 +5324,207 @@ export const commands = [
       "argv": [
         "midifx",
         "catalog"
+      ]
+    }
+  },
+  {
+    "namespace": "mixer",
+    "verb": "set-automation-mode",
+    "method": "mixer.setAutomationMode",
+    "summary": "Choose how a strip uses its automation: off, read, touch, latch or write.",
+    "description": "Recordings in progress on the strip end where they are. Undoable.",
+    "params": [
+      {
+        "name": "strip",
+        "flag": "strip",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "A track id, a group id or \"master\"."
+      },
+      {
+        "name": "mode",
+        "flag": "mode",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "enum": [
+          "off",
+          "read",
+          "touch",
+          "latch",
+          "write"
+        ],
+        "description": "The mode."
+      }
+    ],
+    "example": {
+      "name": "Record the bells' fader by touch",
+      "argv": [
+        "mixer",
+        "set-automation-mode",
+        "bells",
+        "touch"
+      ]
+    }
+  },
+  {
+    "namespace": "mixer",
+    "verb": "reenable-automation",
+    "method": "mixer.reenableAutomation",
+    "summary": "Let lanes overridden by hand play again.",
+    "description": "One lane (strip and target), every lane of a strip (strip only) or every lane of every strip (no params).",
+    "params": [
+      {
+        "name": "strip",
+        "flag": "strip",
+        "required": false,
+        "positional": false,
+        "type": "string",
+        "description": "A track id, a group id or \"master\". Leave out for every strip."
+      },
+      {
+        "name": "target",
+        "flag": "target",
+        "required": false,
+        "positional": false,
+        "type": "string",
+        "description": "One lane's target. Leave out for every lane of the strip."
+      }
+    ],
+    "example": {
+      "name": "Hand the bells' fader back to its lane",
+      "argv": [
+        "mixer",
+        "reenable-automation"
+      ]
+    }
+  },
+  {
+    "namespace": "mixer",
+    "verb": "touch-control",
+    "method": "mixer.touchControl",
+    "summary": "Hold or let go of a control, for touch and latch recording.",
+    "description": "A surface with touch-sensitive faders calls this when a fader is grabbed (down true) and released (false). Without it a control counts as held while it keeps moving and as let go after half a second without a change.",
+    "params": [
+      {
+        "name": "strip",
+        "flag": "strip",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "A track id, a group id or \"master\"."
+      },
+      {
+        "name": "target",
+        "flag": "target",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The control's target."
+      },
+      {
+        "name": "down",
+        "flag": "down",
+        "required": true,
+        "positional": true,
+        "type": "boolean",
+        "description": "True when grabbed, false when let go."
+      }
+    ],
+    "example": {
+      "name": "Grab the bells' fader",
+      "argv": [
+        "mixer",
+        "touch-control",
+        "bells",
+        "gain",
+        "true"
+      ]
+    }
+  },
+  {
+    "namespace": "mixer",
+    "verb": "shift-automation",
+    "method": "mixer.shiftAutomation",
+    "summary": "Move or copy every lane's points in a range of a strip.",
+    "description": "Points from `from` up to `to` (quarters on the strip's clock) move by `delta` quarters, replacing what was at the destination; with copy true the originals stay. Lanes with no point in the range are left alone. One undo step. clips.move and clips.duplicate do this themselves when automationFollowsClips is on.",
+    "params": [
+      {
+        "name": "strip",
+        "flag": "strip",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "A track id, a group id or \"master\"."
+      },
+      {
+        "name": "from",
+        "flag": "from",
+        "required": true,
+        "positional": true,
+        "type": "number",
+        "description": "Start of the range, in quarters."
+      },
+      {
+        "name": "to",
+        "flag": "to",
+        "required": true,
+        "positional": true,
+        "type": "number",
+        "description": "End of the range, in quarters (after from)."
+      },
+      {
+        "name": "delta",
+        "flag": "delta",
+        "required": true,
+        "positional": true,
+        "type": "number",
+        "description": "Quarters to move by (negative: earlier)."
+      },
+      {
+        "name": "copy",
+        "flag": "copy",
+        "required": false,
+        "positional": false,
+        "type": "boolean",
+        "description": "True to keep the originals. Default false."
+      }
+    ],
+    "example": {
+      "name": "Move the bells' automation in the first bar a bar later",
+      "argv": [
+        "mixer",
+        "shift-automation",
+        "bells",
+        "0",
+        "4",
+        "4"
+      ]
+    }
+  },
+  {
+    "namespace": "mixer",
+    "verb": "set-automation-follows-clips",
+    "method": "mixer.setAutomationFollowsClips",
+    "summary": "Choose whether moving or duplicating a clip takes the automation under it along.",
+    "description": "Saved with the project. On by default.",
+    "params": [
+      {
+        "name": "on",
+        "flag": "on",
+        "required": true,
+        "positional": true,
+        "type": "boolean",
+        "description": "True to move automation with clips."
+      }
+    ],
+    "example": {
+      "name": "Keep automation where it is when clips move",
+      "argv": [
+        "mixer",
+        "set-automation-follows-clips",
+        "false"
       ]
     }
   }
