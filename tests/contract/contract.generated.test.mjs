@@ -1125,6 +1125,54 @@ describe("mixer.removeSlot", () => {
   test('unknown params are refused', () => withServer([], (s) => expectError(s, "mixer.removeSlot", { notAParam: 1 }, -32602)));
 });
 
+describe("drums.get", () => {
+  test("example: The kick is pad 0, bottom-left", () => withServer([{"method":"slots.set","params":{"track":"bells","slot":0,"kind":"drums","code":"boom"}}], (s) => expectResult(s, "drums.get", {"track":"bells"}, {"track":"bells","slot":0,"name":"Boom","banks":1,"volume":0,"pads":[{"index":0,"bank":0,"row":0,"column":0,"note":36,"label":"Kick","shade":"#e11d48","source":"synth","model":"kick","character":"analog","light":"ready","hits":0,"playing":0}]}, ["/name","/banks","/pads/0/note","/pads/0/model","/pads/0/row","/pads/0/column"])));
+  test("over OSC: The kick is pad 0, bottom-left", () => withServer([{"method":"slots.set","params":{"track":"bells","slot":0,"kind":"drums","code":"boom"}}], (s) => expectOscAccepted(s, "drums.get", ["bells"])));
+  test("example: A track without a drum rack", () => withServer([], (s) => expectError(s, "drums.get", {"track":"bells"}, 1001)));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "drums.get", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "drums.get", { notAParam: 1 }, -32602)));
+});
+
+describe("drums.set", () => {
+  test("example: Load the punchy kit", () => withServer([{"method":"slots.set","params":{"track":"bells","slot":0,"kind":"drums","code":"boom"}}], (s) => expectResult(s, "drums.set", {"track":"bells","preset":"punch"}, {"track":"bells","slot":0,"name":"Punch","banks":1,"volume":0,"pads":[{"index":0,"bank":0,"row":0,"column":0,"note":36,"label":"Kick","shade":"#e11d48","source":"synth","model":"kick","character":"punch","light":"ready","hits":0,"playing":0}]}, ["/name","/pads/0/character"])));
+  test("emits slot.changed", () => withServer([{"method":"slots.set","params":{"track":"bells","slot":0,"kind":"drums","code":"boom"}}], (s) => expectEvent(s, "drums.set", {"track":"bells","preset":"punch"}, "slot.changed")));
+  test("over OSC: Load the punchy kit", () => withServer([{"method":"slots.set","params":{"track":"bells","slot":0,"kind":"drums","code":"boom"}}], (s) => expectOscAccepted(s, "drums.set", ["bells","punch"])));
+  test("example: Two banks of empty pads", () => withServer([], (s) => expectResult(s, "drums.set", {"track":"bells","kit":{"name":"Mine","banks":2}}, {"track":"bells","slot":0,"name":"Mine","banks":2,"volume":0,"pads":[]}, ["/name","/banks"])));
+  test("emits slot.changed", () => withServer([], (s) => expectEvent(s, "drums.set", {"track":"bells","kit":{"name":"Mine","banks":2}}, "slot.changed")));
+  test("example: An unknown kit", () => withServer([], (s) => expectError(s, "drums.set", {"track":"bells","preset":"nope"}, 1004)));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "drums.set", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "drums.set", { notAParam: 1 }, -32602)));
+});
+
+describe("drums.setPad", () => {
+  test("example: Rename the clap and put it in choke group 2", () => withServer([{"method":"slots.set","params":{"track":"bells","slot":0,"kind":"drums","code":"boom"}}], (s) => expectResult(s, "drums.setPad", {"track":"bells","pad":3,"change":{"name":"Big clap","choke":2}}, {"index":3,"bank":0,"row":0,"column":3,"note":39,"label":"Big clap","name":"Big clap","shade":"#eab308","source":"synth","model":"clap","choke":2,"light":"ready","hits":0,"playing":0}, ["/label","/choke","/row","/column"])));
+  test("example: Tune the kick down", () => withServer([{"method":"slots.set","params":{"track":"bells","slot":0,"kind":"drums","code":"boom"}}], (s) => expectResult(s, "drums.setPad", {"track":"bells","pad":0,"change":{"tune":-3}}, {"index":0,"bank":0,"row":0,"column":0,"note":36,"label":"Kick","shade":"#e11d48","source":"synth","model":"kick","character":"analog","light":"ready","hits":0,"playing":0,"tune":-3}, ["/tune"])));
+  test("example: No pad 40 in one bank", () => withServer([{"method":"slots.set","params":{"track":"bells","slot":0,"kind":"drums","code":"boom"}}], (s) => expectError(s, "drums.setPad", {"track":"bells","pad":40,"change":{"tune":1}}, 1001)));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "drums.setPad", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "drums.setPad", { notAParam: 1 }, -32602)));
+});
+
+describe("drums.hit", () => {
+  test("example: Hit the snare", () => withServer([{"method":"slots.set","params":{"track":"bells","slot":0,"kind":"drums","code":"boom"}}], (s) => expectResult(s, "drums.hit", {"track":"bells","pad":2,"velocity":1}, {"pad":2}, [])));
+  test("over OSC: Hit the snare", () => withServer([{"method":"slots.set","params":{"track":"bells","slot":0,"kind":"drums","code":"boom"}}], (s) => expectOscAccepted(s, "drums.hit", ["bells",2,1])));
+  test("example: Hit whatever is on note 42", () => withServer([{"method":"slots.set","params":{"track":"bells","slot":0,"kind":"drums","code":"boom"}}], (s) => expectResult(s, "drums.hit", {"track":"bells","note":42}, {"pad":4}, [])));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "drums.hit", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "drums.hit", { notAParam: 1 }, -32602)));
+});
+
+describe("drums.lights", () => {
+  test("example: All ready", () => withServer([{"method":"slots.set","params":{"track":"bells","slot":0,"kind":"drums","code":"boom"}}], (s) => expectResult(s, "drums.lights", {"track":"bells"}, {"track":"bells","slot":0,"pads":[{"index":0,"light":"ready","hits":0,"playing":0,"shade":"#e11d48"}]}, ["/pads/0/light"])));
+  test("over OSC: All ready", () => withServer([{"method":"slots.set","params":{"track":"bells","slot":0,"kind":"drums","code":"boom"}}], (s) => expectOscAccepted(s, "drums.lights", ["bells"])));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "drums.lights", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "drums.lights", { notAParam: 1 }, -32602)));
+});
+
+describe("drums.catalog", () => {
+  test("example: Kick first", () => withServer([], (s) => expectResult(s, "drums.catalog", {}, {"voices":[{"id":"kick","name":"Kick","note":36,"colour":"#e11d48"}],"characters":["analog","punch","tight","digital","vintage"],"kits":[{"id":"boom","name":"Boom","description":""}]}, ["/voices/0/id","/characters","/kits/0/id"])));
+  test("over OSC: Kick first", () => withServer([], (s) => expectOscAccepted(s, "drums.catalog", [])));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "drums.catalog", { notAParam: 1 }, -32602)));
+});
+
 describe('protocol', () => {
   test('unknown methods are refused', () => withServer([], (s) => expectError(s, 'no.suchMethod', {}, -32601)));
 });

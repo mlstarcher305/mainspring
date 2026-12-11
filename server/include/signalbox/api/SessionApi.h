@@ -57,6 +57,7 @@ public:
     static json clipJson(const Clip& c, double sampleRate, double bpm);
     static json slotJson(const SlotInfo& s);
     static json midiEffectJson(const MidiEffectInfo& fx);
+    static json drumPadJson(const Session::PadInfo& p);
 
 private:
     const ClockInfo& clock(const SessionState& s, const json& id) const;
@@ -72,13 +73,19 @@ private:
     static json parameterJson(const ParameterValueInfo& v);
     static json exportJson(const ExportStatus& s);
     double clockBpm(const SessionState& s, const std::string& clock) const;
+public:
     void requireLocal(const CallContext& ctx, const std::string& what) const;
+
+private:
     void onSessionEvent(const SessionEvent& e);
     void bindControls();  // SessionApiControls.cpp
     void bindClips();     // SessionApiClips.cpp: clip editing and the audio editor
     void bindKinds();     // SessionApiKinds.cpp: track kinds
     void bindMarkers();   // SessionApiMarkers.cpp: markers on the timeline
     void bindMidiFx();    // SessionApiMidiFx.cpp: the MIDI-effect chain
+    void bindDrums();     // SessionApiDrums.cpp: drum racks and pads
+    void publishDrumLights(Server& server);
+    std::map<std::string, json> lastLights_;  // drums.pads: what each rack's pads last showed
     json markersJson() const;
     uint64_t markersSent_ = 0;  // Session::markersGeneration() last announced
     json kindJson(const TrackKindDef& d) const;

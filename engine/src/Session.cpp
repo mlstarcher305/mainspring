@@ -97,6 +97,8 @@ Session::Session() {
     exporter_ = std::make_unique<SessionExporter>();
     freezer_ = std::make_unique<SessionFreezer>();
     registerSlotLoader(
+        "drums", [](const SlotSpec& spec, double, int) { return loadDrumSlot(spec); }, true);
+    registerSlotLoader(
         "builtin",
         [](const SlotSpec& spec, double, int) {
             SlotLoadResult r;
@@ -1034,6 +1036,16 @@ bool Session::setSlot(const std::string& trackId, int slot, const SlotSpec& spec
     if (slot >= m->numSlots() || m->slotIds[static_cast<size_t>(slot)] == 0)
         fitTrackSlots(*m, std::max(slot + 1, m->numSlots()));
     const auto s = static_cast<size_t>(slot);
+    // A drum rack given a new kit stays loaded, so sounds ringing go on.
+    if (spec.kind == "drums" && m->slots[s].kind == "drums" && m->processors[s] && applyDrumSlot(m->processors[s], spec)) {
+        m->slots[s] = spec;
+        m->slotErrors[s].clear();
+        m->loadedNames[s] = m->processors[s]->name();
+        markDirty();
+        onSlotInstalled(trackId, slot, m->processors[s]);
+        notify(SessionEvent::Kind::Slot, trackId, slot);
+        return true;
+    }
     m->slots[s] = spec;
     m->slotErrors[s].clear();
     if (isLiveModule(spec.kind) && !spec.path.empty()) m->fileTimes[s] = fileTime(spec.path);

@@ -818,6 +818,7 @@ SessionApi::SessionApi(Api& api, Session& session, std::string appVersion, std::
     bindKinds();
     bindMarkers();
     bindMidiFx();
+    bindDrums();
 
     // ---- export
     api_.on("export.start", [this](const json& p, CallContext& ctx) {
@@ -1191,6 +1192,7 @@ void SessionApi::publish(Server& server) {
         exportChanged_ = false;
         server.publish("export.progress", exportJson(session_.exportStatus()));
     }
+    publishDrumLights(server);
     for (const auto& e : errors_) server.publish("session.error", e);
     errors_.clear();
 

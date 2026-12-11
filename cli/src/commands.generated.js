@@ -961,7 +961,8 @@ export const commands = [
           "builtin",
           "faust",
           "plugin",
-          "wasm"
+          "wasm",
+          "drums"
         ],
         "description": "What to load: \"builtin\" (by name: synth, sampler, click, tone), \"faust\" (Faust code), \"wasm\" (a WebAssembly module, see docs/WASM.md), \"plugin\" (a VST3 or Audio Unit by pluginId, desktop app only), or \"\" to empty the slot."
       },
@@ -1818,7 +1819,8 @@ export const commands = [
           "builtin",
           "faust",
           "plugin",
-          "wasm"
+          "wasm",
+          "drums"
         ],
         "description": "\"faust\", \"plugin\", \"builtin\", or \"\" to empty the slot."
       },
@@ -5414,6 +5416,266 @@ export const commands = [
         "1"
       ]
     }
+  },
+  {
+    "namespace": "drums",
+    "verb": "get",
+    "method": "drums.get",
+    "summary": "A drum rack's kit: its pads, what each plays, how it sounds and what it is doing.",
+    "description": "Drum machine tracks hold a drum rack with synthesized drums, drum rack tracks one with pads for samples; any track can hold one (slots.set kind drums). Each pad has a note, a name, a colour, a source and its sound values. light, hits and playing say what it is doing now, for pad controller lights.",
+    "params": [
+      {
+        "name": "track",
+        "flag": "track",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The track's id."
+      },
+      {
+        "name": "slot",
+        "flag": "slot",
+        "required": false,
+        "positional": false,
+        "type": "integer",
+        "description": "The slot holding the drum rack; leave out for the track's first."
+      }
+    ],
+    "example": {
+      "name": "The kick is pad 0, bottom-left",
+      "argv": [
+        "drums",
+        "get",
+        "bells"
+      ]
+    }
+  },
+  {
+    "namespace": "drums",
+    "verb": "set",
+    "method": "drums.set",
+    "summary": "Give a drum rack a whole kit: a built-in kit, a folder of samples or a kit of your own.",
+    "description": "Give one of preset (a kit from drums.catalog), folder (a folder of WAV files: one per pad, by the note in its name such as \"36 kick.wav\", else in name order) or kit (pads as drums.get gives them). A drum rack already in the slot stays loaded, so sounds ringing go on; with none there, one is put in. Sound values set by hand stay unless reset is true (presets and folders always start fresh). One undo step.",
+    "params": [
+      {
+        "name": "track",
+        "flag": "track",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The track's id."
+      },
+      {
+        "name": "slot",
+        "flag": "slot",
+        "required": false,
+        "positional": false,
+        "type": "integer",
+        "description": "The slot holding the drum rack; leave out for the track's first."
+      },
+      {
+        "name": "preset",
+        "flag": "preset",
+        "required": false,
+        "positional": false,
+        "type": "string",
+        "description": "A built-in kit's id."
+      },
+      {
+        "name": "folder",
+        "flag": "folder",
+        "required": false,
+        "positional": false,
+        "type": "string",
+        "description": "A folder of WAV files on this computer (local only)."
+      },
+      {
+        "name": "kit",
+        "flag": "kit",
+        "required": false,
+        "positional": false,
+        "type": "json",
+        "description": "The kit: name, banks (1-8), volume and pads."
+      },
+      {
+        "name": "reset",
+        "flag": "reset",
+        "required": false,
+        "positional": false,
+        "type": "boolean",
+        "description": "Drop sound values set by hand, so the kit's own play."
+      }
+    ],
+    "example": {
+      "name": "Load the punchy kit",
+      "argv": [
+        "drums",
+        "set",
+        "bells",
+        "--preset",
+        "punch"
+      ]
+    }
+  },
+  {
+    "namespace": "drums",
+    "verb": "set-pad",
+    "method": "drums.setPad",
+    "summary": "Change one pad: what it plays, its note, name, colour, choke group or sound.",
+    "description": "Leave out what stays. Sound values (tune ... start) are the slot's parameters, so they change like mixer.setParameter (and stop automation of them from playing until re-enabled, as any hand move does). Giving a source of sample with a path, or of synth with a model, starts the pad from that voice's own sound unless sound values are given too. A path is local only.",
+    "params": [
+      {
+        "name": "track",
+        "flag": "track",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The track's id."
+      },
+      {
+        "name": "slot",
+        "flag": "slot",
+        "required": false,
+        "positional": false,
+        "type": "integer",
+        "description": "The slot holding the drum rack; leave out for the track's first."
+      },
+      {
+        "name": "pad",
+        "flag": "pad",
+        "required": true,
+        "positional": true,
+        "type": "integer",
+        "description": "The pad's index from 0."
+      },
+      {
+        "name": "change",
+        "flag": "change",
+        "required": true,
+        "positional": true,
+        "type": "json",
+        "description": "What to change."
+      }
+    ],
+    "example": {
+      "name": "Rename the clap and put it in choke group 2",
+      "argv": [
+        "drums",
+        "set-pad",
+        "bells",
+        "3",
+        "{\"name\":\"Big clap\",\"choke\":2}"
+      ]
+    }
+  },
+  {
+    "namespace": "drums",
+    "verb": "hit",
+    "method": "drums.hit",
+    "summary": "Play a pad now, as if it was struck: for pad controllers, phones and panels.",
+    "description": "Give pad (its index) or note. Velocity 0 releases a gate pad. Hits play at once and are not recorded; to record, send notes to the track's MIDI input instead.",
+    "params": [
+      {
+        "name": "track",
+        "flag": "track",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The track's id."
+      },
+      {
+        "name": "pad",
+        "flag": "pad",
+        "required": false,
+        "positional": false,
+        "type": "integer",
+        "description": "The pad's index from 0."
+      },
+      {
+        "name": "velocity",
+        "flag": "velocity",
+        "required": false,
+        "positional": false,
+        "type": "number",
+        "description": "How hard, 0 to 1 (default 0.8); 0 releases."
+      },
+      {
+        "name": "note",
+        "flag": "note",
+        "required": false,
+        "positional": false,
+        "type": "integer",
+        "description": "Play the pad on this note instead of naming the pad."
+      },
+      {
+        "name": "slot",
+        "flag": "slot",
+        "required": false,
+        "positional": false,
+        "type": "integer",
+        "description": "The slot holding the drum rack; leave out for the track's first."
+      }
+    ],
+    "example": {
+      "name": "Hit the snare",
+      "argv": [
+        "drums",
+        "hit",
+        "bells",
+        "--pad",
+        "2",
+        "--velocity",
+        "1"
+      ]
+    }
+  },
+  {
+    "namespace": "drums",
+    "verb": "lights",
+    "method": "drums.lights",
+    "summary": "What every pad of a drum rack is doing, small enough to poll for controller lights.",
+    "description": "The same as drums.pads events, for one rack, on demand.",
+    "params": [
+      {
+        "name": "track",
+        "flag": "track",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The track's id."
+      },
+      {
+        "name": "slot",
+        "flag": "slot",
+        "required": false,
+        "positional": false,
+        "type": "integer",
+        "description": "The slot holding the drum rack; leave out for the track's first."
+      }
+    ],
+    "example": {
+      "name": "All ready",
+      "argv": [
+        "drums",
+        "lights",
+        "bells"
+      ]
+    }
+  },
+  {
+    "namespace": "drums",
+    "verb": "catalog",
+    "method": "drums.catalog",
+    "summary": "The drum voices, characters and built-in kits a drum rack offers.",
+    "description": "Voices are synthesized: each has a General MIDI note it starts on and a colour.",
+    "params": [],
+    "example": {
+      "name": "Kick first",
+      "argv": [
+        "drums",
+        "catalog"
+      ]
+    }
   }
 ];
 
@@ -5502,5 +5764,9 @@ export const events = [
   {
     "name": "performance.dropout",
     "summary": "The audio ran late or the device dropped out. Sent at most once a second while it keeps happening."
+  },
+  {
+    "name": "drums.pads",
+    "summary": "Pads of a drum rack started or stopped sounding: for lights on pad controllers. Sent at most about 20 times a second, only to subscribers."
   }
 ];
