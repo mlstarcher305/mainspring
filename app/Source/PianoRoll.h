@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #pragma once
 
+#include <map>
 #include <juce_gui_basics/juce_gui_basics.h>
 #include <functional>
 #include <set>
@@ -111,6 +112,7 @@ private:
     float rowHeight_ = 10.0f;
     int topPitch_ = 84;  // pitch drawn in the top row
     bool drums_ = false;  // the track plays a drum kit: rows are named
+    std::map<int, std::string> padNames_;  // a drum rack's pad names by note (else General MIDI names)
     static const char* drumName(int pitch);
 
     std::vector<Ghost> ghosts_;

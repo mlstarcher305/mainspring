@@ -12013,6 +12013,8 @@ type Note = {
   pitch: number;
   /** 0 to 1. Default 0.8. */
   velocity?: number;
+  /** How likely the note is to play each time it comes round (drum machine probability). Default 1, always. */
+  chance?: number;
 };
 ```
 

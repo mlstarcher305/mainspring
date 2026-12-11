@@ -261,3 +261,52 @@ TEST_CASE("a drum rack in a track: kits change in place, pad sounds are paramete
 }
 
 }  // TEST_SUITE
+
+TEST_SUITE("drums") {
+
+TEST_CASE("notes with a chance play some of the time, and their note offs go with them") {
+    Clip c;
+    c.length = 64.0;
+    for (int i = 0; i < 64; ++i) c.notes.push_back({static_cast<double>(i), 0.25, 36, 0.8f, 0.5f});
+    c.notes.push_back({0.5, 0.25, 38, 0.8f, 1.0f});
+    auto set = ClipSet::build({c}, Groove{});
+    int chanced = 0;
+    for (const auto& e : set->events)
+        if (e.status == 0x90 && e.chance < 255) ++chanced;
+    CHECK(chanced == 64);
+    CHECK(set->events.size() == 130);
+}
+
+}  // TEST_SUITE
+
+TEST_SUITE("drums") {
+
+TEST_CASE("a clip on a drum rack plays its pads; chance 0 never plays") {
+    Session s;
+    s.prepare(kRate, 512, 0, 2);
+    const std::string t = s.addTrack(TrackKind::Midi, "Beat");
+    SlotSpec spec;
+    spec.kind = "drums";
+    spec.code = "tiny";
+    REQUIRE(s.setSlot(t, 0, spec));
+    std::vector<ClipNote> notes;
+    for (int i = 0; i < 4; ++i) notes.push_back({static_cast<double>(i), 0.25, 36, 0.9f, 1.0f});
+    for (int i = 0; i < 4; ++i) notes.push_back({i + 0.5, 0.25, 38, 0.9f, 0.0f});
+    REQUIRE_FALSE(s.addMidiClip(t, 0.0, 4.0, notes).empty());
+    std::vector<float> l(512), r(512);
+    float* out[2] = {l.data(), r.data()};
+    for (int b = 0; b < 10; ++b) {  // the synth the track started with fades out
+        s.process(nullptr, 0, out, 2, 512);
+        s.idle();
+    }
+    s.play();
+    for (int b = 0; b < 300; ++b) {  // over 3 seconds: four beats at any starting tempo
+        s.process(nullptr, 0, out, 2, 512);
+        s.idle();
+    }
+    const auto pads = s.pads(t, 0);
+    CHECK(pads[0].hits == 4);
+    CHECK(pads[2].hits == 0);
+}
+
+}  // TEST_SUITE

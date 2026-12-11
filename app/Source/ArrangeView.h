@@ -92,6 +92,10 @@ public:
     void fileDragExit(const juce::StringArray& files) override;
     void filesDropped(const juce::StringArray& files, int x, int y) override;
     std::string selectedTrack() const { return selectedTrack_; }
+    void selectTrack(const std::string& id) {
+        selectedTrack_ = id;
+        repaint();
+    }
 
     // Show-safe: clips can be selected but not moved, trimmed, deleted or
     // edited, and track structure (clock, input, arm, instrument, removal,

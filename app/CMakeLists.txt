@@ -24,6 +24,7 @@ target_sources(SignalboxApp PRIVATE
   Source/ArrangeView.cpp
   Source/ArrangeAutomation.cpp
   Source/DeviceView.cpp
+  Source/DrumMachineView.cpp
   Source/AudioEditor.cpp
   Source/MixerView.cpp
   Source/ExtensionManager.cpp

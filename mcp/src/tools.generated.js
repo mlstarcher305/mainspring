@@ -1322,6 +1322,12 @@ export const tools = [
                 "minimum": 0,
                 "maximum": 1,
                 "description": "0 to 1. Default 0.8."
+              },
+              "chance": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1,
+                "description": "How likely the note is to play each time it comes round (drum machine probability). Default 1, always."
               }
             }
           },
@@ -1431,6 +1437,12 @@ export const tools = [
                 "minimum": 0,
                 "maximum": 1,
                 "description": "0 to 1. Default 0.8."
+              },
+              "chance": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1,
+                "description": "How likely the note is to play each time it comes round (drum machine probability). Default 1, always."
               }
             }
           },

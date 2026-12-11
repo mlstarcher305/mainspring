@@ -210,6 +210,8 @@ private:
     std::atomic<ClipSet*> clips_{nullptr};
     const ClipSet* lastClips_ = nullptr;
     size_t clipCursor_ = 0;
+    uint32_t rng_ = 0x2545F491u;          // for notes with a chance
+    std::array<bool, 128> skipped_{};  // note-ons a chance skipped
     bool clipCursorValid_ = false;
     double sampleRate_ = 48000.0;
     int maxBlock_ = 512;

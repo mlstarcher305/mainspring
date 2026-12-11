@@ -2064,8 +2064,11 @@ nlohmann::json Session::clipJson(const Clip& c) const {
         cj["type"] = "midi";
         cj["length"] = c.length;
         json notes = json::array();
-        for (const auto& n : c.notes)
-            notes.push_back({{"at", n.start}, {"pitch", n.pitch}, {"length", n.length}, {"velocity", n.velocity}});
+        for (const auto& n : c.notes) {
+            json nj = {{"at", n.start}, {"pitch", n.pitch}, {"length", n.length}, {"velocity", n.velocity}};
+            if (n.chance < 1.0f) nj["chance"] = n.chance;
+            notes.push_back(nj);
+        }
         cj["notes"] = notes;
         if (!c.controls.empty()) {
             json controls = json::array();
@@ -2462,7 +2465,7 @@ std::vector<Clip> Session::clipsFromJson(const json& t, const std::string& track
             clip.loopLength = c.value("loop", 0.0);
             for (const auto& n : c.value("notes", json::array()))
                 clip.notes.push_back({n.at("at").get<double>(), n.value("length", 0.5), n.at("pitch").get<int>(),
-                                      n.value("velocity", 0.8f)});
+                                      n.value("velocity", 0.8f), std::clamp(n.value("chance", 1.0f), 0.0f, 1.0f)});
             for (const auto& k : c.value("controls", json::array()))
                 clip.controls.push_back({k.at("at").get<double>(), k.value("cc", 1), k.value("value", 0.0f)});
             std::stable_sort(clip.controls.begin(), clip.controls.end(),

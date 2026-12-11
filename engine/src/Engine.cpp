@@ -170,8 +170,21 @@ void Track::gatherClips(const ClipSet& clips, const Clock& clock, int64_t startS
         const auto& e = ev[clipCursor_];
         const int64_t s = clock.sampleAt(e.quarter);
         if (s >= endSample) break;
+        // Notes with a chance roll the dice each time; the note off of one
+        // that didn't play is dropped too.
+        bool play = true;
+        if (e.status == 0x90 && e.chance < 255) {
+            rng_ ^= rng_ << 13;
+            rng_ ^= rng_ >> 17;
+            rng_ ^= rng_ << 5;
+            play = (rng_ % 255u) < e.chance;
+            skipped_[e.pitch & 0x7F] = !play;
+        } else if (e.status == 0x80 && skipped_[e.pitch & 0x7F]) {
+            skipped_[e.pitch & 0x7F] = false;
+            play = false;
+        }
         // Anything already behind (for example after a tempo jump) fires now.
-        emit(std::max(s, startSample), startSample, e.status, e.pitch, e.velocity);
+        if (play) emit(std::max(s, startSample), startSample, e.status, e.pitch, e.velocity);
         ++clipCursor_;
     }
 }
@@ -459,8 +472,9 @@ void ClipSet::midiEvents(const Clip& c, std::vector<Event>& out, size_t maxEvent
         const double off = std::min({on + std::max(n.length, 1e-6), limit, c.length});
         const auto vel = static_cast<uint8_t>(std::clamp(static_cast<int>(n.velocity * 127.0f + 0.5f), 1, 127));
         const auto pitch = static_cast<uint8_t>(std::clamp(n.pitch, 0, 127));
-        out.push_back({on, 0x90, pitch, vel});
-        out.push_back({off, 0x80, pitch, 0});
+        const auto chance = static_cast<uint8_t>(std::clamp(static_cast<int>(n.chance * 255.0f + 0.5f), 0, 255));
+        out.push_back({on, 0x90, pitch, vel, chance});
+        out.push_back({off, 0x80, pitch, 0, 255});
     };
     auto addControl = [&](const ClipControl& k, double at) {
         if (!(at >= 0 && at < c.length) || full()) return;

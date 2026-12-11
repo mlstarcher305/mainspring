@@ -8923,6 +8923,8 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   pitch: number;
   /** 0 to 1. Default 0.8. */
   velocity?: number;
+  /** How likely the note is to play each time it comes round (drum machine probability). Default 1, always. */
+  chance?: number;
 };</pre></section>
 <section class="m" id="type-Clip"><h3>Clip</h3>
 <pre>type Clip = {
