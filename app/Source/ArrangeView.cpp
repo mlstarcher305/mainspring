@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Matthew Starcher and Signalbox contributors.
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "ArrangeView.h"
+#include "ArrangeAutomation.h"
 #include "Snap.h"
 #include "BrowserView.h"
 #include "Importer.h"
@@ -458,6 +459,9 @@ public:
         gain_.setRange(0.0, 1.5, 0.01);
         gain_.setTooltip("Volume");
         gain_.onValueChange = [this] { session().setGain(id_, static_cast<float>(gain_.getValue())); };
+        // Held for touch and latch automation recording.
+        gain_.onDragStart = [this] { session().touchControl(id_, "gain", true); };
+        gain_.onDragEnd = [this] { session().touchControl(id_, "gain", false); };
         addAndMakeVisible(gain_);
 
         input_.setTooltip("What this track records and hears");
@@ -1109,7 +1113,7 @@ public:
         auto snap = [&](double v) { return owner_.snapQuarter(info_.clock, v, e.mods.isAltDown()); };
         switch (dragMode_) {
             case DragMode::Move:
-                session().moveClip(id_, dragClip_, std::max(0.0, snap(dragStartQuarter_ + delta)));
+                session().moveClip(id_, dragClip_, std::max(0.0, snap(dragStartQuarter_ + delta)), false);
                 break;
             case DragMode::TrimStart:
                 session().trimClip(id_, dragClip_, std::clamp(snap(dragStartQuarter_ + delta), 0.0, dragEndQuarter_ - 1.0 / 16.0),
@@ -1139,6 +1143,13 @@ public:
             e.getNumberOfClicks() == 1) {
             owner_.clearTimeSelection();
             session().locateSeconds(std::max(0.0, owner_.xToSeconds(e.position.x - laneLeftF())));
+        }
+        if (dragging_ && dragMode_ == DragMode::Move && session().automationFollowsClips()) {
+            // The automation under the clip goes along once, where it was dropped.
+            for (const auto& t : session().state().tracks)
+                for (const auto& c : t.id == id_ ? t.clips : std::vector<Clip>{})
+                    if (c.id == dragClip_ && std::abs(c.start - dragStartQuarter_) > 1e-9)
+                    session().shiftAutomation(id_, dragStartQuarter_, dragEndQuarter_, c.start - dragStartQuarter_, false);
         }
         if (dragging_) session().endEdit();
         dragging_ = false;
@@ -1669,6 +1680,9 @@ private:
         m.addItem("Show its devices", [safe] {
             if (safe) safe->owner_.host_.showDevices(safe->id_);
         });
+        m.addItem("Show automation lanes", true, owner_.automationShown(id_), [safe] {
+            if (safe) safe->owner_.toggleAutomation(safe->id_);
+        });
         m.addItem("Ungroup (the tracks inside stay)", open, false, [safe] {
             if (!safe) return;
             auto* s = &safe->session();
@@ -1842,9 +1856,11 @@ public:
     explicit Rows(ArrangeView& owner) : owner_(owner) {}
     juce::OwnedArray<TrackRow> rows;     // the tracks showing (not folded away)
     juce::OwnedArray<GroupRow> groups;   // folder rows
-    std::vector<juce::Component*> order;  // both, top to bottom
+    juce::OwnedArray<AutoLane> lanes;    // automation lanes under either
+    std::vector<juce::Component*> order;  // all of them, top to bottom
     int heightOf(juce::Component* c) const {
         if (auto* t = dynamic_cast<TrackRow*>(c)) return owner_.rowHeightOf(t->trackId());
+        if (dynamic_cast<AutoLane*>(c)) return kAutoLaneHeight;
         return kGroupRowHeight;
     }
     int totalHeight() const {
@@ -1883,6 +1899,11 @@ ArrangeView::ArrangeView(ArrangeHost& host) : host_(host) {
     hScroll_.setAutoHide(false);
     addAndMakeVisible(hScroll_);
     addChildComponent(*empty_);
+    reenable_ = std::make_unique<juce::TextButton>("Re-enable automation");
+    reenable_->setTooltip("Some automated controls were moved by hand and hold that value. Click to play every lane again");
+    setRole(*reenable_, "automation");
+    reenable_->onClick = [this] { host_.session().reenableAutomation(); };
+    addChildComponent(*reenable_);
     setWantsKeyboardFocus(true);
 }
 
@@ -1997,8 +2018,27 @@ void ArrangeView::update(const SessionState& state) {
         placeEmptyState();
     }
 
+    // Automation lanes under the tracks and groups that show them.
+    std::map<std::string, std::string> stripClock;  // strip -> the clock its automation follows
+    for (const auto& t : state_.tracks) stripClock[t.id] = t.clock;
+    for (const auto& g : groups)
+        stripClock[g.id] = g.clock.empty() && !state_.clocks.empty() ? state_.clocks.front().id : g.clock;
+    if (!autoOpen_.empty()) {
+        std::vector<Entry> withLanes;
+        for (const auto& e : entries) {
+            withLanes.push_back(e);
+            if (!autoOpen_.count(e.id)) continue;
+            for (const auto& target : lanesOf(e.id)) {
+                Entry lane{e.group, e.id, e.depth, e.guides, {}};
+                lane.target = target;
+                withLanes.push_back(lane);
+            }
+        }
+        entries = std::move(withLanes);
+    }
+
     juce::String key;
-    for (const auto& e : entries) key << (e.group ? "g:" : "t:") << e.id << ";";
+    for (const auto& e : entries) key << (e.group ? "g:" : "t:") << e.id << (e.target.empty() ? "" : "/" + e.target) << ";";
     if (key != rowKey_) {
         rowKey_ = key;
         entries_ = entries;
@@ -2010,8 +2050,21 @@ void ArrangeView::update(const SessionState& state) {
     for (auto& m : session.meters()) meters[m.id] = m;
     std::map<std::string, const TrackInfo*> trackById;
     for (const auto& t : state_.tracks) trackById[t.id] = &t;
-    size_t ti = 0, gi = 0;
+    size_t ti = 0, gi = 0, li = 0;
+    std::map<std::string, StripInfo> strips;
     for (const auto& e : entries_) {
+        if (!e.target.empty()) {
+            auto* lane = rows_->lanes[static_cast<int>(li++)];
+            lane->setPlace(e.depth, e.guides);
+            auto it = strips.find(e.id);
+            if (it == strips.end()) {
+                StripInfo info;
+                session.stripInfo(e.id, info);
+                it = strips.emplace(e.id, std::move(info)).first;
+            }
+            lane->update(it->second, stripClock[e.id]);
+            continue;
+        }
         if (e.group) {
             auto* row = rows_->groups[static_cast<int>(gi++)];
             row->setPlace(e.depth, e.guides, e.tracks);
@@ -2036,6 +2089,10 @@ void ArrangeView::update(const SessionState& state) {
     const double pos = state_.transport.positionSeconds;
     if (state_.transport.playing && (pos > viewStart_ + visible * 0.95 || pos < viewStart_))
         hScroll_.setCurrentRangeStart(std::max(0.0, pos - visible * 0.05));
+    if (reenable_->isVisible() != session.automationOverridden()) {
+        reenable_->setVisible(session.automationOverridden());
+        repaint();
+    }
     updateScrollRange();
     ruler_->repaint();
     markerLane_->repaint();
@@ -2045,10 +2102,13 @@ void ArrangeView::rebuildRows() {
     rows_->order.clear();
     rows_->rows.clear();
     rows_->groups.clear();
+    rows_->lanes.clear();
     int i = 0;
     for (const auto& e : entries_) {
         juce::Component* c = nullptr;
-        if (e.group) {
+        if (!e.target.empty()) {
+            c = rows_->lanes.add(new AutoLane(*this, e.id, e.target));
+        } else if (e.group) {
             c = rows_->groups.add(new GroupRow(*this, e.id));
         } else {
             auto* r = rows_->rows.add(new TrackRow(*this, e.id));
@@ -2131,6 +2191,10 @@ void ArrangeView::resized() {
     ruler_->setBounds(top.getX() + laneLeft(), top.getY(), laneWidth(), top.getHeight());
     markerLane_->setBounds(markers.getX() + laneLeft(), markers.getY(), laneWidth(), markers.getHeight());
     hScroll_.setBounds(bottom.getX() + laneLeft(), bottom.getY(), laneWidth(), bottom.getHeight());
+    if (reenable_) {
+        const int hx = headerRight_ ? laneLeft() + laneWidth() : 0;
+        reenable_->setBounds(hx + headerWidth_ - 176, (kMarkerHeight + kRulerHeight) / 2 - 12, 168, 24);
+    }
     rows_->resized();
     placeEmptyState();
     updateScrollRange();
@@ -2141,10 +2205,11 @@ void ArrangeView::paint(juce::Graphics& g) {
     g.setColour(T().textDim);
     g.setFont(juce::FontOptions(12.0f));
     const int hx = headerRight_ ? laneLeft() + laneWidth() : 0;
-    g.drawText(headerWidth_ >= 380 ? "Tracks   (double-click a clip to edit it, drag in a lane to select a range)"
-                                   : "Tracks   (right-click a header for its layout)",
+    const bool reenable = reenable_ && reenable_->isVisible();
+    g.drawText(headerWidth_ >= 380 && !reenable ? "Tracks   (double-click a clip to edit it, drag in a lane to select a range)"
+                                                : "Tracks   (right-click a header for its layout)",
                hx + 8, 0,
-               headerWidth_ - 8, kRulerHeight + kMarkerHeight, juce::Justification::left, true);
+               headerWidth_ - 8 - (reenable ? 180 : 0), kRulerHeight + kMarkerHeight, juce::Justification::left, true);
 }
 
 // ------------------------------------------------------------------ track layout
@@ -2224,6 +2289,16 @@ void ArrangeView::readHeights() {
     if (j.is_object() && j.contains("takeLanes") && j["takeLanes"].is_array())
         for (const auto& id : j["takeLanes"])
             if (id.is_string()) takesShown_.insert(id.get<std::string>());
+    autoOpen_.clear();
+    autoLanes_.clear();
+    if (j.is_object() && j.contains("automationOpen") && j["automationOpen"].is_array())
+        for (const auto& id : j["automationOpen"])
+            if (id.is_string()) autoOpen_.insert(id.get<std::string>());
+    if (j.is_object() && j.contains("automationLanes") && j["automationLanes"].is_object())
+        for (const auto& [id, list] : j["automationLanes"].items())
+            if (list.is_array())
+                for (const auto& t : list)
+                    if (t.is_string()) autoLanes_[id].push_back(t.get<std::string>());
     resized();
 }
 
@@ -2327,6 +2402,9 @@ juce::PopupMenu ArrangeView::headerMenu(const std::string& trackId) {
                                                : "MIDI output: " + juce::String(track->midiOutput),
                      out);
     }
+    m.addItem("Show automation lanes (A)", true, automationShown(trackId), [safe, trackId] {
+        if (safe) safe->toggleAutomation(trackId);
+    });
     if (track && !track->holdsSignal) {
         // Freeze: play a render of the track and rest its instrument and inserts.
         auto report = [safe](const char* what, bool ok, const std::string& error) {
@@ -2497,6 +2575,11 @@ void ArrangeView::setLocked(bool locked) {
 bool ArrangeView::keyPressed(const juce::KeyPress& key) {
     if (key == juce::KeyPress::escapeKey && selEnd_ > selStart_) {
         clearTimeSelection();
+        return true;
+    }
+    // A: the selected track's automation lanes.
+    if (key == juce::KeyPress('a') && !selectedTrack_.empty()) {
+        toggleAutomation(selectedTrack_);
         return true;
     }
     // Split, duplicate and delete are window commands (editable in

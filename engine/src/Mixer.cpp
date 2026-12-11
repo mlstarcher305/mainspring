@@ -25,7 +25,7 @@ void panGains(float pan, float& l, float& r) {
 
 // ------------------------------------------------------------------ automation
 
-float AutomationLane::valueAt(double quarter) const {
+float automationValueAt(const std::vector<AutomationPoint>& points, double quarter) {
     if (points.empty()) return 0.0f;
     if (quarter <= points.front().quarter) return points.front().value;
     if (quarter >= points.back().quarter) return points.back().value;
@@ -34,9 +34,11 @@ float AutomationLane::valueAt(double quarter) const {
     const AutomationPoint& b = *it;
     const AutomationPoint& a = *(it - 1);
     if (a.step || b.quarter <= a.quarter) return a.value;
-    const double t = (quarter - a.quarter) / (b.quarter - a.quarter);
+    const double t = automationCurve((quarter - a.quarter) / (b.quarter - a.quarter), a.curve);
     return static_cast<float>(a.value + (b.value - a.value) * t);
 }
+
+float AutomationLane::valueAt(double quarter) const { return automationValueAt(points, quarter); }
 
 float automationValue(const AutomationSet* set, AutomationTarget target, int index, double quarter, float fallback) {
     if (!set) return fallback;

@@ -90,6 +90,30 @@ const TrackInfo* find(const SessionState& st, const std::string& id) {
 
 TEST_SUITE("slots") {
 
+TEST_CASE("automation overrides follow their slot when one before it is removed") {
+    Session s;
+    addLoaders(s);
+    s.prepare(kRate, kBlock, 0, 2);
+    const std::string t = s.addTrack(TrackKind::Midi, "Chain");
+    REQUIRE(s.setSlot(t, 0, spec("dc")));
+    for (int i = 1; i <= 7; ++i) REQUIRE(s.setSlot(t, i, spec("times", "x2")));
+    level(s);
+    std::string error;
+    REQUIRE_MESSAGE(s.setAutomation(t, "mix:7", {{0.0, 0.5f}}, error), error);
+    REQUIRE_MESSAGE(s.setAutomation(t, "bypass:6", {{0.0, 0.0f}}, error), error);
+    REQUIRE(s.setSlotMix(t, 7, 0.8f, error));
+    REQUIRE(s.setSlotBypass(t, 6, false, error));
+    StripInfo info;
+    REQUIRE(s.stripInfo(t, info));
+    CHECK(info.overridden.size() == 2);
+    REQUIRE_MESSAGE(s.removeSlot(t, 6, error), error);
+    REQUIRE(s.stripInfo(t, info));
+    REQUIRE(info.overridden.size() == 1);
+    CHECK(info.overridden[0] == "mix:6");
+    REQUIRE(info.automation.size() == 1);
+    CHECK(info.automation[0].target == "mix:6");
+}
+
 TEST_CASE("a track takes as many effects as it is given, and loses one with the rest still playing") {
     Session s;
     addLoaders(s);

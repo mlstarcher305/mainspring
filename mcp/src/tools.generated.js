@@ -1871,7 +1871,7 @@ export const tools = [
   {
     "name": "mixer_setAutomation",
     "method": "mixer.setAutomation",
-    "description": "Replace one automation lane of a track, a bus or the master bus.\n\nValues between points ramp in a straight line unless a point has step true. Before the first point the lane holds the first value, after the last the last value. Positions are quarters on the strip's clock (a track's own clock, or the bus's clock).\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (Fade the drums in over a bar): {\"strip\":\"drums\",\"target\":\"gain\",\"points\":[{\"quarter\":0,\"value\":0},{\"quarter\":4,\"value\":1}]}",
+    "description": "Replace one automation lane of a track, a bus or the master bus.\n\nValues between points ramp (bent by a point's curve) unless a point has step true. Before the first point the lane holds the first value, after the last the last value. Positions are quarters on the strip's clock (a track's own clock, or the group's clock). Any control a strip shows can have a lane (see AutomationTarget).\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (Fade the drums in over a bar): {\"strip\":\"drums\",\"target\":\"gain\",\"points\":[{\"quarter\":0,\"value\":0},{\"quarter\":4,\"value\":1}]}",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -1905,11 +1905,17 @@ export const tools = [
               },
               "value": {
                 "type": "number",
-                "description": "Gain is linear (0 to 4), pan -1 to 1, mute 0 or 1, send level 0 to 4, parameters in their own range."
+                "description": "Gain is linear (0 to 4), pan -1 to 1, mute 0 or 1, send level 0 to 4, parameters in their own range; intensity, mix and bypass 0 to 1; values and ports in their control's range."
               },
               "step": {
                 "type": "boolean",
                 "description": "True to hold this value until the next point instead of ramping to it. Default false."
+              },
+              "curve": {
+                "type": "number",
+                "minimum": -1,
+                "maximum": 1,
+                "description": "Bend of the ramp to the next point: 0 (the default) is a straight line, above 0 starts slowly and speeds up, below 0 starts fast and eases in."
               }
             }
           },
@@ -1950,6 +1956,178 @@ export const tools = [
       "required": [
         "strip",
         "enabled"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "mixer_setAutomationMode",
+    "method": "mixer.setAutomationMode",
+    "description": "Choose how a strip uses its automation: off, read, touch, latch or write.\n\nRecordings in progress on the strip end where they are. Undoable.\n\nCan fail with: 1001 Not found.\n\nExample (Record the bells' fader by touch): {\"strip\":\"bells\",\"mode\":\"touch\"}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "strip": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "A track id, a group id or \"master\"."
+        },
+        "mode": {
+          "type": "string",
+          "enum": [
+            "off",
+            "read",
+            "touch",
+            "latch",
+            "write"
+          ],
+          "description": "The mode."
+        }
+      },
+      "required": [
+        "strip",
+        "mode"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "mixer_reenableAutomation",
+    "method": "mixer.reenableAutomation",
+    "description": "Let lanes overridden by hand play again.\n\nOne lane (strip and target), every lane of a strip (strip only) or every lane of every strip (no params).\n\nCan fail with: 1001 Not found.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "strip": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "A track id, a group id or \"master\". Leave out for every strip."
+        },
+        "target": {
+          "type": "string",
+          "description": "One lane's target. Leave out for every lane of the strip.",
+          "minLength": 1,
+          "maxLength": 300
+        }
+      },
+      "required": [],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "mixer_touchControl",
+    "method": "mixer.touchControl",
+    "description": "Hold or let go of a control, for touch and latch recording.\n\nA surface with touch-sensitive faders calls this when a fader is grabbed (down true) and released (false). Without it a control counts as held while it keeps moving and as let go after half a second without a change.\n\nCan fail with: 1001 Not found.\n\nExample (Grab the bells' fader): {\"strip\":\"bells\",\"target\":\"gain\",\"down\":true}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "strip": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "A track id, a group id or \"master\"."
+        },
+        "target": {
+          "type": "string",
+          "description": "The control's target.",
+          "minLength": 1,
+          "maxLength": 300
+        },
+        "down": {
+          "type": "boolean",
+          "description": "True when grabbed, false when let go."
+        }
+      },
+      "required": [
+        "strip",
+        "target",
+        "down"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "mixer_shiftAutomation",
+    "method": "mixer.shiftAutomation",
+    "description": "Move or copy every lane's points in a range of a strip.\n\nPoints from `from` up to `to` (quarters on the strip's clock) move by `delta` quarters, replacing what was at the destination; with copy true the originals stay. Lanes with no point in the range are left alone. One undo step. clips.move and clips.duplicate do this themselves when automationFollowsClips is on.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (Move the bells' automation in the first bar a bar later): {\"strip\":\"bells\",\"from\":0,\"to\":4,\"delta\":4}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "strip": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "A track id, a group id or \"master\"."
+        },
+        "from": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Start of the range, in quarters."
+        },
+        "to": {
+          "type": "number",
+          "minimum": 0,
+          "description": "End of the range, in quarters (after from)."
+        },
+        "delta": {
+          "type": "number",
+          "description": "Quarters to move by (negative: earlier)."
+        },
+        "copy": {
+          "type": "boolean",
+          "description": "True to keep the originals. Default false."
+        }
+      },
+      "required": [
+        "strip",
+        "from",
+        "to",
+        "delta"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "mixer_setAutomationFollowsClips",
+    "method": "mixer.setAutomationFollowsClips",
+    "description": "Choose whether moving or duplicating a clip takes the automation under it along.\n\nSaved with the project. On by default.\n\nRefused while show-safe mode is on (show.set).\n\nExample (Keep automation where it is when clips move): {\"on\":false}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "on": {
+          "type": "boolean",
+          "description": "True to move automation with clips."
+        }
+      },
+      "required": [
+        "on"
       ],
       "additionalProperties": false
     },

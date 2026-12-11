@@ -926,6 +926,94 @@ Example, ignore the drums' automation:
 signalbox mixer set-automation-enabled drums false
 ```
 
+### signalbox mixer set-automation-mode
+
+Choose how a strip uses its automation: off, read, touch, latch or write.
+
+```
+signalbox mixer set-automation-mode <strip> <mode>
+```
+
+- `<strip>` (string): A track id, a group id or "master".
+- `<mode>` ("off" | "read" | "touch" | "latch" | "write"): The mode.
+
+Example, record the bells' fader by touch:
+
+```sh
+signalbox mixer set-automation-mode bells touch
+```
+
+### signalbox mixer reenable-automation
+
+Let lanes overridden by hand play again.
+
+```
+signalbox mixer reenable-automation [--strip <string>] [--target <string>]
+```
+
+- `--strip` (string): A track id, a group id or "master". Leave out for every strip.
+- `--target` (string): One lane's target. Leave out for every lane of the strip.
+
+Example, hand the bells' fader back to its lane:
+
+```sh
+signalbox mixer reenable-automation
+```
+
+### signalbox mixer touch-control
+
+Hold or let go of a control, for touch and latch recording.
+
+```
+signalbox mixer touch-control <strip> <target> <down>
+```
+
+- `<strip>` (string): A track id, a group id or "master".
+- `<target>` (string): The control's target.
+- `<down>` (boolean): True when grabbed, false when let go.
+
+Example, grab the bells' fader:
+
+```sh
+signalbox mixer touch-control bells gain true
+```
+
+### signalbox mixer shift-automation
+
+Move or copy every lane's points in a range of a strip.
+
+```
+signalbox mixer shift-automation <strip> <from> <to> <delta> [--copy]
+```
+
+- `<strip>` (string): A track id, a group id or "master".
+- `<from>` (number): Start of the range, in quarters.
+- `<to>` (number): End of the range, in quarters (after from).
+- `<delta>` (number): Quarters to move by (negative: earlier).
+- `--copy` (boolean): True to keep the originals. Default false.
+
+Example, move the bells' automation in the first bar a bar later:
+
+```sh
+signalbox mixer shift-automation bells 0 4 4
+```
+
+### signalbox mixer set-automation-follows-clips
+
+Choose whether moving or duplicating a clip takes the automation under it along.
+
+```
+signalbox mixer set-automation-follows-clips <on>
+```
+
+- `<on>` (boolean): True to move automation with clips.
+
+Example, keep automation where it is when clips move:
+
+```sh
+signalbox mixer set-automation-follows-clips false
+```
+
 ### signalbox mixer parameters
 
 List the parameters of the instrument or effect in a slot, with their values.

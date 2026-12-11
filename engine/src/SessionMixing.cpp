@@ -23,10 +23,20 @@ struct ParsedTarget {
     int index = 0;
     std::string paramId;
     bool ok = false;
+    // Set from the message thread (SessionAutomation.cpp) rather than with
+    // the audio: intensity, mix:SLOT, bypass:SLOT, port:..., value:...
+    bool message = false;
 };
+
+bool slotNumber(const std::string& digits, int numSlots, int& out) {
+    if (digits.empty() || !std::all_of(digits.begin(), digits.end(), ::isdigit) || digits.size() > 4) return false;
+    out = std::atoi(digits.c_str());
+    return out >= 0 && out < numSlots;
+}
 
 ParsedTarget parseTarget(const std::string& t, int numSlots) {
     ParsedTarget p;
+    int s = 0;
     if (t == "gain") p = {AutomationTarget::Gain, 0, {}, true};
     else if (t == "pan") p = {AutomationTarget::Pan, 0, {}, true};
     else if (t == "mute") p = {AutomationTarget::Mute, 0, {}, true};
@@ -34,13 +44,18 @@ ParsedTarget parseTarget(const std::string& t, int numSlots) {
         p = {AutomationTarget::Send, t[5] - '0', {}, true};
     else if (t.rfind("param:", 0) == 0) {
         const auto colon = t.find(':', 6);
-        if (colon != std::string::npos && colon > 6 && colon + 1 < t.size()) {
-            const std::string slot = t.substr(6, colon - 6);
-            if (std::all_of(slot.begin(), slot.end(), ::isdigit)) {
-                const int s = std::atoi(slot.c_str());
-                if (s >= 0 && s < numSlots) p = {AutomationTarget::Param, s, t.substr(colon + 1), true};
-            }
-        }
+        if (colon != std::string::npos && colon > 6 && colon + 1 < t.size() && slotNumber(t.substr(6, colon - 6), numSlots, s))
+            p = {AutomationTarget::Param, s, t.substr(colon + 1), true};
+    } else if (t == "intensity") {
+        p.ok = p.message = true;
+    } else if (t.rfind("mix:", 0) == 0 && slotNumber(t.substr(4), numSlots, s)) {
+        p.ok = p.message = true;
+        p.index = s;
+    } else if (t.rfind("bypass:", 0) == 0 && slotNumber(t.substr(7), numSlots, s)) {
+        p.ok = p.message = true;
+        p.index = s;
+    } else if ((t.rfind("port:", 0) == 0 && t.size() > 5) || (t.rfind("value:", 0) == 0 && t.size() > 6)) {
+        p.ok = p.message = true;
     }
     return p;
 }
@@ -79,18 +94,21 @@ json stripJson(const StripModel& m, bool track) {
         for (const auto& s : m.sends) sends.push_back({{"bus", s.bus}, {"level", s.level}, {"preFader", s.preFader}});
         j["sends"] = sends;
     }
-    j["automationOn"] = m.automationOn;
+    j["automationOn"] = m.automationOn();
+    if (m.mode != AutomationMode::Read) j["automationMode"] = automationModeName(m.mode);
     json lanes = json::array();
     for (const auto& l : m.lanes) {
         json pts = json::array();
         for (const auto& p : l.points) {
             json pj = {{"quarter", p.quarter}, {"value", p.value}};
             if (p.step) pj["step"] = true;
+            if (p.curve != 0.0f) pj["curve"] = p.curve;
             pts.push_back(pj);
         }
         lanes.push_back({{"target", l.target}, {"points", pts}});
     }
     j["automation"] = lanes;
+    if (!m.overridden.empty()) j["automationOverridden"] = m.overridden;
     j["parameters"] = m.params;
     if (std::any_of(m.bypass.begin(), m.bypass.end(), [](char b) { return b != 0; })) {
         json b = json::array();
@@ -112,7 +130,15 @@ void stripFrom(StripModel& m, const json& j, bool track) {
                 m.sends[i] = {s.value("bus", ""), s.value("level", 0.0f), s.value("preFader", false)};
             }
     }
-    m.automationOn = j.value("automationOn", true);
+    m.mode = j.value("automationOn", true) ? AutomationMode::Read : AutomationMode::Off;
+    if (j.contains("automationMode") && j["automationMode"].is_string()) {
+        AutomationMode mode;
+        if (automationModeFrom(j["automationMode"].get<std::string>(), mode)) m.mode = mode;
+    }
+    m.overridden.clear();
+    if (j.contains("automationOverridden") && j["automationOverridden"].is_array())
+        for (const auto& t : j["automationOverridden"])
+            if (t.is_string()) m.overridden.insert(t.get<std::string>());
     m.lanes.clear();
     if (j.contains("automation") && j["automation"].is_array())
         for (const auto& l : j["automation"]) {
@@ -120,7 +146,8 @@ void stripFrom(StripModel& m, const json& j, bool track) {
             lane.target = l.value("target", "");
             if (l.contains("points") && l["points"].is_array())
                 for (const auto& p : l["points"])
-                    lane.points.push_back({p.value("quarter", 0.0), p.value("value", 0.0f), p.value("step", false)});
+                    lane.points.push_back({p.value("quarter", 0.0), p.value("value", 0.0f), p.value("step", false),
+                                           std::clamp(p.value("curve", 0.0f), -1.0f, 1.0f)});
             std::sort(lane.points.begin(), lane.points.end(),
                       [](const auto& a, const auto& b) { return a.quarter < b.quarter; });
             if (!lane.target.empty()) m.lanes.push_back(std::move(lane));
@@ -276,11 +303,22 @@ void SessionMixer::push(Session& s, const std::string& id) {
         bus->muted.store(r.bus->muted);
         bus->clockIndex.store(r.clockIndex);
     }
-    r.mix->automationOn.store(m.automationOn);
+    r.mix->automationOn.store(m.automationOn());
     const int numSlots = static_cast<int>(r.slots.size());
+    // Slot mix and bypass lanes (played from the message thread) keep what they last set.
+    const std::string canonId = r.bus ? r.bus->id : id;
+    const auto autoNow = mx.autoNow.find(canonId);
+    auto laneValue = [&](const std::string& t, float hand) {
+        if (autoNow == mx.autoNow.end() || !m.automationOn() || m.overridden.count(t) ||
+            mx.recordings.count(canonId + "\n" + t))
+            return hand;
+        auto v = autoNow->second.find(t);
+        return v != autoNow->second.end() ? v->second : hand;
+    };
     for (int i = 0; i < numSlots; ++i) {
-        r.slots[static_cast<size_t>(i)]->setBypass(m.bypass[static_cast<size_t>(i)]);
-        r.slots[static_cast<size_t>(i)]->setMix(m.wet[static_cast<size_t>(i)]);
+        const std::string n = std::to_string(i);
+        r.slots[static_cast<size_t>(i)]->setBypass(laneValue("bypass:" + n, m.bypass[static_cast<size_t>(i)] ? 1.0f : 0.0f) >= 0.5f);
+        r.slots[static_cast<size_t>(i)]->setMix(laneValue("mix:" + n, m.wet[static_cast<size_t>(i)]));
     }
     auto paramIndex = [&](int slot, const std::string& pid) {
         const auto& infos = m.paramInfos[static_cast<size_t>(slot)];
@@ -291,7 +329,9 @@ void SessionMixer::push(Session& s, const std::string& id) {
     auto set = std::make_unique<AutomationSet>();
     for (const auto& lane : m.lanes) {
         const ParsedTarget t = parseTarget(lane.target, numSlots);
-        if (!t.ok || lane.points.empty()) continue;
+        if (!t.ok || t.message || lane.points.empty()) continue;
+        // Overridden by hand, or being recorded: the control's own value plays.
+        if (m.overridden.count(lane.target) || mx.recordings.count((r.bus ? r.bus->id : id) + "\n" + lane.target)) continue;
         AutomationLane l;
         l.target = t.target;
         l.index = t.index;
@@ -562,6 +602,7 @@ std::string Session::mixerJson() const {
     json j;
     j["routing"] = 2;
     j["mixTarget"] = mixer_->mixTarget;
+    if (!mixer_->followClips) j["automationFollowsClips"] = false;
     j["groups"] = json::array();
     for (const auto& b : mixer_->buses) j["groups"].push_back(groupJson(b));
     j["tracks"] = json::object();
@@ -587,6 +628,7 @@ void Session::applyMixerJson(const std::string& text) {
     if (freshEngine)
         for (auto& b : mx.buses) b.key = -1;
     mx.mixTarget = j.value("mixTarget", "out:1-2");
+    mx.followClips = j.value("automationFollowsClips", true);
     if (outputPair(mx.mixTarget) < 0) mx.mixTarget = "out:1-2";
 
     // Groups: keep those still listed, add new ones, drop the rest.
@@ -767,7 +809,9 @@ bool Session::setBusGain(const std::string& id, float gain) {
     EditScope editScope(*this, "Volume");
     BusModel* b = mixer_->group(id);
     if (!b || !(gain >= 0.0f && gain <= 4.0f)) return false;
+    const float was = b->gain;
     b->gain = gain;
+    handMoved(b->id, "gain", gain, was);
     SessionMixer::push(*this, b->id);
     SessionMixer::pushRouting(*this);
     markDirty();
@@ -779,7 +823,9 @@ bool Session::setBusPan(const std::string& id, float pan) {
     EditScope editScope(*this, "Pan");
     BusModel* b = mixer_->group(id);
     if (!b || !(pan >= -1.0f && pan <= 1.0f)) return false;
+    const float was = b->pan;
     b->pan = pan;
+    handMoved(b->id, "pan", pan, was);
     SessionMixer::push(*this, b->id);
     markDirty();
     notify(SessionEvent::Kind::Mixer, b->id);
@@ -790,7 +836,9 @@ bool Session::setBusMuted(const std::string& id, bool muted) {
     EditScope editScope(*this, "Mute");
     BusModel* b = mixer_->group(id);
     if (!b) return false;
+    const bool was = b->muted;
     b->muted = muted;
+    handMoved(b->id, "mute", muted ? 1.0f : 0.0f, was ? 1.0f : 0.0f);
     SessionMixer::push(*this, b->id);
     SessionMixer::pushRouting(*this);
     markDirty();
@@ -886,7 +934,9 @@ bool Session::setSend(const std::string& trackId, int index, const std::string& 
     const BusModel* b = bus.empty() ? nullptr : mixer_->group(bus);
     if (!bus.empty() && (!b || b->mode != "sum")) return false;
     if (!(level >= 0.0f && level <= 4.0f)) return false;
+    const float was = mixer_->tracks[trackId].sends[static_cast<size_t>(index)].level;
     mixer_->tracks[trackId].sends[static_cast<size_t>(index)] = {b ? b->id : std::string(), level, preFader};
+    if (b && level != was) handMoved(trackId, "send:" + std::to_string(index), level, was);
     SessionMixer::push(*this, trackId);
     markDirty();
     notify(SessionEvent::Kind::Mixer, trackId);
@@ -901,8 +951,12 @@ bool Session::stripInfo(const std::string& id, StripInfo& out) const {
     out.id = r.bus ? r.bus->id : id;
     out.output = mixer_->outputOf(out.id);
     if (r.isTrack) out.sends.assign(r.model->sends.begin(), r.model->sends.end());
-    out.automationOn = r.model->automationOn;
+    out.automationOn = r.model->automationOn();
+    out.automationMode = r.model->mode;
     out.automation = r.model->lanes;
+    out.overridden.assign(r.model->overridden.begin(), r.model->overridden.end());
+    for (const auto& [key, rec] : mixer_->recordings)
+        if (rec.strip == out.id) out.recording.push_back(rec.target);
     if (r.mix) {
         out.latency = r.mix->latency.load();
         out.gainNow = r.mix->gainNow.load();
@@ -928,7 +982,9 @@ bool Session::setSlotBypass(const std::string& strip, int slot, bool bypass, std
         return false;
     }
     EditScope editScope(*this, "Bypass");
+    const bool was = r.model->bypass[static_cast<size_t>(slot)];
     r.model->bypass[static_cast<size_t>(slot)] = bypass;
+    handMoved(strip, "bypass:" + std::to_string(slot), bypass ? 1.0f : 0.0f, was ? 1.0f : 0.0f);
     SessionMixer::push(*this, strip);
     markDirty();
     notify(SessionEvent::Kind::Mixer, strip, slot);
@@ -950,7 +1006,9 @@ bool Session::setSlotMix(const std::string& strip, int slot, float mix, std::str
         return false;
     }
     EditScope editScope(*this, "Mix");
+    const float was = r.model->wet[static_cast<size_t>(slot)];
     r.model->wet[static_cast<size_t>(slot)] = std::clamp(mix, 0.0f, 1.0f);
+    handMoved(strip, "mix:" + std::to_string(slot), r.model->wet[static_cast<size_t>(slot)], was);
     SessionMixer::push(*this, strip);
     markDirty();
     notify(SessionEvent::Kind::Mixer, strip, slot);
@@ -1000,6 +1058,16 @@ bool Session::removeSlot(const std::string& strip, int slot, std::string& error)
         if (!lane.target.empty()) lanes.push_back(std::move(lane));
     }
     m.lanes = std::move(lanes);
+    std::set<std::string> overridden;
+    for (const auto& t : m.overridden)
+        if (auto n = renumber(t); !n.empty()) overridden.insert(n);
+    m.overridden = std::move(overridden);
+    if (auto now = mixer_->autoNow.find(r.bus ? r.bus->id : strip); now != mixer_->autoNow.end()) {
+        std::map<std::string, float> kept;
+        for (const auto& [t, v] : now->second)
+            if (auto n = renumber(t); !n.empty()) kept[n] = v;
+        now->second = std::move(kept);
+    }
     for (auto* list : {&mixer_->pinned, &mixer_->declared}) {
         auto it = list->find(strip);
         if (it == list->end()) continue;
@@ -1118,6 +1186,14 @@ bool Session::moveSlot(const std::string& strip, int from, int to, std::string& 
     }
     m.params = params;
     for (auto& lane : m.lanes) lane.target = remap(lane.target);
+    std::set<std::string> overridden;
+    for (const auto& t : m.overridden) overridden.insert(remap(t));
+    m.overridden = overridden;
+    if (auto now = mixer_->autoNow.find(strip); now != mixer_->autoNow.end()) {
+        std::map<std::string, float> moved;
+        for (const auto& [t, v] : now->second) moved[remap(t)] = v;
+        now->second = moved;
+    }
     for (auto* list : {&mixer_->pinned, &mixer_->declared}) {
         auto it = list->find(strip);
         if (it == list->end()) continue;
@@ -1154,22 +1230,36 @@ bool Session::setAutomation(const std::string& strip, const std::string& target,
     }
     const ParsedTarget t = parseTarget(target, static_cast<int>(r.slots.size()));
     if (!t.ok) {
-        error = "unknown automation target " + target + " (gain, pan, mute, send:N or param:SLOT:ID)";
+        error = "unknown automation target " + target +
+                " (gain, pan, mute, send:N, param:SLOT:ID, intensity, mix:SLOT, bypass:SLOT, port:..., value:...)";
         return false;
     }
-    if (t.target == AutomationTarget::Send && !r.isTrack) {
+    if (!t.message && t.target == AutomationTarget::Send && !r.isTrack) {
         error = "only tracks have sends";
         return false;
     }
-    float lo = -1e9f, hi = 1e9f;
-    switch (t.target) {
-        case AutomationTarget::Gain:
-        case AutomationTarget::Send: lo = 0.0f; hi = 4.0f; break;
-        case AutomationTarget::Pan: lo = -1.0f; hi = 1.0f; break;
-        case AutomationTarget::Mute: lo = 0.0f; hi = 1.0f; break;
-        case AutomationTarget::Param: break;
+    if (target == "intensity" && r.isTrack) {
+        error = "only groups have an intensity";
+        return false;
     }
-    for (const auto& p : points) {
+    float lo = -1e9f, hi = 1e9f;
+    if (t.message) {
+        if (target == "intensity" || target.rfind("mix:", 0) == 0 || target.rfind("bypass:", 0) == 0) {
+            lo = 0.0f;
+            hi = 1.0f;
+        }
+    } else {
+        switch (t.target) {
+            case AutomationTarget::Gain:
+            case AutomationTarget::Send: lo = 0.0f; hi = 4.0f; break;
+            case AutomationTarget::Pan: lo = -1.0f; hi = 1.0f; break;
+            case AutomationTarget::Mute: lo = 0.0f; hi = 1.0f; break;
+            case AutomationTarget::Param: break;
+        }
+    }
+    for (auto& p : points) {
+        if (!std::isfinite(p.curve)) p.curve = 0.0f;
+        p.curve = std::clamp(p.curve, -1.0f, 1.0f);
         if (!(p.value >= lo && p.value <= hi) || !std::isfinite(p.quarter) || p.quarter < 0) {
             error = "automation values for " + target + " must be between " + std::to_string(lo) + " and " +
                     std::to_string(hi) + ", at quarters from 0";
@@ -1178,9 +1268,17 @@ bool Session::setAutomation(const std::string& strip, const std::string& target,
     }
     std::sort(points.begin(), points.end(), [](const auto& a, const auto& b) { return a.quarter < b.quarter; });
     auto& lanes = r.model->lanes;
-    lanes.erase(std::remove_if(lanes.begin(), lanes.end(), [&](const auto& l) { return l.target == target; }),
-                lanes.end());
-    if (!points.empty()) lanes.push_back({target, std::move(points)});
+    auto at = std::find_if(lanes.begin(), lanes.end(), [&](const auto& l) { return l.target == target; });
+    if (points.empty()) {
+        if (at != lanes.end()) lanes.erase(at);
+        r.model->overridden.erase(target);
+        const std::string id = r.bus ? r.bus->id : strip;
+        if (auto now = mixer_->autoNow.find(id); now != mixer_->autoNow.end()) now->second.erase(target);
+    } else if (at != lanes.end()) {
+        at->points = std::move(points);
+    } else {
+        lanes.push_back({target, std::move(points)});
+    }
     SessionMixer::push(*this, strip);
     markDirty();
     notify(SessionEvent::Kind::Mixer, strip);
@@ -1191,7 +1289,8 @@ bool Session::setAutomationEnabled(const std::string& strip, bool on) {
     EditScope editScope(*this, "Automation on/off");
     SessionMixer::Ref r = SessionMixer::find(*this, strip);
     if (!r.model) return false;
-    r.model->automationOn = on;
+    if (on == r.model->automationOn()) return true;
+    r.model->mode = on ? AutomationMode::Read : AutomationMode::Off;
     SessionMixer::push(*this, strip);
     markDirty();
     notify(SessionEvent::Kind::Mixer, strip);
@@ -1231,7 +1330,10 @@ bool Session::setParameter(const std::string& strip, int slot, const std::string
         error = "not a number";
         return false;
     }
-    r.model->params[paramKey(slot, paramId)] = std::clamp(value, std::min(it->min, it->max), std::max(it->min, it->max));
+    const auto key = paramKey(slot, paramId);
+    const float was = r.model->params.count(key) ? r.model->params[key] : it->defaultValue;
+    r.model->params[key] = std::clamp(value, std::min(it->min, it->max), std::max(it->min, it->max));
+    handMoved(strip, "param:" + key, r.model->params[key], was);
     SessionMixer::push(*this, strip);
     markDirty();
     notify(SessionEvent::Kind::Mixer, strip, slot);

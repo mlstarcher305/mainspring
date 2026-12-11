@@ -327,6 +327,7 @@ void Session::markDirty() {
 void Session::idle() {
     exportIdle();
     freezeIdle();
+    automationIdle();
     if (!ports_.empty()) pumpSignals(wallMs());
     engine_->collectGarbage();
     retired_.collect();
@@ -978,9 +979,12 @@ bool Session::setTrackClock(const std::string& id, const std::string& clock) {
         return true;                                   \
     }
 
-SIGNALBOX_TRACK_SETTER(setGain, "Volume", float, t.gain.store(std::clamp(v, 0.0f, 4.0f)))
-SIGNALBOX_TRACK_SETTER(setPan, "Pan", float, t.pan.store(std::clamp(v, -1.0f, 1.0f)))
-SIGNALBOX_TRACK_SETTER(setMuted, "Mute", bool, t.muted.store(v))
+SIGNALBOX_TRACK_SETTER(setGain, "Volume", float, const float was = t.gain.load(); t.gain.store(std::clamp(v, 0.0f, 4.0f));
+                       handMoved(id, "gain", t.gain.load(), was))
+SIGNALBOX_TRACK_SETTER(setPan, "Pan", float, const float was = t.pan.load(); t.pan.store(std::clamp(v, -1.0f, 1.0f));
+                       handMoved(id, "pan", t.pan.load(), was))
+SIGNALBOX_TRACK_SETTER(setMuted, "Mute", bool, const bool was = t.muted.load(); t.muted.store(v);
+                       handMoved(id, "mute", v ? 1.0f : 0.0f, was ? 1.0f : 0.0f))
 SIGNALBOX_TRACK_SETTER(setSolo, "Solo", bool, t.solo.store(v))
 SIGNALBOX_TRACK_SETTER(setMonitor, "Monitoring", MonitorMode, t.monitor.store(static_cast<int>(v)))
 SIGNALBOX_TRACK_SETTER(setPlayer, "Clip player", ClipPlayer, t.player.store(static_cast<int>(v)))
@@ -1286,11 +1290,18 @@ bool Session::setClipControls(const std::string& trackId, const std::string& cli
 }
 
 bool Session::moveClip(const std::string& trackId, const std::string& clipId, double start) {
+    return moveClip(trackId, clipId, start, true);
+}
+
+bool Session::moveClip(const std::string& trackId, const std::string& clipId, double start, bool withAutomation) {
     EditScope editScope(*this, "Move clip");
     TrackModel* m = findModel(trackId);
     Clip* c = m ? findClip(m->clips, clipId) : nullptr;
     if (!c || !std::isfinite(start) || start > 1e7) return false;
+    const double from = c->start, to = clipEnd(trackId, clipId);
     c->start = std::max(0.0, start);
+    if (withAutomation && automationFollowsClips() && c->start != from)
+        shiftAutomation(trackId, from, to, c->start - from, false);
     pushClips(*m);
     notify(SessionEvent::Kind::Clips, trackId);
     markDirty();
@@ -1448,6 +1459,8 @@ std::string Session::duplicateClip(const std::string& trackId, const std::string
     Clip copy = *c;
     copy.id = newClipId();
     copy.start = std::max(0.0, start);
+    if (automationFollowsClips() && copy.start != c->start)
+        shiftAutomation(trackId, c->start, clipEnd(trackId, clipId), copy.start - c->start, true);
     m->clips.push_back(copy);
     clipsChanged(*m);
     return copy.id;
