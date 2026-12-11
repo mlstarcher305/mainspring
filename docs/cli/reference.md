@@ -390,6 +390,28 @@ Example, bounce the bells:
 signalbox tracks bounce bells --seconds 2
 ```
 
+### signalbox tracks bounce-range
+
+Bounce part of a track in place: a time range or some clips, rendered to audio.
+
+```
+signalbox tracks bounce-range <track> [--from <number>] [--to <number>] [--clips <json>] [--target <undefined>] [--source <undefined>] [--tail <number>]
+```
+
+- `<track>` (string): The track's id.
+- `--from` (number): Range start in seconds from the start of the timeline. With `to`; leave both out to use the clips' extent.
+- `--to` (number): Range end in seconds.
+- `--clips` (json): Only these clips play in the render and are muted, kept or deleted after it. Default: every clip.
+- `--target` ("new" | "same"): Where the render goes: a new audio track (`new`) or this track (`same`).
+- `--source` ("mute" | "keep" | "delete"): What happens to the source inside the range. `keep` is refused with target `same`, which would play it twice.
+- `--tail` (number): Seconds rendered past the range, for reverb and release tails. Default 0.
+
+Example, bounce the bells' first two seconds:
+
+```sh
+signalbox tracks bounce-range bells --from 0 --to 2
+```
+
 ### signalbox tracks unfreeze
 
 Unfreeze a track, or stop a freeze or bounce that is rendering.
@@ -1307,6 +1329,41 @@ Example, cut a four-quarter clip in the middle:
 
 ```sh
 signalbox clips split bells c1 2
+```
+
+### signalbox clips split-at
+
+Split clips at moments in time, across tracks.
+
+```
+signalbox clips split-at <at> [--clips <json>] [--tracks <json>]
+```
+
+- `<at>` (json): Where to cut, in seconds from the start of the timeline. Times outside a clip leave it alone.
+- `--clips` (json): The clips to cut.
+- `--tracks` (json): Cut every clip on these tracks.
+
+Example, cut a track's clips at one second:
+
+```sh
+signalbox clips split-at '[1]' --tracks '["bells"]'
+```
+
+### signalbox clips join
+
+Join clips on a track into one.
+
+```
+signalbox clips join <track> <clips>
+```
+
+- `<track>` (string): The track's id.
+- `<clips>` (json): The clips to join, at least two.
+
+Example, join two MIDI clips with a gap between them:
+
+```sh
+signalbox clips join bells '["c1","c2"]'
 ```
 
 ### signalbox clips duplicate

@@ -14,6 +14,7 @@ add_executable(signalbox-engine-tests
   kinds_tests.cpp
   groups_tests.cpp
   freeze_tests.cpp
+  clip_ops_tests.cpp
   samples_tests.cpp
   robust_tests.cpp
   sampler_tests.cpp
@@ -39,7 +40,7 @@ target_compile_definitions(signalbox-api-tests PRIVATE SIGNALBOX_EXAMPLES_DIR="$
 add_test(NAME api.server COMMAND signalbox-api-tests)
 
 # Each doctest test suite becomes its own CTest entry so failures are easy to read.
-foreach(suite clock timing render slot session mixer sync signal show controls kinds groups freeze samples sampler swing midiout robust slots midifx rack automation cues)
+foreach(suite clock timing render slot session mixer sync signal show controls kinds groups freeze clipops samples sampler swing midiout robust slots midifx rack automation cues)
   add_test(NAME engine.${suite} COMMAND signalbox-engine-tests --test-suite=${suite})
 endforeach()
 

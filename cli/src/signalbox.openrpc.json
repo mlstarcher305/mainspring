@@ -1993,6 +1993,184 @@
       "x-show-lock": true
     },
     {
+      "name": "tracks.bounceRange",
+      "summary": "Bounce part of a track in place: a time range or some clips, rendered to audio.",
+      "description": "Renders the track as it sounds (instrument, MIDI effects and inserts, before the fader) over a time range, or over the extent of the named clips with only those clips playing, in the background like tracks.bounce. When done, in one undo step: the render goes on a new audio track after this one (same fader, pan and output), or on this track, rendered without its inserts since it then plays through them; and the source inside the range is cut out at the range's edges and muted (default), kept, or deleted. On the same track muted source moves to a lane of its own, like an old take.",
+      "params": [
+        {
+          "name": "track",
+          "description": "The track's id.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/TrackId"
+          }
+        },
+        {
+          "name": "from",
+          "description": "Range start in seconds from the start of the timeline. With `to`; leave both out to use the clips' extent.",
+          "required": false,
+          "schema": {
+            "type": "number",
+            "minimum": 0
+          }
+        },
+        {
+          "name": "to",
+          "description": "Range end in seconds.",
+          "required": false,
+          "schema": {
+            "type": "number",
+            "minimum": 0
+          }
+        },
+        {
+          "name": "clips",
+          "description": "Only these clips play in the render and are muted, kept or deleted after it. Default: every clip.",
+          "required": false,
+          "schema": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ClipId"
+            },
+            "maxItems": 4096
+          }
+        },
+        {
+          "name": "target",
+          "description": "Where the render goes: a new audio track (`new`) or this track (`same`).",
+          "required": false,
+          "schema": {
+            "enum": [
+              "new",
+              "same"
+            ],
+            "default": "new"
+          }
+        },
+        {
+          "name": "source",
+          "description": "What happens to the source inside the range. `keep` is refused with target `same`, which would play it twice.",
+          "required": false,
+          "schema": {
+            "enum": [
+              "mute",
+              "keep",
+              "delete"
+            ],
+            "default": "mute"
+          }
+        },
+        {
+          "name": "tail",
+          "description": "Seconds rendered past the range, for reverb and release tails. Default 0.",
+          "required": false,
+          "schema": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 60
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "required": [
+            "track",
+            "rendering"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "track": {
+              "$ref": "#/components/schemas/TrackId"
+            },
+            "rendering": {
+              "const": true
+            }
+          }
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/InvalidValue"
+        },
+        {
+          "$ref": "#/components/errors/ShowLocked"
+        }
+      ],
+      "x-osc": {
+        "args": [
+          "track",
+          "from",
+          "to"
+        ]
+      },
+      "x-emits": [
+        "track.changed"
+      ],
+      "x-permission": "tracks",
+      "x-show-lock": true,
+      "examples": [
+        {
+          "name": "Bounce the bells' first two seconds",
+          "params": [
+            {
+              "name": "track",
+              "value": "bells"
+            },
+            {
+              "name": "from",
+              "value": 0
+            },
+            {
+              "name": "to",
+              "value": 2
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "track": "bells",
+              "rendering": true
+            }
+          },
+          "x-check": [
+            "/track",
+            "/rendering"
+          ]
+        },
+        {
+          "name": "Keeping the source on the same track is refused",
+          "params": [
+            {
+              "name": "track",
+              "value": "bells"
+            },
+            {
+              "name": "from",
+              "value": 0
+            },
+            {
+              "name": "to",
+              "value": 2
+            },
+            {
+              "name": "target",
+              "value": "same"
+            },
+            {
+              "name": "source",
+              "value": "keep"
+            }
+          ],
+          "x-error": 1004
+        }
+      ]
+    },
+    {
       "name": "tracks.unfreeze",
       "summary": "Unfreeze a track, or stop a freeze or bounce that is rendering.",
       "description": "The track plays its own clips through its instrument and inserts again. The render's file stays in the project's audio folder, so undo can bring it back. One undo step.",
@@ -7574,6 +7752,297 @@
         }
       ],
       "x-show-lock": true
+    },
+    {
+      "name": "clips.splitAt",
+      "summary": "Split clips at moments in time, across tracks.",
+      "description": "Cuts each clip at each time (seconds from the start of the timeline) that falls inside it, so clips on tracks with different clocks are cut at the same moment. Name the clips, or tracks to cut every clip on them. The left piece of each cut keeps the clip's id. One undo step.",
+      "params": [
+        {
+          "name": "at",
+          "description": "Where to cut, in seconds from the start of the timeline. Times outside a clip leave it alone.",
+          "required": true,
+          "schema": {
+            "type": "array",
+            "items": {
+              "type": "number",
+              "minimum": 0
+            },
+            "minItems": 1,
+            "maxItems": 256
+          }
+        },
+        {
+          "name": "clips",
+          "description": "The clips to cut.",
+          "required": false,
+          "schema": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "track",
+                "clip"
+              ],
+              "properties": {
+                "track": {
+                  "$ref": "#/components/schemas/TrackId"
+                },
+                "clip": {
+                  "$ref": "#/components/schemas/ClipId"
+                }
+              }
+            },
+            "maxItems": 4096
+          }
+        },
+        {
+          "name": "tracks",
+          "description": "Cut every clip on these tracks.",
+          "required": false,
+          "schema": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TrackId"
+            },
+            "maxItems": 1024
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "required": [
+            "pieces"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "pieces": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "track",
+                  "clip"
+                ],
+                "properties": {
+                  "track": {
+                    "$ref": "#/components/schemas/TrackId"
+                  },
+                  "clip": {
+                    "$ref": "#/components/schemas/ClipId"
+                  }
+                }
+              },
+              "description": "The new right-hand pieces, one per cut."
+            }
+          }
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/InvalidValue"
+        },
+        {
+          "$ref": "#/components/errors/ShowLocked"
+        }
+      ],
+      "x-osc": null,
+      "x-emits": [
+        "clips.changed"
+      ],
+      "x-permission": "clips",
+      "x-show-lock": true,
+      "examples": [
+        {
+          "name": "Cut a track's clips at one second",
+          "params": [
+            {
+              "name": "at",
+              "value": [
+                1
+              ]
+            },
+            {
+              "name": "tracks",
+              "value": [
+                "bells"
+              ]
+            }
+          ],
+          "x-setup": [
+            {
+              "method": "clips.addMidi",
+              "params": {
+                "track": "bells",
+                "start": 0,
+                "length": 4
+              }
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "pieces": [
+                {
+                  "track": "bells",
+                  "clip": "c2"
+                }
+              ]
+            }
+          },
+          "x-check": [
+            "/pieces/0/track"
+          ]
+        },
+        {
+          "name": "Naming neither clips nor tracks is refused",
+          "params": [
+            {
+              "name": "at",
+              "value": [
+                1
+              ]
+            }
+          ],
+          "x-error": 1004
+        }
+      ]
+    },
+    {
+      "name": "clips.join",
+      "summary": "Join clips on a track into one.",
+      "description": "Makes one clip from the first start to the last end that sounds like the clips did. MIDI clips merge their notes and controllers as heard (windows, loops and cut notes applied). Audio clips are rendered, with their gain, envelopes and fades, to a new file; gaps become silence and overlaps mix. The clips must be of one type; muted takes are refused. One undo step.",
+      "params": [
+        {
+          "name": "track",
+          "description": "The track's id.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/TrackId"
+          }
+        },
+        {
+          "name": "clips",
+          "description": "The clips to join, at least two.",
+          "required": true,
+          "schema": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ClipId"
+            },
+            "minItems": 2,
+            "maxItems": 4096
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "$ref": "#/components/schemas/Clip"
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/InvalidValue"
+        },
+        {
+          "$ref": "#/components/errors/ShowLocked"
+        }
+      ],
+      "x-osc": null,
+      "x-emits": [
+        "clips.changed"
+      ],
+      "x-permission": "clips",
+      "x-show-lock": true,
+      "examples": [
+        {
+          "name": "Join two MIDI clips with a gap between them",
+          "params": [
+            {
+              "name": "track",
+              "value": "bells"
+            },
+            {
+              "name": "clips",
+              "value": [
+                "c1",
+                "c2"
+              ]
+            }
+          ],
+          "x-setup": [
+            {
+              "method": "clips.addMidi",
+              "params": {
+                "track": "bells",
+                "start": 0,
+                "length": 4
+              }
+            },
+            {
+              "method": "clips.addMidi",
+              "params": {
+                "track": "bells",
+                "start": 6,
+                "length": 2
+              }
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "id": "c3",
+              "type": "midi",
+              "name": "",
+              "start": 0,
+              "length": 8,
+              "notes": []
+            }
+          },
+          "x-check": [
+            "/start",
+            "/length"
+          ]
+        },
+        {
+          "name": "An unknown clip is not found",
+          "params": [
+            {
+              "name": "track",
+              "value": "bells"
+            },
+            {
+              "name": "clips",
+              "value": [
+                "c1",
+                "nope"
+              ]
+            }
+          ],
+          "x-setup": [
+            {
+              "method": "clips.addMidi",
+              "params": {
+                "track": "bells",
+                "start": 0,
+                "length": 4
+              }
+            }
+          ],
+          "x-error": 1001
+        }
+      ]
     },
     {
       "name": "clips.duplicate",
