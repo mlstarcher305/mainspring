@@ -245,6 +245,7 @@ void SampleLibrary::scan(const std::string& folder) {
     else folders.push_back(folder);
     for (const auto& f : folders)
         if (std::find(pendingScan_.begin(), pendingScan_.end(), f) == pendingScan_.end()) pendingScan_.push_back(f);
+    bump();  // listeners hear about every request, even one with nothing to do
     if (status_.scanning || pendingScan_.empty()) return;
     status_.scanning = true;
     status_.seen = status_.analysed = 0;
@@ -626,10 +627,8 @@ int SampleLibrary::renameCollection(const std::string& from, const std::string& 
         }
         it = it->second.empty() ? user_.erase(it) : std::next(it);
     }
-    if (n > 0) {
-        saveUserLocked();
-        bump();
-    }
+    if (n > 0) saveUserLocked();
+    bump();
     return n;
 }
 

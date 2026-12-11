@@ -2339,3 +2339,230 @@ Example, start counting again:
 ```sh
 signalbox performance reset
 ```
+
+## samples
+
+### signalbox samples roots
+
+List the library folders and how the scan is going.
+
+```
+signalbox samples roots
+```
+
+Example, a new library:
+
+```sh
+signalbox samples roots
+```
+
+### signalbox samples add-root
+
+Add a sample folder to the library and scan it. Only from this computer.
+
+```
+signalbox samples add-root <path>
+```
+
+- `<path>` (string): The folder.
+
+Example, add a folder:
+
+```sh
+signalbox samples add-root '{repo}/tests/references'
+```
+
+### signalbox samples remove-root
+
+Take a folder out of the library. Only from this computer.
+
+```
+signalbox samples remove-root <path>
+```
+
+- `<path>` (string): The folder, as samples.roots lists it.
+
+### signalbox samples scan
+
+Look for new, changed and deleted files in the library folders.
+
+```
+signalbox samples scan [--path <string>]
+```
+
+- `--path` (string): One library folder; left out, all of them.
+
+Example, nothing to scan:
+
+```sh
+signalbox samples scan
+```
+
+### signalbox samples search
+
+Find samples by words, type, tempo, key, tags and more.
+
+```
+signalbox samples search [--text <string>] [--type <string>] [--category <string>] [--bpm-min <number>] [--bpm-max <number>] [--key <string>] [--key-relative] [--favorites] [--tag <string>] [--collection <string>] [--root <string>] [--max-seconds <number>] [--sort <string>] [--offset <integer>] [--limit <integer>]
+```
+
+- `--text` (string): Words to look for.
+- `--type` ("loop" | "one-shot" | ""): Only loops or only one-shots.
+- `--category` (string): Only this category (see Sample.category).
+- `--bpm-min` (number): Slowest tempo.
+- `--bpm-max` (number): Fastest tempo.
+- `--key` (string): Only this key (C, F#m, Bb minor ...).
+- `--key-relative` (boolean): Also the relative major or minor (Am with C).
+- `--favorites` (boolean): Only favorites.
+- `--tag` (string): Only samples with this tag.
+- `--collection` (string): Only samples in this collection.
+- `--root` (string): Only under this library folder.
+- `--max-seconds` (number): Only samples this short or shorter.
+- `--sort` ("name" | "bpm" | "key" | "length" | "recent" | "added"): Order: name (default), bpm, key, length, recent (last used first), added (newest file first).
+- `--offset` (integer): Skip this many (paging).
+- `--limit` (integer): At most this many (default 100).
+
+Example, an empty library:
+
+```sh
+signalbox samples search --text kick --type one-shot
+```
+
+### signalbox samples get
+
+One sample's details.
+
+```
+signalbox samples get <path>
+```
+
+- `<path>` (string): The file.
+
+### signalbox samples update
+
+Favorite, tag or file a sample, or correct its tempo, key, type or category.
+
+```
+signalbox samples update <path> [--favorite] [--tags <json>] [--collections <json>] [--bpm <json>] [--key <json>] [--type <json>] [--category <json>]
+```
+
+- `<path>` (string): The file.
+- `--favorite` (boolean): Star it.
+- `--tags` (json): Its tags, all of them.
+- `--collections` (json): The collections it is in, all of them.
+- `--bpm` (json): Its tempo; 0 for none; null: back to the detected one.
+- `--key` (json): Its key; empty for none; null: back to the detected one.
+- `--type` (json): Loop or one-shot; null: back to the detected one.
+- `--category` (json): Its category; null: back to the detected one.
+
+### signalbox samples facets
+
+What the library holds: counts by category, key, tag and collection.
+
+```
+signalbox samples facets
+```
+
+Example, an empty library:
+
+```sh
+signalbox samples facets
+```
+
+### signalbox samples rename-collection
+
+Rename a collection, or remove it (empty name) from every sample.
+
+```
+signalbox samples rename-collection <from> <to>
+```
+
+- `<from>` (string): The collection.
+- `<to>` (string): Its new name; empty removes it.
+
+Example, no such collection:
+
+```sh
+signalbox samples rename-collection Old New
+```
+
+### signalbox samples preview
+
+Audition a sample on the main outputs, transport running or not. Only from this computer.
+
+```
+signalbox samples preview <path> [--sync] [--loop] [--gain <number>] [--start <number>]
+```
+
+- `<path>` (string): Any audio file on this computer.
+- `--sync` (boolean): Follow the project tempo.
+- `--loop` (boolean): Repeat until stopped.
+- `--gain` (number): Level, default 0.7.
+- `--start` (number): Start this many seconds in.
+
+### signalbox samples stop-preview
+
+Stop auditioning.
+
+```
+signalbox samples stop-preview
+```
+
+Example, stop:
+
+```sh
+signalbox samples stop-preview
+```
+
+### signalbox samples preview-state
+
+What is being auditioned, and where it is.
+
+```
+signalbox samples preview-state
+```
+
+Example, nothing playing:
+
+```sh
+signalbox samples preview-state
+```
+
+### signalbox samples missing
+
+Audio files the open project uses that can't be found, with library files of the same name.
+
+```
+signalbox samples missing
+```
+
+Example, nothing missing:
+
+```sh
+signalbox samples missing
+```
+
+### signalbox samples relink
+
+Point every clip that uses a missing (or any) file at another WAV file. Only from this computer.
+
+```
+signalbox samples relink <from> <to>
+```
+
+- `<from>` (string): The file the clips use now.
+- `<to>` (string): The WAV file to use instead.
+
+### signalbox samples relink-found
+
+Relink every missing file that the library has a likely match for.
+
+```
+signalbox samples relink-found
+```
+
+Example, nothing missing:
+
+```sh
+signalbox samples relink-found
+```

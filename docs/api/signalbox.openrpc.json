@@ -13831,6 +13831,1182 @@
         }
       ],
       "x-permission": "transport"
+    },
+    {
+      "name": "samples.roots",
+      "summary": "List the library folders and how the scan is going.",
+      "description": "Library folders are the user's sample folders; everything under them is indexed in the background.",
+      "params": [],
+      "result": {
+        "name": "result",
+        "schema": {
+          "$ref": "#/components/schemas/SampleRoots"
+        }
+      },
+      "errors": [],
+      "x-osc": null,
+      "x-emits": [],
+      "x-permission": "samples",
+      "examples": [
+        {
+          "name": "A new library",
+          "params": [],
+          "result": {
+            "name": "result",
+            "value": {
+              "roots": [],
+              "scan": {
+                "scanning": false,
+                "folder": "",
+                "seen": 0,
+                "analysed": 0,
+                "samples": 0
+              }
+            }
+          },
+          "x-check": [
+            "/roots"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "samples.addRoot",
+      "summary": "Add a sample folder to the library and scan it.",
+      "description": "Scanning runs in the background (samples.changed reports progress). A folder inside one already in the library is refused; a parent of folders in the library takes their place.",
+      "params": [
+        {
+          "name": "path",
+          "description": "The folder.",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "$ref": "#/components/schemas/SampleRoots"
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/InvalidValue"
+        },
+        {
+          "$ref": "#/components/errors/LocalOnly"
+        }
+      ],
+      "x-osc": null,
+      "x-emits": [
+        "samples.changed"
+      ],
+      "x-permission": "samples",
+      "x-local-only": true,
+      "examples": [
+        {
+          "name": "Add a folder",
+          "params": [
+            {
+              "name": "path",
+              "value": "{repo}/tests/references"
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "roots": [
+                {
+                  "path": "{repo}/tests/references",
+                  "name": "references",
+                  "samples": 0,
+                  "exists": true
+                }
+              ],
+              "scan": {
+                "scanning": false,
+                "folder": "",
+                "seen": 0,
+                "analysed": 0,
+                "samples": 0
+              }
+            }
+          },
+          "x-check": [
+            "/roots/0/name",
+            "/roots/0/exists"
+          ]
+        },
+        {
+          "name": "Not a folder",
+          "params": [
+            {
+              "name": "path",
+              "value": "{tmp}/nothing-here"
+            }
+          ],
+          "x-error": 1004
+        }
+      ]
+    },
+    {
+      "name": "samples.removeRoot",
+      "summary": "Take a folder out of the library.",
+      "description": "Its samples leave the index; tags and favorites are kept and come back if the folder is added again. No files are touched.",
+      "params": [
+        {
+          "name": "path",
+          "description": "The folder, as samples.roots lists it.",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "$ref": "#/components/schemas/SampleRoots"
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/LocalOnly"
+        }
+      ],
+      "x-osc": null,
+      "x-emits": [
+        "samples.changed"
+      ],
+      "x-permission": "samples",
+      "x-local-only": true,
+      "examples": [
+        {
+          "name": "Not in the library",
+          "params": [
+            {
+              "name": "path",
+              "value": "{tmp}"
+            }
+          ],
+          "x-error": 1001
+        }
+      ]
+    },
+    {
+      "name": "samples.scan",
+      "summary": "Look for new, changed and deleted files in the library folders.",
+      "description": "Returns at once; only new or changed files are analysed again.",
+      "params": [
+        {
+          "name": "path",
+          "description": "One library folder; left out, all of them.",
+          "required": false,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "$ref": "#/components/schemas/SampleScan"
+        }
+      },
+      "errors": [],
+      "x-osc": null,
+      "x-emits": [
+        "samples.changed"
+      ],
+      "x-permission": "samples",
+      "examples": [
+        {
+          "name": "Nothing to scan",
+          "params": [],
+          "result": {
+            "name": "result",
+            "value": {
+              "scanning": false,
+              "folder": "",
+              "seen": 0,
+              "analysed": 0,
+              "samples": 0
+            }
+          },
+          "x-check": [
+            "/samples"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "samples.search",
+      "summary": "Find samples by words, type, tempo, key, tags and more.",
+      "description": "Every word must appear in the name, folders, category, tags, collections or key; a word starting with - must not. With a tempo range, samples without a tempo are left out.",
+      "params": [
+        {
+          "name": "text",
+          "description": "Words to look for.",
+          "required": false,
+          "schema": {
+            "type": "string",
+            "maxLength": 500
+          }
+        },
+        {
+          "name": "type",
+          "description": "Only loops or only one-shots.",
+          "required": false,
+          "schema": {
+            "type": "string",
+            "enum": [
+              "loop",
+              "one-shot",
+              ""
+            ]
+          }
+        },
+        {
+          "name": "category",
+          "description": "Only this category (see Sample.category).",
+          "required": false,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "bpmMin",
+          "description": "Slowest tempo.",
+          "required": false,
+          "schema": {
+            "type": "number",
+            "minimum": 0
+          }
+        },
+        {
+          "name": "bpmMax",
+          "description": "Fastest tempo.",
+          "required": false,
+          "schema": {
+            "type": "number",
+            "minimum": 0
+          }
+        },
+        {
+          "name": "key",
+          "description": "Only this key (C, F#m, Bb minor ...).",
+          "required": false,
+          "schema": {
+            "type": "string",
+            "maxLength": 20
+          }
+        },
+        {
+          "name": "keyRelative",
+          "description": "Also the relative major or minor (Am with C).",
+          "required": false,
+          "schema": {
+            "type": "boolean"
+          }
+        },
+        {
+          "name": "favorites",
+          "description": "Only favorites.",
+          "required": false,
+          "schema": {
+            "type": "boolean"
+          }
+        },
+        {
+          "name": "tag",
+          "description": "Only samples with this tag.",
+          "required": false,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "collection",
+          "description": "Only samples in this collection.",
+          "required": false,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "root",
+          "description": "Only under this library folder.",
+          "required": false,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "maxSeconds",
+          "description": "Only samples this short or shorter.",
+          "required": false,
+          "schema": {
+            "type": "number",
+            "minimum": 0
+          }
+        },
+        {
+          "name": "sort",
+          "description": "Order: name (default), bpm, key, length, recent (last used first), added (newest file first).",
+          "required": false,
+          "schema": {
+            "type": "string",
+            "enum": [
+              "name",
+              "bpm",
+              "key",
+              "length",
+              "recent",
+              "added"
+            ]
+          }
+        },
+        {
+          "name": "offset",
+          "description": "Skip this many (paging).",
+          "required": false,
+          "schema": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        {
+          "name": "limit",
+          "description": "At most this many (default 100).",
+          "required": false,
+          "schema": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "total",
+            "samples"
+          ],
+          "properties": {
+            "total": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "How many match, before offset and limit."
+            },
+            "samples": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/Sample"
+              }
+            }
+          }
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/InvalidValue"
+        }
+      ],
+      "x-osc": null,
+      "x-emits": [],
+      "x-permission": "samples",
+      "examples": [
+        {
+          "name": "An empty library",
+          "params": [
+            {
+              "name": "text",
+              "value": "kick"
+            },
+            {
+              "name": "type",
+              "value": "one-shot"
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "total": 0,
+              "samples": []
+            }
+          },
+          "x-check": [
+            "/total"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "samples.get",
+      "summary": "One sample's details.",
+      "params": [
+        {
+          "name": "path",
+          "description": "The file.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/SamplePath"
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "$ref": "#/components/schemas/Sample"
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        }
+      ],
+      "x-osc": null,
+      "x-emits": [],
+      "x-permission": "samples",
+      "examples": [
+        {
+          "name": "Not in the library",
+          "params": [
+            {
+              "name": "path",
+              "value": "/no/such/file.wav"
+            }
+          ],
+          "x-error": 1001
+        }
+      ]
+    },
+    {
+      "name": "samples.update",
+      "summary": "Favorite, tag or file a sample, or correct its tempo, key, type or category.",
+      "description": "Only the fields given change. tags and collections replace the lists. null puts tempo, key, type or category back to what analysis found. A file outside the library can be tagged from this computer too; it is analysed on the spot.",
+      "params": [
+        {
+          "name": "path",
+          "description": "The file.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/SamplePath"
+          }
+        },
+        {
+          "name": "favorite",
+          "description": "Star it.",
+          "required": false,
+          "schema": {
+            "type": "boolean"
+          }
+        },
+        {
+          "name": "tags",
+          "description": "Its tags, all of them.",
+          "required": false,
+          "schema": {
+            "type": "array",
+            "maxItems": 100,
+            "items": {
+              "type": "string",
+              "maxLength": 100
+            }
+          }
+        },
+        {
+          "name": "collections",
+          "description": "The collections it is in, all of them.",
+          "required": false,
+          "schema": {
+            "type": "array",
+            "maxItems": 100,
+            "items": {
+              "type": "string",
+              "maxLength": 100
+            }
+          }
+        },
+        {
+          "name": "bpm",
+          "description": "Its tempo; 0 for none; null: back to the detected one.",
+          "required": false,
+          "schema": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 999
+          }
+        },
+        {
+          "name": "key",
+          "description": "Its key; empty for none; null: back to the detected one.",
+          "required": false,
+          "schema": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 20
+          }
+        },
+        {
+          "name": "type",
+          "description": "Loop or one-shot; null: back to the detected one.",
+          "required": false,
+          "schema": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/SampleType"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        {
+          "name": "category",
+          "description": "Its category; null: back to the detected one.",
+          "required": false,
+          "schema": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 50
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "$ref": "#/components/schemas/Sample"
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/LocalOnly"
+        }
+      ],
+      "x-osc": null,
+      "x-emits": [
+        "samples.changed"
+      ],
+      "x-permission": "samples",
+      "examples": [
+        {
+          "name": "Not a file",
+          "params": [
+            {
+              "name": "path",
+              "value": "{tmp}/none.wav"
+            },
+            {
+              "name": "favorite",
+              "value": true
+            }
+          ],
+          "x-error": 1001
+        }
+      ]
+    },
+    {
+      "name": "samples.facets",
+      "summary": "What the library holds: counts by category, key, tag and collection.",
+      "description": "Useful for filter menus.",
+      "params": [],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "total",
+            "loops",
+            "oneShots",
+            "favorites",
+            "categories",
+            "keys",
+            "tags",
+            "collections"
+          ],
+          "properties": {
+            "total": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "loops": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "oneShots": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "favorites": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "categories": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "name",
+                  "count"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "count": {
+                    "type": "integer",
+                    "minimum": 0
+                  }
+                }
+              }
+            },
+            "keys": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "name",
+                  "count"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "count": {
+                    "type": "integer",
+                    "minimum": 0
+                  }
+                }
+              }
+            },
+            "tags": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "name",
+                  "count"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "count": {
+                    "type": "integer",
+                    "minimum": 0
+                  }
+                }
+              }
+            },
+            "collections": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "name",
+                  "count"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "count": {
+                    "type": "integer",
+                    "minimum": 0
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "errors": [],
+      "x-osc": null,
+      "x-emits": [],
+      "x-permission": "samples",
+      "examples": [
+        {
+          "name": "An empty library",
+          "params": [],
+          "result": {
+            "name": "result",
+            "value": {
+              "total": 0,
+              "loops": 0,
+              "oneShots": 0,
+              "favorites": 0,
+              "categories": [],
+              "keys": [],
+              "tags": [],
+              "collections": []
+            }
+          },
+          "x-check": [
+            "/total",
+            "/collections"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "samples.renameCollection",
+      "summary": "Rename a collection, or remove it (empty name) from every sample.",
+      "params": [
+        {
+          "name": "from",
+          "description": "The collection.",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        {
+          "name": "to",
+          "description": "Its new name; empty removes it.",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "changed"
+          ],
+          "properties": {
+            "changed": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Samples changed."
+            }
+          }
+        }
+      },
+      "errors": [],
+      "x-osc": null,
+      "x-emits": [
+        "samples.changed"
+      ],
+      "x-permission": "samples",
+      "examples": [
+        {
+          "name": "No such collection",
+          "params": [
+            {
+              "name": "from",
+              "value": "Old"
+            },
+            {
+              "name": "to",
+              "value": "New"
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "changed": 0
+            }
+          },
+          "x-check": [
+            "/changed"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "samples.preview",
+      "summary": "Audition a sample on the main outputs, transport running or not.",
+      "description": "Starting another sample replaces the one playing. With sync, a sample with a tempo is stretched to the project tempo (pitch kept) and, when the transport runs, starts in time with the beat.",
+      "params": [
+        {
+          "name": "path",
+          "description": "Any audio file on this computer.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/SamplePath"
+          }
+        },
+        {
+          "name": "sync",
+          "description": "Follow the project tempo.",
+          "required": false,
+          "schema": {
+            "type": "boolean"
+          }
+        },
+        {
+          "name": "loop",
+          "description": "Repeat until stopped.",
+          "required": false,
+          "schema": {
+            "type": "boolean"
+          }
+        },
+        {
+          "name": "gain",
+          "description": "Level, default 0.7.",
+          "required": false,
+          "schema": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 2
+          }
+        },
+        {
+          "name": "start",
+          "description": "Start this many seconds in.",
+          "required": false,
+          "schema": {
+            "type": "number",
+            "minimum": 0
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "$ref": "#/components/schemas/SamplePreview"
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/InvalidValue"
+        },
+        {
+          "$ref": "#/components/errors/LocalOnly"
+        }
+      ],
+      "x-osc": null,
+      "x-emits": [],
+      "x-permission": "samples",
+      "x-local-only": true,
+      "examples": [
+        {
+          "name": "No such file",
+          "params": [
+            {
+              "name": "path",
+              "value": "{tmp}/none.wav"
+            }
+          ],
+          "x-error": 1001
+        }
+      ]
+    },
+    {
+      "name": "samples.stopPreview",
+      "summary": "Stop auditioning.",
+      "params": [],
+      "result": {
+        "name": "result",
+        "schema": {
+          "$ref": "#/components/schemas/SamplePreview"
+        }
+      },
+      "errors": [],
+      "x-osc": null,
+      "x-emits": [],
+      "x-permission": "samples",
+      "examples": [
+        {
+          "name": "Stop",
+          "params": [],
+          "result": {
+            "name": "result",
+            "value": {
+              "playing": false,
+              "path": "",
+              "seconds": 0,
+              "length": 0,
+              "speed": 1,
+              "loop": false
+            }
+          },
+          "x-check": [
+            "/playing"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "samples.previewState",
+      "summary": "What is being auditioned, and where it is.",
+      "params": [],
+      "result": {
+        "name": "result",
+        "schema": {
+          "$ref": "#/components/schemas/SamplePreview"
+        }
+      },
+      "errors": [],
+      "x-osc": null,
+      "x-emits": [],
+      "x-permission": "samples",
+      "examples": [
+        {
+          "name": "Nothing playing",
+          "params": [],
+          "result": {
+            "name": "result",
+            "value": {
+              "playing": false,
+              "path": "",
+              "seconds": 0,
+              "length": 0,
+              "speed": 1,
+              "loop": false
+            }
+          },
+          "x-check": [
+            "/playing"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "samples.missing",
+      "summary": "Audio files the open project uses that can't be found, with library files of the same name.",
+      "description": "Clips whose file is missing play silence until relinked; saving keeps the path they expect.",
+      "params": [],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "files"
+          ],
+          "properties": {
+            "files": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "file",
+                  "clips",
+                  "candidates"
+                ],
+                "properties": {
+                  "file": {
+                    "type": "string"
+                  },
+                  "clips": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "track",
+                        "clip"
+                      ],
+                      "properties": {
+                        "track": {
+                          "$ref": "#/components/schemas/TrackId"
+                        },
+                        "clip": {
+                          "$ref": "#/components/schemas/ClipId"
+                        }
+                      }
+                    }
+                  },
+                  "candidates": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "Library files with the same name, the likeliest first."
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "errors": [],
+      "x-osc": null,
+      "x-emits": [],
+      "x-permission": "samples",
+      "examples": [
+        {
+          "name": "Nothing missing",
+          "params": [],
+          "result": {
+            "name": "result",
+            "value": {
+              "files": []
+            }
+          },
+          "x-check": [
+            "/files"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "samples.relink",
+      "summary": "Point every clip that uses a missing (or any) file at another WAV file.",
+      "description": "Each clip keeps where it starts and which part of the source it plays. Undoable.",
+      "params": [
+        {
+          "name": "from",
+          "description": "The file the clips use now.",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        {
+          "name": "to",
+          "description": "The WAV file to use instead.",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "clips"
+          ],
+          "properties": {
+            "clips": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Clips changed."
+            }
+          }
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/InvalidValue"
+        },
+        {
+          "$ref": "#/components/errors/LocalOnly"
+        },
+        {
+          "$ref": "#/components/errors/ShowLocked"
+        }
+      ],
+      "x-osc": null,
+      "x-emits": [
+        "track.changed"
+      ],
+      "x-permission": "samples",
+      "x-local-only": true,
+      "x-show-lock": true,
+      "examples": [
+        {
+          "name": "No clip uses it",
+          "params": [
+            {
+              "name": "from",
+              "value": "{tmp}/a.wav"
+            },
+            {
+              "name": "to",
+              "value": "{tmp}/b.wav"
+            }
+          ],
+          "x-error": 1004
+        }
+      ]
+    },
+    {
+      "name": "samples.relinkFound",
+      "summary": "Relink every missing file that the library has a likely match for.",
+      "description": "A match is a library file with the same name (the same size wins). Undoable, one step per file. Each relinked track sends track.changed.",
+      "params": [],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "relinked",
+            "remaining"
+          ],
+          "properties": {
+            "relinked": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Files relinked."
+            },
+            "remaining": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Files still missing."
+            }
+          }
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/ShowLocked"
+        }
+      ],
+      "x-osc": null,
+      "x-emits": [],
+      "x-permission": "samples",
+      "x-show-lock": true,
+      "examples": [
+        {
+          "name": "Nothing missing",
+          "params": [],
+          "result": {
+            "name": "result",
+            "value": {
+              "relinked": 0,
+              "remaining": 0
+            }
+          },
+          "x-check": [
+            "/relinked",
+            "/remaining"
+          ]
+        }
+      ]
     }
   ],
   "x-events": [
@@ -14420,6 +15596,20 @@
           }
         ]
       }
+    },
+    {
+      "name": "samples.changed",
+      "summary": "The sample library changed: a scan made progress or finished, or a sample was tagged, starred or corrected. At most a few times a second.",
+      "schema": {
+        "$ref": "#/components/schemas/SampleScan"
+      },
+      "example": {
+        "scanning": true,
+        "folder": "/Users/me/Samples",
+        "seen": 420,
+        "analysed": 37,
+        "samples": 1520
+      }
     }
   ],
   "components": {
@@ -14465,7 +15655,8 @@
           "theme.changed",
           "layout.changed",
           "markers.changed",
-          "performance.dropout"
+          "performance.dropout",
+          "samples.changed"
         ]
       },
       "Hello": {
@@ -15237,7 +16428,8 @@
           "signals",
           "show",
           "theme",
-          "layout"
+          "layout",
+          "samples"
         ],
         "description": "A namespace of methods an extension may call. session.* and events.* are always allowed; project includes file access only for extensions, which run on this computer."
       },
@@ -17414,6 +18606,283 @@
               16,
               32
             ]
+          }
+        }
+      },
+      "SamplePath": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 4096,
+        "description": "A sample file's absolute path on the computer running Signalbox."
+      },
+      "SampleType": {
+        "type": "string",
+        "enum": [
+          "loop",
+          "one-shot"
+        ],
+        "description": "A loop repeats in time with a tempo; a one-shot is a single sound (a hit, a note, an effect)."
+      },
+      "Sample": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "path",
+          "name",
+          "format",
+          "root",
+          "folder",
+          "seconds",
+          "sampleRate",
+          "channels",
+          "bpm",
+          "bpmFrom",
+          "key",
+          "keyFrom",
+          "type",
+          "category",
+          "peak",
+          "loudness",
+          "overview",
+          "favorite",
+          "tags",
+          "collections",
+          "uses",
+          "lastUsed",
+          "error"
+        ],
+        "description": "A sample in the library: what analysis found, with the user's corrections, tags and favorites applied.",
+        "properties": {
+          "path": {
+            "$ref": "#/components/schemas/SamplePath"
+          },
+          "name": {
+            "type": "string",
+            "description": "File name without the extension."
+          },
+          "format": {
+            "type": "string",
+            "description": "wav, aiff, flac, ogg or mp3."
+          },
+          "root": {
+            "type": "string",
+            "description": "The library folder it was found under; empty for a file tagged from elsewhere."
+          },
+          "folder": {
+            "type": "string",
+            "description": "Folders between the library folder and the file, separated by /."
+          },
+          "seconds": {
+            "type": "number",
+            "minimum": 0
+          },
+          "sampleRate": {
+            "type": "number",
+            "minimum": 0
+          },
+          "channels": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "bpm": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "Tempo, null when it has none (most one-shots)."
+          },
+          "bpmFrom": {
+            "type": "string",
+            "enum": [
+              "name",
+              "audio",
+              "user",
+              ""
+            ],
+            "description": "Where the tempo came from: the file or folder name, listening to it, or the user."
+          },
+          "key": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Musical key such as C, F#m (sharps, m for minor); null when unknown."
+          },
+          "keyFrom": {
+            "type": "string",
+            "enum": [
+              "name",
+              "audio",
+              "user",
+              ""
+            ]
+          },
+          "type": {
+            "$ref": "#/components/schemas/SampleType"
+          },
+          "category": {
+            "type": "string",
+            "description": "kick, snare, clap, hihat, cymbal, tom, percussion, drums, bass, vocal, fx, pad, guitar, keys, strings, brass, synth, or empty."
+          },
+          "peak": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Highest sample, 1 = full scale."
+          },
+          "loudness": {
+            "type": "number",
+            "minimum": 0,
+            "description": "RMS of the loudest 400 ms, 1 = full scale."
+          },
+          "overview": {
+            "type": "array",
+            "maxItems": 96,
+            "items": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 255
+            },
+            "description": "The waveform's outline: 96 peaks from start to end, 255 = full scale."
+          },
+          "favorite": {
+            "type": "boolean"
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "collections": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "uses": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "How often it was dragged into a project or loaded into a sampler."
+          },
+          "lastUsed": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "When it was last used, seconds since 1970; 0 = never."
+          },
+          "error": {
+            "type": "string",
+            "description": "Why it could not be read, or empty."
+          }
+        }
+      },
+      "SampleScan": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "scanning",
+          "folder",
+          "seen",
+          "analysed",
+          "samples"
+        ],
+        "properties": {
+          "scanning": {
+            "type": "boolean"
+          },
+          "folder": {
+            "type": "string",
+            "description": "The library folder being scanned now."
+          },
+          "seen": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Files looked at in this scan."
+          },
+          "analysed": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Of those, the new or changed ones that were analysed."
+          },
+          "samples": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Samples in the library."
+          }
+        }
+      },
+      "SampleRoots": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "roots",
+          "scan"
+        ],
+        "properties": {
+          "roots": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "path",
+                "name",
+                "samples",
+                "exists"
+              ],
+              "properties": {
+                "path": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "samples": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "exists": {
+                  "type": "boolean",
+                  "description": "False when the folder is gone (an unplugged drive)."
+                }
+              }
+            }
+          },
+          "scan": {
+            "$ref": "#/components/schemas/SampleScan"
+          }
+        }
+      },
+      "SamplePreview": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "playing",
+          "path",
+          "seconds",
+          "length",
+          "speed",
+          "loop"
+        ],
+        "properties": {
+          "playing": {
+            "type": "boolean"
+          },
+          "path": {
+            "type": "string"
+          },
+          "seconds": {
+            "type": "number",
+            "description": "Where it is in the sample."
+          },
+          "length": {
+            "type": "number"
+          },
+          "speed": {
+            "type": "number",
+            "description": "1 = the sample's own tempo; tempo sync stretches it to the project's."
+          },
+          "loop": {
+            "type": "boolean"
           }
         }
       }

@@ -1001,6 +1001,92 @@ describe("performance.reset", () => {
   test('unknown params are refused', () => withServer([], (s) => expectError(s, "performance.reset", { notAParam: 1 }, -32602)));
 });
 
+describe("samples.roots", () => {
+  test("example: A new library", () => withServer([], (s) => expectResult(s, "samples.roots", {}, {"roots":[],"scan":{"scanning":false,"folder":"","seen":0,"analysed":0,"samples":0}}, ["/roots"])));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "samples.roots", { notAParam: 1 }, -32602)));
+});
+
+describe("samples.addRoot", () => {
+  test("example: Add a folder", () => withServer([], (s) => expectResult(s, "samples.addRoot", {"path":"{repo}/tests/references"}, {"roots":[{"path":"{repo}/tests/references","name":"references","samples":0,"exists":true}],"scan":{"scanning":false,"folder":"","seen":0,"analysed":0,"samples":0}}, ["/roots/0/name","/roots/0/exists"])));
+  test("emits samples.changed", () => withServer([], (s) => expectEvent(s, "samples.addRoot", {"path":"{repo}/tests/references"}, "samples.changed")));
+  test("example: Not a folder", () => withServer([], (s) => expectError(s, "samples.addRoot", {"path":"{tmp}/nothing-here"}, 1004)));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "samples.addRoot", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "samples.addRoot", { notAParam: 1 }, -32602)));
+});
+
+describe("samples.removeRoot", () => {
+  test("example: Not in the library", () => withServer([], (s) => expectError(s, "samples.removeRoot", {"path":"{tmp}"}, 1001)));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "samples.removeRoot", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "samples.removeRoot", { notAParam: 1 }, -32602)));
+});
+
+describe("samples.scan", () => {
+  test("example: Nothing to scan", () => withServer([], (s) => expectResult(s, "samples.scan", {}, {"scanning":false,"folder":"","seen":0,"analysed":0,"samples":0}, ["/samples"])));
+  test("emits samples.changed", () => withServer([], (s) => expectEvent(s, "samples.scan", {}, "samples.changed")));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "samples.scan", { notAParam: 1 }, -32602)));
+});
+
+describe("samples.search", () => {
+  test("example: An empty library", () => withServer([], (s) => expectResult(s, "samples.search", {"text":"kick","type":"one-shot"}, {"total":0,"samples":[]}, ["/total"])));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "samples.search", { notAParam: 1 }, -32602)));
+});
+
+describe("samples.get", () => {
+  test("example: Not in the library", () => withServer([], (s) => expectError(s, "samples.get", {"path":"/no/such/file.wav"}, 1001)));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "samples.get", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "samples.get", { notAParam: 1 }, -32602)));
+});
+
+describe("samples.update", () => {
+  test("example: Not a file", () => withServer([], (s) => expectError(s, "samples.update", {"path":"{tmp}/none.wav","favorite":true}, 1001)));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "samples.update", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "samples.update", { notAParam: 1 }, -32602)));
+});
+
+describe("samples.facets", () => {
+  test("example: An empty library", () => withServer([], (s) => expectResult(s, "samples.facets", {}, {"total":0,"loops":0,"oneShots":0,"favorites":0,"categories":[],"keys":[],"tags":[],"collections":[]}, ["/total","/collections"])));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "samples.facets", { notAParam: 1 }, -32602)));
+});
+
+describe("samples.renameCollection", () => {
+  test("example: No such collection", () => withServer([], (s) => expectResult(s, "samples.renameCollection", {"from":"Old","to":"New"}, {"changed":0}, ["/changed"])));
+  test("emits samples.changed", () => withServer([], (s) => expectEvent(s, "samples.renameCollection", {"from":"Old","to":"New"}, "samples.changed")));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "samples.renameCollection", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "samples.renameCollection", { notAParam: 1 }, -32602)));
+});
+
+describe("samples.preview", () => {
+  test("example: No such file", () => withServer([], (s) => expectError(s, "samples.preview", {"path":"{tmp}/none.wav"}, 1001)));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "samples.preview", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "samples.preview", { notAParam: 1 }, -32602)));
+});
+
+describe("samples.stopPreview", () => {
+  test("example: Stop", () => withServer([], (s) => expectResult(s, "samples.stopPreview", {}, {"playing":false,"path":"","seconds":0,"length":0,"speed":1,"loop":false}, ["/playing"])));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "samples.stopPreview", { notAParam: 1 }, -32602)));
+});
+
+describe("samples.previewState", () => {
+  test("example: Nothing playing", () => withServer([], (s) => expectResult(s, "samples.previewState", {}, {"playing":false,"path":"","seconds":0,"length":0,"speed":1,"loop":false}, ["/playing"])));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "samples.previewState", { notAParam: 1 }, -32602)));
+});
+
+describe("samples.missing", () => {
+  test("example: Nothing missing", () => withServer([], (s) => expectResult(s, "samples.missing", {}, {"files":[]}, ["/files"])));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "samples.missing", { notAParam: 1 }, -32602)));
+});
+
+describe("samples.relink", () => {
+  test("example: No clip uses it", () => withServer([], (s) => expectError(s, "samples.relink", {"from":"{tmp}/a.wav","to":"{tmp}/b.wav"}, 1004)));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "samples.relink", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "samples.relink", { notAParam: 1 }, -32602)));
+});
+
+describe("samples.relinkFound", () => {
+  test("example: Nothing missing", () => withServer([], (s) => expectResult(s, "samples.relinkFound", {}, {"relinked":0,"remaining":0}, ["/relinked","/remaining"])));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "samples.relinkFound", { notAParam: 1 }, -32602)));
+});
+
 describe('protocol', () => {
   test('unknown methods are refused', () => withServer([], (s) => expectError(s, 'no.suchMethod', {}, -32601)));
 });

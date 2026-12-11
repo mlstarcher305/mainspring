@@ -5082,6 +5082,484 @@ export const tools = [
       "destructiveHint": false,
       "openWorldHint": false
     }
+  },
+  {
+    "name": "samples_roots",
+    "method": "samples.roots",
+    "description": "List the library folders and how the scan is going.\n\nLibrary folders are the user's sample folders; everything under them is indexed in the background.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {},
+      "required": [],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "samples_addRoot",
+    "method": "samples.addRoot",
+    "description": "Add a sample folder to the library and scan it.\n\nScanning runs in the background (samples.changed reports progress). A folder inside one already in the library is refused; a parent of folders in the library takes their place.\n\nOnly works for programs on the same computer as Signalbox (this MCP server normally is).\n\nCan fail with: 1004 Invalid value; 1007 Only from this computer.\n\nExample (Add a folder): {\"path\":\"{repo}/tests/references\"}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The folder."
+        }
+      },
+      "required": [
+        "path"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "samples_removeRoot",
+    "method": "samples.removeRoot",
+    "description": "Take a folder out of the library.\n\nIts samples leave the index; tags and favorites are kept and come back if the folder is added again. No files are touched.\n\nOnly works for programs on the same computer as Signalbox (this MCP server normally is).\n\nCan fail with: 1001 Not found; 1007 Only from this computer.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The folder, as samples.roots lists it."
+        }
+      },
+      "required": [
+        "path"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "samples_scan",
+    "method": "samples.scan",
+    "description": "Look for new, changed and deleted files in the library folders.\n\nReturns at once; only new or changed files are analysed again.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string",
+          "description": "One library folder; left out, all of them."
+        }
+      },
+      "required": [],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "samples_search",
+    "method": "samples.search",
+    "description": "Find samples by words, type, tempo, key, tags and more.\n\nEvery word must appear in the name, folders, category, tags, collections or key; a word starting with - must not. With a tempo range, samples without a tempo are left out.\n\nCan fail with: 1004 Invalid value.\n\nExample (An empty library): {\"text\":\"kick\",\"type\":\"one-shot\"}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "text": {
+          "type": "string",
+          "maxLength": 500,
+          "description": "Words to look for."
+        },
+        "type": {
+          "type": "string",
+          "enum": [
+            "loop",
+            "one-shot",
+            ""
+          ],
+          "description": "Only loops or only one-shots."
+        },
+        "category": {
+          "type": "string",
+          "description": "Only this category (see Sample.category)."
+        },
+        "bpmMin": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Slowest tempo."
+        },
+        "bpmMax": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Fastest tempo."
+        },
+        "key": {
+          "type": "string",
+          "maxLength": 20,
+          "description": "Only this key (C, F#m, Bb minor ...)."
+        },
+        "keyRelative": {
+          "type": "boolean",
+          "description": "Also the relative major or minor (Am with C)."
+        },
+        "favorites": {
+          "type": "boolean",
+          "description": "Only favorites."
+        },
+        "tag": {
+          "type": "string",
+          "description": "Only samples with this tag."
+        },
+        "collection": {
+          "type": "string",
+          "description": "Only samples in this collection."
+        },
+        "root": {
+          "type": "string",
+          "description": "Only under this library folder."
+        },
+        "maxSeconds": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Only samples this short or shorter."
+        },
+        "sort": {
+          "type": "string",
+          "enum": [
+            "name",
+            "bpm",
+            "key",
+            "length",
+            "recent",
+            "added"
+          ],
+          "description": "Order: name (default), bpm, key, length, recent (last used first), added (newest file first)."
+        },
+        "offset": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Skip this many (paging)."
+        },
+        "limit": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1000,
+          "description": "At most this many (default 100)."
+        }
+      },
+      "required": [],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "samples_get",
+    "method": "samples.get",
+    "description": "One sample's details.\n\nCan fail with: 1001 Not found.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096,
+          "description": "The file."
+        }
+      },
+      "required": [
+        "path"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "samples_update",
+    "method": "samples.update",
+    "description": "Favorite, tag or file a sample, or correct its tempo, key, type or category.\n\nOnly the fields given change. tags and collections replace the lists. null puts tempo, key, type or category back to what analysis found. A file outside the library can be tagged from this computer too; it is analysed on the spot.\n\nCan fail with: 1001 Not found; 1007 Only from this computer.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096,
+          "description": "The file."
+        },
+        "favorite": {
+          "type": "boolean",
+          "description": "Star it."
+        },
+        "tags": {
+          "type": "array",
+          "maxItems": 100,
+          "items": {
+            "type": "string",
+            "maxLength": 100
+          },
+          "description": "Its tags, all of them."
+        },
+        "collections": {
+          "type": "array",
+          "maxItems": 100,
+          "items": {
+            "type": "string",
+            "maxLength": 100
+          },
+          "description": "The collections it is in, all of them."
+        },
+        "bpm": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 999,
+          "description": "Its tempo; 0 for none; null: back to the detected one."
+        },
+        "key": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 20,
+          "description": "Its key; empty for none; null: back to the detected one."
+        },
+        "type": {
+          "oneOf": [
+            {
+              "type": "string",
+              "enum": [
+                "loop",
+                "one-shot"
+              ],
+              "description": "A loop repeats in time with a tempo; a one-shot is a single sound (a hit, a note, an effect)."
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Loop or one-shot; null: back to the detected one."
+        },
+        "category": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 50,
+          "description": "Its category; null: back to the detected one."
+        }
+      },
+      "required": [
+        "path"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "samples_facets",
+    "method": "samples.facets",
+    "description": "What the library holds: counts by category, key, tag and collection.\n\nUseful for filter menus.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {},
+      "required": [],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "samples_renameCollection",
+    "method": "samples.renameCollection",
+    "description": "Rename a collection, or remove it (empty name) from every sample.\n\nExample (No such collection): {\"from\":\"Old\",\"to\":\"New\"}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "from": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The collection."
+        },
+        "to": {
+          "type": "string",
+          "description": "Its new name; empty removes it."
+        }
+      },
+      "required": [
+        "from",
+        "to"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "samples_preview",
+    "method": "samples.preview",
+    "description": "Audition a sample on the main outputs, transport running or not.\n\nStarting another sample replaces the one playing. With sync, a sample with a tempo is stretched to the project tempo (pitch kept) and, when the transport runs, starts in time with the beat.\n\nOnly works for programs on the same computer as Signalbox (this MCP server normally is).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1007 Only from this computer.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096,
+          "description": "Any audio file on this computer."
+        },
+        "sync": {
+          "type": "boolean",
+          "description": "Follow the project tempo."
+        },
+        "loop": {
+          "type": "boolean",
+          "description": "Repeat until stopped."
+        },
+        "gain": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 2,
+          "description": "Level, default 0.7."
+        },
+        "start": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Start this many seconds in."
+        }
+      },
+      "required": [
+        "path"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "samples_stopPreview",
+    "method": "samples.stopPreview",
+    "description": "Stop auditioning.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {},
+      "required": [],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "samples_previewState",
+    "method": "samples.previewState",
+    "description": "What is being auditioned, and where it is.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {},
+      "required": [],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "samples_missing",
+    "method": "samples.missing",
+    "description": "Audio files the open project uses that can't be found, with library files of the same name.\n\nClips whose file is missing play silence until relinked; saving keeps the path they expect.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {},
+      "required": [],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "samples_relink",
+    "method": "samples.relink",
+    "description": "Point every clip that uses a missing (or any) file at another WAV file.\n\nEach clip keeps where it starts and which part of the source it plays. Undoable.\n\nOnly works for programs on the same computer as Signalbox (this MCP server normally is).\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1004 Invalid value; 1007 Only from this computer; 1010 Show-safe mode is on.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "from": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The file the clips use now."
+        },
+        "to": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The WAV file to use instead."
+        }
+      },
+      "required": [
+        "from",
+        "to"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "samples_relinkFound",
+    "method": "samples.relinkFound",
+    "description": "Relink every missing file that the library has a likely match for.\n\nA match is a library file with the same name (the same size wins). Undoable, one step per file. Each relinked track sends track.changed.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1010 Show-safe mode is on.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {},
+      "required": [],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
   }
 ];
 
@@ -5170,5 +5648,9 @@ export const events = [
   {
     "name": "performance.dropout",
     "summary": "The audio ran late or the device dropped out. Sent at most once a second while it keeps happening."
+  },
+  {
+    "name": "samples.changed",
+    "summary": "The sample library changed: a scan made progress or finished, or a sample was tagged, starred or corrected. At most a few times a second."
   }
 ];

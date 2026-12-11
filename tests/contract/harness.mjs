@@ -96,6 +96,7 @@ async function runServer(setup, fn, tmp) {
   args.push('--themes-dir', join(tmp, 'themes'));
   args.push('--kinds-dir', join(tmp, 'kinds'));
   args.push('--modules-dir', join(tmp, 'modules'));
+  args.push('--samples-dir', join(tmp, 'samples'));
   const proc = spawn(daemon, args, {
     stdio: ['ignore', 'pipe', 'pipe'],
   });

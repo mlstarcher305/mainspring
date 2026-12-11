@@ -17,7 +17,7 @@ export type TrackId = string;
 /** Tempo in quarter notes per minute. */
 export type Bpm = number;
 
-export type EventName = "transport.changed" | "clocks.tick" | "clocks.changed" | "tracks.changed" | "track.changed" | "clips.changed" | "slot.changed" | "mixer.changed" | "export.progress" | "project.changed" | "recording.finished" | "session.error" | "extensions.changed" | "extensions.log" | "ports.frame" | "show.changed" | "bus.message" | "theme.changed" | "layout.changed" | "markers.changed" | "performance.dropout";
+export type EventName = "transport.changed" | "clocks.tick" | "clocks.changed" | "tracks.changed" | "track.changed" | "clips.changed" | "slot.changed" | "mixer.changed" | "export.progress" | "project.changed" | "recording.finished" | "session.error" | "extensions.changed" | "extensions.log" | "ports.frame" | "show.changed" | "bus.message" | "theme.changed" | "layout.changed" | "markers.changed" | "performance.dropout" | "samples.changed";
 
 export interface Hello {
   app: "Signalbox";
@@ -242,7 +242,7 @@ export interface TrackList {
 export type ExtensionId = string;
 
 /** A namespace of methods an extension may call. session.* and events.* are always allowed; project includes file access only for extensions, which run on this computer. */
-export type Permission = "transport" | "clocks" | "tracks" | "clips" | "slots" | "mixer" | "export" | "project" | "extensions" | "signals" | "show" | "theme" | "layout";
+export type Permission = "transport" | "clocks" | "tracks" | "clips" | "slots" | "mixer" | "export" | "project" | "extensions" | "signals" | "show" | "theme" | "layout" | "samples";
 
 export interface Extension {
   id: ExtensionId;
@@ -927,6 +927,87 @@ export interface MeterChange {
   bar: number;
   numerator: number;
   denominator: 1 | 2 | 4 | 8 | 16 | 32;
+}
+
+/** A sample file's absolute path on the computer running Signalbox. */
+export type SamplePath = string;
+
+/** A loop repeats in time with a tempo; a one-shot is a single sound (a hit, a note, an effect). */
+export type SampleType = "loop" | "one-shot";
+
+/** A sample in the library: what analysis found, with the user's corrections, tags and favorites applied. */
+export interface Sample {
+  path: SamplePath;
+  /** File name without the extension. */
+  name: string;
+  /** wav, aiff, flac, ogg or mp3. */
+  format: string;
+  /** The library folder it was found under; empty for a file tagged from elsewhere. */
+  root: string;
+  /** Folders between the library folder and the file, separated by /. */
+  folder: string;
+  seconds: number;
+  sampleRate: number;
+  channels: number;
+  /** Tempo, null when it has none (most one-shots). */
+  bpm: number | null;
+  /** Where the tempo came from: the file or folder name, listening to it, or the user. */
+  bpmFrom: "name" | "audio" | "user" | "";
+  /** Musical key such as C, F#m (sharps, m for minor); null when unknown. */
+  key: string | null;
+  keyFrom: "name" | "audio" | "user" | "";
+  type: SampleType;
+  /** kick, snare, clap, hihat, cymbal, tom, percussion, drums, bass, vocal, fx, pad, guitar, keys, strings, brass, synth, or empty. */
+  category: string;
+  /** Highest sample, 1 = full scale. */
+  peak: number;
+  /** RMS of the loudest 400 ms, 1 = full scale. */
+  loudness: number;
+  /** The waveform's outline: 96 peaks from start to end, 255 = full scale. */
+  overview: number[];
+  favorite: boolean;
+  tags: string[];
+  collections: string[];
+  /** How often it was dragged into a project or loaded into a sampler. */
+  uses: number;
+  /** When it was last used, seconds since 1970; 0 = never. */
+  lastUsed: number;
+  /** Why it could not be read, or empty. */
+  error: string;
+}
+
+export interface SampleScan {
+  scanning: boolean;
+  /** The library folder being scanned now. */
+  folder: string;
+  /** Files looked at in this scan. */
+  seen: number;
+  /** Of those, the new or changed ones that were analysed. */
+  analysed: number;
+  /** Samples in the library. */
+  samples: number;
+}
+
+export interface SampleRoots {
+  roots: {
+    path: string;
+    name: string;
+    samples: number;
+    /** False when the folder is gone (an unplugged drive). */
+    exists: boolean;
+  }[];
+  scan: SampleScan;
+}
+
+export interface SamplePreview {
+  playing: boolean;
+  path: string;
+  /** Where it is in the sample. */
+  seconds: number;
+  length: number;
+  /** 1 = the sample's own tempo; tempo sync stretches it to the project's. */
+  speed: number;
+  loop: boolean;
 }
 
 // ---------------------------------------------------------------- methods
@@ -2505,6 +2586,205 @@ export type PerformanceGetResult = Performance;
 /** Result of performance.reset. */
 export type PerformanceResetResult = Performance;
 
+/** Result of samples.roots. */
+export type SamplesRootsResult = SampleRoots;
+
+/** Parameters of samples.addRoot. */
+export interface SamplesAddRootParams {
+  /** The folder. */
+  path: string;
+}
+
+/** Result of samples.addRoot. */
+export type SamplesAddRootResult = SampleRoots;
+
+/** Parameters of samples.removeRoot. */
+export interface SamplesRemoveRootParams {
+  /** The folder, as samples.roots lists it. */
+  path: string;
+}
+
+/** Result of samples.removeRoot. */
+export type SamplesRemoveRootResult = SampleRoots;
+
+/** Parameters of samples.scan. */
+export interface SamplesScanParams {
+  /** One library folder; left out, all of them. */
+  path?: string;
+}
+
+/** Result of samples.scan. */
+export type SamplesScanResult = SampleScan;
+
+/** Parameters of samples.search. */
+export interface SamplesSearchParams {
+  /** Words to look for. */
+  text?: string;
+  /** Only loops or only one-shots. */
+  type?: "loop" | "one-shot" | "";
+  /** Only this category (see Sample.category). */
+  category?: string;
+  /** Slowest tempo. */
+  bpmMin?: number;
+  /** Fastest tempo. */
+  bpmMax?: number;
+  /** Only this key (C, F#m, Bb minor ...). */
+  key?: string;
+  /** Also the relative major or minor (Am with C). */
+  keyRelative?: boolean;
+  /** Only favorites. */
+  favorites?: boolean;
+  /** Only samples with this tag. */
+  tag?: string;
+  /** Only samples in this collection. */
+  collection?: string;
+  /** Only under this library folder. */
+  root?: string;
+  /** Only samples this short or shorter. */
+  maxSeconds?: number;
+  /** Order: name (default), bpm, key, length, recent (last used first), added (newest file first). */
+  sort?: "name" | "bpm" | "key" | "length" | "recent" | "added";
+  /** Skip this many (paging). */
+  offset?: number;
+  /** At most this many (default 100). */
+  limit?: number;
+}
+
+/** Result of samples.search. */
+export type SamplesSearchResult = {
+  /** How many match, before offset and limit. */
+  total: number;
+  samples: Sample[];
+};
+
+/** Parameters of samples.get. */
+export interface SamplesGetParams {
+  /** The file. */
+  path: SamplePath;
+}
+
+/** Result of samples.get. */
+export type SamplesGetResult = Sample;
+
+/** Parameters of samples.update. */
+export interface SamplesUpdateParams {
+  /** The file. */
+  path: SamplePath;
+  /** Star it. */
+  favorite?: boolean;
+  /** Its tags, all of them. */
+  tags?: string[];
+  /** The collections it is in, all of them. */
+  collections?: string[];
+  /** Its tempo; 0 for none; null: back to the detected one. */
+  bpm?: number | null;
+  /** Its key; empty for none; null: back to the detected one. */
+  key?: string | null;
+  /** Loop or one-shot; null: back to the detected one. */
+  type?: SampleType | null;
+  /** Its category; null: back to the detected one. */
+  category?: string | null;
+}
+
+/** Result of samples.update. */
+export type SamplesUpdateResult = Sample;
+
+/** Result of samples.facets. */
+export type SamplesFacetsResult = {
+  total: number;
+  loops: number;
+  oneShots: number;
+  favorites: number;
+  categories: {
+    name: string;
+    count: number;
+  }[];
+  keys: {
+    name: string;
+    count: number;
+  }[];
+  tags: {
+    name: string;
+    count: number;
+  }[];
+  collections: {
+    name: string;
+    count: number;
+  }[];
+};
+
+/** Parameters of samples.renameCollection. */
+export interface SamplesRenameCollectionParams {
+  /** The collection. */
+  from: string;
+  /** Its new name; empty removes it. */
+  to: string;
+}
+
+/** Result of samples.renameCollection. */
+export type SamplesRenameCollectionResult = {
+  /** Samples changed. */
+  changed: number;
+};
+
+/** Parameters of samples.preview. */
+export interface SamplesPreviewParams {
+  /** Any audio file on this computer. */
+  path: SamplePath;
+  /** Follow the project tempo. */
+  sync?: boolean;
+  /** Repeat until stopped. */
+  loop?: boolean;
+  /** Level, default 0.7. */
+  gain?: number;
+  /** Start this many seconds in. */
+  start?: number;
+}
+
+/** Result of samples.preview. */
+export type SamplesPreviewResult = SamplePreview;
+
+/** Result of samples.stopPreview. */
+export type SamplesStopPreviewResult = SamplePreview;
+
+/** Result of samples.previewState. */
+export type SamplesPreviewStateResult = SamplePreview;
+
+/** Result of samples.missing. */
+export type SamplesMissingResult = {
+  files: {
+    file: string;
+    clips: {
+      track: TrackId;
+      clip: ClipId;
+    }[];
+    /** Library files with the same name, the likeliest first. */
+    candidates: string[];
+  }[];
+};
+
+/** Parameters of samples.relink. */
+export interface SamplesRelinkParams {
+  /** The file the clips use now. */
+  from: string;
+  /** The WAV file to use instead. */
+  to: string;
+}
+
+/** Result of samples.relink. */
+export type SamplesRelinkResult = {
+  /** Clips changed. */
+  clips: number;
+};
+
+/** Result of samples.relinkFound. */
+export type SamplesRelinkFoundResult = {
+  /** Files relinked. */
+  relinked: number;
+  /** Files still missing. */
+  remaining: number;
+};
+
 /** Every method, by name: its parameters and its result. */
 export interface Methods {
   "session.hello": { params: SessionHelloParams; result: SessionHelloResult };
@@ -2645,6 +2925,21 @@ export interface Methods {
   "library.remove": { params: LibraryRemoveParams; result: LibraryRemoveResult };
   "performance.get": { params: Record<string, never>; result: PerformanceGetResult };
   "performance.reset": { params: Record<string, never>; result: PerformanceResetResult };
+  "samples.roots": { params: Record<string, never>; result: SamplesRootsResult };
+  "samples.addRoot": { params: SamplesAddRootParams; result: SamplesAddRootResult };
+  "samples.removeRoot": { params: SamplesRemoveRootParams; result: SamplesRemoveRootResult };
+  "samples.scan": { params: SamplesScanParams; result: SamplesScanResult };
+  "samples.search": { params: SamplesSearchParams; result: SamplesSearchResult };
+  "samples.get": { params: SamplesGetParams; result: SamplesGetResult };
+  "samples.update": { params: SamplesUpdateParams; result: SamplesUpdateResult };
+  "samples.facets": { params: Record<string, never>; result: SamplesFacetsResult };
+  "samples.renameCollection": { params: SamplesRenameCollectionParams; result: SamplesRenameCollectionResult };
+  "samples.preview": { params: SamplesPreviewParams; result: SamplesPreviewResult };
+  "samples.stopPreview": { params: Record<string, never>; result: SamplesStopPreviewResult };
+  "samples.previewState": { params: Record<string, never>; result: SamplesPreviewStateResult };
+  "samples.missing": { params: Record<string, never>; result: SamplesMissingResult };
+  "samples.relink": { params: SamplesRelinkParams; result: SamplesRelinkResult };
+  "samples.relinkFound": { params: Record<string, never>; result: SamplesRelinkFoundResult };
 }
 
 /** Every event, by name: the data it carries. */
@@ -2717,12 +3012,14 @@ export interface Events {
   "markers.changed": MarkerList;
   /** The audio ran late or the device dropped out. Sent at most once a second while it keeps happening. */
   "performance.dropout": Performance;
+  /** The sample library changed: a scan made progress or finished, or a sample was tagged, starred or corrected. At most a few times a second. */
+  "samples.changed": SampleScan;
 }
 
 export type MethodName = keyof Methods;
 
-export const METHOD_NAMES: MethodName[] = ["session.hello","transport.play","transport.stop","transport.get","transport.record","transport.locate","transport.setLoop","clocks.list","clocks.get","clocks.add","clocks.setTempo","clocks.setMeter","clocks.setTempoChanges","clocks.setMeterChanges","clocks.link","clocks.unlink","tracks.list","tracks.get","tracks.add","tracks.remove","tracks.move","tracks.freeze","tracks.bounce","tracks.unfreeze","tracks.update","tracks.setInput","slots.set","clips.addMidi","clips.addAudio","clips.setNotes","clips.move","clips.setLength","clips.remove","mixer.get","mixer.addBus","mixer.removeBus","mixer.updateBus","mixer.setBusSlot","mixer.strip","mixer.setOutput","mixer.setMixTarget","mixer.setSend","mixer.setAutomation","mixer.setAutomationEnabled","mixer.parameters","mixer.setParameter","export.start","export.get","export.cancel","project.get","project.new","project.save","project.open","theme.list","theme.get","theme.set","theme.save","theme.remove","theme.tokens","theme.check","layout.list","layout.get","layout.set","layout.save","layout.remove","layout.check","extensions.list","extensions.install","extensions.uninstall","extensions.setEnabled","extensions.restart","extensions.logs","events.subscribe","events.unsubscribe","sync.get","sync.set","clips.trim","clips.split","clips.duplicate","clips.setLoop","clips.setFades","clips.setGain","clips.setFollowTempo","clips.rename","clips.setMuted","clips.setLane","clips.comp","clips.setEnvelope","clips.reverse","clips.normalize","clips.transients","clips.slice","clips.peaks","ports.register","ports.unregister","ports.list","signals.registerType","signals.listTypes","signals.get","signals.set","signals.setLane","project.preload","show.get","show.set","bus.post","clips.setControls","markers.list","markers.add","markers.update","markers.remove","mixer.controls","mixer.setControl","mixer.pinControl","mixer.unpinControl","mixer.declareControls","mixer.groups","mixer.addGroup","mixer.updateGroup","mixer.removeGroup","mixer.learn","mixer.unlearn","mixer.meters","mixer.resetMeters","mixer.setSlotBypass","mixer.setSlotMix","mixer.moveSlot","kinds.list","kinds.get","kinds.register","kinds.unregister","kinds.setEnabled","kinds.reload","library.list","library.setEnabled","library.reload","library.remove","performance.get","performance.reset"];
-export const EVENT_NAMES: EventName[] = ["transport.changed","clocks.tick","clocks.changed","tracks.changed","track.changed","clips.changed","slot.changed","mixer.changed","export.progress","project.changed","recording.finished","session.error","extensions.changed","extensions.log","ports.frame","show.changed","bus.message","theme.changed","layout.changed","markers.changed","performance.dropout"];
+export const METHOD_NAMES: MethodName[] = ["session.hello","transport.play","transport.stop","transport.get","transport.record","transport.locate","transport.setLoop","clocks.list","clocks.get","clocks.add","clocks.setTempo","clocks.setMeter","clocks.setTempoChanges","clocks.setMeterChanges","clocks.link","clocks.unlink","tracks.list","tracks.get","tracks.add","tracks.remove","tracks.move","tracks.freeze","tracks.bounce","tracks.unfreeze","tracks.update","tracks.setInput","slots.set","clips.addMidi","clips.addAudio","clips.setNotes","clips.move","clips.setLength","clips.remove","mixer.get","mixer.addBus","mixer.removeBus","mixer.updateBus","mixer.setBusSlot","mixer.strip","mixer.setOutput","mixer.setMixTarget","mixer.setSend","mixer.setAutomation","mixer.setAutomationEnabled","mixer.parameters","mixer.setParameter","export.start","export.get","export.cancel","project.get","project.new","project.save","project.open","theme.list","theme.get","theme.set","theme.save","theme.remove","theme.tokens","theme.check","layout.list","layout.get","layout.set","layout.save","layout.remove","layout.check","extensions.list","extensions.install","extensions.uninstall","extensions.setEnabled","extensions.restart","extensions.logs","events.subscribe","events.unsubscribe","sync.get","sync.set","clips.trim","clips.split","clips.duplicate","clips.setLoop","clips.setFades","clips.setGain","clips.setFollowTempo","clips.rename","clips.setMuted","clips.setLane","clips.comp","clips.setEnvelope","clips.reverse","clips.normalize","clips.transients","clips.slice","clips.peaks","ports.register","ports.unregister","ports.list","signals.registerType","signals.listTypes","signals.get","signals.set","signals.setLane","project.preload","show.get","show.set","bus.post","clips.setControls","markers.list","markers.add","markers.update","markers.remove","mixer.controls","mixer.setControl","mixer.pinControl","mixer.unpinControl","mixer.declareControls","mixer.groups","mixer.addGroup","mixer.updateGroup","mixer.removeGroup","mixer.learn","mixer.unlearn","mixer.meters","mixer.resetMeters","mixer.setSlotBypass","mixer.setSlotMix","mixer.moveSlot","kinds.list","kinds.get","kinds.register","kinds.unregister","kinds.setEnabled","kinds.reload","library.list","library.setEnabled","library.reload","library.remove","performance.get","performance.reset","samples.roots","samples.addRoot","samples.removeRoot","samples.scan","samples.search","samples.get","samples.update","samples.facets","samples.renameCollection","samples.preview","samples.stopPreview","samples.previewState","samples.missing","samples.relink","samples.relinkFound"];
+export const EVENT_NAMES: EventName[] = ["transport.changed","clocks.tick","clocks.changed","tracks.changed","track.changed","clips.changed","slot.changed","mixer.changed","export.progress","project.changed","recording.finished","session.error","extensions.changed","extensions.log","ports.frame","show.changed","bus.message","theme.changed","layout.changed","markers.changed","performance.dropout","samples.changed"];
 
 // ---------------------------------------------------------------- typed facade
 
@@ -3506,6 +3803,87 @@ export class GeneratedApi {
      * Start the peaks and the late and dropout counts again.
      */
     reset: (): Promise<PerformanceResetResult> => this.caller.call("performance.reset", {}),
+  };
+  readonly samples = {
+    /**
+     * List the library folders and how the scan is going.
+     * Library folders are the user's sample folders; everything under them is indexed in the background.
+     */
+    roots: (): Promise<SamplesRootsResult> => this.caller.call("samples.roots", {}),
+    /**
+     * Add a sample folder to the library and scan it.
+     * Scanning runs in the background (samples.changed reports progress). A folder inside one already in the library is refused; a parent of folders in the library takes their place.
+     * Errors: InvalidValue, LocalOnly.
+     */
+    addRoot: (params: SamplesAddRootParams): Promise<SamplesAddRootResult> => this.caller.call("samples.addRoot", params ?? {}),
+    /**
+     * Take a folder out of the library.
+     * Its samples leave the index; tags and favorites are kept and come back if the folder is added again. No files are touched.
+     * Errors: NotFound, LocalOnly.
+     */
+    removeRoot: (params: SamplesRemoveRootParams): Promise<SamplesRemoveRootResult> => this.caller.call("samples.removeRoot", params ?? {}),
+    /**
+     * Look for new, changed and deleted files in the library folders.
+     * Returns at once; only new or changed files are analysed again.
+     */
+    scan: (params?: SamplesScanParams): Promise<SamplesScanResult> => this.caller.call("samples.scan", params ?? {}),
+    /**
+     * Find samples by words, type, tempo, key, tags and more.
+     * Every word must appear in the name, folders, category, tags, collections or key; a word starting with - must not. With a tempo range, samples without a tempo are left out.
+     * Errors: InvalidValue.
+     */
+    search: (params?: SamplesSearchParams): Promise<SamplesSearchResult> => this.caller.call("samples.search", params ?? {}),
+    /**
+     * One sample's details.
+     * Errors: NotFound.
+     */
+    get: (params: SamplesGetParams): Promise<SamplesGetResult> => this.caller.call("samples.get", params ?? {}),
+    /**
+     * Favorite, tag or file a sample, or correct its tempo, key, type or category.
+     * Only the fields given change. tags and collections replace the lists. null puts tempo, key, type or category back to what analysis found. A file outside the library can be tagged from this computer too; it is analysed on the spot.
+     * Errors: NotFound, LocalOnly.
+     */
+    update: (params: SamplesUpdateParams): Promise<SamplesUpdateResult> => this.caller.call("samples.update", params ?? {}),
+    /**
+     * What the library holds: counts by category, key, tag and collection.
+     * Useful for filter menus.
+     */
+    facets: (): Promise<SamplesFacetsResult> => this.caller.call("samples.facets", {}),
+    /**
+     * Rename a collection, or remove it (empty name) from every sample.
+     */
+    renameCollection: (params: SamplesRenameCollectionParams): Promise<SamplesRenameCollectionResult> => this.caller.call("samples.renameCollection", params ?? {}),
+    /**
+     * Audition a sample on the main outputs, transport running or not.
+     * Starting another sample replaces the one playing. With sync, a sample with a tempo is stretched to the project tempo (pitch kept) and, when the transport runs, starts in time with the beat.
+     * Errors: NotFound, InvalidValue, LocalOnly.
+     */
+    preview: (params: SamplesPreviewParams): Promise<SamplesPreviewResult> => this.caller.call("samples.preview", params ?? {}),
+    /**
+     * Stop auditioning.
+     */
+    stopPreview: (): Promise<SamplesStopPreviewResult> => this.caller.call("samples.stopPreview", {}),
+    /**
+     * What is being auditioned, and where it is.
+     */
+    previewState: (): Promise<SamplesPreviewStateResult> => this.caller.call("samples.previewState", {}),
+    /**
+     * Audio files the open project uses that can't be found, with library files of the same name.
+     * Clips whose file is missing play silence until relinked; saving keeps the path they expect.
+     */
+    missing: (): Promise<SamplesMissingResult> => this.caller.call("samples.missing", {}),
+    /**
+     * Point every clip that uses a missing (or any) file at another WAV file.
+     * Each clip keeps where it starts and which part of the source it plays. Undoable.
+     * Errors: InvalidValue, LocalOnly, ShowLocked.
+     */
+    relink: (params: SamplesRelinkParams): Promise<SamplesRelinkResult> => this.caller.call("samples.relink", params ?? {}),
+    /**
+     * Relink every missing file that the library has a likely match for.
+     * A match is a library file with the same name (the same size wins). Undoable, one step per file. Each relinked track sends track.changed.
+     * Errors: ShowLocked.
+     */
+    relinkFound: (): Promise<SamplesRelinkFoundResult> => this.caller.call("samples.relinkFound", {}),
   };
 
   constructor(protected readonly caller: Caller) {}

@@ -198,6 +198,22 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <h2>performance</h2>
 <a href="#performance.get">performance.get</a>
 <a href="#performance.reset">performance.reset</a>
+<h2>samples</h2>
+<a href="#samples.roots">samples.roots</a>
+<a href="#samples.addRoot">samples.addRoot</a>
+<a href="#samples.removeRoot">samples.removeRoot</a>
+<a href="#samples.scan">samples.scan</a>
+<a href="#samples.search">samples.search</a>
+<a href="#samples.get">samples.get</a>
+<a href="#samples.update">samples.update</a>
+<a href="#samples.facets">samples.facets</a>
+<a href="#samples.renameCollection">samples.renameCollection</a>
+<a href="#samples.preview">samples.preview</a>
+<a href="#samples.stopPreview">samples.stopPreview</a>
+<a href="#samples.previewState">samples.previewState</a>
+<a href="#samples.missing">samples.missing</a>
+<a href="#samples.relink">samples.relink</a>
+<a href="#samples.relinkFound">samples.relinkFound</a>
 <h2>Event notifications</h2>
 <a href="#event-transport.changed">transport.changed</a>
 <a href="#event-clocks.tick">clocks.tick</a>
@@ -220,6 +236,7 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#event-layout.changed">layout.changed</a>
 <a href="#event-markers.changed">markers.changed</a>
 <a href="#event-performance.dropout">performance.dropout</a>
+<a href="#event-samples.changed">samples.changed</a>
 <h2>Types</h2>
 <a href="#type-ClockId">ClockId</a>
 <a href="#type-TrackId">TrackId</a>
@@ -303,6 +320,12 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#type-TrackFreeze">TrackFreeze</a>
 <a href="#type-TempoChange">TempoChange</a>
 <a href="#type-MeterChange">MeterChange</a>
+<a href="#type-SamplePath">SamplePath</a>
+<a href="#type-SampleType">SampleType</a>
+<a href="#type-Sample">Sample</a>
+<a href="#type-SampleScan">SampleScan</a>
+<a href="#type-SampleRoots">SampleRoots</a>
+<a href="#type-SamplePreview">SamplePreview</a>
 </nav><main>
 <h1 class="title">Signalbox API</h1><p class="lead">Control Signalbox from outside the app. Every call is JSON-RPC 2.0 over a WebSocket at ws://&lt;host&gt;:7400/api, and most calls can also be sent as OSC messages over UDP to port 7401. This file is the single source of truth: the server validates every request against it, and the TypeScript SDK, the reference docs and the contract tests are generated from it.</p>
 <h2 class="sec">Concepts</h2>
@@ -5641,7 +5664,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 <p class="desc">Adds the named events to this connection's subscriptions. The server then sends a notification whose method is the event name each time the event happens. Over OSC this method is not available.</p>
 <div class="tags"><span class="tag">WebSocket only</span></div>
 <table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
-<tr><td><code>events</code> <span class="req">required</span></td><td><code>EventName[]</code></td><td>Event names, from the Events section. <span style="color:var(--muted)">(at least 1 item, each one of &quot;transport.changed&quot;, &quot;clocks.tick&quot;, &quot;clocks.changed&quot;, &quot;tracks.changed&quot;, &quot;track.changed&quot;, &quot;clips.changed&quot;, &quot;slot.changed&quot;, &quot;mixer.changed&quot;, &quot;export.progress&quot;, &quot;project.changed&quot;, &quot;recording.finished&quot;, &quot;session.error&quot;, &quot;extensions.changed&quot;, &quot;extensions.log&quot;, &quot;ports.frame&quot;, &quot;show.changed&quot;, &quot;bus.message&quot;, &quot;theme.changed&quot;, &quot;layout.changed&quot;, &quot;markers.changed&quot;, &quot;performance.dropout&quot;)</span></td></tr>
+<tr><td><code>events</code> <span class="req">required</span></td><td><code>EventName[]</code></td><td>Event names, from the Events section. <span style="color:var(--muted)">(at least 1 item, each one of &quot;transport.changed&quot;, &quot;clocks.tick&quot;, &quot;clocks.changed&quot;, &quot;tracks.changed&quot;, &quot;track.changed&quot;, &quot;clips.changed&quot;, &quot;slot.changed&quot;, &quot;mixer.changed&quot;, &quot;export.progress&quot;, &quot;project.changed&quot;, &quot;recording.finished&quot;, &quot;session.error&quot;, &quot;extensions.changed&quot;, &quot;extensions.log&quot;, &quot;ports.frame&quot;, &quot;show.changed&quot;, &quot;bus.message&quot;, &quot;theme.changed&quot;, &quot;layout.changed&quot;, &quot;markers.changed&quot;, &quot;performance.dropout&quot;, &quot;samples.changed&quot;)</span></td></tr>
 </table>
 <div>Result: <code><a href="#type-Subscriptions">Subscriptions</a></code></div>
 <div class="lbl" style="margin-top:14px;font-weight:600">Follow the clocks</div>
@@ -5667,7 +5690,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 <section class="m" id="events.unsubscribe"><h3>events.unsubscribe</h3><p class="sum">Stop receiving events.</p>
 <div class="tags"><span class="tag">WebSocket only</span></div>
 <table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
-<tr><td><code>events</code> <span class="req">required</span></td><td><code>EventName[]</code></td><td>Event names to drop. <span style="color:var(--muted)">(at least 1 item, each one of &quot;transport.changed&quot;, &quot;clocks.tick&quot;, &quot;clocks.changed&quot;, &quot;tracks.changed&quot;, &quot;track.changed&quot;, &quot;clips.changed&quot;, &quot;slot.changed&quot;, &quot;mixer.changed&quot;, &quot;export.progress&quot;, &quot;project.changed&quot;, &quot;recording.finished&quot;, &quot;session.error&quot;, &quot;extensions.changed&quot;, &quot;extensions.log&quot;, &quot;ports.frame&quot;, &quot;show.changed&quot;, &quot;bus.message&quot;, &quot;theme.changed&quot;, &quot;layout.changed&quot;, &quot;markers.changed&quot;, &quot;performance.dropout&quot;)</span></td></tr>
+<tr><td><code>events</code> <span class="req">required</span></td><td><code>EventName[]</code></td><td>Event names to drop. <span style="color:var(--muted)">(at least 1 item, each one of &quot;transport.changed&quot;, &quot;clocks.tick&quot;, &quot;clocks.changed&quot;, &quot;tracks.changed&quot;, &quot;track.changed&quot;, &quot;clips.changed&quot;, &quot;slot.changed&quot;, &quot;mixer.changed&quot;, &quot;export.progress&quot;, &quot;project.changed&quot;, &quot;recording.finished&quot;, &quot;session.error&quot;, &quot;extensions.changed&quot;, &quot;extensions.log&quot;, &quot;ports.frame&quot;, &quot;show.changed&quot;, &quot;bus.message&quot;, &quot;theme.changed&quot;, &quot;layout.changed&quot;, &quot;markers.changed&quot;, &quot;performance.dropout&quot;, &quot;samples.changed&quot;)</span></td></tr>
 </table>
 <div>Result: <code><a href="#type-Subscriptions">Subscriptions</a></code></div>
 <div class="lbl" style="margin-top:14px;font-weight:600">Drop clock ticks</div>
@@ -6700,6 +6723,370 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 }</pre></div></div>
 <div class="lbl">OSC</div><pre>/signalbox/performance/reset</pre>
 </section>
+<h2 class="sec">samples</h2>
+<section class="m" id="samples.roots"><h3>samples.roots</h3><p class="sum">List the library folders and how the scan is going.</p>
+<p class="desc">Library folders are the user's sample folders; everything under them is indexed in the background.</p>
+<div class="tags"><span class="tag">WebSocket only</span></div>
+<div>Result: <code><a href="#type-SampleRoots">SampleRoots</a></code></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">A new library</div>
+<pre>await ms.samples.roots();</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;samples.roots&quot;,
+  &quot;params&quot;: {}
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;roots&quot;: [],
+  &quot;scan&quot;: {
+    &quot;scanning&quot;: false,
+    &quot;folder&quot;: &quot;&quot;,
+    &quot;seen&quot;: 0,
+    &quot;analysed&quot;: 0,
+    &quot;samples&quot;: 0
+  }
+}</pre></div></div>
+</section>
+<section class="m" id="samples.addRoot"><h3>samples.addRoot</h3><p class="sum">Add a sample folder to the library and scan it.</p>
+<p class="desc">Scanning runs in the background (samples.changed reports progress). A folder inside one already in the library is refused; a parent of folders in the library takes their place.</p>
+<div class="tags"><span class="tag">this computer only</span><span class="tag">WebSocket only</span><span class="tag">sends samples.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>path</code> <span class="req">required</span></td><td><code>string</code></td><td>The folder. <span style="color:var(--muted)">(1 to ∞ characters)</span></td></tr>
+</table>
+<div>Result: <code><a href="#type-SampleRoots">SampleRoots</a></code></div>
+<div style="margin-top:6px">Errors: <code>1004</code> Invalid value, <code>1007</code> Only from this computer</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Add a folder</div>
+<pre>await ms.samples.addRoot({ path: &quot;{repo}/tests/references&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;samples.addRoot&quot;,
+  &quot;params&quot;: {
+    &quot;path&quot;: &quot;{repo}/tests/references&quot;
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;roots&quot;: [
+    {
+      &quot;path&quot;: &quot;{repo}/tests/references&quot;,
+      &quot;name&quot;: &quot;references&quot;,
+      &quot;samples&quot;: 0,
+      &quot;exists&quot;: true
+    }
+  ],
+  &quot;scan&quot;: {
+    &quot;scanning&quot;: false,
+    &quot;folder&quot;: &quot;&quot;,
+    &quot;seen&quot;: 0,
+    &quot;analysed&quot;: 0,
+    &quot;samples&quot;: 0
+  }
+}</pre></div></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Not a folder</div>
+<pre>await ms.samples.addRoot({ path: &quot;{tmp}/nothing-here&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;samples.addRoot&quot;,
+  &quot;params&quot;: {
+    &quot;path&quot;: &quot;{tmp}/nothing-here&quot;
+  }
+}</pre></div><div><div class="lbl">Error</div><pre>error 1004 (InvalidValue)</pre></div></div>
+</section>
+<section class="m" id="samples.removeRoot"><h3>samples.removeRoot</h3><p class="sum">Take a folder out of the library.</p>
+<p class="desc">Its samples leave the index; tags and favorites are kept and come back if the folder is added again. No files are touched.</p>
+<div class="tags"><span class="tag">this computer only</span><span class="tag">WebSocket only</span><span class="tag">sends samples.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>path</code> <span class="req">required</span></td><td><code>string</code></td><td>The folder, as samples.roots lists it. <span style="color:var(--muted)">(1 to ∞ characters)</span></td></tr>
+</table>
+<div>Result: <code><a href="#type-SampleRoots">SampleRoots</a></code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1007</code> Only from this computer</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Not in the library</div>
+<pre>await ms.samples.removeRoot({ path: &quot;{tmp}&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;samples.removeRoot&quot;,
+  &quot;params&quot;: {
+    &quot;path&quot;: &quot;{tmp}&quot;
+  }
+}</pre></div><div><div class="lbl">Error</div><pre>error 1001 (NotFound)</pre></div></div>
+</section>
+<section class="m" id="samples.scan"><h3>samples.scan</h3><p class="sum">Look for new, changed and deleted files in the library folders.</p>
+<p class="desc">Returns at once; only new or changed files are analysed again.</p>
+<div class="tags"><span class="tag">WebSocket only</span><span class="tag">sends samples.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>path</code></td><td><code>string</code></td><td>One library folder; left out, all of them.</td></tr>
+</table>
+<div>Result: <code><a href="#type-SampleScan">SampleScan</a></code></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Nothing to scan</div>
+<pre>await ms.samples.scan();</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;samples.scan&quot;,
+  &quot;params&quot;: {}
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;scanning&quot;: false,
+  &quot;folder&quot;: &quot;&quot;,
+  &quot;seen&quot;: 0,
+  &quot;analysed&quot;: 0,
+  &quot;samples&quot;: 0
+}</pre></div></div>
+</section>
+<section class="m" id="samples.search"><h3>samples.search</h3><p class="sum">Find samples by words, type, tempo, key, tags and more.</p>
+<p class="desc">Every word must appear in the name, folders, category, tags, collections or key; a word starting with - must not. With a tempo range, samples without a tempo are left out.</p>
+<div class="tags"><span class="tag">WebSocket only</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>text</code></td><td><code>string</code></td><td>Words to look for. <span style="color:var(--muted)">(up to 500 characters)</span></td></tr>
+<tr><td><code>type</code></td><td><code>&quot;loop&quot; | &quot;one-shot&quot; | &quot;&quot;</code></td><td>Only loops or only one-shots. <span style="color:var(--muted)">(one of &quot;loop&quot;, &quot;one-shot&quot;, &quot;&quot;)</span></td></tr>
+<tr><td><code>category</code></td><td><code>string</code></td><td>Only this category (see Sample.category).</td></tr>
+<tr><td><code>bpmMin</code></td><td><code>number</code></td><td>Slowest tempo. <span style="color:var(--muted)">(≥ 0)</span></td></tr>
+<tr><td><code>bpmMax</code></td><td><code>number</code></td><td>Fastest tempo. <span style="color:var(--muted)">(≥ 0)</span></td></tr>
+<tr><td><code>key</code></td><td><code>string</code></td><td>Only this key (C, F#m, Bb minor ...). <span style="color:var(--muted)">(up to 20 characters)</span></td></tr>
+<tr><td><code>keyRelative</code></td><td><code>boolean</code></td><td>Also the relative major or minor (Am with C).</td></tr>
+<tr><td><code>favorites</code></td><td><code>boolean</code></td><td>Only favorites.</td></tr>
+<tr><td><code>tag</code></td><td><code>string</code></td><td>Only samples with this tag.</td></tr>
+<tr><td><code>collection</code></td><td><code>string</code></td><td>Only samples in this collection.</td></tr>
+<tr><td><code>root</code></td><td><code>string</code></td><td>Only under this library folder.</td></tr>
+<tr><td><code>maxSeconds</code></td><td><code>number</code></td><td>Only samples this short or shorter. <span style="color:var(--muted)">(≥ 0)</span></td></tr>
+<tr><td><code>sort</code></td><td><code>&quot;name&quot; | &quot;bpm&quot; | &quot;key&quot; | &quot;length&quot; | &quot;recent&quot; | &quot;added&quot;</code></td><td>Order: name (default), bpm, key, length, recent (last used first), added (newest file first). <span style="color:var(--muted)">(one of &quot;name&quot;, &quot;bpm&quot;, &quot;key&quot;, &quot;length&quot;, &quot;recent&quot;, &quot;added&quot;)</span></td></tr>
+<tr><td><code>offset</code></td><td><code>number</code></td><td>Skip this many (paging). <span style="color:var(--muted)">(≥ 0)</span></td></tr>
+<tr><td><code>limit</code></td><td><code>number</code></td><td>At most this many (default 100). <span style="color:var(--muted)">(≥ 1, ≤ 1000)</span></td></tr>
+</table>
+<div>Result: <code>{ /** How many match, before offset and limit. */ total: number; samples: Sample[]; }</code></div>
+<div style="margin-top:6px">Errors: <code>1004</code> Invalid value</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">An empty library</div>
+<pre>await ms.samples.search({ text: &quot;kick&quot;, type: &quot;one-shot&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;samples.search&quot;,
+  &quot;params&quot;: {
+    &quot;text&quot;: &quot;kick&quot;,
+    &quot;type&quot;: &quot;one-shot&quot;
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;total&quot;: 0,
+  &quot;samples&quot;: []
+}</pre></div></div>
+</section>
+<section class="m" id="samples.get"><h3>samples.get</h3><p class="sum">One sample's details.</p>
+<div class="tags"><span class="tag">WebSocket only</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>path</code> <span class="req">required</span></td><td><code>SamplePath</code></td><td>The file. <span style="color:var(--muted)">(1 to 4096 characters)</span></td></tr>
+</table>
+<div>Result: <code><a href="#type-Sample">Sample</a></code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Not in the library</div>
+<pre>await ms.samples.get({ path: &quot;/no/such/file.wav&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;samples.get&quot;,
+  &quot;params&quot;: {
+    &quot;path&quot;: &quot;/no/such/file.wav&quot;
+  }
+}</pre></div><div><div class="lbl">Error</div><pre>error 1001 (NotFound)</pre></div></div>
+</section>
+<section class="m" id="samples.update"><h3>samples.update</h3><p class="sum">Favorite, tag or file a sample, or correct its tempo, key, type or category.</p>
+<p class="desc">Only the fields given change. tags and collections replace the lists. null puts tempo, key, type or category back to what analysis found. A file outside the library can be tagged from this computer too; it is analysed on the spot.</p>
+<div class="tags"><span class="tag">WebSocket only</span><span class="tag">sends samples.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>path</code> <span class="req">required</span></td><td><code>SamplePath</code></td><td>The file. <span style="color:var(--muted)">(1 to 4096 characters)</span></td></tr>
+<tr><td><code>favorite</code></td><td><code>boolean</code></td><td>Star it.</td></tr>
+<tr><td><code>tags</code></td><td><code>string[]</code></td><td>Its tags, all of them. <span style="color:var(--muted)">(each up to 100 characters)</span></td></tr>
+<tr><td><code>collections</code></td><td><code>string[]</code></td><td>The collections it is in, all of them. <span style="color:var(--muted)">(each up to 100 characters)</span></td></tr>
+<tr><td><code>bpm</code></td><td><code>number | null</code></td><td>Its tempo; 0 for none; null: back to the detected one. <span style="color:var(--muted)">(≥ 0, ≤ 999)</span></td></tr>
+<tr><td><code>key</code></td><td><code>string | null</code></td><td>Its key; empty for none; null: back to the detected one. <span style="color:var(--muted)">(up to 20 characters)</span></td></tr>
+<tr><td><code>type</code></td><td><code>SampleType | null</code></td><td>Loop or one-shot; null: back to the detected one.</td></tr>
+<tr><td><code>category</code></td><td><code>string | null</code></td><td>Its category; null: back to the detected one. <span style="color:var(--muted)">(up to 50 characters)</span></td></tr>
+</table>
+<div>Result: <code><a href="#type-Sample">Sample</a></code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1007</code> Only from this computer</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Not a file</div>
+<pre>await ms.samples.update({ path: &quot;{tmp}/none.wav&quot;, favorite: true });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;samples.update&quot;,
+  &quot;params&quot;: {
+    &quot;path&quot;: &quot;{tmp}/none.wav&quot;,
+    &quot;favorite&quot;: true
+  }
+}</pre></div><div><div class="lbl">Error</div><pre>error 1001 (NotFound)</pre></div></div>
+</section>
+<section class="m" id="samples.facets"><h3>samples.facets</h3><p class="sum">What the library holds: counts by category, key, tag and collection.</p>
+<p class="desc">Useful for filter menus.</p>
+<div class="tags"><span class="tag">WebSocket only</span></div>
+<div>Result: <code>{ total: number; loops: number; oneShots: number; favorites: number; categories: { name: string; count: number; }[]; keys: { name: string; count: number; }[]; tags: { name: string; count: number; }[]; collections: { name: string; count: number; }[]; }</code></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">An empty library</div>
+<pre>await ms.samples.facets();</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;samples.facets&quot;,
+  &quot;params&quot;: {}
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;total&quot;: 0,
+  &quot;loops&quot;: 0,
+  &quot;oneShots&quot;: 0,
+  &quot;favorites&quot;: 0,
+  &quot;categories&quot;: [],
+  &quot;keys&quot;: [],
+  &quot;tags&quot;: [],
+  &quot;collections&quot;: []
+}</pre></div></div>
+</section>
+<section class="m" id="samples.renameCollection"><h3>samples.renameCollection</h3><p class="sum">Rename a collection, or remove it (empty name) from every sample.</p>
+<div class="tags"><span class="tag">WebSocket only</span><span class="tag">sends samples.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>from</code> <span class="req">required</span></td><td><code>string</code></td><td>The collection. <span style="color:var(--muted)">(1 to ∞ characters)</span></td></tr>
+<tr><td><code>to</code> <span class="req">required</span></td><td><code>string</code></td><td>Its new name; empty removes it.</td></tr>
+</table>
+<div>Result: <code>{ /** Samples changed. */ changed: number; }</code></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">No such collection</div>
+<pre>await ms.samples.renameCollection({ from: &quot;Old&quot;, to: &quot;New&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;samples.renameCollection&quot;,
+  &quot;params&quot;: {
+    &quot;from&quot;: &quot;Old&quot;,
+    &quot;to&quot;: &quot;New&quot;
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;changed&quot;: 0
+}</pre></div></div>
+</section>
+<section class="m" id="samples.preview"><h3>samples.preview</h3><p class="sum">Audition a sample on the main outputs, transport running or not.</p>
+<p class="desc">Starting another sample replaces the one playing. With sync, a sample with a tempo is stretched to the project tempo (pitch kept) and, when the transport runs, starts in time with the beat.</p>
+<div class="tags"><span class="tag">this computer only</span><span class="tag">WebSocket only</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>path</code> <span class="req">required</span></td><td><code>SamplePath</code></td><td>Any audio file on this computer. <span style="color:var(--muted)">(1 to 4096 characters)</span></td></tr>
+<tr><td><code>sync</code></td><td><code>boolean</code></td><td>Follow the project tempo.</td></tr>
+<tr><td><code>loop</code></td><td><code>boolean</code></td><td>Repeat until stopped.</td></tr>
+<tr><td><code>gain</code></td><td><code>number</code></td><td>Level, default 0.7. <span style="color:var(--muted)">(≥ 0, ≤ 2)</span></td></tr>
+<tr><td><code>start</code></td><td><code>number</code></td><td>Start this many seconds in. <span style="color:var(--muted)">(≥ 0)</span></td></tr>
+</table>
+<div>Result: <code><a href="#type-SamplePreview">SamplePreview</a></code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value, <code>1007</code> Only from this computer</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">No such file</div>
+<pre>await ms.samples.preview({ path: &quot;{tmp}/none.wav&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;samples.preview&quot;,
+  &quot;params&quot;: {
+    &quot;path&quot;: &quot;{tmp}/none.wav&quot;
+  }
+}</pre></div><div><div class="lbl">Error</div><pre>error 1001 (NotFound)</pre></div></div>
+</section>
+<section class="m" id="samples.stopPreview"><h3>samples.stopPreview</h3><p class="sum">Stop auditioning.</p>
+<div class="tags"><span class="tag">WebSocket only</span></div>
+<div>Result: <code><a href="#type-SamplePreview">SamplePreview</a></code></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Stop</div>
+<pre>await ms.samples.stopPreview();</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;samples.stopPreview&quot;,
+  &quot;params&quot;: {}
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;playing&quot;: false,
+  &quot;path&quot;: &quot;&quot;,
+  &quot;seconds&quot;: 0,
+  &quot;length&quot;: 0,
+  &quot;speed&quot;: 1,
+  &quot;loop&quot;: false
+}</pre></div></div>
+</section>
+<section class="m" id="samples.previewState"><h3>samples.previewState</h3><p class="sum">What is being auditioned, and where it is.</p>
+<div class="tags"><span class="tag">WebSocket only</span></div>
+<div>Result: <code><a href="#type-SamplePreview">SamplePreview</a></code></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Nothing playing</div>
+<pre>await ms.samples.previewState();</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;samples.previewState&quot;,
+  &quot;params&quot;: {}
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;playing&quot;: false,
+  &quot;path&quot;: &quot;&quot;,
+  &quot;seconds&quot;: 0,
+  &quot;length&quot;: 0,
+  &quot;speed&quot;: 1,
+  &quot;loop&quot;: false
+}</pre></div></div>
+</section>
+<section class="m" id="samples.missing"><h3>samples.missing</h3><p class="sum">Audio files the open project uses that can't be found, with library files of the same name.</p>
+<p class="desc">Clips whose file is missing play silence until relinked; saving keeps the path they expect.</p>
+<div class="tags"><span class="tag">WebSocket only</span></div>
+<div>Result: <code>{ files: { file: string; clips: { track: TrackId; clip: ClipId; }[]; /** Library files with the same name, the likeliest first. */ candidates: string[]; }[]; }</code></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Nothing missing</div>
+<pre>await ms.samples.missing();</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;samples.missing&quot;,
+  &quot;params&quot;: {}
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;files&quot;: []
+}</pre></div></div>
+</section>
+<section class="m" id="samples.relink"><h3>samples.relink</h3><p class="sum">Point every clip that uses a missing (or any) file at another WAV file.</p>
+<p class="desc">Each clip keeps where it starts and which part of the source it plays. Undoable.</p>
+<div class="tags"><span class="tag">this computer only</span><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends track.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>from</code> <span class="req">required</span></td><td><code>string</code></td><td>The file the clips use now. <span style="color:var(--muted)">(1 to ∞ characters)</span></td></tr>
+<tr><td><code>to</code> <span class="req">required</span></td><td><code>string</code></td><td>The WAV file to use instead. <span style="color:var(--muted)">(1 to ∞ characters)</span></td></tr>
+</table>
+<div>Result: <code>{ /** Clips changed. */ clips: number; }</code></div>
+<div style="margin-top:6px">Errors: <code>1004</code> Invalid value, <code>1007</code> Only from this computer, <code>1010</code> Show-safe mode is on</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">No clip uses it</div>
+<pre>await ms.samples.relink({ from: &quot;{tmp}/a.wav&quot;, to: &quot;{tmp}/b.wav&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;samples.relink&quot;,
+  &quot;params&quot;: {
+    &quot;from&quot;: &quot;{tmp}/a.wav&quot;,
+    &quot;to&quot;: &quot;{tmp}/b.wav&quot;
+  }
+}</pre></div><div><div class="lbl">Error</div><pre>error 1004 (InvalidValue)</pre></div></div>
+</section>
+<section class="m" id="samples.relinkFound"><h3>samples.relinkFound</h3><p class="sum">Relink every missing file that the library has a likely match for.</p>
+<p class="desc">A match is a library file with the same name (the same size wins). Undoable, one step per file. Each relinked track sends track.changed.</p>
+<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span></div>
+<div>Result: <code>{ /** Files relinked. */ relinked: number; /** Files still missing. */ remaining: number; }</code></div>
+<div style="margin-top:6px">Errors: <code>1010</code> Show-safe mode is on</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Nothing missing</div>
+<pre>await ms.samples.relinkFound();</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;samples.relinkFound&quot;,
+  &quot;params&quot;: {}
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;relinked&quot;: 0,
+  &quot;remaining&quot;: 0
+}</pre></div></div>
+</section>
 <h2 class="sec">Events</h2>
 <section class="m" id="event-transport.changed"><h3>transport.changed</h3><p class="sum">The transport started, stopped, started or stopped recording, moved, or its loop changed.</p>
 <pre>ms.on('transport.changed', (data) =&gt; { ... });</pre>
@@ -7158,6 +7545,19 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
     ]
   }
 }</pre></section>
+<section class="m" id="event-samples.changed"><h3>samples.changed</h3><p class="sum">The sample library changed: a scan made progress or finished, or a sample was tagged, starred or corrected. At most a few times a second.</p>
+<pre>ms.on('samples.changed', (data) =&gt; { ... });</pre>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;method&quot;: &quot;samples.changed&quot;,
+  &quot;params&quot;: {
+    &quot;scanning&quot;: true,
+    &quot;folder&quot;: &quot;/Users/me/Samples&quot;,
+    &quot;seen&quot;: 420,
+    &quot;analysed&quot;: 37,
+    &quot;samples&quot;: 1520
+  }
+}</pre></section>
 <h2 class="sec">Types</h2>
 <section class="m" id="type-ClockId"><h3>ClockId</h3><p class="desc">A clock's id, such as &quot;a&quot;.</p>
 <pre>type ClockId = string;</pre></section>
@@ -7166,7 +7566,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 <section class="m" id="type-Bpm"><h3>Bpm</h3><p class="desc">Tempo in quarter notes per minute.</p>
 <pre>type Bpm = number;</pre></section>
 <section class="m" id="type-EventName"><h3>EventName</h3>
-<pre>type EventName = &quot;transport.changed&quot; | &quot;clocks.tick&quot; | &quot;clocks.changed&quot; | &quot;tracks.changed&quot; | &quot;track.changed&quot; | &quot;clips.changed&quot; | &quot;slot.changed&quot; | &quot;mixer.changed&quot; | &quot;export.progress&quot; | &quot;project.changed&quot; | &quot;recording.finished&quot; | &quot;session.error&quot; | &quot;extensions.changed&quot; | &quot;extensions.log&quot; | &quot;ports.frame&quot; | &quot;show.changed&quot; | &quot;bus.message&quot; | &quot;theme.changed&quot; | &quot;layout.changed&quot; | &quot;markers.changed&quot; | &quot;performance.dropout&quot;;</pre></section>
+<pre>type EventName = &quot;transport.changed&quot; | &quot;clocks.tick&quot; | &quot;clocks.changed&quot; | &quot;tracks.changed&quot; | &quot;track.changed&quot; | &quot;clips.changed&quot; | &quot;slot.changed&quot; | &quot;mixer.changed&quot; | &quot;export.progress&quot; | &quot;project.changed&quot; | &quot;recording.finished&quot; | &quot;session.error&quot; | &quot;extensions.changed&quot; | &quot;extensions.log&quot; | &quot;ports.frame&quot; | &quot;show.changed&quot; | &quot;bus.message&quot; | &quot;theme.changed&quot; | &quot;layout.changed&quot; | &quot;markers.changed&quot; | &quot;performance.dropout&quot; | &quot;samples.changed&quot;;</pre></section>
 <section class="m" id="type-Hello"><h3>Hello</h3>
 <pre>type Hello = {
   app: &quot;Signalbox&quot;;
@@ -7385,7 +7785,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 <section class="m" id="type-ExtensionId"><h3>ExtensionId</h3><p class="desc">Reverse-domain id such as org.example.my-extension: lowercase letters, digits, dots and hyphens.</p>
 <pre>type ExtensionId = string;</pre></section>
 <section class="m" id="type-Permission"><h3>Permission</h3><p class="desc">A namespace of methods an extension may call. session.* and events.* are always allowed; project includes file access only for extensions, which run on this computer.</p>
-<pre>type Permission = &quot;transport&quot; | &quot;clocks&quot; | &quot;tracks&quot; | &quot;clips&quot; | &quot;slots&quot; | &quot;mixer&quot; | &quot;export&quot; | &quot;project&quot; | &quot;extensions&quot; | &quot;signals&quot; | &quot;show&quot; | &quot;theme&quot; | &quot;layout&quot;;</pre></section>
+<pre>type Permission = &quot;transport&quot; | &quot;clocks&quot; | &quot;tracks&quot; | &quot;clips&quot; | &quot;slots&quot; | &quot;mixer&quot; | &quot;export&quot; | &quot;project&quot; | &quot;extensions&quot; | &quot;signals&quot; | &quot;show&quot; | &quot;theme&quot; | &quot;layout&quot; | &quot;samples&quot;;</pre></section>
 <section class="m" id="type-Extension"><h3>Extension</h3>
 <pre>type Extension = {
   id: ExtensionId;
@@ -8037,6 +8437,84 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   bar: number;
   numerator: number;
   denominator: 1 | 2 | 4 | 8 | 16 | 32;
+};</pre></section>
+<section class="m" id="type-SamplePath"><h3>SamplePath</h3><p class="desc">A sample file's absolute path on the computer running Signalbox.</p>
+<pre>type SamplePath = string;</pre></section>
+<section class="m" id="type-SampleType"><h3>SampleType</h3><p class="desc">A loop repeats in time with a tempo; a one-shot is a single sound (a hit, a note, an effect).</p>
+<pre>type SampleType = &quot;loop&quot; | &quot;one-shot&quot;;</pre></section>
+<section class="m" id="type-Sample"><h3>Sample</h3><p class="desc">A sample in the library: what analysis found, with the user's corrections, tags and favorites applied.</p>
+<pre>type Sample = {
+  path: SamplePath;
+  /** File name without the extension. */
+  name: string;
+  /** wav, aiff, flac, ogg or mp3. */
+  format: string;
+  /** The library folder it was found under; empty for a file tagged from elsewhere. */
+  root: string;
+  /** Folders between the library folder and the file, separated by /. */
+  folder: string;
+  seconds: number;
+  sampleRate: number;
+  channels: number;
+  /** Tempo, null when it has none (most one-shots). */
+  bpm: number | null;
+  /** Where the tempo came from: the file or folder name, listening to it, or the user. */
+  bpmFrom: &quot;name&quot; | &quot;audio&quot; | &quot;user&quot; | &quot;&quot;;
+  /** Musical key such as C, F#m (sharps, m for minor); null when unknown. */
+  key: string | null;
+  keyFrom: &quot;name&quot; | &quot;audio&quot; | &quot;user&quot; | &quot;&quot;;
+  type: SampleType;
+  /** kick, snare, clap, hihat, cymbal, tom, percussion, drums, bass, vocal, fx, pad, guitar, keys, strings, brass, synth, or empty. */
+  category: string;
+  /** Highest sample, 1 = full scale. */
+  peak: number;
+  /** RMS of the loudest 400 ms, 1 = full scale. */
+  loudness: number;
+  /** The waveform's outline: 96 peaks from start to end, 255 = full scale. */
+  overview: number[];
+  favorite: boolean;
+  tags: string[];
+  collections: string[];
+  /** How often it was dragged into a project or loaded into a sampler. */
+  uses: number;
+  /** When it was last used, seconds since 1970; 0 = never. */
+  lastUsed: number;
+  /** Why it could not be read, or empty. */
+  error: string;
+};</pre></section>
+<section class="m" id="type-SampleScan"><h3>SampleScan</h3>
+<pre>type SampleScan = {
+  scanning: boolean;
+  /** The library folder being scanned now. */
+  folder: string;
+  /** Files looked at in this scan. */
+  seen: number;
+  /** Of those, the new or changed ones that were analysed. */
+  analysed: number;
+  /** Samples in the library. */
+  samples: number;
+};</pre></section>
+<section class="m" id="type-SampleRoots"><h3>SampleRoots</h3>
+<pre>type SampleRoots = {
+  roots: {
+    path: string;
+    name: string;
+    samples: number;
+    /** False when the folder is gone (an unplugged drive). */
+    exists: boolean;
+  }[];
+  scan: SampleScan;
+};</pre></section>
+<section class="m" id="type-SamplePreview"><h3>SamplePreview</h3>
+<pre>type SamplePreview = {
+  playing: boolean;
+  path: string;
+  /** Where it is in the sample. */
+  seconds: number;
+  length: number;
+  /** 1 = the sample's own tempo; tempo sync stretches it to the project's. */
+  speed: number;
+  loop: boolean;
 };</pre></section>
 <h2 class="sec">Error codes</h2><table><tr><th>Code</th><th>Name</th><th>Meaning</th></tr>
 <tr><td><code>1001</code></td><td>NotFound</td><td>Not found: Names the clock or track that does not exist.</td></tr>
