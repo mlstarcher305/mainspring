@@ -1731,9 +1731,10 @@ void MainComponent::openRecent(const juce::File& project) {
         if (!safe) return;
         safe->editors_.clear();
         std::string error;
-        if (safe->session_->open(project.getFullPathName().toStdString(), error))
+        if (safe->session_->open(project.getFullPathName().toStdString(), error)) {
+            safe->arrange_.resetStartCard();
             safe->log("Opened " + project.getFullPathName());
-        else
+        } else
             safe->log("Could not open " + project.getFullPathName() + ": " + juce::String(error));
     };
     confirmUnsaved(go);
@@ -1771,6 +1772,7 @@ void MainComponent::newProject() {
         if (!safe) return;
         safe->editors_.clear();
         safe->session_->newProject();
+        safe->arrange_.resetStartCard();
         safe->log("New project.");
     };
     confirmUnsaved(go);
@@ -1793,9 +1795,10 @@ void MainComponent::chooseProjectToOpen() {
             if (!safe || f == juce::File()) return;
             safe->editors_.clear();
             std::string error;
-            if (safe->session_->open(f.getFullPathName().toStdString(), error))
+            if (safe->session_->open(f.getFullPathName().toStdString(), error)) {
+                safe->arrange_.resetStartCard();
                 safe->log("Opened " + f.getFullPathName());
-            else
+            } else
                 safe->log("Could not open " + f.getFullPathName() + ": " + juce::String(error));
         });
 }
