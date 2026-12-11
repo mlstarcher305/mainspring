@@ -100,6 +100,12 @@ public:
     // where they were. Not when show-safe is on or nothing is selected.
     bool canGroupSelection() const;
     void groupSelection();
+    // Delete/Backspace: when a track or group header was clicked last (not a
+    // clip), the key deletes the selected rows, groups with what is inside
+    // them, as one undo step. Not when show-safe is on.
+    bool rowsHaveFocus() const { return rowsFocused_ && !selectedRows().empty(); }
+    bool canDeleteSelectedRows() const { return !locked_ && rowsHaveFocus(); }
+    bool deleteSelectedRows();
 
     // Show-safe: clips can be selected but not moved, trimmed, deleted or
     // edited, and track structure (clock, input, arm, instrument, removal,
@@ -199,6 +205,7 @@ private:
     };
     // Selection of rows (tracks and groups).
     std::set<std::string> moreRows_;  // selected besides selectedTrack_
+    bool rowsFocused_ = false;  // a row header was clicked after the last clip click
     bool isRowSelected(const std::string& id) const { return id == selectedTrack_ || moreRows_.count(id) > 0; }
     void selectRow(const std::string& id, const juce::ModifierKeys& mods);
     // The selected rows, top to bottom, leaving out any inside another selected group.

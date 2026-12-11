@@ -7,6 +7,8 @@
 #include <algorithm>
 #include <cmath>
 #include <functional>
+#include <map>
+#include <set>
 #include <nlohmann/json.hpp>
 
 #include "SessionInternal.h"
@@ -883,6 +885,35 @@ void Session::controlsFromJson(const json& j) {
         for (const auto& l : j["learn"])
             mx.learned.push_back({l.value("strip", ""), l.value("control", ""), std::clamp(l.value("channel", 1), 1, 16),
                                   std::clamp(l.value("cc", 0), 0, 127)});
+}
+
+
+int Session::removeTracksAndGroups(const std::vector<std::string>& ids) {
+    const auto all = groups();  // parents before their children
+    std::map<std::string, const GroupInfo*> byId;
+    for (const auto& g : all) byId[g.id] = &g;
+    std::set<std::string> doomedTracks, doomedGroups;
+    std::function<void(const std::string&)> mark = [&](const std::string& id) {
+        auto it = byId.find(id);
+        if (it == byId.end()) {
+            if (engineTrack(id) >= 0) doomedTracks.insert(id);
+            return;
+        }
+        if (!doomedGroups.insert(id).second) return;
+        for (const auto& m : it->second->members) mark(m);
+    };
+    for (const auto& id : ids) mark(id);
+    if (doomedTracks.empty() && doomedGroups.empty()) return 0;
+    beginEdit(doomedGroups.empty() ? (doomedTracks.size() == 1 ? "Delete track" : "Delete tracks")
+                                    : "Delete tracks and groups");
+    int removed = 0;
+    for (const auto& id : doomedTracks)
+        if (removeTrack(id)) ++removed;
+    // Children before their parents.
+    for (auto it = all.rbegin(); it != all.rend(); ++it)
+        if (doomedGroups.count(it->id) && removeGroup(it->id)) ++removed;
+    endEdit();
+    return removed;
 }
 
 }  // namespace signalbox

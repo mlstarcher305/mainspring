@@ -554,3 +554,27 @@ TEST_CASE("MIDI clips play controller points: CC, pitch bend and pressure, loope
 }
 
 }  // TEST_SUITE
+
+TEST_CASE("deleting tracks and groups takes what is inside a group, in one undo step") {
+    Session s;
+    s.prepare(48000.0, 256, 0, 2);
+    const auto t3 = s.addTrack(TrackKind::Audio, "Three");
+    const auto t4 = s.addTrack(TrackKind::Audio, "Four");
+    std::string error;
+    const auto inner = s.addGroup("Inner", "sum", {t4}, error);
+    REQUIRE(!inner.empty());
+    const auto outer = s.addGroup("Outer", "sum", {t3, inner}, error);
+    REQUIRE(!outer.empty());
+    const size_t groupsBefore = s.groups().size();
+    REQUIRE(s.state().tracks.size() == 4);
+
+    CHECK(s.removeTracksAndGroups({outer, "t1", "nope"}) == 5);  // Three, Four, Inner, Outer, t1
+    CHECK(s.state().tracks.size() == 1);
+    CHECK(s.state().tracks[0].id == "t2");
+    CHECK(s.groups().size() == groupsBefore - 2);
+
+    REQUIRE(s.undo());  // everything back at once
+    CHECK(s.state().tracks.size() == 4);
+    CHECK(s.groups().size() == groupsBefore);
+    CHECK(s.removeTracksAndGroups({"nope"}) == 0);
+}
