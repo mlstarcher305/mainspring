@@ -81,16 +81,22 @@ public:
     enum class Kind { Track, Group, Vca };
 
     Strip(MixerView& view, Kind kind, std::string id) : view_(view), kind_(kind), id_(std::move(id)) {
-        const int numSlots = kind_ == Kind::Track ? Session::kNumSlots : kind_ == Kind::Vca ? 0 : 4;
-        for (int s = 0; s < numSlots; ++s) {
-            auto b = std::make_unique<juce::TextButton>();
-            b->onClick = [this, s] {
-                auto& target = *slots_[static_cast<size_t>(s)];
-                if (kind_ == Kind::Track) view_.host_.trackSlotMenu(id_, s, target);
-                else view_.host_.busSlotMenu(id_, s, target);
+        setSlotCount(kind_ == Kind::Track ? Session::kNumSlots : kind_ == Kind::Vca ? 0 : 4);
+        if (kind_ != Kind::Vca) {
+            // After the last slot: add another effect (the chain grows), or,
+            // when the strip is too short to list them all, open the devices.
+            addSlot_.setButtonText("+ effect");
+            addSlot_.setTooltip("Add an effect after the last one");
+            addSlot_.onClick = [this] {
+                if (hiddenSlots_ > 0) {
+                    if (view_.host_.showDevices) view_.host_.showDevices(id_);
+                    return;
+                }
+                const int next = static_cast<int>(slots_.size());
+                if (kind_ == Kind::Track) view_.host_.trackSlotMenu(id_, next, addSlot_);
+                else view_.host_.busSlotMenu(id_, next, addSlot_);
             };
-            addAndMakeVisible(*b);
-            slots_.push_back(std::move(b));
+            addAndMakeVisible(addSlot_);
         }
         if (kind_ == Kind::Track) {
             sends_.setTooltip("Choose the groups this track sends a copy to");
@@ -161,6 +167,24 @@ public:
             g.drawRect(getLocalBounds(), 2);
     }
 
+    // One button per slot in the chain, which can grow without limit.
+    void setSlotCount(int n) {
+        if (n == static_cast<int>(slots_.size())) return;
+        while (static_cast<int>(slots_.size()) > n) slots_.pop_back();
+        for (int s = static_cast<int>(slots_.size()); s < n; ++s) {
+            auto b = std::make_unique<juce::TextButton>();
+            b->onClick = [this, s] {
+                auto& target = *slots_[static_cast<size_t>(s)];
+                if (kind_ == Kind::Track) view_.host_.trackSlotMenu(id_, s, target);
+                else view_.host_.busSlotMenu(id_, s, target);
+            };
+            b->setEnabled(!view_.locked_);
+            addAndMakeVisible(*b);
+            slots_.push_back(std::move(b));
+        }
+        setRowMode(row_, depth_);
+    }
+
     // Rows mode: the strip lies down as one row (name, toggles, a sideways
     // fader with its meter, the first few knobs). Slots, sends, output and
     // automation move into the strip's menu. `depth` indents it under its group.
@@ -168,6 +192,7 @@ public:
         row_ = row;
         depth_ = depth;
         for (size_t i = 0; i < slots_.size(); ++i) slots_[i]->setVisible(!row_ && !(i == 0 && noInstrument_));
+        addSlot_.setVisible(!row_ && kind_ != Kind::Vca);
         sends_.setVisible(!row_);
         collapse_.setVisible(!row_);
         output_.setVisible(!row_);
@@ -183,6 +208,7 @@ public:
         // the chain do not.
         const bool open = !view_.locked_;
         for (auto& b : slots_) b->setEnabled(open);
+        addSlot_.setEnabled(open);
         sends_.setEnabled(open);
         output_.setEnabled(open);
         const TrackInfo* track = nullptr;
@@ -229,7 +255,9 @@ public:
             collapse_.setEnabled(memberCount_ > 0);
         }
 
-        // Slots.
+        // Slots: as many buttons as the chain is long.
+        if (track) setSlotCount(static_cast<int>(track->slots.size()));
+        if (bus) setSlotCount(static_cast<int>(bus->slots.size()));
         if (track) {
             // Only tracks that hold MIDI play an instrument: audio tracks get
             // inserts alone (unless something was put there before).
@@ -501,8 +529,28 @@ public:
         auto r = getLocalBounds().reduced(5);
         header_ = r.removeFromTop(37);
         r.removeFromTop(3);
-        for (auto& s : slots_)
-            if (s->isVisible()) s->setBounds(r.removeFromTop(kRow).reduced(0, 1));
+        // As many slots as leave the fader room; the rest live in the devices view.
+        const int room = std::max(Session::kNumSlots - (noInstrument_ ? 1 : 0), (r.getHeight() - 200) / kRow - 1);
+        int shown = 0;
+        hiddenSlots_ = 0;
+        for (size_t i = 0; i < slots_.size(); ++i) {
+            auto& sb = *slots_[i];
+            if (row_ || (i == 0 && noInstrument_)) continue;
+            const bool fits = shown < room;
+            sb.setVisible(fits);
+            if (fits) {
+                sb.setBounds(r.removeFromTop(kRow).reduced(0, 1));
+                ++shown;
+            } else {
+                ++hiddenSlots_;
+            }
+        }
+        if (addSlot_.isVisible()) {
+            addSlot_.setButtonText(hiddenSlots_ > 0 ? juce::String(hiddenSlots_) + " more..." : juce::String("+ effect"));
+            addSlot_.setTooltip(hiddenSlots_ > 0 ? "Show the whole chain in the devices view"
+                                                 : "Add an effect after the last one");
+            addSlot_.setBounds(r.removeFromTop(kRow).reduced(0, 1));
+        }
         if (!slots_.empty()) r.removeFromTop(3);
         {
             auto row = r.removeFromTop(kRow + 2);
@@ -837,6 +885,8 @@ private:
     juce::Rectangle<int> header_, latencyArea_;
     std::vector<std::unique_ptr<juce::TextButton>> slots_;
     bool noInstrument_ = false;  // an audio track: no instrument slot shown
+    juce::TextButton addSlot_;
+    int hiddenSlots_ = 0;  // slots the strip had no room for
     bool dragOver_ = false;
     int dropSlot_ = -1;
 

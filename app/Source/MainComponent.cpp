@@ -1321,21 +1321,34 @@ void MainComponent::showTrackSlotMenu(const std::string& trackId, int slot, juce
     const TrackInfo* track = nullptr;
     for (const auto& t : state_.tracks)
         if (t.id == trackId) track = &t;
-    if (!track || slot >= static_cast<int>(track->slots.size())) return;
+    // slot == the chain's length adds a slot at the end.
+    if (!track || slot > static_cast<int>(track->slots.size())) return;
+    const bool existing = slot < static_cast<int>(track->slots.size());
+    const bool filled = existing && !track->slots[static_cast<size_t>(slot)].spec.empty();
     auto specs = std::make_shared<std::vector<SlotSpec>>();
     juce::PopupMenu m, plugins;
     addPluginItems(plugins, false, 1000, *specs);
     m.addSubMenu("Plugin effects", plugins);
+    juce::PopupMenu sounds;
+    addModuleItems(sounds, false, 1000, *specs);
+    m.addSubMenu("Faust and Wasm effects", sounds);
     m.addItem(1, "Faust file...");
-    m.addItem(2, "Clear", !track->slots[static_cast<size_t>(slot)].spec.empty());
-    if (!track->slots[static_cast<size_t>(slot)].spec.empty()) m.addItem(3, "Open editor");
+    if (existing) {
+        m.addSeparator();
+        m.addItem(2, "Clear", filled);
+        if (filled) m.addItem(3, "Open editor");
+        m.addItem(4, "Remove this slot");
+    }
     m.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(target),
                     [safe = juce::Component::SafePointer<MainComponent>(this), trackId, slot, specs](int r) {
                         if (!safe || r <= 0) return;
                         if (r == 1) safe->chooseFaustFile(trackId, slot);
                         else if (r == 2) safe->setSlot(trackId, slot, {});
                         else if (r == 3) safe->openEditors(trackId);
-                        else if (r >= 1000 && static_cast<size_t>(r - 1000) < specs->size())
+                        else if (r == 4) {
+                            std::string error;
+                            if (!safe->session_->removeSlot(trackId, slot, error)) safe->log("Remove slot: " + juce::String(error));
+                        } else if (r >= 1000 && static_cast<size_t>(r - 1000) < specs->size())
                             safe->setSlot(trackId, slot, (*specs)[static_cast<size_t>(r - 1000)]);
                     });
 }
@@ -1397,11 +1410,23 @@ void MainComponent::showBusSlotMenu(const std::string& busId, int slot, juce::Co
 #if SIGNALBOX_WITH_FAUST
     m.addItem(2, "Faust file...");
 #endif
-    m.addItem(3, "Clear");
+    bool existing = false;
+    for (const auto& b : session_->buses())
+        if (b.id == busId) existing = slot < static_cast<int>(b.slots.size());
+    if (existing) {
+        m.addSeparator();
+        m.addItem(3, "Clear");
+        m.addItem(4, "Remove this slot");
+    }
     m.showMenuAsync(
         juce::PopupMenu::Options().withTargetComponent(target),
         [safe = juce::Component::SafePointer<MainComponent>(this), busId, slot, specs](int r) {
             if (!safe || r <= 0) return;
+            if (r == 4) {
+                std::string error;
+                if (!safe->session_->removeSlot(busId, slot, error)) safe->log("Remove slot: " + juce::String(error));
+                return;
+            }
             auto apply = [safe, busId, slot](const SlotSpec& spec) {
                 std::string error;
                 if (!safe->session_->setBusSlot(busId, slot, spec, error)) safe->log("Bus effect: " + juce::String(error));
