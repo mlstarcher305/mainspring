@@ -80,7 +80,9 @@ tempo: `"stretch"` (pitch kept, the default, left out when saved) or `"varispeed
 tape); a file without it takes its kind's player. A track may also have a looping `pattern`
 (the scene format's patterns; click tracks use `"metronome"`) and the scene shorthand `"instrument": "synth"`.
 
-**Slots.** Slot 0 is the instrument, 1 to 4 are effects in order. `kind` picks what loads it:
+**Slots.** Slot 0 is the instrument, 1 and up are effects in order. A track has 5 slots unless its chain
+was grown or shrunk; then `"slotCount"` (1 to 128) gives the length, and files without it open as 5.
+Groups and buses save their chain as the length of their `slots` list. `kind` picks what loads it:
 `"builtin"` (with `name`: `synth`, `click` or `test-tone`), `"faust"` (with `path` to a `.dsp` file, reloaded
 when it changes if `watch` is true, or inline `code`), `"plugin"` (with `plugin`, the plugin's identifier
 string, and `name`). A slot may also carry `state`: the processor's own settings as text (for a plugin,

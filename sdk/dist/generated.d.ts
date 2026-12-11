@@ -119,7 +119,7 @@ export interface Track {
         midi: boolean;
     };
     clips: Clip[];
-    /** Always 5: the instrument slot, then 4 inserts. */
+    /** The instrument slot, then the inserts. 5 slots unless the chain was grown or shrunk; there can be up to 128. */
     slots: SlotState[];
     signal?: SignalTrack;
     /** How front ends show it, from its kind (or worked out from what it holds when the kind is not installed). */
@@ -643,7 +643,7 @@ export interface ClipSource {
     channels: number;
 }
 export interface TrackKindSlot {
-    /** 0 the instrument slot, 1 to 4 the inserts. */
+    /** 0 the instrument slot, 1 and up the inserts. */
     slot: number;
     /** builtin, faust, wasm or plugin, as slots.set. */
     kind: string;
@@ -1125,7 +1125,7 @@ export type TracksSetInputResult = Track;
 export interface SlotsSetParams {
     /** The track's id. */
     track: TrackId;
-    /** 0 is the instrument slot; 1 to 4 are the insert effects, in order. */
+    /** 0 is the instrument slot; 1 and up are the insert effects, in order. A slot past the end of the chain grows it (to at most 127), with empty slots between. */
     slot: number;
     /** What to load: "builtin" (by name: synth, sampler, click, tone), "faust" (Faust code), "wasm" (a WebAssembly module, see docs/WASM.md), "plugin" (a VST3 or Audio Unit by pluginId, desktop app only), or "" to empty the slot. */
     kind: SlotKind;
@@ -1247,7 +1247,7 @@ export type MixerUpdateBusResult = Bus;
 export interface MixerSetBusSlotParams {
     /** The bus. */
     bus: BusId;
-    /** 0 to 3, in order. */
+    /** 0 and up, in order. A slot past the end of the chain grows it (to at most 127). */
     slot: number;
     /** "faust", "plugin", "builtin", or "" to empty the slot. */
     kind: SlotKind;
@@ -1378,7 +1378,7 @@ export type MixerSetAutomationFollowsClipsResult = MixerState;
 export interface MixerParametersParams {
     /** A track id, a bus id or "master". */
     strip: StripId;
-    /** The slot: 0 to 4 on tracks, 0 to 3 on buses. */
+    /** The slot: 0 (instrument) and up on tracks, 0 and up on buses. */
     slot: number;
 }
 /** Result of mixer.parameters. */
@@ -1389,7 +1389,7 @@ export type MixerParametersResult = {
 export interface MixerSetParameterParams {
     /** A track id, a bus id or "master". */
     strip: StripId;
-    /** The slot: 0 to 4 on tracks, 0 to 3 on buses. */
+    /** The slot: 0 (instrument) and up on tracks, 0 and up on buses. */
     slot: number;
     /** The parameter's id, from mixer.parameters. */
     id: string;
@@ -2129,7 +2129,7 @@ export type MixerResetMetersResult = {
 export interface MixerSetSlotBypassParams {
     /** The track, bus or "master". */
     strip: StripId;
-    /** Track slots 0 (instrument) to 4, bus slots 0 to 3. */
+    /** Track slots 0 (instrument) and up, bus slots 0 and up. */
     slot: number;
     /** True to bypass. */
     bypass: boolean;
@@ -2140,7 +2140,7 @@ export type MixerSetSlotBypassResult = Strip;
 export interface MixerSetSlotMixParams {
     /** The track, bus or "master". */
     strip: StripId;
-    /** Track slots 0 (instrument) to 4, bus slots 0 to 3. */
+    /** Track slots 0 (instrument) and up, bus slots 0 and up. */
     slot: number;
     /** 0 (dry: the effect's input) to 1 (wet: its output, the default). */
     mix: number;
@@ -2158,6 +2158,15 @@ export interface MixerMoveSlotParams {
 }
 /** Result of mixer.moveSlot. */
 export type MixerMoveSlotResult = Strip;
+/** Parameters of mixer.removeSlot. */
+export interface MixerRemoveSlotParams {
+    /** The track, bus or "master". */
+    strip: StripId;
+    /** The slot to take out: 1 and up on tracks, 0 and up on buses. */
+    slot: number;
+}
+/** Result of mixer.removeSlot. */
+export type MixerRemoveSlotResult = Strip;
 /** Result of kinds.list. */
 export type KindsListResult = {
     kinds: TrackKindInfo[];
@@ -2792,6 +2801,10 @@ export interface Methods {
         params: MixerMoveSlotParams;
         result: MixerMoveSlotResult;
     };
+    "mixer.removeSlot": {
+        params: MixerRemoveSlotParams;
+        result: MixerRemoveSlotResult;
+    };
     "kinds.list": {
         params: Record<string, never>;
         result: KindsListResult;
@@ -3245,7 +3258,7 @@ export declare class GeneratedApi {
          */
         updateBus: (params: MixerUpdateBusParams) => Promise<MixerUpdateBusResult>;
         /**
-         * Put an effect in one of a bus's four insert slots, or empty it.
+         * Put an effect in one of a bus's insert slots, or empty it.
          * Unlike track slots, bus effects load before the call returns. Faust needs the "faust" capability, plugins the "plugins" capability.
          * Errors: NotFound, InvalidValue, Unavailable, LocalOnly, ShowLocked.
          */
@@ -3403,10 +3416,16 @@ export declare class GeneratedApi {
         setSlotMix: (params: MixerSetSlotMixParams) => Promise<MixerSetSlotMixResult>;
         /**
          * Move an effect to another position in a strip's chain.
-         * Track inserts are slots 1 to 4 (the instrument in slot 0 stays put); bus and master slots are 0 to 3. Bypass, mix, parameter values, automation and pinned controls move with their effect. The effects that move are reloaded. Undoable.
+         * Track inserts are slots 1 and up (the instrument in slot 0 stays put); bus and master slots are 0 and up. Bypass, mix, parameter values, automation and pinned controls move with their effect. The effects that move are reloaded. Undoable.
          * Errors: NotFound, InvalidValue, ShowLocked.
          */
         moveSlot: (params: MixerMoveSlotParams) => Promise<MixerMoveSlotResult>;
+        /**
+         * Take a slot out of a strip's effect chain.
+         * The slots after it shift down one, with their bypass, mix, parameter values, automation and pinned controls; automation and controls of the removed effect go with it. Those effects keep running without a reload. A chain never gets shorter than the default (track slots 0 to 4, bus slots 0 to 3): an empty slot is added at the end instead. The instrument (track slot 0) can only be emptied with slots.set. Undoable.
+         * Errors: NotFound, InvalidValue, ShowLocked.
+         */
+        removeSlot: (params: MixerRemoveSlotParams) => Promise<MixerRemoveSlotResult>;
     };
     readonly export: {
         /**

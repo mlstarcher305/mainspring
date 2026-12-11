@@ -249,7 +249,7 @@ TEST_SUITE("kinds") {
         CHECK(!TrackKinds::parse({{"id", "x"}, {"holds", {"video"}}}, d, error));
         CHECK(error.find("video") != std::string::npos);
         CHECK(!TrackKinds::parse({{"id", "x"}, {"holds", {"audio", "signal"}}}, d, error));
-        CHECK(!TrackKinds::parse({{"id", "x"}, {"slots", {{{"slot", 9}, {"kind", "builtin"}}}}}, d, error));
+        CHECK(!TrackKinds::parse({{"id", "x"}, {"slots", {{{"slot", 200}, {"kind", "builtin"}}}}}, d, error));
         CHECK(!TrackKinds::parse({{"id", "x"}, {"colour", "red"}}, d, error));
         CHECK(!TrackKinds::parse({{"id", "x"}, {"monitor", "loud"}}, d, error));
         CHECK(!TrackKinds::parse({{"id", "x"}, {"player", "granular"}}, d, error));

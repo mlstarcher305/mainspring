@@ -86,7 +86,7 @@ void StripMix::prepare(int channels, int maxBlock) {
     for (auto& d : sendDelay) d.prepare(channels);
     lastGain = -1.0f;
     lastSend.fill(0.0f);
-    lastProcessors.fill(nullptr);
+    lastSlots = nullptr;
     lastParameters = nullptr;
 }
 
@@ -95,15 +95,13 @@ StripMix::~StripMix() {
     delete parameters.load();
 }
 
-Bus::Bus(int key, std::string id) : key_(key), id_(std::move(id)) {
-    for (auto& s : inserts_) s = std::make_unique<Slot>();
-}
+Bus::Bus(int key, std::string id) : key_(key), id_(std::move(id)) {}
 
 Bus::~Bus() = default;
 
 void Bus::prepare(double sampleRate, int maxBlock, int channels) {
     (void)channels;  // buses are stereo
-    for (auto& s : inserts_) s->prepare(sampleRate, maxBlock, 2);
+    inserts_.prepare(sampleRate, maxBlock, 2);
     in_.assign(2, std::vector<float>(static_cast<size_t>(maxBlock), 0.0f));
     inPtrs_ = {in_[0].data(), in_[1].data()};
     mix.prepare(2, maxBlock);
@@ -111,7 +109,7 @@ void Bus::prepare(double sampleRate, int maxBlock, int channels) {
 
 int Bus::collectGarbage() {
     int n = 0;
-    for (auto& s : inserts_) n += s->collectGarbage();
+    n += inserts_.collectGarbage();
     return n;
 }
 
@@ -146,6 +144,7 @@ void Mixer::publish() {
 int Mixer::addBus(const std::string& id) {
     if (static_cast<int>(owned_.size()) >= kMaxBuses) return -1;
     auto b = std::make_unique<Bus>(nextKey_++, id);
+    b->inserts().setEpoch(&epoch_);
     if (prepared_) b->prepare(sampleRate_, maxBlock_, channels_);
     const int key = b->key();
     owned_.push_back(std::move(b));
@@ -203,30 +202,30 @@ Bus* Mixer::findLive(const BusList& list, int key) const {
 
 // Applies hand-set parameter values (when they or the processors change)
 // and automated parameter values to a strip's slots.
-void Mixer::runSlots(StripMix& strip, Slot* const* slots, int numSlots, const AutomationSet* autos, double q0,
+void Mixer::runSlots(StripMix& strip, Slot* first, std::span<Slot* const> rest, const AutomationSet* autos, double q0,
                      double q1) {
     (void)q1;
+    // Slot numbers count the instrument (`first`) as 0 when there is one.
+    const int offset = first ? 1 : 0;
+    const int numSlots = offset + static_cast<int>(rest.size());
+    auto slotAt = [&](int i) -> Slot* { return i < offset ? first : rest[static_cast<size_t>(i - offset)]; };
     const ParameterSet* params = strip.parameters.load(std::memory_order_acquire);
-    bool changed = params != strip.lastParameters;
-    for (int s = 0; s < numSlots && s < static_cast<int>(strip.lastProcessors.size()); ++s) {
-        const void* p = slots[s] ? slots[s]->activeProcessor() : nullptr;
-        if (p != strip.lastProcessors[static_cast<size_t>(s)]) {
-            strip.lastProcessors[static_cast<size_t>(s)] = p;
-            changed = true;
-        }
-    }
+    bool changed = params != strip.lastParameters || rest.data() != strip.lastSlots;
+    strip.lastSlots = rest.data();
+    for (int s = 0; s < numSlots; ++s)
+        if (slotAt(s)->noticeNewProcessor()) changed = true;
     if (changed && params) {
         for (const auto& v : params->values) {
-            if (v.slot < 0 || v.slot >= numSlots || !slots[v.slot]) continue;
-            if (Processor* p = slots[v.slot]->activeProcessor()) p->setParameter(v.param, v.value);
+            if (v.slot < 0 || v.slot >= numSlots) continue;
+            if (Processor* p = slotAt(v.slot)->activeProcessor()) p->setParameter(v.param, v.value);
         }
     }
     strip.lastParameters = params;
     if (!autos) return;
     for (const auto& lane : autos->lanes) {
         if (lane.target != AutomationTarget::Param || lane.points.empty()) continue;
-        if (lane.index < 0 || lane.index >= numSlots || !slots[lane.index]) continue;
-        if (Processor* p = slots[lane.index]->activeProcessor()) p->setParameter(lane.param, lane.valueAt(q0));
+        if (lane.index < 0 || lane.index >= numSlots) continue;
+        if (Processor* p = slotAt(lane.index)->activeProcessor()) p->setParameter(lane.param, lane.valueAt(q0));
     }
 }
 
@@ -310,7 +309,7 @@ void Mixer::mix(std::span<Track* const> tracks, const Clock* clocks, int activeC
         Bus* bus = list->buses[static_cast<size_t>(b)];
         for (int c = 0; c < 2; ++c) std::fill_n(bus->input()[c], numFrames, 0.0f);
         int l = 0;
-        for (int i = 0; i < Bus::kInsertSlots; ++i) l += bus->insert(i).latencySamples();
+        for (Slot* s : bus->inserts().live()) l += s->latencySamples();
         slotLat[static_cast<size_t>(b)] = l;
         bus->mix.latency.store(l, std::memory_order_relaxed);
         parent[static_cast<size_t>(b)] = indexOf(bus->mix.output.load(std::memory_order_relaxed));
@@ -349,7 +348,7 @@ void Mixer::mix(std::span<Track* const> tracks, const Clock* clocks, int activeC
         int l = 0;
         if (!t->frozen.load(std::memory_order_relaxed)) {
             l = t->instrument().latencySamples();
-            for (int i = 0; i < Track::kInsertSlots; ++i) l += t->insert(i).latencySamples();
+            for (Slot* s : t->inserts().live()) l += s->latencySamples();
         }
         t->mix.latency.store(l, std::memory_order_relaxed);
         const int dest = indexOf(t->mix.output.load(std::memory_order_relaxed));
@@ -459,11 +458,10 @@ void Mixer::mix(std::span<Track* const> tracks, const Clock* clocks, int activeC
         const AutomationSet* au = m.automationOn.load(std::memory_order_relaxed)
                                       ? m.automation.load(std::memory_order_acquire)
                                       : nullptr;
-        Slot* slots[Bus::kInsertSlots];
-        for (int s = 0; s < Bus::kInsertSlots; ++s) slots[s] = &bus->insert(s);
-        runSlots(m, slots, Bus::kInsertSlots, au, q0, q1);
+        const auto inserts = bus->inserts().live();
+        runSlots(m, nullptr, inserts, au, q0, q1);
         const TimeInfo time = TimeInfo::fromClock(clk, start, playing);
-        for (int s = 0; s < Bus::kInsertSlots; ++s) bus->insert(s).process(bus->input(), 2, numFrames, {}, time);
+        for (Slot* s : inserts) s->process(bus->input(), 2, numFrames, {}, time);
         const bool silent = bus->muted.load(std::memory_order_relaxed) ||
                             automationValue(au, AutomationTarget::Mute, 0, q1, 0.0f) > 0.5f;
         const float g1 =
@@ -517,11 +515,8 @@ void Mixer::beforeRender(std::span<Track* const> tracks, const Clock* clocks, in
         const AutomationSet* au = m.automationOn.load(std::memory_order_relaxed)
                                       ? m.automation.load(std::memory_order_acquire)
                                       : nullptr;
-        Slot* slots[1 + Track::kInsertSlots];
-        slots[0] = &t->instrument();
-        for (int i = 0; i < Track::kInsertSlots; ++i) slots[1 + i] = &t->insert(i);
         const Clock& clk = clocks[ci];
-        runSlots(m, slots, 1 + Track::kInsertSlots, au, clk.quarterAt(start), clk.quarterAt(start + numFrames));
+        runSlots(m, &t->instrument(), t->inserts().live(), au, clk.quarterAt(start), clk.quarterAt(start + numFrames));
     }
 }
 

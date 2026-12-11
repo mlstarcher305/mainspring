@@ -968,6 +968,14 @@ describe("mixer.moveSlot", () => {
   test('unknown params are refused', () => withServer([], (s) => expectError(s, "mixer.moveSlot", { notAParam: 1 }, -32602)));
 });
 
+describe("mixer.removeSlot", () => {
+  test("example: Remove the first insert", () => withServer([{"method":"mixer.setSlotBypass","params":{"strip":"bells","slot":2,"bypass":true}}], (s) => expectResult(s, "mixer.removeSlot", {"strip":"bells","slot":1}, {"strip":"bells","output":"main","sends":[{"index":0,"bus":"","level":0,"preFader":false},{"index":1,"bus":"","level":0,"preFader":false},{"index":2,"bus":"","level":0,"preFader":false},{"index":3,"bus":"","level":0,"preFader":false}],"automationEnabled":true,"automation":[],"latency":0,"slotBypass":[false,true,false,false,false],"slotMix":[1,1,1,1,1]}, ["/slotBypass/1","/slotBypass/2"])));
+  test("emits mixer.changed", () => withServer([{"method":"mixer.setSlotBypass","params":{"strip":"bells","slot":2,"bypass":true}}], (s) => expectEvent(s, "mixer.removeSlot", {"strip":"bells","slot":1}, "mixer.changed")));
+  test("over OSC: Remove the first insert", () => withServer([{"method":"mixer.setSlotBypass","params":{"strip":"bells","slot":2,"bypass":true}}], (s) => expectOscAccepted(s, "mixer.removeSlot", ["bells",1])));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "mixer.removeSlot", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "mixer.removeSlot", { notAParam: 1 }, -32602)));
+});
+
 describe("kinds.list", () => {
   test("example: The bundled kinds", () => withServer([], (s) => expectResult(s, "kinds.list", {}, {"kinds":[{"id":"audio","name":"Audio","description":"Records and plays audio clips. Listens to the first audio input.","holds":["audio"],"inputs":{"audio":true,"midi":false},"monitor":"auto","gain":0.8,"player":"stretch","slots":[],"signal":null,"editor":"audio","lane":"waveform","colour":"","controls":[],"owner":"bundled","folder":"","enabled":true,"replaces":false}]}, ["/kinds/0/id","/kinds/0/holds","/kinds/0/owner"])));
   test('unknown params are refused', () => withServer([], (s) => expectError(s, "kinds.list", { notAParam: 1 }, -32602)));

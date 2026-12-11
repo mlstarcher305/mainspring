@@ -948,7 +948,7 @@ export const commands = [
         "required": true,
         "positional": true,
         "type": "integer",
-        "description": "0 is the instrument slot; 1 to 4 are the insert effects, in order."
+        "description": "0 is the instrument slot; 1 and up are the insert effects, in order. A slot past the end of the chain grows it (to at most 127), with empty slots between."
       },
       {
         "name": "kind",
@@ -1397,7 +1397,7 @@ export const commands = [
     "namespace": "mixer",
     "verb": "set-bus-slot",
     "method": "mixer.setBusSlot",
-    "summary": "Put an effect in one of a bus's four insert slots, or empty it.",
+    "summary": "Put an effect in one of a bus's insert slots, or empty it.",
     "description": "Unlike track slots, bus effects load before the call returns. Faust needs the \"faust\" capability, plugins the \"plugins\" capability.",
     "params": [
       {
@@ -1414,7 +1414,7 @@ export const commands = [
         "required": true,
         "positional": true,
         "type": "integer",
-        "description": "0 to 3, in order."
+        "description": "0 and up, in order. A slot past the end of the chain grows it (to at most 127)."
       },
       {
         "name": "kind",
@@ -1915,7 +1915,7 @@ export const commands = [
         "required": true,
         "positional": true,
         "type": "integer",
-        "description": "The slot: 0 to 4 on tracks, 0 to 3 on buses."
+        "description": "The slot: 0 (instrument) and up on tracks, 0 and up on buses."
       }
     ],
     "example": {
@@ -1949,7 +1949,7 @@ export const commands = [
         "required": true,
         "positional": true,
         "type": "integer",
-        "description": "The slot: 0 to 4 on tracks, 0 to 3 on buses."
+        "description": "The slot: 0 (instrument) and up on tracks, 0 and up on buses."
       },
       {
         "name": "id",
@@ -4559,7 +4559,7 @@ export const commands = [
         "required": true,
         "positional": true,
         "type": "integer",
-        "description": "Track slots 0 (instrument) to 4, bus slots 0 to 3."
+        "description": "Track slots 0 (instrument) and up, bus slots 0 and up."
       },
       {
         "name": "bypass",
@@ -4602,7 +4602,7 @@ export const commands = [
         "required": true,
         "positional": true,
         "type": "integer",
-        "description": "Track slots 0 (instrument) to 4, bus slots 0 to 3."
+        "description": "Track slots 0 (instrument) and up, bus slots 0 and up."
       },
       {
         "name": "mix",
@@ -4629,7 +4629,7 @@ export const commands = [
     "verb": "move-slot",
     "method": "mixer.moveSlot",
     "summary": "Move an effect to another position in a strip's chain.",
-    "description": "Track inserts are slots 1 to 4 (the instrument in slot 0 stays put); bus and master slots are 0 to 3. Bypass, mix, parameter values, automation and pinned controls move with their effect. The effects that move are reloaded. Undoable.",
+    "description": "Track inserts are slots 1 and up (the instrument in slot 0 stays put); bus and master slots are 0 and up. Bypass, mix, parameter values, automation and pinned controls move with their effect. The effects that move are reloaded. Undoable.",
     "params": [
       {
         "name": "strip",
@@ -4664,6 +4664,40 @@ export const commands = [
         "bells",
         "1",
         "4"
+      ]
+    }
+  },
+  {
+    "namespace": "mixer",
+    "verb": "remove-slot",
+    "method": "mixer.removeSlot",
+    "summary": "Take a slot out of a strip's effect chain.",
+    "description": "The slots after it shift down one, with their bypass, mix, parameter values, automation and pinned controls; automation and controls of the removed effect go with it. Those effects keep running without a reload. A chain never gets shorter than the default (track slots 0 to 4, bus slots 0 to 3): an empty slot is added at the end instead. The instrument (track slot 0) can only be emptied with slots.set. Undoable.",
+    "params": [
+      {
+        "name": "strip",
+        "flag": "strip",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The track, bus or \"master\"."
+      },
+      {
+        "name": "slot",
+        "flag": "slot",
+        "required": true,
+        "positional": true,
+        "type": "integer",
+        "description": "The slot to take out: 1 and up on tracks, 0 and up on buses."
+      }
+    ],
+    "example": {
+      "name": "Remove the first insert",
+      "argv": [
+        "mixer",
+        "remove-slot",
+        "bells",
+        "1"
       ]
     }
   },

@@ -115,6 +115,14 @@ void SessionApi::bindControls() {
         return stripJson(strip);
     });
 
+    api_.on("mixer.removeSlot", [this](const json& p, CallContext&) {
+        const std::string strip = p["strip"].get<std::string>();
+        stripJson(strip);
+        std::string error;
+        if (!session_.removeSlot(strip, p["slot"].get<int>(), error)) throw ApiError(errc::InvalidValue, error);
+        return stripJson(strip);
+    });
+
     api_.on("mixer.setControl", [this](const json& p, CallContext&) {
         const std::string strip = p["strip"].get<std::string>();
         controlsJson(strip);  // NotFound

@@ -178,7 +178,7 @@ public:
     float lastGain = -1.0f, lastPan = 0.0f;
     std::array<double, 2> meanSquare{};  // RMS meter state
     std::array<float, kMaxSends> lastSend{};
-    std::array<const void*, 5> lastProcessors{};  // to notice a slot's new processor
+    const void* lastSlots = nullptr;  // the slot list last seen, to notice a change
     const ParameterSet* lastParameters = nullptr;
 };
 
@@ -187,6 +187,7 @@ public:
 // of hardware outputs. No bus is special: there is no built-in master.
 class Bus {
 public:
+    // Insert slots a new bus starts with; any number can be added.
     static constexpr int kInsertSlots = 4;
 
     Bus(int key, std::string id);
@@ -200,7 +201,8 @@ public:
     std::atomic<int> clockIndex{0};  // the clock its automation and effects follow
     std::atomic<float> peak{0.0f};
 
-    Slot& insert(int i) { return *inserts_[static_cast<size_t>(i)]; }
+    Slot& insert(int i) { return inserts_.at(i); }
+    SlotChain& inserts() { return inserts_; }
     StripMix mix;
 
     // Engine internals.
@@ -211,7 +213,7 @@ public:
 private:
     int key_;
     std::string id_;
-    std::array<std::unique_ptr<Slot>, kInsertSlots> inserts_;
+    SlotChain inserts_{kInsertSlots};
     std::vector<std::vector<float>> in_;
     std::vector<float*> inPtrs_;
 };
@@ -272,7 +274,7 @@ private:
     };
     void publish();
     Bus* findLive(const BusList& list, int key) const;
-    void runSlots(StripMix& strip, Slot* const* slots, int numSlots, const AutomationSet* autos,
+    void runSlots(StripMix& strip, Slot* first, std::span<Slot* const> rest, const AutomationSet* autos,
                   double q0, double q1);
     void applyFader(StripMix& strip, float* const* in, int numFrames, float g0, float g1, float p0, float p1,
                     float* peak);
