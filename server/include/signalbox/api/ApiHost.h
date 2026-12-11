@@ -8,6 +8,7 @@
 #include <string>
 #include <vector>
 
+#include "signalbox/SampleLibrary.h"
 #include "signalbox/Session.h"
 #include "signalbox/api/Api.h"
 #include "signalbox/api/ExtensionHost.h"
@@ -57,6 +58,9 @@ public:
         // are turned off is kept in the user folder's settings.json.
         std::string bundledModulesDir;
         std::string modulesDir;
+        // The sample library's data (index and the user's tags); empty:
+        // ~/.signalbox/samples, "-": kept in memory only.
+        std::string samplesDir;
     };
 
     ApiHost(Session& session, Options options);
@@ -105,6 +109,9 @@ public:
     json enabledModules();
     const std::string& modulesFolder() const { return options_.modulesDir; }
 
+    // The sample library (samples.*); lives as long as the host.
+    SampleLibrary& samples() { return *samples_; }
+
     Api& api() { return *api_; }
     ExtensionHost* extensions() { return extensions_.get(); }
     // Themes live as long as the host, across server restarts.
@@ -120,6 +127,14 @@ public:
 private:
     void stopServer();
     void bindLibrary();
+    void bindSamples();
+    json previewJson() const;
+  public:
+    // Auditions a file (the app's browser and samples.preview): with sync, a
+    // sample with a tempo follows the first clock, in time with the beat
+    // when the transport runs. Throws std::runtime_error when unreadable.
+    void preview(const std::string& path, bool sync, bool loop, float gain = 0.7f, double start = 0.0);
+  private:
     json moduleItems();
     std::vector<std::string> disabledModules() const;
     void setModuleEnabled(const std::string& id, bool on);
@@ -133,6 +148,10 @@ private:
     std::unique_ptr<ExtensionHost> extensions_;
     std::unique_ptr<ThemeStore> themes_;
     std::unique_ptr<LayoutStore> layouts_;
+    std::unique_ptr<SampleLibrary> samples_;
+    uint64_t samplesSeen_ = 0;
+    double previewBpm_ = 0.0;  // the sample's tempo while a tempo-synced preview plays
+    int64_t samplesPublishMs_ = 0;
     std::vector<std::pair<std::string, std::string>> lastLayoutFiles_;
     int64_t lastPublishMs_ = 0;
 };

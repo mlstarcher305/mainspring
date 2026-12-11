@@ -119,6 +119,7 @@ public:
         cmdShortcuts, cmdAddMarker, cmdPrevMarker, cmdNextMarker, cmdViewBrowser, cmdImport,
         cmdCueGo, cmdViewCues, cmdViewStage,
         cmdExportMix, cmdCopy, cmdPaste, cmdAddDrums, cmdSnap,
+        cmdFindMissing,
     };
     juce::ApplicationCommandManager& commands() { return commands_; }
 
@@ -141,6 +142,7 @@ private:
     void rememberProject(const std::string& path);
     juce::StringArray recent_;
     std::string recentSeen_ = "\x01";  // forces a first read
+    std::string missingSeen_;           // the project last checked for missing audio
     void saveShortcuts();
     struct ShortcutSaver;
     std::unique_ptr<ShortcutSaver> shortcutSaver_;

@@ -13,7 +13,7 @@ const daemon = process.env.SIGNALBOXD ?? join(repoRoot, 'build', 'tools', 'signa
 export async function withDaemon(fn, { scene } = {}) {
   if (!existsSync(daemon)) throw new Error(`signalboxd not found at ${daemon}; build it or set SIGNALBOXD`);
   const tmp = mkdtempSync(join(tmpdir(), 'signalbox-mcp-'));
-  const args = [...(scene ? [scene] : []), '--port', '0', '--osc-port', '-1', '--ready-json', '--extensions-file', join(tmp, 'extensions.json'), '--kinds-dir', join(tmp, 'kinds'), '--modules-dir', join(tmp, 'modules')];
+  const args = [...(scene ? [scene] : []), '--port', '0', '--osc-port', '-1', '--ready-json', '--extensions-file', join(tmp, 'extensions.json'), '--kinds-dir', join(tmp, 'kinds'), '--modules-dir', join(tmp, 'modules'), '--samples-dir', join(tmp, 'samples')];
   const proc = spawn(daemon, args, { stdio: ['ignore', 'pipe', 'pipe'] });
   let stderr = '';
   proc.stderr.on('data', (d) => (stderr += d));

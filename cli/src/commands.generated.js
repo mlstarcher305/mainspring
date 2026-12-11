@@ -170,40 +170,6 @@ export const commands = [
     }
   },
   {
-    "namespace": "transport",
-    "verb": "set-quantize",
-    "method": "transport.setQuantize",
-    "summary": "Set launch quantize: when locates, Stop and cue jumps happen while playing.",
-    "description": "Saved with the project. See LaunchQuantize.",
-    "params": [
-      {
-        "name": "quantize",
-        "flag": "quantize",
-        "required": true,
-        "positional": true,
-        "type": "string",
-        "enum": [
-          "none",
-          "1/4",
-          "1/2",
-          "1bar",
-          "2bars",
-          "4bars",
-          "8bars"
-        ],
-        "description": "none, 1/4, 1/2, 1bar, 2bars, 4bars or 8bars."
-      }
-    ],
-    "example": {
-      "name": "Jumps wait for the next bar",
-      "argv": [
-        "transport",
-        "set-quantize",
-        "1bar"
-      ]
-    }
-  },
-  {
     "namespace": "clocks",
     "verb": "list",
     "method": "clocks.list",
@@ -1051,117 +1017,6 @@ export const commands = [
         "builtin",
         "--name",
         "synth"
-      ]
-    }
-  },
-  {
-    "namespace": "racks",
-    "verb": "get",
-    "method": "racks.get",
-    "summary": "Read the rack in a slot: its chains, devices, zones and macros.",
-    "description": "Load a new rack with slots.set kind \"rack\" (name \"audio\" or \"instrument\"), or wrap what a slot holds with racks.group. Its knobs are ordinary parameters of the slot: see mixer.parameters.",
-    "params": [
-      {
-        "name": "strip",
-        "flag": "strip",
-        "required": true,
-        "positional": true,
-        "type": "string",
-        "description": "The track or group."
-      },
-      {
-        "name": "slot",
-        "flag": "slot",
-        "required": true,
-        "positional": true,
-        "type": "integer",
-        "description": "The slot that holds the rack."
-      }
-    ],
-    "example": {
-      "name": "Read a new audio rack",
-      "argv": [
-        "racks",
-        "get",
-        "drums",
-        "1"
-      ]
-    }
-  },
-  {
-    "namespace": "racks",
-    "verb": "set",
-    "method": "racks.set",
-    "summary": "Change a rack: add or remove chains and devices, set zones, map macros, add modulators.",
-    "description": "Send the whole rack back with your changes. Devices whose id and source stay the same keep running (with their sound and settings); new ones load now, removed ones stop. Give new chains, devices and modulators new ids (c, d and m followed by a number, see nextId). A macro moves each mapped device parameter from min (macro at 0) to max (macro at 1). One undo step. Modulators move macros by themselves; their settings are parameters (see Rack).",
-    "params": [
-      {
-        "name": "strip",
-        "flag": "strip",
-        "required": true,
-        "positional": true,
-        "type": "string",
-        "description": "The track or group."
-      },
-      {
-        "name": "slot",
-        "flag": "slot",
-        "required": true,
-        "positional": true,
-        "type": "integer",
-        "description": "The slot that holds the rack."
-      },
-      {
-        "name": "rack",
-        "flag": "rack",
-        "required": true,
-        "positional": true,
-        "type": "json",
-        "description": "The rack as racks.get gives it (errors and now are ignored)."
-      }
-    ],
-    "example": {
-      "name": "A dry chain and a wet chain picked by the chain selector",
-      "argv": [
-        "racks",
-        "set",
-        "drums",
-        "1",
-        "{\"type\":\"audio\",\"chains\":[{\"id\":\"c1\",\"name\":\"Dry\",\"devices\":[]},{\"id\":\"c2\",\"name\":\"Wet\",\"select\":[64,127],\"devices\":[]}],\"macros\":[{\"name\":\"Space\"}]}"
-      ]
-    }
-  },
-  {
-    "namespace": "racks",
-    "verb": "group",
-    "method": "racks.group",
-    "summary": "Put what a slot holds into a new rack, as its first chain.",
-    "description": "The device keeps its settings, parameter values, automation and controls (their targets move from param:SLOT:ID to param:SLOT:dN.ID). An instrument slot becomes an instrument rack, an effect an audio rack. One undo step.",
-    "params": [
-      {
-        "name": "strip",
-        "flag": "strip",
-        "required": true,
-        "positional": true,
-        "type": "string",
-        "description": "The track or group."
-      },
-      {
-        "name": "slot",
-        "flag": "slot",
-        "required": true,
-        "positional": true,
-        "type": "integer",
-        "description": "The slot that holds the rack."
-      }
-    ],
-    "example": {
-      "name": "Wrap the synth in an instrument rack",
-      "argv": [
-        "racks",
-        "group",
-        "drums",
-        "0"
       ]
     }
   },
@@ -4927,6 +4782,513 @@ export const commands = [
     }
   },
   {
+    "namespace": "samples",
+    "verb": "roots",
+    "method": "samples.roots",
+    "summary": "List the library folders and how the scan is going.",
+    "description": "Library folders are the user's sample folders; everything under them is indexed in the background.",
+    "params": [],
+    "example": {
+      "name": "A new library",
+      "argv": [
+        "samples",
+        "roots"
+      ]
+    }
+  },
+  {
+    "namespace": "samples",
+    "verb": "add-root",
+    "method": "samples.addRoot",
+    "summary": "Add a sample folder to the library and scan it.",
+    "description": "Scanning runs in the background (samples.changed reports progress). A folder inside one already in the library is refused; a parent of folders in the library takes their place.",
+    "localOnly": true,
+    "params": [
+      {
+        "name": "path",
+        "flag": "path",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The folder."
+      }
+    ],
+    "example": {
+      "name": "Add a folder",
+      "argv": [
+        "samples",
+        "add-root",
+        "{repo}/tests/references"
+      ]
+    }
+  },
+  {
+    "namespace": "samples",
+    "verb": "remove-root",
+    "method": "samples.removeRoot",
+    "summary": "Take a folder out of the library.",
+    "description": "Its samples leave the index; tags and favorites are kept and come back if the folder is added again. No files are touched.",
+    "localOnly": true,
+    "params": [
+      {
+        "name": "path",
+        "flag": "path",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The folder, as samples.roots lists it."
+      }
+    ]
+  },
+  {
+    "namespace": "samples",
+    "verb": "scan",
+    "method": "samples.scan",
+    "summary": "Look for new, changed and deleted files in the library folders.",
+    "description": "Returns at once; only new or changed files are analysed again.",
+    "params": [
+      {
+        "name": "path",
+        "flag": "path",
+        "required": false,
+        "positional": false,
+        "type": "string",
+        "description": "One library folder; left out, all of them."
+      }
+    ],
+    "example": {
+      "name": "Nothing to scan",
+      "argv": [
+        "samples",
+        "scan"
+      ]
+    }
+  },
+  {
+    "namespace": "samples",
+    "verb": "search",
+    "method": "samples.search",
+    "summary": "Find samples by words, type, tempo, key, tags and more.",
+    "description": "Every word must appear in the name, folders, category, tags, collections or key; a word starting with - must not. With a tempo range, samples without a tempo are left out.",
+    "params": [
+      {
+        "name": "text",
+        "flag": "text",
+        "required": false,
+        "positional": false,
+        "type": "string",
+        "description": "Words to look for."
+      },
+      {
+        "name": "type",
+        "flag": "type",
+        "required": false,
+        "positional": false,
+        "type": "string",
+        "enum": [
+          "loop",
+          "one-shot",
+          ""
+        ],
+        "description": "Only loops or only one-shots."
+      },
+      {
+        "name": "category",
+        "flag": "category",
+        "required": false,
+        "positional": false,
+        "type": "string",
+        "description": "Only this category (see Sample.category)."
+      },
+      {
+        "name": "bpmMin",
+        "flag": "bpm-min",
+        "required": false,
+        "positional": false,
+        "type": "number",
+        "description": "Slowest tempo."
+      },
+      {
+        "name": "bpmMax",
+        "flag": "bpm-max",
+        "required": false,
+        "positional": false,
+        "type": "number",
+        "description": "Fastest tempo."
+      },
+      {
+        "name": "key",
+        "flag": "key",
+        "required": false,
+        "positional": false,
+        "type": "string",
+        "description": "Only this key (C, F#m, Bb minor ...)."
+      },
+      {
+        "name": "keyRelative",
+        "flag": "key-relative",
+        "required": false,
+        "positional": false,
+        "type": "boolean",
+        "description": "Also the relative major or minor (Am with C)."
+      },
+      {
+        "name": "favorites",
+        "flag": "favorites",
+        "required": false,
+        "positional": false,
+        "type": "boolean",
+        "description": "Only favorites."
+      },
+      {
+        "name": "tag",
+        "flag": "tag",
+        "required": false,
+        "positional": false,
+        "type": "string",
+        "description": "Only samples with this tag."
+      },
+      {
+        "name": "collection",
+        "flag": "collection",
+        "required": false,
+        "positional": false,
+        "type": "string",
+        "description": "Only samples in this collection."
+      },
+      {
+        "name": "root",
+        "flag": "root",
+        "required": false,
+        "positional": false,
+        "type": "string",
+        "description": "Only under this library folder."
+      },
+      {
+        "name": "maxSeconds",
+        "flag": "max-seconds",
+        "required": false,
+        "positional": false,
+        "type": "number",
+        "description": "Only samples this short or shorter."
+      },
+      {
+        "name": "sort",
+        "flag": "sort",
+        "required": false,
+        "positional": false,
+        "type": "string",
+        "enum": [
+          "name",
+          "bpm",
+          "key",
+          "length",
+          "recent",
+          "added"
+        ],
+        "description": "Order: name (default), bpm, key, length, recent (last used first), added (newest file first)."
+      },
+      {
+        "name": "offset",
+        "flag": "offset",
+        "required": false,
+        "positional": false,
+        "type": "integer",
+        "description": "Skip this many (paging)."
+      },
+      {
+        "name": "limit",
+        "flag": "limit",
+        "required": false,
+        "positional": false,
+        "type": "integer",
+        "description": "At most this many (default 100)."
+      }
+    ],
+    "example": {
+      "name": "An empty library",
+      "argv": [
+        "samples",
+        "search",
+        "--text",
+        "kick",
+        "--type",
+        "one-shot"
+      ]
+    }
+  },
+  {
+    "namespace": "samples",
+    "verb": "get",
+    "method": "samples.get",
+    "summary": "One sample's details.",
+    "params": [
+      {
+        "name": "path",
+        "flag": "path",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The file."
+      }
+    ]
+  },
+  {
+    "namespace": "samples",
+    "verb": "update",
+    "method": "samples.update",
+    "summary": "Favorite, tag or file a sample, or correct its tempo, key, type or category.",
+    "description": "Only the fields given change. tags and collections replace the lists. null puts tempo, key, type or category back to what analysis found. A file outside the library can be tagged from this computer too; it is analysed on the spot.",
+    "params": [
+      {
+        "name": "path",
+        "flag": "path",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The file."
+      },
+      {
+        "name": "favorite",
+        "flag": "favorite",
+        "required": false,
+        "positional": false,
+        "type": "boolean",
+        "description": "Star it."
+      },
+      {
+        "name": "tags",
+        "flag": "tags",
+        "required": false,
+        "positional": false,
+        "type": "json",
+        "description": "Its tags, all of them."
+      },
+      {
+        "name": "collections",
+        "flag": "collections",
+        "required": false,
+        "positional": false,
+        "type": "json",
+        "description": "The collections it is in, all of them."
+      },
+      {
+        "name": "bpm",
+        "flag": "bpm",
+        "required": false,
+        "positional": false,
+        "type": "json",
+        "description": "Its tempo; 0 for none; null: back to the detected one."
+      },
+      {
+        "name": "key",
+        "flag": "key",
+        "required": false,
+        "positional": false,
+        "type": "json",
+        "description": "Its key; empty for none; null: back to the detected one."
+      },
+      {
+        "name": "type",
+        "flag": "type",
+        "required": false,
+        "positional": false,
+        "type": "json",
+        "description": "Loop or one-shot; null: back to the detected one."
+      },
+      {
+        "name": "category",
+        "flag": "category",
+        "required": false,
+        "positional": false,
+        "type": "json",
+        "description": "Its category; null: back to the detected one."
+      }
+    ]
+  },
+  {
+    "namespace": "samples",
+    "verb": "facets",
+    "method": "samples.facets",
+    "summary": "What the library holds: counts by category, key, tag and collection.",
+    "description": "Useful for filter menus.",
+    "params": [],
+    "example": {
+      "name": "An empty library",
+      "argv": [
+        "samples",
+        "facets"
+      ]
+    }
+  },
+  {
+    "namespace": "samples",
+    "verb": "rename-collection",
+    "method": "samples.renameCollection",
+    "summary": "Rename a collection, or remove it (empty name) from every sample.",
+    "params": [
+      {
+        "name": "from",
+        "flag": "from",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The collection."
+      },
+      {
+        "name": "to",
+        "flag": "to",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "Its new name; empty removes it."
+      }
+    ],
+    "example": {
+      "name": "No such collection",
+      "argv": [
+        "samples",
+        "rename-collection",
+        "Old",
+        "New"
+      ]
+    }
+  },
+  {
+    "namespace": "samples",
+    "verb": "preview",
+    "method": "samples.preview",
+    "summary": "Audition a sample on the main outputs, transport running or not.",
+    "description": "Starting another sample replaces the one playing. With sync, a sample with a tempo is stretched to the project tempo (pitch kept) and, when the transport runs, starts in time with the beat.",
+    "localOnly": true,
+    "params": [
+      {
+        "name": "path",
+        "flag": "path",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "Any audio file on this computer."
+      },
+      {
+        "name": "sync",
+        "flag": "sync",
+        "required": false,
+        "positional": false,
+        "type": "boolean",
+        "description": "Follow the project tempo."
+      },
+      {
+        "name": "loop",
+        "flag": "loop",
+        "required": false,
+        "positional": false,
+        "type": "boolean",
+        "description": "Repeat until stopped."
+      },
+      {
+        "name": "gain",
+        "flag": "gain",
+        "required": false,
+        "positional": false,
+        "type": "number",
+        "description": "Level, default 0.7."
+      },
+      {
+        "name": "start",
+        "flag": "start",
+        "required": false,
+        "positional": false,
+        "type": "number",
+        "description": "Start this many seconds in."
+      }
+    ]
+  },
+  {
+    "namespace": "samples",
+    "verb": "stop-preview",
+    "method": "samples.stopPreview",
+    "summary": "Stop auditioning.",
+    "params": [],
+    "example": {
+      "name": "Stop",
+      "argv": [
+        "samples",
+        "stop-preview"
+      ]
+    }
+  },
+  {
+    "namespace": "samples",
+    "verb": "preview-state",
+    "method": "samples.previewState",
+    "summary": "What is being auditioned, and where it is.",
+    "params": [],
+    "example": {
+      "name": "Nothing playing",
+      "argv": [
+        "samples",
+        "preview-state"
+      ]
+    }
+  },
+  {
+    "namespace": "samples",
+    "verb": "missing",
+    "method": "samples.missing",
+    "summary": "Audio files the open project uses that can't be found, with library files of the same name.",
+    "description": "Clips whose file is missing play silence until relinked; saving keeps the path they expect.",
+    "params": [],
+    "example": {
+      "name": "Nothing missing",
+      "argv": [
+        "samples",
+        "missing"
+      ]
+    }
+  },
+  {
+    "namespace": "samples",
+    "verb": "relink",
+    "method": "samples.relink",
+    "summary": "Point every clip that uses a missing (or any) file at another WAV file.",
+    "description": "Each clip keeps where it starts and which part of the source it plays. Undoable.",
+    "localOnly": true,
+    "params": [
+      {
+        "name": "from",
+        "flag": "from",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The file the clips use now."
+      },
+      {
+        "name": "to",
+        "flag": "to",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The WAV file to use instead."
+      }
+    ]
+  },
+  {
+    "namespace": "samples",
+    "verb": "relink-found",
+    "method": "samples.relinkFound",
+    "summary": "Relink every missing file that the library has a likely match for.",
+    "description": "A match is a library file with the same name (the same size wins). Undoable, one step per file. Each relinked track sends track.changed.",
+    "params": [],
+    "example": {
+      "name": "Nothing missing",
+      "argv": [
+        "samples",
+        "relink-found"
+      ]
+    }
+  },
+  {
     "namespace": "tracks",
     "verb": "set-midi-output",
     "method": "tracks.setMidiOutput",
@@ -4967,6 +5329,117 @@ export const commands = [
         "IAC Driver Bus 1",
         "--channel",
         "2"
+      ]
+    }
+  },
+  {
+    "namespace": "racks",
+    "verb": "get",
+    "method": "racks.get",
+    "summary": "Read the rack in a slot: its chains, devices, zones and macros.",
+    "description": "Load a new rack with slots.set kind \"rack\" (name \"audio\" or \"instrument\"), or wrap what a slot holds with racks.group. Its knobs are ordinary parameters of the slot: see mixer.parameters.",
+    "params": [
+      {
+        "name": "strip",
+        "flag": "strip",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The track or group."
+      },
+      {
+        "name": "slot",
+        "flag": "slot",
+        "required": true,
+        "positional": true,
+        "type": "integer",
+        "description": "The slot that holds the rack."
+      }
+    ],
+    "example": {
+      "name": "Read a new audio rack",
+      "argv": [
+        "racks",
+        "get",
+        "drums",
+        "1"
+      ]
+    }
+  },
+  {
+    "namespace": "racks",
+    "verb": "set",
+    "method": "racks.set",
+    "summary": "Change a rack: add or remove chains and devices, set zones, map macros, add modulators.",
+    "description": "Send the whole rack back with your changes. Devices whose id and source stay the same keep running (with their sound and settings); new ones load now, removed ones stop. Give new chains, devices and modulators new ids (c, d and m followed by a number, see nextId). A macro moves each mapped device parameter from min (macro at 0) to max (macro at 1). One undo step. Modulators move macros by themselves; their settings are parameters (see Rack).",
+    "params": [
+      {
+        "name": "strip",
+        "flag": "strip",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The track or group."
+      },
+      {
+        "name": "slot",
+        "flag": "slot",
+        "required": true,
+        "positional": true,
+        "type": "integer",
+        "description": "The slot that holds the rack."
+      },
+      {
+        "name": "rack",
+        "flag": "rack",
+        "required": true,
+        "positional": true,
+        "type": "json",
+        "description": "The rack as racks.get gives it (errors and now are ignored)."
+      }
+    ],
+    "example": {
+      "name": "A dry chain and a wet chain picked by the chain selector",
+      "argv": [
+        "racks",
+        "set",
+        "drums",
+        "1",
+        "{\"type\":\"audio\",\"chains\":[{\"id\":\"c1\",\"name\":\"Dry\",\"devices\":[]},{\"id\":\"c2\",\"name\":\"Wet\",\"select\":[64,127],\"devices\":[]}],\"macros\":[{\"name\":\"Space\"}]}"
+      ]
+    }
+  },
+  {
+    "namespace": "racks",
+    "verb": "group",
+    "method": "racks.group",
+    "summary": "Put what a slot holds into a new rack, as its first chain.",
+    "description": "The device keeps its settings, parameter values, automation and controls (their targets move from param:SLOT:ID to param:SLOT:dN.ID). An instrument slot becomes an instrument rack, an effect an audio rack. One undo step.",
+    "params": [
+      {
+        "name": "strip",
+        "flag": "strip",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The track or group."
+      },
+      {
+        "name": "slot",
+        "flag": "slot",
+        "required": true,
+        "positional": true,
+        "type": "integer",
+        "description": "The slot that holds the rack."
+      }
+    ],
+    "example": {
+      "name": "Wrap the synth in an instrument rack",
+      "argv": [
+        "racks",
+        "group",
+        "drums",
+        "0"
       ]
     }
   },
@@ -5563,6 +6036,40 @@ export const commands = [
     }
   },
   {
+    "namespace": "transport",
+    "verb": "set-quantize",
+    "method": "transport.setQuantize",
+    "summary": "Set launch quantize: when locates, Stop and cue jumps happen while playing.",
+    "description": "Saved with the project. See LaunchQuantize.",
+    "params": [
+      {
+        "name": "quantize",
+        "flag": "quantize",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "enum": [
+          "none",
+          "1/4",
+          "1/2",
+          "1bar",
+          "2bars",
+          "4bars",
+          "8bars"
+        ],
+        "description": "none, 1/4, 1/2, 1bar, 2bars, 4bars or 8bars."
+      }
+    ],
+    "example": {
+      "name": "Jumps wait for the next bar",
+      "argv": [
+        "transport",
+        "set-quantize",
+        "1bar"
+      ]
+    }
+  },
+  {
     "namespace": "cues",
     "verb": "list",
     "method": "cues.list",
@@ -5974,6 +6481,10 @@ export const events = [
   {
     "name": "performance.dropout",
     "summary": "The audio ran late or the device dropped out. Sent at most once a second while it keeps happening."
+  },
+  {
+    "name": "samples.changed",
+    "summary": "The sample library changed: a scan made progress or finished, or a sample was tagged, starred or corrected. At most a few times a second."
   },
   {
     "name": "cues.changed",

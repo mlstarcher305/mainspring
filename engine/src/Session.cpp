@@ -89,6 +89,7 @@ bool sameSource(const SlotSpec& a, const SlotSpec& b) {
 // ------------------------------------------------------------------ lifetime
 
 Session::Session() {
+    preview_ = std::make_unique<Preview>();
     mixer_ = std::make_unique<SessionMixer>();
     // Undo and redo restore the mixer from the project JSON too.
     setApplyExtraJson([this](const nlohmann::json& j) {
@@ -158,6 +159,7 @@ void Session::prepare(double sampleRate, int maxBlockSize, int numInputs, int nu
     numOutputs_ = numOutputs;
     devicePrepared_ = true;
     engine_->prepare(sampleRate, maxBlockSize, 2);
+    preview_->prepare(sampleRate, maxBlockSize);
     takes_.clear();
     takesActive_ = false;
     handledPasses_ = engine_->recordPasses();
@@ -184,6 +186,7 @@ void Session::process(const float* const* in, int numInputs, float* const* out, 
         for (int c = 0; c < numOutputs; ++c) std::fill_n(out[c], numFrames, 0.0f);
     }
     epoch_.leave();
+    preview_->process(out, numOutputs, numFrames);
     if (numFrames > 0) {
         const double budget = static_cast<double>(numFrames) / sampleRate_;
         const double l = std::chrono::duration<double>(std::chrono::steady_clock::now() - began).count() / budget;
@@ -334,6 +337,7 @@ void Session::idle() {
     if (!ports_.empty()) pumpSignals(wallMs());
     engine_->collectGarbage();
     retired_.collect();
+    preview_->collect();
     syncCuePlan();
 
     // Finished background loads.
@@ -2214,7 +2218,8 @@ bool Session::save(const std::string& folder, std::string& error) {
         if (m.frozen) audioClips.push_back(&*m.frozen);
         for (Clip* cp : audioClips) {
             Clip& c = *cp;
-            if (c.type != Clip::Type::Audio) continue;
+            // A missing file keeps its path, so relinking can still find it.
+            if (c.type != Clip::Type::Audio || c.missing) continue;
             const fs::path src = c.file;
             const fs::path dst = root / "audio" / src.filename();
             if (fs::exists(dst, ec) && fs::equivalent(src, dst, ec)) continue;
@@ -2461,7 +2466,9 @@ std::vector<Clip> Session::clipsFromJson(const json& t, const std::string& track
                 clip.offset = c.value("contentOffset", 0.0);
                 clip.loopLength = c.value("loop", 0.0);
             }
-            clip.audio = loadAudio(clip.file);
+            std::error_code missingEc;
+            clip.missing = !fs::exists(clip.file, missingEc);
+            clip.audio = loadAudio(clip.file, clip.sourceOffset + clip.sourceFrames);
         } else {
             clip.type = Clip::Type::Midi;
             clip.length = c.value("length", 4.0);
@@ -2482,8 +2489,17 @@ std::vector<Clip> Session::clipsFromJson(const json& t, const std::string& track
     return clips;
 }
 
-std::shared_ptr<const AudioData> Session::loadAudio(const std::string& file) {
+std::shared_ptr<const AudioData> Session::loadAudio(const std::string& file, int64_t missingFrames) {
     if (auto it = audioCache_.find(file); it != audioCache_.end()) return it->second;
+    if (std::error_code ec; missingFrames >= 0 && !fs::exists(file, ec)) {
+        // Silence as long as the clips need (a second when unknown), not
+        // cached, so the file is looked for again next time.
+        auto silence = std::make_shared<AudioData>();
+        silence->sampleRate = sampleRate_ > 0 ? sampleRate_ : 48000.0;
+        const auto frames = missingFrames > 0 ? missingFrames : static_cast<int64_t>(silence->sampleRate);
+        silence->channels.assign(1, std::vector<float>(static_cast<size_t>(std::min<int64_t>(frames, int64_t{1} << 31)), 0.0f));
+        return silence;
+    }
     auto audio = std::make_shared<AudioData>();
     std::string err;
     if (!readWav(file, *audio, err)) throw std::runtime_error("clip audio: " + err);

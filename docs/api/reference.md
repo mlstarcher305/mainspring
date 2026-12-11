@@ -350,54 +350,6 @@ await ms.transport.setLoop({ enabled: true, startSeconds: 0, endSeconds: 4 });
 }
 ```
 
-### transport.setQuantize
-
-Set launch quantize: when locates, Stop and cue jumps happen while playing. Saved with the project. See LaunchQuantize.
-
-| Parameter | Type | Required | Description |
-|---|---|---|---|
-| `quantize` | `LaunchQuantize` | yes | none, 1/4, 1/2, 1bar, 2bars, 4bars or 8bars. (one of "none", "1/4", "1/2", "1bar", "2bars", "4bars", "8bars") |
-
-Result: `TransportState`
-
-OSC: `/signalbox/transport/setQuantize` with arguments `quantize`
-
-Sends: `transport.changed`
-
-Example, Jumps wait for the next bar:
-
-```ts
-await ms.transport.setQuantize({ quantize: "1bar" });
-```
-
-```json
-{
-  "jsonrpc": "2.0",
-  "id": 1,
-  "method": "transport.setQuantize",
-  "params": {
-    "quantize": "1bar"
-  }
-}
-```
-
-```json
-{
-  "playing": false,
-  "recording": false,
-  "sampleRate": 48000,
-  "positionSamples": 0,
-  "positionSeconds": 0,
-  "loop": {
-    "enabled": false,
-    "startSeconds": 0,
-    "endSeconds": 0
-  },
-  "quantize": "1bar",
-  "pending": null
-}
-```
-
 ### clocks.list
 
 List every clock with its tempo, meter, link and position.
@@ -1847,221 +1799,6 @@ await ms.slots.set({ track: "bells", slot: 0, kind: "builtin", name: "sampler", 
   "loading": true,
   "error": "",
   "bypassedForCpu": false
-}
-```
-
-### racks.get
-
-Read the rack in a slot: its chains, devices, zones and macros. Load a new rack with slots.set kind "rack" (name "audio" or "instrument"), or wrap what a slot holds with racks.group. Its knobs are ordinary parameters of the slot: see mixer.parameters.
-
-| Parameter | Type | Required | Description |
-|---|---|---|---|
-| `strip` | `StripId` | yes | The track or group. (1 to 64 characters) |
-| `slot` | `number` | yes | The slot that holds the rack. (≥ 0, ≤ 127) |
-
-Result: `Rack`
-
-Errors: 1001 Not found (Names the clock or track that does not exist.)
-
-OSC: `/signalbox/racks/get` with arguments `strip`, `slot`
-
-Example, Read a new audio rack (after slots.set):
-
-```ts
-await ms.racks.get({ strip: "drums", slot: 1 });
-```
-
-```json
-{
-  "jsonrpc": "2.0",
-  "id": 1,
-  "method": "racks.get",
-  "params": {
-    "strip": "drums",
-    "slot": 1
-  }
-}
-```
-
-```json
-{
-  "type": "audio",
-  "nextId": 2,
-  "chains": [
-    {
-      "id": "c1",
-      "name": "Chain 1",
-      "devices": []
-    }
-  ],
-  "macros": [
-    {},
-    {},
-    {},
-    {},
-    {},
-    {},
-    {},
-    {}
-  ],
-  "errors": {}
-}
-```
-
-### racks.set
-
-Change a rack: add or remove chains and devices, set zones, map macros, add modulators. Send the whole rack back with your changes. Devices whose id and source stay the same keep running (with their sound and settings); new ones load now, removed ones stop. Give new chains, devices and modulators new ids (c, d and m followed by a number, see nextId). A macro moves each mapped device parameter from min (macro at 0) to max (macro at 1). One undo step. Modulators move macros by themselves; their settings are parameters (see Rack).
-
-| Parameter | Type | Required | Description |
-|---|---|---|---|
-| `strip` | `StripId` | yes | The track or group. (1 to 64 characters) |
-| `slot` | `number` | yes | The slot that holds the rack. (≥ 0, ≤ 127) |
-| `rack` | `Rack` | yes | The rack as racks.get gives it (errors and now are ignored). |
-
-Result: `Rack`
-
-Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1003 Capability unavailable (This server was built without the capability the call needs.); 1007 Only from this computer (File access is only allowed to programs on the same computer as Signalbox.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
-
-OSC: not available.
-
-Sends: `slot.changed`
-
-Example, A dry chain and a wet chain picked by the chain selector (after slots.set):
-
-```ts
-await ms.racks.set({ strip: "drums", slot: 1, rack: {type: "audio", chains: [{id: "c1", name: "Dry", devices: []}, {id: "c2", name: "Wet", select: [64, 127], devices: []}], macros: [{name: "Space"}]} });
-```
-
-```json
-{
-  "jsonrpc": "2.0",
-  "id": 1,
-  "method": "racks.set",
-  "params": {
-    "strip": "drums",
-    "slot": 1,
-    "rack": {
-      "type": "audio",
-      "chains": [
-        {
-          "id": "c1",
-          "name": "Dry",
-          "devices": []
-        },
-        {
-          "id": "c2",
-          "name": "Wet",
-          "select": [
-            64,
-            127
-          ],
-          "devices": []
-        }
-      ],
-      "macros": [
-        {
-          "name": "Space"
-        }
-      ]
-    }
-  }
-}
-```
-
-```json
-{
-  "type": "audio",
-  "nextId": 3,
-  "chains": [
-    {
-      "id": "c1",
-      "name": "Dry",
-      "devices": []
-    },
-    {
-      "id": "c2",
-      "name": "Wet",
-      "select": [
-        64,
-        127
-      ],
-      "devices": []
-    }
-  ],
-  "macros": [
-    {
-      "name": "Space"
-    }
-  ],
-  "errors": {}
-}
-```
-
-### racks.group
-
-Put what a slot holds into a new rack, as its first chain. The device keeps its settings, parameter values, automation and controls (their targets move from param:SLOT:ID to param:SLOT:dN.ID). An instrument slot becomes an instrument rack, an effect an audio rack. One undo step.
-
-| Parameter | Type | Required | Description |
-|---|---|---|---|
-| `strip` | `StripId` | yes | The track or group. (1 to 64 characters) |
-| `slot` | `number` | yes | The slot that holds the rack. (≥ 0, ≤ 127) |
-
-Result: `Rack`
-
-Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
-
-OSC: `/signalbox/racks/group` with arguments `strip`, `slot`
-
-Sends: `slot.changed`
-
-Example, Wrap the synth in an instrument rack (after slots.set):
-
-```ts
-await ms.racks.group({ strip: "drums", slot: 0 });
-```
-
-```json
-{
-  "jsonrpc": "2.0",
-  "id": 1,
-  "method": "racks.group",
-  "params": {
-    "strip": "drums",
-    "slot": 0
-  }
-}
-```
-
-```json
-{
-  "type": "instrument",
-  "nextId": 3,
-  "chains": [
-    {
-      "id": "c1",
-      "name": "Chain 1",
-      "devices": [
-        {
-          "id": "d2",
-          "spec": {
-            "kind": "builtin",
-            "name": "synth"
-          }
-        }
-      ]
-    }
-  ],
-  "macros": [
-    {},
-    {},
-    {},
-    {},
-    {},
-    {},
-    {},
-    {}
-  ],
-  "errors": {}
 }
 ```
 
@@ -5021,7 +4758,7 @@ Start receiving events. Adds the named events to this connection's subscriptions
 
 | Parameter | Type | Required | Description |
 |---|---|---|---|
-| `events` | `EventName[]` | yes | Event names, from the Events section. (at least 1 item, each one of "transport.changed", "clocks.tick", "clocks.changed", "tracks.changed", "track.changed", "clips.changed", "slot.changed", "mixer.changed", "export.progress", "project.changed", "recording.finished", "session.error", "extensions.changed", "extensions.log", "ports.frame", "show.changed", "bus.message", "theme.changed", "layout.changed", "markers.changed", "performance.dropout", "cues.changed", "cues.state") |
+| `events` | `EventName[]` | yes | Event names, from the Events section. (at least 1 item, each one of "transport.changed", "clocks.tick", "clocks.changed", "tracks.changed", "track.changed", "clips.changed", "slot.changed", "mixer.changed", "export.progress", "project.changed", "recording.finished", "session.error", "extensions.changed", "extensions.log", "ports.frame", "show.changed", "bus.message", "theme.changed", "layout.changed", "markers.changed", "performance.dropout", "samples.changed", "cues.changed", "cues.state") |
 
 Result: `Subscriptions`
 
@@ -5062,7 +4799,7 @@ Stop receiving events.
 
 | Parameter | Type | Required | Description |
 |---|---|---|---|
-| `events` | `EventName[]` | yes | Event names to drop. (at least 1 item, each one of "transport.changed", "clocks.tick", "clocks.changed", "tracks.changed", "track.changed", "clips.changed", "slot.changed", "mixer.changed", "export.progress", "project.changed", "recording.finished", "session.error", "extensions.changed", "extensions.log", "ports.frame", "show.changed", "bus.message", "theme.changed", "layout.changed", "markers.changed", "performance.dropout", "cues.changed", "cues.state") |
+| `events` | `EventName[]` | yes | Event names to drop. (at least 1 item, each one of "transport.changed", "clocks.tick", "clocks.changed", "tracks.changed", "track.changed", "clips.changed", "slot.changed", "mixer.changed", "export.progress", "project.changed", "recording.finished", "session.error", "extensions.changed", "extensions.log", "ports.frame", "show.changed", "bus.message", "theme.changed", "layout.changed", "markers.changed", "performance.dropout", "samples.changed", "cues.changed", "cues.state") |
 
 Result: `Subscriptions`
 
@@ -9616,6 +9353,619 @@ await ms.performance.reset();
 }
 ```
 
+### samples.roots
+
+List the library folders and how the scan is going. Library folders are the user's sample folders; everything under them is indexed in the background.
+
+No parameters.
+
+Result: `SampleRoots`
+
+OSC: not available.
+
+Example, A new library:
+
+```ts
+await ms.samples.roots();
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "samples.roots",
+  "params": {}
+}
+```
+
+```json
+{
+  "roots": [],
+  "scan": {
+    "scanning": false,
+    "folder": "",
+    "seen": 0,
+    "analysed": 0,
+    "samples": 0
+  }
+}
+```
+
+### samples.addRoot
+
+Add a sample folder to the library and scan it. Scanning runs in the background (samples.changed reports progress). A folder inside one already in the library is refused; a parent of folders in the library takes their place.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `path` | `string` | yes | The folder. (1 to ∞ characters) |
+
+Result: `SampleRoots`
+
+Errors: 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1007 Only from this computer (File access is only allowed to programs on the same computer as Signalbox.)
+
+OSC: not available.
+
+Sends: `samples.changed`
+
+Example, Add a folder:
+
+```ts
+await ms.samples.addRoot({ path: "{repo}/tests/references" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "samples.addRoot",
+  "params": {
+    "path": "{repo}/tests/references"
+  }
+}
+```
+
+```json
+{
+  "roots": [
+    {
+      "path": "{repo}/tests/references",
+      "name": "references",
+      "samples": 0,
+      "exists": true
+    }
+  ],
+  "scan": {
+    "scanning": false,
+    "folder": "",
+    "seen": 0,
+    "analysed": 0,
+    "samples": 0
+  }
+}
+```
+
+Example, Not a folder:
+
+```ts
+await ms.samples.addRoot({ path: "{tmp}/nothing-here" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "samples.addRoot",
+  "params": {
+    "path": "{tmp}/nothing-here"
+  }
+}
+```
+
+```json
+// error 1004
+```
+
+### samples.removeRoot
+
+Take a folder out of the library. Its samples leave the index; tags and favorites are kept and come back if the folder is added again. No files are touched.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `path` | `string` | yes | The folder, as samples.roots lists it. (1 to ∞ characters) |
+
+Result: `SampleRoots`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1007 Only from this computer (File access is only allowed to programs on the same computer as Signalbox.)
+
+OSC: not available.
+
+Sends: `samples.changed`
+
+Example, Not in the library:
+
+```ts
+await ms.samples.removeRoot({ path: "{tmp}" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "samples.removeRoot",
+  "params": {
+    "path": "{tmp}"
+  }
+}
+```
+
+```json
+// error 1001
+```
+
+### samples.scan
+
+Look for new, changed and deleted files in the library folders. Returns at once; only new or changed files are analysed again.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `path` | `string` | no | One library folder; left out, all of them. |
+
+Result: `SampleScan`
+
+OSC: not available.
+
+Sends: `samples.changed`
+
+Example, Nothing to scan:
+
+```ts
+await ms.samples.scan();
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "samples.scan",
+  "params": {}
+}
+```
+
+```json
+{
+  "scanning": false,
+  "folder": "",
+  "seen": 0,
+  "analysed": 0,
+  "samples": 0
+}
+```
+
+### samples.search
+
+Find samples by words, type, tempo, key, tags and more. Every word must appear in the name, folders, category, tags, collections or key; a word starting with - must not. With a tempo range, samples without a tempo are left out.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `text` | `string` | no | Words to look for. (up to 500 characters) |
+| `type` | `"loop" \| "one-shot" \| ""` | no | Only loops or only one-shots. (one of "loop", "one-shot", "") |
+| `category` | `string` | no | Only this category (see Sample.category). |
+| `bpmMin` | `number` | no | Slowest tempo. (≥ 0) |
+| `bpmMax` | `number` | no | Fastest tempo. (≥ 0) |
+| `key` | `string` | no | Only this key (C, F#m, Bb minor ...). (up to 20 characters) |
+| `keyRelative` | `boolean` | no | Also the relative major or minor (Am with C). |
+| `favorites` | `boolean` | no | Only favorites. |
+| `tag` | `string` | no | Only samples with this tag. |
+| `collection` | `string` | no | Only samples in this collection. |
+| `root` | `string` | no | Only under this library folder. |
+| `maxSeconds` | `number` | no | Only samples this short or shorter. (≥ 0) |
+| `sort` | `"name" \| "bpm" \| "key" \| "length" \| "recent" \| "added"` | no | Order: name (default), bpm, key, length, recent (last used first), added (newest file first). (one of "name", "bpm", "key", "length", "recent", "added") |
+| `offset` | `number` | no | Skip this many (paging). (≥ 0) |
+| `limit` | `number` | no | At most this many (default 100). (≥ 1, ≤ 1000) |
+
+Result: `{ /** How many match, before offset and limit. */ total: number; samples: Sample[]; }`
+
+Errors: 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.)
+
+OSC: not available.
+
+Example, An empty library:
+
+```ts
+await ms.samples.search({ text: "kick", type: "one-shot" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "samples.search",
+  "params": {
+    "text": "kick",
+    "type": "one-shot"
+  }
+}
+```
+
+```json
+{
+  "total": 0,
+  "samples": []
+}
+```
+
+### samples.get
+
+One sample's details.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `path` | `SamplePath` | yes | The file. (1 to 4096 characters) |
+
+Result: `Sample`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.)
+
+OSC: not available.
+
+Example, Not in the library:
+
+```ts
+await ms.samples.get({ path: "/no/such/file.wav" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "samples.get",
+  "params": {
+    "path": "/no/such/file.wav"
+  }
+}
+```
+
+```json
+// error 1001
+```
+
+### samples.update
+
+Favorite, tag or file a sample, or correct its tempo, key, type or category. Only the fields given change. tags and collections replace the lists. null puts tempo, key, type or category back to what analysis found. A file outside the library can be tagged from this computer too; it is analysed on the spot.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `path` | `SamplePath` | yes | The file. (1 to 4096 characters) |
+| `favorite` | `boolean` | no | Star it. |
+| `tags` | `string[]` | no | Its tags, all of them. (each up to 100 characters) |
+| `collections` | `string[]` | no | The collections it is in, all of them. (each up to 100 characters) |
+| `bpm` | `number \| null` | no | Its tempo; 0 for none; null: back to the detected one. (≥ 0, ≤ 999) |
+| `key` | `string \| null` | no | Its key; empty for none; null: back to the detected one. (up to 20 characters) |
+| `type` | `SampleType \| null` | no | Loop or one-shot; null: back to the detected one. |
+| `category` | `string \| null` | no | Its category; null: back to the detected one. (up to 50 characters) |
+
+Result: `Sample`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1007 Only from this computer (File access is only allowed to programs on the same computer as Signalbox.)
+
+OSC: not available.
+
+Sends: `samples.changed`
+
+Example, Not a file:
+
+```ts
+await ms.samples.update({ path: "{tmp}/none.wav", favorite: true });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "samples.update",
+  "params": {
+    "path": "{tmp}/none.wav",
+    "favorite": true
+  }
+}
+```
+
+```json
+// error 1001
+```
+
+### samples.facets
+
+What the library holds: counts by category, key, tag and collection. Useful for filter menus.
+
+No parameters.
+
+Result: `{ total: number; loops: number; oneShots: number; favorites: number; categories: { name: string; count: number; }[]; keys: { name: string; count: number; }[]; tags: { name: string; count: number; }[]; collections: { name: string; count: number; }[]; }`
+
+OSC: not available.
+
+Example, An empty library:
+
+```ts
+await ms.samples.facets();
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "samples.facets",
+  "params": {}
+}
+```
+
+```json
+{
+  "total": 0,
+  "loops": 0,
+  "oneShots": 0,
+  "favorites": 0,
+  "categories": [],
+  "keys": [],
+  "tags": [],
+  "collections": []
+}
+```
+
+### samples.renameCollection
+
+Rename a collection, or remove it (empty name) from every sample.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `from` | `string` | yes | The collection. (1 to ∞ characters) |
+| `to` | `string` | yes | Its new name; empty removes it. |
+
+Result: `{ /** Samples changed. */ changed: number; }`
+
+OSC: not available.
+
+Sends: `samples.changed`
+
+Example, No such collection:
+
+```ts
+await ms.samples.renameCollection({ from: "Old", to: "New" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "samples.renameCollection",
+  "params": {
+    "from": "Old",
+    "to": "New"
+  }
+}
+```
+
+```json
+{
+  "changed": 0
+}
+```
+
+### samples.preview
+
+Audition a sample on the main outputs, transport running or not. Starting another sample replaces the one playing. With sync, a sample with a tempo is stretched to the project tempo (pitch kept) and, when the transport runs, starts in time with the beat.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `path` | `SamplePath` | yes | Any audio file on this computer. (1 to 4096 characters) |
+| `sync` | `boolean` | no | Follow the project tempo. |
+| `loop` | `boolean` | no | Repeat until stopped. |
+| `gain` | `number` | no | Level, default 0.7. (≥ 0, ≤ 2) |
+| `start` | `number` | no | Start this many seconds in. (≥ 0) |
+
+Result: `SamplePreview`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1007 Only from this computer (File access is only allowed to programs on the same computer as Signalbox.)
+
+OSC: not available.
+
+Example, No such file:
+
+```ts
+await ms.samples.preview({ path: "{tmp}/none.wav" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "samples.preview",
+  "params": {
+    "path": "{tmp}/none.wav"
+  }
+}
+```
+
+```json
+// error 1001
+```
+
+### samples.stopPreview
+
+Stop auditioning.
+
+No parameters.
+
+Result: `SamplePreview`
+
+OSC: not available.
+
+Example, Stop:
+
+```ts
+await ms.samples.stopPreview();
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "samples.stopPreview",
+  "params": {}
+}
+```
+
+```json
+{
+  "playing": false,
+  "path": "",
+  "seconds": 0,
+  "length": 0,
+  "speed": 1,
+  "loop": false
+}
+```
+
+### samples.previewState
+
+What is being auditioned, and where it is.
+
+No parameters.
+
+Result: `SamplePreview`
+
+OSC: not available.
+
+Example, Nothing playing:
+
+```ts
+await ms.samples.previewState();
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "samples.previewState",
+  "params": {}
+}
+```
+
+```json
+{
+  "playing": false,
+  "path": "",
+  "seconds": 0,
+  "length": 0,
+  "speed": 1,
+  "loop": false
+}
+```
+
+### samples.missing
+
+Audio files the open project uses that can't be found, with library files of the same name. Clips whose file is missing play silence until relinked; saving keeps the path they expect.
+
+No parameters.
+
+Result: `{ files: { file: string; clips: { track: TrackId; clip: ClipId; }[]; /** Library files with the same name, the likeliest first. */ candidates: string[]; }[]; }`
+
+OSC: not available.
+
+Example, Nothing missing:
+
+```ts
+await ms.samples.missing();
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "samples.missing",
+  "params": {}
+}
+```
+
+```json
+{
+  "files": []
+}
+```
+
+### samples.relink
+
+Point every clip that uses a missing (or any) file at another WAV file. Each clip keeps where it starts and which part of the source it plays. Undoable.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `from` | `string` | yes | The file the clips use now. (1 to ∞ characters) |
+| `to` | `string` | yes | The WAV file to use instead. (1 to ∞ characters) |
+
+Result: `{ /** Clips changed. */ clips: number; }`
+
+Errors: 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1007 Only from this computer (File access is only allowed to programs on the same computer as Signalbox.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `track.changed`
+
+Example, No clip uses it:
+
+```ts
+await ms.samples.relink({ from: "{tmp}/a.wav", to: "{tmp}/b.wav" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "samples.relink",
+  "params": {
+    "from": "{tmp}/a.wav",
+    "to": "{tmp}/b.wav"
+  }
+}
+```
+
+```json
+// error 1004
+```
+
+### samples.relinkFound
+
+Relink every missing file that the library has a likely match for. A match is a library file with the same name (the same size wins). Undoable, one step per file. Each relinked track sends track.changed.
+
+No parameters.
+
+Result: `{ /** Files relinked. */ relinked: number; /** Files still missing. */ remaining: number; }`
+
+Errors: 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Example, Nothing missing:
+
+```ts
+await ms.samples.relinkFound();
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "samples.relinkFound",
+  "params": {}
+}
+```
+
+```json
+{
+  "relinked": 0,
+  "remaining": 0
+}
+```
+
 ### tracks.setMidiOutput
 
 Send a track's MIDI to an external synth or another program. The track's notes and controllers (from its clips and the live input it monitors) go to the named MIDI output as well as to its instrument, sample-accurate within each audio block. Empty its instrument slot to hear only the external synth. A note-off goes out only for a note that was sent, and changing or clearing the output ends notes left sounding on the old one. The host opens the output by name; when no output has that name nothing is sent. One undo step.
@@ -9722,6 +10072,221 @@ await ms.tracks.setMidiOutput({ track: "bells", device: "IAC Driver Bus 1", chan
     "device": "IAC Driver Bus 1",
     "channel": 2
   }
+}
+```
+
+### racks.get
+
+Read the rack in a slot: its chains, devices, zones and macros. Load a new rack with slots.set kind "rack" (name "audio" or "instrument"), or wrap what a slot holds with racks.group. Its knobs are ordinary parameters of the slot: see mixer.parameters.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `strip` | `StripId` | yes | The track or group. (1 to 64 characters) |
+| `slot` | `number` | yes | The slot that holds the rack. (≥ 0, ≤ 127) |
+
+Result: `Rack`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.)
+
+OSC: `/signalbox/racks/get` with arguments `strip`, `slot`
+
+Example, Read a new audio rack (after slots.set):
+
+```ts
+await ms.racks.get({ strip: "drums", slot: 1 });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "racks.get",
+  "params": {
+    "strip": "drums",
+    "slot": 1
+  }
+}
+```
+
+```json
+{
+  "type": "audio",
+  "nextId": 2,
+  "chains": [
+    {
+      "id": "c1",
+      "name": "Chain 1",
+      "devices": []
+    }
+  ],
+  "macros": [
+    {},
+    {},
+    {},
+    {},
+    {},
+    {},
+    {},
+    {}
+  ],
+  "errors": {}
+}
+```
+
+### racks.set
+
+Change a rack: add or remove chains and devices, set zones, map macros, add modulators. Send the whole rack back with your changes. Devices whose id and source stay the same keep running (with their sound and settings); new ones load now, removed ones stop. Give new chains, devices and modulators new ids (c, d and m followed by a number, see nextId). A macro moves each mapped device parameter from min (macro at 0) to max (macro at 1). One undo step. Modulators move macros by themselves; their settings are parameters (see Rack).
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `strip` | `StripId` | yes | The track or group. (1 to 64 characters) |
+| `slot` | `number` | yes | The slot that holds the rack. (≥ 0, ≤ 127) |
+| `rack` | `Rack` | yes | The rack as racks.get gives it (errors and now are ignored). |
+
+Result: `Rack`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1003 Capability unavailable (This server was built without the capability the call needs.); 1007 Only from this computer (File access is only allowed to programs on the same computer as Signalbox.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `slot.changed`
+
+Example, A dry chain and a wet chain picked by the chain selector (after slots.set):
+
+```ts
+await ms.racks.set({ strip: "drums", slot: 1, rack: {type: "audio", chains: [{id: "c1", name: "Dry", devices: []}, {id: "c2", name: "Wet", select: [64, 127], devices: []}], macros: [{name: "Space"}]} });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "racks.set",
+  "params": {
+    "strip": "drums",
+    "slot": 1,
+    "rack": {
+      "type": "audio",
+      "chains": [
+        {
+          "id": "c1",
+          "name": "Dry",
+          "devices": []
+        },
+        {
+          "id": "c2",
+          "name": "Wet",
+          "select": [
+            64,
+            127
+          ],
+          "devices": []
+        }
+      ],
+      "macros": [
+        {
+          "name": "Space"
+        }
+      ]
+    }
+  }
+}
+```
+
+```json
+{
+  "type": "audio",
+  "nextId": 3,
+  "chains": [
+    {
+      "id": "c1",
+      "name": "Dry",
+      "devices": []
+    },
+    {
+      "id": "c2",
+      "name": "Wet",
+      "select": [
+        64,
+        127
+      ],
+      "devices": []
+    }
+  ],
+  "macros": [
+    {
+      "name": "Space"
+    }
+  ],
+  "errors": {}
+}
+```
+
+### racks.group
+
+Put what a slot holds into a new rack, as its first chain. The device keeps its settings, parameter values, automation and controls (their targets move from param:SLOT:ID to param:SLOT:dN.ID). An instrument slot becomes an instrument rack, an effect an audio rack. One undo step.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `strip` | `StripId` | yes | The track or group. (1 to 64 characters) |
+| `slot` | `number` | yes | The slot that holds the rack. (≥ 0, ≤ 127) |
+
+Result: `Rack`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: `/signalbox/racks/group` with arguments `strip`, `slot`
+
+Sends: `slot.changed`
+
+Example, Wrap the synth in an instrument rack (after slots.set):
+
+```ts
+await ms.racks.group({ strip: "drums", slot: 0 });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "racks.group",
+  "params": {
+    "strip": "drums",
+    "slot": 0
+  }
+}
+```
+
+```json
+{
+  "type": "instrument",
+  "nextId": 3,
+  "chains": [
+    {
+      "id": "c1",
+      "name": "Chain 1",
+      "devices": [
+        {
+          "id": "d2",
+          "spec": {
+            "kind": "builtin",
+            "name": "synth"
+          }
+        }
+      ]
+    }
+  ],
+  "macros": [
+    {},
+    {},
+    {},
+    {},
+    {},
+    {},
+    {},
+    {}
+  ],
+  "errors": {}
 }
 ```
 
@@ -10876,6 +11441,54 @@ await ms.mixer.setAutomationFollowsClips({ on: false });
     }
   ],
   "automationFollowsClips": false
+}
+```
+
+### transport.setQuantize
+
+Set launch quantize: when locates, Stop and cue jumps happen while playing. Saved with the project. See LaunchQuantize.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `quantize` | `LaunchQuantize` | yes | none, 1/4, 1/2, 1bar, 2bars, 4bars or 8bars. (one of "none", "1/4", "1/2", "1bar", "2bars", "4bars", "8bars") |
+
+Result: `TransportState`
+
+OSC: `/signalbox/transport/setQuantize` with arguments `quantize`
+
+Sends: `transport.changed`
+
+Example, Jumps wait for the next bar:
+
+```ts
+await ms.transport.setQuantize({ quantize: "1bar" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "transport.setQuantize",
+  "params": {
+    "quantize": "1bar"
+  }
+}
+```
+
+```json
+{
+  "playing": false,
+  "recording": false,
+  "sampleRate": 48000,
+  "positionSamples": 0,
+  "positionSeconds": 0,
+  "loop": {
+    "enabled": false,
+    "startSeconds": 0,
+    "endSeconds": 0
+  },
+  "quantize": "1bar",
+  "pending": null
 }
 ```
 
@@ -12095,6 +12708,26 @@ Data: `Performance`
 }
 ```
 
+### samples.changed
+
+The sample library changed: a scan made progress or finished, or a sample was tagged, starred or corrected. At most a few times a second.
+
+Data: `SampleScan`
+
+```json
+{
+  "jsonrpc": "2.0",
+  "method": "samples.changed",
+  "params": {
+    "scanning": true,
+    "folder": "/Users/me/Samples",
+    "seen": 420,
+    "analysed": 37,
+    "samples": 1520
+  }
+}
+```
+
 ### cues.changed
 
 The cue list changed: a cue was added, removed, moved or changed, or a marker it uses moved.
@@ -12185,7 +12818,7 @@ type Bpm = number;
 ### EventName
 
 ```ts
-type EventName = "transport.changed" | "clocks.tick" | "clocks.changed" | "tracks.changed" | "track.changed" | "clips.changed" | "slot.changed" | "mixer.changed" | "export.progress" | "project.changed" | "recording.finished" | "session.error" | "extensions.changed" | "extensions.log" | "ports.frame" | "show.changed" | "bus.message" | "theme.changed" | "layout.changed" | "markers.changed" | "performance.dropout" | "cues.changed" | "cues.state";
+type EventName = "transport.changed" | "clocks.tick" | "clocks.changed" | "tracks.changed" | "track.changed" | "clips.changed" | "slot.changed" | "mixer.changed" | "export.progress" | "project.changed" | "recording.finished" | "session.error" | "extensions.changed" | "extensions.log" | "ports.frame" | "show.changed" | "bus.message" | "theme.changed" | "layout.changed" | "markers.changed" | "performance.dropout" | "samples.changed" | "cues.changed" | "cues.state";
 ```
 
 ### Hello
@@ -12520,7 +13153,7 @@ type ExtensionId = string;
 A namespace of methods an extension may call. session.* and events.* are always allowed; project includes file access only for extensions, which run on this computer.
 
 ```ts
-type Permission = "transport" | "clocks" | "tracks" | "clips" | "slots" | "mixer" | "export" | "project" | "extensions" | "signals" | "show" | "theme" | "layout";
+type Permission = "transport" | "clocks" | "tracks" | "clips" | "slots" | "mixer" | "export" | "project" | "extensions" | "signals" | "show" | "theme" | "layout" | "samples";
 ```
 
 ### Extension
@@ -13391,6 +14024,36 @@ type LibraryItem = {
 };
 ```
 
+### MarkerId
+
+A marker's id, such as m1.
+
+```ts
+type MarkerId = string;
+```
+
+### Marker
+
+A named place on the timeline, in seconds from the start (the same on every clock).
+
+```ts
+type Marker = {
+  id: MarkerId;
+  name: string;
+  seconds: number;
+  /** Index into the theme's clock colours; null for the default. */
+  colour: number | null;
+};
+```
+
+### MarkerList
+
+```ts
+type MarkerList = {
+  markers: Marker[];
+};
+```
+
 ### Performance
 
 How hard the audio callback is working. Loads are fractions of the time one block of audio lasts: 0.25 means a quarter of it, and above 1 the audio can't keep up.
@@ -13436,49 +14099,6 @@ type TrackFreeze = {
 };
 ```
 
-### MarkerId
-
-A marker's id, such as m1.
-
-```ts
-type MarkerId = string;
-```
-
-### Marker
-
-A named place on the timeline, in seconds from the start (the same on every clock).
-
-```ts
-type Marker = {
-  id: MarkerId;
-  name: string;
-  seconds: number;
-  /** Index into the theme's clock colours; null for the default. */
-  colour: number | null;
-};
-```
-
-### MarkerList
-
-```ts
-type MarkerList = {
-  markers: Marker[];
-};
-```
-
-### MidiOutput
-
-Where a track also sends its MIDI: its clip notes and controllers and the live input it monitors.
-
-```ts
-type MidiOutput = {
-  /** The MIDI output's name, as the computer shows it (for example "IAC Driver Bus 1"). */
-  device: string;
-  /** 1-16 puts every message on that channel; 0 keeps each message's own. */
-  channel: number;
-};
-```
-
 ### TempoChange
 
 A tempo from a quarter on. With ramp, the tempo moves in a straight line (per quarter) to the next change's tempo.
@@ -13502,6 +14122,138 @@ type MeterChange = {
   bar: number;
   numerator: number;
   denominator: 1 | 2 | 4 | 8 | 16 | 32;
+};
+```
+
+### SamplePath
+
+A sample file's absolute path on the computer running Signalbox.
+
+```ts
+type SamplePath = string;
+```
+
+### SampleType
+
+A loop repeats in time with a tempo; a one-shot is a single sound (a hit, a note, an effect).
+
+```ts
+type SampleType = "loop" | "one-shot";
+```
+
+### Sample
+
+A sample in the library: what analysis found, with the user's corrections, tags and favorites applied.
+
+```ts
+type Sample = {
+  path: SamplePath;
+  /** File name without the extension. */
+  name: string;
+  /** wav, aiff, flac, ogg or mp3. */
+  format: string;
+  /** The library folder it was found under; empty for a file tagged from elsewhere. */
+  root: string;
+  /** Folders between the library folder and the file, separated by /. */
+  folder: string;
+  seconds: number;
+  sampleRate: number;
+  channels: number;
+  /** Tempo, null when it has none (most one-shots). */
+  bpm: number | null;
+  /** Where the tempo came from: the file or folder name, listening to it, or the user. */
+  bpmFrom: "name" | "audio" | "user" | "";
+  /** Musical key such as C, F#m (sharps, m for minor); null when unknown. */
+  key: string | null;
+  keyFrom: "name" | "audio" | "user" | "";
+  type: SampleType;
+  /** kick, snare, clap, hihat, cymbal, tom, percussion, drums, bass, vocal, fx, pad, guitar, keys, strings, brass, synth, or empty. */
+  category: string;
+  /** Highest sample, 1 = full scale. */
+  peak: number;
+  /** RMS of the loudest 400 ms, 1 = full scale. */
+  loudness: number;
+  /** The waveform's outline: 96 peaks from start to end, 255 = full scale. */
+  overview: number[];
+  favorite: boolean;
+  tags: string[];
+  collections: string[];
+  /** How often it was dragged into a project or loaded into a sampler. */
+  uses: number;
+  /** When it was last used, seconds since 1970; 0 = never. */
+  lastUsed: number;
+  /** Why it could not be read, or empty. */
+  error: string;
+};
+```
+
+### SampleScan
+
+```ts
+type SampleScan = {
+  scanning: boolean;
+  /** The library folder being scanned now. */
+  folder: string;
+  /** Files looked at in this scan. */
+  seen: number;
+  /** Of those, the new or changed ones that were analysed. */
+  analysed: number;
+  /** Samples in the library. */
+  samples: number;
+};
+```
+
+### SampleRoots
+
+```ts
+type SampleRoots = {
+  roots: {
+    path: string;
+    name: string;
+    samples: number;
+    /** False when the folder is gone (an unplugged drive). */
+    exists: boolean;
+  }[];
+  scan: SampleScan;
+};
+```
+
+### SamplePreview
+
+```ts
+type SamplePreview = {
+  playing: boolean;
+  path: string;
+  /** Where it is in the sample. */
+  seconds: number;
+  length: number;
+  /** 1 = the sample's own tempo; tempo sync stretches it to the project's. */
+  speed: number;
+  loop: boolean;
+};
+```
+
+### MidiOutput
+
+Where a track also sends its MIDI: its clip notes and controllers and the live input it monitors.
+
+```ts
+type MidiOutput = {
+  /** The MIDI output's name, as the computer shows it (for example "IAC Driver Bus 1"). */
+  device: string;
+  /** 1-16 puts every message on that channel; 0 keeps each message's own. */
+  channel: number;
+};
+```
+
+### ExtensionLogLine
+
+```ts
+type ExtensionLogLine = {
+  stream: "stdout" | "stderr" | "host";
+  line: string;
+  /** When the line arrived, in milliseconds since the Unix epoch. */
+  atMs: number;
 };
 ```
 
@@ -13567,17 +14319,6 @@ type Rack = {
     macros?: number[];
     modulators?: number[];
   };
-};
-```
-
-### ExtensionLogLine
-
-```ts
-type ExtensionLogLine = {
-  stream: "stdout" | "stderr" | "host";
-  line: string;
-  /** When the line arrived, in milliseconds since the Unix epoch. */
-  atMs: number;
 };
 ```
 
