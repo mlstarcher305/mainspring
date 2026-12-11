@@ -38,7 +38,7 @@ ControlSpec specFrom(const json& j) {
 float db(float linear) { return linear <= 1e-7f ? -144.0f : 20.0f * std::log10(linear); }
 
 json loudnessJson(const LoudnessInfo& l) {
-    auto r = [](float v) { return std::round(v * 100.0f) / 100.0f; };
+    auto r = [](float v) { return std::round(static_cast<double>(v) * 100.0) / 100.0; };
     return {{"momentary", r(l.momentary)},     {"shortTerm", r(l.shortTerm)},       {"integrated", r(l.integrated)},
             {"maxMomentary", r(l.maxMomentary)}, {"maxShortTerm", r(l.maxShortTerm)}, {"range", r(l.range)},
             {"maxPeak", r(l.maxPeak)},         {"truePeak", r(l.truePeak)},         {"maxTruePeak", r(l.maxTruePeak)},

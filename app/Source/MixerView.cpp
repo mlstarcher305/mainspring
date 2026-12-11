@@ -615,7 +615,7 @@ public:
         output_.setBounds(r.removeFromBottom(kRow + 2).reduced(0, 1));
         if (kind_ == Kind::Group) {
             loudness_.setVisible(true);
-            loudness_.setBounds(r.removeFromBottom(16).reduced(0, 1));
+            loudness_.setBounds(r.removeFromBottom(r.getWidth() >= 100 ? 16 : 28).reduced(0, 1));
             r.removeFromBottom(1);
         }
         latencyArea_ = latency_ > 0 ? r.removeFromBottom(12) : juce::Rectangle<int>();

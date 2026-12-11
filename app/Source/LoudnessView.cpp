@@ -100,22 +100,28 @@ void LoudnessBadge::paint(juce::Graphics& g) {
         g.fillRect(bar.getX() + bar.getWidth() * along(loudnessTarget(), kLow, kHigh) - 0.5f, bar.getY() - 1.5f, 1.0f,
                    bar.getHeight() + 1.5f);
     }
-    // The numbers: short-term, then integrated where there is room.
+    // The numbers: short-term, then integrated where there is room: side
+    // by side when wide, one above the other when tall, else short-term alone.
     auto text = r.reduced(3.0f, 0.0f);
-    const bool both = text.getWidth() >= 70.0f;
     g.setFont(t.mono(t.smallFontSize));
-    if (both) {
+    auto labelled = [&](juce::Rectangle<float> area, const char* label, float value) {
+        g.setColour(t.textDim);
+        g.drawText(label, area.removeFromLeft(8.0f), juce::Justification::centredLeft);
+        g.setColour(readingColour(value));
+        g.drawText(lufsText(value), area, juce::Justification::centredRight);
+    };
+    if (text.getWidth() >= 100.0f) {
         auto right = text.removeFromRight(text.getWidth() * 0.5f);
-        g.setColour(t.textDim);
-        g.drawText("I", right.removeFromLeft(8.0f), juce::Justification::centredLeft);
-        g.setColour(readingColour(info_.integrated));
-        g.drawText(lufsText(info_.integrated), right, juce::Justification::centredRight);
-        g.setColour(t.textDim);
-        g.drawText("S", text.removeFromLeft(8.0f), juce::Justification::centredLeft);
-        text.removeFromRight(4.0f);
+        labelled(right.withTrimmedLeft(4.0f), "I", info_.integrated);
+        labelled(text, "S", st);
+    } else if (text.getHeight() >= 22.0f) {
+        auto top = text.removeFromTop(text.getHeight() * 0.5f);
+        labelled(top, "S", st);
+        labelled(text, "I", info_.integrated);
+    } else {
+        g.setColour(readingColour(st));
+        g.drawText(lufsText(st), text, juce::Justification::centred);
     }
-    g.setColour(readingColour(st));
-    g.drawText(lufsText(st), text, both ? juce::Justification::centredRight : juce::Justification::centred);
     // True peak over the limit: a red corner.
     if (info_.maxTruePeak > loudnessTruePeakLimit()) {
         g.setColour(t.meterHigh);
@@ -237,28 +243,27 @@ void LoudnessView::paint(juce::Graphics& g) {
     if (r.getHeight() < 40) return;
     const float target = loudnessTarget();
 
-    // The headline: integrated loudness, large, and the loudness range.
+    // The headline: integrated loudness, large, and the loudness range,
+    // each followed by its unit.
     {
         auto head = r.removeFromTop(46);
-        auto big = head.removeFromLeft(head.getWidth() * 3 / 5);
-        g.setColour(t.textDim);
-        g.setFont(t.font(t.smallFontSize));
-        g.drawText("Integrated", big.removeFromTop(14), juce::Justification::centredLeft);
-        g.setColour(readingColour(info_.integrated));
-        g.setFont(t.mono(26.0f, true));
-        auto num = big;
-        g.drawText(lufsText(info_.integrated), num.removeFromLeft(num.getWidth() - 34), juce::Justification::centredLeft);
-        g.setColour(t.textDim);
-        g.setFont(t.font(t.smallFontSize));
-        g.drawText("LUFS", num, juce::Justification::centredLeft);
-        g.drawText("Range", head.removeFromTop(14), juce::Justification::centredLeft);
-        g.setColour(t.text);
-        g.setFont(t.mono(18.0f, true));
-        auto lra = head;
-        g.drawText(juce::String(info_.range, 1), lra.removeFromLeft(lra.getWidth() - 20), juce::Justification::centredLeft);
-        g.setColour(t.textDim);
-        g.setFont(t.font(t.smallFontSize));
-        g.drawText("LU", lra, juce::Justification::centredLeft);
+        auto number = [&](juce::Rectangle<int> area, const juce::String& label, const juce::String& value,
+                          const juce::String& unit, juce::Colour colour, float size) {
+            g.setColour(t.textDim);
+            g.setFont(t.font(t.smallFontSize));
+            g.drawText(label, area.removeFromTop(14), juce::Justification::centredLeft);
+            const auto font = t.mono(size, true);
+            g.setColour(colour);
+            g.setFont(font);
+            const int w = juce::GlyphArrangement::getStringWidthInt(font, value) + 4;
+            g.drawText(value, area.removeFromLeft(w), juce::Justification::centredLeft);
+            g.setColour(t.textDim);
+            g.setFont(t.font(t.smallFontSize));
+            g.drawText(unit, area.withTrimmedTop(area.getHeight() / 3), juce::Justification::centredLeft);
+        };
+        auto left = head.removeFromLeft(head.getWidth() * 3 / 5);
+        number(left, "Integrated", lufsText(info_.integrated), "LUFS", readingColour(info_.integrated), 26.0f);
+        number(head, "Range", juce::String(info_.range, 1), "LU", t.text, 20.0f);
     }
     r.removeFromTop(6);
 
@@ -297,7 +302,9 @@ void LoudnessView::paint(juce::Graphics& g) {
     bar("Short-term", info_.shortTerm, info_.maxShortTerm, kLow, kHigh, target, readingColour(info_.shortTerm),
         lufsText(info_.shortTerm));
     const float limit = loudnessTruePeakLimit();
-    const juce::Colour tpColour = info_.maxTruePeak > limit ? t.meterHigh : t.meterColour(info_.truePeak);
+    const juce::Colour tpColour = info_.maxTruePeak > limit         ? t.meterHigh
+                                  : info_.maxTruePeak > limit - 3.0f ? t.meterMid
+                                                                     : t.meterLow;
     bar("True peak", info_.truePeak, info_.maxTruePeak, -60.0f, 3.0f, limit, tpColour, lufsText(info_.maxTruePeak));
 
     // Correlation: a bar from the centre, -1 on the left, +1 on the right.
@@ -346,8 +353,8 @@ void LoudnessView::paint(juce::Graphics& g) {
 
     // History: a minute of short-term loudness (momentary faint behind it),
     // the target and the integrated loudness as lines.
-    if (r.getHeight() < 40) return;
-    auto graph = r.toFloat();
+    if (r.getHeight() < 60) return;
+    auto graph = r.toFloat().reduced(0.0f, 6.0f);
     auto scale = graph.removeFromLeft(26.0f);
     g.setColour(t.meterBack);
     g.fillRoundedRectangle(graph, 3.0f);
