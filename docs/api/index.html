@@ -118,6 +118,11 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#mixer.setSend">mixer.setSend</a>
 <a href="#mixer.setAutomation">mixer.setAutomation</a>
 <a href="#mixer.setAutomationEnabled">mixer.setAutomationEnabled</a>
+<a href="#mixer.setAutomationMode">mixer.setAutomationMode</a>
+<a href="#mixer.reenableAutomation">mixer.reenableAutomation</a>
+<a href="#mixer.touchControl">mixer.touchControl</a>
+<a href="#mixer.shiftAutomation">mixer.shiftAutomation</a>
+<a href="#mixer.setAutomationFollowsClips">mixer.setAutomationFollowsClips</a>
 <a href="#mixer.parameters">mixer.parameters</a>
 <a href="#mixer.setParameter">mixer.setParameter</a>
 <a href="#mixer.controls">mixer.controls</a>
@@ -329,6 +334,7 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#type-MidiOutput">MidiOutput</a>
 <a href="#type-TempoChange">TempoChange</a>
 <a href="#type-MeterChange">MeterChange</a>
+<a href="#type-AutomationMode">AutomationMode</a>
 <a href="#type-MidiEffectParam">MidiEffectParam</a>
 <a href="#type-MidiEffect">MidiEffect</a>
 <a href="#type-MidiEffectList">MidiEffectList</a>
@@ -4326,7 +4332,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 <div class="lbl">OSC</div><pre>/signalbox/mixer/setSend &quot;bells&quot; 0 &quot;g1&quot; 0.5</pre>
 </section>
 <section class="m" id="mixer.setAutomation"><h3>mixer.setAutomation</h3><p class="sum">Replace one automation lane of a track, a bus or the master bus.</p>
-<p class="desc">Values between points ramp in a straight line unless a point has step true. Before the first point the lane holds the first value, after the last the last value. Positions are quarters on the strip's clock (a track's own clock, or the bus's clock).</p>
+<p class="desc">Values between points ramp (bent by a point's curve) unless a point has step true. Before the first point the lane holds the first value, after the last the last value. Positions are quarters on the strip's clock (a track's own clock, or the group's clock). Any control a strip shows can have a lane (see AutomationTarget).</p>
 <div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends mixer.changed</span></div>
 <table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
 <tr><td><code>strip</code> <span class="req">required</span></td><td><code>StripId</code></td><td>A track id, a bus id or &quot;master&quot;. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
@@ -4477,6 +4483,288 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   &quot;latency&quot;: 0
 }</pre></div></div>
 <div class="lbl">OSC</div><pre>/signalbox/mixer/setAutomationEnabled &quot;drums&quot; false</pre>
+</section>
+<section class="m" id="mixer.setAutomationMode"><h3>mixer.setAutomationMode</h3><p class="sum">Choose how a strip uses its automation: off, read, touch, latch or write.</p>
+<p class="desc">Recordings in progress on the strip end where they are. Undoable.</p>
+<div class="tags"><span class="tag">OSC /signalbox/mixer/setAutomationMode strip mode</span><span class="tag">sends mixer.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>strip</code> <span class="req">required</span></td><td><code>StripId</code></td><td>A track id, a group id or &quot;master&quot;. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>mode</code> <span class="req">required</span></td><td><code>AutomationMode</code></td><td>The mode. <span style="color:var(--muted)">(one of &quot;off&quot;, &quot;read&quot;, &quot;touch&quot;, &quot;latch&quot;, &quot;write&quot;)</span></td></tr>
+</table>
+<div>Result: <code><a href="#type-Strip">Strip</a></code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Record the bells' fader by touch</div>
+<pre>await ms.mixer.setAutomationMode({ strip: &quot;bells&quot;, mode: &quot;touch&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;mixer.setAutomationMode&quot;,
+  &quot;params&quot;: {
+    &quot;strip&quot;: &quot;bells&quot;,
+    &quot;mode&quot;: &quot;touch&quot;
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;strip&quot;: &quot;bells&quot;,
+  &quot;output&quot;: &quot;main&quot;,
+  &quot;sends&quot;: [
+    {
+      &quot;index&quot;: 0,
+      &quot;bus&quot;: &quot;&quot;,
+      &quot;level&quot;: 0,
+      &quot;preFader&quot;: false
+    },
+    {
+      &quot;index&quot;: 1,
+      &quot;bus&quot;: &quot;&quot;,
+      &quot;level&quot;: 0,
+      &quot;preFader&quot;: false
+    },
+    {
+      &quot;index&quot;: 2,
+      &quot;bus&quot;: &quot;&quot;,
+      &quot;level&quot;: 0,
+      &quot;preFader&quot;: false
+    },
+    {
+      &quot;index&quot;: 3,
+      &quot;bus&quot;: &quot;&quot;,
+      &quot;level&quot;: 0,
+      &quot;preFader&quot;: false
+    }
+  ],
+  &quot;automationEnabled&quot;: true,
+  &quot;automation&quot;: [],
+  &quot;latency&quot;: 0,
+  &quot;automationMode&quot;: &quot;touch&quot;
+}</pre></div></div>
+<div class="lbl">OSC</div><pre>/signalbox/mixer/setAutomationMode &quot;bells&quot; &quot;touch&quot;</pre>
+</section>
+<section class="m" id="mixer.reenableAutomation"><h3>mixer.reenableAutomation</h3><p class="sum">Let lanes overridden by hand play again.</p>
+<p class="desc">One lane (strip and target), every lane of a strip (strip only) or every lane of every strip (no params).</p>
+<div class="tags"><span class="tag">OSC /signalbox/mixer/reenableAutomation</span><span class="tag">sends mixer.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>strip</code></td><td><code>StripId</code></td><td>A track id, a group id or &quot;master&quot;. Leave out for every strip. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>target</code></td><td><code>AutomationTarget</code></td><td>One lane's target. Leave out for every lane of the strip. <span style="color:var(--muted)">(1 to 300 characters)</span></td></tr>
+</table>
+<div>Result: <code>{ /** False when nothing was overridden. */ reenabled: boolean; }</code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Hand the bells' fader back to its lane <span style="font-weight:400">(after mixer.setAutomation, mixer.setControl)</span></div>
+<pre>await ms.mixer.reenableAutomation();</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;mixer.reenableAutomation&quot;,
+  &quot;params&quot;: {}
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;reenabled&quot;: true
+}</pre></div></div>
+<div class="lbl">OSC</div><pre>/signalbox/mixer/reenableAutomation</pre>
+</section>
+<section class="m" id="mixer.touchControl"><h3>mixer.touchControl</h3><p class="sum">Hold or let go of a control, for touch and latch recording.</p>
+<p class="desc">A surface with touch-sensitive faders calls this when a fader is grabbed (down true) and released (false). Without it a control counts as held while it keeps moving and as let go after half a second without a change.</p>
+<div class="tags"><span class="tag">OSC /signalbox/mixer/touchControl strip target down</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>strip</code> <span class="req">required</span></td><td><code>StripId</code></td><td>A track id, a group id or &quot;master&quot;. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>target</code> <span class="req">required</span></td><td><code>AutomationTarget</code></td><td>The control's target. <span style="color:var(--muted)">(1 to 300 characters)</span></td></tr>
+<tr><td><code>down</code> <span class="req">required</span></td><td><code>boolean</code></td><td>True when grabbed, false when let go.</td></tr>
+</table>
+<div>Result: <code><a href="#type-Strip">Strip</a></code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Grab the bells' fader</div>
+<pre>await ms.mixer.touchControl({ strip: &quot;bells&quot;, target: &quot;gain&quot;, down: true });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;mixer.touchControl&quot;,
+  &quot;params&quot;: {
+    &quot;strip&quot;: &quot;bells&quot;,
+    &quot;target&quot;: &quot;gain&quot;,
+    &quot;down&quot;: true
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;strip&quot;: &quot;bells&quot;,
+  &quot;output&quot;: &quot;main&quot;,
+  &quot;sends&quot;: [
+    {
+      &quot;index&quot;: 0,
+      &quot;bus&quot;: &quot;&quot;,
+      &quot;level&quot;: 0,
+      &quot;preFader&quot;: false
+    },
+    {
+      &quot;index&quot;: 1,
+      &quot;bus&quot;: &quot;&quot;,
+      &quot;level&quot;: 0,
+      &quot;preFader&quot;: false
+    },
+    {
+      &quot;index&quot;: 2,
+      &quot;bus&quot;: &quot;&quot;,
+      &quot;level&quot;: 0,
+      &quot;preFader&quot;: false
+    },
+    {
+      &quot;index&quot;: 3,
+      &quot;bus&quot;: &quot;&quot;,
+      &quot;level&quot;: 0,
+      &quot;preFader&quot;: false
+    }
+  ],
+  &quot;automationEnabled&quot;: true,
+  &quot;automation&quot;: [],
+  &quot;latency&quot;: 0
+}</pre></div></div>
+<div class="lbl">OSC</div><pre>/signalbox/mixer/touchControl &quot;bells&quot; &quot;gain&quot; true</pre>
+</section>
+<section class="m" id="mixer.shiftAutomation"><h3>mixer.shiftAutomation</h3><p class="sum">Move or copy every lane's points in a range of a strip.</p>
+<p class="desc">Points from `from` up to `to` (quarters on the strip's clock) move by `delta` quarters, replacing what was at the destination; with copy true the originals stay. Lanes with no point in the range are left alone. One undo step. clips.move and clips.duplicate do this themselves when automationFollowsClips is on.</p>
+<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends mixer.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>strip</code> <span class="req">required</span></td><td><code>StripId</code></td><td>A track id, a group id or &quot;master&quot;. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>from</code> <span class="req">required</span></td><td><code>number</code></td><td>Start of the range, in quarters. <span style="color:var(--muted)">(≥ 0)</span></td></tr>
+<tr><td><code>to</code> <span class="req">required</span></td><td><code>number</code></td><td>End of the range, in quarters (after from). <span style="color:var(--muted)">(≥ 0)</span></td></tr>
+<tr><td><code>delta</code> <span class="req">required</span></td><td><code>number</code></td><td>Quarters to move by (negative: earlier).</td></tr>
+<tr><td><code>copy</code></td><td><code>boolean</code></td><td>True to keep the originals. Default false.</td></tr>
+</table>
+<div>Result: <code><a href="#type-Strip">Strip</a></code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value, <code>1010</code> Show-safe mode is on</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Move the bells' automation in the first bar a bar later <span style="font-weight:400">(after mixer.setAutomation)</span></div>
+<pre>await ms.mixer.shiftAutomation({ strip: &quot;bells&quot;, from: 0, to: 4, delta: 4 });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;mixer.shiftAutomation&quot;,
+  &quot;params&quot;: {
+    &quot;strip&quot;: &quot;bells&quot;,
+    &quot;from&quot;: 0,
+    &quot;to&quot;: 4,
+    &quot;delta&quot;: 4
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;strip&quot;: &quot;bells&quot;,
+  &quot;output&quot;: &quot;main&quot;,
+  &quot;sends&quot;: [
+    {
+      &quot;index&quot;: 0,
+      &quot;bus&quot;: &quot;&quot;,
+      &quot;level&quot;: 0,
+      &quot;preFader&quot;: false
+    },
+    {
+      &quot;index&quot;: 1,
+      &quot;bus&quot;: &quot;&quot;,
+      &quot;level&quot;: 0,
+      &quot;preFader&quot;: false
+    },
+    {
+      &quot;index&quot;: 2,
+      &quot;bus&quot;: &quot;&quot;,
+      &quot;level&quot;: 0,
+      &quot;preFader&quot;: false
+    },
+    {
+      &quot;index&quot;: 3,
+      &quot;bus&quot;: &quot;&quot;,
+      &quot;level&quot;: 0,
+      &quot;preFader&quot;: false
+    }
+  ],
+  &quot;automationEnabled&quot;: true,
+  &quot;automation&quot;: [],
+  &quot;latency&quot;: 0
+}</pre></div></div>
+</section>
+<section class="m" id="mixer.setAutomationFollowsClips"><h3>mixer.setAutomationFollowsClips</h3><p class="sum">Choose whether moving or duplicating a clip takes the automation under it along.</p>
+<p class="desc">Saved with the project. On by default.</p>
+<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">OSC /signalbox/mixer/setAutomationFollowsClips on</span><span class="tag">sends mixer.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>on</code> <span class="req">required</span></td><td><code>boolean</code></td><td>True to move automation with clips.</td></tr>
+</table>
+<div>Result: <code><a href="#type-MixerState">MixerState</a></code></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Keep automation where it is when clips move</div>
+<pre>await ms.mixer.setAutomationFollowsClips({ on: false });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;mixer.setAutomationFollowsClips&quot;,
+  &quot;params&quot;: {
+    &quot;on&quot;: false
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;latency&quot;: 0,
+  &quot;mixTarget&quot;: &quot;out:1-2&quot;,
+  &quot;buses&quot;: [
+    {
+      &quot;id&quot;: &quot;main&quot;,
+      &quot;name&quot;: &quot;Main&quot;,
+      &quot;output&quot;: &quot;out:1-2&quot;,
+      &quot;gain&quot;: 1,
+      &quot;pan&quot;: 0,
+      &quot;muted&quot;: false,
+      &quot;clock&quot;: &quot;a&quot;,
+      &quot;peak&quot;: 0,
+      &quot;slots&quot;: [
+        {
+          &quot;index&quot;: 0,
+          &quot;kind&quot;: &quot;&quot;,
+          &quot;name&quot;: &quot;&quot;,
+          &quot;loaded&quot;: &quot;&quot;,
+          &quot;error&quot;: &quot;&quot;
+        },
+        {
+          &quot;index&quot;: 1,
+          &quot;kind&quot;: &quot;&quot;,
+          &quot;name&quot;: &quot;&quot;,
+          &quot;loaded&quot;: &quot;&quot;,
+          &quot;error&quot;: &quot;&quot;
+        },
+        {
+          &quot;index&quot;: 2,
+          &quot;kind&quot;: &quot;&quot;,
+          &quot;name&quot;: &quot;&quot;,
+          &quot;loaded&quot;: &quot;&quot;,
+          &quot;error&quot;: &quot;&quot;
+        },
+        {
+          &quot;index&quot;: 3,
+          &quot;kind&quot;: &quot;&quot;,
+          &quot;name&quot;: &quot;&quot;,
+          &quot;loaded&quot;: &quot;&quot;,
+          &quot;error&quot;: &quot;&quot;
+        }
+      ]
+    }
+  ],
+  &quot;groups&quot;: [
+    {
+      &quot;id&quot;: &quot;main&quot;,
+      &quot;name&quot;: &quot;Main&quot;,
+      &quot;kind&quot;: &quot;sum&quot;,
+      &quot;link&quot;: false,
+      &quot;members&quot;: [
+        &quot;drums&quot;,
+        &quot;bells&quot;
+      ],
+      &quot;output&quot;: &quot;out:1-2&quot;,
+      &quot;port&quot;: &quot;&quot;,
+      &quot;gain&quot;: 1,
+      &quot;pan&quot;: 0,
+      &quot;muted&quot;: false,
+      &quot;intensity&quot;: 1,
+      &quot;colour&quot;: 0,
+      &quot;holdsAudio&quot;: true,
+      &quot;holdsSignal&quot;: false,
+      &quot;clock&quot;: &quot;a&quot;
+    }
+  ],
+  &quot;automationFollowsClips&quot;: false
+}</pre></div></div>
+<div class="lbl">OSC</div><pre>/signalbox/mixer/setAutomationFollowsClips false</pre>
 </section>
 <section class="m" id="mixer.parameters"><h3>mixer.parameters</h3><p class="sum">List the parameters of the instrument or effect in a slot, with their values.</p>
 <p class="desc">Built-in instruments, Faust modules (their sliders, knobs and buttons) and plugins have parameters. An empty slot has none.</p>
@@ -8895,6 +9183,10 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   mixTarget: string;
   /** Every group, parents before their children. */
   groups: Group[];
+  /** Whether moving or duplicating a clip takes the automation under it along. Default true. */
+  automationFollowsClips?: boolean;
+  /** Whether any strip has a lane overridden by hand (see mixer.reenableAutomation). */
+  automationOverridden?: boolean;
 };</pre></section>
 <section class="m" id="type-Send"><h3>Send</h3>
 <pre>type Send = {
@@ -8909,12 +9201,14 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 <pre>type AutomationPoint = {
   /** Where, in quarter notes on the strip's clock. */
   quarter: number;
-  /** Gain is linear (0 to 4), pan -1 to 1, mute 0 or 1, send level 0 to 4, parameters in their own range. */
+  /** Gain is linear (0 to 4), pan -1 to 1, mute 0 or 1, send level 0 to 4, parameters in their own range; intensity, mix and bypass 0 to 1; values and ports in their control's range. */
   value: number;
   /** True to hold this value until the next point instead of ramping to it. Default false. */
   step?: boolean;
+  /** Bend of the ramp to the next point: 0 (the default) is a straight line, above 0 starts slowly and speeds up, below 0 starts fast and eases in. */
+  curve?: number;
 };</pre></section>
-<section class="m" id="type-AutomationTarget"><h3>AutomationTarget</h3><p class="desc">What a lane moves: gain, pan, mute, send:N (a send's level), or param:SLOT:ID (a parameter of the processor in a slot, by its id; see mixer.parameters).</p>
+<section class="m" id="type-AutomationTarget"><h3>AutomationTarget</h3><p class="desc">What a lane moves: gain, pan, mute, send:N (a send's level), param:SLOT:ID (a parameter of the processor in a slot, by its id; see mixer.parameters), played with the audio; or intensity (groups), mix:SLOT, bypass:SLOT, port:PORT:NAME or value:NAME (any control a strip shows, see mixer.controls), set as the playhead moves (about 50 times a second).</p>
 <pre>type AutomationTarget = string;</pre></section>
 <section class="m" id="type-AutomationLane"><h3>AutomationLane</h3>
 <pre>type AutomationLane = {
@@ -8927,7 +9221,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   output: Output;
   /** Four sends on tracks; none on groups. */
   sends: Send[];
-  /** False to ignore its automation and use the fixed settings. */
+  /** False when the mode is off (its automation is ignored). */
   automationEnabled: boolean;
   automation: AutomationLane[];
   /** Samples of delay its own effects add. */
@@ -8936,6 +9230,11 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   slotBypass?: boolean[];
   /** Per slot: wet/dry mix, 0 dry to 1 wet (the default). */
   slotMix?: number[];
+  automationMode?: AutomationMode;
+  /** Targets whose lane was overridden by moving the control by hand; they hold the hand-set value until mixer.reenableAutomation. */
+  overridden?: string[];
+  /** Targets recording now (touch, latch or write while playing). */
+  recording?: string[];
 };</pre></section>
 <section class="m" id="type-Parameter"><h3>Parameter</h3>
 <pre>type Parameter = {
@@ -9492,6 +9791,8 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   numerator: number;
   denominator: 1 | 2 | 4 | 8 | 16 | 32;
 };</pre></section>
+<section class="m" id="type-AutomationMode"><h3>AutomationMode</h3><p class="desc">How a strip uses its automation. off: lanes are kept but ignored. read: lanes play; moving an automated control by hand overrides its lane until mixer.reenableAutomation. touch: while playing, a control moved by hand records over its lane until let go (mixer.touchControl, or half a second without a change), then glides back. latch: like touch but keeps recording the last value until stop. write: records every automated control from play to stop, then switches to latch. Show-safe never records.</p>
+<pre>type AutomationMode = &quot;off&quot; | &quot;read&quot; | &quot;touch&quot; | &quot;latch&quot; | &quot;write&quot;;</pre></section>
 <section class="m" id="type-MidiEffectParam"><h3>MidiEffectParam</h3>
 <pre>type MidiEffectParam = {
   /** Stable between loads of the same effect. */

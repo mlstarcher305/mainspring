@@ -20,7 +20,10 @@ struct SendInfo {
 };
 
 // An automation lane. `target` is "gain", "pan", "mute", "send:N" (N 0..3)
-// or "param:SLOT:ID" (a parameter of a slot, by its id).
+// or "param:SLOT:ID" (a parameter of a slot, by its id), played with the
+// audio; or "intensity", "mix:SLOT", "bypass:SLOT", "port:PORT:NAME" or
+// "value:NAME" (any control a strip shows), set from the message thread as
+// the transport moves.
 struct AutomationLaneInfo {
     std::string target;
     std::vector<AutomationPoint> points;
@@ -39,8 +42,13 @@ struct StripInfo {
     // "out:3-4", ...) or "none".
     std::string output;
     std::vector<SendInfo> sends;  // tracks only, kMaxSends entries
-    bool automationOn = true;
+    bool automationOn = true;  // mode is not off
+    AutomationMode automationMode = AutomationMode::Read;
     std::vector<AutomationLaneInfo> automation;
+    // Targets whose lane was overridden by hand (holding the hand-set value
+    // until re-enabled), and those recording now.
+    std::vector<std::string> overridden;
+    std::vector<std::string> recording;
     int latency = 0;      // samples its own slots add
     float gainNow = 0.0f; // after automation
     float panNow = 0.0f;
