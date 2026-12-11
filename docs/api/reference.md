@@ -4715,7 +4715,7 @@ Read the last lines an extension printed, and Signalbox's notes about it. Signal
 | `extension` | `ExtensionId` | yes | The extension's id. (3 to 128 characters) |
 | `lines` | `number` | no | How many of the most recent lines to return (default 100). (≥ 1, ≤ 500) |
 
-Result: `{ extension: ExtensionId; lines: Array<{ stream: "stdout" | "stderr" | "host"; line: string; /** When the line arrived, in milliseconds since the Unix epoch. */ atMs: number; }>; }`
+Result: `{ extension: ExtensionId; lines: ExtensionLogLine[]; }`
 
 Errors: 1001 Not found (Names the clock or track that does not exist.)
 
@@ -10363,6 +10363,10 @@ type Extension = {
   error: string;
   /** Devices it works with, from its manifest ("ENTTEC DMX USB Pro"). */
   hardware?: string[];
+  /** How to use it, in a few plain sentences (manifest "usage"), or empty. */
+  usage?: string;
+  /** The last thing it printed since it last started, else the host's latest line about it, else null. */
+  lastLine?: ExtensionLogLine | null;
 };
 ```
 
@@ -11177,6 +11181,10 @@ type LibraryItem = {
   permissions: Permission[];
   /** Devices it works with: an extension's, from its manifest, and the same list on the track types and kinds it registered. */
   hardware: string[];
+  /** Extensions: how to use it, from its manifest. */
+  usage?: string;
+  /** Extensions: the last thing it printed since it last started, else the host's latest line about it. */
+  lastLine?: ExtensionLogLine | null;
 };
 ```
 
@@ -11291,6 +11299,17 @@ type MeterChange = {
   bar: number;
   numerator: number;
   denominator: 1 | 2 | 4 | 8 | 16 | 32;
+};
+```
+
+### ExtensionLogLine
+
+```ts
+type ExtensionLogLine = {
+  stream: "stdout" | "stderr" | "host";
+  line: string;
+  /** When the line arrived, in milliseconds since the Unix epoch. */
+  atMs: number;
 };
 ```
 

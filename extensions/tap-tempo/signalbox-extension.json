@@ -3,6 +3,7 @@
   "name": "Tap tempo",
   "version": "0.1.0",
   "description": "A big tap button for your phone or a second screen: tap the beat and a clock follows.",
+  "usage": "Press Open panel (or open the page on your phone) for a big button. Pick a clock, then tap the button or the space bar in time with the music; the clock's tempo follows from the second tap.",
   "licence": "MIT",
   "api": "^0.1",
   "entry": "main.js",

@@ -305,6 +305,7 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#type-MidiOutput">MidiOutput</a>
 <a href="#type-TempoChange">TempoChange</a>
 <a href="#type-MeterChange">MeterChange</a>
+<a href="#type-ExtensionLogLine">ExtensionLogLine</a>
 </nav><main>
 <h1 class="title">Signalbox API</h1><p class="lead">Control Signalbox from outside the app. Every call is JSON-RPC 2.0 over a WebSocket at ws://&lt;host&gt;:7400/api, and most calls can also be sent as OSC messages over UDP to port 7401. This file is the single source of truth: the server validates every request against it, and the TypeScript SDK, the reference docs and the contract tests are generated from it.</p>
 <h2 class="sec">Concepts</h2>
@@ -5812,7 +5813,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 <tr><td><code>extension</code> <span class="req">required</span></td><td><code>ExtensionId</code></td><td>The extension's id. <span style="color:var(--muted)">(3 to 128 characters)</span></td></tr>
 <tr><td><code>lines</code></td><td><code>number</code></td><td>How many of the most recent lines to return (default 100). <span style="color:var(--muted)">(≥ 1, ≤ 500)</span></td></tr>
 </table>
-<div>Result: <code>{ extension: ExtensionId; lines: Array&lt;{ stream: &quot;stdout&quot; | &quot;stderr&quot; | &quot;host&quot;; line: string; /** When the line arrived, in milliseconds since the Unix epoch. */ atMs: number; }&gt;; }</code></div>
+<div>Result: <code>{ extension: ExtensionId; lines: ExtensionLogLine[]; }</code></div>
 <div style="margin-top:6px">Errors: <code>1001</code> Not found</div>
 <div class="lbl" style="margin-top:14px;font-weight:600">Why did the step sequencer stop? <span style="font-weight:400">(after extensions.install)</span></div>
 <pre>await ms.extensions.logs({ extension: &quot;org.signalbox.step-sequencer&quot;, lines: 20 });</pre>
@@ -7613,6 +7614,10 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   error: string;
   /** Devices it works with, from its manifest (&quot;ENTTEC DMX USB Pro&quot;). */
   hardware?: string[];
+  /** How to use it, in a few plain sentences (manifest &quot;usage&quot;), or empty. */
+  usage?: string;
+  /** The last thing it printed since it last started, else the host's latest line about it, else null. */
+  lastLine?: ExtensionLogLine | null;
 };</pre></section>
 <section class="m" id="type-ExtensionView"><h3>ExtensionView</h3>
 <pre>type ExtensionView = {
@@ -8181,6 +8186,10 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   permissions: Permission[];
   /** Devices it works with: an extension's, from its manifest, and the same list on the track types and kinds it registered. */
   hardware: string[];
+  /** Extensions: how to use it, from its manifest. */
+  usage?: string;
+  /** Extensions: the last thing it printed since it last started, else the host's latest line about it. */
+  lastLine?: ExtensionLogLine | null;
 };</pre></section>
 <section class="m" id="type-Performance"><h3>Performance</h3><p class="desc">How hard the audio callback is working. Loads are fractions of the time one block of audio lasts: 0.25 means a quarter of it, and above 1 the audio can't keep up.</p>
 <pre>type Performance = {
@@ -8249,6 +8258,13 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   bar: number;
   numerator: number;
   denominator: 1 | 2 | 4 | 8 | 16 | 32;
+};</pre></section>
+<section class="m" id="type-ExtensionLogLine"><h3>ExtensionLogLine</h3>
+<pre>type ExtensionLogLine = {
+  stream: &quot;stdout&quot; | &quot;stderr&quot; | &quot;host&quot;;
+  line: string;
+  /** When the line arrived, in milliseconds since the Unix epoch. */
+  atMs: number;
 };</pre></section>
 <h2 class="sec">Error codes</h2><table><tr><th>Code</th><th>Name</th><th>Meaning</th></tr>
 <tr><td><code>1001</code></td><td>NotFound</td><td>Not found: Names the clock or track that does not exist.</td></tr>
