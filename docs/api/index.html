@@ -68,6 +68,7 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#tracks.unfreeze">tracks.unfreeze</a>
 <a href="#tracks.update">tracks.update</a>
 <a href="#tracks.setInput">tracks.setInput</a>
+<a href="#tracks.setMidiOutput">tracks.setMidiOutput</a>
 <h2>slots</h2>
 <a href="#slots.set">slots.set</a>
 <h2>clips</h2>
@@ -296,11 +297,12 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#type-LibraryItemId">LibraryItemId</a>
 <a href="#type-LibraryAdd">LibraryAdd</a>
 <a href="#type-LibraryItem">LibraryItem</a>
+<a href="#type-Performance">Performance</a>
+<a href="#type-TrackFreeze">TrackFreeze</a>
 <a href="#type-MarkerId">MarkerId</a>
 <a href="#type-Marker">Marker</a>
 <a href="#type-MarkerList">MarkerList</a>
-<a href="#type-Performance">Performance</a>
-<a href="#type-TrackFreeze">TrackFreeze</a>
+<a href="#type-MidiOutput">MidiOutput</a>
 <a href="#type-TempoChange">TempoChange</a>
 <a href="#type-MeterChange">MeterChange</a>
 </nav><main>
@@ -1280,6 +1282,8 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 <tr><td><code>armed</code></td><td><code>boolean</code></td><td>True to record into this track when recording starts.</td></tr>
 <tr><td><code>monitor</code></td><td><code>MonitorMode</code></td><td>When to hear the track's input: off, auto (while armed) or on. <span style="color:var(--muted)">(one of &quot;off&quot;, &quot;auto&quot;, &quot;on&quot;)</span></td></tr>
 <tr><td><code>player</code></td><td><code>ClipPlayer</code></td><td>How the track plays audio clips that follow the tempo: stretch (pitch kept) or varispeed (pitch follows speed, like tape). <span style="color:var(--muted)">(one of &quot;stretch&quot;, &quot;varispeed&quot;)</span></td></tr>
+<tr><td><code>swing</code></td><td><code>number</code></td><td>Swing on the track's MIDI clips: every second step of swingGrid plays late. 0 is straight, 0.333 puts the late step on the triplet, 0.75 is the most. <span style="color:var(--muted)">(≥ 0, ≤ 0.75)</span></td></tr>
+<tr><td><code>swingGrid</code></td><td><code>0.5 | 0.25</code></td><td>The step swing works on, in quarters: 0.5 (eighths, the default) or 0.25 (sixteenths). <span style="color:var(--muted)">(one of 0.5, 0.25)</span></td></tr>
 </table>
 <div>Result: <code><a href="#type-Track">Track</a></code></div>
 <div style="margin-top:6px">Errors: <code>1001</code> Not found</div>
@@ -1360,6 +1364,86 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   ]
 }</pre></div></div>
 <div class="lbl">OSC</div><pre>/signalbox/tracks/update &quot;bells&quot; nil nil true</pre>
+<div class="lbl" style="margin-top:14px;font-weight:600">Swing the bells by sixteenths</div>
+<pre>await ms.tracks.update({ track: &quot;bells&quot;, swing: 0.333, swingGrid: 0.25 });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;tracks.update&quot;,
+  &quot;params&quot;: {
+    &quot;track&quot;: &quot;bells&quot;,
+    &quot;swing&quot;: 0.333,
+    &quot;swingGrid&quot;: 0.25
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;id&quot;: &quot;bells&quot;,
+  &quot;name&quot;: &quot;bells&quot;,
+  &quot;kind&quot;: &quot;midi&quot;,
+  &quot;clock&quot;: &quot;b&quot;,
+  &quot;gain&quot;: 0.8,
+  &quot;pan&quot;: 0,
+  &quot;muted&quot;: false,
+  &quot;solo&quot;: false,
+  &quot;armed&quot;: false,
+  &quot;monitor&quot;: &quot;auto&quot;,
+  &quot;input&quot;: {
+    &quot;left&quot;: -1,
+    &quot;right&quot;: -1,
+    &quot;midi&quot;: false
+  },
+  &quot;clips&quot;: [],
+  &quot;slots&quot;: [
+    {
+      &quot;index&quot;: 0,
+      &quot;kind&quot;: &quot;builtin&quot;,
+      &quot;name&quot;: &quot;synth&quot;,
+      &quot;loaded&quot;: &quot;synth&quot;,
+      &quot;loading&quot;: false,
+      &quot;error&quot;: &quot;&quot;,
+      &quot;bypassedForCpu&quot;: false
+    },
+    {
+      &quot;index&quot;: 1,
+      &quot;kind&quot;: &quot;&quot;,
+      &quot;name&quot;: &quot;&quot;,
+      &quot;loaded&quot;: &quot;&quot;,
+      &quot;loading&quot;: false,
+      &quot;error&quot;: &quot;&quot;,
+      &quot;bypassedForCpu&quot;: false
+    },
+    {
+      &quot;index&quot;: 2,
+      &quot;kind&quot;: &quot;&quot;,
+      &quot;name&quot;: &quot;&quot;,
+      &quot;loaded&quot;: &quot;&quot;,
+      &quot;loading&quot;: false,
+      &quot;error&quot;: &quot;&quot;,
+      &quot;bypassedForCpu&quot;: false
+    },
+    {
+      &quot;index&quot;: 3,
+      &quot;kind&quot;: &quot;&quot;,
+      &quot;name&quot;: &quot;&quot;,
+      &quot;loaded&quot;: &quot;&quot;,
+      &quot;loading&quot;: false,
+      &quot;error&quot;: &quot;&quot;,
+      &quot;bypassedForCpu&quot;: false
+    },
+    {
+      &quot;index&quot;: 4,
+      &quot;kind&quot;: &quot;&quot;,
+      &quot;name&quot;: &quot;&quot;,
+      &quot;loaded&quot;: &quot;&quot;,
+      &quot;loading&quot;: false,
+      &quot;error&quot;: &quot;&quot;,
+      &quot;bypassedForCpu&quot;: false
+    }
+  ],
+  &quot;swing&quot;: 0.333,
+  &quot;swingGrid&quot;: 0.25
+}</pre></div></div>
+<div class="lbl">OSC</div><pre>/signalbox/tracks/update &quot;bells&quot;</pre>
 </section>
 <section class="m" id="tracks.setInput"><h3>tracks.setInput</h3><p class="sum">Choose a track's inputs.</p>
 <div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends track.changed</span></div>
@@ -1448,6 +1532,98 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   ]
 }</pre></div></div>
 </section>
+<section class="m" id="tracks.setMidiOutput"><h3>tracks.setMidiOutput</h3><p class="sum">Send a track's MIDI to an external synth or another program.</p>
+<p class="desc">The track's notes and controllers (from its clips and the live input it monitors) go to the named MIDI output as well as to its instrument, sample-accurate within each audio block. Empty its instrument slot to hear only the external synth. A note-off goes out only for a note that was sent, and changing or clearing the output ends notes left sounding on the old one. The host opens the output by name; when no output has that name nothing is sent. One undo step.</p>
+<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends track.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>track</code> <span class="req">required</span></td><td><code>TrackId</code></td><td>The track's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>device</code> <span class="req">required</span></td><td><code>string | null</code></td><td>The MIDI output's name, or null to stop sending.</td></tr>
+<tr><td><code>channel</code></td><td><code>number</code></td><td>1-16 to put everything on one channel; 0 (the default) keeps each message's own. <span style="color:var(--muted)">(≥ 0, ≤ 16)</span></td></tr>
+</table>
+<div>Result: <code><a href="#type-Track">Track</a></code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1010</code> Show-safe mode is on</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Play the bells on an external synth, channel 2</div>
+<pre>await ms.tracks.setMidiOutput({ track: &quot;bells&quot;, device: &quot;IAC Driver Bus 1&quot;, channel: 2 });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;tracks.setMidiOutput&quot;,
+  &quot;params&quot;: {
+    &quot;track&quot;: &quot;bells&quot;,
+    &quot;device&quot;: &quot;IAC Driver Bus 1&quot;,
+    &quot;channel&quot;: 2
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;id&quot;: &quot;bells&quot;,
+  &quot;name&quot;: &quot;bells&quot;,
+  &quot;kind&quot;: &quot;midi&quot;,
+  &quot;clock&quot;: &quot;b&quot;,
+  &quot;gain&quot;: 0.8,
+  &quot;pan&quot;: 0,
+  &quot;muted&quot;: false,
+  &quot;solo&quot;: false,
+  &quot;armed&quot;: false,
+  &quot;monitor&quot;: &quot;auto&quot;,
+  &quot;input&quot;: {
+    &quot;left&quot;: -1,
+    &quot;right&quot;: -1,
+    &quot;midi&quot;: false
+  },
+  &quot;clips&quot;: [],
+  &quot;slots&quot;: [
+    {
+      &quot;index&quot;: 0,
+      &quot;kind&quot;: &quot;builtin&quot;,
+      &quot;name&quot;: &quot;synth&quot;,
+      &quot;loaded&quot;: &quot;synth&quot;,
+      &quot;loading&quot;: false,
+      &quot;error&quot;: &quot;&quot;,
+      &quot;bypassedForCpu&quot;: false
+    },
+    {
+      &quot;index&quot;: 1,
+      &quot;kind&quot;: &quot;&quot;,
+      &quot;name&quot;: &quot;&quot;,
+      &quot;loaded&quot;: &quot;&quot;,
+      &quot;loading&quot;: false,
+      &quot;error&quot;: &quot;&quot;,
+      &quot;bypassedForCpu&quot;: false
+    },
+    {
+      &quot;index&quot;: 2,
+      &quot;kind&quot;: &quot;&quot;,
+      &quot;name&quot;: &quot;&quot;,
+      &quot;loaded&quot;: &quot;&quot;,
+      &quot;loading&quot;: false,
+      &quot;error&quot;: &quot;&quot;,
+      &quot;bypassedForCpu&quot;: false
+    },
+    {
+      &quot;index&quot;: 3,
+      &quot;kind&quot;: &quot;&quot;,
+      &quot;name&quot;: &quot;&quot;,
+      &quot;loaded&quot;: &quot;&quot;,
+      &quot;loading&quot;: false,
+      &quot;error&quot;: &quot;&quot;,
+      &quot;bypassedForCpu&quot;: false
+    },
+    {
+      &quot;index&quot;: 4,
+      &quot;kind&quot;: &quot;&quot;,
+      &quot;name&quot;: &quot;&quot;,
+      &quot;loaded&quot;: &quot;&quot;,
+      &quot;loading&quot;: false,
+      &quot;error&quot;: &quot;&quot;,
+      &quot;bypassedForCpu&quot;: false
+    }
+  ],
+  &quot;midiOutput&quot;: {
+    &quot;device&quot;: &quot;IAC Driver Bus 1&quot;,
+    &quot;channel&quot;: 2
+  }
+}</pre></div></div>
+</section>
 <h2 class="sec">slots</h2>
 <section class="m" id="slots.set"><h3>slots.set</h3><p class="sum">Put an instrument or effect in a track's slot, or empty it.</p>
 <p class="desc">Loading happens in the background while audio keeps playing; the old processor crossfades into the new one. The result says loading is under way; slot.changed reports when it is done, and session.error if it failed. Faust needs the &quot;faust&quot; capability, plugins the &quot;plugins&quot; capability (see session.hello).</p>
@@ -1455,10 +1631,10 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 <table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
 <tr><td><code>track</code> <span class="req">required</span></td><td><code>TrackId</code></td><td>The track's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
 <tr><td><code>slot</code> <span class="req">required</span></td><td><code>number</code></td><td>0 is the instrument slot; 1 to 4 are the insert effects, in order. <span style="color:var(--muted)">(≥ 0, ≤ 4)</span></td></tr>
-<tr><td><code>kind</code> <span class="req">required</span></td><td><code>SlotKind</code></td><td>What to load: &quot;builtin&quot; (by name: synth, click, test-tone), &quot;faust&quot; (Faust code), &quot;wasm&quot; (a WebAssembly module, see docs/WASM.md), &quot;plugin&quot; (a VST3 or Audio Unit by pluginId, desktop app only), or &quot;&quot; to empty the slot. <span style="color:var(--muted)">(one of &quot;&quot;, &quot;builtin&quot;, &quot;faust&quot;, &quot;plugin&quot;, &quot;wasm&quot;)</span></td></tr>
-<tr><td><code>name</code></td><td><code>string</code></td><td>Built-in instrument name, or a display name for Faust code or a WebAssembly module. <span style="color:var(--muted)">(up to 200 characters)</span></td></tr>
+<tr><td><code>kind</code> <span class="req">required</span></td><td><code>SlotKind</code></td><td>What to load: &quot;builtin&quot; (by name: synth, sampler, click, tone), &quot;faust&quot; (Faust code), &quot;wasm&quot; (a WebAssembly module, see docs/WASM.md), &quot;plugin&quot; (a VST3 or Audio Unit by pluginId, desktop app only), or &quot;&quot; to empty the slot. <span style="color:var(--muted)">(one of &quot;&quot;, &quot;builtin&quot;, &quot;faust&quot;, &quot;plugin&quot;, &quot;wasm&quot;)</span></td></tr>
+<tr><td><code>name</code></td><td><code>string</code></td><td>Built-in instrument name (synth, sampler, click, tone), or a display name for Faust code or a WebAssembly module. <span style="color:var(--muted)">(up to 200 characters)</span></td></tr>
 <tr><td><code>code</code></td><td><code>string</code></td><td>Faust source code, for kind faust; or the module's bytes in base64, for kind wasm. <span style="color:var(--muted)">(up to 1000000 characters)</span></td></tr>
-<tr><td><code>path</code></td><td><code>string</code></td><td>A .dsp file (kind faust) or .wasm file (kind wasm) on this computer. Reloaded when the file changes. Only from programs on this computer. <span style="color:var(--muted)">(up to 4096 characters)</span></td></tr>
+<tr><td><code>path</code></td><td><code>string</code></td><td>A .dsp file (kind faust), a .wasm file (kind wasm), or for the built-in sampler a WAV file (played at the pitch of each note) or a folder of WAV files (a kit, one file per note from 36 up; a name starting with a note number or name such as &quot;38 snare&quot; or &quot;D2 snare&quot; picks the note). Faust and WebAssembly files are reloaded when they change. Only from programs on this computer. <span style="color:var(--muted)">(up to 4096 characters)</span></td></tr>
 <tr><td><code>pluginId</code></td><td><code>string</code></td><td>The plugin's identifier, for kind plugin. <span style="color:var(--muted)">(up to 1000 characters)</span></td></tr>
 <tr><td><code>sandbox</code></td><td><code>boolean</code></td><td>For plugins: run it in its own process, so a crash or a hang there cannot take Signalbox down (the slot goes silent, or passes audio through for an effect, until it is loaded again). Adds no latency, a little CPU per block. Desktop app on macOS and Linux.</td></tr>
 </table>
@@ -1510,6 +1686,30 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   &quot;bypassedForCpu&quot;: false
 }</pre></div></div>
 <div class="lbl">OSC</div><pre>/signalbox/slots/set &quot;bells&quot; 1 &quot;wasm&quot;</pre>
+<div class="lbl" style="margin-top:14px;font-weight:600">Play a sample on the bells</div>
+<pre>await ms.slots.set({ track: &quot;bells&quot;, slot: 0, kind: &quot;builtin&quot;, name: &quot;sampler&quot;, path: &quot;{repo}/modules/samples/bell-c4.wav&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;slots.set&quot;,
+  &quot;params&quot;: {
+    &quot;track&quot;: &quot;bells&quot;,
+    &quot;slot&quot;: 0,
+    &quot;kind&quot;: &quot;builtin&quot;,
+    &quot;name&quot;: &quot;sampler&quot;,
+    &quot;path&quot;: &quot;{repo}/modules/samples/bell-c4.wav&quot;
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;index&quot;: 0,
+  &quot;kind&quot;: &quot;builtin&quot;,
+  &quot;name&quot;: &quot;sampler&quot;,
+  &quot;loaded&quot;: &quot;&quot;,
+  &quot;loading&quot;: true,
+  &quot;error&quot;: &quot;&quot;,
+  &quot;bypassedForCpu&quot;: false
+}</pre></div></div>
+<div class="lbl">OSC</div><pre>/signalbox/slots/set &quot;bells&quot; 0 &quot;builtin&quot; &quot;sampler&quot;</pre>
 </section>
 <h2 class="sec">clips</h2>
 <section class="m" id="clips.addMidi"><h3>clips.addMidi</h3><p class="sum">Add a MIDI clip to a track.</p>
@@ -7301,6 +7501,11 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
     colour: string;
   };
   freeze?: TrackFreeze;
+  /** Swing on the track's MIDI (see tracks.update). Present only when the track swings. */
+  swing?: number;
+  /** The step swing works on, in quarters (0.5 or 0.25). Present only when the track swings. */
+  swingGrid?: number;
+  midiOutput?: MidiOutput;
 };</pre></section>
 <section class="m" id="type-SlotState"><h3>SlotState</h3>
 <pre>type SlotState = {
@@ -7977,20 +8182,6 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   /** Devices it works with: an extension's, from its manifest, and the same list on the track types and kinds it registered. */
   hardware: string[];
 };</pre></section>
-<section class="m" id="type-MarkerId"><h3>MarkerId</h3><p class="desc">A marker's id, such as m1.</p>
-<pre>type MarkerId = string;</pre></section>
-<section class="m" id="type-Marker"><h3>Marker</h3><p class="desc">A named place on the timeline, in seconds from the start (the same on every clock).</p>
-<pre>type Marker = {
-  id: MarkerId;
-  name: string;
-  seconds: number;
-  /** Index into the theme's clock colours; null for the default. */
-  colour: number | null;
-};</pre></section>
-<section class="m" id="type-MarkerList"><h3>MarkerList</h3>
-<pre>type MarkerList = {
-  markers: Marker[];
-};</pre></section>
 <section class="m" id="type-Performance"><h3>Performance</h3><p class="desc">How hard the audio callback is working. Loads are fractions of the time one block of audio lasts: 0.25 means a quarter of it, and above 1 the audio can't keep up.</p>
 <pre>type Performance = {
   sampleRate: number;
@@ -8023,6 +8214,27 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   stale: boolean;
   /** Progress of a freeze or bounce being rendered, or null. */
   rendering: number | null;
+};</pre></section>
+<section class="m" id="type-MarkerId"><h3>MarkerId</h3><p class="desc">A marker's id, such as m1.</p>
+<pre>type MarkerId = string;</pre></section>
+<section class="m" id="type-Marker"><h3>Marker</h3><p class="desc">A named place on the timeline, in seconds from the start (the same on every clock).</p>
+<pre>type Marker = {
+  id: MarkerId;
+  name: string;
+  seconds: number;
+  /** Index into the theme's clock colours; null for the default. */
+  colour: number | null;
+};</pre></section>
+<section class="m" id="type-MarkerList"><h3>MarkerList</h3>
+<pre>type MarkerList = {
+  markers: Marker[];
+};</pre></section>
+<section class="m" id="type-MidiOutput"><h3>MidiOutput</h3><p class="desc">Where a track also sends its MIDI: its clip notes and controllers and the live input it monitors.</p>
+<pre>type MidiOutput = {
+  /** The MIDI output's name, as the computer shows it (for example &quot;IAC Driver Bus 1&quot;). */
+  device: string;
+  /** 1-16 puts every message on that channel; 0 keeps each message's own. */
+  channel: number;
 };</pre></section>
 <section class="m" id="type-TempoChange"><h3>TempoChange</h3><p class="desc">A tempo from a quarter on. With ramp, the tempo moves in a straight line (per quarter) to the next change's tempo.</p>
 <pre>type TempoChange = {
