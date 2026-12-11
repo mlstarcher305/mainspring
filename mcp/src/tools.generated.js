@@ -1211,7 +1211,7 @@ export const tools = [
   {
     "name": "clips_move",
     "method": "clips.move",
-    "description": "Move a clip.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1010 Show-safe mode is on.\n\nExample (Move to bar 2): {\"track\":\"drums\",\"clip\":\"c1\",\"start\":4}",
+    "description": "Move a clip.\n\nA clip dropped inside an earlier clip on its lane lands at that clip's end. Clips on one lane never overlap: if the edit would make them, the clip that starts later moves later and the ones after it ripple along, in the same undo step. Undoable.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1010 Show-safe mode is on.\n\nExample (Move to bar 2): {\"track\":\"drums\",\"clip\":\"c1\",\"start\":4}",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -1249,7 +1249,7 @@ export const tools = [
   {
     "name": "clips_setLength",
     "method": "clips.setLength",
-    "description": "Change a MIDI clip's length.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1010 Show-safe mode is on.\n\nExample (Make it two bars): {\"track\":\"drums\",\"clip\":\"c1\",\"length\":8}",
+    "description": "Change a MIDI clip's length.\n\nClips on one lane never overlap: if the edit would make them, the clip that starts later moves later and the ones after it ripple along, in the same undo step. Undoable.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1010 Show-safe mode is on.\n\nExample (Make it two bars): {\"track\":\"drums\",\"clip\":\"c1\",\"length\":8}",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -2518,7 +2518,7 @@ export const tools = [
   {
     "name": "clips_trim",
     "method": "clips.trim",
-    "description": "Trim a clip to a new start and end.\n\nPositions are quarters on the track's clock. The sound stays where it was in time: trimming the front cuts it away instead of sliding it. Undoable.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (Keep the middle of a MIDI clip): {\"track\":\"bells\",\"clip\":\"c1\",\"start\":1,\"end\":3}",
+    "description": "Trim a clip to a new start and end.\n\nPositions are quarters on the track's clock. The sound stays where it was in time: trimming the front cuts it away instead of sliding it. A start moved earlier stops at the end of the clip before it on the lane. Clips on one lane never overlap: if the edit would make them, the clip that starts later moves later and the ones after it ripple along, in the same undo step. Undoable.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (Keep the middle of a MIDI clip): {\"track\":\"bells\",\"clip\":\"c1\",\"start\":1,\"end\":3}",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -2981,7 +2981,7 @@ export const tools = [
   {
     "name": "clips_setLane",
     "method": "clips.setLane",
-    "description": "Move a clip to another lane.\n\nLanes are rows within one track, so takes can sit above each other. Only how it is drawn changes; muting decides what is heard. Undoable.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (Put a clip on the second lane): {\"track\":\"bells\",\"clip\":\"c1\",\"lane\":1}",
+    "description": "Move a clip to another lane.\n\nLanes are rows within one track, so takes can sit above each other. Muting decides what is heard. Clips on one lane never overlap: if the edit would make them, the clip that starts later moves later and the ones after it ripple along, in the same undo step. Undoable.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (Put a clip on the second lane): {\"track\":\"bells\",\"clip\":\"c1\",\"lane\":1}",
     "inputSchema": {
       "type": "object",
       "properties": {

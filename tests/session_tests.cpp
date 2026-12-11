@@ -1381,10 +1381,13 @@ TEST_SUITE("session") {
         s.prepare(kRate, kBlock, 0, 2);
         loadOrFail(s, kRecordProject);
         const std::string a = s.addMidiClip("click", 0.0, 4.0, {{0.0, 0.5, 60, 0.8f}});
-        const std::string b = s.addMidiClip("click", 0.0, 4.0, {{0.0, 0.5, 64, 0.8f}});
+        // Clips on one lane never overlap, so the second goes on lane 1 first
+        // and then over the first.
+        const std::string b = s.addMidiClip("click", 8.0, 4.0, {{0.0, 0.5, 64, 0.8f}});
         REQUIRE(!a.empty());
         REQUIRE(!b.empty());
         CHECK(s.setClipLane("click", b, 1));
+        CHECK(s.moveClip("click", b, 0.0));
         CHECK(!s.setClipLane("click", b, 64));
         CHECK(s.setClipMuted("click", a, true));
         auto find = [&](const std::string& id) {

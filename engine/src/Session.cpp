@@ -1249,6 +1249,7 @@ std::string Session::addMidiClip(const std::string& trackId, double start, doubl
     c.length = length;
     c.notes = notes;
     m->clips.push_back(c);
+    keepLaneClear(*m, c.id);
     pushClips(*m);
     notify(SessionEvent::Kind::Clips, trackId);
     markDirty();
@@ -1276,6 +1277,7 @@ std::string Session::addAudioClip(const std::string& trackId, const std::string&
     c.audio = std::move(audio);
     followTempoIfVarispeed(*m, c);
     m->clips.push_back(c);
+    keepLaneClear(*m, c.id);
     pushClips(*m);
     notify(SessionEvent::Kind::Clips, trackId);
     markDirty();
@@ -1332,6 +1334,8 @@ bool Session::moveClip(const std::string& trackId, const std::string& clipId, do
     if (!c || !std::isfinite(start) || start > 1e7) return false;
     const double from = c->start, to = clipEnd(trackId, clipId);
     c->start = std::max(0.0, start);
+    keepLaneClear(*m, clipId);
+    c = findClip(m->clips, clipId);
     if (withAutomation && automationFollowsClips() && c->start != from)
         shiftAutomation(trackId, from, to, c->start - from, false);
     pushClips(*m);
@@ -1353,6 +1357,7 @@ bool Session::setClipLength(const std::string& trackId, const std::string& clipI
     } else {
         c->length = length;
     }
+    keepLaneClear(*m, clipId);
     pushClips(*m);
     notify(SessionEvent::Kind::Clips, trackId);
     markDirty();
@@ -1413,6 +1418,8 @@ bool Session::trimClip(const std::string& trackId, const std::string& clipId, do
     Clip* c = m ? findClip(m->clips, clipId) : nullptr;
     if (!c) return false;
     start = std::max(0.0, start);
+    // A start dragged earlier stops at the clip before it on the lane.
+    if (start < c->start) start = std::max(start, std::min(c->start, laneFloor(*m, *c, c->start)));
     if (end - start < 1.0 / 64.0) return false;
     if (c->inQuarters()) {
         c->offset += start - c->start;
@@ -1446,6 +1453,7 @@ bool Session::trimClip(const std::string& trackId, const std::string& clipId, do
         c->fadeIn = std::min(c->fadeIn, len);
         c->fadeOut = std::min(c->fadeOut, len - c->fadeIn);
     }
+    keepLaneClear(*m, clipId);
     clipsChanged(*m);
     return true;
 }
@@ -1494,6 +1502,7 @@ std::string Session::duplicateClip(const std::string& trackId, const std::string
     if (automationFollowsClips() && copy.start != c->start)
         shiftAutomation(trackId, c->start, clipEnd(trackId, clipId), copy.start - c->start, true);
     m->clips.push_back(copy);
+    keepLaneClear(*m, copy.id);
     clipsChanged(*m);
     return copy.id;
 }
@@ -1576,6 +1585,7 @@ bool Session::setClipStretch(const std::string& trackId, const std::string& clip
         c->offset = 0.0;
         c->loopLength = 0.0;
     }
+    keepLaneClear(*m, clipId);
     clipsChanged(*m);
     return true;
 }
@@ -1878,6 +1888,7 @@ void Session::recordEdit(const std::string& label) {
 
 void Session::beginEdit(const std::string& label) {
     if (groupDepth_ == 0) {
+        lanePushes_.clear();
         lastEditLabel_.clear();  // a group never merges with the edit before it
         recordEdit(label);
     }
@@ -1886,6 +1897,7 @@ void Session::beginEdit(const std::string& label) {
 
 void Session::endEdit() {
     if (groupDepth_ > 0) --groupDepth_;
+    if (groupDepth_ == 0) lanePushes_.clear();
     lastEditLabel_.clear();
 }
 

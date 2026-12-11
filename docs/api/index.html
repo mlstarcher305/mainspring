@@ -2005,6 +2005,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 }</pre></div></div>
 </section>
 <section class="m" id="clips.move"><h3>clips.move</h3><p class="sum">Move a clip.</p>
+<p class="desc">A clip dropped inside an earlier clip on its lane lands at that clip's end. Clips on one lane never overlap: if the edit would make them, the clip that starts later moves later and the ones after it ripple along, in the same undo step. Undoable.</p>
 <div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">OSC /signalbox/clips/move track clip start</span><span class="tag">sends clips.changed</span></div>
 <table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
 <tr><td><code>track</code> <span class="req">required</span></td><td><code>TrackId</code></td><td>The track's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
@@ -2036,6 +2037,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 <div class="lbl">OSC</div><pre>/signalbox/clips/move &quot;drums&quot; &quot;c1&quot; 4</pre>
 </section>
 <section class="m" id="clips.setLength"><h3>clips.setLength</h3><p class="sum">Change a MIDI clip's length.</p>
+<p class="desc">Clips on one lane never overlap: if the edit would make them, the clip that starts later moves later and the ones after it ripple along, in the same undo step. Undoable.</p>
 <div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">OSC /signalbox/clips/setLength track clip length</span><span class="tag">sends clips.changed</span></div>
 <table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
 <tr><td><code>track</code> <span class="req">required</span></td><td><code>TrackId</code></td><td>The track's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
@@ -2091,7 +2093,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 <div class="lbl">OSC</div><pre>/signalbox/clips/remove &quot;drums&quot; &quot;c1&quot;</pre>
 </section>
 <section class="m" id="clips.trim"><h3>clips.trim</h3><p class="sum">Trim a clip to a new start and end.</p>
-<p class="desc">Positions are quarters on the track's clock. The sound stays where it was in time: trimming the front cuts it away instead of sliding it. Undoable.</p>
+<p class="desc">Positions are quarters on the track's clock. The sound stays where it was in time: trimming the front cuts it away instead of sliding it. A start moved earlier stops at the end of the clip before it on the lane. Clips on one lane never overlap: if the edit would make them, the clip that starts later moves later and the ones after it ripple along, in the same undo step. Undoable.</p>
 <div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends clips.changed</span></div>
 <table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
 <tr><td><code>track</code> <span class="req">required</span></td><td><code>TrackId</code></td><td>The track's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
@@ -2636,7 +2638,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 }</pre></div></div>
 </section>
 <section class="m" id="clips.setLane"><h3>clips.setLane</h3><p class="sum">Move a clip to another lane.</p>
-<p class="desc">Lanes are rows within one track, so takes can sit above each other. Only how it is drawn changes; muting decides what is heard. Undoable.</p>
+<p class="desc">Lanes are rows within one track, so takes can sit above each other. Muting decides what is heard. Clips on one lane never overlap: if the edit would make them, the clip that starts later moves later and the ones after it ripple along, in the same undo step. Undoable.</p>
 <div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends clips.changed</span></div>
 <table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
 <tr><td><code>track</code> <span class="req">required</span></td><td><code>TrackId</code></td><td>The track's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
