@@ -15,6 +15,7 @@
 #include <optional>
 
 #include "HostedPlugin.h"
+#include "PluginCatalog.h"
 #include "Importer.h"
 #include "LibraryStore.h"
 #include "PluginSandbox.h"
@@ -223,6 +224,59 @@ void runSandboxTests(juce::AudioPluginFormatManager& formats, const juce::Plugin
 #endif
 }
 
+// Settings > Plugins: blocked plugins keep why, can be tried again, and the
+// catalog (turned off, formats, folders, recents, presets) survives a restart.
+void runCatalogTests(PluginScanner& scanner, const PluginScanner::Result& scan, const juce::PluginDescription& delay,
+                     const juce::StringArray& paths) {
+    juce::String crasher;
+    for (const auto& b : scan.blocked)
+        if (b.contains("Crash")) crasher = b;
+    check(scan.reasons[crasher].contains("crashed"), "a blocked plugin records why: \"" + scan.reasons[crasher] + "\"");
+
+    const auto again = scanner.retry({crasher});
+    check(again.blocked.contains(crasher) && scanner.list().getBlacklistedFiles().contains(crasher),
+          "trying a crashing plugin again blocks it again, and the app keeps running");
+    const int before = scanner.list().getNumTypes();
+    const auto redo = scanner.retry({delay.fileOrIdentifier});
+    check(redo.blocked.isEmpty() && scanner.list().getNumTypes() == before,
+          "trying a good plugin again keeps it in the list exactly once");
+
+    const auto dir = juce::File::createTempFile("catalog");
+    dir.createDirectory();
+    const auto file = dir.getChildFile("plugins.json");
+    {
+        PluginCatalog c(file);
+        c.setDisabled(PluginCatalog::idOf(delay), true);
+        c.recordFailure(crasher, scan.reasons[crasher]);
+        c.recordFailure(crasher, "crashed while loading");
+        c.noteUsed("a");
+        c.noteUsed(PluginCatalog::idOf(delay));
+        c.setFormatOn("AudioUnit", false);
+        c.addFolder("/tmp/my-plugins");
+        c.setUseStandardFolders(false);
+        check(c.savePreset(delay, "Slap back", "c3RhdGU="), "a preset saves");
+    }
+    PluginCatalog c(file);
+    check(c.isDisabled(PluginCatalog::idOf(delay)) && !c.isListed(delay), "a turned-off plugin stays off after a restart");
+    check(c.failureFor(crasher).attempts == 2 && c.failureFor(crasher).reason.contains("crashed"),
+          "failure reasons and tries are kept");
+    check(c.recent(5) == juce::StringArray{PluginCatalog::idOf(delay), "a"}, "recently used plugins are newest first");
+    check(!c.isFormatOn("AudioUnit") && c.isFormatOn("VST3"), "formats turned off are kept");
+    check(c.folders() == juce::StringArray{"/tmp/my-plugins"} && !c.useStandardFolders(), "scan folders are kept");
+    const auto presets = c.presets(delay);
+    check(presets.size() == 1 && presets[0].name == "Slap back" && PluginCatalog::loadPreset(presets[0].file) == "c3RhdGU=",
+          "a saved preset lists and loads its state");
+    check(PluginCatalog::categoryOf(delay).isNotEmpty(), "every plugin gets a category for grouping");
+    dir.deleteRecursively();
+
+    // Rescan everything, first with VST3 turned off: none of its plugins are checked.
+    scanner.forgetAll();
+    const auto skipped = scanner.scan(paths, false, {}, {}, {"VST3"});
+    check(skipped.scanned == 0 && scanner.list().getNumTypes() == 0, "a scan with VST3 turned off checks no VST3 plugins");
+    const auto full = scanner.scan(paths, false);
+    check(full.scanned > 0 && scanner.list().getNumTypes() > 0, "after forgetting everything, a scan finds the plugins again");
+}
+
 }  // namespace
 
 // The library: drags carry items whole, drops land where they fit, and the
@@ -313,6 +367,7 @@ int runSelfTest(const juce::StringArray& args) {
               juce::String(b.maxBpm) + ")");
 
     runSandboxTests(formats, delayDesc, a.onsets);
+    runCatalogTests(scanner, result, delayDesc, paths);
     runLibraryTests(delayDesc);
 
     std::printf("%s (%d failure%s)\n", failures ? "SELF-TEST FAILED" : "SELF-TEST PASSED", failures,

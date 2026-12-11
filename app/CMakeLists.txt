@@ -36,6 +36,9 @@ target_sources(SignalboxApp PRIVATE
   Source/SlotLoaders.cpp
   Source/HostedPlugin.cpp
   Source/PluginScanner.cpp
+  Source/PluginCatalog.cpp
+  Source/PluginBrowserView.cpp
+  Source/PluginSettingsPage.cpp
   Source/SelfTest.cpp
   Source/SyncDevices.cpp
     Source/TrackMidiOut.cpp
