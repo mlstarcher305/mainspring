@@ -171,6 +171,8 @@ private:
     int layoutGen_ = -1;  // the store's generation the window last matched
     void showTrackSlotMenu(const std::string& trackId, int slot, juce::Component& target);
     void addDrumTrack();
+    void confirmUnsaved(std::function<void()> then);
+    void chooseProjectToOpen();
     void exportMix();
     bool exportWatch_ = false;
     void showBusSlotMenu(const std::string& busId, int slot, juce::Component& target);

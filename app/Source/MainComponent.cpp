@@ -1001,8 +1001,7 @@ void MainComponent::openDemo() {
         else
             safe->log("Opened the two-clocks demo. Press Play.");
     };
-    if (state_.dirty) saveProject(false, go);
-    else go();
+    confirmUnsaved(go);
 }
 
 void MainComponent::addPluginItems(juce::PopupMenu& menu, bool instruments, int baseId, std::vector<SlotSpec>& specs) {
@@ -1564,8 +1563,7 @@ void MainComponent::openRecent(const juce::File& project) {
         else
             safe->log("Could not open " + project.getFullPathName() + ": " + juce::String(error));
     };
-    if (state_.dirty) saveProject(false, go);
-    else go();
+    confirmUnsaved(go);
 }
 
 namespace {
@@ -1602,11 +1600,16 @@ void MainComponent::newProject() {
         safe->session_->newProject();
         safe->log("New project.");
     };
-    if (state_.dirty) saveProject(false, go);
-    else go();
+    confirmUnsaved(go);
 }
 
 void MainComponent::openProject() {
+    confirmUnsaved([safe = juce::Component::SafePointer<MainComponent>(this)] {
+        if (safe) safe->chooseProjectToOpen();
+    });
+}
+
+void MainComponent::chooseProjectToOpen() {
     chooser_ = std::make_unique<juce::FileChooser>("Open a Signalbox project (a .signalbox folder) or scene",
                                                    defaultProjectsDir(), "*.signalbox;*.mainspring;*.json");
     chooser_->launchAsync(
@@ -1650,12 +1653,17 @@ void MainComponent::saveProject(bool saveAs, std::function<void()> then) {
                           });
 }
 
-void MainComponent::requestQuit(std::function<void()> quit) {
+void MainComponent::requestQuit(std::function<void()> quit) { confirmUnsaved(std::move(quit)); }
+
+// Before the project is replaced or the app quits: Save, Don't save or Cancel
+// when there are unsaved changes; straight on when there are none.
+void MainComponent::confirmUnsaved(std::function<void()> then) {
     state_ = session_->state();
     if (!state_.dirty) {
-        quit();
+        then();
         return;
     }
+    auto quit = std::move(then);
     auto options = juce::MessageBoxOptions()
                        .withIconType(juce::MessageBoxIconType::QuestionIcon)
                        .withTitle("Save changes?")
