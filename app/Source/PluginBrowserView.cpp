@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "PluginBrowserView.h"
 
+#include "LibraryStore.h"
 #include "Theme.h"
 
 namespace signalbox::app {
@@ -31,13 +32,6 @@ void drawStar(juce::Graphics& g, juce::Rectangle<float> r, bool filled, juce::Co
 
 PluginBrowserView::PluginBrowserView(PluginScanner& scanner, PluginCatalog& catalog, Host host)
     : scanner_(scanner), catalog_(catalog), host_(std::move(host)) {
-    searchBox_.setTextToShowWhenEmpty("Search plugins, vendors, categories", T().textDim);
-    searchBox_.onTextChange = [this] {
-        search_ = searchBox_.getText().trim();
-        rebuild();
-    };
-    addAndMakeVisible(searchBox_);
-
     show_.addItem("All plugins", showAll);
     show_.addItem("Instruments", showInstruments);
     show_.addItem("Effects", showEffects);
@@ -91,45 +85,25 @@ PluginBrowserView::PluginBrowserView(PluginScanner& scanner, PluginCatalog& cata
     addAndMakeVisible(scan_);
 
     catalog_.addChangeListener(this);
+    LibraryStore::get().addChangeListener(this);
     rebuild();
     startTimerHz(2);
 }
 
 PluginBrowserView::~PluginBrowserView() {
     catalog_.removeChangeListener(this);
+    LibraryStore::get().removeChangeListener(this);
     list_.setModel(nullptr);
 }
 
 void PluginBrowserView::setSearch(const juce::String& text) {
-    setOwnSearchBox(false);
     if (text.trim() == search_) return;
     search_ = text.trim();
     rebuild();
 }
 
-void PluginBrowserView::setOwnSearchBox(bool show) {
-    if (ownSearch_ == show) return;
-    ownSearch_ = show;
-    searchBox_.setVisible(show);
-    resized();
-}
-
-juce::var PluginBrowserView::dragDescription(const juce::PluginDescription& d) {
-    return juce::String(kDragPrefix) + PluginCatalog::idOf(d);
-}
-
-std::optional<juce::PluginDescription> PluginBrowserView::pluginBeingDragged(const juce::var& description,
-                                                                             PluginScanner& scanner) {
-    const auto s = description.toString();
-    if (!s.startsWith(kDragPrefix)) return std::nullopt;
-    const auto id = s.substring(static_cast<int>(std::strlen(kDragPrefix)));
-    for (const auto& d : scanner.list().getTypes())
-        if (PluginCatalog::idOf(d) == id) return d;
-    return std::nullopt;
-}
-
 bool PluginBrowserView::favorite(const juce::PluginDescription& d) const {
-    return host_.isFavorite && host_.isFavorite(PluginCatalog::idOf(d));
+    return LibraryStore::get().isFavorite(LibraryItem::plugin(d).key());
 }
 
 bool PluginBrowserView::matches(const juce::PluginDescription& d) const {
@@ -148,7 +122,7 @@ bool PluginBrowserView::matches(const juce::PluginDescription& d) const {
     words.removeEmptyStrings();
     juce::String hay = d.name + " " + d.manufacturerName + " " + PluginCatalog::categoryOf(d) + " " + d.category + " " +
                        formatBadge(d) + (d.isInstrument ? " instrument" : " effect");
-    if (host_.tagsOf) hay << " " << host_.tagsOf(id).joinIntoString(" ");
+    hay << " " << LibraryStore::get().tagsOf(LibraryItem::plugin(d).key()).joinIntoString(" ");
     for (const auto& w : words)
         if (!hay.containsIgnoreCase(w)) return false;
     return true;
@@ -238,16 +212,6 @@ void PluginBrowserView::timerCallback() {
     juce::String sig;
     sig << scanner_.list().getNumTypes() << "/" << scanner_.list().getBlacklistedFiles().size() << "/"
         << (host_.isScanning && host_.isScanning() ? 1 : 0);
-    if (host_.isFavorite) {
-        int favs = 0;
-        juce::int64 hash = 0;
-        for (const auto& d : scanner_.list().getTypes())
-            if (favorite(d)) {
-                ++favs;
-                hash += PluginCatalog::idOf(d).hashCode64();
-            }
-        sig << "/" << favs << ":" << hash;
-    }
     if (sig != signature_) {
         signature_ = sig;
         rebuild();
@@ -260,10 +224,6 @@ void PluginBrowserView::paint(juce::Graphics& g) { g.fillAll(T().window); }
 
 void PluginBrowserView::resized() {
     auto r = getLocalBounds().reduced(6, 4);
-    if (ownSearch_) {
-        searchBox_.setBounds(r.removeFromTop(26));
-        r.removeFromTop(4);
-    }
     auto filters = r.removeFromTop(24);
     show_.setBounds(filters.removeFromLeft(filters.getWidth() / 2 - 2));
     filters.removeFromLeft(4);
@@ -344,23 +304,22 @@ void PluginBrowserView::listBoxItemClicked(int row, const juce::MouseEvent& e) {
         showRowMenu(row);
         return;
     }
-    if (e.x < kStarW && host_.setFavorite) {
+    if (e.x < kStarW) {
         const auto& d = types_[static_cast<size_t>(rw.index)];
-        host_.setFavorite(PluginCatalog::idOf(d), !favorite(d));
-        timerCallback();
+        LibraryStore::get().setFavorite(LibraryItem::plugin(d), !favorite(d));
     }
 }
 
 void PluginBrowserView::listBoxItemDoubleClicked(int row, const juce::MouseEvent&) {
     if (row < 0 || row >= static_cast<int>(rows_.size()) || rows_[static_cast<size_t>(row)].header) return;
-    if (host_.addToSelected) host_.addToSelected(types_[static_cast<size_t>(rows_[static_cast<size_t>(row)].index)], {});
+    activate(LibraryItem::plugin(types_[static_cast<size_t>(rows_[static_cast<size_t>(row)].index)]));
 }
 
 juce::var PluginBrowserView::getDragSourceDescription(const juce::SparseSet<int>& rows) {
     if (rows.isEmpty()) return {};
     const int row = rows[0];
     if (row < 0 || row >= static_cast<int>(rows_.size()) || rows_[static_cast<size_t>(row)].header) return {};
-    return dragDescription(types_[static_cast<size_t>(rows_[static_cast<size_t>(row)].index)]);
+    return LibraryItem::plugin(types_[static_cast<size_t>(rows_[static_cast<size_t>(row)].index)]).toDrag();
 }
 
 juce::String PluginBrowserView::getTooltipForRow(int row) {
@@ -386,7 +345,8 @@ void PluginBrowserView::showRowMenu(int row) {
     for (size_t i = 0; i < presets.size(); ++i) withPreset.addItem(1000 + static_cast<int>(i), presets[i].name);
     if (!presets.empty()) m.addSubMenu("Add with a preset", withPreset);
     m.addSeparator();
-    if (host_.setFavorite) m.addItem(2, fav ? "Remove from favorites" : "Add to favorites");
+    m.addItem(2, fav ? "Remove from favorites" : "Add to favorites");
+    m.addItem(8, "Tags...");
     m.addItem(3, off ? "Turn on" : "Turn off (hide from lists)");
     m.addSeparator();
     m.addItem(4, "Show the plugin file", file.exists());
@@ -397,11 +357,10 @@ void PluginBrowserView::showRowMenu(int row) {
                                                  presets, file](int r) {
         if (!safe || r == 0) return;
         auto& self = *safe;
-        if (r == 1 && self.host_.addToSelected) self.host_.addToSelected(d, {});
-        else if (r == 2 && self.host_.setFavorite) {
-            self.host_.setFavorite(id, !fav);
-            self.timerCallback();
-        } else if (r == 3) self.catalog_.setDisabled(id, !off);
+        if (r == 1) self.activate(LibraryItem::plugin(d));
+        else if (r == 2) LibraryStore::get().setFavorite(LibraryItem::plugin(d), !fav);
+        else if (r == 8) self.showTagMenu(d);
+        else if (r == 3) self.catalog_.setDisabled(id, !off);
         else if (r == 4) file.revealToUser();
         else if (r == 5) {
             const auto folder = self.catalog_.presetFolder(d);
@@ -411,6 +370,36 @@ void PluginBrowserView::showRowMenu(int row) {
         else if (r == 7) self.showDetails(d);
         else if (r >= 1000 && static_cast<size_t>(r - 1000) < presets.size() && self.host_.addToSelected)
             self.host_.addToSelected(d, PluginCatalog::loadPreset(presets[static_cast<size_t>(r - 1000)].file));
+    });
+}
+
+void PluginBrowserView::showTagMenu(const juce::PluginDescription& d) {
+    auto& store = LibraryStore::get();
+    const auto item = LibraryItem::plugin(d);
+    const auto mine = store.tagsOf(item.key());
+    auto all = store.allTags();
+    juce::PopupMenu m;
+    for (int i = 0; i < all.size(); ++i) m.addItem(i + 1, all[i], true, mine.contains(all[i]));
+    if (!all.isEmpty()) m.addSeparator();
+    m.addItem(1000, "New tag...");
+    m.showMenuAsync(juce::PopupMenu::Options(), [safe = juce::Component::SafePointer<PluginBrowserView>(this), item, all, mine](int r) {
+        if (!safe || r == 0) return;
+        auto& st = LibraryStore::get();
+        if (r == 1000) {
+            auto* aw = new juce::AlertWindow("New tag", "Tag " + item.name + " as:", juce::MessageBoxIconType::NoIcon);
+            aw->addTextEditor("tag", "");
+            aw->addButton("Add", 1, juce::KeyPress(juce::KeyPress::returnKey));
+            aw->addButton("Cancel", 0, juce::KeyPress(juce::KeyPress::escapeKey));
+            aw->enterModalState(true, juce::ModalCallbackFunction::create([aw, item](int res) {
+                                    const auto tag = aw->getTextEditorContents("tag").trim();
+                                    if (res == 1 && tag.isNotEmpty()) LibraryStore::get().addTag(item, tag);
+                                }),
+                                true);
+        } else if (r - 1 < all.size()) {
+            const auto tag = all[r - 1];
+            if (mine.contains(tag)) st.removeTag(item.key(), tag);
+            else st.addTag(item, tag);
+        }
     });
 }
 

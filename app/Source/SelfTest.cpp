@@ -16,6 +16,8 @@
 
 #include "HostedPlugin.h"
 #include "PluginCatalog.h"
+#include "Importer.h"
+#include "LibraryStore.h"
 #include "PluginSandbox.h"
 #include "PluginScanner.h"
 #include "SelfTest.h"
@@ -277,6 +279,50 @@ void runCatalogTests(PluginScanner& scanner, const PluginScanner::Result& scan, 
 
 }  // namespace
 
+// The library: drags carry items whole, drops land where they fit, and the
+// store keeps favorites and tags.
+void runLibraryTests(const juce::PluginDescription& delay) {
+    const auto fx = LibraryItem::plugin(delay);
+    juce::DragAndDropTarget::SourceDetails details(fx.toDrag(), nullptr, {});
+    const auto back = LibraryItem::fromDrag(details);
+    check(back && back->kind == LibraryItem::Kind::Plugin && back->spec.pluginId == fx.spec.pluginId && !back->instrument,
+          "a plugin dragged from the library arrives as the same plugin");
+
+    Session session;
+    Importer importer{session, juce::File::getSpecialLocation(juce::File::tempDirectory),
+                      [&](const std::string& t, int slot, const SlotSpec& spec) { session.setSlot(t, slot, spec); }, {}};
+    const auto audio = session.addTrack("audio", "Audio");
+    const auto onAudio = importer.importItem(fx, audio, 0.0);
+    auto slotOf = [&](const std::string& track, int slot) {
+        for (const auto& t : session.state().tracks)
+            if (t.id == track && slot < static_cast<int>(t.slots.size())) return t.slots[static_cast<size_t>(slot)].spec;
+        return SlotSpec{};
+    };
+    check(onAudio == audio && slotOf(audio, 1).pluginId == fx.spec.pluginId,
+          "an effect dropped on a track takes its first free effect slot");
+    importer.importItem(fx, audio, 0.0, 3);
+    check(slotOf(audio, 3).pluginId == fx.spec.pluginId, "an effect dropped on a slot goes into that slot");
+    const auto before = session.state().tracks.size();
+    const auto synthTrack = importer.importItem(LibraryItem::builtin("synth", "Synth"), audio, 0.0);
+    check(synthTrack != audio && session.state().tracks.size() == before + 1 && slotOf(synthTrack, 0).name == "synth",
+          "an instrument dropped on an audio track makes a new MIDI track with it");
+    const auto again = importer.importItem(LibraryItem::builtin("click", "Click"), synthTrack, 0.0);
+    check(again == synthTrack && slotOf(synthTrack, 0).name == "click", "an instrument dropped on a MIDI track replaces its instrument");
+
+    const auto file = juce::File::createTempFile(".json");
+    {
+        LibraryStore store(file);
+        store.setFavorite(fx, true);
+        store.addTag(fx, "Delays");
+        store.noteUsed(fx);
+    }
+    LibraryStore reread(file);
+    check(reread.isFavorite(fx.key()) && reread.tagsOf(fx.key()).contains("Delays") && reread.favorites().size() == 1 &&
+              reread.recent().size() == 1 && reread.matches(fx, "delays sync"),
+          "favorites, tags and recents are saved and searchable");
+    file.deleteFile();
+}
+
 int runSelfTest(const juce::StringArray& args) {
     const int i = args.indexOf("--self-test");
     juce::StringArray paths;
@@ -322,6 +368,7 @@ int runSelfTest(const juce::StringArray& args) {
 
     runSandboxTests(formats, delayDesc, a.onsets);
     runCatalogTests(scanner, result, delayDesc, paths);
+    runLibraryTests(delayDesc);
 
     std::printf("%s (%d failure%s)\n", failures ? "SELF-TEST FAILED" : "SELF-TEST PASSED", failures,
                 failures == 1 ? "" : "s");

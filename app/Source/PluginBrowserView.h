@@ -11,6 +11,7 @@
 #include <string>
 #include <vector>
 
+#include "LibrarySection.h"
 #include "PluginCatalog.h"
 #include "PluginScanner.h"
 
@@ -23,10 +24,11 @@ namespace signalbox::app {
 // effect goes in the first free insert). Right-click for presets, favorites,
 // turning a plugin off, showing its file, or scanning it again.
 //
-// It works on its own as the "plugins" view and as the plugin section of the
-// library browser, which feeds it the shared search text with setSearch().
-class PluginBrowserView final : public juce::Component,
-                                public juce::DragAndDropContainer,
+// It is the "Plugins" section of the library browser (LibraryView), which
+// owns the search box. Drags and double-clicks carry LibraryItem::plugin, so
+// the library's drop handling puts the plugin where it lands. Favorites and
+// tags are the library store's, shared with samples and sounds.
+class PluginBrowserView final : public LibrarySection,
                                 private juce::ListBoxModel,
                                 private juce::ChangeListener,
                                 private juce::Timer {
@@ -34,10 +36,6 @@ public:
     struct Host {
         // Puts the plugin on the selected track; `state` is a preset's state or empty.
         std::function<void(const juce::PluginDescription&, const std::string& state)> addToSelected;
-        // Favorites and tags come from the shared library store when it is there.
-        std::function<bool(const juce::String& id)> isFavorite;
-        std::function<void(const juce::String& id, bool on)> setFavorite;
-        std::function<juce::StringArray(const juce::String& id)> tagsOf;
         std::function<void()> scan;
         std::function<bool()> isScanning;
         std::function<void(const juce::StringArray& files)> retry;
@@ -47,16 +45,10 @@ public:
     PluginBrowserView(PluginScanner& scanner, PluginCatalog& catalog, Host host);
     ~PluginBrowserView() override;
 
-    // The text to filter by. Hides the view's own search box (the library
-    // shell has one shared box) until setOwnSearchBox(true) shows it again.
-    void setSearch(const juce::String& text);
-    void setOwnSearchBox(bool show);
-
-    // The drag description a plugin row carries.
-    static juce::var dragDescription(const juce::PluginDescription& d);
-    // The plugin a drag from this browser carries, if it is one.
-    static std::optional<juce::PluginDescription> pluginBeingDragged(const juce::var& description, PluginScanner& scanner);
-    static constexpr const char* kDragPrefix = "signalbox-plugin:";
+    // LibrarySection
+    void setSearch(const juce::String& text) override;
+    void refresh() override { rebuild(); }
+    void focusList() override { list_.grabKeyboardFocus(); }
 
     void paint(juce::Graphics& g) override;
     void resized() override;
@@ -77,6 +69,7 @@ private:
     bool favorite(const juce::PluginDescription& d) const;
     void showRowMenu(int row);
     void showDetails(const juce::PluginDescription& d);
+    void showTagMenu(const juce::PluginDescription& d);
 
     // ListBoxModel
     int getNumRows() override { return static_cast<int>(rows_.size()); }
@@ -94,9 +87,6 @@ private:
     std::set<juce::String> collapsed_;
     juce::String search_;
     juce::String signature_;
-    bool ownSearch_ = true;
-
-    juce::TextEditor searchBox_;
     juce::ComboBox show_, group_;
     juce::ListBox list_;
     juce::Label footer_;

@@ -2468,7 +2468,9 @@ void ArrangeView::dropFiles(const juce::Array<juce::File>& files, juce::Point<in
 }
 
 bool ArrangeView::isInterestedInDragSource(const SourceDetails& d) {
-    return !locked_ && Importer::canImport(BrowserView::fileBeingDragged(d));
+    if (locked_) return false;
+    const auto item = LibraryItem::fromDrag(d);
+    return item && (item->loadsIntoSlot() || Importer::canImport(item->file));
 }
 void ArrangeView::itemDragMove(const SourceDetails& d) { showDropAt(d.localPosition.toInt()); }
 void ArrangeView::itemDragExit(const SourceDetails&) {
@@ -2476,7 +2478,16 @@ void ArrangeView::itemDragExit(const SourceDetails&) {
     repaint();
 }
 void ArrangeView::itemDropped(const SourceDetails& d) {
-    dropFiles({BrowserView::fileBeingDragged(d)}, d.localPosition.toInt());
+    const auto item = LibraryItem::fromDrag(d);
+    if (!item) return;
+    if (!item->loadsIntoSlot()) {
+        dropFiles({item->file}, d.localPosition.toInt());
+        return;
+    }
+    dropAt_.reset();
+    repaint();
+    const auto [track, seconds] = dropTarget(d.localPosition.toInt());
+    host_.importItem(*item, track, seconds);
 }
 
 bool ArrangeView::isInterestedInFileDrag(const juce::StringArray& files) {
