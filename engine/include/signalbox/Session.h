@@ -79,6 +79,24 @@ struct SlotInfo {
     bool bypassedForCpu = false;
 };
 
+// One effect in a track's MIDI-effect chain (in front of the instrument).
+// Its spec is a SlotSpec like any slot's: "builtin" (arpeggiator, chord,
+// scale, note-length), "wasm" (a module with "midiEffect": true in its
+// meta), "plugin" (an AU MIDI FX or a VST3 that plays MIDI out).
+struct MidiEffectInfo {
+    int index = 0;
+    SlotSpec spec;
+    bool bypass = false;
+    std::string loadedName;  // the effect's name once loaded
+    std::string error;       // last load error, if any
+    bool loading = false;
+    struct Param {
+        ParameterInfo info;
+        float value = 0.0f;
+    };
+    std::vector<Param> params;
+};
+
 struct TrackInfo {
     std::string id;
     std::string name;
@@ -108,6 +126,10 @@ struct TrackInfo {
     float peak = 0.0f;
     std::vector<Clip> clips;  // audio clips share their sample data
     std::vector<SlotInfo> slots;
+    // The MIDI-effect chain. `midiEffectChain` says whether the track's kind
+    // offers one (kinds that hold MIDI do unless they say otherwise).
+    bool midiEffectChain = false;
+    std::vector<MidiEffectInfo> midiEffects;
     SignalTrack signal;  // lanes, for signal tracks
     // Freezing (SessionFreeze.cpp): a frozen track plays a render of itself
     // and its instrument and inserts stop running. `frozenClip` is that render.
@@ -291,6 +313,21 @@ public:
     bool setMidiOutput(const std::string& id, const std::string& device, int channel);
     // Audio input channels (-1 for none; right -1 for mono) and MIDI input.
     bool setInput(const std::string& id, int left, int right, bool midi);
+
+    // ---- MIDI effects (SessionMidiFx.cpp). Index 0 is the first effect the
+    // notes meet. `index` -1 (or past the end) adds at the end. Loading
+    // finishes later, like a slot; a Track event reports each change.
+    bool addMidiEffect(const std::string& trackId, int index, const SlotSpec& spec, std::string& error);
+    bool setMidiEffect(const std::string& trackId, int index, const SlotSpec& spec, std::string& error);
+    bool removeMidiEffect(const std::string& trackId, int index, std::string& error);
+    bool moveMidiEffect(const std::string& trackId, int from, int to, std::string& error);
+    bool setMidiEffectBypass(const std::string& trackId, int index, bool bypass, std::string& error);
+    bool setMidiEffectParameter(const std::string& trackId, int index, const std::string& paramId, float value,
+                                std::string& error);
+    std::vector<MidiEffectInfo> midiEffects(const std::string& trackId) const;
+    // The processor in that place (for opening a plugin's editor); null
+    // while it loads. Valid until the chain changes.
+    Processor* midiEffectProcessor(const std::string& trackId, int index) const;
 
     // ---- slots. Loading finishes later; a Slot event (or Error) reports it.
     bool setSlot(const std::string& trackId, int slot, const SlotSpec& spec);
@@ -634,6 +671,19 @@ private:
         bool hasPattern = false;
         std::string midiOut;          // MIDI output device name, "" for none
         int midiOutChannel = 0;
+        struct MidiFx {
+            int uid = 0;  // finds it again when a background load finishes
+            SlotSpec spec;
+            bool bypass = false;
+            std::map<std::string, float> params;  // values set, by parameter id
+            std::vector<ParameterInfo> paramInfos;
+            std::string error;
+            std::string loadedName;
+            int loading = 0;
+            Processor* processor = nullptr;
+            int64_t fileTime = 0;
+        };
+        std::vector<MidiFx> midiFx;
         std::optional<Clip> frozen;   // the render a frozen track plays
         std::string frozenSource;     // its clips and slots when frozen, to tell if it is stale
     };
@@ -686,6 +736,7 @@ private:
         bool preload = false;  // for preload_: kept, not installed
         std::string trackId;
         int slot = 0;
+        int midiFx = -1;  // the MidiFx uid when loading a MIDI effect
         SlotSpec spec;
         SlotLoader loader;
         double sampleRate = 48000.0;
@@ -714,6 +765,15 @@ private:
     void placeTake(TrackModel& m, const std::string& clipId);
     int64_t audioFramesBetween(const TrackModel& m, const Clip& c, double from, double to) const;
     void installSlot(TrackModel& m, int slot, std::unique_ptr<Processor> p);
+    // MIDI effects (SessionMidiFx.cpp).
+    bool loadMidiFx(TrackModel& m, size_t index, std::string& error);
+    void installMidiFx(TrackModel& m, int uid, std::unique_ptr<Processor> p, const std::string& error);
+    void finishMidiFxJob(LoadJob& job);
+    void watchMidiFxFiles();
+    nlohmann::json midiFxToJson(const TrackModel& m) const;
+    static std::vector<TrackModel::MidiFx> midiFxFromJson(const nlohmann::json& t);
+    void applyMidiFx(TrackModel& m, const std::vector<TrackModel::MidiFx>& want);
+    int midiFxCounter_ = 0;
     void applySync();
     // Asks every loaded processor for its state (Processor::saveState) and
     // keeps it in the slot specs, so the next toJson() carries it.

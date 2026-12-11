@@ -59,7 +59,15 @@ std::string Session::freezeSource(const TrackModel& m) const {
     }
     json slots = json::array();
     for (const auto& s : m.slots) slots.push_back({s.kind, s.name, s.path, s.code, s.pluginId});
-    return fingerprint(json{{"clips", src}, {"slots", slots}, {"clock", m.clock}}.dump());
+    json all = {{"clips", src}, {"slots", slots}, {"clock", m.clock}};
+    if (!m.midiFx.empty()) {
+        // Only when there are any, so tracks frozen before MIDI effects existed stay fresh.
+        json fx = json::array();
+        for (const auto& f : m.midiFx)
+            fx.push_back({f.spec.kind, f.spec.name, f.spec.path, f.spec.code, f.spec.pluginId, f.bypass, f.params});
+        all["midiEffects"] = fx;
+    }
+    return fingerprint(all.dump());
 }
 
 bool Session::freezeTrack(const std::string& id, double tail, double seconds, std::string& error) {

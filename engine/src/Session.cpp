@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Matthew Starcher and Signalbox contributors.
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "signalbox/Session.h"
+#include "signalbox/MidiEffects.h"
 
 #include <algorithm>
 #include <chrono>
@@ -99,7 +100,8 @@ Session::Session() {
         [](const SlotSpec& spec, double, int) {
             SlotLoadResult r;
             r.processor = makeBuiltinInstrument(spec.name);
-            if (!r.processor) r.error = "no built-in instrument called '" + spec.name + "'";
+            if (!r.processor) r.processor = makeBuiltinMidiEffect(spec.name);
+            if (!r.processor) r.error = "no built-in instrument or MIDI effect called '" + spec.name + "'";
             return r;
         },
         true);
@@ -342,6 +344,10 @@ void Session::idle() {
             continue;
         }
         if (job->generation != generation_) continue;
+        if (job->midiFx >= 0) {
+            finishMidiFxJob(*job);
+            continue;
+        }
         TrackModel* m = findModel(job->trackId);
         if (!m) continue;
         auto& loading = m->loading[static_cast<size_t>(job->slot)];
@@ -383,6 +389,7 @@ void Session::idle() {
 }
 
 void Session::watchFiles() {
+    watchMidiFxFiles();
     for (auto& m : tracks_) {
         for (int s = 0; s < kNumSlots; ++s) {
             const SlotSpec& spec = m.slots[static_cast<size_t>(s)];
@@ -635,6 +642,10 @@ SessionState Session::state() const {
             si.bypassedForCpu = slot.bypassedForCpu();
             ti.slots.push_back(si);
         }
+        const TrackKindDef* kindDef = kinds_.find(m.kind);
+        ti.midiEffectChain = kindDef ? kindDef->midiEffectChain : ti.holdsType("midi");
+        ti.midiEffects = midiEffects(m.id);
+        if (!ti.midiEffects.empty()) ti.midiEffectChain = true;
         s.tracks.push_back(std::move(ti));
     }
     return s;
@@ -818,6 +829,18 @@ std::string Session::addKindTrack(const TrackKindDef& kind, const std::string& n
         if (!spec.path.empty() && !kind.folder.empty() && fs::path(spec.path).is_relative())
             spec.path = (fs::path(kind.folder) / spec.path).lexically_normal().string();
         setSlot(id, ss.slot, spec);
+    }
+    for (const auto& ss : kind.midiEffects) {
+        SlotSpec spec;
+        spec.kind = ss.kind;
+        spec.name = ss.name;
+        spec.path = ss.path;
+        spec.code = ss.code;
+        spec.pluginId = ss.pluginId;
+        if (!spec.path.empty() && !kind.folder.empty() && fs::path(spec.path).is_relative())
+            spec.path = (fs::path(kind.folder) / spec.path).lexically_normal().string();
+        std::string error;
+        addMidiEffect(id, -1, spec, error);
     }
     notify(SessionEvent::Kind::Tracks, id);
     markDirty();
@@ -1049,6 +1072,22 @@ void Session::installSlot(TrackModel& m, int slot, std::unique_ptr<Processor> p)
     const int idx = engineTrack(m.id);
     if (idx < 0) return;
     const auto s = static_cast<size_t>(slot);
+    if (p && p->isMidiEffect()) {
+        // A MIDI effect chosen for an audio slot goes to the end of the MIDI
+        // effect chain instead, as an instrument chosen for an insert goes to
+        // the instrument slot.
+        TrackModel::MidiFx fx;
+        fx.uid = ++midiFxCounter_;
+        fx.spec = m.slots[s];
+        m.slots[s] = {};
+        const std::string trackId = m.id;
+        m.midiFx.push_back(fx);
+        engine_->track(idx).midiEffects().insert(static_cast<int>(m.midiFx.size()) - 1, nullptr);
+        installMidiFx(m, fx.uid, std::move(p), {});
+        TrackModel* again = findModel(trackId);
+        if (again) installSlot(*again, slot, nullptr);
+        return;
+    }
     Track& t = engine_->track(idx);
     Slot& target = slot == kInstrumentSlot ? t.instrument() : t.insert(slot - 1);
     // Live-coded modules get a CPU budget; a module that blows it is bypassed
@@ -1785,6 +1824,7 @@ void Session::applyProjectJson(const std::string& text) {
             // Re-create a removed track with its id, clips and settings.
             TrackModel fresh = parsed;
             fresh.slots = {};
+            fresh.midiFx.clear();
             auto track = std::make_unique<Track>(fresh.id, engineClock(fresh.clock), fresh.hasPattern ? fresh.pattern : Pattern{});
             applySettings(*track, st);
             pushMidiOut(fresh, *track);
@@ -1816,6 +1856,7 @@ void Session::applyProjectJson(const std::string& text) {
             if (!sameSource(want, have) || want.watch != have.watch) setSlot(id, i, want);
             m = findModel(id);
         }
+        applyMidiFx(*m, parsed.midiFx);
         const int at = engineTrack(id);
         if (at != index) moveTrack(id, index);
         ++index;
@@ -1967,6 +2008,7 @@ std::string Session::toJson() const {
             slots.push_back(sj);
         }
         tj["slots"] = slots;
+        if (!m.midiFx.empty()) tj["midiEffects"] = midiFxToJson(m);
         json clips = json::array();
         for (const auto& c : m.clips) clips.push_back(clipJson(c));
         tj["clips"] = clips;
@@ -2149,6 +2191,7 @@ Session::TrackModel Session::parseTrackJson(const json& t, const std::vector<Clo
         m.slots[static_cast<size_t>(i)] = spec;
     }
     m.clips = clipsFromJson(t, m.name, baseDir);
+    m.midiFx = midiFxFromJson(t);
     if (t.contains("midiOut") && t["midiOut"].is_object()) {
         m.midiOut = t["midiOut"].value("device", std::string());
         m.midiOutChannel = std::clamp(t["midiOut"].value("channel", 0), 0, 16);
@@ -2337,6 +2380,9 @@ bool Session::loadJson(const std::string& text, const std::string& baseDir, std:
         const auto specs = m.slots;
         for (int i = 0; i < kNumSlots; ++i)
             if (!specs[static_cast<size_t>(i)].empty()) setSlot(m.id, i, specs[static_cast<size_t>(i)]);
+        const auto midiFx = std::move(m.midiFx);
+        m.midiFx.clear();
+        applyMidiFx(m, midiFx);
     }
     applying_ = false;
     undo_.clear();

@@ -14,6 +14,7 @@
 #include "signalbox/AudioRing.h"
 #include "signalbox/Clip.h"
 #include "signalbox/Clock.h"
+#include "signalbox/MidiEffects.h"
 #include "signalbox/Mixer.h"
 #include "signalbox/Processor.h"
 #include "signalbox/Retire.h"
@@ -97,6 +98,8 @@ public:
     // in the instrument slot when the track is prepared.
     void setInitialInstrument(std::unique_ptr<Processor> p) { initialInstrument_ = std::move(p); }
     Slot& insert(int i) { return *inserts_[static_cast<size_t>(i)]; }
+    // MIDI effects in front of the instrument (see MidiEffects.h).
+    MidiChain& midiEffects() { return midiFx_; }
 
     std::atomic<float> gain{0.8f};
     std::atomic<float> pan{0.0f};  // -1 left .. +1 right
@@ -185,6 +188,7 @@ private:
     Pattern pattern_;
     std::vector<FlatEvent> events_;
 
+    MidiChain midiFx_;
     Slot instrument_;
     std::unique_ptr<Processor> initialInstrument_;
     std::array<std::unique_ptr<Slot>, kInsertSlots> inserts_;
