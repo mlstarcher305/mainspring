@@ -4,6 +4,7 @@
 #pragma once
 
 #include <functional>
+#include <map>
 #include <juce_gui_basics/juce_gui_basics.h>
 #include <memory>
 #include <string>
@@ -12,6 +13,11 @@
 #include "signalbox/Session.h"
 
 namespace signalbox::app {
+
+// A first guess at a device's key knobs (at most `max`), until someone picks
+// their own: well-known names first, then other real-looking ones, skipping
+// meters, editor pages and buttons that plugins expose as parameters.
+std::vector<std::string> guessKeyKnobs(const std::vector<ParameterValueInfo>& params, size_t max);
 
 // The device chain of one strip (a track, a bus or the master), docked
 // under the arrange view: one card per slot, left to right in the order the
@@ -38,6 +44,9 @@ public:
         std::function<void(const std::string& track)> openEditors;
         // Opens the plugin editor window of one slot (tracks only for now).
         std::function<void(const std::string& strip, int slot)> openSlotEditor;
+        // Racks: offers devices to add to a chain, and opens a device's window inside a rack.
+        std::function<void(bool instruments, juce::Component& target, std::function<void(const SlotSpec&)>)> chooseDevice;
+        std::function<void(const std::string& strip, int slot, const std::string& deviceId)> openRackDeviceEditor;
         std::function<void(const juce::String&)> log;
     };
 
@@ -87,6 +96,7 @@ private:
     juce::String signature_;  // what the cards were built for
     bool locked_ = false;
     bool stacked_ = false;  // narrow and tall: cards top to bottom
+    std::map<std::string, std::string> selectedChains_;  // "strip:slot" -> the rack chain shown
 };
 
 }  // namespace signalbox::app

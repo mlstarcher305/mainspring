@@ -172,6 +172,13 @@ private:
     int layoutGen_ = -1;  // the store's generation the window last matched
     void showTrackSlotMenu(const std::string& trackId, int slot, juce::Component& target);
     void showBusSlotMenu(const std::string& busId, int slot, juce::Component& target);
+    // Racks (RackPanel): devices to add to a chain, a device's own window,
+    // and the rack items of a slot menu (new rack, group into rack, presets).
+    void chooseRackDevice(bool instruments, juce::Component& target, std::function<void(const SlotSpec&)> done);
+    void openRackDeviceEditor(const std::string& strip, int slot, const std::string& deviceId);
+    void addRackItems(juce::PopupMenu& m, const std::string& strip, int slot, bool instrument,
+                      std::function<void(const SlotSpec&)> load);
+    void saveRackPreset(const std::string& strip, int slot);
     void startApi();
     void setAllowRemote(bool allow);
     juce::File appDataDir() const;
@@ -233,6 +240,7 @@ private:
     std::unique_ptr<EditorHost> editorHost_;
 
     std::map<std::string, std::unique_ptr<juce::DocumentWindow>> editors_;
+    std::map<std::string, Processor*> rackDeviceWindows_;  // editors_ key -> the rack device it shows
     std::unique_ptr<SettingsPanel> settings_;  // shown in the modal
     std::unique_ptr<MixerView> mixer_;  // docked, MixerView.cpp
     std::unique_ptr<DeviceView> devices_;  // docked, DeviceView.cpp

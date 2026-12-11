@@ -626,6 +626,8 @@ public:
     bool groupIntoRack(const std::string& strip, int slot, std::string& error);
     // Load errors of a rack's devices, by device id.
     std::map<std::string, std::string> rackErrors(const std::string& strip, int slot) const;
+    // The processor in a track's or group's slot (nullptr when empty).
+    Processor* stripSlotProcessor(const std::string& strip, int slot) const;
 
 private:
     friend struct SessionMixer;
@@ -634,7 +636,6 @@ private:
     // Racks: a slot loader for kind "rack", and changing a loaded rack in place.
     SlotLoadResult loadRack(const SlotSpec& spec, double sampleRate, int maxBlock);
     bool reconcileRack(Processor* p, const SlotSpec& spec, std::string& error);
-    Processor* stripSlotProcessor(const std::string& strip, int slot) const;
     // Mixer and export hooks for the rest of Session.
     void onSlotInstalled(const std::string& trackId, int slot, Processor* p);
     std::string mixerJson() const;

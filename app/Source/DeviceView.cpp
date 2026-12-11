@@ -9,6 +9,7 @@
 #include <nlohmann/json.hpp>
 
 #include "Icons.h"
+#include "RackPanel.h"
 #include "Theme.h"
 #include "Widgets.h"
 
@@ -25,6 +26,7 @@ constexpr int kFoldedW = 36;
 constexpr int kMaxParams = 512;
 constexpr int kMaxKeys = 8;        // key knobs on a compact card
 constexpr int kFilterAbove = 16;   // full view gets a filter box past this many
+constexpr int kStackedRackH = 240; // an open rack's chains and devices, stacked in a rail
 
 struct SlotView {
     juce::String name;  // what is loaded, or empty
@@ -70,13 +72,13 @@ bool looksUseful(const juce::String& name) {
 // A first guess at a device's key knobs, until someone picks their own:
 // well-known names first, then any other real-looking ones, in the order
 // the device lists them.
-std::vector<std::string> guessKeys(const std::vector<ParameterValueInfo>& params) {
+std::vector<std::string> guessKeys(const std::vector<ParameterValueInfo>& params, size_t max = kMaxKeys) {
     std::vector<std::string> out;
     // Generic names only fill in when there are hardly any real ones.
-    for (int pass = 0; pass < 3 && out.size() < static_cast<size_t>(kMaxKeys); ++pass) {
-        if (pass == 2 && out.size() >= 4) break;
+    for (int pass = 0; pass < 3 && out.size() < max; ++pass) {
+        if (pass == 2 && out.size() >= std::min<size_t>(4, max)) break;
         for (const auto& p : params) {
-            if (out.size() >= static_cast<size_t>(kMaxKeys)) break;
+            if (out.size() >= max) break;
             const juce::String name(p.info.name);
             if (looksInternal(name)) continue;
             const bool take = pass == 0 ? looksUseful(name) && !looksGeneric(name)
@@ -90,13 +92,15 @@ std::vector<std::string> guessKeys(const std::vector<ParameterValueInfo>& params
 
 }  // namespace
 
+std::vector<std::string> guessKeyKnobs(const std::vector<ParameterValueInfo>& params, size_t max) { return guessKeys(params, max); }
+
 // ------------------------------------------------------------------ Card
 
 class DeviceView::Card final : public juce::Component, public juce::DragAndDropTarget {
 public:
     Card(DeviceView& view, std::string strip, int slot, bool isTrack, const SlotView& sv)
         : view_(view), strip_(std::move(strip)), slot_(slot), isTrack_(isTrack), instrument_(isTrack && slot == 0),
-          empty_(sv.name.isEmpty()), plugin_(sv.kind == "plugin") {
+          empty_(sv.name.isEmpty()), plugin_(sv.kind == "plugin"), rack_(sv.kind == "rack" && !sv.name.isEmpty()) {
         name_ = sv.name;
         error_ = sv.error;
         state_ = view_.cardState(slot_, name_);
@@ -148,11 +152,16 @@ public:
             });
             knobs_.back().slider->textFromValueFunction = [](double v) { return juce::String(juce::roundToInt(v * 100.0)) + "% wet"; };
         }
+        if (rack_) view_.session_.rack(strip_, slot_, rackSpec_);
         for (size_t i = 0; i < sv.params.size() && i < static_cast<size_t>(kMaxParams); ++i) {
             const auto& p = sv.params[i];
+            if (rack_ && !rackKnob(p.info.id)) continue;  // chain and device knobs live in the rack panel
             ControlSpec c;
             c.id = c.target = "param:" + std::to_string(slot_) + ":" + p.info.id;
             c.label = p.info.name;
+            if (const int m = macroIndex(p.info.id); m >= 0 && static_cast<size_t>(m) < rackSpec_.macros.size() &&
+                                                      !rackSpec_.macros[static_cast<size_t>(m)].name.empty())
+                c.label = rackSpec_.macros[static_cast<size_t>(m)].name;
             c.min = p.info.min;
             c.max = p.info.max > p.info.min ? p.info.max : p.info.min + 1.0f;
             c.defaultValue = p.info.defaultValue;
@@ -161,8 +170,31 @@ public:
                 std::string error;
                 if (!view_.session_.setParameter(strip_, slot_, pid, v, error)) logError(error);
             });
+            knobs_.back().index = static_cast<int>(i);
         }
-        if (!state_.keysChosen) state_.keys = guessKeys(sv.params);
+        if (rack_) {
+            // A rack's key knobs are its macros, like the front of a hardware unit.
+            if (!state_.keysChosen) {
+                state_.keys.clear();
+                for (const auto& k : knobs_)
+                    if (macroIndex(k.paramId) >= 0) state_.keys.push_back(k.paramId);
+            }
+            RackPanel::Host h;
+            h.session = &view_.session_;
+            h.strip = strip_;
+            h.slot = slot_;
+            h.locked = view_.locked_;
+            h.chooseDevice = view_.host_.chooseDevice;
+            h.openDeviceEditor = [this](const std::string& id) {
+                if (view_.host_.openRackDeviceEditor) view_.host_.openRackDeviceEditor(strip_, slot_, id);
+            };
+            h.log = view_.host_.log;
+            h.selectedChain = &view_.selectedChains_[strip_ + ":" + std::to_string(slot_)];
+            rackPanel_ = std::make_unique<RackPanel>(h, rackSpec_, view_.session_.rackErrors(strip_, slot_), sv.params);
+            addChildComponent(*rackPanel_);
+        } else if (!state_.keysChosen) {
+            state_.keys = guessKeys(sv.params);
+        }
         // A device with its own mix knob doesn't need the slot's on a compact card.
         for (const auto& p : sv.params) {
             const auto n = juce::String(p.info.name).toLowerCase().trim();
@@ -181,6 +213,7 @@ public:
         const int rows = std::max(1, (height - 10 - kCardHeader - 4 - (filterShown() ? 26 : 0)) / kKnobH);
         const int n = visibleKnobCount();
         const int cols = std::max(1, (n + rows - 1) / std::max(1, rows));
+        if (rackOpen()) return std::max(1, cols) * kKnobW + 14 + 8 + rackPanel_->preferredWidth(height - kCardHeader - 14);
         return std::max(n == 0 ? 190 : 210, cols * kKnobW + 14);
     }
 
@@ -191,7 +224,7 @@ public:
         if (empty_ || knobs_.empty()) return kCardHeader + 34;
         const int cols = std::max(1, (width - 10) / kKnobW);
         const int rows = (visibleKnobCount() + cols - 1) / cols;
-        return kCardHeader + 14 + (filterShown() ? 26 : 0) + rows * kKnobH;
+        return kCardHeader + 14 + (filterShown() ? 26 : 0) + rows * kKnobH + (rackOpen() ? kStackedRackH + 6 : 0);
     }
 
     void update(const SlotView& sv) {
@@ -205,7 +238,18 @@ public:
         const auto learning = view_.session_.learning();
         size_t k = 0;
         if (!instrument_ && k < knobs_.size()) setValue(knobs_[k++], sv.mix, learning);
-        for (size_t i = 0; i < sv.params.size() && k < knobs_.size(); ++i, ++k) setValue(knobs_[k], sv.params[i].value, learning);
+        for (; k < knobs_.size(); ++k)
+            if (knobs_[k].index >= 0 && static_cast<size_t>(knobs_[k].index) < sv.params.size())
+                setValue(knobs_[k], sv.params[static_cast<size_t>(knobs_[k].index)].value, learning);
+        if (rackPanel_ && rackPanel_->isVisible()) {
+            rackPanel_->update(sv.params, learning);
+            // Picking another chain changes how wide the card needs to be.
+            const int w = preferredWidth(getHeight());
+            if (!view_.stacked_ && w != lastWidth_) {
+                lastWidth_ = w;
+                view_.resized();
+            }
+        }
         if (error_ != sv.error) {
             error_ = sv.error;
             resized();
@@ -251,7 +295,7 @@ public:
             g.setFont(t.font(t.smallFontSize));
             g.drawFittedText(instrument_ ? "No instrument" : "Empty", getLocalBounds().withTrimmedTop(kCardHeader),
                              juce::Justification::centred, 2);
-        } else if (knobs_.empty() || (visibleKnobCount() == 0 && !filterShown())) {
+        } else if (!rack_ && (knobs_.empty() || (visibleKnobCount() == 0 && !filterShown()))) {
             g.setColour(t.textDim);
             g.setFont(t.font(t.smallFontSize));
             g.drawFittedText(plugin_ ? "No parameters. Double-click to open its window." : "No parameters",
@@ -278,6 +322,7 @@ public:
             expand_.setVisible(false);
             editor_.setVisible(false);
             filter_.setVisible(false);
+            if (rackPanel_) rackPanel_->setVisible(false);
             return;
         }
         header_ = r.removeFromTop(kCardHeader);
@@ -290,7 +335,7 @@ public:
             power_.setBounds(hb.removeFromLeft(22));
             hb.removeFromLeft(4);
             hb.removeFromRight(2);
-            const bool canExpand = state_.view == "full" || hiddenInCompact() > 0;
+            const bool canExpand = rack_ || state_.view == "full" || hiddenInCompact() > 0;
             expand_.setVisible(canExpand);
             if (canExpand) expand_.setBounds(hb.removeFromRight(22));
             if (editor_.isVisible() || (plugin_ && isTrack_ && view_.host_.openSlotEditor)) {
@@ -306,6 +351,22 @@ public:
         if (filterShown()) {
             filter_.setBounds(r.removeFromTop(22).reduced(2, 0));
             r.removeFromTop(4);
+        }
+        // An open rack: its chains and devices beside the macros (below them in a rail).
+        if (rackPanel_) {
+            rackPanel_->setVisible(rackOpen());
+            if (rackOpen()) {
+                if (view_.stacked_) {
+                    rackPanel_->setBounds(r.removeFromBottom(kStackedRackH));
+                    r.removeFromBottom(6);
+                } else {
+                    const int rows = std::max(1, r.getHeight() / kKnobH);
+                    const int cols = std::max(1, (visibleKnobCount() + rows - 1) / rows);
+                    auto right = r.withTrimmedLeft(cols * kKnobW + 8);
+                    r = r.withWidth(cols * kKnobW + 4);
+                    rackPanel_->setBounds(right);
+                }
+            }
         }
         // Side by side (in the bottom dock) the knobs fill columns top to
         // bottom; stacked in a rail they fill rows left to right.
@@ -332,7 +393,7 @@ public:
         if (empty_) return;
         if (folded()) setView("compact");
         else if (plugin_ && isTrack_ && view_.host_.openSlotEditor) openEditor();
-        else if (hiddenInCompact() > 0 || state_.view == "full") setView(state_.view == "full" ? "compact" : "full");
+        else if (rack_ || hiddenInCompact() > 0 || state_.view == "full") setView(state_.view == "full" ? "compact" : "full");
     }
 
     // Dragging a card by its header moves it in the chain.
@@ -365,12 +426,32 @@ private:
     struct Knob {
         ControlSpec spec;
         std::string paramId;  // empty for the wet/dry knob
+        int index = -1;       // in the slot's parameter list
         std::unique_ptr<ControlSlider> slider;
         juce::Rectangle<int> labelArea;
     };
 
     bool filterShown() const {
-        return state_.view == "full" && static_cast<int>(knobs_.size()) > kFilterAbove;
+        return !rack_ && state_.view == "full" && static_cast<int>(knobs_.size()) > kFilterAbove;
+    }
+
+    bool rackOpen() const { return rackPanel_ != nullptr && state_.view == "full"; }
+
+    // "macro3" -> 2; anything else -> -1.
+    static int macroIndex(const std::string& id) {
+        if (id.rfind("macro", 0) != 0 || id.size() <= 5) return -1;
+        for (size_t i = 5; i < id.size(); ++i)
+            if (id[i] < '0' || id[i] > '9') return -1;
+        return std::stoi(id.substr(5)) - 1;
+    }
+
+    // Knobs on a rack's own card: its macros, and the chain selector when a chain uses it.
+    bool rackKnob(const std::string& id) const {
+        if (macroIndex(id) >= 0) return true;
+        if (id != "select") return false;
+        for (const auto& c : rackSpec_.chains)
+            if (c.selectLo != 0 || c.selectHi != 127) return true;
+        return false;
     }
 
     bool isKey(const Knob& k) const {
@@ -381,6 +462,7 @@ private:
     bool knobShown(const Knob& k) const {
         if (folded()) return false;
         if (state_.view != "full") return isKey(k);
+        if (rack_) return true;
         const auto f = filter_.getText().trim();
         return f.isEmpty() || juce::String(k.spec.label).containsIgnoreCase(f);
     }
@@ -469,8 +551,8 @@ private:
         m.addItem(3, pinned ? "Take off the mix strip" : "Put on the mix strip", open);
         m.addSeparator();
         m.addItem(4, "Reset to " + formatControl(knob->spec, knob->spec.defaultValue));
-        m.showMenuAsync(juce::PopupMenu::Options(), [safe = juce::Component::SafePointer<Card>(this), target, pinned,
-                                                     paramId = knob->paramId, def = knob->spec.defaultValue](int r) {
+        auto handle = [safe = juce::Component::SafePointer<Card>(this), target, pinned, paramId = knob->paramId,
+                       def = knob->spec.defaultValue](int r) {
             if (!safe || r <= 0) return;
             auto& ses = safe->view_.session_;
             std::string error;
@@ -502,7 +584,24 @@ private:
                 safe->toggleKey(paramId);
             }
             if (!error.empty()) safe->log(juce::String(error));
-        });
+        };
+        // A macro's menu adds rename and its mappings (the rack panel owns those).
+        if (const int mi = macroIndex(knob->paramId); rack_ && mi >= 0 && rackPanel_) {
+            constexpr int kBase = 100;
+            rackPanel_->macroMenu(
+                mi,
+                [m](juce::PopupMenu& into) {
+                    for (juce::PopupMenu::MenuItemIterator it(m); it.next();) {
+                        auto item = it.getItem();
+                        if (item.isSectionHeader) continue;
+                        if (item.itemID > 0) item.itemID += kBase;
+                        into.addItem(item);
+                    }
+                },
+                [handle](int r) { handle(r - kBase); });
+            return;
+        }
+        m.showMenuAsync(juce::PopupMenu::Options(), handle);
     }
 
     void toggleKey(const std::string& paramId) {
@@ -526,7 +625,7 @@ private:
     DeviceView& view_;
     std::string strip_;
     int slot_;
-    bool isTrack_, instrument_, empty_, plugin_;
+    bool isTrack_, instrument_, empty_, plugin_, rack_;
     bool bypassed_ = false, dragOver_ = false, updating_ = false, ownMix_ = false;
     juce::String name_, error_;
     CardState state_;
@@ -538,6 +637,9 @@ private:
     juce::TextEditor filter_;
     std::vector<Knob> knobs_;
     juce::Rectangle<int> header_, titleArea_;
+    RackSpec rackSpec_;
+    std::unique_ptr<RackPanel> rackPanel_;
+    int lastWidth_ = 0;
 };
 
 // ------------------------------------------------------------------ DeviceView
@@ -717,12 +819,22 @@ void DeviceView::refresh() {
     StripInfo info;
     session_.stripInfo(strip_, info);
     juce::String sig = juce::String(strip_) + (isTrack ? "|t" : "|b") + (locked_ ? "|locked" : "");
+    // The saved card views too, so opening a project (or undo) that only
+    // changes those rebuilds the cards.
+    if (const auto ui = nlohmann::json::parse(session_.uiJson(), nullptr, false);
+        ui.is_object() && ui.contains("devices") && ui["devices"].is_object() && ui["devices"].contains(strip_))
+        sig << "|" << juce::String(ui["devices"][strip_].dump());
     for (size_t i = 0; i < slots.size(); ++i) {
         auto& v = slots[i];
         if (i < info.slotBypass.size()) v.bypass = info.slotBypass[i];
         if (i < info.slotMix.size()) v.mix = info.slotMix[i];
         if (v.name.isNotEmpty()) v.params = session_.parameters(strip_, static_cast<int>(i));
         sig << "|" << v.name << ":" << juce::String(v.kind);
+        if (v.kind == "rack") {
+            RackSpec rs;
+            if (session_.rack(strip_, static_cast<int>(i), rs)) sig << ":" << juce::String(rs.toJson());
+            for (const auto& [id, e] : session_.rackErrors(strip_, static_cast<int>(i))) sig << ":" << juce::String(id + e);
+        }
         for (const auto& p : v.params) sig << "," << p.info.id;
     }
     if (sig != signature_) {
