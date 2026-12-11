@@ -1,0 +1,42 @@
+# Make a simple song
+
+A first song in Signalbox, start to finish, with only what ships in the app:
+drums, a synth part, maybe a recorded or imported audio part, a reverb, and a
+WAV file at the end. Keys are for macOS (Ctrl instead of Cmd elsewhere).
+
+1. **New project.** File > New (Cmd-N). You get one audio track and one MIDI
+   track on clock A.
+2. **Tempo.** Double-click the BPM number in the second toolbar row, type a
+   tempo, press Return. Drag it up or down for whole BPM.
+3. **Drums.** Track > New Drum Track (Cmd-Shift-D). Double-click the drum
+   track's lane at bar 1 to make a one-bar clip, then double-click the clip to
+   open the piano roll. The rows are named (Kick, Snare, Closed hat ...).
+   Double-click to add a hit, double-click a hit to remove it. Hits past the
+   clip's end make the clip longer.
+4. **A synth part.** On the MIDI track, click the instrument button (it says
+   *synth*) and pick **Simple Synth** under Built-in for a fuller sound. Make
+   a clip the same way and draw notes, or arm the track (**R**), press Record
+   and play a MIDI keyboard.
+5. **Audio (optional).** Drag an audio file onto the audio track, or
+   File > Import. To record, pick the input on the track (In 1 ...), arm it,
+   press Record. Add a Click track (+ > Click track) to play along with; mute
+   it before exporting, because it is part of the mix.
+6. **Arrange.** Click a clip, Cmd-C, click the ruler where it should go,
+   Cmd-V. Each Cmd-V lays another copy right after the last one. Cmd-D puts a
+   copy right after the clip itself; Cmd-E splits at the playhead; Delete
+   removes.
+   Clips, notes, the loop and markers snap to the grid. The magnet button in
+   the toolbar (Cmd-4) turns snapping off and on; the menu beside it picks
+   the grid (Adaptive follows the zoom, or Bar, 1/4, 1/8, 1/16, triplets).
+   Hold Alt (Option) while dragging to place something freely just once.
+7. **Loop while you work.** Drag across the top half of the ruler to set a
+   loop, or select a clip and press Cmd-L. Space plays and stops.
+8. **Mix.** The mixer button (top right) opens the faders. Click an empty slot
+   on a strip (or **FX** on the track) and choose **Reverb**, **Tempo Delay**,
+   **EQ** or **Compressor** under Built-in.
+9. **Save.** Cmd-S. A project is a `.signalbox` folder; its recordings are
+   inside it.
+10. **Reopen.** File > Open Recent, or the start card's recent list.
+11. **Export.** File > Export Mix (Cmd-Shift-E), pick a name. The whole song
+    plus two seconds of tail is written as a 24-bit WAV, and the file is shown
+    in Finder. Stems and other formats are in the mixer's Export button.

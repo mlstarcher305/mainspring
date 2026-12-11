@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Matthew Starcher and Signalbox contributors.
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "PianoRoll.h"
+#include "Snap.h"
 #include "Theme.h"
 
 #include <algorithm>
@@ -137,6 +138,21 @@ PianoRoll::PianoRoll(Session& session) : session_(session) {
                "to erase. Double-click a faint note to edit that clip.");
 }
 
+// The drums of the built-in drum machine, on the General MIDI drum notes.
+const char* PianoRoll::drumName(int pitch) {
+    switch (pitch) {
+        case 36: return "Kick";
+        case 37: return "Rim";
+        case 38: return "Snare";
+        case 39: return "Clap";
+        case 42: return "Closed hat";
+        case 45: return "Low tom";
+        case 46: return "Open hat";
+        case 48: return "High tom";
+        default: return nullptr;
+    }
+}
+
 void PianoRoll::setClip(const std::string& trackId, const std::string& clipId) {
     trackId_ = trackId;
     clipId_ = clipId;
@@ -149,7 +165,7 @@ void PianoRoll::setClip(const std::string& trackId, const std::string& clipId) {
         for (const auto& n : clip_.notes) hi = std::max(hi, n.pitch);
         topPitch_ = std::min(127, hi + 8);
     } else {
-        topPitch_ = 79;
+        topPitch_ = drums_ ? 51 : 79;  // drums: the General MIDI kit from 36 up
     }
     // Fit the clip's content across the view.
     const int w = std::max(200, gridArea().getWidth());
@@ -173,6 +189,15 @@ bool PianoRoll::update(const SessionState& state) {
     const bool notesChanged = !hasClip_ || clip->notes.size() != clip_.notes.size();
     clip_ = *clip;
     clock_ = track->clock;
+    {
+        // A drum instrument: name the drum rows and open on the drum notes.
+        drums_ = false;
+        if (!track->slots.empty()) {
+            const auto& slot0 = track->slots[0];
+            const auto name = juce::String(slot0.spec.name + " " + slot0.loadedName).toLowerCase();
+            drums_ = name.contains("drum") || name.contains("kit");
+        }
+    }
     hasClip_ = true;
     if (notesChanged && !dragging_) {
         for (auto it = selected_.begin(); it != selected_.end();)
@@ -268,7 +293,7 @@ double PianoRoll::gridStep() const {
 }
 
 double PianoRoll::snap(double q, bool free) const {
-    if (free) return q;
+    if (free || !snap::on()) return q;
     const double step = gridStep();
     return std::round(q / step) * step;
 }
@@ -318,6 +343,14 @@ void PianoRoll::paint(juce::Graphics& g) {
         }
         g.setColour(isBlack(p) ? T().keyBlack : T().keyWhite);
         g.fillRect(juce::Rectangle<float>(0.0f, y, kKeysWidth - 2.0f, rowHeight_ - 1.0f));
+        if (drums_ && rowHeight_ >= 7.0f) {
+            if (const char* drum = drumName(p)) {
+                g.setColour(T().textDim);
+                g.setFont(juce::FontOptions(std::min(11.0f, rowHeight_)));
+                g.drawText(drum, juce::Rectangle<float>(static_cast<float>(area.getX()) + 4.0f, y, 90.0f, rowHeight_),
+                           juce::Justification::left);
+            }
+        }
         if (p % 12 == 0) {
             g.setColour(juce::Colours::black);
             g.setFont(juce::FontOptions(std::min(11.0f, rowHeight_)));
@@ -413,7 +446,25 @@ void PianoRoll::paint(juce::Graphics& g) {
 
 void PianoRoll::commit(std::vector<ClipNote> notes, const char*) {
     clip_.notes = notes;
+    // A note drawn past the clip's end would never play: grow the clip to the
+    // bar line after its last note (not for looping clips, whose length is
+    // how often the loop repeats).
+    double end = 0.0;
+    for (const auto& n : notes) end = std::max(end, n.start + n.length - clip_.offset);
+    double grown = 0.0;
+    if (clip_.loopLength <= 0.0 && end > clip_.length + 1e-6) {
+        grown = end;
+        for (const auto& c : session_.state().clocks)
+            if (c.id == clock_ && c.map) grown = c.map->nextBarAtOrAfter(clip_.start + end - 1e-6) - clip_.start;
+        grown = std::max(grown, end);
+    }
+    if (grown > 0.0) session_.beginEdit("Add notes");
     session_.setClipNotes(trackId_, clipId_, notes);
+    if (grown > 0.0) {
+        session_.setClipLength(trackId_, clipId_, grown);
+        clip_.length = grown;
+        session_.endEdit();
+    }
     repaint();
 }
 
@@ -588,7 +639,7 @@ void PianoRoll::mouseDoubleClick(const juce::MouseEvent& e) {
     // Add a note on the grid line at or before the mouse.
     const double step = gridStep();
     double at = xToQuarter(e.position.x);
-    at = e.mods.isAltDown() ? at : std::floor(at / step) * step;
+    at = e.mods.isAltDown() || !snap::on() ? at : std::floor(at / step) * step;
     notes.push_back({std::max(0.0, at), std::max(lastLength_, 1.0 / 64.0), toScale(yToPitch(e.position.y)), lastVelocity_});
     selected_ = {static_cast<int>(notes.size()) - 1};
     commit(notes);
