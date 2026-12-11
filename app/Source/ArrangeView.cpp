@@ -4,6 +4,7 @@
 #include "ArrangeView.h"
 #include "BrowserView.h"
 #include "Importer.h"
+#include "TrackMidiOut.h"
 #include "Theme.h"
 #include "Widgets.h"
 #include "signalbox/api/Layouts.h"
@@ -2171,6 +2172,58 @@ juce::PopupMenu ArrangeView::headerMenu(const std::string& trackId) {
     m.addItem("Show takes on lanes", true, takesShown_.count(trackId) > 0, [safe, trackId] {
         if (safe) safe->toggleTakeLanes(trackId);
     });
+    if (track && track->holdsType("midi")) {
+        // Where the track's MIDI also goes: an output device and channel.
+        juce::PopupMenu out;
+        const auto devices = TrackMidiOut::deviceNames();
+        const int channel = track->midiOutputChannel;
+        out.addItem("None", open, track->midiOutput.empty(), [safe, trackId] {
+            if (safe) safe->host_.session().setMidiOutput(trackId, "", 0);
+        });
+        for (const auto& name : devices)
+            out.addItem(name, open, track->midiOutput == name.toStdString(), [safe, trackId, name, channel] {
+                if (safe) safe->host_.session().setMidiOutput(trackId, name.toStdString(), channel);
+            });
+        if (!track->midiOutput.empty() && !devices.contains(juce::String(track->midiOutput)))
+            out.addItem(juce::String(track->midiOutput) + " (not connected)", false, true, nullptr);
+        if (devices.isEmpty()) out.addItem("No MIDI outputs found", false, false, nullptr);
+        if (!track->midiOutput.empty()) {
+            juce::PopupMenu ch;
+            const std::string dev = track->midiOutput;
+            ch.addItem("Keep each note's channel", open, channel == 0, [safe, trackId, dev] {
+                if (safe) safe->host_.session().setMidiOutput(trackId, dev, 0);
+            });
+            for (int c = 1; c <= 16; ++c)
+                ch.addItem("Channel " + juce::String(c), open, channel == c, [safe, trackId, dev, c] {
+                    if (safe) safe->host_.session().setMidiOutput(trackId, dev, c);
+                });
+            out.addSeparator();
+            out.addSubMenu(channel == 0 ? juce::String("Channel: as played") : "Channel: " + juce::String(channel), ch);
+        }
+        // Swing: a few amounts on an eighth or sixteenth grid.
+        juce::PopupMenu swing;
+        const auto gv = track->groove;
+        static const std::pair<const char*, double> kAmounts[] = {
+            {"Straight", 0.0}, {"Light (15%)", 0.15}, {"Medium (30%)", 0.3}, {"Heavy (45%)", 0.45}, {"Shuffle (60%)", 0.6}};
+        for (const auto& [label, amount] : kAmounts)
+            swing.addItem(label, open, std::abs(gv.swing - amount) < 1e-6, [safe, trackId, amount = amount, grid = gv.grid] {
+                if (safe) safe->host_.session().setSwing(trackId, amount, grid);
+            });
+        swing.addSeparator();
+        swing.addItem("On eighths", open, gv.grid == 0.5, [safe, trackId, amount = gv.swing] {
+            if (safe) safe->host_.session().setSwing(trackId, amount, 0.5);
+        });
+        swing.addItem("On sixteenths", open, gv.grid == 0.25, [safe, trackId, amount = gv.swing] {
+            if (safe) safe->host_.session().setSwing(trackId, amount, 0.25);
+        });
+        m.addSubMenu(gv.active() ? "Swing: " + juce::String(juce::roundToInt(gv.swing * 100)) + "% on " +
+                                       (gv.grid == 0.25 ? "16ths" : "8ths")
+                                 : juce::String("Swing: straight"),
+                     swing);
+        m.addSubMenu(track->midiOutput.empty() ? juce::String("MIDI output: none")
+                                               : "MIDI output: " + juce::String(track->midiOutput),
+                     out);
+    }
     if (track && !track->holdsSignal) {
         // Freeze: play a render of the track and rest its instrument and inserts.
         auto report = [safe](const char* what, bool ok, const std::string& error) {

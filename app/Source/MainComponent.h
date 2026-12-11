@@ -12,6 +12,7 @@
 #include <memory>
 
 #include "SyncDevices.h"
+#include "TrackMidiOut.h"
 #include "ArrangeView.h"
 #include "BrowserView.h"
 #include "LibraryView.h"
@@ -158,6 +159,9 @@ private:
     void openProject();
     void saveProject(bool saveAs, std::function<void()> then = {});
     void chooseFaustFile(const std::string& trackId, int slot);
+    // The built-in sampler on a track's instrument slot: one WAV across the keys, or a kit folder.
+    void chooseSamplerSource(const std::string& trackId, bool kit);
+    static SlotSpec samplerSpec(const juce::File& source);
     void setSlot(const std::string& trackId, int slot, const SlotSpec& spec);
     void addPluginItems(juce::PopupMenu& menu, bool instruments, int baseId, std::vector<SlotSpec>& specs);
     void addModuleItems(juce::PopupMenu& menu, bool instruments, int baseId, std::vector<SlotSpec>& specs);
@@ -193,6 +197,7 @@ private:
     std::atomic<bool> scanning_{false};
     std::unique_ptr<Session> session_;
     std::unique_ptr<SyncDevices> sync_;  // MIDI clock out and Ableton Link
+    std::unique_ptr<TrackMidiOut> trackMidiOut_;  // MIDI tracks play into outputs
     juce::ApplicationCommandManager commands_;
     juce::String lastCommandStatus_;
     // The toolbar. Icons with tooltips; rarely used things live in the menus
