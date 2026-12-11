@@ -24,7 +24,7 @@ constexpr double kRate = 44100.0;
 constexpr double kPi = 3.14159265358979323846;
 
 fs::path tempDir(const char* name) {
-    auto d = fs::temp_directory_path() / ("signalbox-samples-" + std::string(name) + "-" + std::to_string(::getpid()));
+    auto d = fs::temp_directory_path() / ("signalbox-samples-" + std::string(name) + "-" + std::to_string(std::random_device{}()));
     fs::remove_all(d);
     fs::create_directories(d);
     return d;
