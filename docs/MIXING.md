@@ -1,7 +1,7 @@
 # Mixing and exporting (M8)
 
-Every track goes through a **strip** on its way to the speakers: its slots (instrument, then up to four
-effects), then its fader (gain), pan and mute, then its **output**: a group, a pair of outputs, or nowhere.
+Every track goes through a **strip** on its way to the speakers: its slots (instrument, then as many
+effects as you like), then its fader (gain), pan and mute, then its **output**: a group, a pair of outputs, or nowhere.
 
 - **Groups** hold tracks and other groups, and groups nest. The tree is the routing: a track or group sits
   in the group its output goes to. A group runs up to four effects of its own (Faust, plugins), then its
@@ -49,6 +49,13 @@ Drag a card by its name onto another slot to move it (`mixer.moveSlot`). Its byp
 values, automation and pinned controls go with it; the effects that move are reloaded. Bypass and mix are
 controls too (`bypass:SLOT`, `mix:SLOT`), so they can be pinned to a strip and learned. All of these are
 undoable and saved with the project.
+
+**Chains have no fixed length.** A track starts with its instrument and four empty insert slots, a group
+or bus with four. Loading into a slot past the end (`slots.set`, `mixer.setBusSlot`) grows the chain, up
+to 128 slots. `mixer.removeSlot` takes one out: the effects after it shift down and keep running without a
+reload, carrying their parameters, automation and controls, and a chain never drops below its starting
+length. The engine builds each new chain off the audio thread and swaps it in between blocks, and the old
+one is freed once the audio thread has moved on, so adding or removing effects never interrupts playback.
 
 ## Controls: what a strip shows
 

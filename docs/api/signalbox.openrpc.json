@@ -14,7 +14,7 @@
       },
       {
         "title": "Tracks",
-        "body": "A track has a kind (audio or midi), follows one clock, holds clips, and plays them through an instrument slot (slot 0) and four insert slots (1 to 4). Everything a track's instruments and effects are told about time comes from its own clock. Tracks, clips and clocks are named by string ids that stay the same while the project is open and are saved with it."
+        "body": "A track has a kind (audio or midi), follows one clock, holds clips, and plays them through an instrument slot (slot 0) and a chain of insert slots (1 and up; 4 to start with, as many as you add). Everything a track's instruments and effects are told about time comes from its own clock. Tracks, clips and clocks are named by string ids that stay the same while the project is open and are saved with it."
       },
       {
         "title": "Clips and positions",
@@ -2550,12 +2550,12 @@
         },
         {
           "name": "slot",
-          "description": "0 is the instrument slot; 1 to 4 are the insert effects, in order.",
+          "description": "0 is the instrument slot; 1 and up are the insert effects, in order. A slot past the end of the chain grows it (to at most 127), with empty slots between.",
           "required": true,
           "schema": {
             "type": "integer",
             "minimum": 0,
-            "maximum": 4
+            "maximum": 127
           }
         },
         {
@@ -3864,7 +3864,7 @@
     },
     {
       "name": "mixer.setBusSlot",
-      "summary": "Put an effect in one of a bus's four insert slots, or empty it.",
+      "summary": "Put an effect in one of a bus's insert slots, or empty it.",
       "description": "Unlike track slots, bus effects load before the call returns. Faust needs the \"faust\" capability, plugins the \"plugins\" capability.",
       "params": [
         {
@@ -3877,12 +3877,12 @@
         },
         {
           "name": "slot",
-          "description": "0 to 3, in order.",
+          "description": "0 and up, in order. A slot past the end of the chain grows it (to at most 127).",
           "required": true,
           "schema": {
             "type": "integer",
             "minimum": 0,
-            "maximum": 3
+            "maximum": 127
           }
         },
         {
@@ -4880,12 +4880,12 @@
         },
         {
           "name": "slot",
-          "description": "The slot: 0 to 4 on tracks, 0 to 3 on buses.",
+          "description": "The slot: 0 (instrument) and up on tracks, 0 and up on buses.",
           "required": true,
           "schema": {
             "type": "integer",
             "minimum": 0,
-            "maximum": 4
+            "maximum": 127
           }
         }
       ],
@@ -4979,12 +4979,12 @@
         },
         {
           "name": "slot",
-          "description": "The slot: 0 to 4 on tracks, 0 to 3 on buses.",
+          "description": "The slot: 0 (instrument) and up on tracks, 0 and up on buses.",
           "required": true,
           "schema": {
             "type": "integer",
             "minimum": 0,
-            "maximum": 4
+            "maximum": 127
           }
         },
         {
@@ -12487,12 +12487,12 @@
         },
         {
           "name": "slot",
-          "description": "Track slots 0 (instrument) to 4, bus slots 0 to 3.",
+          "description": "Track slots 0 (instrument) and up, bus slots 0 and up.",
           "required": true,
           "schema": {
             "type": "integer",
             "minimum": 0,
-            "maximum": 4
+            "maximum": 127
           }
         },
         {
@@ -12635,12 +12635,12 @@
         },
         {
           "name": "slot",
-          "description": "Track slots 0 (instrument) to 4, bus slots 0 to 3.",
+          "description": "Track slots 0 (instrument) and up, bus slots 0 and up.",
           "required": true,
           "schema": {
             "type": "integer",
             "minimum": 0,
-            "maximum": 4
+            "maximum": 127
           }
         },
         {
@@ -12773,7 +12773,7 @@
     {
       "name": "mixer.moveSlot",
       "summary": "Move an effect to another position in a strip's chain.",
-      "description": "Track inserts are slots 1 to 4 (the instrument in slot 0 stays put); bus and master slots are 0 to 3. Bypass, mix, parameter values, automation and pinned controls move with their effect. The effects that move are reloaded. Undoable.",
+      "description": "Track inserts are slots 1 and up (the instrument in slot 0 stays put); bus and master slots are 0 and up. Bypass, mix, parameter values, automation and pinned controls move with their effect. The effects that move are reloaded. Undoable.",
       "params": [
         {
           "name": "strip",
@@ -12790,7 +12790,7 @@
           "schema": {
             "type": "integer",
             "minimum": 0,
-            "maximum": 4
+            "maximum": 127
           }
         },
         {
@@ -12800,7 +12800,7 @@
           "schema": {
             "type": "integer",
             "minimum": 0,
-            "maximum": 4
+            "maximum": 127
           }
         }
       ],
@@ -12934,6 +12934,138 @@
       ],
       "x-permission": "mixer",
       "x-show-lock": true
+    },
+    {
+      "name": "mixer.removeSlot",
+      "summary": "Take a slot out of a strip's effect chain.",
+      "description": "The slots after it shift down one, with their bypass, mix, parameter values, automation and pinned controls; automation and controls of the removed effect go with it. Those effects keep running without a reload. A chain never gets shorter than the default (track slots 0 to 4, bus slots 0 to 3): an empty slot is added at the end instead. The instrument (track slot 0) can only be emptied with slots.set. Undoable.",
+      "params": [
+        {
+          "name": "strip",
+          "description": "The track, bus or \"master\".",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/StripId"
+          }
+        },
+        {
+          "name": "slot",
+          "description": "The slot to take out: 1 and up on tracks, 0 and up on buses.",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 127
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "$ref": "#/components/schemas/Strip"
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/InvalidValue"
+        },
+        {
+          "$ref": "#/components/errors/ShowLocked"
+        }
+      ],
+      "x-emits": [
+        "mixer.changed"
+      ],
+      "x-permission": "mixer",
+      "x-show-lock": true,
+      "x-osc": {
+        "args": [
+          "strip",
+          "slot"
+        ]
+      },
+      "examples": [
+        {
+          "name": "Remove the first insert",
+          "params": [
+            {
+              "name": "strip",
+              "value": "bells"
+            },
+            {
+              "name": "slot",
+              "value": 1
+            }
+          ],
+          "x-setup": [
+            {
+              "method": "mixer.setSlotBypass",
+              "params": {
+                "strip": "bells",
+                "slot": 2,
+                "bypass": true
+              }
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "strip": "bells",
+              "output": "main",
+              "sends": [
+                {
+                  "index": 0,
+                  "bus": "",
+                  "level": 0,
+                  "preFader": false
+                },
+                {
+                  "index": 1,
+                  "bus": "",
+                  "level": 0,
+                  "preFader": false
+                },
+                {
+                  "index": 2,
+                  "bus": "",
+                  "level": 0,
+                  "preFader": false
+                },
+                {
+                  "index": 3,
+                  "bus": "",
+                  "level": 0,
+                  "preFader": false
+                }
+              ],
+              "automationEnabled": true,
+              "automation": [],
+              "latency": 0,
+              "slotBypass": [
+                false,
+                true,
+                false,
+                false,
+                false
+              ],
+              "slotMix": [
+                1,
+                1,
+                1,
+                1,
+                1
+              ]
+            }
+          },
+          "x-check": [
+            "/slotBypass/1",
+            "/slotBypass/2"
+          ]
+        }
+      ]
     },
     {
       "name": "kinds.list",
@@ -15221,7 +15353,7 @@
             "items": {
               "$ref": "#/components/schemas/SlotState"
             },
-            "description": "Always 5: the instrument slot, then 4 inserts."
+            "description": "The instrument slot, then the inserts. 5 slots unless the chain was grown or shrunk; there can be up to 128."
           },
           "signal": {
             "$ref": "#/components/schemas/SignalTrack"
@@ -15290,7 +15422,7 @@
           "index": {
             "type": "integer",
             "minimum": 0,
-            "maximum": 4
+            "maximum": 127
           },
           "kind": {
             "$ref": "#/components/schemas/SlotKind"
@@ -15693,7 +15825,7 @@
           "index": {
             "type": "integer",
             "minimum": 0,
-            "maximum": 3
+            "maximum": 127
           },
           "kind": {
             "$ref": "#/components/schemas/SlotKind"
@@ -15953,7 +16085,7 @@
           "slot": {
             "type": "integer",
             "minimum": 0,
-            "maximum": 4
+            "maximum": 127
           },
           "id": {
             "type": "string",
@@ -17018,8 +17150,8 @@
           "slot": {
             "type": "integer",
             "minimum": 0,
-            "maximum": 4,
-            "description": "0 the instrument slot, 1 to 4 the inserts."
+            "maximum": 127,
+            "description": "0 the instrument slot, 1 and up the inserts."
           },
           "kind": {
             "type": "string",
