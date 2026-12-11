@@ -20,6 +20,7 @@
 #include <vector>
 
 #include "signalbox/Clip.h"
+#include "signalbox/DrumRack.h"
 #include "signalbox/TimeMap.h"
 #include "signalbox/Engine.h"
 #include "signalbox/MixerTypes.h"
@@ -407,9 +408,37 @@ public:
     bool setMidiEffectParameter(const std::string& trackId, int index, const std::string& paramId, float value,
                                 std::string& error);
     std::vector<MidiEffectInfo> midiEffects(const std::string& trackId) const;
+
     // The processor in that place (for opening a plugin's editor); null
     // while it loads. Valid until the chain changes.
     Processor* midiEffectProcessor(const std::string& trackId, int index) const;
+
+    // ---- Drum racks (SessionDrums.cpp): slot kind "drums", a DrumRack whose
+    // kit (DrumKit JSON) is the slot's SlotSpec::code. Pad sounds (tune,
+    // decay, ...) are the slot's parameters ("p1.tune"), so they automate,
+    // MIDI-learn and save like any parameter.
+    struct PadInfo {
+        int index = 0;
+        DrumPad pad;  // its sound values are the parameters' values now
+        std::string error;  // a sample that could not be read
+        uint32_t hits = 0;  // changes each time it is hit
+        int playing = 0;    // sounds ringing now
+        float peak = 0.0f;  // loudest since the last call
+    };
+    // The first slot of a track that holds a drum rack, or -1.
+    int drumSlot(const std::string& trackId) const;
+    // The kit as it plays now (structure from the slot, sound values from the parameters).
+    bool drumKit(const std::string& trackId, int slot, DrumKit& out) const;
+    // Puts a kit in the slot. A drum rack already there stays loaded (sounds
+    // ringing go on); with `resetSound` the pads' hand-set and automated-by-hand
+    // values are dropped so the kit's own values play (loading a preset).
+    // One undo step.
+    bool setDrumKit(const std::string& trackId, int slot, const DrumKit& kit, bool resetSound, std::string& error);
+    // Changes one pad (what it plays and how it sounds) as one undo step.
+    bool setDrumPad(const std::string& trackId, int slot, int index, const DrumPad& pad, std::string& error);
+    std::vector<PadInfo> pads(const std::string& trackId, int slot) const;
+    // Plays a pad now (velocity 0..1), or releases a gated one (velocity 0).
+    bool hitPad(const std::string& trackId, int slot, int pad, float velocity);
 
     // ---- slots. Loading finishes later; a Slot event (or Error) reports it.
     // A slot at or past the end adds slots (up to kMaxSlots), empty ones

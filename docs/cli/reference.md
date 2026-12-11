@@ -464,7 +464,7 @@ signalbox slots set <track> <slot> <kind> [--name <string>] [--code <string>] [-
 
 - `<track>` (string): The track's id.
 - `<slot>` (integer): 0 is the instrument slot; 1 and up are the insert effects, in order. A slot past the end of the chain grows it (to at most 127), with empty slots between.
-- `<kind>` ("" | "builtin" | "faust" | "plugin" | "wasm" | "rack"): What to load: "builtin" (by name: synth, sampler, click, tone), "faust" (Faust code), "wasm" (a WebAssembly module, see docs/WASM.md), "plugin" (a VST3 or Audio Unit by pluginId, desktop app only), "rack" (chains of devices side by side; name "audio" or "instrument" for a new one, code for a saved one, see racks.get), or "" to empty the slot.
+- `<kind>` ("" | "builtin" | "faust" | "plugin" | "wasm" | "drums" | "rack"): What to load: "builtin" (by name: synth, sampler, click, tone), "faust" (Faust code), "wasm" (a WebAssembly module, see docs/WASM.md), "plugin" (a VST3 or Audio Unit by pluginId, desktop app only), "rack" (chains of devices side by side; name "audio" or "instrument" for a new one, code for a saved one, see racks.get), or "" to empty the slot.
 - `--name` (string): Built-in instrument name (synth, sampler, click, tone), or a display name for Faust code or a WebAssembly module.
 - `--code` (string): Faust source code, for kind faust; or the module's bytes in base64, for kind wasm.
 - `--path` (string): A .dsp file (kind faust), a .wasm file (kind wasm), or for the built-in sampler a WAV file (played at the pitch of each note) or a folder of WAV files (a kit, one file per note from 36 up; a name starting with a note number or name such as "38 snare" or "D2 snare" picks the note). Faust and WebAssembly files are reloaded when they change. Only from programs on this computer.
@@ -660,7 +660,7 @@ signalbox mixer set-bus-slot <bus> <slot> <kind> [--name <string>] [--code <stri
 
 - `<bus>` (string): The bus.
 - `<slot>` (integer): 0 and up, in order. A slot past the end of the chain grows it (to at most 127).
-- `<kind>` ("" | "builtin" | "faust" | "plugin" | "wasm" | "rack"): "faust", "plugin", "builtin", or "" to empty the slot.
+- `<kind>` ("" | "builtin" | "faust" | "plugin" | "wasm" | "drums" | "rack"): "faust", "plugin", "builtin", or "" to empty the slot.
 - `--name` (string): A display name, or the built-in name.
 - `--code` (string): Faust source code, for kind faust.
 - `--path` (string): A .dsp file on this computer, for kind faust. Only from programs on this computer.
@@ -3081,4 +3081,114 @@ Example, nothing to cancel:
 
 ```sh
 signalbox cues cancel
+```
+
+## drums
+
+### signalbox drums get
+
+A drum rack's kit: its pads, what each plays, how it sounds and what it is doing.
+
+```
+signalbox drums get <track> [--slot <integer>]
+```
+
+- `<track>` (string): The track's id.
+- `--slot` (integer): The slot holding the drum rack; leave out for the track's first.
+
+Example, the kick is pad 0, bottom-left:
+
+```sh
+signalbox drums get bells
+```
+
+### signalbox drums set
+
+Give a drum rack a whole kit: a built-in kit, a folder of samples or a kit of your own.
+
+```
+signalbox drums set <track> [--slot <integer>] [--preset <string>] [--folder <string>] [--kit <json>] [--reset]
+```
+
+- `<track>` (string): The track's id.
+- `--slot` (integer): The slot holding the drum rack; leave out for the track's first.
+- `--preset` (string): A built-in kit's id.
+- `--folder` (string): A folder of WAV files on this computer (local only).
+- `--kit` (json): The kit: name, banks (1-8), volume and pads.
+- `--reset` (boolean): Drop sound values set by hand, so the kit's own play.
+
+Example, load the punchy kit:
+
+```sh
+signalbox drums set bells --preset punch
+```
+
+### signalbox drums set-pad
+
+Change one pad: what it plays, its note, name, colour, choke group or sound.
+
+```
+signalbox drums set-pad <track> <pad> <change> [--slot <integer>]
+```
+
+- `<track>` (string): The track's id.
+- `--slot` (integer): The slot holding the drum rack; leave out for the track's first.
+- `<pad>` (integer): The pad's index from 0.
+- `<change>` (json): What to change.
+
+Example, rename the clap and put it in choke group 2:
+
+```sh
+signalbox drums set-pad bells 3 '{"name":"Big clap","choke":2}'
+```
+
+### signalbox drums hit
+
+Play a pad now, as if it was struck: for pad controllers, phones and panels.
+
+```
+signalbox drums hit <track> [--pad <integer>] [--velocity <number>] [--note <integer>] [--slot <integer>]
+```
+
+- `<track>` (string): The track's id.
+- `--pad` (integer): The pad's index from 0.
+- `--velocity` (number): How hard, 0 to 1 (default 0.8); 0 releases.
+- `--note` (integer): Play the pad on this note instead of naming the pad.
+- `--slot` (integer): The slot holding the drum rack; leave out for the track's first.
+
+Example, hit the snare:
+
+```sh
+signalbox drums hit bells --pad 2 --velocity 1
+```
+
+### signalbox drums lights
+
+What every pad of a drum rack is doing, small enough to poll for controller lights.
+
+```
+signalbox drums lights <track> [--slot <integer>]
+```
+
+- `<track>` (string): The track's id.
+- `--slot` (integer): The slot holding the drum rack; leave out for the track's first.
+
+Example, all ready:
+
+```sh
+signalbox drums lights bells
+```
+
+### signalbox drums catalog
+
+The drum voices, characters and built-in kits a drum rack offers.
+
+```
+signalbox drums catalog
+```
+
+Example, kick first:
+
+```sh
+signalbox drums catalog
 ```

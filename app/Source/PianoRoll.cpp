@@ -192,7 +192,15 @@ bool PianoRoll::update(const SessionState& state) {
     {
         // A drum instrument: name the drum rows and open on the drum notes.
         drums_ = false;
-        if (!track->slots.empty()) {
+        padNames_.clear();
+        if (const int slot = session_.drumSlot(track->id); slot >= 0) {
+            // A drum rack: its own pad names, so a sample pad reads as its file.
+            DrumKit kit;
+            if (session_.drumKit(track->id, slot, kit))
+                for (const auto& pad : kit.pads)
+                    if (pad.source != "empty" && !padNames_.count(pad.note)) padNames_[pad.note] = pad.displayName();
+            drums_ = true;
+        } else if (!track->slots.empty()) {
             const auto& slot0 = track->slots[0];
             const auto name = juce::String(slot0.spec.name + " " + slot0.loadedName).toLowerCase();
             drums_ = name.contains("drum") || name.contains("kit");
@@ -344,7 +352,9 @@ void PianoRoll::paint(juce::Graphics& g) {
         g.setColour(isBlack(p) ? T().keyBlack : T().keyWhite);
         g.fillRect(juce::Rectangle<float>(0.0f, y, kKeysWidth - 2.0f, rowHeight_ - 1.0f));
         if (drums_ && rowHeight_ >= 7.0f) {
-            if (const char* drum = drumName(p)) {
+            const auto named = padNames_.find(p);
+            const char* drum = named != padNames_.end() ? named->second.c_str() : padNames_.empty() ? drumName(p) : nullptr;
+            if (drum) {
                 g.setColour(T().textDim);
                 g.setFont(juce::FontOptions(std::min(11.0f, rowHeight_)));
                 g.drawText(drum, juce::Rectangle<float>(static_cast<float>(area.getX()) + 4.0f, y, 90.0f, rowHeight_),

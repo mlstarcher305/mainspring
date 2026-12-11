@@ -1,0 +1,21 @@
+{
+  "id": "drums",
+  "name": "Drum machine",
+  "description": "A drum machine: 16 pads per bank, each a synth drum voice or a sample, played from notes, the pads or the step sequencer (View > Drum Machine). Starts on the Boom kit.",
+  "holds": ["midi"],
+  "inputs": { "audio": false, "midi": true },
+  "monitor": "auto",
+  "slots": [{ "slot": 0, "kind": "drums", "name": "Drum Machine", "code": "boom" }],
+  "editor": "piano-roll",
+  "lane": "notes",
+  "colour": "#b45309",
+  "controls": [
+    { "id": "level", "label": "Level", "kind": "fader", "unit": "dB", "min": 0, "max": 4, "default": 1, "target": "gain" },
+    { "id": "kit", "label": "Kit", "kind": "knob", "unit": "dB", "min": -60, "max": 6, "default": 0, "target": "param:0:volume" },
+    { "id": "kick", "label": "Kick", "kind": "knob", "unit": "dB", "min": -60, "max": 6, "default": 0, "target": "param:0:p1.level" },
+    { "id": "snare", "label": "Snare", "kind": "knob", "unit": "dB", "min": -60, "max": 6, "default": 0, "target": "param:0:p3.level" },
+    { "id": "hat", "label": "Hat", "kind": "knob", "unit": "dB", "min": -60, "max": 6, "default": 0, "target": "param:0:p5.level" },
+    { "id": "pan", "label": "Pan", "kind": "knob", "min": -1, "max": 1, "default": 0, "target": "pan" },
+    { "id": "mute", "label": "Mute", "kind": "toggle", "min": 0, "max": 1, "default": 0, "target": "mute" }
+  ]
+}
