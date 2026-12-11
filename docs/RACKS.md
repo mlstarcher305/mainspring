@@ -27,13 +27,20 @@ and its macro knobs each move any number of the devices' parameters at once.
 ## Open-ended chains
 
 A chain has no fixed length. The Devices view shows only what is loaded
-(and a MIDI track's instrument), then a **+** card that adds a device at
-the end. Drag a plugin, sound or rack from the Library:
+(and a MIDI track's instrument); empty places show nothing. Drag a plugin,
+sound, MIDI effect or rack from the Library (or double-click it there):
 
-- onto the **+** card: it goes on the end;
+- anywhere on the chain that isn't a card: it goes where it belongs. MIDI
+  effects join the end of the MIDI-effect chain, an instrument replaces the
+  instrument, an audio effect goes after the last device. If it can't go
+  on this track (an instrument or MIDI effect on an audio track or a
+  group), the log says why and nothing changes;
 - onto the left or right edge of a card (an accent line shows where): it
   goes in between, and the devices after it move along one;
 - onto the middle of a card: it replaces that device.
+
+Right-click the chain (between or after the cards) to add a MIDI effect,
+change the instrument, add an audio effect or paste.
 
 Dragging a card (anywhere but on a control) works the same way; hold Alt
 while dropping to copy it instead.
@@ -107,7 +114,8 @@ same keep running, new ones load, removed ones stop. One undo step each.
 
 On a MIDI track the Devices view starts with the track's MIDI effects
 (arpeggiator, chord, scale, note length, Wasm MIDI effects, plugins that
-play MIDI), in the order the notes meet them, then the instrument. **+ MIDI
-FX** adds one; each card's menu replaces, moves or removes it. Choice
+play MIDI), in the order the notes meet them, then the instrument. Drop one
+from Library > Effects > MIDI effects, or right-click the chain > Add MIDI
+Effect; each card's menu replaces, moves or removes it. Choice
 parameters (an arpeggiator's pattern) show as drop-downs. See
 [MIDI-EFFECTS.md](MIDI-EFFECTS.md).

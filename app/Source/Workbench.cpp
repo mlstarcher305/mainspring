@@ -65,14 +65,18 @@ public:
         const int right = menu_.getX() - 4;
         for (const auto& id : owner_.shownTabs(*r)) {
             const auto title = owner_.titleOf(id);
-            const int w = std::min(right - x, juce::GlyphArrangement::getStringWidthInt(font, title) + 20);
+            // Each tab: the view's icon, then its title.
+            const int w = std::min(right - x, juce::GlyphArrangement::getStringWidthInt(font, title) + 20 + kTabIcon + 6);
             if (w < 24) break;
             const juce::Rectangle<int> tab(x, bar.getY(), w, bar.getHeight());
             tabs_.push_back({id, tab});
             const bool on = id == active;
             g.setColour(on ? t.text : t.textDim);
+            auto inner = tab.reduced(10, 0);
+            owner_.drawViewIcon(g, id, inner.removeFromLeft(kTabIcon).withSizeKeepingCentre(kTabIcon, kTabIcon).toFloat());
+            inner.removeFromLeft(6);
             g.setFont(font);
-            g.drawText(title, tab.reduced(10, 0), juce::Justification::centredLeft, true);
+            g.drawText(title, inner, juce::Justification::centredLeft, true);
             if (on) {
                 g.setColour(t.accent);
                 g.fillRect(tab.getX() + 6, tab.getBottom() - 3, tab.getWidth() - 12, 2);
@@ -171,6 +175,8 @@ private:
         return {};
     }
 
+    static constexpr int kTabIcon = 16;
+
     Workbench& owner_;
     std::string name_;
     juce::Component* content_ = nullptr;
@@ -256,20 +262,7 @@ public:
         }
     }
 
-    void drawIcon(juce::Graphics& g, const std::string& id, juce::Rectangle<float> box) const {
-        const auto* s = owner_.view(id);
-        const juce::String name = s ? s->icon : juce::String();
-        auto p = name.isEmpty() ? juce::Path() : icon(name);
-        if (!p.isEmpty()) {
-            g.fillPath(p, juce::AffineTransform::scale(box.getWidth() / 24.0f).translated(box.getX(), box.getY()));
-            return;
-        }
-        // No icon: the title's first letter in a rounded square.
-        const auto title = owner_.titleOf(id).trim();
-        g.drawRoundedRectangle(box.reduced(1.0f), 4.0f, 1.4f);
-        g.setFont(Theme::current().font(13.0f, true));
-        g.drawText(title.substring(0, 1).toUpperCase(), box, juce::Justification::centred);
-    }
+    void drawIcon(juce::Graphics& g, const std::string& id, juce::Rectangle<float> box) const { owner_.drawViewIcon(g, id, box); }
 
     juce::String getTooltip() override {
         const auto list = ids();
@@ -308,6 +301,7 @@ public:
         // Over which strip is the pointer now?
         const auto at = e.getEventRelativeTo(&owner_).getPosition();
         for (auto& [name, strip] : owner_.strips_) {
+            if (!strip->isVisible()) continue;  // the bottom strip hides while the dock shows its own tabs
             const auto local = at - strip->getPosition();
             const auto zone = strip->horizontal() ? strip->getLocalBounds().expanded(0, 16)
                                                   : strip->getLocalBounds().expanded(24, 0);
@@ -542,6 +536,21 @@ juce::String Workbench::titleOf(const std::string& id) const {
 bool Workbench::availableNow(const std::string& id) const {
     const auto* s = view(id);
     return s && (!s->available || s->available());
+}
+
+void Workbench::drawViewIcon(juce::Graphics& g, const std::string& id, juce::Rectangle<float> box) const {
+    const auto* s = view(id);
+    const juce::String name = s ? s->icon : juce::String();
+    auto p = name.isEmpty() ? juce::Path() : icon(name);
+    if (!p.isEmpty()) {
+        g.fillPath(p, juce::AffineTransform::scale(box.getWidth() / 24.0f).translated(box.getX(), box.getY()));
+        return;
+    }
+    // No icon: the title's first letter in a rounded square.
+    const auto title = titleOf(id).trim();
+    g.drawRoundedRectangle(box.reduced(1.0f), 4.0f, 1.4f);
+    g.setFont(Theme::current().font(box.getHeight() * 0.6f, true));
+    g.drawText(title.substring(0, 1).toUpperCase(), box, juce::Justification::centred);
 }
 
 Workbench::Region* Workbench::region(const std::string& name) {
@@ -845,8 +854,14 @@ void Workbench::resized() {
     } else {
         dockFor("right", {});
     }
-    strips_["bottom"]->setBounds(r.removeFromBottom(kBottomStripHeight));
-    r.removeFromBottom(kGap);
+    // The bottom strip only while the dock is closed: open, its own tab row
+    // (with the same icons) does the job, so the views don't show twice.
+    const bool bottomOpen = regionShowing("bottom");
+    strips_["bottom"]->setVisible(!bottomOpen);
+    if (!bottomOpen) {
+        strips_["bottom"]->setBounds(r.removeFromBottom(kBottomStripHeight));
+        r.removeFromBottom(kGap);
+    }
     if (regionShowing("bottom")) {
         const int maxDock = std::max(80, r.getHeight() - 140);
         auto b = r.removeFromBottom(std::min(maxDock, bottom.size));

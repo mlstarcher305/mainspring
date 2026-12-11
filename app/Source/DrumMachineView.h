@@ -15,8 +15,10 @@
 
 namespace signalbox::app {
 
-// The drum machine: a docked view for the drum rack on a track, laid out
-// like a hardware drum machine.
+// The drum machine's editor: the window that opens from the Drum Machine
+// instrument's device card (double-click it, or its window button), laid out
+// like a hardware drum machine. It belongs to the instrument, like a plugin's
+// own window, not to a track type.
 //
 //   left    a 4 by 4 grid of pads (bank A, B, ... of 16). Click a pad to
 //           play it (higher on the pad is harder), keys 1-4 / Q-R / A-F /
@@ -36,7 +38,8 @@ namespace signalbox::app {
 //           pan, level, velocity, start. The knobs are the rack's
 //           parameters, so they automate and MIDI-learn.
 //
-// It follows the selected track when that track has a drum rack.
+// A window shows one track's Drum Machine (pinTo). Unpinned, it follows the
+// selected track when that track has one.
 class DrumMachineView final : public juce::Component,
                               public juce::DragAndDropTarget,
                               public juce::FileDragAndDropTarget,
@@ -57,8 +60,15 @@ public:
     // Shows this track's drum rack (and stops following the selection until
     // a track with one is selected).
     void showTrack(const std::string& track);
+    // Shows this track's drum rack and never follows the selection.
+    void pinTo(const std::string& track) {
+        pinned_ = true;
+        showTrack(track);
+    }
     const std::string& track() const { return track_; }
     void setLocked(bool locked) { locked_ = locked; }
+    // Called when its track loses its Drum Machine (or goes), so a window can close.
+    std::function<void()> onGone;
 
     void paint(juce::Graphics& g) override;
     void resized() override;
@@ -130,6 +140,8 @@ private:
     std::string clipId_;
     std::string clipTrack_;
     bool locked_ = false;
+    bool pinned_ = false;
+    bool hadRack_ = false;
     Data data_;
     std::array<uint32_t, DrumKit::kMaxPads> lastHits_{};
     int paintStroke_ = -1;  // while dragging over steps: 1 sets, 0 clears
