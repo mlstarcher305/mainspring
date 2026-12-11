@@ -13,7 +13,7 @@ namespace signalbox::app {
 
 // A named icon in a 24 x 24 box: play, stop, record, loop, undo, redo, add,
 // mixer, devices, log, settings, sync, phone, show, menu, close, power,
-// window, expand, collapse, fold, unfold, dots.
+// window, expand, collapse, fold, unfold, dots, library, editor.
 // Unknown names give an empty path.
 juce::Path icon(const juce::String& name);
 

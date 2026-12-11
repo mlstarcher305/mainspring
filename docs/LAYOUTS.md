@@ -23,6 +23,7 @@ switch between them from **View > Layouts**, share them, and ship them with an e
 | header | The toolbar and one strip per clock. Always there. |
 | arrangement | The tracks and their lanes. Always there, in the middle. |
 | `left`, `right` | Rails that run the full height beside the arrangement. Drag the inner edge to resize. |
+| icon strips | A narrow strip on the far left and far right, always there, even when its rail is closed. It has one icon per view placed on that rail (tooltip: its name and shortcut). Click an icon to open the view; click it again to close the rail. Drag icons to reorder them or onto the other strip to move the view there; right-click for the view's menu. The order is the rail's `views` order in the layout. |
 | `bottom` | The dock under the arrangement. Drag its bar to resize, double-click the bar to close it. |
 | `floating` | Panels that float over the window. Drag the title bar to move, the corner to resize. |
 | modal | One panel at a time over a dimmed window, used by Settings (Cmd-comma). It can't be dragged; the X, Escape, Cmd-W or a click outside close it. |
@@ -39,6 +40,7 @@ project.
 | `mix` | The mixer: strips, groups, meters, loudness (M) | bottom |
 | `devices` | The selected track's device chain (D) | bottom |
 | `editor` | The clip editor (piano roll or audio editor), when a clip is open | bottom |
+| `browser` | The Library: plugins, samples, modules, cues and more (B) | left |
 | `log` | What Signalbox has been doing | floating |
 
 Extensions register views the same way, from the `views` list in their manifest, with ids

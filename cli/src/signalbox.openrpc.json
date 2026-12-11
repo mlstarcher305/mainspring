@@ -19132,6 +19132,10 @@
           "url": {
             "type": "string",
             "description": "URL path of the page, under the extension's panel."
+          },
+          "icon": {
+            "type": "string",
+            "description": "Its icon on the rails' icon strips: a built-in icon name (mixer, devices, editor, library, log, settings, phone, show, ...). Empty draws the first letter of the title."
           }
         }
       },

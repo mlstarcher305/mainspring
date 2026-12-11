@@ -1525,18 +1525,26 @@ void MainComponent::showDevices(const std::string& trackId) {
 void MainComponent::registerViews() {
     // The built-in views register exactly like an extension's would: an id,
     // a title, where they go by default and their component.
-    workbench_.registerView({"mix", "Mix", "bottom", [this] { return static_cast<juce::Component*>(mixer_.get()); }, {}, {}});
+    workbench_.registerView({"mix", "Mix", "bottom", [this] { return static_cast<juce::Component*>(mixer_.get()); }, {}, {}, "mixer"});
     workbench_.registerView(
-        {"devices", "Devices", "bottom", [this] { return static_cast<juce::Component*>(devices_.get()); }, {}, {}});
+        {"devices", "Devices", "bottom", [this] { return static_cast<juce::Component*>(devices_.get()); }, {}, {}, "devices"});
     workbench_.registerView({"editor", "Editor", "bottom", [this] { return static_cast<juce::Component*>(editorHost_.get()); },
                              [this] {
                                  return juce::String(editor_ == pianoRoll_.get() ? "Piano roll" : "Audio editor");
                              },
-                             [this] { return editor_ != nullptr && !showShown_; }});
-    workbench_.registerView({"browser", "Library", "left", [this] { return static_cast<juce::Component*>(library_.get()); }, {}, {}});
-    workbench_.registerView({"log", "Log", "floating", [this] { return static_cast<juce::Component*>(&log_); }, {}, {}});
-    workbench_.registerView({"cues", "Cues", "right", [this] { return static_cast<juce::Component*>(cues_.get()); }, {}, {}});
-    workbench_.registerView({"stage", "Stage", "floating", [this] { return static_cast<juce::Component*>(stage_.get()); }, {}, {}});
+                             [this] { return editor_ != nullptr && !showShown_; }, "editor"});
+    workbench_.registerView({"browser", "Library", "left", [this] { return static_cast<juce::Component*>(library_.get()); }, {}, {}, "library"});
+    workbench_.registerView({"log", "Log", "floating", [this] { return static_cast<juce::Component*>(&log_); }, {}, {}, "log"});
+    workbench_.registerView({"cues", "Cues", "right", [this] { return static_cast<juce::Component*>(cues_.get()); }, {}, {}, "cues"});
+    workbench_.registerView({"stage", "Stage", "floating", [this] { return static_cast<juce::Component*>(stage_.get()); }, {}, {}, "show"});
+    // Icon tooltips on the rails name the key that toggles the view.
+    workbench_.shortcutFor = [this](const std::string& id) {
+        const int cmd = id == "browser" ? cmdViewBrowser : id == "mix" ? cmdViewMix : id == "devices" ? cmdViewDevices
+                        : id == "log"   ? cmdViewLog : id == "cues" ? cmdViewCues : id == "stage" ? cmdViewStage : 0;
+        if (cmd == 0) return juce::String();
+        const auto keys = commands_.getKeyMappings()->getKeyPressesAssignedToCommand(cmd);
+        return keys.isEmpty() ? juce::String() : keys.getFirst().getTextDescriptionWithIcons();
+    };
 }
 
 void MainComponent::syncExtensionViews() {
@@ -1577,7 +1585,8 @@ void MainComponent::syncExtensionViews() {
         auto* raw = page.get();
         // The same call the built-in views make.
         workbench_.registerView({id, juce::String(v.value("title", id)), v.value("region", std::string("right")),
-                                 [raw] { return static_cast<juce::Component*>(raw); }, {}, {}});
+                                 [raw] { return static_cast<juce::Component*>(raw); }, {}, {},
+                                 juce::String(v.value("icon", std::string()))});
     }
     extensionViewSpecs_ = std::move(byId);
     commands_.commandStatusChanged();
@@ -2221,9 +2230,10 @@ void MainComponent::openRecent(const juce::File& project) {
         if (!safe) return;
         safe->editors_.clear();
         std::string error;
-        if (safe->session_->open(project.getFullPathName().toStdString(), error))
+        if (safe->session_->open(project.getFullPathName().toStdString(), error)) {
+            safe->arrange_.resetStartCard();
             safe->log("Opened " + project.getFullPathName());
-        else
+        } else
             safe->log("Could not open " + project.getFullPathName() + ": " + juce::String(error));
     };
     confirmUnsaved(go);
@@ -2261,6 +2271,7 @@ void MainComponent::newProject() {
         if (!safe) return;
         safe->editors_.clear();
         safe->session_->newProject();
+        safe->arrange_.resetStartCard();
         safe->log("New project.");
     };
     confirmUnsaved(go);
@@ -2283,9 +2294,10 @@ void MainComponent::chooseProjectToOpen() {
             if (!safe || f == juce::File()) return;
             safe->editors_.clear();
             std::string error;
-            if (safe->session_->open(f.getFullPathName().toStdString(), error))
+            if (safe->session_->open(f.getFullPathName().toStdString(), error)) {
+                safe->arrange_.resetStartCard();
                 safe->log("Opened " + f.getFullPathName());
-            else
+            } else
                 safe->log("Could not open " + f.getFullPathName() + ": " + juce::String(error));
         });
 }
