@@ -11,6 +11,7 @@
 #include <random>
 
 #include "signalbox/DrumRack.h"
+#include "signalbox/LaneOrder.h"
 #include "signalbox/Session.h"
 
 using namespace signalbox;
@@ -337,5 +338,33 @@ TEST_CASE("saved drum tracks open as trigger tracks with the Drum Machine") {
     CHECK(tracks[1].slots[0].spec.code == "punch");  // its kit stays
     CHECK(tracks[2].kind == "midi");  // other instruments are left alone
     CHECK(tracks[2].slots[0].spec.kind == "faust");
+}
+}  // TEST_SUITE
+
+TEST_SUITE("drums") {
+TEST_CASE("trigger lanes run low to high unless the track keeps its own order") {
+    using signalbox::orderLanes;
+    // The screenshot's case: pads in pad order put Cowbell (G#3) before Low tom (A2).
+    const std::vector<int> pads = {36, 37, 38, 39, 42, 46, 49, 56, 45, 47, 50};
+    CHECK(orderLanes(pads, {}) == std::vector<int>{36, 37, 38, 39, 42, 45, 46, 47, 49, 50, 56});
+    CHECK(orderLanes({40, 36, 40, 38}, {}) == std::vector<int>{36, 38, 40});  // each note once
+
+    // A saved order wins; notes it lists that are not lanes are dropped.
+    CHECK(orderLanes({36, 38, 42}, {42, 36, 99, 38}) == std::vector<int>{42, 36, 38});
+    // A lane the saved order doesn't know goes in by note.
+    CHECK(orderLanes({36, 38, 42, 40}, {36, 42, 38}) == std::vector<int>{36, 40, 42, 38});
+    CHECK(orderLanes({36, 38, 50}, {38, 36}) == std::vector<int>{38, 36, 50});
+    CHECK(orderLanes({30, 36, 38}, {38, 36}) == std::vector<int>{30, 38, 36});
+}
+
+TEST_CASE("moving a lane") {
+    using signalbox::moveLane;
+    const std::vector<int> order = {36, 38, 42, 46};
+    CHECK(moveLane(order, 3, 0) == std::vector<int>{46, 36, 38, 42});
+    CHECK(moveLane(order, 0, 2) == std::vector<int>{38, 42, 36, 46});
+    CHECK(moveLane(order, 1, 9) == std::vector<int>{36, 42, 46, 38});  // past the end: last
+    CHECK(moveLane(order, 5, 0) == order);
+    CHECK(signalbox::isNoteOrder(order));
+    CHECK_FALSE(signalbox::isNoteOrder(moveLane(order, 3, 0)));
 }
 }  // TEST_SUITE
