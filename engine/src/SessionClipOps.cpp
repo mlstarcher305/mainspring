@@ -1,0 +1,495 @@
+// Signalbox - a time-based platform for sending and receiving signals.
+// Copyright (C) 2026 Matthew Starcher and Signalbox contributors.
+// SPDX-License-Identifier: AGPL-3.0-or-later
+//
+// Session: split, join and bounce in place for clips.
+//
+// Split cuts many clips, on many tracks, at times in seconds (tracks run on
+// different clocks, so a time is the one position they share).
+//
+// Join turns clips on one track into one clip that sounds the same. MIDI
+// clips merge their notes as they are heard (windows, loops and cut notes
+// included); audio clips are rendered, with their gain, envelopes and fades,
+// to a new file, and the gaps between them become silence.
+//
+// Bounce in place renders part of a track (a time range, or some clips) the
+// way it sounds, to audio on a new track or on the same track, and mutes,
+// keeps or deletes what it was made from.
+#include <algorithm>
+#include <chrono>
+#include <cmath>
+#include <filesystem>
+#include <set>
+
+#include "SessionInternal.h"
+
+namespace signalbox {
+
+namespace fs = std::filesystem;
+using json = nlohmann::json;
+
+namespace {
+
+constexpr double kEps = 1e-6;
+constexpr int kRenderBlock = 1024;
+constexpr double kMaxRenderSeconds = 30.0 * 60.0;
+
+Clip* clipIn(std::vector<Clip>& clips, const std::string& id) {
+    for (auto& c : clips)
+        if (c.id == id) return &c;
+    return nullptr;
+}
+
+std::string safeName(std::string s) {
+    for (char& ch : s)
+        if (ch == '/' || ch == '\\' || ch == ':' || ch == '*' || ch == '?' || ch == '"' || ch == '<' || ch == '>' ||
+            ch == '|')
+            ch = '_';
+    return s.empty() ? "clip" : s;
+}
+
+// The notes and controllers of a MIDI clip as they are heard, in quarters
+// from the clip start: the window from `offset`, loops unrolled, and notes
+// cut at the clip end and at each loop end (as ClipSet::midiEvents plays them).
+void heardContent(const Clip& c, std::vector<ClipNote>& notes, std::vector<ClipControl>& controls) {
+    if (!(c.length > 0) || !std::isfinite(c.length)) return;
+    auto add = [&](const ClipNote& n, double on, double limit) {
+        if (!(on >= 0 && on < c.length)) return;
+        ClipNote out = n;
+        out.start = on;
+        out.length = std::min({on + std::max(n.length, 1e-6), limit, c.length}) - on;
+        notes.push_back(out);
+    };
+    auto addControl = [&](const ClipControl& k, double at) {
+        if (!(at >= 0 && at < c.length)) return;
+        ClipControl out = k;
+        out.quarter = at;
+        controls.push_back(out);
+    };
+    if (c.loopLength <= 0) {
+        for (const auto& n : c.notes)
+            if (n.start >= c.offset) add(n, n.start - c.offset, c.length);
+        for (const auto& k : c.controls)
+            if (k.quarter >= c.offset) addControl(k, k.quarter - c.offset);
+        return;
+    }
+    const double L = std::max(c.loopLength, 1.0 / 64.0);
+    double phase = std::fmod(c.offset, L);
+    if (phase < 0) phase += L;
+    if (!std::isfinite(phase)) return;
+    for (double repStart = -phase; repStart < c.length && notes.size() < ClipSet::kMaxEvents / 2; repStart += L) {
+        for (const auto& n : c.notes) {
+            if (n.start < 0 || n.start >= L) continue;
+            add(n, repStart + n.start, repStart + L);
+        }
+        for (const auto& k : c.controls) {
+            if (k.quarter < 0 || k.quarter >= L) continue;
+            addControl(k, repStart + k.quarter);
+        }
+    }
+}
+
+// Renders an offline Session (one track, at index 0) from `fromSeconds` for
+// `frames` frames and returns the track before its fader. Synchronous: only
+// used when nothing in the track needs to load (no slots).
+bool renderNow(Session& off, double fromSeconds, int64_t frames, FreezeTap& tap) {
+    for (int i = 0; i < 4; ++i) off.idle();
+    off.engine().mixer().setTap(&tap);
+    off.locateSeconds(fromSeconds);
+    off.play();
+    std::vector<float> l(kRenderBlock), r(kRenderBlock);
+    float* out[2] = {l.data(), r.data()};
+    auto have = [&] { return static_cast<int64_t>(tap.left.size()) - std::max(0, tap.latency); };
+    while (have() < frames) {
+        OfflineRenderScope offline;
+        off.process(nullptr, 0, out, 2, kRenderBlock);
+        if (tap.left.empty()) break;  // the track never reached the mixer
+    }
+    off.engine().mixer().setTap(nullptr);
+    return !tap.left.empty();
+}
+
+}  // namespace
+
+// ------------------------------------------------------------------ split
+
+std::vector<Session::ClipRef> Session::splitClipsAt(const std::vector<ClipRef>& clips, std::vector<double> seconds) {
+    std::vector<ClipRef> made;
+    std::sort(seconds.begin(), seconds.end());
+    seconds.erase(std::unique(seconds.begin(), seconds.end()), seconds.end());
+    if (clips.empty() || seconds.empty()) return made;
+    EditScope editScope(*this, "Split clip");
+    for (const auto& ref : clips) {
+        TrackModel* m = findModel(ref.track);
+        if (!m || !clipIn(m->clips, ref.clip)) continue;
+        // Cut right to left, so the clip being cut keeps its id each time.
+        for (auto it = seconds.rbegin(); it != seconds.rend(); ++it) {
+            const std::string right = splitClip(ref.track, ref.clip, quarterAt(m->clock, *it));
+            if (!right.empty()) made.push_back({ref.track, right});
+        }
+    }
+    return made;
+}
+
+std::vector<Session::ClipRef> Session::clipsBetween(const std::vector<std::string>& tracks, double fromSeconds,
+                                                     double toSeconds) const {
+    std::vector<ClipRef> out;
+    for (const auto& id : tracks) {
+        const TrackModel* m = findModel(id);
+        if (!m) continue;
+        for (const auto& c : m->clips) {
+            const double a = secondsAt(m->clock, c.start);
+            const double b = secondsAt(m->clock, clipEndQuarter(*m, c));
+            if (b > fromSeconds + kEps && a < toSeconds - kEps) out.push_back({id, c.id});
+        }
+    }
+    return out;
+}
+
+// ------------------------------------------------------------------ join
+
+std::string Session::joinClips(const std::string& trackId, const std::vector<std::string>& clipIds,
+                               std::string& error) {
+    TrackModel* m = findModel(trackId);
+    if (!m) {
+        error = "no track '" + trackId + "'";
+        return {};
+    }
+    std::vector<const Clip*> parts;
+    std::set<std::string> seen;
+    for (const auto& id : clipIds) {
+        if (!seen.insert(id).second) continue;
+        const Clip* c = clipIn(m->clips, id);
+        if (!c) {
+            error = "no clip '" + id + "' on track '" + trackId + "'";
+            return {};
+        }
+        if (c->muted) {
+            error = "clip '" + id + "' is a muted take: unmute or comp it first";
+            return {};
+        }
+        parts.push_back(c);
+    }
+    if (parts.size() < 2) {
+        error = "pick at least two clips to join";
+        return {};
+    }
+    const Clip::Type type = parts.front()->type;
+    for (const Clip* c : parts)
+        if (c->type != type) {
+            error = "MIDI and audio clips can't be joined together";
+            return {};
+        }
+    std::sort(parts.begin(), parts.end(), [](const Clip* a, const Clip* b) { return a->start < b->start; });
+    const double start = parts.front()->start;
+    double end = start;
+    for (const Clip* c : parts) end = std::max(end, clipEndQuarter(*m, *c));
+
+    Clip joined;
+    joined.type = type;
+    joined.name = parts.front()->name;
+    joined.lane = parts.front()->lane;
+    joined.start = start;
+
+    if (type == Clip::Type::Midi) {
+        joined.length = end - start;
+        for (const Clip* c : parts) {
+            std::vector<ClipNote> notes;
+            std::vector<ClipControl> controls;
+            heardContent(*c, notes, controls);
+            const double shift = c->start - start;
+            for (auto& n : notes) {
+                n.start += shift;
+                joined.notes.push_back(n);
+            }
+            for (auto& k : controls) {
+                k.quarter += shift;
+                joined.controls.push_back(k);
+            }
+        }
+        std::stable_sort(joined.notes.begin(), joined.notes.end(),
+                         [](const ClipNote& a, const ClipNote& b) { return a.start < b.start; });
+        std::stable_sort(joined.controls.begin(), joined.controls.end(),
+                         [](const ClipControl& a, const ClipControl& b) { return a.quarter < b.quarter; });
+    } else {
+        // Render the clips as the track plays them, with nothing else on it:
+        // no instrument, no inserts, no other clips.
+        const double fromSeconds = secondsAt(m->clock, start);
+        const double seconds = secondsAt(m->clock, end) - fromSeconds;
+        if (!(seconds > 0) || seconds > kMaxRenderSeconds) {
+            error = "joined clips are limited to 30 minutes";
+            return {};
+        }
+        json j = json::parse(toJson());
+        json only = json::array();
+        for (auto& t : j["tracks"]) {
+            if (t.value("id", std::string()) != trackId) continue;
+            json keep = json::array();
+            for (const auto& cj : t["clips"])
+                if (seen.count(cj.value("id", std::string()))) keep.push_back(cj);
+            t["clips"] = keep;
+            t.erase("frozen");
+            t["slots"] = json::array();
+            t.erase("instrument");
+            t.erase("pattern");
+            t.erase("midiEffects");
+            t["muted"] = false;
+            t["solo"] = false;
+            only.push_back(t);
+        }
+        j["tracks"] = only;
+        j.erase("cues");
+        Session off;
+        off.loaders_ = loaders_;
+        off.kinds_ = kinds_;
+        off.prepare(sampleRate_, kRenderBlock, 0, 2);
+        if (!off.loadJson(j.dump(), projectPath_, error)) return {};
+        FreezeTap tap;
+        const auto frames = static_cast<int64_t>(std::llround(seconds * sampleRate_));
+        tap.left.reserve(static_cast<size_t>(frames) + 2 * kRenderBlock);
+        tap.right.reserve(static_cast<size_t>(frames) + 2 * kRenderBlock);
+        if (!renderNow(off, fromSeconds, frames, tap)) {
+            error = "the clips could not be rendered";
+            return {};
+        }
+        bool mono = true;
+        for (const Clip* c : parts) mono = mono && c->audio && c->audio->channels.size() == 1;
+        auto audio = std::make_shared<AudioData>();
+        audio->sampleRate = sampleRate_;
+        const auto skip = static_cast<size_t>(std::max(0, tap.latency));
+        const auto count = static_cast<size_t>(frames);
+        audio->channels.assign(mono ? 1 : 2, std::vector<float>(count, 0.0f));
+        for (size_t i = 0; i < count && skip + i < tap.left.size(); ++i) {
+            audio->channels[0][i] = tap.left[skip + i];
+            if (!mono) audio->channels[1][i] = tap.right[skip + i];
+        }
+        const std::string dir = projectPath_.empty() ? scratchDir_ : (fs::path(projectPath_) / "audio").string();
+        std::error_code ec;
+        fs::create_directories(dir, ec);
+        const std::string label = safeName(joined.name.empty() ? m->name : joined.name) + " joined";
+        std::string file;
+        for (int n = 1;; ++n) {
+            file = (fs::path(dir) / (label + (n > 1 ? " " + std::to_string(n) : "") + ".wav")).string();
+            if (!fs::exists(file, ec)) break;
+        }
+        if (!writeWav(file, *audio, 32)) {
+            error = "cannot write " + file;
+            return {};
+        }
+        audioCache_[file] = audio;
+        joined.audio = audio;
+        joined.file = file;
+        joined.sourceFrames = static_cast<int64_t>(count);
+        joined.length = end - start;
+        // Clips that followed the tempo keep doing so, when the tempo is
+        // steady across them (one source tempo describes the render then).
+        bool stretched = true;
+        for (const Clip* c : parts) stretched = stretched && c->stretch;
+        const double bpm = tempoAt(m->clock, start);
+        if (stretched && std::abs(tempoAt(m->clock, end - kEps) - bpm) < 1e-6 && bpm > 0) {
+            joined.stretch = true;
+            joined.sourceBpm = bpm;
+        }
+    }
+
+    EditScope editScope(*this, "Join clips");
+    joined.id = newClipId();
+    const auto first = std::find_if(m->clips.begin(), m->clips.end(), [&](const Clip& c) { return seen.count(c.id) > 0; });
+    const auto at = static_cast<size_t>(first - m->clips.begin());
+    m->clips.erase(std::remove_if(m->clips.begin(), m->clips.end(), [&](const Clip& c) { return seen.count(c.id) > 0; }),
+                   m->clips.end());
+    m->clips.insert(m->clips.begin() + static_cast<std::ptrdiff_t>(std::min(at, m->clips.size())), joined);
+    clipsChanged(*m);
+    return joined.id;
+}
+
+// ------------------------------------------------------------------ bounce in place
+
+bool Session::bounceRange(const std::string& trackId, const BounceRange& range, std::string& error) {
+    const TrackModel* m = findModel(trackId);
+    if (!m) {
+        error = "no track " + trackId;
+        return false;
+    }
+    if (m->holdsSignal) {
+        error = "a signal track makes no audio to bounce";
+        return false;
+    }
+    if (freezer_->find(trackId)) {
+        error = "track " + trackId + " is already rendering";
+        return false;
+    }
+    if (engine_->track(engineTrack(trackId)).armed.load()) {
+        error = "disarm the track first";
+        return false;
+    }
+    if (range.sameTrack && range.source == BounceRange::Source::Keep) {
+        error = "a bounce on the same track replaces its source: mute or delete it";
+        return false;
+    }
+    std::set<std::string> only(range.clips.begin(), range.clips.end());
+    for (const auto& id : only)
+        if (!std::any_of(m->clips.begin(), m->clips.end(), [&](const Clip& c) { return c.id == id; })) {
+            error = "no clip '" + id + "' on track '" + trackId + "'";
+            return false;
+        }
+    double from = range.from, to = range.to;
+    if (!(to > from)) {
+        // The listed clips' extent (or every clip's).
+        bool any = false;
+        for (const auto& c : m->clips) {
+            if (c.muted || (!only.empty() && !only.count(c.id))) continue;
+            const double a = secondsAt(m->clock, c.start), b = secondsAt(m->clock, clipEndQuarter(*m, c));
+            from = any ? std::min(from, a) : a;
+            to = any ? std::max(to, b) : b;
+            any = true;
+        }
+        if (!any) {
+            error = "nothing to bounce: no clips there (give a time range)";
+            return false;
+        }
+    }
+    from = std::max(0.0, from);
+    const double tail = std::clamp(range.tail, 0.0, 60.0);
+    if (!(to > from) || to - from + tail > kMaxRenderSeconds) {
+        error = !(to > from) ? "the range is empty" : "renders are limited to 30 minutes";
+        return false;
+    }
+
+    // The project with only this track, as it sounds now.
+    json j = json::parse(toJson());
+    json tracks = json::array();
+    for (auto& t : j["tracks"]) {
+        if (t.value("id", std::string()) != trackId) continue;
+        t.erase("frozen");
+        t["muted"] = false;
+        t["solo"] = false;
+        if (!only.empty()) {
+            json keep = json::array();
+            for (const auto& cj : t["clips"])
+                if (only.count(cj.value("id", std::string()))) keep.push_back(cj);
+            t["clips"] = keep;
+        }
+        if (range.sameTrack) {
+            // On its own track the render plays into the inserts again, so
+            // it is made without them: only the instrument stays.
+            const bool instrument = !m->processors.empty() && m->processors[0] && m->processors[0]->isInstrument();
+            json keep = json::array();
+            for (const auto& sj : t.value("slots", json::array()))
+                if (instrument && sj.value("slot", -1) == 0) keep.push_back(sj);
+            t["slots"] = keep;
+            if (!instrument) t.erase("instrument");
+        }
+        tracks.push_back(t);
+    }
+    j["tracks"] = tracks;
+    auto off = std::make_unique<Session>();
+    off->loaders_ = loaders_;
+    off->kinds_ = kinds_;
+    off->prepare(sampleRate_, kRenderBlock, 0, 2);
+    if (!off->loadJson(j.dump(), projectPath_, error)) return false;
+
+    FreezeJob job;
+    job.trackId = trackId;
+    job.bounce = true;
+    job.range = true;
+    job.from = from;
+    job.to = to;
+    job.clips = range.clips;
+    job.sameTrack = range.sameTrack;
+    job.source = static_cast<int>(range.source);
+    job.offline = std::move(off);
+    job.frames = static_cast<int64_t>(std::llround((to - from + tail) * sampleRate_));
+    job.tap.left.reserve(static_cast<size_t>(job.frames) + 2 * kRenderBlock);
+    job.tap.right.reserve(static_cast<size_t>(job.frames) + 2 * kRenderBlock);
+    freezer_->jobs.push_back(std::move(job));
+    notify(SessionEvent::Kind::Track, trackId);
+    return true;
+}
+
+void Session::finishRangeBounce(FreezeJob& job, Clip render) {
+    TrackModel* m = findModel(job.trackId);
+    if (!m) return;
+    const double qFrom = quarterAt(m->clock, job.from);
+    const double qTo = quarterAt(m->clock, job.to);
+    render.start = qFrom;
+    render.length = quarterAt(m->clock, job.from + static_cast<double>(render.sourceFrames) / sampleRate_) - qFrom;
+
+    beginEdit("Bounce in place");
+    // The source inside the range: cut out at its edges, then muted or deleted.
+    std::set<std::string> only(job.clips.begin(), job.clips.end());
+    std::vector<std::string> inside;
+    const auto source = static_cast<BounceRange::Source>(job.source);
+    if (source != BounceRange::Source::Keep) {
+        std::vector<std::string> ids;
+        for (const auto& c : m->clips)
+            if (!c.muted && (only.empty() || only.count(c.id))) ids.push_back(c.id);
+        for (const auto& id : ids) {
+            std::string piece = id;
+            const Clip* c = clipIn(m->clips, piece);
+            if (!c || clipEndQuarter(*m, *c) <= qFrom + kEps || c->start >= qTo - kEps) continue;
+            if (c->start < qFrom - kEps) {
+                const std::string right = splitClip(m->id, piece, qFrom);
+                if (!right.empty()) piece = right;
+            }
+            c = clipIn(m->clips, piece);
+            if (c && clipEndQuarter(*m, *c) > qTo + kEps) splitClip(m->id, piece, qTo);
+            inside.push_back(piece);
+        }
+    }
+    int lane = 0;
+    for (const auto& c : m->clips) lane = std::max(lane, c.lane);
+    for (const auto& id : inside) {
+        if (source == BounceRange::Source::Delete) {
+            removeClip(m->id, id);
+        } else {
+            setClipMuted(m->id, id, true);
+            // On the same track the muted source moves to a lane of its own,
+            // like an old take under the render.
+            if (job.sameTrack) setClipLane(m->id, id, std::min(lane + 1, kMaxLanes - 1));
+        }
+    }
+
+    if (job.sameTrack) {
+        render.lane = 0;
+        m = findModel(job.trackId);
+        m->clips.push_back(render);
+        clipsChanged(*m);
+        endEdit();
+        notify(SessionEvent::Kind::Track, job.trackId);
+        return;
+    }
+
+    // A new audio track right after this one, through the same fader, pan
+    // and output.
+    const std::string sourceId = m->id;
+    const std::string name = m->name + " bounce";
+    const std::string clock = m->clock;
+    const int at = engineTrack(sourceId);
+    const Track& src = engine_->track(at);
+    const float gain = src.gain.load(), pan = src.pan.load();
+    const std::string id = addTrack("audio", name, clock);
+    if (id.empty()) {
+        endEdit();
+        undo();  // take back the cuts and mutes: nothing was bounced
+        redo_.clear();
+        notify(SessionEvent::Kind::Error, sourceId, -1,
+               "cannot add an audio track for the bounce (is the audio track type turned off?)");
+        notify(SessionEvent::Kind::Track, sourceId);
+        return;
+    }
+    TrackModel* b = findModel(id);
+    b->clips.push_back(render);
+    pushClips(*b);
+    setGain(id, gain);
+    setPan(id, pan);
+    std::string err;
+    setOutput(id, mixer_->outputOf(sourceId), err);
+    moveTrack(id, at + 1);
+    endEdit();
+    notify(SessionEvent::Kind::Clips, id);
+    notify(SessionEvent::Kind::Track, sourceId);
+    markDirty();
+}
+
+}  // namespace signalbox

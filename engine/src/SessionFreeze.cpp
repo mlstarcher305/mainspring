@@ -188,7 +188,7 @@ void Session::freezeIdle() {
                 for (int n : t.loading)
                     if (n > 0) return;  // slots still loading
             off.engine().mixer().setTap(&job.tap);
-            off.locateSeconds(0.0);
+            off.locateSeconds(job.range ? job.from : 0.0);
             off.play();
             job.rendering = true;
         }
@@ -263,6 +263,10 @@ void Session::finishTrackRender(FreezeJob& job) {
     c.sourceOffset = 0;
     c.sourceFrames = static_cast<int64_t>(count);
     c.length = quarterAt(m->clock, static_cast<double>(count) / sampleRate_);
+    if (job.range) {
+        finishRangeBounce(job, c);
+        return;
+    }
 
     if (!job.bounce) {
         EditScope editScope(*this, "Freeze");

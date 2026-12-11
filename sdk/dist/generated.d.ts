@@ -1450,6 +1450,28 @@ export type TracksBounceResult = {
     track: TrackId;
     rendering: true;
 };
+/** Parameters of tracks.bounceRange. */
+export interface TracksBounceRangeParams {
+    /** The track's id. */
+    track: TrackId;
+    /** Range start in seconds from the start of the timeline. With `to`; leave both out to use the clips' extent. */
+    from?: number;
+    /** Range end in seconds. */
+    to?: number;
+    /** Only these clips play in the render and are muted, kept or deleted after it. Default: every clip. */
+    clips?: ClipId[];
+    /** Where the render goes: a new audio track (`new`) or this track (`same`). */
+    target?: "new" | "same";
+    /** What happens to the source inside the range. `keep` is refused with target `same`, which would play it twice. */
+    source?: "mute" | "keep" | "delete";
+    /** Seconds rendered past the range, for reverb and release tails. Default 0. */
+    tail?: number;
+}
+/** Result of tracks.bounceRange. */
+export type TracksBounceRangeResult = {
+    track: TrackId;
+    rendering: true;
+};
 /** Parameters of tracks.unfreeze. */
 export interface TracksUnfreezeParams {
     /** The track's id. */
@@ -1981,6 +2003,35 @@ export type ClipsSplitResult = {
     /** The pieces, left to right. */
     clips: Clip[];
 };
+/** Parameters of clips.splitAt. */
+export interface ClipsSplitAtParams {
+    /** Where to cut, in seconds from the start of the timeline. Times outside a clip leave it alone. */
+    at: number[];
+    /** The clips to cut. */
+    clips?: {
+        track: TrackId;
+        clip: ClipId;
+    }[];
+    /** Cut every clip on these tracks. */
+    tracks?: TrackId[];
+}
+/** Result of clips.splitAt. */
+export type ClipsSplitAtResult = {
+    /** The new right-hand pieces, one per cut. */
+    pieces: {
+        track: TrackId;
+        clip: ClipId;
+    }[];
+};
+/** Parameters of clips.join. */
+export interface ClipsJoinParams {
+    /** The track's id. */
+    track: TrackId;
+    /** The clips to join, at least two. */
+    clips: ClipId[];
+}
+/** Result of clips.join. */
+export type ClipsJoinResult = Clip;
 /** Parameters of clips.duplicate. */
 export interface ClipsDuplicateParams {
     /** The track's id. */
@@ -3221,6 +3272,10 @@ export interface Methods {
         params: TracksBounceParams;
         result: TracksBounceResult;
     };
+    "tracks.bounceRange": {
+        params: TracksBounceRangeParams;
+        result: TracksBounceRangeResult;
+    };
     "tracks.unfreeze": {
         params: TracksUnfreezeParams;
         result: TracksUnfreezeResult;
@@ -3440,6 +3495,14 @@ export interface Methods {
     "clips.split": {
         params: ClipsSplitParams;
         result: ClipsSplitResult;
+    };
+    "clips.splitAt": {
+        params: ClipsSplitAtParams;
+        result: ClipsSplitAtResult;
+    };
+    "clips.join": {
+        params: ClipsJoinParams;
+        result: ClipsJoinResult;
     };
     "clips.duplicate": {
         params: ClipsDuplicateParams;
@@ -4107,6 +4170,12 @@ export declare class GeneratedApi {
          */
         bounce: (params: TracksBounceParams) => Promise<TracksBounceResult>;
         /**
+         * Bounce part of a track in place: a time range or some clips, rendered to audio.
+         * Renders the track as it sounds (instrument, MIDI effects and inserts, before the fader) over a time range, or over the extent of the named clips with only those clips playing, in the background like tracks.bounce. When done, in one undo step: the render goes on a new audio track after this one (same fader, pan and output), or on this track, rendered without its inserts since it then plays through them; and the source inside the range is cut out at the range's edges and muted (default), kept, or deleted. On the same track muted source moves to a lane of its own, like an old take.
+         * Errors: NotFound, InvalidValue, ShowLocked.
+         */
+        bounceRange: (params: TracksBounceRangeParams) => Promise<TracksBounceRangeResult>;
+        /**
          * Unfreeze a track, or stop a freeze or bounce that is rendering.
          * The track plays its own clips through its instrument and inserts again. The render's file stays in the project's audio folder, so undo can bring it back. One undo step.
          * Errors: NotFound, InvalidValue, ShowLocked.
@@ -4182,6 +4251,18 @@ export declare class GeneratedApi {
          * Errors: NotFound, InvalidValue, ShowLocked.
          */
         split: (params: ClipsSplitParams) => Promise<ClipsSplitResult>;
+        /**
+         * Split clips at moments in time, across tracks.
+         * Cuts each clip at each time (seconds from the start of the timeline) that falls inside it, so clips on tracks with different clocks are cut at the same moment. Name the clips, or tracks to cut every clip on them. The left piece of each cut keeps the clip's id. One undo step.
+         * Errors: NotFound, InvalidValue, ShowLocked.
+         */
+        splitAt: (params: ClipsSplitAtParams) => Promise<ClipsSplitAtResult>;
+        /**
+         * Join clips on a track into one.
+         * Makes one clip from the first start to the last end that sounds like the clips did. MIDI clips merge their notes and controllers as heard (windows, loops and cut notes applied). Audio clips are rendered, with their gain, envelopes and fades, to a new file; gaps become silence and overlaps mix. The clips must be of one type; muted takes are refused. One undo step.
+         * Errors: NotFound, InvalidValue, ShowLocked.
+         */
+        join: (params: ClipsJoinParams) => Promise<ClipsJoinResult>;
         /**
          * Copy a clip to another place on its track.
          * Undoable.

@@ -66,6 +66,7 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#tracks.move">tracks.move</a>
 <a href="#tracks.freeze">tracks.freeze</a>
 <a href="#tracks.bounce">tracks.bounce</a>
+<a href="#tracks.bounceRange">tracks.bounceRange</a>
 <a href="#tracks.unfreeze">tracks.unfreeze</a>
 <a href="#tracks.update">tracks.update</a>
 <a href="#tracks.setInput">tracks.setInput</a>
@@ -81,6 +82,8 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#clips.remove">clips.remove</a>
 <a href="#clips.trim">clips.trim</a>
 <a href="#clips.split">clips.split</a>
+<a href="#clips.splitAt">clips.splitAt</a>
+<a href="#clips.join">clips.join</a>
 <a href="#clips.duplicate">clips.duplicate</a>
 <a href="#clips.setLoop">clips.setLoop</a>
 <a href="#clips.setFades">clips.setFades</a>
@@ -1359,6 +1362,54 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 }</pre></div></div>
 <div class="lbl">OSC</div><pre>/signalbox/tracks/bounce &quot;bells&quot;</pre>
 </section>
+<section class="m" id="tracks.bounceRange"><h3>tracks.bounceRange</h3><p class="sum">Bounce part of a track in place: a time range or some clips, rendered to audio.</p>
+<p class="desc">Renders the track as it sounds (instrument, MIDI effects and inserts, before the fader) over a time range, or over the extent of the named clips with only those clips playing, in the background like tracks.bounce. When done, in one undo step: the render goes on a new audio track after this one (same fader, pan and output), or on this track, rendered without its inserts since it then plays through them; and the source inside the range is cut out at the range's edges and muted (default), kept, or deleted. On the same track muted source moves to a lane of its own, like an old take.</p>
+<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">OSC /signalbox/tracks/bounceRange track from to</span><span class="tag">sends track.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>track</code> <span class="req">required</span></td><td><code>TrackId</code></td><td>The track's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>from</code></td><td><code>number</code></td><td>Range start in seconds from the start of the timeline. With `to`; leave both out to use the clips' extent. <span style="color:var(--muted)">(≥ 0)</span></td></tr>
+<tr><td><code>to</code></td><td><code>number</code></td><td>Range end in seconds. <span style="color:var(--muted)">(≥ 0)</span></td></tr>
+<tr><td><code>clips</code></td><td><code>ClipId[]</code></td><td>Only these clips play in the render and are muted, kept or deleted after it. Default: every clip. <span style="color:var(--muted)">(each 1 to 64 characters)</span></td></tr>
+<tr><td><code>target</code></td><td><code>&quot;new&quot; | &quot;same&quot;</code></td><td>Where the render goes: a new audio track (`new`) or this track (`same`). <span style="color:var(--muted)">(one of &quot;new&quot;, &quot;same&quot;)</span></td></tr>
+<tr><td><code>source</code></td><td><code>&quot;mute&quot; | &quot;keep&quot; | &quot;delete&quot;</code></td><td>What happens to the source inside the range. `keep` is refused with target `same`, which would play it twice. <span style="color:var(--muted)">(one of &quot;mute&quot;, &quot;keep&quot;, &quot;delete&quot;)</span></td></tr>
+<tr><td><code>tail</code></td><td><code>number</code></td><td>Seconds rendered past the range, for reverb and release tails. Default 0. <span style="color:var(--muted)">(≥ 0, ≤ 60)</span></td></tr>
+</table>
+<div>Result: <code>{ track: TrackId; rendering: true; }</code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value, <code>1010</code> Show-safe mode is on</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Bounce the bells' first two seconds</div>
+<pre>await ms.tracks.bounceRange({ track: &quot;bells&quot;, from: 0, to: 2 });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;tracks.bounceRange&quot;,
+  &quot;params&quot;: {
+    &quot;track&quot;: &quot;bells&quot;,
+    &quot;from&quot;: 0,
+    &quot;to&quot;: 2
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;track&quot;: &quot;bells&quot;,
+  &quot;rendering&quot;: true
+}</pre></div></div>
+<div class="lbl">OSC</div><pre>/signalbox/tracks/bounceRange &quot;bells&quot; 0 2</pre>
+<div class="lbl" style="margin-top:14px;font-weight:600">Keeping the source on the same track is refused</div>
+<pre>await ms.tracks.bounceRange({ track: &quot;bells&quot;, from: 0, to: 2, target: &quot;same&quot;, source: &quot;keep&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;tracks.bounceRange&quot;,
+  &quot;params&quot;: {
+    &quot;track&quot;: &quot;bells&quot;,
+    &quot;from&quot;: 0,
+    &quot;to&quot;: 2,
+    &quot;target&quot;: &quot;same&quot;,
+    &quot;source&quot;: &quot;keep&quot;
+  }
+}</pre></div><div><div class="lbl">Error</div><pre>error 1004 (InvalidValue)</pre></div></div>
+<div class="lbl">OSC</div><pre>/signalbox/tracks/bounceRange &quot;bells&quot; 0 2</pre>
+</section>
 <section class="m" id="tracks.unfreeze"><h3>tracks.unfreeze</h3><p class="sum">Unfreeze a track, or stop a freeze or bounce that is rendering.</p>
 <p class="desc">The track plays its own clips through its instrument and inserts again. The render's file stays in the project's audio folder, so undo can bring it back. One undo step.</p>
 <div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">OSC /signalbox/tracks/unfreeze track</span><span class="tag">sends track.changed</span></div>
@@ -2154,6 +2205,100 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
     &quot;track&quot;: &quot;bells&quot;,
     &quot;clip&quot;: &quot;nope&quot;,
     &quot;at&quot;: 1
+  }
+}</pre></div><div><div class="lbl">Error</div><pre>error 1001 (NotFound)</pre></div></div>
+</section>
+<section class="m" id="clips.splitAt"><h3>clips.splitAt</h3><p class="sum">Split clips at moments in time, across tracks.</p>
+<p class="desc">Cuts each clip at each time (seconds from the start of the timeline) that falls inside it, so clips on tracks with different clocks are cut at the same moment. Name the clips, or tracks to cut every clip on them. The left piece of each cut keeps the clip's id. One undo step.</p>
+<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends clips.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>at</code> <span class="req">required</span></td><td><code>number[]</code></td><td>Where to cut, in seconds from the start of the timeline. Times outside a clip leave it alone. <span style="color:var(--muted)">(at least 1 item, each ≥ 0)</span></td></tr>
+<tr><td><code>clips</code></td><td><code>{ track: TrackId; clip: ClipId; }[]</code></td><td>The clips to cut.</td></tr>
+<tr><td><code>tracks</code></td><td><code>TrackId[]</code></td><td>Cut every clip on these tracks. <span style="color:var(--muted)">(each 1 to 64 characters)</span></td></tr>
+</table>
+<div>Result: <code>{ /** The new right-hand pieces, one per cut. */ pieces: { track: TrackId; clip: ClipId; }[]; }</code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value, <code>1010</code> Show-safe mode is on</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Cut a track's clips at one second <span style="font-weight:400">(after clips.addMidi)</span></div>
+<pre>await ms.clips.splitAt({ at: [1], tracks: [&quot;bells&quot;] });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;clips.splitAt&quot;,
+  &quot;params&quot;: {
+    &quot;at&quot;: [
+      1
+    ],
+    &quot;tracks&quot;: [
+      &quot;bells&quot;
+    ]
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;pieces&quot;: [
+    {
+      &quot;track&quot;: &quot;bells&quot;,
+      &quot;clip&quot;: &quot;c2&quot;
+    }
+  ]
+}</pre></div></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Naming neither clips nor tracks is refused</div>
+<pre>await ms.clips.splitAt({ at: [1] });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;clips.splitAt&quot;,
+  &quot;params&quot;: {
+    &quot;at&quot;: [
+      1
+    ]
+  }
+}</pre></div><div><div class="lbl">Error</div><pre>error 1004 (InvalidValue)</pre></div></div>
+</section>
+<section class="m" id="clips.join"><h3>clips.join</h3><p class="sum">Join clips on a track into one.</p>
+<p class="desc">Makes one clip from the first start to the last end that sounds like the clips did. MIDI clips merge their notes and controllers as heard (windows, loops and cut notes applied). Audio clips are rendered, with their gain, envelopes and fades, to a new file; gaps become silence and overlaps mix. The clips must be of one type; muted takes are refused. One undo step.</p>
+<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends clips.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>track</code> <span class="req">required</span></td><td><code>TrackId</code></td><td>The track's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>clips</code> <span class="req">required</span></td><td><code>ClipId[]</code></td><td>The clips to join, at least two. <span style="color:var(--muted)">(at least 2 items, each 1 to 64 characters)</span></td></tr>
+</table>
+<div>Result: <code><a href="#type-Clip">Clip</a></code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value, <code>1010</code> Show-safe mode is on</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Join two MIDI clips with a gap between them <span style="font-weight:400">(after clips.addMidi, clips.addMidi)</span></div>
+<pre>await ms.clips.join({ track: &quot;bells&quot;, clips: [&quot;c1&quot;, &quot;c2&quot;] });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;clips.join&quot;,
+  &quot;params&quot;: {
+    &quot;track&quot;: &quot;bells&quot;,
+    &quot;clips&quot;: [
+      &quot;c1&quot;,
+      &quot;c2&quot;
+    ]
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;id&quot;: &quot;c3&quot;,
+  &quot;type&quot;: &quot;midi&quot;,
+  &quot;name&quot;: &quot;&quot;,
+  &quot;start&quot;: 0,
+  &quot;length&quot;: 8,
+  &quot;notes&quot;: []
+}</pre></div></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">An unknown clip is not found <span style="font-weight:400">(after clips.addMidi)</span></div>
+<pre>await ms.clips.join({ track: &quot;bells&quot;, clips: [&quot;c1&quot;, &quot;nope&quot;] });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;clips.join&quot;,
+  &quot;params&quot;: {
+    &quot;track&quot;: &quot;bells&quot;,
+    &quot;clips&quot;: [
+      &quot;c1&quot;,
+      &quot;nope&quot;
+    ]
   }
 }</pre></div><div><div class="lbl">Error</div><pre>error 1001 (NotFound)</pre></div></div>
 </section>

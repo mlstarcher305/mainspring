@@ -43,6 +43,36 @@ void SessionApi::bindClips() {
         if (right.empty()) throw ApiError(errc::InvalidValue, "The split point must be inside the clip");
         return pieces(t, {c, right});
     });
+    api_.on("clips.splitAt", [this](const json& p, CallContext&) {
+        std::vector<Session::ClipRef> refs;
+        if (p.contains("clips"))
+            for (const auto& r : p["clips"]) {
+                const std::string t = r["track"].get<std::string>(), c = r["clip"].get<std::string>();
+                clipById(t, c);
+                refs.push_back({t, c});
+            }
+        if (p.contains("tracks"))
+            for (const auto& t : p["tracks"]) {
+                track(session_.state(), t);
+                const auto on = session_.clipsBetween({t.get<std::string>()}, 0.0, 1e12);
+                refs.insert(refs.end(), on.begin(), on.end());
+            }
+        if (!p.contains("clips") && !p.contains("tracks"))
+            throw ApiError(errc::InvalidValue, "Name the clips or the tracks to cut");
+        const auto made = session_.splitClipsAt(refs, p["at"].get<std::vector<double>>());
+        json list = json::array();
+        for (const auto& r : made) list.push_back({{"track", r.track}, {"clip", r.clip}});
+        return json{{"pieces", list}};
+    });
+    api_.on("clips.join", [this](const json& p, CallContext&) {
+        const std::string t = p["track"].get<std::string>();
+        const auto ids = p["clips"].get<std::vector<std::string>>();
+        for (const auto& c : ids) clipById(t, c);
+        std::string error;
+        const std::string joined = session_.joinClips(t, ids, error);
+        if (joined.empty()) throw ApiError(errc::InvalidValue, error);
+        return clipById(t, joined);
+    });
     api_.on("clips.duplicate", [this](const json& p, CallContext&) {
         const std::string t = p["track"].get<std::string>(), c = p["clip"].get<std::string>();
         clipById(t, c);

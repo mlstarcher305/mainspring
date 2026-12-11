@@ -530,6 +530,28 @@ SessionApi::SessionApi(Api& api, Session& session, std::string appVersion, std::
     };
     api_.on("tracks.freeze", [startRender](const json& p, CallContext&) { return startRender(p, false); });
     api_.on("tracks.bounce", [startRender](const json& p, CallContext&) { return startRender(p, true); });
+    api_.on("tracks.bounceRange", [this](const json& p, CallContext&) {
+        track(session_.state(), p["track"]);
+        const std::string id = p["track"].get<std::string>();
+        Session::BounceRange r;
+        if (p.contains("from") != p.contains("to"))
+            throw ApiError(errc::InvalidValue, "Give both from and to, or neither", json{{"track", id}});
+        r.from = p.value("from", 0.0);
+        r.to = p.value("to", 0.0);
+        if (p.contains("from") && !(r.to > r.from))
+            throw ApiError(errc::InvalidValue, "to must be after from", json{{"track", id}});
+        if (p.contains("clips")) r.clips = p["clips"].get<std::vector<std::string>>();
+        for (const auto& c : r.clips) clipById(id, c);
+        r.sameTrack = p.value("target", std::string("new")) == "same";
+        const std::string source = p.value("source", std::string("mute"));
+        r.source = source == "keep"     ? Session::BounceRange::Source::Keep
+                   : source == "delete" ? Session::BounceRange::Source::Delete
+                                        : Session::BounceRange::Source::Mute;
+        r.tail = p.value("tail", 0.0);
+        std::string error;
+        if (!session_.bounceRange(id, r, error)) throw ApiError(errc::InvalidValue, error, json{{"track", id}});
+        return json{{"track", id}, {"rendering", true}};
+    });
     api_.on("tracks.unfreeze", [this](const json& p, CallContext&) {
         track(session_.state(), p["track"]);
         const std::string id = p["track"].get<std::string>();

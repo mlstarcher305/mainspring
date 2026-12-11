@@ -713,6 +713,75 @@ export const tools = [
     }
   },
   {
+    "name": "tracks_bounceRange",
+    "method": "tracks.bounceRange",
+    "description": "Bounce part of a track in place: a time range or some clips, rendered to audio.\n\nRenders the track as it sounds (instrument, MIDI effects and inserts, before the fader) over a time range, or over the extent of the named clips with only those clips playing, in the background like tracks.bounce. When done, in one undo step: the render goes on a new audio track after this one (same fader, pan and output), or on this track, rendered without its inserts since it then plays through them; and the source inside the range is cut out at the range's edges and muted (default), kept, or deleted. On the same track muted source moves to a lane of its own, like an old take.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (Bounce the bells' first two seconds): {\"track\":\"bells\",\"from\":0,\"to\":2}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "track": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The track's id."
+        },
+        "from": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Range start in seconds from the start of the timeline. With `to`; leave both out to use the clips' extent."
+        },
+        "to": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Range end in seconds."
+        },
+        "clips": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "A clip's id, unique within the project."
+          },
+          "maxItems": 4096,
+          "description": "Only these clips play in the render and are muted, kept or deleted after it. Default: every clip."
+        },
+        "target": {
+          "enum": [
+            "new",
+            "same"
+          ],
+          "default": "new",
+          "description": "Where the render goes: a new audio track (`new`) or this track (`same`)."
+        },
+        "source": {
+          "enum": [
+            "mute",
+            "keep",
+            "delete"
+          ],
+          "default": "mute",
+          "description": "What happens to the source inside the range. `keep` is refused with target `same`, which would play it twice."
+        },
+        "tail": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 60,
+          "description": "Seconds rendered past the range, for reverb and release tails. Default 0."
+        }
+      },
+      "required": [
+        "track"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
     "name": "tracks_unfreeze",
     "method": "tracks.unfreeze",
     "description": "Unfreeze a track, or stop a freeze or bounce that is rendering.\n\nThe track plays its own clips through its instrument and inserts again. The render's file stays in the project's audio folder, so undo can bring it back. One undo step.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (Unfreeze the bells): {\"track\":\"bells\"}",
@@ -2519,6 +2588,111 @@ export const tools = [
         "track",
         "clip",
         "at"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "clips_splitAt",
+    "method": "clips.splitAt",
+    "description": "Split clips at moments in time, across tracks.\n\nCuts each clip at each time (seconds from the start of the timeline) that falls inside it, so clips on tracks with different clocks are cut at the same moment. Name the clips, or tracks to cut every clip on them. The left piece of each cut keeps the clip's id. One undo step.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (Cut a track's clips at one second): {\"at\":[1],\"tracks\":[\"bells\"]}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "at": {
+          "type": "array",
+          "items": {
+            "type": "number",
+            "minimum": 0
+          },
+          "minItems": 1,
+          "maxItems": 256,
+          "description": "Where to cut, in seconds from the start of the timeline. Times outside a clip leave it alone."
+        },
+        "clips": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "track",
+              "clip"
+            ],
+            "properties": {
+              "track": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64,
+                "description": "A track's id, such as \"drums\"."
+              },
+              "clip": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64,
+                "description": "A clip's id, unique within the project."
+              }
+            }
+          },
+          "maxItems": 4096,
+          "description": "The clips to cut."
+        },
+        "tracks": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "A track's id, such as \"drums\"."
+          },
+          "maxItems": 1024,
+          "description": "Cut every clip on these tracks."
+        }
+      },
+      "required": [
+        "at"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "clips_join",
+    "method": "clips.join",
+    "description": "Join clips on a track into one.\n\nMakes one clip from the first start to the last end that sounds like the clips did. MIDI clips merge their notes and controllers as heard (windows, loops and cut notes applied). Audio clips are rendered, with their gain, envelopes and fades, to a new file; gaps become silence and overlaps mix. The clips must be of one type; muted takes are refused. One undo step.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (Join two MIDI clips with a gap between them): {\"track\":\"bells\",\"clips\":[\"c1\",\"c2\"]}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "track": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The track's id."
+        },
+        "clips": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "A clip's id, unique within the project."
+          },
+          "minItems": 2,
+          "maxItems": 4096,
+          "description": "The clips to join, at least two."
+        }
+      },
+      "required": [
+        "track",
+        "clips"
       ],
       "additionalProperties": false
     },
