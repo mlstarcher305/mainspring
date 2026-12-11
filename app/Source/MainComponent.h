@@ -77,6 +77,8 @@ public:
     void showEffectsMenu(const std::string& trackId, juce::Component& target) override;
     void showDevices(const std::string& trackId) override;
     void openEditors(const std::string& trackId) override;
+    // One slot's plugin window (brought to front if open already).
+    void openSlotEditor(const std::string& trackId, int slot, bool genericIfNone);
     void openPianoRoll(const std::string& trackId, const std::string& clipId) override;
     void openAudioEditor(const std::string& trackId, const std::string& clipId) override;
     void paintOverChildren(juce::Graphics& g) override;
