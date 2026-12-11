@@ -111,6 +111,20 @@ std::string Importer::importItem(const LibraryItem& item, const std::string& tra
     }
     const auto st = session.state();
     const TrackInfo* track = findTrack(st, trackId);
+    if (item.midiEffect) {
+        // The end of the MIDI-effect chain, in front of the instrument.
+        if (!track || !track->holdsType("midi")) {
+            if (log) log(item.name + " is a MIDI effect: it goes on a MIDI track, in front of the instrument.");
+            return {};
+        }
+        std::string error;
+        if (!session.addMidiEffect(trackId, -1, item.spec, error)) {
+            if (log) log("MIDI effects: " + juce::String(error));
+            return {};
+        }
+        if (log) log("Loaded " + item.name + " as a MIDI effect.");
+        return trackId;
+    }
     std::string target = trackId;
     int slot = -1;
     if (track) {

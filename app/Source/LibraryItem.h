@@ -31,6 +31,7 @@ struct LibraryItem {
     juce::File file;           // File, and Module (its .dsp or .wasm)
     SlotSpec spec;             // Plugin, Module, Builtin: what loads into a slot
     bool instrument = false;   // Plugin, Module, Builtin: an instrument, not an effect
+    bool midiEffect = false;   // goes in the MIDI-effect chain, in front of the instrument
     juce::String detail;       // what the browser shows next to the name (vendor, format, folder)
 
     static constexpr const char* kDragPrefix = "signalbox-item:";
@@ -49,6 +50,9 @@ struct LibraryItem {
         i.kind = Kind::Plugin;
         i.name = d.name;
         i.instrument = d.isInstrument;
+        // An Audio Unit MIDI effect (type aumi). VST3s that play MIDI only
+        // show it once loaded, so they list as effects.
+        i.midiEffect = !d.isInstrument && d.fileOrIdentifier.contains("/aumi,");
         i.detail = d.manufacturerName + ", " + d.pluginFormatName;
         i.spec.kind = "plugin";
         i.spec.name = d.name.toStdString();
@@ -82,6 +86,18 @@ struct LibraryItem {
         return i;
     }
 
+    // A built-in device of another slot kind: the Drum Machine (kind "drums",
+    // a kit preset as its code) or a MIDI effect (kind "builtin", midiEffect).
+    static LibraryItem builtinDevice(const std::string& slotKind, const juce::String& slotName, const juce::String& displayName,
+                                     const std::string& code, bool instrument, bool midiEffect) {
+        auto i = builtin(slotName, displayName);
+        i.spec.kind = slotKind;
+        i.spec.code = code;
+        i.instrument = instrument;
+        i.midiEffect = midiEffect;
+        return i;
+    }
+
     juce::String key() const {
         switch (kind) {
             case Kind::File: return "file:" + file.getFullPathName();
@@ -105,6 +121,8 @@ struct LibraryItem {
         o->setProperty("path", juce::String(spec.path));
         o->setProperty("pluginId", juce::String(spec.pluginId));
         o->setProperty("instrument", instrument);
+        o->setProperty("midiEffect", midiEffect);
+        o->setProperty("code", juce::String(spec.code));
         o->setProperty("detail", detail);
         return juce::var(o);
     }
@@ -125,6 +143,8 @@ struct LibraryItem {
         i.spec.path = v.getProperty("path", "").toString().toStdString();
         i.spec.pluginId = v.getProperty("pluginId", "").toString().toStdString();
         i.instrument = static_cast<bool>(v.getProperty("instrument", false));
+        i.midiEffect = static_cast<bool>(v.getProperty("midiEffect", false));
+        i.spec.code = v.getProperty("code", "").toString().toStdString();
         i.detail = v.getProperty("detail", "").toString();
         return i;
     }
