@@ -36,6 +36,8 @@ struct LaneChoice {
     const char* name;
     int cc;  // -1: velocity
 };
+constexpr int kAdaptiveGrid = 100;  // the grid menu's id for Adaptive
+
 const LaneChoice kLanes[] = {{"Velocity", -1},
                              {"Pitch bend", ClipControl::kPitchBend},
                              {"Mod wheel (CC 1)", 1},
@@ -94,8 +96,10 @@ PianoRoll::PianoRoll(Session& session) : session_(session) {
     title_.setFont(juce::FontOptions(13.0f, juce::Font::bold));
     addAndMakeVisible(title_);
     int id = 1;
+    grid_.addItem("Grid: adaptive", kAdaptiveGrid);
     for (const auto& g : kGrids) grid_.addItem(juce::String("Grid ") + g.name, id++);
-    grid_.setSelectedId(3, juce::dontSendNotification);
+    grid_.setSelectedId(kAdaptiveGrid, juce::dontSendNotification);
+    grid_.setTooltip("Adaptive: the grid follows the zoom (bars far out, down to 1/32 close in). Or a fixed note value.");
     grid_.onChange = [this] { repaint(); };
     addAndMakeVisible(grid_);
     int laneId = 1;
@@ -129,13 +133,10 @@ PianoRoll::PianoRoll(Session& session) : session_(session) {
         if (onClose) onClose();
     };
     addAndMakeVisible(close_);
-    hint_.setFont(juce::FontOptions(11.0f));
-    hint_.setColour(juce::Label::textColourId, T().textDim);
-    hint_.setText("double-click: add/delete   drag: move   drag end: length   Alt: off grid", juce::dontSendNotification);
-    addAndMakeVisible(hint_);
     setTooltip("Double-click to add or delete a note. Drag to move, drag a note's end to change its length, drag an "
-               "empty spot to select. Alt ignores the grid. In the lane at the bottom, drag to draw and right-drag "
-               "to erase. Double-click a faint note to edit that clip.");
+               "empty spot to select notes and time (Cmd-D repeats it). Alt ignores the grid. In the lane at the "
+               "bottom, drag to draw and right-drag to erase. Double-click a faint note to edit that clip. Zoom: "
+               "Cmd-wheel, pinch, + and -, or drag the ruler up and down; Alt-wheel or Alt +/- for rows; Z fits.");
 }
 
 // The drums of the built-in drum machine, on the General MIDI drum notes.
@@ -260,11 +261,55 @@ void PianoRoll::resized() {
     top.removeFromRight(4);
     lane_.setBounds(top.removeFromRight(150));
     title_.setBounds(top.removeFromLeft(std::min(220, top.getWidth())));
-    hint_.setBounds(top);
 }
 
 juce::Rectangle<int> PianoRoll::gridArea() const {
-    return getLocalBounds().withTrimmedTop(kToolbarHeight).withTrimmedLeft(kKeysWidth).withTrimmedBottom(kVelocityHeight);
+    return getLocalBounds()
+        .withTrimmedTop(kToolbarHeight + kRulerHeight)
+        .withTrimmedLeft(kKeysWidth)
+        .withTrimmedBottom(kVelocityHeight);
+}
+
+juce::Rectangle<int> PianoRoll::rulerArea() const {
+    const auto g = gridArea();
+    return {g.getX(), g.getY() - kRulerHeight, g.getWidth(), kRulerHeight};
+}
+
+void PianoRoll::zoomX(double factor, float anchorX) {
+    const double anchor = xToQuarter(anchorX);
+    pixelsPerQuarter_ = std::clamp(pixelsPerQuarter_ * factor, 4.0, 1600.0);
+    viewStart_ = std::max(0.0, anchor - (anchorX - static_cast<float>(gridArea().getX())) / pixelsPerQuarter_);
+    repaint();
+}
+
+void PianoRoll::zoomY(float factor, float anchorY) {
+    const int anchorPitch = yToPitch(anchorY);
+    const float offset = anchorY - pitchToY(anchorPitch);
+    rowHeight_ = std::clamp(rowHeight_ * factor, 4.0f, 40.0f);
+    // Keep the row under the mouse where it was.
+    const float rows = (anchorY - offset - static_cast<float>(gridArea().getY())) / rowHeight_;
+    topPitch_ = std::clamp(anchorPitch + static_cast<int>(std::round(rows)), 12, 127);
+    repaint();
+}
+
+void PianoRoll::zoomToFit() {
+    const auto area = gridArea();
+    double lo = 0.0, hi = std::max(1.0, contentLength());
+    int pLo = 127, pHi = 0;
+    for (const auto& n : clip_.notes) {
+        pLo = std::min(pLo, n.pitch);
+        pHi = std::max(pHi, n.pitch);
+    }
+    pixelsPerQuarter_ = std::clamp(area.getWidth() / (hi - lo), 4.0, 1600.0);
+    viewStart_ = lo;
+    if (pHi >= pLo) {
+        // The notes' pitches with a little room above and below.
+        const int rows = pHi - pLo + 5;
+        rowHeight_ = std::clamp(static_cast<float>(area.getHeight()) / static_cast<float>(rows), 4.0f, 24.0f);
+        const int shown = static_cast<int>(static_cast<float>(area.getHeight()) / rowHeight_);
+        topPitch_ = std::clamp(pHi + std::max(2, (shown - (pHi - pLo + 1)) / 2), 12, 127);
+    }
+    repaint();
 }
 
 juce::Rectangle<int> PianoRoll::velocityArea() const {
@@ -289,6 +334,13 @@ int PianoRoll::yToPitch(float y) const {
 }
 
 double PianoRoll::gridStep() const {
+    if (grid_.getSelectedId() == kAdaptiveGrid) {
+        // Follows the zoom: about 14 to 40 pixels a step, from a bar down to a 1/32.
+        double step = beatQuarters_;
+        while (step * pixelsPerQuarter_ > 40.0 && step > 0.125 + 1e-9) step /= 2.0;
+        while (step * pixelsPerQuarter_ < 14.0 && step < barQuarters_ - 1e-9) step = std::min(barQuarters_, step * 2.0);
+        return step;
+    }
     const int i = std::clamp(grid_.getSelectedId() - 1, 0, static_cast<int>(std::size(kGrids)) - 1);
     return kGrids[i].quarters;
 }
@@ -445,6 +497,39 @@ void PianoRoll::paint(juce::Graphics& g) {
     }
     g.restoreState();
 
+    // The ruler: bar numbers, and where the grid falls.
+    {
+        const auto ruler = rulerArea();
+        g.setColour(T().header);
+        g.fillRect(ruler.withLeft(0));
+        g.saveState();
+        g.reduceClipRegion(ruler);
+        const double q0 = xToQuarter(static_cast<float>(ruler.getX())), q1 = xToQuarter(static_cast<float>(ruler.getRight()));
+        const double step = gridStep();
+        g.setColour(T().textDim);
+        if (step * pixelsPerQuarter_ > 4)
+            for (double q = std::floor(q0 / step) * step; q <= q1; q += step)
+                g.drawVerticalLine(static_cast<int>(quarterToX(q)), static_cast<float>(ruler.getBottom() - 4),
+                                   static_cast<float>(ruler.getBottom()));
+        // Label every bar, or every 2nd, 4th ... when bars get narrow.
+        int every = 1;
+        while (barQuarters_ * every * pixelsPerQuarter_ < 28.0) every *= 2;
+        g.setFont(juce::FontOptions(10.0f));
+        for (double q = std::floor(q0 / barQuarters_) * barQuarters_; q <= q1; q += barQuarters_) {
+            const int bar = static_cast<int>(std::round(q / barQuarters_));
+            const float x = quarterToX(q);
+            g.setColour(T().textDim);
+            g.drawVerticalLine(static_cast<int>(x), static_cast<float>(ruler.getY() + 3), static_cast<float>(ruler.getBottom()));
+            if (bar % every == 0)
+                g.drawText(juce::String(bar + 1), juce::Rectangle<float>(x + 3.0f, static_cast<float>(ruler.getY()), 40.0f,
+                                                                       static_cast<float>(ruler.getHeight())),
+                           juce::Justification::centredLeft, false);
+        }
+        g.restoreState();
+        g.setColour(T().border);
+        g.drawHorizontalLine(ruler.getBottom() - 1, 0.0f, static_cast<float>(getWidth()));
+    }
+
     g.setColour(juce::Colours::black);
     g.drawHorizontalLine(velocityArea().getY(), 0.0f, static_cast<float>(getWidth()));
     g.setColour(T().textDim);
@@ -499,6 +584,13 @@ void PianoRoll::mouseDown(const juce::MouseEvent& e) {
     drag_ = Drag::None;
     dragFrom_ = e.position;
     dragOriginal_ = clip_.notes;
+    if (rulerArea().toFloat().contains(e.position)) {
+        // Drag on the ruler: up and down zoom around the press, sideways scrolls.
+        drag_ = Drag::Zoom;
+        zoomFromPpq_ = pixelsPerQuarter_;
+        zoomFromStart_ = viewStart_;
+        return;
+    }
     if (velocityArea().toFloat().contains(e.position)) {
         if (laneController() >= 0) {
             drag_ = Drag::Controller;
@@ -544,6 +636,14 @@ void PianoRoll::mouseDown(const juce::MouseEvent& e) {
 void PianoRoll::mouseDrag(const juce::MouseEvent& e) {
     if (!hasClip_ || drag_ == Drag::None) return;
     const bool free = e.mods.isAltDown();
+    if (drag_ == Drag::Zoom) {
+        const double anchor = zoomFromStart_ + (dragFrom_.x - static_cast<float>(gridArea().getX())) / zoomFromPpq_;
+        pixelsPerQuarter_ = std::clamp(zoomFromPpq_ * std::pow(1.01, -e.getDistanceFromDragStartY()), 4.0, 1600.0);
+        // The quarter that was under the press follows the mouse.
+        viewStart_ = std::max(0.0, anchor - (e.position.x - static_cast<float>(gridArea().getX())) / pixelsPerQuarter_);
+        repaint();
+        return;
+    }
     if (drag_ == Drag::Velocity) {
         beginDrag("Velocity");
         const auto v = velocityArea().toFloat().reduced(0, 3);
@@ -672,16 +772,30 @@ void PianoRoll::mouseDoubleClick(const juce::MouseEvent& e) {
 void PianoRoll::mouseMove(const juce::MouseEvent& e) {
     bool edge = false;
     const int idx = gridArea().toFloat().contains(e.position) ? noteAt(e.position, &edge) : -1;
+    if (rulerArea().contains(e.getPosition())) {
+        setMouseCursor(juce::MouseCursor::UpDownResizeCursor);
+        return;
+    }
     setMouseCursor(idx < 0 ? juce::MouseCursor::NormalCursor
                    : edge  ? juce::MouseCursor::LeftRightResizeCursor
                            : juce::MouseCursor::DraggingHandCursor);
 }
 
+void PianoRoll::mouseMagnify(const juce::MouseEvent& e, float scale) {
+    zoomX(scale, e.position.x);  // trackpad pinch
+}
+
 void PianoRoll::mouseWheelMove(const juce::MouseEvent& e, const juce::MouseWheelDetails& w) {
+    if ((e.mods.isCommandDown() || e.mods.isCtrlDown()) && e.mods.isShiftDown()) {
+        zoomY(w.deltaY > 0 ? 1.15f : 1.0f / 1.15f, e.position.y);
+        return;
+    }
     if (e.mods.isCommandDown() || e.mods.isCtrlDown()) {
-        const double anchor = xToQuarter(e.position.x);
-        pixelsPerQuarter_ = std::clamp(pixelsPerQuarter_ * (w.deltaY > 0 ? 1.25 : 0.8), 8.0, 800.0);
-        viewStart_ = std::max(0.0, anchor - (e.position.x - gridArea().getX()) / pixelsPerQuarter_);
+        zoomX(w.deltaY > 0 ? 1.25 : 0.8, e.position.x);
+        return;
+    } else if (e.mods.isAltDown()) {
+        zoomY(w.deltaY > 0 ? 1.15f : 1.0f / 1.15f, e.position.y);
+        return;
     } else if (e.mods.isShiftDown() || std::abs(w.deltaX) > std::abs(w.deltaY)) {
         const float d = std::abs(w.deltaX) > std::abs(w.deltaY) ? w.deltaX : w.deltaY;
         viewStart_ = std::max(0.0, viewStart_ - d * 200.0 / pixelsPerQuarter_);
@@ -697,6 +811,18 @@ bool PianoRoll::keyPressed(const juce::KeyPress& key) {
     // Letters can arrive lower-case (Linux): compare them upper-case.
     const int raw = key.getKeyCode();
     const int code = raw >= 'a' && raw <= 'z' ? raw - 'a' + 'A' : raw;
+    // Zoom: + and - (Alt: rows), Z fits the clip.
+    if (!mods.isCommandDown() && (code == '=' || code == '+' || code == '-' || code == '_')) {
+        const bool in = code == '=' || code == '+';
+        const auto c = gridArea().getCentre().toFloat();
+        if (mods.isAltDown()) zoomY(in ? 1.25f : 0.8f, c.y);
+        else zoomX(in ? 1.4 : 1.0 / 1.4, c.x);
+        return true;
+    }
+    if (!mods.isCommandDown() && !mods.isAltDown() && code == 'Z') {
+        zoomToFit();
+        return true;
+    }
     if (key == juce::KeyPress::escapeKey && (hasRange() || !selected_.empty())) {
         rangeStart_ = rangeEnd_ = 0.0;
         selected_.clear();
@@ -817,7 +943,6 @@ void PianoRoll::drawController(juce::Graphics& g) {
     if (pts.empty()) {
         g.setColour(T().textDim);
         g.setFont(T().font(T().smallFontSize));
-        g.drawText("drag to draw", v.toNearestInt(), juce::Justification::centred);
         return;
     }
     // A step graph: each value holds until the next point.

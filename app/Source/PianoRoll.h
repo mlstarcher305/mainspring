@@ -57,13 +57,19 @@ public:
 
     static constexpr int kToolbarHeight = 28;
     static constexpr int kKeysWidth = 44;
+    static constexpr int kRulerHeight = 16;  // bar numbers; drag up/down to zoom, sideways to scroll
     static constexpr int kVelocityHeight = 72;
 
 private:
-    enum class Drag { None, Move, Resize, Box, Velocity, Controller };
+    enum class Drag { None, Move, Resize, Box, Velocity, Controller, Zoom };
 
     juce::Rectangle<int> gridArea() const;
     juce::Rectangle<int> velocityArea() const;
+    juce::Rectangle<int> rulerArea() const;
+    void zoomX(double factor, float anchorX);
+    void zoomY(float factor, float anchorY);
+    void zoomToFit();
+    void mouseMagnify(const juce::MouseEvent& e, float scale) override;
     float quarterToX(double q) const;
     double xToQuarter(float x) const;
     float pitchToY(int pitch) const;
@@ -101,6 +107,7 @@ private:
     std::vector<ClipNote> dragOriginal_;
     int dragNote_ = -1;
     juce::Point<float> dragFrom_;
+    double zoomFromPpq_ = 0.0, zoomFromStart_ = 0.0;  // the ruler drag's starting view
     juce::Rectangle<float> box_;
     // The stretch of time the last box covered, in content quarters (empty: equal).
     double rangeStart_ = 0.0, rangeEnd_ = 0.0;
@@ -123,7 +130,6 @@ private:
     juce::Label title_;
     juce::ComboBox grid_, lane_, root_, scale_;
     juce::TextButton loop_{"Loop"}, close_{"Close"}, tools_{"Tools"};
-    juce::Label hint_;
 };
 
 }  // namespace signalbox::app

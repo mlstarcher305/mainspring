@@ -239,8 +239,7 @@ private:
 class ShortcutsPage final : public Page {
 public:
     explicit ShortcutsPage(SettingsHost& host)
-        : Page("Shortcuts", "Every command and its keys. Click a key to change or remove it, + to add another. "
-                            "Changes are kept for next time."),
+        : Page("Shortcuts", "Every command and its keys. Changes are kept for next time."),
           host_(host) {
         if (host_.commands) {
             editor_ = std::make_unique<juce::KeyMappingEditorComponent>(*host_.commands->getKeyMappings(), true);

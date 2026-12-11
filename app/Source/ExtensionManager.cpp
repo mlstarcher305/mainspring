@@ -345,8 +345,7 @@ public:
             if (g) {
                 g->setColour(T().textDim);
                 g->setFont(T().font(T().fontSize));
-                g->drawFittedText("Pick something on the left to see what it adds and manage it.", r.removeFromTop(60),
-                                  juce::Justification::centred, 3);
+                g->drawFittedText("Nothing selected", r.removeFromTop(60), juce::Justification::centred, 1);
             }
             return 60;
         }

@@ -104,8 +104,9 @@ public:
         tag_.onChange = [this] { rebuild(); };
         addAndMakeVisible(tag_);
         list_.onActivate = [this](const LibraryItem& i) { activate(i); };
-        list_.setEmptyText("Tag anything in the library from its right-click menu (Tags > New tag...). "
-                           "Tags are searchable everywhere.");
+        list_.setEmptyText("No tags yet");
+        tag_.setTooltip("Tag anything in the library from its right-click menu (Tags > New tag...). "
+                        "Tags are searchable everywhere.");
         list_.extendMenu = [this](const LibraryItem& item, juce::PopupMenu& m) {
             const auto t = tag_.getText();
             if (t.isNotEmpty() && LibraryStore::get().tagsOf(item.key()).contains(t, true))
@@ -193,7 +194,7 @@ LibraryView::LibraryView(Host host) : host_(std::move(host)) {
                 [&store] {
                     return std::make_unique<ItemsSection>(
                         [&store] { return std::vector<LibraryItemList::Group>{{"", store.favorites()}}; },
-                        "Star anything in the library (the star on its row, or right-click) to keep it here.", true);
+                        "No favorites yet", true);
                 },
                 10});
     addSection({"recent", "Recent",
