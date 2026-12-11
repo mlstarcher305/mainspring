@@ -49,9 +49,11 @@ const char* kKnobNames[] = {"Tune", "Decay", "Tone", "Snap", "Noise", "Drive", "
 
 // ------------------------------------------------------------------ pads
 
-class DrumMachineView::PadGrid final : public juce::Component {
+class DrumMachineView::PadGrid final : public juce::Component, public juce::SettableTooltipClient {
 public:
-    explicit PadGrid(DrumMachineView& v) : v_(v) {}
+    explicit PadGrid(DrumMachineView& v) : v_(v) {
+        setTooltip("Click to play (higher is harder), or keys 1-4, Q-R, A-F, Z-V. Drop samples here. Right-click for more.");
+    }
 
     juce::Rectangle<float> padBounds(int inBank) const {
         const float gap = 6.0f;
@@ -138,9 +140,11 @@ private:
 
 // ------------------------------------------------------------------ steps
 
-class DrumMachineView::StepGrid final : public juce::Component {
+class DrumMachineView::StepGrid final : public juce::Component, public juce::SettableTooltipClient {
 public:
-    explicit StepGrid(DrumMachineView& v) : v_(v) {}
+    explicit StepGrid(DrumMachineView& v) : v_(v) {
+        setTooltip("Click a step to set it, drag to paint. Shift-click: accent. Alt-click: chance. Scroll for more rows.");
+    }
     static constexpr int kLabelWidth = 86;
 
     // Rows are at least kMinRow high; when the 16 don't fit, the wheel
@@ -262,9 +266,9 @@ private:
 };
 
 // The selected row's velocity or chance, one bar per step.
-class DrumMachineView::StepLane final : public juce::Component {
+class DrumMachineView::StepLane final : public juce::Component, public juce::SettableTooltipClient {
 public:
-    explicit StepLane(DrumMachineView& v) : v_(v) {}
+    explicit StepLane(DrumMachineView& v) : v_(v) { setTooltip("Drag to set the selected row's velocity or chance per step"); }
     void paint(juce::Graphics& g) override {
         const auto& d = v_.data_;
         g.fillAll(T().panelAlt);
@@ -517,8 +521,7 @@ DrumMachineView::DrumMachineView(Session& session, Host host) : session_(session
 DrumMachineView::~DrumMachineView() = default;
 
 void DrumMachineView::showTrack(const std::string& track) {
-    if (session_.drumSlot(track) < 0) return;
-    track_ = track;
+    track_ = track;  // its rack may still be loading: refresh picks it up once it is in
     clipId_.clear();
     refresh(true);
 }
@@ -550,8 +553,7 @@ void DrumMachineView::refresh(bool force) {
     const bool none = slot_ < 0;
     hint_.setVisible(none);
     emptyButton_.setVisible(none && host_.addDrumTrack != nullptr);
-    hint_.setText("No track here has a drum machine. Add one (Track > New Drum Track), or put a drum rack on a MIDI track.",
-                  juce::dontSendNotification);
+    hint_.setText("No drum machine yet", juce::dontSendNotification);
     for (auto* c : getChildren())
         if (c != &hint_ && c != &emptyButton_) c->setVisible(!none);
     if (none) {

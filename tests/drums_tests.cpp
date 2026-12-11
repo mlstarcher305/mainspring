@@ -310,3 +310,32 @@ TEST_CASE("a clip on a drum rack plays its pads; chance 0 never plays") {
 }
 
 }  // TEST_SUITE
+
+TEST_SUITE("drums") {
+TEST_CASE("saved drum tracks open as trigger tracks with the Drum Machine") {
+    Session s;
+    std::string error;
+    const std::string project = R"({
+      "format": "signalbox-project", "version": 1,
+      "clocks": [{"id": "A", "bpm": 120, "meter": [4, 4]}],
+      "tracks": [
+        {"id": "d1", "name": "Old drums", "kind": "midi", "clock": "A",
+         "slots": [{"slot": 0, "kind": "faust", "name": "Drums", "path": "/Applications/Signalbox.app/modules/instruments/drums.dsp"}]},
+        {"id": "d2", "name": "Rack drums", "kind": "drums", "clock": "A",
+         "slots": [{"slot": 0, "kind": "drums", "name": "Drum Machine", "code": "punch"}]},
+        {"id": "m1", "name": "Lead", "kind": "midi", "clock": "A",
+         "slots": [{"slot": 0, "kind": "faust", "name": "Pluck", "path": "/x/modules/instruments/pluck.dsp"}]}
+      ]})";
+    REQUIRE_MESSAGE(s.loadJson(project, {}, error), error);
+    const auto& tracks = s.state().tracks;
+    REQUIRE(tracks.size() == 3);
+    CHECK(tracks[0].kind == "trigger");
+    CHECK(tracks[0].slots[0].spec.kind == "drums");
+    CHECK(tracks[0].slots[0].spec.code == "boom");
+    CHECK(tracks[0].editor == "triggers");
+    CHECK(tracks[1].kind == "trigger");
+    CHECK(tracks[1].slots[0].spec.code == "punch");  // its kit stays
+    CHECK(tracks[2].kind == "midi");  // other instruments are left alone
+    CHECK(tracks[2].slots[0].spec.kind == "faust");
+}
+}  // TEST_SUITE

@@ -2,9 +2,27 @@
 
 Signalbox has a built-in drum machine. It is an instrument (slot kind
 `drums`) that holds pads, and every pad plays either a synthesized drum
-voice or a sample. Track > New Drum Track (Cmd-Shift-D) adds a track of
-the bundled kind `drums` with the Boom kit and opens View > Drum Machine
-(K).
+voice or a sample. Load it on any MIDI track from the instrument menu
+(Drum Machine > a kit), like any other instrument or plugin.
+
+Track > New Drum Track (Cmd-Shift-D) adds a **trigger track** with the
+Drum Machine (Boom kit) and opens View > Drum Machine (K).
+
+## Trigger tracks
+
+A trigger track (bundled kind `trigger`) holds MIDI like a MIDI track, but
+its editor shows one named lane per trigger instead of piano keys: hits,
+velocity and length, nothing else. The lanes come from the instrument when
+it names its notes (the Drum Machine's pads, in pad order, coloured like
+the pads), then from triggers you add (right-click a lane name: add,
+rename, remove), then from any other note the clip plays. The track is not
+tied to drums: swap in any instrument or plugin and name its notes, and
+later the same lanes can fire light cues or OSC. The Lanes button in the
+piano roll switches between lanes and piano keys on any track.
+
+Projects saved with the earlier drum tracks (a MIDI track playing the
+starter Faust drums) open as trigger tracks with the Drum Machine; the
+same General MIDI notes play the same drums.
 
 ## The Drum Machine view
 
