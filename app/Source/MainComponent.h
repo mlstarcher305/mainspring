@@ -12,6 +12,7 @@
 #include <memory>
 
 #include "SyncDevices.h"
+#include "TrackMidiOut.h"
 #include "ArrangeView.h"
 #include "BrowserView.h"
 #include "LibraryView.h"
@@ -79,6 +80,8 @@ public:
     void showEffectsMenu(const std::string& trackId, juce::Component& target) override;
     void showDevices(const std::string& trackId) override;
     void openEditors(const std::string& trackId) override;
+    // One slot's plugin window (brought to front if open already).
+    void openSlotEditor(const std::string& trackId, int slot, bool genericIfNone);
     void openPianoRoll(const std::string& trackId, const std::string& clipId) override;
     void openAudioEditor(const std::string& trackId, const std::string& clipId) override;
     void paintOverChildren(juce::Graphics& g) override;
@@ -113,6 +116,7 @@ public:
         cmdSplit, cmdDuplicate, cmdDelete, cmdFoldGroups, cmdUnfoldGroups,
         cmdShortcuts, cmdAddMarker, cmdPrevMarker, cmdNextMarker, cmdViewBrowser, cmdImport,
         cmdCueGo, cmdViewCues, cmdViewStage,
+        cmdExportMix, cmdCopy, cmdPaste, cmdAddDrums, cmdSnap,
     };
     juce::ApplicationCommandManager& commands() { return commands_; }
 
@@ -162,6 +166,9 @@ private:
     void openProject();
     void saveProject(bool saveAs, std::function<void()> then = {});
     void chooseFaustFile(const std::string& trackId, int slot);
+    // The built-in sampler on a track's instrument slot: one WAV across the keys, or a kit folder.
+    void chooseSamplerSource(const std::string& trackId, bool kit);
+    static SlotSpec samplerSpec(const juce::File& source);
     void setSlot(const std::string& trackId, int slot, const SlotSpec& spec);
     void addPluginItems(juce::PopupMenu& menu, bool instruments, int baseId, std::vector<SlotSpec>& specs);
     void addModuleItems(juce::PopupMenu& menu, bool instruments, int baseId, std::vector<SlotSpec>& specs);
@@ -185,6 +192,11 @@ private:
     void reloadLayout();  // from the store, after a change made elsewhere (the API)
     int layoutGen_ = -1;  // the store's generation the window last matched
     void showTrackSlotMenu(const std::string& trackId, int slot, juce::Component& target);
+    void addDrumTrack();
+    void confirmUnsaved(std::function<void()> then);
+    void chooseProjectToOpen();
+    void exportMix();
+    bool exportWatch_ = false;
     void showBusSlotMenu(const std::string& busId, int slot, juce::Component& target);
     void startApi();
     void setAllowRemote(bool allow);
@@ -197,6 +209,7 @@ private:
     std::atomic<bool> scanning_{false};
     std::unique_ptr<Session> session_;
     std::unique_ptr<SyncDevices> sync_;  // MIDI clock out and Ableton Link
+    std::unique_ptr<TrackMidiOut> trackMidiOut_;  // MIDI tracks play into outputs
     juce::ApplicationCommandManager commands_;
     juce::String lastCommandStatus_;
     // The toolbar. Icons with tooltips; rarely used things live in the menus
@@ -213,6 +226,9 @@ private:
     IconButton quantizeButton_{"quantize", "Launch quantize: while playing, clicks in the ruler, Stop and cue jumps wait for the "
                                        "next beat or bar of the first clock, so playback stays in time"};
     void showQuantizeMenu();
+    IconButton snapButton_{"snap", "Snap to grid on or off (Cmd-4). Hold Alt (Option) while dragging to move freely."};
+    juce::ComboBox gridBox_;
+    void updateSnapControls();
     // Show-safe mode (performance): the button, and what the window last applied.
     IconButton showButton_{"show", "Show-safe mode for playing live: the project's structure is locked (no editing, "
                                    "adding or removing) while transport, tempo, faders, mutes and knobs stay live. "

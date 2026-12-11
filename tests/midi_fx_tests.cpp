@@ -1,0 +1,395 @@
+// Signalbox - a time-based platform for sending and receiving signals.
+// Copyright (C) 2026 Matthew Starcher and Signalbox contributors.
+// SPDX-License-Identifier: AGPL-3.0-or-later
+//
+// MIDI effects: the chain in front of a track's instrument, and the built-in
+// arpeggiator, chord, scale and note length effects.
+
+#include <doctest/doctest.h>
+
+#include <filesystem>
+#include <random>
+
+#include "signalbox/MidiEffects.h"
+#include "signalbox/Session.h"
+
+using namespace signalbox;
+namespace fs = std::filesystem;
+
+namespace {
+
+constexpr double kRate = 48000.0;
+constexpr int kBlock = 256;
+
+TimeInfo timeAt(double quarter, bool playing, double bpm = 120.0) {
+    TimeInfo t;
+    t.sampleRate = kRate;
+    t.bpm = bpm;
+    t.quarterPosition = quarter;
+    t.playing = playing;
+    return t;
+}
+
+struct Note {
+    int64_t at;
+    bool on;
+    int pitch;
+};
+
+// Runs a MIDI effect over `blocks` blocks of a playing clock from quarter 0,
+// feeding `in` (offsets from the start) and collecting what it plays.
+std::vector<Note> runEffect(Processor& fx, const std::vector<std::pair<int64_t, MidiEvent>>& in, int blocks,
+                            bool playing = true) {
+    std::vector<Note> notes;
+    std::vector<MidiEvent> out;
+    out.reserve(1024);
+    std::vector<MidiEvent> blockIn;
+    for (int b = 0; b < blocks; ++b) {
+        const int64_t start = static_cast<int64_t>(b) * kBlock;
+        blockIn.clear();
+        for (const auto& [at, e] : in)
+            if (at >= start && at < start + kBlock) {
+                MidiEvent ev = e;
+                ev.offset = static_cast<int>(at - start);
+                blockIn.push_back(ev);
+            }
+        out.clear();
+        MidiSink sink(out);
+        const double q = static_cast<double>(start) / kRate * 2.0;  // 120 BPM: 2 quarters a second
+        fx.processMidi(blockIn, sink, kBlock, timeAt(q, playing));
+        for (const auto& e : out)
+            if (e.isNoteOn() || e.isNoteOff()) notes.push_back({start + e.offset, e.isNoteOn(), e.data1});
+    }
+    return notes;
+}
+
+std::vector<Note> ons(const std::vector<Note>& all) {
+    std::vector<Note> v;
+    for (const auto& n : all)
+        if (n.on) v.push_back(n);
+    return v;
+}
+
+MidiEvent on(int pitch, int vel = 100) { return {0, 0x90, static_cast<uint8_t>(pitch), static_cast<uint8_t>(vel)}; }
+MidiEvent off(int pitch) { return {0, 0x80, static_cast<uint8_t>(pitch), 0}; }
+
+const char* kProject = R"({
+  "format": "signalbox-project", "version": 1,
+  "clocks": [{"id": "A", "bpm": 120, "meter": [4, 4]}],
+  "tracks": [
+    {"id": "keys", "name": "Keys", "kind": "midi", "clock": "A",
+     "clips": [{"id": "k1", "type": "midi", "start": 0, "length": 4,
+                "notes": [{"at": 0, "pitch": 60, "length": 2, "velocity": 0.8},
+                          {"at": 0, "pitch": 64, "length": 2, "velocity": 0.8},
+                          {"at": 0, "pitch": 67, "length": 2, "velocity": 0.8}]}]}
+  ]})";
+
+// Plays a session and returns the notes its "keys" track sends to MIDI out
+// (which is what comes out of the MIDI effects).
+std::vector<Note> runSession(Session& s, double seconds, std::span<const MidiEvent> liveAtStart = {}) {
+    std::vector<Note> notes;
+    std::vector<float> a(kBlock), b(kBlock);
+    float* o[2] = {a.data(), b.data()};
+    for (int64_t done = 0; done < static_cast<int64_t>(seconds * kRate); done += kBlock) {
+        s.process(nullptr, 0, o, 2, kBlock, done == 0 ? liveAtStart : std::span<const MidiEvent>{});
+        for (const auto& m : s.midiOutput())
+            if (m.event.isNoteOn() || m.event.isNoteOff())
+                notes.push_back({done + m.event.offset, m.event.isNoteOn(), m.event.data1});
+        s.idle();
+    }
+    return notes;
+}
+
+SlotSpec builtin(const char* name) {
+    SlotSpec spec;
+    spec.kind = "builtin";
+    spec.name = name;
+    return spec;
+}
+
+}  // namespace
+
+TEST_SUITE("midifx") {
+    TEST_CASE("the arpeggiator plays held notes up on a sixteenth grid of the track's clock") {
+        Arpeggiator arp;
+        // C E G held from the start for one bar at 120 BPM: sixteenths are 6000 samples.
+        const auto notes = runEffect(arp, {{0, on(64)}, {0, on(60)}, {0, on(67)}, {96000, off(60)}, {96000, off(64)}, {96000, off(67)}},
+                                     400);
+        const auto o = ons(notes);
+        REQUIRE(o.size() >= 6);
+        CHECK(o[0].at == 0);
+        CHECK(o[0].pitch == 60);
+        CHECK(o[1].at == 6000);
+        CHECK(o[1].pitch == 64);
+        CHECK(o[2].at == 12000);
+        CHECK(o[2].pitch == 67);
+        CHECK(o[3].pitch == 60);
+        CHECK(o[5].at == 30000);
+        // Gate 0.5: each note ends half a step later.
+        CHECK_FALSE(notes[1].on);
+        CHECK(notes[1].at == 3000);
+        CHECK(notes[1].pitch == 60);
+        // Keys up at 96000: nothing starts after that.
+        CHECK(o.back().at < 96000);
+        CHECK_FALSE(notes.back().on);
+    }
+
+    TEST_CASE("arpeggiator patterns, octaves and rate") {
+        auto pitches = [](Arpeggiator& arp, int n) {
+            const auto o = ons(runEffect(arp, {{0, on(60)}, {0, on(64)}, {0, on(67)}}, 200));
+            std::vector<int> p;
+            for (int i = 0; i < n && i < static_cast<int>(o.size()); ++i) p.push_back(o[static_cast<size_t>(i)].pitch);
+            return p;
+        };
+        {
+            Arpeggiator arp;
+            arp.setParameter(0, Arpeggiator::Down);
+            CHECK(pitches(arp, 4) == std::vector<int>{67, 64, 60, 67});
+        }
+        {
+            Arpeggiator arp;
+            arp.setParameter(0, Arpeggiator::UpDown);
+            CHECK(pitches(arp, 6) == std::vector<int>{60, 64, 67, 64, 60, 64});
+        }
+        {
+            Arpeggiator arp;
+            arp.setParameter(2, 2);  // two octaves
+            CHECK(pitches(arp, 7) == std::vector<int>{60, 64, 67, 72, 76, 79, 60});
+        }
+        {
+            Arpeggiator arp;
+            arp.setParameter(0, Arpeggiator::AsPlayed);
+            const auto o = ons(runEffect(arp, {{0, on(67)}, {0, on(60)}, {0, on(64)}}, 100));
+            REQUIRE(o.size() >= 3);
+            CHECK(o[0].pitch == 67);
+            CHECK(o[1].pitch == 60);
+            CHECK(o[2].pitch == 64);
+        }
+        {
+            Arpeggiator arp;
+            arp.setParameter(1, 0);  // quarters: 24000 samples
+            const auto o = ons(runEffect(arp, {{0, on(60)}, {0, on(64)}}, 200));
+            REQUIRE(o.size() >= 2);
+            CHECK(o[1].at == 24000);
+        }
+        {
+            Arpeggiator arp;
+            arp.setParameter(0, Arpeggiator::Random);
+            const auto o = ons(runEffect(arp, {{0, on(60)}, {0, on(64)}, {0, on(67)}}, 200));
+            REQUIRE(o.size() >= 8);
+            for (size_t i = 1; i < o.size(); ++i) CHECK(o[i].pitch != o[i - 1].pitch);  // never the same twice in a row
+        }
+    }
+
+    TEST_CASE("while the transport plays, a late key waits for the grid; while stopped, it starts at once") {
+        {
+            Arpeggiator arp;
+            const auto o = ons(runEffect(arp, {{1000, on(60)}}, 40, true));
+            REQUIRE_FALSE(o.empty());
+            CHECK(o[0].at == 6000);
+        }
+        {
+            Arpeggiator arp;
+            const auto o = ons(runEffect(arp, {{1000, on(60)}}, 40, false));
+            REQUIRE(o.size() >= 2);
+            CHECK(o[0].at == 1000);
+            CHECK(o[1].at == 7000);
+        }
+    }
+
+    TEST_CASE("latch keeps playing after the keys are up, until a new chord") {
+        Arpeggiator arp;
+        arp.setParameter(4, 1);
+        const auto o = ons(runEffect(arp, {{0, on(60)}, {0, on(64)}, {100, off(60)}, {100, off(64)}, {48000, on(72)}}, 300));
+        int before = 0, after72 = 0, after60 = 0;
+        for (const auto& n : o) {
+            if (n.at < 48000) ++before;
+            else if (n.pitch == 72) ++after72;
+            else ++after60;
+        }
+        CHECK(before == 8);   // still going for half a second after the keys came up
+        CHECK(after72 > 4);   // the new key replaced the latched chord
+        CHECK(after60 == 0);
+    }
+
+    TEST_CASE("chord, scale and note length") {
+        {
+            ChordEffect chord;  // major
+            const auto n = runEffect(chord, {{0, on(60)}, {500, off(60)}}, 4);
+            REQUIRE(n.size() == 6);
+            CHECK(n[0].pitch == 60);
+            CHECK(n[1].pitch == 64);
+            CHECK(n[2].pitch == 67);
+            CHECK_FALSE(n[3].on);
+            CHECK(n[5].at == 500);
+        }
+        {
+            ChordEffect chord;
+            chord.setParameter(0, 1);  // fifth
+            // Two notes a fifth apart share G: it ends only when both are up.
+            const auto n = runEffect(chord, {{0, on(60)}, {0, on(67)}, {100, off(60)}, {200, off(67)}}, 2);
+            int gOffs = 0;
+            for (const auto& x : n)
+                if (!x.on && x.pitch == 67) {
+                    ++gOffs;
+                    CHECK(x.at == 200);
+                }
+            CHECK(gOffs == 1);
+        }
+        {
+            ScaleEffect scale;
+            scale.setParameter(0, 2);  // D
+            scale.setParameter(1, 1);  // minor: D E F G A Bb C
+            CHECK(scale.quantize(62) == 62);
+            CHECK(scale.quantize(66) == 65);  // F# -> F
+            CHECK(scale.quantize(71) == 70);  // B -> Bb
+            const auto n = runEffect(scale, {{0, on(66)}, {100, off(66)}}, 1);
+            REQUIRE(n.size() == 2);
+            CHECK(n[0].pitch == 65);
+            CHECK(n[1].pitch == 65);
+        }
+        {
+            NoteLengthEffect len;
+            len.setParameter(0, 1);  // sixteenth: 6000 samples
+            const auto n = runEffect(len, {{100, on(60)}, {50000, off(60)}}, 220);
+            REQUIRE(n.size() >= 2);  // (the late note-off passes on: harmless)
+            CHECK(n[1].at == 6100);
+            CHECK_FALSE(n[1].on);
+        }
+    }
+
+    TEST_CASE("an arpeggiator in a track's chain changes what the instrument and MIDI out get") {
+        Session s;
+        s.prepare(kRate, kBlock, 0, 2);
+        std::string error;
+        REQUIRE_MESSAGE(s.loadJson(kProject, {}, error), error);
+        REQUIRE(s.setMidiOutput("keys", "Synth", 0));
+        CHECK(s.state().tracks[0].midiEffectChain);
+        REQUIRE_MESSAGE(s.addMidiEffect("keys", -1, builtin("arpeggiator"), error), error);
+        auto fx = s.midiEffects("keys");
+        REQUIRE(fx.size() == 1);
+        CHECK(fx[0].loadedName == "Arpeggiator");
+        REQUIRE(fx[0].params.size() == 5);
+        CHECK(fx[0].params[0].info.choices.size() == 5);
+        REQUIRE_MESSAGE(s.setMidiEffectParameter("keys", 0, "rate", 1, error), error);  // eighths: 12000 samples
+
+        s.play();
+        const auto o = ons(runSession(s, 1.0));
+        REQUIRE(o.size() >= 4);
+        CHECK(o[0].at == 0);
+        CHECK(o[0].pitch == 60);
+        CHECK(o[1].at == 12000);
+        CHECK(o[1].pitch == 64);
+        CHECK(o[2].pitch == 67);
+
+        // Bypassed: the chord plays as written.
+        s.stop();
+        s.stop();
+        REQUIRE(s.setMidiEffectBypass("keys", 0, true, error));
+        s.play();
+        const auto raw = ons(runSession(s, 0.5));
+        int at0 = 0;
+        for (const auto& n : raw) at0 += n.at == 0;
+        CHECK(at0 == 3);
+
+        // Undo brings the arpeggiator back on; undo again takes the rate back.
+        REQUIRE(s.undo());
+        CHECK_FALSE(s.midiEffects("keys")[0].bypass);
+        REQUIRE(s.undo());
+        CHECK(s.midiEffects("keys")[0].params[1].value == doctest::Approx(3.0));
+        REQUIRE(s.undo());
+        CHECK(s.midiEffects("keys").empty());
+        REQUIRE(s.redo());
+        CHECK(s.midiEffects("keys").size() == 1);
+    }
+
+    TEST_CASE("live keys go through the arpeggiator with the transport stopped") {
+        Session s;
+        s.prepare(kRate, kBlock, 0, 2);
+        std::string error;
+        REQUIRE_MESSAGE(s.loadJson(kProject, {}, error), error);
+        REQUIRE(s.setMidiOutput("keys", "Synth", 0));
+        REQUIRE(s.setMonitor("keys", MonitorMode::On));
+        REQUIRE(s.addMidiEffect("keys", 0, builtin("arpeggiator"), error));
+        const MidiEvent keys[] = {{10, 0x90, 60, 100}, {10, 0x90, 63, 100}};
+        const auto o = ons(runSession(s, 0.5, keys));
+        REQUIRE(o.size() >= 3);
+        CHECK(o[0].at == 10);
+        CHECK(o[0].pitch == 60);
+        CHECK(o[1].at == 6010);
+        CHECK(o[1].pitch == 63);
+    }
+
+    TEST_CASE("effects stack, move and are saved with the project") {
+        const fs::path dir = fs::temp_directory_path() / ("signalbox-midifx-" + std::to_string(std::random_device{}()));
+        std::string error;
+        {
+            Session s;
+            s.prepare(kRate, kBlock, 0, 2);
+            REQUIRE(s.loadJson(kProject, {}, error));
+            REQUIRE(s.addMidiEffect("keys", -1, builtin("scale"), error));
+            REQUIRE(s.addMidiEffect("keys", -1, builtin("chord"), error));
+            REQUIRE(s.moveMidiEffect("keys", 1, 0, error));
+            REQUIRE(s.setMidiEffectParameter("keys", 0, "shape", 0, error));  // octave
+            REQUIRE(s.setMidiEffectBypass("keys", 1, true, error));
+            CHECK_FALSE(s.addMidiEffect("keys", -1, SlotSpec{}, error));
+            CHECK_FALSE(s.setMidiEffectParameter("keys", 0, "nope", 1, error));
+            REQUIRE(s.save(dir.string(), error));
+        }
+        {
+            Session s;
+            s.prepare(kRate, kBlock, 0, 2);
+            REQUIRE_MESSAGE(s.open(dir.string(), error), error);
+            const auto fx = s.midiEffects("keys");
+            REQUIRE(fx.size() == 2);
+            CHECK(fx[0].spec.name == "chord");
+            CHECK(fx[0].params[0].value == 0.0f);
+            CHECK(fx[1].spec.name == "scale");
+            CHECK(fx[1].bypass);
+            REQUIRE(s.setMidiOutput("keys", "Synth", 0));
+            s.play();
+            const auto o = ons(runSession(s, 0.2));
+            CHECK(o.size() == 6);  // C E G, each with its octave
+            REQUIRE(s.removeMidiEffect("keys", 0, error));
+            CHECK(s.midiEffects("keys").size() == 1);
+        }
+        fs::remove_all(dir);
+    }
+
+    TEST_CASE("a MIDI effect chosen for an audio slot joins the MIDI effect chain") {
+        Session s;
+        s.prepare(kRate, kBlock, 0, 2);
+        std::string error;
+        REQUIRE(s.loadJson(kProject, {}, error));
+        REQUIRE(s.setSlot("keys", 1, builtin("arpeggiator")));
+        const auto st = s.state();
+        CHECK(st.tracks[0].slots[1].spec.empty());
+        REQUIRE(st.tracks[0].midiEffects.size() == 1);
+        CHECK(st.tracks[0].midiEffects[0].loadedName == "Arpeggiator");
+        // And an audio effect is refused in the MIDI chain, with a reason.
+        REQUIRE(s.addMidiEffect("keys", -1, builtin("synth"), error));
+        CHECK(s.midiEffects("keys")[1].error.find("not a MIDI effect") != std::string::npos);
+    }
+
+    TEST_CASE("the chain sends note-offs for everything when it changes, so nothing hangs") {
+        MidiChain chain;
+        chain.prepare(kRate, kBlock);
+        std::vector<MidiEvent> midi;
+        midi.reserve(1024);
+        chain.insert(0, std::make_unique<ChordEffect>());
+        midi.push_back(on(60));
+        chain.process(midi, kBlock, timeAt(0, true), false);
+        // First block after the change: 128 note-offs, then the chord.
+        REQUIRE(midi.size() == 131);
+        CHECK(midi[0].isNoteOff());
+        CHECK(midi[128].isNoteOn());
+        midi.clear();
+        chain.process(midi, kBlock, timeAt(0.01, true), false);
+        CHECK(midi.empty());
+        chain.remove(0);
+        chain.process(midi, kBlock, timeAt(0.02, true), false);
+        CHECK(midi.size() == 128);
+        midi.clear();
+        CHECK(chain.collectGarbage() >= 1);
+    }
+}

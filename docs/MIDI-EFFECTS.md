@@ -1,0 +1,81 @@
+# MIDI effects
+
+A MIDI effect changes notes on their way to an instrument: an arpeggiator, a
+chord maker, a scale lock. Every track whose kind holds MIDI has a
+**MIDI-effect chain** in front of its instrument slot:
+
+```
+clips, pattern, live keys  ->  MIDI effect 0 -> MIDI effect 1 -> ...  ->  instrument -> inserts -> mixer
+                                                                     \->  the track's MIDI output
+```
+
+- The chain runs on the audio thread, block by block, so it works the same on
+  clips and on live playing, and with the transport stopped.
+- What comes out of the last effect is what the instrument, the inserts and
+  the track's MIDI output get, so an arpeggiator can drive a hardware synth.
+- Recording keeps what you played, before the effects.
+- Time comes from the track's own clock: an arpeggiator on a track at 90 BPM
+  runs at 90 while the track next to it runs at 120. While the transport
+  plays, steps land on that clock's grid; while it is stopped they run free at
+  its tempo, starting on the first key.
+- The chain has no fixed length (up to 64 effects). Adding, removing or
+  bypassing an effect ends every note it was playing, so nothing hangs.
+
+## Built-in effects
+
+| Name | Parameters |
+| --- | --- |
+| `arpeggiator` | Pattern (Up, Down, Up and down, Random, As played), Rate (1/4 to 1/32 with triplets), Octaves (1 to 4), Gate (how much of each step a note lasts), Latch (keeps playing after the keys come up, until the next chord). |
+| `chord` | Shape: octave, fifth, major, minor, sus2, sus4, 7th chords, diminished, augmented. |
+| `scale` | Root and scale (major, minor, modes, pentatonics, blues, whole tone, chromatic): every note moves to the nearest note in the scale. |
+| `note-length` | Length (1/32 to one bar): every note lasts exactly that long, synced to the clock. |
+
+Order matters: a Scale before an Arpeggiator corrects the held notes; after it,
+each step.
+
+## Using them from code
+
+```js
+await sb.midifx.add({ track: 'keys', kind: 'builtin', name: 'arpeggiator' });
+await sb.midifx.setParameter({ track: 'keys', index: 0, id: 'rate', value: 1 });  // eighths
+await sb.midifx.add({ track: 'keys', index: 0, kind: 'builtin', name: 'scale' }); // in front of it
+await sb.midifx.setBypass({ track: 'keys', index: 1, bypass: true });
+const { effects } = await sb.midifx.catalog();  // what is installed
+```
+
+`midifx.list`, `add`, `set`, `remove`, `move`, `setBypass`, `setParameter`
+and `catalog` are in the [API reference](api/). Each change sends
+`track.changed`, and `tracks.get` shows the chain as `midiEffects`. Parameters
+that pick from a list carry `choices` (their names for 0, 1, 2 ...).
+
+## Libraries of MIDI effects
+
+Anything that loads into a slot can be a MIDI effect once it says so:
+
+- **WebAssembly modules** with `"midiEffect": true` (see "MIDI effects" in
+  [WASM.md](WASM.md)). Put them in `~/.signalbox/modules/midi-effects/`, or
+  ship several in an extension.
+- **Extensions** can carry a library of them: list the files under
+  `"modules"` in `signalbox-extension.json`. An extension that only brings
+  files needs no `"entry"` program. [extensions/midi-effects-pack](../extensions/midi-effects-pack/)
+  is one: Transpose, Velocity and Note echo. Its effects appear in
+  `midifx.catalog` and in Settings > Extensions while it is on.
+- **Plugins**: Audio Unit MIDI FX (`aumi`) and VST3 plugins with MIDI in and
+  out but no audio out are hosted in the chain (desktop app; they run in
+  Signalbox's own process, not the crash-safe sandbox).
+
+Choosing a MIDI effect for an audio slot puts it at the end of the MIDI chain
+instead; something that is not a MIDI effect stays in its MIDI-chain place
+with an error and passes notes through.
+
+## Track kinds
+
+A kind can turn the chain off (`"midiEffects": false`) or start new tracks
+with effects (`"midiEffects": [{ "kind": "builtin", "name": "arpeggiator" }]`).
+See [TRACK-KINDS.md](TRACK-KINDS.md).
+
+## Not yet
+
+- Automation lanes and MIDI learn for MIDI-effect parameters (set them from
+  the Devices view or the API for now).
+- MIDI-effect plugins inside the crash-safe sandbox.

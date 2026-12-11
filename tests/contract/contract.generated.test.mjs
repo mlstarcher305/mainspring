@@ -210,6 +210,74 @@ describe("slots.set", () => {
   test('unknown params are refused', () => withServer([], (s) => expectError(s, "slots.set", { notAParam: 1 }, -32602)));
 });
 
+describe("midifx.list", () => {
+  test("example: The bells start with none", () => withServer([], (s) => expectResult(s, "midifx.list", {"track":"bells"}, {"effects":[]}, ["/effects"])));
+  test("over OSC: The bells start with none", () => withServer([], (s) => expectOscAccepted(s, "midifx.list", ["bells"])));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "midifx.list", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "midifx.list", { notAParam: 1 }, -32602)));
+});
+
+describe("midifx.add", () => {
+  test("example: Arpeggiate the bells", () => withServer([], (s) => expectResult(s, "midifx.add", {"track":"bells","kind":"builtin","name":"arpeggiator"}, {"index":0,"kind":"builtin","name":"arpeggiator","loaded":"Arpeggiator","loading":false,"error":"","bypass":false,"params":[{"id":"pattern","name":"Pattern","min":0,"max":4,"default":0,"value":0,"choices":["Up","Down","Up and down","Random","As played"]},{"id":"rate","name":"Rate","min":0,"max":5,"default":3,"value":3,"choices":["1/4","1/8","1/8 triplet","1/16","1/16 triplet","1/32"]},{"id":"octaves","name":"Octaves","min":1,"max":4,"default":1,"value":1},{"id":"gate","name":"Gate","min":0.05,"max":1,"default":0.5,"value":0.5},{"id":"latch","name":"Latch","min":0,"max":1,"default":0,"value":0,"choices":["Off","On"]}]}, ["/index","/kind","/name","/loaded","/params/1/choices"])));
+  test("emits track.changed", () => withServer([], (s) => expectEvent(s, "midifx.add", {"track":"bells","kind":"builtin","name":"arpeggiator"}, "track.changed")));
+  test("over OSC: Arpeggiate the bells", () => withServer([], (s) => expectOscAccepted(s, "midifx.add", ["bells","builtin","arpeggiator"])));
+  test("example: A built-in needs a known name", () => withServer([], (s) => expectResult(s, "midifx.add", {"track":"bells","kind":"builtin","name":"nope"}, {"index":0,"kind":"builtin","name":"nope","loaded":"","loading":false,"error":"no built-in instrument or MIDI effect called 'nope'","bypass":false,"params":[]}, ["/error"])));
+  test("emits track.changed", () => withServer([], (s) => expectEvent(s, "midifx.add", {"track":"bells","kind":"builtin","name":"nope"}, "track.changed")));
+  test("over OSC: A built-in needs a known name", () => withServer([], (s) => expectOscAccepted(s, "midifx.add", ["bells","builtin","nope"])));
+  test("example: A Wasm MIDI effect from a file", () => withServer([], (s) => expectResult(s, "midifx.add", {"track":"bells","kind":"wasm","path":"{repo}/extensions/midi-effects-pack/modules/transpose.wasm"}, {"index":0,"kind":"wasm","name":"","loaded":"","loading":true,"error":"","bypass":false,"params":[]}, ["/kind"])));
+  test("emits track.changed", () => withServer([], (s) => expectEvent(s, "midifx.add", {"track":"bells","kind":"wasm","path":"{repo}/extensions/midi-effects-pack/modules/transpose.wasm"}, "track.changed")));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "midifx.add", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "midifx.add", { notAParam: 1 }, -32602)));
+});
+
+describe("midifx.set", () => {
+  test("example: Swap the arpeggiator for a chord", () => withServer([{"method":"midifx.add","params":{"track":"bells","kind":"builtin","name":"arpeggiator"}}], (s) => expectResult(s, "midifx.set", {"track":"bells","index":0,"kind":"builtin","name":"chord"}, {"index":0,"kind":"builtin","name":"chord","loaded":"Chord","loading":false,"error":"","bypass":false,"params":[{"id":"shape","name":"Shape","min":0,"max":11,"default":2,"value":2,"choices":["Octave","Fifth","Major","Minor","Sus2","Sus4","Major 7","Minor 7","Dominant 7","Diminished","Augmented","Fifth and octave"]}]}, ["/name","/loaded"])));
+  test("emits track.changed", () => withServer([{"method":"midifx.add","params":{"track":"bells","kind":"builtin","name":"arpeggiator"}}], (s) => expectEvent(s, "midifx.set", {"track":"bells","index":0,"kind":"builtin","name":"chord"}, "track.changed")));
+  test("over OSC: Swap the arpeggiator for a chord", () => withServer([{"method":"midifx.add","params":{"track":"bells","kind":"builtin","name":"arpeggiator"}}], (s) => expectOscAccepted(s, "midifx.set", ["bells",0,"builtin","chord"])));
+  test("example: Nothing there to replace", () => withServer([], (s) => expectError(s, "midifx.set", {"track":"bells","index":3,"kind":"builtin","name":"chord"}, 1001)));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "midifx.set", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "midifx.set", { notAParam: 1 }, -32602)));
+});
+
+describe("midifx.remove", () => {
+  test("example: Remove the arpeggiator", () => withServer([{"method":"midifx.add","params":{"track":"bells","kind":"builtin","name":"arpeggiator"}}], (s) => expectResult(s, "midifx.remove", {"track":"bells","index":0}, {"effects":[]}, ["/effects"])));
+  test("emits track.changed", () => withServer([{"method":"midifx.add","params":{"track":"bells","kind":"builtin","name":"arpeggiator"}}], (s) => expectEvent(s, "midifx.remove", {"track":"bells","index":0}, "track.changed")));
+  test("over OSC: Remove the arpeggiator", () => withServer([{"method":"midifx.add","params":{"track":"bells","kind":"builtin","name":"arpeggiator"}}], (s) => expectOscAccepted(s, "midifx.remove", ["bells",0])));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "midifx.remove", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "midifx.remove", { notAParam: 1 }, -32602)));
+});
+
+describe("midifx.move", () => {
+  test("example: Put the chord first", () => withServer([{"method":"midifx.add","params":{"track":"bells","kind":"builtin","name":"arpeggiator"}},{"method":"midifx.add","params":{"track":"bells","kind":"builtin","name":"chord"}}], (s) => expectResult(s, "midifx.move", {"track":"bells","from":1,"to":0}, {"effects":[{"index":0,"kind":"builtin","name":"chord","loaded":"Chord","loading":false,"error":"","bypass":false,"params":[{"id":"shape","name":"Shape","min":0,"max":11,"default":2,"value":2,"choices":["Octave","Fifth","Major","Minor","Sus2","Sus4","Major 7","Minor 7","Dominant 7","Diminished","Augmented","Fifth and octave"]}]},{"index":1,"kind":"builtin","name":"arpeggiator","loaded":"Arpeggiator","loading":false,"error":"","bypass":false,"params":[{"id":"pattern","name":"Pattern","min":0,"max":4,"default":0,"value":0,"choices":["Up","Down","Up and down","Random","As played"]},{"id":"rate","name":"Rate","min":0,"max":5,"default":3,"value":3,"choices":["1/4","1/8","1/8 triplet","1/16","1/16 triplet","1/32"]},{"id":"octaves","name":"Octaves","min":1,"max":4,"default":1,"value":1},{"id":"gate","name":"Gate","min":0.05,"max":1,"default":0.5,"value":0.5},{"id":"latch","name":"Latch","min":0,"max":1,"default":0,"value":0,"choices":["Off","On"]}]}]}, ["/effects/0/name","/effects/1/name"])));
+  test("emits track.changed", () => withServer([{"method":"midifx.add","params":{"track":"bells","kind":"builtin","name":"arpeggiator"}},{"method":"midifx.add","params":{"track":"bells","kind":"builtin","name":"chord"}}], (s) => expectEvent(s, "midifx.move", {"track":"bells","from":1,"to":0}, "track.changed")));
+  test("over OSC: Put the chord first", () => withServer([{"method":"midifx.add","params":{"track":"bells","kind":"builtin","name":"arpeggiator"}},{"method":"midifx.add","params":{"track":"bells","kind":"builtin","name":"chord"}}], (s) => expectOscAccepted(s, "midifx.move", ["bells",1,0])));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "midifx.move", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "midifx.move", { notAParam: 1 }, -32602)));
+});
+
+describe("midifx.setBypass", () => {
+  test("example: Bypass the arpeggiator", () => withServer([{"method":"midifx.add","params":{"track":"bells","kind":"builtin","name":"arpeggiator"}}], (s) => expectResult(s, "midifx.setBypass", {"track":"bells","index":0,"bypass":true}, {"index":0,"kind":"builtin","name":"arpeggiator","loaded":"Arpeggiator","loading":false,"error":"","bypass":true,"params":[{"id":"pattern","name":"Pattern","min":0,"max":4,"default":0,"value":0,"choices":["Up","Down","Up and down","Random","As played"]},{"id":"rate","name":"Rate","min":0,"max":5,"default":3,"value":3,"choices":["1/4","1/8","1/8 triplet","1/16","1/16 triplet","1/32"]},{"id":"octaves","name":"Octaves","min":1,"max":4,"default":1,"value":1},{"id":"gate","name":"Gate","min":0.05,"max":1,"default":0.5,"value":0.5},{"id":"latch","name":"Latch","min":0,"max":1,"default":0,"value":0,"choices":["Off","On"]}]}, ["/bypass"])));
+  test("emits track.changed", () => withServer([{"method":"midifx.add","params":{"track":"bells","kind":"builtin","name":"arpeggiator"}}], (s) => expectEvent(s, "midifx.setBypass", {"track":"bells","index":0,"bypass":true}, "track.changed")));
+  test("over OSC: Bypass the arpeggiator", () => withServer([{"method":"midifx.add","params":{"track":"bells","kind":"builtin","name":"arpeggiator"}}], (s) => expectOscAccepted(s, "midifx.setBypass", ["bells",0,true])));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "midifx.setBypass", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "midifx.setBypass", { notAParam: 1 }, -32602)));
+});
+
+describe("midifx.setParameter", () => {
+  test("example: Arpeggiate in eighths", () => withServer([{"method":"midifx.add","params":{"track":"bells","kind":"builtin","name":"arpeggiator"}}], (s) => expectResult(s, "midifx.setParameter", {"track":"bells","index":0,"id":"rate","value":1}, {"index":0,"kind":"builtin","name":"arpeggiator","loaded":"Arpeggiator","loading":false,"error":"","bypass":false,"params":[{"id":"pattern","name":"Pattern","min":0,"max":4,"default":0,"value":0,"choices":["Up","Down","Up and down","Random","As played"]},{"id":"rate","name":"Rate","min":0,"max":5,"default":3,"value":1,"choices":["1/4","1/8","1/8 triplet","1/16","1/16 triplet","1/32"]},{"id":"octaves","name":"Octaves","min":1,"max":4,"default":1,"value":1},{"id":"gate","name":"Gate","min":0.05,"max":1,"default":0.5,"value":0.5},{"id":"latch","name":"Latch","min":0,"max":1,"default":0,"value":0,"choices":["Off","On"]}]}, ["/params/1/value"])));
+  test("emits track.changed", () => withServer([{"method":"midifx.add","params":{"track":"bells","kind":"builtin","name":"arpeggiator"}}], (s) => expectEvent(s, "midifx.setParameter", {"track":"bells","index":0,"id":"rate","value":1}, "track.changed")));
+  test("over OSC: Arpeggiate in eighths", () => withServer([{"method":"midifx.add","params":{"track":"bells","kind":"builtin","name":"arpeggiator"}}], (s) => expectOscAccepted(s, "midifx.setParameter", ["bells",0,"rate",1])));
+  test("example: An unknown parameter is not found", () => withServer([{"method":"midifx.add","params":{"track":"bells","kind":"builtin","name":"arpeggiator"}}], (s) => expectError(s, "midifx.setParameter", {"track":"bells","index":0,"id":"nope","value":1}, 1001)));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "midifx.setParameter", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "midifx.setParameter", { notAParam: 1 }, -32602)));
+});
+
+describe("midifx.catalog", () => {
+  test("example: The built-in arpeggiator comes first", () => withServer([], (s) => expectResult(s, "midifx.catalog", {}, {"effects":[{"kind":"builtin","name":"arpeggiator","title":"Arpeggiator","description":"Plays held notes one at a time in a pattern, synced to the track's clock.","source":"built-in","path":"","from":""}]}, ["/effects/0/name","/effects/0/kind"])));
+  test("over OSC: The built-in arpeggiator comes first", () => withServer([], (s) => expectOscAccepted(s, "midifx.catalog", [])));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "midifx.catalog", { notAParam: 1 }, -32602)));
+});
+
 describe("clips.addMidi", () => {
   test("example: A one-bar clip with middle C", () => withServer([], (s) => expectResult(s, "clips.addMidi", {"track":"drums","start":0,"length":4,"notes":[{"start":0,"length":0.5,"pitch":60,"velocity":0.8}]}, {"id":"c1","type":"midi","name":"","start":0,"length":4,"notes":[{"start":0,"length":0.5,"pitch":60,"velocity":0.8}]}, ["/type","/start","/length","/notes"])));
   test("emits clips.changed", () => withServer([], (s) => expectEvent(s, "clips.addMidi", {"track":"drums","start":0,"length":4,"notes":[{"start":0,"length":0.5,"pitch":60,"velocity":0.8}]}, "clips.changed")));
@@ -939,14 +1007,6 @@ describe("mixer.moveSlot", () => {
   test('unknown params are refused', () => withServer([], (s) => expectError(s, "mixer.moveSlot", { notAParam: 1 }, -32602)));
 });
 
-describe("mixer.removeSlot", () => {
-  test("example: Remove the first insert", () => withServer([{"method":"mixer.setSlotBypass","params":{"strip":"bells","slot":2,"bypass":true}}], (s) => expectResult(s, "mixer.removeSlot", {"strip":"bells","slot":1}, {"strip":"bells","output":"main","sends":[{"index":0,"bus":"","level":0,"preFader":false},{"index":1,"bus":"","level":0,"preFader":false},{"index":2,"bus":"","level":0,"preFader":false},{"index":3,"bus":"","level":0,"preFader":false}],"automationEnabled":true,"automation":[],"latency":0,"slotBypass":[false,true,false,false,false],"slotMix":[1,1,1,1,1]}, ["/slotBypass/1","/slotBypass/2"])));
-  test("emits mixer.changed", () => withServer([{"method":"mixer.setSlotBypass","params":{"strip":"bells","slot":2,"bypass":true}}], (s) => expectEvent(s, "mixer.removeSlot", {"strip":"bells","slot":1}, "mixer.changed")));
-  test("over OSC: Remove the first insert", () => withServer([{"method":"mixer.setSlotBypass","params":{"strip":"bells","slot":2,"bypass":true}}], (s) => expectOscAccepted(s, "mixer.removeSlot", ["bells",1])));
-  test('missing required params are refused', () => withServer([], (s) => expectError(s, "mixer.removeSlot", {}, -32602)));
-  test('unknown params are refused', () => withServer([], (s) => expectError(s, "mixer.removeSlot", { notAParam: 1 }, -32602)));
-});
-
 describe("kinds.list", () => {
   test("example: The bundled kinds", () => withServer([], (s) => expectResult(s, "kinds.list", {}, {"kinds":[{"id":"audio","name":"Audio","description":"Records and plays audio clips. Listens to the first audio input.","holds":["audio"],"inputs":{"audio":true,"midi":false},"monitor":"auto","gain":0.8,"player":"stretch","slots":[],"signal":null,"editor":"audio","lane":"waveform","colour":"","controls":[],"owner":"bundled","folder":"","enabled":true,"replaces":false}]}, ["/kinds/0/id","/kinds/0/holds","/kinds/0/owner"])));
   test('unknown params are refused', () => withServer([], (s) => expectError(s, "kinds.list", { notAParam: 1 }, -32602)));
@@ -1026,6 +1086,14 @@ describe("tracks.setMidiOutput", () => {
   test("emits track.changed", () => withServer([], (s) => expectEvent(s, "tracks.setMidiOutput", {"track":"bells","device":"IAC Driver Bus 1","channel":2}, "track.changed")));
   test('missing required params are refused', () => withServer([], (s) => expectError(s, "tracks.setMidiOutput", {}, -32602)));
   test('unknown params are refused', () => withServer([], (s) => expectError(s, "tracks.setMidiOutput", { notAParam: 1 }, -32602)));
+});
+
+describe("mixer.removeSlot", () => {
+  test("example: Remove the first insert", () => withServer([{"method":"mixer.setSlotBypass","params":{"strip":"bells","slot":2,"bypass":true}}], (s) => expectResult(s, "mixer.removeSlot", {"strip":"bells","slot":1}, {"strip":"bells","output":"main","sends":[{"index":0,"bus":"","level":0,"preFader":false},{"index":1,"bus":"","level":0,"preFader":false},{"index":2,"bus":"","level":0,"preFader":false},{"index":3,"bus":"","level":0,"preFader":false}],"automationEnabled":true,"automation":[],"latency":0,"slotBypass":[false,true,false,false,false],"slotMix":[1,1,1,1,1]}, ["/slotBypass/1","/slotBypass/2"])));
+  test("emits mixer.changed", () => withServer([{"method":"mixer.setSlotBypass","params":{"strip":"bells","slot":2,"bypass":true}}], (s) => expectEvent(s, "mixer.removeSlot", {"strip":"bells","slot":1}, "mixer.changed")));
+  test("over OSC: Remove the first insert", () => withServer([{"method":"mixer.setSlotBypass","params":{"strip":"bells","slot":2,"bypass":true}}], (s) => expectOscAccepted(s, "mixer.removeSlot", ["bells",1])));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "mixer.removeSlot", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "mixer.removeSlot", { notAParam: 1 }, -32602)));
 });
 
 describe("cues.list", () => {

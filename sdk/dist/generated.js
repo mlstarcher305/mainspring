@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 /** The API version this SDK was generated for. */
 export const API_VERSION = "0.1.0";
-export const METHOD_NAMES = ["session.hello", "transport.play", "transport.stop", "transport.get", "transport.record", "transport.locate", "transport.setLoop", "transport.setQuantize", "clocks.list", "clocks.get", "clocks.add", "clocks.setTempo", "clocks.setMeter", "clocks.setTempoChanges", "clocks.setMeterChanges", "clocks.link", "clocks.unlink", "tracks.list", "tracks.get", "tracks.add", "tracks.remove", "tracks.move", "tracks.freeze", "tracks.bounce", "tracks.unfreeze", "tracks.update", "tracks.setInput", "slots.set", "clips.addMidi", "clips.addAudio", "clips.setNotes", "clips.move", "clips.setLength", "clips.remove", "mixer.get", "mixer.addBus", "mixer.removeBus", "mixer.updateBus", "mixer.setBusSlot", "mixer.strip", "mixer.setOutput", "mixer.setMixTarget", "mixer.setSend", "mixer.setAutomation", "mixer.setAutomationEnabled", "mixer.parameters", "mixer.setParameter", "export.start", "export.get", "export.cancel", "project.get", "project.new", "project.save", "project.open", "theme.list", "theme.get", "theme.set", "theme.save", "theme.remove", "theme.tokens", "theme.check", "layout.list", "layout.get", "layout.set", "layout.save", "layout.remove", "layout.check", "extensions.list", "extensions.install", "extensions.uninstall", "extensions.setEnabled", "extensions.restart", "extensions.logs", "events.subscribe", "events.unsubscribe", "sync.get", "sync.set", "clips.trim", "clips.split", "clips.duplicate", "clips.setLoop", "clips.setFades", "clips.setGain", "clips.setFollowTempo", "clips.rename", "clips.setMuted", "clips.setLane", "clips.comp", "clips.setEnvelope", "clips.reverse", "clips.normalize", "clips.transients", "clips.slice", "clips.peaks", "ports.register", "ports.unregister", "ports.list", "signals.registerType", "signals.listTypes", "signals.get", "signals.set", "signals.setLane", "project.preload", "show.get", "show.set", "bus.post", "clips.setControls", "markers.list", "markers.add", "markers.update", "markers.remove", "mixer.controls", "mixer.setControl", "mixer.pinControl", "mixer.unpinControl", "mixer.declareControls", "mixer.groups", "mixer.addGroup", "mixer.updateGroup", "mixer.removeGroup", "mixer.learn", "mixer.unlearn", "mixer.meters", "mixer.resetMeters", "mixer.setSlotBypass", "mixer.setSlotMix", "mixer.moveSlot", "mixer.removeSlot", "kinds.list", "kinds.get", "kinds.register", "kinds.unregister", "kinds.setEnabled", "kinds.reload", "library.list", "library.setEnabled", "library.reload", "library.remove", "performance.get", "performance.reset", "tracks.setMidiOutput", "cues.list", "cues.add", "cues.update", "cues.remove", "cues.move", "cues.fromMarkers", "cues.get", "cues.go", "cues.jump", "cues.cancel"];
+export const METHOD_NAMES = ["session.hello", "transport.play", "transport.stop", "transport.get", "transport.record", "transport.locate", "transport.setLoop", "transport.setQuantize", "clocks.list", "clocks.get", "clocks.add", "clocks.setTempo", "clocks.setMeter", "clocks.setTempoChanges", "clocks.setMeterChanges", "clocks.link", "clocks.unlink", "tracks.list", "tracks.get", "tracks.add", "tracks.remove", "tracks.move", "tracks.freeze", "tracks.bounce", "tracks.unfreeze", "tracks.update", "tracks.setInput", "slots.set", "midifx.list", "midifx.add", "midifx.set", "midifx.remove", "midifx.move", "midifx.setBypass", "midifx.setParameter", "midifx.catalog", "clips.addMidi", "clips.addAudio", "clips.setNotes", "clips.move", "clips.setLength", "clips.remove", "mixer.get", "mixer.addBus", "mixer.removeBus", "mixer.updateBus", "mixer.setBusSlot", "mixer.strip", "mixer.setOutput", "mixer.setMixTarget", "mixer.setSend", "mixer.setAutomation", "mixer.setAutomationEnabled", "mixer.parameters", "mixer.setParameter", "export.start", "export.get", "export.cancel", "project.get", "project.new", "project.save", "project.open", "theme.list", "theme.get", "theme.set", "theme.save", "theme.remove", "theme.tokens", "theme.check", "layout.list", "layout.get", "layout.set", "layout.save", "layout.remove", "layout.check", "extensions.list", "extensions.install", "extensions.uninstall", "extensions.setEnabled", "extensions.restart", "extensions.logs", "events.subscribe", "events.unsubscribe", "sync.get", "sync.set", "clips.trim", "clips.split", "clips.duplicate", "clips.setLoop", "clips.setFades", "clips.setGain", "clips.setFollowTempo", "clips.rename", "clips.setMuted", "clips.setLane", "clips.comp", "clips.setEnvelope", "clips.reverse", "clips.normalize", "clips.transients", "clips.slice", "clips.peaks", "ports.register", "ports.unregister", "ports.list", "signals.registerType", "signals.listTypes", "signals.get", "signals.set", "signals.setLane", "project.preload", "show.get", "show.set", "bus.post", "clips.setControls", "markers.list", "markers.add", "markers.update", "markers.remove", "mixer.controls", "mixer.setControl", "mixer.pinControl", "mixer.unpinControl", "mixer.declareControls", "mixer.groups", "mixer.addGroup", "mixer.updateGroup", "mixer.removeGroup", "mixer.learn", "mixer.unlearn", "mixer.meters", "mixer.resetMeters", "mixer.setSlotBypass", "mixer.setSlotMix", "mixer.moveSlot", "kinds.list", "kinds.get", "kinds.register", "kinds.unregister", "kinds.setEnabled", "kinds.reload", "library.list", "library.setEnabled", "library.reload", "library.remove", "performance.get", "performance.reset", "tracks.setMidiOutput", "mixer.removeSlot", "cues.list", "cues.add", "cues.update", "cues.remove", "cues.move", "cues.fromMarkers", "cues.get", "cues.go", "cues.jump", "cues.cancel"];
 export const EVENT_NAMES = ["transport.changed", "clocks.tick", "clocks.changed", "tracks.changed", "track.changed", "clips.changed", "slot.changed", "mixer.changed", "export.progress", "project.changed", "recording.finished", "session.error", "extensions.changed", "extensions.log", "ports.frame", "show.changed", "bus.message", "theme.changed", "layout.changed", "markers.changed", "performance.dropout", "cues.changed", "cues.state"];
 // ---------------------------------------------------------------- typed facade
 /** Typed methods, grouped by namespace: `api.clocks.setTempo({ clock: "a", bpm: 140 })`. */
@@ -173,6 +173,55 @@ export class GeneratedApi {
          * Errors: NotFound, Unavailable, LocalOnly, ShowLocked.
          */
         set: (params) => this.caller.call("slots.set", params ?? {}),
+    };
+    midifx = {
+        /**
+         * The MIDI effects on a track, in the order notes meet them.
+         * MIDI effects sit in front of the instrument and change notes as they pass: clip notes, live playing and the track's pattern alike. What comes out of the last one is what the instrument, the inserts and the track's MIDI output get. Recordings keep what was played in, before the effects.
+         * Errors: NotFound, InvalidValue.
+         */
+        list: (params) => this.caller.call("midifx.list", params ?? {}),
+        /**
+         * Add a MIDI effect to a track: an arpeggiator, a chord, a scale, a Wasm MIDI effect or a plugin's MIDI effect.
+         * Built-ins load at once; modules and plugins load in the background (loading is true until they are ready; track.changed says when). Something that is not a MIDI effect stays in its place with an error and passes notes through. Use midifx.catalog for what is installed.
+         * Errors: NotFound, InvalidValue, LocalOnly, Unavailable, ShowLocked.
+         */
+        add: (params) => this.caller.call("midifx.add", params ?? {}),
+        /**
+         * Replace the MIDI effect in one place of a track's chain.
+         * Keeps its place and bypass; parameter values start again from the new effect's defaults.
+         * Errors: NotFound, InvalidValue, LocalOnly, Unavailable, ShowLocked.
+         */
+        set: (params) => this.caller.call("midifx.set", params ?? {}),
+        /**
+         * Take a MIDI effect out of a track's chain.
+         * Notes it was playing stop.
+         * Errors: NotFound, InvalidValue, ShowLocked.
+         */
+        remove: (params) => this.caller.call("midifx.remove", params ?? {}),
+        /**
+         * Move a MIDI effect to another place in the chain.
+         * The effects between shift over. Order matters: a scale before an arpeggiator corrects the held notes, after it corrects each step.
+         * Errors: NotFound, InvalidValue, ShowLocked.
+         */
+        move: (params) => this.caller.call("midifx.move", params ?? {}),
+        /**
+         * Turn a MIDI effect off (notes pass through) or back on.
+         * Safe during a show. Notes it was playing stop when it changes.
+         * Errors: NotFound, InvalidValue.
+         */
+        setBypass: (params) => this.caller.call("midifx.setBypass", params ?? {}),
+        /**
+         * Set a parameter of a MIDI effect.
+         * The value is clamped to the parameter's range (list parameters round to a whole number) and kept with the project. Safe during a show.
+         * Errors: NotFound, InvalidValue.
+         */
+        setParameter: (params) => this.caller.call("midifx.setParameter", params ?? {}),
+        /**
+         * What can go in a MIDI-effect chain on this computer.
+         * The built-in effects, then the WebAssembly MIDI effects that are turned on in Settings > Extensions (from the modules folders and from extensions such as the MIDI effects pack). Plugins are listed by the desktop app's plugin browser.
+         */
+        catalog: () => this.caller.call("midifx.catalog", {}),
     };
     clips = {
         /**

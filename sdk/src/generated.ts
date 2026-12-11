@@ -170,6 +170,8 @@ export interface Track {
   /** The step swing works on, in quarters (0.5 or 0.25). Present only when the track swings. */
   swingGrid?: number;
   midiOutput?: MidiOutput;
+  /** The MIDI-effect chain in front of the instrument. Present when the track's kind offers one (kinds that hold MIDI do, unless they say "midiEffects": false). */
+  midiEffects?: MidiEffect[];
 }
 
 export interface SlotState {
@@ -389,6 +391,8 @@ export interface Parameter {
   max: number;
   default: number;
   value: number;
+  /** For a parameter that picks one of a few things: the names of values 0, 1, 2 ... Show it as a list, not a knob. */
+  choices?: string[];
 }
 
 /** WAV at 16 or 24 bit or 32-bit float, or FLAC at 16 or 24 bit. 16-bit output is dithered. */
@@ -755,6 +759,8 @@ export interface TrackKindPackage {
   colour?: string;
   /** The mixer strip's controls, as mixer.declareControls takes them; empty for the standard set. */
   controls?: unknown[];
+  /** Whether its tracks have a MIDI-effect chain (true or false), or the MIDI effects new tracks start with, in order (which also turns the chain on). Defaults to on for kinds that hold MIDI. */
+  midiEffects?: boolean | TrackKindSlotFx[];
 }
 
 export interface TrackKindInfo {
@@ -795,6 +801,8 @@ export interface TrackKindInfo {
   enabled: boolean;
   /** It covers another kind with the same id (such as a bundled one), which comes back when it goes. */
   replaces: boolean;
+  /** Whether its tracks have a MIDI-effect chain (true or false), or the MIDI effects new tracks start with, in order (which also turns the chain on). Defaults to on for kinds that hold MIDI. */
+  midiEffects?: boolean | TrackKindSlotFx[];
 }
 
 /** Where a strip goes: a group id, a pair of outputs ("out:1-2", "out:3-4", ... up to out:31-32), or "none". "master" names the main group. */
@@ -957,6 +965,63 @@ export interface MeterChange {
   bar: number;
   numerator: number;
   denominator: 1 | 2 | 4 | 8 | 16 | 32;
+}
+
+export interface MidiEffectParam {
+  /** Stable between loads of the same effect. */
+  id: string;
+  name: string;
+  min: number;
+  max: number;
+  default: number;
+  value: number;
+  /** For list parameters (an arpeggiator's pattern): the names of values 0, 1, 2 ... */
+  choices?: string[];
+}
+
+/** One effect in a track's MIDI-effect chain, which changes notes on their way to the instrument (clips, live playing and the pattern alike). Index 0 is the first the notes meet. */
+export interface MidiEffect {
+  index: number;
+  kind: SlotKind;
+  name: string;
+  /** The name of the effect now running, empty while loading. */
+  loaded: string;
+  loading: boolean;
+  /** Why the last load failed (or why it is not a MIDI effect), or empty. The place stays and passes notes through. */
+  error: string;
+  /** Notes pass through untouched. */
+  bypass: boolean;
+  params: MidiEffectParam[];
+  /** A plugin running in its own process. */
+  sandbox?: boolean;
+}
+
+export interface MidiEffectList {
+  effects: MidiEffect[];
+}
+
+/** Something that can go in a MIDI-effect chain: pass kind, name and path to midifx.add. */
+export interface MidiEffectChoice {
+  kind: "builtin" | "wasm";
+  /** For builtin, the name midifx.add takes; for wasm, the module's name. */
+  name: string;
+  title: string;
+  description: string;
+  source: "built-in" | "user" | "extension";
+  /** The module file (wasm), else empty. */
+  path: string;
+  /** The extension it came with, or empty. */
+  from: string;
+}
+
+export interface TrackKindSlotFx {
+  /** builtin, wasm or plugin, as midifx.add. */
+  kind: string;
+  name?: string;
+  /** A file; relative paths are inside the kind's folder. */
+  path?: string;
+  code?: string;
+  pluginId?: string;
 }
 
 export interface ExtensionLogLine {
@@ -1339,6 +1404,118 @@ export interface SlotsSetParams {
 
 /** Result of slots.set. */
 export type SlotsSetResult = SlotState;
+
+/** Parameters of midifx.list. */
+export interface MidifxListParams {
+  /** The track's id. */
+  track: TrackId;
+}
+
+/** Result of midifx.list. */
+export type MidifxListResult = MidiEffectList;
+
+/** Parameters of midifx.add. */
+export interface MidifxAddParams {
+  /** The track's id. */
+  track: TrackId;
+  /** Where in the chain, from 0; leave it out to add at the end. */
+  index?: number;
+  /** What to load: "builtin" (arpeggiator, chord, scale or note-length), "wasm" (a WebAssembly module whose meta says "midiEffect": true, see docs/WASM.md) or "plugin" (an AU MIDI FX or a VST3 that plays MIDI, desktop app only). */
+  kind: "builtin" | "wasm" | "plugin";
+  /** Built-in effect name, or a display name for a WebAssembly module. */
+  name?: string;
+  /** The module's bytes in base64, for kind wasm. */
+  code?: string;
+  /** A .wasm file on this computer. Reloaded when the file changes. Only from programs on this computer. */
+  path?: string;
+  /** The plugin's identifier, for kind plugin. */
+  pluginId?: string;
+  /** For plugins: run it in its own process (see slots.set). */
+  sandbox?: boolean;
+}
+
+/** Result of midifx.add. */
+export type MidifxAddResult = MidiEffect;
+
+/** Parameters of midifx.set. */
+export interface MidifxSetParams {
+  /** The track's id. */
+  track: TrackId;
+  /** The effect's place in the chain, from 0. */
+  index: number;
+  /** What to load: "builtin" (arpeggiator, chord, scale or note-length), "wasm" (a WebAssembly module whose meta says "midiEffect": true, see docs/WASM.md) or "plugin" (an AU MIDI FX or a VST3 that plays MIDI, desktop app only). */
+  kind: "builtin" | "wasm" | "plugin";
+  /** Built-in effect name, or a display name for a WebAssembly module. */
+  name?: string;
+  /** The module's bytes in base64, for kind wasm. */
+  code?: string;
+  /** A .wasm file on this computer. Reloaded when the file changes. Only from programs on this computer. */
+  path?: string;
+  /** The plugin's identifier, for kind plugin. */
+  pluginId?: string;
+  /** For plugins: run it in its own process (see slots.set). */
+  sandbox?: boolean;
+}
+
+/** Result of midifx.set. */
+export type MidifxSetResult = MidiEffect;
+
+/** Parameters of midifx.remove. */
+export interface MidifxRemoveParams {
+  /** The track's id. */
+  track: TrackId;
+  /** The effect's place in the chain, from 0. */
+  index: number;
+}
+
+/** Result of midifx.remove. */
+export type MidifxRemoveResult = MidiEffectList;
+
+/** Parameters of midifx.move. */
+export interface MidifxMoveParams {
+  /** The track's id. */
+  track: TrackId;
+  /** Its place now. */
+  from: number;
+  /** Its new place. */
+  to: number;
+}
+
+/** Result of midifx.move. */
+export type MidifxMoveResult = MidiEffectList;
+
+/** Parameters of midifx.setBypass. */
+export interface MidifxSetBypassParams {
+  /** The track's id. */
+  track: TrackId;
+  /** The effect's place in the chain, from 0. */
+  index: number;
+  /** True passes notes through untouched. */
+  bypass: boolean;
+}
+
+/** Result of midifx.setBypass. */
+export type MidifxSetBypassResult = MidiEffect;
+
+/** Parameters of midifx.setParameter. */
+export interface MidifxSetParameterParams {
+  /** The track's id. */
+  track: TrackId;
+  /** The effect's place in the chain, from 0. */
+  index: number;
+  /** The parameter's id, from midifx.list. */
+  id: string;
+  /** The new value, in the parameter's range. */
+  value: number;
+}
+
+/** Result of midifx.setParameter. */
+export type MidifxSetParameterResult = MidiEffect;
+
+/** Result of midifx.catalog. */
+export type MidifxCatalogResult = {
+  effects: MidiEffectChoice[];
+};
 
 /** Parameters of clips.addMidi. */
 export interface ClipsAddMidiParams {
@@ -2484,17 +2661,6 @@ export interface MixerMoveSlotParams {
 /** Result of mixer.moveSlot. */
 export type MixerMoveSlotResult = Strip;
 
-/** Parameters of mixer.removeSlot. */
-export interface MixerRemoveSlotParams {
-  /** The track, bus or "master". */
-  strip: StripId;
-  /** The slot to take out: 1 and up on tracks, 0 and up on buses. */
-  slot: number;
-}
-
-/** Result of mixer.removeSlot. */
-export type MixerRemoveSlotResult = Strip;
-
 /** Result of kinds.list. */
 export type KindsListResult = {
   kinds: TrackKindInfo[];
@@ -2625,6 +2791,17 @@ export interface TracksSetMidiOutputParams {
 /** Result of tracks.setMidiOutput. */
 export type TracksSetMidiOutputResult = Track;
 
+/** Parameters of mixer.removeSlot. */
+export interface MixerRemoveSlotParams {
+  /** The track, bus or "master". */
+  strip: StripId;
+  /** The slot to take out: 1 and up on tracks, 0 and up on buses. */
+  slot: number;
+}
+
+/** Result of mixer.removeSlot. */
+export type MixerRemoveSlotResult = Strip;
+
 /** Result of cues.list. */
 export type CuesListResult = CueList;
 
@@ -2743,6 +2920,14 @@ export interface Methods {
   "tracks.update": { params: TracksUpdateParams; result: TracksUpdateResult };
   "tracks.setInput": { params: TracksSetInputParams; result: TracksSetInputResult };
   "slots.set": { params: SlotsSetParams; result: SlotsSetResult };
+  "midifx.list": { params: MidifxListParams; result: MidifxListResult };
+  "midifx.add": { params: MidifxAddParams; result: MidifxAddResult };
+  "midifx.set": { params: MidifxSetParams; result: MidifxSetResult };
+  "midifx.remove": { params: MidifxRemoveParams; result: MidifxRemoveResult };
+  "midifx.move": { params: MidifxMoveParams; result: MidifxMoveResult };
+  "midifx.setBypass": { params: MidifxSetBypassParams; result: MidifxSetBypassResult };
+  "midifx.setParameter": { params: MidifxSetParameterParams; result: MidifxSetParameterResult };
+  "midifx.catalog": { params: Record<string, never>; result: MidifxCatalogResult };
   "clips.addMidi": { params: ClipsAddMidiParams; result: ClipsAddMidiResult };
   "clips.addAudio": { params: ClipsAddAudioParams; result: ClipsAddAudioResult };
   "clips.setNotes": { params: ClipsSetNotesParams; result: ClipsSetNotesResult };
@@ -2842,7 +3027,6 @@ export interface Methods {
   "mixer.setSlotBypass": { params: MixerSetSlotBypassParams; result: MixerSetSlotBypassResult };
   "mixer.setSlotMix": { params: MixerSetSlotMixParams; result: MixerSetSlotMixResult };
   "mixer.moveSlot": { params: MixerMoveSlotParams; result: MixerMoveSlotResult };
-  "mixer.removeSlot": { params: MixerRemoveSlotParams; result: MixerRemoveSlotResult };
   "kinds.list": { params: Record<string, never>; result: KindsListResult };
   "kinds.get": { params: KindsGetParams; result: KindsGetResult };
   "kinds.register": { params: KindsRegisterParams; result: KindsRegisterResult };
@@ -2856,6 +3040,7 @@ export interface Methods {
   "performance.get": { params: Record<string, never>; result: PerformanceGetResult };
   "performance.reset": { params: Record<string, never>; result: PerformanceResetResult };
   "tracks.setMidiOutput": { params: TracksSetMidiOutputParams; result: TracksSetMidiOutputResult };
+  "mixer.removeSlot": { params: MixerRemoveSlotParams; result: MixerRemoveSlotResult };
   "cues.list": { params: Record<string, never>; result: CuesListResult };
   "cues.add": { params: CuesAddParams; result: CuesAddResult };
   "cues.update": { params: CuesUpdateParams; result: CuesUpdateResult };
@@ -2946,7 +3131,7 @@ export interface Events {
 
 export type MethodName = keyof Methods;
 
-export const METHOD_NAMES: MethodName[] = ["session.hello","transport.play","transport.stop","transport.get","transport.record","transport.locate","transport.setLoop","transport.setQuantize","clocks.list","clocks.get","clocks.add","clocks.setTempo","clocks.setMeter","clocks.setTempoChanges","clocks.setMeterChanges","clocks.link","clocks.unlink","tracks.list","tracks.get","tracks.add","tracks.remove","tracks.move","tracks.freeze","tracks.bounce","tracks.unfreeze","tracks.update","tracks.setInput","slots.set","clips.addMidi","clips.addAudio","clips.setNotes","clips.move","clips.setLength","clips.remove","mixer.get","mixer.addBus","mixer.removeBus","mixer.updateBus","mixer.setBusSlot","mixer.strip","mixer.setOutput","mixer.setMixTarget","mixer.setSend","mixer.setAutomation","mixer.setAutomationEnabled","mixer.parameters","mixer.setParameter","export.start","export.get","export.cancel","project.get","project.new","project.save","project.open","theme.list","theme.get","theme.set","theme.save","theme.remove","theme.tokens","theme.check","layout.list","layout.get","layout.set","layout.save","layout.remove","layout.check","extensions.list","extensions.install","extensions.uninstall","extensions.setEnabled","extensions.restart","extensions.logs","events.subscribe","events.unsubscribe","sync.get","sync.set","clips.trim","clips.split","clips.duplicate","clips.setLoop","clips.setFades","clips.setGain","clips.setFollowTempo","clips.rename","clips.setMuted","clips.setLane","clips.comp","clips.setEnvelope","clips.reverse","clips.normalize","clips.transients","clips.slice","clips.peaks","ports.register","ports.unregister","ports.list","signals.registerType","signals.listTypes","signals.get","signals.set","signals.setLane","project.preload","show.get","show.set","bus.post","clips.setControls","markers.list","markers.add","markers.update","markers.remove","mixer.controls","mixer.setControl","mixer.pinControl","mixer.unpinControl","mixer.declareControls","mixer.groups","mixer.addGroup","mixer.updateGroup","mixer.removeGroup","mixer.learn","mixer.unlearn","mixer.meters","mixer.resetMeters","mixer.setSlotBypass","mixer.setSlotMix","mixer.moveSlot","mixer.removeSlot","kinds.list","kinds.get","kinds.register","kinds.unregister","kinds.setEnabled","kinds.reload","library.list","library.setEnabled","library.reload","library.remove","performance.get","performance.reset","tracks.setMidiOutput","cues.list","cues.add","cues.update","cues.remove","cues.move","cues.fromMarkers","cues.get","cues.go","cues.jump","cues.cancel"];
+export const METHOD_NAMES: MethodName[] = ["session.hello","transport.play","transport.stop","transport.get","transport.record","transport.locate","transport.setLoop","transport.setQuantize","clocks.list","clocks.get","clocks.add","clocks.setTempo","clocks.setMeter","clocks.setTempoChanges","clocks.setMeterChanges","clocks.link","clocks.unlink","tracks.list","tracks.get","tracks.add","tracks.remove","tracks.move","tracks.freeze","tracks.bounce","tracks.unfreeze","tracks.update","tracks.setInput","slots.set","midifx.list","midifx.add","midifx.set","midifx.remove","midifx.move","midifx.setBypass","midifx.setParameter","midifx.catalog","clips.addMidi","clips.addAudio","clips.setNotes","clips.move","clips.setLength","clips.remove","mixer.get","mixer.addBus","mixer.removeBus","mixer.updateBus","mixer.setBusSlot","mixer.strip","mixer.setOutput","mixer.setMixTarget","mixer.setSend","mixer.setAutomation","mixer.setAutomationEnabled","mixer.parameters","mixer.setParameter","export.start","export.get","export.cancel","project.get","project.new","project.save","project.open","theme.list","theme.get","theme.set","theme.save","theme.remove","theme.tokens","theme.check","layout.list","layout.get","layout.set","layout.save","layout.remove","layout.check","extensions.list","extensions.install","extensions.uninstall","extensions.setEnabled","extensions.restart","extensions.logs","events.subscribe","events.unsubscribe","sync.get","sync.set","clips.trim","clips.split","clips.duplicate","clips.setLoop","clips.setFades","clips.setGain","clips.setFollowTempo","clips.rename","clips.setMuted","clips.setLane","clips.comp","clips.setEnvelope","clips.reverse","clips.normalize","clips.transients","clips.slice","clips.peaks","ports.register","ports.unregister","ports.list","signals.registerType","signals.listTypes","signals.get","signals.set","signals.setLane","project.preload","show.get","show.set","bus.post","clips.setControls","markers.list","markers.add","markers.update","markers.remove","mixer.controls","mixer.setControl","mixer.pinControl","mixer.unpinControl","mixer.declareControls","mixer.groups","mixer.addGroup","mixer.updateGroup","mixer.removeGroup","mixer.learn","mixer.unlearn","mixer.meters","mixer.resetMeters","mixer.setSlotBypass","mixer.setSlotMix","mixer.moveSlot","kinds.list","kinds.get","kinds.register","kinds.unregister","kinds.setEnabled","kinds.reload","library.list","library.setEnabled","library.reload","library.remove","performance.get","performance.reset","tracks.setMidiOutput","mixer.removeSlot","cues.list","cues.add","cues.update","cues.remove","cues.move","cues.fromMarkers","cues.get","cues.go","cues.jump","cues.cancel"];
 export const EVENT_NAMES: EventName[] = ["transport.changed","clocks.tick","clocks.changed","tracks.changed","track.changed","clips.changed","slot.changed","mixer.changed","export.progress","project.changed","recording.finished","session.error","extensions.changed","extensions.log","ports.frame","show.changed","bus.message","theme.changed","layout.changed","markers.changed","performance.dropout","cues.changed","cues.state"];
 
 // ---------------------------------------------------------------- typed facade
@@ -3118,6 +3303,55 @@ export class GeneratedApi {
      * Errors: NotFound, Unavailable, LocalOnly, ShowLocked.
      */
     set: (params: SlotsSetParams): Promise<SlotsSetResult> => this.caller.call("slots.set", params ?? {}),
+  };
+  readonly midifx = {
+    /**
+     * The MIDI effects on a track, in the order notes meet them.
+     * MIDI effects sit in front of the instrument and change notes as they pass: clip notes, live playing and the track's pattern alike. What comes out of the last one is what the instrument, the inserts and the track's MIDI output get. Recordings keep what was played in, before the effects.
+     * Errors: NotFound, InvalidValue.
+     */
+    list: (params: MidifxListParams): Promise<MidifxListResult> => this.caller.call("midifx.list", params ?? {}),
+    /**
+     * Add a MIDI effect to a track: an arpeggiator, a chord, a scale, a Wasm MIDI effect or a plugin's MIDI effect.
+     * Built-ins load at once; modules and plugins load in the background (loading is true until they are ready; track.changed says when). Something that is not a MIDI effect stays in its place with an error and passes notes through. Use midifx.catalog for what is installed.
+     * Errors: NotFound, InvalidValue, LocalOnly, Unavailable, ShowLocked.
+     */
+    add: (params: MidifxAddParams): Promise<MidifxAddResult> => this.caller.call("midifx.add", params ?? {}),
+    /**
+     * Replace the MIDI effect in one place of a track's chain.
+     * Keeps its place and bypass; parameter values start again from the new effect's defaults.
+     * Errors: NotFound, InvalidValue, LocalOnly, Unavailable, ShowLocked.
+     */
+    set: (params: MidifxSetParams): Promise<MidifxSetResult> => this.caller.call("midifx.set", params ?? {}),
+    /**
+     * Take a MIDI effect out of a track's chain.
+     * Notes it was playing stop.
+     * Errors: NotFound, InvalidValue, ShowLocked.
+     */
+    remove: (params: MidifxRemoveParams): Promise<MidifxRemoveResult> => this.caller.call("midifx.remove", params ?? {}),
+    /**
+     * Move a MIDI effect to another place in the chain.
+     * The effects between shift over. Order matters: a scale before an arpeggiator corrects the held notes, after it corrects each step.
+     * Errors: NotFound, InvalidValue, ShowLocked.
+     */
+    move: (params: MidifxMoveParams): Promise<MidifxMoveResult> => this.caller.call("midifx.move", params ?? {}),
+    /**
+     * Turn a MIDI effect off (notes pass through) or back on.
+     * Safe during a show. Notes it was playing stop when it changes.
+     * Errors: NotFound, InvalidValue.
+     */
+    setBypass: (params: MidifxSetBypassParams): Promise<MidifxSetBypassResult> => this.caller.call("midifx.setBypass", params ?? {}),
+    /**
+     * Set a parameter of a MIDI effect.
+     * The value is clamped to the parameter's range (list parameters round to a whole number) and kept with the project. Safe during a show.
+     * Errors: NotFound, InvalidValue.
+     */
+    setParameter: (params: MidifxSetParameterParams): Promise<MidifxSetParameterResult> => this.caller.call("midifx.setParameter", params ?? {}),
+    /**
+     * What can go in a MIDI-effect chain on this computer.
+     * The built-in effects, then the WebAssembly MIDI effects that are turned on in Settings > Extensions (from the modules folders and from extensions such as the MIDI effects pack). Plugins are listed by the desktop app's plugin browser.
+     */
+    catalog: (): Promise<MidifxCatalogResult> => this.caller.call("midifx.catalog", {}),
   };
   readonly clips = {
     /**

@@ -55,6 +55,12 @@ struct TrackKindDef {
         std::string pluginId;
     };
     std::vector<StartSlot> slots;
+    // Whether its tracks have a MIDI-effect chain in front of the
+    // instrument ("midiEffects": true/false, or a list of effects new tracks
+    // start with, in order; `slot` is unused there). Defaults to on for
+    // kinds that hold MIDI.
+    bool midiEffectChain = false;
+    std::vector<StartSlot> midiEffects;
 
     // For kinds that hold signal lanes: the lanes, port and loop a new track
     // starts with.

@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Matthew Starcher and Signalbox contributors.
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "MainComponent.h"
+#include "Snap.h"
 
 #include "LibraryStore.h"
 #include "Importer.h"
@@ -270,6 +271,7 @@ MainComponent::MainComponent() {
     session_->setScratchDirectory(defaultProjectsDir().getChildFile("Unsaved recordings").getFullPathName().toStdString());
     listenerId_ = session_->addListener([this](const SessionEvent& e) { onSessionEvent(e); });
     sync_ = std::make_unique<SyncDevices>(*session_);
+    trackMidiOut_ = std::make_unique<TrackMidiOut>(*session_);
     sync_->restore();
     syncButton_.setLabel(sync_->summary());
     syncButton_.onClick = [this] { sync_->showMenu(syncButton_); };
@@ -309,7 +311,7 @@ MainComponent::MainComponent() {
     };
 
     for (auto* b : {&addButton_, &undoButton_, &redoButton_, &stopButton_, &playButton_, &recordButton_, &loopButton_,
-                    &syncButton_, &quantizeButton_, &showButton_, &mixButton_, &devicesButton_, &logButton_, &settingsButton_})
+                    &syncButton_, &snapButton_, &quantizeButton_, &showButton_, &mixButton_, &devicesButton_, &logButton_, &settingsButton_})
         header_->addAndMakeVisible(*b);
     statusLabel_ = std::make_unique<StatusLabel>();
     statusLabel_->onClick = [this] { toggleLog(); };
@@ -337,6 +339,27 @@ MainComponent::MainComponent() {
     stopButton_.onClick = [this] { session_->stop(); };
     recordButton_.onClick = [this] { toggleRecord(); };
     loopButton_.onClick = [this] { toggleLoop(); };
+    setRole(snapButton_, "accent");
+    snapButton_.setClickingTogglesState(false);
+    snapButton_.onClick = [this] { snap::setOn(!snap::on()); };
+    {
+        int id = 1;
+        for (auto g : snap::grids()) gridBox_.addItem(snap::name(g), id++);
+        gridBox_.setTooltip("Snap grid: Adaptive follows the zoom (bars, beats, then finer); or a fixed note value. "
+                            "T = triplets.");
+        gridBox_.onChange = [this] {
+            const int i = gridBox_.getSelectedId() - 1;
+            if (i >= 0 && i < static_cast<int>(snap::grids().size())) snap::setGrid(snap::grids()[static_cast<size_t>(i)]);
+        };
+        header_->addAndMakeVisible(gridBox_);
+        snap::load(appDataDir().getChildFile("snap.json"));
+        snap::addListener(this, [this] {
+            updateSnapControls();
+            snap::save(appDataDir().getChildFile("snap.json"));
+            commands_.commandStatusChanged();
+        });
+        updateSnapControls();
+    }
     showButton_.onClick = [this] { session_->setShowSafe(!session_->showSafe()); };
     mixButton_.onClick = [this] { showMixer(); };
     devicesButton_.onClick = [this] { workbench_.toggleView("devices"); };
@@ -361,6 +384,7 @@ MainComponent::MainComponent() {
     devHost.busSlotMenu = [this](const std::string& bus, int slot, juce::Component& t) { showBusSlotMenu(bus, slot, t); };
     devHost.trackSlotMenu = [this](const std::string& track, int slot, juce::Component& t) { showTrackSlotMenu(track, slot, t); };
     devHost.openEditors = [this](const std::string& track) { openEditors(track); };
+    devHost.openSlotEditor = [this](const std::string& strip, int slot) { openSlotEditor(strip, slot, false); };
     devHost.log = [this](const juce::String& line) { log(line); };
     devHost.dropItem = [this](const std::string& strip, int slot, const LibraryItem& item) {
         dropItem(strip, slot, item, state_.transport.positionSeconds);
@@ -516,6 +540,7 @@ void MainComponent::setAllowRemote(bool allow) {
 
 MainComponent::~MainComponent() {
     stopTimer();
+    snap::removeListener(this);
     layoutChanged();  // floating panels' last positions
 #if JUCE_MAC
     juce::MenuBarModel::setMacMainMenu(nullptr);
@@ -535,6 +560,7 @@ MainComponent::~MainComponent() {
     deviceManager_.removeMidiInputDeviceCallback({}, controlInput_.get());
     if (auto xml = deviceManager_.createStateXml()) xml->writeTo(appDataDir().getChildFile("audio-device.xml"));
     api_.reset();  // before the Session it serves
+    trackMidiOut_.reset();
     sync_.reset();
     session_->removeListener(listenerId_);
     session_.reset();
@@ -635,8 +661,12 @@ void MainComponent::log(const juce::String& line) {
     if (sessionLog_) sessionLog_->logMessage(stamped);
     // The toolbar shows it for a few seconds; problems mark the log button
     // until the log is opened.
-    flash_ = line.upToFirstOccurrenceOf("\n", false, false);
-    flashMs_ = juce::Time::getMillisecondCounter();
+    // API connection chatter stays in the log, out of the toolbar.
+    const bool chatter = line.startsWith("API: API client") || line.startsWith("API: API listening");
+    if (!chatter) {
+        flash_ = line.upToFirstOccurrenceOf("\n", false, false);
+        flashMs_ = juce::Time::getMillisecondCounter();
+    }
     const auto lower = line.toLowerCase();
     if (!workbench_.isShowing("log") && (lower.startsWith("problem") || lower.startsWith("can't") || lower.startsWith("could not") ||
                        lower.contains("failed") || lower.contains(" error")))
@@ -680,6 +710,14 @@ void MainComponent::applyShowSafe(bool on) {
     repaint();
 }
 
+void MainComponent::updateSnapControls() {
+    snapButton_.setToggleState(snap::on(), juce::dontSendNotification);
+    const auto& all = snap::grids();
+    for (size_t i = 0; i < all.size(); ++i)
+        if (all[i] == snap::grid()) gridBox_.setSelectedId(static_cast<int>(i) + 1, juce::dontSendNotification);
+    gridBox_.setEnabled(snap::on());
+}
+
 void MainComponent::layoutToolbar(juce::Rectangle<int> top) {
     const int h = top.getHeight();
     auto place = [&](juce::Component& c, int w) { c.setBounds(top.removeFromLeft(w).reduced(2, 2)); };
@@ -700,6 +738,9 @@ void MainComponent::layoutToolbar(juce::Rectangle<int> top) {
     place(positionLabel_, 116);
     top.removeFromLeft(8);
     place(syncButton_, syncButton_.idealWidth(h - 4) + 4);
+    top.removeFromLeft(8);
+    place(snapButton_, h);
+    gridBox_.setBounds(top.removeFromLeft(96).reduced(2, 6));
     place(quantizeButton_, quantizeButton_.idealWidth(h - 4) + 4);
     // Right: settings, the log, the views, show-safe; status fills the gap.
     placeRight(settingsButton_, h);
@@ -808,6 +849,7 @@ void MainComponent::audioDeviceAboutToStart(juce::AudioIODevice* device) {
     const int outLatency = device->getOutputLatencyInSamples();
     session_->setLatency(inLatency + outLatency, outLatency);
     sync_->setOutputLatency(outLatency / sampleRate_);
+    if (trackMidiOut_) trackMidiOut_->setOutputLatency(outLatency / sampleRate_);
     midiCollector_.reset(sampleRate_);
     juce::MessageManager::callAsync([safe = juce::Component::SafePointer<MainComponent>(this), name = device->getName(),
                                      sr = sampleRate_, bs = device->getCurrentBufferSizeSamples(), ins, outs, inLatency,
@@ -837,6 +879,7 @@ void MainComponent::audioDeviceIOCallbackWithContext(const float* const* inputs,
     }
     session_->process(inputs, numInputs, outputs, numOutputs, numSamples, midiEvents_);
     sync_->afterBlock(numSamples, sampleRate_);
+    trackMidiOut_->afterBlock(numSamples, sampleRate_);
     const double took = juce::Time::highResolutionTicksToSeconds(juce::Time::getHighResolutionTicks() - start);
     const double budget = numSamples / sampleRate_;
     if (took > budget) lateCallbacks_.fetch_add(1, std::memory_order_relaxed);
@@ -870,6 +913,18 @@ void MainComponent::timerCallback() {
     state_ = session_->state();
     if (session_->showSafe() != showShown_) applyShowSafe(session_->showSafe());
     if (state_.projectPath != recentSeen_) rememberProject(state_.projectPath);
+    if (exportWatch_) {
+        const auto ex = session_->exportStatus();
+        if (!ex.running) {
+            exportWatch_ = false;
+            if (!ex.error.empty()) log("Export failed: " + juce::String(ex.error));
+            else if (!ex.files.empty()) {
+                const juce::File out(ex.files.front());
+                log("Exported " + out.getFullPathName() + " (" + juce::String(ex.seconds, 1) + " s)");
+                out.revealToUser();
+            }
+        }
+    }
 
     std::vector<std::string> ids;
     for (const auto& c : state_.clocks) ids.push_back(c.id);
@@ -888,7 +943,10 @@ void MainComponent::timerCallback() {
 
     // A layout switched or saved through the API.
     if (api_ && api_->layouts().generation() != layoutGen_) reloadLayout();
-    if (++extensionViewsTick_ % 10 == 0) syncExtensionViews();
+    if (++extensionViewsTick_ % 10 == 0) {
+        syncExtensionViews();
+        trackMidiOut_->refresh();
+    }
     arrange_.update(state_);
     if (editor_ && workbench_.isShowing("editor")) {
         const bool alive = editor_ == pianoRoll_.get() ? pianoRoll_->update(state_)
@@ -914,6 +972,10 @@ void MainComponent::timerCallback() {
         }
     }
     positionLabel_.setText(formatPosition(t.positionSeconds), juce::dontSendNotification);
+    // Recording: the record button pulses and the play position turns red.
+    const bool pulse = t.recording && (juce::Time::getMillisecondCounter() / 500) % 2 == 1;
+    recordButton_.setAlpha(pulse ? 0.55f : 1.0f);
+    positionLabel_.setColour(juce::Label::textColourId, t.recording ? Theme::current().record : Theme::current().text);
     undoButton_.setEnabled(!showShown_ && session_->canUndo());
     redoButton_.setEnabled(!showShown_ && session_->canRedo());
     mixButton_.setToggleState(workbench_.isShowing("mix"), juce::dontSendNotification);
@@ -979,6 +1041,7 @@ void MainComponent::showAddMenu() {
             m.addItem(1000 + static_cast<int>(k), label);
         }
     }
+    m.addItem(5, "Drum track (drum machine on a MIDI track)", session_->kinds().enabled("midi"));
     m.addItem(4, "Click track (metronome)");
     juce::PopupMenu onClock;
     for (size_t i = 0; i < state_.clocks.size() && i < 60; ++i) {
@@ -1010,6 +1073,8 @@ void MainComponent::showAddMenu() {
                         } else if (r >= 500 && r < 600) {
                             const auto types = s.trackTypes();
                             if (static_cast<size_t>(r - 500) < types.size()) s.addSignalTrack(types[static_cast<size_t>(r - 500)].id);
+                        } else if (r == 5) {
+                            safe->addDrumTrack();
                         } else if (r == 4) {
                             s.addClickTrack();
                         } else if (r == 3) {
@@ -1019,6 +1084,64 @@ void MainComponent::showAddMenu() {
                             s.addClickTrack(clocks[static_cast<size_t>(r - 300)].id);
                         }
                     });
+}
+
+// A MIDI track playing the starter drum machine (modules/instruments/drums.dsp),
+// so a first song has drums without a plugin or a file dialog.
+void MainComponent::addDrumTrack() {
+    if (!session_->kinds().enabled("midi")) return;
+    SlotSpec drums;
+    if (api_)
+        for (const auto& m : api_->enabledModules())
+            if (m.value("instrument", false) && m.value("name", std::string()) == "Drums") {
+                drums.kind = m.value("kind", std::string());
+                drums.name = "Drums";
+                drums.path = m.value("path", std::string());
+            }
+    const auto id = session_->addTrack("midi", "Drums");
+    if (id.empty()) return;
+    if (drums.path.empty()) {
+        log("The Drums sound is missing or turned off (Settings > Extensions > Sounds), so this track has the synth.");
+        return;
+    }
+    setSlot(id, 0, drums);
+    log("Added a drum track. Kick is C1 (note 36), snare D1 (38), closed hat F#1 (42), open hat A#1 (46).");
+}
+
+// File > Export Mix: pick a file name, render the whole song to it.
+void MainComponent::exportMix() {
+    if (session_->exportStatus().running) {
+        session_->cancelExport();
+        log("Export cancelled.");
+        return;
+    }
+    const juce::File project(session_->state().projectPath);
+    const auto name = project == juce::File() ? juce::String("song") : project.getFileNameWithoutExtension();
+    const auto start = project == juce::File() ? juce::File::getSpecialLocation(juce::File::userMusicDirectory)
+                                               : project.getParentDirectory();
+    chooser_ = std::make_unique<juce::FileChooser>("Export the mix as a WAV file", start.getChildFile(name + ".wav"),
+                                                   "*.wav;*.flac");
+    chooser_->launchAsync(
+        juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::canSelectFiles |
+            juce::FileBrowserComponent::warnAboutOverwriting,
+        [safe = juce::Component::SafePointer<MainComponent>(this)](const juce::FileChooser& fc) {
+            if (!safe) return;
+            auto file = fc.getResult();
+            if (file == juce::File()) return;
+            const bool flac = file.hasFileExtension("flac");
+            if (!flac && !file.hasFileExtension("wav")) file = file.withFileExtension("wav");
+            ExportOptions o;
+            o.folder = file.getParentDirectory().getFullPathName().toStdString();
+            o.name = file.getFileNameWithoutExtension().toStdString();
+            o.format = flac ? "flac24" : "wav24";
+            std::string error;
+            if (!safe->session_->startExport(o, error)) {
+                safe->log("Export failed: " + juce::String(error));
+                return;
+            }
+            safe->exportWatch_ = true;
+            safe->log("Exporting to " + file.getFullPathName() + " ...");
+        });
 }
 
 void MainComponent::openDemo() {
@@ -1032,8 +1155,7 @@ void MainComponent::openDemo() {
         else
             safe->log("Opened the two-clocks demo. Press Play.");
     };
-    if (state_.dirty) saveProject(false, go);
-    else go();
+    confirmUnsaved(go);
 }
 
 void MainComponent::addPluginItems(juce::PopupMenu& menu, bool instruments, int baseId, std::vector<SlotSpec>& specs) {
@@ -1091,14 +1213,18 @@ void MainComponent::addModuleItems(juce::PopupMenu& menu, bool instruments, int 
 void MainComponent::showInstrumentMenu(const std::string& trackId, juce::Component& target) {
     auto specs = std::make_shared<std::vector<SlotSpec>>();
     juce::PopupMenu m, plugins;
-    m.addItem(1, "Built-in synth");
-    m.addItem(2, "Built-in click");
+    // The starter sounds come first and at the top level, so a new user finds
+    // a synth, a sampler and drums without opening a submenu.
+    m.addSectionHeader("Built-in");
+    m.addItem(1, "Basic synth");
+    m.addItem(2, "Click");
+    addModuleItems(m, true, 1000, *specs);
     addPluginItems(plugins, true, 1000, *specs);
     m.addSubMenu("Plugin instruments", plugins);
-    juce::PopupMenu sounds;
-    addModuleItems(sounds, true, 1000, *specs);
-    m.addSubMenu("Faust and Wasm instruments", sounds);
     m.addItem(3, "Faust file...");
+    m.addSeparator();
+    m.addItem(6, "Sampler: load a sample...");
+    m.addItem(7, "Sampler: load a kit folder...");
     m.addSeparator();
     {
         SlotSpec current;
@@ -1121,6 +1247,9 @@ void MainComponent::showInstrumentMenu(const std::string& trackId, juce::Compone
                         } else if (r == 3) {
                             safe->chooseFaustFile(trackId, 0);
                             return;
+                        } else if (r == 6 || r == 7) {
+                            safe->chooseSamplerSource(trackId, r == 7);
+                            return;
                         } else if (r >= 1000) {
                             spec = (*specs)[static_cast<size_t>(r - 1000)];
                         }
@@ -1139,11 +1268,10 @@ void MainComponent::showEffectsMenu(const std::string& trackId, juce::Component&
         const auto& s = track->slots[static_cast<size_t>(slot)];
         juce::PopupMenu sub, plugins;
         // Each slot's item ids start at slot * 100000.
+        sub.addSectionHeader("Built-in");
+        addModuleItems(sub, false, slot * 100000 + 1000, (*specs)[static_cast<size_t>(slot)]);
         addPluginItems(plugins, false, slot * 100000 + 1000, (*specs)[static_cast<size_t>(slot)]);
         sub.addSubMenu("Plugin effects", plugins);
-        juce::PopupMenu sounds;
-        addModuleItems(sounds, false, slot * 100000 + 1000, (*specs)[static_cast<size_t>(slot)]);
-        sub.addSubMenu("Faust and Wasm effects", sounds);
         sub.addItem(slot * 100000 + 1, "Faust file...");
         sub.addItem(slot * 100000 + 2, "Clear", !s.spec.empty());
         sub.addItem(slot * 100000 + 3, "Run in its own process (crash-safe)", s.spec.kind == "plugin", s.spec.sandbox);
@@ -1345,21 +1473,36 @@ void MainComponent::showTrackSlotMenu(const std::string& trackId, int slot, juce
     const TrackInfo* track = nullptr;
     for (const auto& t : state_.tracks)
         if (t.id == trackId) track = &t;
-    if (!track || slot >= static_cast<int>(track->slots.size())) return;
+    // slot == the chain's length adds a slot at the end.
+    if (!track || slot > static_cast<int>(track->slots.size())) return;
+    const bool existing = slot < static_cast<int>(track->slots.size());
+    const bool filled = existing && !track->slots[static_cast<size_t>(slot)].spec.empty();
     auto specs = std::make_shared<std::vector<SlotSpec>>();
     juce::PopupMenu m, plugins;
+    m.addSectionHeader("Built-in");
+    addModuleItems(m, false, 1000, *specs);
     addPluginItems(plugins, false, 1000, *specs);
     m.addSubMenu("Plugin effects", plugins);
+    juce::PopupMenu sounds;
+    addModuleItems(sounds, false, 1000, *specs);
+    m.addSubMenu("Faust and Wasm effects", sounds);
     m.addItem(1, "Faust file...");
-    m.addItem(2, "Clear", !track->slots[static_cast<size_t>(slot)].spec.empty());
-    if (!track->slots[static_cast<size_t>(slot)].spec.empty()) m.addItem(3, "Open editor");
+    if (existing) {
+        m.addSeparator();
+        m.addItem(2, "Clear", filled);
+        if (filled) m.addItem(3, "Open editor");
+        m.addItem(4, "Remove this slot");
+    }
     m.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(target),
                     [safe = juce::Component::SafePointer<MainComponent>(this), trackId, slot, specs](int r) {
                         if (!safe || r <= 0) return;
                         if (r == 1) safe->chooseFaustFile(trackId, slot);
                         else if (r == 2) safe->setSlot(trackId, slot, {});
                         else if (r == 3) safe->openEditors(trackId);
-                        else if (r >= 1000 && static_cast<size_t>(r - 1000) < specs->size())
+                        else if (r == 4) {
+                            std::string error;
+                            if (!safe->session_->removeSlot(trackId, slot, error)) safe->log("Remove slot: " + juce::String(error));
+                        } else if (r >= 1000 && static_cast<size_t>(r - 1000) < specs->size())
                             safe->setSlot(trackId, slot, (*specs)[static_cast<size_t>(r - 1000)]);
                     });
 }
@@ -1413,19 +1556,30 @@ void MainComponent::showSettings(const juce::String& page) {
 void MainComponent::showBusSlotMenu(const std::string& busId, int slot, juce::Component& target) {
     auto specs = std::make_shared<std::vector<SlotSpec>>();
     juce::PopupMenu m, plugins;
+    m.addSectionHeader("Built-in");
+    addModuleItems(m, false, 1000, *specs);
     addPluginItems(plugins, false, 1000, *specs);
     m.addSubMenu("Plugin effects", plugins);
-    juce::PopupMenu sounds;
-    addModuleItems(sounds, false, 1000, *specs);
-    m.addSubMenu("Faust and Wasm effects", sounds);
 #if SIGNALBOX_WITH_FAUST
     m.addItem(2, "Faust file...");
 #endif
-    m.addItem(3, "Clear");
+    bool existing = false;
+    for (const auto& b : session_->buses())
+        if (b.id == busId) existing = slot < static_cast<int>(b.slots.size());
+    if (existing) {
+        m.addSeparator();
+        m.addItem(3, "Clear");
+        m.addItem(4, "Remove this slot");
+    }
     m.showMenuAsync(
         juce::PopupMenu::Options().withTargetComponent(target),
         [safe = juce::Component::SafePointer<MainComponent>(this), busId, slot, specs](int r) {
             if (!safe || r <= 0) return;
+            if (r == 4) {
+                std::string error;
+                if (!safe->session_->removeSlot(busId, slot, error)) safe->log("Remove slot: " + juce::String(error));
+                return;
+            }
             auto apply = [safe, busId, slot](const SlotSpec& spec) {
                 std::string error;
                 if (!safe->session_->setBusSlot(busId, slot, spec, error)) safe->log("Bus effect: " + juce::String(error));
@@ -1454,6 +1608,27 @@ void MainComponent::showBusSlotMenu(const std::string& busId, int slot, juce::Co
 void MainComponent::setSlot(const std::string& trackId, int slot, const SlotSpec& spec) {
     closeEditor(slotKey(trackId, slot));
     session_->setSlot(trackId, slot, spec);
+}
+
+void MainComponent::chooseSamplerSource(const std::string& trackId, bool kit) {
+    chooser_ = std::make_unique<juce::FileChooser>(kit ? "Choose a folder of WAV files (one per note)"
+                                                       : "Choose a WAV file to play across the keyboard",
+                                                   juce::File(), kit ? juce::String() : juce::String("*.wav"));
+    const int flags = juce::FileBrowserComponent::openMode |
+                      (kit ? juce::FileBrowserComponent::canSelectDirectories : juce::FileBrowserComponent::canSelectFiles);
+    chooser_->launchAsync(flags, [safe = juce::Component::SafePointer<MainComponent>(this), trackId](const juce::FileChooser& fc) {
+        const auto f = fc.getResult();
+        if (!safe || !f.exists()) return;
+        safe->setSlot(trackId, 0, samplerSpec(f));
+    });
+}
+
+SlotSpec MainComponent::samplerSpec(const juce::File& source) {
+    SlotSpec spec;
+    spec.kind = "builtin";
+    spec.name = "sampler";
+    spec.path = source.getFullPathName().toStdString();
+    return spec;
 }
 
 void MainComponent::chooseFaustFile(const std::string& trackId, int slot) {
@@ -1512,38 +1687,40 @@ void MainComponent::openAudioEditor(const std::string& trackId, const std::strin
 }
 
 void MainComponent::openEditors(const std::string& trackId) {
+    for (int slot = 0; slot < Session::kNumSlots; ++slot) openSlotEditor(trackId, slot, false);
+}
+
+void MainComponent::openSlotEditor(const std::string& trackId, int slot, bool genericIfNone) {
     const TrackInfo* track = nullptr;
     for (const auto& t : state_.tracks)
         if (t.id == trackId) track = &t;
-    if (!track) return;
-    for (int slot = 0; slot < Session::kNumSlots; ++slot) {
-        if (track->slots[static_cast<size_t>(slot)].spec.kind != "plugin") continue;
-        const auto key = slotKey(trackId, slot);
-        if (auto it = editors_.find(key); it != editors_.end()) {
-            it->second->toFront(true);
-            continue;
-        }
-        if (auto* sandboxed = dynamic_cast<SandboxedPlugin*>(session_->slotProcessor(trackId, slot))) {
-            // Its window belongs to the helper process.
-            sandboxed->showEditor(juce::String(sandboxed->name()) + " on " + juce::String(track->name));
-            continue;
-        }
-        auto* hosted = dynamic_cast<HostedPlugin*>(session_->slotProcessor(trackId, slot));
-        if (!hosted) continue;
-        auto* editor = hosted->instance().createEditorAndMakeActive();
-        if (!editor) editor = new juce::GenericAudioProcessorEditor(hosted->instance());
-        auto window = std::make_unique<EditorWindow>(hosted->instance().getName() + " on " + juce::String(track->name));
-        window->onClose = [safe = juce::Component::SafePointer<MainComponent>(this), key] {
-            // Delete the window after this callback returns.
-            juce::MessageManager::callAsync([safe, key] {
-                if (safe) safe->closeEditor(key);
-            });
-        };
-        window->setContentOwned(editor, true);
-        window->centreWithSize(editor->getWidth(), editor->getHeight());
-        window->setVisible(true);
-        editors_[key] = std::move(window);
+    if (!track || slot < 0 || slot >= static_cast<int>(track->slots.size())) return;
+    if (track->slots[static_cast<size_t>(slot)].spec.kind != "plugin" && !genericIfNone) return;
+    const auto key = slotKey(trackId, slot);
+    if (auto it = editors_.find(key); it != editors_.end()) {
+        it->second->toFront(true);
+        return;
     }
+    if (auto* sandboxed = dynamic_cast<SandboxedPlugin*>(session_->slotProcessor(trackId, slot))) {
+        // Its window belongs to the helper process.
+        sandboxed->showEditor(juce::String(sandboxed->name()) + " on " + juce::String(track->name));
+        return;
+    }
+    auto* hosted = dynamic_cast<HostedPlugin*>(session_->slotProcessor(trackId, slot));
+    if (!hosted) return;
+    auto* editor = hosted->instance().createEditorAndMakeActive();
+    if (!editor) editor = new juce::GenericAudioProcessorEditor(hosted->instance());
+    auto window = std::make_unique<EditorWindow>(hosted->instance().getName() + " on " + juce::String(track->name));
+    window->onClose = [safe = juce::Component::SafePointer<MainComponent>(this), key] {
+        // Delete the window after this callback returns.
+        juce::MessageManager::callAsync([safe, key] {
+            if (safe) safe->closeEditor(key);
+        });
+    };
+    window->setContentOwned(editor, true);
+    window->centreWithSize(editor->getWidth(), editor->getHeight());
+    window->setVisible(true);
+    editors_[key] = std::move(window);
 }
 
 void MainComponent::closeEditor(const std::string& key) { editors_.erase(key); }
@@ -1596,14 +1773,14 @@ void MainComponent::openRecent(const juce::File& project) {
         else
             safe->log("Could not open " + project.getFullPathName() + ": " + juce::String(error));
     };
-    if (state_.dirty) saveProject(false, go);
-    else go();
+    confirmUnsaved(go);
 }
 
 namespace {
 int commandForAction(const juce::String& action) {
     if (action == "audio") return MainComponent::cmdAddAudio;
     if (action == "midi") return MainComponent::cmdAddMidi;
+    if (action == "drums") return MainComponent::cmdAddDrums;
     if (action == "import") return MainComponent::cmdImport;
     if (action == "open") return MainComponent::cmdOpen;
     if (action == "demo") return MainComponent::cmdDemoTwoClocks;
@@ -1633,11 +1810,16 @@ void MainComponent::newProject() {
         safe->session_->newProject();
         safe->log("New project.");
     };
-    if (state_.dirty) saveProject(false, go);
-    else go();
+    confirmUnsaved(go);
 }
 
 void MainComponent::openProject() {
+    confirmUnsaved([safe = juce::Component::SafePointer<MainComponent>(this)] {
+        if (safe) safe->chooseProjectToOpen();
+    });
+}
+
+void MainComponent::chooseProjectToOpen() {
     chooser_ = std::make_unique<juce::FileChooser>("Open a Signalbox project (a .signalbox folder) or scene",
                                                    defaultProjectsDir(), "*.signalbox;*.mainspring;*.json");
     chooser_->launchAsync(
@@ -1681,12 +1863,17 @@ void MainComponent::saveProject(bool saveAs, std::function<void()> then) {
                           });
 }
 
-void MainComponent::requestQuit(std::function<void()> quit) {
+void MainComponent::requestQuit(std::function<void()> quit) { confirmUnsaved(std::move(quit)); }
+
+// Before the project is replaced or the app quits: Save, Don't save or Cancel
+// when there are unsaved changes; straight on when there are none.
+void MainComponent::confirmUnsaved(std::function<void()> then) {
     state_ = session_->state();
     if (!state_.dirty) {
-        quit();
+        then();
         return;
     }
+    auto quit = std::move(then);
     auto options = juce::MessageBoxOptions()
                        .withIconType(juce::MessageBoxIconType::QuestionIcon)
                        .withTitle("Save changes?")
@@ -1769,11 +1956,11 @@ void MainComponent::saveShortcuts() {
 }
 
 void MainComponent::getAllCommands(juce::Array<juce::CommandID>& ids) {
-    ids.addArray({cmdNew, cmdOpen, cmdSave, cmdSaveAs, cmdDemoTwoClocks, cmdUndo, cmdRedo, cmdAddAudio, cmdAddMidi,
+    ids.addArray({cmdNew, cmdOpen, cmdSave, cmdSaveAs, cmdExportMix, cmdDemoTwoClocks, cmdUndo, cmdRedo, cmdAddAudio, cmdAddMidi, cmdAddDrums,
                   cmdAddClick, cmdAddSignal, cmdAddClock, cmdPlayStop, cmdRecord, cmdLoop, cmdShowSafe, cmdViewMix,
                   cmdViewDevices, cmdViewLog, cmdCloseDock, cmdSettings, cmdExtensions, cmdScanPlugins,
                   cmdAudioSettings, cmdGoToStart, cmdGoToEnd, cmdZoomIn, cmdZoomOut, cmdZoomFit, cmdSplit,
-                  cmdDuplicate, cmdDelete, cmdFoldGroups, cmdUnfoldGroups, cmdShortcuts,
+                  cmdCopy, cmdPaste, cmdSnap, cmdDuplicate, cmdDelete, cmdFoldGroups, cmdUnfoldGroups, cmdShortcuts,
                   cmdAddMarker, cmdPrevMarker, cmdNextMarker, cmdViewBrowser, cmdImport, cmdCueGo, cmdViewCues,
                   cmdViewStage});
 }
@@ -1801,6 +1988,10 @@ void MainComponent::getCommandInfo(juce::CommandID id, juce::ApplicationCommandI
             info.setInfo("Save As...", "Save the project under a new name", "File", 0);
             info.addDefaultKeypress('s', cmd | shift);
             break;
+        case cmdExportMix:
+            info.setInfo("Export Mix...", "Render the whole song to a WAV file", "File", 0);
+            info.addDefaultKeypress('e', cmd | shift);
+            break;
         case cmdDemoTwoClocks:
             info.setInfo("Open Demo: Two Clocks", "120 BPM 4/4 against 90 BPM 7/8", "File", 0);
             info.setActive(editable);
@@ -1825,6 +2016,11 @@ void MainComponent::getCommandInfo(juce::CommandID id, juce::ApplicationCommandI
         case cmdAddMidi:
             info.setInfo("New MIDI Track", "Add a MIDI track on the first clock", "Track", 0);
             info.addDefaultKeypress('t', cmd | shift);
+            info.setActive(editable && session_->kinds().enabled("midi"));
+            break;
+        case cmdAddDrums:
+            info.setInfo("New Drum Track", "Add a MIDI track playing the built-in drum machine", "Track", 0);
+            info.addDefaultKeypress('d', cmd | shift);
             info.setActive(editable && session_->kinds().enabled("midi"));
             break;
         case cmdAddClick:
@@ -1963,6 +2159,22 @@ void MainComponent::getCommandInfo(juce::CommandID id, juce::ApplicationCommandI
             info.addDefaultKeypress('e', cmd);
             info.setActive(editable && arrange_.hasSelectedClip());
             break;
+        case cmdSnap:
+            info.setInfo("Snap to Grid", "Clips, notes, the loop and markers snap to the grid (hold Alt to move freely)",
+                         "Edit", 0);
+            info.addDefaultKeypress('4', cmd);
+            info.setTicked(snap::on());
+            break;
+        case cmdCopy:
+            info.setInfo("Copy Clip", "Copy the selected clip", "Edit", 0);
+            info.addDefaultKeypress('c', cmd);
+            info.setActive(arrange_.hasSelectedClip());
+            break;
+        case cmdPaste:
+            info.setInfo("Paste Clip", "Paste the copied clip at the playhead on the selected track", "Edit", 0);
+            info.addDefaultKeypress('v', cmd);
+            info.setActive(editable && arrange_.canPaste());
+            break;
         case cmdDuplicate:
             info.setInfo("Duplicate Clip", "Put a copy of the selected clip right after it", "Edit", 0);
             info.addDefaultKeypress('d', cmd);
@@ -1986,6 +2198,7 @@ bool MainComponent::perform(const InvocationInfo& info) {
         case cmdOpen: openProject(); break;
         case cmdSave: saveProject(false); break;
         case cmdSaveAs: saveProject(true); break;
+        case cmdExportMix: exportMix(); break;
         case cmdDemoTwoClocks: openDemo(); break;
         case cmdUndo:
             if (!showShown_) s.undo();
@@ -1995,6 +2208,7 @@ bool MainComponent::perform(const InvocationInfo& info) {
             break;
         case cmdAddAudio: s.addTrack("audio"); break;
         case cmdAddMidi: s.addTrack("midi"); break;
+        case cmdAddDrums: addDrumTrack(); break;
         case cmdAddClick: s.addClickTrack(); break;
         case cmdAddSignal: s.addSignalTrack(""); break;
         case cmdAddClock: {
@@ -2046,6 +2260,9 @@ bool MainComponent::perform(const InvocationInfo& info) {
         case cmdUnfoldGroups: arrange_.foldAll(false); break;
         case cmdSplit: arrange_.editSelectedClip(ArrangeView::ClipEdit::Split); break;
         case cmdDuplicate: arrange_.editSelectedClip(ArrangeView::ClipEdit::Duplicate); break;
+        case cmdCopy: arrange_.copySelectedClip(); break;
+        case cmdSnap: snap::setOn(!snap::on()); break;
+        case cmdPaste: arrange_.pasteClip(); break;
         case cmdDelete: arrange_.editSelectedClip(ArrangeView::ClipEdit::Delete); break;
         default: return false;
     }
@@ -2097,6 +2314,7 @@ juce::PopupMenu MainComponent::menuNamed(const juce::String& name) {
         m.addCommandItem(c, cmdSaveAs);
         m.addSeparator();
         m.addCommandItem(c, cmdImport);
+        m.addCommandItem(c, cmdExportMix);
         m.addSeparator();
         m.addCommandItem(c, cmdDemoTwoClocks);
     } else if (name == "Edit") {
@@ -2104,11 +2322,15 @@ juce::PopupMenu MainComponent::menuNamed(const juce::String& name) {
         m.addCommandItem(c, cmdRedo);
         m.addSeparator();
         m.addCommandItem(c, cmdSplit);
+        m.addCommandItem(c, cmdSnap);
+        m.addCommandItem(c, cmdCopy);
+        m.addCommandItem(c, cmdPaste);
         m.addCommandItem(c, cmdDuplicate);
         m.addCommandItem(c, cmdDelete);
     } else if (name == "Track") {
         m.addCommandItem(c, cmdAddAudio);
         m.addCommandItem(c, cmdAddMidi);
+        m.addCommandItem(c, cmdAddDrums);
         m.addCommandItem(c, cmdAddClick);
         m.addCommandItem(c, cmdAddSignal);
         m.addSeparator();

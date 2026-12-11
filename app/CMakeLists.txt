@@ -37,6 +37,7 @@ target_sources(SignalboxApp PRIVATE
   Source/PluginScanner.cpp
   Source/SelfTest.cpp
   Source/SyncDevices.cpp
+    Source/TrackMidiOut.cpp
   Source/Icons.cpp
   Source/FloatingPanel.cpp
   Source/SettingsPanel.cpp
@@ -44,6 +45,7 @@ target_sources(SignalboxApp PRIVATE
   Source/BrowserView.cpp
   Source/CueListView.cpp
   Source/Importer.cpp
+  Source/Snap.cpp
   Source/LibraryStore.cpp
   Source/LibraryItemList.cpp
   Source/LibraryView.cpp)

@@ -41,6 +41,7 @@ add_library(signalbox_api STATIC
   src/SessionApiKinds.cpp
   src/SessionApiMarkers.cpp
   src/SessionApiCues.cpp
+  src/SessionApiMidiFx.cpp
   src/SessionApiControls.cpp
   src/SessionApiClips.cpp
   src/ExtensionHost.cpp

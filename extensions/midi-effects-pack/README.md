@@ -1,0 +1,23 @@
+# MIDI effects pack
+
+An extension that brings sound modules instead of a program: three WebAssembly
+MIDI effects that show up in every MIDI track's MIDI effects menu while the
+extension is on.
+
+| Module | What it does |
+| --- | --- |
+| Transpose | Moves notes by semitones and octaves; note-offs follow the notes they end. |
+| Velocity | Scales velocities, keeps them in a range, and adds random variation ("Humanize"). |
+| Note echo | Repeats each note a few times on the track's clock, quieter each time, optionally moving in pitch. |
+
+The C sources are next to the `.wasm` files. Each is about 50 lines and uses
+[signalbox-midi.h](modules/signalbox-midi.h). Build one with:
+
+```sh
+clang --target=wasm32 -O2 -nostdlib -fno-builtin -Wl,--no-entry -Wl,--export-memory -o echo.wasm echo.c
+```
+
+To make your own pack, copy this folder, change the `id` and `name` in
+`signalbox-extension.json`, and list your modules under `"modules"`. An
+extension with `"modules"` (or themes or layouts) needs no `"entry"` program.
+See "MIDI effects" in [docs/WASM.md](../../docs/WASM.md).
