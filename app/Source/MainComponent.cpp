@@ -989,6 +989,11 @@ void MainComponent::timerCallback() {
     state_ = session_->state();
     if (session_->showSafe() != showShown_) applyShowSafe(session_->showSafe());
     if (state_.projectPath != recentSeen_) rememberProject(state_.projectPath);
+    // The device chain follows the selected track while it shows, like a detail view.
+    if (const auto sel = arrange_.selectedTrack(); sel != devicesFollow_) {
+        devicesFollow_ = sel;
+        if (!sel.empty() && workbench_.isShowing("devices")) devices_->showStrip(sel);
+    }
     if (state_.projectPath != missingSeen_) {
         // A project just opened (or was saved somewhere new): are its files there?
         missingSeen_ = state_.projectPath;

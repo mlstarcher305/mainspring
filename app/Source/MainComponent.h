@@ -320,6 +320,8 @@ private:
     std::atomic<int> numInputs_{0};
     double sampleRate_ = 48000.0;
 
+    std::string devicesFollow_;  // the selected track the device chain last followed
+
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(MainComponent)
 };
 

@@ -192,16 +192,25 @@ class Workbench::Strip final : public juce::Component, public juce::TooltipClien
 public:
     Strip(Workbench& owner, std::string name) : owner_(owner), name_(std::move(name)) {}
 
-    static constexpr int kCell = 36;
+    static constexpr int kCell = 36;    // icon cell on a side strip
+    static constexpr int kWide = 112;   // icon + title cell on the bottom strip
+
+    bool horizontal() const { return name_ == "bottom"; }
 
     std::vector<std::string> ids() const {
         const auto* r = owner_.region(name_);
         return r ? owner_.shownTabs(*r) : std::vector<std::string>();
     }
 
-    juce::Rectangle<int> cell(int i) const { return {0, 4 + i * kCell, getWidth(), kCell}; }
+    juce::Rectangle<int> cell(int i) const {
+        if (horizontal()) return {4 + i * kWide, 0, kWide, getHeight()};
+        return {0, 4 + i * kCell, getWidth(), kCell};
+    }
 
-    int indexAt(int y) const { return std::max(0, (y - 4 + kCell / 2) / kCell); }
+    int indexAt(juce::Point<int> p) const {
+        if (horizontal()) return std::max(0, (p.x - 4 + kWide / 2) / kWide);
+        return std::max(0, (p.y - 4 + kCell / 2) / kCell);
+    }
 
     void paint(juce::Graphics& g) override {
         const auto& t = Theme::current();
@@ -209,7 +218,8 @@ public:
         g.fillRect(getLocalBounds());
         g.setColour(t.border);
         if (name_ == "left") g.drawVerticalLine(getWidth() - 1, 0.0f, static_cast<float>(getHeight()));
-        else g.drawVerticalLine(0, 0.0f, static_cast<float>(getHeight()));
+        else if (name_ == "right") g.drawVerticalLine(0, 0.0f, static_cast<float>(getHeight()));
+        else g.drawHorizontalLine(0, 0.0f, static_cast<float>(getWidth()));
         const auto list = ids();
         const auto* r = owner_.region(name_);
         const auto active = r && r->open ? owner_.activeShown(*r) : std::string();
@@ -224,16 +234,25 @@ public:
             }
             if (on) {
                 g.setColour(t.accent);
-                const int x = name_ == "left" ? 0 : getWidth() - 3;
-                g.fillRect(x, c.getY() + 6, 3, c.getHeight() - 12);
+                if (horizontal()) g.fillRect(c.getX() + 8, 0, c.getWidth() - 16, 3);
+                else g.fillRect(name_ == "left" ? 0 : getWidth() - 3, c.getY() + 6, 3, c.getHeight() - 12);
             }
             g.setColour(on ? t.text : hot ? t.text.withAlpha(0.9f) : t.textDim);
-            drawIcon(g, id, c.withSizeKeepingCentre(22, 22).toFloat());
+            if (horizontal()) {
+                auto inner = c.reduced(10, 0);
+                drawIcon(g, id, inner.removeFromLeft(18).withSizeKeepingCentre(18, 18).toFloat());
+                inner.removeFromLeft(6);
+                g.setFont(t.font(t.fontSize, on));
+                g.drawText(owner_.titleOf(id), inner, juce::Justification::centredLeft, true);
+            } else {
+                drawIcon(g, id, c.withSizeKeepingCentre(22, 22).toFloat());
+            }
         }
         // Where a dragged icon lands.
         if (dropIndex_ >= 0) {
             g.setColour(t.accent);
-            g.fillRect(4, 4 + dropIndex_ * kCell - 1, getWidth() - 8, 2);
+            if (horizontal()) g.fillRect(4 + dropIndex_ * kWide - 1, 4, 2, getHeight() - 8);
+            else g.fillRect(4, 4 + dropIndex_ * kCell - 1, getWidth() - 8, 2);
         }
     }
 
@@ -263,7 +282,7 @@ public:
                     if (const auto key = owner_.shortcutFor(id); key.isNotEmpty()) tip << "  (" << key << ")";
                 return tip;
             }
-        return list.empty() ? juce::String("Views moved to this side show here (right-click a tab > Move to)")
+        return list.empty() ? juce::String("Views moved here show here (right-click a tab > Move to)")
                             : juce::String();
     }
 
@@ -290,8 +309,10 @@ public:
         const auto at = e.getEventRelativeTo(&owner_).getPosition();
         for (auto& [name, strip] : owner_.strips_) {
             const auto local = at - strip->getPosition();
-            strip->setDropIndex(strip->getLocalBounds().expanded(24, 0).contains(local)
-                                    ? std::min(strip->indexAt(local.y), static_cast<int>(strip->ids().size()))
+            const auto zone = strip->horizontal() ? strip->getLocalBounds().expanded(0, 16)
+                                                  : strip->getLocalBounds().expanded(24, 0);
+            strip->setDropIndex(zone.contains(local)
+                                    ? std::min(strip->indexAt(local), static_cast<int>(strip->ids().size()))
                                     : -1);
         }
         repaint();
@@ -419,7 +440,7 @@ Workbench::Workbench() {
         docks_[name] = std::make_unique<Dock>(*this, name);
         addChildComponent(*docks_[name]);
     }
-    for (const auto& name : {"left", "right"}) {
+    for (const auto& name : {"left", "right", "bottom"}) {
         strips_[name] = std::make_unique<Strip>(*this, name);
         addAndMakeVisible(*strips_[name]);
     }
@@ -820,6 +841,8 @@ void Workbench::resized() {
     } else {
         dockFor("right", {});
     }
+    strips_["bottom"]->setBounds(r.removeFromBottom(kBottomStripHeight));
+    r.removeFromBottom(kGap);
     if (regionShowing("bottom")) {
         const int maxDock = std::max(80, r.getHeight() - 140);
         auto b = r.removeFromBottom(std::min(maxDock, bottom.size));

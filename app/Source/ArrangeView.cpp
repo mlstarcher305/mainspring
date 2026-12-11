@@ -1187,7 +1187,12 @@ public:
     }
 
     void mouseDoubleClick(const juce::MouseEvent& e) override {
-        if (inHeader(e.x) || owner_.locked_) return;
+        // The header: the track's detail view (its device chain) opens below.
+        if (inHeader(e.x)) {
+            if (!onHeightGrip(e.getPosition())) owner_.host_.showDevices(id_);
+            return;
+        }
+        if (owner_.locked_) return;
         if (!owner_.selectedClip_.empty()) {
             for (const auto& c : info_.clips)
                 if (c.id == owner_.selectedClip_) {
@@ -1196,7 +1201,10 @@ public:
                 }
             return;
         }
-        if (!info_.holdsType("midi")) return;
+        if (!info_.holdsType("midi")) {
+            owner_.host_.showDevices(id_);  // an empty spot on an audio lane: the detail view
+            return;
+        }
         // Double-click an empty spot on a MIDI track: a one-bar clip there.
         const ClockInfo* c = findClock(owner_.state_, info_.clock);
         if (!c || !c->map) return;

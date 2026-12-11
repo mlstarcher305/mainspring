@@ -24,7 +24,7 @@ switch between them from **View > Layouts**, share them, and ship them with an e
 | arrangement | The tracks and their lanes. Always there, in the middle. |
 | `left`, `right` | Rails that run the full height beside the arrangement. Drag the inner edge to resize. |
 | icon strips | A narrow strip on the far left and far right, always there, even when its rail is closed. It has one icon per view placed on that rail (tooltip: its name and shortcut). Click an icon to open the view; click it again to close the rail. Drag icons to reorder them or onto the other strip to move the view there; right-click for the view's menu. The order is the rail's `views` order in the layout. |
-| `bottom` | The dock under the arrangement. Drag its bar to resize, double-click the bar to close it. |
+| `bottom` | The dock under the arrangement. Drag its bar to resize, double-click the bar to close it. A tab strip under it (Mix, Devices, Editor and any view placed there) stays when the dock is closed: click a tab to open that view, click it again to close the dock. Double-clicking a track header opens Devices for that track, and Devices follows the selected track while it shows. |
 | `floating` | Panels that float over the window. Drag the title bar to move, the corner to resize. |
 | modal | One panel at a time over a dimmed window, used by Settings (Cmd-comma). It can't be dragged; the X, Escape, Cmd-W or a click outside close it. |
 
