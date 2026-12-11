@@ -132,6 +132,36 @@ public:
             }
         }
         owner_.paintPlayhead(g, h);
+
+        // Launch quantize: where a waiting locate will land, and when.
+        const auto pend = owner_.host_.session().pendingTransport();
+        if (!pend.kind.empty()) {
+            const juce::String when = juce::String(std::max(0.0, pend.atSeconds - st.transport.positionSeconds), 1) + " s";
+            g.setFont(T().font(T().smallFontSize, true));
+            if (pend.kind == "locate" && pend.targetSeconds >= 0) {
+                const float tx = owner_.secondsToX(pend.targetSeconds);
+                g.setColour(T().warning);
+                for (float y = 0; y < h; y += 6.0f) g.fillRect(juce::Rectangle<float>(tx - 1, y, 2, 3));
+                juce::Path tri;
+                tri.addTriangle(tx - 6, 0, tx + 6, 0, tx, 8);
+                g.fillPath(tri);
+                const juce::Rectangle<int> label(static_cast<int>(tx) + 4, static_cast<int>(lane), 76, static_cast<int>(h - lane));
+                g.setColour(T().ruler);
+                g.fillRect(label);
+                g.setColour(T().warning);
+                g.drawText("jump in " + when, label.withTrimmedLeft(3), juce::Justification::centredLeft);
+            }
+            const float ax = owner_.secondsToX(pend.atSeconds);
+            g.setColour(T().warning.withAlpha(0.8f));
+            g.fillRect(juce::Rectangle<float>(ax - 0.5f, 0, 1, h));
+            if (pend.kind == "stop") {
+                const juce::Rectangle<int> label(static_cast<int>(ax) + 3, static_cast<int>(lane), 72, static_cast<int>(h - lane));
+                g.setColour(T().ruler);
+                g.fillRect(label);
+                g.setColour(T().warning);
+                g.drawText("stop in " + when, label.withTrimmedLeft(3), juce::Justification::centredLeft);
+            }
+        }
     }
 
     void mouseMove(const juce::MouseEvent& e) override {
@@ -1714,7 +1744,10 @@ public:
     explicit EmptyState(ArrangeView& owner) : owner_(owner) {
         auto make = [this](juce::TextButton& b, const juce::String& text, const juce::String& action) {
             b.setButtonText(text);
-            b.onClick = [this, action] { owner_.host_.startAction(action); };
+            b.onClick = [this, action] {
+                owner_.dismissStart();  // whatever was picked, the card has done its job
+                owner_.host_.startAction(action);
+            };
             addAndMakeVisible(b);
             actions_.push_back({&b, action});
         };
@@ -1727,6 +1760,10 @@ public:
         setRole(audio_, "accent");
         setRole(midi_, "accent");
         setRole(drums_, "accent");
+        close_.setButtonText(juce::String::charToString(0x00d7));
+        close_.setTooltip("Hide (Esc)");
+        close_.onClick = [this] { owner_.dismissStart(); };
+        addAndMakeVisible(close_);
     }
 
     // Rebuilds the recent list and shortcut hints (call when it shows).
@@ -1754,7 +1791,7 @@ public:
             if (key.isNotEmpty()) tips_.add(key + "  " + what);
         };
         tip("play", "plays and stops");
-        tip("browser", "shows the file browser");
+        tip("browser", "shows the Library");
         tip("marker", "adds a marker at the playhead");
         tip("settings", "opens Settings (Shortcuts lists every key)");
         resized();
@@ -1806,8 +1843,16 @@ public:
                (tips_.isEmpty() ? 0 : 16 + 18 * tips_.size()) + 20 + 32;
     }
 
+    bool keyPressed(const juce::KeyPress& key) override {
+        if (key != juce::KeyPress::escapeKey) return false;
+        owner_.dismissStart();
+        return true;
+    }
+
     void resized() override {
-        auto r = cardBounds().reduced(24, 20);
+        const auto card = cardBounds();
+        close_.setBounds(card.getRight() - 34, card.getY() + 10, 24, 24);
+        auto r = card.reduced(24, 20);
         r.removeFromTop(30 + 36 + 6);
         auto row = r.removeFromTop(30);
         const int w = (row.getWidth() - 16) / 3;
@@ -1844,7 +1889,7 @@ private:
         juce::String action;
     };
     ArrangeView& owner_;
-    juce::TextButton audio_, midi_, drums_, import_, open_, demo_;
+    juce::TextButton audio_, midi_, drums_, import_, open_, demo_, close_;
     std::vector<Action> actions_;
     juce::OwnedArray<juce::HyperlinkButton> recent_;
     juce::StringArray tips_;
@@ -2007,10 +2052,13 @@ void ArrangeView::update(const SessionState& state) {
         resized();
     }
 
-    // Nothing recorded or placed yet: the ways to start show below the tracks.
+    // A fresh project: the ways to start show below the tracks until anything
+    // is edited (a clip, a track, any change), the card is used or it is closed.
+    // A new or opened project brings it back (resetStartCard).
     bool anyClips = false;
     for (const auto& t : state_.tracks) anyClips = anyClips || !t.clips.empty();
-    const bool start = !anyClips && liveTakes_.empty();
+    if (state_.dirty && startWanted_) startDismissed_ = true;
+    const bool start = !anyClips && liveTakes_.empty() && !startDismissed_ && !state_.dirty;
     if (start != startWanted_ || state_.tracks.size() != startTracks_) {
         startWanted_ = start;
         startTracks_ = state_.tracks.size();
@@ -2161,6 +2209,17 @@ void ArrangeView::scrollBarMoved(juce::ScrollBar*, double newRangeStart) {
     ruler_->repaint();
     markerLane_->repaint();
     for (auto* r : rows_->order) r->repaint();
+}
+
+void ArrangeView::dismissStart() {
+    startDismissed_ = true;
+    startWanted_ = false;
+    placeEmptyState();
+}
+
+void ArrangeView::resetStartCard() {
+    startDismissed_ = false;
+    startTracks_ = static_cast<size_t>(-1);  // re-evaluated on the next update
 }
 
 void ArrangeView::placeEmptyState() {
@@ -2573,6 +2632,10 @@ void ArrangeView::setLocked(bool locked) {
 }
 
 bool ArrangeView::keyPressed(const juce::KeyPress& key) {
+    if (key == juce::KeyPress::escapeKey && empty_->isVisible()) {
+        dismissStart();
+        return true;
+    }
     if (key == juce::KeyPress::escapeKey && selEnd_ > selStart_) {
         clearTimeSelection();
         return true;

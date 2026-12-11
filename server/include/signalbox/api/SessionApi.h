@@ -83,6 +83,15 @@ private:
     void bindMidiFx();    // SessionApiMidiFx.cpp: the MIDI-effect chain
     json markersJson() const;
     uint64_t markersSent_ = 0;  // Session::markersGeneration() last announced
+    void bindCues();  // SessionApiCues.cpp: the cue list for live playback
+    json cuesJson() const;
+    json cueStateJson() const;
+    void settleCues();
+    uint64_t cuesSent_ = ~0ull;  // Session::cuesGeneration() last announced
+    uint64_t cueMarkersSent_ = ~0ull;  // markers generation with it (cue spans follow markers)
+    json lastCueState_;
+    json pendingJson() const;
+    json lastPending_;  // the quantized locate or stop last announced
     json kindJson(const TrackKindDef& d) const;
     std::string kindsFolder_;
     json controlsJson(const std::string& strip) const;  // throws NotFound

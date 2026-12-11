@@ -70,7 +70,7 @@ public:
 #endif
         juce::LookAndFeel::setDefaultLookAndFeel(&ThemeLookAndFeel::instance());
         window_ = std::make_unique<MainWindow>();
-        // --show mixer|devices|log|extensions|library[:section]|settings[:page] opens that too (handy for screenshots).
+        // --show mixer|devices|log|extensions|library[:section]|settings[:page]|<view id>[,<view id>] opens that too (handy for screenshots).
         if (const int i = args.indexOf("--show"); i >= 0 && i + 1 < args.size())
             if (auto* main = dynamic_cast<MainComponent*>(window_->getContentComponent())) {
                 const auto what = args[i + 1];
@@ -80,6 +80,8 @@ public:
                 if (what == "extensions") main->showExtensions();
                 if (what.startsWith("library")) main->showLibrary(what.fromFirstOccurrenceOf(":", false, false));
                 if (what.startsWith("settings")) main->showSettings(what.fromFirstOccurrenceOf(":", false, false));
+                for (const auto& id : juce::StringArray::fromTokens(what, ",", ""))
+                    if (id == "cues" || id == "stage" || id == "browser" || id == "devices") main->showView(id.toStdString());
             }
     }
 

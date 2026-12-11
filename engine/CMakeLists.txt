@@ -35,6 +35,7 @@ add_library(signalbox_engine STATIC
   src/SessionRacks.cpp
   src/SessionAutomation.cpp
   src/SessionMarkers.cpp
+  src/SessionCues.cpp
   src/SessionExport.cpp
   src/SessionFreeze.cpp
   src/SessionAudioEdit.cpp

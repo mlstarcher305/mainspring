@@ -254,7 +254,7 @@ await ms.transport.record({ on: true });
 
 ### transport.locate
 
-Move the playhead. Every clock jumps to where it would be at that moment. Works while playing or stopped.
+Move the playhead. Every clock jumps to where it would be at that moment. Works while playing or stopped. While playing with launch quantize on, it waits for the next grid line (see transport.setQuantize).
 
 | Parameter | Type | Required | Description |
 |---|---|---|---|
@@ -4758,7 +4758,7 @@ Start receiving events. Adds the named events to this connection's subscriptions
 
 | Parameter | Type | Required | Description |
 |---|---|---|---|
-| `events` | `EventName[]` | yes | Event names, from the Events section. (at least 1 item, each one of "transport.changed", "clocks.tick", "clocks.changed", "tracks.changed", "track.changed", "clips.changed", "slot.changed", "mixer.changed", "export.progress", "project.changed", "recording.finished", "session.error", "extensions.changed", "extensions.log", "ports.frame", "show.changed", "bus.message", "theme.changed", "layout.changed", "markers.changed", "performance.dropout", "samples.changed") |
+| `events` | `EventName[]` | yes | Event names, from the Events section. (at least 1 item, each one of "transport.changed", "clocks.tick", "clocks.changed", "tracks.changed", "track.changed", "clips.changed", "slot.changed", "mixer.changed", "export.progress", "project.changed", "recording.finished", "session.error", "extensions.changed", "extensions.log", "ports.frame", "show.changed", "bus.message", "theme.changed", "layout.changed", "markers.changed", "performance.dropout", "samples.changed", "cues.changed", "cues.state") |
 
 Result: `Subscriptions`
 
@@ -4799,7 +4799,7 @@ Stop receiving events.
 
 | Parameter | Type | Required | Description |
 |---|---|---|---|
-| `events` | `EventName[]` | yes | Event names to drop. (at least 1 item, each one of "transport.changed", "clocks.tick", "clocks.changed", "tracks.changed", "track.changed", "clips.changed", "slot.changed", "mixer.changed", "export.progress", "project.changed", "recording.finished", "session.error", "extensions.changed", "extensions.log", "ports.frame", "show.changed", "bus.message", "theme.changed", "layout.changed", "markers.changed", "performance.dropout", "samples.changed") |
+| `events` | `EventName[]` | yes | Event names to drop. (at least 1 item, each one of "transport.changed", "clocks.tick", "clocks.changed", "tracks.changed", "track.changed", "clips.changed", "slot.changed", "mixer.changed", "export.progress", "project.changed", "recording.finished", "session.error", "extensions.changed", "extensions.log", "ports.frame", "show.changed", "bus.message", "theme.changed", "layout.changed", "markers.changed", "performance.dropout", "samples.changed", "cues.changed", "cues.state") |
 
 Result: `Subscriptions`
 
@@ -11444,6 +11444,664 @@ await ms.mixer.setAutomationFollowsClips({ on: false });
 }
 ```
 
+### transport.setQuantize
+
+Set launch quantize: when locates, Stop and cue jumps happen while playing. Saved with the project. See LaunchQuantize.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `quantize` | `LaunchQuantize` | yes | none, 1/4, 1/2, 1bar, 2bars, 4bars or 8bars. (one of "none", "1/4", "1/2", "1bar", "2bars", "4bars", "8bars") |
+
+Result: `TransportState`
+
+OSC: `/signalbox/transport/setQuantize` with arguments `quantize`
+
+Sends: `transport.changed`
+
+Example, Jumps wait for the next bar:
+
+```ts
+await ms.transport.setQuantize({ quantize: "1bar" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "transport.setQuantize",
+  "params": {
+    "quantize": "1bar"
+  }
+}
+```
+
+```json
+{
+  "playing": false,
+  "recording": false,
+  "sampleRate": 48000,
+  "positionSamples": 0,
+  "positionSeconds": 0,
+  "loop": {
+    "enabled": false,
+    "startSeconds": 0,
+    "endSeconds": 0
+  },
+  "quantize": "1bar",
+  "pending": null
+}
+```
+
+### cues.list
+
+The cue list, in play order, and where the playhead is in it.
+
+No parameters.
+
+Result: `CueList`
+
+OSC: not available.
+
+Example, No cues yet:
+
+```ts
+await ms.cues.list();
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "cues.list",
+  "params": {}
+}
+```
+
+```json
+{
+  "cues": [],
+  "state": {
+    "current": null,
+    "queued": null,
+    "queuedWhen": null,
+    "waitLeft": null,
+    "playing": false,
+    "positionSeconds": 0,
+    "startSeconds": null,
+    "endSeconds": null
+  }
+}
+```
+
+### cues.add
+
+Add a cue that starts at a marker. Undoable. It ends at the next marker in time unless given an end, and goes on to the next cue unless given another follow action.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `marker` | `MarkerId` | yes | The marker it starts at. (1 to 64 characters) |
+| `index` | `number` | no | Where in the list (0 is first); left out to add it at the end. (≥ 0) |
+| `follow` | `CueFollow` | no | What happens at its end. (one of "next", "stop", "wait", "loop") |
+| `wait` | `number` | no | Seconds before the next cue plays, for follow wait (up to an hour). (≥ 0, ≤ 3600) |
+| `end` | `string \| null` | no | The marker it ends at; null or left out for the next marker in time. (up to 64 characters) |
+| `name` | `string \| null` | no | Its own name; null or left out to use the marker's. (1 to 200 characters) |
+
+Result: `Cue`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `cues.changed`
+
+Example, Cue the verse (after markers.add, markers.add):
+
+```ts
+await ms.cues.add({ marker: "m1" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "cues.add",
+  "params": {
+    "marker": "m1"
+  }
+}
+```
+
+```json
+{
+  "id": "q1",
+  "marker": "m1",
+  "end": null,
+  "name": null,
+  "title": "Verse",
+  "follow": "next",
+  "wait": 0,
+  "startSeconds": 8,
+  "endSeconds": 24
+}
+```
+
+Example, Vamp the chorus (after markers.add, markers.add):
+
+```ts
+await ms.cues.add({ marker: "m2", follow: "loop" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "cues.add",
+  "params": {
+    "marker": "m2",
+    "follow": "loop"
+  }
+}
+```
+
+```json
+{
+  "id": "q1",
+  "marker": "m2",
+  "end": null,
+  "name": null,
+  "title": "Chorus",
+  "follow": "loop",
+  "wait": 0,
+  "startSeconds": 24,
+  "endSeconds": null
+}
+```
+
+Example, An unknown marker is not found:
+
+```ts
+await ms.cues.add({ marker: "m9" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "cues.add",
+  "params": {
+    "marker": "m9"
+  }
+}
+```
+
+```json
+// error 1001
+```
+
+### cues.update
+
+Change a cue's marker, end, name, follow action or wait. Undoable. Only the fields given change.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `id` | `CueId` | yes | The cue. (1 to 64 characters) |
+| `marker` | `MarkerId` | no | The marker it starts at. (1 to 64 characters) |
+| `follow` | `CueFollow` | no | What happens at its end. (one of "next", "stop", "wait", "loop") |
+| `wait` | `number` | no | Seconds before the next cue plays, for follow wait (up to an hour). (≥ 0, ≤ 3600) |
+| `end` | `string \| null` | no | The marker it ends at; null or left out for the next marker in time. (up to 64 characters) |
+| `name` | `string \| null` | no | Its own name; null or left out to use the marker's. (1 to 200 characters) |
+
+Result: `Cue`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `cues.changed`
+
+Example, Stop after the verse, wait 4 seconds, then play on (after markers.add, markers.add, cues.add):
+
+```ts
+await ms.cues.update({ id: "q1", follow: "wait", wait: 4 });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "cues.update",
+  "params": {
+    "id": "q1",
+    "follow": "wait",
+    "wait": 4
+  }
+}
+```
+
+```json
+{
+  "id": "q1",
+  "marker": "m1",
+  "end": null,
+  "name": null,
+  "title": "Verse",
+  "follow": "wait",
+  "wait": 4,
+  "startSeconds": 8,
+  "endSeconds": 24
+}
+```
+
+Example, An unknown cue is not found:
+
+```ts
+await ms.cues.update({ id: "q9", follow: "stop" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "cues.update",
+  "params": {
+    "id": "q9",
+    "follow": "stop"
+  }
+}
+```
+
+```json
+// error 1001
+```
+
+### cues.remove
+
+Remove a cue (its marker stays). Undoable.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `id` | `CueId` | yes | The cue. (1 to 64 characters) |
+
+Result: `{ removed: CueId; }`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `cues.changed`
+
+Example, Remove a cue (after markers.add, markers.add, cues.add):
+
+```ts
+await ms.cues.remove({ id: "q1" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "cues.remove",
+  "params": {
+    "id": "q1"
+  }
+}
+```
+
+```json
+{
+  "removed": "q1"
+}
+```
+
+### cues.move
+
+Move a cue to another place in the play order. Undoable.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `id` | `CueId` | yes | The cue. (1 to 64 characters) |
+| `index` | `number` | yes | Its new place (0 is first). (≥ 0) |
+
+Result: `CueList`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `cues.changed`
+
+Example, Play the chorus first (after markers.add, markers.add, cues.fromMarkers):
+
+```ts
+await ms.cues.move({ id: "q2", index: 0 });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "cues.move",
+  "params": {
+    "id": "q2",
+    "index": 0
+  }
+}
+```
+
+```json
+{
+  "cues": [
+    {
+      "id": "q2",
+      "marker": "m2",
+      "end": null,
+      "name": null,
+      "title": "Chorus",
+      "follow": "next",
+      "wait": 0,
+      "startSeconds": 24,
+      "endSeconds": null
+    },
+    {
+      "id": "q1",
+      "marker": "m1",
+      "end": null,
+      "name": null,
+      "title": "Verse",
+      "follow": "next",
+      "wait": 0,
+      "startSeconds": 8,
+      "endSeconds": 24
+    }
+  ],
+  "state": {
+    "current": null,
+    "queued": null,
+    "queuedWhen": null,
+    "waitLeft": null,
+    "playing": false,
+    "positionSeconds": 0,
+    "startSeconds": null,
+    "endSeconds": null
+  }
+}
+```
+
+### cues.fromMarkers
+
+Replace the cue list with one cue per marker, in time order, each going on to the next. Undoable. A quick start: then reorder and change follow actions.
+
+No parameters.
+
+Result: `CueList`
+
+Errors: 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `cues.changed`
+
+Example, Cue every marker (after markers.add, markers.add):
+
+```ts
+await ms.cues.fromMarkers();
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "cues.fromMarkers",
+  "params": {}
+}
+```
+
+```json
+{
+  "cues": [
+    {
+      "id": "q1",
+      "marker": "m1",
+      "end": null,
+      "name": null,
+      "title": "Verse",
+      "follow": "next",
+      "wait": 0,
+      "startSeconds": 8,
+      "endSeconds": 24
+    },
+    {
+      "id": "q2",
+      "marker": "m2",
+      "end": null,
+      "name": null,
+      "title": "Chorus",
+      "follow": "next",
+      "wait": 0,
+      "startSeconds": 24,
+      "endSeconds": null
+    }
+  ],
+  "state": {
+    "current": null,
+    "queued": null,
+    "queuedWhen": null,
+    "waitLeft": null,
+    "playing": false,
+    "positionSeconds": 0,
+    "startSeconds": null,
+    "endSeconds": null
+  }
+}
+```
+
+### cues.get
+
+Where the playhead is in the cue list.
+
+No parameters.
+
+Result: `CueState`
+
+OSC: not available.
+
+Example, Outside every cue:
+
+```ts
+await ms.cues.get();
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "cues.get",
+  "params": {}
+}
+```
+
+```json
+{
+  "current": null,
+  "queued": null,
+  "queuedWhen": null,
+  "waitLeft": null,
+  "playing": false,
+  "positionSeconds": 0,
+  "startSeconds": null,
+  "endSeconds": null
+}
+```
+
+### cues.go
+
+Go: the one button for playing a cue list. Stopped, it plays the current cue (or the first). While a wait counts down, it plays the next cue now. While playing, it queues the next cue for the end of this one, which also ends a loop and skips a stop.
+
+No parameters.
+
+Result: `CueState`
+
+Errors: 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.)
+
+OSC: `/signalbox/cues/go`
+
+Sends: `cues.state`, `transport.changed`
+
+Example, Go from the top (after markers.add, markers.add, cues.fromMarkers):
+
+```ts
+await ms.cues.go();
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "cues.go",
+  "params": {}
+}
+```
+
+```json
+{
+  "current": "q1",
+  "queued": null,
+  "queuedWhen": null,
+  "waitLeft": null,
+  "playing": true,
+  "positionSeconds": 8,
+  "startSeconds": 8,
+  "endSeconds": 24
+}
+```
+
+Example, An empty list can't go:
+
+```ts
+await ms.cues.go();
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "cues.go",
+  "params": {}
+}
+```
+
+```json
+// error 1004
+```
+
+### cues.jump
+
+Go to a cue: now, at the next bar, or at the end of the cue playing. While stopped it goes there at once, and plays if play is true (otherwise it stands ready there for Go). A queued jump can be dropped with cues.cancel.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `cue` | `CueId` | yes | The cue. (1 to 64 characters) |
+| `when` | `"now" \| "bar" \| "end"` | no | now (the default), bar (the next bar line of the first clock) or end (of the cue playing). (one of "now", "bar", "end") |
+| `play` | `boolean` | no | Start playing when stopped (default true). |
+
+Result: `CueState`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.)
+
+OSC: `/signalbox/cues/jump` with arguments `cue`, `when`
+
+Sends: `cues.state`, `transport.changed`
+
+Example, Stand ready at the chorus (after markers.add, markers.add, cues.fromMarkers):
+
+```ts
+await ms.cues.jump({ cue: "q2", play: false });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "cues.jump",
+  "params": {
+    "cue": "q2",
+    "play": false
+  }
+}
+```
+
+```json
+{
+  "current": "q2",
+  "queued": null,
+  "queuedWhen": null,
+  "waitLeft": null,
+  "playing": false,
+  "positionSeconds": 24,
+  "startSeconds": 24,
+  "endSeconds": null
+}
+```
+
+Example, An unknown cue is not found:
+
+```ts
+await ms.cues.jump({ cue: "q9" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "cues.jump",
+  "params": {
+    "cue": "q9"
+  }
+}
+```
+
+```json
+// error 1001
+```
+
+### cues.cancel
+
+Drop a queued jump and stop a wait from playing.
+
+No parameters.
+
+Result: `CueState`
+
+OSC: `/signalbox/cues/cancel`
+
+Example, Nothing to cancel:
+
+```ts
+await ms.cues.cancel();
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "cues.cancel",
+  "params": {}
+}
+```
+
+```json
+{
+  "current": null,
+  "queued": null,
+  "queuedWhen": null,
+  "waitLeft": null,
+  "playing": false,
+  "positionSeconds": 0,
+  "startSeconds": null,
+  "endSeconds": null
+}
+```
+
 ## Events
 
 ### transport.changed
@@ -12070,6 +12728,67 @@ Data: `SampleScan`
 }
 ```
 
+### cues.changed
+
+The cue list changed: a cue was added, removed, moved or changed, or a marker it uses moved.
+
+Data: `CueList`
+
+```json
+{
+  "jsonrpc": "2.0",
+  "method": "cues.changed",
+  "params": {
+    "cues": [
+      {
+        "id": "q1",
+        "marker": "m1",
+        "end": null,
+        "name": null,
+        "title": "Verse",
+        "follow": "next",
+        "wait": 0,
+        "startSeconds": 8,
+        "endSeconds": 24
+      }
+    ],
+    "state": {
+      "current": null,
+      "queued": null,
+      "queuedWhen": null,
+      "waitLeft": null,
+      "playing": false,
+      "positionSeconds": 0,
+      "startSeconds": null,
+      "endSeconds": null
+    }
+  }
+}
+```
+
+### cues.state
+
+The current cue, a queued jump or a wait changed: a cue started, stopped, or is counting down.
+
+Data: `CueState`
+
+```json
+{
+  "jsonrpc": "2.0",
+  "method": "cues.state",
+  "params": {
+    "current": "q1",
+    "queued": null,
+    "queuedWhen": null,
+    "waitLeft": null,
+    "playing": true,
+    "positionSeconds": 8,
+    "startSeconds": 8,
+    "endSeconds": 24
+  }
+}
+```
+
 ## Types
 
 ### ClockId
@@ -12099,7 +12818,7 @@ type Bpm = number;
 ### EventName
 
 ```ts
-type EventName = "transport.changed" | "clocks.tick" | "clocks.changed" | "tracks.changed" | "track.changed" | "clips.changed" | "slot.changed" | "mixer.changed" | "export.progress" | "project.changed" | "recording.finished" | "session.error" | "extensions.changed" | "extensions.log" | "ports.frame" | "show.changed" | "bus.message" | "theme.changed" | "layout.changed" | "markers.changed" | "performance.dropout" | "samples.changed";
+type EventName = "transport.changed" | "clocks.tick" | "clocks.changed" | "tracks.changed" | "track.changed" | "clips.changed" | "slot.changed" | "mixer.changed" | "export.progress" | "project.changed" | "recording.finished" | "session.error" | "extensions.changed" | "extensions.log" | "ports.frame" | "show.changed" | "bus.message" | "theme.changed" | "layout.changed" | "markers.changed" | "performance.dropout" | "samples.changed" | "cues.changed" | "cues.state";
 ```
 
 ### Hello
@@ -12138,6 +12857,15 @@ type TransportState = {
     startSeconds: number;
     endSeconds: number;
   };
+  quantize?: LaunchQuantize;
+  /** A quantized locate or stop waiting for its moment; null when none. */
+  pending?: {
+    kind: "locate" | "stop";
+    /** When it happens (timeline seconds). */
+    atSeconds: number;
+    /** Where a locate goes. */
+    targetSeconds: number | null;
+  } | null;
 };
 ```
 
@@ -12470,6 +13198,8 @@ type ExtensionView = {
   region: "left" | "right" | "bottom" | "floating";
   /** URL path of the page, under the extension's panel. */
   url: string;
+  /** Its icon on the rails' icon strips: a built-in icon name (mixer, devices, editor, library, log, settings, phone, show, ...). Empty draws the first letter of the title. */
+  icon?: string;
 };
 ```
 
@@ -13677,6 +14407,86 @@ How a strip uses its automation. off: lanes are kept but ignored. read: lanes pl
 
 ```ts
 type AutomationMode = "off" | "read" | "touch" | "latch" | "write";
+```
+
+### CueId
+
+A cue's id, such as "q1".
+
+```ts
+type CueId = string;
+```
+
+### CueFollow
+
+What happens when a cue's end is reached: next plays the next cue in the list (straight on when it starts there, otherwise a jump on the exact sample); stop stops, ready at the next cue; wait stops, then plays the next cue after the cue's wait; loop plays the cue again until Go or a jump (a vamp).
+
+```ts
+type CueFollow = "next" | "stop" | "wait" | "loop";
+```
+
+### Cue
+
+A cue in the cue list: it plays from its marker to its end, then does its follow action. The list's order is the play order.
+
+```ts
+type Cue = {
+  id: CueId;
+  marker: MarkerId;
+  /** The marker it ends at; null for the next marker in time. */
+  end: string | null;
+  /** Its own name; null to use the marker's. */
+  name: string | null;
+  /** What to show: its own name, or else its marker's. */
+  title: string;
+  follow: CueFollow;
+  /** Seconds to wait before playing the next cue, for follow wait. */
+  wait: number;
+  /** Where it starts; null when its marker is gone. */
+  startSeconds: number | null;
+  /** Where it ends; null when nothing comes after it (it plays on). */
+  endSeconds: number | null;
+};
+```
+
+### CueState
+
+Where the playhead is in the cue list.
+
+```ts
+type CueState = {
+  /** The cue playing, or ready to play when stopped; null outside every cue. */
+  current: string | null;
+  /** A cue waiting to be jumped to. */
+  queued: string | null;
+  /** When the queued jump happens: at the next bar or at the end of the current cue. */
+  queuedWhen: "bar" | "end" | null;
+  /** Seconds until a wait plays the next cue; null when not waiting. */
+  waitLeft: number | null;
+  playing: boolean;
+  positionSeconds: number;
+  /** The current cue's start. */
+  startSeconds: number | null;
+  /** The current cue's end; null when it has none. */
+  endSeconds: number | null;
+};
+```
+
+### CueList
+
+```ts
+type CueList = {
+  cues: Cue[];
+  state: CueState;
+};
+```
+
+### LaunchQuantize
+
+Launch quantize: while playing, a locate (a click in the ruler), Stop and a cue jump "now" wait for the next line of this grid on the first clock (a quarter note, a half note, or 1, 2, 4 or 8 bars), or for the end of the cue or loop pass playing if that comes first. A locate's target is pulled back to the start of its grid step so playback stays in time. A second Stop while one waits stops at once; starting from stopped is never delayed.
+
+```ts
+type LaunchQuantize = "none" | "1/4" | "1/2" | "1bar" | "2bars" | "4bars" | "8bars";
 ```
 
 ## Error codes

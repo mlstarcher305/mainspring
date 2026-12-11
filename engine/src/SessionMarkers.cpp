@@ -114,6 +114,16 @@ bool Session::removeMarker(const std::string& id) {
     if (it == markers_.end()) return false;
     EditScope editScope(*this, "Remove marker");
     markers_.erase(std::find_if(markers_.begin(), markers_.end(), [&](const MarkerInfo& m) { return m.id == id; }));
+    // Cues that start at it go with it; cues that end at it end at the next marker instead.
+    const size_t before = cues_.size();
+    std::erase_if(cues_, [&](const CueInfo& q) { return q.marker == id; });
+    bool cuesChanged = cues_.size() != before;
+    for (auto& q : cues_)
+        if (q.endMarker == id) {
+            q.endMarker.clear();
+            cuesChanged = true;
+        }
+    if (cuesChanged) ++cuesGen_;
     ++markersGen_;
     markDirty();
     return true;

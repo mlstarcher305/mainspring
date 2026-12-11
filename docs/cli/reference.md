@@ -2899,3 +2899,186 @@ Example, keep automation where it is when clips move:
 ```sh
 signalbox mixer set-automation-follows-clips false
 ```
+
+## transport
+
+### signalbox transport set-quantize
+
+Set launch quantize: when locates, Stop and cue jumps happen while playing.
+
+```
+signalbox transport set-quantize <quantize>
+```
+
+- `<quantize>` ("none" | "1/4" | "1/2" | "1bar" | "2bars" | "4bars" | "8bars"): none, 1/4, 1/2, 1bar, 2bars, 4bars or 8bars.
+
+Example, jumps wait for the next bar:
+
+```sh
+signalbox transport set-quantize 1bar
+```
+
+## cues
+
+### signalbox cues list
+
+The cue list, in play order, and where the playhead is in it.
+
+```
+signalbox cues list
+```
+
+Example, no cues yet:
+
+```sh
+signalbox cues list
+```
+
+### signalbox cues add
+
+Add a cue that starts at a marker.
+
+```
+signalbox cues add <marker> [--index <integer>] [--follow <string>] [--wait <number>] [--end <json>] [--name <json>]
+```
+
+- `<marker>` (string): The marker it starts at.
+- `--index` (integer): Where in the list (0 is first); left out to add it at the end.
+- `--follow` ("next" | "stop" | "wait" | "loop"): What happens at its end.
+- `--wait` (number): Seconds before the next cue plays, for follow wait (up to an hour).
+- `--end` (json): The marker it ends at; null or left out for the next marker in time.
+- `--name` (json): Its own name; null or left out to use the marker's.
+
+Example, cue the verse:
+
+```sh
+signalbox cues add m1
+```
+
+### signalbox cues update
+
+Change a cue's marker, end, name, follow action or wait.
+
+```
+signalbox cues update <id> [--marker <string>] [--follow <string>] [--wait <number>] [--end <json>] [--name <json>]
+```
+
+- `<id>` (string): The cue.
+- `--marker` (string): The marker it starts at.
+- `--follow` ("next" | "stop" | "wait" | "loop"): What happens at its end.
+- `--wait` (number): Seconds before the next cue plays, for follow wait (up to an hour).
+- `--end` (json): The marker it ends at; null or left out for the next marker in time.
+- `--name` (json): Its own name; null or left out to use the marker's.
+
+Example, stop after the verse, wait 4 seconds, then play on:
+
+```sh
+signalbox cues update q1 --follow wait --wait 4
+```
+
+### signalbox cues remove
+
+Remove a cue (its marker stays).
+
+```
+signalbox cues remove <id>
+```
+
+- `<id>` (string): The cue.
+
+Example, remove a cue:
+
+```sh
+signalbox cues remove q1
+```
+
+### signalbox cues move
+
+Move a cue to another place in the play order.
+
+```
+signalbox cues move <id> <index>
+```
+
+- `<id>` (string): The cue.
+- `<index>` (integer): Its new place (0 is first).
+
+Example, play the chorus first:
+
+```sh
+signalbox cues move q2 0
+```
+
+### signalbox cues from-markers
+
+Replace the cue list with one cue per marker, in time order, each going on to the next.
+
+```
+signalbox cues from-markers
+```
+
+Example, cue every marker:
+
+```sh
+signalbox cues from-markers
+```
+
+### signalbox cues get
+
+Where the playhead is in the cue list.
+
+```
+signalbox cues get
+```
+
+Example, outside every cue:
+
+```sh
+signalbox cues get
+```
+
+### signalbox cues go
+
+Go: the one button for playing a cue list.
+
+```
+signalbox cues go
+```
+
+Example, go from the top:
+
+```sh
+signalbox cues go
+```
+
+### signalbox cues jump
+
+Go to a cue: now, at the next bar, or at the end of the cue playing.
+
+```
+signalbox cues jump <cue> [--when <string>] [--play]
+```
+
+- `<cue>` (string): The cue.
+- `--when` ("now" | "bar" | "end"): now (the default), bar (the next bar line of the first clock) or end (of the cue playing).
+- `--play` (boolean): Start playing when stopped (default true).
+
+Example, stand ready at the chorus:
+
+```sh
+signalbox cues jump q2 --play false
+```
+
+### signalbox cues cancel
+
+Drop a queued jump and stop a wait from playing.
+
+```
+signalbox cues cancel
+```
+
+Example, nothing to cancel:
+
+```sh
+signalbox cues cancel
+```

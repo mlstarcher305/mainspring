@@ -172,7 +172,15 @@ ignored when opening. A signal track has a `"signal"` object: `type`, `port`, `l
 Markers are an optional top-level `"markers"` list: `[{ "id": "m1", "name": "Chorus", "seconds": 32, "colour": 3 }]`,
 in seconds from the start of the timeline (so the same on every clock), sorted by time. `colour` is an
 index into the theme's clock colours and is left out for the default. Adding, moving, renaming and removing
-markers can be undone. The app's `"ui"` object may hold `trackHeights` and `foldedGroups` (groups folded
+markers can be undone.
+
+The cue list is an optional top-level `"cues"` list, in play order:
+`[{ "id": "q1", "marker": "m1", "follow": "next" }, { "id": "q2", "marker": "m3", "end": "m4", "name": "Outro", "follow": "wait", "wait": 4 }]`.
+`marker` is where the cue starts; `end` (left out for the next marker in time) where it ends; `name` (left out
+to show the marker's name); `follow` is `next`, `stop`, `wait` or `loop`, and `wait` is in seconds. Removing a
+marker removes the cues that start at it. Cue edits can be undone. See [PERFORMANCE.md](PERFORMANCE.md#the-cue-list).
+
+The app's `"ui"` object may hold `trackHeights` and `foldedGroups` (groups folded
 away in the arrangement); it is not part of undo.
 
 ## MIDI effects

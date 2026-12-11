@@ -47,6 +47,7 @@ struct ExtensionManifest {
         std::string title;
         std::string region;  // left, right, bottom or floating
         std::string page;    // file inside the panel folder
+        std::string icon;    // a built-in icon name for the rails' icon strips; "" = first letter
     };
     std::vector<View> views;
     json hashes = json::object();  // file -> "sha256-<hex>", checked when present

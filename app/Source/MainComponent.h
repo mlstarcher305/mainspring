@@ -16,6 +16,7 @@
 #include "ArrangeView.h"
 #include "BrowserView.h"
 #include "LibraryView.h"
+#include "CueListView.h"
 #include "DeviceView.h"
 #include "ExtensionPage.h"
 #include "MixerView.h"
@@ -52,6 +53,8 @@ class MainComponent final : public juce::Component,
 public:
     // Shows or hides the mix view (M).
     void showMixer();
+    // Shows a registered view ("cues", "stage", an extension's) by id.
+    void showView(const std::string& id) { workbench_.showView(id); }
     // Opens the Settings window at a page ("audio", "plugins", "extensions",
     // "appearance", "remote").
     void showSettings(const juce::String& page = {});
@@ -114,6 +117,7 @@ public:
         cmdGoToStart, cmdGoToEnd, cmdZoomIn, cmdZoomOut, cmdZoomFit,
         cmdSplit, cmdDuplicate, cmdDelete, cmdFoldGroups, cmdUnfoldGroups,
         cmdShortcuts, cmdAddMarker, cmdPrevMarker, cmdNextMarker, cmdViewBrowser, cmdImport,
+        cmdCueGo, cmdViewCues, cmdViewStage,
         cmdExportMix, cmdCopy, cmdPaste, cmdAddDrums, cmdSnap,
         cmdFindMissing,
     };
@@ -244,6 +248,9 @@ private:
     IconButton loopButton_{"loop", "Loop on or off (Cmd-L). Drag in the top of the ruler to set the loop; drag across "
                                    "the lanes and press Cmd-L to loop that range."};
     IconButton syncButton_{"sync", "Ableton Link, MIDI clock in and MIDI clock out"};
+    IconButton quantizeButton_{"quantize", "Launch quantize: while playing, clicks in the ruler, Stop and cue jumps wait for the "
+                                       "next beat or bar of the first clock, so playback stays in time"};
+    void showQuantizeMenu();
     IconButton snapButton_{"snap", "Snap to grid on or off (Cmd-4). Hold Alt (Option) while dragging to move freely."};
     juce::ComboBox gridBox_;
     void updateSnapControls();
@@ -292,6 +299,7 @@ private:
     std::unique_ptr<LibraryView> library_;  // view "browser", left rail by default, LibraryView.cpp
     std::unique_ptr<PluginCatalog> catalog_;  // ~/.signalbox/plugins.json
     std::unique_ptr<juce::ChangeListener> catalogWatcher_;  // refreshes the library when plugins turn on or off
+    std::unique_ptr<CueListView> cues_, stage_;  // the cue list (right rail) and its stage view (floating)
     juce::File importFolder() const;  // where converted audio goes
     // Control changes for MIDI learn and learned controls (message thread).
     class ControlInput;

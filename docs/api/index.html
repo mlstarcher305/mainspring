@@ -47,6 +47,7 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#transport.record">transport.record</a>
 <a href="#transport.locate">transport.locate</a>
 <a href="#transport.setLoop">transport.setLoop</a>
+<a href="#transport.setQuantize">transport.setQuantize</a>
 <h2>clocks</h2>
 <a href="#clocks.list">clocks.list</a>
 <a href="#clocks.get">clocks.get</a>
@@ -234,6 +235,17 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#midifx.setBypass">midifx.setBypass</a>
 <a href="#midifx.setParameter">midifx.setParameter</a>
 <a href="#midifx.catalog">midifx.catalog</a>
+<h2>cues</h2>
+<a href="#cues.list">cues.list</a>
+<a href="#cues.add">cues.add</a>
+<a href="#cues.update">cues.update</a>
+<a href="#cues.remove">cues.remove</a>
+<a href="#cues.move">cues.move</a>
+<a href="#cues.fromMarkers">cues.fromMarkers</a>
+<a href="#cues.get">cues.get</a>
+<a href="#cues.go">cues.go</a>
+<a href="#cues.jump">cues.jump</a>
+<a href="#cues.cancel">cues.cancel</a>
 <h2>Event notifications</h2>
 <a href="#event-transport.changed">transport.changed</a>
 <a href="#event-clocks.tick">clocks.tick</a>
@@ -257,6 +269,8 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#event-markers.changed">markers.changed</a>
 <a href="#event-performance.dropout">performance.dropout</a>
 <a href="#event-samples.changed">samples.changed</a>
+<a href="#event-cues.changed">cues.changed</a>
+<a href="#event-cues.state">cues.state</a>
 <h2>Types</h2>
 <a href="#type-ClockId">ClockId</a>
 <a href="#type-TrackId">TrackId</a>
@@ -355,6 +369,12 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#type-MidiEffectChoice">MidiEffectChoice</a>
 <a href="#type-TrackKindSlotFx">TrackKindSlotFx</a>
 <a href="#type-AutomationMode">AutomationMode</a>
+<a href="#type-CueId">CueId</a>
+<a href="#type-CueFollow">CueFollow</a>
+<a href="#type-Cue">Cue</a>
+<a href="#type-CueState">CueState</a>
+<a href="#type-CueList">CueList</a>
+<a href="#type-LaunchQuantize">LaunchQuantize</a>
 </nav><main>
 <h1 class="title">Signalbox API</h1><p class="lead">Control Signalbox from outside the app. Every call is JSON-RPC 2.0 over a WebSocket at ws://&lt;host&gt;:7400/api, and most calls can also be sent as OSC messages over UDP to port 7401. This file is the single source of truth: the server validates every request against it, and the TypeScript SDK, the reference docs and the contract tests are generated from it.</p>
 <h2 class="sec">Concepts</h2>
@@ -512,7 +532,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 <div class="lbl">OSC</div><pre>/signalbox/transport/record true</pre>
 </section>
 <section class="m" id="transport.locate"><h3>transport.locate</h3><p class="sum">Move the playhead.</p>
-<p class="desc">Every clock jumps to where it would be at that moment. Works while playing or stopped.</p>
+<p class="desc">Every clock jumps to where it would be at that moment. Works while playing or stopped. While playing with launch quantize on, it waits for the next grid line (see transport.setQuantize).</p>
 <div class="tags"><span class="tag">OSC /signalbox/transport/locate seconds</span><span class="tag">sends transport.changed</span></div>
 <table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
 <tr><td><code>seconds</code> <span class="req">required</span></td><td><code>number</code></td><td>Where to go, in seconds from the start of the timeline. <span style="color:var(--muted)">(≥ 0)</span></td></tr>
@@ -576,6 +596,39 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   }
 }</pre></div></div>
 <div class="lbl">OSC</div><pre>/signalbox/transport/setLoop true 0 4</pre>
+</section>
+<section class="m" id="transport.setQuantize"><h3>transport.setQuantize</h3><p class="sum">Set launch quantize: when locates, Stop and cue jumps happen while playing.</p>
+<p class="desc">Saved with the project. See LaunchQuantize.</p>
+<div class="tags"><span class="tag">OSC /signalbox/transport/setQuantize quantize</span><span class="tag">sends transport.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>quantize</code> <span class="req">required</span></td><td><code>LaunchQuantize</code></td><td>none, 1/4, 1/2, 1bar, 2bars, 4bars or 8bars. <span style="color:var(--muted)">(one of &quot;none&quot;, &quot;1/4&quot;, &quot;1/2&quot;, &quot;1bar&quot;, &quot;2bars&quot;, &quot;4bars&quot;, &quot;8bars&quot;)</span></td></tr>
+</table>
+<div>Result: <code><a href="#type-TransportState">TransportState</a></code></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Jumps wait for the next bar</div>
+<pre>await ms.transport.setQuantize({ quantize: &quot;1bar&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;transport.setQuantize&quot;,
+  &quot;params&quot;: {
+    &quot;quantize&quot;: &quot;1bar&quot;
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;playing&quot;: false,
+  &quot;recording&quot;: false,
+  &quot;sampleRate&quot;: 48000,
+  &quot;positionSamples&quot;: 0,
+  &quot;positionSeconds&quot;: 0,
+  &quot;loop&quot;: {
+    &quot;enabled&quot;: false,
+    &quot;startSeconds&quot;: 0,
+    &quot;endSeconds&quot;: 0
+  },
+  &quot;quantize&quot;: &quot;1bar&quot;,
+  &quot;pending&quot;: null
+}</pre></div></div>
+<div class="lbl">OSC</div><pre>/signalbox/transport/setQuantize &quot;1bar&quot;</pre>
 </section>
 <h2 class="sec">clocks</h2>
 <section class="m" id="clocks.list"><h3>clocks.list</h3><p class="sum">List every clock with its tempo, meter, link and position.</p>
@@ -6242,7 +6295,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 <p class="desc">Adds the named events to this connection's subscriptions. The server then sends a notification whose method is the event name each time the event happens. Over OSC this method is not available.</p>
 <div class="tags"><span class="tag">WebSocket only</span></div>
 <table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
-<tr><td><code>events</code> <span class="req">required</span></td><td><code>EventName[]</code></td><td>Event names, from the Events section. <span style="color:var(--muted)">(at least 1 item, each one of &quot;transport.changed&quot;, &quot;clocks.tick&quot;, &quot;clocks.changed&quot;, &quot;tracks.changed&quot;, &quot;track.changed&quot;, &quot;clips.changed&quot;, &quot;slot.changed&quot;, &quot;mixer.changed&quot;, &quot;export.progress&quot;, &quot;project.changed&quot;, &quot;recording.finished&quot;, &quot;session.error&quot;, &quot;extensions.changed&quot;, &quot;extensions.log&quot;, &quot;ports.frame&quot;, &quot;show.changed&quot;, &quot;bus.message&quot;, &quot;theme.changed&quot;, &quot;layout.changed&quot;, &quot;markers.changed&quot;, &quot;performance.dropout&quot;, &quot;samples.changed&quot;)</span></td></tr>
+<tr><td><code>events</code> <span class="req">required</span></td><td><code>EventName[]</code></td><td>Event names, from the Events section. <span style="color:var(--muted)">(at least 1 item, each one of &quot;transport.changed&quot;, &quot;clocks.tick&quot;, &quot;clocks.changed&quot;, &quot;tracks.changed&quot;, &quot;track.changed&quot;, &quot;clips.changed&quot;, &quot;slot.changed&quot;, &quot;mixer.changed&quot;, &quot;export.progress&quot;, &quot;project.changed&quot;, &quot;recording.finished&quot;, &quot;session.error&quot;, &quot;extensions.changed&quot;, &quot;extensions.log&quot;, &quot;ports.frame&quot;, &quot;show.changed&quot;, &quot;bus.message&quot;, &quot;theme.changed&quot;, &quot;layout.changed&quot;, &quot;markers.changed&quot;, &quot;performance.dropout&quot;, &quot;samples.changed&quot;, &quot;cues.changed&quot;, &quot;cues.state&quot;)</span></td></tr>
 </table>
 <div>Result: <code><a href="#type-Subscriptions">Subscriptions</a></code></div>
 <div class="lbl" style="margin-top:14px;font-weight:600">Follow the clocks</div>
@@ -6268,7 +6321,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 <section class="m" id="events.unsubscribe"><h3>events.unsubscribe</h3><p class="sum">Stop receiving events.</p>
 <div class="tags"><span class="tag">WebSocket only</span></div>
 <table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
-<tr><td><code>events</code> <span class="req">required</span></td><td><code>EventName[]</code></td><td>Event names to drop. <span style="color:var(--muted)">(at least 1 item, each one of &quot;transport.changed&quot;, &quot;clocks.tick&quot;, &quot;clocks.changed&quot;, &quot;tracks.changed&quot;, &quot;track.changed&quot;, &quot;clips.changed&quot;, &quot;slot.changed&quot;, &quot;mixer.changed&quot;, &quot;export.progress&quot;, &quot;project.changed&quot;, &quot;recording.finished&quot;, &quot;session.error&quot;, &quot;extensions.changed&quot;, &quot;extensions.log&quot;, &quot;ports.frame&quot;, &quot;show.changed&quot;, &quot;bus.message&quot;, &quot;theme.changed&quot;, &quot;layout.changed&quot;, &quot;markers.changed&quot;, &quot;performance.dropout&quot;, &quot;samples.changed&quot;)</span></td></tr>
+<tr><td><code>events</code> <span class="req">required</span></td><td><code>EventName[]</code></td><td>Event names to drop. <span style="color:var(--muted)">(at least 1 item, each one of &quot;transport.changed&quot;, &quot;clocks.tick&quot;, &quot;clocks.changed&quot;, &quot;tracks.changed&quot;, &quot;track.changed&quot;, &quot;clips.changed&quot;, &quot;slot.changed&quot;, &quot;mixer.changed&quot;, &quot;export.progress&quot;, &quot;project.changed&quot;, &quot;recording.finished&quot;, &quot;session.error&quot;, &quot;extensions.changed&quot;, &quot;extensions.log&quot;, &quot;ports.frame&quot;, &quot;show.changed&quot;, &quot;bus.message&quot;, &quot;theme.changed&quot;, &quot;layout.changed&quot;, &quot;markers.changed&quot;, &quot;performance.dropout&quot;, &quot;samples.changed&quot;, &quot;cues.changed&quot;, &quot;cues.state&quot;)</span></td></tr>
 </table>
 <div>Result: <code><a href="#type-Subscriptions">Subscriptions</a></code></div>
 <div class="lbl" style="margin-top:14px;font-weight:600">Drop clock ticks</div>
@@ -8469,6 +8522,403 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 }</pre></div></div>
 <div class="lbl">OSC</div><pre>/signalbox/midifx/catalog</pre>
 </section>
+<h2 class="sec">cues</h2>
+<section class="m" id="cues.list"><h3>cues.list</h3><p class="sum">The cue list, in play order, and where the playhead is in it.</p>
+<div class="tags"><span class="tag">WebSocket only</span></div>
+<div>Result: <code><a href="#type-CueList">CueList</a></code></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">No cues yet</div>
+<pre>await ms.cues.list();</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;cues.list&quot;,
+  &quot;params&quot;: {}
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;cues&quot;: [],
+  &quot;state&quot;: {
+    &quot;current&quot;: null,
+    &quot;queued&quot;: null,
+    &quot;queuedWhen&quot;: null,
+    &quot;waitLeft&quot;: null,
+    &quot;playing&quot;: false,
+    &quot;positionSeconds&quot;: 0,
+    &quot;startSeconds&quot;: null,
+    &quot;endSeconds&quot;: null
+  }
+}</pre></div></div>
+</section>
+<section class="m" id="cues.add"><h3>cues.add</h3><p class="sum">Add a cue that starts at a marker.</p>
+<p class="desc">Undoable. It ends at the next marker in time unless given an end, and goes on to the next cue unless given another follow action.</p>
+<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends cues.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>marker</code> <span class="req">required</span></td><td><code>MarkerId</code></td><td>The marker it starts at. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>index</code></td><td><code>number</code></td><td>Where in the list (0 is first); left out to add it at the end. <span style="color:var(--muted)">(≥ 0)</span></td></tr>
+<tr><td><code>follow</code></td><td><code>CueFollow</code></td><td>What happens at its end. <span style="color:var(--muted)">(one of &quot;next&quot;, &quot;stop&quot;, &quot;wait&quot;, &quot;loop&quot;)</span></td></tr>
+<tr><td><code>wait</code></td><td><code>number</code></td><td>Seconds before the next cue plays, for follow wait (up to an hour). <span style="color:var(--muted)">(≥ 0, ≤ 3600)</span></td></tr>
+<tr><td><code>end</code></td><td><code>string | null</code></td><td>The marker it ends at; null or left out for the next marker in time. <span style="color:var(--muted)">(up to 64 characters)</span></td></tr>
+<tr><td><code>name</code></td><td><code>string | null</code></td><td>Its own name; null or left out to use the marker's. <span style="color:var(--muted)">(1 to 200 characters)</span></td></tr>
+</table>
+<div>Result: <code><a href="#type-Cue">Cue</a></code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value, <code>1010</code> Show-safe mode is on</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Cue the verse <span style="font-weight:400">(after markers.add, markers.add)</span></div>
+<pre>await ms.cues.add({ marker: &quot;m1&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;cues.add&quot;,
+  &quot;params&quot;: {
+    &quot;marker&quot;: &quot;m1&quot;
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;id&quot;: &quot;q1&quot;,
+  &quot;marker&quot;: &quot;m1&quot;,
+  &quot;end&quot;: null,
+  &quot;name&quot;: null,
+  &quot;title&quot;: &quot;Verse&quot;,
+  &quot;follow&quot;: &quot;next&quot;,
+  &quot;wait&quot;: 0,
+  &quot;startSeconds&quot;: 8,
+  &quot;endSeconds&quot;: 24
+}</pre></div></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Vamp the chorus <span style="font-weight:400">(after markers.add, markers.add)</span></div>
+<pre>await ms.cues.add({ marker: &quot;m2&quot;, follow: &quot;loop&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;cues.add&quot;,
+  &quot;params&quot;: {
+    &quot;marker&quot;: &quot;m2&quot;,
+    &quot;follow&quot;: &quot;loop&quot;
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;id&quot;: &quot;q1&quot;,
+  &quot;marker&quot;: &quot;m2&quot;,
+  &quot;end&quot;: null,
+  &quot;name&quot;: null,
+  &quot;title&quot;: &quot;Chorus&quot;,
+  &quot;follow&quot;: &quot;loop&quot;,
+  &quot;wait&quot;: 0,
+  &quot;startSeconds&quot;: 24,
+  &quot;endSeconds&quot;: null
+}</pre></div></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">An unknown marker is not found</div>
+<pre>await ms.cues.add({ marker: &quot;m9&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;cues.add&quot;,
+  &quot;params&quot;: {
+    &quot;marker&quot;: &quot;m9&quot;
+  }
+}</pre></div><div><div class="lbl">Error</div><pre>error 1001 (NotFound)</pre></div></div>
+</section>
+<section class="m" id="cues.update"><h3>cues.update</h3><p class="sum">Change a cue's marker, end, name, follow action or wait.</p>
+<p class="desc">Undoable. Only the fields given change.</p>
+<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends cues.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>id</code> <span class="req">required</span></td><td><code>CueId</code></td><td>The cue. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>marker</code></td><td><code>MarkerId</code></td><td>The marker it starts at. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>follow</code></td><td><code>CueFollow</code></td><td>What happens at its end. <span style="color:var(--muted)">(one of &quot;next&quot;, &quot;stop&quot;, &quot;wait&quot;, &quot;loop&quot;)</span></td></tr>
+<tr><td><code>wait</code></td><td><code>number</code></td><td>Seconds before the next cue plays, for follow wait (up to an hour). <span style="color:var(--muted)">(≥ 0, ≤ 3600)</span></td></tr>
+<tr><td><code>end</code></td><td><code>string | null</code></td><td>The marker it ends at; null or left out for the next marker in time. <span style="color:var(--muted)">(up to 64 characters)</span></td></tr>
+<tr><td><code>name</code></td><td><code>string | null</code></td><td>Its own name; null or left out to use the marker's. <span style="color:var(--muted)">(1 to 200 characters)</span></td></tr>
+</table>
+<div>Result: <code><a href="#type-Cue">Cue</a></code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value, <code>1010</code> Show-safe mode is on</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Stop after the verse, wait 4 seconds, then play on <span style="font-weight:400">(after markers.add, markers.add, cues.add)</span></div>
+<pre>await ms.cues.update({ id: &quot;q1&quot;, follow: &quot;wait&quot;, wait: 4 });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;cues.update&quot;,
+  &quot;params&quot;: {
+    &quot;id&quot;: &quot;q1&quot;,
+    &quot;follow&quot;: &quot;wait&quot;,
+    &quot;wait&quot;: 4
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;id&quot;: &quot;q1&quot;,
+  &quot;marker&quot;: &quot;m1&quot;,
+  &quot;end&quot;: null,
+  &quot;name&quot;: null,
+  &quot;title&quot;: &quot;Verse&quot;,
+  &quot;follow&quot;: &quot;wait&quot;,
+  &quot;wait&quot;: 4,
+  &quot;startSeconds&quot;: 8,
+  &quot;endSeconds&quot;: 24
+}</pre></div></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">An unknown cue is not found</div>
+<pre>await ms.cues.update({ id: &quot;q9&quot;, follow: &quot;stop&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;cues.update&quot;,
+  &quot;params&quot;: {
+    &quot;id&quot;: &quot;q9&quot;,
+    &quot;follow&quot;: &quot;stop&quot;
+  }
+}</pre></div><div><div class="lbl">Error</div><pre>error 1001 (NotFound)</pre></div></div>
+</section>
+<section class="m" id="cues.remove"><h3>cues.remove</h3><p class="sum">Remove a cue (its marker stays).</p>
+<p class="desc">Undoable.</p>
+<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends cues.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>id</code> <span class="req">required</span></td><td><code>CueId</code></td><td>The cue. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+</table>
+<div>Result: <code>{ removed: CueId; }</code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1010</code> Show-safe mode is on</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Remove a cue <span style="font-weight:400">(after markers.add, markers.add, cues.add)</span></div>
+<pre>await ms.cues.remove({ id: &quot;q1&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;cues.remove&quot;,
+  &quot;params&quot;: {
+    &quot;id&quot;: &quot;q1&quot;
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;removed&quot;: &quot;q1&quot;
+}</pre></div></div>
+</section>
+<section class="m" id="cues.move"><h3>cues.move</h3><p class="sum">Move a cue to another place in the play order.</p>
+<p class="desc">Undoable.</p>
+<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends cues.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>id</code> <span class="req">required</span></td><td><code>CueId</code></td><td>The cue. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>index</code> <span class="req">required</span></td><td><code>number</code></td><td>Its new place (0 is first). <span style="color:var(--muted)">(≥ 0)</span></td></tr>
+</table>
+<div>Result: <code><a href="#type-CueList">CueList</a></code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1010</code> Show-safe mode is on</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Play the chorus first <span style="font-weight:400">(after markers.add, markers.add, cues.fromMarkers)</span></div>
+<pre>await ms.cues.move({ id: &quot;q2&quot;, index: 0 });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;cues.move&quot;,
+  &quot;params&quot;: {
+    &quot;id&quot;: &quot;q2&quot;,
+    &quot;index&quot;: 0
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;cues&quot;: [
+    {
+      &quot;id&quot;: &quot;q2&quot;,
+      &quot;marker&quot;: &quot;m2&quot;,
+      &quot;end&quot;: null,
+      &quot;name&quot;: null,
+      &quot;title&quot;: &quot;Chorus&quot;,
+      &quot;follow&quot;: &quot;next&quot;,
+      &quot;wait&quot;: 0,
+      &quot;startSeconds&quot;: 24,
+      &quot;endSeconds&quot;: null
+    },
+    {
+      &quot;id&quot;: &quot;q1&quot;,
+      &quot;marker&quot;: &quot;m1&quot;,
+      &quot;end&quot;: null,
+      &quot;name&quot;: null,
+      &quot;title&quot;: &quot;Verse&quot;,
+      &quot;follow&quot;: &quot;next&quot;,
+      &quot;wait&quot;: 0,
+      &quot;startSeconds&quot;: 8,
+      &quot;endSeconds&quot;: 24
+    }
+  ],
+  &quot;state&quot;: {
+    &quot;current&quot;: null,
+    &quot;queued&quot;: null,
+    &quot;queuedWhen&quot;: null,
+    &quot;waitLeft&quot;: null,
+    &quot;playing&quot;: false,
+    &quot;positionSeconds&quot;: 0,
+    &quot;startSeconds&quot;: null,
+    &quot;endSeconds&quot;: null
+  }
+}</pre></div></div>
+</section>
+<section class="m" id="cues.fromMarkers"><h3>cues.fromMarkers</h3><p class="sum">Replace the cue list with one cue per marker, in time order, each going on to the next.</p>
+<p class="desc">Undoable. A quick start: then reorder and change follow actions.</p>
+<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends cues.changed</span></div>
+<div>Result: <code><a href="#type-CueList">CueList</a></code></div>
+<div style="margin-top:6px">Errors: <code>1010</code> Show-safe mode is on</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Cue every marker <span style="font-weight:400">(after markers.add, markers.add)</span></div>
+<pre>await ms.cues.fromMarkers();</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;cues.fromMarkers&quot;,
+  &quot;params&quot;: {}
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;cues&quot;: [
+    {
+      &quot;id&quot;: &quot;q1&quot;,
+      &quot;marker&quot;: &quot;m1&quot;,
+      &quot;end&quot;: null,
+      &quot;name&quot;: null,
+      &quot;title&quot;: &quot;Verse&quot;,
+      &quot;follow&quot;: &quot;next&quot;,
+      &quot;wait&quot;: 0,
+      &quot;startSeconds&quot;: 8,
+      &quot;endSeconds&quot;: 24
+    },
+    {
+      &quot;id&quot;: &quot;q2&quot;,
+      &quot;marker&quot;: &quot;m2&quot;,
+      &quot;end&quot;: null,
+      &quot;name&quot;: null,
+      &quot;title&quot;: &quot;Chorus&quot;,
+      &quot;follow&quot;: &quot;next&quot;,
+      &quot;wait&quot;: 0,
+      &quot;startSeconds&quot;: 24,
+      &quot;endSeconds&quot;: null
+    }
+  ],
+  &quot;state&quot;: {
+    &quot;current&quot;: null,
+    &quot;queued&quot;: null,
+    &quot;queuedWhen&quot;: null,
+    &quot;waitLeft&quot;: null,
+    &quot;playing&quot;: false,
+    &quot;positionSeconds&quot;: 0,
+    &quot;startSeconds&quot;: null,
+    &quot;endSeconds&quot;: null
+  }
+}</pre></div></div>
+</section>
+<section class="m" id="cues.get"><h3>cues.get</h3><p class="sum">Where the playhead is in the cue list.</p>
+<div class="tags"><span class="tag">WebSocket only</span></div>
+<div>Result: <code><a href="#type-CueState">CueState</a></code></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Outside every cue</div>
+<pre>await ms.cues.get();</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;cues.get&quot;,
+  &quot;params&quot;: {}
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;current&quot;: null,
+  &quot;queued&quot;: null,
+  &quot;queuedWhen&quot;: null,
+  &quot;waitLeft&quot;: null,
+  &quot;playing&quot;: false,
+  &quot;positionSeconds&quot;: 0,
+  &quot;startSeconds&quot;: null,
+  &quot;endSeconds&quot;: null
+}</pre></div></div>
+</section>
+<section class="m" id="cues.go"><h3>cues.go</h3><p class="sum">Go: the one button for playing a cue list.</p>
+<p class="desc">Stopped, it plays the current cue (or the first). While a wait counts down, it plays the next cue now. While playing, it queues the next cue for the end of this one, which also ends a loop and skips a stop.</p>
+<div class="tags"><span class="tag">OSC /signalbox/cues/go</span><span class="tag">sends cues.state</span><span class="tag">sends transport.changed</span></div>
+<div>Result: <code><a href="#type-CueState">CueState</a></code></div>
+<div style="margin-top:6px">Errors: <code>1004</code> Invalid value</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Go from the top <span style="font-weight:400">(after markers.add, markers.add, cues.fromMarkers)</span></div>
+<pre>await ms.cues.go();</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;cues.go&quot;,
+  &quot;params&quot;: {}
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;current&quot;: &quot;q1&quot;,
+  &quot;queued&quot;: null,
+  &quot;queuedWhen&quot;: null,
+  &quot;waitLeft&quot;: null,
+  &quot;playing&quot;: true,
+  &quot;positionSeconds&quot;: 8,
+  &quot;startSeconds&quot;: 8,
+  &quot;endSeconds&quot;: 24
+}</pre></div></div>
+<div class="lbl">OSC</div><pre>/signalbox/cues/go</pre>
+<div class="lbl" style="margin-top:14px;font-weight:600">An empty list can't go</div>
+<pre>await ms.cues.go();</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;cues.go&quot;,
+  &quot;params&quot;: {}
+}</pre></div><div><div class="lbl">Error</div><pre>error 1004 (InvalidValue)</pre></div></div>
+<div class="lbl">OSC</div><pre>/signalbox/cues/go</pre>
+</section>
+<section class="m" id="cues.jump"><h3>cues.jump</h3><p class="sum">Go to a cue: now, at the next bar, or at the end of the cue playing.</p>
+<p class="desc">While stopped it goes there at once, and plays if play is true (otherwise it stands ready there for Go). A queued jump can be dropped with cues.cancel.</p>
+<div class="tags"><span class="tag">OSC /signalbox/cues/jump cue when</span><span class="tag">sends cues.state</span><span class="tag">sends transport.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>cue</code> <span class="req">required</span></td><td><code>CueId</code></td><td>The cue. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>when</code></td><td><code>&quot;now&quot; | &quot;bar&quot; | &quot;end&quot;</code></td><td>now (the default), bar (the next bar line of the first clock) or end (of the cue playing). <span style="color:var(--muted)">(one of &quot;now&quot;, &quot;bar&quot;, &quot;end&quot;)</span></td></tr>
+<tr><td><code>play</code></td><td><code>boolean</code></td><td>Start playing when stopped (default true).</td></tr>
+</table>
+<div>Result: <code><a href="#type-CueState">CueState</a></code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Stand ready at the chorus <span style="font-weight:400">(after markers.add, markers.add, cues.fromMarkers)</span></div>
+<pre>await ms.cues.jump({ cue: &quot;q2&quot;, play: false });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;cues.jump&quot;,
+  &quot;params&quot;: {
+    &quot;cue&quot;: &quot;q2&quot;,
+    &quot;play&quot;: false
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;current&quot;: &quot;q2&quot;,
+  &quot;queued&quot;: null,
+  &quot;queuedWhen&quot;: null,
+  &quot;waitLeft&quot;: null,
+  &quot;playing&quot;: false,
+  &quot;positionSeconds&quot;: 24,
+  &quot;startSeconds&quot;: 24,
+  &quot;endSeconds&quot;: null
+}</pre></div></div>
+<div class="lbl">OSC</div><pre>/signalbox/cues/jump &quot;q2&quot;</pre>
+<div class="lbl" style="margin-top:14px;font-weight:600">An unknown cue is not found</div>
+<pre>await ms.cues.jump({ cue: &quot;q9&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;cues.jump&quot;,
+  &quot;params&quot;: {
+    &quot;cue&quot;: &quot;q9&quot;
+  }
+}</pre></div><div><div class="lbl">Error</div><pre>error 1001 (NotFound)</pre></div></div>
+<div class="lbl">OSC</div><pre>/signalbox/cues/jump &quot;q9&quot;</pre>
+</section>
+<section class="m" id="cues.cancel"><h3>cues.cancel</h3><p class="sum">Drop a queued jump and stop a wait from playing.</p>
+<div class="tags"><span class="tag">OSC /signalbox/cues/cancel</span></div>
+<div>Result: <code><a href="#type-CueState">CueState</a></code></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Nothing to cancel</div>
+<pre>await ms.cues.cancel();</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;cues.cancel&quot;,
+  &quot;params&quot;: {}
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;current&quot;: null,
+  &quot;queued&quot;: null,
+  &quot;queuedWhen&quot;: null,
+  &quot;waitLeft&quot;: null,
+  &quot;playing&quot;: false,
+  &quot;positionSeconds&quot;: 0,
+  &quot;startSeconds&quot;: null,
+  &quot;endSeconds&quot;: null
+}</pre></div></div>
+<div class="lbl">OSC</div><pre>/signalbox/cues/cancel</pre>
+</section>
 <h2 class="sec">Events</h2>
 <section class="m" id="event-transport.changed"><h3>transport.changed</h3><p class="sum">The transport started, stopped, started or stopped recording, moved, or its loop changed.</p>
 <pre>ms.on('transport.changed', (data) =&gt; { ... });</pre>
@@ -8940,6 +9390,53 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
     &quot;samples&quot;: 1520
   }
 }</pre></section>
+<section class="m" id="event-cues.changed"><h3>cues.changed</h3><p class="sum">The cue list changed: a cue was added, removed, moved or changed, or a marker it uses moved.</p>
+<pre>ms.on('cues.changed', (data) =&gt; { ... });</pre>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;method&quot;: &quot;cues.changed&quot;,
+  &quot;params&quot;: {
+    &quot;cues&quot;: [
+      {
+        &quot;id&quot;: &quot;q1&quot;,
+        &quot;marker&quot;: &quot;m1&quot;,
+        &quot;end&quot;: null,
+        &quot;name&quot;: null,
+        &quot;title&quot;: &quot;Verse&quot;,
+        &quot;follow&quot;: &quot;next&quot;,
+        &quot;wait&quot;: 0,
+        &quot;startSeconds&quot;: 8,
+        &quot;endSeconds&quot;: 24
+      }
+    ],
+    &quot;state&quot;: {
+      &quot;current&quot;: null,
+      &quot;queued&quot;: null,
+      &quot;queuedWhen&quot;: null,
+      &quot;waitLeft&quot;: null,
+      &quot;playing&quot;: false,
+      &quot;positionSeconds&quot;: 0,
+      &quot;startSeconds&quot;: null,
+      &quot;endSeconds&quot;: null
+    }
+  }
+}</pre></section>
+<section class="m" id="event-cues.state"><h3>cues.state</h3><p class="sum">The current cue, a queued jump or a wait changed: a cue started, stopped, or is counting down.</p>
+<pre>ms.on('cues.state', (data) =&gt; { ... });</pre>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;method&quot;: &quot;cues.state&quot;,
+  &quot;params&quot;: {
+    &quot;current&quot;: &quot;q1&quot;,
+    &quot;queued&quot;: null,
+    &quot;queuedWhen&quot;: null,
+    &quot;waitLeft&quot;: null,
+    &quot;playing&quot;: true,
+    &quot;positionSeconds&quot;: 8,
+    &quot;startSeconds&quot;: 8,
+    &quot;endSeconds&quot;: 24
+  }
+}</pre></section>
 <h2 class="sec">Types</h2>
 <section class="m" id="type-ClockId"><h3>ClockId</h3><p class="desc">A clock's id, such as &quot;a&quot;.</p>
 <pre>type ClockId = string;</pre></section>
@@ -8948,7 +9445,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 <section class="m" id="type-Bpm"><h3>Bpm</h3><p class="desc">Tempo in quarter notes per minute.</p>
 <pre>type Bpm = number;</pre></section>
 <section class="m" id="type-EventName"><h3>EventName</h3>
-<pre>type EventName = &quot;transport.changed&quot; | &quot;clocks.tick&quot; | &quot;clocks.changed&quot; | &quot;tracks.changed&quot; | &quot;track.changed&quot; | &quot;clips.changed&quot; | &quot;slot.changed&quot; | &quot;mixer.changed&quot; | &quot;export.progress&quot; | &quot;project.changed&quot; | &quot;recording.finished&quot; | &quot;session.error&quot; | &quot;extensions.changed&quot; | &quot;extensions.log&quot; | &quot;ports.frame&quot; | &quot;show.changed&quot; | &quot;bus.message&quot; | &quot;theme.changed&quot; | &quot;layout.changed&quot; | &quot;markers.changed&quot; | &quot;performance.dropout&quot; | &quot;samples.changed&quot;;</pre></section>
+<pre>type EventName = &quot;transport.changed&quot; | &quot;clocks.tick&quot; | &quot;clocks.changed&quot; | &quot;tracks.changed&quot; | &quot;track.changed&quot; | &quot;clips.changed&quot; | &quot;slot.changed&quot; | &quot;mixer.changed&quot; | &quot;export.progress&quot; | &quot;project.changed&quot; | &quot;recording.finished&quot; | &quot;session.error&quot; | &quot;extensions.changed&quot; | &quot;extensions.log&quot; | &quot;ports.frame&quot; | &quot;show.changed&quot; | &quot;bus.message&quot; | &quot;theme.changed&quot; | &quot;layout.changed&quot; | &quot;markers.changed&quot; | &quot;performance.dropout&quot; | &quot;samples.changed&quot; | &quot;cues.changed&quot; | &quot;cues.state&quot;;</pre></section>
 <section class="m" id="type-Hello"><h3>Hello</h3>
 <pre>type Hello = {
   app: &quot;Signalbox&quot;;
@@ -8979,6 +9476,15 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
     startSeconds: number;
     endSeconds: number;
   };
+  quantize?: LaunchQuantize;
+  /** A quantized locate or stop waiting for its moment; null when none. */
+  pending?: {
+    kind: &quot;locate&quot; | &quot;stop&quot;;
+    /** When it happens (timeline seconds). */
+    atSeconds: number;
+    /** Where a locate goes. */
+    targetSeconds: number | null;
+  } | null;
 };</pre></section>
 <section class="m" id="type-Meter"><h3>Meter</h3>
 <pre>type Meter = {
@@ -9211,6 +9717,8 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   region: &quot;left&quot; | &quot;right&quot; | &quot;bottom&quot; | &quot;floating&quot;;
   /** URL path of the page, under the extension's panel. */
   url: string;
+  /** Its icon on the rails' icon strips: a built-in icon name (mixer, devices, editor, library, log, settings, phone, show, ...). Empty draws the first letter of the title. */
+  icon?: string;
 };</pre></section>
 <section class="m" id="type-BusId"><h3>BusId</h3><p class="desc">A group with its own audio (a sum group): &quot;main&quot; in new projects, b1.. in old ones, g1.. for groups added since. &quot;master&quot; still names the main group (the first one going straight to the mix outputs).</p>
 <pre>type BusId = string;</pre></section>
@@ -10060,6 +10568,52 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 };</pre></section>
 <section class="m" id="type-AutomationMode"><h3>AutomationMode</h3><p class="desc">How a strip uses its automation. off: lanes are kept but ignored. read: lanes play; moving an automated control by hand overrides its lane until mixer.reenableAutomation. touch: while playing, a control moved by hand records over its lane until let go (mixer.touchControl, or half a second without a change), then glides back. latch: like touch but keeps recording the last value until stop. write: records every automated control from play to stop, then switches to latch. Show-safe never records.</p>
 <pre>type AutomationMode = &quot;off&quot; | &quot;read&quot; | &quot;touch&quot; | &quot;latch&quot; | &quot;write&quot;;</pre></section>
+<section class="m" id="type-CueId"><h3>CueId</h3><p class="desc">A cue's id, such as &quot;q1&quot;.</p>
+<pre>type CueId = string;</pre></section>
+<section class="m" id="type-CueFollow"><h3>CueFollow</h3><p class="desc">What happens when a cue's end is reached: next plays the next cue in the list (straight on when it starts there, otherwise a jump on the exact sample); stop stops, ready at the next cue; wait stops, then plays the next cue after the cue's wait; loop plays the cue again until Go or a jump (a vamp).</p>
+<pre>type CueFollow = &quot;next&quot; | &quot;stop&quot; | &quot;wait&quot; | &quot;loop&quot;;</pre></section>
+<section class="m" id="type-Cue"><h3>Cue</h3><p class="desc">A cue in the cue list: it plays from its marker to its end, then does its follow action. The list's order is the play order.</p>
+<pre>type Cue = {
+  id: CueId;
+  marker: MarkerId;
+  /** The marker it ends at; null for the next marker in time. */
+  end: string | null;
+  /** Its own name; null to use the marker's. */
+  name: string | null;
+  /** What to show: its own name, or else its marker's. */
+  title: string;
+  follow: CueFollow;
+  /** Seconds to wait before playing the next cue, for follow wait. */
+  wait: number;
+  /** Where it starts; null when its marker is gone. */
+  startSeconds: number | null;
+  /** Where it ends; null when nothing comes after it (it plays on). */
+  endSeconds: number | null;
+};</pre></section>
+<section class="m" id="type-CueState"><h3>CueState</h3><p class="desc">Where the playhead is in the cue list.</p>
+<pre>type CueState = {
+  /** The cue playing, or ready to play when stopped; null outside every cue. */
+  current: string | null;
+  /** A cue waiting to be jumped to. */
+  queued: string | null;
+  /** When the queued jump happens: at the next bar or at the end of the current cue. */
+  queuedWhen: &quot;bar&quot; | &quot;end&quot; | null;
+  /** Seconds until a wait plays the next cue; null when not waiting. */
+  waitLeft: number | null;
+  playing: boolean;
+  positionSeconds: number;
+  /** The current cue's start. */
+  startSeconds: number | null;
+  /** The current cue's end; null when it has none. */
+  endSeconds: number | null;
+};</pre></section>
+<section class="m" id="type-CueList"><h3>CueList</h3>
+<pre>type CueList = {
+  cues: Cue[];
+  state: CueState;
+};</pre></section>
+<section class="m" id="type-LaunchQuantize"><h3>LaunchQuantize</h3><p class="desc">Launch quantize: while playing, a locate (a click in the ruler), Stop and a cue jump &quot;now&quot; wait for the next line of this grid on the first clock (a quarter note, a half note, or 1, 2, 4 or 8 bars), or for the end of the cue or loop pass playing if that comes first. A locate's target is pulled back to the start of its grid step so playback stays in time. A second Stop while one waits stops at once; starting from stopped is never delayed.</p>
+<pre>type LaunchQuantize = &quot;none&quot; | &quot;1/4&quot; | &quot;1/2&quot; | &quot;1bar&quot; | &quot;2bars&quot; | &quot;4bars&quot; | &quot;8bars&quot;;</pre></section>
 <h2 class="sec">Error codes</h2><table><tr><th>Code</th><th>Name</th><th>Meaning</th></tr>
 <tr><td><code>1001</code></td><td>NotFound</td><td>Not found: Names the clock or track that does not exist.</td></tr>
 <tr><td><code>1002</code></td><td>InvalidLink</td><td>Invalid link: The link would make a clock follow itself, directly or through other clocks.</td></tr>

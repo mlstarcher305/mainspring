@@ -29,6 +29,9 @@ struct ViewSpec {
     std::function<juce::Component*()> component;
     std::function<juce::String()> titleNow;  // optional: a title that changes
     std::function<bool()> available;         // optional: false while it has nothing to show
+    // The icon on the rails' icon strips (a name from Icons.h); empty draws
+    // the title's first letter.
+    juce::String icon;
 };
 
 // The window's regions, VS Code and JetBrains style: the header (toolbar and
@@ -42,13 +45,15 @@ struct ViewSpec {
 // saved as a named preset and switched.
 //
 //   +------------------------------------------------+
-//   | header                                          |
-//   +--------+-----------------------------+---------+
-//   | left   | arrangement (the centre)    | right   |
-//   | rail   |                             | rail    |
-//   |        +-----------------------------+         |
-//   |        | bottom dock                 |         |
-//   +--------+-----------------------------+---------+
+//   | header                                              |
+//   +--+--------+-------------------------+---------+--+
+//   |  | left   | arrangement (the centre)| right   |  |
+//   |  | rail   |                         | rail    |  |
+//   |  |        +-------------------------+         |  |
+//   |  |        | bottom dock             |         |  |
+//   +--+--------+-------------------------+---------+--+
+//   the icon strips on the far left and right stay when a rail is closed:
+//   one icon per view placed on that rail, click to open or close it
 //         floating panels and the modal float above
 class Workbench final : public juce::Component {
 public:
@@ -85,6 +90,10 @@ public:
     std::string placeOf(const std::string& id) const;  // a region name, "floating" or ""
     void closeRegion(const std::string& region);
     bool regionShowing(const std::string& region) const;
+    // Moves a view to a rail at a position in its tab order (drag on the icon strips).
+    void moveViewTo(const std::string& id, const std::string& region, int index);
+    // Optional: the shortcut that toggles a view, for icon tooltips ("B").
+    std::function<juce::String(const std::string& id)> shortcutFor;
     // Names of the places views can go, for menus.
     static const std::vector<std::pair<std::string, juce::String>>& places();
 
@@ -112,6 +121,7 @@ public:
 
     static constexpr int kBarHeight = 24;
     static constexpr int kGap = 4;
+    static constexpr int kStripWidth = 38;  // the icon strip beside each rail
 
 private:
     struct Region {
@@ -128,6 +138,7 @@ private:
     };
     class Dock;
     class Modal;
+    class Strip;
 
     Region* region(const std::string& name);
     const Region* region(const std::string& name) const;
@@ -150,6 +161,7 @@ private:
     std::map<std::string, Region> regions_;
     std::map<std::string, Floating> floating_;
     std::map<std::string, std::unique_ptr<Dock>> docks_;
+    std::map<std::string, std::unique_ptr<Strip>> strips_;
     std::map<std::string, juce::Component*> made_;  // view components asked for so far
     std::unique_ptr<Modal> modal_;
     nlohmann::json extra_;  // layout keys this class doesn't use ("tracks", names), kept as they came
