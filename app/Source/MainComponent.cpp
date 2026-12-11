@@ -382,6 +382,7 @@ MainComponent::MainComponent() {
     mixHost.openEditors = [this](const std::string& track) { openEditors(track); };
     mixHost.log = [this](const juce::String& line) { log(line); };
     mixHost.showDevices = [this](const std::string& strip) { showDevices(strip); };
+    mixHost.showLoudness = [this](const std::string& strip) { showLoudness(strip); };
     mixHost.dropItem = [this](const std::string& strip, int slot, const LibraryItem& item) {
         dropItem(strip, slot, item, state_.transport.positionSeconds);
     };
@@ -494,6 +495,7 @@ MainComponent::MainComponent() {
                               return std::make_unique<SamplesSection>(std::move(h));
                           },
                           60});
+    loudness_ = std::make_unique<LoudnessView>(*session_, appDataDir());
     cues_ = std::make_unique<CueListView>(*session_, CueListView::Mode::List);
     stage_ = std::make_unique<CueListView>(*session_, CueListView::Mode::Stage);
     editorHost_ = std::make_unique<EditorHost>();
@@ -1584,6 +1586,11 @@ void MainComponent::showEffectsMenu(const std::string& trackId, juce::Component&
 
 void MainComponent::showMixer() { workbench_.toggleView("mix"); }
 
+void MainComponent::showLoudness(const std::string& strip) {
+    loudness_->showStrip(strip);
+    workbench_.showView("loudness");
+}
+
 void MainComponent::showDevices(const std::string& trackId) {
     devices_->showStrip(trackId);
     workbench_.showView("devices");
@@ -1647,12 +1654,15 @@ void MainComponent::registerViews() {
                              [this] { return editor_ != nullptr && !showShown_; }, "editor"});
     workbench_.registerView({"browser", "Library", "right", [this] { return static_cast<juce::Component*>(library_.get()); }, {}, {}, "library"});
     workbench_.registerView({"log", "Log", "floating", [this] { return static_cast<juce::Component*>(&log_); }, {}, {}, "log"});
+    workbench_.registerView(
+        {"loudness", "Loudness", "right", [this] { return static_cast<juce::Component*>(loudness_.get()); }, {}, {}, "loudness"});
     workbench_.registerView({"cues", "Cues", "right", [this] { return static_cast<juce::Component*>(cues_.get()); }, {}, {}, "cues"});
     workbench_.registerView({"stage", "Stage", "floating", [this] { return static_cast<juce::Component*>(stage_.get()); }, {}, {}, "show"});
     // Icon tooltips on the rails name the key that toggles the view.
     workbench_.shortcutFor = [this](const std::string& id) {
         const int cmd = id == "browser" ? cmdViewBrowser : id == "mix" ? cmdViewMix : id == "devices" ? cmdViewDevices
-                        : id == "log"   ? cmdViewLog : id == "cues" ? cmdViewCues : id == "stage" ? cmdViewStage : 0;
+                        : id == "log"   ? cmdViewLog : id == "cues" ? cmdViewCues : id == "stage" ? cmdViewStage
+                        : id == "loudness" ? cmdViewLoudness : 0;
         if (cmd == 0) return juce::String();
         const auto keys = commands_.getKeyMappings()->getKeyPressesAssignedToCommand(cmd);
         return keys.isEmpty() ? juce::String() : keys.getFirst().getTextDescriptionWithIcons();
@@ -2568,7 +2578,7 @@ void MainComponent::getAllCommands(juce::Array<juce::CommandID>& ids) {
                   cmdViewDevices, cmdInstrumentEditor, cmdViewLog, cmdCloseDock, cmdSettings, cmdExtensions, cmdScanPlugins,
                   cmdAudioSettings, cmdGoToStart, cmdGoToEnd, cmdZoomIn, cmdZoomOut, cmdZoomFit, cmdSplit,
                   cmdCopy, cmdPaste, cmdSnap, cmdDuplicate, cmdDelete, cmdFoldGroups, cmdUnfoldGroups, cmdShortcuts,
-                  cmdAddMarker, cmdPrevMarker, cmdNextMarker, cmdViewBrowser, cmdImport, cmdCueGo, cmdViewCues,
+                  cmdAddMarker, cmdPrevMarker, cmdNextMarker, cmdViewBrowser, cmdImport, cmdCueGo, cmdViewCues, cmdViewLoudness,
                   cmdViewStage, cmdFindMissing, cmdJoin, cmdBounceNew, cmdBounceSame, cmdSplitTool, cmdGroupTracks});
 }
 
@@ -2722,6 +2732,11 @@ void MainComponent::getCommandInfo(juce::CommandID id, juce::ApplicationCommandI
             info.setInfo("Cues", "The cue list: markers in play order with follow actions", "View", 0);
             info.addDefaultKeypress('q', 0);
             info.setTicked(workbench_.isShowing("cues"));
+            break;
+        case cmdViewLoudness:
+            info.setInfo("Loudness", "Loudness meter: LUFS, loudness range, true peak and phase of the mix or a group", "View", 0);
+            info.addDefaultKeypress('l', cmd | juce::ModifierKeys::shiftModifier);
+            info.setTicked(workbench_.isShowing("loudness"));
             break;
         case cmdViewStage:
             info.setInfo("Stage View", "The cue now, the time left and what comes next, in big type", "View", 0);
@@ -2879,6 +2894,7 @@ bool MainComponent::perform(const InvocationInfo& info) {
         case cmdViewBrowser: workbench_.toggleView("browser"); break;
         case cmdCueGo: cues_->go(); break;
         case cmdViewCues: workbench_.toggleView("cues"); break;
+        case cmdViewLoudness: workbench_.toggleView("loudness"); break;
         case cmdViewStage: workbench_.toggleView("stage"); break;
         case cmdImport: {
             chooser_ = std::make_unique<juce::FileChooser>("Import audio or Faust files", juce::File(),
@@ -3019,6 +3035,7 @@ juce::PopupMenu MainComponent::menuNamed(const juce::String& name) {
         m.addCommandItem(c, cmdInstrumentEditor);
         m.addCommandItem(c, cmdViewBrowser);
         m.addCommandItem(c, cmdViewCues);
+        m.addCommandItem(c, cmdViewLoudness);
         m.addCommandItem(c, cmdViewStage);
         m.addCommandItem(c, cmdCloseDock);
         m.addSeparator();

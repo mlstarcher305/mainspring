@@ -4479,8 +4479,8 @@ export const commands = [
     "namespace": "mixer",
     "verb": "meters",
     "method": "mixer.meters",
-    "summary": "Read every strip's meters and the master's loudness.",
-    "description": "Poll it 10 to 30 times a second for a live display. Levels are dBFS; loudness is LUFS.",
+    "summary": "Read every strip's meters, each sum group's loudness and the mix outputs' loudness.",
+    "description": "Poll it 10 to 30 times a second for a live display. Levels are dBFS; loudness is LUFS. Sum groups carry a loudness object (vca groups have no audio of their own); loudness is the mix outputs'.",
     "params": [],
     "example": {
       "name": "Meters before playing",
@@ -4494,13 +4494,48 @@ export const commands = [
     "namespace": "mixer",
     "verb": "reset-meters",
     "method": "mixer.resetMeters",
-    "summary": "Clear the clip lights and start the loudness measurement again.",
-    "params": [],
+    "summary": "Clear the clip lights and start the loudness measurements again: every one, or one strip's.",
+    "params": [
+      {
+        "name": "strip",
+        "flag": "strip",
+        "required": false,
+        "positional": false,
+        "type": "string",
+        "description": "Only this one: \"mix\" for the mix outputs, or a sum group's id. Leave out for every meter."
+      }
+    ],
     "example": {
       "name": "Start measuring again",
       "argv": [
         "mixer",
         "reset-meters"
+      ]
+    }
+  },
+  {
+    "namespace": "mixer",
+    "verb": "loudness",
+    "method": "mixer.loudness",
+    "summary": "Read the full loudness meter of the mix outputs or of a sum group.",
+    "description": "Integrated loudness, loudness range and the maxima count from the last mixer.resetMeters for that strip (or for every strip). Tracks and vca groups have no loudness meter.",
+    "params": [
+      {
+        "name": "strip",
+        "flag": "strip",
+        "required": false,
+        "positional": false,
+        "type": "string",
+        "description": "\"mix\" (the default) for the mix outputs, or a sum group's id (\"master\" is the main group)."
+      }
+    ],
+    "example": {
+      "name": "The main group before playing",
+      "argv": [
+        "mixer",
+        "loudness",
+        "--strip",
+        "main"
       ]
     }
   },

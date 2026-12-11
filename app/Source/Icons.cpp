@@ -276,6 +276,18 @@ std::vector<Path> parts(const juce::String& name) {
             d.addEllipse(4.5f + static_cast<float>(i) * 6.0f, 10.5f, 3.0f, 3.0f);
             add(d);
         }
+    } else if (name == "loudness") {
+        // A gauge: an arc, a needle and its hub.
+        Path arc;
+        arc.addCentredArc(12.0f, 15.0f, 8.5f, 8.5f, 0.0f, -2.1f, 2.1f, true);
+        add(stroked(arc, 2.0f));
+        Path needle;
+        needle.startNewSubPath(12.0f, 15.0f);
+        needle.lineTo(16.5f, 8.5f);
+        add(stroked(needle, 2.0f));
+        Path hub;
+        hub.addEllipse(10.2f, 13.2f, 3.6f, 3.6f);
+        add(hub);
     } else if (name == "close") {
         Path p;
         p.startNewSubPath(6.5f, 6.5f);

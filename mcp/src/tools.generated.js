@@ -4627,7 +4627,7 @@ export const tools = [
   {
     "name": "mixer_meters",
     "method": "mixer.meters",
-    "description": "Read every strip's meters and the master's loudness.\n\nPoll it 10 to 30 times a second for a live display. Levels are dBFS; loudness is LUFS.",
+    "description": "Read every strip's meters, each sum group's loudness and the mix outputs' loudness.\n\nPoll it 10 to 30 times a second for a live display. Levels are dBFS; loudness is LUFS. Sum groups carry a loudness object (vca groups have no audio of their own); loudness is the mix outputs'.",
     "inputSchema": {
       "type": "object",
       "properties": {},
@@ -4643,10 +4643,40 @@ export const tools = [
   {
     "name": "mixer_resetMeters",
     "method": "mixer.resetMeters",
-    "description": "Clear the clip lights and start the loudness measurement again.",
+    "description": "Clear the clip lights and start the loudness measurements again: every one, or one strip's.\n\nCan fail with: 1001 Not found.",
     "inputSchema": {
       "type": "object",
-      "properties": {},
+      "properties": {
+        "strip": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "Only this one: \"mix\" for the mix outputs, or a sum group's id. Leave out for every meter."
+        }
+      },
+      "required": [],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "mixer_loudness",
+    "method": "mixer.loudness",
+    "description": "Read the full loudness meter of the mix outputs or of a sum group.\n\nIntegrated loudness, loudness range and the maxima count from the last mixer.resetMeters for that strip (or for every strip). Tracks and vca groups have no loudness meter.\n\nCan fail with: 1001 Not found.\n\nExample (The main group before playing): {\"strip\":\"main\"}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "strip": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "\"mix\" (the default) for the mix outputs, or a sum group's id (\"master\" is the main group)."
+        }
+      },
       "required": [],
       "additionalProperties": false
     },

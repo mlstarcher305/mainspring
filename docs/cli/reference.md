@@ -2133,7 +2133,7 @@ signalbox mixer unlearn <strip> <control>
 
 ### signalbox mixer meters
 
-Read every strip's meters and the master's loudness.
+Read every strip's meters, each sum group's loudness and the mix outputs' loudness.
 
 ```
 signalbox mixer meters
@@ -2147,16 +2147,34 @@ signalbox mixer meters
 
 ### signalbox mixer reset-meters
 
-Clear the clip lights and start the loudness measurement again.
+Clear the clip lights and start the loudness measurements again: every one, or one strip's.
 
 ```
-signalbox mixer reset-meters
+signalbox mixer reset-meters [--strip <string>]
 ```
+
+- `--strip` (string): Only this one: "mix" for the mix outputs, or a sum group's id. Leave out for every meter.
 
 Example, start measuring again:
 
 ```sh
 signalbox mixer reset-meters
+```
+
+### signalbox mixer loudness
+
+Read the full loudness meter of the mix outputs or of a sum group.
+
+```
+signalbox mixer loudness [--strip <string>]
+```
+
+- `--strip` (string): "mix" (the default) for the mix outputs, or a sum group's id ("master" is the main group).
+
+Example, the main group before playing:
+
+```sh
+signalbox mixer loudness --strip main
 ```
 
 ### signalbox mixer set-slot-bypass

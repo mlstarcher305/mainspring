@@ -82,7 +82,7 @@ public:
                 if (what.startsWith("library")) main->showLibrary(what.fromFirstOccurrenceOf(":", false, false));
                 if (what.startsWith("settings")) main->showSettings(what.fromFirstOccurrenceOf(":", false, false));
                 for (const auto& id : juce::StringArray::fromTokens(what, ",", ""))
-                    if (id == "cues" || id == "stage" || id == "browser" || id == "devices") main->showView(id.toStdString());
+                    if (id == "cues" || id == "stage" || id == "browser" || id == "devices" || id == "loudness") main->showView(id.toStdString());
             }
     }
 

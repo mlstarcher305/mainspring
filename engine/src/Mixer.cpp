@@ -105,6 +105,7 @@ void Bus::prepare(double sampleRate, int maxBlock, int channels) {
     in_.assign(2, std::vector<float>(static_cast<size_t>(maxBlock), 0.0f));
     inPtrs_ = {in_[0].data(), in_[1].data()};
     mix.prepare(2, maxBlock);
+    loudness.prepare(sampleRate);
 }
 
 int Bus::collectGarbage() {
@@ -470,6 +471,7 @@ void Mixer::mix(std::span<Track* const> tracks, const Clock* clocks, int activeC
         float peak = 0.0f;
         applyFader(m, bus->input(), numFrames, g1, g1, p1, p1, &peak);
         bus->peak.store(std::max(peak, bus->peak.load(std::memory_order_relaxed) * 0.97f), std::memory_order_relaxed);
+        bus->loudness.process(m.postPtrs[0], m.postPtrs[1], numFrames);
         const int outLat = inputLat[static_cast<size_t>(b)] + slotLat[static_cast<size_t>(b)];
         if (tap) tap->strip(1, bus->key(), m.postPtrs.data(), 2, numFrames, outLat);
         const int p = parent[static_cast<size_t>(b)];

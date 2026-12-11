@@ -127,6 +127,7 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#mixer.unlearn">mixer.unlearn</a>
 <a href="#mixer.meters">mixer.meters</a>
 <a href="#mixer.resetMeters">mixer.resetMeters</a>
+<a href="#mixer.loudness">mixer.loudness</a>
 <a href="#mixer.setSlotBypass">mixer.setSlotBypass</a>
 <a href="#mixer.setSlotMix">mixer.setSlotMix</a>
 <a href="#mixer.moveSlot">mixer.moveSlot</a>
@@ -390,6 +391,7 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#type-DrumKit">DrumKit</a>
 <a href="#type-DrumPadChange">DrumPadChange</a>
 <a href="#type-DrumPadLight">DrumPadLight</a>
+<a href="#type-LoudnessMeter">LoudnessMeter</a>
 </nav><main>
 <h1 class="title">Signalbox API</h1><p class="lead">Control Signalbox from outside the app. Every call is JSON-RPC 2.0 over a WebSocket at ws://&lt;host&gt;:7400/api, and most calls can also be sent as OSC messages over UDP to port 7401. This file is the single source of truth: the server validates every request against it, and the TypeScript SDK, the reference docs and the contract tests are generated from it.</p>
 <h2 class="sec">Concepts</h2>
@@ -4856,8 +4858,8 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 }</pre></div><div><div class="lbl">Error</div><pre>error 1001 (NotFound)</pre></div></div>
 <div class="lbl">OSC</div><pre>/signalbox/mixer/unlearn &quot;bells&quot; &quot;gain&quot;</pre>
 </section>
-<section class="m" id="mixer.meters"><h3>mixer.meters</h3><p class="sum">Read every strip's meters and the master's loudness.</p>
-<p class="desc">Poll it 10 to 30 times a second for a live display. Levels are dBFS; loudness is LUFS.</p>
+<section class="m" id="mixer.meters"><h3>mixer.meters</h3><p class="sum">Read every strip's meters, each sum group's loudness and the mix outputs' loudness.</p>
+<p class="desc">Poll it 10 to 30 times a second for a live display. Levels are dBFS; loudness is LUFS. Sum groups carry a loudness object (vca groups have no audio of their own); loudness is the mix outputs'.</p>
 <div class="tags"><span class="tag">OSC /signalbox/mixer/meters</span></div>
 <div>Result: <code><a href="#type-Meters">Meters</a></code></div>
 <div class="lbl" style="margin-top:14px;font-weight:600">Meters before playing</div>
@@ -4888,14 +4890,25 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
     &quot;shortTerm&quot;: -144,
     &quot;integrated&quot;: -144,
     &quot;maxMomentary&quot;: -144,
-    &quot;maxPeak&quot;: -144
+    &quot;maxShortTerm&quot;: -144,
+    &quot;range&quot;: 0,
+    &quot;maxPeak&quot;: -144,
+    &quot;truePeak&quot;: -144,
+    &quot;maxTruePeak&quot;: -144,
+    &quot;correlation&quot;: 0,
+    &quot;width&quot;: 0,
+    &quot;balance&quot;: 0
   }
 }</pre></div></div>
 <div class="lbl">OSC</div><pre>/signalbox/mixer/meters</pre>
 </section>
-<section class="m" id="mixer.resetMeters"><h3>mixer.resetMeters</h3><p class="sum">Clear the clip lights and start the loudness measurement again.</p>
-<div class="tags"><span class="tag">OSC /signalbox/mixer/resetMeters</span></div>
+<section class="m" id="mixer.resetMeters"><h3>mixer.resetMeters</h3><p class="sum">Clear the clip lights and start the loudness measurements again: every one, or one strip's.</p>
+<div class="tags"><span class="tag">OSC /signalbox/mixer/resetMeters strip</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>strip</code></td><td><code>StripId</code></td><td>Only this one: &quot;mix&quot; for the mix outputs, or a sum group's id. Leave out for every meter. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+</table>
 <div>Result: <code>{ reset: boolean; }</code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found</div>
 <div class="lbl" style="margin-top:14px;font-weight:600">Start measuring again</div>
 <pre>await ms.mixer.resetMeters();</pre>
 <div class="ex"><div><div class="lbl">Request</div>
@@ -4908,6 +4921,67 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   &quot;reset&quot;: true
 }</pre></div></div>
 <div class="lbl">OSC</div><pre>/signalbox/mixer/resetMeters</pre>
+<div class="lbl" style="margin-top:14px;font-weight:600">No such group</div>
+<pre>await ms.mixer.resetMeters({ strip: &quot;nope&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;mixer.resetMeters&quot;,
+  &quot;params&quot;: {
+    &quot;strip&quot;: &quot;nope&quot;
+  }
+}</pre></div><div><div class="lbl">Error</div><pre>error 1001 (NotFound)</pre></div></div>
+<div class="lbl">OSC</div><pre>/signalbox/mixer/resetMeters &quot;nope&quot;</pre>
+</section>
+<section class="m" id="mixer.loudness"><h3>mixer.loudness</h3><p class="sum">Read the full loudness meter of the mix outputs or of a sum group.</p>
+<p class="desc">Integrated loudness, loudness range and the maxima count from the last mixer.resetMeters for that strip (or for every strip). Tracks and vca groups have no loudness meter.</p>
+<div class="tags"><span class="tag">OSC /signalbox/mixer/loudness strip</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>strip</code></td><td><code>StripId</code></td><td>&quot;mix&quot; (the default) for the mix outputs, or a sum group's id (&quot;master&quot; is the main group). <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+</table>
+<div>Result: <code>{ /** &quot;mix&quot; or the group's id. */ strip: string; loudness: LoudnessMeter; }</code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">The main group before playing</div>
+<pre>await ms.mixer.loudness({ strip: &quot;main&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;mixer.loudness&quot;,
+  &quot;params&quot;: {
+    &quot;strip&quot;: &quot;main&quot;
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;strip&quot;: &quot;main&quot;,
+  &quot;loudness&quot;: {
+    &quot;momentary&quot;: -144,
+    &quot;shortTerm&quot;: -144,
+    &quot;integrated&quot;: -144,
+    &quot;maxMomentary&quot;: -144,
+    &quot;maxShortTerm&quot;: -144,
+    &quot;range&quot;: 0,
+    &quot;maxPeak&quot;: -144,
+    &quot;truePeak&quot;: -144,
+    &quot;maxTruePeak&quot;: -144,
+    &quot;correlation&quot;: 0,
+    &quot;width&quot;: 0,
+    &quot;balance&quot;: 0
+  }
+}</pre></div></div>
+<div class="lbl">OSC</div><pre>/signalbox/mixer/loudness &quot;main&quot;</pre>
+<div class="lbl" style="margin-top:14px;font-weight:600">A track has no loudness meter</div>
+<pre>await ms.mixer.loudness({ strip: &quot;drums&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;mixer.loudness&quot;,
+  &quot;params&quot;: {
+    &quot;strip&quot;: &quot;drums&quot;
+  }
+}</pre></div><div><div class="lbl">Error</div><pre>error 1001 (NotFound)</pre></div></div>
+<div class="lbl">OSC</div><pre>/signalbox/mixer/loudness &quot;drums&quot;</pre>
 </section>
 <section class="m" id="mixer.setSlotBypass"><h3>mixer.setSlotBypass</h3><p class="sum">Bypass a slot, or bring it back.</p>
 <p class="desc">A bypassed effect passes its input through and is not run; a bypassed instrument goes silent. The change glides over about 10 ms. Undoable.</p>
@@ -10620,16 +10694,9 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
     rms: number[];
     /** Went over 0 dBFS since mixer.resetMeters. */
     clipped: boolean;
+    loudness?: LoudnessMeter;
   }[];
-  /** The master output, EBU R128: LUFS (-144 until there is a measurement). */
-  loudness: {
-    momentary: number;
-    shortTerm: number;
-    integrated: number;
-    maxMomentary: number;
-    /** Highest sample peak, dBFS. */
-    maxPeak: number;
-  };
+  loudness: LoudnessMeter;
 };</pre></section>
 <section class="m" id="type-ControllerPoint"><h3>ControllerPoint</h3><p class="desc">One controller message in a MIDI clip. The value holds until the next point for the same controller.</p>
 <pre>type ControllerPoint = {
@@ -11271,6 +11338,33 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   playing: number;
   /** The colour to show: its colour, or one that suits the voice. */
   shade: string;
+};</pre></section>
+<section class="m" id="type-LoudnessMeter"><h3>LoudnessMeter</h3><p class="desc">EBU R128 loudness, true peak and stereo image of the mix outputs or of a sum group. LUFS and dB values are -144 until there is a measurement.</p>
+<pre>type LoudnessMeter = {
+  /** Loudness over the last 400 ms, LUFS. */
+  momentary: number;
+  /** Loudness over the last 3 s, LUFS. */
+  shortTerm: number;
+  /** Gated loudness since the reset (BS.1770-4), LUFS. */
+  integrated: number;
+  /** Highest momentary loudness since the reset, LUFS. */
+  maxMomentary: number;
+  /** Highest short-term loudness since the reset, LUFS. */
+  maxShortTerm: number;
+  /** Loudness range (LRA, EBU Tech 3342) since the reset, LU. */
+  range: number;
+  /** Highest sample peak since the reset, dBFS. */
+  maxPeak: number;
+  /** True peak now, held and falling about 20 dB a second, dBTP. */
+  truePeak: number;
+  /** Highest true peak since the reset (4x oversampled below 96 kHz), dBTP. */
+  maxTruePeak: number;
+  /** Phase correlation over 400 ms: 1 the same on both sides, 0 unrelated, -1 opposite (0 when silent). */
+  correlation: number;
+  /** Share of the energy that is side rather than mid: 0 mono, 0.5 unrelated sides, 1 opposite phase. */
+  width: number;
+  /** Left level minus right level over 400 ms, dB. */
+  balance: number;
 };</pre></section>
 <h2 class="sec">Error codes</h2><table><tr><th>Code</th><th>Name</th><th>Meaning</th></tr>
 <tr><td><code>1001</code></td><td>NotFound</td><td>Not found: Names the clock or track that does not exist.</td></tr>

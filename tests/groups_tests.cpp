@@ -12,6 +12,7 @@
 #include <nlohmann/json.hpp>
 
 #include "signalbox/Engine.h"
+#include "signalbox/Loudness.h"
 #include "signalbox/Mixer.h"
 #include "signalbox/Session.h"
 #include "signalbox/Wav.h"
@@ -217,6 +218,52 @@ TEST_CASE("playback rigs: groups on different output pairs, and the mix target")
     REQUIRE(s2.loadJson(s.toJson(), "", error));
     CHECK(s2.mixTarget() == "out:3-4");
     CHECK(groupOf(s2, click).output == "out:3-4");
+}
+
+TEST_CASE("every sum group has its own loudness meter") {
+    Session s;
+    s.prepare(48000.0, 256, 0, 2);
+    std::string error;
+    s.addMidiClip("t2", 0.0, 64.0, {{0.0, 64.0, 60, 1.0f}});
+    const std::string band = s.addGroup("Band", "sum", {"t2"}, error);
+    const std::string level = s.addGroup("Level", "vca", {}, error);
+    REQUIRE_FALSE(band.empty());
+    REQUIRE_FALSE(level.empty());
+    LoudnessInfo l;
+    REQUIRE(s.loudness(band, l));
+    CHECK(l.momentary == Loudness::kSilence);
+    CHECK_FALSE(s.loudness(level, l));  // vca groups have no audio of their own
+    CHECK_FALSE(s.loudness("t2", l));   // tracks have plain meters
+    CHECK_FALSE(s.loudness("nope", l));
+    REQUIRE(s.loudness("mix", l));
+
+    s.play();
+    render(s, 2, 48000 * 4);
+    REQUIRE(s.loudness(band, l));
+    CHECK(l.momentary > -60.0f);
+    CHECK(l.shortTerm > -60.0f);
+    CHECK(l.integrated > -60.0f);
+    CHECK(l.maxTruePeak >= l.maxPeak - 0.01f);
+    CHECK(l.correlation > 0.5f);  // a centred synth
+    LoudnessInfo main;
+    REQUIRE(s.loudness("main", main));  // Band sits in Main
+    CHECK(main.integrated > -60.0f);
+    // The group's fader moves its meter: it measures what the group sends on.
+    REQUIRE(s.setControl(band, "gain", 0.5f, error));
+    REQUIRE(s.resetLoudness(band));
+    render(s, 2, 48000);
+    LoudnessInfo quieter;
+    REQUIRE(s.loudness(band, quieter));
+    CHECK(quieter.momentary < l.momentary - 3.0f);
+    // Resetting one meter leaves the others.
+    CHECK(quieter.maxShortTerm < -100.0f);  // less than 3 s since the reset
+    REQUIRE(s.loudness("main", l));
+    CHECK(l.maxShortTerm > -60.0f);
+    CHECK_FALSE(s.resetLoudness(level));
+    s.resetMeters();
+    render(s, 2, 512);
+    REQUIRE(s.loudness("main", l));
+    CHECK(l.maxShortTerm < -100.0f);
 }
 
 TEST_CASE("vca groups have no audio: their fader scales the children, whose audio goes on") {

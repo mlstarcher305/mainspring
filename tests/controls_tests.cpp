@@ -199,6 +199,104 @@ TEST_CASE("loudness matches the BS.1770 reference tones") {
     CHECK(g.shortTerm() < -60.0f);  // the last 3 s were quiet
 }
 
+namespace {
+// Feeds two channels to a meter in 512-frame blocks.
+void feed(Loudness& l, const std::vector<float>& left, const std::vector<float>& right) {
+    for (size_t i = 0; i < left.size(); i += 512) {
+        const int n = static_cast<int>(std::min<size_t>(512, left.size() - i));
+        l.process(left.data() + i, right.data() + i, n);
+    }
+}
+std::vector<float> sineAt(double hz, double seconds, float amp, double phase, double rate = 48000.0) {
+    std::vector<float> v(static_cast<size_t>(seconds * rate));
+    for (size_t i = 0; i < v.size(); ++i)
+        v[i] = amp * static_cast<float>(std::sin(2.0 * 3.14159265358979323846 * hz * i / rate + phase));
+    return v;
+}
+}  // namespace
+
+TEST_CASE("true peak finds the peaks between samples") {
+    // A sine at a quarter of the sample rate, 45 degrees off: every sample
+    // lands at 0.707 of the real peak (-3.01 dB), the true peak is 0 dBTP.
+    for (double rate : {44100.0, 48000.0, 96000.0}) {
+        Loudness l;
+        l.prepare(rate);
+        const auto x = sineAt(rate / 4.0, 1.0, 1.0f, 3.14159265358979323846 / 4.0, rate);
+        feed(l, x, x);
+        CHECK(l.maxPeakDb() == doctest::Approx(-3.01f).epsilon(0.01));
+        CHECK(std::abs(l.maxTruePeakDb()) < 0.3f);
+        CHECK(l.truePeakDb() > -1.0f);  // held while it lasts
+    }
+    // An ordinary tone: true peak and sample peak agree.
+    Loudness l;
+    l.prepare(48000.0);
+    const auto x = sineAt(997.0, 1.0, 0.5f, 0.3);
+    feed(l, x, x);
+    CHECK(l.oversampling() == 4);
+    CHECK(std::abs(l.maxTruePeakDb() - l.maxPeakDb()) < 0.1f);
+    // It falls once the signal stops.
+    const std::vector<float> silence(48000, 0.0f);
+    feed(l, silence, silence);
+    CHECK(l.truePeakDb() < -20.0f);
+    CHECK(l.maxTruePeakDb() > -7.0f);  // the maximum stays until a reset
+    l.reset();
+    feed(l, silence, silence);
+    CHECK(l.maxTruePeakDb() == Loudness::kSilence);
+}
+
+TEST_CASE("loudness range follows EBU Tech 3342") {
+    // 20 s at -20 LUFS then 20 s at -30 LUFS reads an LRA of 10 LU (test signal 1).
+    // Mono (the same buffer for both sides) at peak A reads -3.01 + 20 log10(A).
+    auto at = [](float lufs) { return static_cast<float>(std::pow(10.0, (lufs + 3.01) / 20.0)); };
+    Loudness l;
+    l.prepare(48000.0);
+    const auto a = sine(1000.0, 20.0, at(-20.0f));
+    const auto b = sine(1000.0, 20.0, at(-30.0f));
+    for (const auto* part : {&a, &b})
+        for (size_t i = 0; i < part->size(); i += 512) {
+            const int n = static_cast<int>(std::min<size_t>(512, part->size() - i));
+            l.process(part->data() + i, part->data() + i, n);
+        }
+    CHECK(std::abs(l.range() - 10.0f) < 1.0f);
+    CHECK(l.maxShortTerm() == doctest::Approx(-20.0f).epsilon(0.01));
+    CHECK(l.shortTerm() == doctest::Approx(-30.0f).epsilon(0.01));
+    // A steady tone has no range.
+    Loudness steady;
+    steady.prepare(48000.0);
+    feed(steady, a, a);
+    CHECK(steady.range() < 0.5f);
+}
+
+TEST_CASE("correlation, width and balance describe the stereo image") {
+    auto measure = [](const std::vector<float>& left, const std::vector<float>& right) {
+        Loudness l;
+        l.prepare(48000.0);
+        feed(l, left, right);
+        return std::array<float, 3>{l.correlation(), l.width(), l.balance()};
+    };
+    const auto x = sineAt(440.0, 1.0, 0.5f, 0.0);
+    auto inverted = x;
+    for (auto& v : inverted) v = -v;
+    const auto other = sineAt(1234.5, 1.0, 0.5f, 0.0);
+    const auto quieter = sineAt(440.0, 1.0, 0.25f, 0.0);
+    const std::vector<float> silence(x.size(), 0.0f);
+
+    auto same = measure(x, x);
+    CHECK(same[0] == doctest::Approx(1.0f).epsilon(0.001));
+    CHECK(same[1] == doctest::Approx(0.0f).epsilon(0.001));
+    CHECK(same[2] == doctest::Approx(0.0f).epsilon(0.01));
+    auto opposite = measure(x, inverted);
+    CHECK(opposite[0] == doctest::Approx(-1.0f).epsilon(0.001));
+    CHECK(opposite[1] == doctest::Approx(1.0f).epsilon(0.001));
+    auto unrelated = measure(x, other);
+    CHECK(std::abs(unrelated[0]) < 0.05f);
+    CHECK(std::abs(unrelated[1] - 0.5f) < 0.05f);
+    auto leftHeavy = measure(x, quieter);
+    CHECK(leftHeavy[2] == doctest::Approx(6.02f).epsilon(0.01));
+    auto nothing = measure(silence, silence);
+    CHECK(nothing[0] == 0.0f);
+}
+
 TEST_CASE("tracks, buses and master have controls with units") {
     Session s;
     s.prepare(48000.0, 256, 0, 2);

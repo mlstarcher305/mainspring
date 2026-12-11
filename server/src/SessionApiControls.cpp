@@ -37,6 +37,14 @@ ControlSpec specFrom(const json& j) {
 
 float db(float linear) { return linear <= 1e-7f ? -144.0f : 20.0f * std::log10(linear); }
 
+json loudnessJson(const LoudnessInfo& l) {
+    auto r = [](float v) { return std::round(static_cast<double>(v) * 100.0) / 100.0; };
+    return {{"momentary", r(l.momentary)},     {"shortTerm", r(l.shortTerm)},       {"integrated", r(l.integrated)},
+            {"maxMomentary", r(l.maxMomentary)}, {"maxShortTerm", r(l.maxShortTerm)}, {"range", r(l.range)},
+            {"maxPeak", r(l.maxPeak)},         {"truePeak", r(l.truePeak)},         {"maxTruePeak", r(l.maxTruePeak)},
+            {"correlation", r(l.correlation)}, {"width", r(l.width)},               {"balance", r(l.balance)}};
+}
+
 }  // namespace
 
 bool SessionApi::isGroup(const std::string& id) const {
@@ -217,23 +225,33 @@ void SessionApi::bindControls() {
     });
     api_.on("mixer.meters", [this](const json&, CallContext&) {
         json strips = json::array();
-        for (const auto& m : session_.meters())
-            strips.push_back({{"strip", m.id},
-                              {"peak", {db(m.peak[0]), db(m.peak[1])}},
-                              {"rms", {db(m.rms[0]), db(m.rms[1])}},
-                              {"clipped", m.clipped}});
-        const auto l = session_.loudness();
-        return json{{"strips", strips},
-                    {"loudness",
-                     {{"momentary", l.momentary},
-                      {"shortTerm", l.shortTerm},
-                      {"integrated", l.integrated},
-                      {"maxMomentary", l.maxMomentary},
-                      {"maxPeak", l.maxPeak}}}};
+        for (const auto& m : session_.meters()) {
+            json strip{{"strip", m.id},
+                       {"peak", {db(m.peak[0]), db(m.peak[1])}},
+                       {"rms", {db(m.rms[0]), db(m.rms[1])}},
+                       {"clipped", m.clipped}};
+            LoudnessInfo l;
+            if (session_.loudness(m.id, l)) strip["loudness"] = loudnessJson(l);
+            strips.push_back(std::move(strip));
+        }
+        return json{{"strips", strips}, {"loudness", loudnessJson(session_.loudness())}};
     });
-    api_.on("mixer.resetMeters", [this](const json&, CallContext&) {
-        session_.resetMeters();
+    api_.on("mixer.resetMeters", [this](const json& p, CallContext&) {
+        if (p.contains("strip")) {
+            const std::string strip = p["strip"].get<std::string>();
+            if (!session_.resetLoudness(strip))
+                throw ApiError(errc::NotFound, "No loudness meter: " + strip + " is not the mix or a sum group");
+        } else {
+            session_.resetMeters();
+        }
         return json{{"reset", true}};
+    });
+    api_.on("mixer.loudness", [this](const json& p, CallContext&) {
+        const std::string strip = p.value("strip", std::string("mix"));
+        LoudnessInfo l;
+        if (!session_.loudness(strip, l))
+            throw ApiError(errc::NotFound, "No loudness meter: " + strip + " is not the mix or a sum group");
+        return json{{"strip", strip.empty() ? std::string("mix") : strip}, {"loudness", loudnessJson(l)}};
     });
     api_.on("performance.get", [this](const json&, CallContext&) { return performanceJson(); });
     api_.on("performance.reset", [this](const json&, CallContext&) {

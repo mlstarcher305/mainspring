@@ -30,8 +30,9 @@ outputs). Click a strip's name for its menu: move it into a group, make a new gr
 switch a group between sum, VCA and link, ungroup, a knob for any plugin or Faust parameter, plugin
 editors. The header has **+ Group** (an empty group, for example a reverb return), **Groups** (the mix
 outputs, groups to bounce when exporting, ungrouping), export, and the loudness of the mix outputs
-(momentary, short-term and integrated LUFS, and the highest peak); click the loudness to start measuring
-again and to clear the clip lights.
+(momentary, short-term and integrated LUFS, and the highest true peak); click it for the full loudness
+meter. Every sum group's strip, and its row in the track list, also shows its short-term and integrated
+loudness; click that for the group's full meter.
 
 ## The device chain
 
@@ -113,8 +114,32 @@ Main, and VCA and link groups become VCA groups holding their old members.
 `mixer.meters` gives every strip's peak (held, falling 20 dB a second) and RMS (about 300 ms) per channel
 in dBFS, and whether it clipped. Loudness is measured on the **mix outputs** (outputs 1-2 unless you
 choose others under Groups > Mix outputs, or `mixer.setMixTarget`) and follows ITU-R BS.1770 / EBU R128: momentary (400 ms),
-short-term (3 s) and gated integrated LUFS. `mixer.resetMeters` clears clip lights and starts loudness
-again.
+short-term (3 s) and gated integrated LUFS.
+
+Every **sum group** has the same loudness meter on its own post-fader signal (what it sends on), so you
+can see how loud the drums, the band or a stem is while the mix plays. VCA groups have no audio of their
+own, so they have none. Each meter measures:
+
+| Reading | What it is |
+|---|---|
+| Momentary, short-term | Loudness over the last 400 ms and 3 s, LUFS, and the highest of each since the reset |
+| Integrated | Gated loudness since the reset (BS.1770-4), LUFS |
+| Range (LRA) | Loudness range, EBU Tech 3342: the spread of short-term loudness, 10th to 95th percentile, LU |
+| True peak | 4x oversampled below 96 kHz (2x below 192 kHz), dBTP: now (held, falling) and the highest |
+| Sample peak | The highest sample, dBFS |
+| Correlation | Over 400 ms: +1 the same on both sides, 0 unrelated, -1 opposite (trouble in mono) |
+| Width | Share of the energy that is side rather than mid: 0 mono, 0.5 unrelated, 1 opposite |
+| Balance | Left level minus right level, dB |
+
+`mixer.loudness` reads one meter in full (`strip`: `"mix"`, the default, or a group id), and
+`mixer.meters` adds a `loudness` object to each sum group's entry. `mixer.resetMeters` clears clip lights
+and starts every loudness measurement again; with `strip` it starts only that one.
+
+In the app, **View > Loudness** (Cmd-Shift-L) opens the full meter in the right rail: choose the mix or a
+group, pick a target (streaming -14, Apple and podcasts -16, EBU R128 -23, ATSC -24, loud masters -9, or
+none), and see momentary, short-term and true peak against it, the integrated loudness and range, phase
+correlation, width and balance, and the last minute of short-term loudness. **Reset** starts that meter
+again. A meter costs about 0.2 % of one core, run on the audio thread without allocating.
 
 ## Automation
 

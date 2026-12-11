@@ -200,6 +200,9 @@ public:
     std::atomic<bool> muted{false};
     std::atomic<int> clockIndex{0};  // the clock its automation and effects follow
     std::atomic<float> peak{0.0f};
+    // Loudness, true peak and stereo image of the group's post-fader signal
+    // (what it sends on), since its last reset.
+    Loudness loudness;
 
     Slot& insert(int i) { return inserts_.at(i); }
     SlotChain& inserts() { return inserts_; }

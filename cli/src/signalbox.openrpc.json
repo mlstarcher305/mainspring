@@ -12849,7 +12849,7 @@
     },
     {
       "name": "mixer.meters",
-      "summary": "Read every strip's meters and the master's loudness.",
+      "summary": "Read every strip's meters, each sum group's loudness and the mix outputs' loudness.",
       "params": [],
       "result": {
         "name": "result",
@@ -12888,7 +12888,14 @@
                 "shortTerm": -144,
                 "integrated": -144,
                 "maxMomentary": -144,
-                "maxPeak": -144
+                "maxShortTerm": -144,
+                "range": 0,
+                "maxPeak": -144,
+                "truePeak": -144,
+                "maxTruePeak": -144,
+                "correlation": 0,
+                "width": 0,
+                "balance": 0
               }
             }
           },
@@ -12900,12 +12907,21 @@
         }
       ],
       "x-permission": "mixer",
-      "description": "Poll it 10 to 30 times a second for a live display. Levels are dBFS; loudness is LUFS."
+      "description": "Poll it 10 to 30 times a second for a live display. Levels are dBFS; loudness is LUFS. Sum groups carry a loudness object (vca groups have no audio of their own); loudness is the mix outputs'."
     },
     {
       "name": "mixer.resetMeters",
-      "summary": "Clear the clip lights and start the loudness measurement again.",
-      "params": [],
+      "summary": "Clear the clip lights and start the loudness measurements again: every one, or one strip's.",
+      "params": [
+        {
+          "name": "strip",
+          "description": "Only this one: \"mix\" for the mix outputs, or a sum group's id. Leave out for every meter.",
+          "required": false,
+          "schema": {
+            "$ref": "#/components/schemas/StripId"
+          }
+        }
+      ],
       "result": {
         "name": "result",
         "schema": {
@@ -12921,9 +12937,15 @@
           }
         }
       },
-      "errors": [],
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        }
+      ],
       "x-osc": {
-        "args": []
+        "args": [
+          "strip"
+        ]
       },
       "x-emits": [],
       "examples": [
@@ -12939,9 +12961,112 @@
           "x-check": [
             "/reset"
           ]
+        },
+        {
+          "name": "No such group",
+          "params": [
+            {
+              "name": "strip",
+              "value": "nope"
+            }
+          ],
+          "x-error": 1001
         }
       ],
       "x-permission": "mixer"
+    },
+    {
+      "name": "mixer.loudness",
+      "summary": "Read the full loudness meter of the mix outputs or of a sum group.",
+      "params": [
+        {
+          "name": "strip",
+          "description": "\"mix\" (the default) for the mix outputs, or a sum group's id (\"master\" is the main group).",
+          "required": false,
+          "schema": {
+            "$ref": "#/components/schemas/StripId"
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "required": [
+            "strip",
+            "loudness"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "strip": {
+              "type": "string",
+              "description": "\"mix\" or the group's id."
+            },
+            "loudness": {
+              "$ref": "#/components/schemas/LoudnessMeter"
+            }
+          }
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        }
+      ],
+      "x-osc": {
+        "args": [
+          "strip"
+        ]
+      },
+      "x-emits": [],
+      "examples": [
+        {
+          "name": "The main group before playing",
+          "params": [
+            {
+              "name": "strip",
+              "value": "main"
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "strip": "main",
+              "loudness": {
+                "momentary": -144,
+                "shortTerm": -144,
+                "integrated": -144,
+                "maxMomentary": -144,
+                "maxShortTerm": -144,
+                "range": 0,
+                "maxPeak": -144,
+                "truePeak": -144,
+                "maxTruePeak": -144,
+                "correlation": 0,
+                "width": 0,
+                "balance": 0
+              }
+            }
+          },
+          "x-check": [
+            "/strip",
+            "/loudness/integrated",
+            "/loudness/range"
+          ]
+        },
+        {
+          "name": "A track has no loudness meter",
+          "params": [
+            {
+              "name": "strip",
+              "value": "drums"
+            }
+          ],
+          "x-error": 1001
+        }
+      ],
+      "x-permission": "mixer",
+      "description": "Integrated loudness, loudness range and the maxima count from the last mixer.resetMeters for that strip (or for every strip). Tracks and vca groups have no loudness meter."
     },
     {
       "name": "mixer.setSlotBypass",
@@ -23011,39 +23136,15 @@
                 "clipped": {
                   "type": "boolean",
                   "description": "Went over 0 dBFS since mixer.resetMeters."
+                },
+                "loudness": {
+                  "$ref": "#/components/schemas/LoudnessMeter"
                 }
               }
             }
           },
           "loudness": {
-            "type": "object",
-            "required": [
-              "momentary",
-              "shortTerm",
-              "integrated",
-              "maxMomentary",
-              "maxPeak"
-            ],
-            "additionalProperties": false,
-            "description": "The master output, EBU R128: LUFS (-144 until there is a measurement).",
-            "properties": {
-              "momentary": {
-                "type": "number"
-              },
-              "shortTerm": {
-                "type": "number"
-              },
-              "integrated": {
-                "type": "number"
-              },
-              "maxMomentary": {
-                "type": "number"
-              },
-              "maxPeak": {
-                "type": "number",
-                "description": "Highest sample peak, dBFS."
-              }
-            }
+            "$ref": "#/components/schemas/LoudnessMeter"
           }
         }
       },
@@ -25247,6 +25348,75 @@
           "shade": {
             "type": "string",
             "description": "The colour to show: its colour, or one that suits the voice."
+          }
+        }
+      },
+      "LoudnessMeter": {
+        "type": "object",
+        "required": [
+          "momentary",
+          "shortTerm",
+          "integrated",
+          "maxMomentary",
+          "maxShortTerm",
+          "range",
+          "maxPeak",
+          "truePeak",
+          "maxTruePeak",
+          "correlation",
+          "width",
+          "balance"
+        ],
+        "additionalProperties": false,
+        "description": "EBU R128 loudness, true peak and stereo image of the mix outputs or of a sum group. LUFS and dB values are -144 until there is a measurement.",
+        "properties": {
+          "momentary": {
+            "type": "number",
+            "description": "Loudness over the last 400 ms, LUFS."
+          },
+          "shortTerm": {
+            "type": "number",
+            "description": "Loudness over the last 3 s, LUFS."
+          },
+          "integrated": {
+            "type": "number",
+            "description": "Gated loudness since the reset (BS.1770-4), LUFS."
+          },
+          "maxMomentary": {
+            "type": "number",
+            "description": "Highest momentary loudness since the reset, LUFS."
+          },
+          "maxShortTerm": {
+            "type": "number",
+            "description": "Highest short-term loudness since the reset, LUFS."
+          },
+          "range": {
+            "type": "number",
+            "description": "Loudness range (LRA, EBU Tech 3342) since the reset, LU."
+          },
+          "maxPeak": {
+            "type": "number",
+            "description": "Highest sample peak since the reset, dBFS."
+          },
+          "truePeak": {
+            "type": "number",
+            "description": "True peak now, held and falling about 20 dB a second, dBTP."
+          },
+          "maxTruePeak": {
+            "type": "number",
+            "description": "Highest true peak since the reset (4x oversampled below 96 kHz), dBTP."
+          },
+          "correlation": {
+            "type": "number",
+            "description": "Phase correlation over 400 ms: 1 the same on both sides, 0 unrelated, -1 opposite (0 when silent)."
+          },
+          "width": {
+            "type": "number",
+            "description": "Share of the energy that is side rather than mid: 0 mono, 0.5 unrelated sides, 1 opposite phase."
+          },
+          "balance": {
+            "type": "number",
+            "description": "Left level minus right level over 400 ms, dB."
           }
         }
       }
