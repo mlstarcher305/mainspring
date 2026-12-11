@@ -221,6 +221,19 @@ TEST_SUITE("samples") {
             CHECK(s->bpm() == 128);
             lib.markUsed(kick);
 
+            // The same file named through a symlink (macOS's /var is /private/var)
+            // is the same sample, not a new one.
+            std::error_code linkError;
+            fs::create_directory_symlink(root, dir / "link", linkError);
+            if (!linkError) {
+                const auto viaLink = (dir / "link" / "Drums" / "Kicks" / "Kick Hard.wav").string();
+                REQUIRE(lib.get(viaLink));
+                CHECK(lib.get(viaLink)->favorite);
+                c = {};
+                c.favorite = true;
+                REQUIRE(lib.update(viaLink, c, error));
+            }
+
             const auto f = lib.facets();
             CHECK(f.total == 3);
             CHECK(f.loops == 1);

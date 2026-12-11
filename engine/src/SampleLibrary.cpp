@@ -503,9 +503,19 @@ SampleSearchResult SampleLibrary::search(const SampleQuery& q) const {
     return r;
 }
 
+// Paths are stored as the scan found them (under a canonical root). Callers may
+// name the same file through a symlink (on macOS /var is /private/var), so a
+// path the index doesn't know is looked up again in canonical form.
+static std::string canonicalPath(const std::string& path) {
+    std::error_code ec;
+    auto c = fs::weakly_canonical(fs::absolute(path, ec), ec);
+    return ec ? path : c.string();
+}
+
 std::optional<SampleInfo> SampleLibrary::get(const std::string& path) const {
     std::lock_guard lock(mutex_);
     auto it = index_.find(path);
+    if (it == index_.end()) it = index_.find(canonicalPath(path));
     if (it == index_.end()) return std::nullopt;
     return withUser(it->second);
 }
@@ -559,11 +569,16 @@ SampleLibrary::Facets SampleLibrary::facets() const {
     return f;
 }
 
-std::optional<SampleInfo> SampleLibrary::update(const std::string& path, const Change& change, std::string& error) {
+std::optional<SampleInfo> SampleLibrary::update(const std::string& given, const Change& change, std::string& error) {
     bool known;
+    std::string path = given;
     {
         std::lock_guard lock(mutex_);
         known = index_.count(path) > 0;
+        if (!known) {
+            path = canonicalPath(given);
+            known = index_.count(path) > 0;
+        }
     }
     if (!known) {
         std::error_code ec;
@@ -605,8 +620,9 @@ std::optional<SampleInfo> SampleLibrary::update(const std::string& path, const C
     return result;
 }
 
-void SampleLibrary::markUsed(const std::string& path) {
+void SampleLibrary::markUsed(const std::string& given) {
     std::lock_guard lock(mutex_);
+    const std::string path = index_.count(given) ? given : canonicalPath(given);
     auto& u = user_[path];
     u.lastUsed = nowSeconds();
     ++u.uses;
