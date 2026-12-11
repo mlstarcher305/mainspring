@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #pragma once
 
+#include <map>
 #include <juce_gui_basics/juce_gui_basics.h>
 #include <functional>
 #include <set>
@@ -21,16 +22,21 @@ namespace signalbox::app {
 // Mouse: double-click an empty spot to add a note, double-click or
 // right-click a note to delete it; drag a note to move it (pitch and time);
 // drag its right end to change its length; drag on an empty spot to select a
-// box; Shift-click adds to the selection. Hold Alt to ignore the grid.
+// box, which also selects that stretch of time (empty space included); Shift-click adds to the selection. Hold Alt to ignore the grid.
 // The lane at the bottom shows velocity or a controller (CC, pitch bend,
 // pressure): drag in it to draw, right-drag to erase. Tools quantizes,
 // humanizes, makes notes legato, fits them to the scale, or stacks chords.
 // With a scale chosen, rows outside it are shaded and new or moved notes
 // land on it. Notes of the track's other clips show faintly; double-click
 // one to edit that clip.
+// Lanes (the editor of trigger tracks, or the Lanes button): one named row
+// per trigger instead of piano keys, e.g. a drum kit's sounds in pad order.
+// Up/Down then move notes a lane; right-click a lane name to add, rename or
+// remove triggers.
 // Keys: Delete removes the selection, Cmd-A selects all, Up/Down move it a
 // semitone (Shift: an octave), Left/Right move it one grid step, Cmd-D
-// duplicates it right after itself.
+// duplicates it right after itself (after a box: the whole boxed stretch of
+// time, so empty space repeats too), Escape clears the selection.
 class PianoRoll final : public juce::Component, public juce::SettableTooltipClient {
 public:
     explicit PianoRoll(Session& session);
@@ -56,13 +62,19 @@ public:
 
     static constexpr int kToolbarHeight = 28;
     static constexpr int kKeysWidth = 44;
+    static constexpr int kRulerHeight = 16;  // bar numbers; drag up/down to zoom, sideways to scroll
     static constexpr int kVelocityHeight = 72;
 
 private:
-    enum class Drag { None, Move, Resize, Box, Velocity, Controller };
+    enum class Drag { None, Move, Resize, Box, Velocity, Controller, Zoom };
 
     juce::Rectangle<int> gridArea() const;
     juce::Rectangle<int> velocityArea() const;
+    juce::Rectangle<int> rulerArea() const;
+    void zoomX(double factor, float anchorX);
+    void zoomY(float factor, float anchorY);
+    void zoomToFit();
+    void mouseMagnify(const juce::MouseEvent& e, float scale) override;
     float quarterToX(double q) const;
     double xToQuarter(float x) const;
     float pitchToY(int pitch) const;
@@ -100,7 +112,12 @@ private:
     std::vector<ClipNote> dragOriginal_;
     int dragNote_ = -1;
     juce::Point<float> dragFrom_;
+    double zoomFromPpq_ = 0.0, zoomFromStart_ = 0.0;  // the ruler drag's starting view
     juce::Rectangle<float> box_;
+    // The stretch of time the last box covered, in content quarters (empty: equal).
+    double rangeStart_ = 0.0, rangeEnd_ = 0.0;
+    bool hasRange() const { return rangeEnd_ > rangeStart_; }
+    double growTo_ = 0.0;  // commit grows the clip to at least here (content quarters)
 
     double barQuarters_ = 4.0, beatQuarters_ = 1.0;
     float lastVelocity_ = 0.8f;
@@ -111,14 +128,32 @@ private:
     float rowHeight_ = 10.0f;
     int topPitch_ = 84;  // pitch drawn in the top row
     bool drums_ = false;  // the track plays a drum kit: rows are named
+    std::map<int, std::string> padNames_;  // a drum rack's pad names by note (else General MIDI names)
+    std::map<int, juce::Colour> padColours_;
+    // Lanes: one row per trigger, named, instead of piano keys. On by
+    // default on a trigger track (kind editor "triggers"); the Lanes button
+    // switches. Rows: a drum rack's pads in pad order, then the track's own
+    // triggers (project ui JSON "triggers": {track: [{note, name}]}), then
+    // other notes the clip plays.
+    bool triggers_ = false, lanesOn_ = false;
+    std::vector<int> lanes_;  // pitch of each row, top to bottom
+    int topRow_ = 0;
+    bool laneMode() const { return lanesOn_ && !lanes_.empty(); }
+    std::vector<std::pair<int, std::string>> userTriggers() const;
+    void setUserTriggers(const std::vector<std::pair<int, std::string>>& triggers);
+    void laneMenu(int pitch);
+    int keysWidth() const { return laneMode() ? 116 : kKeysWidth; }
+    float rowH() const { return laneMode() ? std::max(rowHeight_, 18.0f) : rowHeight_; }
+    int laneOf(int pitch) const;
+    int shiftPitch(int pitch, int rows) const;  // rows up (lanes in lane mode, semitones otherwise)
+    void paintLanes(juce::Graphics& g);
     static const char* drumName(int pitch);
 
     std::vector<Ghost> ghosts_;
     std::vector<ClipControl> dragControls_;
     juce::Label title_;
     juce::ComboBox grid_, lane_, root_, scale_;
-    juce::TextButton loop_{"Loop"}, close_{"Close"}, tools_{"Tools"};
-    juce::Label hint_;
+    juce::TextButton loop_{"Loop"}, close_{"Close"}, tools_{"Tools"}, lanesButton_{"Lanes"};
 };
 
 }  // namespace signalbox::app

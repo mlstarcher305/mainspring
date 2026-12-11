@@ -20,6 +20,7 @@
 #include <vector>
 
 #include "signalbox/Clip.h"
+#include "signalbox/DrumRack.h"
 #include "signalbox/TimeMap.h"
 #include "signalbox/Engine.h"
 #include "signalbox/MixerTypes.h"
@@ -53,6 +54,16 @@ struct SlotSpec {
     std::string state;
 
     bool empty() const { return kind.empty(); }
+};
+
+// What a device holds, to copy it somewhere else: its spec with its saved
+// state, the parameter values set (by parameter id), on/off and wet/dry.
+struct DeviceCopy {
+    SlotSpec spec;
+    std::map<std::string, float> params;
+    bool bypass = false;
+    float mix = 1.0f;
+    bool instrument = false;  // it makes sound from notes (goes in an instrument slot)
 };
 
 struct SlotLoadResult {
@@ -403,13 +414,45 @@ public:
     bool setMidiEffect(const std::string& trackId, int index, const SlotSpec& spec, std::string& error);
     bool removeMidiEffect(const std::string& trackId, int index, std::string& error);
     bool moveMidiEffect(const std::string& trackId, int from, int to, std::string& error);
+    // A MIDI effect's copy (spec with state, values, on/off), and pasting
+    // one in at `index` (-1: the end).
+    bool copyMidiEffect(const std::string& trackId, int index, DeviceCopy& out) const;
+    bool pasteMidiEffect(const std::string& trackId, int index, const DeviceCopy& copy, std::string& error);
     bool setMidiEffectBypass(const std::string& trackId, int index, bool bypass, std::string& error);
     bool setMidiEffectParameter(const std::string& trackId, int index, const std::string& paramId, float value,
                                 std::string& error);
     std::vector<MidiEffectInfo> midiEffects(const std::string& trackId) const;
+
     // The processor in that place (for opening a plugin's editor); null
     // while it loads. Valid until the chain changes.
     Processor* midiEffectProcessor(const std::string& trackId, int index) const;
+
+    // ---- Drum racks (SessionDrums.cpp): slot kind "drums", a DrumRack whose
+    // kit (DrumKit JSON) is the slot's SlotSpec::code. Pad sounds (tune,
+    // decay, ...) are the slot's parameters ("p1.tune"), so they automate,
+    // MIDI-learn and save like any parameter.
+    struct PadInfo {
+        int index = 0;
+        DrumPad pad;  // its sound values are the parameters' values now
+        std::string error;  // a sample that could not be read
+        uint32_t hits = 0;  // changes each time it is hit
+        int playing = 0;    // sounds ringing now
+        float peak = 0.0f;  // loudest since the last call
+    };
+    // The first slot of a track that holds a drum rack, or -1.
+    int drumSlot(const std::string& trackId) const;
+    // The kit as it plays now (structure from the slot, sound values from the parameters).
+    bool drumKit(const std::string& trackId, int slot, DrumKit& out) const;
+    // Puts a kit in the slot. A drum rack already there stays loaded (sounds
+    // ringing go on); with `resetSound` the pads' hand-set and automated-by-hand
+    // values are dropped so the kit's own values play (loading a preset).
+    // One undo step.
+    bool setDrumKit(const std::string& trackId, int slot, const DrumKit& kit, bool resetSound, std::string& error);
+    // Changes one pad (what it plays and how it sounds) as one undo step.
+    bool setDrumPad(const std::string& trackId, int slot, int index, const DrumPad& pad, std::string& error);
+    std::vector<PadInfo> pads(const std::string& trackId, int slot) const;
+    // Plays a pad now (velocity 0..1), or releases a gated one (velocity 0).
+    bool hitPad(const std::string& trackId, int slot, int pad, float velocity);
 
     // ---- slots. Loading finishes later; a Slot event (or Error) reports it.
     // A slot at or past the end adds slots (up to kMaxSlots), empty ones
@@ -482,6 +525,40 @@ public:
     // falls inside it. Returns the ids of every piece, left to right.
     std::vector<std::string> sliceClip(const std::string& trackId, const std::string& clipId, std::vector<double> at,
                                        std::string& error);
+    // ---- split, join and bounce in place (SessionClipOps.cpp).
+    struct ClipRef {
+        std::string track, clip;
+    };
+    // Cuts each listed clip at each time (seconds from the timeline start)
+    // that falls inside it: clips on tracks with different clocks cut at the
+    // same moment. One undo step. Returns the new right-hand pieces.
+    std::vector<ClipRef> splitClipsAt(const std::vector<ClipRef>& clips, std::vector<double> seconds);
+    // The clips on these tracks that overlap [from, to) seconds.
+    std::vector<ClipRef> clipsBetween(const std::vector<std::string>& tracks, double fromSeconds,
+                                      double toSeconds) const;
+    // Joins clips of one type on a track into one clip that sounds the same,
+    // from the first start to the last end. MIDI: the notes and controllers
+    // as heard (windows, loops and cut notes applied). Audio: rendered with
+    // gain, envelopes and fades to a new file; gaps become silence and
+    // overlaps mix. Muted takes are refused. One undo step; returns the new
+    // clip's id, or "" with `error`.
+    std::string joinClips(const std::string& trackId, const std::vector<std::string>& clipIds, std::string& error);
+    // Bounce in place of part of a track: renders it, through its instrument
+    // and inserts, like tracks.bounce, in the background (the track's
+    // `freezing` shows progress). When done, in one undo step: on a new audio
+    // track after this one (same fader, pan and output), or on this track
+    // (made without the inserts, which it then plays through), and the
+    // source inside the range is muted, kept or deleted.
+    struct BounceRange {
+        double from = 0.0, to = 0.0;     // seconds; to <= from: the extent of the clips
+        std::vector<std::string> clips;  // only these clips (empty: every clip)
+        bool sameTrack = false;
+        enum class Source { Mute, Keep, Delete };
+        Source source = Source::Mute;  // Keep is refused on the same track
+        double tail = 0.0;             // seconds rendered past `to`
+    };
+    bool bounceRange(const std::string& trackId, const BounceRange& range, std::string& error);
+
     // ---- missing audio. A project whose audio files have moved still opens:
     // their clips play silence and are listed here until relinked.
     struct MissingAudio {
@@ -654,6 +731,16 @@ public:
     bool setSlotBypass(const std::string& strip, int slot, bool bypass, std::string& error);
     bool setSlotMix(const std::string& strip, int slot, float mix, std::string& error);
     bool moveSlot(const std::string& strip, int from, int to, std::string& error);
+    // Puts every slot in a new order in one step: order[newIndex] = oldIndex,
+    // listing each slot once (a track's instrument slot stays first).
+    // Parameters, automation, overrides and controls follow their device.
+    bool reorderSlots(const std::string& strip, const std::vector<int>& order, std::string& error);
+    // Copy and paste a device: copyDevice reads what a track's or group's
+    // slot holds (false when empty); pasteDevice loads a copy into a slot
+    // (at or past the end grows the chain), replacing what was there, with
+    // the copied parameter values, on/off and wet/dry. One undo step.
+    bool copyDevice(const std::string& strip, int slot, DeviceCopy& out) const;
+    bool pasteDevice(const std::string& strip, int slot, const DeviceCopy& copy, std::string& error);
     // Takes a slot out of a track (inserts, not the instrument) or a sum
     // group: what it held stops, the slots after it move up one with what
     // they hold still running, and its parameters, automation and controls
@@ -902,6 +989,7 @@ private:
     bool startTrackRender(const std::string& id, double tail, double seconds, bool bounce, std::string& error);
     void freezeIdle();
     void finishTrackRender(struct FreezeJob& job);
+    void finishRangeBounce(struct FreezeJob& job, Clip render);
     nlohmann::json clipJson(const Clip& c) const;
     std::unique_ptr<struct SessionFreezer> freezer_;
     struct ClockModel {

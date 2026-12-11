@@ -728,6 +728,90 @@ export const commands = [
   },
   {
     "namespace": "tracks",
+    "verb": "bounce-range",
+    "method": "tracks.bounceRange",
+    "summary": "Bounce part of a track in place: a time range or some clips, rendered to audio.",
+    "description": "Renders the track as it sounds (instrument, MIDI effects and inserts, before the fader) over a time range, or over the extent of the named clips with only those clips playing, in the background like tracks.bounce. When done, in one undo step: the render goes on a new audio track after this one (same fader, pan and output), or on this track, rendered without its inserts since it then plays through them; and the source inside the range is cut out at the range's edges and muted (default), kept, or deleted. On the same track muted source moves to a lane of its own, like an old take.",
+    "params": [
+      {
+        "name": "track",
+        "flag": "track",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The track's id."
+      },
+      {
+        "name": "from",
+        "flag": "from",
+        "required": false,
+        "positional": false,
+        "type": "number",
+        "description": "Range start in seconds from the start of the timeline. With `to`; leave both out to use the clips' extent."
+      },
+      {
+        "name": "to",
+        "flag": "to",
+        "required": false,
+        "positional": false,
+        "type": "number",
+        "description": "Range end in seconds."
+      },
+      {
+        "name": "clips",
+        "flag": "clips",
+        "required": false,
+        "positional": false,
+        "type": "json",
+        "description": "Only these clips play in the render and are muted, kept or deleted after it. Default: every clip."
+      },
+      {
+        "name": "target",
+        "flag": "target",
+        "required": false,
+        "positional": false,
+        "enum": [
+          "new",
+          "same"
+        ],
+        "description": "Where the render goes: a new audio track (`new`) or this track (`same`)."
+      },
+      {
+        "name": "source",
+        "flag": "source",
+        "required": false,
+        "positional": false,
+        "enum": [
+          "mute",
+          "keep",
+          "delete"
+        ],
+        "description": "What happens to the source inside the range. `keep` is refused with target `same`, which would play it twice."
+      },
+      {
+        "name": "tail",
+        "flag": "tail",
+        "required": false,
+        "positional": false,
+        "type": "number",
+        "description": "Seconds rendered past the range, for reverb and release tails. Default 0."
+      }
+    ],
+    "example": {
+      "name": "Bounce the bells' first two seconds",
+      "argv": [
+        "tracks",
+        "bounce-range",
+        "bells",
+        "--from",
+        "0",
+        "--to",
+        "2"
+      ]
+    }
+  },
+  {
+    "namespace": "tracks",
     "verb": "unfreeze",
     "method": "tracks.unfreeze",
     "summary": "Unfreeze a track, or stop a freeze or bounce that is rendering.",
@@ -962,6 +1046,7 @@ export const commands = [
           "faust",
           "plugin",
           "wasm",
+          "drums",
           "rack"
         ],
         "description": "What to load: \"builtin\" (by name: synth, sampler, click, tone), \"faust\" (Faust code), \"wasm\" (a WebAssembly module, see docs/WASM.md), \"plugin\" (a VST3 or Audio Unit by pluginId, desktop app only), \"rack\" (chains of devices side by side; name \"audio\" or \"instrument\" for a new one, code for a saved one, see racks.get), or \"\" to empty the slot."
@@ -1429,6 +1514,7 @@ export const commands = [
           "faust",
           "plugin",
           "wasm",
+          "drums",
           "rack"
         ],
         "description": "\"faust\", \"plugin\", \"builtin\", or \"\" to empty the slot."
@@ -2610,6 +2696,83 @@ export const commands = [
         "bells",
         "c1",
         "2"
+      ]
+    }
+  },
+  {
+    "namespace": "clips",
+    "verb": "split-at",
+    "method": "clips.splitAt",
+    "summary": "Split clips at moments in time, across tracks.",
+    "description": "Cuts each clip at each time (seconds from the start of the timeline) that falls inside it, so clips on tracks with different clocks are cut at the same moment. Name the clips, or tracks to cut every clip on them. The left piece of each cut keeps the clip's id. One undo step.",
+    "params": [
+      {
+        "name": "at",
+        "flag": "at",
+        "required": true,
+        "positional": true,
+        "type": "json",
+        "description": "Where to cut, in seconds from the start of the timeline. Times outside a clip leave it alone."
+      },
+      {
+        "name": "clips",
+        "flag": "clips",
+        "required": false,
+        "positional": false,
+        "type": "json",
+        "description": "The clips to cut."
+      },
+      {
+        "name": "tracks",
+        "flag": "tracks",
+        "required": false,
+        "positional": false,
+        "type": "json",
+        "description": "Cut every clip on these tracks."
+      }
+    ],
+    "example": {
+      "name": "Cut a track's clips at one second",
+      "argv": [
+        "clips",
+        "split-at",
+        "[1]",
+        "--tracks",
+        "[\"bells\"]"
+      ]
+    }
+  },
+  {
+    "namespace": "clips",
+    "verb": "join",
+    "method": "clips.join",
+    "summary": "Join clips on a track into one.",
+    "description": "Makes one clip from the first start to the last end that sounds like the clips did. MIDI clips merge their notes and controllers as heard (windows, loops and cut notes applied). Audio clips are rendered, with their gain, envelopes and fades, to a new file; gaps become silence and overlaps mix. The clips must be of one type; muted takes are refused. One undo step.",
+    "params": [
+      {
+        "name": "track",
+        "flag": "track",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The track's id."
+      },
+      {
+        "name": "clips",
+        "flag": "clips",
+        "required": true,
+        "positional": true,
+        "type": "json",
+        "description": "The clips to join, at least two."
+      }
+    ],
+    "example": {
+      "name": "Join two MIDI clips with a gap between them",
+      "argv": [
+        "clips",
+        "join",
+        "bells",
+        "[\"c1\",\"c2\"]"
       ]
     }
   },
@@ -6393,6 +6556,266 @@ export const commands = [
         "cancel"
       ]
     }
+  },
+  {
+    "namespace": "drums",
+    "verb": "get",
+    "method": "drums.get",
+    "summary": "A drum rack's kit: its pads, what each plays, how it sounds and what it is doing.",
+    "description": "Drum machine tracks hold a drum rack with synthesized drums, drum rack tracks one with pads for samples; any track can hold one (slots.set kind drums). Each pad has a note, a name, a colour, a source and its sound values. light, hits and playing say what it is doing now, for pad controller lights.",
+    "params": [
+      {
+        "name": "track",
+        "flag": "track",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The track's id."
+      },
+      {
+        "name": "slot",
+        "flag": "slot",
+        "required": false,
+        "positional": false,
+        "type": "integer",
+        "description": "The slot holding the drum rack; leave out for the track's first."
+      }
+    ],
+    "example": {
+      "name": "The kick is pad 0, bottom-left",
+      "argv": [
+        "drums",
+        "get",
+        "bells"
+      ]
+    }
+  },
+  {
+    "namespace": "drums",
+    "verb": "set",
+    "method": "drums.set",
+    "summary": "Give a drum rack a whole kit: a built-in kit, a folder of samples or a kit of your own.",
+    "description": "Give one of preset (a kit from drums.catalog), folder (a folder of WAV files: one per pad, by the note in its name such as \"36 kick.wav\", else in name order) or kit (pads as drums.get gives them). A drum rack already in the slot stays loaded, so sounds ringing go on; with none there, one is put in. Sound values set by hand stay unless reset is true (presets and folders always start fresh). One undo step.",
+    "params": [
+      {
+        "name": "track",
+        "flag": "track",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The track's id."
+      },
+      {
+        "name": "slot",
+        "flag": "slot",
+        "required": false,
+        "positional": false,
+        "type": "integer",
+        "description": "The slot holding the drum rack; leave out for the track's first."
+      },
+      {
+        "name": "preset",
+        "flag": "preset",
+        "required": false,
+        "positional": false,
+        "type": "string",
+        "description": "A built-in kit's id."
+      },
+      {
+        "name": "folder",
+        "flag": "folder",
+        "required": false,
+        "positional": false,
+        "type": "string",
+        "description": "A folder of WAV files on this computer (local only)."
+      },
+      {
+        "name": "kit",
+        "flag": "kit",
+        "required": false,
+        "positional": false,
+        "type": "json",
+        "description": "The kit: name, banks (1-8), volume and pads."
+      },
+      {
+        "name": "reset",
+        "flag": "reset",
+        "required": false,
+        "positional": false,
+        "type": "boolean",
+        "description": "Drop sound values set by hand, so the kit's own play."
+      }
+    ],
+    "example": {
+      "name": "Load the punchy kit",
+      "argv": [
+        "drums",
+        "set",
+        "bells",
+        "--preset",
+        "punch"
+      ]
+    }
+  },
+  {
+    "namespace": "drums",
+    "verb": "set-pad",
+    "method": "drums.setPad",
+    "summary": "Change one pad: what it plays, its note, name, colour, choke group or sound.",
+    "description": "Leave out what stays. Sound values (tune ... start) are the slot's parameters, so they change like mixer.setParameter (and stop automation of them from playing until re-enabled, as any hand move does). Giving a source of sample with a path, or of synth with a model, starts the pad from that voice's own sound unless sound values are given too. A path is local only.",
+    "params": [
+      {
+        "name": "track",
+        "flag": "track",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The track's id."
+      },
+      {
+        "name": "slot",
+        "flag": "slot",
+        "required": false,
+        "positional": false,
+        "type": "integer",
+        "description": "The slot holding the drum rack; leave out for the track's first."
+      },
+      {
+        "name": "pad",
+        "flag": "pad",
+        "required": true,
+        "positional": true,
+        "type": "integer",
+        "description": "The pad's index from 0."
+      },
+      {
+        "name": "change",
+        "flag": "change",
+        "required": true,
+        "positional": true,
+        "type": "json",
+        "description": "What to change."
+      }
+    ],
+    "example": {
+      "name": "Rename the clap and put it in choke group 2",
+      "argv": [
+        "drums",
+        "set-pad",
+        "bells",
+        "3",
+        "{\"name\":\"Big clap\",\"choke\":2}"
+      ]
+    }
+  },
+  {
+    "namespace": "drums",
+    "verb": "hit",
+    "method": "drums.hit",
+    "summary": "Play a pad now, as if it was struck: for pad controllers, phones and panels.",
+    "description": "Give pad (its index) or note. Velocity 0 releases a gate pad. Hits play at once and are not recorded; to record, send notes to the track's MIDI input instead.",
+    "params": [
+      {
+        "name": "track",
+        "flag": "track",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The track's id."
+      },
+      {
+        "name": "pad",
+        "flag": "pad",
+        "required": false,
+        "positional": false,
+        "type": "integer",
+        "description": "The pad's index from 0."
+      },
+      {
+        "name": "velocity",
+        "flag": "velocity",
+        "required": false,
+        "positional": false,
+        "type": "number",
+        "description": "How hard, 0 to 1 (default 0.8); 0 releases."
+      },
+      {
+        "name": "note",
+        "flag": "note",
+        "required": false,
+        "positional": false,
+        "type": "integer",
+        "description": "Play the pad on this note instead of naming the pad."
+      },
+      {
+        "name": "slot",
+        "flag": "slot",
+        "required": false,
+        "positional": false,
+        "type": "integer",
+        "description": "The slot holding the drum rack; leave out for the track's first."
+      }
+    ],
+    "example": {
+      "name": "Hit the snare",
+      "argv": [
+        "drums",
+        "hit",
+        "bells",
+        "--pad",
+        "2",
+        "--velocity",
+        "1"
+      ]
+    }
+  },
+  {
+    "namespace": "drums",
+    "verb": "lights",
+    "method": "drums.lights",
+    "summary": "What every pad of a drum rack is doing, small enough to poll for controller lights.",
+    "description": "The same as drums.pads events, for one rack, on demand.",
+    "params": [
+      {
+        "name": "track",
+        "flag": "track",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The track's id."
+      },
+      {
+        "name": "slot",
+        "flag": "slot",
+        "required": false,
+        "positional": false,
+        "type": "integer",
+        "description": "The slot holding the drum rack; leave out for the track's first."
+      }
+    ],
+    "example": {
+      "name": "All ready",
+      "argv": [
+        "drums",
+        "lights",
+        "bells"
+      ]
+    }
+  },
+  {
+    "namespace": "drums",
+    "verb": "catalog",
+    "method": "drums.catalog",
+    "summary": "The drum voices, characters and built-in kits a drum rack offers.",
+    "description": "Voices are synthesized: each has a General MIDI note it starts on and a colour.",
+    "params": [],
+    "example": {
+      "name": "Kick first",
+      "argv": [
+        "drums",
+        "catalog"
+      ]
+    }
   }
 ];
 
@@ -6493,5 +6916,9 @@ export const events = [
   {
     "name": "cues.state",
     "summary": "The current cue, a queued jump or a wait changed: a cue started, stopped, or is counting down."
+  },
+  {
+    "name": "drums.pads",
+    "summary": "Pads of a drum rack started or stopped sounding: for lights on pad controllers. Sent at most about 20 times a second, only to subscribers."
   }
 ];

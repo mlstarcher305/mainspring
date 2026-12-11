@@ -4,7 +4,7 @@
   "description": "Nothing but the tracks, for playing live. Pair it with show-safe mode.",
   "regions": {
     "left": { "open": false, "size": 300, "views": [], "active": "" },
-    "right": { "open": false, "size": 340, "views": [], "active": "" },
+    "right": { "open": false, "size": 340, "views": ["browser"], "active": "browser" },
     "bottom": { "open": false, "size": 300, "views": ["mix", "devices", "editor"], "active": "mix" }
   },
   "floating": [{ "view": "log", "open": false }]

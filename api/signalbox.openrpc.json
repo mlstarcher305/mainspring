@@ -1993,6 +1993,184 @@
       "x-show-lock": true
     },
     {
+      "name": "tracks.bounceRange",
+      "summary": "Bounce part of a track in place: a time range or some clips, rendered to audio.",
+      "description": "Renders the track as it sounds (instrument, MIDI effects and inserts, before the fader) over a time range, or over the extent of the named clips with only those clips playing, in the background like tracks.bounce. When done, in one undo step: the render goes on a new audio track after this one (same fader, pan and output), or on this track, rendered without its inserts since it then plays through them; and the source inside the range is cut out at the range's edges and muted (default), kept, or deleted. On the same track muted source moves to a lane of its own, like an old take.",
+      "params": [
+        {
+          "name": "track",
+          "description": "The track's id.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/TrackId"
+          }
+        },
+        {
+          "name": "from",
+          "description": "Range start in seconds from the start of the timeline. With `to`; leave both out to use the clips' extent.",
+          "required": false,
+          "schema": {
+            "type": "number",
+            "minimum": 0
+          }
+        },
+        {
+          "name": "to",
+          "description": "Range end in seconds.",
+          "required": false,
+          "schema": {
+            "type": "number",
+            "minimum": 0
+          }
+        },
+        {
+          "name": "clips",
+          "description": "Only these clips play in the render and are muted, kept or deleted after it. Default: every clip.",
+          "required": false,
+          "schema": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ClipId"
+            },
+            "maxItems": 4096
+          }
+        },
+        {
+          "name": "target",
+          "description": "Where the render goes: a new audio track (`new`) or this track (`same`).",
+          "required": false,
+          "schema": {
+            "enum": [
+              "new",
+              "same"
+            ],
+            "default": "new"
+          }
+        },
+        {
+          "name": "source",
+          "description": "What happens to the source inside the range. `keep` is refused with target `same`, which would play it twice.",
+          "required": false,
+          "schema": {
+            "enum": [
+              "mute",
+              "keep",
+              "delete"
+            ],
+            "default": "mute"
+          }
+        },
+        {
+          "name": "tail",
+          "description": "Seconds rendered past the range, for reverb and release tails. Default 0.",
+          "required": false,
+          "schema": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 60
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "required": [
+            "track",
+            "rendering"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "track": {
+              "$ref": "#/components/schemas/TrackId"
+            },
+            "rendering": {
+              "const": true
+            }
+          }
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/InvalidValue"
+        },
+        {
+          "$ref": "#/components/errors/ShowLocked"
+        }
+      ],
+      "x-osc": {
+        "args": [
+          "track",
+          "from",
+          "to"
+        ]
+      },
+      "x-emits": [
+        "track.changed"
+      ],
+      "x-permission": "tracks",
+      "x-show-lock": true,
+      "examples": [
+        {
+          "name": "Bounce the bells' first two seconds",
+          "params": [
+            {
+              "name": "track",
+              "value": "bells"
+            },
+            {
+              "name": "from",
+              "value": 0
+            },
+            {
+              "name": "to",
+              "value": 2
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "track": "bells",
+              "rendering": true
+            }
+          },
+          "x-check": [
+            "/track",
+            "/rendering"
+          ]
+        },
+        {
+          "name": "Keeping the source on the same track is refused",
+          "params": [
+            {
+              "name": "track",
+              "value": "bells"
+            },
+            {
+              "name": "from",
+              "value": 0
+            },
+            {
+              "name": "to",
+              "value": 2
+            },
+            {
+              "name": "target",
+              "value": "same"
+            },
+            {
+              "name": "source",
+              "value": "keep"
+            }
+          ],
+          "x-error": 1004
+        }
+      ]
+    },
+    {
       "name": "tracks.unfreeze",
       "summary": "Unfreeze a track, or stop a freeze or bounce that is rendering.",
       "description": "The track plays its own clips through its instrument and inserts again. The render's file stays in the project's audio folder, so undo can bring it back. One undo step.",
@@ -7574,6 +7752,297 @@
         }
       ],
       "x-show-lock": true
+    },
+    {
+      "name": "clips.splitAt",
+      "summary": "Split clips at moments in time, across tracks.",
+      "description": "Cuts each clip at each time (seconds from the start of the timeline) that falls inside it, so clips on tracks with different clocks are cut at the same moment. Name the clips, or tracks to cut every clip on them. The left piece of each cut keeps the clip's id. One undo step.",
+      "params": [
+        {
+          "name": "at",
+          "description": "Where to cut, in seconds from the start of the timeline. Times outside a clip leave it alone.",
+          "required": true,
+          "schema": {
+            "type": "array",
+            "items": {
+              "type": "number",
+              "minimum": 0
+            },
+            "minItems": 1,
+            "maxItems": 256
+          }
+        },
+        {
+          "name": "clips",
+          "description": "The clips to cut.",
+          "required": false,
+          "schema": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "track",
+                "clip"
+              ],
+              "properties": {
+                "track": {
+                  "$ref": "#/components/schemas/TrackId"
+                },
+                "clip": {
+                  "$ref": "#/components/schemas/ClipId"
+                }
+              }
+            },
+            "maxItems": 4096
+          }
+        },
+        {
+          "name": "tracks",
+          "description": "Cut every clip on these tracks.",
+          "required": false,
+          "schema": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TrackId"
+            },
+            "maxItems": 1024
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "required": [
+            "pieces"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "pieces": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "track",
+                  "clip"
+                ],
+                "properties": {
+                  "track": {
+                    "$ref": "#/components/schemas/TrackId"
+                  },
+                  "clip": {
+                    "$ref": "#/components/schemas/ClipId"
+                  }
+                }
+              },
+              "description": "The new right-hand pieces, one per cut."
+            }
+          }
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/InvalidValue"
+        },
+        {
+          "$ref": "#/components/errors/ShowLocked"
+        }
+      ],
+      "x-osc": null,
+      "x-emits": [
+        "clips.changed"
+      ],
+      "x-permission": "clips",
+      "x-show-lock": true,
+      "examples": [
+        {
+          "name": "Cut a track's clips at one second",
+          "params": [
+            {
+              "name": "at",
+              "value": [
+                1
+              ]
+            },
+            {
+              "name": "tracks",
+              "value": [
+                "bells"
+              ]
+            }
+          ],
+          "x-setup": [
+            {
+              "method": "clips.addMidi",
+              "params": {
+                "track": "bells",
+                "start": 0,
+                "length": 4
+              }
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "pieces": [
+                {
+                  "track": "bells",
+                  "clip": "c2"
+                }
+              ]
+            }
+          },
+          "x-check": [
+            "/pieces/0/track"
+          ]
+        },
+        {
+          "name": "Naming neither clips nor tracks is refused",
+          "params": [
+            {
+              "name": "at",
+              "value": [
+                1
+              ]
+            }
+          ],
+          "x-error": 1004
+        }
+      ]
+    },
+    {
+      "name": "clips.join",
+      "summary": "Join clips on a track into one.",
+      "description": "Makes one clip from the first start to the last end that sounds like the clips did. MIDI clips merge their notes and controllers as heard (windows, loops and cut notes applied). Audio clips are rendered, with their gain, envelopes and fades, to a new file; gaps become silence and overlaps mix. The clips must be of one type; muted takes are refused. One undo step.",
+      "params": [
+        {
+          "name": "track",
+          "description": "The track's id.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/TrackId"
+          }
+        },
+        {
+          "name": "clips",
+          "description": "The clips to join, at least two.",
+          "required": true,
+          "schema": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ClipId"
+            },
+            "minItems": 2,
+            "maxItems": 4096
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "$ref": "#/components/schemas/Clip"
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/InvalidValue"
+        },
+        {
+          "$ref": "#/components/errors/ShowLocked"
+        }
+      ],
+      "x-osc": null,
+      "x-emits": [
+        "clips.changed"
+      ],
+      "x-permission": "clips",
+      "x-show-lock": true,
+      "examples": [
+        {
+          "name": "Join two MIDI clips with a gap between them",
+          "params": [
+            {
+              "name": "track",
+              "value": "bells"
+            },
+            {
+              "name": "clips",
+              "value": [
+                "c1",
+                "c2"
+              ]
+            }
+          ],
+          "x-setup": [
+            {
+              "method": "clips.addMidi",
+              "params": {
+                "track": "bells",
+                "start": 0,
+                "length": 4
+              }
+            },
+            {
+              "method": "clips.addMidi",
+              "params": {
+                "track": "bells",
+                "start": 6,
+                "length": 2
+              }
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "id": "c3",
+              "type": "midi",
+              "name": "",
+              "start": 0,
+              "length": 8,
+              "notes": []
+            }
+          },
+          "x-check": [
+            "/start",
+            "/length"
+          ]
+        },
+        {
+          "name": "An unknown clip is not found",
+          "params": [
+            {
+              "name": "track",
+              "value": "bells"
+            },
+            {
+              "name": "clips",
+              "value": [
+                "c1",
+                "nope"
+              ]
+            }
+          ],
+          "x-setup": [
+            {
+              "method": "clips.addMidi",
+              "params": {
+                "track": "bells",
+                "start": 0,
+                "length": 4
+              }
+            }
+          ],
+          "x-error": 1001
+        }
+      ]
     },
     {
       "name": "clips.duplicate",
@@ -18664,6 +19133,910 @@
           ]
         }
       ]
+    },
+    {
+      "name": "drums.get",
+      "summary": "A drum rack's kit: its pads, what each plays, how it sounds and what it is doing.",
+      "description": "Drum machine tracks hold a drum rack with synthesized drums, drum rack tracks one with pads for samples; any track can hold one (slots.set kind drums). Each pad has a note, a name, a colour, a source and its sound values. light, hits and playing say what it is doing now, for pad controller lights.",
+      "params": [
+        {
+          "name": "track",
+          "description": "The track's id.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/TrackId"
+          }
+        },
+        {
+          "name": "slot",
+          "description": "The slot holding the drum rack; leave out for the track's first.",
+          "required": false,
+          "schema": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 127
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "$ref": "#/components/schemas/DrumKit"
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/InvalidValue"
+        }
+      ],
+      "x-osc": {
+        "args": [
+          "track",
+          "slot"
+        ]
+      },
+      "x-permission": "tracks",
+      "examples": [
+        {
+          "name": "The kick is pad 0, bottom-left",
+          "params": [
+            {
+              "name": "track",
+              "value": "bells"
+            }
+          ],
+          "x-setup": [
+            {
+              "method": "slots.set",
+              "params": {
+                "track": "bells",
+                "slot": 0,
+                "kind": "drums",
+                "code": "boom"
+              }
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "track": "bells",
+              "slot": 0,
+              "name": "Boom",
+              "banks": 1,
+              "volume": 0,
+              "pads": [
+                {
+                  "index": 0,
+                  "bank": 0,
+                  "row": 0,
+                  "column": 0,
+                  "note": 36,
+                  "label": "Kick",
+                  "shade": "#e11d48",
+                  "source": "synth",
+                  "model": "kick",
+                  "character": "analog",
+                  "light": "ready",
+                  "hits": 0,
+                  "playing": 0
+                }
+              ]
+            }
+          },
+          "x-check": [
+            "/name",
+            "/banks",
+            "/pads/0/note",
+            "/pads/0/model",
+            "/pads/0/row",
+            "/pads/0/column"
+          ]
+        },
+        {
+          "name": "A track without a drum rack",
+          "params": [
+            {
+              "name": "track",
+              "value": "bells"
+            }
+          ],
+          "x-error": 1001
+        }
+      ]
+    },
+    {
+      "name": "drums.set",
+      "summary": "Give a drum rack a whole kit: a built-in kit, a folder of samples or a kit of your own.",
+      "description": "Give one of preset (a kit from drums.catalog), folder (a folder of WAV files: one per pad, by the note in its name such as \"36 kick.wav\", else in name order) or kit (pads as drums.get gives them). A drum rack already in the slot stays loaded, so sounds ringing go on; with none there, one is put in. Sound values set by hand stay unless reset is true (presets and folders always start fresh). One undo step.",
+      "params": [
+        {
+          "name": "track",
+          "description": "The track's id.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/TrackId"
+          }
+        },
+        {
+          "name": "slot",
+          "description": "The slot holding the drum rack; leave out for the track's first.",
+          "required": false,
+          "schema": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 127
+          }
+        },
+        {
+          "name": "preset",
+          "description": "A built-in kit's id.",
+          "required": false,
+          "schema": {
+            "type": "string",
+            "maxLength": 40
+          }
+        },
+        {
+          "name": "folder",
+          "description": "A folder of WAV files on this computer (local only).",
+          "required": false,
+          "schema": {
+            "type": "string",
+            "maxLength": 4096
+          }
+        },
+        {
+          "name": "kit",
+          "description": "The kit: name, banks (1-8), volume and pads.",
+          "required": false,
+          "schema": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "name": {
+                "type": "string",
+                "maxLength": 200
+              },
+              "banks": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 8
+              },
+              "volume": {
+                "type": "number",
+                "minimum": -60,
+                "maximum": 6
+              },
+              "pads": {
+                "type": "array",
+                "maxItems": 128,
+                "items": {
+                  "$ref": "#/components/schemas/DrumPadChange"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "reset",
+          "description": "Drop sound values set by hand, so the kit's own play.",
+          "required": false,
+          "schema": {
+            "type": "boolean"
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "$ref": "#/components/schemas/DrumKit"
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/InvalidValue"
+        }
+      ],
+      "x-osc": {
+        "args": [
+          "track",
+          "preset"
+        ]
+      },
+      "x-emits": [
+        "slot.changed"
+      ],
+      "x-permission": "slots",
+      "x-show-lock": true,
+      "examples": [
+        {
+          "name": "Load the punchy kit",
+          "params": [
+            {
+              "name": "track",
+              "value": "bells"
+            },
+            {
+              "name": "preset",
+              "value": "punch"
+            }
+          ],
+          "x-setup": [
+            {
+              "method": "slots.set",
+              "params": {
+                "track": "bells",
+                "slot": 0,
+                "kind": "drums",
+                "code": "boom"
+              }
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "track": "bells",
+              "slot": 0,
+              "name": "Punch",
+              "banks": 1,
+              "volume": 0,
+              "pads": [
+                {
+                  "index": 0,
+                  "bank": 0,
+                  "row": 0,
+                  "column": 0,
+                  "note": 36,
+                  "label": "Kick",
+                  "shade": "#e11d48",
+                  "source": "synth",
+                  "model": "kick",
+                  "character": "punch",
+                  "light": "ready",
+                  "hits": 0,
+                  "playing": 0
+                }
+              ]
+            }
+          },
+          "x-check": [
+            "/name",
+            "/pads/0/character"
+          ]
+        },
+        {
+          "name": "Two banks of empty pads",
+          "params": [
+            {
+              "name": "track",
+              "value": "bells"
+            },
+            {
+              "name": "kit",
+              "value": {
+                "name": "Mine",
+                "banks": 2
+              }
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "track": "bells",
+              "slot": 0,
+              "name": "Mine",
+              "banks": 2,
+              "volume": 0,
+              "pads": []
+            }
+          },
+          "x-check": [
+            "/name",
+            "/banks"
+          ]
+        },
+        {
+          "name": "An unknown kit",
+          "params": [
+            {
+              "name": "track",
+              "value": "bells"
+            },
+            {
+              "name": "preset",
+              "value": "nope"
+            }
+          ],
+          "x-error": 1004
+        }
+      ]
+    },
+    {
+      "name": "drums.setPad",
+      "summary": "Change one pad: what it plays, its note, name, colour, choke group or sound.",
+      "description": "Leave out what stays. Sound values (tune ... start) are the slot's parameters, so they change like mixer.setParameter (and stop automation of them from playing until re-enabled, as any hand move does). Giving a source of sample with a path, or of synth with a model, starts the pad from that voice's own sound unless sound values are given too. A path is local only.",
+      "params": [
+        {
+          "name": "track",
+          "description": "The track's id.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/TrackId"
+          }
+        },
+        {
+          "name": "slot",
+          "description": "The slot holding the drum rack; leave out for the track's first.",
+          "required": false,
+          "schema": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 127
+          }
+        },
+        {
+          "name": "pad",
+          "description": "The pad's index from 0.",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 127
+          }
+        },
+        {
+          "name": "change",
+          "description": "What to change.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/DrumPadChange"
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "$ref": "#/components/schemas/DrumPad"
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/InvalidValue"
+        }
+      ],
+      "x-osc": null,
+      "x-permission": "slots",
+      "examples": [
+        {
+          "name": "Rename the clap and put it in choke group 2",
+          "params": [
+            {
+              "name": "track",
+              "value": "bells"
+            },
+            {
+              "name": "pad",
+              "value": 3
+            },
+            {
+              "name": "change",
+              "value": {
+                "name": "Big clap",
+                "choke": 2
+              }
+            }
+          ],
+          "x-setup": [
+            {
+              "method": "slots.set",
+              "params": {
+                "track": "bells",
+                "slot": 0,
+                "kind": "drums",
+                "code": "boom"
+              }
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "index": 3,
+              "bank": 0,
+              "row": 0,
+              "column": 3,
+              "note": 39,
+              "label": "Big clap",
+              "name": "Big clap",
+              "shade": "#eab308",
+              "source": "synth",
+              "model": "clap",
+              "choke": 2,
+              "light": "ready",
+              "hits": 0,
+              "playing": 0
+            }
+          },
+          "x-check": [
+            "/label",
+            "/choke",
+            "/row",
+            "/column"
+          ]
+        },
+        {
+          "name": "Tune the kick down",
+          "params": [
+            {
+              "name": "track",
+              "value": "bells"
+            },
+            {
+              "name": "pad",
+              "value": 0
+            },
+            {
+              "name": "change",
+              "value": {
+                "tune": -3
+              }
+            }
+          ],
+          "x-setup": [
+            {
+              "method": "slots.set",
+              "params": {
+                "track": "bells",
+                "slot": 0,
+                "kind": "drums",
+                "code": "boom"
+              }
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "index": 0,
+              "bank": 0,
+              "row": 0,
+              "column": 0,
+              "note": 36,
+              "label": "Kick",
+              "shade": "#e11d48",
+              "source": "synth",
+              "model": "kick",
+              "character": "analog",
+              "light": "ready",
+              "hits": 0,
+              "playing": 0,
+              "tune": -3
+            }
+          },
+          "x-check": [
+            "/tune"
+          ]
+        },
+        {
+          "name": "No pad 40 in one bank",
+          "params": [
+            {
+              "name": "track",
+              "value": "bells"
+            },
+            {
+              "name": "pad",
+              "value": 40
+            },
+            {
+              "name": "change",
+              "value": {
+                "tune": 1
+              }
+            }
+          ],
+          "x-setup": [
+            {
+              "method": "slots.set",
+              "params": {
+                "track": "bells",
+                "slot": 0,
+                "kind": "drums",
+                "code": "boom"
+              }
+            }
+          ],
+          "x-error": 1001
+        }
+      ]
+    },
+    {
+      "name": "drums.hit",
+      "summary": "Play a pad now, as if it was struck: for pad controllers, phones and panels.",
+      "description": "Give pad (its index) or note. Velocity 0 releases a gate pad. Hits play at once and are not recorded; to record, send notes to the track's MIDI input instead.",
+      "params": [
+        {
+          "name": "track",
+          "description": "The track's id.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/TrackId"
+          }
+        },
+        {
+          "name": "pad",
+          "description": "The pad's index from 0.",
+          "required": false,
+          "schema": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 127
+          }
+        },
+        {
+          "name": "velocity",
+          "description": "How hard, 0 to 1 (default 0.8); 0 releases.",
+          "required": false,
+          "schema": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          }
+        },
+        {
+          "name": "note",
+          "description": "Play the pad on this note instead of naming the pad.",
+          "required": false,
+          "schema": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 127
+          }
+        },
+        {
+          "name": "slot",
+          "description": "The slot holding the drum rack; leave out for the track's first.",
+          "required": false,
+          "schema": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 127
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "pad"
+          ],
+          "properties": {
+            "pad": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "The pad played."
+            }
+          }
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/InvalidValue"
+        }
+      ],
+      "x-osc": {
+        "args": [
+          "track",
+          "pad",
+          "velocity"
+        ]
+      },
+      "x-permission": "transport",
+      "examples": [
+        {
+          "name": "Hit the snare",
+          "params": [
+            {
+              "name": "track",
+              "value": "bells"
+            },
+            {
+              "name": "pad",
+              "value": 2
+            },
+            {
+              "name": "velocity",
+              "value": 1
+            }
+          ],
+          "x-setup": [
+            {
+              "method": "slots.set",
+              "params": {
+                "track": "bells",
+                "slot": 0,
+                "kind": "drums",
+                "code": "boom"
+              }
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "pad": 2
+            }
+          }
+        },
+        {
+          "name": "Hit whatever is on note 42",
+          "params": [
+            {
+              "name": "track",
+              "value": "bells"
+            },
+            {
+              "name": "note",
+              "value": 42
+            }
+          ],
+          "x-setup": [
+            {
+              "method": "slots.set",
+              "params": {
+                "track": "bells",
+                "slot": 0,
+                "kind": "drums",
+                "code": "boom"
+              }
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "pad": 4
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "drums.lights",
+      "summary": "What every pad of a drum rack is doing, small enough to poll for controller lights.",
+      "description": "The same as drums.pads events, for one rack, on demand.",
+      "params": [
+        {
+          "name": "track",
+          "description": "The track's id.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/TrackId"
+          }
+        },
+        {
+          "name": "slot",
+          "description": "The slot holding the drum rack; leave out for the track's first.",
+          "required": false,
+          "schema": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 127
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "track",
+            "slot",
+            "pads"
+          ],
+          "properties": {
+            "track": {
+              "$ref": "#/components/schemas/TrackId"
+            },
+            "slot": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "pads": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/DrumPadLight"
+              }
+            }
+          }
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/InvalidValue"
+        }
+      ],
+      "x-osc": {
+        "args": [
+          "track",
+          "slot"
+        ]
+      },
+      "x-permission": "tracks",
+      "examples": [
+        {
+          "name": "All ready",
+          "params": [
+            {
+              "name": "track",
+              "value": "bells"
+            }
+          ],
+          "x-setup": [
+            {
+              "method": "slots.set",
+              "params": {
+                "track": "bells",
+                "slot": 0,
+                "kind": "drums",
+                "code": "boom"
+              }
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "track": "bells",
+              "slot": 0,
+              "pads": [
+                {
+                  "index": 0,
+                  "light": "ready",
+                  "hits": 0,
+                  "playing": 0,
+                  "shade": "#e11d48"
+                }
+              ]
+            }
+          },
+          "x-check": [
+            "/pads/0/light"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "drums.catalog",
+      "summary": "The drum voices, characters and built-in kits a drum rack offers.",
+      "description": "Voices are synthesized: each has a General MIDI note it starts on and a colour.",
+      "params": [],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "voices",
+            "characters",
+            "kits"
+          ],
+          "properties": {
+            "voices": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "id",
+                  "name",
+                  "note",
+                  "colour"
+                ],
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "note": {
+                    "type": "integer"
+                  },
+                  "colour": {
+                    "type": "string"
+                  }
+                }
+              }
+            },
+            "characters": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "kits": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "id",
+                  "name",
+                  "description"
+                ],
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "description": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "errors": [],
+      "x-osc": {
+        "args": []
+      },
+      "x-permission": "tracks",
+      "examples": [
+        {
+          "name": "Kick first",
+          "params": [],
+          "result": {
+            "name": "result",
+            "value": {
+              "voices": [
+                {
+                  "id": "kick",
+                  "name": "Kick",
+                  "note": 36,
+                  "colour": "#e11d48"
+                }
+              ],
+              "characters": [
+                "analog",
+                "punch",
+                "tight",
+                "digital",
+                "vintage"
+              ],
+              "kits": [
+                {
+                  "id": "boom",
+                  "name": "Boom",
+                  "description": ""
+                }
+              ]
+            }
+          },
+          "x-check": [
+            "/voices/0/id",
+            "/characters",
+            "/kits/0/id"
+          ]
+        }
+      ]
     }
   ],
   "x-events": [
@@ -19316,6 +20689,48 @@
         "startSeconds": 8,
         "endSeconds": 24
       }
+    },
+    {
+      "name": "drums.pads",
+      "summary": "Pads of a drum rack started or stopped sounding: for lights on pad controllers. Sent at most about 20 times a second, only to subscribers.",
+      "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "track",
+          "slot",
+          "pads"
+        ],
+        "properties": {
+          "track": {
+            "$ref": "#/components/schemas/TrackId"
+          },
+          "slot": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "pads": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DrumPadLight"
+            },
+            "description": "Only the pads that changed."
+          }
+        }
+      },
+      "example": {
+        "track": "beat",
+        "slot": 0,
+        "pads": [
+          {
+            "index": 2,
+            "light": "playing",
+            "hits": 5,
+            "playing": 1,
+            "shade": "#f97316"
+          }
+        ]
+      }
     }
   ],
   "components": {
@@ -19364,7 +20779,8 @@
           "performance.dropout",
           "samples.changed",
           "cues.changed",
-          "cues.state"
+          "cues.state",
+          "drums.pads"
         ]
       },
       "Hello": {
@@ -19734,6 +21150,7 @@
           "faust",
           "plugin",
           "wasm",
+          "drums",
           "rack"
         ]
       },
@@ -20012,6 +21429,12 @@
             "minimum": 0,
             "maximum": 1,
             "description": "0 to 1. Default 0.8."
+          },
+          "chance": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1,
+            "description": "How likely the note is to play each time it comes round (drum machine probability). Default 1, always."
           }
         }
       },
@@ -23405,6 +24828,425 @@
           "8bars"
         ],
         "description": "Launch quantize: while playing, a locate (a click in the ruler), Stop and a cue jump \"now\" wait for the next line of this grid on the first clock (a quarter note, a half note, or 1, 2, 4 or 8 bars), or for the end of the cue or loop pass playing if that comes first. A locate's target is pulled back to the start of its grid step so playback stays in time. A second Stop while one waits stops at once; starting from stopped is never delayed."
+      },
+      "DrumPad": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "index",
+          "bank",
+          "row",
+          "column",
+          "note",
+          "label",
+          "shade",
+          "source",
+          "light",
+          "hits",
+          "playing"
+        ],
+        "properties": {
+          "index": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 127,
+            "description": "The pad's number from 0: 16 to a bank, bank A first."
+          },
+          "bank": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 7,
+            "description": "Its bank, 0 for A."
+          },
+          "row": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 3,
+            "description": "Its row in the 4 by 4 grid, 0 at the bottom (as on hardware pads)."
+          },
+          "column": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 3,
+            "description": "Its column, 0 on the left."
+          },
+          "label": {
+            "type": "string",
+            "description": "What to show on it: its name, or the voice's or file's."
+          },
+          "shade": {
+            "type": "string",
+            "description": "The colour to show: its colour, or one that suits the voice."
+          },
+          "note": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 127,
+            "description": "The MIDI note that plays the pad."
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 200,
+            "description": "Its name; empty shows the voice's or file's name."
+          },
+          "colour": {
+            "type": "string",
+            "maxLength": 7,
+            "description": "#rrggbb; empty picks the voice's colour."
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "empty",
+              "synth",
+              "sample"
+            ],
+            "description": "What the pad plays."
+          },
+          "model": {
+            "type": "string",
+            "maxLength": 40,
+            "description": "Synth pads: the drum voice (see drums.catalog)."
+          },
+          "character": {
+            "type": "string",
+            "enum": [
+              "analog",
+              "punch",
+              "tight",
+              "digital",
+              "vintage"
+            ],
+            "description": "Synth pads: the voice's flavour, modeled on classic machines. analog: deep, boomy early-80s analog; punch: harder, brighter late-80s analog; tight: a small snappy analog box; digital: early sampled drums with an 8-bit edge; vintage: a 1970s preset rhythm box."
+          },
+          "path": {
+            "type": "string",
+            "maxLength": 4096,
+            "description": "Sample pads: a WAV file on this computer."
+          },
+          "choke": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 16,
+            "description": "Choke group: pads in the same group (1-16) cut each other off, like open and closed hats. 0 for none."
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "oneshot",
+              "gate"
+            ],
+            "description": "oneshot rings out; gate stops at note off (samples)."
+          },
+          "mute": {
+            "type": "boolean",
+            "description": "A muted pad does not play."
+          },
+          "tune": {
+            "type": "number",
+            "minimum": -24,
+            "maximum": 24,
+            "description": "Semitones up or down. For noisy drums it moves the filters."
+          },
+          "decay": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1,
+            "description": "How long it rings. Synth voices: 0.5 is the voice's own length, 0 very short, 1 about four times longer. Samples: 1 plays to the end, lower fades out sooner."
+          },
+          "tone": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1,
+            "description": "Dark (0) to bright (1). Samples: a low-pass below 0.5, a high-pass above."
+          },
+          "snap": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1,
+            "description": "The attack: a kick's click, a snare's crack. Samples: above 0.5 a louder transient, below a softer attack."
+          },
+          "noise": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1,
+            "description": "Noise mixed into the sound (snares: more snares, less drum)."
+          },
+          "drive": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1,
+            "description": "Saturation, from clean to crunchy."
+          },
+          "pan": {
+            "type": "number",
+            "minimum": -1,
+            "maximum": 1,
+            "description": "-1 left, 0 centre, 1 right."
+          },
+          "level": {
+            "type": "number",
+            "minimum": -60,
+            "maximum": 6,
+            "description": "Level in dB."
+          },
+          "velocity": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1,
+            "description": "How much how hard a pad is hit counts: 0 always full, 1 fully by velocity."
+          },
+          "start": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 0.95,
+            "description": "Samples: where playing starts, as a fraction of the file."
+          },
+          "error": {
+            "type": "string",
+            "description": "Why its sample does not play; empty when fine."
+          },
+          "light": {
+            "type": "string",
+            "enum": [
+              "empty",
+              "ready",
+              "playing",
+              "muted",
+              "error"
+            ],
+            "description": "The pad's state for a light on a pad controller: empty (off), ready (dim in its colour), playing (bright), muted, error."
+          },
+          "hits": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Counts every hit since the rack loaded: a change means it was hit."
+          },
+          "playing": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Sounds of this pad ringing now."
+          }
+        },
+        "description": "One pad of a drum rack. Pads are laid out 4 by 4 in banks of 16, like a hardware drum machine: pad 0 bottom-left, 3 bottom-right, 12 top-left. The sound values (tune ... start) are the slot's parameters p<N>.<name>, N = index + 1, so they automate and MIDI-learn like any parameter."
+      },
+      "DrumKit": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "track",
+          "slot",
+          "name",
+          "banks",
+          "volume",
+          "pads"
+        ],
+        "properties": {
+          "track": {
+            "$ref": "#/components/schemas/TrackId"
+          },
+          "slot": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "name": {
+            "type": "string"
+          },
+          "banks": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 8,
+            "description": "Banks of 16 pads."
+          },
+          "volume": {
+            "type": "number",
+            "minimum": -60,
+            "maximum": 6,
+            "description": "The rack's volume in dB."
+          },
+          "pads": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DrumPad"
+            }
+          }
+        },
+        "description": "A drum rack: the instrument of drum machine and drum rack tracks (slot kind drums). Its kit is saved with the project; files of it (format signalbox-drums) are presets."
+      },
+      "DrumPadChange": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "note": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 127,
+            "description": "The MIDI note that plays the pad."
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 200,
+            "description": "Its name; empty shows the voice's or file's name."
+          },
+          "colour": {
+            "type": "string",
+            "maxLength": 7,
+            "description": "#rrggbb; empty picks the voice's colour."
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "empty",
+              "synth",
+              "sample"
+            ],
+            "description": "What the pad plays."
+          },
+          "model": {
+            "type": "string",
+            "maxLength": 40,
+            "description": "Synth pads: the drum voice (see drums.catalog)."
+          },
+          "character": {
+            "type": "string",
+            "enum": [
+              "analog",
+              "punch",
+              "tight",
+              "digital",
+              "vintage"
+            ],
+            "description": "Synth pads: the voice's flavour, modeled on classic machines. analog: deep, boomy early-80s analog; punch: harder, brighter late-80s analog; tight: a small snappy analog box; digital: early sampled drums with an 8-bit edge; vintage: a 1970s preset rhythm box."
+          },
+          "path": {
+            "type": "string",
+            "maxLength": 4096,
+            "description": "Sample pads: a WAV file on this computer."
+          },
+          "choke": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 16,
+            "description": "Choke group: pads in the same group (1-16) cut each other off, like open and closed hats. 0 for none."
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "oneshot",
+              "gate"
+            ],
+            "description": "oneshot rings out; gate stops at note off (samples)."
+          },
+          "mute": {
+            "type": "boolean",
+            "description": "A muted pad does not play."
+          },
+          "tune": {
+            "type": "number",
+            "minimum": -24,
+            "maximum": 24,
+            "description": "Semitones up or down. For noisy drums it moves the filters."
+          },
+          "decay": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1,
+            "description": "How long it rings. Synth voices: 0.5 is the voice's own length, 0 very short, 1 about four times longer. Samples: 1 plays to the end, lower fades out sooner."
+          },
+          "tone": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1,
+            "description": "Dark (0) to bright (1). Samples: a low-pass below 0.5, a high-pass above."
+          },
+          "snap": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1,
+            "description": "The attack: a kick's click, a snare's crack. Samples: above 0.5 a louder transient, below a softer attack."
+          },
+          "noise": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1,
+            "description": "Noise mixed into the sound (snares: more snares, less drum)."
+          },
+          "drive": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1,
+            "description": "Saturation, from clean to crunchy."
+          },
+          "pan": {
+            "type": "number",
+            "minimum": -1,
+            "maximum": 1,
+            "description": "-1 left, 0 centre, 1 right."
+          },
+          "level": {
+            "type": "number",
+            "minimum": -60,
+            "maximum": 6,
+            "description": "Level in dB."
+          },
+          "velocity": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1,
+            "description": "How much how hard a pad is hit counts: 0 always full, 1 fully by velocity."
+          },
+          "start": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 0.95,
+            "description": "Samples: where playing starts, as a fraction of the file."
+          }
+        },
+        "description": "Pad settings to change; leave out what stays."
+      },
+      "DrumPadLight": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "index",
+          "light",
+          "hits",
+          "playing",
+          "shade"
+        ],
+        "properties": {
+          "index": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 127,
+            "description": "The pad's number from 0: 16 to a bank, bank A first."
+          },
+          "light": {
+            "type": "string",
+            "enum": [
+              "empty",
+              "ready",
+              "playing",
+              "muted",
+              "error"
+            ],
+            "description": "The pad's state for a light on a pad controller: empty (off), ready (dim in its colour), playing (bright), muted, error."
+          },
+          "hits": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Counts every hit since the rack loaded: a change means it was hit."
+          },
+          "playing": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Sounds of this pad ringing now."
+          },
+          "shade": {
+            "type": "string",
+            "description": "The colour to show: its colour, or one that suits the voice."
+          }
+        }
       }
     },
     "errors": {

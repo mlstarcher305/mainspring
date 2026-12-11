@@ -739,7 +739,7 @@ TEST_CASE("layouts: presets, the layout in use, saving, checks") {
         CHECK(again.baseId() == "my-mix");
         CHECK(again.current()["regions"]["right"]["views"][0] == "mix");
         again.apply("stage");
-        CHECK(again.current()["regions"]["right"]["views"].empty());
+        CHECK(again.current()["regions"]["right"]["views"] == json::array({"browser"}));  // the Library lives on the right
     }
     // A view listed twice keeps its first place.
     const auto n = LayoutStore::normalized(

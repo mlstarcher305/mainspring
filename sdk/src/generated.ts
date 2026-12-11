@@ -17,7 +17,7 @@ export type TrackId = string;
 /** Tempo in quarter notes per minute. */
 export type Bpm = number;
 
-export type EventName = "transport.changed" | "clocks.tick" | "clocks.changed" | "tracks.changed" | "track.changed" | "clips.changed" | "slot.changed" | "mixer.changed" | "export.progress" | "project.changed" | "recording.finished" | "session.error" | "extensions.changed" | "extensions.log" | "ports.frame" | "show.changed" | "bus.message" | "theme.changed" | "layout.changed" | "markers.changed" | "performance.dropout" | "samples.changed" | "cues.changed" | "cues.state";
+export type EventName = "transport.changed" | "clocks.tick" | "clocks.changed" | "tracks.changed" | "track.changed" | "clips.changed" | "slot.changed" | "mixer.changed" | "export.progress" | "project.changed" | "recording.finished" | "session.error" | "extensions.changed" | "extensions.log" | "ports.frame" | "show.changed" | "bus.message" | "theme.changed" | "layout.changed" | "markers.changed" | "performance.dropout" | "samples.changed" | "cues.changed" | "cues.state" | "drums.pads";
 
 export interface Hello {
   app: "Signalbox";
@@ -118,7 +118,7 @@ export type MonitorMode = "off" | "auto" | "on";
 /** How a track plays audio clips that follow the tempo. stretch keeps their pitch while the tempo moves (the time stretcher). varispeed plays them faster or slower like tape, so pitch follows speed; on a varispeed track new audio clips follow the tempo from the start. Clips at their own speed play the same either way. */
 export type ClipPlayer = "stretch" | "varispeed";
 
-export type SlotKind = "" | "builtin" | "faust" | "plugin" | "wasm" | "rack";
+export type SlotKind = "" | "builtin" | "faust" | "plugin" | "wasm" | "drums" | "rack";
 
 export interface TrackSummary {
   id: TrackId;
@@ -200,6 +200,8 @@ export interface Note {
   pitch: number;
   /** 0 to 1. Default 0.8. */
   velocity?: number;
+  /** How likely the note is to play each time it comes round (drum machine probability). Default 1, always. */
+  chance?: number;
 }
 
 export interface Clip {
@@ -1239,6 +1241,139 @@ export interface CueList {
 /** Launch quantize: while playing, a locate (a click in the ruler), Stop and a cue jump "now" wait for the next line of this grid on the first clock (a quarter note, a half note, or 1, 2, 4 or 8 bars), or for the end of the cue or loop pass playing if that comes first. A locate's target is pulled back to the start of its grid step so playback stays in time. A second Stop while one waits stops at once; starting from stopped is never delayed. */
 export type LaunchQuantize = "none" | "1/4" | "1/2" | "1bar" | "2bars" | "4bars" | "8bars";
 
+/** One pad of a drum rack. Pads are laid out 4 by 4 in banks of 16, like a hardware drum machine: pad 0 bottom-left, 3 bottom-right, 12 top-left. The sound values (tune ... start) are the slot's parameters p<N>.<name>, N = index + 1, so they automate and MIDI-learn like any parameter. */
+export interface DrumPad {
+  /** The pad's number from 0: 16 to a bank, bank A first. */
+  index: number;
+  /** Its bank, 0 for A. */
+  bank: number;
+  /** Its row in the 4 by 4 grid, 0 at the bottom (as on hardware pads). */
+  row: number;
+  /** Its column, 0 on the left. */
+  column: number;
+  /** What to show on it: its name, or the voice's or file's. */
+  label: string;
+  /** The colour to show: its colour, or one that suits the voice. */
+  shade: string;
+  /** The MIDI note that plays the pad. */
+  note: number;
+  /** Its name; empty shows the voice's or file's name. */
+  name?: string;
+  /** #rrggbb; empty picks the voice's colour. */
+  colour?: string;
+  /** What the pad plays. */
+  source: "empty" | "synth" | "sample";
+  /** Synth pads: the drum voice (see drums.catalog). */
+  model?: string;
+  /** Synth pads: the voice's flavour, modeled on classic machines. analog: deep, boomy early-80s analog; punch: harder, brighter late-80s analog; tight: a small snappy analog box; digital: early sampled drums with an 8-bit edge; vintage: a 1970s preset rhythm box. */
+  character?: "analog" | "punch" | "tight" | "digital" | "vintage";
+  /** Sample pads: a WAV file on this computer. */
+  path?: string;
+  /** Choke group: pads in the same group (1-16) cut each other off, like open and closed hats. 0 for none. */
+  choke?: number;
+  /** oneshot rings out; gate stops at note off (samples). */
+  mode?: "oneshot" | "gate";
+  /** A muted pad does not play. */
+  mute?: boolean;
+  /** Semitones up or down. For noisy drums it moves the filters. */
+  tune?: number;
+  /** How long it rings. Synth voices: 0.5 is the voice's own length, 0 very short, 1 about four times longer. Samples: 1 plays to the end, lower fades out sooner. */
+  decay?: number;
+  /** Dark (0) to bright (1). Samples: a low-pass below 0.5, a high-pass above. */
+  tone?: number;
+  /** The attack: a kick's click, a snare's crack. Samples: above 0.5 a louder transient, below a softer attack. */
+  snap?: number;
+  /** Noise mixed into the sound (snares: more snares, less drum). */
+  noise?: number;
+  /** Saturation, from clean to crunchy. */
+  drive?: number;
+  /** -1 left, 0 centre, 1 right. */
+  pan?: number;
+  /** Level in dB. */
+  level?: number;
+  /** How much how hard a pad is hit counts: 0 always full, 1 fully by velocity. */
+  velocity?: number;
+  /** Samples: where playing starts, as a fraction of the file. */
+  start?: number;
+  /** Why its sample does not play; empty when fine. */
+  error?: string;
+  /** The pad's state for a light on a pad controller: empty (off), ready (dim in its colour), playing (bright), muted, error. */
+  light: "empty" | "ready" | "playing" | "muted" | "error";
+  /** Counts every hit since the rack loaded: a change means it was hit. */
+  hits: number;
+  /** Sounds of this pad ringing now. */
+  playing: number;
+}
+
+/** A drum rack: the instrument of drum machine and drum rack tracks (slot kind drums). Its kit is saved with the project; files of it (format signalbox-drums) are presets. */
+export interface DrumKit {
+  track: TrackId;
+  slot: number;
+  name: string;
+  /** Banks of 16 pads. */
+  banks: number;
+  /** The rack's volume in dB. */
+  volume: number;
+  pads: DrumPad[];
+}
+
+/** Pad settings to change; leave out what stays. */
+export interface DrumPadChange {
+  /** The MIDI note that plays the pad. */
+  note?: number;
+  /** Its name; empty shows the voice's or file's name. */
+  name?: string;
+  /** #rrggbb; empty picks the voice's colour. */
+  colour?: string;
+  /** What the pad plays. */
+  source?: "empty" | "synth" | "sample";
+  /** Synth pads: the drum voice (see drums.catalog). */
+  model?: string;
+  /** Synth pads: the voice's flavour, modeled on classic machines. analog: deep, boomy early-80s analog; punch: harder, brighter late-80s analog; tight: a small snappy analog box; digital: early sampled drums with an 8-bit edge; vintage: a 1970s preset rhythm box. */
+  character?: "analog" | "punch" | "tight" | "digital" | "vintage";
+  /** Sample pads: a WAV file on this computer. */
+  path?: string;
+  /** Choke group: pads in the same group (1-16) cut each other off, like open and closed hats. 0 for none. */
+  choke?: number;
+  /** oneshot rings out; gate stops at note off (samples). */
+  mode?: "oneshot" | "gate";
+  /** A muted pad does not play. */
+  mute?: boolean;
+  /** Semitones up or down. For noisy drums it moves the filters. */
+  tune?: number;
+  /** How long it rings. Synth voices: 0.5 is the voice's own length, 0 very short, 1 about four times longer. Samples: 1 plays to the end, lower fades out sooner. */
+  decay?: number;
+  /** Dark (0) to bright (1). Samples: a low-pass below 0.5, a high-pass above. */
+  tone?: number;
+  /** The attack: a kick's click, a snare's crack. Samples: above 0.5 a louder transient, below a softer attack. */
+  snap?: number;
+  /** Noise mixed into the sound (snares: more snares, less drum). */
+  noise?: number;
+  /** Saturation, from clean to crunchy. */
+  drive?: number;
+  /** -1 left, 0 centre, 1 right. */
+  pan?: number;
+  /** Level in dB. */
+  level?: number;
+  /** How much how hard a pad is hit counts: 0 always full, 1 fully by velocity. */
+  velocity?: number;
+  /** Samples: where playing starts, as a fraction of the file. */
+  start?: number;
+}
+
+export interface DrumPadLight {
+  /** The pad's number from 0: 16 to a bank, bank A first. */
+  index: number;
+  /** The pad's state for a light on a pad controller: empty (off), ready (dim in its colour), playing (bright), muted, error. */
+  light: "empty" | "ready" | "playing" | "muted" | "error";
+  /** Counts every hit since the rack loaded: a change means it was hit. */
+  hits: number;
+  /** Sounds of this pad ringing now. */
+  playing: number;
+  /** The colour to show: its colour, or one that suits the voice. */
+  shade: string;
+}
+
 // ---------------------------------------------------------------- methods
 
 /** Parameters of session.hello. */
@@ -1468,6 +1603,30 @@ export interface TracksBounceParams {
 
 /** Result of tracks.bounce. */
 export type TracksBounceResult = {
+  track: TrackId;
+  rendering: true;
+};
+
+/** Parameters of tracks.bounceRange. */
+export interface TracksBounceRangeParams {
+  /** The track's id. */
+  track: TrackId;
+  /** Range start in seconds from the start of the timeline. With `to`; leave both out to use the clips' extent. */
+  from?: number;
+  /** Range end in seconds. */
+  to?: number;
+  /** Only these clips play in the render and are muted, kept or deleted after it. Default: every clip. */
+  clips?: ClipId[];
+  /** Where the render goes: a new audio track (`new`) or this track (`same`). */
+  target?: "new" | "same";
+  /** What happens to the source inside the range. `keep` is refused with target `same`, which would play it twice. */
+  source?: "mute" | "keep" | "delete";
+  /** Seconds rendered past the range, for reverb and release tails. Default 0. */
+  tail?: number;
+}
+
+/** Result of tracks.bounceRange. */
+export type TracksBounceRangeResult = {
   track: TrackId;
   rendering: true;
 };
@@ -2103,6 +2262,39 @@ export type ClipsSplitResult = {
   /** The pieces, left to right. */
   clips: Clip[];
 };
+
+/** Parameters of clips.splitAt. */
+export interface ClipsSplitAtParams {
+  /** Where to cut, in seconds from the start of the timeline. Times outside a clip leave it alone. */
+  at: number[];
+  /** The clips to cut. */
+  clips?: {
+    track: TrackId;
+    clip: ClipId;
+  }[];
+  /** Cut every clip on these tracks. */
+  tracks?: TrackId[];
+}
+
+/** Result of clips.splitAt. */
+export type ClipsSplitAtResult = {
+  /** The new right-hand pieces, one per cut. */
+  pieces: {
+    track: TrackId;
+    clip: ClipId;
+  }[];
+};
+
+/** Parameters of clips.join. */
+export interface ClipsJoinParams {
+  /** The track's id. */
+  track: TrackId;
+  /** The clips to join, at least two. */
+  clips: ClipId[];
+}
+
+/** Result of clips.join. */
+export type ClipsJoinResult = Clip;
 
 /** Parameters of clips.duplicate. */
 export interface ClipsDuplicateParams {
@@ -3345,6 +3537,107 @@ export type CuesJumpResult = CueState;
 /** Result of cues.cancel. */
 export type CuesCancelResult = CueState;
 
+/** Parameters of drums.get. */
+export interface DrumsGetParams {
+  /** The track's id. */
+  track: TrackId;
+  /** The slot holding the drum rack; leave out for the track's first. */
+  slot?: number;
+}
+
+/** Result of drums.get. */
+export type DrumsGetResult = DrumKit;
+
+/** Parameters of drums.set. */
+export interface DrumsSetParams {
+  /** The track's id. */
+  track: TrackId;
+  /** The slot holding the drum rack; leave out for the track's first. */
+  slot?: number;
+  /** A built-in kit's id. */
+  preset?: string;
+  /** A folder of WAV files on this computer (local only). */
+  folder?: string;
+  /** The kit: name, banks (1-8), volume and pads. */
+  kit?: {
+    name?: string;
+    banks?: number;
+    volume?: number;
+    pads?: DrumPadChange[];
+  };
+  /** Drop sound values set by hand, so the kit's own play. */
+  reset?: boolean;
+}
+
+/** Result of drums.set. */
+export type DrumsSetResult = DrumKit;
+
+/** Parameters of drums.setPad. */
+export interface DrumsSetPadParams {
+  /** The track's id. */
+  track: TrackId;
+  /** The slot holding the drum rack; leave out for the track's first. */
+  slot?: number;
+  /** The pad's index from 0. */
+  pad: number;
+  /** What to change. */
+  change: DrumPadChange;
+}
+
+/** Result of drums.setPad. */
+export type DrumsSetPadResult = DrumPad;
+
+/** Parameters of drums.hit. */
+export interface DrumsHitParams {
+  /** The track's id. */
+  track: TrackId;
+  /** The pad's index from 0. */
+  pad?: number;
+  /** How hard, 0 to 1 (default 0.8); 0 releases. */
+  velocity?: number;
+  /** Play the pad on this note instead of naming the pad. */
+  note?: number;
+  /** The slot holding the drum rack; leave out for the track's first. */
+  slot?: number;
+}
+
+/** Result of drums.hit. */
+export type DrumsHitResult = {
+  /** The pad played. */
+  pad: number;
+};
+
+/** Parameters of drums.lights. */
+export interface DrumsLightsParams {
+  /** The track's id. */
+  track: TrackId;
+  /** The slot holding the drum rack; leave out for the track's first. */
+  slot?: number;
+}
+
+/** Result of drums.lights. */
+export type DrumsLightsResult = {
+  track: TrackId;
+  slot: number;
+  pads: DrumPadLight[];
+};
+
+/** Result of drums.catalog. */
+export type DrumsCatalogResult = {
+  voices: {
+    id: string;
+    name: string;
+    note: number;
+    colour: string;
+  }[];
+  characters: string[];
+  kits: {
+    id: string;
+    name: string;
+    description: string;
+  }[];
+};
+
 /** Every method, by name: its parameters and its result. */
 export interface Methods {
   "session.hello": { params: SessionHelloParams; result: SessionHelloResult };
@@ -3370,6 +3663,7 @@ export interface Methods {
   "tracks.move": { params: TracksMoveParams; result: TracksMoveResult };
   "tracks.freeze": { params: TracksFreezeParams; result: TracksFreezeResult };
   "tracks.bounce": { params: TracksBounceParams; result: TracksBounceResult };
+  "tracks.bounceRange": { params: TracksBounceRangeParams; result: TracksBounceRangeResult };
   "tracks.unfreeze": { params: TracksUnfreezeParams; result: TracksUnfreezeResult };
   "tracks.update": { params: TracksUpdateParams; result: TracksUpdateResult };
   "tracks.setInput": { params: TracksSetInputParams; result: TracksSetInputResult };
@@ -3425,6 +3719,8 @@ export interface Methods {
   "sync.set": { params: SyncSetParams; result: SyncSetResult };
   "clips.trim": { params: ClipsTrimParams; result: ClipsTrimResult };
   "clips.split": { params: ClipsSplitParams; result: ClipsSplitResult };
+  "clips.splitAt": { params: ClipsSplitAtParams; result: ClipsSplitAtResult };
+  "clips.join": { params: ClipsJoinParams; result: ClipsJoinResult };
   "clips.duplicate": { params: ClipsDuplicateParams; result: ClipsDuplicateResult };
   "clips.setLoop": { params: ClipsSetLoopParams; result: ClipsSetLoopResult };
   "clips.setFades": { params: ClipsSetFadesParams; result: ClipsSetFadesResult };
@@ -3529,6 +3825,12 @@ export interface Methods {
   "cues.go": { params: Record<string, never>; result: CuesGoResult };
   "cues.jump": { params: CuesJumpParams; result: CuesJumpResult };
   "cues.cancel": { params: Record<string, never>; result: CuesCancelResult };
+  "drums.get": { params: DrumsGetParams; result: DrumsGetResult };
+  "drums.set": { params: DrumsSetParams; result: DrumsSetResult };
+  "drums.setPad": { params: DrumsSetPadParams; result: DrumsSetPadResult };
+  "drums.hit": { params: DrumsHitParams; result: DrumsHitResult };
+  "drums.lights": { params: DrumsLightsParams; result: DrumsLightsResult };
+  "drums.catalog": { params: Record<string, never>; result: DrumsCatalogResult };
 }
 
 /** Every event, by name: the data it carries. */
@@ -3607,12 +3909,19 @@ export interface Events {
   "cues.changed": CueList;
   /** The current cue, a queued jump or a wait changed: a cue started, stopped, or is counting down. */
   "cues.state": CueState;
+  /** Pads of a drum rack started or stopped sounding: for lights on pad controllers. Sent at most about 20 times a second, only to subscribers. */
+  "drums.pads": {
+  track: TrackId;
+  slot: number;
+  /** Only the pads that changed. */
+  pads: DrumPadLight[];
+};
 }
 
 export type MethodName = keyof Methods;
 
-export const METHOD_NAMES: MethodName[] = ["session.hello","transport.play","transport.stop","transport.get","transport.record","transport.locate","transport.setLoop","clocks.list","clocks.get","clocks.add","clocks.setTempo","clocks.setMeter","clocks.setTempoChanges","clocks.setMeterChanges","clocks.link","clocks.unlink","tracks.list","tracks.get","tracks.add","tracks.remove","tracks.move","tracks.freeze","tracks.bounce","tracks.unfreeze","tracks.update","tracks.setInput","slots.set","clips.addMidi","clips.addAudio","clips.setNotes","clips.move","clips.setLength","clips.remove","mixer.get","mixer.addBus","mixer.removeBus","mixer.updateBus","mixer.setBusSlot","mixer.strip","mixer.setOutput","mixer.setMixTarget","mixer.setSend","mixer.setAutomation","mixer.setAutomationEnabled","mixer.parameters","mixer.setParameter","export.start","export.get","export.cancel","project.get","project.new","project.save","project.open","theme.list","theme.get","theme.set","theme.save","theme.remove","theme.tokens","theme.check","layout.list","layout.get","layout.set","layout.save","layout.remove","layout.check","extensions.list","extensions.install","extensions.uninstall","extensions.setEnabled","extensions.restart","extensions.logs","events.subscribe","events.unsubscribe","sync.get","sync.set","clips.trim","clips.split","clips.duplicate","clips.setLoop","clips.setFades","clips.setGain","clips.setFollowTempo","clips.rename","clips.setMuted","clips.setLane","clips.comp","clips.setEnvelope","clips.reverse","clips.normalize","clips.transients","clips.slice","clips.peaks","ports.register","ports.unregister","ports.list","signals.registerType","signals.listTypes","signals.get","signals.set","signals.setLane","project.preload","show.get","show.set","bus.post","clips.setControls","markers.list","markers.add","markers.update","markers.remove","mixer.controls","mixer.setControl","mixer.pinControl","mixer.unpinControl","mixer.declareControls","mixer.groups","mixer.addGroup","mixer.updateGroup","mixer.removeGroup","mixer.learn","mixer.unlearn","mixer.meters","mixer.resetMeters","mixer.setSlotBypass","mixer.setSlotMix","mixer.moveSlot","mixer.removeSlot","kinds.list","kinds.get","kinds.register","kinds.unregister","kinds.setEnabled","kinds.reload","library.list","library.setEnabled","library.reload","library.remove","performance.get","performance.reset","samples.roots","samples.addRoot","samples.removeRoot","samples.scan","samples.search","samples.get","samples.update","samples.facets","samples.renameCollection","samples.preview","samples.stopPreview","samples.previewState","samples.missing","samples.relink","samples.relinkFound","tracks.setMidiOutput","racks.get","racks.set","racks.group","midifx.list","midifx.add","midifx.set","midifx.remove","midifx.move","midifx.setBypass","midifx.setParameter","midifx.catalog","mixer.setAutomationMode","mixer.reenableAutomation","mixer.touchControl","mixer.shiftAutomation","mixer.setAutomationFollowsClips","transport.setQuantize","cues.list","cues.add","cues.update","cues.remove","cues.move","cues.fromMarkers","cues.get","cues.go","cues.jump","cues.cancel"];
-export const EVENT_NAMES: EventName[] = ["transport.changed","clocks.tick","clocks.changed","tracks.changed","track.changed","clips.changed","slot.changed","mixer.changed","export.progress","project.changed","recording.finished","session.error","extensions.changed","extensions.log","ports.frame","show.changed","bus.message","theme.changed","layout.changed","markers.changed","performance.dropout","samples.changed","cues.changed","cues.state"];
+export const METHOD_NAMES: MethodName[] = ["session.hello","transport.play","transport.stop","transport.get","transport.record","transport.locate","transport.setLoop","clocks.list","clocks.get","clocks.add","clocks.setTempo","clocks.setMeter","clocks.setTempoChanges","clocks.setMeterChanges","clocks.link","clocks.unlink","tracks.list","tracks.get","tracks.add","tracks.remove","tracks.move","tracks.freeze","tracks.bounce","tracks.bounceRange","tracks.unfreeze","tracks.update","tracks.setInput","slots.set","clips.addMidi","clips.addAudio","clips.setNotes","clips.move","clips.setLength","clips.remove","mixer.get","mixer.addBus","mixer.removeBus","mixer.updateBus","mixer.setBusSlot","mixer.strip","mixer.setOutput","mixer.setMixTarget","mixer.setSend","mixer.setAutomation","mixer.setAutomationEnabled","mixer.parameters","mixer.setParameter","export.start","export.get","export.cancel","project.get","project.new","project.save","project.open","theme.list","theme.get","theme.set","theme.save","theme.remove","theme.tokens","theme.check","layout.list","layout.get","layout.set","layout.save","layout.remove","layout.check","extensions.list","extensions.install","extensions.uninstall","extensions.setEnabled","extensions.restart","extensions.logs","events.subscribe","events.unsubscribe","sync.get","sync.set","clips.trim","clips.split","clips.splitAt","clips.join","clips.duplicate","clips.setLoop","clips.setFades","clips.setGain","clips.setFollowTempo","clips.rename","clips.setMuted","clips.setLane","clips.comp","clips.setEnvelope","clips.reverse","clips.normalize","clips.transients","clips.slice","clips.peaks","ports.register","ports.unregister","ports.list","signals.registerType","signals.listTypes","signals.get","signals.set","signals.setLane","project.preload","show.get","show.set","bus.post","clips.setControls","markers.list","markers.add","markers.update","markers.remove","mixer.controls","mixer.setControl","mixer.pinControl","mixer.unpinControl","mixer.declareControls","mixer.groups","mixer.addGroup","mixer.updateGroup","mixer.removeGroup","mixer.learn","mixer.unlearn","mixer.meters","mixer.resetMeters","mixer.setSlotBypass","mixer.setSlotMix","mixer.moveSlot","mixer.removeSlot","kinds.list","kinds.get","kinds.register","kinds.unregister","kinds.setEnabled","kinds.reload","library.list","library.setEnabled","library.reload","library.remove","performance.get","performance.reset","samples.roots","samples.addRoot","samples.removeRoot","samples.scan","samples.search","samples.get","samples.update","samples.facets","samples.renameCollection","samples.preview","samples.stopPreview","samples.previewState","samples.missing","samples.relink","samples.relinkFound","tracks.setMidiOutput","racks.get","racks.set","racks.group","midifx.list","midifx.add","midifx.set","midifx.remove","midifx.move","midifx.setBypass","midifx.setParameter","midifx.catalog","mixer.setAutomationMode","mixer.reenableAutomation","mixer.touchControl","mixer.shiftAutomation","mixer.setAutomationFollowsClips","transport.setQuantize","cues.list","cues.add","cues.update","cues.remove","cues.move","cues.fromMarkers","cues.get","cues.go","cues.jump","cues.cancel","drums.get","drums.set","drums.setPad","drums.hit","drums.lights","drums.catalog"];
+export const EVENT_NAMES: EventName[] = ["transport.changed","clocks.tick","clocks.changed","tracks.changed","track.changed","clips.changed","slot.changed","mixer.changed","export.progress","project.changed","recording.finished","session.error","extensions.changed","extensions.log","ports.frame","show.changed","bus.message","theme.changed","layout.changed","markers.changed","performance.dropout","samples.changed","cues.changed","cues.state","drums.pads"];
 
 // ---------------------------------------------------------------- typed facade
 
@@ -3753,6 +4062,12 @@ export class GeneratedApi {
      */
     bounce: (params: TracksBounceParams): Promise<TracksBounceResult> => this.caller.call("tracks.bounce", params ?? {}),
     /**
+     * Bounce part of a track in place: a time range or some clips, rendered to audio.
+     * Renders the track as it sounds (instrument, MIDI effects and inserts, before the fader) over a time range, or over the extent of the named clips with only those clips playing, in the background like tracks.bounce. When done, in one undo step: the render goes on a new audio track after this one (same fader, pan and output), or on this track, rendered without its inserts since it then plays through them; and the source inside the range is cut out at the range's edges and muted (default), kept, or deleted. On the same track muted source moves to a lane of its own, like an old take.
+     * Errors: NotFound, InvalidValue, ShowLocked.
+     */
+    bounceRange: (params: TracksBounceRangeParams): Promise<TracksBounceRangeResult> => this.caller.call("tracks.bounceRange", params ?? {}),
+    /**
      * Unfreeze a track, or stop a freeze or bounce that is rendering.
      * The track plays its own clips through its instrument and inserts again. The render's file stays in the project's audio folder, so undo can bring it back. One undo step.
      * Errors: NotFound, InvalidValue, ShowLocked.
@@ -3828,6 +4143,18 @@ export class GeneratedApi {
      * Errors: NotFound, InvalidValue, ShowLocked.
      */
     split: (params: ClipsSplitParams): Promise<ClipsSplitResult> => this.caller.call("clips.split", params ?? {}),
+    /**
+     * Split clips at moments in time, across tracks.
+     * Cuts each clip at each time (seconds from the start of the timeline) that falls inside it, so clips on tracks with different clocks are cut at the same moment. Name the clips, or tracks to cut every clip on them. The left piece of each cut keeps the clip's id. One undo step.
+     * Errors: NotFound, InvalidValue, ShowLocked.
+     */
+    splitAt: (params: ClipsSplitAtParams): Promise<ClipsSplitAtResult> => this.caller.call("clips.splitAt", params ?? {}),
+    /**
+     * Join clips on a track into one.
+     * Makes one clip from the first start to the last end that sounds like the clips did. MIDI clips merge their notes and controllers as heard (windows, loops and cut notes applied). Audio clips are rendered, with their gain, envelopes and fades, to a new file; gaps become silence and overlaps mix. The clips must be of one type; muted takes are refused. One undo step.
+     * Errors: NotFound, InvalidValue, ShowLocked.
+     */
+    join: (params: ClipsJoinParams): Promise<ClipsJoinResult> => this.caller.call("clips.join", params ?? {}),
     /**
      * Copy a clip to another place on its track.
      * Undoable.
@@ -4648,6 +4975,43 @@ export class GeneratedApi {
      * Drop a queued jump and stop a wait from playing.
      */
     cancel: (): Promise<CuesCancelResult> => this.caller.call("cues.cancel", {}),
+  };
+  readonly drums = {
+    /**
+     * A drum rack's kit: its pads, what each plays, how it sounds and what it is doing.
+     * Drum machine tracks hold a drum rack with synthesized drums, drum rack tracks one with pads for samples; any track can hold one (slots.set kind drums). Each pad has a note, a name, a colour, a source and its sound values. light, hits and playing say what it is doing now, for pad controller lights.
+     * Errors: NotFound, InvalidValue.
+     */
+    get: (params: DrumsGetParams): Promise<DrumsGetResult> => this.caller.call("drums.get", params ?? {}),
+    /**
+     * Give a drum rack a whole kit: a built-in kit, a folder of samples or a kit of your own.
+     * Give one of preset (a kit from drums.catalog), folder (a folder of WAV files: one per pad, by the note in its name such as "36 kick.wav", else in name order) or kit (pads as drums.get gives them). A drum rack already in the slot stays loaded, so sounds ringing go on; with none there, one is put in. Sound values set by hand stay unless reset is true (presets and folders always start fresh). One undo step.
+     * Errors: NotFound, InvalidValue.
+     */
+    set: (params: DrumsSetParams): Promise<DrumsSetResult> => this.caller.call("drums.set", params ?? {}),
+    /**
+     * Change one pad: what it plays, its note, name, colour, choke group or sound.
+     * Leave out what stays. Sound values (tune ... start) are the slot's parameters, so they change like mixer.setParameter (and stop automation of them from playing until re-enabled, as any hand move does). Giving a source of sample with a path, or of synth with a model, starts the pad from that voice's own sound unless sound values are given too. A path is local only.
+     * Errors: NotFound, InvalidValue.
+     */
+    setPad: (params: DrumsSetPadParams): Promise<DrumsSetPadResult> => this.caller.call("drums.setPad", params ?? {}),
+    /**
+     * Play a pad now, as if it was struck: for pad controllers, phones and panels.
+     * Give pad (its index) or note. Velocity 0 releases a gate pad. Hits play at once and are not recorded; to record, send notes to the track's MIDI input instead.
+     * Errors: NotFound, InvalidValue.
+     */
+    hit: (params: DrumsHitParams): Promise<DrumsHitResult> => this.caller.call("drums.hit", params ?? {}),
+    /**
+     * What every pad of a drum rack is doing, small enough to poll for controller lights.
+     * The same as drums.pads events, for one rack, on demand.
+     * Errors: NotFound, InvalidValue.
+     */
+    lights: (params: DrumsLightsParams): Promise<DrumsLightsResult> => this.caller.call("drums.lights", params ?? {}),
+    /**
+     * The drum voices, characters and built-in kits a drum rack offers.
+     * Voices are synthesized: each has a General MIDI note it starts on and a colour.
+     */
+    catalog: (): Promise<DrumsCatalogResult> => this.caller.call("drums.catalog", {}),
   };
 
   constructor(protected readonly caller: Caller) {}

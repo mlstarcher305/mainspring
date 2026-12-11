@@ -24,7 +24,7 @@ switch between them from **View > Layouts**, share them, and ship them with an e
 | arrangement | The tracks and their lanes. Always there, in the middle. |
 | `left`, `right` | Rails that run the full height beside the arrangement. Drag the inner edge to resize. |
 | icon strips | A narrow strip on the far left and far right, always there, even when its rail is closed. It has one icon per view placed on that rail (tooltip: its name and shortcut). Click an icon to open the view; click it again to close the rail. Drag icons to reorder them or onto the other strip to move the view there; right-click for the view's menu. The order is the rail's `views` order in the layout. |
-| `bottom` | The dock under the arrangement. Drag its bar to resize, double-click the bar to close it. |
+| `bottom` | The dock under the arrangement. Drag its bar to resize, double-click the bar to close it. A tab strip under it (Mix, Devices, Editor and any view placed there) stays when the dock is closed: click a tab to open that view, click it again to close the dock. Double-clicking a track header opens Devices for that track, and Devices follows the selected track while it shows. |
 | `floating` | Panels that float over the window. Drag the title bar to move, the corner to resize. |
 | modal | One panel at a time over a dimmed window, used by Settings (Cmd-comma). It can't be dragged; the X, Escape, Cmd-W or a click outside close it. |
 
@@ -40,7 +40,7 @@ project.
 | `mix` | The mixer: strips, groups, meters, loudness (M) | bottom |
 | `devices` | The selected track's device chain (D) | bottom |
 | `editor` | The clip editor (piano roll or audio editor), when a clip is open | bottom |
-| `browser` | The Library: plugins, samples, modules, cues and more (B) | left |
+| `browser` | The Library: plugins, samples, modules, cues and more (B) | right (left in Headers on the right) |
 | `log` | What Signalbox has been doing | floating |
 
 Extensions register views the same way, from the `views` list in their manifest, with ids
@@ -160,6 +160,13 @@ clips. A layout's `tracks` decides the rest:
 | `remove` | Removes the track | 24 |
 | `kind` | The track's kind, in its colour | 60 |
 | `meter` | A level meter on the header's `left` or `right` edge | 5 |
+
+Groups (Main included) get a row of their own in the track list, laid out from the same `elements`: name,
+`mute`, `solo` (solos every track inside), `volume` (the group's main fader), `fx` and `meter`. Elements only
+tracks have keep their place empty, so group and track controls line up. A fold arrow leads the first row.
+Drag a track or group by its header or name to move it: onto a group to put it inside, between rows to place
+it there, below the last row to take it out of every group. Cmd- or Shift-click headers to select several and
+press Cmd-G to group them.
 
 Right-click a header's empty space for its menu: **Height** (small, medium, large, extra large, or every track
 this height), and **Track header**, which moves the header to the other side and shows, hides, aligns or

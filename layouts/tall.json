@@ -4,7 +4,7 @@
   "description": "Big rows for editing: every control, the track's kind and clock on their own line.",
   "regions": {
     "left": { "open": false, "size": 300, "views": [], "active": "" },
-    "right": { "open": false, "size": 340, "views": [], "active": "" },
+    "right": { "open": false, "size": 340, "views": ["browser"], "active": "browser" },
     "bottom": { "open": true, "size": 300, "views": ["editor", "devices", "mix"], "active": "devices" }
   },
   "floating": [{ "view": "log", "open": false }],

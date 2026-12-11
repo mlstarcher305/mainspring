@@ -18,6 +18,7 @@
 #include "LibraryView.h"
 #include "CueListView.h"
 #include "DeviceView.h"
+#include "DrumMachineView.h"
 #include "ExtensionPage.h"
 #include "MixerView.h"
 #include "AudioEditor.h"
@@ -81,6 +82,7 @@ public:
     void showInstrumentMenu(const std::string& trackId, juce::Component& target) override;
     void showEffectsMenu(const std::string& trackId, juce::Component& target) override;
     void showDevices(const std::string& trackId) override;
+    void showDrums(const std::string& trackId);
     void openEditors(const std::string& trackId) override;
     // One slot's plugin window (brought to front if open already).
     void openSlotEditor(const std::string& trackId, int slot, bool genericIfNone);
@@ -109,7 +111,7 @@ public:
         cmdUndo, cmdRedo,
         cmdAddAudio, cmdAddMidi, cmdAddClick, cmdAddSignal, cmdAddClock,
         cmdPlayStop, cmdRecord, cmdLoop, cmdShowSafe,
-        cmdViewMix, cmdViewDevices, cmdViewLog, cmdCloseDock,
+        cmdViewMix, cmdViewDevices, cmdViewDrums, cmdViewLog, cmdCloseDock,
         cmdSettings, cmdExtensions, cmdScanPlugins, cmdAudioSettings,
         cmdGoToStart, cmdGoToEnd, cmdZoomIn, cmdZoomOut, cmdZoomFit,
         cmdSplit, cmdDuplicate, cmdDelete, cmdFoldGroups, cmdUnfoldGroups,
@@ -117,6 +119,7 @@ public:
         cmdCueGo, cmdViewCues, cmdViewStage,
         cmdExportMix, cmdCopy, cmdPaste, cmdAddDrums, cmdSnap,
         cmdFindMissing,
+        cmdJoin, cmdBounceNew, cmdBounceSame, cmdSplitTool, cmdGroupTracks,
     };
     juce::ApplicationCommandManager& commands() { return commands_; }
 
@@ -202,6 +205,7 @@ private:
     juce::PopupMenu layoutsMenu();
     juce::PopupMenu viewsMenu();
     void reloadLayout();  // from the store, after a change made elsewhere (the API)
+    void migrateLibraryRight();  // once: the Library moves to the right rail unless customized
     int layoutGen_ = -1;  // the store's generation the window last matched
     void showTrackSlotMenu(const std::string& trackId, int slot, juce::Component& target);
     void addDrumTrack();
@@ -292,7 +296,8 @@ private:
     std::map<std::string, Processor*> midiFxWindows_;  // editors_ key -> the MIDI effect it shows  // editors_ key -> the rack device it shows
     std::unique_ptr<SettingsPanel> settings_;  // shown in the modal
     std::unique_ptr<MixerView> mixer_;  // docked, MixerView.cpp
-    std::unique_ptr<DeviceView> devices_;  // docked, DeviceView.cpp
+    std::unique_ptr<DeviceView> devices_;
+    std::unique_ptr<DrumMachineView> drums_;  // docked, DrumMachineView.cpp  // docked, DeviceView.cpp
     std::unique_ptr<LibraryView> library_;  // view "browser", left rail by default, LibraryView.cpp
     std::unique_ptr<PluginCatalog> catalog_;  // ~/.signalbox/plugins.json
     std::unique_ptr<juce::ChangeListener> catalogWatcher_;  // refreshes the library when plugins turn on or off
@@ -316,6 +321,8 @@ private:
     std::atomic<double> cpuLoad_{0.0};
     std::atomic<int> numInputs_{0};
     double sampleRate_ = 48000.0;
+
+    std::string devicesFollow_;  // the selected track the device chain last followed
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(MainComponent)
 };

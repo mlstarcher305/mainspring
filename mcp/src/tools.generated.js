@@ -713,6 +713,75 @@ export const tools = [
     }
   },
   {
+    "name": "tracks_bounceRange",
+    "method": "tracks.bounceRange",
+    "description": "Bounce part of a track in place: a time range or some clips, rendered to audio.\n\nRenders the track as it sounds (instrument, MIDI effects and inserts, before the fader) over a time range, or over the extent of the named clips with only those clips playing, in the background like tracks.bounce. When done, in one undo step: the render goes on a new audio track after this one (same fader, pan and output), or on this track, rendered without its inserts since it then plays through them; and the source inside the range is cut out at the range's edges and muted (default), kept, or deleted. On the same track muted source moves to a lane of its own, like an old take.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (Bounce the bells' first two seconds): {\"track\":\"bells\",\"from\":0,\"to\":2}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "track": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The track's id."
+        },
+        "from": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Range start in seconds from the start of the timeline. With `to`; leave both out to use the clips' extent."
+        },
+        "to": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Range end in seconds."
+        },
+        "clips": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "A clip's id, unique within the project."
+          },
+          "maxItems": 4096,
+          "description": "Only these clips play in the render and are muted, kept or deleted after it. Default: every clip."
+        },
+        "target": {
+          "enum": [
+            "new",
+            "same"
+          ],
+          "default": "new",
+          "description": "Where the render goes: a new audio track (`new`) or this track (`same`)."
+        },
+        "source": {
+          "enum": [
+            "mute",
+            "keep",
+            "delete"
+          ],
+          "default": "mute",
+          "description": "What happens to the source inside the range. `keep` is refused with target `same`, which would play it twice."
+        },
+        "tail": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 60,
+          "description": "Seconds rendered past the range, for reverb and release tails. Default 0."
+        }
+      },
+      "required": [
+        "track"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
     "name": "tracks_unfreeze",
     "method": "tracks.unfreeze",
     "description": "Unfreeze a track, or stop a freeze or bounce that is rendering.\n\nThe track plays its own clips through its instrument and inserts again. The render's file stays in the project's audio folder, so undo can bring it back. One undo step.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (Unfreeze the bells): {\"track\":\"bells\"}",
@@ -898,6 +967,7 @@ export const tools = [
             "faust",
             "plugin",
             "wasm",
+            "drums",
             "rack"
           ],
           "description": "What to load: \"builtin\" (by name: synth, sampler, click, tone), \"faust\" (Faust code), \"wasm\" (a WebAssembly module, see docs/WASM.md), \"plugin\" (a VST3 or Audio Unit by pluginId, desktop app only), \"rack\" (chains of devices side by side; name \"audio\" or \"instrument\" for a new one, code for a saved one, see racks.get), or \"\" to empty the slot."
@@ -997,6 +1067,12 @@ export const tools = [
                 "minimum": 0,
                 "maximum": 1,
                 "description": "0 to 1. Default 0.8."
+              },
+              "chance": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1,
+                "description": "How likely the note is to play each time it comes round (drum machine probability). Default 1, always."
               }
             }
           },
@@ -1106,6 +1182,12 @@ export const tools = [
                 "minimum": 0,
                 "maximum": 1,
                 "description": "0 to 1. Default 0.8."
+              },
+              "chance": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1,
+                "description": "How likely the note is to play each time it comes round (drum machine probability). Default 1, always."
               }
             }
           },
@@ -1377,6 +1459,7 @@ export const tools = [
             "faust",
             "plugin",
             "wasm",
+            "drums",
             "rack"
           ],
           "description": "\"faust\", \"plugin\", \"builtin\", or \"\" to empty the slot."
@@ -2505,6 +2588,111 @@ export const tools = [
         "track",
         "clip",
         "at"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "clips_splitAt",
+    "method": "clips.splitAt",
+    "description": "Split clips at moments in time, across tracks.\n\nCuts each clip at each time (seconds from the start of the timeline) that falls inside it, so clips on tracks with different clocks are cut at the same moment. Name the clips, or tracks to cut every clip on them. The left piece of each cut keeps the clip's id. One undo step.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (Cut a track's clips at one second): {\"at\":[1],\"tracks\":[\"bells\"]}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "at": {
+          "type": "array",
+          "items": {
+            "type": "number",
+            "minimum": 0
+          },
+          "minItems": 1,
+          "maxItems": 256,
+          "description": "Where to cut, in seconds from the start of the timeline. Times outside a clip leave it alone."
+        },
+        "clips": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "track",
+              "clip"
+            ],
+            "properties": {
+              "track": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64,
+                "description": "A track's id, such as \"drums\"."
+              },
+              "clip": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64,
+                "description": "A clip's id, unique within the project."
+              }
+            }
+          },
+          "maxItems": 4096,
+          "description": "The clips to cut."
+        },
+        "tracks": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "A track's id, such as \"drums\"."
+          },
+          "maxItems": 1024,
+          "description": "Cut every clip on these tracks."
+        }
+      },
+      "required": [
+        "at"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "clips_join",
+    "method": "clips.join",
+    "description": "Join clips on a track into one.\n\nMakes one clip from the first start to the last end that sounds like the clips did. MIDI clips merge their notes and controllers as heard (windows, loops and cut notes applied). Audio clips are rendered, with their gain, envelopes and fades, to a new file; gaps become silence and overlaps mix. The clips must be of one type; muted takes are refused. One undo step.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (Join two MIDI clips with a gap between them): {\"track\":\"bells\",\"clips\":[\"c1\",\"c2\"]}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "track": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The track's id."
+        },
+        "clips": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "A clip's id, unique within the project."
+          },
+          "minItems": 2,
+          "maxItems": 4096,
+          "description": "The clips to join, at least two."
+        }
+      },
+      "required": [
+        "track",
+        "clips"
       ],
       "additionalProperties": false
     },
@@ -6847,6 +7035,503 @@ export const tools = [
       "destructiveHint": true,
       "openWorldHint": false
     }
+  },
+  {
+    "name": "drums_get",
+    "method": "drums.get",
+    "description": "A drum rack's kit: its pads, what each plays, how it sounds and what it is doing.\n\nDrum machine tracks hold a drum rack with synthesized drums, drum rack tracks one with pads for samples; any track can hold one (slots.set kind drums). Each pad has a note, a name, a colour, a source and its sound values. light, hits and playing say what it is doing now, for pad controller lights.\n\nCan fail with: 1001 Not found; 1004 Invalid value.\n\nExample (The kick is pad 0, bottom-left): {\"track\":\"bells\"}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "track": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The track's id."
+        },
+        "slot": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 127,
+          "description": "The slot holding the drum rack; leave out for the track's first."
+        }
+      },
+      "required": [
+        "track"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "drums_set",
+    "method": "drums.set",
+    "description": "Give a drum rack a whole kit: a built-in kit, a folder of samples or a kit of your own.\n\nGive one of preset (a kit from drums.catalog), folder (a folder of WAV files: one per pad, by the note in its name such as \"36 kick.wav\", else in name order) or kit (pads as drums.get gives them). A drum rack already in the slot stays loaded, so sounds ringing go on; with none there, one is put in. Sound values set by hand stay unless reset is true (presets and folders always start fresh). One undo step.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value.\n\nExample (Load the punchy kit): {\"track\":\"bells\",\"preset\":\"punch\"}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "track": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The track's id."
+        },
+        "slot": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 127,
+          "description": "The slot holding the drum rack; leave out for the track's first."
+        },
+        "preset": {
+          "type": "string",
+          "maxLength": 40,
+          "description": "A built-in kit's id."
+        },
+        "folder": {
+          "type": "string",
+          "maxLength": 4096,
+          "description": "A folder of WAV files on this computer (local only)."
+        },
+        "kit": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "name": {
+              "type": "string",
+              "maxLength": 200
+            },
+            "banks": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 8
+            },
+            "volume": {
+              "type": "number",
+              "minimum": -60,
+              "maximum": 6
+            },
+            "pads": {
+              "type": "array",
+              "maxItems": 128,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "note": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 127,
+                    "description": "The MIDI note that plays the pad."
+                  },
+                  "name": {
+                    "type": "string",
+                    "maxLength": 200,
+                    "description": "Its name; empty shows the voice's or file's name."
+                  },
+                  "colour": {
+                    "type": "string",
+                    "maxLength": 7,
+                    "description": "#rrggbb; empty picks the voice's colour."
+                  },
+                  "source": {
+                    "type": "string",
+                    "enum": [
+                      "empty",
+                      "synth",
+                      "sample"
+                    ],
+                    "description": "What the pad plays."
+                  },
+                  "model": {
+                    "type": "string",
+                    "maxLength": 40,
+                    "description": "Synth pads: the drum voice (see drums.catalog)."
+                  },
+                  "character": {
+                    "type": "string",
+                    "enum": [
+                      "analog",
+                      "punch",
+                      "tight",
+                      "digital",
+                      "vintage"
+                    ],
+                    "description": "Synth pads: the voice's flavour, modeled on classic machines. analog: deep, boomy early-80s analog; punch: harder, brighter late-80s analog; tight: a small snappy analog box; digital: early sampled drums with an 8-bit edge; vintage: a 1970s preset rhythm box."
+                  },
+                  "path": {
+                    "type": "string",
+                    "maxLength": 4096,
+                    "description": "Sample pads: a WAV file on this computer."
+                  },
+                  "choke": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 16,
+                    "description": "Choke group: pads in the same group (1-16) cut each other off, like open and closed hats. 0 for none."
+                  },
+                  "mode": {
+                    "type": "string",
+                    "enum": [
+                      "oneshot",
+                      "gate"
+                    ],
+                    "description": "oneshot rings out; gate stops at note off (samples)."
+                  },
+                  "mute": {
+                    "type": "boolean",
+                    "description": "A muted pad does not play."
+                  },
+                  "tune": {
+                    "type": "number",
+                    "minimum": -24,
+                    "maximum": 24,
+                    "description": "Semitones up or down. For noisy drums it moves the filters."
+                  },
+                  "decay": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1,
+                    "description": "How long it rings. Synth voices: 0.5 is the voice's own length, 0 very short, 1 about four times longer. Samples: 1 plays to the end, lower fades out sooner."
+                  },
+                  "tone": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1,
+                    "description": "Dark (0) to bright (1). Samples: a low-pass below 0.5, a high-pass above."
+                  },
+                  "snap": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1,
+                    "description": "The attack: a kick's click, a snare's crack. Samples: above 0.5 a louder transient, below a softer attack."
+                  },
+                  "noise": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1,
+                    "description": "Noise mixed into the sound (snares: more snares, less drum)."
+                  },
+                  "drive": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1,
+                    "description": "Saturation, from clean to crunchy."
+                  },
+                  "pan": {
+                    "type": "number",
+                    "minimum": -1,
+                    "maximum": 1,
+                    "description": "-1 left, 0 centre, 1 right."
+                  },
+                  "level": {
+                    "type": "number",
+                    "minimum": -60,
+                    "maximum": 6,
+                    "description": "Level in dB."
+                  },
+                  "velocity": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1,
+                    "description": "How much how hard a pad is hit counts: 0 always full, 1 fully by velocity."
+                  },
+                  "start": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 0.95,
+                    "description": "Samples: where playing starts, as a fraction of the file."
+                  }
+                },
+                "description": "Pad settings to change; leave out what stays."
+              }
+            }
+          },
+          "description": "The kit: name, banks (1-8), volume and pads."
+        },
+        "reset": {
+          "type": "boolean",
+          "description": "Drop sound values set by hand, so the kit's own play."
+        }
+      },
+      "required": [
+        "track"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "drums_setPad",
+    "method": "drums.setPad",
+    "description": "Change one pad: what it plays, its note, name, colour, choke group or sound.\n\nLeave out what stays. Sound values (tune ... start) are the slot's parameters, so they change like mixer.setParameter (and stop automation of them from playing until re-enabled, as any hand move does). Giving a source of sample with a path, or of synth with a model, starts the pad from that voice's own sound unless sound values are given too. A path is local only.\n\nCan fail with: 1001 Not found; 1004 Invalid value.\n\nExample (Rename the clap and put it in choke group 2): {\"track\":\"bells\",\"pad\":3,\"change\":{\"name\":\"Big clap\",\"choke\":2}}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "track": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The track's id."
+        },
+        "slot": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 127,
+          "description": "The slot holding the drum rack; leave out for the track's first."
+        },
+        "pad": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 127,
+          "description": "The pad's index from 0."
+        },
+        "change": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "note": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 127,
+              "description": "The MIDI note that plays the pad."
+            },
+            "name": {
+              "type": "string",
+              "maxLength": 200,
+              "description": "Its name; empty shows the voice's or file's name."
+            },
+            "colour": {
+              "type": "string",
+              "maxLength": 7,
+              "description": "#rrggbb; empty picks the voice's colour."
+            },
+            "source": {
+              "type": "string",
+              "enum": [
+                "empty",
+                "synth",
+                "sample"
+              ],
+              "description": "What the pad plays."
+            },
+            "model": {
+              "type": "string",
+              "maxLength": 40,
+              "description": "Synth pads: the drum voice (see drums.catalog)."
+            },
+            "character": {
+              "type": "string",
+              "enum": [
+                "analog",
+                "punch",
+                "tight",
+                "digital",
+                "vintage"
+              ],
+              "description": "Synth pads: the voice's flavour, modeled on classic machines. analog: deep, boomy early-80s analog; punch: harder, brighter late-80s analog; tight: a small snappy analog box; digital: early sampled drums with an 8-bit edge; vintage: a 1970s preset rhythm box."
+            },
+            "path": {
+              "type": "string",
+              "maxLength": 4096,
+              "description": "Sample pads: a WAV file on this computer."
+            },
+            "choke": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 16,
+              "description": "Choke group: pads in the same group (1-16) cut each other off, like open and closed hats. 0 for none."
+            },
+            "mode": {
+              "type": "string",
+              "enum": [
+                "oneshot",
+                "gate"
+              ],
+              "description": "oneshot rings out; gate stops at note off (samples)."
+            },
+            "mute": {
+              "type": "boolean",
+              "description": "A muted pad does not play."
+            },
+            "tune": {
+              "type": "number",
+              "minimum": -24,
+              "maximum": 24,
+              "description": "Semitones up or down. For noisy drums it moves the filters."
+            },
+            "decay": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1,
+              "description": "How long it rings. Synth voices: 0.5 is the voice's own length, 0 very short, 1 about four times longer. Samples: 1 plays to the end, lower fades out sooner."
+            },
+            "tone": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1,
+              "description": "Dark (0) to bright (1). Samples: a low-pass below 0.5, a high-pass above."
+            },
+            "snap": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1,
+              "description": "The attack: a kick's click, a snare's crack. Samples: above 0.5 a louder transient, below a softer attack."
+            },
+            "noise": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1,
+              "description": "Noise mixed into the sound (snares: more snares, less drum)."
+            },
+            "drive": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1,
+              "description": "Saturation, from clean to crunchy."
+            },
+            "pan": {
+              "type": "number",
+              "minimum": -1,
+              "maximum": 1,
+              "description": "-1 left, 0 centre, 1 right."
+            },
+            "level": {
+              "type": "number",
+              "minimum": -60,
+              "maximum": 6,
+              "description": "Level in dB."
+            },
+            "velocity": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1,
+              "description": "How much how hard a pad is hit counts: 0 always full, 1 fully by velocity."
+            },
+            "start": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 0.95,
+              "description": "Samples: where playing starts, as a fraction of the file."
+            }
+          },
+          "description": "What to change."
+        }
+      },
+      "required": [
+        "track",
+        "pad",
+        "change"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "drums_hit",
+    "method": "drums.hit",
+    "description": "Play a pad now, as if it was struck: for pad controllers, phones and panels.\n\nGive pad (its index) or note. Velocity 0 releases a gate pad. Hits play at once and are not recorded; to record, send notes to the track's MIDI input instead.\n\nCan fail with: 1001 Not found; 1004 Invalid value.\n\nExample (Hit the snare): {\"track\":\"bells\",\"pad\":2,\"velocity\":1}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "track": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The track's id."
+        },
+        "pad": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 127,
+          "description": "The pad's index from 0."
+        },
+        "velocity": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "How hard, 0 to 1 (default 0.8); 0 releases."
+        },
+        "note": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 127,
+          "description": "Play the pad on this note instead of naming the pad."
+        },
+        "slot": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 127,
+          "description": "The slot holding the drum rack; leave out for the track's first."
+        }
+      },
+      "required": [
+        "track"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "drums_lights",
+    "method": "drums.lights",
+    "description": "What every pad of a drum rack is doing, small enough to poll for controller lights.\n\nThe same as drums.pads events, for one rack, on demand.\n\nCan fail with: 1001 Not found; 1004 Invalid value.\n\nExample (All ready): {\"track\":\"bells\"}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "track": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The track's id."
+        },
+        "slot": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 127,
+          "description": "The slot holding the drum rack; leave out for the track's first."
+        }
+      },
+      "required": [
+        "track"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "drums_catalog",
+    "method": "drums.catalog",
+    "description": "The drum voices, characters and built-in kits a drum rack offers.\n\nVoices are synthesized: each has a General MIDI note it starts on and a colour.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {},
+      "required": [],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
   }
 ];
 
@@ -6947,5 +7632,9 @@ export const events = [
   {
     "name": "cues.state",
     "summary": "The current cue, a queued jump or a wait changed: a cue started, stopped, or is counting down."
+  },
+  {
+    "name": "drums.pads",
+    "summary": "Pads of a drum rack started or stopped sounding: for lights on pad controllers. Sent at most about 20 times a second, only to subscribers."
   }
 ];

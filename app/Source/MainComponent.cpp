@@ -400,10 +400,26 @@ MainComponent::MainComponent() {
     devHost.midiFxMenu = [this](const std::string& track, int index, juce::Component& t) { showMidiFxMenu(track, index, t); };
     devHost.openMidiFxEditor = [this](const std::string& track, int index) { openMidiFxEditor(track, index); };
     devHost.log = [this](const juce::String& line) { log(line); };
+    devHost.closeEditors = [this](const std::string& strip) {
+        for (auto it = editors_.begin(); it != editors_.end();) {
+            const auto& k = it->first;  // "strip:slot"; windows of rack devices and MIDI effects check themselves
+            const bool slotWindow = k.rfind(strip + ":", 0) == 0 && k.find('/') == std::string::npos;
+            it = slotWindow ? editors_.erase(it) : std::next(it);
+        }
+    };
     devHost.dropItem = [this](const std::string& strip, int slot, const LibraryItem& item) {
         dropItem(strip, slot, item, state_.transport.positionSeconds);
     };
     devices_ = std::make_unique<DeviceView>(*session_, std::move(devHost));
+    DrumMachineView::Host drumHost;
+    drumHost.selectedTrack = [this] { return arrange_.selectedTrack(); };
+    drumHost.openClip = [this](const std::string& track) {
+        return pianoRoll_ && pianoRoll_->trackId() == track ? pianoRoll_->clipId() : std::string();
+    };
+    drumHost.openPianoRoll = [this](const std::string& track, const std::string& clip) { openPianoRoll(track, clip); };
+    drumHost.log = [this](const juce::String& line) { log(line); };
+    drumHost.addDrumTrack = [this] { addDrumTrack(); };
+    drums_ = std::make_unique<DrumMachineView>(*session_, std::move(drumHost));
     LibraryView::Host libraryHost;
     // Turned-off plugins and formats stay out of the library (Settings > Plugins).
     libraryHost.plugins = [this] {
@@ -738,7 +754,7 @@ void MainComponent::log(const juce::String& line) {
     // The toolbar shows it for a few seconds; problems mark the log button
     // until the log is opened.
     // API connection chatter stays in the log, out of the toolbar.
-    const bool chatter = line.startsWith("API: API client") || line.startsWith("API: API listening");
+    const bool chatter = line.startsWith("API: API client") || line.startsWith("API: API listening") || line.startsWith("API ready at");
     if (!chatter) {
         flash_ = line.upToFirstOccurrenceOf("\n", false, false);
         flashMs_ = juce::Time::getMillisecondCounter();
@@ -989,6 +1005,11 @@ void MainComponent::timerCallback() {
     state_ = session_->state();
     if (session_->showSafe() != showShown_) applyShowSafe(session_->showSafe());
     if (state_.projectPath != recentSeen_) rememberProject(state_.projectPath);
+    // The device chain follows the selected track while it shows, like a detail view.
+    if (const auto sel = arrange_.selectedTrack(); sel != devicesFollow_) {
+        devicesFollow_ = sel;
+        if (!sel.empty() && workbench_.isShowing("devices")) devices_->showStrip(sel);
+    }
     if (state_.projectPath != missingSeen_) {
         // A project just opened (or was saved somewhere new): are its files there?
         missingSeen_ = state_.projectPath;
@@ -1199,26 +1220,27 @@ void MainComponent::showAddMenu() {
                     });
 }
 
-// A MIDI track playing the starter drum machine (modules/instruments/drums.dsp),
-// so a first song has drums without a plugin or a file dialog.
+// A trigger track playing the built-in Drum Machine (slot kind "drums", the
+// "boom" kit), so a first song has drums without a plugin or a file dialog.
+// The Drum Machine view opens on it: pads, steps and the pad's sound.
 void MainComponent::addDrumTrack() {
-    if (!session_->kinds().enabled("midi")) return;
-    SlotSpec drums;
-    if (api_)
-        for (const auto& m : api_->enabledModules())
-            if (m.value("instrument", false) && m.value("name", std::string()) == "Drums") {
-                drums.kind = m.value("kind", std::string());
-                drums.name = "Drums";
-                drums.path = m.value("path", std::string());
-            }
-    const auto id = session_->addTrack("midi", "Drums");
-    if (id.empty()) return;
-    if (drums.path.empty()) {
-        log("The Drums sound is missing or turned off (Settings > Extensions > Sounds), so this track has the synth.");
-        return;
+    std::string id;
+    if (session_->kinds().enabled("trigger")) {
+        id = session_->addTrack("trigger", "Drums");  // a trigger track, starting with the Drum Machine
+    } else if (session_->kinds().enabled("midi")) {
+        id = session_->addTrack("midi", "Drums");
+        if (!id.empty()) {
+            SlotSpec drums;
+            drums.kind = "drums";
+            drums.name = "Drum Machine";
+            drums.code = "boom";
+            setSlot(id, 0, drums);
+        }
     }
-    setSlot(id, 0, drums);
-    log("Added a drum track. Kick is C1 (note 36), snare D1 (38), closed hat F#1 (42), open hat A#1 (46).");
+    if (id.empty()) return;
+    arrange_.selectTrack(id);
+    showDrums(id);
+    log("Added a drum track.");
 }
 
 // File > Export Mix: pick a file name, render the whole song to it.
@@ -1469,6 +1491,13 @@ void MainComponent::showInstrumentMenu(const std::string& trackId, juce::Compone
     // a synth, a sampler and drums without opening a submenu.
     m.addSectionHeader("Built-in");
     m.addItem(1, "Basic synth");
+    {
+        // The Drum Machine, on any MIDI track: pick its starting kit.
+        juce::PopupMenu kits;
+        int id = 20;
+        for (const auto& k : DrumKit::presets()) kits.addItem(id++, juce::String(k.name));
+        m.addSubMenu("Drum Machine", kits);
+    }
     m.addItem(2, "Click");
     addModuleItems(m, true, 1000, *specs);
     addPluginItems(plugins, true, 1000, *specs);
@@ -1501,6 +1530,10 @@ void MainComponent::showInstrumentMenu(const std::string& trackId, juce::Compone
                         if (r == 1 || r == 2) {
                             spec.kind = "builtin";
                             spec.name = r == 1 ? "synth" : "click";
+                        } else if (r >= 20 && r < 20 + static_cast<int>(DrumKit::presets().size())) {
+                            spec.kind = "drums";
+                            spec.name = "Drum Machine";
+                            spec.code = DrumKit::presets()[static_cast<size_t>(r - 20)].id;
                         } else if (r == 3) {
                             safe->chooseFaustFile(trackId, 0);
                             return;
@@ -1511,6 +1544,7 @@ void MainComponent::showInstrumentMenu(const std::string& trackId, juce::Compone
                             spec = (*specs)[static_cast<size_t>(r - 1000)];
                         }
                         safe->setSlot(trackId, 0, spec);
+                        if (spec.kind == "drums") safe->showDrums(trackId);
                     });
 }
 
@@ -1560,6 +1594,14 @@ void MainComponent::showDevices(const std::string& trackId) {
     workbench_.showView("devices");
 }
 
+void MainComponent::showDrums(const std::string& trackId) {
+    if (!trackId.empty()) {
+        arrange_.selectTrack(trackId);  // the view follows the selected track
+        drums_->showTrack(trackId);
+    }
+    workbench_.showView("drums");
+}
+
 // ------------------------------------------------------------------ views and layouts
 
 void MainComponent::registerViews() {
@@ -1568,12 +1610,14 @@ void MainComponent::registerViews() {
     workbench_.registerView({"mix", "Mix", "bottom", [this] { return static_cast<juce::Component*>(mixer_.get()); }, {}, {}, "mixer"});
     workbench_.registerView(
         {"devices", "Devices", "bottom", [this] { return static_cast<juce::Component*>(devices_.get()); }, {}, {}, "devices"});
+    workbench_.registerView(
+        {"drums", "Drum Machine", "bottom", [this] { return static_cast<juce::Component*>(drums_.get()); }, {}, {}, "pads"});
     workbench_.registerView({"editor", "Editor", "bottom", [this] { return static_cast<juce::Component*>(editorHost_.get()); },
                              [this] {
                                  return juce::String(editor_ == pianoRoll_.get() ? "Piano roll" : "Audio editor");
                              },
                              [this] { return editor_ != nullptr && !showShown_; }, "editor"});
-    workbench_.registerView({"browser", "Library", "left", [this] { return static_cast<juce::Component*>(library_.get()); }, {}, {}, "library"});
+    workbench_.registerView({"browser", "Library", "right", [this] { return static_cast<juce::Component*>(library_.get()); }, {}, {}, "library"});
     workbench_.registerView({"log", "Log", "floating", [this] { return static_cast<juce::Component*>(&log_); }, {}, {}, "log"});
     workbench_.registerView({"cues", "Cues", "right", [this] { return static_cast<juce::Component*>(cues_.get()); }, {}, {}, "cues"});
     workbench_.registerView({"stage", "Stage", "floating", [this] { return static_cast<juce::Component*>(stage_.get()); }, {}, {}, "show"});
@@ -1637,6 +1681,29 @@ void MainComponent::reloadLayout() {
     workbench_.setLayout(api_->layouts().current());
     arrange_.setTrackLayout(workbench_.layoutPart("tracks"));
     layoutGen_ = api_->layouts().generation();
+    migrateLibraryRight();
+}
+
+// Once: the Library moved from the left rail to the right by default (track
+// headers stay left, like Pro Tools and Ableton). A saved layout whose left
+// rail holds the Library and nothing else was never customized there, so the
+// Library moves; any other arrangement is the user's and stays as it is.
+void MainComponent::migrateLibraryRight() {
+    const auto marker = juce::File::getSpecialLocation(juce::File::userHomeDirectory)
+                            .getChildFile(".signalbox")
+                            .getChildFile("migrations")
+                            .getChildFile("library-right");
+    if (marker.existsAsFile()) return;
+    const auto layout = workbench_.layout();
+    const auto left = layout["regions"].value("left", nlohmann::json::object()).value("views", nlohmann::json::array());
+    if (left == nlohmann::json::array({"browser"})) {
+        const bool wasOpen = workbench_.isShowing("browser");
+        workbench_.moveViewTo("browser", "right", 0);
+        if (!wasOpen) workbench_.hideView("browser");
+        layoutChanged();
+    }
+    marker.getParentDirectory().createDirectory();
+    marker.replaceWithText("done\n");
 }
 
 void MainComponent::layoutChanged() {
@@ -2465,11 +2532,11 @@ void MainComponent::saveShortcuts() {
 void MainComponent::getAllCommands(juce::Array<juce::CommandID>& ids) {
     ids.addArray({cmdNew, cmdOpen, cmdSave, cmdSaveAs, cmdExportMix, cmdDemoTwoClocks, cmdUndo, cmdRedo, cmdAddAudio, cmdAddMidi, cmdAddDrums,
                   cmdAddClick, cmdAddSignal, cmdAddClock, cmdPlayStop, cmdRecord, cmdLoop, cmdShowSafe, cmdViewMix,
-                  cmdViewDevices, cmdViewLog, cmdCloseDock, cmdSettings, cmdExtensions, cmdScanPlugins,
+                  cmdViewDevices, cmdViewDrums, cmdViewLog, cmdCloseDock, cmdSettings, cmdExtensions, cmdScanPlugins,
                   cmdAudioSettings, cmdGoToStart, cmdGoToEnd, cmdZoomIn, cmdZoomOut, cmdZoomFit, cmdSplit,
                   cmdCopy, cmdPaste, cmdSnap, cmdDuplicate, cmdDelete, cmdFoldGroups, cmdUnfoldGroups, cmdShortcuts,
                   cmdAddMarker, cmdPrevMarker, cmdNextMarker, cmdViewBrowser, cmdImport, cmdCueGo, cmdViewCues,
-                  cmdViewStage, cmdFindMissing});
+                  cmdViewStage, cmdFindMissing, cmdJoin, cmdBounceNew, cmdBounceSame, cmdSplitTool, cmdGroupTracks});
 }
 
 void MainComponent::getCommandInfo(juce::CommandID id, juce::ApplicationCommandInfo& info) {
@@ -2570,6 +2637,11 @@ void MainComponent::getCommandInfo(juce::CommandID id, juce::ApplicationCommandI
             info.addDefaultKeypress('d', 0);
             info.setTicked(workbench_.isShowing("devices"));
             break;
+        case cmdViewDrums:
+            info.setInfo("Drum Machine", "Show the drum pads and step sequencer of the selected drum track", "View", 0);
+            info.addDefaultKeypress('k', 0);
+            info.setTicked(workbench_.isShowing("drums"));
+            break;
         case cmdViewLog:
             info.setInfo("Log", "Show the log in a floating panel", "View", 0);
             info.addDefaultKeypress('l', cmd | juce::ModifierKeys::altModifier);
@@ -2659,6 +2731,11 @@ void MainComponent::getCommandInfo(juce::CommandID id, juce::ApplicationCommandI
             info.setInfo("Zoom to Fit", "Show the whole song", "View", 0);
             info.addDefaultKeypress('0', cmd);
             break;
+        case cmdGroupTracks:
+            info.setInfo("Group Selected Tracks", "Put the selected tracks and groups in a new group", "Track", 0);
+            info.addDefaultKeypress('g', cmd);
+            info.setActive(editable && arrange_.canGroupSelection());
+            break;
         case cmdFoldGroups:
             info.setInfo("Fold All Groups", "Hide the tracks inside every group", "View", 0);
             break;
@@ -2666,9 +2743,30 @@ void MainComponent::getCommandInfo(juce::CommandID id, juce::ApplicationCommandI
             info.setInfo("Unfold All Groups", "Show the tracks inside every group", "View", 0);
             break;
         case cmdSplit:
-            info.setInfo("Split Clip at Playhead", "Cut the selected clip in two where the playhead is", "Edit", 0);
+            info.setInfo("Split", "Cut the selected clips at the playhead, or every clip at the edges of the time selection", "Edit", 0);
             info.addDefaultKeypress('e', cmd);
-            info.setActive(editable && arrange_.hasSelectedClip());
+            info.setActive(editable && (arrange_.hasSelectedClip() || arrange_.hasTimeSelection()));
+            break;
+        case cmdJoin:
+            info.setInfo("Join Clips", "Join the selected clips on each track, or what lies in the time selection, into one clip", "Edit", 0);
+            info.addDefaultKeypress('j', cmd);
+            info.setActive(editable && arrange_.canJoin());
+            break;
+        case cmdSplitTool:
+            info.setInfo("Split Tool", "Clicking a clip cuts it there (hold Alt to cut off the grid)", "Edit", 0);
+            info.addDefaultKeypress('c', 0);
+            info.setTicked(arrange_.splitTool());
+            info.setActive(editable);
+            break;
+        case cmdBounceNew:
+            info.setInfo("Bounce Selection to New Track", "Render the time selection or the selected clips to audio on a new track and mute the source", "Edit", 0);
+            info.addDefaultKeypress('b', cmd | shift);
+            info.setActive(editable && arrange_.canBounce());
+            break;
+        case cmdBounceSame:
+            info.setInfo("Bounce Selection in Place", "Render the time selection or the selected clips to audio on the same track and mute the source", "Edit", 0);
+            info.addDefaultKeypress('b', cmd | juce::ModifierKeys::altModifier);
+            info.setActive(editable && arrange_.canBounce());
             break;
         case cmdSnap:
             info.setInfo("Snap to Grid", "Clips, notes, the loop and markers snap to the grid (hold Alt to move freely)",
@@ -2733,6 +2831,10 @@ bool MainComponent::perform(const InvocationInfo& info) {
         case cmdShowSafe: s.setShowSafe(!s.showSafe()); break;
         case cmdViewMix: showMixer(); break;
         case cmdViewDevices: workbench_.toggleView("devices"); break;
+        case cmdViewDrums:
+            if (workbench_.isShowing("drums")) workbench_.hideView("drums");
+            else showDrums(arrange_.selectedTrack());
+            break;
         case cmdViewLog: toggleLog(); break;
         case cmdCloseDock: workbench_.closeRegion("bottom"); break;
         case cmdSettings: showSettings(); break;
@@ -2771,10 +2873,15 @@ bool MainComponent::perform(const InvocationInfo& info) {
         case cmdZoomIn: arrange_.zoomBy(1.4f); break;
         case cmdZoomOut: arrange_.zoomBy(1.0f / 1.4f); break;
         case cmdZoomFit: arrange_.zoomToFit(); break;
+        case cmdGroupTracks: arrange_.groupSelection(); break;
         case cmdFoldGroups: arrange_.foldAll(true); break;
         case cmdUnfoldGroups: arrange_.foldAll(false); break;
         case cmdSplit: arrange_.editSelectedClip(ArrangeView::ClipEdit::Split); break;
         case cmdDuplicate: arrange_.editSelectedClip(ArrangeView::ClipEdit::Duplicate); break;
+        case cmdJoin: arrange_.editSelectedClip(ArrangeView::ClipEdit::Join); break;
+        case cmdSplitTool: arrange_.setSplitTool(!arrange_.splitTool()); break;
+        case cmdBounceNew: arrange_.bounceSelection(false); break;
+        case cmdBounceSame: arrange_.bounceSelection(true); break;
         case cmdCopy: arrange_.copySelectedClip(); break;
         case cmdSnap: snap::setOn(!snap::on()); break;
         case cmdPaste: arrange_.pasteClip(); break;
@@ -2838,11 +2945,16 @@ juce::PopupMenu MainComponent::menuNamed(const juce::String& name) {
         m.addCommandItem(c, cmdRedo);
         m.addSeparator();
         m.addCommandItem(c, cmdSplit);
+        m.addCommandItem(c, cmdJoin);
+        m.addCommandItem(c, cmdSplitTool);
         m.addCommandItem(c, cmdSnap);
         m.addCommandItem(c, cmdCopy);
         m.addCommandItem(c, cmdPaste);
         m.addCommandItem(c, cmdDuplicate);
         m.addCommandItem(c, cmdDelete);
+        m.addSeparator();
+        m.addCommandItem(c, cmdBounceNew);
+        m.addCommandItem(c, cmdBounceSame);
     } else if (name == "Track") {
         m.addCommandItem(c, cmdAddAudio);
         m.addCommandItem(c, cmdAddMidi);
@@ -2851,6 +2963,8 @@ juce::PopupMenu MainComponent::menuNamed(const juce::String& name) {
         m.addCommandItem(c, cmdAddSignal);
         m.addSeparator();
         m.addCommandItem(c, cmdAddClock);
+        m.addSeparator();
+        m.addCommandItem(c, cmdGroupTracks);
         m.addSeparator();
         m.addItem("More track types and clocks...", !showShown_, false, [this] { showAddMenu(); });
         m.addItem("Manage track types...", [this] { showSettings("extensions:tracks"); });
@@ -2873,6 +2987,7 @@ juce::PopupMenu MainComponent::menuNamed(const juce::String& name) {
     } else if (name == "View") {
         m.addCommandItem(c, cmdViewMix);
         m.addCommandItem(c, cmdViewDevices);
+        m.addCommandItem(c, cmdViewDrums);
         m.addCommandItem(c, cmdViewBrowser);
         m.addCommandItem(c, cmdViewCues);
         m.addCommandItem(c, cmdViewStage);

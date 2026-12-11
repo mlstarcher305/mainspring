@@ -56,13 +56,14 @@ json readJson(const fs::path& p) {
 }  // namespace
 
 TEST_SUITE("kinds") {
-    TEST_CASE("audio, midi and signal are the bundled packages, compiled in from kinds/") {
+    TEST_CASE("audio, midi, signal and trigger are the bundled packages, compiled in from kinds/") {
         TrackKinds k;
         const auto list = k.list();
-        REQUIRE(list.size() == 3);
+        REQUIRE(list.size() == 4);
         CHECK(list[0].id == "audio");
         CHECK(list[1].id == "midi");
         CHECK(list[2].id == "signal");
+        CHECK(list[3].id == "trigger");
         for (const auto& d : list) {
             CHECK(d.owner == "bundled");
             // Exactly what the package file says: the same format anyone writes.
@@ -78,6 +79,10 @@ TEST_SUITE("kinds") {
         CHECK(k.find("midi")->midiInput);
         REQUIRE(k.find("midi")->slots.size() == 1);
         CHECK(k.find("midi")->slots[0].name == "synth");
+        REQUIRE(k.find("trigger")->slots.size() == 1);
+        CHECK(k.find("trigger")->slots[0].kind == "drums");
+        CHECK(k.find("trigger")->slots[0].code == "boom");
+        CHECK(k.find("trigger")->editor == "triggers");
         CHECK(k.find("signal")->holdsSignal());
         REQUIRE(k.find("signal")->signal.lanes.size() == 1);
         CHECK(k.find("signal")->signal.lanes[0].id == "value");
@@ -216,7 +221,7 @@ TEST_SUITE("kinds") {
         REQUIRE(s.registerKind(mine, error));
         CHECK(s.kinds().find("audio")->name == "Stereo audio");
         CHECK(s.kinds().replaced("audio")->owner == "bundled");
-        CHECK(s.kinds().list().size() == 3);  // still one audio kind, in its place
+        CHECK(s.kinds().list().size() == 4);  // still one audio kind, in its place
         CHECK(s.kinds().list()[0].name == "Stereo audio");
         const std::string id = s.addTrack("audio");
         CHECK(trackById(s.state(), id)->name == "Stereo audio 1");

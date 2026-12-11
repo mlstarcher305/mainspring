@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #pragma once
 
+#include <algorithm>
 #include <functional>
 #include <juce_gui_basics/juce_gui_basics.h>
 #include <map>
@@ -41,10 +42,11 @@ public:
 };
 
 // The arrange view: a ruler, then one row per track: a header with the
-// track's controls and a lane with its clips on a timeline. Groups show as
-// folder rows above the tracks inside them, with the group's strip in the
-// header and an overview of its clips in the lane; folding one hides what is
-// inside (kept in the project, "ui".foldedGroups).
+// track's controls and a lane with its clips on a timeline. Every group,
+// Main included, is a row like a track above what it holds, with the group's
+// strip in the header and an overview of its clips in the lane; folding one
+// hides what is inside (kept in the project, "ui".foldedGroups). Headers drag
+// to move tracks and groups into, out of and between groups.
 //
 // The row's structure is fixed (a header beside a lane), and the layout's
 // "tracks" part (api/Layouts.h) decides the rest: which side the header is
@@ -84,7 +86,18 @@ public:
     void fileDragMove(const juce::StringArray& files, int x, int y) override;
     void fileDragExit(const juce::StringArray& files) override;
     void filesDropped(const juce::StringArray& files, int x, int y) override;
+    // The selected row: a track or a group (its id), "" when none. More
+    // rows join it with Cmd- or Shift-click on their headers.
     std::string selectedTrack() const { return selectedTrack_; }
+    void selectTrack(const std::string& id) {
+        selectedTrack_ = id;
+        moreRows_.clear();
+        repaint();
+    }
+    // Cmd-G: the selected tracks and groups go into a new group, which sits
+    // where they were. Not when show-safe is on or nothing is selected.
+    bool canGroupSelection() const;
+    void groupSelection();
 
     // Show-safe: clips can be selected but not moved, trimmed, deleted or
     // edited, and track structure (clock, input, arm, instrument, removal,
@@ -98,10 +111,25 @@ public:
     void clearTimeSelection();
     bool hasTimeSelection() const { return selEnd_ - selStart_ > 1e-3; }
 
-    // Commands on the selected clip (the window's Edit menu and shortcuts).
-    enum class ClipEdit { Split, Duplicate, Delete };
+    // Commands on the selected clips (the window's Edit menu and shortcuts).
+    // Shift-click adds clips, on any track, to the selection. With a time
+    // selection, Split cuts every clip on the tracks it spans at both of its
+    // edges, and Join joins what lies inside it on each track; otherwise
+    // Split cuts the selected clips at the playhead and Join joins the
+    // selected clips on each track. Duplicate works on the clicked clip.
+    enum class ClipEdit { Split, Duplicate, Delete, Join };
     bool hasSelectedClip() const;
+    bool canJoin() const;
     bool editSelectedClip(ClipEdit edit);  // false when nothing was selected or show-safe is on
+    // Bounce in place: the time selection on the tracks it spans, else the
+    // selected clips, rendered to audio on a new track after each source
+    // track, or on the same track; the source is muted.
+    bool canBounce() const;
+    bool bounceSelection(bool sameTrack);
+    // The split tool: clicking a clip cuts it there (snapped; Alt for free),
+    // and every other selected clip at the same moment.
+    void setSplitTool(bool on);
+    bool splitTool() const { return splitTool_; }
     // Copy and paste: copy keeps the selected clip; paste puts it at the
     // playhead on the selected track (or its own track) and moves the playhead
     // to the pasted clip's end, so pressing paste again lays copies end to end.
@@ -165,7 +193,32 @@ private:
         std::vector<int> guides;          // their colours, outermost first
         std::vector<std::string> tracks;  // a folder: every track inside, at any depth
         std::string target;               // an automation lane of strip `id` when not empty
+        std::string parent;               // the group it sits in ("" at the top level)
     };
+    // Selection of rows (tracks and groups).
+    std::set<std::string> moreRows_;  // selected besides selectedTrack_
+    bool isRowSelected(const std::string& id) const { return id == selectedTrack_ || moreRows_.count(id) > 0; }
+    void selectRow(const std::string& id, const juce::ModifierKeys& mods);
+    // The selected rows, top to bottom, leaving out any inside another selected group.
+    std::vector<std::string> selectedRows() const;
+    // Dragging a track or group header up and down: into a group, out of
+    // one, or to another place among the tracks.
+    struct RowDrop {
+        bool valid = false;
+        bool into = false;           // into the group framed by `box`
+        std::string parent;          // the group it would go into ("" : no group)
+        int lineY = 0, depth = 0;    // the line between rows, and how far it is indented
+        juce::Rectangle<int> box;
+        size_t before = 0;           // the entry it would go in front of (entries_.size(): the end)
+    };
+    std::optional<std::string> rowDrag_;
+    bool rowDragGroup_ = false;
+    RowDrop rowDrop_;
+    RowDrop rowDropAt(int y) const;
+    bool rowDragging() const { return rowDrag_.has_value(); }
+    void rowDragMove(const std::string& id, bool group, int y);
+    void rowDragEnd(int y);
+    int rowsY(const juce::MouseEvent& e) const;  // a mouse event's height in the rows
     void toggleFolded(const std::string& group);
     // Where a drop at (x, y) lands: a track id ("" below the tracks) and seconds.
     std::pair<std::string, double> dropTarget(juce::Point<int> p) const;
@@ -196,7 +249,22 @@ private:
     double snapSeconds(double seconds, bool free) const;
     // A quarter on `clock`, on the toolbar's grid (unchanged when snap is off or `free`).
     double snapQuarter(const std::string& clock, double q, bool free) const;
-    void setTimeSelection(double a, double b);
+    // `tracks`: the tracks the selection spans (empty: all of them).
+    void setTimeSelection(double a, double b, std::vector<std::string> tracks = {});
+    // The tracks whose rows lie between two heights in the rows' coordinates.
+    std::vector<std::string> tracksBetween(int y0, int y1) const;
+    // The tracks a time selection acts on.
+    std::vector<std::string> rangeTracks() const;
+    bool inRange(const std::string& trackId) const {
+        return selTracks_.empty() || std::find(selTracks_.begin(), selTracks_.end(), trackId) != selTracks_.end();
+    }
+    bool isSelected(const std::string& clipId) const;
+    void toggleSelected(const std::string& clipId);
+    void selectOnly(const std::string& clipId);
+    // Selected clips, the clicked one first.
+    std::vector<Session::ClipRef> selectedClipRefs() const;
+    // Joins clips on one track, grouped by type; returns the new ids.
+    std::vector<std::string> joinOnTrack(const std::string& trackId, const std::vector<std::string>& clipIds);
     const std::vector<float>& peaksFor(const AudioData& audio);
     // Takes being recorded now (Session::liveTakes), drawn growing in their lanes.
     std::vector<LiveTake> liveTakes_;
@@ -234,6 +302,9 @@ private:
     double pixelsPerSecond_ = 60.0;
     double viewStart_ = 0.0;
     std::string selectedTrack_, selectedClip_;
+    std::set<std::string> moreClips_;     // selected with Shift-click, besides selectedClip_
+    std::vector<std::string> selTracks_;  // the tracks the time selection spans (empty: all)
+    bool splitTool_ = false;
     struct Copied {
         std::string track;  // where it was copied from
         Clip clip;

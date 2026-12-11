@@ -1335,6 +1335,79 @@ await ms.tracks.bounce({ track: "bells", seconds: 2 });
 }
 ```
 
+### tracks.bounceRange
+
+Bounce part of a track in place: a time range or some clips, rendered to audio. Renders the track as it sounds (instrument, MIDI effects and inserts, before the fader) over a time range, or over the extent of the named clips with only those clips playing, in the background like tracks.bounce. When done, in one undo step: the render goes on a new audio track after this one (same fader, pan and output), or on this track, rendered without its inserts since it then plays through them; and the source inside the range is cut out at the range's edges and muted (default), kept, or deleted. On the same track muted source moves to a lane of its own, like an old take.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `track` | `TrackId` | yes | The track's id. (1 to 64 characters) |
+| `from` | `number` | no | Range start in seconds from the start of the timeline. With `to`; leave both out to use the clips' extent. (≥ 0) |
+| `to` | `number` | no | Range end in seconds. (≥ 0) |
+| `clips` | `ClipId[]` | no | Only these clips play in the render and are muted, kept or deleted after it. Default: every clip. (each 1 to 64 characters) |
+| `target` | `"new" \| "same"` | no | Where the render goes: a new audio track (`new`) or this track (`same`). (one of "new", "same") |
+| `source` | `"mute" \| "keep" \| "delete"` | no | What happens to the source inside the range. `keep` is refused with target `same`, which would play it twice. (one of "mute", "keep", "delete") |
+| `tail` | `number` | no | Seconds rendered past the range, for reverb and release tails. Default 0. (≥ 0, ≤ 60) |
+
+Result: `{ track: TrackId; rendering: true; }`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: `/signalbox/tracks/bounceRange` with arguments `track`, `from`, `to`
+
+Sends: `track.changed`
+
+Example, Bounce the bells' first two seconds:
+
+```ts
+await ms.tracks.bounceRange({ track: "bells", from: 0, to: 2 });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "tracks.bounceRange",
+  "params": {
+    "track": "bells",
+    "from": 0,
+    "to": 2
+  }
+}
+```
+
+```json
+{
+  "track": "bells",
+  "rendering": true
+}
+```
+
+Example, Keeping the source on the same track is refused:
+
+```ts
+await ms.tracks.bounceRange({ track: "bells", from: 0, to: 2, target: "same", source: "keep" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "tracks.bounceRange",
+  "params": {
+    "track": "bells",
+    "from": 0,
+    "to": 2,
+    "target": "same",
+    "source": "keep"
+  }
+}
+```
+
+```json
+// error 1004
+```
+
 ### tracks.unfreeze
 
 Unfreeze a track, or stop a freeze or bounce that is rendering. The track plays its own clips through its instrument and inserts again. The render's file stays in the project's audio folder, so undo can bring it back. One undo step.
@@ -1690,7 +1763,7 @@ Put an instrument or effect in a track's slot, or empty it. Loading happens in t
 |---|---|---|---|
 | `track` | `TrackId` | yes | The track's id. (1 to 64 characters) |
 | `slot` | `number` | yes | 0 is the instrument slot; 1 and up are the insert effects, in order. A slot past the end of the chain grows it (to at most 127), with empty slots between. (≥ 0, ≤ 127) |
-| `kind` | `SlotKind` | yes | What to load: "builtin" (by name: synth, sampler, click, tone), "faust" (Faust code), "wasm" (a WebAssembly module, see docs/WASM.md), "plugin" (a VST3 or Audio Unit by pluginId, desktop app only), "rack" (chains of devices side by side; name "audio" or "instrument" for a new one, code for a saved one, see racks.get), or "" to empty the slot. (one of "", "builtin", "faust", "plugin", "wasm", "rack") |
+| `kind` | `SlotKind` | yes | What to load: "builtin" (by name: synth, sampler, click, tone), "faust" (Faust code), "wasm" (a WebAssembly module, see docs/WASM.md), "plugin" (a VST3 or Audio Unit by pluginId, desktop app only), "rack" (chains of devices side by side; name "audio" or "instrument" for a new one, code for a saved one, see racks.get), or "" to empty the slot. (one of "", "builtin", "faust", "plugin", "wasm", "drums", "rack") |
 | `name` | `string` | no | Built-in instrument name (synth, sampler, click, tone), or a display name for Faust code or a WebAssembly module. (up to 200 characters) |
 | `code` | `string` | no | Faust source code, for kind faust; or the module's bytes in base64, for kind wasm. (up to 1000000 characters) |
 | `path` | `string` | no | A .dsp file (kind faust), a .wasm file (kind wasm), or for the built-in sampler a WAV file (played at the pitch of each note) or a folder of WAV files (a kit, one file per note from 36 up; a name starting with a note number or name such as "38 snare" or "D2 snare" picks the note). Faust and WebAssembly files are reloaded when they change. Only from programs on this computer. (up to 4096 characters) |
@@ -2505,7 +2578,7 @@ Put an effect in one of a bus's insert slots, or empty it. Unlike track slots, b
 |---|---|---|---|
 | `bus` | `BusId` | yes | The bus. (1 to 64 characters) |
 | `slot` | `number` | yes | 0 and up, in order. A slot past the end of the chain grows it (to at most 127). (≥ 0, ≤ 127) |
-| `kind` | `SlotKind` | yes | "faust", "plugin", "builtin", or "" to empty the slot. (one of "", "builtin", "faust", "plugin", "wasm", "rack") |
+| `kind` | `SlotKind` | yes | "faust", "plugin", "builtin", or "" to empty the slot. (one of "", "builtin", "faust", "plugin", "wasm", "drums", "rack") |
 | `name` | `string` | no | A display name, or the built-in name. (up to 200 characters) |
 | `code` | `string` | no | Faust source code, for kind faust. (up to 200000 characters) |
 | `path` | `string` | no | A .dsp file on this computer, for kind faust. Only from programs on this computer. (up to 4096 characters) |
@@ -4758,7 +4831,7 @@ Start receiving events. Adds the named events to this connection's subscriptions
 
 | Parameter | Type | Required | Description |
 |---|---|---|---|
-| `events` | `EventName[]` | yes | Event names, from the Events section. (at least 1 item, each one of "transport.changed", "clocks.tick", "clocks.changed", "tracks.changed", "track.changed", "clips.changed", "slot.changed", "mixer.changed", "export.progress", "project.changed", "recording.finished", "session.error", "extensions.changed", "extensions.log", "ports.frame", "show.changed", "bus.message", "theme.changed", "layout.changed", "markers.changed", "performance.dropout", "samples.changed", "cues.changed", "cues.state") |
+| `events` | `EventName[]` | yes | Event names, from the Events section. (at least 1 item, each one of "transport.changed", "clocks.tick", "clocks.changed", "tracks.changed", "track.changed", "clips.changed", "slot.changed", "mixer.changed", "export.progress", "project.changed", "recording.finished", "session.error", "extensions.changed", "extensions.log", "ports.frame", "show.changed", "bus.message", "theme.changed", "layout.changed", "markers.changed", "performance.dropout", "samples.changed", "cues.changed", "cues.state", "drums.pads") |
 
 Result: `Subscriptions`
 
@@ -4799,7 +4872,7 @@ Stop receiving events.
 
 | Parameter | Type | Required | Description |
 |---|---|---|---|
-| `events` | `EventName[]` | yes | Event names to drop. (at least 1 item, each one of "transport.changed", "clocks.tick", "clocks.changed", "tracks.changed", "track.changed", "clips.changed", "slot.changed", "mixer.changed", "export.progress", "project.changed", "recording.finished", "session.error", "extensions.changed", "extensions.log", "ports.frame", "show.changed", "bus.message", "theme.changed", "layout.changed", "markers.changed", "performance.dropout", "samples.changed", "cues.changed", "cues.state") |
+| `events` | `EventName[]` | yes | Event names to drop. (at least 1 item, each one of "transport.changed", "clocks.tick", "clocks.changed", "tracks.changed", "track.changed", "clips.changed", "slot.changed", "mixer.changed", "export.progress", "project.changed", "recording.finished", "session.error", "extensions.changed", "extensions.log", "ports.frame", "show.changed", "bus.message", "theme.changed", "layout.changed", "markers.changed", "performance.dropout", "samples.changed", "cues.changed", "cues.state", "drums.pads") |
 
 Result: `Subscriptions`
 
@@ -5084,6 +5157,154 @@ await ms.clips.split({ track: "bells", clip: "nope", at: 1 });
     "track": "bells",
     "clip": "nope",
     "at": 1
+  }
+}
+```
+
+```json
+// error 1001
+```
+
+### clips.splitAt
+
+Split clips at moments in time, across tracks. Cuts each clip at each time (seconds from the start of the timeline) that falls inside it, so clips on tracks with different clocks are cut at the same moment. Name the clips, or tracks to cut every clip on them. The left piece of each cut keeps the clip's id. One undo step.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `at` | `number[]` | yes | Where to cut, in seconds from the start of the timeline. Times outside a clip leave it alone. (at least 1 item, each ≥ 0) |
+| `clips` | `{ track: TrackId; clip: ClipId; }[]` | no | The clips to cut. |
+| `tracks` | `TrackId[]` | no | Cut every clip on these tracks. (each 1 to 64 characters) |
+
+Result: `{ /** The new right-hand pieces, one per cut. */ pieces: { track: TrackId; clip: ClipId; }[]; }`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `clips.changed`
+
+Example, Cut a track's clips at one second (after clips.addMidi):
+
+```ts
+await ms.clips.splitAt({ at: [1], tracks: ["bells"] });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.splitAt",
+  "params": {
+    "at": [
+      1
+    ],
+    "tracks": [
+      "bells"
+    ]
+  }
+}
+```
+
+```json
+{
+  "pieces": [
+    {
+      "track": "bells",
+      "clip": "c2"
+    }
+  ]
+}
+```
+
+Example, Naming neither clips nor tracks is refused:
+
+```ts
+await ms.clips.splitAt({ at: [1] });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.splitAt",
+  "params": {
+    "at": [
+      1
+    ]
+  }
+}
+```
+
+```json
+// error 1004
+```
+
+### clips.join
+
+Join clips on a track into one. Makes one clip from the first start to the last end that sounds like the clips did. MIDI clips merge their notes and controllers as heard (windows, loops and cut notes applied). Audio clips are rendered, with their gain, envelopes and fades, to a new file; gaps become silence and overlaps mix. The clips must be of one type; muted takes are refused. One undo step.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `track` | `TrackId` | yes | The track's id. (1 to 64 characters) |
+| `clips` | `ClipId[]` | yes | The clips to join, at least two. (at least 2 items, each 1 to 64 characters) |
+
+Result: `Clip`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `clips.changed`
+
+Example, Join two MIDI clips with a gap between them (after clips.addMidi, clips.addMidi):
+
+```ts
+await ms.clips.join({ track: "bells", clips: ["c1", "c2"] });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.join",
+  "params": {
+    "track": "bells",
+    "clips": [
+      "c1",
+      "c2"
+    ]
+  }
+}
+```
+
+```json
+{
+  "id": "c3",
+  "type": "midi",
+  "name": "",
+  "start": 0,
+  "length": 8,
+  "notes": []
+}
+```
+
+Example, An unknown clip is not found (after clips.addMidi):
+
+```ts
+await ms.clips.join({ track: "bells", clips: ["c1", "nope"] });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.join",
+  "params": {
+    "track": "bells",
+    "clips": [
+      "c1",
+      "nope"
+    ]
   }
 }
 ```
@@ -12102,6 +12323,496 @@ await ms.cues.cancel();
 }
 ```
 
+### drums.get
+
+A drum rack's kit: its pads, what each plays, how it sounds and what it is doing. Drum machine tracks hold a drum rack with synthesized drums, drum rack tracks one with pads for samples; any track can hold one (slots.set kind drums). Each pad has a note, a name, a colour, a source and its sound values. light, hits and playing say what it is doing now, for pad controller lights.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `track` | `TrackId` | yes | The track's id. (1 to 64 characters) |
+| `slot` | `number` | no | The slot holding the drum rack; leave out for the track's first. (≥ 0, ≤ 127) |
+
+Result: `DrumKit`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.)
+
+OSC: `/signalbox/drums/get` with arguments `track`, `slot`
+
+Example, The kick is pad 0, bottom-left (after slots.set):
+
+```ts
+await ms.drums.get({ track: "bells" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "drums.get",
+  "params": {
+    "track": "bells"
+  }
+}
+```
+
+```json
+{
+  "track": "bells",
+  "slot": 0,
+  "name": "Boom",
+  "banks": 1,
+  "volume": 0,
+  "pads": [
+    {
+      "index": 0,
+      "bank": 0,
+      "row": 0,
+      "column": 0,
+      "note": 36,
+      "label": "Kick",
+      "shade": "#e11d48",
+      "source": "synth",
+      "model": "kick",
+      "character": "analog",
+      "light": "ready",
+      "hits": 0,
+      "playing": 0
+    }
+  ]
+}
+```
+
+Example, A track without a drum rack:
+
+```ts
+await ms.drums.get({ track: "bells" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "drums.get",
+  "params": {
+    "track": "bells"
+  }
+}
+```
+
+```json
+// error 1001
+```
+
+### drums.set
+
+Give a drum rack a whole kit: a built-in kit, a folder of samples or a kit of your own. Give one of preset (a kit from drums.catalog), folder (a folder of WAV files: one per pad, by the note in its name such as "36 kick.wav", else in name order) or kit (pads as drums.get gives them). A drum rack already in the slot stays loaded, so sounds ringing go on; with none there, one is put in. Sound values set by hand stay unless reset is true (presets and folders always start fresh). One undo step.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `track` | `TrackId` | yes | The track's id. (1 to 64 characters) |
+| `slot` | `number` | no | The slot holding the drum rack; leave out for the track's first. (≥ 0, ≤ 127) |
+| `preset` | `string` | no | A built-in kit's id. (up to 40 characters) |
+| `folder` | `string` | no | A folder of WAV files on this computer (local only). (up to 4096 characters) |
+| `kit` | `{ name?: string; banks?: number; volume?: number; pads?: DrumPadChange[]; }` | no | The kit: name, banks (1-8), volume and pads. |
+| `reset` | `boolean` | no | Drop sound values set by hand, so the kit's own play. |
+
+Result: `DrumKit`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.)
+
+OSC: `/signalbox/drums/set` with arguments `track`, `preset`
+
+Sends: `slot.changed`
+
+Example, Load the punchy kit (after slots.set):
+
+```ts
+await ms.drums.set({ track: "bells", preset: "punch" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "drums.set",
+  "params": {
+    "track": "bells",
+    "preset": "punch"
+  }
+}
+```
+
+```json
+{
+  "track": "bells",
+  "slot": 0,
+  "name": "Punch",
+  "banks": 1,
+  "volume": 0,
+  "pads": [
+    {
+      "index": 0,
+      "bank": 0,
+      "row": 0,
+      "column": 0,
+      "note": 36,
+      "label": "Kick",
+      "shade": "#e11d48",
+      "source": "synth",
+      "model": "kick",
+      "character": "punch",
+      "light": "ready",
+      "hits": 0,
+      "playing": 0
+    }
+  ]
+}
+```
+
+Example, Two banks of empty pads:
+
+```ts
+await ms.drums.set({ track: "bells", kit: {name: "Mine", banks: 2} });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "drums.set",
+  "params": {
+    "track": "bells",
+    "kit": {
+      "name": "Mine",
+      "banks": 2
+    }
+  }
+}
+```
+
+```json
+{
+  "track": "bells",
+  "slot": 0,
+  "name": "Mine",
+  "banks": 2,
+  "volume": 0,
+  "pads": []
+}
+```
+
+Example, An unknown kit:
+
+```ts
+await ms.drums.set({ track: "bells", preset: "nope" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "drums.set",
+  "params": {
+    "track": "bells",
+    "preset": "nope"
+  }
+}
+```
+
+```json
+// error 1004
+```
+
+### drums.setPad
+
+Change one pad: what it plays, its note, name, colour, choke group or sound. Leave out what stays. Sound values (tune ... start) are the slot's parameters, so they change like mixer.setParameter (and stop automation of them from playing until re-enabled, as any hand move does). Giving a source of sample with a path, or of synth with a model, starts the pad from that voice's own sound unless sound values are given too. A path is local only.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `track` | `TrackId` | yes | The track's id. (1 to 64 characters) |
+| `slot` | `number` | no | The slot holding the drum rack; leave out for the track's first. (≥ 0, ≤ 127) |
+| `pad` | `number` | yes | The pad's index from 0. (≥ 0, ≤ 127) |
+| `change` | `DrumPadChange` | yes | What to change. |
+
+Result: `DrumPad`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.)
+
+OSC: not available.
+
+Example, Rename the clap and put it in choke group 2 (after slots.set):
+
+```ts
+await ms.drums.setPad({ track: "bells", pad: 3, change: {name: "Big clap", choke: 2} });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "drums.setPad",
+  "params": {
+    "track": "bells",
+    "pad": 3,
+    "change": {
+      "name": "Big clap",
+      "choke": 2
+    }
+  }
+}
+```
+
+```json
+{
+  "index": 3,
+  "bank": 0,
+  "row": 0,
+  "column": 3,
+  "note": 39,
+  "label": "Big clap",
+  "name": "Big clap",
+  "shade": "#eab308",
+  "source": "synth",
+  "model": "clap",
+  "choke": 2,
+  "light": "ready",
+  "hits": 0,
+  "playing": 0
+}
+```
+
+Example, Tune the kick down (after slots.set):
+
+```ts
+await ms.drums.setPad({ track: "bells", pad: 0, change: {tune: -3} });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "drums.setPad",
+  "params": {
+    "track": "bells",
+    "pad": 0,
+    "change": {
+      "tune": -3
+    }
+  }
+}
+```
+
+```json
+{
+  "index": 0,
+  "bank": 0,
+  "row": 0,
+  "column": 0,
+  "note": 36,
+  "label": "Kick",
+  "shade": "#e11d48",
+  "source": "synth",
+  "model": "kick",
+  "character": "analog",
+  "light": "ready",
+  "hits": 0,
+  "playing": 0,
+  "tune": -3
+}
+```
+
+Example, No pad 40 in one bank (after slots.set):
+
+```ts
+await ms.drums.setPad({ track: "bells", pad: 40, change: {tune: 1} });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "drums.setPad",
+  "params": {
+    "track": "bells",
+    "pad": 40,
+    "change": {
+      "tune": 1
+    }
+  }
+}
+```
+
+```json
+// error 1001
+```
+
+### drums.hit
+
+Play a pad now, as if it was struck: for pad controllers, phones and panels. Give pad (its index) or note. Velocity 0 releases a gate pad. Hits play at once and are not recorded; to record, send notes to the track's MIDI input instead.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `track` | `TrackId` | yes | The track's id. (1 to 64 characters) |
+| `pad` | `number` | no | The pad's index from 0. (≥ 0, ≤ 127) |
+| `velocity` | `number` | no | How hard, 0 to 1 (default 0.8); 0 releases. (≥ 0, ≤ 1) |
+| `note` | `number` | no | Play the pad on this note instead of naming the pad. (≥ 0, ≤ 127) |
+| `slot` | `number` | no | The slot holding the drum rack; leave out for the track's first. (≥ 0, ≤ 127) |
+
+Result: `{ /** The pad played. */ pad: number; }`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.)
+
+OSC: `/signalbox/drums/hit` with arguments `track`, `pad`, `velocity`
+
+Example, Hit the snare (after slots.set):
+
+```ts
+await ms.drums.hit({ track: "bells", pad: 2, velocity: 1 });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "drums.hit",
+  "params": {
+    "track": "bells",
+    "pad": 2,
+    "velocity": 1
+  }
+}
+```
+
+```json
+{
+  "pad": 2
+}
+```
+
+Example, Hit whatever is on note 42 (after slots.set):
+
+```ts
+await ms.drums.hit({ track: "bells", note: 42 });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "drums.hit",
+  "params": {
+    "track": "bells",
+    "note": 42
+  }
+}
+```
+
+```json
+{
+  "pad": 4
+}
+```
+
+### drums.lights
+
+What every pad of a drum rack is doing, small enough to poll for controller lights. The same as drums.pads events, for one rack, on demand.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `track` | `TrackId` | yes | The track's id. (1 to 64 characters) |
+| `slot` | `number` | no | The slot holding the drum rack; leave out for the track's first. (≥ 0, ≤ 127) |
+
+Result: `{ track: TrackId; slot: number; pads: DrumPadLight[]; }`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.)
+
+OSC: `/signalbox/drums/lights` with arguments `track`, `slot`
+
+Example, All ready (after slots.set):
+
+```ts
+await ms.drums.lights({ track: "bells" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "drums.lights",
+  "params": {
+    "track": "bells"
+  }
+}
+```
+
+```json
+{
+  "track": "bells",
+  "slot": 0,
+  "pads": [
+    {
+      "index": 0,
+      "light": "ready",
+      "hits": 0,
+      "playing": 0,
+      "shade": "#e11d48"
+    }
+  ]
+}
+```
+
+### drums.catalog
+
+The drum voices, characters and built-in kits a drum rack offers. Voices are synthesized: each has a General MIDI note it starts on and a colour.
+
+No parameters.
+
+Result: `{ voices: { id: string; name: string; note: number; colour: string; }[]; characters: string[]; kits: { id: string; name: string; description: string; }[]; }`
+
+OSC: `/signalbox/drums/catalog`
+
+Example, Kick first:
+
+```ts
+await ms.drums.catalog();
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "drums.catalog",
+  "params": {}
+}
+```
+
+```json
+{
+  "voices": [
+    {
+      "id": "kick",
+      "name": "Kick",
+      "note": 36,
+      "colour": "#e11d48"
+    }
+  ],
+  "characters": [
+    "analog",
+    "punch",
+    "tight",
+    "digital",
+    "vintage"
+  ],
+  "kits": [
+    {
+      "id": "boom",
+      "name": "Boom",
+      "description": ""
+    }
+  ]
+}
+```
+
 ## Events
 
 ### transport.changed
@@ -12789,6 +13500,32 @@ Data: `CueState`
 }
 ```
 
+### drums.pads
+
+Pads of a drum rack started or stopped sounding: for lights on pad controllers. Sent at most about 20 times a second, only to subscribers.
+
+Data: `{ track: TrackId; slot: number; /** Only the pads that changed. */ pads: DrumPadLight[]; }`
+
+```json
+{
+  "jsonrpc": "2.0",
+  "method": "drums.pads",
+  "params": {
+    "track": "beat",
+    "slot": 0,
+    "pads": [
+      {
+        "index": 2,
+        "light": "playing",
+        "hits": 5,
+        "playing": 1,
+        "shade": "#f97316"
+      }
+    ]
+  }
+}
+```
+
 ## Types
 
 ### ClockId
@@ -12818,7 +13555,7 @@ type Bpm = number;
 ### EventName
 
 ```ts
-type EventName = "transport.changed" | "clocks.tick" | "clocks.changed" | "tracks.changed" | "track.changed" | "clips.changed" | "slot.changed" | "mixer.changed" | "export.progress" | "project.changed" | "recording.finished" | "session.error" | "extensions.changed" | "extensions.log" | "ports.frame" | "show.changed" | "bus.message" | "theme.changed" | "layout.changed" | "markers.changed" | "performance.dropout" | "samples.changed" | "cues.changed" | "cues.state";
+type EventName = "transport.changed" | "clocks.tick" | "clocks.changed" | "tracks.changed" | "track.changed" | "clips.changed" | "slot.changed" | "mixer.changed" | "export.progress" | "project.changed" | "recording.finished" | "session.error" | "extensions.changed" | "extensions.log" | "ports.frame" | "show.changed" | "bus.message" | "theme.changed" | "layout.changed" | "markers.changed" | "performance.dropout" | "samples.changed" | "cues.changed" | "cues.state" | "drums.pads";
 ```
 
 ### Hello
@@ -12975,7 +13712,7 @@ type ClipPlayer = "stretch" | "varispeed";
 ### SlotKind
 
 ```ts
-type SlotKind = "" | "builtin" | "faust" | "plugin" | "wasm" | "rack";
+type SlotKind = "" | "builtin" | "faust" | "plugin" | "wasm" | "drums" | "rack";
 ```
 
 ### TrackSummary
@@ -13073,6 +13810,8 @@ type Note = {
   pitch: number;
   /** 0 to 1. Default 0.8. */
   velocity?: number;
+  /** How likely the note is to play each time it comes round (drum machine probability). Default 1, always. */
+  chance?: number;
 };
 ```
 
@@ -14487,6 +15226,158 @@ Launch quantize: while playing, a locate (a click in the ruler), Stop and a cue 
 
 ```ts
 type LaunchQuantize = "none" | "1/4" | "1/2" | "1bar" | "2bars" | "4bars" | "8bars";
+```
+
+### DrumPad
+
+One pad of a drum rack. Pads are laid out 4 by 4 in banks of 16, like a hardware drum machine: pad 0 bottom-left, 3 bottom-right, 12 top-left. The sound values (tune ... start) are the slot's parameters p<N>.<name>, N = index + 1, so they automate and MIDI-learn like any parameter.
+
+```ts
+type DrumPad = {
+  /** The pad's number from 0: 16 to a bank, bank A first. */
+  index: number;
+  /** Its bank, 0 for A. */
+  bank: number;
+  /** Its row in the 4 by 4 grid, 0 at the bottom (as on hardware pads). */
+  row: number;
+  /** Its column, 0 on the left. */
+  column: number;
+  /** What to show on it: its name, or the voice's or file's. */
+  label: string;
+  /** The colour to show: its colour, or one that suits the voice. */
+  shade: string;
+  /** The MIDI note that plays the pad. */
+  note: number;
+  /** Its name; empty shows the voice's or file's name. */
+  name?: string;
+  /** #rrggbb; empty picks the voice's colour. */
+  colour?: string;
+  /** What the pad plays. */
+  source: "empty" | "synth" | "sample";
+  /** Synth pads: the drum voice (see drums.catalog). */
+  model?: string;
+  /** Synth pads: the voice's flavour, modeled on classic machines. analog: deep, boomy early-80s analog; punch: harder, brighter late-80s analog; tight: a small snappy analog box; digital: early sampled drums with an 8-bit edge; vintage: a 1970s preset rhythm box. */
+  character?: "analog" | "punch" | "tight" | "digital" | "vintage";
+  /** Sample pads: a WAV file on this computer. */
+  path?: string;
+  /** Choke group: pads in the same group (1-16) cut each other off, like open and closed hats. 0 for none. */
+  choke?: number;
+  /** oneshot rings out; gate stops at note off (samples). */
+  mode?: "oneshot" | "gate";
+  /** A muted pad does not play. */
+  mute?: boolean;
+  /** Semitones up or down. For noisy drums it moves the filters. */
+  tune?: number;
+  /** How long it rings. Synth voices: 0.5 is the voice's own length, 0 very short, 1 about four times longer. Samples: 1 plays to the end, lower fades out sooner. */
+  decay?: number;
+  /** Dark (0) to bright (1). Samples: a low-pass below 0.5, a high-pass above. */
+  tone?: number;
+  /** The attack: a kick's click, a snare's crack. Samples: above 0.5 a louder transient, below a softer attack. */
+  snap?: number;
+  /** Noise mixed into the sound (snares: more snares, less drum). */
+  noise?: number;
+  /** Saturation, from clean to crunchy. */
+  drive?: number;
+  /** -1 left, 0 centre, 1 right. */
+  pan?: number;
+  /** Level in dB. */
+  level?: number;
+  /** How much how hard a pad is hit counts: 0 always full, 1 fully by velocity. */
+  velocity?: number;
+  /** Samples: where playing starts, as a fraction of the file. */
+  start?: number;
+  /** Why its sample does not play; empty when fine. */
+  error?: string;
+  /** The pad's state for a light on a pad controller: empty (off), ready (dim in its colour), playing (bright), muted, error. */
+  light: "empty" | "ready" | "playing" | "muted" | "error";
+  /** Counts every hit since the rack loaded: a change means it was hit. */
+  hits: number;
+  /** Sounds of this pad ringing now. */
+  playing: number;
+};
+```
+
+### DrumKit
+
+A drum rack: the instrument of drum machine and drum rack tracks (slot kind drums). Its kit is saved with the project; files of it (format signalbox-drums) are presets.
+
+```ts
+type DrumKit = {
+  track: TrackId;
+  slot: number;
+  name: string;
+  /** Banks of 16 pads. */
+  banks: number;
+  /** The rack's volume in dB. */
+  volume: number;
+  pads: DrumPad[];
+};
+```
+
+### DrumPadChange
+
+Pad settings to change; leave out what stays.
+
+```ts
+type DrumPadChange = {
+  /** The MIDI note that plays the pad. */
+  note?: number;
+  /** Its name; empty shows the voice's or file's name. */
+  name?: string;
+  /** #rrggbb; empty picks the voice's colour. */
+  colour?: string;
+  /** What the pad plays. */
+  source?: "empty" | "synth" | "sample";
+  /** Synth pads: the drum voice (see drums.catalog). */
+  model?: string;
+  /** Synth pads: the voice's flavour, modeled on classic machines. analog: deep, boomy early-80s analog; punch: harder, brighter late-80s analog; tight: a small snappy analog box; digital: early sampled drums with an 8-bit edge; vintage: a 1970s preset rhythm box. */
+  character?: "analog" | "punch" | "tight" | "digital" | "vintage";
+  /** Sample pads: a WAV file on this computer. */
+  path?: string;
+  /** Choke group: pads in the same group (1-16) cut each other off, like open and closed hats. 0 for none. */
+  choke?: number;
+  /** oneshot rings out; gate stops at note off (samples). */
+  mode?: "oneshot" | "gate";
+  /** A muted pad does not play. */
+  mute?: boolean;
+  /** Semitones up or down. For noisy drums it moves the filters. */
+  tune?: number;
+  /** How long it rings. Synth voices: 0.5 is the voice's own length, 0 very short, 1 about four times longer. Samples: 1 plays to the end, lower fades out sooner. */
+  decay?: number;
+  /** Dark (0) to bright (1). Samples: a low-pass below 0.5, a high-pass above. */
+  tone?: number;
+  /** The attack: a kick's click, a snare's crack. Samples: above 0.5 a louder transient, below a softer attack. */
+  snap?: number;
+  /** Noise mixed into the sound (snares: more snares, less drum). */
+  noise?: number;
+  /** Saturation, from clean to crunchy. */
+  drive?: number;
+  /** -1 left, 0 centre, 1 right. */
+  pan?: number;
+  /** Level in dB. */
+  level?: number;
+  /** How much how hard a pad is hit counts: 0 always full, 1 fully by velocity. */
+  velocity?: number;
+  /** Samples: where playing starts, as a fraction of the file. */
+  start?: number;
+};
+```
+
+### DrumPadLight
+
+```ts
+type DrumPadLight = {
+  /** The pad's number from 0: 16 to a bank, bank A first. */
+  index: number;
+  /** The pad's state for a light on a pad controller: empty (off), ready (dim in its colour), playing (bright), muted, error. */
+  light: "empty" | "ready" | "playing" | "muted" | "error";
+  /** Counts every hit since the rack loaded: a change means it was hit. */
+  hits: number;
+  /** Sounds of this pad ringing now. */
+  playing: number;
+  /** The colour to show: its colour, or one that suits the voice. */
+  shade: string;
+};
 ```
 
 ## Error codes

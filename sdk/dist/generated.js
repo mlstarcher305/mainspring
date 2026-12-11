@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: MIT
 /** The API version this SDK was generated for. */
 export const API_VERSION = "0.1.0";
-export const METHOD_NAMES = ["session.hello", "transport.play", "transport.stop", "transport.get", "transport.record", "transport.locate", "transport.setLoop", "clocks.list", "clocks.get", "clocks.add", "clocks.setTempo", "clocks.setMeter", "clocks.setTempoChanges", "clocks.setMeterChanges", "clocks.link", "clocks.unlink", "tracks.list", "tracks.get", "tracks.add", "tracks.remove", "tracks.move", "tracks.freeze", "tracks.bounce", "tracks.unfreeze", "tracks.update", "tracks.setInput", "slots.set", "clips.addMidi", "clips.addAudio", "clips.setNotes", "clips.move", "clips.setLength", "clips.remove", "mixer.get", "mixer.addBus", "mixer.removeBus", "mixer.updateBus", "mixer.setBusSlot", "mixer.strip", "mixer.setOutput", "mixer.setMixTarget", "mixer.setSend", "mixer.setAutomation", "mixer.setAutomationEnabled", "mixer.parameters", "mixer.setParameter", "export.start", "export.get", "export.cancel", "project.get", "project.new", "project.save", "project.open", "theme.list", "theme.get", "theme.set", "theme.save", "theme.remove", "theme.tokens", "theme.check", "layout.list", "layout.get", "layout.set", "layout.save", "layout.remove", "layout.check", "extensions.list", "extensions.install", "extensions.uninstall", "extensions.setEnabled", "extensions.restart", "extensions.logs", "events.subscribe", "events.unsubscribe", "sync.get", "sync.set", "clips.trim", "clips.split", "clips.duplicate", "clips.setLoop", "clips.setFades", "clips.setGain", "clips.setFollowTempo", "clips.rename", "clips.setMuted", "clips.setLane", "clips.comp", "clips.setEnvelope", "clips.reverse", "clips.normalize", "clips.transients", "clips.slice", "clips.peaks", "ports.register", "ports.unregister", "ports.list", "signals.registerType", "signals.listTypes", "signals.get", "signals.set", "signals.setLane", "project.preload", "show.get", "show.set", "bus.post", "clips.setControls", "markers.list", "markers.add", "markers.update", "markers.remove", "mixer.controls", "mixer.setControl", "mixer.pinControl", "mixer.unpinControl", "mixer.declareControls", "mixer.groups", "mixer.addGroup", "mixer.updateGroup", "mixer.removeGroup", "mixer.learn", "mixer.unlearn", "mixer.meters", "mixer.resetMeters", "mixer.setSlotBypass", "mixer.setSlotMix", "mixer.moveSlot", "mixer.removeSlot", "kinds.list", "kinds.get", "kinds.register", "kinds.unregister", "kinds.setEnabled", "kinds.reload", "library.list", "library.setEnabled", "library.reload", "library.remove", "performance.get", "performance.reset", "samples.roots", "samples.addRoot", "samples.removeRoot", "samples.scan", "samples.search", "samples.get", "samples.update", "samples.facets", "samples.renameCollection", "samples.preview", "samples.stopPreview", "samples.previewState", "samples.missing", "samples.relink", "samples.relinkFound", "tracks.setMidiOutput", "racks.get", "racks.set", "racks.group", "midifx.list", "midifx.add", "midifx.set", "midifx.remove", "midifx.move", "midifx.setBypass", "midifx.setParameter", "midifx.catalog", "mixer.setAutomationMode", "mixer.reenableAutomation", "mixer.touchControl", "mixer.shiftAutomation", "mixer.setAutomationFollowsClips", "transport.setQuantize", "cues.list", "cues.add", "cues.update", "cues.remove", "cues.move", "cues.fromMarkers", "cues.get", "cues.go", "cues.jump", "cues.cancel"];
-export const EVENT_NAMES = ["transport.changed", "clocks.tick", "clocks.changed", "tracks.changed", "track.changed", "clips.changed", "slot.changed", "mixer.changed", "export.progress", "project.changed", "recording.finished", "session.error", "extensions.changed", "extensions.log", "ports.frame", "show.changed", "bus.message", "theme.changed", "layout.changed", "markers.changed", "performance.dropout", "samples.changed", "cues.changed", "cues.state"];
+export const METHOD_NAMES = ["session.hello", "transport.play", "transport.stop", "transport.get", "transport.record", "transport.locate", "transport.setLoop", "clocks.list", "clocks.get", "clocks.add", "clocks.setTempo", "clocks.setMeter", "clocks.setTempoChanges", "clocks.setMeterChanges", "clocks.link", "clocks.unlink", "tracks.list", "tracks.get", "tracks.add", "tracks.remove", "tracks.move", "tracks.freeze", "tracks.bounce", "tracks.bounceRange", "tracks.unfreeze", "tracks.update", "tracks.setInput", "slots.set", "clips.addMidi", "clips.addAudio", "clips.setNotes", "clips.move", "clips.setLength", "clips.remove", "mixer.get", "mixer.addBus", "mixer.removeBus", "mixer.updateBus", "mixer.setBusSlot", "mixer.strip", "mixer.setOutput", "mixer.setMixTarget", "mixer.setSend", "mixer.setAutomation", "mixer.setAutomationEnabled", "mixer.parameters", "mixer.setParameter", "export.start", "export.get", "export.cancel", "project.get", "project.new", "project.save", "project.open", "theme.list", "theme.get", "theme.set", "theme.save", "theme.remove", "theme.tokens", "theme.check", "layout.list", "layout.get", "layout.set", "layout.save", "layout.remove", "layout.check", "extensions.list", "extensions.install", "extensions.uninstall", "extensions.setEnabled", "extensions.restart", "extensions.logs", "events.subscribe", "events.unsubscribe", "sync.get", "sync.set", "clips.trim", "clips.split", "clips.splitAt", "clips.join", "clips.duplicate", "clips.setLoop", "clips.setFades", "clips.setGain", "clips.setFollowTempo", "clips.rename", "clips.setMuted", "clips.setLane", "clips.comp", "clips.setEnvelope", "clips.reverse", "clips.normalize", "clips.transients", "clips.slice", "clips.peaks", "ports.register", "ports.unregister", "ports.list", "signals.registerType", "signals.listTypes", "signals.get", "signals.set", "signals.setLane", "project.preload", "show.get", "show.set", "bus.post", "clips.setControls", "markers.list", "markers.add", "markers.update", "markers.remove", "mixer.controls", "mixer.setControl", "mixer.pinControl", "mixer.unpinControl", "mixer.declareControls", "mixer.groups", "mixer.addGroup", "mixer.updateGroup", "mixer.removeGroup", "mixer.learn", "mixer.unlearn", "mixer.meters", "mixer.resetMeters", "mixer.setSlotBypass", "mixer.setSlotMix", "mixer.moveSlot", "mixer.removeSlot", "kinds.list", "kinds.get", "kinds.register", "kinds.unregister", "kinds.setEnabled", "kinds.reload", "library.list", "library.setEnabled", "library.reload", "library.remove", "performance.get", "performance.reset", "samples.roots", "samples.addRoot", "samples.removeRoot", "samples.scan", "samples.search", "samples.get", "samples.update", "samples.facets", "samples.renameCollection", "samples.preview", "samples.stopPreview", "samples.previewState", "samples.missing", "samples.relink", "samples.relinkFound", "tracks.setMidiOutput", "racks.get", "racks.set", "racks.group", "midifx.list", "midifx.add", "midifx.set", "midifx.remove", "midifx.move", "midifx.setBypass", "midifx.setParameter", "midifx.catalog", "mixer.setAutomationMode", "mixer.reenableAutomation", "mixer.touchControl", "mixer.shiftAutomation", "mixer.setAutomationFollowsClips", "transport.setQuantize", "cues.list", "cues.add", "cues.update", "cues.remove", "cues.move", "cues.fromMarkers", "cues.get", "cues.go", "cues.jump", "cues.cancel", "drums.get", "drums.set", "drums.setPad", "drums.hit", "drums.lights", "drums.catalog"];
+export const EVENT_NAMES = ["transport.changed", "clocks.tick", "clocks.changed", "tracks.changed", "track.changed", "clips.changed", "slot.changed", "mixer.changed", "export.progress", "project.changed", "recording.finished", "session.error", "extensions.changed", "extensions.log", "ports.frame", "show.changed", "bus.message", "theme.changed", "layout.changed", "markers.changed", "performance.dropout", "samples.changed", "cues.changed", "cues.state", "drums.pads"];
 // ---------------------------------------------------------------- typed facade
 /** Typed methods, grouped by namespace: `api.clocks.setTempo({ clock: "a", bpm: 140 })`. */
 export class GeneratedApi {
@@ -143,6 +143,12 @@ export class GeneratedApi {
          */
         bounce: (params) => this.caller.call("tracks.bounce", params ?? {}),
         /**
+         * Bounce part of a track in place: a time range or some clips, rendered to audio.
+         * Renders the track as it sounds (instrument, MIDI effects and inserts, before the fader) over a time range, or over the extent of the named clips with only those clips playing, in the background like tracks.bounce. When done, in one undo step: the render goes on a new audio track after this one (same fader, pan and output), or on this track, rendered without its inserts since it then plays through them; and the source inside the range is cut out at the range's edges and muted (default), kept, or deleted. On the same track muted source moves to a lane of its own, like an old take.
+         * Errors: NotFound, InvalidValue, ShowLocked.
+         */
+        bounceRange: (params) => this.caller.call("tracks.bounceRange", params ?? {}),
+        /**
          * Unfreeze a track, or stop a freeze or bounce that is rendering.
          * The track plays its own clips through its instrument and inserts again. The render's file stays in the project's audio folder, so undo can bring it back. One undo step.
          * Errors: NotFound, InvalidValue, ShowLocked.
@@ -218,6 +224,18 @@ export class GeneratedApi {
          * Errors: NotFound, InvalidValue, ShowLocked.
          */
         split: (params) => this.caller.call("clips.split", params ?? {}),
+        /**
+         * Split clips at moments in time, across tracks.
+         * Cuts each clip at each time (seconds from the start of the timeline) that falls inside it, so clips on tracks with different clocks are cut at the same moment. Name the clips, or tracks to cut every clip on them. The left piece of each cut keeps the clip's id. One undo step.
+         * Errors: NotFound, InvalidValue, ShowLocked.
+         */
+        splitAt: (params) => this.caller.call("clips.splitAt", params ?? {}),
+        /**
+         * Join clips on a track into one.
+         * Makes one clip from the first start to the last end that sounds like the clips did. MIDI clips merge their notes and controllers as heard (windows, loops and cut notes applied). Audio clips are rendered, with their gain, envelopes and fades, to a new file; gaps become silence and overlaps mix. The clips must be of one type; muted takes are refused. One undo step.
+         * Errors: NotFound, InvalidValue, ShowLocked.
+         */
+        join: (params) => this.caller.call("clips.join", params ?? {}),
         /**
          * Copy a clip to another place on its track.
          * Undoable.
@@ -1038,6 +1056,43 @@ export class GeneratedApi {
          * Drop a queued jump and stop a wait from playing.
          */
         cancel: () => this.caller.call("cues.cancel", {}),
+    };
+    drums = {
+        /**
+         * A drum rack's kit: its pads, what each plays, how it sounds and what it is doing.
+         * Drum machine tracks hold a drum rack with synthesized drums, drum rack tracks one with pads for samples; any track can hold one (slots.set kind drums). Each pad has a note, a name, a colour, a source and its sound values. light, hits and playing say what it is doing now, for pad controller lights.
+         * Errors: NotFound, InvalidValue.
+         */
+        get: (params) => this.caller.call("drums.get", params ?? {}),
+        /**
+         * Give a drum rack a whole kit: a built-in kit, a folder of samples or a kit of your own.
+         * Give one of preset (a kit from drums.catalog), folder (a folder of WAV files: one per pad, by the note in its name such as "36 kick.wav", else in name order) or kit (pads as drums.get gives them). A drum rack already in the slot stays loaded, so sounds ringing go on; with none there, one is put in. Sound values set by hand stay unless reset is true (presets and folders always start fresh). One undo step.
+         * Errors: NotFound, InvalidValue.
+         */
+        set: (params) => this.caller.call("drums.set", params ?? {}),
+        /**
+         * Change one pad: what it plays, its note, name, colour, choke group or sound.
+         * Leave out what stays. Sound values (tune ... start) are the slot's parameters, so they change like mixer.setParameter (and stop automation of them from playing until re-enabled, as any hand move does). Giving a source of sample with a path, or of synth with a model, starts the pad from that voice's own sound unless sound values are given too. A path is local only.
+         * Errors: NotFound, InvalidValue.
+         */
+        setPad: (params) => this.caller.call("drums.setPad", params ?? {}),
+        /**
+         * Play a pad now, as if it was struck: for pad controllers, phones and panels.
+         * Give pad (its index) or note. Velocity 0 releases a gate pad. Hits play at once and are not recorded; to record, send notes to the track's MIDI input instead.
+         * Errors: NotFound, InvalidValue.
+         */
+        hit: (params) => this.caller.call("drums.hit", params ?? {}),
+        /**
+         * What every pad of a drum rack is doing, small enough to poll for controller lights.
+         * The same as drums.pads events, for one rack, on demand.
+         * Errors: NotFound, InvalidValue.
+         */
+        lights: (params) => this.caller.call("drums.lights", params ?? {}),
+        /**
+         * The drum voices, characters and built-in kits a drum rack offers.
+         * Voices are synthesized: each has a General MIDI note it starts on and a colour.
+         */
+        catalog: () => this.caller.call("drums.catalog", {}),
     };
     constructor(caller) {
         this.caller = caller;

@@ -11,6 +11,8 @@ const fast = async (ms) => {
 test('stops at the bar', () =>
   withExtension('song-end', { config: { bar: 3 }, before: fast }, async ({ ms, logs }) => {
     await ms.transport.play();
+    // transport.get can still read stopped for a block right after play.
+    await waitFor(async () => (await ms.transport.get()).playing, 2000, 'the transport to start');
     await waitFor(async () => !(await ms.transport.get()).playing, 6000, 'the transport to stop');
     assert.ok(logs.some((l) => l.line.includes('Bar 3: stopped')));
   }));

@@ -1,6 +1,6 @@
 {
   "id": "org.signalbox.examples.drums",
-  "name": "Drum machine",
+  "name": "Faust drums",
   "description": "Eight synthesized drums on the General MIDI drum notes (36 kick, 38 snare, 42 hat ...), with a level per drum on its own strip.",
   "holds": ["midi"],
   "inputs": { "midi": true },

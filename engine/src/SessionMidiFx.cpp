@@ -235,6 +235,58 @@ bool Session::moveMidiEffect(const std::string& trackId, int from, int to, std::
     return true;
 }
 
+bool Session::copyMidiEffect(const std::string& trackId, int index, DeviceCopy& out) const {
+    const TrackModel* m = findModel(trackId);
+    if (!m || index < 0 || index >= static_cast<int>(m->midiFx.size())) return false;
+    const auto& fx = m->midiFx[static_cast<size_t>(index)];
+    out = {};
+    out.spec = fx.spec;
+    if (fx.processor) {
+        std::string st = fx.processor->saveState();
+        if (!st.empty()) out.spec.state = std::move(st);
+    }
+    out.params = fx.params;
+    out.bypass = fx.bypass;
+    return !out.spec.empty();
+}
+
+bool Session::pasteMidiEffect(const std::string& trackId, int index, const DeviceCopy& copy, std::string& error) {
+    TrackModel* m = findModel(trackId);
+    if (!m) {
+        error = "no track " + trackId;
+        return false;
+    }
+    if (copy.spec.empty()) {
+        error = "nothing to paste";
+        return false;
+    }
+    if (m->midiFx.size() >= static_cast<size_t>(kMaxMidiEffects)) {
+        error = "a track holds up to " + std::to_string(kMaxMidiEffects) + " MIDI effects";
+        return false;
+    }
+    const int ti = engineTrack(trackId);
+    if (ti < 0) {
+        error = "no track " + trackId;
+        return false;
+    }
+    EditScope editScope(*this, "Paste MIDI effect");
+    const int size = static_cast<int>(m->midiFx.size());
+    if (index < 0 || index > size) index = size;
+    TrackModel::MidiFx fx;
+    fx.uid = ++midiFxCounter_;
+    fx.spec = copy.spec;
+    fx.params = copy.params;  // applied as it loads
+    fx.bypass = copy.bypass;
+    m->midiFx.insert(m->midiFx.begin() + index, fx);
+    engine_->track(ti).midiEffects().insert(index, nullptr);
+    if (copy.bypass) engine_->track(ti).midiEffects().setBypass(index, true);
+    markDirty();
+    loadMidiFx(*m, static_cast<size_t>(index), error);
+    error.clear();
+    notify(SessionEvent::Kind::Track, trackId);
+    return true;
+}
+
 bool Session::setMidiEffectBypass(const std::string& trackId, int index, bool bypass, std::string& error) {
     TrackModel* m = findModel(trackId);
     if (!m || index < 0 || index >= static_cast<int>(m->midiFx.size())) {
