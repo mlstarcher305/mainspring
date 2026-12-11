@@ -106,6 +106,7 @@ struct TrackInfo {
     std::string midiOutput;     // MIDI output the track also plays into ("" for none)
     int midiOutputChannel = 0;  // 1-16 forces a channel, 0 keeps each message's own
     float peak = 0.0f;
+    float inputPeak = 0.0f;  // the live audio input, before anything else (input meters)
     std::vector<Clip> clips;  // audio clips share their sample data
     std::vector<SlotInfo> slots;
     SignalTrack signal;  // lanes, for signal tracks
@@ -181,6 +182,31 @@ struct MarkerInfo {
     int colour = -1;  // index into the theme's clock colours; -1 for the default
 };
 
+// A recording in progress on one armed track, so front ends can draw it as
+// it grows (Session::liveTakes). Times are seconds on the timeline.
+struct LiveTake {
+    std::string trackId;
+    bool audio = false;        // records the audio input (else only MIDI)
+    double startSeconds = 0.0; // where this take, or the current pass of a loop recording, starts
+    double endSeconds = 0.0;   // where recording is now
+    int pass = 1;              // loop recording: the pass being recorded, from 1
+    bool looping = false;      // the loop was on when recording started
+    double loopStartSeconds = 0.0, loopEndSeconds = 0.0;
+    // Audio of the current pass from startSeconds: the loudest sample in each
+    // `peakSeconds`, over both channels.
+    std::vector<float> peaks;
+    double peakSeconds = 0.0;
+    struct Note {
+        double start = 0.0;
+        double end = -1.0;  // -1 while the key is still down
+        int pitch = 60;
+        float velocity = 0.0f;
+    };
+    // Every note so far. A loop recording plays its passes over the same
+    // stretch of time, so their notes overlap there (they become one clip).
+    std::vector<Note> notes;
+};
+
 // Something changed. Listeners are called on the message thread.
 struct SessionEvent {
     enum class Kind { Transport, Clocks, Tracks, Track, Clips, Slot, Project, Recorded, Error, Mixer, Export, Show };
@@ -243,6 +269,8 @@ public:
     void play();
     void stop();
     void record(bool on);
+    // The takes being recorded right now (empty when not recording).
+    std::vector<LiveTake> liveTakes() const;
     void locateSeconds(double seconds);
     void setLoop(bool enabled, double startSeconds, double endSeconds);
 
@@ -680,7 +708,11 @@ private:
         int64_t loopStart = 0, loopEnd = 0;
         std::vector<std::vector<float>> data;
         std::vector<RecordedMidi> midi;
+        // Running peaks of `data` (kLivePeakFrames each), for liveTakes().
+        std::vector<float> peaks;
+        size_t peakedFrames = 0;
     };
+    static constexpr size_t kLivePeakFrames = 256;
     struct LoadJob {
         uint64_t generation = 0;
         bool preload = false;  // for preload_: kept, not installed
