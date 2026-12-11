@@ -23,6 +23,7 @@ add_library(signalbox_engine STATIC
   src/Sampler.cpp
   src/Scene.cpp
   src/Session.cpp
+  src/Rack.cpp
   src/Slot.cpp
   src/Stretch.cpp
   src/Wav.cpp
@@ -31,6 +32,7 @@ add_library(signalbox_engine STATIC
   src/Loudness.cpp
   src/SessionControls.cpp
   src/SessionMixing.cpp
+  src/SessionRacks.cpp
   src/SessionAutomation.cpp
   src/SessionMarkers.cpp
   src/SessionExport.cpp

@@ -15,6 +15,8 @@
 #include "PluginSandbox.h"
 #include "ClockMapEditor.h"
 #include "SlotLoaders.h"
+#include "signalbox/MidiEffects.h"
+#include "signalbox/Rack.h"
 #include "Theme.h"
 #include "Widgets.h"
 #include <nlohmann/json.hpp>
@@ -384,6 +386,14 @@ MainComponent::MainComponent() {
     devHost.trackSlotMenu = [this](const std::string& track, int slot, juce::Component& t) { showTrackSlotMenu(track, slot, t); };
     devHost.openEditors = [this](const std::string& track) { openEditors(track); };
     devHost.openSlotEditor = [this](const std::string& strip, int slot) { openSlotEditor(strip, slot, false); };
+    devHost.chooseDevice = [this](bool instruments, juce::Component& t, std::function<void(const SlotSpec&)> done) {
+        chooseRackDevice(instruments, t, std::move(done));
+    };
+    devHost.openRackDeviceEditor = [this](const std::string& strip, int slot, const std::string& id) {
+        openRackDeviceEditor(strip, slot, id);
+    };
+    devHost.midiFxMenu = [this](const std::string& track, int index, juce::Component& t) { showMidiFxMenu(track, index, t); };
+    devHost.openMidiFxEditor = [this](const std::string& track, int index) { openMidiFxEditor(track, index); };
     devHost.log = [this](const juce::String& line) { log(line); };
     devHost.dropItem = [this](const std::string& strip, int slot, const LibraryItem& item) {
         dropItem(strip, slot, item, state_.transport.positionSeconds);
@@ -652,15 +662,19 @@ void MainComponent::dropItem(const std::string& strip, int slot, const LibraryIt
             log("A group takes effects only; " + item.name + " can't go on " + juce::String(b.name) + ".");
             return;
         }
+        // A given slot past the end grows the chain; none given takes the
+        // first gap, or the end.
         int target = slot;
-        if (target < 0 || target >= static_cast<int>(b.slots.size()))
+        if (target < 0) {
             for (const auto& s : b.slots)
                 if (s.kind.empty()) {
                     target = s.index;
                     break;
                 }
-        if (target < 0) {
-            log(juce::String(b.name) + " has no free effect slot for " + item.name + ".");
+            if (target < 0) target = static_cast<int>(b.slots.size());
+        }
+        if (target >= Session::kMaxSlots) {
+            log(juce::String(b.name) + " has no room left for " + item.name + ".");
             return;
         }
         std::string error;
@@ -941,8 +955,38 @@ void MainComponent::timerCallback() {
     }
     for (int i = 0; i < clockRows_.size(); ++i) clockRows_[i]->update(state_.clocks[static_cast<size_t>(i)], state_);
 
-    // Close plugin windows whose track went away.
+    // Close plugin windows whose track went away, and windows of rack
+    // devices that were taken out or replaced.
+    for (auto it = rackDeviceWindows_.begin(); it != rackDeviceWindows_.end();) {
+        const auto& key = it->first;  // "strip:slot/device"
+        const auto colon = key.rfind(':', key.find('/'));
+        const auto strip = key.substr(0, colon);
+        const int slot = std::atoi(key.substr(colon + 1).c_str());
+        auto* rack = dynamic_cast<Rack*>(session_->stripSlotProcessor(strip, slot));
+        const bool alive = rack && rack->device(key.substr(key.find('/') + 1)) == it->second;
+        if (alive && editors_.count(key)) {
+            ++it;
+            continue;
+        }
+        editors_.erase(key);
+        it = rackDeviceWindows_.erase(it);
+    }
+    for (auto it = midiFxWindows_.begin(); it != midiFxWindows_.end();) {
+        const auto& key = it->first;  // "track:fx/index"
+        const auto track = key.substr(0, key.rfind(":fx/"));
+        const int index = std::atoi(key.substr(key.rfind('/') + 1).c_str());
+        if (session_->midiEffectProcessor(track, index) == it->second && editors_.count(key)) {
+            ++it;
+            continue;
+        }
+        editors_.erase(key);
+        it = midiFxWindows_.erase(it);
+    }
     for (auto it = editors_.begin(); it != editors_.end();) {
+        if (it->first.find('/') != std::string::npos) {
+            ++it;
+            continue;
+        }
         const auto track = it->first.substr(0, it->first.rfind(':'));
         const bool exists = std::any_of(state_.tracks.begin(), state_.tracks.end(), [&](const TrackInfo& t) { return t.id == track; });
         it = exists ? std::next(it) : editors_.erase(it);
@@ -1323,6 +1367,7 @@ void MainComponent::addModuleItems(juce::PopupMenu& menu, bool instruments, int 
     if (!api_) return;
     for (const auto& m : api_->enabledModules()) {
         if (m.value("instrument", false) != instruments) continue;
+        if (m.value("role", std::string()) == "midi-effect") continue;  // these go in the MIDI-effect menu
         SlotSpec spec;
         spec.kind = m.value("kind", std::string());
 #if !SIGNALBOX_WITH_FAUST
@@ -1357,6 +1402,10 @@ void MainComponent::showInstrumentMenu(const std::string& trackId, juce::Compone
     m.addSeparator();
     m.addItem(6, "Sampler: load a sample...");
     m.addItem(7, "Sampler: load a kit folder...");
+    m.addSeparator();
+    addRackItems(m, trackId, 0, true, [safe = juce::Component::SafePointer<MainComponent>(this), trackId](const SlotSpec& spec) {
+        if (safe) safe->setSlot(trackId, 0, spec);
+    });
     m.addSeparator();
     {
         SlotSpec current;
@@ -1618,6 +1667,10 @@ void MainComponent::showTrackSlotMenu(const std::string& trackId, int slot, juce
     addModuleItems(sounds, false, 1000, *specs);
     m.addSubMenu("Faust and Wasm effects", sounds);
     m.addItem(1, "Faust file...");
+    m.addSeparator();
+    addRackItems(m, trackId, slot, false, [safe = juce::Component::SafePointer<MainComponent>(this), trackId, slot](const SlotSpec& spec) {
+        if (safe) safe->setSlot(trackId, slot, spec);
+    });
     if (existing) {
         m.addSeparator();
         m.addItem(2, "Clear", filled);
@@ -1698,6 +1751,11 @@ void MainComponent::showBusSlotMenu(const std::string& busId, int slot, juce::Co
 #if SIGNALBOX_WITH_FAUST
     m.addItem(2, "Faust file...");
 #endif
+    m.addSeparator();
+    addRackItems(m, busId, slot, false, [safe = juce::Component::SafePointer<MainComponent>(this), busId, slot](const SlotSpec& spec) {
+        std::string error;
+        if (safe && !safe->session_->setBusSlot(busId, slot, spec, error)) safe->log("Bus effect: " + juce::String(error));
+    });
     bool existing = false;
     for (const auto& b : session_->buses())
         if (b.id == busId) existing = slot < static_cast<int>(b.slots.size());
@@ -1738,6 +1796,228 @@ void MainComponent::showBusSlotMenu(const std::string& busId, int slot, juce::Co
                     });
             }
         });
+}
+
+// ------------------------------------------------------------------ racks
+
+namespace {
+juce::File rackPresetDir() {
+    return juce::File::getSpecialLocation(juce::File::userHomeDirectory).getChildFile(".signalbox").getChildFile("racks");
+}
+}  // namespace
+
+void MainComponent::addRackItems(juce::PopupMenu& m, const std::string& strip, int slot, bool instrument,
+                                 std::function<void(const SlotSpec&)> load) {
+    RackSpec current;
+    const bool isRack = session_->rack(strip, slot, current);
+    const bool filled = session_->stripSlotProcessor(strip, slot) != nullptr;
+    const bool open = !showShown_;
+    m.addItem(instrument ? "Instrument Rack" : "Audio Effect Rack", open, false, [load, instrument] {
+        SlotSpec spec;
+        spec.kind = "rack";
+        spec.name = instrument ? "instrument" : "audio";
+        load(spec);
+    });
+    m.addItem("Group into rack", open && filled && !isRack, false, [this, strip, slot] {
+        std::string error;
+        if (!session_->groupIntoRack(strip, slot, error)) log("Rack: " + juce::String(error));
+    });
+    m.addItem("Save rack as preset...", isRack, false, [this, strip, slot] { saveRackPreset(strip, slot); });
+    juce::PopupMenu presets;
+    for (const auto& f : rackPresetDir().findChildFiles(juce::File::findFiles, false, "*.json")) {
+        nlohmann::json j = nlohmann::json::parse(f.loadFileAsString().toStdString(), nullptr, false);
+        if (!j.is_object() || !j.contains("slot") || !j["slot"].is_object()) continue;
+        const auto& sj = j["slot"];
+        RackSpec rs;
+        std::string error;
+        if (!RackSpec::parse(sj.value("code", std::string()), rs, error)) continue;
+        if ((rs.type == "instrument") != instrument) continue;  // instrument racks go in the instrument slot
+        SlotSpec spec;
+        spec.kind = "rack";
+        spec.name = sj.value("name", std::string(rs.type));
+        spec.code = sj.value("code", std::string());
+        spec.state = sj.value("state", std::string());
+        presets.addItem(f.getFileNameWithoutExtension(), open, false, [load, spec] { load(spec); });
+    }
+    if (presets.getNumItems() == 0) presets.addItem("None saved yet", false, false, [] {});
+    presets.addSeparator();
+    presets.addItem("Show Rack Presets Folder", [] {
+        rackPresetDir().createDirectory();
+        rackPresetDir().revealToUser();
+    });
+    m.addSubMenu(instrument ? "Instrument rack presets" : "Audio effect rack presets", presets);
+}
+
+void MainComponent::saveRackPreset(const std::string& strip, int slot) {
+    RackSpec spec;
+    auto* p = session_->stripSlotProcessor(strip, slot);
+    if (!p || !session_->rack(strip, slot, spec)) return;
+    auto* w = new juce::AlertWindow("Save rack as preset", "A name for this rack. It goes in the slot menus, under rack presets.",
+                                    juce::MessageBoxIconType::NoIcon, this);
+    w->addTextEditor("name", juce::String(p->name()));
+    w->addButton("Save", 1, juce::KeyPress(juce::KeyPress::returnKey));
+    w->addButton("Cancel", 0, juce::KeyPress(juce::KeyPress::escapeKey));
+    w->enterModalState(true, juce::ModalCallbackFunction::create([safe = juce::Component::SafePointer<MainComponent>(this), w, strip, slot](int r) {
+        const auto name = w->getTextEditorContents("name").trim();
+        if (!safe || r != 1 || name.isEmpty()) return;
+        RackSpec spec;
+        auto* proc = safe->session_->stripSlotProcessor(strip, slot);
+        if (!proc || !safe->session_->rack(strip, slot, spec)) return;
+        // The rack's devices keep their settings: the preset carries their state.
+        nlohmann::json j = {{"format", "signalbox-rack"},
+                            {"version", 1},
+                            {"slot", {{"kind", "rack"}, {"name", name.toStdString()}, {"code", spec.toJson()}, {"state", proc->saveState()}}}};
+        auto dir = rackPresetDir();
+        dir.createDirectory();
+        const auto file = dir.getChildFile(juce::File::createLegalFileName(name) + ".json");
+        if (file.replaceWithText(juce::String(j.dump(2)))) safe->log("Saved rack preset " + name + " (" + file.getFullPathName() + ")");
+        else safe->log("Couldn't save the rack preset to " + file.getFullPathName());
+    }), true);
+}
+
+void MainComponent::chooseRackDevice(bool instruments, juce::Component& target, std::function<void(const SlotSpec&)> done) {
+    auto specs = std::make_shared<std::vector<SlotSpec>>();
+    juce::PopupMenu m, plugins, sounds;
+    if (instruments) {
+        m.addItem(1, "Built-in synth");
+        m.addItem(2, "Built-in click");
+    }
+    addPluginItems(plugins, instruments, 1000, *specs);
+    m.addSubMenu(instruments ? "Plugin instruments" : "Plugin effects", plugins);
+    addModuleItems(sounds, instruments, 1000, *specs);
+    m.addSubMenu(instruments ? "Faust and Wasm instruments" : "Faust and Wasm effects", sounds);
+#if SIGNALBOX_WITH_FAUST
+    m.addItem(3, "Faust file...");
+#endif
+    m.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(target),
+                    [safe = juce::Component::SafePointer<MainComponent>(this), specs, done](int r) {
+                        if (!safe || r <= 0) return;
+                        if (r == 1 || r == 2) {
+                            SlotSpec spec;
+                            spec.kind = "builtin";
+                            spec.name = r == 1 ? "synth" : "click";
+                            done(spec);
+                        } else if (r == 3) {
+                            safe->chooser_ = std::make_unique<juce::FileChooser>("Choose a Faust .dsp file", juce::File(), "*.dsp");
+                            safe->chooser_->launchAsync(juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles,
+                                                        [done](const juce::FileChooser& fc) {
+                                                            const auto f = fc.getResult();
+                                                            if (!f.existsAsFile()) return;
+                                                            SlotSpec spec;
+                                                            spec.kind = "faust";
+                                                            spec.name = f.getFileNameWithoutExtension().toStdString();
+                                                            spec.path = f.getFullPathName().toStdString();
+                                                            done(spec);
+                                                        });
+                        } else if (r >= 1000 && static_cast<size_t>(r - 1000) < specs->size()) {
+                            done((*specs)[static_cast<size_t>(r - 1000)]);
+                        }
+                    });
+}
+
+void MainComponent::showMidiFxMenu(const std::string& trackId, int index, juce::Component& target) {
+    auto specs = std::make_shared<std::vector<SlotSpec>>();
+    juce::PopupMenu m, modules, plugins;
+    m.addSectionHeader(index < 0 ? "Add a MIDI effect" : "Replace with");
+    for (const auto& b : builtinMidiEffects()) {
+        SlotSpec spec;
+        spec.kind = "builtin";
+        spec.name = b.name;
+        m.addItem(1000 + static_cast<int>(specs->size()), juce::String(b.title) + "  -  " + juce::String(b.description));
+        specs->push_back(spec);
+    }
+#if SIGNALBOX_WITH_WASM
+    if (api_)
+        for (const auto& mod : api_->enabledModules()) {
+            if (mod.value("role", std::string()) != "midi-effect" || mod.value("kind", std::string()) != "wasm") continue;
+            SlotSpec spec;
+            spec.kind = "wasm";
+            spec.name = mod.value("name", std::string());
+            spec.path = mod.value("path", std::string());
+            modules.addItem(1000 + static_cast<int>(specs->size()), juce::String(spec.name));
+            specs->push_back(spec);
+        }
+#endif
+    if (modules.getNumItems() == 0) modules.addItem(-1, "None turned on", false);
+    modules.addSeparator();
+    modules.addItem("Manage sounds...", [safe = juce::Component::SafePointer<MainComponent>(this)] {
+        if (safe) safe->showSettings("extensions:sounds");
+    });
+    m.addSubMenu("Wasm MIDI effects", modules);
+    // Plugins that play MIDI out (AU MIDI FX, some VST3s) show with the effects.
+    addPluginItems(plugins, false, 1000 + 100000, *specs);
+    m.addSubMenu("Plugin (AU MIDI FX or a VST3 that plays MIDI)", plugins);
+    m.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(target),
+                    [safe = juce::Component::SafePointer<MainComponent>(this), trackId, index, specs](int r) {
+                        if (!safe || r <= 0) return;
+                        const int i = r >= 101000 ? r - 101000 : r - 1000;
+                        if (i < 0 || static_cast<size_t>(i) >= specs->size()) return;
+                        std::string error;
+                        const auto& spec = (*specs)[static_cast<size_t>(i)];
+                        const bool ok = index < 0 ? safe->session_->addMidiEffect(trackId, -1, spec, error)
+                                                  : safe->session_->setMidiEffect(trackId, index, spec, error);
+                        if (!ok) safe->log("MIDI effects: " + juce::String(error));
+                    });
+}
+
+void MainComponent::openMidiFxEditor(const std::string& trackId, int index) {
+    auto* p = session_->midiEffectProcessor(trackId, index);
+    if (!p) return;
+    const auto key = trackId + ":fx/" + std::to_string(index);
+    if (auto it = editors_.find(key); it != editors_.end()) {
+        it->second->toFront(true);
+        return;
+    }
+    if (auto* sandboxed = dynamic_cast<SandboxedPlugin*>(p)) {
+        sandboxed->showEditor(juce::String(p->name()));
+        return;
+    }
+    auto* hosted = dynamic_cast<HostedPlugin*>(p);
+    if (!hosted) return;
+    auto* editor = hosted->instance().createEditorAndMakeActive();
+    if (!editor) editor = new juce::GenericAudioProcessorEditor(hosted->instance());
+    auto window = std::make_unique<EditorWindow>(hosted->instance().getName() + " (MIDI effect)");
+    window->onClose = [safe = juce::Component::SafePointer<MainComponent>(this), key] {
+        juce::MessageManager::callAsync([safe, key] {
+            if (safe) safe->closeEditor(key);
+        });
+    };
+    window->setContentOwned(editor, true);
+    window->centreWithSize(editor->getWidth(), editor->getHeight());
+    window->setVisible(true);
+    editors_[key] = std::move(window);
+    midiFxWindows_[key] = p;
+}
+
+void MainComponent::openRackDeviceEditor(const std::string& strip, int slot, const std::string& deviceId) {
+    auto* rack = dynamic_cast<Rack*>(session_->stripSlotProcessor(strip, slot));
+    if (!rack) return;
+    auto* device = rack->device(deviceId);
+    const auto key = slotKey(strip, slot) + "/" + deviceId;
+    if (auto it = editors_.find(key); it != editors_.end()) {
+        it->second->toFront(true);
+        return;
+    }
+    const juce::String title = juce::String(device ? device->name() : "") + " in " + juce::String(rack->name());
+    if (auto* sandboxed = dynamic_cast<SandboxedPlugin*>(device)) {
+        sandboxed->showEditor(title);
+        return;
+    }
+    auto* hosted = dynamic_cast<HostedPlugin*>(device);
+    if (!hosted) return;
+    auto* editor = hosted->instance().createEditorAndMakeActive();
+    if (!editor) editor = new juce::GenericAudioProcessorEditor(hosted->instance());
+    auto window = std::make_unique<EditorWindow>(title);
+    window->onClose = [safe = juce::Component::SafePointer<MainComponent>(this), key] {
+        juce::MessageManager::callAsync([safe, key] {
+            if (safe) safe->closeEditor(key);
+        });
+    };
+    window->setContentOwned(editor, true);
+    window->centreWithSize(editor->getWidth(), editor->getHeight());
+    window->setVisible(true);
+    editors_[key] = std::move(window);
+    rackDeviceWindows_[key] = device;
 }
 
 void MainComponent::setSlot(const std::string& trackId, int slot, const SlotSpec& spec) {

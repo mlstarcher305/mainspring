@@ -71,15 +71,10 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#tracks.setMidiOutput">tracks.setMidiOutput</a>
 <h2>slots</h2>
 <a href="#slots.set">slots.set</a>
-<h2>midifx</h2>
-<a href="#midifx.list">midifx.list</a>
-<a href="#midifx.add">midifx.add</a>
-<a href="#midifx.set">midifx.set</a>
-<a href="#midifx.remove">midifx.remove</a>
-<a href="#midifx.move">midifx.move</a>
-<a href="#midifx.setBypass">midifx.setBypass</a>
-<a href="#midifx.setParameter">midifx.setParameter</a>
-<a href="#midifx.catalog">midifx.catalog</a>
+<h2>racks</h2>
+<a href="#racks.get">racks.get</a>
+<a href="#racks.set">racks.set</a>
+<a href="#racks.group">racks.group</a>
 <h2>clips</h2>
 <a href="#clips.addMidi">clips.addMidi</a>
 <a href="#clips.addAudio">clips.addAudio</a>
@@ -117,11 +112,6 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#mixer.setSend">mixer.setSend</a>
 <a href="#mixer.setAutomation">mixer.setAutomation</a>
 <a href="#mixer.setAutomationEnabled">mixer.setAutomationEnabled</a>
-<a href="#mixer.setAutomationMode">mixer.setAutomationMode</a>
-<a href="#mixer.reenableAutomation">mixer.reenableAutomation</a>
-<a href="#mixer.touchControl">mixer.touchControl</a>
-<a href="#mixer.shiftAutomation">mixer.shiftAutomation</a>
-<a href="#mixer.setAutomationFollowsClips">mixer.setAutomationFollowsClips</a>
 <a href="#mixer.parameters">mixer.parameters</a>
 <a href="#mixer.setParameter">mixer.setParameter</a>
 <a href="#mixer.controls">mixer.controls</a>
@@ -141,6 +131,11 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#mixer.setSlotMix">mixer.setSlotMix</a>
 <a href="#mixer.moveSlot">mixer.moveSlot</a>
 <a href="#mixer.removeSlot">mixer.removeSlot</a>
+<a href="#mixer.setAutomationMode">mixer.setAutomationMode</a>
+<a href="#mixer.reenableAutomation">mixer.reenableAutomation</a>
+<a href="#mixer.touchControl">mixer.touchControl</a>
+<a href="#mixer.shiftAutomation">mixer.shiftAutomation</a>
+<a href="#mixer.setAutomationFollowsClips">mixer.setAutomationFollowsClips</a>
 <h2>export</h2>
 <a href="#export.start">export.start</a>
 <a href="#export.get">export.get</a>
@@ -214,6 +209,15 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <h2>performance</h2>
 <a href="#performance.get">performance.get</a>
 <a href="#performance.reset">performance.reset</a>
+<h2>midifx</h2>
+<a href="#midifx.list">midifx.list</a>
+<a href="#midifx.add">midifx.add</a>
+<a href="#midifx.set">midifx.set</a>
+<a href="#midifx.remove">midifx.remove</a>
+<a href="#midifx.move">midifx.move</a>
+<a href="#midifx.setBypass">midifx.setBypass</a>
+<a href="#midifx.setParameter">midifx.setParameter</a>
+<a href="#midifx.catalog">midifx.catalog</a>
 <h2>Event notifications</h2>
 <a href="#event-transport.changed">transport.changed</a>
 <a href="#event-clocks.tick">clocks.tick</a>
@@ -320,13 +324,14 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#type-MidiOutput">MidiOutput</a>
 <a href="#type-TempoChange">TempoChange</a>
 <a href="#type-MeterChange">MeterChange</a>
-<a href="#type-AutomationMode">AutomationMode</a>
+<a href="#type-Rack">Rack</a>
+<a href="#type-ExtensionLogLine">ExtensionLogLine</a>
 <a href="#type-MidiEffectParam">MidiEffectParam</a>
 <a href="#type-MidiEffect">MidiEffect</a>
 <a href="#type-MidiEffectList">MidiEffectList</a>
 <a href="#type-MidiEffectChoice">MidiEffectChoice</a>
 <a href="#type-TrackKindSlotFx">TrackKindSlotFx</a>
-<a href="#type-ExtensionLogLine">ExtensionLogLine</a>
+<a href="#type-AutomationMode">AutomationMode</a>
 </nav><main>
 <h1 class="title">Signalbox API</h1><p class="lead">Control Signalbox from outside the app. Every call is JSON-RPC 2.0 over a WebSocket at ws://&lt;host&gt;:7400/api, and most calls can also be sent as OSC messages over UDP to port 7401. This file is the single source of truth: the server validates every request against it, and the TypeScript SDK, the reference docs and the contract tests are generated from it.</p>
 <h2 class="sec">Concepts</h2>
@@ -1653,7 +1658,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 <table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
 <tr><td><code>track</code> <span class="req">required</span></td><td><code>TrackId</code></td><td>The track's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
 <tr><td><code>slot</code> <span class="req">required</span></td><td><code>number</code></td><td>0 is the instrument slot; 1 and up are the insert effects, in order. A slot past the end of the chain grows it (to at most 127), with empty slots between. <span style="color:var(--muted)">(≥ 0, ≤ 127)</span></td></tr>
-<tr><td><code>kind</code> <span class="req">required</span></td><td><code>SlotKind</code></td><td>What to load: &quot;builtin&quot; (by name: synth, sampler, click, tone), &quot;faust&quot; (Faust code), &quot;wasm&quot; (a WebAssembly module, see docs/WASM.md), &quot;plugin&quot; (a VST3 or Audio Unit by pluginId, desktop app only), or &quot;&quot; to empty the slot. <span style="color:var(--muted)">(one of &quot;&quot;, &quot;builtin&quot;, &quot;faust&quot;, &quot;plugin&quot;, &quot;wasm&quot;)</span></td></tr>
+<tr><td><code>kind</code> <span class="req">required</span></td><td><code>SlotKind</code></td><td>What to load: &quot;builtin&quot; (by name: synth, sampler, click, tone), &quot;faust&quot; (Faust code), &quot;wasm&quot; (a WebAssembly module, see docs/WASM.md), &quot;plugin&quot; (a VST3 or Audio Unit by pluginId, desktop app only), &quot;rack&quot; (chains of devices side by side; name &quot;audio&quot; or &quot;instrument&quot; for a new one, code for a saved one, see racks.get), or &quot;&quot; to empty the slot. <span style="color:var(--muted)">(one of &quot;&quot;, &quot;builtin&quot;, &quot;faust&quot;, &quot;plugin&quot;, &quot;wasm&quot;, &quot;rack&quot;)</span></td></tr>
 <tr><td><code>name</code></td><td><code>string</code></td><td>Built-in instrument name (synth, sampler, click, tone), or a display name for Faust code or a WebAssembly module. <span style="color:var(--muted)">(up to 200 characters)</span></td></tr>
 <tr><td><code>code</code></td><td><code>string</code></td><td>Faust source code, for kind faust; or the module's bytes in base64, for kind wasm. <span style="color:var(--muted)">(up to 1000000 characters)</span></td></tr>
 <tr><td><code>path</code></td><td><code>string</code></td><td>A .dsp file (kind faust), a .wasm file (kind wasm), or for the built-in sampler a WAV file (played at the pitch of each note) or a folder of WAV files (a kit, one file per note from 36 up; a name starting with a note number or name such as &quot;38 snare&quot; or &quot;D2 snare&quot; picks the note). Faust and WebAssembly files are reloaded when they change. Only from programs on this computer. <span style="color:var(--muted)">(up to 4096 characters)</span></td></tr>
@@ -1733,640 +1738,174 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 }</pre></div></div>
 <div class="lbl">OSC</div><pre>/signalbox/slots/set &quot;bells&quot; 0 &quot;builtin&quot; &quot;sampler&quot;</pre>
 </section>
-<h2 class="sec">midifx</h2>
-<section class="m" id="midifx.list"><h3>midifx.list</h3><p class="sum">The MIDI effects on a track, in the order notes meet them.</p>
-<p class="desc">MIDI effects sit in front of the instrument and change notes as they pass: clip notes, live playing and the track's pattern alike. What comes out of the last one is what the instrument, the inserts and the track's MIDI output get. Recordings keep what was played in, before the effects.</p>
-<div class="tags"><span class="tag">OSC /signalbox/midifx/list track</span></div>
+<h2 class="sec">racks</h2>
+<section class="m" id="racks.get"><h3>racks.get</h3><p class="sum">Read the rack in a slot: its chains, devices, zones and macros.</p>
+<p class="desc">Load a new rack with slots.set kind &quot;rack&quot; (name &quot;audio&quot; or &quot;instrument&quot;), or wrap what a slot holds with racks.group. Its knobs are ordinary parameters of the slot: see mixer.parameters.</p>
+<div class="tags"><span class="tag">OSC /signalbox/racks/get strip slot</span></div>
 <table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
-<tr><td><code>track</code> <span class="req">required</span></td><td><code>TrackId</code></td><td>The track's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>strip</code> <span class="req">required</span></td><td><code>StripId</code></td><td>The track or group. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>slot</code> <span class="req">required</span></td><td><code>number</code></td><td>The slot that holds the rack. <span style="color:var(--muted)">(≥ 0, ≤ 127)</span></td></tr>
 </table>
-<div>Result: <code><a href="#type-MidiEffectList">MidiEffectList</a></code></div>
-<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value</div>
-<div class="lbl" style="margin-top:14px;font-weight:600">The bells start with none</div>
-<pre>await ms.midifx.list({ track: &quot;bells&quot; });</pre>
+<div>Result: <code><a href="#type-Rack">Rack</a></code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Read a new audio rack <span style="font-weight:400">(after slots.set)</span></div>
+<pre>await ms.racks.get({ strip: &quot;drums&quot;, slot: 1 });</pre>
 <div class="ex"><div><div class="lbl">Request</div>
 <pre>{
   &quot;jsonrpc&quot;: &quot;2.0&quot;,
   &quot;id&quot;: 1,
-  &quot;method&quot;: &quot;midifx.list&quot;,
+  &quot;method&quot;: &quot;racks.get&quot;,
   &quot;params&quot;: {
-    &quot;track&quot;: &quot;bells&quot;
+    &quot;strip&quot;: &quot;drums&quot;,
+    &quot;slot&quot;: 1
   }
 }</pre></div><div><div class="lbl">Result</div><pre>{
-  &quot;effects&quot;: []
-}</pre></div></div>
-<div class="lbl">OSC</div><pre>/signalbox/midifx/list &quot;bells&quot;</pre>
-</section>
-<section class="m" id="midifx.add"><h3>midifx.add</h3><p class="sum">Add a MIDI effect to a track: an arpeggiator, a chord, a scale, a Wasm MIDI effect or a plugin's MIDI effect.</p>
-<p class="desc">Built-ins load at once; modules and plugins load in the background (loading is true until they are ready; track.changed says when). Something that is not a MIDI effect stays in its place with an error and passes notes through. Use midifx.catalog for what is installed.</p>
-<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">OSC /signalbox/midifx/add track kind name</span><span class="tag">sends track.changed</span></div>
-<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
-<tr><td><code>track</code> <span class="req">required</span></td><td><code>TrackId</code></td><td>The track's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
-<tr><td><code>index</code></td><td><code>number</code></td><td>Where in the chain, from 0; leave it out to add at the end. <span style="color:var(--muted)">(≥ 0, ≤ 63)</span></td></tr>
-<tr><td><code>kind</code> <span class="req">required</span></td><td><code>&quot;builtin&quot; | &quot;wasm&quot; | &quot;plugin&quot;</code></td><td>What to load: &quot;builtin&quot; (arpeggiator, chord, scale or note-length), &quot;wasm&quot; (a WebAssembly module whose meta says &quot;midiEffect&quot;: true, see docs/WASM.md) or &quot;plugin&quot; (an AU MIDI FX or a VST3 that plays MIDI, desktop app only). <span style="color:var(--muted)">(one of &quot;builtin&quot;, &quot;wasm&quot;, &quot;plugin&quot;)</span></td></tr>
-<tr><td><code>name</code></td><td><code>string</code></td><td>Built-in effect name, or a display name for a WebAssembly module. <span style="color:var(--muted)">(up to 200 characters)</span></td></tr>
-<tr><td><code>code</code></td><td><code>string</code></td><td>The module's bytes in base64, for kind wasm. <span style="color:var(--muted)">(up to 1000000 characters)</span></td></tr>
-<tr><td><code>path</code></td><td><code>string</code></td><td>A .wasm file on this computer. Reloaded when the file changes. Only from programs on this computer. <span style="color:var(--muted)">(up to 4096 characters)</span></td></tr>
-<tr><td><code>pluginId</code></td><td><code>string</code></td><td>The plugin's identifier, for kind plugin. <span style="color:var(--muted)">(up to 1000 characters)</span></td></tr>
-<tr><td><code>sandbox</code></td><td><code>boolean</code></td><td>For plugins: run it in its own process (see slots.set).</td></tr>
-</table>
-<div>Result: <code><a href="#type-MidiEffect">MidiEffect</a></code></div>
-<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value, <code>1007</code> Only from this computer, <code>1003</code> Capability unavailable, <code>1010</code> Show-safe mode is on</div>
-<div class="lbl" style="margin-top:14px;font-weight:600">Arpeggiate the bells</div>
-<pre>await ms.midifx.add({ track: &quot;bells&quot;, kind: &quot;builtin&quot;, name: &quot;arpeggiator&quot; });</pre>
-<div class="ex"><div><div class="lbl">Request</div>
-<pre>{
-  &quot;jsonrpc&quot;: &quot;2.0&quot;,
-  &quot;id&quot;: 1,
-  &quot;method&quot;: &quot;midifx.add&quot;,
-  &quot;params&quot;: {
-    &quot;track&quot;: &quot;bells&quot;,
-    &quot;kind&quot;: &quot;builtin&quot;,
-    &quot;name&quot;: &quot;arpeggiator&quot;
-  }
-}</pre></div><div><div class="lbl">Result</div><pre>{
-  &quot;index&quot;: 0,
-  &quot;kind&quot;: &quot;builtin&quot;,
-  &quot;name&quot;: &quot;arpeggiator&quot;,
-  &quot;loaded&quot;: &quot;Arpeggiator&quot;,
-  &quot;loading&quot;: false,
-  &quot;error&quot;: &quot;&quot;,
-  &quot;bypass&quot;: false,
-  &quot;params&quot;: [
+  &quot;type&quot;: &quot;audio&quot;,
+  &quot;nextId&quot;: 2,
+  &quot;chains&quot;: [
     {
-      &quot;id&quot;: &quot;pattern&quot;,
-      &quot;name&quot;: &quot;Pattern&quot;,
-      &quot;min&quot;: 0,
-      &quot;max&quot;: 4,
-      &quot;default&quot;: 0,
-      &quot;value&quot;: 0,
-      &quot;choices&quot;: [
-        &quot;Up&quot;,
-        &quot;Down&quot;,
-        &quot;Up and down&quot;,
-        &quot;Random&quot;,
-        &quot;As played&quot;
-      ]
-    },
-    {
-      &quot;id&quot;: &quot;rate&quot;,
-      &quot;name&quot;: &quot;Rate&quot;,
-      &quot;min&quot;: 0,
-      &quot;max&quot;: 5,
-      &quot;default&quot;: 3,
-      &quot;value&quot;: 3,
-      &quot;choices&quot;: [
-        &quot;1/4&quot;,
-        &quot;1/8&quot;,
-        &quot;1/8 triplet&quot;,
-        &quot;1/16&quot;,
-        &quot;1/16 triplet&quot;,
-        &quot;1/32&quot;
-      ]
-    },
-    {
-      &quot;id&quot;: &quot;octaves&quot;,
-      &quot;name&quot;: &quot;Octaves&quot;,
-      &quot;min&quot;: 1,
-      &quot;max&quot;: 4,
-      &quot;default&quot;: 1,
-      &quot;value&quot;: 1
-    },
-    {
-      &quot;id&quot;: &quot;gate&quot;,
-      &quot;name&quot;: &quot;Gate&quot;,
-      &quot;min&quot;: 0.05,
-      &quot;max&quot;: 1,
-      &quot;default&quot;: 0.5,
-      &quot;value&quot;: 0.5
-    },
-    {
-      &quot;id&quot;: &quot;latch&quot;,
-      &quot;name&quot;: &quot;Latch&quot;,
-      &quot;min&quot;: 0,
-      &quot;max&quot;: 1,
-      &quot;default&quot;: 0,
-      &quot;value&quot;: 0,
-      &quot;choices&quot;: [
-        &quot;Off&quot;,
-        &quot;On&quot;
-      ]
+      &quot;id&quot;: &quot;c1&quot;,
+      &quot;name&quot;: &quot;Chain 1&quot;,
+      &quot;devices&quot;: []
     }
-  ]
+  ],
+  &quot;macros&quot;: [
+    {},
+    {},
+    {},
+    {},
+    {},
+    {},
+    {},
+    {}
+  ],
+  &quot;errors&quot;: {}
 }</pre></div></div>
-<div class="lbl">OSC</div><pre>/signalbox/midifx/add &quot;bells&quot; &quot;builtin&quot; &quot;arpeggiator&quot;</pre>
-<div class="lbl" style="margin-top:14px;font-weight:600">A built-in needs a known name</div>
-<pre>await ms.midifx.add({ track: &quot;bells&quot;, kind: &quot;builtin&quot;, name: &quot;nope&quot; });</pre>
-<div class="ex"><div><div class="lbl">Request</div>
-<pre>{
-  &quot;jsonrpc&quot;: &quot;2.0&quot;,
-  &quot;id&quot;: 1,
-  &quot;method&quot;: &quot;midifx.add&quot;,
-  &quot;params&quot;: {
-    &quot;track&quot;: &quot;bells&quot;,
-    &quot;kind&quot;: &quot;builtin&quot;,
-    &quot;name&quot;: &quot;nope&quot;
-  }
-}</pre></div><div><div class="lbl">Result</div><pre>{
-  &quot;index&quot;: 0,
-  &quot;kind&quot;: &quot;builtin&quot;,
-  &quot;name&quot;: &quot;nope&quot;,
-  &quot;loaded&quot;: &quot;&quot;,
-  &quot;loading&quot;: false,
-  &quot;error&quot;: &quot;no built-in instrument or MIDI effect called 'nope'&quot;,
-  &quot;bypass&quot;: false,
-  &quot;params&quot;: []
-}</pre></div></div>
-<div class="lbl">OSC</div><pre>/signalbox/midifx/add &quot;bells&quot; &quot;builtin&quot; &quot;nope&quot;</pre>
-<div class="lbl" style="margin-top:14px;font-weight:600">A Wasm MIDI effect from a file</div>
-<pre>await ms.midifx.add({ track: &quot;bells&quot;, kind: &quot;wasm&quot;, path: &quot;{repo}/extensions/midi-effects-pack/modules/transpose.wasm&quot; });</pre>
-<div class="ex"><div><div class="lbl">Request</div>
-<pre>{
-  &quot;jsonrpc&quot;: &quot;2.0&quot;,
-  &quot;id&quot;: 1,
-  &quot;method&quot;: &quot;midifx.add&quot;,
-  &quot;params&quot;: {
-    &quot;track&quot;: &quot;bells&quot;,
-    &quot;kind&quot;: &quot;wasm&quot;,
-    &quot;path&quot;: &quot;{repo}/extensions/midi-effects-pack/modules/transpose.wasm&quot;
-  }
-}</pre></div><div><div class="lbl">Result</div><pre>{
-  &quot;index&quot;: 0,
-  &quot;kind&quot;: &quot;wasm&quot;,
-  &quot;name&quot;: &quot;&quot;,
-  &quot;loaded&quot;: &quot;&quot;,
-  &quot;loading&quot;: true,
-  &quot;error&quot;: &quot;&quot;,
-  &quot;bypass&quot;: false,
-  &quot;params&quot;: []
-}</pre></div></div>
-<div class="lbl">OSC</div><pre>/signalbox/midifx/add &quot;bells&quot; &quot;wasm&quot;</pre>
+<div class="lbl">OSC</div><pre>/signalbox/racks/get &quot;drums&quot; 1</pre>
 </section>
-<section class="m" id="midifx.set"><h3>midifx.set</h3><p class="sum">Replace the MIDI effect in one place of a track's chain.</p>
-<p class="desc">Keeps its place and bypass; parameter values start again from the new effect's defaults.</p>
-<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">OSC /signalbox/midifx/set track index kind name</span><span class="tag">sends track.changed</span></div>
+<section class="m" id="racks.set"><h3>racks.set</h3><p class="sum">Change a rack: add or remove chains and devices, set zones, map macros, add modulators.</p>
+<p class="desc">Send the whole rack back with your changes. Devices whose id and source stay the same keep running (with their sound and settings); new ones load now, removed ones stop. Give new chains, devices and modulators new ids (c, d and m followed by a number, see nextId). A macro moves each mapped device parameter from min (macro at 0) to max (macro at 1). One undo step. Modulators move macros by themselves; their settings are parameters (see Rack).</p>
+<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends slot.changed</span></div>
 <table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
-<tr><td><code>track</code> <span class="req">required</span></td><td><code>TrackId</code></td><td>The track's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
-<tr><td><code>index</code> <span class="req">required</span></td><td><code>number</code></td><td>The effect's place in the chain, from 0. <span style="color:var(--muted)">(≥ 0, ≤ 63)</span></td></tr>
-<tr><td><code>kind</code> <span class="req">required</span></td><td><code>&quot;builtin&quot; | &quot;wasm&quot; | &quot;plugin&quot;</code></td><td>What to load: &quot;builtin&quot; (arpeggiator, chord, scale or note-length), &quot;wasm&quot; (a WebAssembly module whose meta says &quot;midiEffect&quot;: true, see docs/WASM.md) or &quot;plugin&quot; (an AU MIDI FX or a VST3 that plays MIDI, desktop app only). <span style="color:var(--muted)">(one of &quot;builtin&quot;, &quot;wasm&quot;, &quot;plugin&quot;)</span></td></tr>
-<tr><td><code>name</code></td><td><code>string</code></td><td>Built-in effect name, or a display name for a WebAssembly module. <span style="color:var(--muted)">(up to 200 characters)</span></td></tr>
-<tr><td><code>code</code></td><td><code>string</code></td><td>The module's bytes in base64, for kind wasm. <span style="color:var(--muted)">(up to 1000000 characters)</span></td></tr>
-<tr><td><code>path</code></td><td><code>string</code></td><td>A .wasm file on this computer. Reloaded when the file changes. Only from programs on this computer. <span style="color:var(--muted)">(up to 4096 characters)</span></td></tr>
-<tr><td><code>pluginId</code></td><td><code>string</code></td><td>The plugin's identifier, for kind plugin. <span style="color:var(--muted)">(up to 1000 characters)</span></td></tr>
-<tr><td><code>sandbox</code></td><td><code>boolean</code></td><td>For plugins: run it in its own process (see slots.set).</td></tr>
+<tr><td><code>strip</code> <span class="req">required</span></td><td><code>StripId</code></td><td>The track or group. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>slot</code> <span class="req">required</span></td><td><code>number</code></td><td>The slot that holds the rack. <span style="color:var(--muted)">(≥ 0, ≤ 127)</span></td></tr>
+<tr><td><code>rack</code> <span class="req">required</span></td><td><code>Rack</code></td><td>The rack as racks.get gives it (errors and now are ignored).</td></tr>
 </table>
-<div>Result: <code><a href="#type-MidiEffect">MidiEffect</a></code></div>
-<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value, <code>1007</code> Only from this computer, <code>1003</code> Capability unavailable, <code>1010</code> Show-safe mode is on</div>
-<div class="lbl" style="margin-top:14px;font-weight:600">Swap the arpeggiator for a chord <span style="font-weight:400">(after midifx.add)</span></div>
-<pre>await ms.midifx.set({ track: &quot;bells&quot;, index: 0, kind: &quot;builtin&quot;, name: &quot;chord&quot; });</pre>
+<div>Result: <code><a href="#type-Rack">Rack</a></code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value, <code>1003</code> Capability unavailable, <code>1007</code> Only from this computer, <code>1010</code> Show-safe mode is on</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">A dry chain and a wet chain picked by the chain selector <span style="font-weight:400">(after slots.set)</span></div>
+<pre>await ms.racks.set({ strip: &quot;drums&quot;, slot: 1, rack: {type: &quot;audio&quot;, chains: [{id: &quot;c1&quot;, name: &quot;Dry&quot;, devices: []}, {id: &quot;c2&quot;, name: &quot;Wet&quot;, select: [64, 127], devices: []}], macros: [{name: &quot;Space&quot;}]} });</pre>
 <div class="ex"><div><div class="lbl">Request</div>
 <pre>{
   &quot;jsonrpc&quot;: &quot;2.0&quot;,
   &quot;id&quot;: 1,
-  &quot;method&quot;: &quot;midifx.set&quot;,
+  &quot;method&quot;: &quot;racks.set&quot;,
   &quot;params&quot;: {
-    &quot;track&quot;: &quot;bells&quot;,
-    &quot;index&quot;: 0,
-    &quot;kind&quot;: &quot;builtin&quot;,
-    &quot;name&quot;: &quot;chord&quot;
-  }
-}</pre></div><div><div class="lbl">Result</div><pre>{
-  &quot;index&quot;: 0,
-  &quot;kind&quot;: &quot;builtin&quot;,
-  &quot;name&quot;: &quot;chord&quot;,
-  &quot;loaded&quot;: &quot;Chord&quot;,
-  &quot;loading&quot;: false,
-  &quot;error&quot;: &quot;&quot;,
-  &quot;bypass&quot;: false,
-  &quot;params&quot;: [
-    {
-      &quot;id&quot;: &quot;shape&quot;,
-      &quot;name&quot;: &quot;Shape&quot;,
-      &quot;min&quot;: 0,
-      &quot;max&quot;: 11,
-      &quot;default&quot;: 2,
-      &quot;value&quot;: 2,
-      &quot;choices&quot;: [
-        &quot;Octave&quot;,
-        &quot;Fifth&quot;,
-        &quot;Major&quot;,
-        &quot;Minor&quot;,
-        &quot;Sus2&quot;,
-        &quot;Sus4&quot;,
-        &quot;Major 7&quot;,
-        &quot;Minor 7&quot;,
-        &quot;Dominant 7&quot;,
-        &quot;Diminished&quot;,
-        &quot;Augmented&quot;,
-        &quot;Fifth and octave&quot;
-      ]
-    }
-  ]
-}</pre></div></div>
-<div class="lbl">OSC</div><pre>/signalbox/midifx/set &quot;bells&quot; 0 &quot;builtin&quot; &quot;chord&quot;</pre>
-<div class="lbl" style="margin-top:14px;font-weight:600">Nothing there to replace</div>
-<pre>await ms.midifx.set({ track: &quot;bells&quot;, index: 3, kind: &quot;builtin&quot;, name: &quot;chord&quot; });</pre>
-<div class="ex"><div><div class="lbl">Request</div>
-<pre>{
-  &quot;jsonrpc&quot;: &quot;2.0&quot;,
-  &quot;id&quot;: 1,
-  &quot;method&quot;: &quot;midifx.set&quot;,
-  &quot;params&quot;: {
-    &quot;track&quot;: &quot;bells&quot;,
-    &quot;index&quot;: 3,
-    &quot;kind&quot;: &quot;builtin&quot;,
-    &quot;name&quot;: &quot;chord&quot;
-  }
-}</pre></div><div><div class="lbl">Error</div><pre>error 1001 (NotFound)</pre></div></div>
-<div class="lbl">OSC</div><pre>/signalbox/midifx/set &quot;bells&quot; 3 &quot;builtin&quot; &quot;chord&quot;</pre>
-</section>
-<section class="m" id="midifx.remove"><h3>midifx.remove</h3><p class="sum">Take a MIDI effect out of a track's chain.</p>
-<p class="desc">Notes it was playing stop.</p>
-<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">OSC /signalbox/midifx/remove track index</span><span class="tag">sends track.changed</span></div>
-<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
-<tr><td><code>track</code> <span class="req">required</span></td><td><code>TrackId</code></td><td>The track's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
-<tr><td><code>index</code> <span class="req">required</span></td><td><code>number</code></td><td>The effect's place in the chain, from 0. <span style="color:var(--muted)">(≥ 0, ≤ 63)</span></td></tr>
-</table>
-<div>Result: <code><a href="#type-MidiEffectList">MidiEffectList</a></code></div>
-<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value, <code>1010</code> Show-safe mode is on</div>
-<div class="lbl" style="margin-top:14px;font-weight:600">Remove the arpeggiator <span style="font-weight:400">(after midifx.add)</span></div>
-<pre>await ms.midifx.remove({ track: &quot;bells&quot;, index: 0 });</pre>
-<div class="ex"><div><div class="lbl">Request</div>
-<pre>{
-  &quot;jsonrpc&quot;: &quot;2.0&quot;,
-  &quot;id&quot;: 1,
-  &quot;method&quot;: &quot;midifx.remove&quot;,
-  &quot;params&quot;: {
-    &quot;track&quot;: &quot;bells&quot;,
-    &quot;index&quot;: 0
-  }
-}</pre></div><div><div class="lbl">Result</div><pre>{
-  &quot;effects&quot;: []
-}</pre></div></div>
-<div class="lbl">OSC</div><pre>/signalbox/midifx/remove &quot;bells&quot; 0</pre>
-</section>
-<section class="m" id="midifx.move"><h3>midifx.move</h3><p class="sum">Move a MIDI effect to another place in the chain.</p>
-<p class="desc">The effects between shift over. Order matters: a scale before an arpeggiator corrects the held notes, after it corrects each step.</p>
-<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">OSC /signalbox/midifx/move track from to</span><span class="tag">sends track.changed</span></div>
-<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
-<tr><td><code>track</code> <span class="req">required</span></td><td><code>TrackId</code></td><td>The track's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
-<tr><td><code>from</code> <span class="req">required</span></td><td><code>number</code></td><td>Its place now. <span style="color:var(--muted)">(≥ 0, ≤ 63)</span></td></tr>
-<tr><td><code>to</code> <span class="req">required</span></td><td><code>number</code></td><td>Its new place. <span style="color:var(--muted)">(≥ 0, ≤ 63)</span></td></tr>
-</table>
-<div>Result: <code><a href="#type-MidiEffectList">MidiEffectList</a></code></div>
-<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value, <code>1010</code> Show-safe mode is on</div>
-<div class="lbl" style="margin-top:14px;font-weight:600">Put the chord first <span style="font-weight:400">(after midifx.add, midifx.add)</span></div>
-<pre>await ms.midifx.move({ track: &quot;bells&quot;, from: 1, to: 0 });</pre>
-<div class="ex"><div><div class="lbl">Request</div>
-<pre>{
-  &quot;jsonrpc&quot;: &quot;2.0&quot;,
-  &quot;id&quot;: 1,
-  &quot;method&quot;: &quot;midifx.move&quot;,
-  &quot;params&quot;: {
-    &quot;track&quot;: &quot;bells&quot;,
-    &quot;from&quot;: 1,
-    &quot;to&quot;: 0
-  }
-}</pre></div><div><div class="lbl">Result</div><pre>{
-  &quot;effects&quot;: [
-    {
-      &quot;index&quot;: 0,
-      &quot;kind&quot;: &quot;builtin&quot;,
-      &quot;name&quot;: &quot;chord&quot;,
-      &quot;loaded&quot;: &quot;Chord&quot;,
-      &quot;loading&quot;: false,
-      &quot;error&quot;: &quot;&quot;,
-      &quot;bypass&quot;: false,
-      &quot;params&quot;: [
+    &quot;strip&quot;: &quot;drums&quot;,
+    &quot;slot&quot;: 1,
+    &quot;rack&quot;: {
+      &quot;type&quot;: &quot;audio&quot;,
+      &quot;chains&quot;: [
         {
-          &quot;id&quot;: &quot;shape&quot;,
-          &quot;name&quot;: &quot;Shape&quot;,
-          &quot;min&quot;: 0,
-          &quot;max&quot;: 11,
-          &quot;default&quot;: 2,
-          &quot;value&quot;: 2,
-          &quot;choices&quot;: [
-            &quot;Octave&quot;,
-            &quot;Fifth&quot;,
-            &quot;Major&quot;,
-            &quot;Minor&quot;,
-            &quot;Sus2&quot;,
-            &quot;Sus4&quot;,
-            &quot;Major 7&quot;,
-            &quot;Minor 7&quot;,
-            &quot;Dominant 7&quot;,
-            &quot;Diminished&quot;,
-            &quot;Augmented&quot;,
-            &quot;Fifth and octave&quot;
-          ]
+          &quot;id&quot;: &quot;c1&quot;,
+          &quot;name&quot;: &quot;Dry&quot;,
+          &quot;devices&quot;: []
+        },
+        {
+          &quot;id&quot;: &quot;c2&quot;,
+          &quot;name&quot;: &quot;Wet&quot;,
+          &quot;select&quot;: [
+            64,
+            127
+          ],
+          &quot;devices&quot;: []
         }
-      ]
-    },
-    {
-      &quot;index&quot;: 1,
-      &quot;kind&quot;: &quot;builtin&quot;,
-      &quot;name&quot;: &quot;arpeggiator&quot;,
-      &quot;loaded&quot;: &quot;Arpeggiator&quot;,
-      &quot;loading&quot;: false,
-      &quot;error&quot;: &quot;&quot;,
-      &quot;bypass&quot;: false,
-      &quot;params&quot;: [
+      ],
+      &quot;macros&quot;: [
         {
-          &quot;id&quot;: &quot;pattern&quot;,
-          &quot;name&quot;: &quot;Pattern&quot;,
-          &quot;min&quot;: 0,
-          &quot;max&quot;: 4,
-          &quot;default&quot;: 0,
-          &quot;value&quot;: 0,
-          &quot;choices&quot;: [
-            &quot;Up&quot;,
-            &quot;Down&quot;,
-            &quot;Up and down&quot;,
-            &quot;Random&quot;,
-            &quot;As played&quot;
-          ]
-        },
-        {
-          &quot;id&quot;: &quot;rate&quot;,
-          &quot;name&quot;: &quot;Rate&quot;,
-          &quot;min&quot;: 0,
-          &quot;max&quot;: 5,
-          &quot;default&quot;: 3,
-          &quot;value&quot;: 3,
-          &quot;choices&quot;: [
-            &quot;1/4&quot;,
-            &quot;1/8&quot;,
-            &quot;1/8 triplet&quot;,
-            &quot;1/16&quot;,
-            &quot;1/16 triplet&quot;,
-            &quot;1/32&quot;
-          ]
-        },
-        {
-          &quot;id&quot;: &quot;octaves&quot;,
-          &quot;name&quot;: &quot;Octaves&quot;,
-          &quot;min&quot;: 1,
-          &quot;max&quot;: 4,
-          &quot;default&quot;: 1,
-          &quot;value&quot;: 1
-        },
-        {
-          &quot;id&quot;: &quot;gate&quot;,
-          &quot;name&quot;: &quot;Gate&quot;,
-          &quot;min&quot;: 0.05,
-          &quot;max&quot;: 1,
-          &quot;default&quot;: 0.5,
-          &quot;value&quot;: 0.5
-        },
-        {
-          &quot;id&quot;: &quot;latch&quot;,
-          &quot;name&quot;: &quot;Latch&quot;,
-          &quot;min&quot;: 0,
-          &quot;max&quot;: 1,
-          &quot;default&quot;: 0,
-          &quot;value&quot;: 0,
-          &quot;choices&quot;: [
-            &quot;Off&quot;,
-            &quot;On&quot;
-          ]
+          &quot;name&quot;: &quot;Space&quot;
         }
       ]
     }
-  ]
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;type&quot;: &quot;audio&quot;,
+  &quot;nextId&quot;: 3,
+  &quot;chains&quot;: [
+    {
+      &quot;id&quot;: &quot;c1&quot;,
+      &quot;name&quot;: &quot;Dry&quot;,
+      &quot;devices&quot;: []
+    },
+    {
+      &quot;id&quot;: &quot;c2&quot;,
+      &quot;name&quot;: &quot;Wet&quot;,
+      &quot;select&quot;: [
+        64,
+        127
+      ],
+      &quot;devices&quot;: []
+    }
+  ],
+  &quot;macros&quot;: [
+    {
+      &quot;name&quot;: &quot;Space&quot;
+    }
+  ],
+  &quot;errors&quot;: {}
 }</pre></div></div>
-<div class="lbl">OSC</div><pre>/signalbox/midifx/move &quot;bells&quot; 1 0</pre>
 </section>
-<section class="m" id="midifx.setBypass"><h3>midifx.setBypass</h3><p class="sum">Turn a MIDI effect off (notes pass through) or back on.</p>
-<p class="desc">Safe during a show. Notes it was playing stop when it changes.</p>
-<div class="tags"><span class="tag">OSC /signalbox/midifx/setBypass track index bypass</span><span class="tag">sends track.changed</span></div>
+<section class="m" id="racks.group"><h3>racks.group</h3><p class="sum">Put what a slot holds into a new rack, as its first chain.</p>
+<p class="desc">The device keeps its settings, parameter values, automation and controls (their targets move from param:SLOT:ID to param:SLOT:dN.ID). An instrument slot becomes an instrument rack, an effect an audio rack. One undo step.</p>
+<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">OSC /signalbox/racks/group strip slot</span><span class="tag">sends slot.changed</span></div>
 <table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
-<tr><td><code>track</code> <span class="req">required</span></td><td><code>TrackId</code></td><td>The track's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
-<tr><td><code>index</code> <span class="req">required</span></td><td><code>number</code></td><td>The effect's place in the chain, from 0. <span style="color:var(--muted)">(≥ 0, ≤ 63)</span></td></tr>
-<tr><td><code>bypass</code> <span class="req">required</span></td><td><code>boolean</code></td><td>True passes notes through untouched.</td></tr>
+<tr><td><code>strip</code> <span class="req">required</span></td><td><code>StripId</code></td><td>The track or group. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>slot</code> <span class="req">required</span></td><td><code>number</code></td><td>The slot that holds the rack. <span style="color:var(--muted)">(≥ 0, ≤ 127)</span></td></tr>
 </table>
-<div>Result: <code><a href="#type-MidiEffect">MidiEffect</a></code></div>
-<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value</div>
-<div class="lbl" style="margin-top:14px;font-weight:600">Bypass the arpeggiator <span style="font-weight:400">(after midifx.add)</span></div>
-<pre>await ms.midifx.setBypass({ track: &quot;bells&quot;, index: 0, bypass: true });</pre>
+<div>Result: <code><a href="#type-Rack">Rack</a></code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value, <code>1010</code> Show-safe mode is on</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Wrap the synth in an instrument rack <span style="font-weight:400">(after slots.set)</span></div>
+<pre>await ms.racks.group({ strip: &quot;drums&quot;, slot: 0 });</pre>
 <div class="ex"><div><div class="lbl">Request</div>
 <pre>{
   &quot;jsonrpc&quot;: &quot;2.0&quot;,
   &quot;id&quot;: 1,
-  &quot;method&quot;: &quot;midifx.setBypass&quot;,
+  &quot;method&quot;: &quot;racks.group&quot;,
   &quot;params&quot;: {
-    &quot;track&quot;: &quot;bells&quot;,
-    &quot;index&quot;: 0,
-    &quot;bypass&quot;: true
+    &quot;strip&quot;: &quot;drums&quot;,
+    &quot;slot&quot;: 0
   }
 }</pre></div><div><div class="lbl">Result</div><pre>{
-  &quot;index&quot;: 0,
-  &quot;kind&quot;: &quot;builtin&quot;,
-  &quot;name&quot;: &quot;arpeggiator&quot;,
-  &quot;loaded&quot;: &quot;Arpeggiator&quot;,
-  &quot;loading&quot;: false,
-  &quot;error&quot;: &quot;&quot;,
-  &quot;bypass&quot;: true,
-  &quot;params&quot;: [
+  &quot;type&quot;: &quot;instrument&quot;,
+  &quot;nextId&quot;: 3,
+  &quot;chains&quot;: [
     {
-      &quot;id&quot;: &quot;pattern&quot;,
-      &quot;name&quot;: &quot;Pattern&quot;,
-      &quot;min&quot;: 0,
-      &quot;max&quot;: 4,
-      &quot;default&quot;: 0,
-      &quot;value&quot;: 0,
-      &quot;choices&quot;: [
-        &quot;Up&quot;,
-        &quot;Down&quot;,
-        &quot;Up and down&quot;,
-        &quot;Random&quot;,
-        &quot;As played&quot;
-      ]
-    },
-    {
-      &quot;id&quot;: &quot;rate&quot;,
-      &quot;name&quot;: &quot;Rate&quot;,
-      &quot;min&quot;: 0,
-      &quot;max&quot;: 5,
-      &quot;default&quot;: 3,
-      &quot;value&quot;: 3,
-      &quot;choices&quot;: [
-        &quot;1/4&quot;,
-        &quot;1/8&quot;,
-        &quot;1/8 triplet&quot;,
-        &quot;1/16&quot;,
-        &quot;1/16 triplet&quot;,
-        &quot;1/32&quot;
-      ]
-    },
-    {
-      &quot;id&quot;: &quot;octaves&quot;,
-      &quot;name&quot;: &quot;Octaves&quot;,
-      &quot;min&quot;: 1,
-      &quot;max&quot;: 4,
-      &quot;default&quot;: 1,
-      &quot;value&quot;: 1
-    },
-    {
-      &quot;id&quot;: &quot;gate&quot;,
-      &quot;name&quot;: &quot;Gate&quot;,
-      &quot;min&quot;: 0.05,
-      &quot;max&quot;: 1,
-      &quot;default&quot;: 0.5,
-      &quot;value&quot;: 0.5
-    },
-    {
-      &quot;id&quot;: &quot;latch&quot;,
-      &quot;name&quot;: &quot;Latch&quot;,
-      &quot;min&quot;: 0,
-      &quot;max&quot;: 1,
-      &quot;default&quot;: 0,
-      &quot;value&quot;: 0,
-      &quot;choices&quot;: [
-        &quot;Off&quot;,
-        &quot;On&quot;
+      &quot;id&quot;: &quot;c1&quot;,
+      &quot;name&quot;: &quot;Chain 1&quot;,
+      &quot;devices&quot;: [
+        {
+          &quot;id&quot;: &quot;d2&quot;,
+          &quot;spec&quot;: {
+            &quot;kind&quot;: &quot;builtin&quot;,
+            &quot;name&quot;: &quot;synth&quot;
+          }
+        }
       ]
     }
-  ]
+  ],
+  &quot;macros&quot;: [
+    {},
+    {},
+    {},
+    {},
+    {},
+    {},
+    {},
+    {}
+  ],
+  &quot;errors&quot;: {}
 }</pre></div></div>
-<div class="lbl">OSC</div><pre>/signalbox/midifx/setBypass &quot;bells&quot; 0 true</pre>
-</section>
-<section class="m" id="midifx.setParameter"><h3>midifx.setParameter</h3><p class="sum">Set a parameter of a MIDI effect.</p>
-<p class="desc">The value is clamped to the parameter's range (list parameters round to a whole number) and kept with the project. Safe during a show.</p>
-<div class="tags"><span class="tag">OSC /signalbox/midifx/setParameter track index id value</span><span class="tag">sends track.changed</span></div>
-<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
-<tr><td><code>track</code> <span class="req">required</span></td><td><code>TrackId</code></td><td>The track's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
-<tr><td><code>index</code> <span class="req">required</span></td><td><code>number</code></td><td>The effect's place in the chain, from 0. <span style="color:var(--muted)">(≥ 0, ≤ 63)</span></td></tr>
-<tr><td><code>id</code> <span class="req">required</span></td><td><code>string</code></td><td>The parameter's id, from midifx.list. <span style="color:var(--muted)">(1 to 200 characters)</span></td></tr>
-<tr><td><code>value</code> <span class="req">required</span></td><td><code>number</code></td><td>The new value, in the parameter's range.</td></tr>
-</table>
-<div>Result: <code><a href="#type-MidiEffect">MidiEffect</a></code></div>
-<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value</div>
-<div class="lbl" style="margin-top:14px;font-weight:600">Arpeggiate in eighths <span style="font-weight:400">(after midifx.add)</span></div>
-<pre>await ms.midifx.setParameter({ track: &quot;bells&quot;, index: 0, id: &quot;rate&quot;, value: 1 });</pre>
-<div class="ex"><div><div class="lbl">Request</div>
-<pre>{
-  &quot;jsonrpc&quot;: &quot;2.0&quot;,
-  &quot;id&quot;: 1,
-  &quot;method&quot;: &quot;midifx.setParameter&quot;,
-  &quot;params&quot;: {
-    &quot;track&quot;: &quot;bells&quot;,
-    &quot;index&quot;: 0,
-    &quot;id&quot;: &quot;rate&quot;,
-    &quot;value&quot;: 1
-  }
-}</pre></div><div><div class="lbl">Result</div><pre>{
-  &quot;index&quot;: 0,
-  &quot;kind&quot;: &quot;builtin&quot;,
-  &quot;name&quot;: &quot;arpeggiator&quot;,
-  &quot;loaded&quot;: &quot;Arpeggiator&quot;,
-  &quot;loading&quot;: false,
-  &quot;error&quot;: &quot;&quot;,
-  &quot;bypass&quot;: false,
-  &quot;params&quot;: [
-    {
-      &quot;id&quot;: &quot;pattern&quot;,
-      &quot;name&quot;: &quot;Pattern&quot;,
-      &quot;min&quot;: 0,
-      &quot;max&quot;: 4,
-      &quot;default&quot;: 0,
-      &quot;value&quot;: 0,
-      &quot;choices&quot;: [
-        &quot;Up&quot;,
-        &quot;Down&quot;,
-        &quot;Up and down&quot;,
-        &quot;Random&quot;,
-        &quot;As played&quot;
-      ]
-    },
-    {
-      &quot;id&quot;: &quot;rate&quot;,
-      &quot;name&quot;: &quot;Rate&quot;,
-      &quot;min&quot;: 0,
-      &quot;max&quot;: 5,
-      &quot;default&quot;: 3,
-      &quot;value&quot;: 1,
-      &quot;choices&quot;: [
-        &quot;1/4&quot;,
-        &quot;1/8&quot;,
-        &quot;1/8 triplet&quot;,
-        &quot;1/16&quot;,
-        &quot;1/16 triplet&quot;,
-        &quot;1/32&quot;
-      ]
-    },
-    {
-      &quot;id&quot;: &quot;octaves&quot;,
-      &quot;name&quot;: &quot;Octaves&quot;,
-      &quot;min&quot;: 1,
-      &quot;max&quot;: 4,
-      &quot;default&quot;: 1,
-      &quot;value&quot;: 1
-    },
-    {
-      &quot;id&quot;: &quot;gate&quot;,
-      &quot;name&quot;: &quot;Gate&quot;,
-      &quot;min&quot;: 0.05,
-      &quot;max&quot;: 1,
-      &quot;default&quot;: 0.5,
-      &quot;value&quot;: 0.5
-    },
-    {
-      &quot;id&quot;: &quot;latch&quot;,
-      &quot;name&quot;: &quot;Latch&quot;,
-      &quot;min&quot;: 0,
-      &quot;max&quot;: 1,
-      &quot;default&quot;: 0,
-      &quot;value&quot;: 0,
-      &quot;choices&quot;: [
-        &quot;Off&quot;,
-        &quot;On&quot;
-      ]
-    }
-  ]
-}</pre></div></div>
-<div class="lbl">OSC</div><pre>/signalbox/midifx/setParameter &quot;bells&quot; 0 &quot;rate&quot; 1</pre>
-<div class="lbl" style="margin-top:14px;font-weight:600">An unknown parameter is not found <span style="font-weight:400">(after midifx.add)</span></div>
-<pre>await ms.midifx.setParameter({ track: &quot;bells&quot;, index: 0, id: &quot;nope&quot;, value: 1 });</pre>
-<div class="ex"><div><div class="lbl">Request</div>
-<pre>{
-  &quot;jsonrpc&quot;: &quot;2.0&quot;,
-  &quot;id&quot;: 1,
-  &quot;method&quot;: &quot;midifx.setParameter&quot;,
-  &quot;params&quot;: {
-    &quot;track&quot;: &quot;bells&quot;,
-    &quot;index&quot;: 0,
-    &quot;id&quot;: &quot;nope&quot;,
-    &quot;value&quot;: 1
-  }
-}</pre></div><div><div class="lbl">Error</div><pre>error 1001 (NotFound)</pre></div></div>
-<div class="lbl">OSC</div><pre>/signalbox/midifx/setParameter &quot;bells&quot; 0 &quot;nope&quot; 1</pre>
-</section>
-<section class="m" id="midifx.catalog"><h3>midifx.catalog</h3><p class="sum">What can go in a MIDI-effect chain on this computer.</p>
-<p class="desc">The built-in effects, then the WebAssembly MIDI effects that are turned on in Settings &gt; Extensions (from the modules folders and from extensions such as the MIDI effects pack). Plugins are listed by the desktop app's plugin browser.</p>
-<div class="tags"><span class="tag">OSC /signalbox/midifx/catalog</span></div>
-<div>Result: <code>{ effects: MidiEffectChoice[]; }</code></div>
-<div class="lbl" style="margin-top:14px;font-weight:600">The built-in arpeggiator comes first</div>
-<pre>await ms.midifx.catalog();</pre>
-<div class="ex"><div><div class="lbl">Request</div>
-<pre>{
-  &quot;jsonrpc&quot;: &quot;2.0&quot;,
-  &quot;id&quot;: 1,
-  &quot;method&quot;: &quot;midifx.catalog&quot;,
-  &quot;params&quot;: {}
-}</pre></div><div><div class="lbl">Result</div><pre>{
-  &quot;effects&quot;: [
-    {
-      &quot;kind&quot;: &quot;builtin&quot;,
-      &quot;name&quot;: &quot;arpeggiator&quot;,
-      &quot;title&quot;: &quot;Arpeggiator&quot;,
-      &quot;description&quot;: &quot;Plays held notes one at a time in a pattern, synced to the track's clock.&quot;,
-      &quot;source&quot;: &quot;built-in&quot;,
-      &quot;path&quot;: &quot;&quot;,
-      &quot;from&quot;: &quot;&quot;
-    }
-  ]
-}</pre></div></div>
-<div class="lbl">OSC</div><pre>/signalbox/midifx/catalog</pre>
+<div class="lbl">OSC</div><pre>/signalbox/racks/group &quot;drums&quot; 0</pre>
 </section>
 <h2 class="sec">clips</h2>
 <section class="m" id="clips.addMidi"><h3>clips.addMidi</h3><p class="sum">Add a MIDI clip to a track.</p>
@@ -3865,7 +3404,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 <table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
 <tr><td><code>bus</code> <span class="req">required</span></td><td><code>BusId</code></td><td>The bus. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
 <tr><td><code>slot</code> <span class="req">required</span></td><td><code>number</code></td><td>0 and up, in order. A slot past the end of the chain grows it (to at most 127). <span style="color:var(--muted)">(≥ 0, ≤ 127)</span></td></tr>
-<tr><td><code>kind</code> <span class="req">required</span></td><td><code>SlotKind</code></td><td>&quot;faust&quot;, &quot;plugin&quot;, &quot;builtin&quot;, or &quot;&quot; to empty the slot. <span style="color:var(--muted)">(one of &quot;&quot;, &quot;builtin&quot;, &quot;faust&quot;, &quot;plugin&quot;, &quot;wasm&quot;)</span></td></tr>
+<tr><td><code>kind</code> <span class="req">required</span></td><td><code>SlotKind</code></td><td>&quot;faust&quot;, &quot;plugin&quot;, &quot;builtin&quot;, or &quot;&quot; to empty the slot. <span style="color:var(--muted)">(one of &quot;&quot;, &quot;builtin&quot;, &quot;faust&quot;, &quot;plugin&quot;, &quot;wasm&quot;, &quot;rack&quot;)</span></td></tr>
 <tr><td><code>name</code></td><td><code>string</code></td><td>A display name, or the built-in name. <span style="color:var(--muted)">(up to 200 characters)</span></td></tr>
 <tr><td><code>code</code></td><td><code>string</code></td><td>Faust source code, for kind faust. <span style="color:var(--muted)">(up to 200000 characters)</span></td></tr>
 <tr><td><code>path</code></td><td><code>string</code></td><td>A .dsp file on this computer, for kind faust. Only from programs on this computer. <span style="color:var(--muted)">(up to 4096 characters)</span></td></tr>
@@ -4430,288 +3969,6 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   &quot;latency&quot;: 0
 }</pre></div></div>
 <div class="lbl">OSC</div><pre>/signalbox/mixer/setAutomationEnabled &quot;drums&quot; false</pre>
-</section>
-<section class="m" id="mixer.setAutomationMode"><h3>mixer.setAutomationMode</h3><p class="sum">Choose how a strip uses its automation: off, read, touch, latch or write.</p>
-<p class="desc">Recordings in progress on the strip end where they are. Undoable.</p>
-<div class="tags"><span class="tag">OSC /signalbox/mixer/setAutomationMode strip mode</span><span class="tag">sends mixer.changed</span></div>
-<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
-<tr><td><code>strip</code> <span class="req">required</span></td><td><code>StripId</code></td><td>A track id, a group id or &quot;master&quot;. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
-<tr><td><code>mode</code> <span class="req">required</span></td><td><code>AutomationMode</code></td><td>The mode. <span style="color:var(--muted)">(one of &quot;off&quot;, &quot;read&quot;, &quot;touch&quot;, &quot;latch&quot;, &quot;write&quot;)</span></td></tr>
-</table>
-<div>Result: <code><a href="#type-Strip">Strip</a></code></div>
-<div style="margin-top:6px">Errors: <code>1001</code> Not found</div>
-<div class="lbl" style="margin-top:14px;font-weight:600">Record the bells' fader by touch</div>
-<pre>await ms.mixer.setAutomationMode({ strip: &quot;bells&quot;, mode: &quot;touch&quot; });</pre>
-<div class="ex"><div><div class="lbl">Request</div>
-<pre>{
-  &quot;jsonrpc&quot;: &quot;2.0&quot;,
-  &quot;id&quot;: 1,
-  &quot;method&quot;: &quot;mixer.setAutomationMode&quot;,
-  &quot;params&quot;: {
-    &quot;strip&quot;: &quot;bells&quot;,
-    &quot;mode&quot;: &quot;touch&quot;
-  }
-}</pre></div><div><div class="lbl">Result</div><pre>{
-  &quot;strip&quot;: &quot;bells&quot;,
-  &quot;output&quot;: &quot;main&quot;,
-  &quot;sends&quot;: [
-    {
-      &quot;index&quot;: 0,
-      &quot;bus&quot;: &quot;&quot;,
-      &quot;level&quot;: 0,
-      &quot;preFader&quot;: false
-    },
-    {
-      &quot;index&quot;: 1,
-      &quot;bus&quot;: &quot;&quot;,
-      &quot;level&quot;: 0,
-      &quot;preFader&quot;: false
-    },
-    {
-      &quot;index&quot;: 2,
-      &quot;bus&quot;: &quot;&quot;,
-      &quot;level&quot;: 0,
-      &quot;preFader&quot;: false
-    },
-    {
-      &quot;index&quot;: 3,
-      &quot;bus&quot;: &quot;&quot;,
-      &quot;level&quot;: 0,
-      &quot;preFader&quot;: false
-    }
-  ],
-  &quot;automationEnabled&quot;: true,
-  &quot;automation&quot;: [],
-  &quot;latency&quot;: 0,
-  &quot;automationMode&quot;: &quot;touch&quot;
-}</pre></div></div>
-<div class="lbl">OSC</div><pre>/signalbox/mixer/setAutomationMode &quot;bells&quot; &quot;touch&quot;</pre>
-</section>
-<section class="m" id="mixer.reenableAutomation"><h3>mixer.reenableAutomation</h3><p class="sum">Let lanes overridden by hand play again.</p>
-<p class="desc">One lane (strip and target), every lane of a strip (strip only) or every lane of every strip (no params).</p>
-<div class="tags"><span class="tag">OSC /signalbox/mixer/reenableAutomation</span><span class="tag">sends mixer.changed</span></div>
-<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
-<tr><td><code>strip</code></td><td><code>StripId</code></td><td>A track id, a group id or &quot;master&quot;. Leave out for every strip. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
-<tr><td><code>target</code></td><td><code>AutomationTarget</code></td><td>One lane's target. Leave out for every lane of the strip. <span style="color:var(--muted)">(1 to 300 characters)</span></td></tr>
-</table>
-<div>Result: <code>{ /** False when nothing was overridden. */ reenabled: boolean; }</code></div>
-<div style="margin-top:6px">Errors: <code>1001</code> Not found</div>
-<div class="lbl" style="margin-top:14px;font-weight:600">Hand the bells' fader back to its lane <span style="font-weight:400">(after mixer.setAutomation, mixer.setControl)</span></div>
-<pre>await ms.mixer.reenableAutomation();</pre>
-<div class="ex"><div><div class="lbl">Request</div>
-<pre>{
-  &quot;jsonrpc&quot;: &quot;2.0&quot;,
-  &quot;id&quot;: 1,
-  &quot;method&quot;: &quot;mixer.reenableAutomation&quot;,
-  &quot;params&quot;: {}
-}</pre></div><div><div class="lbl">Result</div><pre>{
-  &quot;reenabled&quot;: true
-}</pre></div></div>
-<div class="lbl">OSC</div><pre>/signalbox/mixer/reenableAutomation</pre>
-</section>
-<section class="m" id="mixer.touchControl"><h3>mixer.touchControl</h3><p class="sum">Hold or let go of a control, for touch and latch recording.</p>
-<p class="desc">A surface with touch-sensitive faders calls this when a fader is grabbed (down true) and released (false). Without it a control counts as held while it keeps moving and as let go after half a second without a change.</p>
-<div class="tags"><span class="tag">OSC /signalbox/mixer/touchControl strip target down</span></div>
-<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
-<tr><td><code>strip</code> <span class="req">required</span></td><td><code>StripId</code></td><td>A track id, a group id or &quot;master&quot;. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
-<tr><td><code>target</code> <span class="req">required</span></td><td><code>AutomationTarget</code></td><td>The control's target. <span style="color:var(--muted)">(1 to 300 characters)</span></td></tr>
-<tr><td><code>down</code> <span class="req">required</span></td><td><code>boolean</code></td><td>True when grabbed, false when let go.</td></tr>
-</table>
-<div>Result: <code><a href="#type-Strip">Strip</a></code></div>
-<div style="margin-top:6px">Errors: <code>1001</code> Not found</div>
-<div class="lbl" style="margin-top:14px;font-weight:600">Grab the bells' fader</div>
-<pre>await ms.mixer.touchControl({ strip: &quot;bells&quot;, target: &quot;gain&quot;, down: true });</pre>
-<div class="ex"><div><div class="lbl">Request</div>
-<pre>{
-  &quot;jsonrpc&quot;: &quot;2.0&quot;,
-  &quot;id&quot;: 1,
-  &quot;method&quot;: &quot;mixer.touchControl&quot;,
-  &quot;params&quot;: {
-    &quot;strip&quot;: &quot;bells&quot;,
-    &quot;target&quot;: &quot;gain&quot;,
-    &quot;down&quot;: true
-  }
-}</pre></div><div><div class="lbl">Result</div><pre>{
-  &quot;strip&quot;: &quot;bells&quot;,
-  &quot;output&quot;: &quot;main&quot;,
-  &quot;sends&quot;: [
-    {
-      &quot;index&quot;: 0,
-      &quot;bus&quot;: &quot;&quot;,
-      &quot;level&quot;: 0,
-      &quot;preFader&quot;: false
-    },
-    {
-      &quot;index&quot;: 1,
-      &quot;bus&quot;: &quot;&quot;,
-      &quot;level&quot;: 0,
-      &quot;preFader&quot;: false
-    },
-    {
-      &quot;index&quot;: 2,
-      &quot;bus&quot;: &quot;&quot;,
-      &quot;level&quot;: 0,
-      &quot;preFader&quot;: false
-    },
-    {
-      &quot;index&quot;: 3,
-      &quot;bus&quot;: &quot;&quot;,
-      &quot;level&quot;: 0,
-      &quot;preFader&quot;: false
-    }
-  ],
-  &quot;automationEnabled&quot;: true,
-  &quot;automation&quot;: [],
-  &quot;latency&quot;: 0
-}</pre></div></div>
-<div class="lbl">OSC</div><pre>/signalbox/mixer/touchControl &quot;bells&quot; &quot;gain&quot; true</pre>
-</section>
-<section class="m" id="mixer.shiftAutomation"><h3>mixer.shiftAutomation</h3><p class="sum">Move or copy every lane's points in a range of a strip.</p>
-<p class="desc">Points from `from` up to `to` (quarters on the strip's clock) move by `delta` quarters, replacing what was at the destination; with copy true the originals stay. Lanes with no point in the range are left alone. One undo step. clips.move and clips.duplicate do this themselves when automationFollowsClips is on.</p>
-<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends mixer.changed</span></div>
-<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
-<tr><td><code>strip</code> <span class="req">required</span></td><td><code>StripId</code></td><td>A track id, a group id or &quot;master&quot;. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
-<tr><td><code>from</code> <span class="req">required</span></td><td><code>number</code></td><td>Start of the range, in quarters. <span style="color:var(--muted)">(≥ 0)</span></td></tr>
-<tr><td><code>to</code> <span class="req">required</span></td><td><code>number</code></td><td>End of the range, in quarters (after from). <span style="color:var(--muted)">(≥ 0)</span></td></tr>
-<tr><td><code>delta</code> <span class="req">required</span></td><td><code>number</code></td><td>Quarters to move by (negative: earlier).</td></tr>
-<tr><td><code>copy</code></td><td><code>boolean</code></td><td>True to keep the originals. Default false.</td></tr>
-</table>
-<div>Result: <code><a href="#type-Strip">Strip</a></code></div>
-<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value, <code>1010</code> Show-safe mode is on</div>
-<div class="lbl" style="margin-top:14px;font-weight:600">Move the bells' automation in the first bar a bar later <span style="font-weight:400">(after mixer.setAutomation)</span></div>
-<pre>await ms.mixer.shiftAutomation({ strip: &quot;bells&quot;, from: 0, to: 4, delta: 4 });</pre>
-<div class="ex"><div><div class="lbl">Request</div>
-<pre>{
-  &quot;jsonrpc&quot;: &quot;2.0&quot;,
-  &quot;id&quot;: 1,
-  &quot;method&quot;: &quot;mixer.shiftAutomation&quot;,
-  &quot;params&quot;: {
-    &quot;strip&quot;: &quot;bells&quot;,
-    &quot;from&quot;: 0,
-    &quot;to&quot;: 4,
-    &quot;delta&quot;: 4
-  }
-}</pre></div><div><div class="lbl">Result</div><pre>{
-  &quot;strip&quot;: &quot;bells&quot;,
-  &quot;output&quot;: &quot;main&quot;,
-  &quot;sends&quot;: [
-    {
-      &quot;index&quot;: 0,
-      &quot;bus&quot;: &quot;&quot;,
-      &quot;level&quot;: 0,
-      &quot;preFader&quot;: false
-    },
-    {
-      &quot;index&quot;: 1,
-      &quot;bus&quot;: &quot;&quot;,
-      &quot;level&quot;: 0,
-      &quot;preFader&quot;: false
-    },
-    {
-      &quot;index&quot;: 2,
-      &quot;bus&quot;: &quot;&quot;,
-      &quot;level&quot;: 0,
-      &quot;preFader&quot;: false
-    },
-    {
-      &quot;index&quot;: 3,
-      &quot;bus&quot;: &quot;&quot;,
-      &quot;level&quot;: 0,
-      &quot;preFader&quot;: false
-    }
-  ],
-  &quot;automationEnabled&quot;: true,
-  &quot;automation&quot;: [],
-  &quot;latency&quot;: 0
-}</pre></div></div>
-</section>
-<section class="m" id="mixer.setAutomationFollowsClips"><h3>mixer.setAutomationFollowsClips</h3><p class="sum">Choose whether moving or duplicating a clip takes the automation under it along.</p>
-<p class="desc">Saved with the project. On by default.</p>
-<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">OSC /signalbox/mixer/setAutomationFollowsClips on</span><span class="tag">sends mixer.changed</span></div>
-<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
-<tr><td><code>on</code> <span class="req">required</span></td><td><code>boolean</code></td><td>True to move automation with clips.</td></tr>
-</table>
-<div>Result: <code><a href="#type-MixerState">MixerState</a></code></div>
-<div class="lbl" style="margin-top:14px;font-weight:600">Keep automation where it is when clips move</div>
-<pre>await ms.mixer.setAutomationFollowsClips({ on: false });</pre>
-<div class="ex"><div><div class="lbl">Request</div>
-<pre>{
-  &quot;jsonrpc&quot;: &quot;2.0&quot;,
-  &quot;id&quot;: 1,
-  &quot;method&quot;: &quot;mixer.setAutomationFollowsClips&quot;,
-  &quot;params&quot;: {
-    &quot;on&quot;: false
-  }
-}</pre></div><div><div class="lbl">Result</div><pre>{
-  &quot;latency&quot;: 0,
-  &quot;mixTarget&quot;: &quot;out:1-2&quot;,
-  &quot;buses&quot;: [
-    {
-      &quot;id&quot;: &quot;main&quot;,
-      &quot;name&quot;: &quot;Main&quot;,
-      &quot;output&quot;: &quot;out:1-2&quot;,
-      &quot;gain&quot;: 1,
-      &quot;pan&quot;: 0,
-      &quot;muted&quot;: false,
-      &quot;clock&quot;: &quot;a&quot;,
-      &quot;peak&quot;: 0,
-      &quot;slots&quot;: [
-        {
-          &quot;index&quot;: 0,
-          &quot;kind&quot;: &quot;&quot;,
-          &quot;name&quot;: &quot;&quot;,
-          &quot;loaded&quot;: &quot;&quot;,
-          &quot;error&quot;: &quot;&quot;
-        },
-        {
-          &quot;index&quot;: 1,
-          &quot;kind&quot;: &quot;&quot;,
-          &quot;name&quot;: &quot;&quot;,
-          &quot;loaded&quot;: &quot;&quot;,
-          &quot;error&quot;: &quot;&quot;
-        },
-        {
-          &quot;index&quot;: 2,
-          &quot;kind&quot;: &quot;&quot;,
-          &quot;name&quot;: &quot;&quot;,
-          &quot;loaded&quot;: &quot;&quot;,
-          &quot;error&quot;: &quot;&quot;
-        },
-        {
-          &quot;index&quot;: 3,
-          &quot;kind&quot;: &quot;&quot;,
-          &quot;name&quot;: &quot;&quot;,
-          &quot;loaded&quot;: &quot;&quot;,
-          &quot;error&quot;: &quot;&quot;
-        }
-      ]
-    }
-  ],
-  &quot;groups&quot;: [
-    {
-      &quot;id&quot;: &quot;main&quot;,
-      &quot;name&quot;: &quot;Main&quot;,
-      &quot;kind&quot;: &quot;sum&quot;,
-      &quot;link&quot;: false,
-      &quot;members&quot;: [
-        &quot;drums&quot;,
-        &quot;bells&quot;
-      ],
-      &quot;output&quot;: &quot;out:1-2&quot;,
-      &quot;port&quot;: &quot;&quot;,
-      &quot;gain&quot;: 1,
-      &quot;pan&quot;: 0,
-      &quot;muted&quot;: false,
-      &quot;intensity&quot;: 1,
-      &quot;colour&quot;: 0,
-      &quot;holdsAudio&quot;: true,
-      &quot;holdsSignal&quot;: false,
-      &quot;clock&quot;: &quot;a&quot;
-    }
-  ],
-  &quot;automationFollowsClips&quot;: false
-}</pre></div></div>
-<div class="lbl">OSC</div><pre>/signalbox/mixer/setAutomationFollowsClips false</pre>
 </section>
 <section class="m" id="mixer.parameters"><h3>mixer.parameters</h3><p class="sum">List the parameters of the instrument or effect in a slot, with their values.</p>
 <p class="desc">Built-in instruments, Faust modules (their sliders, knobs and buttons) and plugins have parameters. An empty slot has none.</p>
@@ -5909,6 +5166,288 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   ]
 }</pre></div></div>
 <div class="lbl">OSC</div><pre>/signalbox/mixer/removeSlot &quot;bells&quot; 1</pre>
+</section>
+<section class="m" id="mixer.setAutomationMode"><h3>mixer.setAutomationMode</h3><p class="sum">Choose how a strip uses its automation: off, read, touch, latch or write.</p>
+<p class="desc">Recordings in progress on the strip end where they are. Undoable.</p>
+<div class="tags"><span class="tag">OSC /signalbox/mixer/setAutomationMode strip mode</span><span class="tag">sends mixer.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>strip</code> <span class="req">required</span></td><td><code>StripId</code></td><td>A track id, a group id or &quot;master&quot;. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>mode</code> <span class="req">required</span></td><td><code>AutomationMode</code></td><td>The mode. <span style="color:var(--muted)">(one of &quot;off&quot;, &quot;read&quot;, &quot;touch&quot;, &quot;latch&quot;, &quot;write&quot;)</span></td></tr>
+</table>
+<div>Result: <code><a href="#type-Strip">Strip</a></code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Record the bells' fader by touch</div>
+<pre>await ms.mixer.setAutomationMode({ strip: &quot;bells&quot;, mode: &quot;touch&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;mixer.setAutomationMode&quot;,
+  &quot;params&quot;: {
+    &quot;strip&quot;: &quot;bells&quot;,
+    &quot;mode&quot;: &quot;touch&quot;
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;strip&quot;: &quot;bells&quot;,
+  &quot;output&quot;: &quot;main&quot;,
+  &quot;sends&quot;: [
+    {
+      &quot;index&quot;: 0,
+      &quot;bus&quot;: &quot;&quot;,
+      &quot;level&quot;: 0,
+      &quot;preFader&quot;: false
+    },
+    {
+      &quot;index&quot;: 1,
+      &quot;bus&quot;: &quot;&quot;,
+      &quot;level&quot;: 0,
+      &quot;preFader&quot;: false
+    },
+    {
+      &quot;index&quot;: 2,
+      &quot;bus&quot;: &quot;&quot;,
+      &quot;level&quot;: 0,
+      &quot;preFader&quot;: false
+    },
+    {
+      &quot;index&quot;: 3,
+      &quot;bus&quot;: &quot;&quot;,
+      &quot;level&quot;: 0,
+      &quot;preFader&quot;: false
+    }
+  ],
+  &quot;automationEnabled&quot;: true,
+  &quot;automation&quot;: [],
+  &quot;latency&quot;: 0,
+  &quot;automationMode&quot;: &quot;touch&quot;
+}</pre></div></div>
+<div class="lbl">OSC</div><pre>/signalbox/mixer/setAutomationMode &quot;bells&quot; &quot;touch&quot;</pre>
+</section>
+<section class="m" id="mixer.reenableAutomation"><h3>mixer.reenableAutomation</h3><p class="sum">Let lanes overridden by hand play again.</p>
+<p class="desc">One lane (strip and target), every lane of a strip (strip only) or every lane of every strip (no params).</p>
+<div class="tags"><span class="tag">OSC /signalbox/mixer/reenableAutomation</span><span class="tag">sends mixer.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>strip</code></td><td><code>StripId</code></td><td>A track id, a group id or &quot;master&quot;. Leave out for every strip. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>target</code></td><td><code>AutomationTarget</code></td><td>One lane's target. Leave out for every lane of the strip. <span style="color:var(--muted)">(1 to 300 characters)</span></td></tr>
+</table>
+<div>Result: <code>{ /** False when nothing was overridden. */ reenabled: boolean; }</code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Hand the bells' fader back to its lane <span style="font-weight:400">(after mixer.setAutomation, mixer.setControl)</span></div>
+<pre>await ms.mixer.reenableAutomation();</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;mixer.reenableAutomation&quot;,
+  &quot;params&quot;: {}
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;reenabled&quot;: true
+}</pre></div></div>
+<div class="lbl">OSC</div><pre>/signalbox/mixer/reenableAutomation</pre>
+</section>
+<section class="m" id="mixer.touchControl"><h3>mixer.touchControl</h3><p class="sum">Hold or let go of a control, for touch and latch recording.</p>
+<p class="desc">A surface with touch-sensitive faders calls this when a fader is grabbed (down true) and released (false). Without it a control counts as held while it keeps moving and as let go after half a second without a change.</p>
+<div class="tags"><span class="tag">OSC /signalbox/mixer/touchControl strip target down</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>strip</code> <span class="req">required</span></td><td><code>StripId</code></td><td>A track id, a group id or &quot;master&quot;. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>target</code> <span class="req">required</span></td><td><code>AutomationTarget</code></td><td>The control's target. <span style="color:var(--muted)">(1 to 300 characters)</span></td></tr>
+<tr><td><code>down</code> <span class="req">required</span></td><td><code>boolean</code></td><td>True when grabbed, false when let go.</td></tr>
+</table>
+<div>Result: <code><a href="#type-Strip">Strip</a></code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Grab the bells' fader</div>
+<pre>await ms.mixer.touchControl({ strip: &quot;bells&quot;, target: &quot;gain&quot;, down: true });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;mixer.touchControl&quot;,
+  &quot;params&quot;: {
+    &quot;strip&quot;: &quot;bells&quot;,
+    &quot;target&quot;: &quot;gain&quot;,
+    &quot;down&quot;: true
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;strip&quot;: &quot;bells&quot;,
+  &quot;output&quot;: &quot;main&quot;,
+  &quot;sends&quot;: [
+    {
+      &quot;index&quot;: 0,
+      &quot;bus&quot;: &quot;&quot;,
+      &quot;level&quot;: 0,
+      &quot;preFader&quot;: false
+    },
+    {
+      &quot;index&quot;: 1,
+      &quot;bus&quot;: &quot;&quot;,
+      &quot;level&quot;: 0,
+      &quot;preFader&quot;: false
+    },
+    {
+      &quot;index&quot;: 2,
+      &quot;bus&quot;: &quot;&quot;,
+      &quot;level&quot;: 0,
+      &quot;preFader&quot;: false
+    },
+    {
+      &quot;index&quot;: 3,
+      &quot;bus&quot;: &quot;&quot;,
+      &quot;level&quot;: 0,
+      &quot;preFader&quot;: false
+    }
+  ],
+  &quot;automationEnabled&quot;: true,
+  &quot;automation&quot;: [],
+  &quot;latency&quot;: 0
+}</pre></div></div>
+<div class="lbl">OSC</div><pre>/signalbox/mixer/touchControl &quot;bells&quot; &quot;gain&quot; true</pre>
+</section>
+<section class="m" id="mixer.shiftAutomation"><h3>mixer.shiftAutomation</h3><p class="sum">Move or copy every lane's points in a range of a strip.</p>
+<p class="desc">Points from `from` up to `to` (quarters on the strip's clock) move by `delta` quarters, replacing what was at the destination; with copy true the originals stay. Lanes with no point in the range are left alone. One undo step. clips.move and clips.duplicate do this themselves when automationFollowsClips is on.</p>
+<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends mixer.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>strip</code> <span class="req">required</span></td><td><code>StripId</code></td><td>A track id, a group id or &quot;master&quot;. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>from</code> <span class="req">required</span></td><td><code>number</code></td><td>Start of the range, in quarters. <span style="color:var(--muted)">(≥ 0)</span></td></tr>
+<tr><td><code>to</code> <span class="req">required</span></td><td><code>number</code></td><td>End of the range, in quarters (after from). <span style="color:var(--muted)">(≥ 0)</span></td></tr>
+<tr><td><code>delta</code> <span class="req">required</span></td><td><code>number</code></td><td>Quarters to move by (negative: earlier).</td></tr>
+<tr><td><code>copy</code></td><td><code>boolean</code></td><td>True to keep the originals. Default false.</td></tr>
+</table>
+<div>Result: <code><a href="#type-Strip">Strip</a></code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value, <code>1010</code> Show-safe mode is on</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Move the bells' automation in the first bar a bar later <span style="font-weight:400">(after mixer.setAutomation)</span></div>
+<pre>await ms.mixer.shiftAutomation({ strip: &quot;bells&quot;, from: 0, to: 4, delta: 4 });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;mixer.shiftAutomation&quot;,
+  &quot;params&quot;: {
+    &quot;strip&quot;: &quot;bells&quot;,
+    &quot;from&quot;: 0,
+    &quot;to&quot;: 4,
+    &quot;delta&quot;: 4
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;strip&quot;: &quot;bells&quot;,
+  &quot;output&quot;: &quot;main&quot;,
+  &quot;sends&quot;: [
+    {
+      &quot;index&quot;: 0,
+      &quot;bus&quot;: &quot;&quot;,
+      &quot;level&quot;: 0,
+      &quot;preFader&quot;: false
+    },
+    {
+      &quot;index&quot;: 1,
+      &quot;bus&quot;: &quot;&quot;,
+      &quot;level&quot;: 0,
+      &quot;preFader&quot;: false
+    },
+    {
+      &quot;index&quot;: 2,
+      &quot;bus&quot;: &quot;&quot;,
+      &quot;level&quot;: 0,
+      &quot;preFader&quot;: false
+    },
+    {
+      &quot;index&quot;: 3,
+      &quot;bus&quot;: &quot;&quot;,
+      &quot;level&quot;: 0,
+      &quot;preFader&quot;: false
+    }
+  ],
+  &quot;automationEnabled&quot;: true,
+  &quot;automation&quot;: [],
+  &quot;latency&quot;: 0
+}</pre></div></div>
+</section>
+<section class="m" id="mixer.setAutomationFollowsClips"><h3>mixer.setAutomationFollowsClips</h3><p class="sum">Choose whether moving or duplicating a clip takes the automation under it along.</p>
+<p class="desc">Saved with the project. On by default.</p>
+<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">OSC /signalbox/mixer/setAutomationFollowsClips on</span><span class="tag">sends mixer.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>on</code> <span class="req">required</span></td><td><code>boolean</code></td><td>True to move automation with clips.</td></tr>
+</table>
+<div>Result: <code><a href="#type-MixerState">MixerState</a></code></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Keep automation where it is when clips move</div>
+<pre>await ms.mixer.setAutomationFollowsClips({ on: false });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;mixer.setAutomationFollowsClips&quot;,
+  &quot;params&quot;: {
+    &quot;on&quot;: false
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;latency&quot;: 0,
+  &quot;mixTarget&quot;: &quot;out:1-2&quot;,
+  &quot;buses&quot;: [
+    {
+      &quot;id&quot;: &quot;main&quot;,
+      &quot;name&quot;: &quot;Main&quot;,
+      &quot;output&quot;: &quot;out:1-2&quot;,
+      &quot;gain&quot;: 1,
+      &quot;pan&quot;: 0,
+      &quot;muted&quot;: false,
+      &quot;clock&quot;: &quot;a&quot;,
+      &quot;peak&quot;: 0,
+      &quot;slots&quot;: [
+        {
+          &quot;index&quot;: 0,
+          &quot;kind&quot;: &quot;&quot;,
+          &quot;name&quot;: &quot;&quot;,
+          &quot;loaded&quot;: &quot;&quot;,
+          &quot;error&quot;: &quot;&quot;
+        },
+        {
+          &quot;index&quot;: 1,
+          &quot;kind&quot;: &quot;&quot;,
+          &quot;name&quot;: &quot;&quot;,
+          &quot;loaded&quot;: &quot;&quot;,
+          &quot;error&quot;: &quot;&quot;
+        },
+        {
+          &quot;index&quot;: 2,
+          &quot;kind&quot;: &quot;&quot;,
+          &quot;name&quot;: &quot;&quot;,
+          &quot;loaded&quot;: &quot;&quot;,
+          &quot;error&quot;: &quot;&quot;
+        },
+        {
+          &quot;index&quot;: 3,
+          &quot;kind&quot;: &quot;&quot;,
+          &quot;name&quot;: &quot;&quot;,
+          &quot;loaded&quot;: &quot;&quot;,
+          &quot;error&quot;: &quot;&quot;
+        }
+      ]
+    }
+  ],
+  &quot;groups&quot;: [
+    {
+      &quot;id&quot;: &quot;main&quot;,
+      &quot;name&quot;: &quot;Main&quot;,
+      &quot;kind&quot;: &quot;sum&quot;,
+      &quot;link&quot;: false,
+      &quot;members&quot;: [
+        &quot;drums&quot;,
+        &quot;bells&quot;
+      ],
+      &quot;output&quot;: &quot;out:1-2&quot;,
+      &quot;port&quot;: &quot;&quot;,
+      &quot;gain&quot;: 1,
+      &quot;pan&quot;: 0,
+      &quot;muted&quot;: false,
+      &quot;intensity&quot;: 1,
+      &quot;colour&quot;: 0,
+      &quot;holdsAudio&quot;: true,
+      &quot;holdsSignal&quot;: false,
+      &quot;clock&quot;: &quot;a&quot;
+    }
+  ],
+  &quot;automationFollowsClips&quot;: false
+}</pre></div></div>
+<div class="lbl">OSC</div><pre>/signalbox/mixer/setAutomationFollowsClips false</pre>
 </section>
 <h2 class="sec">export</h2>
 <section class="m" id="export.start"><h3>export.start</h3><p class="sum">Render the project to audio files: the mix, and optionally stems and chosen groups.</p>
@@ -7908,6 +7447,641 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 }</pre></div></div>
 <div class="lbl">OSC</div><pre>/signalbox/performance/reset</pre>
 </section>
+<h2 class="sec">midifx</h2>
+<section class="m" id="midifx.list"><h3>midifx.list</h3><p class="sum">The MIDI effects on a track, in the order notes meet them.</p>
+<p class="desc">MIDI effects sit in front of the instrument and change notes as they pass: clip notes, live playing and the track's pattern alike. What comes out of the last one is what the instrument, the inserts and the track's MIDI output get. Recordings keep what was played in, before the effects.</p>
+<div class="tags"><span class="tag">OSC /signalbox/midifx/list track</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>track</code> <span class="req">required</span></td><td><code>TrackId</code></td><td>The track's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+</table>
+<div>Result: <code><a href="#type-MidiEffectList">MidiEffectList</a></code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">The bells start with none</div>
+<pre>await ms.midifx.list({ track: &quot;bells&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;midifx.list&quot;,
+  &quot;params&quot;: {
+    &quot;track&quot;: &quot;bells&quot;
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;effects&quot;: []
+}</pre></div></div>
+<div class="lbl">OSC</div><pre>/signalbox/midifx/list &quot;bells&quot;</pre>
+</section>
+<section class="m" id="midifx.add"><h3>midifx.add</h3><p class="sum">Add a MIDI effect to a track: an arpeggiator, a chord, a scale, a Wasm MIDI effect or a plugin's MIDI effect.</p>
+<p class="desc">Built-ins load at once; modules and plugins load in the background (loading is true until they are ready; track.changed says when). Something that is not a MIDI effect stays in its place with an error and passes notes through. Use midifx.catalog for what is installed.</p>
+<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">OSC /signalbox/midifx/add track kind name</span><span class="tag">sends track.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>track</code> <span class="req">required</span></td><td><code>TrackId</code></td><td>The track's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>index</code></td><td><code>number</code></td><td>Where in the chain, from 0; leave it out to add at the end. <span style="color:var(--muted)">(≥ 0, ≤ 63)</span></td></tr>
+<tr><td><code>kind</code> <span class="req">required</span></td><td><code>&quot;builtin&quot; | &quot;wasm&quot; | &quot;plugin&quot;</code></td><td>What to load: &quot;builtin&quot; (arpeggiator, chord, scale or note-length), &quot;wasm&quot; (a WebAssembly module whose meta says &quot;midiEffect&quot;: true, see docs/WASM.md) or &quot;plugin&quot; (an AU MIDI FX or a VST3 that plays MIDI, desktop app only). <span style="color:var(--muted)">(one of &quot;builtin&quot;, &quot;wasm&quot;, &quot;plugin&quot;)</span></td></tr>
+<tr><td><code>name</code></td><td><code>string</code></td><td>Built-in effect name, or a display name for a WebAssembly module. <span style="color:var(--muted)">(up to 200 characters)</span></td></tr>
+<tr><td><code>code</code></td><td><code>string</code></td><td>The module's bytes in base64, for kind wasm. <span style="color:var(--muted)">(up to 1000000 characters)</span></td></tr>
+<tr><td><code>path</code></td><td><code>string</code></td><td>A .wasm file on this computer. Reloaded when the file changes. Only from programs on this computer. <span style="color:var(--muted)">(up to 4096 characters)</span></td></tr>
+<tr><td><code>pluginId</code></td><td><code>string</code></td><td>The plugin's identifier, for kind plugin. <span style="color:var(--muted)">(up to 1000 characters)</span></td></tr>
+<tr><td><code>sandbox</code></td><td><code>boolean</code></td><td>For plugins: run it in its own process (see slots.set).</td></tr>
+</table>
+<div>Result: <code><a href="#type-MidiEffect">MidiEffect</a></code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value, <code>1007</code> Only from this computer, <code>1003</code> Capability unavailable, <code>1010</code> Show-safe mode is on</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Arpeggiate the bells</div>
+<pre>await ms.midifx.add({ track: &quot;bells&quot;, kind: &quot;builtin&quot;, name: &quot;arpeggiator&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;midifx.add&quot;,
+  &quot;params&quot;: {
+    &quot;track&quot;: &quot;bells&quot;,
+    &quot;kind&quot;: &quot;builtin&quot;,
+    &quot;name&quot;: &quot;arpeggiator&quot;
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;index&quot;: 0,
+  &quot;kind&quot;: &quot;builtin&quot;,
+  &quot;name&quot;: &quot;arpeggiator&quot;,
+  &quot;loaded&quot;: &quot;Arpeggiator&quot;,
+  &quot;loading&quot;: false,
+  &quot;error&quot;: &quot;&quot;,
+  &quot;bypass&quot;: false,
+  &quot;params&quot;: [
+    {
+      &quot;id&quot;: &quot;pattern&quot;,
+      &quot;name&quot;: &quot;Pattern&quot;,
+      &quot;min&quot;: 0,
+      &quot;max&quot;: 4,
+      &quot;default&quot;: 0,
+      &quot;value&quot;: 0,
+      &quot;choices&quot;: [
+        &quot;Up&quot;,
+        &quot;Down&quot;,
+        &quot;Up and down&quot;,
+        &quot;Random&quot;,
+        &quot;As played&quot;
+      ]
+    },
+    {
+      &quot;id&quot;: &quot;rate&quot;,
+      &quot;name&quot;: &quot;Rate&quot;,
+      &quot;min&quot;: 0,
+      &quot;max&quot;: 5,
+      &quot;default&quot;: 3,
+      &quot;value&quot;: 3,
+      &quot;choices&quot;: [
+        &quot;1/4&quot;,
+        &quot;1/8&quot;,
+        &quot;1/8 triplet&quot;,
+        &quot;1/16&quot;,
+        &quot;1/16 triplet&quot;,
+        &quot;1/32&quot;
+      ]
+    },
+    {
+      &quot;id&quot;: &quot;octaves&quot;,
+      &quot;name&quot;: &quot;Octaves&quot;,
+      &quot;min&quot;: 1,
+      &quot;max&quot;: 4,
+      &quot;default&quot;: 1,
+      &quot;value&quot;: 1
+    },
+    {
+      &quot;id&quot;: &quot;gate&quot;,
+      &quot;name&quot;: &quot;Gate&quot;,
+      &quot;min&quot;: 0.05,
+      &quot;max&quot;: 1,
+      &quot;default&quot;: 0.5,
+      &quot;value&quot;: 0.5
+    },
+    {
+      &quot;id&quot;: &quot;latch&quot;,
+      &quot;name&quot;: &quot;Latch&quot;,
+      &quot;min&quot;: 0,
+      &quot;max&quot;: 1,
+      &quot;default&quot;: 0,
+      &quot;value&quot;: 0,
+      &quot;choices&quot;: [
+        &quot;Off&quot;,
+        &quot;On&quot;
+      ]
+    }
+  ]
+}</pre></div></div>
+<div class="lbl">OSC</div><pre>/signalbox/midifx/add &quot;bells&quot; &quot;builtin&quot; &quot;arpeggiator&quot;</pre>
+<div class="lbl" style="margin-top:14px;font-weight:600">A built-in needs a known name</div>
+<pre>await ms.midifx.add({ track: &quot;bells&quot;, kind: &quot;builtin&quot;, name: &quot;nope&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;midifx.add&quot;,
+  &quot;params&quot;: {
+    &quot;track&quot;: &quot;bells&quot;,
+    &quot;kind&quot;: &quot;builtin&quot;,
+    &quot;name&quot;: &quot;nope&quot;
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;index&quot;: 0,
+  &quot;kind&quot;: &quot;builtin&quot;,
+  &quot;name&quot;: &quot;nope&quot;,
+  &quot;loaded&quot;: &quot;&quot;,
+  &quot;loading&quot;: false,
+  &quot;error&quot;: &quot;no built-in instrument or MIDI effect called 'nope'&quot;,
+  &quot;bypass&quot;: false,
+  &quot;params&quot;: []
+}</pre></div></div>
+<div class="lbl">OSC</div><pre>/signalbox/midifx/add &quot;bells&quot; &quot;builtin&quot; &quot;nope&quot;</pre>
+<div class="lbl" style="margin-top:14px;font-weight:600">A Wasm MIDI effect from a file</div>
+<pre>await ms.midifx.add({ track: &quot;bells&quot;, kind: &quot;wasm&quot;, path: &quot;{repo}/extensions/midi-effects-pack/modules/transpose.wasm&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;midifx.add&quot;,
+  &quot;params&quot;: {
+    &quot;track&quot;: &quot;bells&quot;,
+    &quot;kind&quot;: &quot;wasm&quot;,
+    &quot;path&quot;: &quot;{repo}/extensions/midi-effects-pack/modules/transpose.wasm&quot;
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;index&quot;: 0,
+  &quot;kind&quot;: &quot;wasm&quot;,
+  &quot;name&quot;: &quot;&quot;,
+  &quot;loaded&quot;: &quot;&quot;,
+  &quot;loading&quot;: true,
+  &quot;error&quot;: &quot;&quot;,
+  &quot;bypass&quot;: false,
+  &quot;params&quot;: []
+}</pre></div></div>
+<div class="lbl">OSC</div><pre>/signalbox/midifx/add &quot;bells&quot; &quot;wasm&quot;</pre>
+</section>
+<section class="m" id="midifx.set"><h3>midifx.set</h3><p class="sum">Replace the MIDI effect in one place of a track's chain.</p>
+<p class="desc">Keeps its place and bypass; parameter values start again from the new effect's defaults.</p>
+<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">OSC /signalbox/midifx/set track index kind name</span><span class="tag">sends track.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>track</code> <span class="req">required</span></td><td><code>TrackId</code></td><td>The track's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>index</code> <span class="req">required</span></td><td><code>number</code></td><td>The effect's place in the chain, from 0. <span style="color:var(--muted)">(≥ 0, ≤ 63)</span></td></tr>
+<tr><td><code>kind</code> <span class="req">required</span></td><td><code>&quot;builtin&quot; | &quot;wasm&quot; | &quot;plugin&quot;</code></td><td>What to load: &quot;builtin&quot; (arpeggiator, chord, scale or note-length), &quot;wasm&quot; (a WebAssembly module whose meta says &quot;midiEffect&quot;: true, see docs/WASM.md) or &quot;plugin&quot; (an AU MIDI FX or a VST3 that plays MIDI, desktop app only). <span style="color:var(--muted)">(one of &quot;builtin&quot;, &quot;wasm&quot;, &quot;plugin&quot;)</span></td></tr>
+<tr><td><code>name</code></td><td><code>string</code></td><td>Built-in effect name, or a display name for a WebAssembly module. <span style="color:var(--muted)">(up to 200 characters)</span></td></tr>
+<tr><td><code>code</code></td><td><code>string</code></td><td>The module's bytes in base64, for kind wasm. <span style="color:var(--muted)">(up to 1000000 characters)</span></td></tr>
+<tr><td><code>path</code></td><td><code>string</code></td><td>A .wasm file on this computer. Reloaded when the file changes. Only from programs on this computer. <span style="color:var(--muted)">(up to 4096 characters)</span></td></tr>
+<tr><td><code>pluginId</code></td><td><code>string</code></td><td>The plugin's identifier, for kind plugin. <span style="color:var(--muted)">(up to 1000 characters)</span></td></tr>
+<tr><td><code>sandbox</code></td><td><code>boolean</code></td><td>For plugins: run it in its own process (see slots.set).</td></tr>
+</table>
+<div>Result: <code><a href="#type-MidiEffect">MidiEffect</a></code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value, <code>1007</code> Only from this computer, <code>1003</code> Capability unavailable, <code>1010</code> Show-safe mode is on</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Swap the arpeggiator for a chord <span style="font-weight:400">(after midifx.add)</span></div>
+<pre>await ms.midifx.set({ track: &quot;bells&quot;, index: 0, kind: &quot;builtin&quot;, name: &quot;chord&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;midifx.set&quot;,
+  &quot;params&quot;: {
+    &quot;track&quot;: &quot;bells&quot;,
+    &quot;index&quot;: 0,
+    &quot;kind&quot;: &quot;builtin&quot;,
+    &quot;name&quot;: &quot;chord&quot;
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;index&quot;: 0,
+  &quot;kind&quot;: &quot;builtin&quot;,
+  &quot;name&quot;: &quot;chord&quot;,
+  &quot;loaded&quot;: &quot;Chord&quot;,
+  &quot;loading&quot;: false,
+  &quot;error&quot;: &quot;&quot;,
+  &quot;bypass&quot;: false,
+  &quot;params&quot;: [
+    {
+      &quot;id&quot;: &quot;shape&quot;,
+      &quot;name&quot;: &quot;Shape&quot;,
+      &quot;min&quot;: 0,
+      &quot;max&quot;: 11,
+      &quot;default&quot;: 2,
+      &quot;value&quot;: 2,
+      &quot;choices&quot;: [
+        &quot;Octave&quot;,
+        &quot;Fifth&quot;,
+        &quot;Major&quot;,
+        &quot;Minor&quot;,
+        &quot;Sus2&quot;,
+        &quot;Sus4&quot;,
+        &quot;Major 7&quot;,
+        &quot;Minor 7&quot;,
+        &quot;Dominant 7&quot;,
+        &quot;Diminished&quot;,
+        &quot;Augmented&quot;,
+        &quot;Fifth and octave&quot;
+      ]
+    }
+  ]
+}</pre></div></div>
+<div class="lbl">OSC</div><pre>/signalbox/midifx/set &quot;bells&quot; 0 &quot;builtin&quot; &quot;chord&quot;</pre>
+<div class="lbl" style="margin-top:14px;font-weight:600">Nothing there to replace</div>
+<pre>await ms.midifx.set({ track: &quot;bells&quot;, index: 3, kind: &quot;builtin&quot;, name: &quot;chord&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;midifx.set&quot;,
+  &quot;params&quot;: {
+    &quot;track&quot;: &quot;bells&quot;,
+    &quot;index&quot;: 3,
+    &quot;kind&quot;: &quot;builtin&quot;,
+    &quot;name&quot;: &quot;chord&quot;
+  }
+}</pre></div><div><div class="lbl">Error</div><pre>error 1001 (NotFound)</pre></div></div>
+<div class="lbl">OSC</div><pre>/signalbox/midifx/set &quot;bells&quot; 3 &quot;builtin&quot; &quot;chord&quot;</pre>
+</section>
+<section class="m" id="midifx.remove"><h3>midifx.remove</h3><p class="sum">Take a MIDI effect out of a track's chain.</p>
+<p class="desc">Notes it was playing stop.</p>
+<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">OSC /signalbox/midifx/remove track index</span><span class="tag">sends track.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>track</code> <span class="req">required</span></td><td><code>TrackId</code></td><td>The track's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>index</code> <span class="req">required</span></td><td><code>number</code></td><td>The effect's place in the chain, from 0. <span style="color:var(--muted)">(≥ 0, ≤ 63)</span></td></tr>
+</table>
+<div>Result: <code><a href="#type-MidiEffectList">MidiEffectList</a></code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value, <code>1010</code> Show-safe mode is on</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Remove the arpeggiator <span style="font-weight:400">(after midifx.add)</span></div>
+<pre>await ms.midifx.remove({ track: &quot;bells&quot;, index: 0 });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;midifx.remove&quot;,
+  &quot;params&quot;: {
+    &quot;track&quot;: &quot;bells&quot;,
+    &quot;index&quot;: 0
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;effects&quot;: []
+}</pre></div></div>
+<div class="lbl">OSC</div><pre>/signalbox/midifx/remove &quot;bells&quot; 0</pre>
+</section>
+<section class="m" id="midifx.move"><h3>midifx.move</h3><p class="sum">Move a MIDI effect to another place in the chain.</p>
+<p class="desc">The effects between shift over. Order matters: a scale before an arpeggiator corrects the held notes, after it corrects each step.</p>
+<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">OSC /signalbox/midifx/move track from to</span><span class="tag">sends track.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>track</code> <span class="req">required</span></td><td><code>TrackId</code></td><td>The track's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>from</code> <span class="req">required</span></td><td><code>number</code></td><td>Its place now. <span style="color:var(--muted)">(≥ 0, ≤ 63)</span></td></tr>
+<tr><td><code>to</code> <span class="req">required</span></td><td><code>number</code></td><td>Its new place. <span style="color:var(--muted)">(≥ 0, ≤ 63)</span></td></tr>
+</table>
+<div>Result: <code><a href="#type-MidiEffectList">MidiEffectList</a></code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value, <code>1010</code> Show-safe mode is on</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Put the chord first <span style="font-weight:400">(after midifx.add, midifx.add)</span></div>
+<pre>await ms.midifx.move({ track: &quot;bells&quot;, from: 1, to: 0 });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;midifx.move&quot;,
+  &quot;params&quot;: {
+    &quot;track&quot;: &quot;bells&quot;,
+    &quot;from&quot;: 1,
+    &quot;to&quot;: 0
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;effects&quot;: [
+    {
+      &quot;index&quot;: 0,
+      &quot;kind&quot;: &quot;builtin&quot;,
+      &quot;name&quot;: &quot;chord&quot;,
+      &quot;loaded&quot;: &quot;Chord&quot;,
+      &quot;loading&quot;: false,
+      &quot;error&quot;: &quot;&quot;,
+      &quot;bypass&quot;: false,
+      &quot;params&quot;: [
+        {
+          &quot;id&quot;: &quot;shape&quot;,
+          &quot;name&quot;: &quot;Shape&quot;,
+          &quot;min&quot;: 0,
+          &quot;max&quot;: 11,
+          &quot;default&quot;: 2,
+          &quot;value&quot;: 2,
+          &quot;choices&quot;: [
+            &quot;Octave&quot;,
+            &quot;Fifth&quot;,
+            &quot;Major&quot;,
+            &quot;Minor&quot;,
+            &quot;Sus2&quot;,
+            &quot;Sus4&quot;,
+            &quot;Major 7&quot;,
+            &quot;Minor 7&quot;,
+            &quot;Dominant 7&quot;,
+            &quot;Diminished&quot;,
+            &quot;Augmented&quot;,
+            &quot;Fifth and octave&quot;
+          ]
+        }
+      ]
+    },
+    {
+      &quot;index&quot;: 1,
+      &quot;kind&quot;: &quot;builtin&quot;,
+      &quot;name&quot;: &quot;arpeggiator&quot;,
+      &quot;loaded&quot;: &quot;Arpeggiator&quot;,
+      &quot;loading&quot;: false,
+      &quot;error&quot;: &quot;&quot;,
+      &quot;bypass&quot;: false,
+      &quot;params&quot;: [
+        {
+          &quot;id&quot;: &quot;pattern&quot;,
+          &quot;name&quot;: &quot;Pattern&quot;,
+          &quot;min&quot;: 0,
+          &quot;max&quot;: 4,
+          &quot;default&quot;: 0,
+          &quot;value&quot;: 0,
+          &quot;choices&quot;: [
+            &quot;Up&quot;,
+            &quot;Down&quot;,
+            &quot;Up and down&quot;,
+            &quot;Random&quot;,
+            &quot;As played&quot;
+          ]
+        },
+        {
+          &quot;id&quot;: &quot;rate&quot;,
+          &quot;name&quot;: &quot;Rate&quot;,
+          &quot;min&quot;: 0,
+          &quot;max&quot;: 5,
+          &quot;default&quot;: 3,
+          &quot;value&quot;: 3,
+          &quot;choices&quot;: [
+            &quot;1/4&quot;,
+            &quot;1/8&quot;,
+            &quot;1/8 triplet&quot;,
+            &quot;1/16&quot;,
+            &quot;1/16 triplet&quot;,
+            &quot;1/32&quot;
+          ]
+        },
+        {
+          &quot;id&quot;: &quot;octaves&quot;,
+          &quot;name&quot;: &quot;Octaves&quot;,
+          &quot;min&quot;: 1,
+          &quot;max&quot;: 4,
+          &quot;default&quot;: 1,
+          &quot;value&quot;: 1
+        },
+        {
+          &quot;id&quot;: &quot;gate&quot;,
+          &quot;name&quot;: &quot;Gate&quot;,
+          &quot;min&quot;: 0.05,
+          &quot;max&quot;: 1,
+          &quot;default&quot;: 0.5,
+          &quot;value&quot;: 0.5
+        },
+        {
+          &quot;id&quot;: &quot;latch&quot;,
+          &quot;name&quot;: &quot;Latch&quot;,
+          &quot;min&quot;: 0,
+          &quot;max&quot;: 1,
+          &quot;default&quot;: 0,
+          &quot;value&quot;: 0,
+          &quot;choices&quot;: [
+            &quot;Off&quot;,
+            &quot;On&quot;
+          ]
+        }
+      ]
+    }
+  ]
+}</pre></div></div>
+<div class="lbl">OSC</div><pre>/signalbox/midifx/move &quot;bells&quot; 1 0</pre>
+</section>
+<section class="m" id="midifx.setBypass"><h3>midifx.setBypass</h3><p class="sum">Turn a MIDI effect off (notes pass through) or back on.</p>
+<p class="desc">Safe during a show. Notes it was playing stop when it changes.</p>
+<div class="tags"><span class="tag">OSC /signalbox/midifx/setBypass track index bypass</span><span class="tag">sends track.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>track</code> <span class="req">required</span></td><td><code>TrackId</code></td><td>The track's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>index</code> <span class="req">required</span></td><td><code>number</code></td><td>The effect's place in the chain, from 0. <span style="color:var(--muted)">(≥ 0, ≤ 63)</span></td></tr>
+<tr><td><code>bypass</code> <span class="req">required</span></td><td><code>boolean</code></td><td>True passes notes through untouched.</td></tr>
+</table>
+<div>Result: <code><a href="#type-MidiEffect">MidiEffect</a></code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Bypass the arpeggiator <span style="font-weight:400">(after midifx.add)</span></div>
+<pre>await ms.midifx.setBypass({ track: &quot;bells&quot;, index: 0, bypass: true });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;midifx.setBypass&quot;,
+  &quot;params&quot;: {
+    &quot;track&quot;: &quot;bells&quot;,
+    &quot;index&quot;: 0,
+    &quot;bypass&quot;: true
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;index&quot;: 0,
+  &quot;kind&quot;: &quot;builtin&quot;,
+  &quot;name&quot;: &quot;arpeggiator&quot;,
+  &quot;loaded&quot;: &quot;Arpeggiator&quot;,
+  &quot;loading&quot;: false,
+  &quot;error&quot;: &quot;&quot;,
+  &quot;bypass&quot;: true,
+  &quot;params&quot;: [
+    {
+      &quot;id&quot;: &quot;pattern&quot;,
+      &quot;name&quot;: &quot;Pattern&quot;,
+      &quot;min&quot;: 0,
+      &quot;max&quot;: 4,
+      &quot;default&quot;: 0,
+      &quot;value&quot;: 0,
+      &quot;choices&quot;: [
+        &quot;Up&quot;,
+        &quot;Down&quot;,
+        &quot;Up and down&quot;,
+        &quot;Random&quot;,
+        &quot;As played&quot;
+      ]
+    },
+    {
+      &quot;id&quot;: &quot;rate&quot;,
+      &quot;name&quot;: &quot;Rate&quot;,
+      &quot;min&quot;: 0,
+      &quot;max&quot;: 5,
+      &quot;default&quot;: 3,
+      &quot;value&quot;: 3,
+      &quot;choices&quot;: [
+        &quot;1/4&quot;,
+        &quot;1/8&quot;,
+        &quot;1/8 triplet&quot;,
+        &quot;1/16&quot;,
+        &quot;1/16 triplet&quot;,
+        &quot;1/32&quot;
+      ]
+    },
+    {
+      &quot;id&quot;: &quot;octaves&quot;,
+      &quot;name&quot;: &quot;Octaves&quot;,
+      &quot;min&quot;: 1,
+      &quot;max&quot;: 4,
+      &quot;default&quot;: 1,
+      &quot;value&quot;: 1
+    },
+    {
+      &quot;id&quot;: &quot;gate&quot;,
+      &quot;name&quot;: &quot;Gate&quot;,
+      &quot;min&quot;: 0.05,
+      &quot;max&quot;: 1,
+      &quot;default&quot;: 0.5,
+      &quot;value&quot;: 0.5
+    },
+    {
+      &quot;id&quot;: &quot;latch&quot;,
+      &quot;name&quot;: &quot;Latch&quot;,
+      &quot;min&quot;: 0,
+      &quot;max&quot;: 1,
+      &quot;default&quot;: 0,
+      &quot;value&quot;: 0,
+      &quot;choices&quot;: [
+        &quot;Off&quot;,
+        &quot;On&quot;
+      ]
+    }
+  ]
+}</pre></div></div>
+<div class="lbl">OSC</div><pre>/signalbox/midifx/setBypass &quot;bells&quot; 0 true</pre>
+</section>
+<section class="m" id="midifx.setParameter"><h3>midifx.setParameter</h3><p class="sum">Set a parameter of a MIDI effect.</p>
+<p class="desc">The value is clamped to the parameter's range (list parameters round to a whole number) and kept with the project. Safe during a show.</p>
+<div class="tags"><span class="tag">OSC /signalbox/midifx/setParameter track index id value</span><span class="tag">sends track.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>track</code> <span class="req">required</span></td><td><code>TrackId</code></td><td>The track's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>index</code> <span class="req">required</span></td><td><code>number</code></td><td>The effect's place in the chain, from 0. <span style="color:var(--muted)">(≥ 0, ≤ 63)</span></td></tr>
+<tr><td><code>id</code> <span class="req">required</span></td><td><code>string</code></td><td>The parameter's id, from midifx.list. <span style="color:var(--muted)">(1 to 200 characters)</span></td></tr>
+<tr><td><code>value</code> <span class="req">required</span></td><td><code>number</code></td><td>The new value, in the parameter's range.</td></tr>
+</table>
+<div>Result: <code><a href="#type-MidiEffect">MidiEffect</a></code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Arpeggiate in eighths <span style="font-weight:400">(after midifx.add)</span></div>
+<pre>await ms.midifx.setParameter({ track: &quot;bells&quot;, index: 0, id: &quot;rate&quot;, value: 1 });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;midifx.setParameter&quot;,
+  &quot;params&quot;: {
+    &quot;track&quot;: &quot;bells&quot;,
+    &quot;index&quot;: 0,
+    &quot;id&quot;: &quot;rate&quot;,
+    &quot;value&quot;: 1
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;index&quot;: 0,
+  &quot;kind&quot;: &quot;builtin&quot;,
+  &quot;name&quot;: &quot;arpeggiator&quot;,
+  &quot;loaded&quot;: &quot;Arpeggiator&quot;,
+  &quot;loading&quot;: false,
+  &quot;error&quot;: &quot;&quot;,
+  &quot;bypass&quot;: false,
+  &quot;params&quot;: [
+    {
+      &quot;id&quot;: &quot;pattern&quot;,
+      &quot;name&quot;: &quot;Pattern&quot;,
+      &quot;min&quot;: 0,
+      &quot;max&quot;: 4,
+      &quot;default&quot;: 0,
+      &quot;value&quot;: 0,
+      &quot;choices&quot;: [
+        &quot;Up&quot;,
+        &quot;Down&quot;,
+        &quot;Up and down&quot;,
+        &quot;Random&quot;,
+        &quot;As played&quot;
+      ]
+    },
+    {
+      &quot;id&quot;: &quot;rate&quot;,
+      &quot;name&quot;: &quot;Rate&quot;,
+      &quot;min&quot;: 0,
+      &quot;max&quot;: 5,
+      &quot;default&quot;: 3,
+      &quot;value&quot;: 1,
+      &quot;choices&quot;: [
+        &quot;1/4&quot;,
+        &quot;1/8&quot;,
+        &quot;1/8 triplet&quot;,
+        &quot;1/16&quot;,
+        &quot;1/16 triplet&quot;,
+        &quot;1/32&quot;
+      ]
+    },
+    {
+      &quot;id&quot;: &quot;octaves&quot;,
+      &quot;name&quot;: &quot;Octaves&quot;,
+      &quot;min&quot;: 1,
+      &quot;max&quot;: 4,
+      &quot;default&quot;: 1,
+      &quot;value&quot;: 1
+    },
+    {
+      &quot;id&quot;: &quot;gate&quot;,
+      &quot;name&quot;: &quot;Gate&quot;,
+      &quot;min&quot;: 0.05,
+      &quot;max&quot;: 1,
+      &quot;default&quot;: 0.5,
+      &quot;value&quot;: 0.5
+    },
+    {
+      &quot;id&quot;: &quot;latch&quot;,
+      &quot;name&quot;: &quot;Latch&quot;,
+      &quot;min&quot;: 0,
+      &quot;max&quot;: 1,
+      &quot;default&quot;: 0,
+      &quot;value&quot;: 0,
+      &quot;choices&quot;: [
+        &quot;Off&quot;,
+        &quot;On&quot;
+      ]
+    }
+  ]
+}</pre></div></div>
+<div class="lbl">OSC</div><pre>/signalbox/midifx/setParameter &quot;bells&quot; 0 &quot;rate&quot; 1</pre>
+<div class="lbl" style="margin-top:14px;font-weight:600">An unknown parameter is not found <span style="font-weight:400">(after midifx.add)</span></div>
+<pre>await ms.midifx.setParameter({ track: &quot;bells&quot;, index: 0, id: &quot;nope&quot;, value: 1 });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;midifx.setParameter&quot;,
+  &quot;params&quot;: {
+    &quot;track&quot;: &quot;bells&quot;,
+    &quot;index&quot;: 0,
+    &quot;id&quot;: &quot;nope&quot;,
+    &quot;value&quot;: 1
+  }
+}</pre></div><div><div class="lbl">Error</div><pre>error 1001 (NotFound)</pre></div></div>
+<div class="lbl">OSC</div><pre>/signalbox/midifx/setParameter &quot;bells&quot; 0 &quot;nope&quot; 1</pre>
+</section>
+<section class="m" id="midifx.catalog"><h3>midifx.catalog</h3><p class="sum">What can go in a MIDI-effect chain on this computer.</p>
+<p class="desc">The built-in effects, then the WebAssembly MIDI effects that are turned on in Settings &gt; Extensions (from the modules folders and from extensions such as the MIDI effects pack). Plugins are listed by the desktop app's plugin browser.</p>
+<div class="tags"><span class="tag">OSC /signalbox/midifx/catalog</span></div>
+<div>Result: <code>{ effects: MidiEffectChoice[]; }</code></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">The built-in arpeggiator comes first</div>
+<pre>await ms.midifx.catalog();</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;midifx.catalog&quot;,
+  &quot;params&quot;: {}
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;effects&quot;: [
+    {
+      &quot;kind&quot;: &quot;builtin&quot;,
+      &quot;name&quot;: &quot;arpeggiator&quot;,
+      &quot;title&quot;: &quot;Arpeggiator&quot;,
+      &quot;description&quot;: &quot;Plays held notes one at a time in a pattern, synced to the track's clock.&quot;,
+      &quot;source&quot;: &quot;built-in&quot;,
+      &quot;path&quot;: &quot;&quot;,
+      &quot;from&quot;: &quot;&quot;
+    }
+  ]
+}</pre></div></div>
+<div class="lbl">OSC</div><pre>/signalbox/midifx/catalog</pre>
+</section>
 <h2 class="sec">Events</h2>
 <section class="m" id="event-transport.changed"><h3>transport.changed</h3><p class="sum">The transport started, stopped, started or stopped recording, moved, or its loop changed.</p>
 <pre>ms.on('transport.changed', (data) =&gt; { ... });</pre>
@@ -8462,7 +8636,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 <section class="m" id="type-ClipPlayer"><h3>ClipPlayer</h3><p class="desc">How a track plays audio clips that follow the tempo. stretch keeps their pitch while the tempo moves (the time stretcher). varispeed plays them faster or slower like tape, so pitch follows speed; on a varispeed track new audio clips follow the tempo from the start. Clips at their own speed play the same either way.</p>
 <pre>type ClipPlayer = &quot;stretch&quot; | &quot;varispeed&quot;;</pre></section>
 <section class="m" id="type-SlotKind"><h3>SlotKind</h3>
-<pre>type SlotKind = &quot;&quot; | &quot;builtin&quot; | &quot;faust&quot; | &quot;plugin&quot; | &quot;wasm&quot;;</pre></section>
+<pre>type SlotKind = &quot;&quot; | &quot;builtin&quot; | &quot;faust&quot; | &quot;plugin&quot; | &quot;wasm&quot; | &quot;rack&quot;;</pre></section>
 <section class="m" id="type-TrackSummary"><h3>TrackSummary</h3>
 <pre>type TrackSummary = {
   id: TrackId;
@@ -9285,8 +9459,72 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   numerator: number;
   denominator: 1 | 2 | 4 | 8 | 16 | 32;
 };</pre></section>
-<section class="m" id="type-AutomationMode"><h3>AutomationMode</h3><p class="desc">How a strip uses its automation. off: lanes are kept but ignored. read: lanes play; moving an automated control by hand overrides its lane until mixer.reenableAutomation. touch: while playing, a control moved by hand records over its lane until let go (mixer.touchControl, or half a second without a change), then glides back. latch: like touch but keeps recording the last value until stop. write: records every automated control from play to stop, then switches to latch. Show-safe never records.</p>
-<pre>type AutomationMode = &quot;off&quot; | &quot;read&quot; | &quot;touch&quot; | &quot;latch&quot; | &quot;write&quot;;</pre></section>
+<section class="m" id="type-Rack"><h3>Rack</h3><p class="desc">A rack: chains of devices side by side in one slot (slot kind &quot;rack&quot;, its spec in the slot's code). An audio rack gives every chain the slot's input and adds their outputs; an instrument rack sends each note to the chains whose key and velocity zones take it. Everything playable is a parameter of the slot: macro1..macroN (0..1), select (chain selector 0..127), &lt;chain&gt;.vol (0..2), &lt;chain&gt;.pan, &lt;chain&gt;.on, &lt;device&gt;.on, &lt;device&gt;.&lt;param id&gt; and &lt;modulator&gt;.&lt;setting&gt;, so mixer.setParameter, automation and MIDI learn work on them. Modulators (LFO, random, steps, envelope, follower, signal) move macros by themselves on top of where the knobs sit.</p>
+<pre>type Rack = {
+  type: &quot;audio&quot; | &quot;instrument&quot;;
+  /** Next free number for new chain (c), device (d) and modulator (m) ids. */
+  nextId?: number;
+  chains: {
+    /** Like c1. Stays the same for the chain's life. */
+    id: string;
+    name?: string;
+    /** Lowest and highest note this chain plays (instrument racks). Default [0, 127]. */
+    keys?: number[];
+    /** Velocities this chain plays (instrument racks). Default [1, 127]. */
+    velocities?: number[];
+    /** Chain selector values that turn this chain on. Default [0, 127]. */
+    select?: number[];
+    devices?: {
+      /** Like d2. Stays the same for the device's life; devices keep running while ids stay. */
+      id: string;
+      /** What to load, as for slots.set: kind (builtin, faust, wasm, plugin), name, code, path, pluginId, sandbox, state. */
+      spec: {
+        kind: string;
+      };
+    }[];
+  }[];
+  macros: {
+    name?: string;
+    maps?: {
+      device: string;
+      param: string;
+      /** The parameter's value at macro 0. */
+      min?: number;
+      /** The parameter's value at macro 1. */
+      max?: number;
+    }[];
+  }[];
+  /** Modulators that move macros by themselves. Each adds its output times amount to the macros it targets. Their settings are parameters &lt;id&gt;.&lt;setting&gt; (all: on, depth; lfo: shape, sync, rate, division, phase; random: sync, rate, division, smooth; steps: division, glide, s1..sN; envelope: attack, decay, sustain, release in ms; follower: attack, release, gain; signal: value, smooth). A signal modulator's value is a plain 0..1 input, so automation, signal lanes, MIDI learn, OSC and extensions can all drive macros through it. */
+  modulators?: Array&lt;{
+    /** Like m1. Stays the same for the modulator's life. */
+    id: string;
+    /** lfo: a wave, free in Hz or locked to the track's own clock. random: sample and hold, smoothable. steps: a step sequencer on the clock. envelope: opens on the notes the rack hears. follower: follows the audio level. signal: a 0..1 input anything can set. */
+    type: &quot;lfo&quot; | &quot;random&quot; | &quot;steps&quot; | &quot;envelope&quot; | &quot;follower&quot; | &quot;signal&quot;;
+    name?: string;
+    /** Steps: how many (default 8). */
+    steps?: number;
+    targets?: {
+      /** Which macro, 1 for macro1. */
+      macro: number;
+      /** How far it moves the macro: output times amount (default 0.5). */
+      amount?: number;
+    }[];
+  }&gt;;
+  /** Devices that failed to load, by id, with why. Read only. */
+  errors?: Record&lt;string, unknown&gt;;
+  /** Read only: where each macro is now with its modulation (0..1), and each modulator's output (lfo and random -1..1, the others 0..1). */
+  now?: {
+    macros?: number[];
+    modulators?: number[];
+  };
+};</pre></section>
+<section class="m" id="type-ExtensionLogLine"><h3>ExtensionLogLine</h3>
+<pre>type ExtensionLogLine = {
+  stream: &quot;stdout&quot; | &quot;stderr&quot; | &quot;host&quot;;
+  line: string;
+  /** When the line arrived, in milliseconds since the Unix epoch. */
+  atMs: number;
+};</pre></section>
 <section class="m" id="type-MidiEffectParam"><h3>MidiEffectParam</h3>
 <pre>type MidiEffectParam = {
   /** Stable between loads of the same effect. */
@@ -9342,13 +9580,8 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   code?: string;
   pluginId?: string;
 };</pre></section>
-<section class="m" id="type-ExtensionLogLine"><h3>ExtensionLogLine</h3>
-<pre>type ExtensionLogLine = {
-  stream: &quot;stdout&quot; | &quot;stderr&quot; | &quot;host&quot;;
-  line: string;
-  /** When the line arrived, in milliseconds since the Unix epoch. */
-  atMs: number;
-};</pre></section>
+<section class="m" id="type-AutomationMode"><h3>AutomationMode</h3><p class="desc">How a strip uses its automation. off: lanes are kept but ignored. read: lanes play; moving an automated control by hand overrides its lane until mixer.reenableAutomation. touch: while playing, a control moved by hand records over its lane until let go (mixer.touchControl, or half a second without a change), then glides back. latch: like touch but keeps recording the last value until stop. write: records every automated control from play to stop, then switches to latch. Show-safe never records.</p>
+<pre>type AutomationMode = &quot;off&quot; | &quot;read&quot; | &quot;touch&quot; | &quot;latch&quot; | &quot;write&quot;;</pre></section>
 <h2 class="sec">Error codes</h2><table><tr><th>Code</th><th>Name</th><th>Meaning</th></tr>
 <tr><td><code>1001</code></td><td>NotFound</td><td>Not found: Names the clock or track that does not exist.</td></tr>
 <tr><td><code>1002</code></td><td>InvalidLink</td><td>Invalid link: The link would make a clock follow itself, directly or through other clocks.</td></tr>

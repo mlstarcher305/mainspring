@@ -29,6 +29,8 @@
 
 namespace signalbox {
 
+struct RackSpec;
+
 // What goes in a slot. `kind` picks the loader that builds it:
 //   ""        empty slot
 //   "builtin" a built-in instrument by `name` (synth, click, test-tone)
@@ -703,10 +705,29 @@ public:
     bool unfreezeTrack(const std::string& id, std::string& error);
     bool cancelFreeze(const std::string& id);
 
+    // ---- racks (SessionRacks.cpp; see Rack.h). A rack is a slot of kind
+    // "rack" whose SlotSpec::code holds its RackSpec as JSON; a new one can
+    // be loaded with empty code and name "audio" or "instrument".
+    // The rack in a slot (false when the slot holds no rack).
+    bool rack(const std::string& strip, int slot, RackSpec& out) const;
+    // Changes a rack's chains, devices, zones or macros. Devices that stay
+    // keep running; new ones load now. One undo step ("Rack").
+    bool setRack(const std::string& strip, int slot, const RackSpec& spec, std::string& error);
+    // Puts what a slot holds into a new rack (one chain), keeping its
+    // settings, parameter values, automation and controls. One undo step.
+    bool groupIntoRack(const std::string& strip, int slot, std::string& error);
+    // Load errors of a rack's devices, by device id.
+    std::map<std::string, std::string> rackErrors(const std::string& strip, int slot) const;
+    // The processor in a track's or group's slot (nullptr when empty).
+    Processor* stripSlotProcessor(const std::string& strip, int slot) const;
+
 private:
     friend struct SessionMixer;
     friend struct SessionExporter;
     friend struct SessionControls;
+    // Racks: a slot loader for kind "rack", and changing a loaded rack in place.
+    SlotLoadResult loadRack(const SlotSpec& spec, double sampleRate, int maxBlock);
+    bool reconcileRack(Processor* p, const SlotSpec& spec, std::string& error);
     friend struct SessionAutomation;
     // Automation (SessionAutomation.cpp): recording, message-thread lanes.
     void automationIdle();

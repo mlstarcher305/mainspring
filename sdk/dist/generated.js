@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 /** The API version this SDK was generated for. */
 export const API_VERSION = "0.1.0";
-export const METHOD_NAMES = ["session.hello", "transport.play", "transport.stop", "transport.get", "transport.record", "transport.locate", "transport.setLoop", "clocks.list", "clocks.get", "clocks.add", "clocks.setTempo", "clocks.setMeter", "clocks.setTempoChanges", "clocks.setMeterChanges", "clocks.link", "clocks.unlink", "tracks.list", "tracks.get", "tracks.add", "tracks.remove", "tracks.move", "tracks.freeze", "tracks.bounce", "tracks.unfreeze", "tracks.update", "tracks.setInput", "slots.set", "midifx.list", "midifx.add", "midifx.set", "midifx.remove", "midifx.move", "midifx.setBypass", "midifx.setParameter", "midifx.catalog", "clips.addMidi", "clips.addAudio", "clips.setNotes", "clips.move", "clips.setLength", "clips.remove", "mixer.get", "mixer.addBus", "mixer.removeBus", "mixer.updateBus", "mixer.setBusSlot", "mixer.strip", "mixer.setOutput", "mixer.setMixTarget", "mixer.setSend", "mixer.setAutomation", "mixer.setAutomationEnabled", "mixer.setAutomationMode", "mixer.reenableAutomation", "mixer.touchControl", "mixer.shiftAutomation", "mixer.setAutomationFollowsClips", "mixer.parameters", "mixer.setParameter", "export.start", "export.get", "export.cancel", "project.get", "project.new", "project.save", "project.open", "theme.list", "theme.get", "theme.set", "theme.save", "theme.remove", "theme.tokens", "theme.check", "layout.list", "layout.get", "layout.set", "layout.save", "layout.remove", "layout.check", "extensions.list", "extensions.install", "extensions.uninstall", "extensions.setEnabled", "extensions.restart", "extensions.logs", "events.subscribe", "events.unsubscribe", "sync.get", "sync.set", "clips.trim", "clips.split", "clips.duplicate", "clips.setLoop", "clips.setFades", "clips.setGain", "clips.setFollowTempo", "clips.rename", "clips.setMuted", "clips.setLane", "clips.comp", "clips.setEnvelope", "clips.reverse", "clips.normalize", "clips.transients", "clips.slice", "clips.peaks", "ports.register", "ports.unregister", "ports.list", "signals.registerType", "signals.listTypes", "signals.get", "signals.set", "signals.setLane", "project.preload", "show.get", "show.set", "bus.post", "clips.setControls", "markers.list", "markers.add", "markers.update", "markers.remove", "mixer.controls", "mixer.setControl", "mixer.pinControl", "mixer.unpinControl", "mixer.declareControls", "mixer.groups", "mixer.addGroup", "mixer.updateGroup", "mixer.removeGroup", "mixer.learn", "mixer.unlearn", "mixer.meters", "mixer.resetMeters", "mixer.setSlotBypass", "mixer.setSlotMix", "mixer.moveSlot", "kinds.list", "kinds.get", "kinds.register", "kinds.unregister", "kinds.setEnabled", "kinds.reload", "library.list", "library.setEnabled", "library.reload", "library.remove", "performance.get", "performance.reset", "tracks.setMidiOutput", "mixer.removeSlot"];
+export const METHOD_NAMES = ["session.hello", "transport.play", "transport.stop", "transport.get", "transport.record", "transport.locate", "transport.setLoop", "clocks.list", "clocks.get", "clocks.add", "clocks.setTempo", "clocks.setMeter", "clocks.setTempoChanges", "clocks.setMeterChanges", "clocks.link", "clocks.unlink", "tracks.list", "tracks.get", "tracks.add", "tracks.remove", "tracks.move", "tracks.freeze", "tracks.bounce", "tracks.unfreeze", "tracks.update", "tracks.setInput", "slots.set", "racks.get", "racks.set", "racks.group", "clips.addMidi", "clips.addAudio", "clips.setNotes", "clips.move", "clips.setLength", "clips.remove", "mixer.get", "mixer.addBus", "mixer.removeBus", "mixer.updateBus", "mixer.setBusSlot", "mixer.strip", "mixer.setOutput", "mixer.setMixTarget", "mixer.setSend", "mixer.setAutomation", "mixer.setAutomationEnabled", "mixer.parameters", "mixer.setParameter", "export.start", "export.get", "export.cancel", "project.get", "project.new", "project.save", "project.open", "theme.list", "theme.get", "theme.set", "theme.save", "theme.remove", "theme.tokens", "theme.check", "layout.list", "layout.get", "layout.set", "layout.save", "layout.remove", "layout.check", "extensions.list", "extensions.install", "extensions.uninstall", "extensions.setEnabled", "extensions.restart", "extensions.logs", "events.subscribe", "events.unsubscribe", "sync.get", "sync.set", "clips.trim", "clips.split", "clips.duplicate", "clips.setLoop", "clips.setFades", "clips.setGain", "clips.setFollowTempo", "clips.rename", "clips.setMuted", "clips.setLane", "clips.comp", "clips.setEnvelope", "clips.reverse", "clips.normalize", "clips.transients", "clips.slice", "clips.peaks", "ports.register", "ports.unregister", "ports.list", "signals.registerType", "signals.listTypes", "signals.get", "signals.set", "signals.setLane", "project.preload", "show.get", "show.set", "bus.post", "clips.setControls", "markers.list", "markers.add", "markers.update", "markers.remove", "mixer.controls", "mixer.setControl", "mixer.pinControl", "mixer.unpinControl", "mixer.declareControls", "mixer.groups", "mixer.addGroup", "mixer.updateGroup", "mixer.removeGroup", "mixer.learn", "mixer.unlearn", "mixer.meters", "mixer.resetMeters", "mixer.setSlotBypass", "mixer.setSlotMix", "mixer.moveSlot", "mixer.removeSlot", "kinds.list", "kinds.get", "kinds.register", "kinds.unregister", "kinds.setEnabled", "kinds.reload", "library.list", "library.setEnabled", "library.reload", "library.remove", "performance.get", "performance.reset", "tracks.setMidiOutput", "midifx.list", "midifx.add", "midifx.set", "midifx.remove", "midifx.move", "midifx.setBypass", "midifx.setParameter", "midifx.catalog", "mixer.setAutomationMode", "mixer.reenableAutomation", "mixer.touchControl", "mixer.shiftAutomation", "mixer.setAutomationFollowsClips"];
 export const EVENT_NAMES = ["transport.changed", "clocks.tick", "clocks.changed", "tracks.changed", "track.changed", "clips.changed", "slot.changed", "mixer.changed", "export.progress", "project.changed", "recording.finished", "session.error", "extensions.changed", "extensions.log", "ports.frame", "show.changed", "bus.message", "theme.changed", "layout.changed", "markers.changed", "performance.dropout"];
 // ---------------------------------------------------------------- typed facade
 /** Typed methods, grouped by namespace: `api.clocks.setTempo({ clock: "a", bpm: 140 })`. */
@@ -169,54 +169,25 @@ export class GeneratedApi {
          */
         set: (params) => this.caller.call("slots.set", params ?? {}),
     };
-    midifx = {
+    racks = {
         /**
-         * The MIDI effects on a track, in the order notes meet them.
-         * MIDI effects sit in front of the instrument and change notes as they pass: clip notes, live playing and the track's pattern alike. What comes out of the last one is what the instrument, the inserts and the track's MIDI output get. Recordings keep what was played in, before the effects.
-         * Errors: NotFound, InvalidValue.
+         * Read the rack in a slot: its chains, devices, zones and macros.
+         * Load a new rack with slots.set kind "rack" (name "audio" or "instrument"), or wrap what a slot holds with racks.group. Its knobs are ordinary parameters of the slot: see mixer.parameters.
+         * Errors: NotFound.
          */
-        list: (params) => this.caller.call("midifx.list", params ?? {}),
+        get: (params) => this.caller.call("racks.get", params ?? {}),
         /**
-         * Add a MIDI effect to a track: an arpeggiator, a chord, a scale, a Wasm MIDI effect or a plugin's MIDI effect.
-         * Built-ins load at once; modules and plugins load in the background (loading is true until they are ready; track.changed says when). Something that is not a MIDI effect stays in its place with an error and passes notes through. Use midifx.catalog for what is installed.
-         * Errors: NotFound, InvalidValue, LocalOnly, Unavailable, ShowLocked.
+         * Change a rack: add or remove chains and devices, set zones, map macros, add modulators.
+         * Send the whole rack back with your changes. Devices whose id and source stay the same keep running (with their sound and settings); new ones load now, removed ones stop. Give new chains, devices and modulators new ids (c, d and m followed by a number, see nextId). A macro moves each mapped device parameter from min (macro at 0) to max (macro at 1). One undo step. Modulators move macros by themselves; their settings are parameters (see Rack).
+         * Errors: NotFound, InvalidValue, Unavailable, LocalOnly, ShowLocked.
          */
-        add: (params) => this.caller.call("midifx.add", params ?? {}),
+        set: (params) => this.caller.call("racks.set", params ?? {}),
         /**
-         * Replace the MIDI effect in one place of a track's chain.
-         * Keeps its place and bypass; parameter values start again from the new effect's defaults.
-         * Errors: NotFound, InvalidValue, LocalOnly, Unavailable, ShowLocked.
-         */
-        set: (params) => this.caller.call("midifx.set", params ?? {}),
-        /**
-         * Take a MIDI effect out of a track's chain.
-         * Notes it was playing stop.
+         * Put what a slot holds into a new rack, as its first chain.
+         * The device keeps its settings, parameter values, automation and controls (their targets move from param:SLOT:ID to param:SLOT:dN.ID). An instrument slot becomes an instrument rack, an effect an audio rack. One undo step.
          * Errors: NotFound, InvalidValue, ShowLocked.
          */
-        remove: (params) => this.caller.call("midifx.remove", params ?? {}),
-        /**
-         * Move a MIDI effect to another place in the chain.
-         * The effects between shift over. Order matters: a scale before an arpeggiator corrects the held notes, after it corrects each step.
-         * Errors: NotFound, InvalidValue, ShowLocked.
-         */
-        move: (params) => this.caller.call("midifx.move", params ?? {}),
-        /**
-         * Turn a MIDI effect off (notes pass through) or back on.
-         * Safe during a show. Notes it was playing stop when it changes.
-         * Errors: NotFound, InvalidValue.
-         */
-        setBypass: (params) => this.caller.call("midifx.setBypass", params ?? {}),
-        /**
-         * Set a parameter of a MIDI effect.
-         * The value is clamped to the parameter's range (list parameters round to a whole number) and kept with the project. Safe during a show.
-         * Errors: NotFound, InvalidValue.
-         */
-        setParameter: (params) => this.caller.call("midifx.setParameter", params ?? {}),
-        /**
-         * What can go in a MIDI-effect chain on this computer.
-         * The built-in effects, then the WebAssembly MIDI effects that are turned on in Settings > Extensions (from the modules folders and from extensions such as the MIDI effects pack). Plugins are listed by the desktop app's plugin browser.
-         */
-        catalog: () => this.caller.call("midifx.catalog", {}),
+        group: (params) => this.caller.call("racks.group", params ?? {}),
     };
     clips = {
         /**
@@ -418,35 +389,6 @@ export class GeneratedApi {
          */
         setAutomationEnabled: (params) => this.caller.call("mixer.setAutomationEnabled", params ?? {}),
         /**
-         * Choose how a strip uses its automation: off, read, touch, latch or write.
-         * Recordings in progress on the strip end where they are. Undoable.
-         * Errors: NotFound.
-         */
-        setAutomationMode: (params) => this.caller.call("mixer.setAutomationMode", params ?? {}),
-        /**
-         * Let lanes overridden by hand play again.
-         * One lane (strip and target), every lane of a strip (strip only) or every lane of every strip (no params).
-         * Errors: NotFound.
-         */
-        reenableAutomation: (params) => this.caller.call("mixer.reenableAutomation", params ?? {}),
-        /**
-         * Hold or let go of a control, for touch and latch recording.
-         * A surface with touch-sensitive faders calls this when a fader is grabbed (down true) and released (false). Without it a control counts as held while it keeps moving and as let go after half a second without a change.
-         * Errors: NotFound.
-         */
-        touchControl: (params) => this.caller.call("mixer.touchControl", params ?? {}),
-        /**
-         * Move or copy every lane's points in a range of a strip.
-         * Points from `from` up to `to` (quarters on the strip's clock) move by `delta` quarters, replacing what was at the destination; with copy true the originals stay. Lanes with no point in the range are left alone. One undo step. clips.move and clips.duplicate do this themselves when automationFollowsClips is on.
-         * Errors: NotFound, InvalidValue, ShowLocked.
-         */
-        shiftAutomation: (params) => this.caller.call("mixer.shiftAutomation", params ?? {}),
-        /**
-         * Choose whether moving or duplicating a clip takes the automation under it along.
-         * Saved with the project. On by default.
-         */
-        setAutomationFollowsClips: (params) => this.caller.call("mixer.setAutomationFollowsClips", params ?? {}),
-        /**
          * List the parameters of the instrument or effect in a slot, with their values.
          * Built-in instruments, Faust modules (their sliders, knobs and buttons) and plugins have parameters. An empty slot has none.
          * Errors: NotFound.
@@ -548,6 +490,35 @@ export class GeneratedApi {
          * Errors: NotFound, InvalidValue, ShowLocked.
          */
         removeSlot: (params) => this.caller.call("mixer.removeSlot", params ?? {}),
+        /**
+         * Choose how a strip uses its automation: off, read, touch, latch or write.
+         * Recordings in progress on the strip end where they are. Undoable.
+         * Errors: NotFound.
+         */
+        setAutomationMode: (params) => this.caller.call("mixer.setAutomationMode", params ?? {}),
+        /**
+         * Let lanes overridden by hand play again.
+         * One lane (strip and target), every lane of a strip (strip only) or every lane of every strip (no params).
+         * Errors: NotFound.
+         */
+        reenableAutomation: (params) => this.caller.call("mixer.reenableAutomation", params ?? {}),
+        /**
+         * Hold or let go of a control, for touch and latch recording.
+         * A surface with touch-sensitive faders calls this when a fader is grabbed (down true) and released (false). Without it a control counts as held while it keeps moving and as let go after half a second without a change.
+         * Errors: NotFound.
+         */
+        touchControl: (params) => this.caller.call("mixer.touchControl", params ?? {}),
+        /**
+         * Move or copy every lane's points in a range of a strip.
+         * Points from `from` up to `to` (quarters on the strip's clock) move by `delta` quarters, replacing what was at the destination; with copy true the originals stay. Lanes with no point in the range are left alone. One undo step. clips.move and clips.duplicate do this themselves when automationFollowsClips is on.
+         * Errors: NotFound, InvalidValue, ShowLocked.
+         */
+        shiftAutomation: (params) => this.caller.call("mixer.shiftAutomation", params ?? {}),
+        /**
+         * Choose whether moving or duplicating a clip takes the automation under it along.
+         * Saved with the project. On by default.
+         */
+        setAutomationFollowsClips: (params) => this.caller.call("mixer.setAutomationFollowsClips", params ?? {}),
     };
     export = {
         /**
@@ -876,6 +847,55 @@ export class GeneratedApi {
          * Start the peaks and the late and dropout counts again.
          */
         reset: () => this.caller.call("performance.reset", {}),
+    };
+    midifx = {
+        /**
+         * The MIDI effects on a track, in the order notes meet them.
+         * MIDI effects sit in front of the instrument and change notes as they pass: clip notes, live playing and the track's pattern alike. What comes out of the last one is what the instrument, the inserts and the track's MIDI output get. Recordings keep what was played in, before the effects.
+         * Errors: NotFound, InvalidValue.
+         */
+        list: (params) => this.caller.call("midifx.list", params ?? {}),
+        /**
+         * Add a MIDI effect to a track: an arpeggiator, a chord, a scale, a Wasm MIDI effect or a plugin's MIDI effect.
+         * Built-ins load at once; modules and plugins load in the background (loading is true until they are ready; track.changed says when). Something that is not a MIDI effect stays in its place with an error and passes notes through. Use midifx.catalog for what is installed.
+         * Errors: NotFound, InvalidValue, LocalOnly, Unavailable, ShowLocked.
+         */
+        add: (params) => this.caller.call("midifx.add", params ?? {}),
+        /**
+         * Replace the MIDI effect in one place of a track's chain.
+         * Keeps its place and bypass; parameter values start again from the new effect's defaults.
+         * Errors: NotFound, InvalidValue, LocalOnly, Unavailable, ShowLocked.
+         */
+        set: (params) => this.caller.call("midifx.set", params ?? {}),
+        /**
+         * Take a MIDI effect out of a track's chain.
+         * Notes it was playing stop.
+         * Errors: NotFound, InvalidValue, ShowLocked.
+         */
+        remove: (params) => this.caller.call("midifx.remove", params ?? {}),
+        /**
+         * Move a MIDI effect to another place in the chain.
+         * The effects between shift over. Order matters: a scale before an arpeggiator corrects the held notes, after it corrects each step.
+         * Errors: NotFound, InvalidValue, ShowLocked.
+         */
+        move: (params) => this.caller.call("midifx.move", params ?? {}),
+        /**
+         * Turn a MIDI effect off (notes pass through) or back on.
+         * Safe during a show. Notes it was playing stop when it changes.
+         * Errors: NotFound, InvalidValue.
+         */
+        setBypass: (params) => this.caller.call("midifx.setBypass", params ?? {}),
+        /**
+         * Set a parameter of a MIDI effect.
+         * The value is clamped to the parameter's range (list parameters round to a whole number) and kept with the project. Safe during a show.
+         * Errors: NotFound, InvalidValue.
+         */
+        setParameter: (params) => this.caller.call("midifx.setParameter", params ?? {}),
+        /**
+         * What can go in a MIDI-effect chain on this computer.
+         * The built-in effects, then the WebAssembly MIDI effects that are turned on in Settings > Extensions (from the modules folders and from extensions such as the MIDI effects pack). Plugins are listed by the desktop app's plugin browser.
+         */
+        catalog: () => this.caller.call("midifx.catalog", {}),
     };
     constructor(caller) {
         this.caller = caller;
