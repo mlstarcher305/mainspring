@@ -464,7 +464,7 @@ signalbox slots set <track> <slot> <kind> [--name <string>] [--code <string>] [-
 
 - `<track>` (string): The track's id.
 - `<slot>` (integer): 0 is the instrument slot; 1 and up are the insert effects, in order. A slot past the end of the chain grows it (to at most 127), with empty slots between.
-- `<kind>` ("" | "builtin" | "faust" | "plugin" | "wasm"): What to load: "builtin" (by name: synth, sampler, click, tone), "faust" (Faust code), "wasm" (a WebAssembly module, see docs/WASM.md), "plugin" (a VST3 or Audio Unit by pluginId, desktop app only), or "" to empty the slot.
+- `<kind>` ("" | "builtin" | "faust" | "plugin" | "wasm" | "rack"): What to load: "builtin" (by name: synth, sampler, click, tone), "faust" (Faust code), "wasm" (a WebAssembly module, see docs/WASM.md), "plugin" (a VST3 or Audio Unit by pluginId, desktop app only), "rack" (chains of devices side by side; name "audio" or "instrument" for a new one, code for a saved one, see racks.get), or "" to empty the slot.
 - `--name` (string): Built-in instrument name (synth, sampler, click, tone), or a display name for Faust code or a WebAssembly module.
 - `--code` (string): Faust source code, for kind faust; or the module's bytes in base64, for kind wasm.
 - `--path` (string): A .dsp file (kind faust), a .wasm file (kind wasm), or for the built-in sampler a WAV file (played at the pitch of each note) or a folder of WAV files (a kit, one file per note from 36 up; a name starting with a note number or name such as "38 snare" or "D2 snare" picks the note). Faust and WebAssembly files are reloaded when they change. Only from programs on this computer.
@@ -475,6 +475,60 @@ Example, put the synth on the drums:
 
 ```sh
 signalbox slots set drums 0 builtin --name synth
+```
+
+## racks
+
+### signalbox racks get
+
+Read the rack in a slot: its chains, devices, zones and macros.
+
+```
+signalbox racks get <strip> <slot>
+```
+
+- `<strip>` (string): The track or group.
+- `<slot>` (integer): The slot that holds the rack.
+
+Example, read a new audio rack:
+
+```sh
+signalbox racks get drums 1
+```
+
+### signalbox racks set
+
+Change a rack: add or remove chains and devices, set zones, map macros.
+
+```
+signalbox racks set <strip> <slot> <rack>
+```
+
+- `<strip>` (string): The track or group.
+- `<slot>` (integer): The slot that holds the rack.
+- `<rack>` (json): The rack as racks.get gives it (errors is ignored).
+
+Example, a dry chain and a wet chain picked by the chain selector:
+
+```sh
+signalbox racks set drums 1 '{"type":"audio","chains":[{"id":"c1","name":"Dry","devices":[]},{"id":"c2","name":"Wet","select":[64,127],"devices":[]}],"macros":[{"name":"Space"}]}'
+```
+
+### signalbox racks group
+
+Put what a slot holds into a new rack, as its first chain.
+
+```
+signalbox racks group <strip> <slot>
+```
+
+- `<strip>` (string): The track or group.
+- `<slot>` (integer): The slot that holds the rack.
+
+Example, wrap the synth in an instrument rack:
+
+```sh
+signalbox racks group drums 0
 ```
 
 ## clips
@@ -660,7 +714,7 @@ signalbox mixer set-bus-slot <bus> <slot> <kind> [--name <string>] [--code <stri
 
 - `<bus>` (string): The bus.
 - `<slot>` (integer): 0 and up, in order. A slot past the end of the chain grows it (to at most 127).
-- `<kind>` ("" | "builtin" | "faust" | "plugin" | "wasm"): "faust", "plugin", "builtin", or "" to empty the slot.
+- `<kind>` ("" | "builtin" | "faust" | "plugin" | "wasm" | "rack"): "faust", "plugin", "builtin", or "" to empty the slot.
 - `--name` (string): A display name, or the built-in name.
 - `--code` (string): Faust source code, for kind faust.
 - `--path` (string): A .dsp file on this computer, for kind faust. Only from programs on this computer.

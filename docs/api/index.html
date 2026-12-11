@@ -71,6 +71,10 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#tracks.setMidiOutput">tracks.setMidiOutput</a>
 <h2>slots</h2>
 <a href="#slots.set">slots.set</a>
+<h2>racks</h2>
+<a href="#racks.get">racks.get</a>
+<a href="#racks.set">racks.set</a>
+<a href="#racks.group">racks.group</a>
 <h2>clips</h2>
 <a href="#clips.addMidi">clips.addMidi</a>
 <a href="#clips.addAudio">clips.addAudio</a>
@@ -306,6 +310,7 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#type-MidiOutput">MidiOutput</a>
 <a href="#type-TempoChange">TempoChange</a>
 <a href="#type-MeterChange">MeterChange</a>
+<a href="#type-Rack">Rack</a>
 </nav><main>
 <h1 class="title">Signalbox API</h1><p class="lead">Control Signalbox from outside the app. Every call is JSON-RPC 2.0 over a WebSocket at ws://&lt;host&gt;:7400/api, and most calls can also be sent as OSC messages over UDP to port 7401. This file is the single source of truth: the server validates every request against it, and the TypeScript SDK, the reference docs and the contract tests are generated from it.</p>
 <h2 class="sec">Concepts</h2>
@@ -1632,7 +1637,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 <table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
 <tr><td><code>track</code> <span class="req">required</span></td><td><code>TrackId</code></td><td>The track's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
 <tr><td><code>slot</code> <span class="req">required</span></td><td><code>number</code></td><td>0 is the instrument slot; 1 and up are the insert effects, in order. A slot past the end of the chain grows it (to at most 127), with empty slots between. <span style="color:var(--muted)">(≥ 0, ≤ 127)</span></td></tr>
-<tr><td><code>kind</code> <span class="req">required</span></td><td><code>SlotKind</code></td><td>What to load: &quot;builtin&quot; (by name: synth, sampler, click, tone), &quot;faust&quot; (Faust code), &quot;wasm&quot; (a WebAssembly module, see docs/WASM.md), &quot;plugin&quot; (a VST3 or Audio Unit by pluginId, desktop app only), or &quot;&quot; to empty the slot. <span style="color:var(--muted)">(one of &quot;&quot;, &quot;builtin&quot;, &quot;faust&quot;, &quot;plugin&quot;, &quot;wasm&quot;)</span></td></tr>
+<tr><td><code>kind</code> <span class="req">required</span></td><td><code>SlotKind</code></td><td>What to load: &quot;builtin&quot; (by name: synth, sampler, click, tone), &quot;faust&quot; (Faust code), &quot;wasm&quot; (a WebAssembly module, see docs/WASM.md), &quot;plugin&quot; (a VST3 or Audio Unit by pluginId, desktop app only), &quot;rack&quot; (chains of devices side by side; name &quot;audio&quot; or &quot;instrument&quot; for a new one, code for a saved one, see racks.get), or &quot;&quot; to empty the slot. <span style="color:var(--muted)">(one of &quot;&quot;, &quot;builtin&quot;, &quot;faust&quot;, &quot;plugin&quot;, &quot;wasm&quot;, &quot;rack&quot;)</span></td></tr>
 <tr><td><code>name</code></td><td><code>string</code></td><td>Built-in instrument name (synth, sampler, click, tone), or a display name for Faust code or a WebAssembly module. <span style="color:var(--muted)">(up to 200 characters)</span></td></tr>
 <tr><td><code>code</code></td><td><code>string</code></td><td>Faust source code, for kind faust; or the module's bytes in base64, for kind wasm. <span style="color:var(--muted)">(up to 1000000 characters)</span></td></tr>
 <tr><td><code>path</code></td><td><code>string</code></td><td>A .dsp file (kind faust), a .wasm file (kind wasm), or for the built-in sampler a WAV file (played at the pitch of each note) or a folder of WAV files (a kit, one file per note from 36 up; a name starting with a note number or name such as &quot;38 snare&quot; or &quot;D2 snare&quot; picks the note). Faust and WebAssembly files are reloaded when they change. Only from programs on this computer. <span style="color:var(--muted)">(up to 4096 characters)</span></td></tr>
@@ -1711,6 +1716,175 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   &quot;bypassedForCpu&quot;: false
 }</pre></div></div>
 <div class="lbl">OSC</div><pre>/signalbox/slots/set &quot;bells&quot; 0 &quot;builtin&quot; &quot;sampler&quot;</pre>
+</section>
+<h2 class="sec">racks</h2>
+<section class="m" id="racks.get"><h3>racks.get</h3><p class="sum">Read the rack in a slot: its chains, devices, zones and macros.</p>
+<p class="desc">Load a new rack with slots.set kind &quot;rack&quot; (name &quot;audio&quot; or &quot;instrument&quot;), or wrap what a slot holds with racks.group. Its knobs are ordinary parameters of the slot: see mixer.parameters.</p>
+<div class="tags"><span class="tag">OSC /signalbox/racks/get strip slot</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>strip</code> <span class="req">required</span></td><td><code>StripId</code></td><td>The track or group. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>slot</code> <span class="req">required</span></td><td><code>number</code></td><td>The slot that holds the rack. <span style="color:var(--muted)">(≥ 0, ≤ 127)</span></td></tr>
+</table>
+<div>Result: <code><a href="#type-Rack">Rack</a></code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Read a new audio rack <span style="font-weight:400">(after slots.set)</span></div>
+<pre>await ms.racks.get({ strip: &quot;drums&quot;, slot: 1 });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;racks.get&quot;,
+  &quot;params&quot;: {
+    &quot;strip&quot;: &quot;drums&quot;,
+    &quot;slot&quot;: 1
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;type&quot;: &quot;audio&quot;,
+  &quot;nextId&quot;: 2,
+  &quot;chains&quot;: [
+    {
+      &quot;id&quot;: &quot;c1&quot;,
+      &quot;name&quot;: &quot;Chain 1&quot;,
+      &quot;devices&quot;: []
+    }
+  ],
+  &quot;macros&quot;: [
+    {},
+    {},
+    {},
+    {},
+    {},
+    {},
+    {},
+    {}
+  ],
+  &quot;errors&quot;: {}
+}</pre></div></div>
+<div class="lbl">OSC</div><pre>/signalbox/racks/get &quot;drums&quot; 1</pre>
+</section>
+<section class="m" id="racks.set"><h3>racks.set</h3><p class="sum">Change a rack: add or remove chains and devices, set zones, map macros.</p>
+<p class="desc">Send the whole rack back with your changes. Devices whose id and source stay the same keep running (with their sound and settings); new ones load now, removed ones stop. Give new chains and devices new ids (c and d followed by a number, see nextId). A macro moves each mapped device parameter from min (macro at 0) to max (macro at 1). One undo step.</p>
+<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends slot.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>strip</code> <span class="req">required</span></td><td><code>StripId</code></td><td>The track or group. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>slot</code> <span class="req">required</span></td><td><code>number</code></td><td>The slot that holds the rack. <span style="color:var(--muted)">(≥ 0, ≤ 127)</span></td></tr>
+<tr><td><code>rack</code> <span class="req">required</span></td><td><code>Rack</code></td><td>The rack as racks.get gives it (errors is ignored).</td></tr>
+</table>
+<div>Result: <code><a href="#type-Rack">Rack</a></code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value, <code>1003</code> Capability unavailable, <code>1007</code> Only from this computer, <code>1010</code> Show-safe mode is on</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">A dry chain and a wet chain picked by the chain selector <span style="font-weight:400">(after slots.set)</span></div>
+<pre>await ms.racks.set({ strip: &quot;drums&quot;, slot: 1, rack: {type: &quot;audio&quot;, chains: [{id: &quot;c1&quot;, name: &quot;Dry&quot;, devices: []}, {id: &quot;c2&quot;, name: &quot;Wet&quot;, select: [64, 127], devices: []}], macros: [{name: &quot;Space&quot;}]} });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;racks.set&quot;,
+  &quot;params&quot;: {
+    &quot;strip&quot;: &quot;drums&quot;,
+    &quot;slot&quot;: 1,
+    &quot;rack&quot;: {
+      &quot;type&quot;: &quot;audio&quot;,
+      &quot;chains&quot;: [
+        {
+          &quot;id&quot;: &quot;c1&quot;,
+          &quot;name&quot;: &quot;Dry&quot;,
+          &quot;devices&quot;: []
+        },
+        {
+          &quot;id&quot;: &quot;c2&quot;,
+          &quot;name&quot;: &quot;Wet&quot;,
+          &quot;select&quot;: [
+            64,
+            127
+          ],
+          &quot;devices&quot;: []
+        }
+      ],
+      &quot;macros&quot;: [
+        {
+          &quot;name&quot;: &quot;Space&quot;
+        }
+      ]
+    }
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;type&quot;: &quot;audio&quot;,
+  &quot;nextId&quot;: 3,
+  &quot;chains&quot;: [
+    {
+      &quot;id&quot;: &quot;c1&quot;,
+      &quot;name&quot;: &quot;Dry&quot;,
+      &quot;devices&quot;: []
+    },
+    {
+      &quot;id&quot;: &quot;c2&quot;,
+      &quot;name&quot;: &quot;Wet&quot;,
+      &quot;select&quot;: [
+        64,
+        127
+      ],
+      &quot;devices&quot;: []
+    }
+  ],
+  &quot;macros&quot;: [
+    {
+      &quot;name&quot;: &quot;Space&quot;
+    }
+  ],
+  &quot;errors&quot;: {}
+}</pre></div></div>
+</section>
+<section class="m" id="racks.group"><h3>racks.group</h3><p class="sum">Put what a slot holds into a new rack, as its first chain.</p>
+<p class="desc">The device keeps its settings, parameter values, automation and controls (their targets move from param:SLOT:ID to param:SLOT:dN.ID). An instrument slot becomes an instrument rack, an effect an audio rack. One undo step.</p>
+<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">OSC /signalbox/racks/group strip slot</span><span class="tag">sends slot.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>strip</code> <span class="req">required</span></td><td><code>StripId</code></td><td>The track or group. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>slot</code> <span class="req">required</span></td><td><code>number</code></td><td>The slot that holds the rack. <span style="color:var(--muted)">(≥ 0, ≤ 127)</span></td></tr>
+</table>
+<div>Result: <code><a href="#type-Rack">Rack</a></code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value, <code>1010</code> Show-safe mode is on</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Wrap the synth in an instrument rack <span style="font-weight:400">(after slots.set)</span></div>
+<pre>await ms.racks.group({ strip: &quot;drums&quot;, slot: 0 });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;racks.group&quot;,
+  &quot;params&quot;: {
+    &quot;strip&quot;: &quot;drums&quot;,
+    &quot;slot&quot;: 0
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;type&quot;: &quot;instrument&quot;,
+  &quot;nextId&quot;: 3,
+  &quot;chains&quot;: [
+    {
+      &quot;id&quot;: &quot;c1&quot;,
+      &quot;name&quot;: &quot;Chain 1&quot;,
+      &quot;devices&quot;: [
+        {
+          &quot;id&quot;: &quot;d2&quot;,
+          &quot;spec&quot;: {
+            &quot;kind&quot;: &quot;builtin&quot;,
+            &quot;name&quot;: &quot;synth&quot;
+          }
+        }
+      ]
+    }
+  ],
+  &quot;macros&quot;: [
+    {},
+    {},
+    {},
+    {},
+    {},
+    {},
+    {},
+    {}
+  ],
+  &quot;errors&quot;: {}
+}</pre></div></div>
+<div class="lbl">OSC</div><pre>/signalbox/racks/group &quot;drums&quot; 0</pre>
 </section>
 <h2 class="sec">clips</h2>
 <section class="m" id="clips.addMidi"><h3>clips.addMidi</h3><p class="sum">Add a MIDI clip to a track.</p>
@@ -3209,7 +3383,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 <table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
 <tr><td><code>bus</code> <span class="req">required</span></td><td><code>BusId</code></td><td>The bus. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
 <tr><td><code>slot</code> <span class="req">required</span></td><td><code>number</code></td><td>0 and up, in order. A slot past the end of the chain grows it (to at most 127). <span style="color:var(--muted)">(≥ 0, ≤ 127)</span></td></tr>
-<tr><td><code>kind</code> <span class="req">required</span></td><td><code>SlotKind</code></td><td>&quot;faust&quot;, &quot;plugin&quot;, &quot;builtin&quot;, or &quot;&quot; to empty the slot. <span style="color:var(--muted)">(one of &quot;&quot;, &quot;builtin&quot;, &quot;faust&quot;, &quot;plugin&quot;, &quot;wasm&quot;)</span></td></tr>
+<tr><td><code>kind</code> <span class="req">required</span></td><td><code>SlotKind</code></td><td>&quot;faust&quot;, &quot;plugin&quot;, &quot;builtin&quot;, or &quot;&quot; to empty the slot. <span style="color:var(--muted)">(one of &quot;&quot;, &quot;builtin&quot;, &quot;faust&quot;, &quot;plugin&quot;, &quot;wasm&quot;, &quot;rack&quot;)</span></td></tr>
 <tr><td><code>name</code></td><td><code>string</code></td><td>A display name, or the built-in name. <span style="color:var(--muted)">(up to 200 characters)</span></td></tr>
 <tr><td><code>code</code></td><td><code>string</code></td><td>Faust source code, for kind faust. <span style="color:var(--muted)">(up to 200000 characters)</span></td></tr>
 <tr><td><code>path</code></td><td><code>string</code></td><td>A .dsp file on this computer, for kind faust. Only from programs on this computer. <span style="color:var(--muted)">(up to 4096 characters)</span></td></tr>
@@ -7524,7 +7698,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 <section class="m" id="type-ClipPlayer"><h3>ClipPlayer</h3><p class="desc">How a track plays audio clips that follow the tempo. stretch keeps their pitch while the tempo moves (the time stretcher). varispeed plays them faster or slower like tape, so pitch follows speed; on a varispeed track new audio clips follow the tempo from the start. Clips at their own speed play the same either way.</p>
 <pre>type ClipPlayer = &quot;stretch&quot; | &quot;varispeed&quot;;</pre></section>
 <section class="m" id="type-SlotKind"><h3>SlotKind</h3>
-<pre>type SlotKind = &quot;&quot; | &quot;builtin&quot; | &quot;faust&quot; | &quot;plugin&quot; | &quot;wasm&quot;;</pre></section>
+<pre>type SlotKind = &quot;&quot; | &quot;builtin&quot; | &quot;faust&quot; | &quot;plugin&quot; | &quot;wasm&quot; | &quot;rack&quot;;</pre></section>
 <section class="m" id="type-TrackSummary"><h3>TrackSummary</h3>
 <pre>type TrackSummary = {
   id: TrackId;
@@ -8319,6 +8493,44 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   bar: number;
   numerator: number;
   denominator: 1 | 2 | 4 | 8 | 16 | 32;
+};</pre></section>
+<section class="m" id="type-Rack"><h3>Rack</h3><p class="desc">A rack: chains of devices side by side in one slot (slot kind &quot;rack&quot;, its spec in the slot's code). An audio rack gives every chain the slot's input and adds their outputs; an instrument rack sends each note to the chains whose key and velocity zones take it. Everything playable is a parameter of the slot: macro1..macroN (0..1), select (chain selector 0..127), &lt;chain&gt;.vol (0..2), &lt;chain&gt;.pan, &lt;chain&gt;.on, &lt;device&gt;.on and &lt;device&gt;.&lt;param id&gt;, so mixer.setParameter, automation and MIDI learn work on them.</p>
+<pre>type Rack = {
+  type: &quot;audio&quot; | &quot;instrument&quot;;
+  /** Next free number for new chain (c) and device (d) ids. */
+  nextId?: number;
+  chains: {
+    /** Like c1. Stays the same for the chain's life. */
+    id: string;
+    name?: string;
+    /** Lowest and highest note this chain plays (instrument racks). Default [0, 127]. */
+    keys?: number[];
+    /** Velocities this chain plays (instrument racks). Default [1, 127]. */
+    velocities?: number[];
+    /** Chain selector values that turn this chain on. Default [0, 127]. */
+    select?: number[];
+    devices?: {
+      /** Like d2. Stays the same for the device's life; devices keep running while ids stay. */
+      id: string;
+      /** What to load, as for slots.set: kind (builtin, faust, wasm, plugin), name, code, path, pluginId, sandbox, state. */
+      spec: {
+        kind: string;
+      };
+    }[];
+  }[];
+  macros: {
+    name?: string;
+    maps?: {
+      device: string;
+      param: string;
+      /** The parameter's value at macro 0. */
+      min?: number;
+      /** The parameter's value at macro 1. */
+      max?: number;
+    }[];
+  }[];
+  /** Devices that failed to load, by id, with why. Read only. */
+  errors?: Record&lt;string, unknown&gt;;
 };</pre></section>
 <h2 class="sec">Error codes</h2><table><tr><th>Code</th><th>Name</th><th>Meaning</th></tr>
 <tr><td><code>1001</code></td><td>NotFound</td><td>Not found: Names the clock or track that does not exist.</td></tr>

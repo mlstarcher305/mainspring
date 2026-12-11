@@ -897,9 +897,10 @@ export const tools = [
             "builtin",
             "faust",
             "plugin",
-            "wasm"
+            "wasm",
+            "rack"
           ],
-          "description": "What to load: \"builtin\" (by name: synth, sampler, click, tone), \"faust\" (Faust code), \"wasm\" (a WebAssembly module, see docs/WASM.md), \"plugin\" (a VST3 or Audio Unit by pluginId, desktop app only), or \"\" to empty the slot."
+          "description": "What to load: \"builtin\" (by name: synth, sampler, click, tone), \"faust\" (Faust code), \"wasm\" (a WebAssembly module, see docs/WASM.md), \"plugin\" (a VST3 or Audio Unit by pluginId, desktop app only), \"rack\" (chains of devices side by side; name \"audio\" or \"instrument\" for a new one, code for a saved one, see racks.get), or \"\" to empty the slot."
         },
         "name": {
           "type": "string",
@@ -931,6 +932,254 @@ export const tools = [
         "track",
         "slot",
         "kind"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "racks_get",
+    "method": "racks.get",
+    "description": "Read the rack in a slot: its chains, devices, zones and macros.\n\nLoad a new rack with slots.set kind \"rack\" (name \"audio\" or \"instrument\"), or wrap what a slot holds with racks.group. Its knobs are ordinary parameters of the slot: see mixer.parameters.\n\nCan fail with: 1001 Not found.\n\nExample (Read a new audio rack): {\"strip\":\"drums\",\"slot\":1}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "strip": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The track or group."
+        },
+        "slot": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 127,
+          "description": "The slot that holds the rack."
+        }
+      },
+      "required": [
+        "strip",
+        "slot"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "racks_set",
+    "method": "racks.set",
+    "description": "Change a rack: add or remove chains and devices, set zones, map macros.\n\nSend the whole rack back with your changes. Devices whose id and source stay the same keep running (with their sound and settings); new ones load now, removed ones stop. Give new chains and devices new ids (c and d followed by a number, see nextId). A macro moves each mapped device parameter from min (macro at 0) to max (macro at 1). One undo step.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1003 Capability unavailable; 1007 Only from this computer; 1010 Show-safe mode is on.\n\nExample (A dry chain and a wet chain picked by the chain selector): {\"strip\":\"drums\",\"slot\":1,\"rack\":{\"type\":\"audio\",\"chains\":[{\"id\":\"c1\",\"name\":\"Dry\",\"devices\":[]},{\"id\":\"c2\",\"name\":\"Wet\",\"select\":[64,127],\"devices\":[]}],\"macros\":[{\"name\":\"Space\"}]}}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "strip": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The track or group."
+        },
+        "slot": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 127,
+          "description": "The slot that holds the rack."
+        },
+        "rack": {
+          "type": "object",
+          "description": "The rack as racks.get gives it (errors is ignored).",
+          "required": [
+            "type",
+            "chains",
+            "macros"
+          ],
+          "properties": {
+            "type": {
+              "type": "string",
+              "enum": [
+                "audio",
+                "instrument"
+              ]
+            },
+            "nextId": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "Next free number for new chain (c) and device (d) ids."
+            },
+            "chains": {
+              "type": "array",
+              "maxItems": 32,
+              "items": {
+                "type": "object",
+                "required": [
+                  "id"
+                ],
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "description": "Like c1. Stays the same for the chain's life."
+                  },
+                  "name": {
+                    "type": "string",
+                    "maxLength": 200
+                  },
+                  "keys": {
+                    "type": "array",
+                    "items": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 127
+                    },
+                    "minItems": 2,
+                    "maxItems": 2,
+                    "description": "Lowest and highest note this chain plays (instrument racks). Default [0, 127]."
+                  },
+                  "velocities": {
+                    "type": "array",
+                    "items": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 127
+                    },
+                    "minItems": 2,
+                    "maxItems": 2,
+                    "description": "Velocities this chain plays (instrument racks). Default [1, 127]."
+                  },
+                  "select": {
+                    "type": "array",
+                    "items": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 127
+                    },
+                    "minItems": 2,
+                    "maxItems": 2,
+                    "description": "Chain selector values that turn this chain on. Default [0, 127]."
+                  },
+                  "devices": {
+                    "type": "array",
+                    "maxItems": 64,
+                    "items": {
+                      "type": "object",
+                      "required": [
+                        "id",
+                        "spec"
+                      ],
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "description": "Like d2. Stays the same for the device's life; devices keep running while ids stay."
+                        },
+                        "spec": {
+                          "type": "object",
+                          "description": "What to load, as for slots.set: kind (builtin, faust, wasm, plugin), name, code, path, pluginId, sandbox, state.",
+                          "required": [
+                            "kind"
+                          ],
+                          "properties": {
+                            "kind": {
+                              "type": "string"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "macros": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 16,
+              "items": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "maxLength": 200
+                  },
+                  "maps": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "required": [
+                        "device",
+                        "param"
+                      ],
+                      "properties": {
+                        "device": {
+                          "type": "string"
+                        },
+                        "param": {
+                          "type": "string"
+                        },
+                        "min": {
+                          "type": "number",
+                          "description": "The parameter's value at macro 0."
+                        },
+                        "max": {
+                          "type": "number",
+                          "description": "The parameter's value at macro 1."
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "errors": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "string"
+              },
+              "description": "Devices that failed to load, by id, with why. Read only."
+            }
+          }
+        }
+      },
+      "required": [
+        "strip",
+        "slot",
+        "rack"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "racks_group",
+    "method": "racks.group",
+    "description": "Put what a slot holds into a new rack, as its first chain.\n\nThe device keeps its settings, parameter values, automation and controls (their targets move from param:SLOT:ID to param:SLOT:dN.ID). An instrument slot becomes an instrument rack, an effect an audio rack. One undo step.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (Wrap the synth in an instrument rack): {\"strip\":\"drums\",\"slot\":0}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "strip": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The track or group."
+        },
+        "slot": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 127,
+          "description": "The slot that holds the rack."
+        }
+      },
+      "required": [
+        "strip",
+        "slot"
       ],
       "additionalProperties": false
     },
@@ -1375,7 +1624,8 @@ export const tools = [
             "builtin",
             "faust",
             "plugin",
-            "wasm"
+            "wasm",
+            "rack"
           ],
           "description": "\"faust\", \"plugin\", \"builtin\", or \"\" to empty the slot."
         },

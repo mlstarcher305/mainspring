@@ -961,9 +961,10 @@ export const commands = [
           "builtin",
           "faust",
           "plugin",
-          "wasm"
+          "wasm",
+          "rack"
         ],
-        "description": "What to load: \"builtin\" (by name: synth, sampler, click, tone), \"faust\" (Faust code), \"wasm\" (a WebAssembly module, see docs/WASM.md), \"plugin\" (a VST3 or Audio Unit by pluginId, desktop app only), or \"\" to empty the slot."
+        "description": "What to load: \"builtin\" (by name: synth, sampler, click, tone), \"faust\" (Faust code), \"wasm\" (a WebAssembly module, see docs/WASM.md), \"plugin\" (a VST3 or Audio Unit by pluginId, desktop app only), \"rack\" (chains of devices side by side; name \"audio\" or \"instrument\" for a new one, code for a saved one, see racks.get), or \"\" to empty the slot."
       },
       {
         "name": "name",
@@ -1016,6 +1017,117 @@ export const commands = [
         "builtin",
         "--name",
         "synth"
+      ]
+    }
+  },
+  {
+    "namespace": "racks",
+    "verb": "get",
+    "method": "racks.get",
+    "summary": "Read the rack in a slot: its chains, devices, zones and macros.",
+    "description": "Load a new rack with slots.set kind \"rack\" (name \"audio\" or \"instrument\"), or wrap what a slot holds with racks.group. Its knobs are ordinary parameters of the slot: see mixer.parameters.",
+    "params": [
+      {
+        "name": "strip",
+        "flag": "strip",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The track or group."
+      },
+      {
+        "name": "slot",
+        "flag": "slot",
+        "required": true,
+        "positional": true,
+        "type": "integer",
+        "description": "The slot that holds the rack."
+      }
+    ],
+    "example": {
+      "name": "Read a new audio rack",
+      "argv": [
+        "racks",
+        "get",
+        "drums",
+        "1"
+      ]
+    }
+  },
+  {
+    "namespace": "racks",
+    "verb": "set",
+    "method": "racks.set",
+    "summary": "Change a rack: add or remove chains and devices, set zones, map macros.",
+    "description": "Send the whole rack back with your changes. Devices whose id and source stay the same keep running (with their sound and settings); new ones load now, removed ones stop. Give new chains and devices new ids (c and d followed by a number, see nextId). A macro moves each mapped device parameter from min (macro at 0) to max (macro at 1). One undo step.",
+    "params": [
+      {
+        "name": "strip",
+        "flag": "strip",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The track or group."
+      },
+      {
+        "name": "slot",
+        "flag": "slot",
+        "required": true,
+        "positional": true,
+        "type": "integer",
+        "description": "The slot that holds the rack."
+      },
+      {
+        "name": "rack",
+        "flag": "rack",
+        "required": true,
+        "positional": true,
+        "type": "json",
+        "description": "The rack as racks.get gives it (errors is ignored)."
+      }
+    ],
+    "example": {
+      "name": "A dry chain and a wet chain picked by the chain selector",
+      "argv": [
+        "racks",
+        "set",
+        "drums",
+        "1",
+        "{\"type\":\"audio\",\"chains\":[{\"id\":\"c1\",\"name\":\"Dry\",\"devices\":[]},{\"id\":\"c2\",\"name\":\"Wet\",\"select\":[64,127],\"devices\":[]}],\"macros\":[{\"name\":\"Space\"}]}"
+      ]
+    }
+  },
+  {
+    "namespace": "racks",
+    "verb": "group",
+    "method": "racks.group",
+    "summary": "Put what a slot holds into a new rack, as its first chain.",
+    "description": "The device keeps its settings, parameter values, automation and controls (their targets move from param:SLOT:ID to param:SLOT:dN.ID). An instrument slot becomes an instrument rack, an effect an audio rack. One undo step.",
+    "params": [
+      {
+        "name": "strip",
+        "flag": "strip",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The track or group."
+      },
+      {
+        "name": "slot",
+        "flag": "slot",
+        "required": true,
+        "positional": true,
+        "type": "integer",
+        "description": "The slot that holds the rack."
+      }
+    ],
+    "example": {
+      "name": "Wrap the synth in an instrument rack",
+      "argv": [
+        "racks",
+        "group",
+        "drums",
+        "0"
       ]
     }
   },
@@ -1427,7 +1539,8 @@ export const commands = [
           "builtin",
           "faust",
           "plugin",
-          "wasm"
+          "wasm",
+          "rack"
         ],
         "description": "\"faust\", \"plugin\", \"builtin\", or \"\" to empty the slot."
       },

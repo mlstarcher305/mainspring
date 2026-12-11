@@ -2560,7 +2560,7 @@
         },
         {
           "name": "kind",
-          "description": "What to load: \"builtin\" (by name: synth, sampler, click, tone), \"faust\" (Faust code), \"wasm\" (a WebAssembly module, see docs/WASM.md), \"plugin\" (a VST3 or Audio Unit by pluginId, desktop app only), or \"\" to empty the slot.",
+          "description": "What to load: \"builtin\" (by name: synth, sampler, click, tone), \"faust\" (Faust code), \"wasm\" (a WebAssembly module, see docs/WASM.md), \"plugin\" (a VST3 or Audio Unit by pluginId, desktop app only), \"rack\" (chains of devices side by side; name \"audio\" or \"instrument\" for a new one, code for a saved one, see racks.get), or \"\" to empty the slot.",
           "required": true,
           "schema": {
             "$ref": "#/components/schemas/SlotKind"
@@ -2764,6 +2764,371 @@
       ],
       "x-permission": "slots",
       "x-show-lock": true
+    },
+    {
+      "name": "racks.get",
+      "summary": "Read the rack in a slot: its chains, devices, zones and macros.",
+      "description": "Load a new rack with slots.set kind \"rack\" (name \"audio\" or \"instrument\"), or wrap what a slot holds with racks.group. Its knobs are ordinary parameters of the slot: see mixer.parameters.",
+      "params": [
+        {
+          "name": "strip",
+          "description": "The track or group.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/StripId"
+          }
+        },
+        {
+          "name": "slot",
+          "description": "The slot that holds the rack.",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 127
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "$ref": "#/components/schemas/Rack"
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        }
+      ],
+      "x-osc": {
+        "args": [
+          "strip",
+          "slot"
+        ]
+      },
+      "x-emits": [],
+      "x-permission": "slots",
+      "examples": [
+        {
+          "name": "Read a new audio rack",
+          "params": [
+            {
+              "name": "strip",
+              "value": "drums"
+            },
+            {
+              "name": "slot",
+              "value": 1
+            }
+          ],
+          "x-setup": [
+            {
+              "method": "slots.set",
+              "params": {
+                "track": "drums",
+                "slot": 1,
+                "kind": "rack",
+                "name": "audio"
+              }
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "type": "audio",
+              "nextId": 2,
+              "chains": [
+                {
+                  "id": "c1",
+                  "name": "Chain 1",
+                  "devices": []
+                }
+              ],
+              "macros": [
+                {},
+                {},
+                {},
+                {},
+                {},
+                {},
+                {},
+                {}
+              ],
+              "errors": {}
+            }
+          },
+          "x-check": [
+            "/type",
+            "/chains/0/id"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "racks.set",
+      "summary": "Change a rack: add or remove chains and devices, set zones, map macros.",
+      "description": "Send the whole rack back with your changes. Devices whose id and source stay the same keep running (with their sound and settings); new ones load now, removed ones stop. Give new chains and devices new ids (c and d followed by a number, see nextId). A macro moves each mapped device parameter from min (macro at 0) to max (macro at 1). One undo step.",
+      "params": [
+        {
+          "name": "strip",
+          "description": "The track or group.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/StripId"
+          }
+        },
+        {
+          "name": "slot",
+          "description": "The slot that holds the rack.",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 127
+          }
+        },
+        {
+          "name": "rack",
+          "description": "The rack as racks.get gives it (errors is ignored).",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/Rack"
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "$ref": "#/components/schemas/Rack"
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/InvalidValue"
+        },
+        {
+          "$ref": "#/components/errors/Unavailable"
+        },
+        {
+          "$ref": "#/components/errors/LocalOnly"
+        },
+        {
+          "$ref": "#/components/errors/ShowLocked"
+        }
+      ],
+      "x-emits": [
+        "slot.changed"
+      ],
+      "x-permission": "slots",
+      "x-show-lock": true,
+      "examples": [
+        {
+          "name": "A dry chain and a wet chain picked by the chain selector",
+          "params": [
+            {
+              "name": "strip",
+              "value": "drums"
+            },
+            {
+              "name": "slot",
+              "value": 1
+            },
+            {
+              "name": "rack",
+              "value": {
+                "type": "audio",
+                "chains": [
+                  {
+                    "id": "c1",
+                    "name": "Dry",
+                    "devices": []
+                  },
+                  {
+                    "id": "c2",
+                    "name": "Wet",
+                    "select": [
+                      64,
+                      127
+                    ],
+                    "devices": []
+                  }
+                ],
+                "macros": [
+                  {
+                    "name": "Space"
+                  }
+                ]
+              }
+            }
+          ],
+          "x-setup": [
+            {
+              "method": "slots.set",
+              "params": {
+                "track": "drums",
+                "slot": 1,
+                "kind": "rack",
+                "name": "audio"
+              }
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "type": "audio",
+              "nextId": 3,
+              "chains": [
+                {
+                  "id": "c1",
+                  "name": "Dry",
+                  "devices": []
+                },
+                {
+                  "id": "c2",
+                  "name": "Wet",
+                  "select": [
+                    64,
+                    127
+                  ],
+                  "devices": []
+                }
+              ],
+              "macros": [
+                {
+                  "name": "Space"
+                }
+              ],
+              "errors": {}
+            }
+          },
+          "x-check": [
+            "/chains/1/id",
+            "/chains/1/select",
+            "/macros/0/name"
+          ]
+        }
+      ],
+      "x-osc": null
+    },
+    {
+      "name": "racks.group",
+      "summary": "Put what a slot holds into a new rack, as its first chain.",
+      "description": "The device keeps its settings, parameter values, automation and controls (their targets move from param:SLOT:ID to param:SLOT:dN.ID). An instrument slot becomes an instrument rack, an effect an audio rack. One undo step.",
+      "params": [
+        {
+          "name": "strip",
+          "description": "The track or group.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/StripId"
+          }
+        },
+        {
+          "name": "slot",
+          "description": "The slot that holds the rack.",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 127
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "$ref": "#/components/schemas/Rack"
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/InvalidValue"
+        },
+        {
+          "$ref": "#/components/errors/ShowLocked"
+        }
+      ],
+      "x-emits": [
+        "slot.changed"
+      ],
+      "x-permission": "slots",
+      "x-show-lock": true,
+      "x-osc": {
+        "args": [
+          "strip",
+          "slot"
+        ]
+      },
+      "examples": [
+        {
+          "name": "Wrap the synth in an instrument rack",
+          "params": [
+            {
+              "name": "strip",
+              "value": "drums"
+            },
+            {
+              "name": "slot",
+              "value": 0
+            }
+          ],
+          "x-setup": [
+            {
+              "method": "slots.set",
+              "params": {
+                "track": "drums",
+                "slot": 0,
+                "kind": "builtin",
+                "name": "synth"
+              }
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "type": "instrument",
+              "nextId": 3,
+              "chains": [
+                {
+                  "id": "c1",
+                  "name": "Chain 1",
+                  "devices": [
+                    {
+                      "id": "d2",
+                      "spec": {
+                        "kind": "builtin",
+                        "name": "synth"
+                      }
+                    }
+                  ]
+                }
+              ],
+              "macros": [
+                {},
+                {},
+                {},
+                {},
+                {},
+                {},
+                {},
+                {}
+              ],
+              "errors": {}
+            }
+          },
+          "x-check": [
+            "/type",
+            "/chains/0/devices/0/spec/kind",
+            "/chains/0/devices/0/spec/name"
+          ]
+        }
+      ]
     },
     {
       "name": "clips.addMidi",
@@ -15237,7 +15602,8 @@
           "builtin",
           "faust",
           "plugin",
-          "wasm"
+          "wasm",
+          "rack"
         ]
       },
       "TrackSummary": {
@@ -17886,6 +18252,158 @@
               16,
               32
             ]
+          }
+        }
+      },
+      "Rack": {
+        "type": "object",
+        "description": "A rack: chains of devices side by side in one slot (slot kind \"rack\", its spec in the slot's code). An audio rack gives every chain the slot's input and adds their outputs; an instrument rack sends each note to the chains whose key and velocity zones take it. Everything playable is a parameter of the slot: macro1..macroN (0..1), select (chain selector 0..127), <chain>.vol (0..2), <chain>.pan, <chain>.on, <device>.on and <device>.<param id>, so mixer.setParameter, automation and MIDI learn work on them.",
+        "required": [
+          "type",
+          "chains",
+          "macros"
+        ],
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "audio",
+              "instrument"
+            ]
+          },
+          "nextId": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Next free number for new chain (c) and device (d) ids."
+          },
+          "chains": {
+            "type": "array",
+            "maxItems": 32,
+            "items": {
+              "type": "object",
+              "required": [
+                "id"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "description": "Like c1. Stays the same for the chain's life."
+                },
+                "name": {
+                  "type": "string",
+                  "maxLength": 200
+                },
+                "keys": {
+                  "type": "array",
+                  "items": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 127
+                  },
+                  "minItems": 2,
+                  "maxItems": 2,
+                  "description": "Lowest and highest note this chain plays (instrument racks). Default [0, 127]."
+                },
+                "velocities": {
+                  "type": "array",
+                  "items": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 127
+                  },
+                  "minItems": 2,
+                  "maxItems": 2,
+                  "description": "Velocities this chain plays (instrument racks). Default [1, 127]."
+                },
+                "select": {
+                  "type": "array",
+                  "items": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 127
+                  },
+                  "minItems": 2,
+                  "maxItems": 2,
+                  "description": "Chain selector values that turn this chain on. Default [0, 127]."
+                },
+                "devices": {
+                  "type": "array",
+                  "maxItems": 64,
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "id",
+                      "spec"
+                    ],
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "description": "Like d2. Stays the same for the device's life; devices keep running while ids stay."
+                      },
+                      "spec": {
+                        "type": "object",
+                        "description": "What to load, as for slots.set: kind (builtin, faust, wasm, plugin), name, code, path, pluginId, sandbox, state.",
+                        "required": [
+                          "kind"
+                        ],
+                        "properties": {
+                          "kind": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "macros": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 16,
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "maxLength": 200
+                },
+                "maps": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "device",
+                      "param"
+                    ],
+                    "properties": {
+                      "device": {
+                        "type": "string"
+                      },
+                      "param": {
+                        "type": "string"
+                      },
+                      "min": {
+                        "type": "number",
+                        "description": "The parameter's value at macro 0."
+                      },
+                      "max": {
+                        "type": "number",
+                        "description": "The parameter's value at macro 1."
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "errors": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Devices that failed to load, by id, with why. Read only."
           }
         }
       }

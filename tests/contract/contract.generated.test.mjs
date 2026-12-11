@@ -202,6 +202,28 @@ describe("slots.set", () => {
   test('unknown params are refused', () => withServer([], (s) => expectError(s, "slots.set", { notAParam: 1 }, -32602)));
 });
 
+describe("racks.get", () => {
+  test("example: Read a new audio rack", () => withServer([{"method":"slots.set","params":{"track":"drums","slot":1,"kind":"rack","name":"audio"}}], (s) => expectResult(s, "racks.get", {"strip":"drums","slot":1}, {"type":"audio","nextId":2,"chains":[{"id":"c1","name":"Chain 1","devices":[]}],"macros":[{},{},{},{},{},{},{},{}],"errors":{}}, ["/type","/chains/0/id"])));
+  test("over OSC: Read a new audio rack", () => withServer([{"method":"slots.set","params":{"track":"drums","slot":1,"kind":"rack","name":"audio"}}], (s) => expectOscAccepted(s, "racks.get", ["drums",1])));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "racks.get", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "racks.get", { notAParam: 1 }, -32602)));
+});
+
+describe("racks.set", () => {
+  test("example: A dry chain and a wet chain picked by the chain selector", () => withServer([{"method":"slots.set","params":{"track":"drums","slot":1,"kind":"rack","name":"audio"}}], (s) => expectResult(s, "racks.set", {"strip":"drums","slot":1,"rack":{"type":"audio","chains":[{"id":"c1","name":"Dry","devices":[]},{"id":"c2","name":"Wet","select":[64,127],"devices":[]}],"macros":[{"name":"Space"}]}}, {"type":"audio","nextId":3,"chains":[{"id":"c1","name":"Dry","devices":[]},{"id":"c2","name":"Wet","select":[64,127],"devices":[]}],"macros":[{"name":"Space"}],"errors":{}}, ["/chains/1/id","/chains/1/select","/macros/0/name"])));
+  test("emits slot.changed", () => withServer([{"method":"slots.set","params":{"track":"drums","slot":1,"kind":"rack","name":"audio"}}], (s) => expectEvent(s, "racks.set", {"strip":"drums","slot":1,"rack":{"type":"audio","chains":[{"id":"c1","name":"Dry","devices":[]},{"id":"c2","name":"Wet","select":[64,127],"devices":[]}],"macros":[{"name":"Space"}]}}, "slot.changed")));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "racks.set", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "racks.set", { notAParam: 1 }, -32602)));
+});
+
+describe("racks.group", () => {
+  test("example: Wrap the synth in an instrument rack", () => withServer([{"method":"slots.set","params":{"track":"drums","slot":0,"kind":"builtin","name":"synth"}}], (s) => expectResult(s, "racks.group", {"strip":"drums","slot":0}, {"type":"instrument","nextId":3,"chains":[{"id":"c1","name":"Chain 1","devices":[{"id":"d2","spec":{"kind":"builtin","name":"synth"}}]}],"macros":[{},{},{},{},{},{},{},{}],"errors":{}}, ["/type","/chains/0/devices/0/spec/kind","/chains/0/devices/0/spec/name"])));
+  test("emits slot.changed", () => withServer([{"method":"slots.set","params":{"track":"drums","slot":0,"kind":"builtin","name":"synth"}}], (s) => expectEvent(s, "racks.group", {"strip":"drums","slot":0}, "slot.changed")));
+  test("over OSC: Wrap the synth in an instrument rack", () => withServer([{"method":"slots.set","params":{"track":"drums","slot":0,"kind":"builtin","name":"synth"}}], (s) => expectOscAccepted(s, "racks.group", ["drums",0])));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "racks.group", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "racks.group", { notAParam: 1 }, -32602)));
+});
+
 describe("clips.addMidi", () => {
   test("example: A one-bar clip with middle C", () => withServer([], (s) => expectResult(s, "clips.addMidi", {"track":"drums","start":0,"length":4,"notes":[{"start":0,"length":0.5,"pitch":60,"velocity":0.8}]}, {"id":"c1","type":"midi","name":"","start":0,"length":4,"notes":[{"start":0,"length":0.5,"pitch":60,"velocity":0.8}]}, ["/type","/start","/length","/notes"])));
   test("emits clips.changed", () => withServer([], (s) => expectEvent(s, "clips.addMidi", {"track":"drums","start":0,"length":4,"notes":[{"start":0,"length":0.5,"pitch":60,"velocity":0.8}]}, "clips.changed")));

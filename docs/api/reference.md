@@ -1690,7 +1690,7 @@ Put an instrument or effect in a track's slot, or empty it. Loading happens in t
 |---|---|---|---|
 | `track` | `TrackId` | yes | The track's id. (1 to 64 characters) |
 | `slot` | `number` | yes | 0 is the instrument slot; 1 and up are the insert effects, in order. A slot past the end of the chain grows it (to at most 127), with empty slots between. (≥ 0, ≤ 127) |
-| `kind` | `SlotKind` | yes | What to load: "builtin" (by name: synth, sampler, click, tone), "faust" (Faust code), "wasm" (a WebAssembly module, see docs/WASM.md), "plugin" (a VST3 or Audio Unit by pluginId, desktop app only), or "" to empty the slot. (one of "", "builtin", "faust", "plugin", "wasm") |
+| `kind` | `SlotKind` | yes | What to load: "builtin" (by name: synth, sampler, click, tone), "faust" (Faust code), "wasm" (a WebAssembly module, see docs/WASM.md), "plugin" (a VST3 or Audio Unit by pluginId, desktop app only), "rack" (chains of devices side by side; name "audio" or "instrument" for a new one, code for a saved one, see racks.get), or "" to empty the slot. (one of "", "builtin", "faust", "plugin", "wasm", "rack") |
 | `name` | `string` | no | Built-in instrument name (synth, sampler, click, tone), or a display name for Faust code or a WebAssembly module. (up to 200 characters) |
 | `code` | `string` | no | Faust source code, for kind faust; or the module's bytes in base64, for kind wasm. (up to 1000000 characters) |
 | `path` | `string` | no | A .dsp file (kind faust), a .wasm file (kind wasm), or for the built-in sampler a WAV file (played at the pitch of each note) or a folder of WAV files (a kit, one file per note from 36 up; a name starting with a note number or name such as "38 snare" or "D2 snare" picks the note). Faust and WebAssembly files are reloaded when they change. Only from programs on this computer. (up to 4096 characters) |
@@ -1799,6 +1799,221 @@ await ms.slots.set({ track: "bells", slot: 0, kind: "builtin", name: "sampler", 
   "loading": true,
   "error": "",
   "bypassedForCpu": false
+}
+```
+
+### racks.get
+
+Read the rack in a slot: its chains, devices, zones and macros. Load a new rack with slots.set kind "rack" (name "audio" or "instrument"), or wrap what a slot holds with racks.group. Its knobs are ordinary parameters of the slot: see mixer.parameters.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `strip` | `StripId` | yes | The track or group. (1 to 64 characters) |
+| `slot` | `number` | yes | The slot that holds the rack. (≥ 0, ≤ 127) |
+
+Result: `Rack`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.)
+
+OSC: `/signalbox/racks/get` with arguments `strip`, `slot`
+
+Example, Read a new audio rack (after slots.set):
+
+```ts
+await ms.racks.get({ strip: "drums", slot: 1 });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "racks.get",
+  "params": {
+    "strip": "drums",
+    "slot": 1
+  }
+}
+```
+
+```json
+{
+  "type": "audio",
+  "nextId": 2,
+  "chains": [
+    {
+      "id": "c1",
+      "name": "Chain 1",
+      "devices": []
+    }
+  ],
+  "macros": [
+    {},
+    {},
+    {},
+    {},
+    {},
+    {},
+    {},
+    {}
+  ],
+  "errors": {}
+}
+```
+
+### racks.set
+
+Change a rack: add or remove chains and devices, set zones, map macros. Send the whole rack back with your changes. Devices whose id and source stay the same keep running (with their sound and settings); new ones load now, removed ones stop. Give new chains and devices new ids (c and d followed by a number, see nextId). A macro moves each mapped device parameter from min (macro at 0) to max (macro at 1). One undo step.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `strip` | `StripId` | yes | The track or group. (1 to 64 characters) |
+| `slot` | `number` | yes | The slot that holds the rack. (≥ 0, ≤ 127) |
+| `rack` | `Rack` | yes | The rack as racks.get gives it (errors is ignored). |
+
+Result: `Rack`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1003 Capability unavailable (This server was built without the capability the call needs.); 1007 Only from this computer (File access is only allowed to programs on the same computer as Signalbox.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `slot.changed`
+
+Example, A dry chain and a wet chain picked by the chain selector (after slots.set):
+
+```ts
+await ms.racks.set({ strip: "drums", slot: 1, rack: {type: "audio", chains: [{id: "c1", name: "Dry", devices: []}, {id: "c2", name: "Wet", select: [64, 127], devices: []}], macros: [{name: "Space"}]} });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "racks.set",
+  "params": {
+    "strip": "drums",
+    "slot": 1,
+    "rack": {
+      "type": "audio",
+      "chains": [
+        {
+          "id": "c1",
+          "name": "Dry",
+          "devices": []
+        },
+        {
+          "id": "c2",
+          "name": "Wet",
+          "select": [
+            64,
+            127
+          ],
+          "devices": []
+        }
+      ],
+      "macros": [
+        {
+          "name": "Space"
+        }
+      ]
+    }
+  }
+}
+```
+
+```json
+{
+  "type": "audio",
+  "nextId": 3,
+  "chains": [
+    {
+      "id": "c1",
+      "name": "Dry",
+      "devices": []
+    },
+    {
+      "id": "c2",
+      "name": "Wet",
+      "select": [
+        64,
+        127
+      ],
+      "devices": []
+    }
+  ],
+  "macros": [
+    {
+      "name": "Space"
+    }
+  ],
+  "errors": {}
+}
+```
+
+### racks.group
+
+Put what a slot holds into a new rack, as its first chain. The device keeps its settings, parameter values, automation and controls (their targets move from param:SLOT:ID to param:SLOT:dN.ID). An instrument slot becomes an instrument rack, an effect an audio rack. One undo step.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `strip` | `StripId` | yes | The track or group. (1 to 64 characters) |
+| `slot` | `number` | yes | The slot that holds the rack. (≥ 0, ≤ 127) |
+
+Result: `Rack`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: `/signalbox/racks/group` with arguments `strip`, `slot`
+
+Sends: `slot.changed`
+
+Example, Wrap the synth in an instrument rack (after slots.set):
+
+```ts
+await ms.racks.group({ strip: "drums", slot: 0 });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "racks.group",
+  "params": {
+    "strip": "drums",
+    "slot": 0
+  }
+}
+```
+
+```json
+{
+  "type": "instrument",
+  "nextId": 3,
+  "chains": [
+    {
+      "id": "c1",
+      "name": "Chain 1",
+      "devices": [
+        {
+          "id": "d2",
+          "spec": {
+            "kind": "builtin",
+            "name": "synth"
+          }
+        }
+      ]
+    }
+  ],
+  "macros": [
+    {},
+    {},
+    {},
+    {},
+    {},
+    {},
+    {},
+    {}
+  ],
+  "errors": {}
 }
 ```
 
@@ -2505,7 +2720,7 @@ Put an effect in one of a bus's insert slots, or empty it. Unlike track slots, b
 |---|---|---|---|
 | `bus` | `BusId` | yes | The bus. (1 to 64 characters) |
 | `slot` | `number` | yes | 0 and up, in order. A slot past the end of the chain grows it (to at most 127). (≥ 0, ≤ 127) |
-| `kind` | `SlotKind` | yes | "faust", "plugin", "builtin", or "" to empty the slot. (one of "", "builtin", "faust", "plugin", "wasm") |
+| `kind` | `SlotKind` | yes | "faust", "plugin", "builtin", or "" to empty the slot. (one of "", "builtin", "faust", "plugin", "wasm", "rack") |
 | `name` | `string` | no | A display name, or the built-in name. (up to 200 characters) |
 | `code` | `string` | no | Faust source code, for kind faust. (up to 200000 characters) |
 | `path` | `string` | no | A .dsp file on this computer, for kind faust. Only from programs on this computer. (up to 4096 characters) |
@@ -10245,7 +10460,7 @@ type ClipPlayer = "stretch" | "varispeed";
 ### SlotKind
 
 ```ts
-type SlotKind = "" | "builtin" | "faust" | "plugin" | "wasm";
+type SlotKind = "" | "builtin" | "faust" | "plugin" | "wasm" | "rack";
 ```
 
 ### TrackSummary
@@ -11376,6 +11591,50 @@ type MeterChange = {
   bar: number;
   numerator: number;
   denominator: 1 | 2 | 4 | 8 | 16 | 32;
+};
+```
+
+### Rack
+
+A rack: chains of devices side by side in one slot (slot kind "rack", its spec in the slot's code). An audio rack gives every chain the slot's input and adds their outputs; an instrument rack sends each note to the chains whose key and velocity zones take it. Everything playable is a parameter of the slot: macro1..macroN (0..1), select (chain selector 0..127), <chain>.vol (0..2), <chain>.pan, <chain>.on, <device>.on and <device>.<param id>, so mixer.setParameter, automation and MIDI learn work on them.
+
+```ts
+type Rack = {
+  type: "audio" | "instrument";
+  /** Next free number for new chain (c) and device (d) ids. */
+  nextId?: number;
+  chains: {
+    /** Like c1. Stays the same for the chain's life. */
+    id: string;
+    name?: string;
+    /** Lowest and highest note this chain plays (instrument racks). Default [0, 127]. */
+    keys?: number[];
+    /** Velocities this chain plays (instrument racks). Default [1, 127]. */
+    velocities?: number[];
+    /** Chain selector values that turn this chain on. Default [0, 127]. */
+    select?: number[];
+    devices?: {
+      /** Like d2. Stays the same for the device's life; devices keep running while ids stay. */
+      id: string;
+      /** What to load, as for slots.set: kind (builtin, faust, wasm, plugin), name, code, path, pluginId, sandbox, state. */
+      spec: {
+        kind: string;
+      };
+    }[];
+  }[];
+  macros: {
+    name?: string;
+    maps?: {
+      device: string;
+      param: string;
+      /** The parameter's value at macro 0. */
+      min?: number;
+      /** The parameter's value at macro 1. */
+      max?: number;
+    }[];
+  }[];
+  /** Devices that failed to load, by id, with why. Read only. */
+  errors?: Record<string, unknown>;
 };
 ```
 

@@ -109,7 +109,7 @@ export type MonitorMode = "off" | "auto" | "on";
 /** How a track plays audio clips that follow the tempo. stretch keeps their pitch while the tempo moves (the time stretcher). varispeed plays them faster or slower like tape, so pitch follows speed; on a varispeed track new audio clips follow the tempo from the start. Clips at their own speed play the same either way. */
 export type ClipPlayer = "stretch" | "varispeed";
 
-export type SlotKind = "" | "builtin" | "faust" | "plugin" | "wasm";
+export type SlotKind = "" | "builtin" | "faust" | "plugin" | "wasm" | "rack";
 
 export interface TrackSummary {
   id: TrackId;
@@ -942,6 +942,45 @@ export interface MeterChange {
   denominator: 1 | 2 | 4 | 8 | 16 | 32;
 }
 
+/** A rack: chains of devices side by side in one slot (slot kind "rack", its spec in the slot's code). An audio rack gives every chain the slot's input and adds their outputs; an instrument rack sends each note to the chains whose key and velocity zones take it. Everything playable is a parameter of the slot: macro1..macroN (0..1), select (chain selector 0..127), <chain>.vol (0..2), <chain>.pan, <chain>.on, <device>.on and <device>.<param id>, so mixer.setParameter, automation and MIDI learn work on them. */
+export interface Rack {
+  type: "audio" | "instrument";
+  /** Next free number for new chain (c) and device (d) ids. */
+  nextId?: number;
+  chains: {
+    /** Like c1. Stays the same for the chain's life. */
+    id: string;
+    name?: string;
+    /** Lowest and highest note this chain plays (instrument racks). Default [0, 127]. */
+    keys?: number[];
+    /** Velocities this chain plays (instrument racks). Default [1, 127]. */
+    velocities?: number[];
+    /** Chain selector values that turn this chain on. Default [0, 127]. */
+    select?: number[];
+    devices?: {
+      /** Like d2. Stays the same for the device's life; devices keep running while ids stay. */
+      id: string;
+      /** What to load, as for slots.set: kind (builtin, faust, wasm, plugin), name, code, path, pluginId, sandbox, state. */
+      spec: {
+        kind: string;
+      };
+    }[];
+  }[];
+  macros: {
+    name?: string;
+    maps?: {
+      device: string;
+      param: string;
+      /** The parameter's value at macro 0. */
+      min?: number;
+      /** The parameter's value at macro 1. */
+      max?: number;
+    }[];
+  }[];
+  /** Devices that failed to load, by id, with why. Read only. */
+  errors?: Record<string, unknown>;
+}
+
 // ---------------------------------------------------------------- methods
 
 /** Parameters of session.hello. */
@@ -1239,7 +1278,7 @@ export interface SlotsSetParams {
   track: TrackId;
   /** 0 is the instrument slot; 1 and up are the insert effects, in order. A slot past the end of the chain grows it (to at most 127), with empty slots between. */
   slot: number;
-  /** What to load: "builtin" (by name: synth, sampler, click, tone), "faust" (Faust code), "wasm" (a WebAssembly module, see docs/WASM.md), "plugin" (a VST3 or Audio Unit by pluginId, desktop app only), or "" to empty the slot. */
+  /** What to load: "builtin" (by name: synth, sampler, click, tone), "faust" (Faust code), "wasm" (a WebAssembly module, see docs/WASM.md), "plugin" (a VST3 or Audio Unit by pluginId, desktop app only), "rack" (chains of devices side by side; name "audio" or "instrument" for a new one, code for a saved one, see racks.get), or "" to empty the slot. */
   kind: SlotKind;
   /** Built-in instrument name (synth, sampler, click, tone), or a display name for Faust code or a WebAssembly module. */
   name?: string;
@@ -1255,6 +1294,41 @@ export interface SlotsSetParams {
 
 /** Result of slots.set. */
 export type SlotsSetResult = SlotState;
+
+/** Parameters of racks.get. */
+export interface RacksGetParams {
+  /** The track or group. */
+  strip: StripId;
+  /** The slot that holds the rack. */
+  slot: number;
+}
+
+/** Result of racks.get. */
+export type RacksGetResult = Rack;
+
+/** Parameters of racks.set. */
+export interface RacksSetParams {
+  /** The track or group. */
+  strip: StripId;
+  /** The slot that holds the rack. */
+  slot: number;
+  /** The rack as racks.get gives it (errors is ignored). */
+  rack: Rack;
+}
+
+/** Result of racks.set. */
+export type RacksSetResult = Rack;
+
+/** Parameters of racks.group. */
+export interface RacksGroupParams {
+  /** The track or group. */
+  strip: StripId;
+  /** The slot that holds the rack. */
+  slot: number;
+}
+
+/** Result of racks.group. */
+export type RacksGroupResult = Rack;
 
 /** Parameters of clips.addMidi. */
 export interface ClipsAddMidiParams {
@@ -2575,6 +2649,9 @@ export interface Methods {
   "tracks.update": { params: TracksUpdateParams; result: TracksUpdateResult };
   "tracks.setInput": { params: TracksSetInputParams; result: TracksSetInputResult };
   "slots.set": { params: SlotsSetParams; result: SlotsSetResult };
+  "racks.get": { params: RacksGetParams; result: RacksGetResult };
+  "racks.set": { params: RacksSetParams; result: RacksSetResult };
+  "racks.group": { params: RacksGroupParams; result: RacksGroupResult };
   "clips.addMidi": { params: ClipsAddMidiParams; result: ClipsAddMidiResult };
   "clips.addAudio": { params: ClipsAddAudioParams; result: ClipsAddAudioResult };
   "clips.setNotes": { params: ClipsSetNotesParams; result: ClipsSetNotesResult };
@@ -2764,7 +2841,7 @@ export interface Events {
 
 export type MethodName = keyof Methods;
 
-export const METHOD_NAMES: MethodName[] = ["session.hello","transport.play","transport.stop","transport.get","transport.record","transport.locate","transport.setLoop","clocks.list","clocks.get","clocks.add","clocks.setTempo","clocks.setMeter","clocks.setTempoChanges","clocks.setMeterChanges","clocks.link","clocks.unlink","tracks.list","tracks.get","tracks.add","tracks.remove","tracks.move","tracks.freeze","tracks.bounce","tracks.unfreeze","tracks.update","tracks.setInput","slots.set","clips.addMidi","clips.addAudio","clips.setNotes","clips.move","clips.setLength","clips.remove","mixer.get","mixer.addBus","mixer.removeBus","mixer.updateBus","mixer.setBusSlot","mixer.strip","mixer.setOutput","mixer.setMixTarget","mixer.setSend","mixer.setAutomation","mixer.setAutomationEnabled","mixer.parameters","mixer.setParameter","export.start","export.get","export.cancel","project.get","project.new","project.save","project.open","theme.list","theme.get","theme.set","theme.save","theme.remove","theme.tokens","theme.check","layout.list","layout.get","layout.set","layout.save","layout.remove","layout.check","extensions.list","extensions.install","extensions.uninstall","extensions.setEnabled","extensions.restart","extensions.logs","events.subscribe","events.unsubscribe","sync.get","sync.set","clips.trim","clips.split","clips.duplicate","clips.setLoop","clips.setFades","clips.setGain","clips.setFollowTempo","clips.rename","clips.setMuted","clips.setLane","clips.comp","clips.setEnvelope","clips.reverse","clips.normalize","clips.transients","clips.slice","clips.peaks","ports.register","ports.unregister","ports.list","signals.registerType","signals.listTypes","signals.get","signals.set","signals.setLane","project.preload","show.get","show.set","bus.post","clips.setControls","markers.list","markers.add","markers.update","markers.remove","mixer.controls","mixer.setControl","mixer.pinControl","mixer.unpinControl","mixer.declareControls","mixer.groups","mixer.addGroup","mixer.updateGroup","mixer.removeGroup","mixer.learn","mixer.unlearn","mixer.meters","mixer.resetMeters","mixer.setSlotBypass","mixer.setSlotMix","mixer.moveSlot","mixer.removeSlot","kinds.list","kinds.get","kinds.register","kinds.unregister","kinds.setEnabled","kinds.reload","library.list","library.setEnabled","library.reload","library.remove","performance.get","performance.reset","tracks.setMidiOutput"];
+export const METHOD_NAMES: MethodName[] = ["session.hello","transport.play","transport.stop","transport.get","transport.record","transport.locate","transport.setLoop","clocks.list","clocks.get","clocks.add","clocks.setTempo","clocks.setMeter","clocks.setTempoChanges","clocks.setMeterChanges","clocks.link","clocks.unlink","tracks.list","tracks.get","tracks.add","tracks.remove","tracks.move","tracks.freeze","tracks.bounce","tracks.unfreeze","tracks.update","tracks.setInput","slots.set","racks.get","racks.set","racks.group","clips.addMidi","clips.addAudio","clips.setNotes","clips.move","clips.setLength","clips.remove","mixer.get","mixer.addBus","mixer.removeBus","mixer.updateBus","mixer.setBusSlot","mixer.strip","mixer.setOutput","mixer.setMixTarget","mixer.setSend","mixer.setAutomation","mixer.setAutomationEnabled","mixer.parameters","mixer.setParameter","export.start","export.get","export.cancel","project.get","project.new","project.save","project.open","theme.list","theme.get","theme.set","theme.save","theme.remove","theme.tokens","theme.check","layout.list","layout.get","layout.set","layout.save","layout.remove","layout.check","extensions.list","extensions.install","extensions.uninstall","extensions.setEnabled","extensions.restart","extensions.logs","events.subscribe","events.unsubscribe","sync.get","sync.set","clips.trim","clips.split","clips.duplicate","clips.setLoop","clips.setFades","clips.setGain","clips.setFollowTempo","clips.rename","clips.setMuted","clips.setLane","clips.comp","clips.setEnvelope","clips.reverse","clips.normalize","clips.transients","clips.slice","clips.peaks","ports.register","ports.unregister","ports.list","signals.registerType","signals.listTypes","signals.get","signals.set","signals.setLane","project.preload","show.get","show.set","bus.post","clips.setControls","markers.list","markers.add","markers.update","markers.remove","mixer.controls","mixer.setControl","mixer.pinControl","mixer.unpinControl","mixer.declareControls","mixer.groups","mixer.addGroup","mixer.updateGroup","mixer.removeGroup","mixer.learn","mixer.unlearn","mixer.meters","mixer.resetMeters","mixer.setSlotBypass","mixer.setSlotMix","mixer.moveSlot","mixer.removeSlot","kinds.list","kinds.get","kinds.register","kinds.unregister","kinds.setEnabled","kinds.reload","library.list","library.setEnabled","library.reload","library.remove","performance.get","performance.reset","tracks.setMidiOutput"];
 export const EVENT_NAMES: EventName[] = ["transport.changed","clocks.tick","clocks.changed","tracks.changed","track.changed","clips.changed","slot.changed","mixer.changed","export.progress","project.changed","recording.finished","session.error","extensions.changed","extensions.log","ports.frame","show.changed","bus.message","theme.changed","layout.changed","markers.changed","performance.dropout"];
 
 // ---------------------------------------------------------------- typed facade
@@ -2931,6 +3008,26 @@ export class GeneratedApi {
      * Errors: NotFound, Unavailable, LocalOnly, ShowLocked.
      */
     set: (params: SlotsSetParams): Promise<SlotsSetResult> => this.caller.call("slots.set", params ?? {}),
+  };
+  readonly racks = {
+    /**
+     * Read the rack in a slot: its chains, devices, zones and macros.
+     * Load a new rack with slots.set kind "rack" (name "audio" or "instrument"), or wrap what a slot holds with racks.group. Its knobs are ordinary parameters of the slot: see mixer.parameters.
+     * Errors: NotFound.
+     */
+    get: (params: RacksGetParams): Promise<RacksGetResult> => this.caller.call("racks.get", params ?? {}),
+    /**
+     * Change a rack: add or remove chains and devices, set zones, map macros.
+     * Send the whole rack back with your changes. Devices whose id and source stay the same keep running (with their sound and settings); new ones load now, removed ones stop. Give new chains and devices new ids (c and d followed by a number, see nextId). A macro moves each mapped device parameter from min (macro at 0) to max (macro at 1). One undo step.
+     * Errors: NotFound, InvalidValue, Unavailable, LocalOnly, ShowLocked.
+     */
+    set: (params: RacksSetParams): Promise<RacksSetResult> => this.caller.call("racks.set", params ?? {}),
+    /**
+     * Put what a slot holds into a new rack, as its first chain.
+     * The device keeps its settings, parameter values, automation and controls (their targets move from param:SLOT:ID to param:SLOT:dN.ID). An instrument slot becomes an instrument rack, an effect an audio rack. One undo step.
+     * Errors: NotFound, InvalidValue, ShowLocked.
+     */
+    group: (params: RacksGroupParams): Promise<RacksGroupResult> => this.caller.call("racks.group", params ?? {}),
   };
   readonly clips = {
     /**
