@@ -754,7 +754,7 @@ void MainComponent::log(const juce::String& line) {
     // The toolbar shows it for a few seconds; problems mark the log button
     // until the log is opened.
     // API connection chatter stays in the log, out of the toolbar.
-    const bool chatter = line.startsWith("API: API client") || line.startsWith("API: API listening");
+    const bool chatter = line.startsWith("API: API client") || line.startsWith("API: API listening") || line.startsWith("API ready at");
     if (!chatter) {
         flash_ = line.upToFirstOccurrenceOf("\n", false, false);
         flashMs_ = juce::Time::getMillisecondCounter();
