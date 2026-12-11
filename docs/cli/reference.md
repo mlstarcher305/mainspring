@@ -411,7 +411,7 @@ signalbox tracks unfreeze bells
 Change a track's settings.
 
 ```
-signalbox tracks update <track> [--name <string>] [--clock <string>] [--gain <number>] [--pan <number>] [--muted] [--solo] [--armed] [--monitor <string>] [--player <string>]
+signalbox tracks update <track> [--name <string>] [--clock <string>] [--gain <number>] [--pan <number>] [--muted] [--solo] [--armed] [--monitor <string>] [--player <string>] [--swing <number>] [--swing-grid <number>]
 ```
 
 - `<track>` (string): The track's id.
@@ -424,6 +424,8 @@ signalbox tracks update <track> [--name <string>] [--clock <string>] [--gain <nu
 - `--armed` (boolean): True to record into this track when recording starts.
 - `--monitor` ("off" | "auto" | "on"): When to hear the track's input: off, auto (while armed) or on.
 - `--player` ("stretch" | "varispeed"): How the track plays audio clips that follow the tempo: stretch (pitch kept) or varispeed (pitch follows speed, like tape).
+- `--swing` (number): Swing on the track's MIDI clips: every second step of swingGrid plays late. 0 is straight, 0.333 puts the late step on the triplet, 0.75 is the most.
+- `--swing-grid` (0.5 | 0.25): The step swing works on, in quarters: 0.5 (eighths, the default) or 0.25 (sixteenths).
 
 Example, mute the bells:
 

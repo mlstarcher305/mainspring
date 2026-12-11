@@ -131,6 +131,10 @@ export interface Track {
         colour: string;
     };
     freeze?: TrackFreeze;
+    /** Swing on the track's MIDI (see tracks.update). Present only when the track swings. */
+    swing?: number;
+    /** The step swing works on, in quarters (0.5 or 0.25). Present only when the track swings. */
+    swingGrid?: number;
     midiOutput?: MidiOutput;
 }
 export interface SlotState {
@@ -781,19 +785,6 @@ export interface LibraryItem {
     /** Devices it works with: an extension's, from its manifest, and the same list on the track types and kinds it registered. */
     hardware: string[];
 }
-/** A marker's id, such as m1. */
-export type MarkerId = string;
-/** A named place on the timeline, in seconds from the start (the same on every clock). */
-export interface Marker {
-    id: MarkerId;
-    name: string;
-    seconds: number;
-    /** Index into the theme's clock colours; null for the default. */
-    colour: number | null;
-}
-export interface MarkerList {
-    markers: Marker[];
-}
 /** How hard the audio callback is working. Loads are fractions of the time one block of audio lasts: 0.25 means a quarter of it, and above 1 the audio can't keep up. */
 export interface Performance {
     sampleRate: number;
@@ -826,6 +817,19 @@ export interface TrackFreeze {
     stale: boolean;
     /** Progress of a freeze or bounce being rendered, or null. */
     rendering: number | null;
+}
+/** A marker's id, such as m1. */
+export type MarkerId = string;
+/** A named place on the timeline, in seconds from the start (the same on every clock). */
+export interface Marker {
+    id: MarkerId;
+    name: string;
+    seconds: number;
+    /** Index into the theme's clock colours; null for the default. */
+    colour: number | null;
+}
+export interface MarkerList {
+    markers: Marker[];
 }
 /** Where a track also sends its MIDI: its clip notes and controllers and the live input it monitors. */
 export interface MidiOutput {
@@ -1070,6 +1074,10 @@ export interface TracksUpdateParams {
     monitor?: MonitorMode;
     /** How the track plays audio clips that follow the tempo: stretch (pitch kept) or varispeed (pitch follows speed, like tape). */
     player?: ClipPlayer;
+    /** Swing on the track's MIDI clips: every second step of swingGrid plays late. 0 is straight, 0.333 puts the late step on the triplet, 0.75 is the most. */
+    swing?: number;
+    /** The step swing works on, in quarters: 0.5 (eighths, the default) or 0.25 (sixteenths). */
+    swingGrid?: 0.5 | 0.25;
 }
 /** Result of tracks.update. */
 export type TracksUpdateResult = Track;

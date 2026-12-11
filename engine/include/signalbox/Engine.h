@@ -238,7 +238,7 @@ public:
     void removeTrack(int index);
     // Moves a track to a new position in the track list.
     void moveTrack(int from, int to);
-    void setTrackClips(int index, const std::vector<Clip>& clips);
+    void setTrackClips(int index, const std::vector<Clip>& clips, const Groove& groove = {});
     // Arming allocates the track's record buffer the first time.
     void setTrackArmed(int index, bool armed);
     void prepare(double sampleRate, int maxBlockSize, int numChannels = 2);

@@ -154,6 +154,19 @@ heard) and `lane` (the row it is drawn in within the track). They work the same 
   is how you build one performance out of the best parts of several takes. It's one undo step.
 - `clips.setMuted` and `clips.setLane` change a clip by hand.
 
+## Swing
+
+Any track can swing its MIDI clips: every second step of a grid (eighths or sixteenths) plays late.
+`tracks.update` with `swing` (0 straight, 0.333 triplet feel, up to 0.75) and `swingGrid` (0.5 or 0.25)
+sets it, undoably, and the track reports both while it swings. Swing is applied when the clips are
+published to the audio thread, so it costs nothing while playing; recorded notes stay straight in the
+clip, which keeps editing and quantizing simple. Tracks on different clocks swing on their own clock's
+grid, so a 3/4 track and a 4/4 track each swing in their own time.
+
+```js
+await sb.tracks.update({ track: "hats", swing: 0.25, swingGrid: 0.25 });
+```
+
 ## What a kind cannot change (yet)
 
 A kind picks a clip player from the ones the core has; it can't bring its own playback code. New players
