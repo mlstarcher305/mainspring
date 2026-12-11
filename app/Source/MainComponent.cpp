@@ -2566,7 +2566,7 @@ void MainComponent::getAllCommands(juce::Array<juce::CommandID>& ids) {
                   cmdAudioSettings, cmdGoToStart, cmdGoToEnd, cmdZoomIn, cmdZoomOut, cmdZoomFit, cmdSplit,
                   cmdCopy, cmdPaste, cmdSnap, cmdDuplicate, cmdDelete, cmdFoldGroups, cmdUnfoldGroups, cmdShortcuts,
                   cmdAddMarker, cmdPrevMarker, cmdNextMarker, cmdViewBrowser, cmdImport, cmdCueGo, cmdViewCues,
-                  cmdViewStage, cmdFindMissing});
+                  cmdViewStage, cmdFindMissing, cmdJoin, cmdBounceNew, cmdBounceSame, cmdSplitTool});
 }
 
 void MainComponent::getCommandInfo(juce::CommandID id, juce::ApplicationCommandInfo& info) {
@@ -2768,9 +2768,30 @@ void MainComponent::getCommandInfo(juce::CommandID id, juce::ApplicationCommandI
             info.setInfo("Unfold All Groups", "Show the tracks inside every group", "View", 0);
             break;
         case cmdSplit:
-            info.setInfo("Split Clip at Playhead", "Cut the selected clip in two where the playhead is", "Edit", 0);
+            info.setInfo("Split", "Cut the selected clips at the playhead, or every clip at the edges of the time selection", "Edit", 0);
             info.addDefaultKeypress('e', cmd);
-            info.setActive(editable && arrange_.hasSelectedClip());
+            info.setActive(editable && (arrange_.hasSelectedClip() || arrange_.hasTimeSelection()));
+            break;
+        case cmdJoin:
+            info.setInfo("Join Clips", "Join the selected clips on each track, or what lies in the time selection, into one clip", "Edit", 0);
+            info.addDefaultKeypress('j', cmd);
+            info.setActive(editable && arrange_.canJoin());
+            break;
+        case cmdSplitTool:
+            info.setInfo("Split Tool", "Clicking a clip cuts it there (hold Alt to cut off the grid)", "Edit", 0);
+            info.addDefaultKeypress('c', 0);
+            info.setTicked(arrange_.splitTool());
+            info.setActive(editable);
+            break;
+        case cmdBounceNew:
+            info.setInfo("Bounce Selection to New Track", "Render the time selection or the selected clips to audio on a new track and mute the source", "Edit", 0);
+            info.addDefaultKeypress('b', cmd | shift);
+            info.setActive(editable && arrange_.canBounce());
+            break;
+        case cmdBounceSame:
+            info.setInfo("Bounce Selection in Place", "Render the time selection or the selected clips to audio on the same track and mute the source", "Edit", 0);
+            info.addDefaultKeypress('b', cmd | juce::ModifierKeys::altModifier);
+            info.setActive(editable && arrange_.canBounce());
             break;
         case cmdSnap:
             info.setInfo("Snap to Grid", "Clips, notes, the loop and markers snap to the grid (hold Alt to move freely)",
@@ -2881,6 +2902,10 @@ bool MainComponent::perform(const InvocationInfo& info) {
         case cmdUnfoldGroups: arrange_.foldAll(false); break;
         case cmdSplit: arrange_.editSelectedClip(ArrangeView::ClipEdit::Split); break;
         case cmdDuplicate: arrange_.editSelectedClip(ArrangeView::ClipEdit::Duplicate); break;
+        case cmdJoin: arrange_.editSelectedClip(ArrangeView::ClipEdit::Join); break;
+        case cmdSplitTool: arrange_.setSplitTool(!arrange_.splitTool()); break;
+        case cmdBounceNew: arrange_.bounceSelection(false); break;
+        case cmdBounceSame: arrange_.bounceSelection(true); break;
         case cmdCopy: arrange_.copySelectedClip(); break;
         case cmdSnap: snap::setOn(!snap::on()); break;
         case cmdPaste: arrange_.pasteClip(); break;
@@ -2944,11 +2969,16 @@ juce::PopupMenu MainComponent::menuNamed(const juce::String& name) {
         m.addCommandItem(c, cmdRedo);
         m.addSeparator();
         m.addCommandItem(c, cmdSplit);
+        m.addCommandItem(c, cmdJoin);
+        m.addCommandItem(c, cmdSplitTool);
         m.addCommandItem(c, cmdSnap);
         m.addCommandItem(c, cmdCopy);
         m.addCommandItem(c, cmdPaste);
         m.addCommandItem(c, cmdDuplicate);
         m.addCommandItem(c, cmdDelete);
+        m.addSeparator();
+        m.addCommandItem(c, cmdBounceNew);
+        m.addCommandItem(c, cmdBounceSame);
     } else if (name == "Track") {
         m.addCommandItem(c, cmdAddAudio);
         m.addCommandItem(c, cmdAddMidi);

@@ -1335,6 +1335,79 @@ await ms.tracks.bounce({ track: "bells", seconds: 2 });
 }
 ```
 
+### tracks.bounceRange
+
+Bounce part of a track in place: a time range or some clips, rendered to audio. Renders the track as it sounds (instrument, MIDI effects and inserts, before the fader) over a time range, or over the extent of the named clips with only those clips playing, in the background like tracks.bounce. When done, in one undo step: the render goes on a new audio track after this one (same fader, pan and output), or on this track, rendered without its inserts since it then plays through them; and the source inside the range is cut out at the range's edges and muted (default), kept, or deleted. On the same track muted source moves to a lane of its own, like an old take.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `track` | `TrackId` | yes | The track's id. (1 to 64 characters) |
+| `from` | `number` | no | Range start in seconds from the start of the timeline. With `to`; leave both out to use the clips' extent. (≥ 0) |
+| `to` | `number` | no | Range end in seconds. (≥ 0) |
+| `clips` | `ClipId[]` | no | Only these clips play in the render and are muted, kept or deleted after it. Default: every clip. (each 1 to 64 characters) |
+| `target` | `"new" \| "same"` | no | Where the render goes: a new audio track (`new`) or this track (`same`). (one of "new", "same") |
+| `source` | `"mute" \| "keep" \| "delete"` | no | What happens to the source inside the range. `keep` is refused with target `same`, which would play it twice. (one of "mute", "keep", "delete") |
+| `tail` | `number` | no | Seconds rendered past the range, for reverb and release tails. Default 0. (≥ 0, ≤ 60) |
+
+Result: `{ track: TrackId; rendering: true; }`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: `/signalbox/tracks/bounceRange` with arguments `track`, `from`, `to`
+
+Sends: `track.changed`
+
+Example, Bounce the bells' first two seconds:
+
+```ts
+await ms.tracks.bounceRange({ track: "bells", from: 0, to: 2 });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "tracks.bounceRange",
+  "params": {
+    "track": "bells",
+    "from": 0,
+    "to": 2
+  }
+}
+```
+
+```json
+{
+  "track": "bells",
+  "rendering": true
+}
+```
+
+Example, Keeping the source on the same track is refused:
+
+```ts
+await ms.tracks.bounceRange({ track: "bells", from: 0, to: 2, target: "same", source: "keep" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "tracks.bounceRange",
+  "params": {
+    "track": "bells",
+    "from": 0,
+    "to": 2,
+    "target": "same",
+    "source": "keep"
+  }
+}
+```
+
+```json
+// error 1004
+```
+
 ### tracks.unfreeze
 
 Unfreeze a track, or stop a freeze or bounce that is rendering. The track plays its own clips through its instrument and inserts again. The render's file stays in the project's audio folder, so undo can bring it back. One undo step.
@@ -5084,6 +5157,154 @@ await ms.clips.split({ track: "bells", clip: "nope", at: 1 });
     "track": "bells",
     "clip": "nope",
     "at": 1
+  }
+}
+```
+
+```json
+// error 1001
+```
+
+### clips.splitAt
+
+Split clips at moments in time, across tracks. Cuts each clip at each time (seconds from the start of the timeline) that falls inside it, so clips on tracks with different clocks are cut at the same moment. Name the clips, or tracks to cut every clip on them. The left piece of each cut keeps the clip's id. One undo step.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `at` | `number[]` | yes | Where to cut, in seconds from the start of the timeline. Times outside a clip leave it alone. (at least 1 item, each ≥ 0) |
+| `clips` | `{ track: TrackId; clip: ClipId; }[]` | no | The clips to cut. |
+| `tracks` | `TrackId[]` | no | Cut every clip on these tracks. (each 1 to 64 characters) |
+
+Result: `{ /** The new right-hand pieces, one per cut. */ pieces: { track: TrackId; clip: ClipId; }[]; }`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `clips.changed`
+
+Example, Cut a track's clips at one second (after clips.addMidi):
+
+```ts
+await ms.clips.splitAt({ at: [1], tracks: ["bells"] });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.splitAt",
+  "params": {
+    "at": [
+      1
+    ],
+    "tracks": [
+      "bells"
+    ]
+  }
+}
+```
+
+```json
+{
+  "pieces": [
+    {
+      "track": "bells",
+      "clip": "c2"
+    }
+  ]
+}
+```
+
+Example, Naming neither clips nor tracks is refused:
+
+```ts
+await ms.clips.splitAt({ at: [1] });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.splitAt",
+  "params": {
+    "at": [
+      1
+    ]
+  }
+}
+```
+
+```json
+// error 1004
+```
+
+### clips.join
+
+Join clips on a track into one. Makes one clip from the first start to the last end that sounds like the clips did. MIDI clips merge their notes and controllers as heard (windows, loops and cut notes applied). Audio clips are rendered, with their gain, envelopes and fades, to a new file; gaps become silence and overlaps mix. The clips must be of one type; muted takes are refused. One undo step.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `track` | `TrackId` | yes | The track's id. (1 to 64 characters) |
+| `clips` | `ClipId[]` | yes | The clips to join, at least two. (at least 2 items, each 1 to 64 characters) |
+
+Result: `Clip`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `clips.changed`
+
+Example, Join two MIDI clips with a gap between them (after clips.addMidi, clips.addMidi):
+
+```ts
+await ms.clips.join({ track: "bells", clips: ["c1", "c2"] });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.join",
+  "params": {
+    "track": "bells",
+    "clips": [
+      "c1",
+      "c2"
+    ]
+  }
+}
+```
+
+```json
+{
+  "id": "c3",
+  "type": "midi",
+  "name": "",
+  "start": 0,
+  "length": 8,
+  "notes": []
+}
+```
+
+Example, An unknown clip is not found (after clips.addMidi):
+
+```ts
+await ms.clips.join({ track: "bells", clips: ["c1", "nope"] });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.join",
+  "params": {
+    "track": "bells",
+    "clips": [
+      "c1",
+      "nope"
+    ]
   }
 }
 ```

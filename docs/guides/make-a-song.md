@@ -23,8 +23,17 @@ WAV file at the end. Keys are for macOS (Ctrl instead of Cmd elsewhere).
    it before exporting, because it is part of the mix.
 6. **Arrange.** Click a clip, Cmd-C, click the ruler where it should go,
    Cmd-V. Each Cmd-V lays another copy right after the last one. Cmd-D puts a
-   copy right after the clip itself; Cmd-E splits at the playhead; Delete
-   removes.
+   copy right after the clip itself; Delete removes.
+   **Split, join, bounce.** Shift-click adds clips (on any track) to the
+   selection. Cmd-E splits the selected clips at the playhead; with a range
+   dragged across empty lanes, it cuts every clip on those tracks at both
+   edges. Press C for the split tool: clicking a clip cuts it there (and the
+   other selected clips at the same moment). Cmd-J joins the selected clips
+   on each track into one (MIDI notes merge; audio is rendered with its
+   fades and gain, gaps become silence). Edit > Bounce Selection to New
+   Track (Cmd-Shift-B) renders the range or the selected clips to audio and
+   mutes the source; Bounce Selection in Place (Cmd-Alt-B) puts the audio on
+   the same track. All of it undoes in one step.
    Clips, notes, the loop and markers snap to the grid. The magnet button in
    the toolbar (Cmd-4) turns snapping off and on; the menu beside it picks
    the grid (Adaptive follows the zoom, or Bar, 1/4, 1/8, 1/16, triplets).

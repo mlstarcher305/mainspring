@@ -525,6 +525,40 @@ public:
     // falls inside it. Returns the ids of every piece, left to right.
     std::vector<std::string> sliceClip(const std::string& trackId, const std::string& clipId, std::vector<double> at,
                                        std::string& error);
+    // ---- split, join and bounce in place (SessionClipOps.cpp).
+    struct ClipRef {
+        std::string track, clip;
+    };
+    // Cuts each listed clip at each time (seconds from the timeline start)
+    // that falls inside it: clips on tracks with different clocks cut at the
+    // same moment. One undo step. Returns the new right-hand pieces.
+    std::vector<ClipRef> splitClipsAt(const std::vector<ClipRef>& clips, std::vector<double> seconds);
+    // The clips on these tracks that overlap [from, to) seconds.
+    std::vector<ClipRef> clipsBetween(const std::vector<std::string>& tracks, double fromSeconds,
+                                      double toSeconds) const;
+    // Joins clips of one type on a track into one clip that sounds the same,
+    // from the first start to the last end. MIDI: the notes and controllers
+    // as heard (windows, loops and cut notes applied). Audio: rendered with
+    // gain, envelopes and fades to a new file; gaps become silence and
+    // overlaps mix. Muted takes are refused. One undo step; returns the new
+    // clip's id, or "" with `error`.
+    std::string joinClips(const std::string& trackId, const std::vector<std::string>& clipIds, std::string& error);
+    // Bounce in place of part of a track: renders it, through its instrument
+    // and inserts, like tracks.bounce, in the background (the track's
+    // `freezing` shows progress). When done, in one undo step: on a new audio
+    // track after this one (same fader, pan and output), or on this track
+    // (made without the inserts, which it then plays through), and the
+    // source inside the range is muted, kept or deleted.
+    struct BounceRange {
+        double from = 0.0, to = 0.0;     // seconds; to <= from: the extent of the clips
+        std::vector<std::string> clips;  // only these clips (empty: every clip)
+        bool sameTrack = false;
+        enum class Source { Mute, Keep, Delete };
+        Source source = Source::Mute;  // Keep is refused on the same track
+        double tail = 0.0;             // seconds rendered past `to`
+    };
+    bool bounceRange(const std::string& trackId, const BounceRange& range, std::string& error);
+
     // ---- missing audio. A project whose audio files have moved still opens:
     // their clips play silence and are listed here until relinked.
     struct MissingAudio {
@@ -955,6 +989,7 @@ private:
     bool startTrackRender(const std::string& id, double tail, double seconds, bool bounce, std::string& error);
     void freezeIdle();
     void finishTrackRender(struct FreezeJob& job);
+    void finishRangeBounce(struct FreezeJob& job, Clip render);
     nlohmann::json clipJson(const Clip& c) const;
     std::unique_ptr<struct SessionFreezer> freezer_;
     struct ClockModel {

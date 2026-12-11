@@ -728,6 +728,90 @@ export const commands = [
   },
   {
     "namespace": "tracks",
+    "verb": "bounce-range",
+    "method": "tracks.bounceRange",
+    "summary": "Bounce part of a track in place: a time range or some clips, rendered to audio.",
+    "description": "Renders the track as it sounds (instrument, MIDI effects and inserts, before the fader) over a time range, or over the extent of the named clips with only those clips playing, in the background like tracks.bounce. When done, in one undo step: the render goes on a new audio track after this one (same fader, pan and output), or on this track, rendered without its inserts since it then plays through them; and the source inside the range is cut out at the range's edges and muted (default), kept, or deleted. On the same track muted source moves to a lane of its own, like an old take.",
+    "params": [
+      {
+        "name": "track",
+        "flag": "track",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The track's id."
+      },
+      {
+        "name": "from",
+        "flag": "from",
+        "required": false,
+        "positional": false,
+        "type": "number",
+        "description": "Range start in seconds from the start of the timeline. With `to`; leave both out to use the clips' extent."
+      },
+      {
+        "name": "to",
+        "flag": "to",
+        "required": false,
+        "positional": false,
+        "type": "number",
+        "description": "Range end in seconds."
+      },
+      {
+        "name": "clips",
+        "flag": "clips",
+        "required": false,
+        "positional": false,
+        "type": "json",
+        "description": "Only these clips play in the render and are muted, kept or deleted after it. Default: every clip."
+      },
+      {
+        "name": "target",
+        "flag": "target",
+        "required": false,
+        "positional": false,
+        "enum": [
+          "new",
+          "same"
+        ],
+        "description": "Where the render goes: a new audio track (`new`) or this track (`same`)."
+      },
+      {
+        "name": "source",
+        "flag": "source",
+        "required": false,
+        "positional": false,
+        "enum": [
+          "mute",
+          "keep",
+          "delete"
+        ],
+        "description": "What happens to the source inside the range. `keep` is refused with target `same`, which would play it twice."
+      },
+      {
+        "name": "tail",
+        "flag": "tail",
+        "required": false,
+        "positional": false,
+        "type": "number",
+        "description": "Seconds rendered past the range, for reverb and release tails. Default 0."
+      }
+    ],
+    "example": {
+      "name": "Bounce the bells' first two seconds",
+      "argv": [
+        "tracks",
+        "bounce-range",
+        "bells",
+        "--from",
+        "0",
+        "--to",
+        "2"
+      ]
+    }
+  },
+  {
+    "namespace": "tracks",
     "verb": "unfreeze",
     "method": "tracks.unfreeze",
     "summary": "Unfreeze a track, or stop a freeze or bounce that is rendering.",
@@ -2612,6 +2696,83 @@ export const commands = [
         "bells",
         "c1",
         "2"
+      ]
+    }
+  },
+  {
+    "namespace": "clips",
+    "verb": "split-at",
+    "method": "clips.splitAt",
+    "summary": "Split clips at moments in time, across tracks.",
+    "description": "Cuts each clip at each time (seconds from the start of the timeline) that falls inside it, so clips on tracks with different clocks are cut at the same moment. Name the clips, or tracks to cut every clip on them. The left piece of each cut keeps the clip's id. One undo step.",
+    "params": [
+      {
+        "name": "at",
+        "flag": "at",
+        "required": true,
+        "positional": true,
+        "type": "json",
+        "description": "Where to cut, in seconds from the start of the timeline. Times outside a clip leave it alone."
+      },
+      {
+        "name": "clips",
+        "flag": "clips",
+        "required": false,
+        "positional": false,
+        "type": "json",
+        "description": "The clips to cut."
+      },
+      {
+        "name": "tracks",
+        "flag": "tracks",
+        "required": false,
+        "positional": false,
+        "type": "json",
+        "description": "Cut every clip on these tracks."
+      }
+    ],
+    "example": {
+      "name": "Cut a track's clips at one second",
+      "argv": [
+        "clips",
+        "split-at",
+        "[1]",
+        "--tracks",
+        "[\"bells\"]"
+      ]
+    }
+  },
+  {
+    "namespace": "clips",
+    "verb": "join",
+    "method": "clips.join",
+    "summary": "Join clips on a track into one.",
+    "description": "Makes one clip from the first start to the last end that sounds like the clips did. MIDI clips merge their notes and controllers as heard (windows, loops and cut notes applied). Audio clips are rendered, with their gain, envelopes and fades, to a new file; gaps become silence and overlaps mix. The clips must be of one type; muted takes are refused. One undo step.",
+    "params": [
+      {
+        "name": "track",
+        "flag": "track",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The track's id."
+      },
+      {
+        "name": "clips",
+        "flag": "clips",
+        "required": true,
+        "positional": true,
+        "type": "json",
+        "description": "The clips to join, at least two."
+      }
+    ],
+    "example": {
+      "name": "Join two MIDI clips with a gap between them",
+      "argv": [
+        "clips",
+        "join",
+        "bells",
+        "[\"c1\",\"c2\"]"
       ]
     }
   },
