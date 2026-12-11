@@ -2338,7 +2338,6 @@ void MainComponent::openRecent(const juce::File& project) {
         safe->editors_.clear();
         std::string error;
         if (safe->session_->open(project.getFullPathName().toStdString(), error)) {
-            safe->arrange_.resetStartCard();
             safe->log("Opened " + project.getFullPathName());
         } else
             safe->log("Could not open " + project.getFullPathName() + ": " + juce::String(error));
@@ -2346,39 +2345,11 @@ void MainComponent::openRecent(const juce::File& project) {
     confirmUnsaved(go);
 }
 
-namespace {
-int commandForAction(const juce::String& action) {
-    if (action == "audio") return MainComponent::cmdAddAudio;
-    if (action == "midi") return MainComponent::cmdAddMidi;
-    if (action == "drums") return MainComponent::cmdAddDrums;
-    if (action == "import") return MainComponent::cmdImport;
-    if (action == "open") return MainComponent::cmdOpen;
-    if (action == "demo") return MainComponent::cmdDemoTwoClocks;
-    if (action == "play") return MainComponent::cmdPlayStop;
-    if (action == "browser") return MainComponent::cmdViewBrowser;
-    if (action == "marker") return MainComponent::cmdAddMarker;
-    if (action == "settings") return MainComponent::cmdSettings;
-    return 0;
-}
-}  // namespace
-
-void MainComponent::startAction(const juce::String& action) {
-    if (const int id = commandForAction(action)) commands_.invokeDirectly(id, true);
-}
-
-juce::String MainComponent::keyFor(const juce::String& action) {
-    const int id = commandForAction(action);
-    if (id == 0) return {};
-    const auto keys = commands_.getKeyMappings()->getKeyPressesAssignedToCommand(id);
-    return keys.isEmpty() ? juce::String() : keys.getFirst().getTextDescriptionWithIcons();
-}
-
 void MainComponent::newProject() {
     auto go = [safe = juce::Component::SafePointer<MainComponent>(this)] {
         if (!safe) return;
         safe->editors_.clear();
         safe->session_->newProject();
-        safe->arrange_.resetStartCard();
         safe->log("New project.");
     };
     confirmUnsaved(go);
@@ -2402,8 +2373,7 @@ void MainComponent::chooseProjectToOpen() {
             safe->editors_.clear();
             std::string error;
             if (safe->session_->open(f.getFullPathName().toStdString(), error)) {
-                safe->arrange_.resetStartCard();
-                safe->log("Opened " + f.getFullPathName());
+                    safe->log("Opened " + f.getFullPathName());
             } else
                 safe->log("Could not open " + f.getFullPathName() + ": " + juce::String(error));
         });

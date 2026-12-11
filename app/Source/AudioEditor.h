@@ -72,9 +72,14 @@ private:
     void say(const juce::String& text, bool isError = false);
     double sourceToTimeline(double sourceSecond) const;  // -1 when outside the clip
     double timelineToSource(double seconds) const;       // -1 when outside the clip
+    // A source time moved to the window's snap grid on the track's clock
+    // (unchanged when snapping is off, `free` is true or it falls outside the clip).
+    double snapSource(double sourceSecond, bool free) const;
 
     Session& session_;
     std::string trackId_, clipId_, clock_;
+    std::shared_ptr<const TimeMap> map_;  // the track clock's bars, for snapping
+    double bpm_ = 120.0;
     Clip clip_;
     bool hasClip_ = false;
     double viewStart_ = 0.0, viewSeconds_ = 1.0;

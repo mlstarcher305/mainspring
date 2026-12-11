@@ -39,13 +39,6 @@ public:
     // A plugin, sound module or built-in instrument from the library: into
     // the track's instrument or first free effect slot, or a new track.
     virtual void importItem(const LibraryItem& item, const std::string& trackId, double seconds) = 0;
-    // The empty project's starting points. `action` is "audio", "midi",
-    // "import", "open" or "demo"; keyFor gives its current shortcut, if any.
-    virtual void startAction(const juce::String& action) = 0;
-    virtual juce::String keyFor(const juce::String& action) = 0;
-    // Recently opened projects, newest first, and opening one of them.
-    virtual juce::StringArray recentProjects() = 0;
-    virtual void openRecent(const juce::File& project) = 0;
 };
 
 // The arrange view: a ruler, then one row per track: a header with the
@@ -82,9 +75,6 @@ public:
     void paint(juce::Graphics& g) override;
     void paintOverChildren(juce::Graphics& g) override;
     bool keyPressed(const juce::KeyPress& key) override;
-    // Shows the start card again (a new or opened project), until it is used,
-    // closed or the project is edited.
-    void resetStartCard();
 
     // Files dragged from the browser or the desktop: onto a track's lane to
     // put them there, below the tracks for new ones.
@@ -187,11 +177,9 @@ private:
     class Rows;
     class GroupRow;
     class MarkerLane;
-    class EmptyState;
     class AutoLane;
     friend class AutoLane;
     friend class MarkerLane;
-    friend class EmptyState;
     friend class Ruler;
     friend class TrackRow;
     friend class GroupRow;
@@ -326,12 +314,6 @@ private:
 
     std::unique_ptr<Ruler> ruler_;
     std::unique_ptr<MarkerLane> markerLane_;
-    std::unique_ptr<EmptyState> empty_;
-    bool startWanted_ = false;
-    size_t startTracks_ = static_cast<size_t>(-1);
-    bool startDismissed_ = false;  // closed, used, or the project was edited
-    void placeEmptyState();
-    void dismissStart();
     std::unique_ptr<Rows> rows_;
     juce::Viewport viewport_;
     juce::ScrollBar hScroll_{false};

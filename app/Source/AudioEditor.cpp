@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Matthew Starcher and Signalbox contributors.
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "AudioEditor.h"
+#include "Snap.h"
 #include "Theme.h"
 
 #include <algorithm>
@@ -126,6 +127,12 @@ bool AudioEditor::update(const SessionState& state) {
                                      [&](const GainPoint& a, const GainPoint& b) { return same(a.time, b.time) && same(a.gain, b.gain); });
     clip_ = *clip;
     clock_ = track->clock;
+    map_.reset();
+    for (const auto& c : state.clocks)
+        if (c.id == clock_) {
+            map_ = c.map;
+            bpm_ = c.bpm;
+        }
     hasClip_ = true;
     const double head = timelineToSource(state.transport.positionSeconds);
     const bool headMoved = std::abs(head - playheadSource_) > 1e-4;
@@ -201,6 +208,20 @@ double AudioEditor::timelineToSource(double seconds) const {
     double cq = clip_.offset + q;
     if (clip_.loopLength > 0) cq = std::fmod(cq, clip_.loopLength);
     return (static_cast<double>(clip_.sourceOffset) + cq * 60.0 / clip_.sourceBpm * sr) / sr;
+}
+
+double AudioEditor::snapSource(double sourceSecond, bool free) const {
+    if (free || !snap::on() || !map_) return sourceSecond;
+    const double at = sourceToTimeline(sourceSecond);
+    if (at < 0) return sourceSecond;
+    const double q = session_.quarterAt(clock_, at);
+    const Meter m = map_->meterAt(q);
+    const double beatSeconds = 60.0 / std::max(1.0, bpm_) * m.quartersPerMeterBeat();
+    const double pixelsPerSecond = std::max(1, waveArea().getWidth()) / std::max(1e-6, viewSeconds_);
+    const double snapped = snap::toGrid(q, map_->barStartAtOrBefore(q), m.quartersPerBar(), m.quartersPerMeterBeat(),
+                                        beatSeconds * pixelsPerSecond);
+    const double back = timelineToSource(session_.secondsAt(clock_, snapped));
+    return back < 0 ? sourceSecond : back;
 }
 
 double AudioEditor::sourceToTimeline(double sourceSecond) const {
@@ -551,7 +572,7 @@ void AudioEditor::mouseDown(const juce::MouseEvent& e) {
     } else if (inPlayed && std::abs(e.position.y - lineY) <= 6.0f) {
         // On the line: a new point right here, ready to drag.
         dragEnvelope_ = clip_.envelope;
-        GainPoint p{t, yToGain(lineY)};
+        GainPoint p{std::clamp(snapSource(t, e.mods.isAltDown()), 0.0, sourceSeconds()), yToGain(lineY)};
         const auto it = std::upper_bound(dragEnvelope_.begin(), dragEnvelope_.end(), p,
                                          [](const GainPoint& a, const GainPoint& b) { return a.time < b.time; });
         dragPoint_ = static_cast<int>(it - dragEnvelope_.begin());
@@ -559,7 +580,7 @@ void AudioEditor::mouseDown(const juce::MouseEvent& e) {
         inserted_ = true;
     } else {
         dragPoint_ = -1;
-        const double at = sourceToTimeline(t);
+        const double at = sourceToTimeline(snapSource(t, e.mods.isAltDown()));
         if (at >= 0) session_.locateSeconds(at);
         return;
     }
@@ -576,7 +597,7 @@ void AudioEditor::mouseDrag(const juce::MouseEvent& e) {
     const double hi = dragPoint_ + 1 < static_cast<int>(dragEnvelope_.size())
                           ? dragEnvelope_[static_cast<size_t>(dragPoint_ + 1)].time
                           : sourceSeconds();
-    p.time = std::clamp(xToSeconds(e.position.x), lo, hi);
+    p.time = std::clamp(snapSource(xToSeconds(e.position.x), e.mods.isAltDown()), lo, hi);
     p.gain = yToGain(e.position.y);
     if (e.mods.isShiftDown()) p.gain = 1.0f;  // Shift snaps to unchanged
     if (!editOpen_) {
@@ -603,7 +624,7 @@ void AudioEditor::mouseDoubleClick(const juce::MouseEvent& e) {
     if (const int hit = pointAt(e.position); hit >= 0) {
         env.erase(env.begin() + hit);
     } else {
-        env.push_back({std::clamp(xToSeconds(e.position.x), 0.0, sourceSeconds()), yToGain(e.position.y)});
+        env.push_back({std::clamp(snapSource(xToSeconds(e.position.x), e.mods.isAltDown()), 0.0, sourceSeconds()), yToGain(e.position.y)});
     }
     commitEnvelope(std::move(env));
 }

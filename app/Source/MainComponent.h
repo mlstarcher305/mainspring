@@ -102,10 +102,7 @@ public:
         if (section.isNotEmpty()) library_->showSection(section);
         workbench_.showView("browser");
     }
-    void startAction(const juce::String& action) override;
-    juce::String keyFor(const juce::String& action) override;
-    juce::StringArray recentProjects() override { return recent_; }
-    void openRecent(const juce::File& project) override;
+    void openRecent(const juce::File& project);
 
     // Commands: the menu items and their shortcuts. Every command is also a
     // menu item, so everything stays reachable from the keyboard and the menus.
