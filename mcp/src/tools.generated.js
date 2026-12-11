@@ -897,9 +897,10 @@ export const tools = [
             "builtin",
             "faust",
             "plugin",
-            "wasm"
+            "wasm",
+            "rack"
           ],
-          "description": "What to load: \"builtin\" (by name: synth, sampler, click, tone), \"faust\" (Faust code), \"wasm\" (a WebAssembly module, see docs/WASM.md), \"plugin\" (a VST3 or Audio Unit by pluginId, desktop app only), or \"\" to empty the slot."
+          "description": "What to load: \"builtin\" (by name: synth, sampler, click, tone), \"faust\" (Faust code), \"wasm\" (a WebAssembly module, see docs/WASM.md), \"plugin\" (a VST3 or Audio Unit by pluginId, desktop app only), \"rack\" (chains of devices side by side; name \"audio\" or \"instrument\" for a new one, code for a saved one, see racks.get), or \"\" to empty the slot."
         },
         "name": {
           "type": "string",
@@ -1375,7 +1376,8 @@ export const tools = [
             "builtin",
             "faust",
             "plugin",
-            "wasm"
+            "wasm",
+            "rack"
           ],
           "description": "\"faust\", \"plugin\", \"builtin\", or \"\" to empty the slot."
         },
@@ -1546,7 +1548,7 @@ export const tools = [
   {
     "name": "mixer_setAutomation",
     "method": "mixer.setAutomation",
-    "description": "Replace one automation lane of a track, a bus or the master bus.\n\nValues between points ramp in a straight line unless a point has step true. Before the first point the lane holds the first value, after the last the last value. Positions are quarters on the strip's clock (a track's own clock, or the bus's clock).\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (Fade the drums in over a bar): {\"strip\":\"drums\",\"target\":\"gain\",\"points\":[{\"quarter\":0,\"value\":0},{\"quarter\":4,\"value\":1}]}",
+    "description": "Replace one automation lane of a track, a bus or the master bus.\n\nValues between points ramp (bent by a point's curve) unless a point has step true. Before the first point the lane holds the first value, after the last the last value. Positions are quarters on the strip's clock (a track's own clock, or the group's clock). Any control a strip shows can have a lane (see AutomationTarget).\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (Fade the drums in over a bar): {\"strip\":\"drums\",\"target\":\"gain\",\"points\":[{\"quarter\":0,\"value\":0},{\"quarter\":4,\"value\":1}]}",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -1580,11 +1582,17 @@ export const tools = [
               },
               "value": {
                 "type": "number",
-                "description": "Gain is linear (0 to 4), pan -1 to 1, mute 0 or 1, send level 0 to 4, parameters in their own range."
+                "description": "Gain is linear (0 to 4), pan -1 to 1, mute 0 or 1, send level 0 to 4, parameters in their own range; intensity, mix and bypass 0 to 1; values and ports in their control's range."
               },
               "step": {
                 "type": "boolean",
                 "description": "True to hold this value until the next point instead of ramping to it. Default false."
+              },
+              "curve": {
+                "type": "number",
+                "minimum": -1,
+                "maximum": 1,
+                "description": "Bend of the ramp to the next point: 0 (the default) is a straight line, above 0 starts slowly and speeds up, below 0 starts fast and eases in."
               }
             }
           },
@@ -4908,6 +4916,43 @@ export const tools = [
             "controls": {
               "type": "array",
               "description": "The mixer strip's controls, as mixer.declareControls takes them; empty for the standard set."
+            },
+            "midiEffects": {
+              "description": "Whether its tracks have a MIDI-effect chain (true or false), or the MIDI effects new tracks start with, in order (which also turns the chain on). Defaults to on for kinds that hold MIDI.",
+              "oneOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "kind"
+                    ],
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "description": "builtin, wasm or plugin, as midifx.add."
+                      },
+                      "name": {
+                        "type": "string"
+                      },
+                      "path": {
+                        "type": "string",
+                        "description": "A file; relative paths are inside the kind's folder."
+                      },
+                      "code": {
+                        "type": "string"
+                      },
+                      "pluginId": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              ]
             }
           },
           "description": "The kind, as in a package's signalbox-kind.json."
@@ -5637,6 +5682,832 @@ export const tools = [
       "required": [
         "track",
         "device"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "racks_get",
+    "method": "racks.get",
+    "description": "Read the rack in a slot: its chains, devices, zones and macros.\n\nLoad a new rack with slots.set kind \"rack\" (name \"audio\" or \"instrument\"), or wrap what a slot holds with racks.group. Its knobs are ordinary parameters of the slot: see mixer.parameters.\n\nCan fail with: 1001 Not found.\n\nExample (Read a new audio rack): {\"strip\":\"drums\",\"slot\":1}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "strip": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The track or group."
+        },
+        "slot": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 127,
+          "description": "The slot that holds the rack."
+        }
+      },
+      "required": [
+        "strip",
+        "slot"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "racks_set",
+    "method": "racks.set",
+    "description": "Change a rack: add or remove chains and devices, set zones, map macros, add modulators.\n\nSend the whole rack back with your changes. Devices whose id and source stay the same keep running (with their sound and settings); new ones load now, removed ones stop. Give new chains, devices and modulators new ids (c, d and m followed by a number, see nextId). A macro moves each mapped device parameter from min (macro at 0) to max (macro at 1). One undo step. Modulators move macros by themselves; their settings are parameters (see Rack).\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1003 Capability unavailable; 1007 Only from this computer; 1010 Show-safe mode is on.\n\nExample (A dry chain and a wet chain picked by the chain selector): {\"strip\":\"drums\",\"slot\":1,\"rack\":{\"type\":\"audio\",\"chains\":[{\"id\":\"c1\",\"name\":\"Dry\",\"devices\":[]},{\"id\":\"c2\",\"name\":\"Wet\",\"select\":[64,127],\"devices\":[]}],\"macros\":[{\"name\":\"Space\"}]}}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "strip": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The track or group."
+        },
+        "slot": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 127,
+          "description": "The slot that holds the rack."
+        },
+        "rack": {
+          "type": "object",
+          "description": "The rack as racks.get gives it (errors and now are ignored).",
+          "required": [
+            "type",
+            "chains",
+            "macros"
+          ],
+          "properties": {
+            "type": {
+              "type": "string",
+              "enum": [
+                "audio",
+                "instrument"
+              ]
+            },
+            "nextId": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "Next free number for new chain (c), device (d) and modulator (m) ids."
+            },
+            "chains": {
+              "type": "array",
+              "maxItems": 32,
+              "items": {
+                "type": "object",
+                "required": [
+                  "id"
+                ],
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "description": "Like c1. Stays the same for the chain's life."
+                  },
+                  "name": {
+                    "type": "string",
+                    "maxLength": 200
+                  },
+                  "keys": {
+                    "type": "array",
+                    "items": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 127
+                    },
+                    "minItems": 2,
+                    "maxItems": 2,
+                    "description": "Lowest and highest note this chain plays (instrument racks). Default [0, 127]."
+                  },
+                  "velocities": {
+                    "type": "array",
+                    "items": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 127
+                    },
+                    "minItems": 2,
+                    "maxItems": 2,
+                    "description": "Velocities this chain plays (instrument racks). Default [1, 127]."
+                  },
+                  "select": {
+                    "type": "array",
+                    "items": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 127
+                    },
+                    "minItems": 2,
+                    "maxItems": 2,
+                    "description": "Chain selector values that turn this chain on. Default [0, 127]."
+                  },
+                  "devices": {
+                    "type": "array",
+                    "maxItems": 64,
+                    "items": {
+                      "type": "object",
+                      "required": [
+                        "id",
+                        "spec"
+                      ],
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "description": "Like d2. Stays the same for the device's life; devices keep running while ids stay."
+                        },
+                        "spec": {
+                          "type": "object",
+                          "description": "What to load, as for slots.set: kind (builtin, faust, wasm, plugin), name, code, path, pluginId, sandbox, state.",
+                          "required": [
+                            "kind"
+                          ],
+                          "properties": {
+                            "kind": {
+                              "type": "string"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "macros": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 16,
+              "items": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "maxLength": 200
+                  },
+                  "maps": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "required": [
+                        "device",
+                        "param"
+                      ],
+                      "properties": {
+                        "device": {
+                          "type": "string"
+                        },
+                        "param": {
+                          "type": "string"
+                        },
+                        "min": {
+                          "type": "number",
+                          "description": "The parameter's value at macro 0."
+                        },
+                        "max": {
+                          "type": "number",
+                          "description": "The parameter's value at macro 1."
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "modulators": {
+              "type": "array",
+              "maxItems": 16,
+              "description": "Modulators that move macros by themselves. Each adds its output times amount to the macros it targets. Their settings are parameters <id>.<setting> (all: on, depth; lfo: shape, sync, rate, division, phase; random: sync, rate, division, smooth; steps: division, glide, s1..sN; envelope: attack, decay, sustain, release in ms; follower: attack, release, gain; signal: value, smooth). A signal modulator's value is a plain 0..1 input, so automation, signal lanes, MIDI learn, OSC and extensions can all drive macros through it.",
+              "items": {
+                "type": "object",
+                "required": [
+                  "id",
+                  "type"
+                ],
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "description": "Like m1. Stays the same for the modulator's life."
+                  },
+                  "type": {
+                    "type": "string",
+                    "enum": [
+                      "lfo",
+                      "random",
+                      "steps",
+                      "envelope",
+                      "follower",
+                      "signal"
+                    ],
+                    "description": "lfo: a wave, free in Hz or locked to the track's own clock. random: sample and hold, smoothable. steps: a step sequencer on the clock. envelope: opens on the notes the rack hears. follower: follows the audio level. signal: a 0..1 input anything can set."
+                  },
+                  "name": {
+                    "type": "string",
+                    "maxLength": 200
+                  },
+                  "steps": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 32,
+                    "description": "Steps: how many (default 8)."
+                  },
+                  "targets": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "required": [
+                        "macro"
+                      ],
+                      "properties": {
+                        "macro": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 16,
+                          "description": "Which macro, 1 for macro1."
+                        },
+                        "amount": {
+                          "type": "number",
+                          "minimum": -1,
+                          "maximum": 1,
+                          "description": "How far it moves the macro: output times amount (default 0.5)."
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "errors": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "string"
+              },
+              "description": "Devices that failed to load, by id, with why. Read only."
+            },
+            "now": {
+              "type": "object",
+              "description": "Read only: where each macro is now with its modulation (0..1), and each modulator's output (lfo and random -1..1, the others 0..1).",
+              "properties": {
+                "macros": {
+                  "type": "array",
+                  "items": {
+                    "type": "number"
+                  }
+                },
+                "modulators": {
+                  "type": "array",
+                  "items": {
+                    "type": "number"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "required": [
+        "strip",
+        "slot",
+        "rack"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "racks_group",
+    "method": "racks.group",
+    "description": "Put what a slot holds into a new rack, as its first chain.\n\nThe device keeps its settings, parameter values, automation and controls (their targets move from param:SLOT:ID to param:SLOT:dN.ID). An instrument slot becomes an instrument rack, an effect an audio rack. One undo step.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (Wrap the synth in an instrument rack): {\"strip\":\"drums\",\"slot\":0}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "strip": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The track or group."
+        },
+        "slot": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 127,
+          "description": "The slot that holds the rack."
+        }
+      },
+      "required": [
+        "strip",
+        "slot"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "midifx_list",
+    "method": "midifx.list",
+    "description": "The MIDI effects on a track, in the order notes meet them.\n\nMIDI effects sit in front of the instrument and change notes as they pass: clip notes, live playing and the track's pattern alike. What comes out of the last one is what the instrument, the inserts and the track's MIDI output get. Recordings keep what was played in, before the effects.\n\nCan fail with: 1001 Not found; 1004 Invalid value.\n\nExample (The bells start with none): {\"track\":\"bells\"}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "track": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The track's id."
+        }
+      },
+      "required": [
+        "track"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "midifx_add",
+    "method": "midifx.add",
+    "description": "Add a MIDI effect to a track: an arpeggiator, a chord, a scale, a Wasm MIDI effect or a plugin's MIDI effect.\n\nBuilt-ins load at once; modules and plugins load in the background (loading is true until they are ready; track.changed says when). Something that is not a MIDI effect stays in its place with an error and passes notes through. Use midifx.catalog for what is installed.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1007 Only from this computer; 1003 Capability unavailable; 1010 Show-safe mode is on.\n\nExample (Arpeggiate the bells): {\"track\":\"bells\",\"kind\":\"builtin\",\"name\":\"arpeggiator\"}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "track": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The track's id."
+        },
+        "index": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 63,
+          "description": "Where in the chain, from 0; leave it out to add at the end."
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "builtin",
+            "wasm",
+            "plugin"
+          ],
+          "description": "What to load: \"builtin\" (arpeggiator, chord, scale or note-length), \"wasm\" (a WebAssembly module whose meta says \"midiEffect\": true, see docs/WASM.md) or \"plugin\" (an AU MIDI FX or a VST3 that plays MIDI, desktop app only)."
+        },
+        "name": {
+          "type": "string",
+          "maxLength": 200,
+          "description": "Built-in effect name, or a display name for a WebAssembly module."
+        },
+        "code": {
+          "type": "string",
+          "maxLength": 1000000,
+          "description": "The module's bytes in base64, for kind wasm."
+        },
+        "path": {
+          "type": "string",
+          "maxLength": 4096,
+          "description": "A .wasm file on this computer. Reloaded when the file changes. Only from programs on this computer."
+        },
+        "pluginId": {
+          "type": "string",
+          "maxLength": 1000,
+          "description": "The plugin's identifier, for kind plugin."
+        },
+        "sandbox": {
+          "type": "boolean",
+          "default": false,
+          "description": "For plugins: run it in its own process (see slots.set)."
+        }
+      },
+      "required": [
+        "track",
+        "kind"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "midifx_set",
+    "method": "midifx.set",
+    "description": "Replace the MIDI effect in one place of a track's chain.\n\nKeeps its place and bypass; parameter values start again from the new effect's defaults.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1007 Only from this computer; 1003 Capability unavailable; 1010 Show-safe mode is on.\n\nExample (Swap the arpeggiator for a chord): {\"track\":\"bells\",\"index\":0,\"kind\":\"builtin\",\"name\":\"chord\"}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "track": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The track's id."
+        },
+        "index": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 63,
+          "description": "The effect's place in the chain, from 0."
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "builtin",
+            "wasm",
+            "plugin"
+          ],
+          "description": "What to load: \"builtin\" (arpeggiator, chord, scale or note-length), \"wasm\" (a WebAssembly module whose meta says \"midiEffect\": true, see docs/WASM.md) or \"plugin\" (an AU MIDI FX or a VST3 that plays MIDI, desktop app only)."
+        },
+        "name": {
+          "type": "string",
+          "maxLength": 200,
+          "description": "Built-in effect name, or a display name for a WebAssembly module."
+        },
+        "code": {
+          "type": "string",
+          "maxLength": 1000000,
+          "description": "The module's bytes in base64, for kind wasm."
+        },
+        "path": {
+          "type": "string",
+          "maxLength": 4096,
+          "description": "A .wasm file on this computer. Reloaded when the file changes. Only from programs on this computer."
+        },
+        "pluginId": {
+          "type": "string",
+          "maxLength": 1000,
+          "description": "The plugin's identifier, for kind plugin."
+        },
+        "sandbox": {
+          "type": "boolean",
+          "default": false,
+          "description": "For plugins: run it in its own process (see slots.set)."
+        }
+      },
+      "required": [
+        "track",
+        "index",
+        "kind"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "midifx_remove",
+    "method": "midifx.remove",
+    "description": "Take a MIDI effect out of a track's chain.\n\nNotes it was playing stop.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (Remove the arpeggiator): {\"track\":\"bells\",\"index\":0}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "track": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The track's id."
+        },
+        "index": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 63,
+          "description": "The effect's place in the chain, from 0."
+        }
+      },
+      "required": [
+        "track",
+        "index"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "midifx_move",
+    "method": "midifx.move",
+    "description": "Move a MIDI effect to another place in the chain.\n\nThe effects between shift over. Order matters: a scale before an arpeggiator corrects the held notes, after it corrects each step.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (Put the chord first): {\"track\":\"bells\",\"from\":1,\"to\":0}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "track": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The track's id."
+        },
+        "from": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 63,
+          "description": "Its place now."
+        },
+        "to": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 63,
+          "description": "Its new place."
+        }
+      },
+      "required": [
+        "track",
+        "from",
+        "to"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "midifx_setBypass",
+    "method": "midifx.setBypass",
+    "description": "Turn a MIDI effect off (notes pass through) or back on.\n\nSafe during a show. Notes it was playing stop when it changes.\n\nCan fail with: 1001 Not found; 1004 Invalid value.\n\nExample (Bypass the arpeggiator): {\"track\":\"bells\",\"index\":0,\"bypass\":true}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "track": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The track's id."
+        },
+        "index": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 63,
+          "description": "The effect's place in the chain, from 0."
+        },
+        "bypass": {
+          "type": "boolean",
+          "description": "True passes notes through untouched."
+        }
+      },
+      "required": [
+        "track",
+        "index",
+        "bypass"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "midifx_setParameter",
+    "method": "midifx.setParameter",
+    "description": "Set a parameter of a MIDI effect.\n\nThe value is clamped to the parameter's range (list parameters round to a whole number) and kept with the project. Safe during a show.\n\nCan fail with: 1001 Not found; 1004 Invalid value.\n\nExample (Arpeggiate in eighths): {\"track\":\"bells\",\"index\":0,\"id\":\"rate\",\"value\":1}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "track": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The track's id."
+        },
+        "index": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 63,
+          "description": "The effect's place in the chain, from 0."
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "description": "The parameter's id, from midifx.list."
+        },
+        "value": {
+          "type": "number",
+          "description": "The new value, in the parameter's range."
+        }
+      },
+      "required": [
+        "track",
+        "index",
+        "id",
+        "value"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "midifx_catalog",
+    "method": "midifx.catalog",
+    "description": "What can go in a MIDI-effect chain on this computer.\n\nThe built-in effects, then the WebAssembly MIDI effects that are turned on in Settings > Extensions (from the modules folders and from extensions such as the MIDI effects pack). Plugins are listed by the desktop app's plugin browser.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {},
+      "required": [],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "mixer_setAutomationMode",
+    "method": "mixer.setAutomationMode",
+    "description": "Choose how a strip uses its automation: off, read, touch, latch or write.\n\nRecordings in progress on the strip end where they are. Undoable.\n\nCan fail with: 1001 Not found.\n\nExample (Record the bells' fader by touch): {\"strip\":\"bells\",\"mode\":\"touch\"}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "strip": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "A track id, a group id or \"master\"."
+        },
+        "mode": {
+          "type": "string",
+          "enum": [
+            "off",
+            "read",
+            "touch",
+            "latch",
+            "write"
+          ],
+          "description": "The mode."
+        }
+      },
+      "required": [
+        "strip",
+        "mode"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "mixer_reenableAutomation",
+    "method": "mixer.reenableAutomation",
+    "description": "Let lanes overridden by hand play again.\n\nOne lane (strip and target), every lane of a strip (strip only) or every lane of every strip (no params).\n\nCan fail with: 1001 Not found.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "strip": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "A track id, a group id or \"master\". Leave out for every strip."
+        },
+        "target": {
+          "type": "string",
+          "description": "One lane's target. Leave out for every lane of the strip.",
+          "minLength": 1,
+          "maxLength": 300
+        }
+      },
+      "required": [],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "mixer_touchControl",
+    "method": "mixer.touchControl",
+    "description": "Hold or let go of a control, for touch and latch recording.\n\nA surface with touch-sensitive faders calls this when a fader is grabbed (down true) and released (false). Without it a control counts as held while it keeps moving and as let go after half a second without a change.\n\nCan fail with: 1001 Not found.\n\nExample (Grab the bells' fader): {\"strip\":\"bells\",\"target\":\"gain\",\"down\":true}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "strip": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "A track id, a group id or \"master\"."
+        },
+        "target": {
+          "type": "string",
+          "description": "The control's target.",
+          "minLength": 1,
+          "maxLength": 300
+        },
+        "down": {
+          "type": "boolean",
+          "description": "True when grabbed, false when let go."
+        }
+      },
+      "required": [
+        "strip",
+        "target",
+        "down"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "mixer_shiftAutomation",
+    "method": "mixer.shiftAutomation",
+    "description": "Move or copy every lane's points in a range of a strip.\n\nPoints from `from` up to `to` (quarters on the strip's clock) move by `delta` quarters, replacing what was at the destination; with copy true the originals stay. Lanes with no point in the range are left alone. One undo step. clips.move and clips.duplicate do this themselves when automationFollowsClips is on.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (Move the bells' automation in the first bar a bar later): {\"strip\":\"bells\",\"from\":0,\"to\":4,\"delta\":4}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "strip": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "A track id, a group id or \"master\"."
+        },
+        "from": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Start of the range, in quarters."
+        },
+        "to": {
+          "type": "number",
+          "minimum": 0,
+          "description": "End of the range, in quarters (after from)."
+        },
+        "delta": {
+          "type": "number",
+          "description": "Quarters to move by (negative: earlier)."
+        },
+        "copy": {
+          "type": "boolean",
+          "description": "True to keep the originals. Default false."
+        }
+      },
+      "required": [
+        "strip",
+        "from",
+        "to",
+        "delta"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "mixer_setAutomationFollowsClips",
+    "method": "mixer.setAutomationFollowsClips",
+    "description": "Choose whether moving or duplicating a clip takes the automation under it along.\n\nSaved with the project. On by default.\n\nRefused while show-safe mode is on (show.set).\n\nExample (Keep automation where it is when clips move): {\"on\":false}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "on": {
+          "type": "boolean",
+          "description": "True to move automation with clips."
+        }
+      },
+      "required": [
+        "on"
       ],
       "additionalProperties": false
     },

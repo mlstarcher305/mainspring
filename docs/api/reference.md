@@ -1690,7 +1690,7 @@ Put an instrument or effect in a track's slot, or empty it. Loading happens in t
 |---|---|---|---|
 | `track` | `TrackId` | yes | The track's id. (1 to 64 characters) |
 | `slot` | `number` | yes | 0 is the instrument slot; 1 and up are the insert effects, in order. A slot past the end of the chain grows it (to at most 127), with empty slots between. (≥ 0, ≤ 127) |
-| `kind` | `SlotKind` | yes | What to load: "builtin" (by name: synth, sampler, click, tone), "faust" (Faust code), "wasm" (a WebAssembly module, see docs/WASM.md), "plugin" (a VST3 or Audio Unit by pluginId, desktop app only), or "" to empty the slot. (one of "", "builtin", "faust", "plugin", "wasm") |
+| `kind` | `SlotKind` | yes | What to load: "builtin" (by name: synth, sampler, click, tone), "faust" (Faust code), "wasm" (a WebAssembly module, see docs/WASM.md), "plugin" (a VST3 or Audio Unit by pluginId, desktop app only), "rack" (chains of devices side by side; name "audio" or "instrument" for a new one, code for a saved one, see racks.get), or "" to empty the slot. (one of "", "builtin", "faust", "plugin", "wasm", "rack") |
 | `name` | `string` | no | Built-in instrument name (synth, sampler, click, tone), or a display name for Faust code or a WebAssembly module. (up to 200 characters) |
 | `code` | `string` | no | Faust source code, for kind faust; or the module's bytes in base64, for kind wasm. (up to 1000000 characters) |
 | `path` | `string` | no | A .dsp file (kind faust), a .wasm file (kind wasm), or for the built-in sampler a WAV file (played at the pitch of each note) or a folder of WAV files (a kit, one file per note from 36 up; a name starting with a note number or name such as "38 snare" or "D2 snare" picks the note). Faust and WebAssembly files are reloaded when they change. Only from programs on this computer. (up to 4096 characters) |
@@ -2505,7 +2505,7 @@ Put an effect in one of a bus's insert slots, or empty it. Unlike track slots, b
 |---|---|---|---|
 | `bus` | `BusId` | yes | The bus. (1 to 64 characters) |
 | `slot` | `number` | yes | 0 and up, in order. A slot past the end of the chain grows it (to at most 127). (≥ 0, ≤ 127) |
-| `kind` | `SlotKind` | yes | "faust", "plugin", "builtin", or "" to empty the slot. (one of "", "builtin", "faust", "plugin", "wasm") |
+| `kind` | `SlotKind` | yes | "faust", "plugin", "builtin", or "" to empty the slot. (one of "", "builtin", "faust", "plugin", "wasm", "rack") |
 | `name` | `string` | no | A display name, or the built-in name. (up to 200 characters) |
 | `code` | `string` | no | Faust source code, for kind faust. (up to 200000 characters) |
 | `path` | `string` | no | A .dsp file on this computer, for kind faust. Only from programs on this computer. (up to 4096 characters) |
@@ -3026,7 +3026,7 @@ await ms.mixer.setSend({ track: "bells", index: 0, bus: "g1", level: 0.5 });
 
 ### mixer.setAutomation
 
-Replace one automation lane of a track, a bus or the master bus. Values between points ramp in a straight line unless a point has step true. Before the first point the lane holds the first value, after the last the last value. Positions are quarters on the strip's clock (a track's own clock, or the bus's clock).
+Replace one automation lane of a track, a bus or the master bus. Values between points ramp (bent by a point's curve) unless a point has step true. Before the first point the lane holds the first value, after the last the last value. Positions are quarters on the strip's clock (a track's own clock, or the group's clock). Any control a strip shows can have a lane (see AutomationTarget).
 
 | Parameter | Type | Required | Description |
 |---|---|---|---|
@@ -10075,6 +10075,1375 @@ await ms.tracks.setMidiOutput({ track: "bells", device: "IAC Driver Bus 1", chan
 }
 ```
 
+### racks.get
+
+Read the rack in a slot: its chains, devices, zones and macros. Load a new rack with slots.set kind "rack" (name "audio" or "instrument"), or wrap what a slot holds with racks.group. Its knobs are ordinary parameters of the slot: see mixer.parameters.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `strip` | `StripId` | yes | The track or group. (1 to 64 characters) |
+| `slot` | `number` | yes | The slot that holds the rack. (≥ 0, ≤ 127) |
+
+Result: `Rack`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.)
+
+OSC: `/signalbox/racks/get` with arguments `strip`, `slot`
+
+Example, Read a new audio rack (after slots.set):
+
+```ts
+await ms.racks.get({ strip: "drums", slot: 1 });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "racks.get",
+  "params": {
+    "strip": "drums",
+    "slot": 1
+  }
+}
+```
+
+```json
+{
+  "type": "audio",
+  "nextId": 2,
+  "chains": [
+    {
+      "id": "c1",
+      "name": "Chain 1",
+      "devices": []
+    }
+  ],
+  "macros": [
+    {},
+    {},
+    {},
+    {},
+    {},
+    {},
+    {},
+    {}
+  ],
+  "errors": {}
+}
+```
+
+### racks.set
+
+Change a rack: add or remove chains and devices, set zones, map macros, add modulators. Send the whole rack back with your changes. Devices whose id and source stay the same keep running (with their sound and settings); new ones load now, removed ones stop. Give new chains, devices and modulators new ids (c, d and m followed by a number, see nextId). A macro moves each mapped device parameter from min (macro at 0) to max (macro at 1). One undo step. Modulators move macros by themselves; their settings are parameters (see Rack).
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `strip` | `StripId` | yes | The track or group. (1 to 64 characters) |
+| `slot` | `number` | yes | The slot that holds the rack. (≥ 0, ≤ 127) |
+| `rack` | `Rack` | yes | The rack as racks.get gives it (errors and now are ignored). |
+
+Result: `Rack`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1003 Capability unavailable (This server was built without the capability the call needs.); 1007 Only from this computer (File access is only allowed to programs on the same computer as Signalbox.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `slot.changed`
+
+Example, A dry chain and a wet chain picked by the chain selector (after slots.set):
+
+```ts
+await ms.racks.set({ strip: "drums", slot: 1, rack: {type: "audio", chains: [{id: "c1", name: "Dry", devices: []}, {id: "c2", name: "Wet", select: [64, 127], devices: []}], macros: [{name: "Space"}]} });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "racks.set",
+  "params": {
+    "strip": "drums",
+    "slot": 1,
+    "rack": {
+      "type": "audio",
+      "chains": [
+        {
+          "id": "c1",
+          "name": "Dry",
+          "devices": []
+        },
+        {
+          "id": "c2",
+          "name": "Wet",
+          "select": [
+            64,
+            127
+          ],
+          "devices": []
+        }
+      ],
+      "macros": [
+        {
+          "name": "Space"
+        }
+      ]
+    }
+  }
+}
+```
+
+```json
+{
+  "type": "audio",
+  "nextId": 3,
+  "chains": [
+    {
+      "id": "c1",
+      "name": "Dry",
+      "devices": []
+    },
+    {
+      "id": "c2",
+      "name": "Wet",
+      "select": [
+        64,
+        127
+      ],
+      "devices": []
+    }
+  ],
+  "macros": [
+    {
+      "name": "Space"
+    }
+  ],
+  "errors": {}
+}
+```
+
+### racks.group
+
+Put what a slot holds into a new rack, as its first chain. The device keeps its settings, parameter values, automation and controls (their targets move from param:SLOT:ID to param:SLOT:dN.ID). An instrument slot becomes an instrument rack, an effect an audio rack. One undo step.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `strip` | `StripId` | yes | The track or group. (1 to 64 characters) |
+| `slot` | `number` | yes | The slot that holds the rack. (≥ 0, ≤ 127) |
+
+Result: `Rack`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: `/signalbox/racks/group` with arguments `strip`, `slot`
+
+Sends: `slot.changed`
+
+Example, Wrap the synth in an instrument rack (after slots.set):
+
+```ts
+await ms.racks.group({ strip: "drums", slot: 0 });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "racks.group",
+  "params": {
+    "strip": "drums",
+    "slot": 0
+  }
+}
+```
+
+```json
+{
+  "type": "instrument",
+  "nextId": 3,
+  "chains": [
+    {
+      "id": "c1",
+      "name": "Chain 1",
+      "devices": [
+        {
+          "id": "d2",
+          "spec": {
+            "kind": "builtin",
+            "name": "synth"
+          }
+        }
+      ]
+    }
+  ],
+  "macros": [
+    {},
+    {},
+    {},
+    {},
+    {},
+    {},
+    {},
+    {}
+  ],
+  "errors": {}
+}
+```
+
+### midifx.list
+
+The MIDI effects on a track, in the order notes meet them. MIDI effects sit in front of the instrument and change notes as they pass: clip notes, live playing and the track's pattern alike. What comes out of the last one is what the instrument, the inserts and the track's MIDI output get. Recordings keep what was played in, before the effects.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `track` | `TrackId` | yes | The track's id. (1 to 64 characters) |
+
+Result: `MidiEffectList`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.)
+
+OSC: `/signalbox/midifx/list` with arguments `track`
+
+Example, The bells start with none:
+
+```ts
+await ms.midifx.list({ track: "bells" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "midifx.list",
+  "params": {
+    "track": "bells"
+  }
+}
+```
+
+```json
+{
+  "effects": []
+}
+```
+
+### midifx.add
+
+Add a MIDI effect to a track: an arpeggiator, a chord, a scale, a Wasm MIDI effect or a plugin's MIDI effect. Built-ins load at once; modules and plugins load in the background (loading is true until they are ready; track.changed says when). Something that is not a MIDI effect stays in its place with an error and passes notes through. Use midifx.catalog for what is installed.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `track` | `TrackId` | yes | The track's id. (1 to 64 characters) |
+| `index` | `number` | no | Where in the chain, from 0; leave it out to add at the end. (≥ 0, ≤ 63) |
+| `kind` | `"builtin" \| "wasm" \| "plugin"` | yes | What to load: "builtin" (arpeggiator, chord, scale or note-length), "wasm" (a WebAssembly module whose meta says "midiEffect": true, see docs/WASM.md) or "plugin" (an AU MIDI FX or a VST3 that plays MIDI, desktop app only). (one of "builtin", "wasm", "plugin") |
+| `name` | `string` | no | Built-in effect name, or a display name for a WebAssembly module. (up to 200 characters) |
+| `code` | `string` | no | The module's bytes in base64, for kind wasm. (up to 1000000 characters) |
+| `path` | `string` | no | A .wasm file on this computer. Reloaded when the file changes. Only from programs on this computer. (up to 4096 characters) |
+| `pluginId` | `string` | no | The plugin's identifier, for kind plugin. (up to 1000 characters) |
+| `sandbox` | `boolean` | no | For plugins: run it in its own process (see slots.set). |
+
+Result: `MidiEffect`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1007 Only from this computer (File access is only allowed to programs on the same computer as Signalbox.); 1003 Capability unavailable (This server was built without the capability the call needs.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: `/signalbox/midifx/add` with arguments `track`, `kind`, `name`
+
+Sends: `track.changed`
+
+Example, Arpeggiate the bells:
+
+```ts
+await ms.midifx.add({ track: "bells", kind: "builtin", name: "arpeggiator" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "midifx.add",
+  "params": {
+    "track": "bells",
+    "kind": "builtin",
+    "name": "arpeggiator"
+  }
+}
+```
+
+```json
+{
+  "index": 0,
+  "kind": "builtin",
+  "name": "arpeggiator",
+  "loaded": "Arpeggiator",
+  "loading": false,
+  "error": "",
+  "bypass": false,
+  "params": [
+    {
+      "id": "pattern",
+      "name": "Pattern",
+      "min": 0,
+      "max": 4,
+      "default": 0,
+      "value": 0,
+      "choices": [
+        "Up",
+        "Down",
+        "Up and down",
+        "Random",
+        "As played"
+      ]
+    },
+    {
+      "id": "rate",
+      "name": "Rate",
+      "min": 0,
+      "max": 5,
+      "default": 3,
+      "value": 3,
+      "choices": [
+        "1/4",
+        "1/8",
+        "1/8 triplet",
+        "1/16",
+        "1/16 triplet",
+        "1/32"
+      ]
+    },
+    {
+      "id": "octaves",
+      "name": "Octaves",
+      "min": 1,
+      "max": 4,
+      "default": 1,
+      "value": 1
+    },
+    {
+      "id": "gate",
+      "name": "Gate",
+      "min": 0.05,
+      "max": 1,
+      "default": 0.5,
+      "value": 0.5
+    },
+    {
+      "id": "latch",
+      "name": "Latch",
+      "min": 0,
+      "max": 1,
+      "default": 0,
+      "value": 0,
+      "choices": [
+        "Off",
+        "On"
+      ]
+    }
+  ]
+}
+```
+
+Example, A built-in needs a known name:
+
+```ts
+await ms.midifx.add({ track: "bells", kind: "builtin", name: "nope" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "midifx.add",
+  "params": {
+    "track": "bells",
+    "kind": "builtin",
+    "name": "nope"
+  }
+}
+```
+
+```json
+{
+  "index": 0,
+  "kind": "builtin",
+  "name": "nope",
+  "loaded": "",
+  "loading": false,
+  "error": "no built-in instrument or MIDI effect called 'nope'",
+  "bypass": false,
+  "params": []
+}
+```
+
+Example, A Wasm MIDI effect from a file:
+
+```ts
+await ms.midifx.add({ track: "bells", kind: "wasm", path: "{repo}/extensions/midi-effects-pack/modules/transpose.wasm" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "midifx.add",
+  "params": {
+    "track": "bells",
+    "kind": "wasm",
+    "path": "{repo}/extensions/midi-effects-pack/modules/transpose.wasm"
+  }
+}
+```
+
+```json
+{
+  "index": 0,
+  "kind": "wasm",
+  "name": "",
+  "loaded": "",
+  "loading": true,
+  "error": "",
+  "bypass": false,
+  "params": []
+}
+```
+
+### midifx.set
+
+Replace the MIDI effect in one place of a track's chain. Keeps its place and bypass; parameter values start again from the new effect's defaults.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `track` | `TrackId` | yes | The track's id. (1 to 64 characters) |
+| `index` | `number` | yes | The effect's place in the chain, from 0. (≥ 0, ≤ 63) |
+| `kind` | `"builtin" \| "wasm" \| "plugin"` | yes | What to load: "builtin" (arpeggiator, chord, scale or note-length), "wasm" (a WebAssembly module whose meta says "midiEffect": true, see docs/WASM.md) or "plugin" (an AU MIDI FX or a VST3 that plays MIDI, desktop app only). (one of "builtin", "wasm", "plugin") |
+| `name` | `string` | no | Built-in effect name, or a display name for a WebAssembly module. (up to 200 characters) |
+| `code` | `string` | no | The module's bytes in base64, for kind wasm. (up to 1000000 characters) |
+| `path` | `string` | no | A .wasm file on this computer. Reloaded when the file changes. Only from programs on this computer. (up to 4096 characters) |
+| `pluginId` | `string` | no | The plugin's identifier, for kind plugin. (up to 1000 characters) |
+| `sandbox` | `boolean` | no | For plugins: run it in its own process (see slots.set). |
+
+Result: `MidiEffect`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1007 Only from this computer (File access is only allowed to programs on the same computer as Signalbox.); 1003 Capability unavailable (This server was built without the capability the call needs.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: `/signalbox/midifx/set` with arguments `track`, `index`, `kind`, `name`
+
+Sends: `track.changed`
+
+Example, Swap the arpeggiator for a chord (after midifx.add):
+
+```ts
+await ms.midifx.set({ track: "bells", index: 0, kind: "builtin", name: "chord" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "midifx.set",
+  "params": {
+    "track": "bells",
+    "index": 0,
+    "kind": "builtin",
+    "name": "chord"
+  }
+}
+```
+
+```json
+{
+  "index": 0,
+  "kind": "builtin",
+  "name": "chord",
+  "loaded": "Chord",
+  "loading": false,
+  "error": "",
+  "bypass": false,
+  "params": [
+    {
+      "id": "shape",
+      "name": "Shape",
+      "min": 0,
+      "max": 11,
+      "default": 2,
+      "value": 2,
+      "choices": [
+        "Octave",
+        "Fifth",
+        "Major",
+        "Minor",
+        "Sus2",
+        "Sus4",
+        "Major 7",
+        "Minor 7",
+        "Dominant 7",
+        "Diminished",
+        "Augmented",
+        "Fifth and octave"
+      ]
+    }
+  ]
+}
+```
+
+Example, Nothing there to replace:
+
+```ts
+await ms.midifx.set({ track: "bells", index: 3, kind: "builtin", name: "chord" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "midifx.set",
+  "params": {
+    "track": "bells",
+    "index": 3,
+    "kind": "builtin",
+    "name": "chord"
+  }
+}
+```
+
+```json
+// error 1001
+```
+
+### midifx.remove
+
+Take a MIDI effect out of a track's chain. Notes it was playing stop.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `track` | `TrackId` | yes | The track's id. (1 to 64 characters) |
+| `index` | `number` | yes | The effect's place in the chain, from 0. (≥ 0, ≤ 63) |
+
+Result: `MidiEffectList`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: `/signalbox/midifx/remove` with arguments `track`, `index`
+
+Sends: `track.changed`
+
+Example, Remove the arpeggiator (after midifx.add):
+
+```ts
+await ms.midifx.remove({ track: "bells", index: 0 });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "midifx.remove",
+  "params": {
+    "track": "bells",
+    "index": 0
+  }
+}
+```
+
+```json
+{
+  "effects": []
+}
+```
+
+### midifx.move
+
+Move a MIDI effect to another place in the chain. The effects between shift over. Order matters: a scale before an arpeggiator corrects the held notes, after it corrects each step.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `track` | `TrackId` | yes | The track's id. (1 to 64 characters) |
+| `from` | `number` | yes | Its place now. (≥ 0, ≤ 63) |
+| `to` | `number` | yes | Its new place. (≥ 0, ≤ 63) |
+
+Result: `MidiEffectList`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: `/signalbox/midifx/move` with arguments `track`, `from`, `to`
+
+Sends: `track.changed`
+
+Example, Put the chord first (after midifx.add, midifx.add):
+
+```ts
+await ms.midifx.move({ track: "bells", from: 1, to: 0 });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "midifx.move",
+  "params": {
+    "track": "bells",
+    "from": 1,
+    "to": 0
+  }
+}
+```
+
+```json
+{
+  "effects": [
+    {
+      "index": 0,
+      "kind": "builtin",
+      "name": "chord",
+      "loaded": "Chord",
+      "loading": false,
+      "error": "",
+      "bypass": false,
+      "params": [
+        {
+          "id": "shape",
+          "name": "Shape",
+          "min": 0,
+          "max": 11,
+          "default": 2,
+          "value": 2,
+          "choices": [
+            "Octave",
+            "Fifth",
+            "Major",
+            "Minor",
+            "Sus2",
+            "Sus4",
+            "Major 7",
+            "Minor 7",
+            "Dominant 7",
+            "Diminished",
+            "Augmented",
+            "Fifth and octave"
+          ]
+        }
+      ]
+    },
+    {
+      "index": 1,
+      "kind": "builtin",
+      "name": "arpeggiator",
+      "loaded": "Arpeggiator",
+      "loading": false,
+      "error": "",
+      "bypass": false,
+      "params": [
+        {
+          "id": "pattern",
+          "name": "Pattern",
+          "min": 0,
+          "max": 4,
+          "default": 0,
+          "value": 0,
+          "choices": [
+            "Up",
+            "Down",
+            "Up and down",
+            "Random",
+            "As played"
+          ]
+        },
+        {
+          "id": "rate",
+          "name": "Rate",
+          "min": 0,
+          "max": 5,
+          "default": 3,
+          "value": 3,
+          "choices": [
+            "1/4",
+            "1/8",
+            "1/8 triplet",
+            "1/16",
+            "1/16 triplet",
+            "1/32"
+          ]
+        },
+        {
+          "id": "octaves",
+          "name": "Octaves",
+          "min": 1,
+          "max": 4,
+          "default": 1,
+          "value": 1
+        },
+        {
+          "id": "gate",
+          "name": "Gate",
+          "min": 0.05,
+          "max": 1,
+          "default": 0.5,
+          "value": 0.5
+        },
+        {
+          "id": "latch",
+          "name": "Latch",
+          "min": 0,
+          "max": 1,
+          "default": 0,
+          "value": 0,
+          "choices": [
+            "Off",
+            "On"
+          ]
+        }
+      ]
+    }
+  ]
+}
+```
+
+### midifx.setBypass
+
+Turn a MIDI effect off (notes pass through) or back on. Safe during a show. Notes it was playing stop when it changes.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `track` | `TrackId` | yes | The track's id. (1 to 64 characters) |
+| `index` | `number` | yes | The effect's place in the chain, from 0. (≥ 0, ≤ 63) |
+| `bypass` | `boolean` | yes | True passes notes through untouched. |
+
+Result: `MidiEffect`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.)
+
+OSC: `/signalbox/midifx/setBypass` with arguments `track`, `index`, `bypass`
+
+Sends: `track.changed`
+
+Example, Bypass the arpeggiator (after midifx.add):
+
+```ts
+await ms.midifx.setBypass({ track: "bells", index: 0, bypass: true });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "midifx.setBypass",
+  "params": {
+    "track": "bells",
+    "index": 0,
+    "bypass": true
+  }
+}
+```
+
+```json
+{
+  "index": 0,
+  "kind": "builtin",
+  "name": "arpeggiator",
+  "loaded": "Arpeggiator",
+  "loading": false,
+  "error": "",
+  "bypass": true,
+  "params": [
+    {
+      "id": "pattern",
+      "name": "Pattern",
+      "min": 0,
+      "max": 4,
+      "default": 0,
+      "value": 0,
+      "choices": [
+        "Up",
+        "Down",
+        "Up and down",
+        "Random",
+        "As played"
+      ]
+    },
+    {
+      "id": "rate",
+      "name": "Rate",
+      "min": 0,
+      "max": 5,
+      "default": 3,
+      "value": 3,
+      "choices": [
+        "1/4",
+        "1/8",
+        "1/8 triplet",
+        "1/16",
+        "1/16 triplet",
+        "1/32"
+      ]
+    },
+    {
+      "id": "octaves",
+      "name": "Octaves",
+      "min": 1,
+      "max": 4,
+      "default": 1,
+      "value": 1
+    },
+    {
+      "id": "gate",
+      "name": "Gate",
+      "min": 0.05,
+      "max": 1,
+      "default": 0.5,
+      "value": 0.5
+    },
+    {
+      "id": "latch",
+      "name": "Latch",
+      "min": 0,
+      "max": 1,
+      "default": 0,
+      "value": 0,
+      "choices": [
+        "Off",
+        "On"
+      ]
+    }
+  ]
+}
+```
+
+### midifx.setParameter
+
+Set a parameter of a MIDI effect. The value is clamped to the parameter's range (list parameters round to a whole number) and kept with the project. Safe during a show.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `track` | `TrackId` | yes | The track's id. (1 to 64 characters) |
+| `index` | `number` | yes | The effect's place in the chain, from 0. (≥ 0, ≤ 63) |
+| `id` | `string` | yes | The parameter's id, from midifx.list. (1 to 200 characters) |
+| `value` | `number` | yes | The new value, in the parameter's range. |
+
+Result: `MidiEffect`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.)
+
+OSC: `/signalbox/midifx/setParameter` with arguments `track`, `index`, `id`, `value`
+
+Sends: `track.changed`
+
+Example, Arpeggiate in eighths (after midifx.add):
+
+```ts
+await ms.midifx.setParameter({ track: "bells", index: 0, id: "rate", value: 1 });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "midifx.setParameter",
+  "params": {
+    "track": "bells",
+    "index": 0,
+    "id": "rate",
+    "value": 1
+  }
+}
+```
+
+```json
+{
+  "index": 0,
+  "kind": "builtin",
+  "name": "arpeggiator",
+  "loaded": "Arpeggiator",
+  "loading": false,
+  "error": "",
+  "bypass": false,
+  "params": [
+    {
+      "id": "pattern",
+      "name": "Pattern",
+      "min": 0,
+      "max": 4,
+      "default": 0,
+      "value": 0,
+      "choices": [
+        "Up",
+        "Down",
+        "Up and down",
+        "Random",
+        "As played"
+      ]
+    },
+    {
+      "id": "rate",
+      "name": "Rate",
+      "min": 0,
+      "max": 5,
+      "default": 3,
+      "value": 1,
+      "choices": [
+        "1/4",
+        "1/8",
+        "1/8 triplet",
+        "1/16",
+        "1/16 triplet",
+        "1/32"
+      ]
+    },
+    {
+      "id": "octaves",
+      "name": "Octaves",
+      "min": 1,
+      "max": 4,
+      "default": 1,
+      "value": 1
+    },
+    {
+      "id": "gate",
+      "name": "Gate",
+      "min": 0.05,
+      "max": 1,
+      "default": 0.5,
+      "value": 0.5
+    },
+    {
+      "id": "latch",
+      "name": "Latch",
+      "min": 0,
+      "max": 1,
+      "default": 0,
+      "value": 0,
+      "choices": [
+        "Off",
+        "On"
+      ]
+    }
+  ]
+}
+```
+
+Example, An unknown parameter is not found (after midifx.add):
+
+```ts
+await ms.midifx.setParameter({ track: "bells", index: 0, id: "nope", value: 1 });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "midifx.setParameter",
+  "params": {
+    "track": "bells",
+    "index": 0,
+    "id": "nope",
+    "value": 1
+  }
+}
+```
+
+```json
+// error 1001
+```
+
+### midifx.catalog
+
+What can go in a MIDI-effect chain on this computer. The built-in effects, then the WebAssembly MIDI effects that are turned on in Settings > Extensions (from the modules folders and from extensions such as the MIDI effects pack). Plugins are listed by the desktop app's plugin browser.
+
+No parameters.
+
+Result: `{ effects: MidiEffectChoice[]; }`
+
+OSC: `/signalbox/midifx/catalog`
+
+Example, The built-in arpeggiator comes first:
+
+```ts
+await ms.midifx.catalog();
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "midifx.catalog",
+  "params": {}
+}
+```
+
+```json
+{
+  "effects": [
+    {
+      "kind": "builtin",
+      "name": "arpeggiator",
+      "title": "Arpeggiator",
+      "description": "Plays held notes one at a time in a pattern, synced to the track's clock.",
+      "source": "built-in",
+      "path": "",
+      "from": ""
+    }
+  ]
+}
+```
+
+### mixer.setAutomationMode
+
+Choose how a strip uses its automation: off, read, touch, latch or write. Recordings in progress on the strip end where they are. Undoable.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `strip` | `StripId` | yes | A track id, a group id or "master". (1 to 64 characters) |
+| `mode` | `AutomationMode` | yes | The mode. (one of "off", "read", "touch", "latch", "write") |
+
+Result: `Strip`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.)
+
+OSC: `/signalbox/mixer/setAutomationMode` with arguments `strip`, `mode`
+
+Sends: `mixer.changed`
+
+Example, Record the bells' fader by touch:
+
+```ts
+await ms.mixer.setAutomationMode({ strip: "bells", mode: "touch" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "mixer.setAutomationMode",
+  "params": {
+    "strip": "bells",
+    "mode": "touch"
+  }
+}
+```
+
+```json
+{
+  "strip": "bells",
+  "output": "main",
+  "sends": [
+    {
+      "index": 0,
+      "bus": "",
+      "level": 0,
+      "preFader": false
+    },
+    {
+      "index": 1,
+      "bus": "",
+      "level": 0,
+      "preFader": false
+    },
+    {
+      "index": 2,
+      "bus": "",
+      "level": 0,
+      "preFader": false
+    },
+    {
+      "index": 3,
+      "bus": "",
+      "level": 0,
+      "preFader": false
+    }
+  ],
+  "automationEnabled": true,
+  "automation": [],
+  "latency": 0,
+  "automationMode": "touch"
+}
+```
+
+### mixer.reenableAutomation
+
+Let lanes overridden by hand play again. One lane (strip and target), every lane of a strip (strip only) or every lane of every strip (no params).
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `strip` | `StripId` | no | A track id, a group id or "master". Leave out for every strip. (1 to 64 characters) |
+| `target` | `AutomationTarget` | no | One lane's target. Leave out for every lane of the strip. (1 to 300 characters) |
+
+Result: `{ /** False when nothing was overridden. */ reenabled: boolean; }`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.)
+
+OSC: `/signalbox/mixer/reenableAutomation`
+
+Sends: `mixer.changed`
+
+Example, Hand the bells' fader back to its lane (after mixer.setAutomation, mixer.setControl):
+
+```ts
+await ms.mixer.reenableAutomation();
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "mixer.reenableAutomation",
+  "params": {}
+}
+```
+
+```json
+{
+  "reenabled": true
+}
+```
+
+### mixer.touchControl
+
+Hold or let go of a control, for touch and latch recording. A surface with touch-sensitive faders calls this when a fader is grabbed (down true) and released (false). Without it a control counts as held while it keeps moving and as let go after half a second without a change.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `strip` | `StripId` | yes | A track id, a group id or "master". (1 to 64 characters) |
+| `target` | `AutomationTarget` | yes | The control's target. (1 to 300 characters) |
+| `down` | `boolean` | yes | True when grabbed, false when let go. |
+
+Result: `Strip`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.)
+
+OSC: `/signalbox/mixer/touchControl` with arguments `strip`, `target`, `down`
+
+Example, Grab the bells' fader:
+
+```ts
+await ms.mixer.touchControl({ strip: "bells", target: "gain", down: true });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "mixer.touchControl",
+  "params": {
+    "strip": "bells",
+    "target": "gain",
+    "down": true
+  }
+}
+```
+
+```json
+{
+  "strip": "bells",
+  "output": "main",
+  "sends": [
+    {
+      "index": 0,
+      "bus": "",
+      "level": 0,
+      "preFader": false
+    },
+    {
+      "index": 1,
+      "bus": "",
+      "level": 0,
+      "preFader": false
+    },
+    {
+      "index": 2,
+      "bus": "",
+      "level": 0,
+      "preFader": false
+    },
+    {
+      "index": 3,
+      "bus": "",
+      "level": 0,
+      "preFader": false
+    }
+  ],
+  "automationEnabled": true,
+  "automation": [],
+  "latency": 0
+}
+```
+
+### mixer.shiftAutomation
+
+Move or copy every lane's points in a range of a strip. Points from `from` up to `to` (quarters on the strip's clock) move by `delta` quarters, replacing what was at the destination; with copy true the originals stay. Lanes with no point in the range are left alone. One undo step. clips.move and clips.duplicate do this themselves when automationFollowsClips is on.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `strip` | `StripId` | yes | A track id, a group id or "master". (1 to 64 characters) |
+| `from` | `number` | yes | Start of the range, in quarters. (≥ 0) |
+| `to` | `number` | yes | End of the range, in quarters (after from). (≥ 0) |
+| `delta` | `number` | yes | Quarters to move by (negative: earlier). |
+| `copy` | `boolean` | no | True to keep the originals. Default false. |
+
+Result: `Strip`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `mixer.changed`
+
+Example, Move the bells' automation in the first bar a bar later (after mixer.setAutomation):
+
+```ts
+await ms.mixer.shiftAutomation({ strip: "bells", from: 0, to: 4, delta: 4 });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "mixer.shiftAutomation",
+  "params": {
+    "strip": "bells",
+    "from": 0,
+    "to": 4,
+    "delta": 4
+  }
+}
+```
+
+```json
+{
+  "strip": "bells",
+  "output": "main",
+  "sends": [
+    {
+      "index": 0,
+      "bus": "",
+      "level": 0,
+      "preFader": false
+    },
+    {
+      "index": 1,
+      "bus": "",
+      "level": 0,
+      "preFader": false
+    },
+    {
+      "index": 2,
+      "bus": "",
+      "level": 0,
+      "preFader": false
+    },
+    {
+      "index": 3,
+      "bus": "",
+      "level": 0,
+      "preFader": false
+    }
+  ],
+  "automationEnabled": true,
+  "automation": [],
+  "latency": 0
+}
+```
+
+### mixer.setAutomationFollowsClips
+
+Choose whether moving or duplicating a clip takes the automation under it along. Saved with the project. On by default.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `on` | `boolean` | yes | True to move automation with clips. |
+
+Result: `MixerState`
+
+OSC: `/signalbox/mixer/setAutomationFollowsClips` with arguments `on`
+
+Sends: `mixer.changed`
+
+Example, Keep automation where it is when clips move:
+
+```ts
+await ms.mixer.setAutomationFollowsClips({ on: false });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "mixer.setAutomationFollowsClips",
+  "params": {
+    "on": false
+  }
+}
+```
+
+```json
+{
+  "latency": 0,
+  "mixTarget": "out:1-2",
+  "buses": [
+    {
+      "id": "main",
+      "name": "Main",
+      "output": "out:1-2",
+      "gain": 1,
+      "pan": 0,
+      "muted": false,
+      "clock": "a",
+      "peak": 0,
+      "slots": [
+        {
+          "index": 0,
+          "kind": "",
+          "name": "",
+          "loaded": "",
+          "error": ""
+        },
+        {
+          "index": 1,
+          "kind": "",
+          "name": "",
+          "loaded": "",
+          "error": ""
+        },
+        {
+          "index": 2,
+          "kind": "",
+          "name": "",
+          "loaded": "",
+          "error": ""
+        },
+        {
+          "index": 3,
+          "kind": "",
+          "name": "",
+          "loaded": "",
+          "error": ""
+        }
+      ]
+    }
+  ],
+  "groups": [
+    {
+      "id": "main",
+      "name": "Main",
+      "kind": "sum",
+      "link": false,
+      "members": [
+        "drums",
+        "bells"
+      ],
+      "output": "out:1-2",
+      "port": "",
+      "gain": 1,
+      "pan": 0,
+      "muted": false,
+      "intensity": 1,
+      "colour": 0,
+      "holdsAudio": true,
+      "holdsSignal": false,
+      "clock": "a"
+    }
+  ],
+  "automationFollowsClips": false
+}
+```
+
 ## Events
 
 ### transport.changed
@@ -10878,7 +12247,7 @@ type ClipPlayer = "stretch" | "varispeed";
 ### SlotKind
 
 ```ts
-type SlotKind = "" | "builtin" | "faust" | "plugin" | "wasm";
+type SlotKind = "" | "builtin" | "faust" | "plugin" | "wasm" | "rack";
 ```
 
 ### TrackSummary
@@ -10938,6 +12307,8 @@ type Track = {
   /** The step swing works on, in quarters (0.5 or 0.25). Present only when the track swings. */
   swingGrid?: number;
   midiOutput?: MidiOutput;
+  /** The MIDI-effect chain in front of the instrument. Present when the track's kind offers one (kinds that hold MIDI do, unless they say "midiEffects": false). */
+  midiEffects?: MidiEffect[];
 };
 ```
 
@@ -11165,6 +12536,10 @@ type MixerState = {
   mixTarget: string;
   /** Every group, parents before their children. */
   groups: Group[];
+  /** Whether moving or duplicating a clip takes the automation under it along. Default true. */
+  automationFollowsClips?: boolean;
+  /** Whether any strip has a lane overridden by hand (see mixer.reenableAutomation). */
+  automationOverridden?: boolean;
 };
 ```
 
@@ -11187,16 +12562,18 @@ type Send = {
 type AutomationPoint = {
   /** Where, in quarter notes on the strip's clock. */
   quarter: number;
-  /** Gain is linear (0 to 4), pan -1 to 1, mute 0 or 1, send level 0 to 4, parameters in their own range. */
+  /** Gain is linear (0 to 4), pan -1 to 1, mute 0 or 1, send level 0 to 4, parameters in their own range; intensity, mix and bypass 0 to 1; values and ports in their control's range. */
   value: number;
   /** True to hold this value until the next point instead of ramping to it. Default false. */
   step?: boolean;
+  /** Bend of the ramp to the next point: 0 (the default) is a straight line, above 0 starts slowly and speeds up, below 0 starts fast and eases in. */
+  curve?: number;
 };
 ```
 
 ### AutomationTarget
 
-What a lane moves: gain, pan, mute, send:N (a send's level), or param:SLOT:ID (a parameter of the processor in a slot, by its id; see mixer.parameters).
+What a lane moves: gain, pan, mute, send:N (a send's level), param:SLOT:ID (a parameter of the processor in a slot, by its id; see mixer.parameters), played with the audio; or intensity (groups), mix:SLOT, bypass:SLOT, port:PORT:NAME or value:NAME (any control a strip shows, see mixer.controls), set as the playhead moves (about 50 times a second).
 
 ```ts
 type AutomationTarget = string;
@@ -11219,7 +12596,7 @@ type Strip = {
   output: Output;
   /** Four sends on tracks; none on groups. */
   sends: Send[];
-  /** False to ignore its automation and use the fixed settings. */
+  /** False when the mode is off (its automation is ignored). */
   automationEnabled: boolean;
   automation: AutomationLane[];
   /** Samples of delay its own effects add. */
@@ -11228,6 +12605,11 @@ type Strip = {
   slotBypass?: boolean[];
   /** Per slot: wet/dry mix, 0 dry to 1 wet (the default). */
   slotMix?: number[];
+  automationMode?: AutomationMode;
+  /** Targets whose lane was overridden by moving the control by hand; they hold the hand-set value until mixer.reenableAutomation. */
+  overridden?: string[];
+  /** Targets recording now (touch, latch or write while playing). */
+  recording?: string[];
 };
 ```
 
@@ -11243,6 +12625,8 @@ type Parameter = {
   max: number;
   default: number;
   value: number;
+  /** For a parameter that picks one of a few things: the names of values 0, 1, 2 ... Show it as a list, not a knob. */
+  choices?: string[];
 };
 ```
 
@@ -11738,6 +13122,8 @@ type TrackKindPackage = {
   colour?: string;
   /** The mixer strip's controls, as mixer.declareControls takes them; empty for the standard set. */
   controls?: unknown[];
+  /** Whether its tracks have a MIDI-effect chain (true or false), or the MIDI effects new tracks start with, in order (which also turns the chain on). Defaults to on for kinds that hold MIDI. */
+  midiEffects?: boolean | TrackKindSlotFx[];
 };
 ```
 
@@ -11782,6 +13168,8 @@ type TrackKindInfo = {
   enabled: boolean;
   /** It covers another kind with the same id (such as a bundled one), which comes back when it goes. */
   replaces: boolean;
+  /** Whether its tracks have a MIDI-effect chain (true or false), or the MIDI effects new tracks start with, in order (which also turns the chain on). Defaults to on for kinds that hold MIDI. */
+  midiEffects?: boolean | TrackKindSlotFx[];
 };
 ```
 
@@ -12137,6 +13525,158 @@ type ExtensionLogLine = {
   /** When the line arrived, in milliseconds since the Unix epoch. */
   atMs: number;
 };
+```
+
+### Rack
+
+A rack: chains of devices side by side in one slot (slot kind "rack", its spec in the slot's code). An audio rack gives every chain the slot's input and adds their outputs; an instrument rack sends each note to the chains whose key and velocity zones take it. Everything playable is a parameter of the slot: macro1..macroN (0..1), select (chain selector 0..127), <chain>.vol (0..2), <chain>.pan, <chain>.on, <device>.on, <device>.<param id> and <modulator>.<setting>, so mixer.setParameter, automation and MIDI learn work on them. Modulators (LFO, random, steps, envelope, follower, signal) move macros by themselves on top of where the knobs sit.
+
+```ts
+type Rack = {
+  type: "audio" | "instrument";
+  /** Next free number for new chain (c), device (d) and modulator (m) ids. */
+  nextId?: number;
+  chains: {
+    /** Like c1. Stays the same for the chain's life. */
+    id: string;
+    name?: string;
+    /** Lowest and highest note this chain plays (instrument racks). Default [0, 127]. */
+    keys?: number[];
+    /** Velocities this chain plays (instrument racks). Default [1, 127]. */
+    velocities?: number[];
+    /** Chain selector values that turn this chain on. Default [0, 127]. */
+    select?: number[];
+    devices?: {
+      /** Like d2. Stays the same for the device's life; devices keep running while ids stay. */
+      id: string;
+      /** What to load, as for slots.set: kind (builtin, faust, wasm, plugin), name, code, path, pluginId, sandbox, state. */
+      spec: {
+        kind: string;
+      };
+    }[];
+  }[];
+  macros: {
+    name?: string;
+    maps?: {
+      device: string;
+      param: string;
+      /** The parameter's value at macro 0. */
+      min?: number;
+      /** The parameter's value at macro 1. */
+      max?: number;
+    }[];
+  }[];
+  /** Modulators that move macros by themselves. Each adds its output times amount to the macros it targets. Their settings are parameters <id>.<setting> (all: on, depth; lfo: shape, sync, rate, division, phase; random: sync, rate, division, smooth; steps: division, glide, s1..sN; envelope: attack, decay, sustain, release in ms; follower: attack, release, gain; signal: value, smooth). A signal modulator's value is a plain 0..1 input, so automation, signal lanes, MIDI learn, OSC and extensions can all drive macros through it. */
+  modulators?: Array<{
+    /** Like m1. Stays the same for the modulator's life. */
+    id: string;
+    /** lfo: a wave, free in Hz or locked to the track's own clock. random: sample and hold, smoothable. steps: a step sequencer on the clock. envelope: opens on the notes the rack hears. follower: follows the audio level. signal: a 0..1 input anything can set. */
+    type: "lfo" | "random" | "steps" | "envelope" | "follower" | "signal";
+    name?: string;
+    /** Steps: how many (default 8). */
+    steps?: number;
+    targets?: {
+      /** Which macro, 1 for macro1. */
+      macro: number;
+      /** How far it moves the macro: output times amount (default 0.5). */
+      amount?: number;
+    }[];
+  }>;
+  /** Devices that failed to load, by id, with why. Read only. */
+  errors?: Record<string, unknown>;
+  /** Read only: where each macro is now with its modulation (0..1), and each modulator's output (lfo and random -1..1, the others 0..1). */
+  now?: {
+    macros?: number[];
+    modulators?: number[];
+  };
+};
+```
+
+### MidiEffectParam
+
+```ts
+type MidiEffectParam = {
+  /** Stable between loads of the same effect. */
+  id: string;
+  name: string;
+  min: number;
+  max: number;
+  default: number;
+  value: number;
+  /** For list parameters (an arpeggiator's pattern): the names of values 0, 1, 2 ... */
+  choices?: string[];
+};
+```
+
+### MidiEffect
+
+One effect in a track's MIDI-effect chain, which changes notes on their way to the instrument (clips, live playing and the pattern alike). Index 0 is the first the notes meet.
+
+```ts
+type MidiEffect = {
+  index: number;
+  kind: SlotKind;
+  name: string;
+  /** The name of the effect now running, empty while loading. */
+  loaded: string;
+  loading: boolean;
+  /** Why the last load failed (or why it is not a MIDI effect), or empty. The place stays and passes notes through. */
+  error: string;
+  /** Notes pass through untouched. */
+  bypass: boolean;
+  params: MidiEffectParam[];
+  /** A plugin running in its own process. */
+  sandbox?: boolean;
+};
+```
+
+### MidiEffectList
+
+```ts
+type MidiEffectList = {
+  effects: MidiEffect[];
+};
+```
+
+### MidiEffectChoice
+
+Something that can go in a MIDI-effect chain: pass kind, name and path to midifx.add.
+
+```ts
+type MidiEffectChoice = {
+  kind: "builtin" | "wasm";
+  /** For builtin, the name midifx.add takes; for wasm, the module's name. */
+  name: string;
+  title: string;
+  description: string;
+  source: "built-in" | "user" | "extension";
+  /** The module file (wasm), else empty. */
+  path: string;
+  /** The extension it came with, or empty. */
+  from: string;
+};
+```
+
+### TrackKindSlotFx
+
+```ts
+type TrackKindSlotFx = {
+  /** builtin, wasm or plugin, as midifx.add. */
+  kind: string;
+  name?: string;
+  /** A file; relative paths are inside the kind's folder. */
+  path?: string;
+  code?: string;
+  pluginId?: string;
+};
+```
+
+### AutomationMode
+
+How a strip uses its automation. off: lanes are kept but ignored. read: lanes play; moving an automated control by hand overrides its lane until mixer.reenableAutomation. touch: while playing, a control moved by hand records over its lane until let go (mixer.touchControl, or half a second without a change), then glides back. latch: like touch but keeps recording the last value until stop. write: records every automated control from play to stop, then switches to latch. Show-safe never records.
+
+```ts
+type AutomationMode = "off" | "read" | "touch" | "latch" | "write";
 ```
 
 ## Error codes

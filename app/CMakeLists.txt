@@ -22,7 +22,9 @@ target_sources(SignalboxApp PRIVATE
   Source/Main.cpp
   Source/MainComponent.cpp
   Source/ArrangeView.cpp
+  Source/ArrangeAutomation.cpp
   Source/DeviceView.cpp
+  Source/RackPanel.cpp
   Source/AudioEditor.cpp
   Source/MixerView.cpp
   Source/ExtensionManager.cpp
@@ -35,14 +37,19 @@ target_sources(SignalboxApp PRIVATE
   Source/SlotLoaders.cpp
   Source/HostedPlugin.cpp
   Source/PluginScanner.cpp
+  Source/PluginCatalog.cpp
+  Source/PluginBrowserView.cpp
+  Source/PluginSettingsPage.cpp
   Source/SelfTest.cpp
   Source/SyncDevices.cpp
+    Source/TrackMidiOut.cpp
   Source/Icons.cpp
   Source/FloatingPanel.cpp
   Source/SettingsPanel.cpp
   Source/Workbench.cpp
   Source/BrowserView.cpp
   Source/Importer.cpp
+  Source/Snap.cpp
   Source/LibraryStore.cpp
   Source/LibraryItemList.cpp
   Source/LibraryView.cpp

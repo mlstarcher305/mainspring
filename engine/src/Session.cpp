@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Matthew Starcher and Signalbox contributors.
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "signalbox/Session.h"
+#include "signalbox/MidiEffects.h"
 
 #include <algorithm>
 #include <chrono>
@@ -97,6 +98,9 @@ Session::Session() {
     exporter_ = std::make_unique<SessionExporter>();
     freezer_ = std::make_unique<SessionFreezer>();
     registerSlotLoader(
+        "rack", [this](const SlotSpec& spec, double sampleRate, int maxBlock) { return loadRack(spec, sampleRate, maxBlock); },
+        true);
+    registerSlotLoader(
         "builtin",
         [](const SlotSpec& spec, double, int) {
             SlotLoadResult r;
@@ -105,7 +109,8 @@ Session::Session() {
                 return r;
             }
             r.processor = makeBuiltinInstrument(spec.name);
-            if (!r.processor) r.error = "no built-in instrument called '" + spec.name + "'";
+            if (!r.processor) r.processor = makeBuiltinMidiEffect(spec.name);
+            if (!r.processor) r.error = "no built-in instrument or MIDI effect called '" + spec.name + "'";
             return r;
         },
         true);
@@ -328,6 +333,7 @@ void Session::markDirty() {
 void Session::idle() {
     exportIdle();
     freezeIdle();
+    automationIdle();
     if (!ports_.empty()) pumpSignals(wallMs());
     engine_->collectGarbage();
     retired_.collect();
@@ -351,6 +357,10 @@ void Session::idle() {
             continue;
         }
         if (job->generation != generation_) continue;
+        if (job->midiFx >= 0) {
+            finishMidiFxJob(*job);
+            continue;
+        }
         TrackModel* m = findModel(job->trackId);
         if (!m) continue;
         // Slots before it may have been removed since: find it by its id.
@@ -396,6 +406,7 @@ void Session::idle() {
 }
 
 void Session::watchFiles() {
+    watchMidiFxFiles();
     for (auto& m : tracks_) {
         for (int s = 0; s < m.numSlots(); ++s) {
             const SlotSpec& spec = m.slots[static_cast<size_t>(s)];
@@ -630,6 +641,7 @@ SessionState Session::state() const {
         ti.midiOutput = m.midiOut;
         ti.midiOutputChannel = m.midiOutChannel;
         ti.peak = tr.peak.load();
+        ti.inputPeak = tr.inputPeak.load();
         ti.clips = m.clips;
         ti.signal = m.signal;
         if (const FreezeJob* job = freezer_->find(m.id)) ti.freezing = job->progress;
@@ -650,6 +662,10 @@ SessionState Session::state() const {
             si.bypassedForCpu = slot.bypassedForCpu();
             ti.slots.push_back(si);
         }
+        const TrackKindDef* kindDef = kinds_.find(m.kind);
+        ti.midiEffectChain = kindDef ? kindDef->midiEffectChain : ti.holdsType("midi");
+        ti.midiEffects = midiEffects(m.id);
+        if (!ti.midiEffects.empty()) ti.midiEffectChain = true;
         s.tracks.push_back(std::move(ti));
     }
     return s;
@@ -834,6 +850,18 @@ std::string Session::addKindTrack(const TrackKindDef& kind, const std::string& n
             spec.path = (fs::path(kind.folder) / spec.path).lexically_normal().string();
         setSlot(id, ss.slot, spec);
     }
+    for (const auto& ss : kind.midiEffects) {
+        SlotSpec spec;
+        spec.kind = ss.kind;
+        spec.name = ss.name;
+        spec.path = ss.path;
+        spec.code = ss.code;
+        spec.pluginId = ss.pluginId;
+        if (!spec.path.empty() && !kind.folder.empty() && fs::path(spec.path).is_relative())
+            spec.path = (fs::path(kind.folder) / spec.path).lexically_normal().string();
+        std::string error;
+        addMidiEffect(id, -1, spec, error);
+    }
     notify(SessionEvent::Kind::Tracks, id);
     markDirty();
     return id;
@@ -958,9 +986,12 @@ bool Session::setTrackClock(const std::string& id, const std::string& clock) {
         return true;                                   \
     }
 
-SIGNALBOX_TRACK_SETTER(setGain, "Volume", float, t.gain.store(std::clamp(v, 0.0f, 4.0f)))
-SIGNALBOX_TRACK_SETTER(setPan, "Pan", float, t.pan.store(std::clamp(v, -1.0f, 1.0f)))
-SIGNALBOX_TRACK_SETTER(setMuted, "Mute", bool, t.muted.store(v))
+SIGNALBOX_TRACK_SETTER(setGain, "Volume", float, const float was = t.gain.load(); t.gain.store(std::clamp(v, 0.0f, 4.0f));
+                       handMoved(id, "gain", t.gain.load(), was))
+SIGNALBOX_TRACK_SETTER(setPan, "Pan", float, const float was = t.pan.load(); t.pan.store(std::clamp(v, -1.0f, 1.0f));
+                       handMoved(id, "pan", t.pan.load(), was))
+SIGNALBOX_TRACK_SETTER(setMuted, "Mute", bool, const bool was = t.muted.load(); t.muted.store(v);
+                       handMoved(id, "mute", v ? 1.0f : 0.0f, was ? 1.0f : 0.0f))
 SIGNALBOX_TRACK_SETTER(setSolo, "Solo", bool, t.solo.store(v))
 SIGNALBOX_TRACK_SETTER(setMonitor, "Monitoring", MonitorMode, t.monitor.store(static_cast<int>(v)))
 SIGNALBOX_TRACK_SETTER(setPlayer, "Clip player", ClipPlayer, t.player.store(static_cast<int>(v)))
@@ -1010,6 +1041,18 @@ bool Session::setSlot(const std::string& trackId, int slot, const SlotSpec& spec
     if (slot >= m->numSlots() || m->slotIds[static_cast<size_t>(slot)] == 0)
         fitTrackSlots(*m, std::max(slot + 1, m->numSlots()));
     const auto s = static_cast<size_t>(slot);
+    // A rack changing shape stays loaded: only its new devices load.
+    if (spec.kind == "rack" && m->slots[s].kind == "rack" && m->processors[s]) {
+        std::string why;
+        if (reconcileRack(m->processors[s], spec, why)) {
+            m->slots[s] = spec;
+            m->slotErrors[s].clear();
+            markDirty();
+            onSlotInstalled(trackId, slot, m->processors[s]);
+            notify(SessionEvent::Kind::Slot, trackId, slot);
+            return true;
+        }
+    }
     m->slots[s] = spec;
     m->slotErrors[s].clear();
     if (isLiveModule(spec.kind) && !spec.path.empty()) m->fileTimes[s] = fileTime(spec.path);
@@ -1078,6 +1121,22 @@ void Session::installSlot(TrackModel& m, int slot, std::unique_ptr<Processor> p)
     const int idx = engineTrack(m.id);
     if (idx < 0) return;
     const auto s = static_cast<size_t>(slot);
+    if (p && p->isMidiEffect()) {
+        // A MIDI effect chosen for an audio slot goes to the end of the MIDI
+        // effect chain instead, as an instrument chosen for an insert goes to
+        // the instrument slot.
+        TrackModel::MidiFx fx;
+        fx.uid = ++midiFxCounter_;
+        fx.spec = m.slots[s];
+        m.slots[s] = {};
+        const std::string trackId = m.id;
+        m.midiFx.push_back(fx);
+        engine_->track(idx).midiEffects().insert(static_cast<int>(m.midiFx.size()) - 1, nullptr);
+        installMidiFx(m, fx.uid, std::move(p), {});
+        TrackModel* again = findModel(trackId);
+        if (again) installSlot(*again, slot, nullptr);
+        return;
+    }
     Track& t = engine_->track(idx);
     Slot& target = slot == kInstrumentSlot ? t.instrument() : t.insert(slot - 1);
     // Live-coded modules get a CPU budget; a module that blows it is bypassed
@@ -1250,11 +1309,18 @@ bool Session::setClipControls(const std::string& trackId, const std::string& cli
 }
 
 bool Session::moveClip(const std::string& trackId, const std::string& clipId, double start) {
+    return moveClip(trackId, clipId, start, true);
+}
+
+bool Session::moveClip(const std::string& trackId, const std::string& clipId, double start, bool withAutomation) {
     EditScope editScope(*this, "Move clip");
     TrackModel* m = findModel(trackId);
     Clip* c = m ? findClip(m->clips, clipId) : nullptr;
     if (!c || !std::isfinite(start) || start > 1e7) return false;
+    const double from = c->start, to = clipEnd(trackId, clipId);
     c->start = std::max(0.0, start);
+    if (withAutomation && automationFollowsClips() && c->start != from)
+        shiftAutomation(trackId, from, to, c->start - from, false);
     pushClips(*m);
     notify(SessionEvent::Kind::Clips, trackId);
     markDirty();
@@ -1412,6 +1478,8 @@ std::string Session::duplicateClip(const std::string& trackId, const std::string
     Clip copy = *c;
     copy.id = newClipId();
     copy.start = std::max(0.0, start);
+    if (automationFollowsClips() && copy.start != c->start)
+        shiftAutomation(trackId, c->start, clipEnd(trackId, clipId), copy.start - c->start, true);
     m->clips.push_back(copy);
     clipsChanged(*m);
     return copy.id;
@@ -1554,6 +1622,16 @@ void Session::drainTakes() {
         if (AudioRing* ring = t.audioRecordRing().load()) {
             if (take && take->audio) {
                 ring->drain(take->data);
+                // Keep the peaks up to date so the take can be drawn as it grows.
+                const size_t frames = take->data.empty() ? 0 : take->data[0].size();
+                for (size_t f = take->peakedFrames; f < frames; ++f) {
+                    const size_t b = f / kLivePeakFrames;
+                    if (b >= take->peaks.size()) take->peaks.push_back(0.0f);
+                    float v = take->peaks[b];
+                    for (const auto& ch : take->data) v = std::max(v, std::abs(ch[f]));
+                    take->peaks[b] = v;
+                }
+                take->peakedFrames = frames;
             } else {
                 std::vector<std::vector<float>> discard;
                 ring->drain(discard);
@@ -1562,6 +1640,64 @@ void Session::drainTakes() {
         while (auto ev = t.midiRecordQueue().pop())
             if (take) take->midi.push_back(*ev);
     }
+}
+
+std::vector<LiveTake> Session::liveTakes() const {
+    std::vector<LiveTake> out;
+    if (!takesActive_) return out;
+    const double sr = sampleRate_;
+    const int wraps = engine_->recordWraps();
+    const int64_t now = engine_->position();
+    for (const auto& take : takes_) {
+        LiveTake lt;
+        lt.trackId = take.trackId;
+        lt.audio = take.audio;
+        lt.endSeconds = static_cast<double>(now) / sr;
+        lt.looping = take.loopEnd > take.loopStart;
+        lt.loopStartSeconds = static_cast<double>(take.loopStart) / sr;
+        lt.loopEndSeconds = static_cast<double>(take.loopEnd) / sr;
+        lt.peakSeconds = static_cast<double>(kLivePeakFrames) / sr;
+        // Which recorded frame the current pass starts at, and where that frame
+        // sits on the timeline (the same arithmetic as finishTakes).
+        int64_t firstFrame = 0, at = take.startSample - take.latency;
+        const bool looped = wraps > 0 && lt.looping && take.loopEnd > take.startSample;
+        if (looped) {
+            lt.pass = wraps + 1;
+            const int64_t first = take.loopEnd - take.startSample;
+            const int64_t len = take.loopEnd - take.loopStart;
+            firstFrame = take.latency + first + static_cast<int64_t>(wraps - 1) * len;
+            at = take.loopStart;
+        }
+        // Start on a peak boundary: at most kLivePeakFrames early.
+        const int64_t bucket = firstFrame / static_cast<int64_t>(kLivePeakFrames);
+        at -= firstFrame - bucket * static_cast<int64_t>(kLivePeakFrames);
+        lt.startSeconds = static_cast<double>(at) / sr;
+        if (bucket < static_cast<int64_t>(take.peaks.size()))
+            lt.peaks.assign(take.peaks.begin() + bucket, take.peaks.end());
+        if (!take.audio) lt.startSeconds = static_cast<double>(looped ? take.loopStart : take.startSample) / sr;
+
+        std::array<int, 128> held{};
+        held.fill(-1);
+        for (const auto& ev : take.midi) {
+            const double sec = static_cast<double>(ev.sample - take.midiLatency) / sr;
+            const int type = ev.status & 0xF0;
+            const int pitch = ev.data1 & 0x7F;
+            const bool on = type == 0x90 && ev.data2 > 0;
+            if (!on && type != 0x80 && type != 0x90) continue;
+            if (int& h = held[static_cast<size_t>(pitch)]; h >= 0) {
+                auto& n = lt.notes[static_cast<size_t>(h)];
+                // Released after the loop jumped back: the note ran to the loop end.
+                n.end = sec >= n.start ? sec : lt.loopEndSeconds;
+                h = -1;
+            }
+            if (on) {
+                held[static_cast<size_t>(pitch)] = static_cast<int>(lt.notes.size());
+                lt.notes.push_back({sec, -1.0, pitch, static_cast<float>(ev.data2) / 127.0f});
+            }
+        }
+        out.push_back(std::move(lt));
+    }
+    return out;
 }
 
 void Session::finishTakes() {
@@ -1823,6 +1959,7 @@ void Session::applyProjectJson(const std::string& text) {
             // Re-create a removed track with its id, clips and settings.
             TrackModel fresh = parsed;
             fresh.slots.assign(fresh.slots.size(), {});
+            fresh.midiFx.clear();
             auto track = std::make_unique<Track>(fresh.id, engineClock(fresh.clock), fresh.hasPattern ? fresh.pattern : Pattern{});
             applySettings(*track, st);
             pushMidiOut(fresh, *track);
@@ -1889,6 +2026,7 @@ void Session::applyProjectJson(const std::string& text) {
             if (!sameSource(want, have) || want.watch != have.watch || i >= m->numSlots()) setSlot(id, i, want);
             m = findModel(id);
         }
+        applyMidiFx(*m, parsed.midiFx);
         const int at = engineTrack(id);
         if (at != index) moveTrack(id, index);
         ++index;
@@ -2043,6 +2181,7 @@ std::string Session::toJson() const {
             slots.push_back(sj);
         }
         tj["slots"] = slots;
+        if (!m.midiFx.empty()) tj["midiEffects"] = midiFxToJson(m);
         json clips = json::array();
         for (const auto& c : m.clips) clips.push_back(clipJson(c));
         tj["clips"] = clips;
@@ -2232,6 +2371,7 @@ Session::TrackModel Session::parseTrackJson(const json& t, const std::vector<Clo
         m.slots[static_cast<size_t>(i)] = spec;
     }
     m.clips = clipsFromJson(t, m.name, baseDir);
+    m.midiFx = midiFxFromJson(t);
     if (t.contains("groove") && t["groove"].is_object()) {
         m.groove.swing = std::clamp(t["groove"].value("swing", 0.0), 0.0, Groove::kMaxSwing);
         m.groove.grid = t["groove"].value("grid", 0.5) == 0.25 ? 0.25 : 0.5;
@@ -2468,6 +2608,9 @@ bool Session::loadJson(const std::string& text, const std::string& baseDir, std:
         const auto specs = m.slots;
         for (int i = 0; i < static_cast<int>(specs.size()); ++i)
             if (!specs[static_cast<size_t>(i)].empty()) setSlot(m.id, i, specs[static_cast<size_t>(i)]);
+        const auto midiFx = std::move(m.midiFx);
+        m.midiFx.clear();
+        applyMidiFx(m, midiFx);
     }
     applying_ = false;
     undo_.clear();

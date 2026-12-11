@@ -19,9 +19,11 @@ file(COPY_FILE ${CMAKE_CURRENT_BINARY_DIR}/generated/BundledKinds.h.tmp
 add_library(signalbox_engine STATIC
   src/Engine.cpp
   src/Instruments.cpp
+  src/MidiEffects.cpp
   src/Sampler.cpp
   src/Scene.cpp
   src/Session.cpp
+  src/Rack.cpp
   src/Slot.cpp
   src/Stretch.cpp
   src/Wav.cpp
@@ -30,11 +32,14 @@ add_library(signalbox_engine STATIC
   src/Loudness.cpp
   src/SessionControls.cpp
   src/SessionMixing.cpp
+  src/SessionRacks.cpp
+  src/SessionAutomation.cpp
   src/SessionMarkers.cpp
   src/SessionExport.cpp
   src/SessionFreeze.cpp
   src/SessionAudioEdit.cpp
   src/SessionTakes.cpp
+  src/SessionMidiFx.cpp
   src/Transients.cpp
   src/Sync.cpp
   src/SessionSignals.cpp

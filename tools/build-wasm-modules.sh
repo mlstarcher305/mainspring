@@ -6,7 +6,7 @@
 set -e
 cd "$(dirname "$0")/.."
 CC=${CC:-clang}
-for src in modules/wasm/*.c tests/wasm/*.c; do
+for src in modules/wasm/*.c tests/wasm/*.c extensions/midi-effects-pack/modules/*.c; do
   out="${src%.c}.wasm"
   flags="-Wl,--no-entry"
   case "$src" in *imports.c) flags="$flags -Wl,--allow-undefined" ;; esac

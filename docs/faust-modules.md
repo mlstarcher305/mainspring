@@ -1,6 +1,6 @@
 # Starter instruments and effects
 
-Signalbox ships with six sound modules so the free core can make music on its own. They are plain
+Signalbox ships with seven sound modules so the free core can make music on its own. They are plain
 [Faust](https://faust.grame.fr) files in the `modules/` folder: open one in a text editor, change it, save,
 and Signalbox reloads it while it plays. They are meant to be read and taken apart.
 
@@ -8,6 +8,7 @@ and Signalbox reloads it while it plays. They are meant to be read and taken apa
 | --- | --- | --- |
 | Simple Synth | `modules/instruments/synth.dsp` | Two-oscillator subtractive synth, 8 voices |
 | Simple Sampler | `modules/instruments/sampler.dsp` | Plays a WAV file at the pitch of each note, 8 voices |
+| Drums | `modules/instruments/drums.dsp` | Eight synthesized drums on the General MIDI drum notes (36 kick, 38 snare, 42 hat ...); Track > New Drum Track uses it |
 | EQ | `modules/effects/eq.dsp` | Low cut, low shelf, mid bell, high shelf, high cut |
 | Compressor | `modules/effects/compressor.dsp` | Stereo-linked compressor with soft knee and mix |
 | Tempo Delay | `modules/effects/delay.dsp` | Ping-pong echo synced to the track's own clock |

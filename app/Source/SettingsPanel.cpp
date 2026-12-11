@@ -6,6 +6,7 @@
 #include <nlohmann/json.hpp>
 
 #include "ExtensionManager.h"
+#include "PluginSettingsPage.h"
 #include "Theme.h"
 
 namespace signalbox::app {
@@ -63,79 +64,6 @@ private:
     SettingsHost& host_;
     std::unique_ptr<juce::AudioDeviceSelectorComponent> selector_;
     juce::ToggleButton tone_{"Play a test tone"};
-};
-
-// ------------------------------------------------------------------ plugins
-
-class PluginsPage final : public Page, private juce::ListBoxModel, private juce::Timer {
-public:
-    explicit PluginsPage(SettingsHost& host)
-        : Page("Plugins", "Audio Units and VST3 plugins. Each is checked in its own helper process, so a plugin that "
-                          "crashes cannot take Signalbox down. Later scans only look at new or changed plugins."),
-          host_(host) {
-        scan_.onClick = [this] {
-            if (host_.scanPlugins) host_.scanPlugins();
-        };
-        addAndMakeVisible(scan_);
-        addAndMakeVisible(status_);
-        status_.setColour(juce::Label::textColourId, T().textDim);
-        list_.setModel(this);
-        list_.setRowHeight(24);
-        addAndMakeVisible(list_);
-        refresh();
-        startTimerHz(4);
-    }
-    ~PluginsPage() override { list_.setModel(nullptr); }
-
-    void resized() override {
-        auto r = body();
-        auto top = r.removeFromTop(30);
-        scan_.setBounds(top.removeFromLeft(140).reduced(0, 2));
-        top.removeFromLeft(10);
-        status_.setBounds(top);
-        r.removeFromTop(6);
-        list_.setBounds(r);
-    }
-
-private:
-    int getNumRows() override { return static_cast<int>(types_.size()); }
-    void paintListBoxItem(int row, juce::Graphics& g, int w, int h, bool) override {
-        if (row < 0 || row >= static_cast<int>(types_.size())) return;
-        const auto& d = types_[static_cast<size_t>(row)];
-        g.fillAll(row % 2 ? T().panel : T().panelAlt);
-        g.setColour(T().text);
-        g.setFont(T().font(T().fontSize));
-        g.drawText(d.name, 8, 0, w / 2 - 8, h, juce::Justification::centredLeft, true);
-        g.setColour(T().textDim);
-        g.drawText(d.manufacturerName, w / 2, 0, w / 4, h, juce::Justification::centredLeft, true);
-        g.drawText(d.pluginFormatName + (d.isInstrument ? "  instrument" : "  effect"), w * 3 / 4, 0, w / 4 - 8, h,
-                   juce::Justification::centredRight, true);
-    }
-
-    void refresh() {
-        const bool scanning = host_.isScanning && host_.isScanning();
-        scan_.setEnabled(!scanning);
-        scan_.setButtonText(scanning ? "Scanning..." : "Scan for plugins");
-        const auto types = host_.scanner->list().getTypes();
-        juce::String status = host_.scanStatus ? host_.scanStatus() : juce::String();
-        if (status.isEmpty()) status = juce::String(types.size()) + " plugins found so far.";
-        status_.setText(status, juce::dontSendNotification);
-        if (types.size() != static_cast<int>(types_.size())) {
-            types_.assign(types.begin(), types.end());
-            std::sort(types_.begin(), types_.end(), [](const auto& a, const auto& b) {
-                return a.name.compareIgnoreCase(b.name) < 0;
-            });
-            list_.updateContent();
-            list_.repaint();
-        }
-    }
-    void timerCallback() override { refresh(); }
-
-    SettingsHost& host_;
-    juce::TextButton scan_{"Scan for plugins"};
-    juce::Label status_;
-    juce::ListBox list_;
-    std::vector<juce::PluginDescription> types_;
 };
 
 // ------------------------------------------------------------------ appearance
@@ -381,8 +309,10 @@ void SettingsPanel::showPage(const juce::String& idAndGroup) {
     const juce::String chosen = kPages[index].id;
     auto showGroup = [this, &group] {
         if (group.isEmpty()) return;
-        if (auto* w = dynamic_cast<WrapperPage*>(page_.get()))
+        if (auto* w = dynamic_cast<WrapperPage*>(page_.get())) {
             if (auto* m = dynamic_cast<ExtensionManager*>(w->inner())) m->setFilter(group);
+            if (auto* p = dynamic_cast<PluginSettingsPage*>(w->inner())) p->showSection(group);
+        }
     };
     if (chosen == current_ && page_) {
         showGroup();
@@ -392,7 +322,8 @@ void SettingsPanel::showPage(const juce::String& idAndGroup) {
     for (int i = 0; i < tabs_.size(); ++i) tabs_[i]->setToggleState(i == index, juce::dontSendNotification);
     page_.reset();
     if (chosen == "audio") page_ = std::make_unique<AudioPage>(host_);
-    else if (chosen == "plugins") page_ = std::make_unique<PluginsPage>(host_);
+    else if (chosen == "plugins")
+        page_ = std::make_unique<WrapperPage>("", "", std::make_unique<PluginSettingsPage>(host_));
     else if (chosen == "appearance") page_ = std::make_unique<AppearancePage>(host_);
     else if (chosen == "remote") page_ = std::make_unique<RemotePage>(host_);
     else if (chosen == "shortcuts") page_ = std::make_unique<ShortcutsPage>(host_);

@@ -64,6 +64,18 @@ std::vector<Path> parts(const juce::String& name) {
         }
         add(line);
         add(head);
+    } else if (name == "snap") {
+        // A magnet: a U with two pole tips.
+        Path u;
+        u.startNewSubPath(6.0f, 4.0f);
+        u.lineTo(6.0f, 12.0f);
+        u.cubicTo(6.0f, 20.5f, 18.0f, 20.5f, 18.0f, 12.0f);
+        u.lineTo(18.0f, 4.0f);
+        add(stroked(u, 3.2f));
+        Path tips;
+        tips.addRectangle(3.8f, 3.0f, 4.4f, 3.0f);
+        tips.addRectangle(15.8f, 3.0f, 4.4f, 3.0f);
+        add(tips);
     } else if (name == "add") {
         Path p;
         p.addRoundedRectangle(11.0f, 4.5f, 2.0f, 15.0f, 1.0f);
@@ -157,6 +169,52 @@ std::vector<Path> parts(const juce::String& name) {
             Path line;
             line.addRoundedRectangle(4.5f, 6.0f + static_cast<float>(i) * 5.5f, 15.0f, 2.0f, 1.0f);
             add(line);
+        }
+    } else if (name == "power") {
+        // The power symbol: an open ring with a bar through the gap.
+        Path ring;
+        ring.addCentredArc(12.0f, 13.0f, 7.0f, 7.0f, 0.0f, 0.65f, juce::MathConstants<float>::twoPi - 0.65f, true);
+        add(stroked(ring, 2.2f));
+        Path bar;
+        bar.addRoundedRectangle(10.9f, 3.0f, 2.2f, 9.5f, 1.1f);
+        add(bar);
+    } else if (name == "window") {
+        // A small window: opens a plugin's own editor.
+        Path frame;
+        frame.addRoundedRectangle(3.5f, 5.0f, 17.0f, 14.0f, 2.0f);
+        add(stroked(frame, 1.8f));
+        Path bar;
+        bar.addRectangle(3.5f, 5.0f, 17.0f, 3.5f);
+        add(bar);
+    } else if (name == "expand" || name == "collapse") {
+        // Two chevrons pointing apart (show more) or together (show less).
+        Path p;
+        const bool out = name == "expand";
+        p.startNewSubPath(out ? 9.0f : 4.0f, 6.0f);
+        p.lineTo(out ? 4.0f : 9.0f, 12.0f);
+        p.lineTo(out ? 9.0f : 4.0f, 18.0f);
+        p.startNewSubPath(out ? 15.0f : 20.0f, 6.0f);
+        p.lineTo(out ? 20.0f : 15.0f, 12.0f);
+        p.lineTo(out ? 15.0f : 20.0f, 18.0f);
+        add(stroked(p, 2.0f));
+    } else if (name == "fold") {
+        // A chevron pointing left: fold to a title strip.
+        Path p;
+        p.startNewSubPath(15.0f, 5.5f);
+        p.lineTo(8.5f, 12.0f);
+        p.lineTo(15.0f, 18.5f);
+        add(stroked(p, 2.2f));
+    } else if (name == "unfold") {
+        Path p;
+        p.startNewSubPath(9.0f, 5.5f);
+        p.lineTo(15.5f, 12.0f);
+        p.lineTo(9.0f, 18.5f);
+        add(stroked(p, 2.2f));
+    } else if (name == "dots") {
+        for (int i = 0; i < 3; ++i) {
+            Path d;
+            d.addEllipse(4.5f + static_cast<float>(i) * 6.0f, 10.5f, 3.0f, 3.0f);
+            add(d);
         }
     } else if (name == "close") {
         Path p;

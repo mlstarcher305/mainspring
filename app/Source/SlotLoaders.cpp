@@ -14,14 +14,40 @@
 
 namespace signalbox::app {
 
+namespace {
+// Projects store the full path of a starter sound, which lives inside the app
+// (Contents/Resources/modules on macOS, modules/ next to the binary
+// elsewhere). A new download of the app sits somewhere else, so when that path
+// is gone, look for the same file in this app's own modules folder.
+juce::File findModuleFile(const std::string& path) {
+    const juce::File f(path);
+    if (f.existsAsFile()) return f;
+    const juce::String p = juce::String(path).replaceCharacter('\\', '/');
+    const int at = p.lastIndexOf("/modules/");
+    if (at < 0) return f;
+    const auto rest = p.substring(at + 9);
+    const auto exe = juce::File::getSpecialLocation(juce::File::currentApplicationFile);
+#if JUCE_MAC
+    const auto bundled = exe.getChildFile("Contents/Resources/modules");
+#else
+    const auto bundled = exe.getParentDirectory().getChildFile("modules");
+#endif
+    for (const auto& dir : {bundled, juce::File::getCurrentWorkingDirectory().getChildFile("modules")}) {
+        const auto candidate = dir.getChildFile(rest);
+        if (candidate.existsAsFile()) return candidate;
+    }
+    return f;
+}
+}  // namespace
+
 void registerSlotLoaders(Session& session, juce::AudioPluginFormatManager& formats, PluginScanner& scanner) {
 #if SIGNALBOX_WITH_FAUST
     session.registerSlotLoader("faust", [](const SlotSpec& spec, double sampleRate, int) {
         SlotLoadResult r;
         std::string code = spec.code;
         std::string name = spec.name.empty() ? "faust" : spec.name;
+        const juce::File f = spec.path.empty() ? juce::File() : findModuleFile(spec.path);
         if (!spec.path.empty()) {
-            const juce::File f(spec.path);
             if (!f.existsAsFile()) {
                 r.error = "Faust file not found: " + spec.path;
                 return r;
@@ -30,7 +56,7 @@ void registerSlotLoaders(Session& session, juce::AudioPluginFormatManager& forma
             name = f.getFileNameWithoutExtension().toStdString();
         }
         FaustCompileOptions options;
-        options.sourcePath = spec.path;  // sample files are found next to the .dsp
+        options.sourcePath = spec.path.empty() ? spec.path : f.getFullPathName().toStdString();  // samples sit next to the .dsp
         auto compiled = compileFaust(code, name, sampleRate, options);
         r.processor = std::move(compiled.processor);
         r.error = compiled.error;
@@ -39,7 +65,8 @@ void registerSlotLoaders(Session& session, juce::AudioPluginFormatManager& forma
 #endif
 #if SIGNALBOX_WITH_WASM
     session.registerSlotLoader("wasm", [](const SlotSpec& spec, double sampleRate, int maxBlock) {
-        auto w = loadWasmSlot(spec.path, spec.code, spec.name, sampleRate, maxBlock);
+        const std::string path = spec.path.empty() ? spec.path : findModuleFile(spec.path).getFullPathName().toStdString();
+        auto w = loadWasmSlot(path, spec.code, spec.name, sampleRate, maxBlock);
         return SlotLoadResult{std::move(w.processor), w.error};
     });
 #endif

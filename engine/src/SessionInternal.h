@@ -12,6 +12,7 @@
 #include <deque>
 #include <map>
 #include <memory>
+#include <set>
 #include <string>
 #include <vector>
 #include <nlohmann/json.hpp>
@@ -37,8 +38,12 @@ inline constexpr size_t kMaxStripSlots = 128;
 struct StripModel {
     std::string output;  // a group id, "out:N-M", "none"; "" goes to the main group
     std::array<SendInfo, kMaxSends> sends{};
-    bool automationOn = true;
+    AutomationMode mode = AutomationMode::Read;
+    bool automationOn() const { return mode != AutomationMode::Off; }
     std::vector<AutomationLaneInfo> lanes;
+    // Lanes moved by hand while they played: they hold the hand-set value
+    // until automation is re-enabled (saved with the project).
+    std::set<std::string> overridden;
     std::map<std::string, float> params;  // "slot:id" -> value
     // Per slot (as many as the strip has; see fit()).
     std::vector<std::vector<ParameterInfo>> paramInfos;  // what each slot's processor offers
@@ -111,6 +116,25 @@ struct SessionMixer {
     std::map<std::string, std::vector<ControlSpec>> pinned;    // strip -> controls added by hand
     std::map<std::string, std::vector<ControlSpec>> declared;  // strip -> an extension track kind's list
     std::map<std::string, std::map<std::string, float>> values;  // strip -> target -> value (port:, value:)
+
+    // Automation (SessionAutomation.cpp).
+    // What message-thread lanes last set: strip -> target -> value.
+    std::map<std::string, std::map<std::string, float>> autoNow;
+    // A lane being recorded from a control moved by hand.
+    struct Recording {
+        std::string strip, target;
+        double startQ = 0.0, lastQ = 0.0;
+        float startValue = 0.0f;  // what the strip had before (the lane, or the hand-set value)
+        float value = 0.0f;       // the control's value now
+        std::vector<AutomationPoint> points;
+        bool held = false;        // a front end holds the control (touchControl)
+        int64_t lastChangeMs = 0;
+        bool changed = false;     // moved since it started (write mode records untouched lanes too)
+    };
+    std::map<std::string, Recording> recordings;  // "strip\ntarget"
+    std::set<std::string> held;                   // "strip\ntarget" held by a front end
+    bool wasPlaying = false;
+    bool followClips = true;  // moving or copying a clip takes the automation under it along
     struct Learned {
         std::string strip, control;
         int channel = 1, cc = 0;
@@ -127,6 +151,8 @@ struct SessionMixer {
         bool isTrack = false;
     };
     static Ref find(Session& s, const std::string& id);
+    // A group's intensity now: its lane's while one plays, else the hand value.
+    float intensityOf(const BusModel& b) const;
     static void push(Session& s, const std::string& id);
     static void pushAll(Session& s);
     // Outputs, VCA gains and the mix pair of every strip.
@@ -137,7 +163,8 @@ struct SessionMixer {
     static void routeOne(Session& s, const std::string& id, StripMix& mix);
     // Makes a bus `n` insert slots long, in the engine and the model.
     static void fitBusSlots(Session& s, BusModel& b, int n);
-    static bool loadBusSlot(Session& s, BusModel& b, int slot, const SlotSpec& spec, std::string& error);
+    static bool loadBusSlot(Session& s, BusModel& b, int slot, const SlotSpec& spec, std::string& error,
+                            bool inPlace = true);
 };
 
 struct SessionExporter {

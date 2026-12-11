@@ -12,6 +12,7 @@
 #include <memory>
 
 #include "SyncDevices.h"
+#include "TrackMidiOut.h"
 #include "ArrangeView.h"
 #include "BrowserView.h"
 #include "LibraryView.h"
@@ -24,6 +25,8 @@
 #include "SettingsPanel.h"
 #include "Workbench.h"
 #include "PianoRoll.h"
+#include "PluginBrowserView.h"
+#include "PluginCatalog.h"
 #include "PluginScanner.h"
 #include "signalbox/Session.h"
 #include "signalbox/api/ApiHost.h"
@@ -76,6 +79,8 @@ public:
     void showEffectsMenu(const std::string& trackId, juce::Component& target) override;
     void showDevices(const std::string& trackId) override;
     void openEditors(const std::string& trackId) override;
+    // One slot's plugin window (brought to front if open already).
+    void openSlotEditor(const std::string& trackId, int slot, bool genericIfNone);
     void openPianoRoll(const std::string& trackId, const std::string& clipId) override;
     void openAudioEditor(const std::string& trackId, const std::string& clipId) override;
     void paintOverChildren(juce::Graphics& g) override;
@@ -109,6 +114,7 @@ public:
         cmdGoToStart, cmdGoToEnd, cmdZoomIn, cmdZoomOut, cmdZoomFit,
         cmdSplit, cmdDuplicate, cmdDelete, cmdFoldGroups, cmdUnfoldGroups,
         cmdShortcuts, cmdAddMarker, cmdPrevMarker, cmdNextMarker, cmdViewBrowser, cmdImport,
+        cmdExportMix, cmdCopy, cmdPaste, cmdAddDrums, cmdSnap,
         cmdFindMissing,
     };
     juce::ApplicationCommandManager& commands() { return commands_; }
@@ -150,6 +156,17 @@ private:
     void rebuildClockRows();
     void showAudioSettings();
     void scanPlugins();
+    // Scans these plugin files again (Settings > Plugins > Problems, the browser).
+    void retryPlugins(const juce::StringArray& files);
+    // Forgets every scan result and block, then scans everything.
+    void rescanAllPlugins();
+    // Records why plugins were blocked and reports a finished scan.
+    void finishScan(const PluginScanner::Result& r, const juce::String& what);
+    // Puts a plugin on the selected track: an instrument in the instrument
+    // slot, an effect in the first free insert. `state` is a preset or empty.
+    void addPluginToSelected(const juce::PluginDescription& d, const std::string& state);
+    // Factory programs, saved presets and "Save preset..." for a plugin slot.
+    void addPresetItems(juce::PopupMenu& menu, const std::string& trackId, int slot);
     void showAddMenu();
     void openDemo();
     void toggleLoop();
@@ -160,6 +177,9 @@ private:
     void openProject();
     void saveProject(bool saveAs, std::function<void()> then = {});
     void chooseFaustFile(const std::string& trackId, int slot);
+    // The built-in sampler on a track's instrument slot: one WAV across the keys, or a kit folder.
+    void chooseSamplerSource(const std::string& trackId, bool kit);
+    static SlotSpec samplerSpec(const juce::File& source);
     void setSlot(const std::string& trackId, int slot, const SlotSpec& spec);
     void addPluginItems(juce::PopupMenu& menu, bool instruments, int baseId, std::vector<SlotSpec>& specs);
     void addModuleItems(juce::PopupMenu& menu, bool instruments, int baseId, std::vector<SlotSpec>& specs);
@@ -183,7 +203,22 @@ private:
     void reloadLayout();  // from the store, after a change made elsewhere (the API)
     int layoutGen_ = -1;  // the store's generation the window last matched
     void showTrackSlotMenu(const std::string& trackId, int slot, juce::Component& target);
+    void addDrumTrack();
+    void confirmUnsaved(std::function<void()> then);
+    void chooseProjectToOpen();
+    void exportMix();
+    bool exportWatch_ = false;
     void showBusSlotMenu(const std::string& busId, int slot, juce::Component& target);
+    // Racks (RackPanel): devices to add to a chain, a device's own window,
+    // and the rack items of a slot menu (new rack, group into rack, presets).
+    void chooseRackDevice(bool instruments, juce::Component& target, std::function<void(const SlotSpec&)> done);
+    void openRackDeviceEditor(const std::string& strip, int slot, const std::string& deviceId);
+    void addRackItems(juce::PopupMenu& m, const std::string& strip, int slot, bool instrument,
+                      std::function<void(const SlotSpec&)> load);
+    void saveRackPreset(const std::string& strip, int slot);
+    // MIDI effects: add one (index -1) or replace one; a plugin effect's window.
+    void showMidiFxMenu(const std::string& trackId, int index, juce::Component& target);
+    void openMidiFxEditor(const std::string& trackId, int index);
     void startApi();
     void setAllowRemote(bool allow);
     juce::File appDataDir() const;
@@ -195,6 +230,7 @@ private:
     std::atomic<bool> scanning_{false};
     std::unique_ptr<Session> session_;
     std::unique_ptr<SyncDevices> sync_;  // MIDI clock out and Ableton Link
+    std::unique_ptr<TrackMidiOut> trackMidiOut_;  // MIDI tracks play into outputs
     juce::ApplicationCommandManager commands_;
     juce::String lastCommandStatus_;
     // The toolbar. Icons with tooltips; rarely used things live in the menus
@@ -208,6 +244,9 @@ private:
     IconButton loopButton_{"loop", "Loop on or off (Cmd-L). Drag in the top of the ruler to set the loop; drag across "
                                    "the lanes and press Cmd-L to loop that range."};
     IconButton syncButton_{"sync", "Ableton Link, MIDI clock in and MIDI clock out"};
+    IconButton snapButton_{"snap", "Snap to grid on or off (Cmd-4). Hold Alt (Option) while dragging to move freely."};
+    juce::ComboBox gridBox_;
+    void updateSnapControls();
     // Show-safe mode (performance): the button, and what the window last applied.
     IconButton showButton_{"show", "Show-safe mode for playing live: the project's structure is locked (no editing, "
                                    "adding or removing) while transport, tempo, faders, mutes and knobs stay live. "
@@ -245,10 +284,14 @@ private:
     std::unique_ptr<EditorHost> editorHost_;
 
     std::map<std::string, std::unique_ptr<juce::DocumentWindow>> editors_;
+    std::map<std::string, Processor*> rackDeviceWindows_;
+    std::map<std::string, Processor*> midiFxWindows_;  // editors_ key -> the MIDI effect it shows  // editors_ key -> the rack device it shows
     std::unique_ptr<SettingsPanel> settings_;  // shown in the modal
     std::unique_ptr<MixerView> mixer_;  // docked, MixerView.cpp
     std::unique_ptr<DeviceView> devices_;  // docked, DeviceView.cpp
     std::unique_ptr<LibraryView> library_;  // view "browser", left rail by default, LibraryView.cpp
+    std::unique_ptr<PluginCatalog> catalog_;  // ~/.signalbox/plugins.json
+    std::unique_ptr<juce::ChangeListener> catalogWatcher_;  // refreshes the library when plugins turn on or off
     juce::File importFolder() const;  // where converted audio goes
     // Control changes for MIDI learn and learned controls (message thread).
     class ControlInput;

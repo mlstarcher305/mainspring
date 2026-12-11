@@ -7,6 +7,7 @@
 #include <juce_audio_utils/juce_audio_utils.h>
 #include <memory>
 
+#include "PluginCatalog.h"
 #include "PluginScanner.h"
 #include "signalbox/api/ApiHost.h"
 
@@ -17,7 +18,10 @@ struct SettingsHost {
     juce::AudioDeviceManager* devices = nullptr;
     api::ApiHost* api = nullptr;  // may be null when the API could not start
     PluginScanner* scanner = nullptr;
+    PluginCatalog* catalog = nullptr;
     std::function<void()> scanPlugins;
+    std::function<void()> rescanAllPlugins;                       // forget everything, then scan
+    std::function<void(const juce::StringArray&)> retryPlugins;   // scan these files again
     std::function<bool()> isScanning;
     std::function<juce::String()> scanStatus;  // the last line the scan reported
     std::function<bool()> testTone;
@@ -44,7 +48,8 @@ public:
 
     // Opens a page by id: "audio", "plugins", "extensions", "appearance", "shortcuts", "remote".
     // "extensions:<group>" opens Extensions showing one group: extensions,
-    // tracks, sounds or looks.
+    // tracks, sounds or looks. "plugins:<part>" opens Plugins at installed,
+    // problems or where (formats and folders).
     void showPage(const juce::String& id);
 
     void paint(juce::Graphics& g) override;

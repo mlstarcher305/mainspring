@@ -332,8 +332,8 @@ TEST_CASE("a WebSocket client can call the engine through a real socket") {
     themes.bind(api);
     LayoutStore layouts({"-"});
     layouts.bind(api);
-    // library.* and samples.* belong to ApiHost, which this test does without.
-    for (const char* m : {"library.list", "library.setEnabled", "library.reload", "library.remove"})
+    // library.*, midifx.catalog and samples.* belong to ApiHost, which this test does without.
+    for (const char* m : {"library.list", "library.setEnabled", "library.reload", "library.remove", "midifx.catalog"})
         api.on(m, [](const json&, CallContext&) -> json { return json::object(); });
     for (const auto& m : api.unimplemented())
         if (m.rfind("samples.", 0) == 0) api.on(m, [](const json&, CallContext&) -> json { return json::object(); });

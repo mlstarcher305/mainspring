@@ -30,6 +30,8 @@
 
 namespace signalbox {
 
+struct RackSpec;
+
 // What goes in a slot. `kind` picks the loader that builds it:
 //   ""        empty slot
 //   "builtin" a built-in instrument by `name` (synth, click, test-tone)
@@ -80,6 +82,24 @@ struct SlotInfo {
     bool bypassedForCpu = false;
 };
 
+// One effect in a track's MIDI-effect chain (in front of the instrument).
+// Its spec is a SlotSpec like any slot's: "builtin" (arpeggiator, chord,
+// scale, note-length), "wasm" (a module with "midiEffect": true in its
+// meta), "plugin" (an AU MIDI FX or a VST3 that plays MIDI out).
+struct MidiEffectInfo {
+    int index = 0;
+    SlotSpec spec;
+    bool bypass = false;
+    std::string loadedName;  // the effect's name once loaded
+    std::string error;       // last load error, if any
+    bool loading = false;
+    struct Param {
+        ParameterInfo info;
+        float value = 0.0f;
+    };
+    std::vector<Param> params;
+};
+
 struct TrackInfo {
     std::string id;
     std::string name;
@@ -108,8 +128,13 @@ struct TrackInfo {
     std::string midiOutput;     // MIDI output the track also plays into ("" for none)
     int midiOutputChannel = 0;  // 1-16 forces a channel, 0 keeps each message's own
     float peak = 0.0f;
+    float inputPeak = 0.0f;  // the live audio input, before anything else (input meters)
     std::vector<Clip> clips;  // audio clips share their sample data
     std::vector<SlotInfo> slots;
+    // The MIDI-effect chain. `midiEffectChain` says whether the track's kind
+    // offers one (kinds that hold MIDI do unless they say otherwise).
+    bool midiEffectChain = false;
+    std::vector<MidiEffectInfo> midiEffects;
     SignalTrack signal;  // lanes, for signal tracks
     // Freezing (SessionFreeze.cpp): a frozen track plays a render of itself
     // and its instrument and inserts stop running. `frozenClip` is that render.
@@ -183,6 +208,31 @@ struct MarkerInfo {
     int colour = -1;  // index into the theme's clock colours; -1 for the default
 };
 
+// A recording in progress on one armed track, so front ends can draw it as
+// it grows (Session::liveTakes). Times are seconds on the timeline.
+struct LiveTake {
+    std::string trackId;
+    bool audio = false;        // records the audio input (else only MIDI)
+    double startSeconds = 0.0; // where this take, or the current pass of a loop recording, starts
+    double endSeconds = 0.0;   // where recording is now
+    int pass = 1;              // loop recording: the pass being recorded, from 1
+    bool looping = false;      // the loop was on when recording started
+    double loopStartSeconds = 0.0, loopEndSeconds = 0.0;
+    // Audio of the current pass from startSeconds: the loudest sample in each
+    // `peakSeconds`, over both channels.
+    std::vector<float> peaks;
+    double peakSeconds = 0.0;
+    struct Note {
+        double start = 0.0;
+        double end = -1.0;  // -1 while the key is still down
+        int pitch = 60;
+        float velocity = 0.0f;
+    };
+    // Every note so far. A loop recording plays its passes over the same
+    // stretch of time, so their notes overlap there (they become one clip).
+    std::vector<Note> notes;
+};
+
 // Something changed. Listeners are called on the message thread.
 struct SessionEvent {
     enum class Kind { Transport, Clocks, Tracks, Track, Clips, Slot, Project, Recorded, Error, Mixer, Export, Show };
@@ -249,6 +299,8 @@ public:
     void play();
     void stop();
     void record(bool on);
+    // The takes being recorded right now (empty when not recording).
+    std::vector<LiveTake> liveTakes() const;
     void locateSeconds(double seconds);
     void setLoop(bool enabled, double startSeconds, double endSeconds);
 
@@ -301,6 +353,21 @@ public:
     // Audio input channels (-1 for none; right -1 for mono) and MIDI input.
     bool setInput(const std::string& id, int left, int right, bool midi);
 
+    // ---- MIDI effects (SessionMidiFx.cpp). Index 0 is the first effect the
+    // notes meet. `index` -1 (or past the end) adds at the end. Loading
+    // finishes later, like a slot; a Track event reports each change.
+    bool addMidiEffect(const std::string& trackId, int index, const SlotSpec& spec, std::string& error);
+    bool setMidiEffect(const std::string& trackId, int index, const SlotSpec& spec, std::string& error);
+    bool removeMidiEffect(const std::string& trackId, int index, std::string& error);
+    bool moveMidiEffect(const std::string& trackId, int from, int to, std::string& error);
+    bool setMidiEffectBypass(const std::string& trackId, int index, bool bypass, std::string& error);
+    bool setMidiEffectParameter(const std::string& trackId, int index, const std::string& paramId, float value,
+                                std::string& error);
+    std::vector<MidiEffectInfo> midiEffects(const std::string& trackId) const;
+    // The processor in that place (for opening a plugin's editor); null
+    // while it loads. Valid until the chain changes.
+    Processor* midiEffectProcessor(const std::string& trackId, int index) const;
+
     // ---- slots. Loading finishes later; a Slot event (or Error) reports it.
     // A slot at or past the end adds slots (up to kMaxSlots), empty ones
     // filling any gap.
@@ -314,7 +381,11 @@ public:
                             const std::vector<ClipNote>& notes = {});
     std::string addAudioClip(const std::string& trackId, const std::string& file, double start, std::string& error);
     bool setClipNotes(const std::string& trackId, const std::string& clipId, const std::vector<ClipNote>& notes);
+    // Moves a clip; the automation under it goes along when
+    // automationFollowsClips() is on (and `withAutomation` is true: a drag
+    // passes false while it moves and shifts the automation once at the end).
     bool moveClip(const std::string& trackId, const std::string& clipId, double start);
+    bool moveClip(const std::string& trackId, const std::string& clipId, double start, bool withAutomation);
     // Replaces a MIDI clip's controller points (CC, pitch bend, pressure).
     bool setClipControls(const std::string& trackId, const std::string& clipId, std::vector<ClipControl> controls);
     bool setClipLength(const std::string& trackId, const std::string& clipId, double length);
@@ -483,7 +554,30 @@ public:
     // Replaces a lane (points sorted by quarter on the strip's clock); no points removes it.
     bool setAutomation(const std::string& strip, const std::string& target, std::vector<AutomationPoint> points,
                        std::string& error);
-    bool setAutomationEnabled(const std::string& strip, bool on);
+    bool setAutomationEnabled(const std::string& strip, bool on);  // read or off
+
+    // ---- automation modes, overrides and recording (SessionAutomation.cpp).
+    // See AutomationMode. Hand moves reach automation through every way a
+    // control changes: setControl (on-screen controls, MIDI learn, the API)
+    // and the plain setters (setGain, setParameter, setSend, ...).
+    bool setAutomationMode(const std::string& strip, AutomationMode mode, std::string& error);
+    // Lets overridden lanes play again: one target, every target of a strip
+    // (target ""), or every strip (strip ""). False when nothing was overridden.
+    bool reenableAutomation(const std::string& strip = {}, const std::string& target = {});
+    // Whether any lane anywhere is overridden (the arrange view's re-enable button).
+    bool automationOverridden() const;
+    // A front end holds (down) or lets go of a control, for touch and latch.
+    // Without it a control counts as held while it keeps moving, and let go
+    // after about half a second without a change (MIDI knobs, the API).
+    void touchControl(const std::string& strip, const std::string& target, bool down);
+    // Moving or duplicating a clip takes the automation under it along
+    // (saved with the project; on by default).
+    void setAutomationFollowsClips(bool on);
+    bool automationFollowsClips() const;
+    // Moves the points of every lane of a strip in [from, to) by `delta`
+    // quarters, replacing what was at the destination; with `copy` the
+    // originals stay. One undo step.
+    bool shiftAutomation(const std::string& strip, double from, double to, double delta, bool copy);
     // The device chain: bypass a slot (an effect passes audio through, an
     // instrument goes silent), set its wet/dry mix (0..1), or move a slot's
     // contents to another position (track inserts 1..4, bus slots 0..3),
@@ -628,10 +722,35 @@ public:
     bool unfreezeTrack(const std::string& id, std::string& error);
     bool cancelFreeze(const std::string& id);
 
+    // ---- racks (SessionRacks.cpp; see Rack.h). A rack is a slot of kind
+    // "rack" whose SlotSpec::code holds its RackSpec as JSON; a new one can
+    // be loaded with empty code and name "audio" or "instrument".
+    // The rack in a slot (false when the slot holds no rack).
+    bool rack(const std::string& strip, int slot, RackSpec& out) const;
+    // Changes a rack's chains, devices, zones or macros. Devices that stay
+    // keep running; new ones load now. One undo step ("Rack").
+    bool setRack(const std::string& strip, int slot, const RackSpec& spec, std::string& error);
+    // Puts what a slot holds into a new rack (one chain), keeping its
+    // settings, parameter values, automation and controls. One undo step.
+    bool groupIntoRack(const std::string& strip, int slot, std::string& error);
+    // Load errors of a rack's devices, by device id.
+    std::map<std::string, std::string> rackErrors(const std::string& strip, int slot) const;
+    // The processor in a track's or group's slot (nullptr when empty).
+    Processor* stripSlotProcessor(const std::string& strip, int slot) const;
+
 private:
     friend struct SessionMixer;
     friend struct SessionExporter;
     friend struct SessionControls;
+    // Racks: a slot loader for kind "rack", and changing a loaded rack in place.
+    SlotLoadResult loadRack(const SlotSpec& spec, double sampleRate, int maxBlock);
+    bool reconcileRack(Processor* p, const SlotSpec& spec, std::string& error);
+    friend struct SessionAutomation;
+    // Automation (SessionAutomation.cpp): recording, message-thread lanes.
+    void automationIdle();
+    // A control was set by hand (not by automation, undo or loading):
+    // overrides its lane, or records it in touch, latch and write.
+    void handMoved(const std::string& strip, const std::string& target, float value, float before);
     // Mixer and export hooks for the rest of Session.
     void onSlotInstalled(const std::string& trackId, int slot, Processor* p);
     std::string mixerJson() const;
@@ -681,6 +800,19 @@ private:
         Groove groove;
         std::string midiOut;          // MIDI output device name, "" for none
         int midiOutChannel = 0;
+        struct MidiFx {
+            int uid = 0;  // finds it again when a background load finishes
+            SlotSpec spec;
+            bool bypass = false;
+            std::map<std::string, float> params;  // values set, by parameter id
+            std::vector<ParameterInfo> paramInfos;
+            std::string error;
+            std::string loadedName;
+            int loading = 0;
+            Processor* processor = nullptr;
+            int64_t fileTime = 0;
+        };
+        std::vector<MidiFx> midiFx;
         std::optional<Clip> frozen;   // the render a frozen track plays
         std::string frozenSource;     // its clips and slots when frozen, to tell if it is stale
     };
@@ -729,12 +861,17 @@ private:
         int64_t loopStart = 0, loopEnd = 0;
         std::vector<std::vector<float>> data;
         std::vector<RecordedMidi> midi;
+        // Running peaks of `data` (kLivePeakFrames each), for liveTakes().
+        std::vector<float> peaks;
+        size_t peakedFrames = 0;
     };
+    static constexpr size_t kLivePeakFrames = 256;
     struct LoadJob {
         uint64_t generation = 0;
         bool preload = false;  // for preload_: kept, not installed
         std::string trackId;
         int slot = 0;
+        int midiFx = -1;  // the MidiFx uid when loading a MIDI effect
         uint64_t slotId = 0;  // TrackModel::slotIds: finds the slot even if it moved
         SlotSpec spec;
         SlotLoader loader;
@@ -764,6 +901,15 @@ private:
     void placeTake(TrackModel& m, const std::string& clipId);
     int64_t audioFramesBetween(const TrackModel& m, const Clip& c, double from, double to) const;
     void installSlot(TrackModel& m, int slot, std::unique_ptr<Processor> p);
+    // MIDI effects (SessionMidiFx.cpp).
+    bool loadMidiFx(TrackModel& m, size_t index, std::string& error);
+    void installMidiFx(TrackModel& m, int uid, std::unique_ptr<Processor> p, const std::string& error);
+    void finishMidiFxJob(LoadJob& job);
+    void watchMidiFxFiles();
+    nlohmann::json midiFxToJson(const TrackModel& m) const;
+    static std::vector<TrackModel::MidiFx> midiFxFromJson(const nlohmann::json& t);
+    void applyMidiFx(TrackModel& m, const std::vector<TrackModel::MidiFx>& want);
+    int midiFxCounter_ = 0;
     // Makes a track `n` slots long in the model, the engine and the mixer.
     void fitTrackSlots(TrackModel& m, int n);
     uint64_t slotIdCounter_ = 0;

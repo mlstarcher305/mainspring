@@ -464,7 +464,7 @@ signalbox slots set <track> <slot> <kind> [--name <string>] [--code <string>] [-
 
 - `<track>` (string): The track's id.
 - `<slot>` (integer): 0 is the instrument slot; 1 and up are the insert effects, in order. A slot past the end of the chain grows it (to at most 127), with empty slots between.
-- `<kind>` ("" | "builtin" | "faust" | "plugin" | "wasm"): What to load: "builtin" (by name: synth, sampler, click, tone), "faust" (Faust code), "wasm" (a WebAssembly module, see docs/WASM.md), "plugin" (a VST3 or Audio Unit by pluginId, desktop app only), or "" to empty the slot.
+- `<kind>` ("" | "builtin" | "faust" | "plugin" | "wasm" | "rack"): What to load: "builtin" (by name: synth, sampler, click, tone), "faust" (Faust code), "wasm" (a WebAssembly module, see docs/WASM.md), "plugin" (a VST3 or Audio Unit by pluginId, desktop app only), "rack" (chains of devices side by side; name "audio" or "instrument" for a new one, code for a saved one, see racks.get), or "" to empty the slot.
 - `--name` (string): Built-in instrument name (synth, sampler, click, tone), or a display name for Faust code or a WebAssembly module.
 - `--code` (string): Faust source code, for kind faust; or the module's bytes in base64, for kind wasm.
 - `--path` (string): A .dsp file (kind faust), a .wasm file (kind wasm), or for the built-in sampler a WAV file (played at the pitch of each note) or a folder of WAV files (a kit, one file per note from 36 up; a name starting with a note number or name such as "38 snare" or "D2 snare" picks the note). Faust and WebAssembly files are reloaded when they change. Only from programs on this computer.
@@ -660,7 +660,7 @@ signalbox mixer set-bus-slot <bus> <slot> <kind> [--name <string>] [--code <stri
 
 - `<bus>` (string): The bus.
 - `<slot>` (integer): 0 and up, in order. A slot past the end of the chain grows it (to at most 127).
-- `<kind>` ("" | "builtin" | "faust" | "plugin" | "wasm"): "faust", "plugin", "builtin", or "" to empty the slot.
+- `<kind>` ("" | "builtin" | "faust" | "plugin" | "wasm" | "rack"): "faust", "plugin", "builtin", or "" to empty the slot.
 - `--name` (string): A display name, or the built-in name.
 - `--code` (string): Faust source code, for kind faust.
 - `--path` (string): A .dsp file on this computer, for kind faust. Only from programs on this computer.
@@ -2604,4 +2604,298 @@ Example, play the bells on an external synth, channel 2:
 
 ```sh
 signalbox tracks set-midi-output bells 'IAC Driver Bus 1' --channel 2
+```
+
+## racks
+
+### signalbox racks get
+
+Read the rack in a slot: its chains, devices, zones and macros.
+
+```
+signalbox racks get <strip> <slot>
+```
+
+- `<strip>` (string): The track or group.
+- `<slot>` (integer): The slot that holds the rack.
+
+Example, read a new audio rack:
+
+```sh
+signalbox racks get drums 1
+```
+
+### signalbox racks set
+
+Change a rack: add or remove chains and devices, set zones, map macros, add modulators.
+
+```
+signalbox racks set <strip> <slot> <rack>
+```
+
+- `<strip>` (string): The track or group.
+- `<slot>` (integer): The slot that holds the rack.
+- `<rack>` (json): The rack as racks.get gives it (errors and now are ignored).
+
+Example, a dry chain and a wet chain picked by the chain selector:
+
+```sh
+signalbox racks set drums 1 '{"type":"audio","chains":[{"id":"c1","name":"Dry","devices":[]},{"id":"c2","name":"Wet","select":[64,127],"devices":[]}],"macros":[{"name":"Space"}]}'
+```
+
+### signalbox racks group
+
+Put what a slot holds into a new rack, as its first chain.
+
+```
+signalbox racks group <strip> <slot>
+```
+
+- `<strip>` (string): The track or group.
+- `<slot>` (integer): The slot that holds the rack.
+
+Example, wrap the synth in an instrument rack:
+
+```sh
+signalbox racks group drums 0
+```
+
+## midifx
+
+### signalbox midifx list
+
+The MIDI effects on a track, in the order notes meet them.
+
+```
+signalbox midifx list <track>
+```
+
+- `<track>` (string): The track's id.
+
+Example, the bells start with none:
+
+```sh
+signalbox midifx list bells
+```
+
+### signalbox midifx add
+
+Add a MIDI effect to a track: an arpeggiator, a chord, a scale, a Wasm MIDI effect or a plugin's MIDI effect.
+
+```
+signalbox midifx add <track> <kind> [--index <integer>] [--name <string>] [--code <string>] [--path <string>] [--plugin-id <string>] [--sandbox]
+```
+
+- `<track>` (string): The track's id.
+- `--index` (integer): Where in the chain, from 0; leave it out to add at the end.
+- `<kind>` ("builtin" | "wasm" | "plugin"): What to load: "builtin" (arpeggiator, chord, scale or note-length), "wasm" (a WebAssembly module whose meta says "midiEffect": true, see docs/WASM.md) or "plugin" (an AU MIDI FX or a VST3 that plays MIDI, desktop app only).
+- `--name` (string): Built-in effect name, or a display name for a WebAssembly module.
+- `--code` (string): The module's bytes in base64, for kind wasm.
+- `--path` (string): A .wasm file on this computer. Reloaded when the file changes. Only from programs on this computer.
+- `--plugin-id` (string): The plugin's identifier, for kind plugin.
+- `--sandbox` (boolean): For plugins: run it in its own process (see slots.set).
+
+Example, arpeggiate the bells:
+
+```sh
+signalbox midifx add bells builtin --name arpeggiator
+```
+
+### signalbox midifx set
+
+Replace the MIDI effect in one place of a track's chain.
+
+```
+signalbox midifx set <track> <index> <kind> [--name <string>] [--code <string>] [--path <string>] [--plugin-id <string>] [--sandbox]
+```
+
+- `<track>` (string): The track's id.
+- `<index>` (integer): The effect's place in the chain, from 0.
+- `<kind>` ("builtin" | "wasm" | "plugin"): What to load: "builtin" (arpeggiator, chord, scale or note-length), "wasm" (a WebAssembly module whose meta says "midiEffect": true, see docs/WASM.md) or "plugin" (an AU MIDI FX or a VST3 that plays MIDI, desktop app only).
+- `--name` (string): Built-in effect name, or a display name for a WebAssembly module.
+- `--code` (string): The module's bytes in base64, for kind wasm.
+- `--path` (string): A .wasm file on this computer. Reloaded when the file changes. Only from programs on this computer.
+- `--plugin-id` (string): The plugin's identifier, for kind plugin.
+- `--sandbox` (boolean): For plugins: run it in its own process (see slots.set).
+
+Example, swap the arpeggiator for a chord:
+
+```sh
+signalbox midifx set bells 0 builtin --name chord
+```
+
+### signalbox midifx remove
+
+Take a MIDI effect out of a track's chain.
+
+```
+signalbox midifx remove <track> <index>
+```
+
+- `<track>` (string): The track's id.
+- `<index>` (integer): The effect's place in the chain, from 0.
+
+Example, remove the arpeggiator:
+
+```sh
+signalbox midifx remove bells 0
+```
+
+### signalbox midifx move
+
+Move a MIDI effect to another place in the chain.
+
+```
+signalbox midifx move <track> <from> <to>
+```
+
+- `<track>` (string): The track's id.
+- `<from>` (integer): Its place now.
+- `<to>` (integer): Its new place.
+
+Example, put the chord first:
+
+```sh
+signalbox midifx move bells 1 0
+```
+
+### signalbox midifx set-bypass
+
+Turn a MIDI effect off (notes pass through) or back on.
+
+```
+signalbox midifx set-bypass <track> <index> <bypass>
+```
+
+- `<track>` (string): The track's id.
+- `<index>` (integer): The effect's place in the chain, from 0.
+- `<bypass>` (boolean): True passes notes through untouched.
+
+Example, bypass the arpeggiator:
+
+```sh
+signalbox midifx set-bypass bells 0 true
+```
+
+### signalbox midifx set-parameter
+
+Set a parameter of a MIDI effect.
+
+```
+signalbox midifx set-parameter <track> <index> <id> <value>
+```
+
+- `<track>` (string): The track's id.
+- `<index>` (integer): The effect's place in the chain, from 0.
+- `<id>` (string): The parameter's id, from midifx.list.
+- `<value>` (number): The new value, in the parameter's range.
+
+Example, arpeggiate in eighths:
+
+```sh
+signalbox midifx set-parameter bells 0 rate 1
+```
+
+### signalbox midifx catalog
+
+What can go in a MIDI-effect chain on this computer.
+
+```
+signalbox midifx catalog
+```
+
+Example, the built-in arpeggiator comes first:
+
+```sh
+signalbox midifx catalog
+```
+
+## mixer
+
+### signalbox mixer set-automation-mode
+
+Choose how a strip uses its automation: off, read, touch, latch or write.
+
+```
+signalbox mixer set-automation-mode <strip> <mode>
+```
+
+- `<strip>` (string): A track id, a group id or "master".
+- `<mode>` ("off" | "read" | "touch" | "latch" | "write"): The mode.
+
+Example, record the bells' fader by touch:
+
+```sh
+signalbox mixer set-automation-mode bells touch
+```
+
+### signalbox mixer reenable-automation
+
+Let lanes overridden by hand play again.
+
+```
+signalbox mixer reenable-automation [--strip <string>] [--target <string>]
+```
+
+- `--strip` (string): A track id, a group id or "master". Leave out for every strip.
+- `--target` (string): One lane's target. Leave out for every lane of the strip.
+
+Example, hand the bells' fader back to its lane:
+
+```sh
+signalbox mixer reenable-automation
+```
+
+### signalbox mixer touch-control
+
+Hold or let go of a control, for touch and latch recording.
+
+```
+signalbox mixer touch-control <strip> <target> <down>
+```
+
+- `<strip>` (string): A track id, a group id or "master".
+- `<target>` (string): The control's target.
+- `<down>` (boolean): True when grabbed, false when let go.
+
+Example, grab the bells' fader:
+
+```sh
+signalbox mixer touch-control bells gain true
+```
+
+### signalbox mixer shift-automation
+
+Move or copy every lane's points in a range of a strip.
+
+```
+signalbox mixer shift-automation <strip> <from> <to> <delta> [--copy]
+```
+
+- `<strip>` (string): A track id, a group id or "master".
+- `<from>` (number): Start of the range, in quarters.
+- `<to>` (number): End of the range, in quarters (after from).
+- `<delta>` (number): Quarters to move by (negative: earlier).
+- `--copy` (boolean): True to keep the originals. Default false.
+
+Example, move the bells' automation in the first bar a bar later:
+
+```sh
+signalbox mixer shift-automation bells 0 4 4
+```
+
+### signalbox mixer set-automation-follows-clips
+
+Choose whether moving or duplicating a clip takes the automation under it along.
+
+```
+signalbox mixer set-automation-follows-clips <on>
+```
+
+- `<on>` (boolean): True to move automation with clips.
+
+Example, keep automation where it is when clips move:
+
+```sh
+signalbox mixer set-automation-follows-clips false
 ```

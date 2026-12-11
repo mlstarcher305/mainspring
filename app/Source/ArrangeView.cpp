@@ -2,8 +2,11 @@
 // Copyright (C) 2026 Matthew Starcher and Signalbox contributors.
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "ArrangeView.h"
+#include "ArrangeAutomation.h"
+#include "Snap.h"
 #include "BrowserView.h"
 #include "Importer.h"
+#include "TrackMidiOut.h"
 #include "Theme.h"
 #include "Widgets.h"
 #include "signalbox/api/Layouts.h"
@@ -119,9 +122,16 @@ public:
             g.drawText(juce::String::formatted("%d:%02d", sec / 60, sec % 60), static_cast<int>(x) + 3,
                        static_cast<int>(lane), 50, static_cast<int>(h - lane), juce::Justification::centredLeft);
         }
-        const float px = owner_.secondsToX(st.transport.positionSeconds);
-        g.setColour(T().playhead);
-        g.fillRect(juce::Rectangle<float>(px - 1, 0, 2, h));
+        // Recording: the stretch recorded so far is red along the bottom.
+        if (const auto from = owner_.recordingFrom()) {
+            const float a = std::max(0.0f, owner_.secondsToX(*from));
+            const float b = owner_.secondsToX(st.transport.positionSeconds);
+            if (b > a) {
+                g.setColour(T().record.withAlpha(0.8f));
+                g.fillRect(juce::Rectangle<float>(a, h - 4.0f, b - a, 4.0f));
+            }
+        }
+        owner_.paintPlayhead(g, h);
     }
 
     void mouseMove(const juce::MouseEvent& e) override {
@@ -253,9 +263,7 @@ public:
             g.drawText("Markers: double-click here to add one (Verse, Chorus...)", getLocalBounds().reduced(8, 0),
                        juce::Justification::centredLeft);
         }
-        const float px = owner_.secondsToX(owner_.state_.transport.positionSeconds);
-        g.setColour(t.playhead);
-        g.fillRect(juce::Rectangle<float>(px - 1, 0, 2, static_cast<float>(getHeight())));
+        owner_.paintPlayhead(g, static_cast<float>(getHeight()));
     }
 
     void mouseDown(const juce::MouseEvent& e) override {
@@ -451,6 +459,9 @@ public:
         gain_.setRange(0.0, 1.5, 0.01);
         gain_.setTooltip("Volume");
         gain_.onValueChange = [this] { session().setGain(id_, static_cast<float>(gain_.getValue())); };
+        // Held for touch and latch automation recording.
+        gain_.onDragStart = [this] { session().touchControl(id_, "gain", true); };
+        gain_.onDragEnd = [this] { session().touchControl(id_, "gain", false); };
         addAndMakeVisible(gain_);
 
         input_.setTooltip("What this track records and hears");
@@ -685,7 +696,10 @@ public:
         const auto& st = owner_.state_;
         const bool selected = owner_.selectedTrack_ == id_;
         const auto head = headerRect();
-        g.setColour(selected ? T().header.brighter(0.08f) : T().header);
+        auto headColour = selected ? T().header.brighter(0.08f) : T().header;
+        // Armed: the header blushes red, more while recording.
+        if (info_.armed) headColour = headColour.interpolatedWith(T().record, st.transport.recording ? 0.22f : 0.12f);
+        g.setColour(headColour);
         g.fillRect(head);
         for (size_t i = 0; i < guides_.size(); ++i) {
             g.setColour(T().clockColour(guides_[i]).withAlpha(0.8f));
@@ -696,7 +710,22 @@ public:
         const int indent = depth_ * kGuide;
         g.setColour(kindColour(info_));
         g.fillRect(owner_.headerRight_ ? head.getRight() - indent - 4 : head.getX() + indent, 0, 4, getHeight());
-        if (meterShown_ && info_.peak > 0.001f) {
+        if (info_.armed && info_.inputLeft >= 0) {
+            // Armed with an audio input: the meter shows what comes in, coloured by
+            // level, so you can set the level before recording.
+            const float x = meterLeft_ ? static_cast<float>(head.getX()) + (owner_.headerRight_ ? 2.0f : 6.0f)
+                                       : static_cast<float>(head.getRight()) - (owner_.headerRight_ ? 10.0f : 6.0f);
+            const float full = static_cast<float>(getHeight() - 8);
+            g.setColour(T().meterBack);
+            g.fillRect(juce::Rectangle<float>(x, 4.0f, 4.0f, full));
+            const float p = info_.inputPeak;
+            if (p > 0.0005f) {
+                const float db = juce::Decibels::gainToDecibels(p);
+                g.setColour(db > -6.0f ? T().meterHigh : db > -18.0f ? T().meterMid : T().meterLow);
+                const float hgt = std::min(1.0f, std::sqrt(p)) * full;
+                g.fillRect(juce::Rectangle<float>(x, getHeight() - 4.0f - hgt, 4.0f, hgt));
+            }
+        } else if (meterShown_ && info_.peak > 0.001f) {
             g.setColour(T().meterLow);
             const float h = std::min(1.0f, std::sqrt(info_.peak)) * static_cast<float>(getHeight() - 8);
             const float x = meterLeft_ ? static_cast<float>(head.getX()) + (owner_.headerRight_ ? 2.0f : 6.0f)
@@ -718,6 +747,10 @@ public:
         const int w = lane.getWidth(), h = getHeight();
         g.setColour(rowIndex_ % 2 ? T().panel : T().panelAlt);
         g.fillRect(0, 0, w, h);
+        if (info_.armed) {
+            g.setColour(T().record.withAlpha(st.transport.recording ? 0.10f : 0.05f));
+            g.fillRect(0, 0, w, h);
+        }
 
         // This track's own grid, following its clock's tempo and meter changes.
         if (const ClockInfo* c = findClock(st, info_.clock); c && c->map) {
@@ -953,6 +986,9 @@ public:
             }
         }
 
+        // A take being recorded grows here, red, with what it has heard so far.
+        if (const LiveTake* lt = owner_.liveTakeFor(id_)) paintLiveTake(g, *lt, w);
+
         // Slot problems, written where they cannot be missed.
         juce::StringArray notes;
         for (const auto& s : info_.slots) {
@@ -977,9 +1013,7 @@ public:
             g.setColour(T().selection.withAlpha(0.14f));
             g.fillRect(juce::Rectangle<float>(a, 0, b - a, static_cast<float>(h)));
         }
-        const float px = owner_.secondsToX(st.transport.positionSeconds);
-        g.setColour(T().playhead);
-        g.fillRect(juce::Rectangle<float>(px - 0.5f, 0, 1.5f, static_cast<float>(h)));
+        owner_.paintPlayhead(g, static_cast<float>(h));
         g.restoreState();
         g.setColour(juce::Colours::black.withAlpha(0.4f));
         g.drawHorizontalLine(getHeight() - 1, 0.0f, static_cast<float>(getWidth()));
@@ -1075,19 +1109,11 @@ public:
         const float x = e.position.x - laneLeftF();
         const double q = session().quarterAt(info_.clock, owner_.xToSeconds(x));
         const double delta = q - dragGrabQuarter_;
-        auto snap = [&](double v) {
-            if (e.mods.isAltDown()) return v;  // hold Alt to move freely
-            if (const ClockInfo* c = findClock(owner_.state_, info_.clock); c && c->map) {
-                // Snap within the bar, so odd meters keep their beats.
-                const double barStart = c->map->barStartAtOrBefore(v);
-                const double step = c->map->meterAt(v).quartersPerMeterBeat() / snapDivision();
-                return barStart + std::round((v - barStart) / step) * step;
-            }
-            return v;
-        };
+        // Hold Alt to move freely; the toolbar's snap button turns it off.
+        auto snap = [&](double v) { return owner_.snapQuarter(info_.clock, v, e.mods.isAltDown()); };
         switch (dragMode_) {
             case DragMode::Move:
-                session().moveClip(id_, dragClip_, std::max(0.0, snap(dragStartQuarter_ + delta)));
+                session().moveClip(id_, dragClip_, std::max(0.0, snap(dragStartQuarter_ + delta)), false);
                 break;
             case DragMode::TrimStart:
                 session().trimClip(id_, dragClip_, std::clamp(snap(dragStartQuarter_ + delta), 0.0, dragEndQuarter_ - 1.0 / 16.0),
@@ -1117,6 +1143,13 @@ public:
             e.getNumberOfClicks() == 1) {
             owner_.clearTimeSelection();
             session().locateSeconds(std::max(0.0, owner_.xToSeconds(e.position.x - laneLeftF())));
+        }
+        if (dragging_ && dragMode_ == DragMode::Move && session().automationFollowsClips()) {
+            // The automation under the clip goes along once, where it was dropped.
+            for (const auto& t : session().state().tracks)
+                for (const auto& c : t.id == id_ ? t.clips : std::vector<Clip>{})
+                    if (c.id == dragClip_ && std::abs(c.start - dragStartQuarter_) > 1e-9)
+                    session().shiftAutomation(id_, dragStartQuarter_, dragEndQuarter_, c.start - dragStartQuarter_, false);
         }
         if (dragging_) session().endEdit();
         dragging_ = false;
@@ -1167,6 +1200,68 @@ private:
     int depth_ = 0;
     std::vector<int> guides_;
     double selDown_ = 0.0;
+    // A take being recorded: a red clip from where recording started to the
+    // playhead, with the waveform or notes heard so far, like other DAWs.
+    void paintLiveTake(juce::Graphics& g, const LiveTake& lt, int w) {
+        const auto& t = T();
+        const float x0 = owner_.secondsToX(lt.startSeconds);
+        const float x1 = owner_.secondsToX(std::max(lt.endSeconds, lt.startSeconds));
+        float top = 3.0f, height = static_cast<float>(getHeight() - 18);
+        if (const int lanes = owner_.takeLanesOf(id_); lanes > 1) {
+            // Takes on lanes: the new one shows on the last lane.
+            const float lh = height / static_cast<float>(lanes);
+            top = 3.0f + lh * static_cast<float>(lanes - 1);
+            height = std::max(6.0f, lh - 2.0f);
+        }
+        const juce::Rectangle<float> r(x0, top, std::max(3.0f, x1 - x0), height);
+        if (r.getRight() < 0 || r.getX() > static_cast<float>(w)) return;
+        g.setColour(t.record.withAlpha(0.3f));
+        g.fillRoundedRectangle(r, 3.0f);
+        auto title = r.withHeight(std::min(14.0f, height));
+        g.setColour(t.record.withAlpha(0.9f));
+        g.fillRoundedRectangle(title, 3.0f);
+        g.setColour(t.record);
+        g.drawRoundedRectangle(r, 3.0f, 1.5f);
+        if (r.getWidth() > 24) {
+            juce::String label = "REC";
+            if (lt.pass > 1) label << "  pass " << lt.pass;
+            g.setColour(juce::Colours::white);
+            g.setFont(t.font(t.smallFontSize, true));
+            g.drawText(label, title.reduced(4, 0).toNearestInt(), juce::Justification::left, true);
+        }
+        const auto body = r.reduced(2, 1).withTrimmedTop(14);
+        if (body.getHeight() < 4) return;
+        g.setColour(juce::Colours::white.withAlpha(0.85f));
+        if (lt.audio && !lt.peaks.empty() && lt.peakSeconds > 0) {
+            const float mid = body.getCentreY();
+            const auto n = static_cast<int64_t>(lt.peaks.size());
+            for (float x = std::max(0.0f, r.getX()); x < std::min(static_cast<float>(w), r.getRight()); x += 1.0f) {
+                // Every peak under this pixel, so nothing is skipped when zoomed out.
+                const auto i0 = static_cast<int64_t>((owner_.xToSeconds(x) - lt.startSeconds) / lt.peakSeconds);
+                const auto i1 = static_cast<int64_t>((owner_.xToSeconds(x + 1.0f) - lt.startSeconds) / lt.peakSeconds);
+                float v = 0.0f;
+                for (int64_t i = std::max<int64_t>(0, i0); i <= std::min(i1, n - 1); ++i) v = std::max(v, lt.peaks[static_cast<size_t>(i)]);
+                const float a = std::min(1.0f, v) * body.getHeight() * 0.5f;
+                if (a > 0.25f) g.drawVerticalLine(static_cast<int>(x), mid - a, mid + a);
+            }
+        }
+        if (!lt.notes.empty()) {
+            int lo = 127, hi = 0;
+            for (const auto& n : lt.notes) {
+                lo = std::min(lo, n.pitch);
+                hi = std::max(hi, n.pitch);
+            }
+            const int span = std::max(12, hi - lo + 1);
+            const float nh = std::max(2.0f, body.getHeight() / static_cast<float>(span));
+            for (const auto& n : lt.notes) {
+                const float a = owner_.secondsToX(n.start);
+                const float b = owner_.secondsToX(n.end < 0 ? lt.endSeconds : n.end);
+                const float y = body.getBottom() - (static_cast<float>(n.pitch - lo) + 1.0f) / static_cast<float>(span) * body.getHeight();
+                g.fillRect(juce::Rectangle<float>(a, y, std::max(2.0f, b - a), nh));
+            }
+        }
+    }
+
     juce::Rectangle<float> clipBounds(const Clip& c) {
         const float x0 = owner_.secondsToX(session().secondsAt(info_.clock, c.start));
         const float x1 = owner_.secondsToX(session().secondsAt(info_.clock, clipEndQuarter(session(), info_.clock, c)));
@@ -1224,14 +1319,6 @@ private:
         }), true);
     }
 
-    // Finer snapping when zoomed in: beats, then halves, quarters of a beat.
-    double snapDivision() const {
-        const ClockInfo* c = findClock(owner_.state_, info_.clock);
-        if (!c) return 1.0;
-        const double beatSeconds = 60.0 / std::max(1.0, c->bpm) * c->baseMeter.quartersPerMeterBeat();
-        const double beatPx = beatSeconds * owner_.pixelsPerSecond_;
-        return beatPx > 160 ? 4.0 : beatPx > 80 ? 2.0 : 1.0;
-    }
 
     void clipMenu(const Clip& c) {
         juce::PopupMenu m;
@@ -1487,9 +1574,7 @@ public:
                            " folded inside",
                        6, 0, 220, getHeight(), juce::Justification::centredLeft);
         }
-        const float px = owner_.secondsToX(st.transport.positionSeconds);
-        g.setColour(t.playhead);
-        g.fillRect(juce::Rectangle<float>(px - 0.5f, 0, 1.5f, static_cast<float>(getHeight())));
+        owner_.paintPlayhead(g, static_cast<float>(getHeight()));
         g.restoreState();
         g.setColour(juce::Colours::black.withAlpha(0.4f));
         g.drawHorizontalLine(getHeight() - 1, 0.0f, static_cast<float>(getWidth()));
@@ -1595,6 +1680,9 @@ private:
         m.addItem("Show its devices", [safe] {
             if (safe) safe->owner_.host_.showDevices(safe->id_);
         });
+        m.addItem("Show automation lanes", true, owner_.automationShown(id_), [safe] {
+            if (safe) safe->owner_.toggleAutomation(safe->id_);
+        });
         m.addItem("Ungroup (the tracks inside stay)", open, false, [safe] {
             if (!safe) return;
             auto* s = &safe->session();
@@ -1632,11 +1720,13 @@ public:
         };
         make(audio_, "Audio track", "audio");
         make(midi_, "MIDI track", "midi");
+        make(drums_, "Drum track", "drums");
         make(import_, "Import files...", "import");
         make(open_, "Open a project...", "open");
         make(demo_, "Try the demo", "demo");
         setRole(audio_, "accent");
         setRole(midi_, "accent");
+        setRole(drums_, "accent");
     }
 
     // Rebuilds the recent list and shortcut hints (call when it shows).
@@ -1720,9 +1810,10 @@ public:
         auto r = cardBounds().reduced(24, 20);
         r.removeFromTop(30 + 36 + 6);
         auto row = r.removeFromTop(30);
-        const int half = (row.getWidth() - 8) / 2;
-        audio_.setBounds(row.removeFromLeft(half));
-        midi_.setBounds(row.removeFromRight(half));
+        const int w = (row.getWidth() - 16) / 3;
+        audio_.setBounds(row.removeFromLeft(w));
+        drums_.setBounds(row.removeFromRight(w));
+        midi_.setBounds(row.withSizeKeepingCentre(w, row.getHeight()));
         r.removeFromTop(8);
         row = r.removeFromTop(26);
         const int third = (row.getWidth() - 16) / 3;
@@ -1753,7 +1844,7 @@ private:
         juce::String action;
     };
     ArrangeView& owner_;
-    juce::TextButton audio_, midi_, import_, open_, demo_;
+    juce::TextButton audio_, midi_, drums_, import_, open_, demo_;
     std::vector<Action> actions_;
     juce::OwnedArray<juce::HyperlinkButton> recent_;
     juce::StringArray tips_;
@@ -1765,9 +1856,11 @@ public:
     explicit Rows(ArrangeView& owner) : owner_(owner) {}
     juce::OwnedArray<TrackRow> rows;     // the tracks showing (not folded away)
     juce::OwnedArray<GroupRow> groups;   // folder rows
-    std::vector<juce::Component*> order;  // both, top to bottom
+    juce::OwnedArray<AutoLane> lanes;    // automation lanes under either
+    std::vector<juce::Component*> order;  // all of them, top to bottom
     int heightOf(juce::Component* c) const {
         if (auto* t = dynamic_cast<TrackRow*>(c)) return owner_.rowHeightOf(t->trackId());
+        if (dynamic_cast<AutoLane*>(c)) return kAutoLaneHeight;
         return kGroupRowHeight;
     }
     int totalHeight() const {
@@ -1806,10 +1899,41 @@ ArrangeView::ArrangeView(ArrangeHost& host) : host_(host) {
     hScroll_.setAutoHide(false);
     addAndMakeVisible(hScroll_);
     addChildComponent(*empty_);
+    reenable_ = std::make_unique<juce::TextButton>("Re-enable automation");
+    reenable_->setTooltip("Some automated controls were moved by hand and hold that value. Click to play every lane again");
+    setRole(*reenable_, "automation");
+    reenable_->onClick = [this] { host_.session().reenableAutomation(); };
+    addChildComponent(*reenable_);
     setWantsKeyboardFocus(true);
 }
 
 ArrangeView::~ArrangeView() { hScroll_.removeListener(this); }
+
+const LiveTake* ArrangeView::liveTakeFor(const std::string& trackId) const {
+    for (const auto& t : liveTakes_)
+        if (t.trackId == trackId) return &t;
+    return nullptr;
+}
+
+std::optional<double> ArrangeView::recordingFrom() const {
+    if (!state_.transport.recording || liveTakes_.empty()) return std::nullopt;
+    double from = liveTakes_.front().startSeconds;
+    for (const auto& t : liveTakes_) from = std::min(from, t.startSeconds);
+    return from;
+}
+
+void ArrangeView::paintPlayhead(juce::Graphics& g, float height) const {
+    const float px = secondsToX(state_.transport.positionSeconds);
+    if (state_.transport.recording) {
+        g.setColour(T().record.withAlpha(0.25f));
+        g.fillRect(juce::Rectangle<float>(px - 3.0f, 0, 6.0f, height));
+        g.setColour(T().record);
+        g.fillRect(juce::Rectangle<float>(px - 1.0f, 0, 2.0f, height));
+    } else {
+        g.setColour(T().playhead);
+        g.fillRect(juce::Rectangle<float>(px - 0.5f, 0, 1.5f, height));
+    }
+}
 
 const std::vector<float>& ArrangeView::peaksFor(const AudioData& audio) {
     auto it = peaks_.find(&audio);
@@ -1822,6 +1946,7 @@ const std::vector<float>& ArrangeView::peaksFor(const AudioData& audio) {
 
 void ArrangeView::update(const SessionState& state) {
     state_ = state;
+    liveTakes_ = host_.session().liveTakes();
     std::vector<std::string> ids;
     for (const auto& t : state_.tracks) ids.push_back(t.id);
     rowIds_ = ids;
@@ -1885,7 +2010,7 @@ void ArrangeView::update(const SessionState& state) {
     // Nothing recorded or placed yet: the ways to start show below the tracks.
     bool anyClips = false;
     for (const auto& t : state_.tracks) anyClips = anyClips || !t.clips.empty();
-    const bool start = !anyClips;
+    const bool start = !anyClips && liveTakes_.empty();
     if (start != startWanted_ || state_.tracks.size() != startTracks_) {
         startWanted_ = start;
         startTracks_ = state_.tracks.size();
@@ -1893,8 +2018,27 @@ void ArrangeView::update(const SessionState& state) {
         placeEmptyState();
     }
 
+    // Automation lanes under the tracks and groups that show them.
+    std::map<std::string, std::string> stripClock;  // strip -> the clock its automation follows
+    for (const auto& t : state_.tracks) stripClock[t.id] = t.clock;
+    for (const auto& g : groups)
+        stripClock[g.id] = g.clock.empty() && !state_.clocks.empty() ? state_.clocks.front().id : g.clock;
+    if (!autoOpen_.empty()) {
+        std::vector<Entry> withLanes;
+        for (const auto& e : entries) {
+            withLanes.push_back(e);
+            if (!autoOpen_.count(e.id)) continue;
+            for (const auto& target : lanesOf(e.id)) {
+                Entry lane{e.group, e.id, e.depth, e.guides, {}};
+                lane.target = target;
+                withLanes.push_back(lane);
+            }
+        }
+        entries = std::move(withLanes);
+    }
+
     juce::String key;
-    for (const auto& e : entries) key << (e.group ? "g:" : "t:") << e.id << ";";
+    for (const auto& e : entries) key << (e.group ? "g:" : "t:") << e.id << (e.target.empty() ? "" : "/" + e.target) << ";";
     if (key != rowKey_) {
         rowKey_ = key;
         entries_ = entries;
@@ -1906,8 +2050,21 @@ void ArrangeView::update(const SessionState& state) {
     for (auto& m : session.meters()) meters[m.id] = m;
     std::map<std::string, const TrackInfo*> trackById;
     for (const auto& t : state_.tracks) trackById[t.id] = &t;
-    size_t ti = 0, gi = 0;
+    size_t ti = 0, gi = 0, li = 0;
+    std::map<std::string, StripInfo> strips;
     for (const auto& e : entries_) {
+        if (!e.target.empty()) {
+            auto* lane = rows_->lanes[static_cast<int>(li++)];
+            lane->setPlace(e.depth, e.guides);
+            auto it = strips.find(e.id);
+            if (it == strips.end()) {
+                StripInfo info;
+                session.stripInfo(e.id, info);
+                it = strips.emplace(e.id, std::move(info)).first;
+            }
+            lane->update(it->second, stripClock[e.id]);
+            continue;
+        }
         if (e.group) {
             auto* row = rows_->groups[static_cast<int>(gi++)];
             row->setPlace(e.depth, e.guides, e.tracks);
@@ -1932,6 +2089,10 @@ void ArrangeView::update(const SessionState& state) {
     const double pos = state_.transport.positionSeconds;
     if (state_.transport.playing && (pos > viewStart_ + visible * 0.95 || pos < viewStart_))
         hScroll_.setCurrentRangeStart(std::max(0.0, pos - visible * 0.05));
+    if (reenable_->isVisible() != session.automationOverridden()) {
+        reenable_->setVisible(session.automationOverridden());
+        repaint();
+    }
     updateScrollRange();
     ruler_->repaint();
     markerLane_->repaint();
@@ -1941,10 +2102,13 @@ void ArrangeView::rebuildRows() {
     rows_->order.clear();
     rows_->rows.clear();
     rows_->groups.clear();
+    rows_->lanes.clear();
     int i = 0;
     for (const auto& e : entries_) {
         juce::Component* c = nullptr;
-        if (e.group) {
+        if (!e.target.empty()) {
+            c = rows_->lanes.add(new AutoLane(*this, e.id, e.target));
+        } else if (e.group) {
             c = rows_->groups.add(new GroupRow(*this, e.id));
         } else {
             auto* r = rows_->rows.add(new TrackRow(*this, e.id));
@@ -2027,6 +2191,10 @@ void ArrangeView::resized() {
     ruler_->setBounds(top.getX() + laneLeft(), top.getY(), laneWidth(), top.getHeight());
     markerLane_->setBounds(markers.getX() + laneLeft(), markers.getY(), laneWidth(), markers.getHeight());
     hScroll_.setBounds(bottom.getX() + laneLeft(), bottom.getY(), laneWidth(), bottom.getHeight());
+    if (reenable_) {
+        const int hx = headerRight_ ? laneLeft() + laneWidth() : 0;
+        reenable_->setBounds(hx + headerWidth_ - 176, (kMarkerHeight + kRulerHeight) / 2 - 12, 168, 24);
+    }
     rows_->resized();
     placeEmptyState();
     updateScrollRange();
@@ -2037,10 +2205,11 @@ void ArrangeView::paint(juce::Graphics& g) {
     g.setColour(T().textDim);
     g.setFont(juce::FontOptions(12.0f));
     const int hx = headerRight_ ? laneLeft() + laneWidth() : 0;
-    g.drawText(headerWidth_ >= 380 ? "Tracks   (double-click a clip to edit it, drag in a lane to select a range)"
-                                   : "Tracks   (right-click a header for its layout)",
+    const bool reenable = reenable_ && reenable_->isVisible();
+    g.drawText(headerWidth_ >= 380 && !reenable ? "Tracks   (double-click a clip to edit it, drag in a lane to select a range)"
+                                                : "Tracks   (right-click a header for its layout)",
                hx + 8, 0,
-               headerWidth_ - 8, kRulerHeight + kMarkerHeight, juce::Justification::left, true);
+               headerWidth_ - 8 - (reenable ? 180 : 0), kRulerHeight + kMarkerHeight, juce::Justification::left, true);
 }
 
 // ------------------------------------------------------------------ track layout
@@ -2120,6 +2289,16 @@ void ArrangeView::readHeights() {
     if (j.is_object() && j.contains("takeLanes") && j["takeLanes"].is_array())
         for (const auto& id : j["takeLanes"])
             if (id.is_string()) takesShown_.insert(id.get<std::string>());
+    autoOpen_.clear();
+    autoLanes_.clear();
+    if (j.is_object() && j.contains("automationOpen") && j["automationOpen"].is_array())
+        for (const auto& id : j["automationOpen"])
+            if (id.is_string()) autoOpen_.insert(id.get<std::string>());
+    if (j.is_object() && j.contains("automationLanes") && j["automationLanes"].is_object())
+        for (const auto& [id, list] : j["automationLanes"].items())
+            if (list.is_array())
+                for (const auto& t : list)
+                    if (t.is_string()) autoLanes_[id].push_back(t.get<std::string>());
     resized();
 }
 
@@ -2170,6 +2349,61 @@ juce::PopupMenu ArrangeView::headerMenu(const std::string& trackId) {
         if (t.id == trackId) track = &t;
     m.addItem("Show takes on lanes", true, takesShown_.count(trackId) > 0, [safe, trackId] {
         if (safe) safe->toggleTakeLanes(trackId);
+    });
+    if (track && track->holdsType("midi")) {
+        // Where the track's MIDI also goes: an output device and channel.
+        juce::PopupMenu out;
+        const auto devices = TrackMidiOut::deviceNames();
+        const int channel = track->midiOutputChannel;
+        out.addItem("None", open, track->midiOutput.empty(), [safe, trackId] {
+            if (safe) safe->host_.session().setMidiOutput(trackId, "", 0);
+        });
+        for (const auto& name : devices)
+            out.addItem(name, open, track->midiOutput == name.toStdString(), [safe, trackId, name, channel] {
+                if (safe) safe->host_.session().setMidiOutput(trackId, name.toStdString(), channel);
+            });
+        if (!track->midiOutput.empty() && !devices.contains(juce::String(track->midiOutput)))
+            out.addItem(juce::String(track->midiOutput) + " (not connected)", false, true, nullptr);
+        if (devices.isEmpty()) out.addItem("No MIDI outputs found", false, false, nullptr);
+        if (!track->midiOutput.empty()) {
+            juce::PopupMenu ch;
+            const std::string dev = track->midiOutput;
+            ch.addItem("Keep each note's channel", open, channel == 0, [safe, trackId, dev] {
+                if (safe) safe->host_.session().setMidiOutput(trackId, dev, 0);
+            });
+            for (int c = 1; c <= 16; ++c)
+                ch.addItem("Channel " + juce::String(c), open, channel == c, [safe, trackId, dev, c] {
+                    if (safe) safe->host_.session().setMidiOutput(trackId, dev, c);
+                });
+            out.addSeparator();
+            out.addSubMenu(channel == 0 ? juce::String("Channel: as played") : "Channel: " + juce::String(channel), ch);
+        }
+        // Swing: a few amounts on an eighth or sixteenth grid.
+        juce::PopupMenu swing;
+        const auto gv = track->groove;
+        static const std::pair<const char*, double> kAmounts[] = {
+            {"Straight", 0.0}, {"Light (15%)", 0.15}, {"Medium (30%)", 0.3}, {"Heavy (45%)", 0.45}, {"Shuffle (60%)", 0.6}};
+        for (const auto& [label, amount] : kAmounts)
+            swing.addItem(label, open, std::abs(gv.swing - amount) < 1e-6, [safe, trackId, amount = amount, grid = gv.grid] {
+                if (safe) safe->host_.session().setSwing(trackId, amount, grid);
+            });
+        swing.addSeparator();
+        swing.addItem("On eighths", open, gv.grid == 0.5, [safe, trackId, amount = gv.swing] {
+            if (safe) safe->host_.session().setSwing(trackId, amount, 0.5);
+        });
+        swing.addItem("On sixteenths", open, gv.grid == 0.25, [safe, trackId, amount = gv.swing] {
+            if (safe) safe->host_.session().setSwing(trackId, amount, 0.25);
+        });
+        m.addSubMenu(gv.active() ? "Swing: " + juce::String(juce::roundToInt(gv.swing * 100)) + "% on " +
+                                       (gv.grid == 0.25 ? "16ths" : "8ths")
+                                 : juce::String("Swing: straight"),
+                     swing);
+        m.addSubMenu(track->midiOutput.empty() ? juce::String("MIDI output: none")
+                                               : "MIDI output: " + juce::String(track->midiOutput),
+                     out);
+    }
+    m.addItem("Show automation lanes (A)", true, automationShown(trackId), [safe, trackId] {
+        if (safe) safe->toggleAutomation(trackId);
     });
     if (track && !track->holdsSignal) {
         // Freeze: play a render of the track and rest its instrument and inserts.
@@ -2287,21 +2521,22 @@ std::string ArrangeView::referenceClock() const {
     return state_.clocks.empty() ? std::string() : state_.clocks.front().id;
 }
 
-double ArrangeView::snapSeconds(double seconds, bool free) const {
-    if (free) return seconds;
-    const auto clock = referenceClock();
+double ArrangeView::snapQuarter(const std::string& clock, double q, bool free) const {
+    if (free || !snap::on()) return q;
     const ClockInfo* c = findClock(state_, clock);
-    if (!c || !c->map) return seconds;
-    auto& session = host_.session();
-    const double q = session.quarterAt(clock, seconds);
+    if (!c || !c->map) return q;
     const Meter m = c->map->meterAt(q);
     const double beatSeconds = 60.0 / std::max(1.0, c->bpm) * m.quartersPerMeterBeat();
-    const double beatPx = beatSeconds * pixelsPerSecond_;
-    // Bars when zoomed far out, beats, then halves and quarters of a beat.
-    const double barStart = c->map->barStartAtOrBefore(q);
-    const double step = beatPx < 10 ? m.quartersPerBar() : m.quartersPerMeterBeat() / (beatPx > 160 ? 4.0 : beatPx > 80 ? 2.0 : 1.0);
-    const double snapped = barStart + std::round((q - barStart) / step) * step;
-    return std::max(0.0, session.secondsAt(clock, snapped));
+    return snap::toGrid(q, c->map->barStartAtOrBefore(q), m.quartersPerBar(), m.quartersPerMeterBeat(),
+                        beatSeconds * pixelsPerSecond_);
+}
+
+double ArrangeView::snapSeconds(double seconds, bool free) const {
+    if (free || !snap::on()) return seconds;
+    const auto clock = referenceClock();
+    if (!findClock(state_, clock)) return seconds;
+    auto& session = host_.session();
+    return std::max(0.0, session.secondsAt(clock, snapQuarter(clock, session.quarterAt(clock, seconds), false)));
 }
 
 void ArrangeView::setTimeSelection(double a, double b) {
@@ -2342,6 +2577,11 @@ bool ArrangeView::keyPressed(const juce::KeyPress& key) {
         clearTimeSelection();
         return true;
     }
+    // A: the selected track's automation lanes.
+    if (key == juce::KeyPress('a') && !selectedTrack_.empty()) {
+        toggleAutomation(selectedTrack_);
+        return true;
+    }
     // Split, duplicate and delete are window commands (editable in
     // Settings > Shortcuts); they call the functions below.
     return false;
@@ -2372,6 +2612,61 @@ bool ArrangeView::editSelectedClip(ClipEdit edit) {
             return true;
         }
     return false;
+}
+
+bool ArrangeView::copySelectedClip() {
+    for (const auto& t : state_.tracks)
+        for (const auto& c : t.clips)
+            if (c.id == selectedClip_) {
+                clipboard_ = Copied{t.id, c};
+                return true;
+            }
+    return false;
+}
+
+bool ArrangeView::pasteClip() {
+    if (locked_ || !clipboard_) return false;
+    Session& s = host_.session();
+    const Clip& c = clipboard_->clip;
+    const bool midi = c.type == Clip::Type::Midi;
+    // The target: the selected track when it holds this kind of clip, else
+    // the track the clip came from.
+    const TrackInfo* target = nullptr;
+    const TrackInfo* source = nullptr;
+    for (const auto& t : state_.tracks) {
+        if (t.id == clipboard_->track) source = &t;
+        if (t.id == selectedTrack_ && t.holdsType(midi ? "midi" : "audio")) target = &t;
+    }
+    if (!target) target = source;
+    if (!target) return false;
+    const double at = s.quarterAt(target->clock, snapSeconds(state_.transport.positionSeconds, false));
+    std::string id;
+    if (midi) {
+        id = s.addMidiClip(target->id, at, c.length, c.notes);
+        if (!id.empty() && !c.controls.empty()) s.setClipControls(target->id, id, c.controls);
+        if (!id.empty() && c.loopLength > 0.0) s.setClipLoop(target->id, id, c.loopLength);
+    } else {
+        bool sourceHasIt = false;
+        if (source)
+            for (const auto& x : source->clips) sourceHasIt = sourceHasIt || x.id == c.id;
+        if (target == source && sourceHasIt) {
+            id = s.duplicateClip(target->id, c.id, at);
+        } else {
+            std::string error;
+            id = s.addAudioClip(target->id, c.file, at, error);
+        }
+    }
+    if (id.empty()) return false;
+    selectedClip_ = id;
+    selectedTrack_ = target->id;
+    // Move on to the end of the new clip, so the next paste follows it.
+    const auto after = s.state();
+    for (const auto& t : after.tracks)
+        if (t.id == target->id)
+            for (const auto& x : t.clips)
+                if (x.id == id) s.locateSeconds(s.secondsAt(t.clock, clipEndQuarter(s, t.clock, x)));
+    repaint();
+    return true;
 }
 
 double ArrangeView::contentEndSeconds() const {

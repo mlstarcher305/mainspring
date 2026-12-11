@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <cmath>
 
+#include "signalbox/Rack.h"
 #include "signalbox/api/Server.h"
 
 namespace signalbox::api {
@@ -154,6 +155,11 @@ json SessionApi::trackJson(const TrackInfo& t) {
     j["slots"] = slots;
     if (t.holdsSignal) j["signal"] = signalTrackToJson(t.signal);
     j["look"] = {{"kindName", t.kindName}, {"holds", t.holds}, {"editor", t.editor}, {"lane", t.lane}, {"colour", t.colour}};
+    if (t.midiEffectChain) {
+        json fx = json::array();
+        for (const auto& e : t.midiEffects) fx.push_back(midiEffectJson(e));
+        j["midiEffects"] = fx;
+    }
     if (!t.midiOutput.empty()) j["midiOutput"] = {{"device", t.midiOutput}, {"channel", t.midiOutputChannel}};
     if (t.frozen || t.freezing >= 0.0)
         j["freeze"] = {{"frozen", t.frozen},
@@ -578,6 +584,37 @@ SessionApi::SessionApi(Api& api, Session& session, std::string appVersion, std::
         return out;
     });
 
+    // ---- racks
+    api_.on("racks.get", [this](const json& p, CallContext&) {
+        const std::string strip = p["strip"].get<std::string>();
+        stripJson(strip);  // NotFound
+        return rackJson(strip, p["slot"].get<int>());
+    });
+    api_.on("racks.set", [this](const json& p, CallContext& ctx) {
+        const std::string strip = p["strip"].get<std::string>();
+        stripJson(strip);
+        const int slot = p["slot"].get<int>();
+        RackSpec spec;
+        std::string error;
+        if (!RackSpec::parse(p["rack"].dump(), spec, error)) throw ApiError(errc::InvalidValue, error);
+        // Devices load like slots do, with the same rules (files only from this computer, ...).
+        SlotSpec asSlot;
+        asSlot.kind = "rack";
+        asSlot.code = spec.toJson();
+        json check = {{"kind", "rack"}, {"code", asSlot.code}};
+        slotSpecFrom(check, ctx);
+        if (!session_.setRack(strip, slot, spec, error)) throw ApiError(errc::InvalidValue, error);
+        return rackJson(strip, slot);
+    });
+    api_.on("racks.group", [this](const json& p, CallContext&) {
+        const std::string strip = p["strip"].get<std::string>();
+        stripJson(strip);
+        const int slot = p["slot"].get<int>();
+        std::string error;
+        if (!session_.groupIntoRack(strip, slot, error)) throw ApiError(errc::InvalidValue, error);
+        return rackJson(strip, slot);
+    });
+
     // ---- clips
     api_.on("clips.addMidi", [this](const json& p, CallContext&) {
         track(session_.state(), p["track"]);
@@ -743,7 +780,8 @@ SessionApi::SessionApi(Api& api, Session& session, std::string appVersion, std::
         stripJson(strip);
         std::vector<AutomationPoint> points;
         for (const auto& pt : p["points"])
-            points.push_back({pt["quarter"].get<double>(), pt["value"].get<float>(), pt.value("step", false)});
+            points.push_back({pt["quarter"].get<double>(), pt["value"].get<float>(), pt.value("step", false),
+                              pt.value("curve", 0.0f)});
         std::string error;
         if (!session_.setAutomation(strip, p["target"].get<std::string>(), std::move(points), error))
             throw ApiError(errc::InvalidValue, "Could not set the automation: " + error);
@@ -754,6 +792,38 @@ SessionApi::SessionApi(Api& api, Session& session, std::string appVersion, std::
         stripJson(strip);
         session_.setAutomationEnabled(strip, p["enabled"].get<bool>());
         return stripJson(strip);
+    });
+    api_.on("mixer.setAutomationMode", [this](const json& p, CallContext&) {
+        const std::string strip = p["strip"].get<std::string>();
+        stripJson(strip);
+        AutomationMode mode = AutomationMode::Read;
+        automationModeFrom(p["mode"].get<std::string>(), mode);
+        std::string error;
+        if (!session_.setAutomationMode(strip, mode, error)) throw ApiError(errc::InvalidValue, error);
+        return stripJson(strip);
+    });
+    api_.on("mixer.reenableAutomation", [this](const json& p, CallContext&) {
+        const std::string strip = p.value("strip", "");
+        if (!strip.empty()) stripJson(strip);
+        return json{{"reenabled", session_.reenableAutomation(strip, p.value("target", ""))}};
+    });
+    api_.on("mixer.touchControl", [this](const json& p, CallContext&) {
+        const std::string strip = p["strip"].get<std::string>();
+        stripJson(strip);
+        session_.touchControl(strip, p["target"].get<std::string>(), p["down"].get<bool>());
+        return stripJson(strip);
+    });
+    api_.on("mixer.shiftAutomation", [this](const json& p, CallContext&) {
+        const std::string strip = p["strip"].get<std::string>();
+        stripJson(strip);
+        const double from = p["from"].get<double>(), to = p["to"].get<double>();
+        if (!(to > from)) throw ApiError(errc::InvalidValue, "to must be after from");
+        session_.shiftAutomation(strip, from, to, p["delta"].get<double>(), p.value("copy", false));
+        return stripJson(strip);
+    });
+    api_.on("mixer.setAutomationFollowsClips", [this](const json& p, CallContext&) {
+        session_.setAutomationFollowsClips(p["on"].get<bool>());
+        return mixerJson();
     });
     api_.on("mixer.parameters", [this](const json& p, CallContext&) {
         const std::string strip = p["strip"].get<std::string>();
@@ -779,6 +849,7 @@ SessionApi::SessionApi(Api& api, Session& session, std::string appVersion, std::
     bindClips();
     bindKinds();
     bindMarkers();
+    bindMidiFx();
 
     // ---- export
     api_.on("export.start", [this](const json& p, CallContext& ctx) {
@@ -882,15 +953,47 @@ SlotSpec SessionApi::slotSpecFrom(const json& p, const CallContext& ctx) const {
         if (spec.code.empty() && spec.path.empty())
             throw ApiError(errc::InvalidValue, "WebAssembly slots need a path or code (the module in base64)");
     }
+    if (spec.kind == "rack" && !spec.code.empty()) {
+        // Every device in it passes the same checks as a slot would.
+        RackSpec rack;
+        std::string error;
+        if (!RackSpec::parse(spec.code, rack, error)) throw ApiError(errc::InvalidValue, "Not a rack: " + error);
+        for (const auto& c : rack.chains)
+            for (const auto& d : c.devices) {
+                json dj = {{"kind", d.spec.kind},           {"name", d.spec.name}, {"code", d.spec.code},
+                           {"path", d.spec.path},           {"pluginId", d.spec.pluginId},
+                           {"sandbox", d.spec.sandbox}};
+                slotSpecFrom(dj, ctx);
+            }
+    }
     if (spec.kind == "plugin" && !has("plugins"))
         throw ApiError(errc::Unavailable, "Plugins are only available in the desktop app");
     if (spec.kind == "builtin" && spec.name.empty())
-        throw ApiError(errc::InvalidValue, "Built-in instruments need a name: synth, sampler, click or tone");
+        throw ApiError(errc::InvalidValue, "Built-ins need a name: synth, sampler, click or tone; for MIDI effects "
+                                           "arpeggiator, chord, scale or note-length");
     if (spec.kind == "builtin" && !spec.path.empty()) {
         if (spec.name != "sampler") throw ApiError(errc::InvalidValue, "Only the built-in sampler takes a path");
         requireLocal(ctx, "Loading samples from a file");
     }
     return spec;
+}
+
+json SessionApi::rackJson(const std::string& strip, int slot) const {
+    RackSpec spec;
+    if (!session_.rack(strip, slot, spec))
+        throw ApiError(errc::NotFound, "Slot " + std::to_string(slot) + " of '" + strip + "' holds no rack",
+                       json{{"strip", strip}, {"slot", slot}});
+    json out = json::parse(spec.toJson());
+    json errors = json::object();
+    for (const auto& [id, e] : session_.rackErrors(strip, slot)) errors[id] = e;
+    out["errors"] = errors;
+    if (const auto* r = dynamic_cast<const Rack*>(session_.stripSlotProcessor(strip, slot))) {
+        json macros = json::array(), mods = json::array();
+        for (size_t i = 0; i < spec.macros.size(); ++i) macros.push_back(r->macroNow(static_cast<int>(i)));
+        for (size_t i = 0; i < spec.modulators.size(); ++i) mods.push_back(r->modulatorNow(static_cast<int>(i)));
+        out["now"] = {{"macros", macros}, {"modulators", mods}};
+    }
+    return out;
 }
 
 json SessionApi::busToJson(const BusInfo& b) {
@@ -916,7 +1019,8 @@ json SessionApi::mixerJson() const {
     json groups = json::array();
     for (const auto& g : session_.groups()) groups.push_back(groupToJson(g));
     return {{"latency", std::max(0, session_.mixLatency())}, {"mixTarget", session_.mixTarget()}, {"buses", buses},
-            {"groups", groups}};
+            {"groups", groups}, {"automationFollowsClips", session_.automationFollowsClips()},
+            {"automationOverridden", session_.automationOverridden()}};
 }
 
 json SessionApi::stripJson(const std::string& id) const {
@@ -930,20 +1034,26 @@ json SessionApi::stripJson(const std::string& id) const {
     json lanes = json::array();
     for (const auto& l : info.automation) {
         json pts = json::array();
-        for (const auto& pt : l.points)
-            pts.push_back({{"quarter", round6(pt.quarter)}, {"value", round6(pt.value)}, {"step", pt.step}});
+        for (const auto& pt : l.points) {
+            json pj = {{"quarter", round6(pt.quarter)}, {"value", round6(pt.value)}, {"step", pt.step}};
+            if (pt.curve != 0.0f) pj["curve"] = round6(pt.curve);
+            pts.push_back(pj);
+        }
         lanes.push_back({{"target", l.target}, {"points", pts}});
     }
     json mix = json::array();
     for (float m : info.slotMix) mix.push_back(round6(m));
     return {{"strip", info.id},     {"output", info.output},     {"sends", sends},
-            {"automationEnabled", info.automationOn}, {"automation", lanes},
+            {"automationEnabled", info.automationOn}, {"automationMode", automationModeName(info.automationMode)},
+            {"overridden", info.overridden}, {"recording", info.recording}, {"automation", lanes},
             {"latency", std::max(0, info.latency)}, {"slotBypass", info.slotBypass}, {"slotMix", mix}};
 }
 
 json SessionApi::parameterJson(const ParameterValueInfo& v) {
-    return {{"slot", v.slot},          {"id", v.info.id},  {"name", v.info.name}, {"min", round6(v.info.min)},
-            {"max", round6(v.info.max)}, {"default", round6(v.info.defaultValue)}, {"value", round6(v.value)}};
+    json j = {{"slot", v.slot},          {"id", v.info.id},  {"name", v.info.name}, {"min", round6(v.info.min)},
+              {"max", round6(v.info.max)}, {"default", round6(v.info.defaultValue)}, {"value", round6(v.value)}};
+    if (!v.info.choices.empty()) j["choices"] = v.info.choices;
+    return j;
 }
 
 json SessionApi::exportJson(const ExportStatus& s) {

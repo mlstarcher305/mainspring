@@ -56,6 +56,7 @@ public:
     static json trackSummaryJson(const TrackInfo& t);
     static json clipJson(const Clip& c, double sampleRate, double bpm);
     static json slotJson(const SlotInfo& s);
+    static json midiEffectJson(const MidiEffectInfo& fx);
 
 private:
     const ClockInfo& clock(const SessionState& s, const json& id) const;
@@ -64,6 +65,8 @@ private:
     json projectJson(const SessionState& s, bool withDocument) const;
     json clipById(const std::string& track, const std::string& clip) const;
     SlotSpec slotSpecFrom(const json& params, const CallContext& ctx) const;
+    // A rack's spec and its devices' load errors (throws NotFound when the slot holds no rack).
+    json rackJson(const std::string& strip, int slot) const;
     static json busToJson(const BusInfo& b);
     json busJson(const std::string& id) const;  // throws NotFound
     json mixerJson() const;
@@ -77,6 +80,7 @@ private:
     void bindClips();     // SessionApiClips.cpp: clip editing and the audio editor
     void bindKinds();     // SessionApiKinds.cpp: track kinds
     void bindMarkers();   // SessionApiMarkers.cpp: markers on the timeline
+    void bindMidiFx();    // SessionApiMidiFx.cpp: the MIDI-effect chain
     json markersJson() const;
     uint64_t markersSent_ = 0;  // Session::markersGeneration() last announced
     json kindJson(const TrackKindDef& d) const;
