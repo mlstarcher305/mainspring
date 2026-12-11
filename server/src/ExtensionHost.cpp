@@ -226,6 +226,9 @@ ExtensionManifest ExtensionManifest::load(const fs::path& folder, const std::str
             if (view.region != "left" && view.region != "right" && view.region != "bottom" && view.region != "floating")
                 invalid("The view " + view.id + " has region \"" + view.region + "\"; use left, right, bottom or floating");
             view.page = field("page", "index.html");
+            view.icon = field("icon", "");
+            if (!std::regex_match(view.icon, std::regex("[a-z0-9-]{0,32}")))
+                invalid("The view " + view.id + " has icon \"" + view.icon + "\"; use a built-in icon name such as mixer");
             if (!fs::is_regular_file(inside(folder / m.panel, view.page, "A view's page"), ec))
                 invalid("The view " + view.id + " shows " + view.page + ", which is not in the panel folder");
             m.views.push_back(view);
@@ -316,7 +319,8 @@ json viewsJson(const std::string& extId, const ExtensionManifest& m) {
         out.push_back({{"id", extId + "/" + v.id},
                        {"title", v.title},
                        {"region", v.region},
-                       {"url", "/extensions/" + extId + "/" + v.page}});
+                       {"url", "/extensions/" + extId + "/" + v.page},
+                       {"icon", v.icon}});
     return out;
 }
 }  // namespace

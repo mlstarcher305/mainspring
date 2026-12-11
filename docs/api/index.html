@@ -8637,6 +8637,8 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   region: &quot;left&quot; | &quot;right&quot; | &quot;bottom&quot; | &quot;floating&quot;;
   /** URL path of the page, under the extension's panel. */
   url: string;
+  /** Its icon on the rails' icon strips: a built-in icon name (mixer, devices, editor, library, log, settings, phone, show, ...). Empty draws the first letter of the title. */
+  icon?: string;
 };</pre></section>
 <section class="m" id="type-BusId"><h3>BusId</h3><p class="desc">A group with its own audio (a sum group): &quot;main&quot; in new projects, b1.. in old ones, g1.. for groups added since. &quot;master&quot; still names the main group (the first one going straight to the mix outputs).</p>
 <pre>type BusId = string;</pre></section>
