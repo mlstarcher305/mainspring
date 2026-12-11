@@ -135,6 +135,7 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#mixer.setSlotBypass">mixer.setSlotBypass</a>
 <a href="#mixer.setSlotMix">mixer.setSlotMix</a>
 <a href="#mixer.moveSlot">mixer.moveSlot</a>
+<a href="#mixer.removeSlot">mixer.removeSlot</a>
 <h2>export</h2>
 <a href="#export.start">export.start</a>
 <a href="#export.get">export.get</a>
@@ -319,11 +320,12 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#type-MidiEffectList">MidiEffectList</a>
 <a href="#type-MidiEffectChoice">MidiEffectChoice</a>
 <a href="#type-TrackKindSlotFx">TrackKindSlotFx</a>
+<a href="#type-ExtensionLogLine">ExtensionLogLine</a>
 </nav><main>
 <h1 class="title">Signalbox API</h1><p class="lead">Control Signalbox from outside the app. Every call is JSON-RPC 2.0 over a WebSocket at ws://&lt;host&gt;:7400/api, and most calls can also be sent as OSC messages over UDP to port 7401. This file is the single source of truth: the server validates every request against it, and the TypeScript SDK, the reference docs and the contract tests are generated from it.</p>
 <h2 class="sec">Concepts</h2>
 <div class="concept" id="c-clocks"><h3>Clocks</h3><p>A clock maps the engine's sample timeline onto musical time. Every track follows exactly one clock, and any number of clocks run at once, each with its own tempo and meter. A clock is either free (it owns its tempo) or linked to another clock at a tempo ratio, in which case it follows that clock's tempo changes exactly. Positions are measured in quarter notes ('quarters') from the clock's start, so a bar of 7/8 is 3.5 quarters long. Bars and beats are counted from 1.</p></div>
-<div class="concept" id="c-tracks"><h3>Tracks</h3><p>A track has a kind (audio or midi), follows one clock, holds clips, and plays them through an instrument slot (slot 0) and four insert slots (1 to 4). Everything a track's instruments and effects are told about time comes from its own clock. Tracks, clips and clocks are named by string ids that stay the same while the project is open and are saved with it.</p></div>
+<div class="concept" id="c-tracks"><h3>Tracks</h3><p>A track has a kind (audio or midi), follows one clock, holds clips, and plays them through an instrument slot (slot 0) and a chain of insert slots (1 and up; 4 to start with, as many as you add). Everything a track's instruments and effects are told about time comes from its own clock. Tracks, clips and clocks are named by string ids that stay the same while the project is open and are saved with it.</p></div>
 <div class="concept" id="c-clips-and-positions"><h3>Clips and positions</h3><p>Clip positions and lengths are in quarters on their track's clock, so a clip stays on its bar when that clock's tempo changes. Note positions are in quarters from the clip start. The transport's position is in seconds and samples on the shared timeline, which every clock maps onto musical time in its own way.</p></div>
 <div class="concept" id="c-connecting-and-pairing"><h3>Connecting and pairing</h3><p>The server listens on the computer itself only (127.0.0.1) unless 'Allow other devices' is switched on. Programs on the same computer connect without a token. Other devices, and web pages served from anywhere other than Signalbox itself, must pass the pairing token as a query parameter: ws://&lt;host&gt;:7400/api?token=&lt;token&gt;. The app shows the token and a ready-made link for your phone. Over OSC, send /signalbox/pair with the token once from each device; the server then accepts OSC from that address until it restarts. File methods (project.save, project.open, clips.addAudio, and Faust from a path) only work for programs on the same computer, never from other devices.</p></div>
 <div class="concept" id="c-events"><h3>Events</h3><p>Call events.subscribe with the names of the events you want. The server then sends JSON-RPC notifications (messages with a method and params but no id) whose method is the event name. clocks.tick arrives about 20 times a second while the transport plays, and once when it stops.</p></div>
@@ -1644,7 +1646,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 <div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">OSC /signalbox/slots/set track slot kind name</span><span class="tag">sends slot.changed</span></div>
 <table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
 <tr><td><code>track</code> <span class="req">required</span></td><td><code>TrackId</code></td><td>The track's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
-<tr><td><code>slot</code> <span class="req">required</span></td><td><code>number</code></td><td>0 is the instrument slot; 1 to 4 are the insert effects, in order. <span style="color:var(--muted)">(≥ 0, ≤ 4)</span></td></tr>
+<tr><td><code>slot</code> <span class="req">required</span></td><td><code>number</code></td><td>0 is the instrument slot; 1 and up are the insert effects, in order. A slot past the end of the chain grows it (to at most 127), with empty slots between. <span style="color:var(--muted)">(≥ 0, ≤ 127)</span></td></tr>
 <tr><td><code>kind</code> <span class="req">required</span></td><td><code>SlotKind</code></td><td>What to load: &quot;builtin&quot; (by name: synth, sampler, click, tone), &quot;faust&quot; (Faust code), &quot;wasm&quot; (a WebAssembly module, see docs/WASM.md), &quot;plugin&quot; (a VST3 or Audio Unit by pluginId, desktop app only), or &quot;&quot; to empty the slot. <span style="color:var(--muted)">(one of &quot;&quot;, &quot;builtin&quot;, &quot;faust&quot;, &quot;plugin&quot;, &quot;wasm&quot;)</span></td></tr>
 <tr><td><code>name</code></td><td><code>string</code></td><td>Built-in instrument name (synth, sampler, click, tone), or a display name for Faust code or a WebAssembly module. <span style="color:var(--muted)">(up to 200 characters)</span></td></tr>
 <tr><td><code>code</code></td><td><code>string</code></td><td>Faust source code, for kind faust; or the module's bytes in base64, for kind wasm. <span style="color:var(--muted)">(up to 1000000 characters)</span></td></tr>
@@ -3851,12 +3853,12 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 }</pre></div></div>
 <div class="lbl">OSC</div><pre>/signalbox/mixer/updateBus &quot;master&quot; 0.5</pre>
 </section>
-<section class="m" id="mixer.setBusSlot"><h3>mixer.setBusSlot</h3><p class="sum">Put an effect in one of a bus's four insert slots, or empty it.</p>
+<section class="m" id="mixer.setBusSlot"><h3>mixer.setBusSlot</h3><p class="sum">Put an effect in one of a bus's insert slots, or empty it.</p>
 <p class="desc">Unlike track slots, bus effects load before the call returns. Faust needs the &quot;faust&quot; capability, plugins the &quot;plugins&quot; capability.</p>
 <div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">OSC /signalbox/mixer/setBusSlot bus slot kind name</span><span class="tag">sends mixer.changed</span></div>
 <table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
 <tr><td><code>bus</code> <span class="req">required</span></td><td><code>BusId</code></td><td>The bus. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
-<tr><td><code>slot</code> <span class="req">required</span></td><td><code>number</code></td><td>0 to 3, in order. <span style="color:var(--muted)">(≥ 0, ≤ 3)</span></td></tr>
+<tr><td><code>slot</code> <span class="req">required</span></td><td><code>number</code></td><td>0 and up, in order. A slot past the end of the chain grows it (to at most 127). <span style="color:var(--muted)">(≥ 0, ≤ 127)</span></td></tr>
 <tr><td><code>kind</code> <span class="req">required</span></td><td><code>SlotKind</code></td><td>&quot;faust&quot;, &quot;plugin&quot;, &quot;builtin&quot;, or &quot;&quot; to empty the slot. <span style="color:var(--muted)">(one of &quot;&quot;, &quot;builtin&quot;, &quot;faust&quot;, &quot;plugin&quot;, &quot;wasm&quot;)</span></td></tr>
 <tr><td><code>name</code></td><td><code>string</code></td><td>A display name, or the built-in name. <span style="color:var(--muted)">(up to 200 characters)</span></td></tr>
 <tr><td><code>code</code></td><td><code>string</code></td><td>Faust source code, for kind faust. <span style="color:var(--muted)">(up to 200000 characters)</span></td></tr>
@@ -4428,7 +4430,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 <div class="tags"><span class="tag">OSC /signalbox/mixer/parameters strip slot</span></div>
 <table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
 <tr><td><code>strip</code> <span class="req">required</span></td><td><code>StripId</code></td><td>A track id, a bus id or &quot;master&quot;. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
-<tr><td><code>slot</code> <span class="req">required</span></td><td><code>number</code></td><td>The slot: 0 to 4 on tracks, 0 to 3 on buses. <span style="color:var(--muted)">(≥ 0, ≤ 4)</span></td></tr>
+<tr><td><code>slot</code> <span class="req">required</span></td><td><code>number</code></td><td>The slot: 0 (instrument) and up on tracks, 0 and up on buses. <span style="color:var(--muted)">(≥ 0, ≤ 127)</span></td></tr>
 </table>
 <div>Result: <code>{ parameters: Parameter[]; }</code></div>
 <div style="margin-top:6px">Errors: <code>1001</code> Not found</div>
@@ -4472,7 +4474,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 <div class="tags"><span class="tag">OSC /signalbox/mixer/setParameter strip slot id value</span><span class="tag">sends mixer.changed</span></div>
 <table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
 <tr><td><code>strip</code> <span class="req">required</span></td><td><code>StripId</code></td><td>A track id, a bus id or &quot;master&quot;. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
-<tr><td><code>slot</code> <span class="req">required</span></td><td><code>number</code></td><td>The slot: 0 to 4 on tracks, 0 to 3 on buses. <span style="color:var(--muted)">(≥ 0, ≤ 4)</span></td></tr>
+<tr><td><code>slot</code> <span class="req">required</span></td><td><code>number</code></td><td>The slot: 0 (instrument) and up on tracks, 0 and up on buses. <span style="color:var(--muted)">(≥ 0, ≤ 127)</span></td></tr>
 <tr><td><code>id</code> <span class="req">required</span></td><td><code>string</code></td><td>The parameter's id, from mixer.parameters. <span style="color:var(--muted)">(1 to 200 characters)</span></td></tr>
 <tr><td><code>value</code> <span class="req">required</span></td><td><code>number</code></td><td>The new value, in the parameter's range.</td></tr>
 </table>
@@ -5301,7 +5303,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 <div class="tags"><span class="tag">OSC /signalbox/mixer/setSlotBypass strip slot bypass</span><span class="tag">sends mixer.changed</span></div>
 <table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
 <tr><td><code>strip</code> <span class="req">required</span></td><td><code>StripId</code></td><td>The track, bus or &quot;master&quot;. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
-<tr><td><code>slot</code> <span class="req">required</span></td><td><code>number</code></td><td>Track slots 0 (instrument) to 4, bus slots 0 to 3. <span style="color:var(--muted)">(≥ 0, ≤ 4)</span></td></tr>
+<tr><td><code>slot</code> <span class="req">required</span></td><td><code>number</code></td><td>Track slots 0 (instrument) and up, bus slots 0 and up. <span style="color:var(--muted)">(≥ 0, ≤ 127)</span></td></tr>
 <tr><td><code>bypass</code> <span class="req">required</span></td><td><code>boolean</code></td><td>True to bypass.</td></tr>
 </table>
 <div>Result: <code><a href="#type-Strip">Strip</a></code></div>
@@ -5386,7 +5388,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 <div class="tags"><span class="tag">OSC /signalbox/mixer/setSlotMix strip slot mix</span><span class="tag">sends mixer.changed</span></div>
 <table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
 <tr><td><code>strip</code> <span class="req">required</span></td><td><code>StripId</code></td><td>The track, bus or &quot;master&quot;. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
-<tr><td><code>slot</code> <span class="req">required</span></td><td><code>number</code></td><td>Track slots 0 (instrument) to 4, bus slots 0 to 3. <span style="color:var(--muted)">(≥ 0, ≤ 4)</span></td></tr>
+<tr><td><code>slot</code> <span class="req">required</span></td><td><code>number</code></td><td>Track slots 0 (instrument) and up, bus slots 0 and up. <span style="color:var(--muted)">(≥ 0, ≤ 127)</span></td></tr>
 <tr><td><code>mix</code> <span class="req">required</span></td><td><code>number</code></td><td>0 (dry: the effect's input) to 1 (wet: its output, the default). <span style="color:var(--muted)">(≥ 0, ≤ 1)</span></td></tr>
 </table>
 <div>Result: <code><a href="#type-Strip">Strip</a></code></div>
@@ -5467,12 +5469,12 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 <div class="lbl">OSC</div><pre>/signalbox/mixer/setSlotMix &quot;nope&quot; 1 0.5</pre>
 </section>
 <section class="m" id="mixer.moveSlot"><h3>mixer.moveSlot</h3><p class="sum">Move an effect to another position in a strip's chain.</p>
-<p class="desc">Track inserts are slots 1 to 4 (the instrument in slot 0 stays put); bus and master slots are 0 to 3. Bypass, mix, parameter values, automation and pinned controls move with their effect. The effects that move are reloaded. Undoable.</p>
+<p class="desc">Track inserts are slots 1 and up (the instrument in slot 0 stays put); bus and master slots are 0 and up. Bypass, mix, parameter values, automation and pinned controls move with their effect. The effects that move are reloaded. Undoable.</p>
 <div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">OSC /signalbox/mixer/moveSlot strip from to</span><span class="tag">sends mixer.changed</span></div>
 <table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
 <tr><td><code>strip</code> <span class="req">required</span></td><td><code>StripId</code></td><td>The track, bus or &quot;master&quot;. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
-<tr><td><code>from</code> <span class="req">required</span></td><td><code>number</code></td><td>The slot to move. <span style="color:var(--muted)">(≥ 0, ≤ 4)</span></td></tr>
-<tr><td><code>to</code> <span class="req">required</span></td><td><code>number</code></td><td>Where it goes; the slots between shift over. <span style="color:var(--muted)">(≥ 0, ≤ 4)</span></td></tr>
+<tr><td><code>from</code> <span class="req">required</span></td><td><code>number</code></td><td>The slot to move. <span style="color:var(--muted)">(≥ 0, ≤ 127)</span></td></tr>
+<tr><td><code>to</code> <span class="req">required</span></td><td><code>number</code></td><td>Where it goes; the slots between shift over. <span style="color:var(--muted)">(≥ 0, ≤ 127)</span></td></tr>
 </table>
 <div>Result: <code><a href="#type-Strip">Strip</a></code></div>
 <div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value, <code>1010</code> Show-safe mode is on</div>
@@ -5550,6 +5552,75 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   }
 }</pre></div><div><div class="lbl">Error</div><pre>error 1004 (InvalidValue)</pre></div></div>
 <div class="lbl">OSC</div><pre>/signalbox/mixer/moveSlot &quot;bells&quot; 0 2</pre>
+</section>
+<section class="m" id="mixer.removeSlot"><h3>mixer.removeSlot</h3><p class="sum">Take a slot out of a strip's effect chain.</p>
+<p class="desc">The slots after it shift down one, with their bypass, mix, parameter values, automation and pinned controls; automation and controls of the removed effect go with it. Those effects keep running without a reload. A chain never gets shorter than the default (track slots 0 to 4, bus slots 0 to 3): an empty slot is added at the end instead. The instrument (track slot 0) can only be emptied with slots.set. Undoable.</p>
+<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">OSC /signalbox/mixer/removeSlot strip slot</span><span class="tag">sends mixer.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>strip</code> <span class="req">required</span></td><td><code>StripId</code></td><td>The track, bus or &quot;master&quot;. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>slot</code> <span class="req">required</span></td><td><code>number</code></td><td>The slot to take out: 1 and up on tracks, 0 and up on buses. <span style="color:var(--muted)">(≥ 0, ≤ 127)</span></td></tr>
+</table>
+<div>Result: <code><a href="#type-Strip">Strip</a></code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value, <code>1010</code> Show-safe mode is on</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Remove the first insert <span style="font-weight:400">(after mixer.setSlotBypass)</span></div>
+<pre>await ms.mixer.removeSlot({ strip: &quot;bells&quot;, slot: 1 });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;mixer.removeSlot&quot;,
+  &quot;params&quot;: {
+    &quot;strip&quot;: &quot;bells&quot;,
+    &quot;slot&quot;: 1
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;strip&quot;: &quot;bells&quot;,
+  &quot;output&quot;: &quot;main&quot;,
+  &quot;sends&quot;: [
+    {
+      &quot;index&quot;: 0,
+      &quot;bus&quot;: &quot;&quot;,
+      &quot;level&quot;: 0,
+      &quot;preFader&quot;: false
+    },
+    {
+      &quot;index&quot;: 1,
+      &quot;bus&quot;: &quot;&quot;,
+      &quot;level&quot;: 0,
+      &quot;preFader&quot;: false
+    },
+    {
+      &quot;index&quot;: 2,
+      &quot;bus&quot;: &quot;&quot;,
+      &quot;level&quot;: 0,
+      &quot;preFader&quot;: false
+    },
+    {
+      &quot;index&quot;: 3,
+      &quot;bus&quot;: &quot;&quot;,
+      &quot;level&quot;: 0,
+      &quot;preFader&quot;: false
+    }
+  ],
+  &quot;automationEnabled&quot;: true,
+  &quot;automation&quot;: [],
+  &quot;latency&quot;: 0,
+  &quot;slotBypass&quot;: [
+    false,
+    true,
+    false,
+    false,
+    false
+  ],
+  &quot;slotMix&quot;: [
+    1,
+    1,
+    1,
+    1,
+    1
+  ]
+}</pre></div></div>
+<div class="lbl">OSC</div><pre>/signalbox/mixer/removeSlot &quot;bells&quot; 1</pre>
 </section>
 <h2 class="sec">export</h2>
 <section class="m" id="export.start"><h3>export.start</h3><p class="sum">Render the project to audio files: the mix, and optionally stems and chosen groups.</p>
@@ -6461,7 +6532,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 <tr><td><code>extension</code> <span class="req">required</span></td><td><code>ExtensionId</code></td><td>The extension's id. <span style="color:var(--muted)">(3 to 128 characters)</span></td></tr>
 <tr><td><code>lines</code></td><td><code>number</code></td><td>How many of the most recent lines to return (default 100). <span style="color:var(--muted)">(≥ 1, ≤ 500)</span></td></tr>
 </table>
-<div>Result: <code>{ extension: ExtensionId; lines: Array&lt;{ stream: &quot;stdout&quot; | &quot;stderr&quot; | &quot;host&quot;; line: string; /** When the line arrived, in milliseconds since the Unix epoch. */ atMs: number; }&gt;; }</code></div>
+<div>Result: <code>{ extension: ExtensionId; lines: ExtensionLogLine[]; }</code></div>
 <div style="margin-top:6px">Errors: <code>1001</code> Not found</div>
 <div class="lbl" style="margin-top:14px;font-weight:600">Why did the step sequencer stop? <span style="font-weight:400">(after extensions.install)</span></div>
 <pre>await ms.extensions.logs({ extension: &quot;org.signalbox.step-sequencer&quot;, lines: 20 });</pre>
@@ -8138,7 +8209,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
     midi: boolean;
   };
   clips: Clip[];
-  /** Always 5: the instrument slot, then 4 inserts. */
+  /** The instrument slot, then the inserts. 5 slots unless the chain was grown or shrunk; there can be up to 128. */
   slots: SlotState[];
   signal?: SignalTrack;
   /** How front ends show it, from its kind (or worked out from what it holds when the kind is not installed). */
@@ -8264,6 +8335,10 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   error: string;
   /** Devices it works with, from its manifest (&quot;ENTTEC DMX USB Pro&quot;). */
   hardware?: string[];
+  /** How to use it, in a few plain sentences (manifest &quot;usage&quot;), or empty. */
+  usage?: string;
+  /** The last thing it printed since it last started, else the host's latest line about it, else null. */
+  lastLine?: ExtensionLogLine | null;
 };</pre></section>
 <section class="m" id="type-ExtensionView"><h3>ExtensionView</h3>
 <pre>type ExtensionView = {
@@ -8676,7 +8751,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 };</pre></section>
 <section class="m" id="type-TrackKindSlot"><h3>TrackKindSlot</h3>
 <pre>type TrackKindSlot = {
-  /** 0 the instrument slot, 1 to 4 the inserts. */
+  /** 0 the instrument slot, 1 and up the inserts. */
   slot: number;
   /** builtin, faust, wasm or plugin, as slots.set. */
   kind: string;
@@ -8838,6 +8913,10 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   permissions: Permission[];
   /** Devices it works with: an extension's, from its manifest, and the same list on the track types and kinds it registered. */
   hardware: string[];
+  /** Extensions: how to use it, from its manifest. */
+  usage?: string;
+  /** Extensions: the last thing it printed since it last started, else the host's latest line about it. */
+  lastLine?: ExtensionLogLine | null;
 };</pre></section>
 <section class="m" id="type-Performance"><h3>Performance</h3><p class="desc">How hard the audio callback is working. Loads are fractions of the time one block of audio lasts: 0.25 means a quarter of it, and above 1 the audio can't keep up.</p>
 <pre>type Performance = {
@@ -8961,6 +9040,13 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   path?: string;
   code?: string;
   pluginId?: string;
+};</pre></section>
+<section class="m" id="type-ExtensionLogLine"><h3>ExtensionLogLine</h3>
+<pre>type ExtensionLogLine = {
+  stream: &quot;stdout&quot; | &quot;stderr&quot; | &quot;host&quot;;
+  line: string;
+  /** When the line arrived, in milliseconds since the Unix epoch. */
+  atMs: number;
 };</pre></section>
 <h2 class="sec">Error codes</h2><table><tr><th>Code</th><th>Name</th><th>Meaning</th></tr>
 <tr><td><code>1001</code></td><td>NotFound</td><td>Not found: Names the clock or track that does not exist.</td></tr>

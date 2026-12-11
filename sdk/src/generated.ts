@@ -144,7 +144,7 @@ export interface Track {
     midi: boolean;
   };
   clips: Clip[];
-  /** Always 5: the instrument slot, then 4 inserts. */
+  /** The instrument slot, then the inserts. 5 slots unless the chain was grown or shrunk; there can be up to 128. */
   slots: SlotState[];
   signal?: SignalTrack;
   /** How front ends show it, from its kind (or worked out from what it holds when the kind is not installed). */
@@ -272,6 +272,10 @@ export interface Extension {
   error: string;
   /** Devices it works with, from its manifest ("ENTTEC DMX USB Pro"). */
   hardware?: string[];
+  /** How to use it, in a few plain sentences (manifest "usage"), or empty. */
+  usage?: string;
+  /** The last thing it printed since it last started, else the host's latest line about it, else null. */
+  lastLine?: ExtensionLogLine | null;
 }
 
 export interface ExtensionView {
@@ -704,7 +708,7 @@ export interface ClipSource {
 }
 
 export interface TrackKindSlot {
-  /** 0 the instrument slot, 1 to 4 the inserts. */
+  /** 0 the instrument slot, 1 and up the inserts. */
   slot: number;
   /** builtin, faust, wasm or plugin, as slots.set. */
   kind: string;
@@ -873,6 +877,10 @@ export interface LibraryItem {
   permissions: Permission[];
   /** Devices it works with: an extension's, from its manifest, and the same list on the track types and kinds it registered. */
   hardware: string[];
+  /** Extensions: how to use it, from its manifest. */
+  usage?: string;
+  /** Extensions: the last thing it printed since it last started, else the host's latest line about it. */
+  lastLine?: ExtensionLogLine | null;
 }
 
 /** How hard the audio callback is working. Loads are fractions of the time one block of audio lasts: 0.25 means a quarter of it, and above 1 the audio can't keep up. */
@@ -1005,6 +1013,13 @@ export interface TrackKindSlotFx {
   path?: string;
   code?: string;
   pluginId?: string;
+}
+
+export interface ExtensionLogLine {
+  stream: "stdout" | "stderr" | "host";
+  line: string;
+  /** When the line arrived, in milliseconds since the Unix epoch. */
+  atMs: number;
 }
 
 // ---------------------------------------------------------------- methods
@@ -1302,7 +1317,7 @@ export type TracksSetInputResult = Track;
 export interface SlotsSetParams {
   /** The track's id. */
   track: TrackId;
-  /** 0 is the instrument slot; 1 to 4 are the insert effects, in order. */
+  /** 0 is the instrument slot; 1 and up are the insert effects, in order. A slot past the end of the chain grows it (to at most 127), with empty slots between. */
   slot: number;
   /** What to load: "builtin" (by name: synth, sampler, click, tone), "faust" (Faust code), "wasm" (a WebAssembly module, see docs/WASM.md), "plugin" (a VST3 or Audio Unit by pluginId, desktop app only), or "" to empty the slot. */
   kind: SlotKind;
@@ -1557,7 +1572,7 @@ export type MixerUpdateBusResult = Bus;
 export interface MixerSetBusSlotParams {
   /** The bus. */
   bus: BusId;
-  /** 0 to 3, in order. */
+  /** 0 and up, in order. A slot past the end of the chain grows it (to at most 127). */
   slot: number;
   /** "faust", "plugin", "builtin", or "" to empty the slot. */
   kind: SlotKind;
@@ -1648,7 +1663,7 @@ export type MixerSetAutomationEnabledResult = Strip;
 export interface MixerParametersParams {
   /** A track id, a bus id or "master". */
   strip: StripId;
-  /** The slot: 0 to 4 on tracks, 0 to 3 on buses. */
+  /** The slot: 0 (instrument) and up on tracks, 0 and up on buses. */
   slot: number;
 }
 
@@ -1661,7 +1676,7 @@ export type MixerParametersResult = {
 export interface MixerSetParameterParams {
   /** A track id, a bus id or "master". */
   strip: StripId;
-  /** The slot: 0 to 4 on tracks, 0 to 3 on buses. */
+  /** The slot: 0 (instrument) and up on tracks, 0 and up on buses. */
   slot: number;
   /** The parameter's id, from mixer.parameters. */
   id: string;
@@ -1916,12 +1931,7 @@ export interface ExtensionsLogsParams {
 /** Result of extensions.logs. */
 export type ExtensionsLogsResult = {
   extension: ExtensionId;
-  lines: Array<{
-    stream: "stdout" | "stderr" | "host";
-    line: string;
-    /** When the line arrived, in milliseconds since the Unix epoch. */
-    atMs: number;
-  }>;
+  lines: ExtensionLogLine[];
 };
 
 /** Parameters of events.subscribe. */
@@ -2547,7 +2557,7 @@ export type MixerResetMetersResult = {
 export interface MixerSetSlotBypassParams {
   /** The track, bus or "master". */
   strip: StripId;
-  /** Track slots 0 (instrument) to 4, bus slots 0 to 3. */
+  /** Track slots 0 (instrument) and up, bus slots 0 and up. */
   slot: number;
   /** True to bypass. */
   bypass: boolean;
@@ -2560,7 +2570,7 @@ export type MixerSetSlotBypassResult = Strip;
 export interface MixerSetSlotMixParams {
   /** The track, bus or "master". */
   strip: StripId;
-  /** Track slots 0 (instrument) to 4, bus slots 0 to 3. */
+  /** Track slots 0 (instrument) and up, bus slots 0 and up. */
   slot: number;
   /** 0 (dry: the effect's input) to 1 (wet: its output, the default). */
   mix: number;
@@ -2712,6 +2722,17 @@ export interface TracksSetMidiOutputParams {
 /** Result of tracks.setMidiOutput. */
 export type TracksSetMidiOutputResult = Track;
 
+/** Parameters of mixer.removeSlot. */
+export interface MixerRemoveSlotParams {
+  /** The track, bus or "master". */
+  strip: StripId;
+  /** The slot to take out: 1 and up on tracks, 0 and up on buses. */
+  slot: number;
+}
+
+/** Result of mixer.removeSlot. */
+export type MixerRemoveSlotResult = Strip;
+
 /** Every method, by name: its parameters and its result. */
 export interface Methods {
   "session.hello": { params: SessionHelloParams; result: SessionHelloResult };
@@ -2861,6 +2882,7 @@ export interface Methods {
   "performance.get": { params: Record<string, never>; result: PerformanceGetResult };
   "performance.reset": { params: Record<string, never>; result: PerformanceResetResult };
   "tracks.setMidiOutput": { params: TracksSetMidiOutputParams; result: TracksSetMidiOutputResult };
+  "mixer.removeSlot": { params: MixerRemoveSlotParams; result: MixerRemoveSlotResult };
 }
 
 /** Every event, by name: the data it carries. */
@@ -2937,7 +2959,7 @@ export interface Events {
 
 export type MethodName = keyof Methods;
 
-export const METHOD_NAMES: MethodName[] = ["session.hello","transport.play","transport.stop","transport.get","transport.record","transport.locate","transport.setLoop","clocks.list","clocks.get","clocks.add","clocks.setTempo","clocks.setMeter","clocks.setTempoChanges","clocks.setMeterChanges","clocks.link","clocks.unlink","tracks.list","tracks.get","tracks.add","tracks.remove","tracks.move","tracks.freeze","tracks.bounce","tracks.unfreeze","tracks.update","tracks.setInput","slots.set","midifx.list","midifx.add","midifx.set","midifx.remove","midifx.move","midifx.setBypass","midifx.setParameter","midifx.catalog","clips.addMidi","clips.addAudio","clips.setNotes","clips.move","clips.setLength","clips.remove","mixer.get","mixer.addBus","mixer.removeBus","mixer.updateBus","mixer.setBusSlot","mixer.strip","mixer.setOutput","mixer.setMixTarget","mixer.setSend","mixer.setAutomation","mixer.setAutomationEnabled","mixer.parameters","mixer.setParameter","export.start","export.get","export.cancel","project.get","project.new","project.save","project.open","theme.list","theme.get","theme.set","theme.save","theme.remove","theme.tokens","theme.check","layout.list","layout.get","layout.set","layout.save","layout.remove","layout.check","extensions.list","extensions.install","extensions.uninstall","extensions.setEnabled","extensions.restart","extensions.logs","events.subscribe","events.unsubscribe","sync.get","sync.set","clips.trim","clips.split","clips.duplicate","clips.setLoop","clips.setFades","clips.setGain","clips.setFollowTempo","clips.rename","clips.setMuted","clips.setLane","clips.comp","clips.setEnvelope","clips.reverse","clips.normalize","clips.transients","clips.slice","clips.peaks","ports.register","ports.unregister","ports.list","signals.registerType","signals.listTypes","signals.get","signals.set","signals.setLane","project.preload","show.get","show.set","bus.post","clips.setControls","markers.list","markers.add","markers.update","markers.remove","mixer.controls","mixer.setControl","mixer.pinControl","mixer.unpinControl","mixer.declareControls","mixer.groups","mixer.addGroup","mixer.updateGroup","mixer.removeGroup","mixer.learn","mixer.unlearn","mixer.meters","mixer.resetMeters","mixer.setSlotBypass","mixer.setSlotMix","mixer.moveSlot","kinds.list","kinds.get","kinds.register","kinds.unregister","kinds.setEnabled","kinds.reload","library.list","library.setEnabled","library.reload","library.remove","performance.get","performance.reset","tracks.setMidiOutput"];
+export const METHOD_NAMES: MethodName[] = ["session.hello","transport.play","transport.stop","transport.get","transport.record","transport.locate","transport.setLoop","clocks.list","clocks.get","clocks.add","clocks.setTempo","clocks.setMeter","clocks.setTempoChanges","clocks.setMeterChanges","clocks.link","clocks.unlink","tracks.list","tracks.get","tracks.add","tracks.remove","tracks.move","tracks.freeze","tracks.bounce","tracks.unfreeze","tracks.update","tracks.setInput","slots.set","midifx.list","midifx.add","midifx.set","midifx.remove","midifx.move","midifx.setBypass","midifx.setParameter","midifx.catalog","clips.addMidi","clips.addAudio","clips.setNotes","clips.move","clips.setLength","clips.remove","mixer.get","mixer.addBus","mixer.removeBus","mixer.updateBus","mixer.setBusSlot","mixer.strip","mixer.setOutput","mixer.setMixTarget","mixer.setSend","mixer.setAutomation","mixer.setAutomationEnabled","mixer.parameters","mixer.setParameter","export.start","export.get","export.cancel","project.get","project.new","project.save","project.open","theme.list","theme.get","theme.set","theme.save","theme.remove","theme.tokens","theme.check","layout.list","layout.get","layout.set","layout.save","layout.remove","layout.check","extensions.list","extensions.install","extensions.uninstall","extensions.setEnabled","extensions.restart","extensions.logs","events.subscribe","events.unsubscribe","sync.get","sync.set","clips.trim","clips.split","clips.duplicate","clips.setLoop","clips.setFades","clips.setGain","clips.setFollowTempo","clips.rename","clips.setMuted","clips.setLane","clips.comp","clips.setEnvelope","clips.reverse","clips.normalize","clips.transients","clips.slice","clips.peaks","ports.register","ports.unregister","ports.list","signals.registerType","signals.listTypes","signals.get","signals.set","signals.setLane","project.preload","show.get","show.set","bus.post","clips.setControls","markers.list","markers.add","markers.update","markers.remove","mixer.controls","mixer.setControl","mixer.pinControl","mixer.unpinControl","mixer.declareControls","mixer.groups","mixer.addGroup","mixer.updateGroup","mixer.removeGroup","mixer.learn","mixer.unlearn","mixer.meters","mixer.resetMeters","mixer.setSlotBypass","mixer.setSlotMix","mixer.moveSlot","kinds.list","kinds.get","kinds.register","kinds.unregister","kinds.setEnabled","kinds.reload","library.list","library.setEnabled","library.reload","library.remove","performance.get","performance.reset","tracks.setMidiOutput","mixer.removeSlot"];
 export const EVENT_NAMES: EventName[] = ["transport.changed","clocks.tick","clocks.changed","tracks.changed","track.changed","clips.changed","slot.changed","mixer.changed","export.progress","project.changed","recording.finished","session.error","extensions.changed","extensions.log","ports.frame","show.changed","bus.message","theme.changed","layout.changed","markers.changed","performance.dropout"];
 
 // ---------------------------------------------------------------- typed facade
@@ -3316,7 +3338,7 @@ export class GeneratedApi {
      */
     updateBus: (params: MixerUpdateBusParams): Promise<MixerUpdateBusResult> => this.caller.call("mixer.updateBus", params ?? {}),
     /**
-     * Put an effect in one of a bus's four insert slots, or empty it.
+     * Put an effect in one of a bus's insert slots, or empty it.
      * Unlike track slots, bus effects load before the call returns. Faust needs the "faust" capability, plugins the "plugins" capability.
      * Errors: NotFound, InvalidValue, Unavailable, LocalOnly, ShowLocked.
      */
@@ -3445,10 +3467,16 @@ export class GeneratedApi {
     setSlotMix: (params: MixerSetSlotMixParams): Promise<MixerSetSlotMixResult> => this.caller.call("mixer.setSlotMix", params ?? {}),
     /**
      * Move an effect to another position in a strip's chain.
-     * Track inserts are slots 1 to 4 (the instrument in slot 0 stays put); bus and master slots are 0 to 3. Bypass, mix, parameter values, automation and pinned controls move with their effect. The effects that move are reloaded. Undoable.
+     * Track inserts are slots 1 and up (the instrument in slot 0 stays put); bus and master slots are 0 and up. Bypass, mix, parameter values, automation and pinned controls move with their effect. The effects that move are reloaded. Undoable.
      * Errors: NotFound, InvalidValue, ShowLocked.
      */
     moveSlot: (params: MixerMoveSlotParams): Promise<MixerMoveSlotResult> => this.caller.call("mixer.moveSlot", params ?? {}),
+    /**
+     * Take a slot out of a strip's effect chain.
+     * The slots after it shift down one, with their bypass, mix, parameter values, automation and pinned controls; automation and controls of the removed effect go with it. Those effects keep running without a reload. A chain never gets shorter than the default (track slots 0 to 4, bus slots 0 to 3): an empty slot is added at the end instead. The instrument (track slot 0) can only be emptied with slots.set. Undoable.
+     * Errors: NotFound, InvalidValue, ShowLocked.
+     */
+    removeSlot: (params: MixerRemoveSlotParams): Promise<MixerRemoveSlotResult> => this.caller.call("mixer.removeSlot", params ?? {}),
   };
   readonly export = {
     /**

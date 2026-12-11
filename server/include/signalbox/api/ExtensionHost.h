@@ -38,6 +38,9 @@ struct ExtensionManifest {
     // Devices it works with, in words people know ("ENTTEC DMX USB Pro"),
     // shown in Settings > Extensions. Optional.
     std::vector<std::string> hardware;
+    // How to use it, in a few plain sentences: what to do in Signalbox to see
+    // it work. Shown in Settings > Extensions. Optional.
+    std::string usage;
     // Pages of the panel that the app shows as views in its regions.
     struct View {
         std::string id;      // [a-z0-9-]+, unique in the extension; the app's view id is "<ext>/<id>"
@@ -108,6 +111,7 @@ private:
     struct Ext;
     Ext& get(const std::string& id);
     json toJson(const Ext& e) const;
+    json lastLine(const Ext& e) const;
     void spawn(Ext& e);
     void requestStop(Ext& e, bool restartAfter);
     void reaped(Ext& e, int status);

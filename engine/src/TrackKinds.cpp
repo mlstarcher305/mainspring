@@ -88,8 +88,8 @@ bool TrackKinds::parse(const json& j, TrackKindDef& out, std::string& error) {
         for (const auto& s : j.value("slots", json::array())) {
             TrackKindDef::StartSlot ss;
             ss.slot = s.value("slot", 0);
-            if (ss.slot < 0 || ss.slot > 4) {
-                error = "kind " + d.id + ": slots are 0 (instrument) to 4";
+            if (ss.slot < 0 || ss.slot > 127) {
+                error = "kind " + d.id + ": slots are 0 (instrument) to 127";
                 return false;
             }
             ss.kind = s.value("kind", "");

@@ -518,6 +518,8 @@ json ApiHost::library() {
         j["problem"] = e.value("error", "");
         j["permissions"] = e.value("permissions", json::array());
         j["hardware"] = e.value("hardware", json::array());
+        j["usage"] = e.value("usage", "");
+        j["lastLine"] = e.contains("lastLine") ? e["lastLine"] : json(nullptr);
         if (!e.value("panel", "").empty()) j["adds"].push_back(add("panel", "Its own page", e.value("panel", "")));
         for (const auto& v : e.value("views", json::array()))
             j["adds"].push_back(add("view", v.value("title", ""), "in the " + v.value("region", "right") + " of the window"));

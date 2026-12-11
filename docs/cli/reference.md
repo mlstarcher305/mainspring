@@ -463,7 +463,7 @@ signalbox slots set <track> <slot> <kind> [--name <string>] [--code <string>] [-
 ```
 
 - `<track>` (string): The track's id.
-- `<slot>` (integer): 0 is the instrument slot; 1 to 4 are the insert effects, in order.
+- `<slot>` (integer): 0 is the instrument slot; 1 and up are the insert effects, in order. A slot past the end of the chain grows it (to at most 127), with empty slots between.
 - `<kind>` ("" | "builtin" | "faust" | "plugin" | "wasm"): What to load: "builtin" (by name: synth, sampler, click, tone), "faust" (Faust code), "wasm" (a WebAssembly module, see docs/WASM.md), "plugin" (a VST3 or Audio Unit by pluginId, desktop app only), or "" to empty the slot.
 - `--name` (string): Built-in instrument name (synth, sampler, click, tone), or a display name for Faust code or a WebAssembly module.
 - `--code` (string): Faust source code, for kind faust; or the module's bytes in base64, for kind wasm.
@@ -802,14 +802,14 @@ signalbox mixer update-bus master --gain 0.5
 
 ### signalbox mixer set-bus-slot
 
-Put an effect in one of a bus's four insert slots, or empty it.
+Put an effect in one of a bus's insert slots, or empty it.
 
 ```
 signalbox mixer set-bus-slot <bus> <slot> <kind> [--name <string>] [--code <string>] [--path <string>] [--plugin-id <string>]
 ```
 
 - `<bus>` (string): The bus.
-- `<slot>` (integer): 0 to 3, in order.
+- `<slot>` (integer): 0 and up, in order. A slot past the end of the chain grows it (to at most 127).
 - `<kind>` ("" | "builtin" | "faust" | "plugin" | "wasm"): "faust", "plugin", "builtin", or "" to empty the slot.
 - `--name` (string): A display name, or the built-in name.
 - `--code` (string): Faust source code, for kind faust.
@@ -935,7 +935,7 @@ signalbox mixer parameters <strip> <slot>
 ```
 
 - `<strip>` (string): A track id, a bus id or "master".
-- `<slot>` (integer): The slot: 0 to 4 on tracks, 0 to 3 on buses.
+- `<slot>` (integer): The slot: 0 (instrument) and up on tracks, 0 and up on buses.
 
 Example, the bells' synth parameters:
 
@@ -952,7 +952,7 @@ signalbox mixer set-parameter <strip> <slot> <id> <value>
 ```
 
 - `<strip>` (string): A track id, a bus id or "master".
-- `<slot>` (integer): The slot: 0 to 4 on tracks, 0 to 3 on buses.
+- `<slot>` (integer): The slot: 0 (instrument) and up on tracks, 0 and up on buses.
 - `<id>` (string): The parameter's id, from mixer.parameters.
 - `<value>` (number): The new value, in the parameter's range.
 
@@ -2261,7 +2261,7 @@ signalbox mixer set-slot-bypass <strip> <slot> <bypass>
 ```
 
 - `<strip>` (string): The track, bus or "master".
-- `<slot>` (integer): Track slots 0 (instrument) to 4, bus slots 0 to 3.
+- `<slot>` (integer): Track slots 0 (instrument) and up, bus slots 0 and up.
 - `<bypass>` (boolean): True to bypass.
 
 Example, bypass the bells' instrument:
@@ -2279,7 +2279,7 @@ signalbox mixer set-slot-mix <strip> <slot> <mix>
 ```
 
 - `<strip>` (string): The track, bus or "master".
-- `<slot>` (integer): Track slots 0 (instrument) to 4, bus slots 0 to 3.
+- `<slot>` (integer): Track slots 0 (instrument) and up, bus slots 0 and up.
 - `<mix>` (number): 0 (dry: the effect's input) to 1 (wet: its output, the default).
 
 Example, half wet on the first insert:
@@ -2510,4 +2510,23 @@ Example, play the bells on an external synth, channel 2:
 
 ```sh
 signalbox tracks set-midi-output bells 'IAC Driver Bus 1' --channel 2
+```
+
+## mixer
+
+### signalbox mixer remove-slot
+
+Take a slot out of a strip's effect chain.
+
+```
+signalbox mixer remove-slot <strip> <slot>
+```
+
+- `<strip>` (string): The track, bus or "master".
+- `<slot>` (integer): The slot to take out: 1 and up on tracks, 0 and up on buses.
+
+Example, remove the first insert:
+
+```sh
+signalbox mixer remove-slot bells 1
 ```
