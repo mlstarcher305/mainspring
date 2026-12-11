@@ -2056,7 +2056,7 @@ await ms.clips.setNotes({ track: "drums", clip: "c1", notes: [{start: 0, length:
 
 ### clips.move
 
-Move a clip.
+Move a clip. A clip dropped inside an earlier clip on its lane lands at that clip's end. Clips on one lane never overlap: if the edit would make them, the clip that starts later moves later and the ones after it ripple along, in the same undo step. Undoable.
 
 | Parameter | Type | Required | Description |
 |---|---|---|---|
@@ -2104,7 +2104,7 @@ await ms.clips.move({ track: "drums", clip: "c1", start: 4 });
 
 ### clips.setLength
 
-Change a MIDI clip's length.
+Change a MIDI clip's length. Clips on one lane never overlap: if the edit would make them, the clip that starts later moves later and the ones after it ripple along, in the same undo step. Undoable.
 
 | Parameter | Type | Required | Description |
 |---|---|---|---|
@@ -4985,7 +4985,7 @@ await ms.sync.set({ midiClockOut: "a" });
 
 ### clips.trim
 
-Trim a clip to a new start and end. Positions are quarters on the track's clock. The sound stays where it was in time: trimming the front cuts it away instead of sliding it. Undoable.
+Trim a clip to a new start and end. Positions are quarters on the track's clock. The sound stays where it was in time: trimming the front cuts it away instead of sliding it. A start moved earlier stops at the end of the clip before it on the lane. Clips on one lane never overlap: if the edit would make them, the clip that starts later moves later and the ones after it ripple along, in the same undo step. Undoable.
 
 | Parameter | Type | Required | Description |
 |---|---|---|---|
@@ -5847,7 +5847,7 @@ await ms.clips.setMuted({ track: "bells", clip: "c1", muted: true });
 
 ### clips.setLane
 
-Move a clip to another lane. Lanes are rows within one track, so takes can sit above each other. Only how it is drawn changes; muting decides what is heard. Undoable.
+Move a clip to another lane. Lanes are rows within one track, so takes can sit above each other. Muting decides what is heard. Clips on one lane never overlap: if the edit would make them, the clip that starts later moves later and the ones after it ripple along, in the same undo step. Undoable.
 
 | Parameter | Type | Required | Description |
 |---|---|---|---|

@@ -44,6 +44,7 @@ bool Session::setClipLane(const std::string& trackId, const std::string& clipId,
     if (!c || lane < 0 || lane >= kMaxLanes) return false;
     if (c->lane == lane) return true;
     c->lane = lane;
+    keepLaneClear(*m, clipId);
     clipsChanged(*m);
     return true;
 }
@@ -111,6 +112,58 @@ void Session::placeTake(TrackModel& m, const std::string& clipId) {
         std::string error;
         compClip(m.id, clipId, s, e, error);
     }
+}
+
+// ------------------------------------------------------------------ one lane, no overlaps
+
+void Session::keepLaneClear(TrackModel& m, const std::string& clipId) {
+    if (applying_) return;
+    if (groupDepth_ == 0) {
+        lanePushes_.clear();
+    } else {
+        // A drag: clips this one pushed earlier in the drag start from where
+        // they were, so dragging back lets them return.
+        for (auto it = lanePushes_.begin(); it != lanePushes_.end();) {
+            if (it->second.track == m.id && it->second.anchor == clipId && it->first != clipId) {
+                if (Clip* c = clipIn(m.clips, it->first)) c->start = it->second.rest;
+                it = lanePushes_.erase(it);
+            } else {
+                ++it;
+            }
+        }
+    }
+    Clip* a = clipIn(m.clips, clipId);
+    if (!a) return;
+    std::vector<Clip*> lane;
+    for (auto& c : m.clips)
+        if (c.id != clipId && c.lane == a->lane) lane.push_back(&c);
+    std::stable_sort(lane.begin(), lane.end(), [](const Clip* x, const Clip* y) { return x->start < y->start; });
+    // Landing inside an earlier clip: start where it ends.
+    size_t i = 0;
+    for (; i < lane.size() && lane[i]->start < a->start - kEps; ++i) {
+        const double end = clipEndQuarter(m, *lane[i]);
+        if (end > a->start + kEps) a->start = end;
+    }
+    // Then everything after it that it now runs into moves later, in a chain.
+    double cursor = clipEndQuarter(m, *a);
+    for (; i < lane.size(); ++i) {
+        Clip* c = lane[i];
+        if (c->start < a->start - kEps) continue;  // ends before the anchor's new start (checked above)
+        if (c->start >= cursor - kEps) break;
+        if (!lanePushes_.count(c->id)) lanePushes_[c->id] = LanePush{m.id, clipId, c->start};
+        c->start = cursor;
+        cursor = clipEndQuarter(m, *c);
+    }
+}
+
+double Session::laneFloor(const TrackModel& m, const Clip& c, double oldStart) const {
+    double floor = 0.0;
+    for (const auto& o : m.clips) {
+        if (o.id == c.id || o.lane != c.lane || o.start >= oldStart - kEps) continue;
+        const double end = clipEndQuarter(m, o);
+        if (end <= oldStart + kEps) floor = std::max(floor, end);
+    }
+    return floor;
 }
 
 }  // namespace signalbox
