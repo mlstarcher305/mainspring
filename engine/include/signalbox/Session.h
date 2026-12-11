@@ -851,6 +851,10 @@ public:
                          std::string& error);
     // Ungroups: the children move to where the group went; sends to it stop.
     bool removeGroup(const std::string& id);
+    // Deletes tracks and groups; a group goes with everything inside it.
+    // Unknown ids are skipped. One undo step. Returns how many tracks and
+    // groups were removed.
+    int removeTracksAndGroups(const std::vector<std::string>& ids);
     // Sets name, kind (sum or vca), link, members (children not listed move
     // out to where the group goes), output, port, gain, pan, muted,
     // intensity and colour.

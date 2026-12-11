@@ -2837,10 +2837,17 @@ void MainComponent::getCommandInfo(juce::CommandID id, juce::ApplicationCommandI
             info.setActive(editable && arrange_.hasSelectedClip());
             break;
         case cmdDelete:
-            info.setInfo("Delete Clip", "Remove the selected clip", "Edit", 0);
+            // The selected tracks and groups when a header was clicked last,
+            // else the selected clips.
+            if (arrange_.rowsHaveFocus())
+                info.setInfo("Delete Tracks", "Delete the selected tracks and groups, with what is inside the groups",
+                             "Edit", 0);
+            else
+                info.setInfo("Delete Clip", "Remove the selected clip", "Edit", 0);
             info.addDefaultKeypress(K::deleteKey, 0);
             info.addDefaultKeypress(K::backspaceKey, 0);
-            info.setActive(editable && arrange_.hasSelectedClip());
+            info.setActive(editable && (arrange_.rowsHaveFocus() ? arrange_.canDeleteSelectedRows()
+                                                                 : arrange_.hasSelectedClip()));
             break;
         default:
             break;
@@ -2930,7 +2937,13 @@ bool MainComponent::perform(const InvocationInfo& info) {
         case cmdCopy: arrange_.copySelectedClip(); break;
         case cmdSnap: snap::setOn(!snap::on()); break;
         case cmdPaste: arrange_.pasteClip(); break;
-        case cmdDelete: arrange_.editSelectedClip(ArrangeView::ClipEdit::Delete); break;
+        case cmdDelete:
+            // A text box being typed in keeps its own Delete and Backspace.
+            if (info.invocationMethod == InvocationInfo::fromKeyPress && dynamic_cast<juce::TextEditor*>(juce::Component::getCurrentlyFocusedComponent()))
+                return false;
+            if (arrange_.rowsHaveFocus()) arrange_.deleteSelectedRows();
+            else arrange_.editSelectedClip(ArrangeView::ClipEdit::Delete);
+            break;
         default: return false;
     }
     return true;

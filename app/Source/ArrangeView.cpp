@@ -2294,6 +2294,7 @@ void ArrangeView::selectRow(const std::string& id, const juce::ModifierKeys& mod
         selectedTrack_ = id;
         moreRows_.clear();
     }
+    rowsFocused_ = true;
     grabKeyboardFocus();
     for (auto* r : rows_->order) r->repaint();
 }
@@ -2311,6 +2312,19 @@ std::vector<std::string> ArrangeView::selectedRows() const {
         if (!insideSelected) out.push_back(e.id);
     }
     return out;
+}
+
+bool ArrangeView::deleteSelectedRows() {
+    if (!canDeleteSelectedRows()) return false;
+    const auto rows = selectedRows();
+    selectedTrack_.clear();
+    moreRows_.clear();
+    rowsFocused_ = false;
+    selectOnly({});
+    // Removing rebuilds the rows: do it after the key press returns.
+    auto* s = &host_.session();
+    juce::MessageManager::callAsync([s, rows] { s->removeTracksAndGroups(rows); });
+    return true;
 }
 
 bool ArrangeView::canGroupSelection() const { return !locked_ && !selectedRows().empty(); }
@@ -2931,9 +2945,11 @@ bool ArrangeView::isSelected(const std::string& clipId) const {
 void ArrangeView::selectOnly(const std::string& clipId) {
     selectedClip_ = clipId;
     moreClips_.clear();
+    rowsFocused_ = false;
 }
 
 void ArrangeView::toggleSelected(const std::string& clipId) {
+    rowsFocused_ = false;
     if (selectedClip_.empty()) {
         selectOnly(clipId);
     } else if (clipId == selectedClip_) {
