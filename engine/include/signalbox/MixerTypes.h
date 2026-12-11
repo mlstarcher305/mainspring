@@ -141,9 +141,19 @@ struct StripMeter {
     bool clipped = false;          // went over 0 dBFS since resetMeters()
 };
 
-struct LoudnessInfo {  // the mix (the project's mix outputs), LUFS (-144 = nothing measured yet)
-    float momentary = -144.0f, shortTerm = -144.0f, integrated = -144.0f, maxMomentary = -144.0f;
-    float maxPeak = -144.0f;  // dBFS
+// Loudness, true peak and stereo image of the mix (the project's mix
+// outputs) or of a sum group's post-fader signal. LUFS and dB values are
+// -144 until something has been measured.
+struct LoudnessInfo {
+    float momentary = -144.0f, shortTerm = -144.0f, integrated = -144.0f;  // LUFS
+    float maxMomentary = -144.0f, maxShortTerm = -144.0f;                    // LUFS, since the reset
+    float range = 0.0f;           // loudness range (LRA), LU
+    float maxPeak = -144.0f;      // highest sample peak since the reset, dBFS
+    float truePeak = -144.0f;     // true peak now (held, falling), dBTP
+    float maxTruePeak = -144.0f;  // highest true peak since the reset, dBTP
+    float correlation = 0.0f;     // -1..1 over 400 ms (0 when silent)
+    float width = 0.0f;           // 0 mono, 0.5 unrelated sides, 1 opposite phase
+    float balance = 0.0f;         // left minus right, dB
 };
 
 struct ExportOptions {

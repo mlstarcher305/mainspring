@@ -27,8 +27,9 @@ namespace signalbox::app {
 // declare a fader in %, knobs in rpm and its own buttons, and anyone can pin
 // a plugin parameter to a strip. Every control can be MIDI-learned from its
 // right-click menu. Strips also show their clock, groups, slots, sends,
-// output and a peak/RMS meter; the header has groups, export and the
-// loudness of the mix outputs.
+// output and a peak/RMS meter, and sum groups a compact loudness readout
+// (short-term and integrated LUFS) that opens the full loudness meter; the
+// header has groups, export and the loudness of the mix outputs.
 //
 // In a side rail (narrow and tall) the strips lie down as rows instead, with
 // groups as folders that open and close, so the mixer fits beside the
@@ -44,6 +45,8 @@ public:
         std::function<void(const std::string& track, int slot, juce::Component& target)> trackSlotMenu;
         std::function<void(const std::string& track)> openEditors;
         std::function<void(const std::string& strip)> showDevices;
+        // The full loudness meter for the mix ("mix") or a sum group.
+        std::function<void(const std::string& strip)> showLoudness;
         std::function<void(const juce::String&)> log;
         // A library item (plugin, sound, file) dropped on a strip; slot -1
         // means "wherever it fits".

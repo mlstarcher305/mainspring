@@ -791,9 +791,48 @@ std::vector<StripMeter> Session::meters() const {
     return out;
 }
 
-LoudnessInfo Session::loudness() const {
-    const Loudness& l = engine_->mixer().loudness();
-    return {l.momentary(), l.shortTerm(), l.integrated(), l.maxMomentary(), l.maxPeakDb()};
+namespace {
+LoudnessInfo infoOf(const Loudness& l) {
+    LoudnessInfo i;
+    i.momentary = l.momentary();
+    i.shortTerm = l.shortTerm();
+    i.integrated = l.integrated();
+    i.maxMomentary = l.maxMomentary();
+    i.maxShortTerm = l.maxShortTerm();
+    i.range = l.range();
+    i.maxPeak = l.maxPeakDb();
+    i.truePeak = l.truePeakDb();
+    i.maxTruePeak = l.maxTruePeakDb();
+    i.correlation = l.correlation();
+    i.width = l.width();
+    i.balance = l.balance();
+    return i;
+}
+}  // namespace
+
+LoudnessInfo Session::loudness() const { return infoOf(engine_->mixer().loudness()); }
+
+// The loudness meter of the mix ("" or "mix") or of a sum group; null otherwise.
+static Loudness* loudnessOf(Engine& engine, SessionMixer& mx, const std::string& strip) {
+    if (strip.empty() || strip == "mix") return &engine.mixer().loudness();
+    const BusModel* b = mx.group(strip);
+    if (!b || b->key < 0) return nullptr;
+    Bus* bus = engine.mixer().bus(b->key);
+    return bus ? &bus->loudness : nullptr;
+}
+
+bool Session::loudness(const std::string& strip, LoudnessInfo& out) const {
+    const Loudness* l = loudnessOf(*engine_, *mixer_, strip);
+    if (!l) return false;
+    out = infoOf(*l);
+    return true;
+}
+
+bool Session::resetLoudness(const std::string& strip) {
+    Loudness* l = loudnessOf(*engine_, *mixer_, strip);
+    if (!l) return false;
+    l->reset();
+    return true;
 }
 
 void Session::resetMeters() {
@@ -802,7 +841,10 @@ void Session::resetMeters() {
         if (r.mix) r.mix->clipped.store(false);
     };
     for (const auto& t : tracks_) clear(t.id);
-    for (const auto& b : mixer_->buses) clear(b.id);
+    for (const auto& b : mixer_->buses) {
+        clear(b.id);
+        resetLoudness(b.id);
+    }
     engine_->mixer().loudness().reset();
 }
 

@@ -856,9 +856,16 @@ public:
     // Returns true when it moved a control or was learned.
     bool handleMidiControl(int channel, int cc, int value);
     std::vector<StripMeter> meters() const;
-    LoudnessInfo loudness() const;
-    // Clears clip lights and starts loudness measurement again.
+    LoudnessInfo loudness() const;  // the mix outputs
+    // Loudness of the mix outputs (strip "", "mix") or of a sum group (by id;
+    // "master" is the main group). False for tracks, vca groups (no audio of
+    // their own) and unknown ids.
+    bool loudness(const std::string& strip, LoudnessInfo& out) const;
+    // Clears clip lights and starts every loudness measurement again.
     void resetMeters();
+    // Starts one loudness measurement again (integrated, range and maxima):
+    // the mix ("" or "mix") or a sum group. False when there is none.
+    bool resetLoudness(const std::string& strip);
 
     // ---- export (SessionExport.cpp). Renders offline, a slice per idle().
     bool startExport(const ExportOptions& options, std::string& error);

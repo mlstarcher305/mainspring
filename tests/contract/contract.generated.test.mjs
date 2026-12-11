@@ -918,7 +918,7 @@ describe("mixer.unlearn", () => {
 });
 
 describe("mixer.meters", () => {
-  test("example: Meters before playing", () => withServer([], (s) => expectResult(s, "mixer.meters", {}, {"strips":[{"strip":"drums","peak":[-144,-144],"rms":[-144,-144],"clipped":false}],"loudness":{"momentary":-144,"shortTerm":-144,"integrated":-144,"maxMomentary":-144,"maxPeak":-144}}, ["/strips/0/strip","/strips/0/clipped","/loudness/integrated"])));
+  test("example: Meters before playing", () => withServer([], (s) => expectResult(s, "mixer.meters", {}, {"strips":[{"strip":"drums","peak":[-144,-144],"rms":[-144,-144],"clipped":false}],"loudness":{"momentary":-144,"shortTerm":-144,"integrated":-144,"maxMomentary":-144,"maxShortTerm":-144,"range":0,"maxPeak":-144,"truePeak":-144,"maxTruePeak":-144,"correlation":0,"width":0,"balance":0}}, ["/strips/0/strip","/strips/0/clipped","/loudness/integrated"])));
   test("over OSC: Meters before playing", () => withServer([], (s) => expectOscAccepted(s, "mixer.meters", [])));
   test('unknown params are refused', () => withServer([], (s) => expectError(s, "mixer.meters", { notAParam: 1 }, -32602)));
 });
@@ -926,7 +926,15 @@ describe("mixer.meters", () => {
 describe("mixer.resetMeters", () => {
   test("example: Start measuring again", () => withServer([], (s) => expectResult(s, "mixer.resetMeters", {}, {"reset":true}, ["/reset"])));
   test("over OSC: Start measuring again", () => withServer([], (s) => expectOscAccepted(s, "mixer.resetMeters", [])));
+  test("example: No such group", () => withServer([], (s) => expectError(s, "mixer.resetMeters", {"strip":"nope"}, 1001)));
   test('unknown params are refused', () => withServer([], (s) => expectError(s, "mixer.resetMeters", { notAParam: 1 }, -32602)));
+});
+
+describe("mixer.loudness", () => {
+  test("example: The main group before playing", () => withServer([], (s) => expectResult(s, "mixer.loudness", {"strip":"main"}, {"strip":"main","loudness":{"momentary":-144,"shortTerm":-144,"integrated":-144,"maxMomentary":-144,"maxShortTerm":-144,"range":0,"maxPeak":-144,"truePeak":-144,"maxTruePeak":-144,"correlation":0,"width":0,"balance":0}}, ["/strip","/loudness/integrated","/loudness/range"])));
+  test("over OSC: The main group before playing", () => withServer([], (s) => expectOscAccepted(s, "mixer.loudness", ["main"])));
+  test("example: A track has no loudness meter", () => withServer([], (s) => expectError(s, "mixer.loudness", {"strip":"drums"}, 1001)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "mixer.loudness", { notAParam: 1 }, -32602)));
 });
 
 describe("mixer.setSlotBypass", () => {

@@ -621,16 +621,9 @@ export interface Meters {
         rms: number[];
         /** Went over 0 dBFS since mixer.resetMeters. */
         clipped: boolean;
+        loudness?: LoudnessMeter;
     }[];
-    /** The master output, EBU R128: LUFS (-144 until there is a measurement). */
-    loudness: {
-        momentary: number;
-        shortTerm: number;
-        integrated: number;
-        maxMomentary: number;
-        /** Highest sample peak, dBFS. */
-        maxPeak: number;
-    };
+    loudness: LoudnessMeter;
 }
 /** One controller message in a MIDI clip. The value holds until the next point for the same controller. */
 export interface ControllerPoint {
@@ -1259,6 +1252,33 @@ export interface DrumPadLight {
     playing: number;
     /** The colour to show: its colour, or one that suits the voice. */
     shade: string;
+}
+/** EBU R128 loudness, true peak and stereo image of the mix outputs or of a sum group. LUFS and dB values are -144 until there is a measurement. */
+export interface LoudnessMeter {
+    /** Loudness over the last 400 ms, LUFS. */
+    momentary: number;
+    /** Loudness over the last 3 s, LUFS. */
+    shortTerm: number;
+    /** Gated loudness since the reset (BS.1770-4), LUFS. */
+    integrated: number;
+    /** Highest momentary loudness since the reset, LUFS. */
+    maxMomentary: number;
+    /** Highest short-term loudness since the reset, LUFS. */
+    maxShortTerm: number;
+    /** Loudness range (LRA, EBU Tech 3342) since the reset, LU. */
+    range: number;
+    /** Highest sample peak since the reset, dBFS. */
+    maxPeak: number;
+    /** True peak now, held and falling about 20 dB a second, dBTP. */
+    truePeak: number;
+    /** Highest true peak since the reset (4x oversampled below 96 kHz), dBTP. */
+    maxTruePeak: number;
+    /** Phase correlation over 400 ms: 1 the same on both sides, 0 unrelated, -1 opposite (0 when silent). */
+    correlation: number;
+    /** Share of the energy that is side rather than mid: 0 mono, 0.5 unrelated sides, 1 opposite phase. */
+    width: number;
+    /** Left level minus right level over 400 ms, dB. */
+    balance: number;
 }
 /** Parameters of session.hello. */
 export interface SessionHelloParams {
@@ -2499,9 +2519,25 @@ export interface MixerUnlearnParams {
 export type MixerUnlearnResult = StripControls;
 /** Result of mixer.meters. */
 export type MixerMetersResult = Meters;
+/** Parameters of mixer.resetMeters. */
+export interface MixerResetMetersParams {
+    /** Only this one: "mix" for the mix outputs, or a sum group's id. Leave out for every meter. */
+    strip?: StripId;
+}
 /** Result of mixer.resetMeters. */
 export type MixerResetMetersResult = {
     reset: boolean;
+};
+/** Parameters of mixer.loudness. */
+export interface MixerLoudnessParams {
+    /** "mix" (the default) for the mix outputs, or a sum group's id ("master" is the main group). */
+    strip?: StripId;
+}
+/** Result of mixer.loudness. */
+export type MixerLoudnessResult = {
+    /** "mix" or the group's id. */
+    strip: string;
+    loudness: LoudnessMeter;
 };
 /** Parameters of mixer.setSlotBypass. */
 export interface MixerSetSlotBypassParams {
@@ -3681,8 +3717,12 @@ export interface Methods {
         result: MixerMetersResult;
     };
     "mixer.resetMeters": {
-        params: Record<string, never>;
+        params: MixerResetMetersParams;
         result: MixerResetMetersResult;
+    };
+    "mixer.loudness": {
+        params: MixerLoudnessParams;
+        result: MixerLoudnessResult;
     };
     "mixer.setSlotBypass": {
         params: MixerSetSlotBypassParams;
@@ -4488,14 +4528,21 @@ export declare class GeneratedApi {
          */
         unlearn: (params: MixerUnlearnParams) => Promise<MixerUnlearnResult>;
         /**
-         * Read every strip's meters and the master's loudness.
-         * Poll it 10 to 30 times a second for a live display. Levels are dBFS; loudness is LUFS.
+         * Read every strip's meters, each sum group's loudness and the mix outputs' loudness.
+         * Poll it 10 to 30 times a second for a live display. Levels are dBFS; loudness is LUFS. Sum groups carry a loudness object (vca groups have no audio of their own); loudness is the mix outputs'.
          */
         meters: () => Promise<MixerMetersResult>;
         /**
-         * Clear the clip lights and start the loudness measurement again.
+         * Clear the clip lights and start the loudness measurements again: every one, or one strip's.
+         * Errors: NotFound.
          */
-        resetMeters: () => Promise<MixerResetMetersResult>;
+        resetMeters: (params?: MixerResetMetersParams) => Promise<MixerResetMetersResult>;
+        /**
+         * Read the full loudness meter of the mix outputs or of a sum group.
+         * Integrated loudness, loudness range and the maxima count from the last mixer.resetMeters for that strip (or for every strip). Tracks and vca groups have no loudness meter.
+         * Errors: NotFound.
+         */
+        loudness: (params?: MixerLoudnessParams) => Promise<MixerLoudnessResult>;
         /**
          * Bypass a slot, or bring it back.
          * A bypassed effect passes its input through and is not run; a bypassed instrument goes silent. The change glides over about 10 ms. Undoable.

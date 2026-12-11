@@ -8378,7 +8378,7 @@ await ms.mixer.unlearn({ strip: "bells", control: "gain" });
 
 ### mixer.meters
 
-Read every strip's meters and the master's loudness. Poll it 10 to 30 times a second for a live display. Levels are dBFS; loudness is LUFS.
+Read every strip's meters, each sum group's loudness and the mix outputs' loudness. Poll it 10 to 30 times a second for a live display. Levels are dBFS; loudness is LUFS. Sum groups carry a loudness object (vca groups have no audio of their own); loudness is the mix outputs'.
 
 No parameters.
 
@@ -8422,20 +8422,31 @@ await ms.mixer.meters();
     "shortTerm": -144,
     "integrated": -144,
     "maxMomentary": -144,
-    "maxPeak": -144
+    "maxShortTerm": -144,
+    "range": 0,
+    "maxPeak": -144,
+    "truePeak": -144,
+    "maxTruePeak": -144,
+    "correlation": 0,
+    "width": 0,
+    "balance": 0
   }
 }
 ```
 
 ### mixer.resetMeters
 
-Clear the clip lights and start the loudness measurement again.
+Clear the clip lights and start the loudness measurements again: every one, or one strip's.
 
-No parameters.
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `strip` | `StripId` | no | Only this one: "mix" for the mix outputs, or a sum group's id. Leave out for every meter. (1 to 64 characters) |
 
 Result: `{ reset: boolean; }`
 
-OSC: `/signalbox/mixer/resetMeters`
+Errors: 1001 Not found (Names the clock or track that does not exist.)
+
+OSC: `/signalbox/mixer/resetMeters` with arguments `strip`
 
 Example, Start measuring again:
 
@@ -8456,6 +8467,99 @@ await ms.mixer.resetMeters();
 {
   "reset": true
 }
+```
+
+Example, No such group:
+
+```ts
+await ms.mixer.resetMeters({ strip: "nope" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "mixer.resetMeters",
+  "params": {
+    "strip": "nope"
+  }
+}
+```
+
+```json
+// error 1001
+```
+
+### mixer.loudness
+
+Read the full loudness meter of the mix outputs or of a sum group. Integrated loudness, loudness range and the maxima count from the last mixer.resetMeters for that strip (or for every strip). Tracks and vca groups have no loudness meter.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `strip` | `StripId` | no | "mix" (the default) for the mix outputs, or a sum group's id ("master" is the main group). (1 to 64 characters) |
+
+Result: `{ /** "mix" or the group's id. */ strip: string; loudness: LoudnessMeter; }`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.)
+
+OSC: `/signalbox/mixer/loudness` with arguments `strip`
+
+Example, The main group before playing:
+
+```ts
+await ms.mixer.loudness({ strip: "main" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "mixer.loudness",
+  "params": {
+    "strip": "main"
+  }
+}
+```
+
+```json
+{
+  "strip": "main",
+  "loudness": {
+    "momentary": -144,
+    "shortTerm": -144,
+    "integrated": -144,
+    "maxMomentary": -144,
+    "maxShortTerm": -144,
+    "range": 0,
+    "maxPeak": -144,
+    "truePeak": -144,
+    "maxTruePeak": -144,
+    "correlation": 0,
+    "width": 0,
+    "balance": 0
+  }
+}
+```
+
+Example, A track has no loudness meter:
+
+```ts
+await ms.mixer.loudness({ strip: "drums" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "mixer.loudness",
+  "params": {
+    "strip": "drums"
+  }
+}
+```
+
+```json
+// error 1001
 ```
 
 ### mixer.setSlotBypass
@@ -14482,16 +14586,9 @@ type Meters = {
     rms: number[];
     /** Went over 0 dBFS since mixer.resetMeters. */
     clipped: boolean;
+    loudness?: LoudnessMeter;
   }[];
-  /** The master output, EBU R128: LUFS (-144 until there is a measurement). */
-  loudness: {
-    momentary: number;
-    shortTerm: number;
-    integrated: number;
-    maxMomentary: number;
-    /** Highest sample peak, dBFS. */
-    maxPeak: number;
-  };
+  loudness: LoudnessMeter;
 };
 ```
 
@@ -15377,6 +15474,39 @@ type DrumPadLight = {
   playing: number;
   /** The colour to show: its colour, or one that suits the voice. */
   shade: string;
+};
+```
+
+### LoudnessMeter
+
+EBU R128 loudness, true peak and stereo image of the mix outputs or of a sum group. LUFS and dB values are -144 until there is a measurement.
+
+```ts
+type LoudnessMeter = {
+  /** Loudness over the last 400 ms, LUFS. */
+  momentary: number;
+  /** Loudness over the last 3 s, LUFS. */
+  shortTerm: number;
+  /** Gated loudness since the reset (BS.1770-4), LUFS. */
+  integrated: number;
+  /** Highest momentary loudness since the reset, LUFS. */
+  maxMomentary: number;
+  /** Highest short-term loudness since the reset, LUFS. */
+  maxShortTerm: number;
+  /** Loudness range (LRA, EBU Tech 3342) since the reset, LU. */
+  range: number;
+  /** Highest sample peak since the reset, dBFS. */
+  maxPeak: number;
+  /** True peak now, held and falling about 20 dB a second, dBTP. */
+  truePeak: number;
+  /** Highest true peak since the reset (4x oversampled below 96 kHz), dBTP. */
+  maxTruePeak: number;
+  /** Phase correlation over 400 ms: 1 the same on both sides, 0 unrelated, -1 opposite (0 when silent). */
+  correlation: number;
+  /** Share of the energy that is side rather than mid: 0 mono, 0.5 unrelated sides, 1 opposite phase. */
+  width: number;
+  /** Left level minus right level over 400 ms, dB. */
+  balance: number;
 };
 ```
 

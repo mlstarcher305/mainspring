@@ -689,16 +689,9 @@ export interface Meters {
     rms: number[];
     /** Went over 0 dBFS since mixer.resetMeters. */
     clipped: boolean;
+    loudness?: LoudnessMeter;
   }[];
-  /** The master output, EBU R128: LUFS (-144 until there is a measurement). */
-  loudness: {
-    momentary: number;
-    shortTerm: number;
-    integrated: number;
-    maxMomentary: number;
-    /** Highest sample peak, dBFS. */
-    maxPeak: number;
-  };
+  loudness: LoudnessMeter;
 }
 
 /** One controller message in a MIDI clip. The value holds until the next point for the same controller. */
@@ -1372,6 +1365,34 @@ export interface DrumPadLight {
   playing: number;
   /** The colour to show: its colour, or one that suits the voice. */
   shade: string;
+}
+
+/** EBU R128 loudness, true peak and stereo image of the mix outputs or of a sum group. LUFS and dB values are -144 until there is a measurement. */
+export interface LoudnessMeter {
+  /** Loudness over the last 400 ms, LUFS. */
+  momentary: number;
+  /** Loudness over the last 3 s, LUFS. */
+  shortTerm: number;
+  /** Gated loudness since the reset (BS.1770-4), LUFS. */
+  integrated: number;
+  /** Highest momentary loudness since the reset, LUFS. */
+  maxMomentary: number;
+  /** Highest short-term loudness since the reset, LUFS. */
+  maxShortTerm: number;
+  /** Loudness range (LRA, EBU Tech 3342) since the reset, LU. */
+  range: number;
+  /** Highest sample peak since the reset, dBFS. */
+  maxPeak: number;
+  /** True peak now, held and falling about 20 dB a second, dBTP. */
+  truePeak: number;
+  /** Highest true peak since the reset (4x oversampled below 96 kHz), dBTP. */
+  maxTruePeak: number;
+  /** Phase correlation over 400 ms: 1 the same on both sides, 0 unrelated, -1 opposite (0 when silent). */
+  correlation: number;
+  /** Share of the energy that is side rather than mid: 0 mono, 0.5 unrelated sides, 1 opposite phase. */
+  width: number;
+  /** Left level minus right level over 400 ms, dB. */
+  balance: number;
 }
 
 // ---------------------------------------------------------------- methods
@@ -2845,9 +2866,28 @@ export type MixerUnlearnResult = StripControls;
 /** Result of mixer.meters. */
 export type MixerMetersResult = Meters;
 
+/** Parameters of mixer.resetMeters. */
+export interface MixerResetMetersParams {
+  /** Only this one: "mix" for the mix outputs, or a sum group's id. Leave out for every meter. */
+  strip?: StripId;
+}
+
 /** Result of mixer.resetMeters. */
 export type MixerResetMetersResult = {
   reset: boolean;
+};
+
+/** Parameters of mixer.loudness. */
+export interface MixerLoudnessParams {
+  /** "mix" (the default) for the mix outputs, or a sum group's id ("master" is the main group). */
+  strip?: StripId;
+}
+
+/** Result of mixer.loudness. */
+export type MixerLoudnessResult = {
+  /** "mix" or the group's id. */
+  strip: string;
+  loudness: LoudnessMeter;
 };
 
 /** Parameters of mixer.setSlotBypass. */
@@ -3765,7 +3805,8 @@ export interface Methods {
   "mixer.learn": { params: MixerLearnParams; result: MixerLearnResult };
   "mixer.unlearn": { params: MixerUnlearnParams; result: MixerUnlearnResult };
   "mixer.meters": { params: Record<string, never>; result: MixerMetersResult };
-  "mixer.resetMeters": { params: Record<string, never>; result: MixerResetMetersResult };
+  "mixer.resetMeters": { params: MixerResetMetersParams; result: MixerResetMetersResult };
+  "mixer.loudness": { params: MixerLoudnessParams; result: MixerLoudnessResult };
   "mixer.setSlotBypass": { params: MixerSetSlotBypassParams; result: MixerSetSlotBypassResult };
   "mixer.setSlotMix": { params: MixerSetSlotMixParams; result: MixerSetSlotMixResult };
   "mixer.moveSlot": { params: MixerMoveSlotParams; result: MixerMoveSlotResult };
@@ -3920,7 +3961,7 @@ export interface Events {
 
 export type MethodName = keyof Methods;
 
-export const METHOD_NAMES: MethodName[] = ["session.hello","transport.play","transport.stop","transport.get","transport.record","transport.locate","transport.setLoop","clocks.list","clocks.get","clocks.add","clocks.setTempo","clocks.setMeter","clocks.setTempoChanges","clocks.setMeterChanges","clocks.link","clocks.unlink","tracks.list","tracks.get","tracks.add","tracks.remove","tracks.move","tracks.freeze","tracks.bounce","tracks.bounceRange","tracks.unfreeze","tracks.update","tracks.setInput","slots.set","clips.addMidi","clips.addAudio","clips.setNotes","clips.move","clips.setLength","clips.remove","mixer.get","mixer.addBus","mixer.removeBus","mixer.updateBus","mixer.setBusSlot","mixer.strip","mixer.setOutput","mixer.setMixTarget","mixer.setSend","mixer.setAutomation","mixer.setAutomationEnabled","mixer.parameters","mixer.setParameter","export.start","export.get","export.cancel","project.get","project.new","project.save","project.open","theme.list","theme.get","theme.set","theme.save","theme.remove","theme.tokens","theme.check","layout.list","layout.get","layout.set","layout.save","layout.remove","layout.check","extensions.list","extensions.install","extensions.uninstall","extensions.setEnabled","extensions.restart","extensions.logs","events.subscribe","events.unsubscribe","sync.get","sync.set","clips.trim","clips.split","clips.splitAt","clips.join","clips.duplicate","clips.setLoop","clips.setFades","clips.setGain","clips.setFollowTempo","clips.rename","clips.setMuted","clips.setLane","clips.comp","clips.setEnvelope","clips.reverse","clips.normalize","clips.transients","clips.slice","clips.peaks","ports.register","ports.unregister","ports.list","signals.registerType","signals.listTypes","signals.get","signals.set","signals.setLane","project.preload","show.get","show.set","bus.post","clips.setControls","markers.list","markers.add","markers.update","markers.remove","mixer.controls","mixer.setControl","mixer.pinControl","mixer.unpinControl","mixer.declareControls","mixer.groups","mixer.addGroup","mixer.updateGroup","mixer.removeGroup","mixer.learn","mixer.unlearn","mixer.meters","mixer.resetMeters","mixer.setSlotBypass","mixer.setSlotMix","mixer.moveSlot","mixer.removeSlot","kinds.list","kinds.get","kinds.register","kinds.unregister","kinds.setEnabled","kinds.reload","library.list","library.setEnabled","library.reload","library.remove","performance.get","performance.reset","samples.roots","samples.addRoot","samples.removeRoot","samples.scan","samples.search","samples.get","samples.update","samples.facets","samples.renameCollection","samples.preview","samples.stopPreview","samples.previewState","samples.missing","samples.relink","samples.relinkFound","tracks.setMidiOutput","racks.get","racks.set","racks.group","midifx.list","midifx.add","midifx.set","midifx.remove","midifx.move","midifx.setBypass","midifx.setParameter","midifx.catalog","mixer.setAutomationMode","mixer.reenableAutomation","mixer.touchControl","mixer.shiftAutomation","mixer.setAutomationFollowsClips","transport.setQuantize","cues.list","cues.add","cues.update","cues.remove","cues.move","cues.fromMarkers","cues.get","cues.go","cues.jump","cues.cancel","drums.get","drums.set","drums.setPad","drums.hit","drums.lights","drums.catalog"];
+export const METHOD_NAMES: MethodName[] = ["session.hello","transport.play","transport.stop","transport.get","transport.record","transport.locate","transport.setLoop","clocks.list","clocks.get","clocks.add","clocks.setTempo","clocks.setMeter","clocks.setTempoChanges","clocks.setMeterChanges","clocks.link","clocks.unlink","tracks.list","tracks.get","tracks.add","tracks.remove","tracks.move","tracks.freeze","tracks.bounce","tracks.bounceRange","tracks.unfreeze","tracks.update","tracks.setInput","slots.set","clips.addMidi","clips.addAudio","clips.setNotes","clips.move","clips.setLength","clips.remove","mixer.get","mixer.addBus","mixer.removeBus","mixer.updateBus","mixer.setBusSlot","mixer.strip","mixer.setOutput","mixer.setMixTarget","mixer.setSend","mixer.setAutomation","mixer.setAutomationEnabled","mixer.parameters","mixer.setParameter","export.start","export.get","export.cancel","project.get","project.new","project.save","project.open","theme.list","theme.get","theme.set","theme.save","theme.remove","theme.tokens","theme.check","layout.list","layout.get","layout.set","layout.save","layout.remove","layout.check","extensions.list","extensions.install","extensions.uninstall","extensions.setEnabled","extensions.restart","extensions.logs","events.subscribe","events.unsubscribe","sync.get","sync.set","clips.trim","clips.split","clips.splitAt","clips.join","clips.duplicate","clips.setLoop","clips.setFades","clips.setGain","clips.setFollowTempo","clips.rename","clips.setMuted","clips.setLane","clips.comp","clips.setEnvelope","clips.reverse","clips.normalize","clips.transients","clips.slice","clips.peaks","ports.register","ports.unregister","ports.list","signals.registerType","signals.listTypes","signals.get","signals.set","signals.setLane","project.preload","show.get","show.set","bus.post","clips.setControls","markers.list","markers.add","markers.update","markers.remove","mixer.controls","mixer.setControl","mixer.pinControl","mixer.unpinControl","mixer.declareControls","mixer.groups","mixer.addGroup","mixer.updateGroup","mixer.removeGroup","mixer.learn","mixer.unlearn","mixer.meters","mixer.resetMeters","mixer.loudness","mixer.setSlotBypass","mixer.setSlotMix","mixer.moveSlot","mixer.removeSlot","kinds.list","kinds.get","kinds.register","kinds.unregister","kinds.setEnabled","kinds.reload","library.list","library.setEnabled","library.reload","library.remove","performance.get","performance.reset","samples.roots","samples.addRoot","samples.removeRoot","samples.scan","samples.search","samples.get","samples.update","samples.facets","samples.renameCollection","samples.preview","samples.stopPreview","samples.previewState","samples.missing","samples.relink","samples.relinkFound","tracks.setMidiOutput","racks.get","racks.set","racks.group","midifx.list","midifx.add","midifx.set","midifx.remove","midifx.move","midifx.setBypass","midifx.setParameter","midifx.catalog","mixer.setAutomationMode","mixer.reenableAutomation","mixer.touchControl","mixer.shiftAutomation","mixer.setAutomationFollowsClips","transport.setQuantize","cues.list","cues.add","cues.update","cues.remove","cues.move","cues.fromMarkers","cues.get","cues.go","cues.jump","cues.cancel","drums.get","drums.set","drums.setPad","drums.hit","drums.lights","drums.catalog"];
 export const EVENT_NAMES: EventName[] = ["transport.changed","clocks.tick","clocks.changed","tracks.changed","track.changed","clips.changed","slot.changed","mixer.changed","export.progress","project.changed","recording.finished","session.error","extensions.changed","extensions.log","ports.frame","show.changed","bus.message","theme.changed","layout.changed","markers.changed","performance.dropout","samples.changed","cues.changed","cues.state","drums.pads"];
 
 // ---------------------------------------------------------------- typed facade
@@ -4380,14 +4421,21 @@ export class GeneratedApi {
      */
     unlearn: (params: MixerUnlearnParams): Promise<MixerUnlearnResult> => this.caller.call("mixer.unlearn", params ?? {}),
     /**
-     * Read every strip's meters and the master's loudness.
-     * Poll it 10 to 30 times a second for a live display. Levels are dBFS; loudness is LUFS.
+     * Read every strip's meters, each sum group's loudness and the mix outputs' loudness.
+     * Poll it 10 to 30 times a second for a live display. Levels are dBFS; loudness is LUFS. Sum groups carry a loudness object (vca groups have no audio of their own); loudness is the mix outputs'.
      */
     meters: (): Promise<MixerMetersResult> => this.caller.call("mixer.meters", {}),
     /**
-     * Clear the clip lights and start the loudness measurement again.
+     * Clear the clip lights and start the loudness measurements again: every one, or one strip's.
+     * Errors: NotFound.
      */
-    resetMeters: (): Promise<MixerResetMetersResult> => this.caller.call("mixer.resetMeters", {}),
+    resetMeters: (params?: MixerResetMetersParams): Promise<MixerResetMetersResult> => this.caller.call("mixer.resetMeters", params ?? {}),
+    /**
+     * Read the full loudness meter of the mix outputs or of a sum group.
+     * Integrated loudness, loudness range and the maxima count from the last mixer.resetMeters for that strip (or for every strip). Tracks and vca groups have no loudness meter.
+     * Errors: NotFound.
+     */
+    loudness: (params?: MixerLoudnessParams): Promise<MixerLoudnessResult> => this.caller.call("mixer.loudness", params ?? {}),
     /**
      * Bypass a slot, or bring it back.
      * A bypassed effect passes its input through and is not run; a bypassed instrument goes silent. The change glides over about 10 ms. Undoable.

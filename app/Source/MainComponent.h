@@ -17,6 +17,7 @@
 #include "BrowserView.h"
 #include "LibraryView.h"
 #include "CueListView.h"
+#include "LoudnessView.h"
 #include "DeviceView.h"
 #include "DrumMachineView.h"
 #include "ExtensionPage.h"
@@ -82,6 +83,7 @@ public:
     void showInstrumentMenu(const std::string& trackId, juce::Component& target) override;
     void showEffectsMenu(const std::string& trackId, juce::Component& target) override;
     void showDevices(const std::string& trackId) override;
+    void showLoudness(const std::string& strip) override;
     void showDrums(const std::string& trackId);
     void openEditors(const std::string& trackId) override;
     // One slot's plugin window (brought to front if open already).
@@ -119,7 +121,7 @@ public:
         cmdGoToStart, cmdGoToEnd, cmdZoomIn, cmdZoomOut, cmdZoomFit,
         cmdSplit, cmdDuplicate, cmdDelete, cmdFoldGroups, cmdUnfoldGroups,
         cmdShortcuts, cmdAddMarker, cmdPrevMarker, cmdNextMarker, cmdViewBrowser, cmdImport,
-        cmdCueGo, cmdViewCues, cmdViewStage,
+        cmdCueGo, cmdViewCues, cmdViewStage, cmdViewLoudness,
         cmdExportMix, cmdCopy, cmdPaste, cmdAddDrums, cmdSnap,
         cmdFindMissing,
         cmdJoin, cmdBounceNew, cmdBounceSame, cmdSplitTool, cmdGroupTracks,
@@ -304,6 +306,7 @@ private:
     std::unique_ptr<LibraryView> library_;  // view "browser", left rail by default, LibraryView.cpp
     std::unique_ptr<PluginCatalog> catalog_;  // ~/.signalbox/plugins.json
     std::unique_ptr<juce::ChangeListener> catalogWatcher_;  // refreshes the library when plugins turn on or off
+    std::unique_ptr<LoudnessView> loudness_;  // the full loudness meter (view "loudness")
     std::unique_ptr<CueListView> cues_, stage_;  // the cue list (right rail) and its stage view (floating)
     juce::File importFolder() const;  // where converted audio goes
     // Control changes for MIDI learn and learned controls (message thread).

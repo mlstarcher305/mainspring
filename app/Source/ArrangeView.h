@@ -29,6 +29,8 @@ public:
     virtual void showEffectsMenu(const std::string& trackId, juce::Component& target) = 0;
     // Shows the track's device chain (its slots, bypass, mix and knobs).
     virtual void showDevices(const std::string& trackId) = 0;
+    // Shows the full loudness meter of a sum group ("mix" for the mix outputs).
+    virtual void showLoudness(const std::string& strip) { (void)strip; }
     virtual void openEditors(const std::string& trackId) = 0;
     virtual void openPianoRoll(const std::string& trackId, const std::string& clipId) = 0;
     virtual void openAudioEditor(const std::string& trackId, const std::string& clipId) = 0;

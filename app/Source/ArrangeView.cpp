@@ -7,6 +7,7 @@
 #include "BrowserView.h"
 #include "Importer.h"
 #include "TrackMidiOut.h"
+#include "LoudnessView.h"
 #include "Theme.h"
 #include "Widgets.h"
 #include "signalbox/api/Layouts.h"
@@ -1559,6 +1560,8 @@ public:
         meter_.setTooltip("The group's level");
         meter_.onClipClicked = [this] { session().resetMeters(); };
         addChildComponent(meter_);
+        loudness_.onClick = [this] { owner_.host_.showLoudness(id_); };
+        addChildComponent(loudness_);
         // Groups have no solo of their own in the mixer: here it solos every track inside.
         solo_.setButtonText("S");
         solo_.setTooltip("Solo every track inside");
@@ -1587,7 +1590,11 @@ public:
     }
 
     void update(const GroupInfo& g, const std::map<std::string, StripMeter>& meters, int fx) {
+        const bool kindChanged = info_.kind != g.kind;
         info_ = g;
+        if (kindChanged) resized();
+        LoudnessInfo l;
+        if (loudness_.isVisible() && session().loudness(id_, l)) loudness_.setReading(l);
         if (!name_.isBeingEdited()) name_.setText(g.name, juce::dontSendNotification);
         name_.setEditable(false, !owner_.locked_);
         // Controls: rebuild when the list changes, else just move them.
@@ -1673,6 +1680,13 @@ public:
             }
         meter_.setVisible(meterShown);
         if (meterShown) meter_.setBounds((meterLeft ? area.removeFromLeft(7) : area.removeFromRight(7)).reduced(1, 4));
+        // Sum groups: short-term loudness beside the meter, where the header has room.
+        const bool loud = meterShown && info_.kind != "vca" && area.getWidth() > 190;
+        loudness_.setVisible(loud);
+        if (loud) {
+            auto col = meterLeft ? area.removeFromLeft(46) : area.removeFromRight(46);
+            loudness_.setBounds(col.reduced(3, 0).withY(col.getY() + 6).withHeight(16));
+        }
         area = area.reduced(4, 5);
         juce::Rectangle<int> twist;
         const auto shown = placeHeader(
@@ -1928,6 +1942,7 @@ private:
     std::vector<std::string> tracks_;  // every track inside, at any depth
     juce::Label name_;
     LevelMeter meter_;
+    LoudnessBadge loudness_;
     juce::TextButton fx_{"FX"};
     ControlButton solo_;
     std::map<std::string, std::unique_ptr<juce::Component>> spacers_;

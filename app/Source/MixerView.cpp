@@ -9,6 +9,7 @@
 #include <map>
 #include <set>
 
+#include "LoudnessView.h"
 #include "Theme.h"
 #include "Widgets.h"
 
@@ -36,6 +37,7 @@ struct Snapshot {
     std::vector<BusInfo> buses;
     std::vector<GroupInfo> groups;
     std::map<std::string, StripMeter> meters;
+    std::map<std::string, LoudnessInfo> loudness;  // sum groups
     std::pair<std::string, std::string> learning;
 };
 
@@ -127,6 +129,12 @@ public:
             meter_.onClipClicked = [this] { session().resetMeters(); };
             meter_.setTooltip("Peak and RMS. The light on top shows clipping; click it to clear.");
             addAndMakeVisible(meter_);
+        }
+        if (kind_ == Kind::Group) {
+            loudness_.onClick = [this] {
+                if (view_.host_.showLoudness) view_.host_.showLoudness(id_);
+            };
+            addAndMakeVisible(loudness_);
         }
     }
 
@@ -385,6 +393,10 @@ public:
             auto it = snap.meters.find(id_);
             if (it != snap.meters.end()) meter_.setLevels(it->second.peak, it->second.rms, it->second.clipped);
         }
+        if (kind_ == Kind::Group) {
+            auto it = snap.loudness.find(id_);
+            if (it != snap.loudness.end()) loudness_.setReading(it->second);
+        }
         updating_ = false;
     }
 
@@ -517,6 +529,14 @@ public:
         }
         if (shownKnobs > 0) r.removeFromRight(4);
         if (main) main->labelArea = r.removeFromRight(46);
+        if (kind_ == Kind::Group) {
+            const bool fits = r.getWidth() > 120;
+            loudness_.setVisible(fits);
+            if (fits) {
+                loudness_.setBounds(r.removeFromRight(44).withSizeKeepingCentre(44, 16));
+                r.removeFromRight(4);
+            }
+        }
         if (kind_ != Kind::Vca) {
             meter_.setBounds(r.removeFromBottom(7));
             r.removeFromBottom(1);
@@ -593,6 +613,11 @@ public:
         }
         // Toggles, three to a row, then the output at the bottom.
         output_.setBounds(r.removeFromBottom(kRow + 2).reduced(0, 1));
+        if (kind_ == Kind::Group) {
+            loudness_.setVisible(true);
+            loudness_.setBounds(r.removeFromBottom(16).reduced(0, 1));
+            r.removeFromBottom(1);
+        }
         latencyArea_ = latency_ > 0 ? r.removeFromBottom(12) : juce::Rectangle<int>();
         for (size_t i = 0; i < toggles.size(); i += 3) {
             auto row = r.removeFromBottom(kRow + 4);
@@ -930,6 +955,7 @@ private:
     juce::TextButton sends_{"Sends"}, auto_{"auto"}, collapse_{"hide"};
     juce::ComboBox output_;
     LevelMeter meter_;
+    LoudnessBadge loudness_;  // sum groups
     std::vector<Control> controls_;
     juce::String signature_;
     std::vector<std::string> busIds_, busNames_, outputIds_;
@@ -953,8 +979,10 @@ MixerView::MixerView(Session& session, Host host) : session_(session), host_(std
     formatBox_.setSelectedId(1, juce::dontSendNotification);
     stemsButton_.setTooltip("Also write one file per track and group, lined up with the mix");
     loudnessButton_.setTooltip("Loudness of the mix outputs (EBU R128): momentary, short-term and integrated LUFS, and "
-                               "the highest peak. Click to start measuring again and clear the clip lights.");
-    loudnessButton_.onClick = [this] { session_.resetMeters(); };
+                               "the highest true peak. Click for the full meter.");
+    loudnessButton_.onClick = [this] {
+        if (host_.showLoudness) host_.showLoudness("mix");
+    };
     for (auto* c : std::initializer_list<juce::Component*>{&addBusButton_, &groupButton_, &exportButton_, &formatBox_,
                                                            &stemsButton_, &statusLabel_, &loudnessButton_})
         addAndMakeVisible(c);
@@ -1115,6 +1143,10 @@ void MixerView::refresh() {
     snap.buses = session_.buses();
     snap.groups = session_.groups();
     for (auto& m : session_.meters()) snap.meters[m.id] = m;
+    for (const auto& g : snap.groups) {
+        LoudnessInfo l;
+        if (g.kind != "vca" && session_.loudness(g.id, l)) snap.loudness[g.id] = l;
+    }
     snap.learning = session_.learning();
 
     // The group tree, flattened: what is inside a group comes just before
@@ -1188,7 +1220,7 @@ void MixerView::refresh() {
     const LoudnessInfo l = session_.loudness();
     auto lufs = [](float v) { return v <= -70.0f ? juce::String("--") : juce::String(v, 1); };
     loudnessButton_.setButtonText("LUFS  M " + lufs(l.momentary) + "   S " + lufs(l.shortTerm) + "   I " +
-                                  lufs(l.integrated) + "   Peak " + (l.maxPeak <= -100.0f ? juce::String("--") : juce::String(l.maxPeak, 1)));
+                                  lufs(l.integrated) + "   TP " + (l.maxTruePeak <= -100.0f ? juce::String("--") : juce::String(l.maxTruePeak, 1)));
 
     const ExportStatus ex = session_.exportStatus();
     if (ex.running) {
