@@ -7,6 +7,7 @@
 #include <juce_audio_formats/juce_audio_formats.h>
 #include <string>
 
+#include "LibraryItem.h"
 #include "signalbox/Session.h"
 
 namespace signalbox::app {
@@ -28,6 +29,14 @@ struct Importer {
 
     // The track it went to ("" when it failed).
     std::string import(const juce::File& file, const std::string& track, double seconds);
+
+    // A library item: files go through import(); plugins, sound modules and
+    // built-in instruments load into `slot` when it is given (>= 0) and fits,
+    // else an instrument becomes the instrument of a MIDI track and an effect
+    // takes the track's first free effect slot. When the track can't take it
+    // (or none is given), a new track that suits it is made. Returns the
+    // track it went to ("" when it failed).
+    std::string importItem(const LibraryItem& item, const std::string& track, double seconds, int slot = -1);
 
     static bool isAudio(const juce::File& f);
     static bool isFaust(const juce::File& f) { return f.hasFileExtension("dsp"); }
