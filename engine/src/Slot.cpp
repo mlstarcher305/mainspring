@@ -215,3 +215,85 @@ void Slot::process(float* const* audio, int numChannels, int numFrames, std::spa
 }
 
 }  // namespace signalbox
+
+// ------------------------------------------------------------------ SlotChain
+
+namespace signalbox {
+
+SlotChain::SlotChain(int initial) {
+    for (int i = 0; i < initial; ++i) owned_.push_back(makeSlot());
+    publish();
+}
+
+SlotChain::~SlotChain() {
+    delete view_.load();
+    for (auto& r : retired_) delete r.view;
+}
+
+std::unique_ptr<Slot> SlotChain::makeSlot() const {
+    auto s = std::make_unique<Slot>();
+    if (prepared_) s->prepare(sampleRate_, maxBlock_, channels_);
+    return s;
+}
+
+void SlotChain::prepare(double sampleRate, int maxBlockSize, int numChannels) {
+    sampleRate_ = sampleRate;
+    maxBlock_ = maxBlockSize;
+    channels_ = numChannels;
+    prepared_ = true;
+    for (auto& s : owned_) s->prepare(sampleRate, maxBlockSize, numChannels);
+}
+
+void SlotChain::publish(std::vector<std::unique_ptr<Slot>> removed) {
+    auto* v = new View;
+    v->slots.reserve(owned_.size());
+    for (auto& s : owned_) v->slots.push_back(s.get());
+    View* old = view_.exchange(v, std::memory_order_acq_rel);
+    if (!old) return;
+    retired_.push_back({epoch_ ? epoch_->ticket() : 0, old, std::move(removed)});
+    collectGarbage();
+}
+
+void SlotChain::resize(int n) {
+    n = std::max(0, n);
+    if (n == size()) return;
+    std::vector<std::unique_ptr<Slot>> removed;
+    while (size() > n) {
+        removed.push_back(std::move(owned_.back()));
+        owned_.pop_back();
+    }
+    while (size() < n) owned_.push_back(makeSlot());
+    publish(std::move(removed));
+}
+
+void SlotChain::erase(int i) {
+    if (i < 0 || i >= size()) return;
+    std::vector<std::unique_ptr<Slot>> removed;
+    removed.push_back(std::move(owned_[static_cast<size_t>(i)]));
+    owned_.erase(owned_.begin() + i);
+    publish(std::move(removed));
+}
+
+void SlotChain::insert(int i) {
+    i = std::clamp(i, 0, size());
+    owned_.insert(owned_.begin() + i, makeSlot());
+    publish();
+}
+
+int SlotChain::collectGarbage() {
+    int n = 0;
+    for (auto& s : owned_) n += s->collectGarbage();
+    auto it = retired_.begin();
+    while (it != retired_.end()) {
+        if (epoch_ && !epoch_->passed(it->ticket)) {
+            ++it;
+            continue;
+        }
+        delete it->view;
+        n += static_cast<int>(it->slots.size());
+        it = retired_.erase(it);
+    }
+    return n;
+}
+
+}  // namespace signalbox
