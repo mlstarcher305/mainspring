@@ -3,7 +3,7 @@
   "name": "Headers on the right",
   "description": "Track controls to the right of the lanes, so the timeline starts at the window's edge.",
   "regions": {
-    "left": { "open": false, "size": 300, "views": [], "active": "" },
+    "left": { "open": false, "size": 300, "views": ["browser"], "active": "browser" },
     "right": { "open": false, "size": 340, "views": [], "active": "" },
     "bottom": { "open": false, "size": 340, "views": ["devices", "mix", "editor"], "active": "devices" }
   },

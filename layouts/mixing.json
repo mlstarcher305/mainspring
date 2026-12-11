@@ -4,7 +4,7 @@
   "description": "A tall mixer in the bottom dock, with the device chain and clip editors as tabs beside it.",
   "regions": {
     "left": { "open": false, "size": 300, "views": [], "active": "" },
-    "right": { "open": false, "size": 340, "views": [], "active": "" },
+    "right": { "open": false, "size": 340, "views": ["browser"], "active": "browser" },
     "bottom": { "open": true, "size": 520, "views": ["mix", "devices", "editor"], "active": "mix" }
   },
   "floating": [{ "view": "log", "open": false }]

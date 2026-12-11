@@ -717,10 +717,14 @@ void Workbench::setLayout(const json& layout) {
     // Floating panels go first, so their contents can move into docks.
     for (auto& [id, f] : floating_) f.panel.reset();
     floating_.clear();
+    // Empty every region first, so a view the layout puts in one region isn't
+    // skipped as "already placed" in another that hasn't been read yet.
     for (auto& [name, r] : regions_) {
         r.views.clear();
         r.active.clear();
         r.open = false;
+    }
+    for (auto& [name, r] : regions_) {
         if (!layout.contains("regions") || !layout["regions"].contains(name)) continue;
         const auto& j = layout["regions"][name];
         r.open = j.value("open", false);

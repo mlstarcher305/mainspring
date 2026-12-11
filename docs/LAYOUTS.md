@@ -40,7 +40,7 @@ project.
 | `mix` | The mixer: strips, groups, meters, loudness (M) | bottom |
 | `devices` | The selected track's device chain (D) | bottom |
 | `editor` | The clip editor (piano roll or audio editor), when a clip is open | bottom |
-| `browser` | The Library: plugins, samples, modules, cues and more (B) | left |
+| `browser` | The Library: plugins, samples, modules, cues and more (B) | right (left in Headers on the right) |
 | `log` | What Signalbox has been doing | floating |
 
 Extensions register views the same way, from the `views` list in their manifest, with ids

@@ -1578,7 +1578,7 @@ void MainComponent::registerViews() {
                                  return juce::String(editor_ == pianoRoll_.get() ? "Piano roll" : "Audio editor");
                              },
                              [this] { return editor_ != nullptr && !showShown_; }, "editor"});
-    workbench_.registerView({"browser", "Library", "left", [this] { return static_cast<juce::Component*>(library_.get()); }, {}, {}, "library"});
+    workbench_.registerView({"browser", "Library", "right", [this] { return static_cast<juce::Component*>(library_.get()); }, {}, {}, "library"});
     workbench_.registerView({"log", "Log", "floating", [this] { return static_cast<juce::Component*>(&log_); }, {}, {}, "log"});
     workbench_.registerView({"cues", "Cues", "right", [this] { return static_cast<juce::Component*>(cues_.get()); }, {}, {}, "cues"});
     workbench_.registerView({"stage", "Stage", "floating", [this] { return static_cast<juce::Component*>(stage_.get()); }, {}, {}, "show"});
@@ -1642,6 +1642,29 @@ void MainComponent::reloadLayout() {
     workbench_.setLayout(api_->layouts().current());
     arrange_.setTrackLayout(workbench_.layoutPart("tracks"));
     layoutGen_ = api_->layouts().generation();
+    migrateLibraryRight();
+}
+
+// Once: the Library moved from the left rail to the right by default (track
+// headers stay left, like Pro Tools and Ableton). A saved layout whose left
+// rail holds the Library and nothing else was never customized there, so the
+// Library moves; any other arrangement is the user's and stays as it is.
+void MainComponent::migrateLibraryRight() {
+    const auto marker = juce::File::getSpecialLocation(juce::File::userHomeDirectory)
+                            .getChildFile(".signalbox")
+                            .getChildFile("migrations")
+                            .getChildFile("library-right");
+    if (marker.existsAsFile()) return;
+    const auto layout = workbench_.layout();
+    const auto left = layout["regions"].value("left", nlohmann::json::object()).value("views", nlohmann::json::array());
+    if (left == nlohmann::json::array({"browser"})) {
+        const bool wasOpen = workbench_.isShowing("browser");
+        workbench_.moveViewTo("browser", "right", 0);
+        if (!wasOpen) workbench_.hideView("browser");
+        layoutChanged();
+    }
+    marker.getParentDirectory().createDirectory();
+    marker.replaceWithText("done\n");
 }
 
 void MainComponent::layoutChanged() {

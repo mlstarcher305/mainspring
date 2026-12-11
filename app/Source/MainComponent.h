@@ -205,6 +205,7 @@ private:
     juce::PopupMenu layoutsMenu();
     juce::PopupMenu viewsMenu();
     void reloadLayout();  // from the store, after a change made elsewhere (the API)
+    void migrateLibraryRight();  // once: the Library moves to the right rail unless customized
     int layoutGen_ = -1;  // the store's generation the window last matched
     void showTrackSlotMenu(const std::string& trackId, int slot, juce::Component& target);
     void addDrumTrack();
