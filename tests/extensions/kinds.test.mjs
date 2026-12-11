@@ -19,7 +19,7 @@ test('a kind package in the kinds folder: reload, add a track, its look and stri
     const ms = await connect({ url, client: 'kinds test' });
     try {
       const before = await ms.kinds.list();
-      assert.deepEqual(before.kinds.map((k) => k.id), ['audio', 'midi', 'signal']);
+      assert.deepEqual(before.kinds.map((k) => k.id), ['audio', 'drums', 'midi', 'signal']);
 
       writeKind(join(tmp, 'kinds', 'drone'), {
         id: 'org.example.drone',

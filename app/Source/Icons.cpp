@@ -106,6 +106,13 @@ std::vector<Path> parts(const juce::String& name) {
         link.addRectangle(7.0f, 11.3f, 3.0f, 1.4f);
         link.addRectangle(14.0f, 11.3f, 3.0f, 1.4f);
         add(link);
+    } else if (name == "pads") {
+        // A 3 by 3 grid of drum pads.
+        for (int i = 0; i < 9; ++i) {
+            Path pad;
+            pad.addRoundedRectangle(3.0f + static_cast<float>(i % 3) * 6.2f, 3.0f + static_cast<float>(i / 3) * 6.2f, 5.0f, 5.0f, 1.2f);
+            add(pad);
+        }
     } else if (name == "library") {
         // Three books on a shelf, the last one leaning.
         for (int i = 0; i < 2; ++i) {

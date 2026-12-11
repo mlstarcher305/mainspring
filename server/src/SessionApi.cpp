@@ -32,7 +32,7 @@ std::vector<ClipNote> notesFrom(const json& arr) {
     notes.reserve(arr.size());
     for (const auto& n : arr)
         notes.push_back({n["start"].get<double>(), n["length"].get<double>(), n["pitch"].get<int>(),
-                         n.value("velocity", 0.8f)});
+                         n.value("velocity", 0.8f), n.value("chance", 1.0f)});
     return notes;
 }
 
@@ -91,8 +91,11 @@ json SessionApi::slotJson(const SlotInfo& s) {
 
 json SessionApi::clipJson(const Clip& c, double sampleRate, double bpm) {
     json notes = json::array();
-    for (const auto& n : c.notes)
-        notes.push_back({{"start", n.start}, {"length", n.length}, {"pitch", n.pitch}, {"velocity", round6(n.velocity)}});
+    for (const auto& n : c.notes) {
+        json nj = {{"start", n.start}, {"length", n.length}, {"pitch", n.pitch}, {"velocity", round6(n.velocity)}};
+        if (n.chance < 1.0f) nj["chance"] = round6(n.chance);
+        notes.push_back(nj);
+    }
     double length = c.length;
     if (c.type == Clip::Type::Audio && !c.stretch) {
         const double rate = c.audio ? c.audio->sampleRate : sampleRate;
@@ -886,6 +889,7 @@ SessionApi::SessionApi(Api& api, Session& session, std::string appVersion, std::
     bindMarkers();
     bindCues();
     bindMidiFx();
+    bindDrums();
 
     // ---- export
     api_.on("export.start", [this](const json& p, CallContext& ctx) {
@@ -1320,6 +1324,7 @@ void SessionApi::publish(Server& server) {
         exportChanged_ = false;
         server.publish("export.progress", exportJson(session_.exportStatus()));
     }
+    publishDrumLights(server);
     for (const auto& e : errors_) server.publish("session.error", e);
     errors_.clear();
 

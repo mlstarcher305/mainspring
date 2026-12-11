@@ -21,6 +21,9 @@ add_library(signalbox_engine STATIC
   src/Instruments.cpp
   src/MidiEffects.cpp
   src/Sampler.cpp
+  src/DrumSynth.cpp
+  src/DrumRack.cpp
+  src/SessionDrums.cpp
   src/Scene.cpp
   src/Session.cpp
   src/Rack.cpp

@@ -18,6 +18,9 @@ struct ClipNote {
     double length = 0.5;
     int pitch = 60;
     float velocity = 0.8f;
+    // How likely it is to play each time it comes round, 0..1 (drum machine
+    // probability). 1 always plays.
+    float chance = 1.0f;
 };
 
 // A controller value inside a MIDI clip, in quarters from the clip start:
@@ -127,6 +130,7 @@ struct ClipSet {
         uint8_t status;
         uint8_t pitch;
         uint8_t velocity;
+        uint8_t chance = 255;  // note-ons: out of 255 how often it plays
     };
     struct AudioRegion {
         double startQuarter;

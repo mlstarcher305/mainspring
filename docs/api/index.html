@@ -249,6 +249,13 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#cues.go">cues.go</a>
 <a href="#cues.jump">cues.jump</a>
 <a href="#cues.cancel">cues.cancel</a>
+<h2>drums</h2>
+<a href="#drums.get">drums.get</a>
+<a href="#drums.set">drums.set</a>
+<a href="#drums.setPad">drums.setPad</a>
+<a href="#drums.hit">drums.hit</a>
+<a href="#drums.lights">drums.lights</a>
+<a href="#drums.catalog">drums.catalog</a>
 <h2>Event notifications</h2>
 <a href="#event-transport.changed">transport.changed</a>
 <a href="#event-clocks.tick">clocks.tick</a>
@@ -274,6 +281,7 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#event-samples.changed">samples.changed</a>
 <a href="#event-cues.changed">cues.changed</a>
 <a href="#event-cues.state">cues.state</a>
+<a href="#event-drums.pads">drums.pads</a>
 <h2>Types</h2>
 <a href="#type-ClockId">ClockId</a>
 <a href="#type-TrackId">TrackId</a>
@@ -378,6 +386,10 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#type-CueState">CueState</a>
 <a href="#type-CueList">CueList</a>
 <a href="#type-LaunchQuantize">LaunchQuantize</a>
+<a href="#type-DrumPad">DrumPad</a>
+<a href="#type-DrumKit">DrumKit</a>
+<a href="#type-DrumPadChange">DrumPadChange</a>
+<a href="#type-DrumPadLight">DrumPadLight</a>
 </nav><main>
 <h1 class="title">Signalbox API</h1><p class="lead">Control Signalbox from outside the app. Every call is JSON-RPC 2.0 over a WebSocket at ws://&lt;host&gt;:7400/api, and most calls can also be sent as OSC messages over UDP to port 7401. This file is the single source of truth: the server validates every request against it, and the TypeScript SDK, the reference docs and the contract tests are generated from it.</p>
 <h2 class="sec">Concepts</h2>
@@ -1785,7 +1797,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 <table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
 <tr><td><code>track</code> <span class="req">required</span></td><td><code>TrackId</code></td><td>The track's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
 <tr><td><code>slot</code> <span class="req">required</span></td><td><code>number</code></td><td>0 is the instrument slot; 1 and up are the insert effects, in order. A slot past the end of the chain grows it (to at most 127), with empty slots between. <span style="color:var(--muted)">(≥ 0, ≤ 127)</span></td></tr>
-<tr><td><code>kind</code> <span class="req">required</span></td><td><code>SlotKind</code></td><td>What to load: &quot;builtin&quot; (by name: synth, sampler, click, tone), &quot;faust&quot; (Faust code), &quot;wasm&quot; (a WebAssembly module, see docs/WASM.md), &quot;plugin&quot; (a VST3 or Audio Unit by pluginId, desktop app only), &quot;rack&quot; (chains of devices side by side; name &quot;audio&quot; or &quot;instrument&quot; for a new one, code for a saved one, see racks.get), or &quot;&quot; to empty the slot. <span style="color:var(--muted)">(one of &quot;&quot;, &quot;builtin&quot;, &quot;faust&quot;, &quot;plugin&quot;, &quot;wasm&quot;, &quot;rack&quot;)</span></td></tr>
+<tr><td><code>kind</code> <span class="req">required</span></td><td><code>SlotKind</code></td><td>What to load: &quot;builtin&quot; (by name: synth, sampler, click, tone), &quot;faust&quot; (Faust code), &quot;wasm&quot; (a WebAssembly module, see docs/WASM.md), &quot;plugin&quot; (a VST3 or Audio Unit by pluginId, desktop app only), &quot;rack&quot; (chains of devices side by side; name &quot;audio&quot; or &quot;instrument&quot; for a new one, code for a saved one, see racks.get), or &quot;&quot; to empty the slot. <span style="color:var(--muted)">(one of &quot;&quot;, &quot;builtin&quot;, &quot;faust&quot;, &quot;plugin&quot;, &quot;wasm&quot;, &quot;drums&quot;, &quot;rack&quot;)</span></td></tr>
 <tr><td><code>name</code></td><td><code>string</code></td><td>Built-in instrument name (synth, sampler, click, tone), or a display name for Faust code or a WebAssembly module. <span style="color:var(--muted)">(up to 200 characters)</span></td></tr>
 <tr><td><code>code</code></td><td><code>string</code></td><td>Faust source code, for kind faust; or the module's bytes in base64, for kind wasm. <span style="color:var(--muted)">(up to 1000000 characters)</span></td></tr>
 <tr><td><code>path</code></td><td><code>string</code></td><td>A .dsp file (kind faust), a .wasm file (kind wasm), or for the built-in sampler a WAV file (played at the pitch of each note) or a folder of WAV files (a kit, one file per note from 36 up; a name starting with a note number or name such as &quot;38 snare&quot; or &quot;D2 snare&quot; picks the note). Faust and WebAssembly files are reloaded when they change. Only from programs on this computer. <span style="color:var(--muted)">(up to 4096 characters)</span></td></tr>
@@ -3456,7 +3468,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 <table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
 <tr><td><code>bus</code> <span class="req">required</span></td><td><code>BusId</code></td><td>The bus. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
 <tr><td><code>slot</code> <span class="req">required</span></td><td><code>number</code></td><td>0 and up, in order. A slot past the end of the chain grows it (to at most 127). <span style="color:var(--muted)">(≥ 0, ≤ 127)</span></td></tr>
-<tr><td><code>kind</code> <span class="req">required</span></td><td><code>SlotKind</code></td><td>&quot;faust&quot;, &quot;plugin&quot;, &quot;builtin&quot;, or &quot;&quot; to empty the slot. <span style="color:var(--muted)">(one of &quot;&quot;, &quot;builtin&quot;, &quot;faust&quot;, &quot;plugin&quot;, &quot;wasm&quot;, &quot;rack&quot;)</span></td></tr>
+<tr><td><code>kind</code> <span class="req">required</span></td><td><code>SlotKind</code></td><td>&quot;faust&quot;, &quot;plugin&quot;, &quot;builtin&quot;, or &quot;&quot; to empty the slot. <span style="color:var(--muted)">(one of &quot;&quot;, &quot;builtin&quot;, &quot;faust&quot;, &quot;plugin&quot;, &quot;wasm&quot;, &quot;drums&quot;, &quot;rack&quot;)</span></td></tr>
 <tr><td><code>name</code></td><td><code>string</code></td><td>A display name, or the built-in name. <span style="color:var(--muted)">(up to 200 characters)</span></td></tr>
 <tr><td><code>code</code></td><td><code>string</code></td><td>Faust source code, for kind faust. <span style="color:var(--muted)">(up to 200000 characters)</span></td></tr>
 <tr><td><code>path</code></td><td><code>string</code></td><td>A .dsp file on this computer, for kind faust. Only from programs on this computer. <span style="color:var(--muted)">(up to 4096 characters)</span></td></tr>
@@ -6440,7 +6452,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 <p class="desc">Adds the named events to this connection's subscriptions. The server then sends a notification whose method is the event name each time the event happens. Over OSC this method is not available.</p>
 <div class="tags"><span class="tag">WebSocket only</span></div>
 <table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
-<tr><td><code>events</code> <span class="req">required</span></td><td><code>EventName[]</code></td><td>Event names, from the Events section. <span style="color:var(--muted)">(at least 1 item, each one of &quot;transport.changed&quot;, &quot;clocks.tick&quot;, &quot;clocks.changed&quot;, &quot;tracks.changed&quot;, &quot;track.changed&quot;, &quot;clips.changed&quot;, &quot;slot.changed&quot;, &quot;mixer.changed&quot;, &quot;export.progress&quot;, &quot;project.changed&quot;, &quot;recording.finished&quot;, &quot;session.error&quot;, &quot;extensions.changed&quot;, &quot;extensions.log&quot;, &quot;ports.frame&quot;, &quot;show.changed&quot;, &quot;bus.message&quot;, &quot;theme.changed&quot;, &quot;layout.changed&quot;, &quot;markers.changed&quot;, &quot;performance.dropout&quot;, &quot;samples.changed&quot;, &quot;cues.changed&quot;, &quot;cues.state&quot;)</span></td></tr>
+<tr><td><code>events</code> <span class="req">required</span></td><td><code>EventName[]</code></td><td>Event names, from the Events section. <span style="color:var(--muted)">(at least 1 item, each one of &quot;transport.changed&quot;, &quot;clocks.tick&quot;, &quot;clocks.changed&quot;, &quot;tracks.changed&quot;, &quot;track.changed&quot;, &quot;clips.changed&quot;, &quot;slot.changed&quot;, &quot;mixer.changed&quot;, &quot;export.progress&quot;, &quot;project.changed&quot;, &quot;recording.finished&quot;, &quot;session.error&quot;, &quot;extensions.changed&quot;, &quot;extensions.log&quot;, &quot;ports.frame&quot;, &quot;show.changed&quot;, &quot;bus.message&quot;, &quot;theme.changed&quot;, &quot;layout.changed&quot;, &quot;markers.changed&quot;, &quot;performance.dropout&quot;, &quot;samples.changed&quot;, &quot;cues.changed&quot;, &quot;cues.state&quot;, &quot;drums.pads&quot;)</span></td></tr>
 </table>
 <div>Result: <code><a href="#type-Subscriptions">Subscriptions</a></code></div>
 <div class="lbl" style="margin-top:14px;font-weight:600">Follow the clocks</div>
@@ -6466,7 +6478,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 <section class="m" id="events.unsubscribe"><h3>events.unsubscribe</h3><p class="sum">Stop receiving events.</p>
 <div class="tags"><span class="tag">WebSocket only</span></div>
 <table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
-<tr><td><code>events</code> <span class="req">required</span></td><td><code>EventName[]</code></td><td>Event names to drop. <span style="color:var(--muted)">(at least 1 item, each one of &quot;transport.changed&quot;, &quot;clocks.tick&quot;, &quot;clocks.changed&quot;, &quot;tracks.changed&quot;, &quot;track.changed&quot;, &quot;clips.changed&quot;, &quot;slot.changed&quot;, &quot;mixer.changed&quot;, &quot;export.progress&quot;, &quot;project.changed&quot;, &quot;recording.finished&quot;, &quot;session.error&quot;, &quot;extensions.changed&quot;, &quot;extensions.log&quot;, &quot;ports.frame&quot;, &quot;show.changed&quot;, &quot;bus.message&quot;, &quot;theme.changed&quot;, &quot;layout.changed&quot;, &quot;markers.changed&quot;, &quot;performance.dropout&quot;, &quot;samples.changed&quot;, &quot;cues.changed&quot;, &quot;cues.state&quot;)</span></td></tr>
+<tr><td><code>events</code> <span class="req">required</span></td><td><code>EventName[]</code></td><td>Event names to drop. <span style="color:var(--muted)">(at least 1 item, each one of &quot;transport.changed&quot;, &quot;clocks.tick&quot;, &quot;clocks.changed&quot;, &quot;tracks.changed&quot;, &quot;track.changed&quot;, &quot;clips.changed&quot;, &quot;slot.changed&quot;, &quot;mixer.changed&quot;, &quot;export.progress&quot;, &quot;project.changed&quot;, &quot;recording.finished&quot;, &quot;session.error&quot;, &quot;extensions.changed&quot;, &quot;extensions.log&quot;, &quot;ports.frame&quot;, &quot;show.changed&quot;, &quot;bus.message&quot;, &quot;theme.changed&quot;, &quot;layout.changed&quot;, &quot;markers.changed&quot;, &quot;performance.dropout&quot;, &quot;samples.changed&quot;, &quot;cues.changed&quot;, &quot;cues.state&quot;, &quot;drums.pads&quot;)</span></td></tr>
 </table>
 <div>Result: <code><a href="#type-Subscriptions">Subscriptions</a></code></div>
 <div class="lbl" style="margin-top:14px;font-weight:600">Drop clock ticks</div>
@@ -9064,6 +9076,354 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 }</pre></div></div>
 <div class="lbl">OSC</div><pre>/signalbox/cues/cancel</pre>
 </section>
+<h2 class="sec">drums</h2>
+<section class="m" id="drums.get"><h3>drums.get</h3><p class="sum">A drum rack's kit: its pads, what each plays, how it sounds and what it is doing.</p>
+<p class="desc">Drum machine tracks hold a drum rack with synthesized drums, drum rack tracks one with pads for samples; any track can hold one (slots.set kind drums). Each pad has a note, a name, a colour, a source and its sound values. light, hits and playing say what it is doing now, for pad controller lights.</p>
+<div class="tags"><span class="tag">OSC /signalbox/drums/get track slot</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>track</code> <span class="req">required</span></td><td><code>TrackId</code></td><td>The track's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>slot</code></td><td><code>number</code></td><td>The slot holding the drum rack; leave out for the track's first. <span style="color:var(--muted)">(≥ 0, ≤ 127)</span></td></tr>
+</table>
+<div>Result: <code><a href="#type-DrumKit">DrumKit</a></code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">The kick is pad 0, bottom-left <span style="font-weight:400">(after slots.set)</span></div>
+<pre>await ms.drums.get({ track: &quot;bells&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;drums.get&quot;,
+  &quot;params&quot;: {
+    &quot;track&quot;: &quot;bells&quot;
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;track&quot;: &quot;bells&quot;,
+  &quot;slot&quot;: 0,
+  &quot;name&quot;: &quot;Boom&quot;,
+  &quot;banks&quot;: 1,
+  &quot;volume&quot;: 0,
+  &quot;pads&quot;: [
+    {
+      &quot;index&quot;: 0,
+      &quot;bank&quot;: 0,
+      &quot;row&quot;: 0,
+      &quot;column&quot;: 0,
+      &quot;note&quot;: 36,
+      &quot;label&quot;: &quot;Kick&quot;,
+      &quot;shade&quot;: &quot;#e11d48&quot;,
+      &quot;source&quot;: &quot;synth&quot;,
+      &quot;model&quot;: &quot;kick&quot;,
+      &quot;character&quot;: &quot;analog&quot;,
+      &quot;light&quot;: &quot;ready&quot;,
+      &quot;hits&quot;: 0,
+      &quot;playing&quot;: 0
+    }
+  ]
+}</pre></div></div>
+<div class="lbl">OSC</div><pre>/signalbox/drums/get &quot;bells&quot;</pre>
+<div class="lbl" style="margin-top:14px;font-weight:600">A track without a drum rack</div>
+<pre>await ms.drums.get({ track: &quot;bells&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;drums.get&quot;,
+  &quot;params&quot;: {
+    &quot;track&quot;: &quot;bells&quot;
+  }
+}</pre></div><div><div class="lbl">Error</div><pre>error 1001 (NotFound)</pre></div></div>
+<div class="lbl">OSC</div><pre>/signalbox/drums/get &quot;bells&quot;</pre>
+</section>
+<section class="m" id="drums.set"><h3>drums.set</h3><p class="sum">Give a drum rack a whole kit: a built-in kit, a folder of samples or a kit of your own.</p>
+<p class="desc">Give one of preset (a kit from drums.catalog), folder (a folder of WAV files: one per pad, by the note in its name such as &quot;36 kick.wav&quot;, else in name order) or kit (pads as drums.get gives them). A drum rack already in the slot stays loaded, so sounds ringing go on; with none there, one is put in. Sound values set by hand stay unless reset is true (presets and folders always start fresh). One undo step.</p>
+<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">OSC /signalbox/drums/set track preset</span><span class="tag">sends slot.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>track</code> <span class="req">required</span></td><td><code>TrackId</code></td><td>The track's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>slot</code></td><td><code>number</code></td><td>The slot holding the drum rack; leave out for the track's first. <span style="color:var(--muted)">(≥ 0, ≤ 127)</span></td></tr>
+<tr><td><code>preset</code></td><td><code>string</code></td><td>A built-in kit's id. <span style="color:var(--muted)">(up to 40 characters)</span></td></tr>
+<tr><td><code>folder</code></td><td><code>string</code></td><td>A folder of WAV files on this computer (local only). <span style="color:var(--muted)">(up to 4096 characters)</span></td></tr>
+<tr><td><code>kit</code></td><td><code>{ name?: string; banks?: number; volume?: number; pads?: DrumPadChange[]; }</code></td><td>The kit: name, banks (1-8), volume and pads.</td></tr>
+<tr><td><code>reset</code></td><td><code>boolean</code></td><td>Drop sound values set by hand, so the kit's own play.</td></tr>
+</table>
+<div>Result: <code><a href="#type-DrumKit">DrumKit</a></code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Load the punchy kit <span style="font-weight:400">(after slots.set)</span></div>
+<pre>await ms.drums.set({ track: &quot;bells&quot;, preset: &quot;punch&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;drums.set&quot;,
+  &quot;params&quot;: {
+    &quot;track&quot;: &quot;bells&quot;,
+    &quot;preset&quot;: &quot;punch&quot;
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;track&quot;: &quot;bells&quot;,
+  &quot;slot&quot;: 0,
+  &quot;name&quot;: &quot;Punch&quot;,
+  &quot;banks&quot;: 1,
+  &quot;volume&quot;: 0,
+  &quot;pads&quot;: [
+    {
+      &quot;index&quot;: 0,
+      &quot;bank&quot;: 0,
+      &quot;row&quot;: 0,
+      &quot;column&quot;: 0,
+      &quot;note&quot;: 36,
+      &quot;label&quot;: &quot;Kick&quot;,
+      &quot;shade&quot;: &quot;#e11d48&quot;,
+      &quot;source&quot;: &quot;synth&quot;,
+      &quot;model&quot;: &quot;kick&quot;,
+      &quot;character&quot;: &quot;punch&quot;,
+      &quot;light&quot;: &quot;ready&quot;,
+      &quot;hits&quot;: 0,
+      &quot;playing&quot;: 0
+    }
+  ]
+}</pre></div></div>
+<div class="lbl">OSC</div><pre>/signalbox/drums/set &quot;bells&quot; &quot;punch&quot;</pre>
+<div class="lbl" style="margin-top:14px;font-weight:600">Two banks of empty pads</div>
+<pre>await ms.drums.set({ track: &quot;bells&quot;, kit: {name: &quot;Mine&quot;, banks: 2} });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;drums.set&quot;,
+  &quot;params&quot;: {
+    &quot;track&quot;: &quot;bells&quot;,
+    &quot;kit&quot;: {
+      &quot;name&quot;: &quot;Mine&quot;,
+      &quot;banks&quot;: 2
+    }
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;track&quot;: &quot;bells&quot;,
+  &quot;slot&quot;: 0,
+  &quot;name&quot;: &quot;Mine&quot;,
+  &quot;banks&quot;: 2,
+  &quot;volume&quot;: 0,
+  &quot;pads&quot;: []
+}</pre></div></div>
+<div class="lbl">OSC</div><pre>/signalbox/drums/set &quot;bells&quot;</pre>
+<div class="lbl" style="margin-top:14px;font-weight:600">An unknown kit</div>
+<pre>await ms.drums.set({ track: &quot;bells&quot;, preset: &quot;nope&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;drums.set&quot;,
+  &quot;params&quot;: {
+    &quot;track&quot;: &quot;bells&quot;,
+    &quot;preset&quot;: &quot;nope&quot;
+  }
+}</pre></div><div><div class="lbl">Error</div><pre>error 1004 (InvalidValue)</pre></div></div>
+<div class="lbl">OSC</div><pre>/signalbox/drums/set &quot;bells&quot; &quot;nope&quot;</pre>
+</section>
+<section class="m" id="drums.setPad"><h3>drums.setPad</h3><p class="sum">Change one pad: what it plays, its note, name, colour, choke group or sound.</p>
+<p class="desc">Leave out what stays. Sound values (tune ... start) are the slot's parameters, so they change like mixer.setParameter (and stop automation of them from playing until re-enabled, as any hand move does). Giving a source of sample with a path, or of synth with a model, starts the pad from that voice's own sound unless sound values are given too. A path is local only.</p>
+<div class="tags"><span class="tag">WebSocket only</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>track</code> <span class="req">required</span></td><td><code>TrackId</code></td><td>The track's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>slot</code></td><td><code>number</code></td><td>The slot holding the drum rack; leave out for the track's first. <span style="color:var(--muted)">(≥ 0, ≤ 127)</span></td></tr>
+<tr><td><code>pad</code> <span class="req">required</span></td><td><code>number</code></td><td>The pad's index from 0. <span style="color:var(--muted)">(≥ 0, ≤ 127)</span></td></tr>
+<tr><td><code>change</code> <span class="req">required</span></td><td><code>DrumPadChange</code></td><td>What to change.</td></tr>
+</table>
+<div>Result: <code><a href="#type-DrumPad">DrumPad</a></code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Rename the clap and put it in choke group 2 <span style="font-weight:400">(after slots.set)</span></div>
+<pre>await ms.drums.setPad({ track: &quot;bells&quot;, pad: 3, change: {name: &quot;Big clap&quot;, choke: 2} });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;drums.setPad&quot;,
+  &quot;params&quot;: {
+    &quot;track&quot;: &quot;bells&quot;,
+    &quot;pad&quot;: 3,
+    &quot;change&quot;: {
+      &quot;name&quot;: &quot;Big clap&quot;,
+      &quot;choke&quot;: 2
+    }
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;index&quot;: 3,
+  &quot;bank&quot;: 0,
+  &quot;row&quot;: 0,
+  &quot;column&quot;: 3,
+  &quot;note&quot;: 39,
+  &quot;label&quot;: &quot;Big clap&quot;,
+  &quot;name&quot;: &quot;Big clap&quot;,
+  &quot;shade&quot;: &quot;#eab308&quot;,
+  &quot;source&quot;: &quot;synth&quot;,
+  &quot;model&quot;: &quot;clap&quot;,
+  &quot;choke&quot;: 2,
+  &quot;light&quot;: &quot;ready&quot;,
+  &quot;hits&quot;: 0,
+  &quot;playing&quot;: 0
+}</pre></div></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Tune the kick down <span style="font-weight:400">(after slots.set)</span></div>
+<pre>await ms.drums.setPad({ track: &quot;bells&quot;, pad: 0, change: {tune: -3} });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;drums.setPad&quot;,
+  &quot;params&quot;: {
+    &quot;track&quot;: &quot;bells&quot;,
+    &quot;pad&quot;: 0,
+    &quot;change&quot;: {
+      &quot;tune&quot;: -3
+    }
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;index&quot;: 0,
+  &quot;bank&quot;: 0,
+  &quot;row&quot;: 0,
+  &quot;column&quot;: 0,
+  &quot;note&quot;: 36,
+  &quot;label&quot;: &quot;Kick&quot;,
+  &quot;shade&quot;: &quot;#e11d48&quot;,
+  &quot;source&quot;: &quot;synth&quot;,
+  &quot;model&quot;: &quot;kick&quot;,
+  &quot;character&quot;: &quot;analog&quot;,
+  &quot;light&quot;: &quot;ready&quot;,
+  &quot;hits&quot;: 0,
+  &quot;playing&quot;: 0,
+  &quot;tune&quot;: -3
+}</pre></div></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">No pad 40 in one bank <span style="font-weight:400">(after slots.set)</span></div>
+<pre>await ms.drums.setPad({ track: &quot;bells&quot;, pad: 40, change: {tune: 1} });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;drums.setPad&quot;,
+  &quot;params&quot;: {
+    &quot;track&quot;: &quot;bells&quot;,
+    &quot;pad&quot;: 40,
+    &quot;change&quot;: {
+      &quot;tune&quot;: 1
+    }
+  }
+}</pre></div><div><div class="lbl">Error</div><pre>error 1001 (NotFound)</pre></div></div>
+</section>
+<section class="m" id="drums.hit"><h3>drums.hit</h3><p class="sum">Play a pad now, as if it was struck: for pad controllers, phones and panels.</p>
+<p class="desc">Give pad (its index) or note. Velocity 0 releases a gate pad. Hits play at once and are not recorded; to record, send notes to the track's MIDI input instead.</p>
+<div class="tags"><span class="tag">OSC /signalbox/drums/hit track pad velocity</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>track</code> <span class="req">required</span></td><td><code>TrackId</code></td><td>The track's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>pad</code></td><td><code>number</code></td><td>The pad's index from 0. <span style="color:var(--muted)">(≥ 0, ≤ 127)</span></td></tr>
+<tr><td><code>velocity</code></td><td><code>number</code></td><td>How hard, 0 to 1 (default 0.8); 0 releases. <span style="color:var(--muted)">(≥ 0, ≤ 1)</span></td></tr>
+<tr><td><code>note</code></td><td><code>number</code></td><td>Play the pad on this note instead of naming the pad. <span style="color:var(--muted)">(≥ 0, ≤ 127)</span></td></tr>
+<tr><td><code>slot</code></td><td><code>number</code></td><td>The slot holding the drum rack; leave out for the track's first. <span style="color:var(--muted)">(≥ 0, ≤ 127)</span></td></tr>
+</table>
+<div>Result: <code>{ /** The pad played. */ pad: number; }</code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Hit the snare <span style="font-weight:400">(after slots.set)</span></div>
+<pre>await ms.drums.hit({ track: &quot;bells&quot;, pad: 2, velocity: 1 });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;drums.hit&quot;,
+  &quot;params&quot;: {
+    &quot;track&quot;: &quot;bells&quot;,
+    &quot;pad&quot;: 2,
+    &quot;velocity&quot;: 1
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;pad&quot;: 2
+}</pre></div></div>
+<div class="lbl">OSC</div><pre>/signalbox/drums/hit &quot;bells&quot; 2 1</pre>
+<div class="lbl" style="margin-top:14px;font-weight:600">Hit whatever is on note 42 <span style="font-weight:400">(after slots.set)</span></div>
+<pre>await ms.drums.hit({ track: &quot;bells&quot;, note: 42 });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;drums.hit&quot;,
+  &quot;params&quot;: {
+    &quot;track&quot;: &quot;bells&quot;,
+    &quot;note&quot;: 42
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;pad&quot;: 4
+}</pre></div></div>
+<div class="lbl">OSC</div><pre>/signalbox/drums/hit &quot;bells&quot;</pre>
+</section>
+<section class="m" id="drums.lights"><h3>drums.lights</h3><p class="sum">What every pad of a drum rack is doing, small enough to poll for controller lights.</p>
+<p class="desc">The same as drums.pads events, for one rack, on demand.</p>
+<div class="tags"><span class="tag">OSC /signalbox/drums/lights track slot</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>track</code> <span class="req">required</span></td><td><code>TrackId</code></td><td>The track's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>slot</code></td><td><code>number</code></td><td>The slot holding the drum rack; leave out for the track's first. <span style="color:var(--muted)">(≥ 0, ≤ 127)</span></td></tr>
+</table>
+<div>Result: <code>{ track: TrackId; slot: number; pads: DrumPadLight[]; }</code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">All ready <span style="font-weight:400">(after slots.set)</span></div>
+<pre>await ms.drums.lights({ track: &quot;bells&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;drums.lights&quot;,
+  &quot;params&quot;: {
+    &quot;track&quot;: &quot;bells&quot;
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;track&quot;: &quot;bells&quot;,
+  &quot;slot&quot;: 0,
+  &quot;pads&quot;: [
+    {
+      &quot;index&quot;: 0,
+      &quot;light&quot;: &quot;ready&quot;,
+      &quot;hits&quot;: 0,
+      &quot;playing&quot;: 0,
+      &quot;shade&quot;: &quot;#e11d48&quot;
+    }
+  ]
+}</pre></div></div>
+<div class="lbl">OSC</div><pre>/signalbox/drums/lights &quot;bells&quot;</pre>
+</section>
+<section class="m" id="drums.catalog"><h3>drums.catalog</h3><p class="sum">The drum voices, characters and built-in kits a drum rack offers.</p>
+<p class="desc">Voices are synthesized: each has a General MIDI note it starts on and a colour.</p>
+<div class="tags"><span class="tag">OSC /signalbox/drums/catalog</span></div>
+<div>Result: <code>{ voices: { id: string; name: string; note: number; colour: string; }[]; characters: string[]; kits: { id: string; name: string; description: string; }[]; }</code></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Kick first</div>
+<pre>await ms.drums.catalog();</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;drums.catalog&quot;,
+  &quot;params&quot;: {}
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;voices&quot;: [
+    {
+      &quot;id&quot;: &quot;kick&quot;,
+      &quot;name&quot;: &quot;Kick&quot;,
+      &quot;note&quot;: 36,
+      &quot;colour&quot;: &quot;#e11d48&quot;
+    }
+  ],
+  &quot;characters&quot;: [
+    &quot;analog&quot;,
+    &quot;punch&quot;,
+    &quot;tight&quot;,
+    &quot;digital&quot;,
+    &quot;vintage&quot;
+  ],
+  &quot;kits&quot;: [
+    {
+      &quot;id&quot;: &quot;boom&quot;,
+      &quot;name&quot;: &quot;Boom&quot;,
+      &quot;description&quot;: &quot;&quot;
+    }
+  ]
+}</pre></div></div>
+<div class="lbl">OSC</div><pre>/signalbox/drums/catalog</pre>
+</section>
 <h2 class="sec">Events</h2>
 <section class="m" id="event-transport.changed"><h3>transport.changed</h3><p class="sum">The transport started, stopped, started or stopped recording, moved, or its loop changed.</p>
 <pre>ms.on('transport.changed', (data) =&gt; { ... });</pre>
@@ -9582,6 +9942,25 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
     &quot;endSeconds&quot;: 24
   }
 }</pre></section>
+<section class="m" id="event-drums.pads"><h3>drums.pads</h3><p class="sum">Pads of a drum rack started or stopped sounding: for lights on pad controllers. Sent at most about 20 times a second, only to subscribers.</p>
+<pre>ms.on('drums.pads', (data) =&gt; { ... });</pre>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;method&quot;: &quot;drums.pads&quot;,
+  &quot;params&quot;: {
+    &quot;track&quot;: &quot;beat&quot;,
+    &quot;slot&quot;: 0,
+    &quot;pads&quot;: [
+      {
+        &quot;index&quot;: 2,
+        &quot;light&quot;: &quot;playing&quot;,
+        &quot;hits&quot;: 5,
+        &quot;playing&quot;: 1,
+        &quot;shade&quot;: &quot;#f97316&quot;
+      }
+    ]
+  }
+}</pre></section>
 <h2 class="sec">Types</h2>
 <section class="m" id="type-ClockId"><h3>ClockId</h3><p class="desc">A clock's id, such as &quot;a&quot;.</p>
 <pre>type ClockId = string;</pre></section>
@@ -9590,7 +9969,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 <section class="m" id="type-Bpm"><h3>Bpm</h3><p class="desc">Tempo in quarter notes per minute.</p>
 <pre>type Bpm = number;</pre></section>
 <section class="m" id="type-EventName"><h3>EventName</h3>
-<pre>type EventName = &quot;transport.changed&quot; | &quot;clocks.tick&quot; | &quot;clocks.changed&quot; | &quot;tracks.changed&quot; | &quot;track.changed&quot; | &quot;clips.changed&quot; | &quot;slot.changed&quot; | &quot;mixer.changed&quot; | &quot;export.progress&quot; | &quot;project.changed&quot; | &quot;recording.finished&quot; | &quot;session.error&quot; | &quot;extensions.changed&quot; | &quot;extensions.log&quot; | &quot;ports.frame&quot; | &quot;show.changed&quot; | &quot;bus.message&quot; | &quot;theme.changed&quot; | &quot;layout.changed&quot; | &quot;markers.changed&quot; | &quot;performance.dropout&quot; | &quot;samples.changed&quot; | &quot;cues.changed&quot; | &quot;cues.state&quot;;</pre></section>
+<pre>type EventName = &quot;transport.changed&quot; | &quot;clocks.tick&quot; | &quot;clocks.changed&quot; | &quot;tracks.changed&quot; | &quot;track.changed&quot; | &quot;clips.changed&quot; | &quot;slot.changed&quot; | &quot;mixer.changed&quot; | &quot;export.progress&quot; | &quot;project.changed&quot; | &quot;recording.finished&quot; | &quot;session.error&quot; | &quot;extensions.changed&quot; | &quot;extensions.log&quot; | &quot;ports.frame&quot; | &quot;show.changed&quot; | &quot;bus.message&quot; | &quot;theme.changed&quot; | &quot;layout.changed&quot; | &quot;markers.changed&quot; | &quot;performance.dropout&quot; | &quot;samples.changed&quot; | &quot;cues.changed&quot; | &quot;cues.state&quot; | &quot;drums.pads&quot;;</pre></section>
 <section class="m" id="type-Hello"><h3>Hello</h3>
 <pre>type Hello = {
   app: &quot;Signalbox&quot;;
@@ -9687,7 +10066,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 <section class="m" id="type-ClipPlayer"><h3>ClipPlayer</h3><p class="desc">How a track plays audio clips that follow the tempo. stretch keeps their pitch while the tempo moves (the time stretcher). varispeed plays them faster or slower like tape, so pitch follows speed; on a varispeed track new audio clips follow the tempo from the start. Clips at their own speed play the same either way.</p>
 <pre>type ClipPlayer = &quot;stretch&quot; | &quot;varispeed&quot;;</pre></section>
 <section class="m" id="type-SlotKind"><h3>SlotKind</h3>
-<pre>type SlotKind = &quot;&quot; | &quot;builtin&quot; | &quot;faust&quot; | &quot;plugin&quot; | &quot;wasm&quot; | &quot;rack&quot;;</pre></section>
+<pre>type SlotKind = &quot;&quot; | &quot;builtin&quot; | &quot;faust&quot; | &quot;plugin&quot; | &quot;wasm&quot; | &quot;drums&quot; | &quot;rack&quot;;</pre></section>
 <section class="m" id="type-TrackSummary"><h3>TrackSummary</h3>
 <pre>type TrackSummary = {
   id: TrackId;
@@ -9769,6 +10148,8 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   pitch: number;
   /** 0 to 1. Default 0.8. */
   velocity?: number;
+  /** How likely the note is to play each time it comes round (drum machine probability). Default 1, always. */
+  chance?: number;
 };</pre></section>
 <section class="m" id="type-Clip"><h3>Clip</h3>
 <pre>type Clip = {
@@ -10759,6 +11140,136 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 };</pre></section>
 <section class="m" id="type-LaunchQuantize"><h3>LaunchQuantize</h3><p class="desc">Launch quantize: while playing, a locate (a click in the ruler), Stop and a cue jump &quot;now&quot; wait for the next line of this grid on the first clock (a quarter note, a half note, or 1, 2, 4 or 8 bars), or for the end of the cue or loop pass playing if that comes first. A locate's target is pulled back to the start of its grid step so playback stays in time. A second Stop while one waits stops at once; starting from stopped is never delayed.</p>
 <pre>type LaunchQuantize = &quot;none&quot; | &quot;1/4&quot; | &quot;1/2&quot; | &quot;1bar&quot; | &quot;2bars&quot; | &quot;4bars&quot; | &quot;8bars&quot;;</pre></section>
+<section class="m" id="type-DrumPad"><h3>DrumPad</h3><p class="desc">One pad of a drum rack. Pads are laid out 4 by 4 in banks of 16, like a hardware drum machine: pad 0 bottom-left, 3 bottom-right, 12 top-left. The sound values (tune ... start) are the slot's parameters p&lt;N&gt;.&lt;name&gt;, N = index + 1, so they automate and MIDI-learn like any parameter.</p>
+<pre>type DrumPad = {
+  /** The pad's number from 0: 16 to a bank, bank A first. */
+  index: number;
+  /** Its bank, 0 for A. */
+  bank: number;
+  /** Its row in the 4 by 4 grid, 0 at the bottom (as on hardware pads). */
+  row: number;
+  /** Its column, 0 on the left. */
+  column: number;
+  /** What to show on it: its name, or the voice's or file's. */
+  label: string;
+  /** The colour to show: its colour, or one that suits the voice. */
+  shade: string;
+  /** The MIDI note that plays the pad. */
+  note: number;
+  /** Its name; empty shows the voice's or file's name. */
+  name?: string;
+  /** #rrggbb; empty picks the voice's colour. */
+  colour?: string;
+  /** What the pad plays. */
+  source: &quot;empty&quot; | &quot;synth&quot; | &quot;sample&quot;;
+  /** Synth pads: the drum voice (see drums.catalog). */
+  model?: string;
+  /** Synth pads: the voice's flavour, modeled on classic machines. analog: deep, boomy early-80s analog; punch: harder, brighter late-80s analog; tight: a small snappy analog box; digital: early sampled drums with an 8-bit edge; vintage: a 1970s preset rhythm box. */
+  character?: &quot;analog&quot; | &quot;punch&quot; | &quot;tight&quot; | &quot;digital&quot; | &quot;vintage&quot;;
+  /** Sample pads: a WAV file on this computer. */
+  path?: string;
+  /** Choke group: pads in the same group (1-16) cut each other off, like open and closed hats. 0 for none. */
+  choke?: number;
+  /** oneshot rings out; gate stops at note off (samples). */
+  mode?: &quot;oneshot&quot; | &quot;gate&quot;;
+  /** A muted pad does not play. */
+  mute?: boolean;
+  /** Semitones up or down. For noisy drums it moves the filters. */
+  tune?: number;
+  /** How long it rings. Synth voices: 0.5 is the voice's own length, 0 very short, 1 about four times longer. Samples: 1 plays to the end, lower fades out sooner. */
+  decay?: number;
+  /** Dark (0) to bright (1). Samples: a low-pass below 0.5, a high-pass above. */
+  tone?: number;
+  /** The attack: a kick's click, a snare's crack. Samples: above 0.5 a louder transient, below a softer attack. */
+  snap?: number;
+  /** Noise mixed into the sound (snares: more snares, less drum). */
+  noise?: number;
+  /** Saturation, from clean to crunchy. */
+  drive?: number;
+  /** -1 left, 0 centre, 1 right. */
+  pan?: number;
+  /** Level in dB. */
+  level?: number;
+  /** How much how hard a pad is hit counts: 0 always full, 1 fully by velocity. */
+  velocity?: number;
+  /** Samples: where playing starts, as a fraction of the file. */
+  start?: number;
+  /** Why its sample does not play; empty when fine. */
+  error?: string;
+  /** The pad's state for a light on a pad controller: empty (off), ready (dim in its colour), playing (bright), muted, error. */
+  light: &quot;empty&quot; | &quot;ready&quot; | &quot;playing&quot; | &quot;muted&quot; | &quot;error&quot;;
+  /** Counts every hit since the rack loaded: a change means it was hit. */
+  hits: number;
+  /** Sounds of this pad ringing now. */
+  playing: number;
+};</pre></section>
+<section class="m" id="type-DrumKit"><h3>DrumKit</h3><p class="desc">A drum rack: the instrument of drum machine and drum rack tracks (slot kind drums). Its kit is saved with the project; files of it (format signalbox-drums) are presets.</p>
+<pre>type DrumKit = {
+  track: TrackId;
+  slot: number;
+  name: string;
+  /** Banks of 16 pads. */
+  banks: number;
+  /** The rack's volume in dB. */
+  volume: number;
+  pads: DrumPad[];
+};</pre></section>
+<section class="m" id="type-DrumPadChange"><h3>DrumPadChange</h3><p class="desc">Pad settings to change; leave out what stays.</p>
+<pre>type DrumPadChange = {
+  /** The MIDI note that plays the pad. */
+  note?: number;
+  /** Its name; empty shows the voice's or file's name. */
+  name?: string;
+  /** #rrggbb; empty picks the voice's colour. */
+  colour?: string;
+  /** What the pad plays. */
+  source?: &quot;empty&quot; | &quot;synth&quot; | &quot;sample&quot;;
+  /** Synth pads: the drum voice (see drums.catalog). */
+  model?: string;
+  /** Synth pads: the voice's flavour, modeled on classic machines. analog: deep, boomy early-80s analog; punch: harder, brighter late-80s analog; tight: a small snappy analog box; digital: early sampled drums with an 8-bit edge; vintage: a 1970s preset rhythm box. */
+  character?: &quot;analog&quot; | &quot;punch&quot; | &quot;tight&quot; | &quot;digital&quot; | &quot;vintage&quot;;
+  /** Sample pads: a WAV file on this computer. */
+  path?: string;
+  /** Choke group: pads in the same group (1-16) cut each other off, like open and closed hats. 0 for none. */
+  choke?: number;
+  /** oneshot rings out; gate stops at note off (samples). */
+  mode?: &quot;oneshot&quot; | &quot;gate&quot;;
+  /** A muted pad does not play. */
+  mute?: boolean;
+  /** Semitones up or down. For noisy drums it moves the filters. */
+  tune?: number;
+  /** How long it rings. Synth voices: 0.5 is the voice's own length, 0 very short, 1 about four times longer. Samples: 1 plays to the end, lower fades out sooner. */
+  decay?: number;
+  /** Dark (0) to bright (1). Samples: a low-pass below 0.5, a high-pass above. */
+  tone?: number;
+  /** The attack: a kick's click, a snare's crack. Samples: above 0.5 a louder transient, below a softer attack. */
+  snap?: number;
+  /** Noise mixed into the sound (snares: more snares, less drum). */
+  noise?: number;
+  /** Saturation, from clean to crunchy. */
+  drive?: number;
+  /** -1 left, 0 centre, 1 right. */
+  pan?: number;
+  /** Level in dB. */
+  level?: number;
+  /** How much how hard a pad is hit counts: 0 always full, 1 fully by velocity. */
+  velocity?: number;
+  /** Samples: where playing starts, as a fraction of the file. */
+  start?: number;
+};</pre></section>
+<section class="m" id="type-DrumPadLight"><h3>DrumPadLight</h3>
+<pre>type DrumPadLight = {
+  /** The pad's number from 0: 16 to a bank, bank A first. */
+  index: number;
+  /** The pad's state for a light on a pad controller: empty (off), ready (dim in its colour), playing (bright), muted, error. */
+  light: &quot;empty&quot; | &quot;ready&quot; | &quot;playing&quot; | &quot;muted&quot; | &quot;error&quot;;
+  /** Counts every hit since the rack loaded: a change means it was hit. */
+  hits: number;
+  /** Sounds of this pad ringing now. */
+  playing: number;
+  /** The colour to show: its colour, or one that suits the voice. */
+  shade: string;
+};</pre></section>
 <h2 class="sec">Error codes</h2><table><tr><th>Code</th><th>Name</th><th>Meaning</th></tr>
 <tr><td><code>1001</code></td><td>NotFound</td><td>Not found: Names the clock or track that does not exist.</td></tr>
 <tr><td><code>1002</code></td><td>InvalidLink</td><td>Invalid link: The link would make a clock follow itself, directly or through other clocks.</td></tr>

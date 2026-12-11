@@ -32,6 +32,12 @@ namespace signalbox {
 // `first` never move.
 std::pair<int, int> slotListChange(const std::vector<SlotSpec>& from, const std::vector<SlotSpec>& to, int first);
 
+// Drum racks (SessionDrums.cpp): the loader of slot kind "drums", and
+// changing a loaded one in place (false when `p` is not a drum rack or the
+// kit is unusable, so the slot loads afresh).
+SlotLoadResult loadDrumSlot(const SlotSpec& spec);
+bool applyDrumSlot(Processor* p, const SlotSpec& spec);
+
 // The most slots a track or group may have (instrument and inserts).
 inline constexpr size_t kMaxStripSlots = 128;
 

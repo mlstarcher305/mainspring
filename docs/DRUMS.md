@@ -1,0 +1,84 @@
+# Drums: the drum machine, pads and step sequencer
+
+Signalbox has a built-in drum machine. It is an instrument (slot kind
+`drums`) that holds pads, and every pad plays either a synthesized drum
+voice or a sample. Track > New Drum Track (Cmd-Shift-D) adds a track of
+the bundled kind `drums` with the Boom kit and opens View > Drum Machine
+(K).
+
+## The Drum Machine view
+
+- **Pads** (left): a 4 by 4 grid, pad 1 at the bottom left like most
+  hardware. Click to play (higher on the pad is harder). Keys `1234`,
+  `QWER`, `ASDF` and `ZXCV` play the rows from the top. Drag WAV files from
+  the Library or the Finder onto a pad to load them; several files fill the
+  pads in order. Right-click a pad for its voice, choke group, note and the
+  rest. Banks A to H hold 16 pads each (`+` adds one).
+- **Steps** (right): one row per pad of the bank, one column per step, one
+  page per bar. Click to set a step, drag to paint, Shift-click for an
+  accent, Alt-click to cycle its chance (100, 75, 50, 25 %). The lane under
+  the grid sets the selected row's velocity or chance per step. Bars and
+  steps per bar (8, 12, 16, 24, 32) are set in the header, Swing sets the
+  track's 1/16 swing.
+- **The same clip as the piano roll.** The steps write the notes of a MIDI
+  clip on the track (the pattern menu lists the clips, or makes a new 1, 2
+  or 4 bar one). The Piano roll button opens that clip in the piano roll;
+  edits in either show up in the other.
+- **Loop** loops the transport over the pattern's clip and plays it, so the
+  machine cycles while you tweak pads, steps or the clip in the piano roll.
+  **Follow** turns the page with the playhead.
+- **Pad editor** (bottom): what the pad plays (synth voice and character,
+  or a sample), choke group, MIDI note, one shot or gate, and ten knobs:
+  tune, decay, tone, snap, noise, drive, pan, level, velocity (how much
+  velocity changes the level) and start (sample start). The knobs are the
+  rack's parameters (`pN.tune` and so on), so they automate and MIDI-learn.
+
+## Voices and kits
+
+Eighteen synth voices: kick, snare, rim, clap, closed hat, pedal hat, open
+hat, low/mid/high tom, cowbell, shaker, crash, ride, clave, conga,
+tambourine and zap. Each can be voiced in five characters, which follow the
+broad families of classic drum machines:
+
+| Character | Sound |
+| --- | --- |
+| analog | deep, round, long (early-80s analog machines) |
+| punch | harder, clicky kick, brighter snare (late-80s house and techno) |
+| tight | short and thin (small analog boxes) |
+| digital | short, clean, 8-bit edge (early sampling machines) |
+| vintage | soft, woody, hissy (1970s preset rhythm boxes) |
+
+Built-in kits: Boom (analog), Punch, Tiny (tight), Pixel (digital), Parlour
+(vintage), Hybrid, and Empty pads. All voices are our own synthesis; no
+samples or panel art from any hardware are used.
+
+Every kit lays pads out on the General MIDI drum notes (kick 36, snare 38,
+closed hat 42 ...), so MIDI from any controller or file plays the right
+drums. The three hats share choke group 1.
+
+Kits save as JSON (`format: "signalbox-drums"`) into
+`~/.signalbox/drum-kits/` from the Kit menu, which also loads a folder of
+samples as a kit.
+
+## API
+
+`drums.get`, `drums.set` (a preset, a folder or a whole kit),
+`drums.setPad`, `drums.hit`, `drums.lights` and `drums.catalog`, plus the
+`drums.pads` event. See [the API reference](api/reference.md).
+
+Each pad in the API carries its place on a 4 by 4 grid (`bank`, `row` with
+0 at the bottom, `column`), its `note`, `name`, `colour` and a `light`
+(`empty`, `ready`, `playing`, `muted` or `error`). `drums.pads` sends only
+the pads whose light changed, so a hardware pad controller (or a web page,
+or an OSC device) can mirror the pads and light them without polling:
+subscribe to `drums.pads`, send `drums.hit` when a pad is struck.
+
+Notes in clips have a `chance` (0 to 1): the probability that the note
+plays each time the clip passes it.
+
+## Not yet
+
+- Per-pad effect chains (each pad its own rack chain) once racks land.
+- Controller profiles that light Launchpad-, Push- or MPC-style pads over
+  MIDI directly from the app. Today a controller is driven through the API
+  (`drums.pads` and `drums.hit`).
