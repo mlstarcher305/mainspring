@@ -41,6 +41,7 @@ zipped or put in git. `project.json` refers to those files by relative path.
       "id": "t2", "name": "Keys", "kind": "midi", "clock": "B",
       "input": { "audio": [-1, -1], "midi": true },
       "slots": [ { "slot": 0, "kind": "builtin", "name": "synth" } ],
+      "midiEffects": [ { "kind": "builtin", "name": "arpeggiator", "params": { "rate": 1, "octaves": 2 } } ],
       "clips": [
         { "id": "c2", "name": "Keys", "type": "midi", "start": 3.5, "length": 7,
           "notes": [ { "at": 0, "pitch": 62, "length": 0.5, "velocity": 0.7 } ] }
@@ -173,3 +174,11 @@ in seconds from the start of the timeline (so the same on every clock), sorted b
 index into the theme's clock colours and is left out for the default. Adding, moving, renaming and removing
 markers can be undone. The app's `"ui"` object may hold `trackHeights` and `foldedGroups` (groups folded
 away in the arrangement); it is not part of undo.
+
+## MIDI effects
+
+A track's `midiEffects` list is its MIDI-effect chain, in the order notes meet
+the effects (left out when empty). Each entry is a slot spec (`kind`, `name`,
+`path`, `code`, `plugin`, `sandbox`, `watch`, `state`) plus `bypass` (true
+when turned off) and `params` (values set, by parameter id; parameters left
+out use their defaults). See [MIDI-EFFECTS.md](MIDI-EFFECTS.md).

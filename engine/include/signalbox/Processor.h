@@ -73,6 +73,25 @@ struct ParameterInfo {
     float min = 0.0f;
     float max = 1.0f;
     float defaultValue = 0.0f;
+    // For a parameter that picks one of a few things (an arpeggiator's
+    // pattern, say): their names, for values 0, 1, 2... (min 0, max size-1).
+    std::vector<std::string> choices;
+};
+
+// Where a MIDI effect writes what it plays. Room is reserved before audio
+// starts; push() refuses (returns false) once it is full, never allocates.
+class MidiSink {
+public:
+    explicit MidiSink(std::vector<MidiEvent>& out) : out_(out) {}
+    bool push(const MidiEvent& e) {
+        if (out_.size() >= out_.capacity()) return false;
+        out_.push_back(e);
+        return true;
+    }
+    bool push(int offset, uint8_t status, uint8_t data1, uint8_t data2) { return push({offset, status, data1, data2}); }
+
+private:
+    std::vector<MidiEvent>& out_;
 };
 
 // Anything that sits on a track and processes a block: built-in instruments,
@@ -93,6 +112,19 @@ public:
     // Instruments make sound from MIDI; effects transform incoming audio.
     // A bypassed instrument goes silent, a bypassed effect passes audio through.
     virtual bool isInstrument() const { return false; }
+
+    // MIDI effects sit in a track's MIDI-effect chain, in front of the
+    // instrument, and change notes as they pass (an arpeggiator, a chord
+    // maker). processMidi() replaces process() for them: it gets the block's
+    // MIDI in offset order and writes what should play instead, at offsets
+    // inside [0, numFrames). Anything it does not write is gone, so pass on
+    // what you leave alone. Audio thread; same rules as process().
+    virtual bool isMidiEffect() const { return false; }
+    virtual void processMidi(std::span<const MidiEvent> in, MidiSink& out, int numFrames, const TimeInfo& time) {
+        (void)numFrames;
+        (void)time;
+        for (const auto& e : in) out.push(e);
+    }
     virtual const char* name() const { return "processor"; }
 
     // Parameters, for automation and the API. parameters() is called on the

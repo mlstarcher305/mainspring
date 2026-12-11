@@ -114,6 +114,7 @@ public:
         cmdGoToStart, cmdGoToEnd, cmdZoomIn, cmdZoomOut, cmdZoomFit,
         cmdSplit, cmdDuplicate, cmdDelete, cmdFoldGroups, cmdUnfoldGroups,
         cmdShortcuts, cmdAddMarker, cmdPrevMarker, cmdNextMarker, cmdViewBrowser, cmdImport,
+        cmdExportMix, cmdCopy, cmdPaste, cmdAddDrums, cmdSnap,
     };
     juce::ApplicationCommandManager& commands() { return commands_; }
 
@@ -200,6 +201,11 @@ private:
     void reloadLayout();  // from the store, after a change made elsewhere (the API)
     int layoutGen_ = -1;  // the store's generation the window last matched
     void showTrackSlotMenu(const std::string& trackId, int slot, juce::Component& target);
+    void addDrumTrack();
+    void confirmUnsaved(std::function<void()> then);
+    void chooseProjectToOpen();
+    void exportMix();
+    bool exportWatch_ = false;
     void showBusSlotMenu(const std::string& busId, int slot, juce::Component& target);
     void startApi();
     void setAllowRemote(bool allow);
@@ -226,6 +232,9 @@ private:
     IconButton loopButton_{"loop", "Loop on or off (Cmd-L). Drag in the top of the ruler to set the loop; drag across "
                                    "the lanes and press Cmd-L to loop that range."};
     IconButton syncButton_{"sync", "Ableton Link, MIDI clock in and MIDI clock out"};
+    IconButton snapButton_{"snap", "Snap to grid on or off (Cmd-4). Hold Alt (Option) while dragging to move freely."};
+    juce::ComboBox gridBox_;
+    void updateSnapControls();
     // Show-safe mode (performance): the button, and what the window last applied.
     IconButton showButton_{"show", "Show-safe mode for playing live: the project's structure is locked (no editing, "
                                    "adding or removing) while transport, tempo, faders, mutes and knobs stay live. "

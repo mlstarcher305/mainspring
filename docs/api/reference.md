@@ -1802,6 +1802,800 @@ await ms.slots.set({ track: "bells", slot: 0, kind: "builtin", name: "sampler", 
 }
 ```
 
+### midifx.list
+
+The MIDI effects on a track, in the order notes meet them. MIDI effects sit in front of the instrument and change notes as they pass: clip notes, live playing and the track's pattern alike. What comes out of the last one is what the instrument, the inserts and the track's MIDI output get. Recordings keep what was played in, before the effects.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `track` | `TrackId` | yes | The track's id. (1 to 64 characters) |
+
+Result: `MidiEffectList`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.)
+
+OSC: `/signalbox/midifx/list` with arguments `track`
+
+Example, The bells start with none:
+
+```ts
+await ms.midifx.list({ track: "bells" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "midifx.list",
+  "params": {
+    "track": "bells"
+  }
+}
+```
+
+```json
+{
+  "effects": []
+}
+```
+
+### midifx.add
+
+Add a MIDI effect to a track: an arpeggiator, a chord, a scale, a Wasm MIDI effect or a plugin's MIDI effect. Built-ins load at once; modules and plugins load in the background (loading is true until they are ready; track.changed says when). Something that is not a MIDI effect stays in its place with an error and passes notes through. Use midifx.catalog for what is installed.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `track` | `TrackId` | yes | The track's id. (1 to 64 characters) |
+| `index` | `number` | no | Where in the chain, from 0; leave it out to add at the end. (≥ 0, ≤ 63) |
+| `kind` | `"builtin" \| "wasm" \| "plugin"` | yes | What to load: "builtin" (arpeggiator, chord, scale or note-length), "wasm" (a WebAssembly module whose meta says "midiEffect": true, see docs/WASM.md) or "plugin" (an AU MIDI FX or a VST3 that plays MIDI, desktop app only). (one of "builtin", "wasm", "plugin") |
+| `name` | `string` | no | Built-in effect name, or a display name for a WebAssembly module. (up to 200 characters) |
+| `code` | `string` | no | The module's bytes in base64, for kind wasm. (up to 1000000 characters) |
+| `path` | `string` | no | A .wasm file on this computer. Reloaded when the file changes. Only from programs on this computer. (up to 4096 characters) |
+| `pluginId` | `string` | no | The plugin's identifier, for kind plugin. (up to 1000 characters) |
+| `sandbox` | `boolean` | no | For plugins: run it in its own process (see slots.set). |
+
+Result: `MidiEffect`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1007 Only from this computer (File access is only allowed to programs on the same computer as Signalbox.); 1003 Capability unavailable (This server was built without the capability the call needs.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: `/signalbox/midifx/add` with arguments `track`, `kind`, `name`
+
+Sends: `track.changed`
+
+Example, Arpeggiate the bells:
+
+```ts
+await ms.midifx.add({ track: "bells", kind: "builtin", name: "arpeggiator" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "midifx.add",
+  "params": {
+    "track": "bells",
+    "kind": "builtin",
+    "name": "arpeggiator"
+  }
+}
+```
+
+```json
+{
+  "index": 0,
+  "kind": "builtin",
+  "name": "arpeggiator",
+  "loaded": "Arpeggiator",
+  "loading": false,
+  "error": "",
+  "bypass": false,
+  "params": [
+    {
+      "id": "pattern",
+      "name": "Pattern",
+      "min": 0,
+      "max": 4,
+      "default": 0,
+      "value": 0,
+      "choices": [
+        "Up",
+        "Down",
+        "Up and down",
+        "Random",
+        "As played"
+      ]
+    },
+    {
+      "id": "rate",
+      "name": "Rate",
+      "min": 0,
+      "max": 5,
+      "default": 3,
+      "value": 3,
+      "choices": [
+        "1/4",
+        "1/8",
+        "1/8 triplet",
+        "1/16",
+        "1/16 triplet",
+        "1/32"
+      ]
+    },
+    {
+      "id": "octaves",
+      "name": "Octaves",
+      "min": 1,
+      "max": 4,
+      "default": 1,
+      "value": 1
+    },
+    {
+      "id": "gate",
+      "name": "Gate",
+      "min": 0.05,
+      "max": 1,
+      "default": 0.5,
+      "value": 0.5
+    },
+    {
+      "id": "latch",
+      "name": "Latch",
+      "min": 0,
+      "max": 1,
+      "default": 0,
+      "value": 0,
+      "choices": [
+        "Off",
+        "On"
+      ]
+    }
+  ]
+}
+```
+
+Example, A built-in needs a known name:
+
+```ts
+await ms.midifx.add({ track: "bells", kind: "builtin", name: "nope" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "midifx.add",
+  "params": {
+    "track": "bells",
+    "kind": "builtin",
+    "name": "nope"
+  }
+}
+```
+
+```json
+{
+  "index": 0,
+  "kind": "builtin",
+  "name": "nope",
+  "loaded": "",
+  "loading": false,
+  "error": "no built-in instrument or MIDI effect called 'nope'",
+  "bypass": false,
+  "params": []
+}
+```
+
+Example, A Wasm MIDI effect from a file:
+
+```ts
+await ms.midifx.add({ track: "bells", kind: "wasm", path: "{repo}/extensions/midi-effects-pack/modules/transpose.wasm" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "midifx.add",
+  "params": {
+    "track": "bells",
+    "kind": "wasm",
+    "path": "{repo}/extensions/midi-effects-pack/modules/transpose.wasm"
+  }
+}
+```
+
+```json
+{
+  "index": 0,
+  "kind": "wasm",
+  "name": "",
+  "loaded": "",
+  "loading": true,
+  "error": "",
+  "bypass": false,
+  "params": []
+}
+```
+
+### midifx.set
+
+Replace the MIDI effect in one place of a track's chain. Keeps its place and bypass; parameter values start again from the new effect's defaults.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `track` | `TrackId` | yes | The track's id. (1 to 64 characters) |
+| `index` | `number` | yes | The effect's place in the chain, from 0. (≥ 0, ≤ 63) |
+| `kind` | `"builtin" \| "wasm" \| "plugin"` | yes | What to load: "builtin" (arpeggiator, chord, scale or note-length), "wasm" (a WebAssembly module whose meta says "midiEffect": true, see docs/WASM.md) or "plugin" (an AU MIDI FX or a VST3 that plays MIDI, desktop app only). (one of "builtin", "wasm", "plugin") |
+| `name` | `string` | no | Built-in effect name, or a display name for a WebAssembly module. (up to 200 characters) |
+| `code` | `string` | no | The module's bytes in base64, for kind wasm. (up to 1000000 characters) |
+| `path` | `string` | no | A .wasm file on this computer. Reloaded when the file changes. Only from programs on this computer. (up to 4096 characters) |
+| `pluginId` | `string` | no | The plugin's identifier, for kind plugin. (up to 1000 characters) |
+| `sandbox` | `boolean` | no | For plugins: run it in its own process (see slots.set). |
+
+Result: `MidiEffect`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1007 Only from this computer (File access is only allowed to programs on the same computer as Signalbox.); 1003 Capability unavailable (This server was built without the capability the call needs.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: `/signalbox/midifx/set` with arguments `track`, `index`, `kind`, `name`
+
+Sends: `track.changed`
+
+Example, Swap the arpeggiator for a chord (after midifx.add):
+
+```ts
+await ms.midifx.set({ track: "bells", index: 0, kind: "builtin", name: "chord" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "midifx.set",
+  "params": {
+    "track": "bells",
+    "index": 0,
+    "kind": "builtin",
+    "name": "chord"
+  }
+}
+```
+
+```json
+{
+  "index": 0,
+  "kind": "builtin",
+  "name": "chord",
+  "loaded": "Chord",
+  "loading": false,
+  "error": "",
+  "bypass": false,
+  "params": [
+    {
+      "id": "shape",
+      "name": "Shape",
+      "min": 0,
+      "max": 11,
+      "default": 2,
+      "value": 2,
+      "choices": [
+        "Octave",
+        "Fifth",
+        "Major",
+        "Minor",
+        "Sus2",
+        "Sus4",
+        "Major 7",
+        "Minor 7",
+        "Dominant 7",
+        "Diminished",
+        "Augmented",
+        "Fifth and octave"
+      ]
+    }
+  ]
+}
+```
+
+Example, Nothing there to replace:
+
+```ts
+await ms.midifx.set({ track: "bells", index: 3, kind: "builtin", name: "chord" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "midifx.set",
+  "params": {
+    "track": "bells",
+    "index": 3,
+    "kind": "builtin",
+    "name": "chord"
+  }
+}
+```
+
+```json
+// error 1001
+```
+
+### midifx.remove
+
+Take a MIDI effect out of a track's chain. Notes it was playing stop.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `track` | `TrackId` | yes | The track's id. (1 to 64 characters) |
+| `index` | `number` | yes | The effect's place in the chain, from 0. (≥ 0, ≤ 63) |
+
+Result: `MidiEffectList`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: `/signalbox/midifx/remove` with arguments `track`, `index`
+
+Sends: `track.changed`
+
+Example, Remove the arpeggiator (after midifx.add):
+
+```ts
+await ms.midifx.remove({ track: "bells", index: 0 });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "midifx.remove",
+  "params": {
+    "track": "bells",
+    "index": 0
+  }
+}
+```
+
+```json
+{
+  "effects": []
+}
+```
+
+### midifx.move
+
+Move a MIDI effect to another place in the chain. The effects between shift over. Order matters: a scale before an arpeggiator corrects the held notes, after it corrects each step.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `track` | `TrackId` | yes | The track's id. (1 to 64 characters) |
+| `from` | `number` | yes | Its place now. (≥ 0, ≤ 63) |
+| `to` | `number` | yes | Its new place. (≥ 0, ≤ 63) |
+
+Result: `MidiEffectList`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: `/signalbox/midifx/move` with arguments `track`, `from`, `to`
+
+Sends: `track.changed`
+
+Example, Put the chord first (after midifx.add, midifx.add):
+
+```ts
+await ms.midifx.move({ track: "bells", from: 1, to: 0 });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "midifx.move",
+  "params": {
+    "track": "bells",
+    "from": 1,
+    "to": 0
+  }
+}
+```
+
+```json
+{
+  "effects": [
+    {
+      "index": 0,
+      "kind": "builtin",
+      "name": "chord",
+      "loaded": "Chord",
+      "loading": false,
+      "error": "",
+      "bypass": false,
+      "params": [
+        {
+          "id": "shape",
+          "name": "Shape",
+          "min": 0,
+          "max": 11,
+          "default": 2,
+          "value": 2,
+          "choices": [
+            "Octave",
+            "Fifth",
+            "Major",
+            "Minor",
+            "Sus2",
+            "Sus4",
+            "Major 7",
+            "Minor 7",
+            "Dominant 7",
+            "Diminished",
+            "Augmented",
+            "Fifth and octave"
+          ]
+        }
+      ]
+    },
+    {
+      "index": 1,
+      "kind": "builtin",
+      "name": "arpeggiator",
+      "loaded": "Arpeggiator",
+      "loading": false,
+      "error": "",
+      "bypass": false,
+      "params": [
+        {
+          "id": "pattern",
+          "name": "Pattern",
+          "min": 0,
+          "max": 4,
+          "default": 0,
+          "value": 0,
+          "choices": [
+            "Up",
+            "Down",
+            "Up and down",
+            "Random",
+            "As played"
+          ]
+        },
+        {
+          "id": "rate",
+          "name": "Rate",
+          "min": 0,
+          "max": 5,
+          "default": 3,
+          "value": 3,
+          "choices": [
+            "1/4",
+            "1/8",
+            "1/8 triplet",
+            "1/16",
+            "1/16 triplet",
+            "1/32"
+          ]
+        },
+        {
+          "id": "octaves",
+          "name": "Octaves",
+          "min": 1,
+          "max": 4,
+          "default": 1,
+          "value": 1
+        },
+        {
+          "id": "gate",
+          "name": "Gate",
+          "min": 0.05,
+          "max": 1,
+          "default": 0.5,
+          "value": 0.5
+        },
+        {
+          "id": "latch",
+          "name": "Latch",
+          "min": 0,
+          "max": 1,
+          "default": 0,
+          "value": 0,
+          "choices": [
+            "Off",
+            "On"
+          ]
+        }
+      ]
+    }
+  ]
+}
+```
+
+### midifx.setBypass
+
+Turn a MIDI effect off (notes pass through) or back on. Safe during a show. Notes it was playing stop when it changes.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `track` | `TrackId` | yes | The track's id. (1 to 64 characters) |
+| `index` | `number` | yes | The effect's place in the chain, from 0. (≥ 0, ≤ 63) |
+| `bypass` | `boolean` | yes | True passes notes through untouched. |
+
+Result: `MidiEffect`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.)
+
+OSC: `/signalbox/midifx/setBypass` with arguments `track`, `index`, `bypass`
+
+Sends: `track.changed`
+
+Example, Bypass the arpeggiator (after midifx.add):
+
+```ts
+await ms.midifx.setBypass({ track: "bells", index: 0, bypass: true });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "midifx.setBypass",
+  "params": {
+    "track": "bells",
+    "index": 0,
+    "bypass": true
+  }
+}
+```
+
+```json
+{
+  "index": 0,
+  "kind": "builtin",
+  "name": "arpeggiator",
+  "loaded": "Arpeggiator",
+  "loading": false,
+  "error": "",
+  "bypass": true,
+  "params": [
+    {
+      "id": "pattern",
+      "name": "Pattern",
+      "min": 0,
+      "max": 4,
+      "default": 0,
+      "value": 0,
+      "choices": [
+        "Up",
+        "Down",
+        "Up and down",
+        "Random",
+        "As played"
+      ]
+    },
+    {
+      "id": "rate",
+      "name": "Rate",
+      "min": 0,
+      "max": 5,
+      "default": 3,
+      "value": 3,
+      "choices": [
+        "1/4",
+        "1/8",
+        "1/8 triplet",
+        "1/16",
+        "1/16 triplet",
+        "1/32"
+      ]
+    },
+    {
+      "id": "octaves",
+      "name": "Octaves",
+      "min": 1,
+      "max": 4,
+      "default": 1,
+      "value": 1
+    },
+    {
+      "id": "gate",
+      "name": "Gate",
+      "min": 0.05,
+      "max": 1,
+      "default": 0.5,
+      "value": 0.5
+    },
+    {
+      "id": "latch",
+      "name": "Latch",
+      "min": 0,
+      "max": 1,
+      "default": 0,
+      "value": 0,
+      "choices": [
+        "Off",
+        "On"
+      ]
+    }
+  ]
+}
+```
+
+### midifx.setParameter
+
+Set a parameter of a MIDI effect. The value is clamped to the parameter's range (list parameters round to a whole number) and kept with the project. Safe during a show.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `track` | `TrackId` | yes | The track's id. (1 to 64 characters) |
+| `index` | `number` | yes | The effect's place in the chain, from 0. (≥ 0, ≤ 63) |
+| `id` | `string` | yes | The parameter's id, from midifx.list. (1 to 200 characters) |
+| `value` | `number` | yes | The new value, in the parameter's range. |
+
+Result: `MidiEffect`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.)
+
+OSC: `/signalbox/midifx/setParameter` with arguments `track`, `index`, `id`, `value`
+
+Sends: `track.changed`
+
+Example, Arpeggiate in eighths (after midifx.add):
+
+```ts
+await ms.midifx.setParameter({ track: "bells", index: 0, id: "rate", value: 1 });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "midifx.setParameter",
+  "params": {
+    "track": "bells",
+    "index": 0,
+    "id": "rate",
+    "value": 1
+  }
+}
+```
+
+```json
+{
+  "index": 0,
+  "kind": "builtin",
+  "name": "arpeggiator",
+  "loaded": "Arpeggiator",
+  "loading": false,
+  "error": "",
+  "bypass": false,
+  "params": [
+    {
+      "id": "pattern",
+      "name": "Pattern",
+      "min": 0,
+      "max": 4,
+      "default": 0,
+      "value": 0,
+      "choices": [
+        "Up",
+        "Down",
+        "Up and down",
+        "Random",
+        "As played"
+      ]
+    },
+    {
+      "id": "rate",
+      "name": "Rate",
+      "min": 0,
+      "max": 5,
+      "default": 3,
+      "value": 1,
+      "choices": [
+        "1/4",
+        "1/8",
+        "1/8 triplet",
+        "1/16",
+        "1/16 triplet",
+        "1/32"
+      ]
+    },
+    {
+      "id": "octaves",
+      "name": "Octaves",
+      "min": 1,
+      "max": 4,
+      "default": 1,
+      "value": 1
+    },
+    {
+      "id": "gate",
+      "name": "Gate",
+      "min": 0.05,
+      "max": 1,
+      "default": 0.5,
+      "value": 0.5
+    },
+    {
+      "id": "latch",
+      "name": "Latch",
+      "min": 0,
+      "max": 1,
+      "default": 0,
+      "value": 0,
+      "choices": [
+        "Off",
+        "On"
+      ]
+    }
+  ]
+}
+```
+
+Example, An unknown parameter is not found (after midifx.add):
+
+```ts
+await ms.midifx.setParameter({ track: "bells", index: 0, id: "nope", value: 1 });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "midifx.setParameter",
+  "params": {
+    "track": "bells",
+    "index": 0,
+    "id": "nope",
+    "value": 1
+  }
+}
+```
+
+```json
+// error 1001
+```
+
+### midifx.catalog
+
+What can go in a MIDI-effect chain on this computer. The built-in effects, then the WebAssembly MIDI effects that are turned on in Settings > Extensions (from the modules folders and from extensions such as the MIDI effects pack). Plugins are listed by the desktop app's plugin browser.
+
+No parameters.
+
+Result: `{ effects: MidiEffectChoice[]; }`
+
+OSC: `/signalbox/midifx/catalog`
+
+Example, The built-in arpeggiator comes first:
+
+```ts
+await ms.midifx.catalog();
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "midifx.catalog",
+  "params": {}
+}
+```
+
+```json
+{
+  "effects": [
+    {
+      "kind": "builtin",
+      "name": "arpeggiator",
+      "title": "Arpeggiator",
+      "description": "Plays held notes one at a time in a pattern, synced to the track's clock.",
+      "source": "built-in",
+      "path": "",
+      "from": ""
+    }
+  ]
+}
+```
+
 ### clips.addMidi
 
 Add a MIDI clip to a track.
@@ -8567,91 +9361,6 @@ await ms.mixer.moveSlot({ strip: "bells", from: 0, to: 2 });
 // error 1004
 ```
 
-### mixer.removeSlot
-
-Take a slot out of a strip's effect chain. The slots after it shift down one, with their bypass, mix, parameter values, automation and pinned controls; automation and controls of the removed effect go with it. Those effects keep running without a reload. A chain never gets shorter than the default (track slots 0 to 4, bus slots 0 to 3): an empty slot is added at the end instead. The instrument (track slot 0) can only be emptied with slots.set. Undoable.
-
-| Parameter | Type | Required | Description |
-|---|---|---|---|
-| `strip` | `StripId` | yes | The track, bus or "master". (1 to 64 characters) |
-| `slot` | `number` | yes | The slot to take out: 1 and up on tracks, 0 and up on buses. (≥ 0, ≤ 127) |
-
-Result: `Strip`
-
-Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
-
-OSC: `/signalbox/mixer/removeSlot` with arguments `strip`, `slot`
-
-Sends: `mixer.changed`
-
-Example, Remove the first insert (after mixer.setSlotBypass):
-
-```ts
-await ms.mixer.removeSlot({ strip: "bells", slot: 1 });
-```
-
-```json
-{
-  "jsonrpc": "2.0",
-  "id": 1,
-  "method": "mixer.removeSlot",
-  "params": {
-    "strip": "bells",
-    "slot": 1
-  }
-}
-```
-
-```json
-{
-  "strip": "bells",
-  "output": "main",
-  "sends": [
-    {
-      "index": 0,
-      "bus": "",
-      "level": 0,
-      "preFader": false
-    },
-    {
-      "index": 1,
-      "bus": "",
-      "level": 0,
-      "preFader": false
-    },
-    {
-      "index": 2,
-      "bus": "",
-      "level": 0,
-      "preFader": false
-    },
-    {
-      "index": 3,
-      "bus": "",
-      "level": 0,
-      "preFader": false
-    }
-  ],
-  "automationEnabled": true,
-  "automation": [],
-  "latency": 0,
-  "slotBypass": [
-    false,
-    true,
-    false,
-    false,
-    false
-  ],
-  "slotMix": [
-    1,
-    1,
-    1,
-    1,
-    1
-  ]
-}
-```
-
 ### kinds.list
 
 List the track kinds: bundled ones (audio, midi, signal), packages from the kinds folder and ones registered by extensions. A kind says what a track holds, what it starts with, and how it is shown and mixed. Turned-off kinds are listed with enabled false.
@@ -9459,6 +10168,91 @@ await ms.tracks.setMidiOutput({ track: "bells", device: "IAC Driver Bus 1", chan
     "device": "IAC Driver Bus 1",
     "channel": 2
   }
+}
+```
+
+### mixer.removeSlot
+
+Take a slot out of a strip's effect chain. The slots after it shift down one, with their bypass, mix, parameter values, automation and pinned controls; automation and controls of the removed effect go with it. Those effects keep running without a reload. A chain never gets shorter than the default (track slots 0 to 4, bus slots 0 to 3): an empty slot is added at the end instead. The instrument (track slot 0) can only be emptied with slots.set. Undoable.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `strip` | `StripId` | yes | The track, bus or "master". (1 to 64 characters) |
+| `slot` | `number` | yes | The slot to take out: 1 and up on tracks, 0 and up on buses. (≥ 0, ≤ 127) |
+
+Result: `Strip`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: `/signalbox/mixer/removeSlot` with arguments `strip`, `slot`
+
+Sends: `mixer.changed`
+
+Example, Remove the first insert (after mixer.setSlotBypass):
+
+```ts
+await ms.mixer.removeSlot({ strip: "bells", slot: 1 });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "mixer.removeSlot",
+  "params": {
+    "strip": "bells",
+    "slot": 1
+  }
+}
+```
+
+```json
+{
+  "strip": "bells",
+  "output": "main",
+  "sends": [
+    {
+      "index": 0,
+      "bus": "",
+      "level": 0,
+      "preFader": false
+    },
+    {
+      "index": 1,
+      "bus": "",
+      "level": 0,
+      "preFader": false
+    },
+    {
+      "index": 2,
+      "bus": "",
+      "level": 0,
+      "preFader": false
+    },
+    {
+      "index": 3,
+      "bus": "",
+      "level": 0,
+      "preFader": false
+    }
+  ],
+  "automationEnabled": true,
+  "automation": [],
+  "latency": 0,
+  "slotBypass": [
+    false,
+    true,
+    false,
+    false,
+    false
+  ],
+  "slotMix": [
+    1,
+    1,
+    1,
+    1,
+    1
+  ]
 }
 ```
 
@@ -10305,6 +11099,8 @@ type Track = {
   /** The step swing works on, in quarters (0.5 or 0.25). Present only when the track swings. */
   swingGrid?: number;
   midiOutput?: MidiOutput;
+  /** The MIDI-effect chain in front of the instrument. Present when the track's kind offers one (kinds that hold MIDI do, unless they say "midiEffects": false). */
+  midiEffects?: MidiEffect[];
 };
 ```
 
@@ -10610,6 +11406,8 @@ type Parameter = {
   max: number;
   default: number;
   value: number;
+  /** For a parameter that picks one of a few things: the names of values 0, 1, 2 ... Show it as a list, not a knob. */
+  choices?: string[];
 };
 ```
 
@@ -11105,6 +11903,8 @@ type TrackKindPackage = {
   colour?: string;
   /** The mixer strip's controls, as mixer.declareControls takes them; empty for the standard set. */
   controls?: unknown[];
+  /** Whether its tracks have a MIDI-effect chain (true or false), or the MIDI effects new tracks start with, in order (which also turns the chain on). Defaults to on for kinds that hold MIDI. */
+  midiEffects?: boolean | TrackKindSlotFx[];
 };
 ```
 
@@ -11149,6 +11949,8 @@ type TrackKindInfo = {
   enabled: boolean;
   /** It covers another kind with the same id (such as a bundled one), which comes back when it goes. */
   replaces: boolean;
+  /** Whether its tracks have a MIDI-effect chain (true or false), or the MIDI effects new tracks start with, in order (which also turns the chain on). Defaults to on for kinds that hold MIDI. */
+  midiEffects?: boolean | TrackKindSlotFx[];
 };
 ```
 
@@ -11384,6 +12186,85 @@ type MeterChange = {
   bar: number;
   numerator: number;
   denominator: 1 | 2 | 4 | 8 | 16 | 32;
+};
+```
+
+### MidiEffectParam
+
+```ts
+type MidiEffectParam = {
+  /** Stable between loads of the same effect. */
+  id: string;
+  name: string;
+  min: number;
+  max: number;
+  default: number;
+  value: number;
+  /** For list parameters (an arpeggiator's pattern): the names of values 0, 1, 2 ... */
+  choices?: string[];
+};
+```
+
+### MidiEffect
+
+One effect in a track's MIDI-effect chain, which changes notes on their way to the instrument (clips, live playing and the pattern alike). Index 0 is the first the notes meet.
+
+```ts
+type MidiEffect = {
+  index: number;
+  kind: SlotKind;
+  name: string;
+  /** The name of the effect now running, empty while loading. */
+  loaded: string;
+  loading: boolean;
+  /** Why the last load failed (or why it is not a MIDI effect), or empty. The place stays and passes notes through. */
+  error: string;
+  /** Notes pass through untouched. */
+  bypass: boolean;
+  params: MidiEffectParam[];
+  /** A plugin running in its own process. */
+  sandbox?: boolean;
+};
+```
+
+### MidiEffectList
+
+```ts
+type MidiEffectList = {
+  effects: MidiEffect[];
+};
+```
+
+### MidiEffectChoice
+
+Something that can go in a MIDI-effect chain: pass kind, name and path to midifx.add.
+
+```ts
+type MidiEffectChoice = {
+  kind: "builtin" | "wasm";
+  /** For builtin, the name midifx.add takes; for wasm, the module's name. */
+  name: string;
+  title: string;
+  description: string;
+  source: "built-in" | "user" | "extension";
+  /** The module file (wasm), else empty. */
+  path: string;
+  /** The extension it came with, or empty. */
+  from: string;
+};
+```
+
+### TrackKindSlotFx
+
+```ts
+type TrackKindSlotFx = {
+  /** builtin, wasm or plugin, as midifx.add. */
+  kind: string;
+  name?: string;
+  /** A file; relative paths are inside the kind's folder. */
+  path?: string;
+  code?: string;
+  pluginId?: string;
 };
 ```
 

@@ -941,6 +941,331 @@ export const tools = [
     }
   },
   {
+    "name": "midifx_list",
+    "method": "midifx.list",
+    "description": "The MIDI effects on a track, in the order notes meet them.\n\nMIDI effects sit in front of the instrument and change notes as they pass: clip notes, live playing and the track's pattern alike. What comes out of the last one is what the instrument, the inserts and the track's MIDI output get. Recordings keep what was played in, before the effects.\n\nCan fail with: 1001 Not found; 1004 Invalid value.\n\nExample (The bells start with none): {\"track\":\"bells\"}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "track": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The track's id."
+        }
+      },
+      "required": [
+        "track"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "midifx_add",
+    "method": "midifx.add",
+    "description": "Add a MIDI effect to a track: an arpeggiator, a chord, a scale, a Wasm MIDI effect or a plugin's MIDI effect.\n\nBuilt-ins load at once; modules and plugins load in the background (loading is true until they are ready; track.changed says when). Something that is not a MIDI effect stays in its place with an error and passes notes through. Use midifx.catalog for what is installed.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1007 Only from this computer; 1003 Capability unavailable; 1010 Show-safe mode is on.\n\nExample (Arpeggiate the bells): {\"track\":\"bells\",\"kind\":\"builtin\",\"name\":\"arpeggiator\"}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "track": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The track's id."
+        },
+        "index": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 63,
+          "description": "Where in the chain, from 0; leave it out to add at the end."
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "builtin",
+            "wasm",
+            "plugin"
+          ],
+          "description": "What to load: \"builtin\" (arpeggiator, chord, scale or note-length), \"wasm\" (a WebAssembly module whose meta says \"midiEffect\": true, see docs/WASM.md) or \"plugin\" (an AU MIDI FX or a VST3 that plays MIDI, desktop app only)."
+        },
+        "name": {
+          "type": "string",
+          "maxLength": 200,
+          "description": "Built-in effect name, or a display name for a WebAssembly module."
+        },
+        "code": {
+          "type": "string",
+          "maxLength": 1000000,
+          "description": "The module's bytes in base64, for kind wasm."
+        },
+        "path": {
+          "type": "string",
+          "maxLength": 4096,
+          "description": "A .wasm file on this computer. Reloaded when the file changes. Only from programs on this computer."
+        },
+        "pluginId": {
+          "type": "string",
+          "maxLength": 1000,
+          "description": "The plugin's identifier, for kind plugin."
+        },
+        "sandbox": {
+          "type": "boolean",
+          "default": false,
+          "description": "For plugins: run it in its own process (see slots.set)."
+        }
+      },
+      "required": [
+        "track",
+        "kind"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "midifx_set",
+    "method": "midifx.set",
+    "description": "Replace the MIDI effect in one place of a track's chain.\n\nKeeps its place and bypass; parameter values start again from the new effect's defaults.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1007 Only from this computer; 1003 Capability unavailable; 1010 Show-safe mode is on.\n\nExample (Swap the arpeggiator for a chord): {\"track\":\"bells\",\"index\":0,\"kind\":\"builtin\",\"name\":\"chord\"}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "track": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The track's id."
+        },
+        "index": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 63,
+          "description": "The effect's place in the chain, from 0."
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "builtin",
+            "wasm",
+            "plugin"
+          ],
+          "description": "What to load: \"builtin\" (arpeggiator, chord, scale or note-length), \"wasm\" (a WebAssembly module whose meta says \"midiEffect\": true, see docs/WASM.md) or \"plugin\" (an AU MIDI FX or a VST3 that plays MIDI, desktop app only)."
+        },
+        "name": {
+          "type": "string",
+          "maxLength": 200,
+          "description": "Built-in effect name, or a display name for a WebAssembly module."
+        },
+        "code": {
+          "type": "string",
+          "maxLength": 1000000,
+          "description": "The module's bytes in base64, for kind wasm."
+        },
+        "path": {
+          "type": "string",
+          "maxLength": 4096,
+          "description": "A .wasm file on this computer. Reloaded when the file changes. Only from programs on this computer."
+        },
+        "pluginId": {
+          "type": "string",
+          "maxLength": 1000,
+          "description": "The plugin's identifier, for kind plugin."
+        },
+        "sandbox": {
+          "type": "boolean",
+          "default": false,
+          "description": "For plugins: run it in its own process (see slots.set)."
+        }
+      },
+      "required": [
+        "track",
+        "index",
+        "kind"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "midifx_remove",
+    "method": "midifx.remove",
+    "description": "Take a MIDI effect out of a track's chain.\n\nNotes it was playing stop.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (Remove the arpeggiator): {\"track\":\"bells\",\"index\":0}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "track": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The track's id."
+        },
+        "index": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 63,
+          "description": "The effect's place in the chain, from 0."
+        }
+      },
+      "required": [
+        "track",
+        "index"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "midifx_move",
+    "method": "midifx.move",
+    "description": "Move a MIDI effect to another place in the chain.\n\nThe effects between shift over. Order matters: a scale before an arpeggiator corrects the held notes, after it corrects each step.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (Put the chord first): {\"track\":\"bells\",\"from\":1,\"to\":0}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "track": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The track's id."
+        },
+        "from": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 63,
+          "description": "Its place now."
+        },
+        "to": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 63,
+          "description": "Its new place."
+        }
+      },
+      "required": [
+        "track",
+        "from",
+        "to"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "midifx_setBypass",
+    "method": "midifx.setBypass",
+    "description": "Turn a MIDI effect off (notes pass through) or back on.\n\nSafe during a show. Notes it was playing stop when it changes.\n\nCan fail with: 1001 Not found; 1004 Invalid value.\n\nExample (Bypass the arpeggiator): {\"track\":\"bells\",\"index\":0,\"bypass\":true}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "track": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The track's id."
+        },
+        "index": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 63,
+          "description": "The effect's place in the chain, from 0."
+        },
+        "bypass": {
+          "type": "boolean",
+          "description": "True passes notes through untouched."
+        }
+      },
+      "required": [
+        "track",
+        "index",
+        "bypass"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "midifx_setParameter",
+    "method": "midifx.setParameter",
+    "description": "Set a parameter of a MIDI effect.\n\nThe value is clamped to the parameter's range (list parameters round to a whole number) and kept with the project. Safe during a show.\n\nCan fail with: 1001 Not found; 1004 Invalid value.\n\nExample (Arpeggiate in eighths): {\"track\":\"bells\",\"index\":0,\"id\":\"rate\",\"value\":1}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "track": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The track's id."
+        },
+        "index": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 63,
+          "description": "The effect's place in the chain, from 0."
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "description": "The parameter's id, from midifx.list."
+        },
+        "value": {
+          "type": "number",
+          "description": "The new value, in the parameter's range."
+        }
+      },
+      "required": [
+        "track",
+        "index",
+        "id",
+        "value"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "midifx_catalog",
+    "method": "midifx.catalog",
+    "description": "What can go in a MIDI-effect chain on this computer.\n\nThe built-in effects, then the WebAssembly MIDI effects that are turned on in Settings > Extensions (from the modules folders and from extensions such as the MIDI effects pack). Plugins are listed by the desktop app's plugin browser.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {},
+      "required": [],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
     "name": "clips_addMidi",
     "method": "clips.addMidi",
     "description": "Add a MIDI clip to a track.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1010 Show-safe mode is on.\n\nExample (A one-bar clip with middle C): {\"track\":\"drums\",\"start\":0,\"length\":4,\"notes\":[{\"start\":0,\"length\":0.5,\"pitch\":60,\"velocity\":0.8}]}",
@@ -4576,38 +4901,6 @@ export const tools = [
     }
   },
   {
-    "name": "mixer_removeSlot",
-    "method": "mixer.removeSlot",
-    "description": "Take a slot out of a strip's effect chain.\n\nThe slots after it shift down one, with their bypass, mix, parameter values, automation and pinned controls; automation and controls of the removed effect go with it. Those effects keep running without a reload. A chain never gets shorter than the default (track slots 0 to 4, bus slots 0 to 3): an empty slot is added at the end instead. The instrument (track slot 0) can only be emptied with slots.set. Undoable.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (Remove the first insert): {\"strip\":\"bells\",\"slot\":1}",
-    "inputSchema": {
-      "type": "object",
-      "properties": {
-        "strip": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 64,
-          "description": "The track, bus or \"master\"."
-        },
-        "slot": {
-          "type": "integer",
-          "minimum": 0,
-          "maximum": 127,
-          "description": "The slot to take out: 1 and up on tracks, 0 and up on buses."
-        }
-      },
-      "required": [
-        "strip",
-        "slot"
-      ],
-      "additionalProperties": false
-    },
-    "annotations": {
-      "readOnlyHint": false,
-      "destructiveHint": false,
-      "openWorldHint": false
-    }
-  },
-  {
     "name": "kinds_list",
     "method": "kinds.list",
     "description": "List the track kinds: bundled ones (audio, midi, signal), packages from the kinds folder and ones registered by extensions.\n\nA kind says what a track holds, what it starts with, and how it is shown and mixed. Turned-off kinds are listed with enabled false.",
@@ -4908,6 +5201,43 @@ export const tools = [
             "controls": {
               "type": "array",
               "description": "The mixer strip's controls, as mixer.declareControls takes them; empty for the standard set."
+            },
+            "midiEffects": {
+              "description": "Whether its tracks have a MIDI-effect chain (true or false), or the MIDI effects new tracks start with, in order (which also turns the chain on). Defaults to on for kinds that hold MIDI.",
+              "oneOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "kind"
+                    ],
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "description": "builtin, wasm or plugin, as midifx.add."
+                      },
+                      "name": {
+                        "type": "string"
+                      },
+                      "path": {
+                        "type": "string",
+                        "description": "A file; relative paths are inside the kind's folder."
+                      },
+                      "code": {
+                        "type": "string"
+                      },
+                      "pluginId": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              ]
             }
           },
           "description": "The kind, as in a package's signalbox-kind.json."
@@ -5159,6 +5489,38 @@ export const tools = [
       "required": [
         "track",
         "device"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "mixer_removeSlot",
+    "method": "mixer.removeSlot",
+    "description": "Take a slot out of a strip's effect chain.\n\nThe slots after it shift down one, with their bypass, mix, parameter values, automation and pinned controls; automation and controls of the removed effect go with it. Those effects keep running without a reload. A chain never gets shorter than the default (track slots 0 to 4, bus slots 0 to 3): an empty slot is added at the end instead. The instrument (track slot 0) can only be emptied with slots.set. Undoable.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (Remove the first insert): {\"strip\":\"bells\",\"slot\":1}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "strip": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The track, bus or \"master\"."
+        },
+        "slot": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 127,
+          "description": "The slot to take out: 1 and up on tracks, 0 and up on buses."
+        }
+      },
+      "required": [
+        "strip",
+        "slot"
       ],
       "additionalProperties": false
     },

@@ -93,6 +93,30 @@ bounds checked in software. An interpreter is several times slower than
 native code: fine for synths, filters and delays, but heavy convolution or
 large FFTs are better in Faust or a plugin for now.
 
+## MIDI effects
+
+A module can be a MIDI effect instead: it sits in a track's MIDI-effect chain,
+in front of the instrument, and changes notes rather than audio (see
+[MIDI-EFFECTS.md](MIDI-EFFECTS.md)). Say `"midiEffect": true` in `sb_meta`
+and export these instead of `sb_buffer` and `sb_process`:
+
+| Export | Signature | What it does |
+|---|---|---|
+| `sb_midi` | `(i32 status, i32 data1, i32 data2, i32 frame)` | One message coming in, `frame` samples into the block. Required. |
+| `sb_process_midi` | `(i32 frames) -> i32` | Called after the block's messages: write what should play and return how many events you wrote. Required. |
+| `sb_midi_out` | `() -> i32` | Address of up to 512 events of four `i32` each: status, data1, data2, frame. Required. |
+
+`sb_time`, `sb_init`, `sb_set_param` and `sb_meta` work as for audio modules,
+and a parameter in `params` may carry `"choices": ["Up", "Down"]` to show as a
+list. Anything a MIDI effect does not write is gone, so pass on what you
+leave alone (controllers, pitch bend). If it traps, notes pass through.
+
+[modules/wasm/signalbox-midi.h](../modules/wasm/signalbox-midi.h) has
+`sb_send()` and `sb_sent()` for the output buffer. The
+[MIDI effects pack](../extensions/midi-effects-pack/) has three short
+examples: Transpose, Velocity and Note echo (which holds notes back and plays
+them later, on the track's tempo).
+
 ## Writing one in C
 
 Copy [modules/wasm/signalbox.h](../modules/wasm/signalbox.h) next to your

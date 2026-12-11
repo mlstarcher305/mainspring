@@ -306,6 +306,61 @@ TEST_SUITE("session") {
         CHECK(c.notes[0].velocity == doctest::Approx(100.0 / 127.0));
     }
 
+    TEST_CASE("takes being recorded can be drawn while they grow") {
+        Session s;
+        s.prepare(kRate, kBlock, 2, 2);
+        s.setScratchDirectory(tempDir("live").string());
+        loadOrFail(s, kRecordProject);
+        s.setLatency(kBlock, 0);
+        s.setArmed("rec", true);
+        CHECK(s.liveTakes().empty());
+        OfflineDevice dev{s};
+        dev.input = [&](int64_t, int n, float* l, float*) {
+            for (int i = 0; i < n; ++i) l[i] = 0.5f;
+        };
+        s.record(true);
+        dev.run(static_cast<int64_t>(kRate / 2));
+        auto live = s.liveTakes();
+        REQUIRE(live.size() == 1);
+        CHECK(live[0].trackId == "rec");
+        CHECK(live[0].audio);
+        CHECK(live[0].pass == 1);
+        CHECK(live[0].endSeconds == doctest::Approx(0.5).epsilon(0.02));
+        CHECK(live[0].startSeconds == doctest::Approx(-static_cast<double>(kBlock) / kRate));
+        // About half a second of input, every peak at the input's level.
+        const double heard = static_cast<double>(live[0].peaks.size()) * live[0].peakSeconds;
+        CHECK(heard == doctest::Approx(0.5).epsilon(0.05));
+        CHECK(live[0].peaks.back() == doctest::Approx(0.5f));
+        CHECK(s.state().tracks[1].inputPeak == doctest::Approx(0.5f));
+        s.stop();
+        dev.run(kBlock);
+        CHECK(s.liveTakes().empty());
+    }
+
+    TEST_CASE("live MIDI takes show held and finished notes") {
+        Session s;
+        s.prepare(kRate, kBlock, 0, 2);
+        const std::string t = s.addTrack(TrackKind::Midi, "Keys", "A");
+        s.setArmed(t, true);
+        OfflineDevice dev{s};
+        s.record(true);
+        dev.midiNext.push_back({0, 0x90, 60, 100});
+        dev.run(static_cast<int64_t>(kRate / 4));
+        dev.midiNext.push_back({0, 0x80, 60, 0});
+        dev.midiNext.push_back({0, 0x90, 67, 64});
+        dev.run(static_cast<int64_t>(kRate / 4));
+        const auto live = s.liveTakes();
+        REQUIRE(live.size() == 1);
+        CHECK_FALSE(live[0].audio);
+        REQUIRE(live[0].notes.size() == 2);
+        CHECK(live[0].notes[0].pitch == 60);
+        CHECK(live[0].notes[0].end > live[0].notes[0].start);
+        CHECK(live[0].notes[1].pitch == 67);
+        CHECK(live[0].notes[1].end < 0);  // still held
+        s.stop();
+        dev.run(kBlock);
+    }
+
     TEST_CASE("a project saves and opens again unchanged, audio included") {
         const fs::path dir = tempDir("save");
         std::string first;

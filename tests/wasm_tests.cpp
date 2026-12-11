@@ -115,4 +115,62 @@ TEST_SUITE("wasm") {
         MESSAGE("10 s of 8-voice pluck took " << secs * 1000 << " ms");
         CHECK(secs < 2.0);
     }
+
+    TEST_CASE("a MIDI effect module changes notes in a track's MIDI-effect chain") {
+        auto r = loadWasmFile(modulePath("extensions/midi-effects-pack/modules/transpose.wasm"), kRate, kBlock);
+        REQUIRE_MESSAGE(r.processor, r.error);
+        auto& p = *r.processor;
+        CHECK(p.isMidiEffect());
+        CHECK_FALSE(p.isInstrument());
+        p.setParameter(0, 7);
+        std::vector<MidiEvent> in = {{5, 0x90, 60, 100}, {9, 0xB0, 1, 64}}, out;
+        out.reserve(1024);
+        MidiSink sink(out);
+        TimeInfo t;
+        t.sampleRate = kRate;
+        p.processMidi(in, sink, kBlock, t);
+        REQUIRE(out.size() == 2);
+        CHECK(out[0].data1 == 67);
+        CHECK(out[0].offset == 5);
+        CHECK(out[1].status == 0xB0);  // controllers pass
+        // The note-off follows the note it ended, even after the setting changes.
+        p.setParameter(0, 0);
+        out.clear();
+        std::vector<MidiEvent> off = {{0, 0x80, 60, 0}};
+        p.processMidi(off, sink, kBlock, t);
+        REQUIRE(out.size() == 1);
+        CHECK(out[0].data1 == 67);
+    }
+
+    TEST_CASE("the note echo repeats notes on the track's clock") {
+        auto r = loadWasmFile(modulePath("extensions/midi-effects-pack/modules/echo.wasm"), kRate, kBlock);
+        REQUIRE_MESSAGE(r.processor, r.error);
+        auto& p = *r.processor;
+        REQUIRE(p.parameters().size() == 4);
+        CHECK(p.parameters()[0].choices.size() == 5);
+        TimeInfo t;
+        t.sampleRate = kRate;
+        t.bpm = 120.0;  // eighths are 12000 samples
+        std::vector<MidiEvent> out;
+        out.reserve(1024);
+        std::vector<int64_t> onsAt;
+        for (int b = 0; b < 200; ++b) {
+            std::vector<MidiEvent> in;
+            if (b == 0) in.push_back({0, 0x90, 60, 100});
+            out.clear();
+            MidiSink sink(out);
+            p.processMidi(in, sink, kBlock, t);
+            for (const auto& e : out)
+                if (e.isNoteOn()) onsAt.push_back(static_cast<int64_t>(b) * kBlock + e.offset);
+        }
+        REQUIRE(onsAt.size() == 4);  // the note and three echoes
+        CHECK(onsAt[1] == 12000);
+        CHECK(onsAt[3] == 36000);
+    }
+
+    TEST_CASE("a module that says it is a MIDI effect must export the MIDI functions") {
+        auto r = loadWasmFile(modulePath("modules/wasm/gain.wasm"), kRate, kBlock);
+        REQUIRE(r.processor);
+        CHECK_FALSE(r.processor->isMidiEffect());
+    }
 }
