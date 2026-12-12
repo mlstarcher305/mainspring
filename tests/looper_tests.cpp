@@ -109,6 +109,101 @@ TEST_SUITE("looper") {
         CHECK(rig.out[2400] == doctest::Approx(0.625f * std::pow(10.0f, -6.0f / 20.0f)));
     }
 
+    TEST_CASE("the last dub can be taken out and put back") {
+        Rig rig;
+        rig.set(Looper::kSync, 0);
+        rig.set(Looper::kMode, Looper::Record);
+        rig.run(10, 0.25f);
+        rig.set(Looper::kMode, Looper::Play);
+        rig.run(10, 0.0f);
+        CHECK_FALSE(rig.looper.canUndo());
+        const auto level = [&] {
+            rig.out.clear();
+            rig.run(10, 0.0f);  // one round
+            return rig.out[2400];
+        };
+        // A dub that goes all the way round.
+        rig.set(Looper::kMode, Looper::Overdub);
+        rig.run(10, 0.5f);
+        rig.set(Looper::kMode, Looper::Play);
+        CHECK(level() == doctest::Approx(0.75f));
+        CHECK(rig.looper.canUndo());
+        rig.set(Looper::kUndo, 1);
+        CHECK(level() == doctest::Approx(0.25f));
+        CHECK(rig.looper.canRedo());
+        rig.set(Looper::kUndo, 0);  // back to Keep: the dub is in again
+        CHECK(level() == doctest::Approx(0.75f));
+        // A second dub: undo goes back one dub, not to the first recording.
+        rig.set(Looper::kMode, Looper::Overdub);
+        rig.run(10, 0.125f);
+        rig.set(Looper::kMode, Looper::Play);
+        CHECK(level() == doctest::Approx(0.875f));
+        rig.set(Looper::kUndo, 1);
+        CHECK(level() == doctest::Approx(0.75f));
+        // Dubbing after an undo drops what was taken out.
+        rig.set(Looper::kMode, Looper::Overdub);
+        rig.run(10, 0.0625f);
+        rig.set(Looper::kMode, Looper::Play);
+        CHECK(level() == doctest::Approx(0.8125f));
+        CHECK_FALSE(rig.looper.canRedo());
+        rig.set(Looper::kUndo, 0);  // nothing to put back
+        CHECK(level() == doctest::Approx(0.8125f));
+        // The clip made from the loop is the loop that plays.
+        std::vector<float> l, r;
+        REQUIRE(rig.looper.copyLoop(l, r));
+        CHECK(l[2400] == doctest::Approx(0.8125f));
+    }
+
+    TEST_CASE("a dub cut short is undone whole, and a new recording forgets old dubs") {
+        Rig rig;
+        rig.set(Looper::kSync, 0);
+        rig.set(Looper::kMode, Looper::Record);
+        rig.run(400, 0.25f);  // four seconds, so the move takes a few blocks
+        rig.set(Looper::kMode, Looper::Play);
+        rig.run(1, 0.0f);
+        rig.set(Looper::kMode, Looper::Overdub);
+        rig.run(2, 0.5f);  // blocks 1 and 2 of the loop
+        CHECK(rig.looper.canUndo());
+        // While the loop is still moving over, a clip gets the dubbed part and the rest.
+        std::vector<float> l, r;
+        REQUIRE(rig.looper.copyLoop(l, r));
+        CHECK(l[kBlock + 100] == doctest::Approx(0.75f));
+        CHECK(l[100 * kBlock] == doctest::Approx(0.25f));
+        rig.set(Looper::kUndo, 1);  // still dubbing: what follows is a new dub
+        rig.run(1, 0.125f);         // block 3
+        rig.set(Looper::kMode, Looper::Play);
+        rig.out.clear();
+        rig.run(400, 0.0f);  // from block 4 round to block 3
+        CHECK(rig.out[100] == doctest::Approx(0.25f));                    // block 4, never dubbed
+        CHECK(rig.out[397 * kBlock + 100] == doctest::Approx(0.25f));     // block 1: its dub is gone
+        CHECK(rig.out[399 * kBlock + 100] == doctest::Approx(0.375f));    // block 3: the new dub
+        rig.set(Looper::kUndo, 0);
+        rig.set(Looper::kUndo, 1);
+        rig.out.clear();
+        rig.run(400, 0.0f);
+        CHECK(rig.out[399 * kBlock + 100] == doctest::Approx(0.25f));
+        // Stopping part way through a dub loses nothing.
+        rig.set(Looper::kUndo, 0);
+        rig.set(Looper::kMode, Looper::Stop);
+        rig.run(1, 0.0f);
+        rig.set(Looper::kMode, Looper::Overdub);
+        rig.run(1, 0.5f);
+        rig.set(Looper::kMode, Looper::Stop);
+        rig.run(1, 0.0f);
+        rig.set(Looper::kMode, Looper::Play);
+        rig.out.clear();
+        rig.run(400, 0.0f);
+        CHECK(rig.out[300] == doctest::Approx(0.75f));                    // block 0 with the dub
+        CHECK(rig.out[200 * kBlock] == doctest::Approx(0.25f));
+        // A new recording starts clean.
+        rig.set(Looper::kMode, Looper::Record);
+        rig.run(10, 0.5f);
+        rig.set(Looper::kMode, Looper::Play);
+        rig.run(1, 0.0f);
+        CHECK_FALSE(rig.looper.canUndo());
+        CHECK_FALSE(rig.looper.canRedo());
+    }
+
     TEST_CASE("with sync, recording starts and ends on bar lines of the track's clock") {
         Rig rig;  // 120 BPM, 4/4: a bar is 2 s = 200 blocks
         rig.playing = true;

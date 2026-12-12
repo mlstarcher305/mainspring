@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #pragma once
 
+#include <cstdint>
 #include <memory>
 #include <string>
 #include <vector>
@@ -18,11 +19,16 @@ namespace signalbox {
 // next bar line of the track's clock, so loops come out a whole number of
 // bars long.
 //
+// Each time Dub is switched on, the loop as it was is kept aside, so the last
+// dub can be taken out again (the "undo" parameter) and put back. Keeping it
+// aside costs nothing audible: the loop is moved over to a second buffer a
+// little at a time while it plays.
+//
 // The loop itself lives in memory only: it is not saved with the project.
 class Looper final : public Processor {
 public:
     enum Mode { Stop = 0, Record, Play, Overdub };
-    enum Param { kMode = 0, kLength, kSync, kFeedback, kLevel, kInput, kClear, kNumParams };
+    enum Param { kMode = 0, kLength, kSync, kFeedback, kLevel, kInput, kClear, kUndo, kNumParams };
     static constexpr double kMaxSeconds = 120.0;
 
     void prepare(double sampleRate, int maxBlockSize) override;
@@ -39,6 +45,9 @@ public:
     // What it is doing now, the loop's length and the place in it, in samples.
     // (The mode can trail the parameter while a change waits for a bar line.)
     Mode mode() const { return mode_; }
+    // Whether there is a last dub to take out, or one taken out to put back.
+    bool canUndo() const { return moving_ || (undoable_ && !undone_); }
+    bool canRedo() const { return !moving_ && undoable_ && undone_; }
     int64_t loopLength() const { return length_; }
     int64_t loopPosition() const { return position_; }
 
@@ -52,7 +61,27 @@ private:
 
     double sampleRate_ = 48000.0;
     int64_t capacity_ = 0;
-    std::vector<float> loop_[2];
+    void beginTake();
+    void moveChunk(int64_t chunk);
+    void applyUndo(int ask);
+    void forgetTakes();
+
+    // Two copies of the loop, [which][channel]: the one playing (cur_) and
+    // the one from before the last dub. While a dub's first round is under
+    // way (moving_), chunks already moved live in the other copy.
+    static constexpr int64_t kChunk = 64;
+    std::vector<float> loop_[2][2];
+    int cur_ = 0;
+    std::vector<uint8_t> moved_;    // per chunk of the loop, during a move
+    bool moving_ = false;
+    int64_t movedCount_ = 0;
+    int64_t moveCursor_ = 0;
+    int64_t moveTotal_ = 0;
+    int64_t filledOther_ = 0;       // filled_ of the copy that is not playing
+    bool undoable_ = false;         // the other copy holds the loop before the last dub
+    bool undone_ = false;           // ...and it is the one playing now
+    int undoParam_ = 0;
+    int undoAsk_ = 0;               // 1: undo, -1: redo, at the next block
     Mode wanted_ = Stop;
     Mode mode_ = Stop;
     Mode applied_ = Stop;  // the last asked-for mode that took effect
