@@ -7,7 +7,7 @@ import { connect } from '../../sdk/dist/index.js';
 import { withDaemon } from '../harness/daemon.mjs';
 import {
   MIN_DB, dbToGain, formatDb, formatTime, gainToDb, latestOnly, loopersOn, meterFill, parseDb, readSurface, setLevel, setMuted,
-  centsPlace, readReadouts, setLooperPlayback, tunersOn, undoLastDub,
+  centsPlace, harmonyAt, readReadouts, setLooperPlayback, tunersOn, undoLastDub,
 } from '../../web/remote/surface/surface.js';
 
 test('levels are decibels: conversions, text and typing', () => {
@@ -142,6 +142,27 @@ test('the surface shows tuners and can undo a looper\'s last dub', () =>
       assert.deepEqual({ reverse: again.reverse, half: again.half }, { reverse: true, half: true });
       await setLooperPlayback(ms, looper, 'half', false);
       assert.equal((await readSurface(ms)).loopers[0].half, false);
+    } finally {
+      ms.close();
+    }
+  }, { scene: 'examples/api-demo.json' }));
+
+test('the Clocks tab knows the chord playing, the next one and the key', () =>
+  withDaemon(async ({ url }) => {
+    const ms = await connect({ url, client: 'surface harmony test' });
+    try {
+      const id = (await ms.tracks.get({ track: 'bells' })).clock;
+      await ms.clocks.setKey({ clock: id, root: 0, scale: 'major' });
+      await ms.clocks.setKeyChanges({ clock: id, changes: [{ at: 8, root: 9, scale: 'minor' }] });
+      await ms.clocks.setChords({ clock: id, chords: [
+        { at: 0, root: 0, type: 'maj' }, { at: 4, root: 0, type: 'none' }, { at: 8, root: 9, type: 'min', bass: 7 }, { at: 10, root: 5, type: 'maj' },
+      ] });
+      const clock = (await readSurface(ms)).clocks.find((c) => c.id === id);
+      assert.deepEqual(harmonyAt(clock, 0), { key: 'C Major', chord: 'C', next: 'N.C.', nextIn: 4 });
+      assert.deepEqual(harmonyAt(clock, 5), { key: 'C Major', chord: '', next: 'Am/G', nextIn: 3 });
+      assert.deepEqual(harmonyAt(clock, 8), { key: 'A Minor', chord: 'Am/G', next: 'F', nextIn: 2 });
+      assert.deepEqual(harmonyAt(clock, 11), { key: 'A Minor', chord: 'F', next: '', nextIn: 0 });
+      assert.deepEqual(harmonyAt({ id: 'x' }, 3), { key: '', chord: '', next: '', nextIn: 0 });
     } finally {
       ms.close();
     }

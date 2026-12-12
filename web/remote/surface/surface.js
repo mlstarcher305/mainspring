@@ -95,6 +95,21 @@ export async function undoLastDub(ms, looper, dub) {
   }
 }
 
+/**
+ * The key and chords at a quarter of a clock (as clocks.list gives it): the key in force, the chord
+ * playing, the chord after it and how many quarters away that is. Empty strings where there is none.
+ */
+export function harmonyAt(clock, quarter) {
+  let key = clock.key?.name ?? '';
+  for (const k of clock.keyChanges ?? []) if (k.at <= quarter + 1e-9) key = k.name ?? '';
+  let now = null, next = null;
+  for (const c of clock.chords ?? []) {
+    if (c.at <= quarter + 1e-9) now = c;
+    else { next = c; break; }
+  }
+  return { key, chord: now && now.type !== 'none' ? now.name : '', next: next ? next.name : '', nextIn: next ? next.at - quarter : 0 };
+}
+
 /** Everything the surface shows, in one read. */
 export async function readSurface(ms) {
   const [{ tracks }, mixer, transport, { clocks }, cueList] = await Promise.all([
