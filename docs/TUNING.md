@@ -18,7 +18,11 @@ Click the key button on a clock's strip and open **Tuning**:
 - **Laid out from** picks the note the tuning starts on. That note keeps its usual pitch and the others
   are measured from it. A new tuning starts from the root of the clock's key, or from C.
 
-A clock in a tuning shows ≈ after its key, and the tooltip names the tuning.
+- **Concert pitch** sets what the A above middle C sounds at: 440 Hz as usual, 432, 415 for baroque pitch,
+  442 to 444 for orchestras that tune high. Every key moves by the same amount, in twelve equal steps or in
+  any of the tunings above, and it stays when you change the scale.
+
+A clock in a tuning or at another concert pitch shows ≈ after its key, and the tooltip names both.
 
 ## How the keys are laid out
 
@@ -57,7 +61,9 @@ await sb.clocks.setTuning({ clock: 'a', preset: '19equal' });
 await sb.clocks.setTuning({ clock: 'a', preset: 'just', root: 62 });        // pure intervals from D
 await sb.clocks.setTuning({ clock: 'a', cents: [240, 480, 720, 960, 1200], name: 'Five equal' });
 await sb.clocks.setTuning({ clock: 'a', scala: fs.readFileSync('bayati.scl', 'utf8') });
-await sb.clocks.setTuning({ clock: 'a' });                                    // twelve equal steps again
+await sb.clocks.setTuning({ clock: 'a', a4: 432 });                           // twelve equal steps at A = 432 Hz
+await sb.clocks.setTuning({ clock: 'a', preset: 'meantone', a4: 415 });       // a scale and concert pitch together
+await sb.clocks.setTuning({ clock: 'a' });                                    // twelve equal steps at 440 again
 const { tunings } = await sb.clocks.tunings();                                // the presets, with their cents
 ```
 
@@ -68,9 +74,12 @@ signalbox clocks tunings
 ```
 
 - `root` is a key number (60 is middle C, 69 the A at 440 Hz). Default 60.
-- The clock's state has `tuning: {id?, name, root, cents}` while it has one. Setting a tuning is one undo step.
+- `a4` is concert pitch in Hz, 380 to 480. Left out it is 440, so give it again when you change the scale.
+- The clock's state has `tuning: {id?, name, root, cents, a4}` while it has one (`cents` is empty when only
+  concert pitch is changed). Setting a tuning is one undo step.
 - In the project file a clock stores `"tuning": {"name": "19equal", "root": 60, "cents": [...]}`. The cents
-  are always written, so a file opens the same when a preset changes or does not exist.
+  are always written, so a file opens the same when a preset changes or does not exist. `"a4"` is written
+  when it is not 440.
 
 ## Not yet
 

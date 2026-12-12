@@ -27,12 +27,22 @@ struct Tuning {
     std::string name;           // a preset's id, a Scala file's description, or anything; only shown
     std::vector<double> cents;  // empty = twelve equal steps (no tuning)
     int root = 60;
+    // Concert pitch: what the A above middle C sounds at in twelve equal
+    // steps, in Hz. Anything but 440 moves every key by the same amount,
+    // with or without a scale in `cents`.
+    double a4 = 440.0;
 
-    bool active() const { return !cents.empty(); }
+    static constexpr double kMinA4 = 380.0, kMaxA4 = 480.0;
+
+    bool active() const { return !cents.empty() || a4 != 440.0; }
     // Where `key` sounds, as a MIDI pitch with a fraction (60.0 = middle C in
-    // twelve equal steps). Without a tuning, the key itself.
-    double pitch(int key) const;
-    bool operator==(const Tuning& o) const { return name == o.name && cents == o.cents && root == o.root; }
+    // twelve equal steps at 440). Without a tuning, the key itself.
+    double pitch(int key) const { return scalePitch(key) + shift(); }
+    // The same before concert pitch moves it: where the scale alone puts the key.
+    double scalePitch(int key) const;
+    // How far concert pitch moves every key, in semitones.
+    double shift() const;
+    bool operator==(const Tuning& o) const { return name == o.name && cents == o.cents && root == o.root && a4 == o.a4; }
     bool operator!=(const Tuning& o) const { return !(*this == o); }
 
     static constexpr int kMaxSteps = 512;

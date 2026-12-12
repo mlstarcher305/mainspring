@@ -144,7 +144,8 @@ public:
         juce::String tip = keyChanges_.empty() ? juce::String("The key of everything on this clock")
                                                : "The key here. This clock has " + juce::String(static_cast<int>(keyChanges_.size())) +
                                                      (keyChanges_.size() == 1 ? " key change" : " key changes");
-        if (tuning_.active()) tip += ". Tuning: " + tuningName(tuning_) + " from " + keyName(tuning_.root);
+        if (!tuning_.cents.empty()) tip += ". Tuning: " + tuningName(tuning_) + " from " + keyName(tuning_.root);
+        if (tuning_.a4 != 440.0) tip += ". A = " + juce::String(tuning_.a4, 1).trimCharactersAtEnd("0").trimCharactersAtEnd(".") + " Hz";
         key_.setTooltip(tip);
         num_.setSelectedId(c.baseMeter.numerator, juce::dontSendNotification);
         den_.setSelectedId(c.baseMeter.denominator, juce::dontSendNotification);
@@ -247,17 +248,27 @@ private:
         m.addSubMenu("Change key from this bar", here, barStart_ > 0.0);
         m.addItem(2, "Remove the key changes", !keyChanges_.empty());
         // The tuning: where the keys sound. Clips on this clock's tracks play in it.
-        juce::PopupMenu tuning, tuningRoots;
-        tuning.addItem(500, "Twelve equal steps", true, !tuning_.active());
+        juce::PopupMenu tuning, tuningRoots, concert;
+        const bool scaled = !tuning_.cents.empty();
+        tuning.addItem(500, "Twelve equal steps", true, !scaled);
         tuning.addSeparator();
         const auto& presets = tuningPresets();
         for (size_t i = 0; i < presets.size(); ++i)
-            tuning.addItem(501 + static_cast<int>(i), presets[i].name, true, tuning_.active() && tuning_.name == presets[i].id);
+            tuning.addItem(501 + static_cast<int>(i), presets[i].name, true, scaled && tuning_.name == presets[i].id);
         tuning.addSeparator();
-        tuning.addItem(590, "Scala file...", true, tuning_.active() && !findTuning(tuning_.name));
+        tuning.addItem(590, "Scala file...", true, scaled && !findTuning(tuning_.name));
         for (int i = 0; i < 12; ++i)
-            tuningRoots.addItem(600 + i, kNoteNames[static_cast<size_t>(i)], true, tuning_.active() && tuning_.root % 12 == i);
-        tuning.addSubMenu("Laid out from", tuningRoots, tuning_.active());
+            tuningRoots.addItem(600 + i, kNoteNames[static_cast<size_t>(i)], true, scaled && tuning_.root % 12 == i);
+        tuning.addSubMenu("Laid out from", tuningRoots, scaled);
+        // Concert pitch: what A above middle C sounds at.
+        bool listed = false;
+        for (size_t i = 0; i < std::size(kConcertPitches); ++i) {
+            listed = listed || tuning_.a4 == kConcertPitches[i];
+            concert.addItem(620 + static_cast<int>(i), "A = " + juce::String(kConcertPitches[i]) + " Hz", true, tuning_.a4 == kConcertPitches[i]);
+        }
+        if (!listed) concert.addItem(619, "A = " + juce::String(tuning_.a4, 1) + " Hz", false, true);
+        tuning.addSeparator();
+        tuning.addSubMenu("Concert pitch", concert, true, nullptr, tuning_.a4 != 440.0);
         m.addSeparator();
         m.addSubMenu("Tuning", tuning);
         m.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(key_),
@@ -301,6 +312,8 @@ private:
                         });
     }
 
+    static constexpr int kConcertPitches[] = {415, 430, 432, 435, 440, 442, 443, 444};
+
     static juce::String tuningName(const Tuning& t) {
         const TuningPreset* preset = findTuning(t.name);
         return preset ? juce::String(preset->name) : t.name.empty() ? juce::String("Custom") : juce::String(t.name);
@@ -314,9 +327,16 @@ private:
 
     void chooseTuning(int r) {
         // A new tuning starts from the root of the clock's key (or middle C); a change of tuning keeps the root.
-        const int root = tuning_.active() ? tuning_.root : 60 + (keyScale_.empty() ? 0 : keyRoot_);
+        const int root = !tuning_.cents.empty() ? tuning_.root : 60 + (keyScale_.empty() ? 0 : keyRoot_);
+        // A change of scale keeps the concert pitch, and the other way round.
         if (r == 500) {
-            setTuning({});
+            Tuning t;
+            t.a4 = tuning_.a4;
+            setTuning(std::move(t));
+        } else if (r >= 620 && r < 620 + static_cast<int>(std::size(kConcertPitches))) {
+            Tuning t = tuning_;
+            t.a4 = kConcertPitches[r - 620];
+            setTuning(std::move(t));
         } else if (r >= 600 && r < 612) {
             Tuning t = tuning_;
             t.root = 60 + (r - 600);
@@ -324,7 +344,7 @@ private:
         } else if (r == 590) {
             owner_.chooser_ = std::make_unique<juce::FileChooser>("Choose a Scala scale file", juce::File(), "*.scl");
             owner_.chooser_->launchAsync(juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles,
-                                         [safe = juce::Component::SafePointer<ClockRow>(this), root](const juce::FileChooser& fc) {
+                                         [safe = juce::Component::SafePointer<ClockRow>(this), root, a4 = tuning_.a4](const juce::FileChooser& fc) {
                                              const juce::File file = fc.getResult();
                                              if (!safe || !file.existsAsFile()) return;
                                              if (file.getSize() > 1024 * 1024) {
@@ -339,6 +359,7 @@ private:
                                              }
                                              if (t.name.empty()) t.name = file.getFileNameWithoutExtension().toStdString();
                                              t.root = root;
+                                             t.a4 = a4;
                                              safe->setTuning(std::move(t));
                                          });
         } else if (r > 500 && r <= 500 + static_cast<int>(tuningPresets().size())) {
@@ -347,6 +368,7 @@ private:
             t.name = preset.id;
             t.cents = preset.cents;
             t.root = root;
+            t.a4 = tuning_.a4;
             setTuning(std::move(t));
         }
     }

@@ -10,7 +10,9 @@
 
 namespace signalbox {
 
-double Tuning::pitch(int key) const {
+double Tuning::shift() const { return a4 == 440.0 ? 0.0 : 12.0 * std::log2(a4 / 440.0); }
+
+double Tuning::scalePitch(int key) const {
     if (cents.empty()) return key;
     const int n = static_cast<int>(cents.size());
     const int d = key - root;

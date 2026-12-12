@@ -85,6 +85,17 @@ TEST_SUITE("tuning") {
         CHECK(just.pitch(61) == doctest::Approx(57.0 + 3.86314));
         CHECK(just.pitch(45) == doctest::Approx(45.0));
         CHECK(just.pitch(52) == doctest::Approx(45.0 + 7.01955));
+
+        // Concert pitch moves every key alike, with a scale or without one.
+        Tuning low;
+        low.a4 = 220.0;
+        CHECK(low.active());
+        CHECK(low.pitch(69) == doctest::Approx(57.0));
+        low.a4 = 432.0;
+        CHECK(low.pitch(60) == doctest::Approx(60.0 - 0.317667));
+        just.a4 = 432.0;
+        CHECK(just.pitch(64) == doctest::Approx(57.0 + 7.01955 - 0.317667));
+        CHECK(just.scalePitch(64) == doctest::Approx(57.0 + 7.01955));
     }
 
     TEST_CASE("every preset is a tuning, and the names are unique") {
@@ -303,6 +314,18 @@ TEST_SUITE("tuning") {
         REQUIRE(s.setClockTuning(clock, {}, error));
         CHECK_FALSE(s.state().clocks.at(0).tuning.active());
         CHECK(s.toJson().find("\"tuning\"") == std::string::npos);
+
+        // Concert pitch alone is a tuning too: checked, saved and opened again.
+        Tuning concert;
+        concert.a4 = 500.0;
+        CHECK_FALSE(s.setClockTuning(clock, concert, error));
+        concert.a4 = 432.0;
+        REQUIRE_MESSAGE(s.setClockTuning(clock, concert, error), error);
+        Session third;
+        third.prepare(48000.0, 256, 0, 2);
+        REQUIRE(third.loadJson(s.toJson(), "", error));
+        CHECK(third.state().clocks.at(0).tuning.a4 == 432.0);
+        CHECK(third.state().clocks.at(0).tuning.cents.empty());
     }
 
     TEST_CASE("the built-in synth sounds the tuned pitch") {

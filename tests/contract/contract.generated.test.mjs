@@ -121,8 +121,10 @@ describe("clocks.setKey", () => {
 });
 
 describe("clocks.setTuning", () => {
-  test("example: Put clock a in quarter tones around A 440", () => withServer([], (s) => expectResult(s, "clocks.setTuning", {"clock":"a","preset":"24equal","root":69}, {"id":"a","bpm":120,"meter":{"numerator":4,"denominator":4},"link":null,"quarter":0,"bar":1,"beat":1,"tuning":{"id":"24equal","name":"24 equal steps (quarter tones)","root":69,"cents":[50,100,150,200,250,300,350,400,450,500,550,600,650,700,750,800,850,900,950,1000,1050,1100,1150,1200]}}, ["/tuning"])));
+  test("example: Put clock a in quarter tones around A 440", () => withServer([], (s) => expectResult(s, "clocks.setTuning", {"clock":"a","preset":"24equal","root":69}, {"id":"a","bpm":120,"meter":{"numerator":4,"denominator":4},"link":null,"quarter":0,"bar":1,"beat":1,"tuning":{"id":"24equal","name":"24 equal steps (quarter tones)","root":69,"cents":[50,100,150,200,250,300,350,400,450,500,550,600,650,700,750,800,850,900,950,1000,1050,1100,1150,1200],"a4":440}}, ["/tuning"])));
   test("emits clocks.changed", () => withServer([], (s) => expectEvent(s, "clocks.setTuning", {"clock":"a","preset":"24equal","root":69}, "clocks.changed")));
+  test("example: Tune clock a to A = 432 Hz, still in twelve equal steps", () => withServer([], (s) => expectResult(s, "clocks.setTuning", {"clock":"a","a4":432}, {"id":"a","bpm":120,"meter":{"numerator":4,"denominator":4},"link":null,"quarter":0,"bar":1,"beat":1,"tuning":{"name":"Twelve equal steps","root":60,"cents":[],"a4":432}}, ["/tuning"])));
+  test("emits clocks.changed", () => withServer([], (s) => expectEvent(s, "clocks.setTuning", {"clock":"a","a4":432}, "clocks.changed")));
   test('missing required params are refused', () => withServer([], (s) => expectError(s, "clocks.setTuning", {}, -32602)));
   test('unknown params are refused', () => withServer([], (s) => expectError(s, "clocks.setTuning", { notAParam: 1 }, -32602)));
 });
