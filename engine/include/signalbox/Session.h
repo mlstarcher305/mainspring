@@ -138,6 +138,7 @@ struct TrackInfo {
     bool midiInput = false;
     ClipPlayer player = ClipPlayer::Stretch;  // how tempo-following audio clips play
     Groove groove;  // swing on the track's MIDI
+    int mpeBendRange = 48;  // semitones of a full bend for notes with their own expression
     std::string midiOutput;     // MIDI output the track also plays into ("" for none)
     int midiOutputChannel = 0;  // 1-16 forces a channel, 0 keeps each message's own
     float peak = 0.0f;
@@ -460,6 +461,10 @@ public:
     bool setPlayer(const std::string& id, ClipPlayer player);
     // Swing for the track's MIDI clips (undoable). swing 0..0.75, grid 0.5
     // (eighths) or 0.25 (sixteenths); anything else is refused.
+    // MPE: how far a full pitch bend goes, in semitones (1 to 96, 48 is the
+    // MPE default), on the channels of notes with their own expression. Set
+    // it to what the instrument or controller uses. Undoable.
+    bool setMpeBendRange(const std::string& id, int semitones);
     bool setSwing(const std::string& id, double swing, double grid);
     // Sends the track's MIDI (clip notes and controllers, monitored live
     // input) to a named MIDI output as well as its instrument; "" for none.
@@ -1207,6 +1212,7 @@ private:
         Pattern pattern;
         bool hasPattern = false;
         Groove groove;
+        int mpeBendRange = 48;
         std::string midiOut;          // MIDI output device name, "" for none
         int midiOutChannel = 0;
         struct MidiFx {
@@ -1290,7 +1296,7 @@ private:
     void clickFromJson(const nlohmann::json& j);
     std::vector<HeardMidi> heardPhrase(const std::string& trackId) const;
     void notesFromPlayedMidi(const std::vector<RecordedMidi>& midi, int midiLatency, const std::string& clock, double qs, double qe,
-                             bool looped, std::vector<ClipNote>& notes, std::vector<ClipControl>& controls) const;
+                             bool looped, std::vector<ClipNote>& notes, std::vector<ClipControl>& controls, float bendRange = 48.0f) const;
     struct LoadJob {
         uint64_t generation = 0;
         bool preload = false;  // for preload_: kept, not installed
@@ -1343,6 +1349,10 @@ private:
     void syncLinks(TrackModel& m);
     // Drops the pattern text of clips whose notes no longer come from it (they were edited by hand).
     void checkPatterns(TrackModel& m);
+    // The key a track's patterns read their scale steps in: its clock's, or C major.
+    struct PatternKey patternKey(const std::string& clock) const;
+    // After a track's key changed from `was`: its pattern clips are read again in the new one.
+    void renderPatterns(TrackModel& m, const struct PatternKey& was);
     std::string newClipId();
     void clipsChanged(TrackModel& m);
     double clipEndQuarter(const TrackModel& m, const Clip& c) const;

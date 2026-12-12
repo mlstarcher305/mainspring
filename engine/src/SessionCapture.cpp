@@ -115,7 +115,7 @@ std::vector<Session::ClipRef> Session::captureMidi(const std::string& trackId, s
         if (qe <= qs + 1e-6) qe = clock->map->nextBarAtOrAfter(qs + 1e-3);
         std::vector<ClipNote> notes;
         std::vector<ClipControl> controls;
-        notesFromPlayedMidi(midi, latency, m.clock, qs, qe, false, notes, controls);
+        notesFromPlayedMidi(midi, latency, m.clock, qs, qe, false, notes, controls, static_cast<float>(m.mpeBendRange));
         heard_.erase(m.id);
         if (notes.empty()) continue;
         Clip c;

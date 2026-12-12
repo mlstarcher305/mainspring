@@ -135,6 +135,9 @@ public:
     std::atomic<int> midiOut{-1};
     std::atomic<int> midiOutChannel{0};
     std::atomic<int> player{static_cast<int>(ClipPlayer::Stretch)};
+    // MPE: how many semitones a full pitch bend is on the channels notes with
+    // their own expression play on (2 to 16). 48 is the MPE default.
+    std::atomic<int> mpeBendRange{48};
     // Sidechain: tracks render in passes, lowest first, so a track whose
     // effects listen to another track's signal (its key) renders after it
     // and hears the same block. 0 for a track that listens to nobody.
@@ -214,6 +217,8 @@ private:
     std::atomic<int> clockIndex_;
     int lastClock_ = -1;
     bool wasFrozen_ = false;
+    int bendRangeSent_ = 48;  // the bend range the instrument was last told
+    bool wasPlaying_ = false;
     std::array<uint16_t, 128> outHeld_{};  // per pitch, a bit per channel sent a note-on
     int outPort_ = -1;                     // the port those notes went to
     Pattern pattern_;

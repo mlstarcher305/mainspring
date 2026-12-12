@@ -1023,6 +1023,110 @@ TEST_CASE("the built-in synth bends each expressive note by itself") {
     CHECK(pitchOf({{0, 0xE0, 0x7F, 0x7F}, {0, 0x90, 57, 100}}) == doctest::Approx(220.0 * std::pow(2.0, 2.0 / 12.0)).epsilon(0.02));
 }
 
+TEST_CASE("MPE bend range: a track's setting scales the bends, is told to the instrument and is saved") {
+    // The bytes of a bend follow the range: 12 semitones is a quarter of 48 and half of 24.
+    Clip c;
+    c.length = 4.0;
+    ClipNote bent{0.0, 1.0, 60, 1.0f};
+    bent.expression = {{0.0, NoteExpression::Bend, 12.0f}};
+    c.notes = {bent};
+    auto firstBend = [&](float range) {
+        std::vector<ClipSet::Event> ev;
+        ClipSet::midiEvents(c, ev, ClipSet::kMaxEvents, range);
+        for (const auto& e : ev)
+            if ((e.status & 0xF0) == 0xE0) return (e.pitch | (e.velocity << 7)) - 8192;
+        return -1;
+    };
+    CHECK(firstBend(48.0f) == doctest::Approx(8191 / 4).epsilon(0.01));
+    CHECK(firstBend(24.0f) == doctest::Approx(8191 / 2).epsilon(0.01));
+    CHECK(firstBend(12.0f) == 8191);
+    CHECK(firstBend(2.0f) == 8191);  // further than the range goes: as far as it goes
+
+    // The built-in synth takes the range from RPN 0 on a member channel, for all of them.
+    auto pitchOf = [](std::vector<MidiEvent> events) {
+        SimpleSynth synth;
+        synth.prepare(48000.0, 256);
+        std::vector<float> l(256), r(256), all;
+        float* out[2] = {l.data(), r.data()};
+        TimeInfo time;
+        for (int block = 0; block < 96; ++block) {
+            std::fill(l.begin(), l.end(), 0.0f);
+            std::fill(r.begin(), r.end(), 0.0f);
+            synth.process(out, 2, 256, block == 0 ? std::span<const MidiEvent>(events) : std::span<const MidiEvent>(), time);
+            if (block >= 48) all.insert(all.end(), l.begin(), l.end());
+        }
+        int crossings = 0;
+        for (size_t i = 1; i < all.size(); ++i)
+            if (all[i - 1] < 0.0f && all[i] >= 0.0f) ++crossings;
+        return crossings * 48000.0 / static_cast<double>(all.size());
+    };
+    const int halfUp = 8192 + 8191 / 2;
+    const MidiEvent bendHalf{0, 0xE1, static_cast<uint8_t>(halfUp & 0x7F), static_cast<uint8_t>(halfUp >> 7)};
+    // Range 24 told on channel 3: half way up on channel 2 is an octave.
+    CHECK(pitchOf({{0, 0xB2, 101, 0}, {0, 0xB2, 100, 0}, {0, 0xB2, 6, 24}, bendHalf, {0, 0x91, 57, 100}}) ==
+          doctest::Approx(440.0).epsilon(0.02));
+    // Data entry for another parameter is not a bend range.
+    CHECK(pitchOf({{0, 0xB2, 101, 0}, {0, 0xB2, 100, 5}, {0, 0xB2, 6, 24}, bendHalf, {0, 0x91, 57, 100}}) ==
+          doctest::Approx(880.0).epsilon(0.02));
+
+    // A track's setting: sent as RPN 0 on channels 2 to 16 when it changes and when play starts.
+    Session s;
+    Spy* spy = nullptr;
+    s.registerSlotLoader("spy", [&spy](const SlotSpec&, double, int) {
+        SlotLoadResult r;
+        auto p = std::make_unique<Spy>();
+        spy = p.get();
+        r.processor = std::move(p);
+        return r;
+    }, true);
+    s.prepare(48000.0, 256, 0, 2);
+    REQUIRE(s.setSlot("t2", 0, {"spy", "", "", "", ""}));
+    const std::string clip = s.addMidiClip("t2", 0.0, 4.0, {});
+    REQUIRE(s.setClipNotes("t2", clip, {bent}));
+    auto ranges = [&] {
+        std::vector<int> told;
+        for (const auto& e : spy->events)
+            if ((e.status & 0xF0) == 0xB0 && (e.status & 0x0F) != 0 && e.data1 == 6) told.push_back(e.data2);
+        return told;
+    };
+    auto bendSent = [&] {
+        for (const auto& e : spy->events)
+            if ((e.status & 0xF0) == 0xE0 && (e.status & 0x0F) != 0) return (e.data1 | (e.data2 << 7)) - 8192;
+        return -1;
+    };
+    REQUIRE(spy);
+    CHECK_FALSE(s.setMpeBendRange("t2", 0));
+    CHECK_FALSE(s.setMpeBendRange("t2", 97));
+    CHECK_FALSE(s.setMpeBendRange("nope", 24));
+    REQUIRE(s.setMpeBendRange("t2", 24));
+    run(s, 0.02);
+    CHECK(ranges() == std::vector<int>(15, 24));
+    spy->events.clear();
+    s.play();
+    run(s, 0.2);
+    CHECK(ranges() == std::vector<int>(15, 24));  // told again as play starts on a clip with expression
+    CHECK(bendSent() == doctest::Approx(8191 / 2).epsilon(0.01));
+    s.stop();
+    s.stop();
+    run(s, 0.05);
+
+    for (const auto& t : s.state().tracks)
+        if (t.id == "t2") CHECK(t.mpeBendRange == 24);
+    std::string error;
+    Session again;
+    again.prepare(48000.0, 256, 0, 2);
+    REQUIRE(again.loadJson(s.toJson(), "", error));
+    for (const auto& t : again.state().tracks)
+        if (t.id == "t2") CHECK(t.mpeBendRange == 24);
+    REQUIRE(s.undo());
+    for (const auto& t : s.state().tracks)
+        if (t.id == "t2") CHECK(t.mpeBendRange == 48);
+    spy->events.clear();
+    s.play();
+    run(s, 0.2);
+    CHECK(bendSent() == doctest::Approx(8191 / 4).epsilon(0.01));
+}
+
 }  // TEST_SUITE
 
 TEST_CASE("deleting tracks and groups takes what is inside a group, in one undo step") {

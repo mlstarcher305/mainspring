@@ -69,7 +69,10 @@ private:
     void noteOff(int note, int channel);
     void bendChanged(int channel);
     // Per MIDI channel, for notes with their own expression (MPE): bend in
-    // semitones (channel 1 bends two, the others 48), pressure and timbre.
+    // semitones (channel 1 bends two, the others 48 unless RPN 0 on one of
+    // them says otherwise), pressure and timbre.
+    float memberBendRange_ = 48.0f;
+    std::array<uint8_t, 16> rpnMsb_{}, rpnLsb_{};
     std::array<float, 16> bend_{};
     std::array<float, 16> pressure_{};
     std::array<float, 16> timbre_{};

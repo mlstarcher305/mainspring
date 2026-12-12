@@ -52,7 +52,7 @@ bool Session::setClipPattern(const std::string& trackId, const std::string& clip
         cycle = clock ? clock->meter.quartersPerBar() : 4.0;
     }
     if (!std::isfinite(cycle)) cycle = 4.0;
-    const PatternNotes made = patternNotes(trimmed, cycle);
+    const PatternNotes made = patternNotes(trimmed, cycle, 0.8f, patternKey(m->clock));
     if (!made.ok) {
         error = made.error;
         // Counted in the text as it was given.
@@ -71,8 +71,35 @@ void Session::checkPatterns(TrackModel& m) {
     if (applying_) return;
     for (auto& c : m.clips) {
         if (c.pattern.empty()) continue;
-        if (c.type != Clip::Type::Midi || !madeBy(c, patternNotes(c.pattern, c.patternCycle))) c.pattern.clear();
+        if (c.type != Clip::Type::Midi || !madeBy(c, patternNotes(c.pattern, c.patternCycle, 0.8f, patternKey(m.clock))))
+            c.pattern.clear();
     }
+}
+
+PatternKey Session::patternKey(const std::string& clock) const {
+    PatternKey key;
+    const ClockModel* c = findClockModel(clock);
+    if (const ScaleDef* def = c && !c->keyScale.empty() ? findScale(c->keyScale) : nullptr) {
+        key.root = c->keyRoot;
+        key.mask = def->mask;
+    }
+    return key;
+}
+
+void Session::renderPatterns(TrackModel& m, const PatternKey& was) {
+    const PatternKey now = patternKey(m.clock);
+    if (now.root == was.root && now.mask == was.mask) return;
+    bool any = false;
+    for (auto& c : m.clips) {
+        if (c.pattern.empty() || c.type != Clip::Type::Midi) continue;
+        // Still as the text made it in the old key (not edited by hand since).
+        if (!madeBy(c, patternNotes(c.pattern, c.patternCycle, 0.8f, was))) continue;
+        PatternNotes made = patternNotes(c.pattern, c.patternCycle, 0.8f, now);
+        if (!made.ok || madeBy(c, made)) continue;  // a step that leaves the 128 notes keeps the old notes
+        c.notes = std::move(made.notes);
+        any = true;
+    }
+    if (any) clipsChanged(m);
 }
 
 }  // namespace signalbox

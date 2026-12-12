@@ -315,4 +315,80 @@ TEST_CASE("a linked copy of a pattern clip follows its text") {
     CHECK(clip(a).notes.size() == 2);
 }
 
+TEST_CASE("steps of the key: s1 s3 s5 follow the key the pattern is read in") {
+    auto pitches = [](const std::string& text, PatternKey key = {}) {
+        const auto p = patternNotes(text, 4.0, 0.8f, key);
+        REQUIRE_MESSAGE(p.ok, p.error);
+        std::vector<int> v;
+        for (const auto& n : p.notes) v.push_back(n.pitch);
+        return v;
+    };
+    // C major unless told.
+    CHECK(pitches("s1 s3 s5 s8") == std::vector<int>{60, 64, 67, 72});
+    CHECK(pitches("s0 s-1 s-6") == std::vector<int>{59, 57, 48});
+    CHECK(pitches("s15") == std::vector<int>{84});
+    // A minor: 0 2 3 5 7 8 10 above A.
+    const PatternKey aMinor{9, 0x05AD};
+    CHECK(pitches("s1 s3 s5 s7", aMinor) == std::vector<int>{69, 72, 76, 79});
+    // The key's own chords: every other note of the scale.
+    CHECK(pitches("s1'") == std::vector<int>{60, 64, 67});
+    CHECK(pitches("s2'") == std::vector<int>{62, 65, 69});      // D minor
+    CHECK(pitches("s5'7") == std::vector<int>{67, 71, 74, 77});  // G7
+    CHECK(pitches("s1'9").size() == 5);
+    CHECK(pitches("s1'", aMinor) == std::vector<int>{69, 72, 76});
+    // A scale of five notes comes round after five steps.
+    const PatternKey cPenta{0, 0x0295};  // 0 2 4 7 9
+    CHECK(pitches("s1 s5 s6", cPenta) == std::vector<int>{60, 69, 72});
+    // The other marks work on steps as on any note, and drum names starting with s still are drums.
+    CHECK(pitches("s1*2 [s3,s5] sn sd sh") == std::vector<int>{60, 60, 64, 67, 38, 38, 70});
+    CHECK_FALSE(patternNotes("s", 4.0).ok);
+    CHECK_FALSE(patternNotes("s1'maj", 4.0).ok);
+    CHECK_FALSE(patternNotes("s123", 4.0).ok);
+    CHECK_FALSE(patternNotes("s99", 4.0).ok);
+    CHECK_FALSE(patternNotes("s-", 4.0).ok);
+}
+
+TEST_CASE("a pattern in steps is read again when its clock's key changes") {
+    Session s;
+    s.prepare(48000.0, 256, 0, 2);
+    std::string error;
+    const std::string steps = s.addMidiClip("t2", 0.0, 4.0, {});
+    const std::string plain = s.addMidiClip("t2", 4.0, 4.0, {});
+    const std::string edited = s.addMidiClip("t2", 8.0, 4.0, {});
+    REQUIRE(s.setClipPattern("t2", steps, "s1 s3 s5", 0.0, error));
+    REQUIRE(s.setClipPattern("t2", plain, "c4 e4 g4", 0.0, error));
+    auto clip = [&](const std::string& id) {
+        for (const auto& t : s.state().tracks)
+            for (const auto& c : t.clips)
+                if (c.id == id) return c;
+        return Clip{};
+    };
+    auto pitches = [&](const std::string& id) {
+        std::vector<int> v;
+        for (const auto& n : clip(id).notes) v.push_back(n.pitch);
+        return v;
+    };
+    CHECK(pitches(steps) == std::vector<int>{60, 64, 67});  // no key yet: C major
+
+    const std::string clock = s.state().clocks.front().id;
+    REQUIRE_MESSAGE(s.setClockKey(clock, 2, "minor", error), error);  // D minor
+    CHECK(pitches(steps) == std::vector<int>{62, 65, 69});
+    CHECK(clip(steps).pattern == "s1 s3 s5");
+    CHECK(pitches(plain) == std::vector<int>{60, 64, 67});  // note names stay where they are
+    CHECK(clip(plain).pattern == "c4 e4 g4");
+    // One undo step takes the key and the notes back together.
+    REQUIRE(s.undo());
+    CHECK(pitches(steps) == std::vector<int>{60, 64, 67});
+    CHECK(clip(steps).pattern == "s1 s3 s5");
+    REQUIRE(s.redo());
+    CHECK(pitches(steps) == std::vector<int>{62, 65, 69});
+
+    // A new pattern is read in the key at once, and taking the key away goes back to C major.
+    REQUIRE(s.setClipPattern("t2", edited, "s1'", 0.0, error));
+    CHECK(pitches(edited) == std::vector<int>{62, 65, 69});
+    REQUIRE(s.setClockKey(clock, 0, "", error));
+    CHECK(pitches(edited) == std::vector<int>{60, 64, 67});
+    CHECK(pitches(steps) == std::vector<int>{60, 64, 67});
+}
+
 }  // TEST_SUITE

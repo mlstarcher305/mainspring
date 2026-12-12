@@ -46,12 +46,63 @@ const DrumName kDrums[] = {{"bd", 36}, {"kick", 36}, {"rim", 37}, {"rs", 37}, {"
 
 // A word: a drum name, a MIDI note number, or a note name with an optional
 // octave (c4 = 60, no octave = 4) and an optional chord after ' (c4'min7).
-bool wordPitches(const std::string& word, std::vector<int>& out, std::string& why) {
+// A step of the key: s1 is its first note (in the octave from middle C up),
+// s3 its third, s8 the first again an octave higher, s0 and s-1 the notes
+// below. s1' is the key's own triad on that step (every other note of the
+// scale), s1'7 its seventh chord and s1'9 its ninth.
+bool stepPitches(const std::string& word, const PatternKey& key, std::vector<int>& out, std::string& why) {
+    std::vector<int> scale;  // semitones above the root
+    for (int i = 0; i < 12; ++i)
+        if (key.mask >> i & 1) scale.push_back(i);
+    if (scale.empty()) scale = {0, 2, 4, 5, 7, 9, 11};
+    std::string number = word.substr(1), chord;
+    if (const auto q = number.find('\''); q != std::string::npos) {
+        chord = number.substr(q);
+        number = number.substr(0, q);
+    }
+    const bool negative = !number.empty() && number[0] == '-';
+    const std::string digits = negative ? number.substr(1) : number;
+    if (digits.empty() || digits.size() > 2 || !std::all_of(digits.begin(), digits.end(), [](char ch) {
+            return std::isdigit(static_cast<unsigned char>(ch)) != 0;
+        })) {
+        why = "'" + word + "' is not a step of the key (s1, s5, s-2)";
+        return false;
+    }
+    int tones = 1;
+    if (chord == "'") tones = 3;
+    else if (chord == "'7") tones = 4;
+    else if (chord == "'9") tones = 5;
+    else if (!chord.empty()) {
+        why = "A step's chord is written s1' (a triad), s1'7 or s1'9";
+        return false;
+    }
+    const int step = (negative ? -1 : 1) * std::stoi(digits) - 1;  // 0 is the key's first note
+    const int size = static_cast<int>(scale.size());
+    out.clear();
+    for (int t = 0; t < tones; ++t) {
+        const int at = step + t * 2;
+        const int octave = at >= 0 ? at / size : -((-at + size - 1) / size);
+        const int pitch = 60 + ((key.root % 12) + 12) % 12 + octave * 12 + scale[static_cast<size_t>(at - octave * size)];
+        if (pitch < 0 || pitch > 127) {
+            if (t == 0) {
+                why = "'" + word + "' is outside the 128 MIDI notes";
+                return false;
+            }
+            break;
+        }
+        out.push_back(pitch);
+    }
+    return true;
+}
+
+bool wordPitches(const std::string& word, const PatternKey& key, std::vector<int>& out, std::string& why) {
     for (const auto& d : kDrums)
         if (word == d.name) {
             out = {d.note};
             return true;
         }
+    if (word.size() > 1 && word[0] == 's' && (std::isdigit(static_cast<unsigned char>(word[1])) != 0 || word[1] == '-'))
+        return stepPitches(word, key, out, why);
     if (!word.empty() && (std::isdigit(static_cast<unsigned char>(word[0])) != 0)) {
         for (char ch : word)
             if (std::isdigit(static_cast<unsigned char>(ch)) == 0) {
@@ -125,7 +176,7 @@ bool wordPitches(const std::string& word, std::vector<int>& out, std::string& wh
 
 class Parser {
 public:
-    explicit Parser(const std::string& text) : s_(text) {}
+    Parser(const std::string& text, PatternKey key) : s_(text), key_(key) {}
 
     NodePtr parse() {
         NodePtr root = sequence('\0');
@@ -135,6 +186,7 @@ public:
 
 private:
     const std::string& s_;
+    PatternKey key_;
     size_t pos_ = 0;
     int depth_ = 0;
 
@@ -294,7 +346,7 @@ private:
             node = std::make_unique<Node>();
             node->kind = Node::Notes;
             std::string why;
-            if (!wordPitches(word, node->pitches, why)) throw Fail{why, static_cast<int>(from)};
+            if (!wordPitches(word, key_, node->pitches, why)) throw Fail{why, static_cast<int>(from)};
         }
         // What follows, in any order: *n /n (k,n,r) ?p ^v @w !n
         for (;;) {
@@ -513,7 +565,7 @@ struct Render {
 
 }  // namespace
 
-PatternNotes patternNotes(const std::string& text, double cycleQuarters, float velocity) {
+PatternNotes patternNotes(const std::string& text, double cycleQuarters, float velocity, PatternKey key) {
     PatternNotes r;
     if (text.size() > kMaxPatternText) {
         r.error = "A pattern is at most " + std::to_string(kMaxPatternText) + " characters";
@@ -526,7 +578,7 @@ PatternNotes patternNotes(const std::string& text, double cycleQuarters, float v
     }
     NodePtr root;
     try {
-        root = Parser(text).parse();
+        root = Parser(text, key).parse();
     } catch (const Fail& f) {
         r.error = f.what;
         r.errorAt = f.at;

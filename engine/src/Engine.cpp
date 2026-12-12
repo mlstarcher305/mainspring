@@ -415,6 +415,19 @@ void Track::render(const Clock& clock, int64_t startSample, int numFrames, bool 
         }
         mpeUsed_ = clips && clips->mpe;
     }
+    // The bend range of the channels notes with their own expression play
+    // on: told to the instrument (RPN 0 on channels 2 to 16) when it changes
+    // and whenever play starts on clips that use it.
+    const int bendRange = std::clamp(mpeBendRange.load(std::memory_order_relaxed), 1, 96);
+    if (bendRange != bendRangeSent_ || (playing && !wasPlaying_ && clips && clips->mpe)) {
+        bendRangeSent_ = bendRange;
+        for (uint8_t ch = 1; ch < 16; ++ch) {
+            midi_.push_back({0, static_cast<uint8_t>(0xB0 | ch), 101, 0});
+            midi_.push_back({0, static_cast<uint8_t>(0xB0 | ch), 100, 0});
+            midi_.push_back({0, static_cast<uint8_t>(0xB0 | ch), 6, static_cast<uint8_t>(bendRange)});
+        }
+    }
+    wasPlaying_ = playing;
     if (frozen.load(std::memory_order_relaxed)) {
         // The frozen render is plain audio: nothing else runs.
         wasFrozen_ = true;
@@ -522,7 +535,8 @@ void tidyExpression(std::vector<NoteExpression>& points) {
     if (points.size() > 4096) points.resize(4096);
 }
 
-void ClipSet::midiEvents(const Clip& c, std::vector<Event>& out, size_t maxEvents) {
+void ClipSet::midiEvents(const Clip& c, std::vector<Event>& out, size_t maxEvents, float bendRange) {
+    if (!(bendRange >= 1.0f)) bendRange = NoteExpression::kBendRange;
     if (!(c.length > 0) || !std::isfinite(c.length)) return;
     auto full = [&] { return out.size() + 2 > maxEvents; };
     // Note expression (MPE): when any note of the clip has some, every note
@@ -532,8 +546,8 @@ void ClipSet::midiEvents(const Clip& c, std::vector<Event>& out, size_t maxEvent
     for (const auto& n : c.notes) mpe = mpe || !n.expression.empty();
     std::array<double, 15> freeAt;
     freeAt.fill(-1e18);
-    auto bendBytes = [](float semitones, uint8_t& lsb, uint8_t& msb) {
-        const float x = std::clamp(semitones / NoteExpression::kBendRange, -1.0f, 1.0f);
+    auto bendBytes = [bendRange](float semitones, uint8_t& lsb, uint8_t& msb) {
+        const float x = std::clamp(semitones / bendRange, -1.0f, 1.0f);
         const int v = std::clamp(static_cast<int>(std::lround(8192.0f + x * 8191.0f)), 0, 16383);
         lsb = static_cast<uint8_t>(v & 0x7F);
         msb = static_cast<uint8_t>(v >> 7);
@@ -665,7 +679,7 @@ double warpQuarterAt(const std::vector<WarpPoint>& warp, double sampleRate, doub
     return lo->quarter + x * (hi->quarter - lo->quarter);
 }
 
-std::unique_ptr<ClipSet> ClipSet::build(const std::vector<Clip>& clips, const Groove& groove) {
+std::unique_ptr<ClipSet> ClipSet::build(const std::vector<Clip>& clips, const Groove& groove, float bendRange) {
     auto set = std::make_unique<ClipSet>();
     std::vector<Event> local;
     for (const auto& c : clips) {
@@ -673,7 +687,7 @@ std::unique_ptr<ClipSet> ClipSet::build(const std::vector<Clip>& clips, const Gr
         if (c.type == Clip::Type::Midi) {
             local.clear();
             if (set->events.size() >= kMaxEvents) continue;
-            midiEvents(c, local, kMaxEvents - set->events.size());
+            midiEvents(c, local, kMaxEvents - set->events.size(), bendRange);
             for (const auto& n : c.notes) set->mpe = set->mpe || !n.expression.empty();
             for (auto e : local) {
                 e.quarter = groove.warp(e.quarter + c.start);
@@ -809,7 +823,7 @@ void Engine::moveTrack(int from, int to) {
 
 void Engine::setTrackClips(int index, const std::vector<Clip>& clips, const Groove& groove) {
     if (index < 0 || index >= numTracks()) return;
-    auto set = ClipSet::build(clips, groove);
+    auto set = ClipSet::build(clips, groove, static_cast<float>(track(index).mpeBendRange.load(std::memory_order_relaxed)));
     for (const auto& r : set->regions)
         if (r.stretch) {
             track(index).ensureStretch();
