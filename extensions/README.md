@@ -40,6 +40,7 @@ its settings.
 | [Project snapshots](snapshots/) | Program | Periodic work with `project.get`, keeping files outside the extension folder | project |
 | [DMX lights](dmx/) | Output driver + signal track types + view | An output driver: a port, track types, frames sent at their timestamps over Art-Net or DMX USB Pro; a panel with a light preview (a mirror port) and curve editor | signals, tracks, clocks, transport |
 | [OSC out](osc-out/) | Output driver + signal track types | A second output driver, for anything that speaks OSC (TouchDesigner, Max, Pure Data, QLab, robots on a microcontroller): curves as float messages, cues as messages, a dependency-free OSC encoder | signals, tracks |
+| [Serial out](serial-out/) | Output driver + signal track types | A third output driver, for an Arduino or any USB serial device: curves and cues as lines of text, a device that can be unplugged and put back | signals, tracks |
 | [Setlist](setlist/) | View + program | Performance mode: preloading the next song, show-safe, and a panel that talks to its process over the message bus | project, transport, show |
 
 ## Running the tests

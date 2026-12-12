@@ -10946,7 +10946,7 @@ Point a modulator at a control, or change how far it moves it. Adds or changes t
 |---|---|---|---|
 | `strip` | `StripId` | yes | The track or group. (1 to 64 characters) |
 | `id` | `string` | yes | The modulator's id, as in mixer.modulators. |
-| `target` | `string` | yes | gain, pan, send:N or param:SLOT:ID. |
+| `target` | `string` | yes | gain, pan, send:N, param:SLOT:ID or intensity:GROUP. |
 | `amount` | `number` | yes | -1 to 1; 0 removes the route. (≥ -1, ≤ 1) |
 
 Result: `Modulators`
@@ -17706,7 +17706,7 @@ type Template = {
 
 ```ts
 type ModulatorRoute = {
-  /** What it moves: "gain", "pan", "send:N" (N 0 to 3, tracks only) or "param:SLOT:ID" (a parameter of the device in a slot, as in mixer.parameters). */
+  /** What it moves: "gain", "pan", "send:N" (N 0 to 3, tracks only), "param:SLOT:ID" (a parameter of the device in a slot, as in mixer.parameters) or "intensity:GROUP" (the intensity of a group of lights or other signal tracks, from a modulator on any track or sum group: sound-reactive lights). */
   target: string;
   /** How far, -1 to 1. Gain and sends are scaled by 1 + output x amount; pan is shifted by output x amount; a parameter is shifted by output x amount x its range. */
   amount: number;

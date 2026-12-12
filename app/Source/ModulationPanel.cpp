@@ -139,6 +139,11 @@ juce::String ModulationPanel::targetName(const std::string& target) const {
     if (target == "gain") return "Volume";
     if (target == "pan") return "Pan";
     if (target.rfind("send:", 0) == 0) return "Send " + juce::String(target[5] - '0' + 1);
+    if (target.rfind("intensity:", 0) == 0) {
+        for (const auto& g : session_.groups())
+            if (g.id == target.substr(10)) return juce::String(g.name) + " intensity";
+        return "Intensity";
+    }
     const auto colon = target.find(':', 6);
     if (target.rfind("param:", 0) != 0 || colon == std::string::npos) return juce::String(target);
     const int slot = std::atoi(target.substr(6, colon - 6).c_str());
@@ -177,6 +182,11 @@ void ModulationPanel::targetMenu() {
         for (int i = 0; i < static_cast<int>(info.sends.size()); ++i) item(sends, "Send " + juce::String(i + 1), "send:" + std::to_string(i));
         m.addSubMenu("Sends", sends);
     }
+    // Groups of lights and other signals: their intensity.
+    juce::PopupMenu lights;
+    for (const auto& g : session_.groups())
+        if (g.holdsSignal) item(lights, juce::String(g.name), "intensity:" + g.id);
+    if (lights.getNumItems() > 0) m.addSubMenu("Intensity of", lights);
     bool any = false;
     for (int slot = 0; slot < static_cast<int>(info.slotBypass.size()); ++slot) {
         const auto params = session_.parameters(strip_, slot);

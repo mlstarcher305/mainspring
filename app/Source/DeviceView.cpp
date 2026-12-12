@@ -1661,7 +1661,7 @@ void DeviceView::paint(juce::Graphics& g) {
     g.fillAll(T().window);
     g.setColour(T().border);
     g.drawHorizontalLine(kTopBar - 1, 0.0f, static_cast<float>(getWidth()));
-    if (cardList_.empty() && fxList_.empty() && !strip_.empty()) {
+    if (cardList_.empty() && fxList_.empty() && !modPanel_ && !strip_.empty()) {
         g.setColour(T().textDim);
         g.setFont(T().font(T().fontSize, false));
         g.drawText("No devices", viewport_.getBounds(), juce::Justification::centred);

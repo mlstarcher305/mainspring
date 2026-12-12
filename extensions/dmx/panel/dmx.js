@@ -12,7 +12,56 @@ export const LIGHT_TYPES = [
   { id: 'rgb', name: 'RGB light (3 channels)', lanes: [['r', 'Red'], ['g', 'Green'], ['b', 'Blue']] },
   { id: 'rgbw', name: 'RGBW light (4 channels)', lanes: [['r', 'Red'], ['g', 'Green'], ['b', 'Blue'], ['w', 'White']] },
   { id: 'dim-rgb', name: 'Dimmer + RGB (4 channels)', lanes: [['dim', 'Dimmer'], ['r', 'Red'], ['g', 'Green'], ['b', 'Blue']] },
+  { id: 'dim-rgb-strobe', name: 'Dimmer + RGB + strobe (5 channels)', lanes: [['dim', 'Dimmer'], ['r', 'Red'], ['g', 'Green'], ['b', 'Blue'], ['strobe', 'Strobe']] },
+  { id: 'rgbaw-uv', name: 'RGBAW + UV light (6 channels)', lanes: [['r', 'Red'], ['g', 'Green'], ['b', 'Blue'], ['a', 'Amber'], ['w', 'White'], ['uv', 'UV']] },
 ];
+
+const DIMMER = /^(dim|dimmer|level|intensity|master)$/i;
+const CENTRED = /^(pan|tilt)$/i;
+
+/**
+ * A fixture someone described in the settings, as a light type:
+ *   { "id": "spot", "name": "Mini spot", "channels": ["Pan", "Tilt", "Dimmer", {"name": "Gobo", "default": 0}] }
+ * Channels are in DMX order. A channel is a name, or {name, id, default, level}.
+ * Throws with a plain reason when it cannot be used.
+ */
+export function fixtureType(def) {
+  const id = String(def?.id ?? '').trim().toLowerCase();
+  if (!/^[a-z0-9][a-z0-9-]{0,39}$/.test(id)) throw new Error(`a fixture id is letters, digits and dashes (got "${def?.id ?? ''}")`);
+  if (LIGHT_TYPES.some((t) => t.id === id)) throw new Error(`"${id}" is a built-in light type; pick another id`);
+  const channels = Array.isArray(def.channels) ? def.channels : [];
+  if (channels.length < 1 || channels.length > 64) throw new Error(`fixture "${id}" needs 1 to 64 channels`);
+  const seen = new Set();
+  const lanes = channels.map((c, i) => {
+    const name = String(typeof c === 'string' ? c : c?.name ?? '').trim();
+    if (!name) throw new Error(`fixture "${id}": channel ${i + 1} has no name`);
+    let lane = String((typeof c === 'object' && c.id) || name).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || `ch${i + 1}`;
+    while (seen.has(lane)) lane += '-2';
+    seen.add(lane);
+    const extra = {};
+    const def0 = typeof c === 'object' && Number.isFinite(c.default) ? c.default : CENTRED.test(name) ? 128 : 0;
+    if (def0) extra.default = Math.max(0, Math.min(255, Math.round(def0)));
+    if (typeof c === 'object' && typeof c.level === 'boolean') extra.level = c.level;
+    return [lane, name, extra];
+  });
+  const name = String(def.name ?? '').trim() || id;
+  return { id, name: `${name} (${lanes.length} channel${lanes.length === 1 ? '' : 's'})`, lanes, custom: true };
+}
+
+/** The built-in types and the usable fixtures from the settings; problems go to `complain`. */
+export function allTypes(fixtures, complain = () => {}) {
+  const types = [...LIGHT_TYPES];
+  for (const def of Array.isArray(fixtures) ? fixtures : []) {
+    try {
+      const t = fixtureType(def);
+      if (types.some((x) => x.id === t.id)) throw new Error(`fixture "${t.id}" is listed twice`);
+      types.push(t);
+    } catch (e) {
+      complain(e.message);
+    }
+  }
+  return types;
+}
 
 /** "U/C" with universe 1.. and channel 1..512; returns null for anything else. */
 export function parseAddress(address) {
@@ -28,16 +77,17 @@ export function formatAddress(universe, channel) {
   return `${universe}/${channel}`;
 }
 
-/** The lanes for a light type patched at universe/start channel. */
-export function lanesFor(typeId, universe = 1, start = 1) {
-  const t = LIGHT_TYPES.find((x) => x.id === typeId);
-  if (!t) throw new Error(`unknown light type ${typeId}`);
+/** The lanes for a light type (its id, or a type from allTypes) patched at universe/start channel. */
+export function lanesFor(type, universe = 1, start = 1) {
+  const t = typeof type === 'string' ? LIGHT_TYPES.find((x) => x.id === type) : type;
+  if (!t) throw new Error(`unknown light type ${type}`);
   // Lanes marked level follow a signal group's intensity: the dimmer channel when the
-  // light has one, otherwise every colour channel (they carry the brightness).
-  const hasDimmer = t.lanes.some(([id]) => id === 'level' || id === 'dim');
-  return t.lanes.map(([id, name], i) => ({
-    id, name, kind: 'curve', min: 0, max: 255, default: 0,
-    level: hasDimmer ? id === 'level' || id === 'dim' : true,
+  // light has one, otherwise every colour channel (they carry the brightness). Channels
+  // that move or pick something (pan, a gobo wheel) never do.
+  const hasDimmer = t.lanes.some(([id, name]) => DIMMER.test(id) || DIMMER.test(name));
+  return t.lanes.map(([id, name, extra = {}], i) => ({
+    id, name, kind: 'curve', min: 0, max: 255, default: extra.default ?? 0,
+    level: extra.level ?? (hasDimmer ? DIMMER.test(id) || DIMMER.test(name) : !t.custom || /^(r|g|b|a|w|uv|red|green|blue|amber|white|lime|cyan|magenta|yellow)$/i.test(id)),
     address: formatAddress(universe, Math.min(512, start + i)), points: [],
   }));
 }

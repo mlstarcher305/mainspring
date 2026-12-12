@@ -280,6 +280,7 @@ double Session::heardQuarter(const std::string& clock, double atMs, bool& playin
 }
 
 void Session::pumpSignals(double nowMs) {
+    const auto shifts = SessionMixer::intensityShifts(*this);
     for (const PortInfo& port : ports_) {
         PortRun& run = portRuns_[port.id];
         const double period = 1000.0 / port.rateHz;
@@ -305,7 +306,10 @@ void Session::pumpSignals(double nowMs) {
                 for (size_t hops = 0; hops <= mixer_->buses.size(); ++hops) {
                     const BusModel* g = mixer_->group(at);
                     if (!g) break;
-                    intensity *= mixer_->intensityOf(*g);
+                    double own = mixer_->intensityOf(*g);
+                    if (const auto shift = shifts.find(g->id); shift != shifts.end())
+                        own = std::clamp(own + static_cast<double>(shift->second), 0.0, 1.0);
+                    intensity *= own;
                     groupMuted = groupMuted || g->muted;
                     if (trackPort.empty()) trackPort = g->port;
                     at = g->strip.output;

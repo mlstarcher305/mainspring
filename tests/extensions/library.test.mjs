@@ -20,7 +20,7 @@ test('an extension lists what it adds: signal track types, its output and hardwa
     const dmx = byId(items, 'extension:org.signalbox.dmx');
     assert.ok(dmx, 'the extension is listed');
     assert.equal(items[0].type, 'extension', 'extensions come first');
-    assert.equal(dmx.version, '0.1.0');
+    assert.equal(dmx.version, '0.2.0');
     assert.ok(dmx.hardware.includes('ENTTEC DMX USB Pro'));
     const addTypes = dmx.adds.map((a) => a.type);
     for (const t of ['panel', 'track type', 'output', 'hardware']) assert.ok(addTypes.includes(t), `adds a ${t}`);

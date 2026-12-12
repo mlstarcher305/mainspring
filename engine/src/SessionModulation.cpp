@@ -17,9 +17,11 @@ namespace signalbox {
 
 namespace {
 
-// "gain", "pan", "send:N" or "param:SLOT:ID" (the slot need not exist yet).
+// "gain", "pan", "send:N", "param:SLOT:ID" (the slot need not exist yet) or
+// "intensity:GROUP" (the intensity of a group of lights, on any strip).
 bool routeTargetOk(const std::string& t) {
     if (t == "gain" || t == "pan") return true;
+    if (t.rfind("intensity:", 0) == 0) return t.size() > 10 && t.size() <= 26;
     if (t.rfind("send:", 0) == 0) return t.size() == 6 && t[5] >= '0' && t[5] < '0' + kMaxSends;
     if (t.rfind("param:", 0) == 0) {
         const auto colon = t.find(':', 6);
@@ -58,7 +60,7 @@ bool tidy(ModulatorInfo& m, std::string& error) {
     std::vector<ModRouteInfo> routes;
     for (auto& r : m.routes) {
         if (!routeTargetOk(r.target)) {
-            error = "a modulator can move gain, pan, send:N or param:SLOT:ID, not '" + r.target + "'";
+            error = "a modulator can move gain, pan, send:N, param:SLOT:ID or intensity:GROUP, not '" + r.target + "'";
             return false;
         }
         if (!std::isfinite(r.amount)) {
@@ -170,6 +172,9 @@ std::unique_ptr<ModulationSet> SessionMixer::modulation(Session& s, const Ref& r
             }
         }
         for (const auto& route : info.routes) {
+            // A group's intensity is not audio: the signal pump reads this
+            // modulator's output (SessionMixer::intensityShifts).
+            if (route.target.rfind("intensity:", 0) == 0) continue;
             ModulationSet::Target t;
             t.amount = route.amount;
             if (route.target == "gain") t.target = AutomationTarget::Gain;
@@ -218,6 +223,35 @@ void SessionMixer::pushModulationOf(Session& s, const std::string& source) {
         if (uses(b.strip)) push(s, b.id);
 }
 
+std::map<std::string, float> SessionMixer::intensityShifts(Session& s) {
+    std::map<std::string, float> out;
+    auto add = [&](const std::string& id, const StripModel& m) {
+        if (m.modulators.empty()) return;
+        const StripMix* mix = nullptr;
+        bool looked = false;
+        for (size_t i = 0; i < m.modulators.size() && i < static_cast<size_t>(kMaxStripMods); ++i) {
+            const ModulatorInfo& mod = m.modulators[i];
+            for (const auto& route : mod.routes) {
+                if (route.target.rfind("intensity:", 0) != 0) continue;
+                if (!looked) {
+                    mix = find(s, id).mix;
+                    looked = true;
+                }
+                if (!mix) return;  // a vca group: nothing runs its modulators
+                const auto on = mod.settings.find("on");
+                if (on != mod.settings.end() && on->second < 0.5f) continue;
+                const auto depth = mod.settings.find("depth");
+                const float d = depth != mod.settings.end() ? std::clamp(depth->second, 0.0f, 1.0f) : 1.0f;
+                out[route.target.substr(10)] += mix->modNow[i].load(std::memory_order_relaxed) * d * route.amount;
+            }
+        }
+    };
+    for (const auto& t : s.tracks_)
+        if (auto it = s.mixer_->tracks.find(t.id); it != s.mixer_->tracks.end()) add(t.id, it->second);
+    for (const auto& b : s.mixer_->buses) add(b.id, b.strip);
+    return out;
+}
+
 // ------------------------------------------------------------------ Session
 
 std::vector<ModulatorInfo> Session::modulators(const std::string& strip) const {
@@ -239,6 +273,18 @@ bool Session::setModulators(const std::string& strip, std::vector<ModulatorInfo>
     std::vector<ModulatorInfo> tidied;
     if (!modulatorsFrom(modulatorsJson(mods), tidied, nextId, error)) return false;
     const std::string self = r.bus ? r.bus->id : strip;
+    for (const auto& m : tidied)
+        for (const auto& route : m.routes) {
+            if (route.target.rfind("intensity:", 0) != 0) continue;
+            if (!mixer_->group(route.target.substr(10))) {
+                error = "no group " + route.target.substr(10) + " (intensity:GROUP moves the intensity of a group of lights)";
+                return false;
+            }
+            if (!r.mix) {
+                error = "a vca group runs no modulators; put this one on a track or a group that carries sound";
+                return false;
+            }
+        }
     for (const auto& m : tidied) {
         if (m.source.empty()) continue;
         if (m.type == "follower") {

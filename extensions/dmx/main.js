@@ -12,7 +12,9 @@
 //   rateHz (40), latencyMs (0: how long your fixtures take to show a frame),
 //   leadMs (120), statsEverySeconds (30),
 //   outputs: [{type: "artnet", host, port, universeBase},
+//             {type: "sacn", host (leave out for multicast), universeBase, priority},
 //             {type: "usbpro", device: "/dev/cu.usbserial-...", universe: 1}]
+//   fixtures: [{id, name, channels: ["Pan", "Tilt", "Dimmer", ...]}]  your own light types
 
 import { readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
@@ -20,7 +22,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ArtNetOutput } from './lib/artnet.js';
 import { TimingStats } from './lib/stats.js';
-import { LIGHT_TYPES, PORT_ID, TYPE_PREFIX, applyValues, lanesFor } from './panel/dmx.js';
+import { PORT_ID, TYPE_PREFIX, allTypes, applyValues, lanesFor } from './panel/dmx.js';
 
 const DEFAULTS = {
   rateHz: 40,
@@ -50,7 +52,10 @@ async function openOutputs(config) {
   for (const o of config.outputs ?? []) {
     try {
       if (o.type === 'artnet') outputs.push(new ArtNetOutput(o));
-      else if (o.type === 'usbpro') {
+      else if (o.type === 'sacn') {
+        const { SacnOutput } = await import('./lib/sacn.js');
+        outputs.push(new SacnOutput(o));
+      } else if (o.type === 'usbpro') {
         const { UsbProOutput } = await import('./lib/usbpro.js');
         outputs.push(new UsbProOutput(o));
       } else console.error(`Unknown output type ${o.type}; skipped.`);
@@ -65,6 +70,7 @@ async function openOutputs(config) {
 }
 
 const config = loadConfig();
+const types = allTypes(config.fixtures, (problem) => console.error(`Fixture skipped: ${problem}`));
 const outputs = await openOutputs(config);
 const stats = new TimingStats();
 let lastSentAt = 0;
@@ -102,10 +108,10 @@ async function register() {
   const port = await sb.ports.register({
     id: PORT_ID, name: 'DMX', rateHz: config.rateHz, latencyMs: config.latencyMs, leadMs: config.leadMs,
   });
-  for (const t of LIGHT_TYPES) {
-    await sb.signals.registerType({ id: TYPE_PREFIX + t.id, name: t.name, port: PORT_ID, loop: 0, lanes: lanesFor(t.id) });
+  for (const t of types) {
+    await sb.signals.registerType({ id: TYPE_PREFIX + t.id, name: t.name, port: PORT_ID, loop: 0, lanes: lanesFor(t) });
   }
-  console.log(`Port "${port.id}" at ${port.rateHz} Hz, ${port.latencyMs} ms device latency; ${LIGHT_TYPES.length} light types ready.`);
+  console.log(`Port "${port.id}" at ${port.rateHz} Hz, ${port.latencyMs} ms device latency; ${types.length} light types ready.`);
 }
 
 sb.on('ports.frame', (f) => {
