@@ -103,7 +103,7 @@ float pitchPeriod(const float* x, int window, int tauMin, int tauMax, std::vecto
     return static_cast<float>(best) + std::clamp(shift, -0.5f, 0.5f);
 }
 
-std::vector<HeardNote> detectMelody(const AudioData& audio, int64_t from, int64_t to, double sensitivity) {
+std::vector<HeardNote> detectMelody(const AudioData& audio, int64_t from, int64_t to, double sensitivity, bool glides) {
     std::vector<HeardNote> out;
     const auto total = static_cast<int64_t>(audio.numFrames());
     from = std::clamp<int64_t>(from, 0, total);
@@ -214,6 +214,39 @@ std::vector<HeardNote> detectMelody(const AudioData& audio, int64_t from, int64_
     }
     close();
 
+    if (glides) {
+        // A slide between two notes: the pitch leaves the first and takes at least 50 ms to arrive at the
+        // second, sounding all the way. A step from one note to the next gets there in a frame or two.
+        std::vector<Done> joined;
+        size_t longest = 0;  // frames of the stretch the joined note takes its pitch from
+        for (const auto& b : done) {
+            bool slide = false;
+            if (!joined.empty()) {
+                const Done& a = joined.back();
+                size_t leave = a.last, arrive = b.first;
+                while (leave > a.first && std::abs(frames[leave].midi - static_cast<float>(a.pitch)) > 0.35f) --leave;
+                while (arrive < b.last && std::abs(frames[arrive].midi - static_cast<float>(b.pitch)) > 0.35f) ++arrive;
+                slide = arrive > leave && arrive - leave - 1 >= 5 && std::abs(a.pitch - b.pitch) <= 12 && a.pitch != b.pitch;
+                for (size_t i = leave; slide && i <= arrive; ++i)
+                    if (frames[i].midi == 0.0f) slide = false;
+            }
+            if (!slide) {
+                joined.push_back(b);
+                longest = b.last - b.first + 1;
+                continue;
+            }
+            Done& a = joined.back();
+            const size_t mine = b.last - b.first + 1;
+            if (mine > longest) {
+                longest = mine;
+                a.pitch = b.pitch;
+            }
+            a.last = b.last;
+            a.peak = std::max(a.peak, b.peak);
+        }
+        done = std::move(joined);
+    }
+
     float top = 0.0f;
     for (const auto& n : done) top = std::max(top, n.peak);
     for (const auto& n : done) {
@@ -234,7 +267,7 @@ std::vector<HeardNote> detectMelody(const AudioData& audio, int64_t from, int64_
         float widest = 0.0f;
         for (size_t i = 0; i < curve.size(); ++i) {
             const float a = curve[i > 0 ? i - 1 : i].second, b = curve[i].second, c = curve[i + 1 < curve.size() ? i + 1 : i].second;
-            const float smooth = std::clamp(std::max(std::min(a, b), std::min(std::max(a, b), c)), -2.0f, 2.0f);  // the middle of three
+            const float smooth = std::clamp(std::max(std::min(a, b), std::min(std::max(a, b), c)), -12.0f, 12.0f);  // the middle of three
             widest = std::max(widest, std::abs(smooth));
             const int64_t frame = std::clamp<int64_t>(from + (static_cast<int64_t>(curve[i].first) * hop + window / 2) * factor, h.start, to);
             if (h.bend.empty() || std::abs(smooth - h.bend.back().semitones) >= 0.05f || i + 1 == curve.size()) {

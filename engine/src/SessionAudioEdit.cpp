@@ -225,7 +225,7 @@ bool Session::clipToMidi(const std::string& trackId, const std::string& clipId, 
         }
     }
     const auto [from, to] = playedFrames(*c);
-    const auto heard = mode == "drums" ? detectDrumHits(*c->audio, from, to, sensitivity) : detectMelody(*c->audio, from, to, sensitivity);
+    const auto heard = mode == "drums" ? detectDrumHits(*c->audio, from, to, sensitivity) : detectMelody(*c->audio, from, to, sensitivity, mode == "expressive");
     if (heard.empty()) {
         error = mode == "drums" ? "no drum hits were found in the clip" : "no notes were found in the clip";
         return false;

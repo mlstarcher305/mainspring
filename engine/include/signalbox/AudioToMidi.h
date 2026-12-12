@@ -32,7 +32,10 @@ struct HeardNote {
 // 1500 Hz. Chords and drums give nonsense; use detectDrumHits for drums.
 // `sensitivity` 0 (clear, loud notes only) .. 1 (quiet and breathy ones too).
 // A pure function: the same audio always gives the same notes.
-std::vector<HeardNote> detectMelody(const AudioData& audio, int64_t from, int64_t to, double sensitivity = 0.5);
+// With `glides`, two notes joined by a slide (the pitch travels between them for a twentieth of a second or
+// more, with no silence and up to an octave) come out as one note, at the pitch it spends longest on, whose
+// bend makes the journey: a bent string, a scoop, portamento.
+std::vector<HeardNote> detectMelody(const AudioData& audio, int64_t from, int64_t to, double sensitivity = 0.5, bool glides = false);
 
 // One pitch estimate (the YIN method) from mono samples x[0 .. window + tauMax):
 // the period in samples, searched between tauMin and tauMax, and how unsure it

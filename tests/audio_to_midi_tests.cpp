@@ -239,6 +239,46 @@ TEST_CASE("the pitch that moves inside a note is heard as its bend") {
     fs::remove_all(dir);
 }
 
+TEST_CASE("a slide between two notes is one bent note when glides are asked for") {
+    // 0.4 s on E4, a 0.15 s slide up to F#4, 0.7 s there; then, after a rest, E4 and F#4 played as a step.
+    AudioData a = blank(4.0);
+    auto line = [&](double at, double slide) {
+        const auto start = static_cast<size_t>(at * a.sampleRate);
+        const double seconds = 0.4 + slide + 0.7;
+        double phase = 0.0;
+        for (size_t i = 0; i < static_cast<size_t>(seconds * a.sampleRate); ++i) {
+            const double t = static_cast<double>(i) / a.sampleRate;
+            const double semis = slide > 0.0 ? 2.0 * std::clamp((t - 0.4) / slide, 0.0, 1.0) : (t < 0.4 ? 0.0 : 2.0);
+            phase += kTwoPi * hz(64) * std::pow(2.0, semis / 12.0) / a.sampleRate;
+            const double env = std::min(1.0, t / 0.01) * std::min(1.0, (seconds - t) / 0.03);
+            a.channels[0][start + i] += static_cast<float>(0.4 * env * (std::sin(phase) + 0.4 * std::sin(2 * phase)));
+        }
+    };
+    line(0.2, 0.15);
+    line(2.0, 0.0);
+    const auto total = static_cast<int64_t>(a.numFrames());
+
+    // Without glides: the slide is two notes, as before.
+    const auto plain = detectMelody(a, 0, total);
+    REQUIRE(plain.size() == 4);
+
+    const auto notes = detectMelody(a, 0, total, 0.5, true);
+    REQUIRE(notes.size() == 3);
+    // The slid pair is one note at the pitch it spends longest on, and its bend starts two semitones below.
+    CHECK(notes[0].pitch == 66);
+    CHECK(notes[0].start < static_cast<int64_t>(0.3 * 48000));
+    CHECK(notes[0].end > static_cast<int64_t>(1.3 * 48000));
+    REQUIRE(notes[0].bend.size() >= 3);
+    CHECK(notes[0].bend.front().semitones == doctest::Approx(-2.0f).epsilon(0.08));
+    CHECK(std::abs(notes[0].bend.back().semitones) < 0.15f);
+    for (size_t i = 1; i < notes[0].bend.size(); ++i) CHECK(notes[0].bend[i].semitones >= notes[0].bend[i - 1].semitones - 0.1f);
+    // The step stays two notes, each held straight.
+    CHECK(notes[1].pitch == 64);
+    CHECK(notes[2].pitch == 66);
+    CHECK(notes[1].bend.empty());
+    CHECK(notes[2].bend.empty());
+}
+
 TEST_CASE("an audio clip converts to a MIDI clip in the same place, in one undo step") {
     namespace fs = std::filesystem;
     const fs::path dir = fs::temp_directory_path() / "signalbox-audio-to-midi";

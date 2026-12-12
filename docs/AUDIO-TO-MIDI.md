@@ -31,9 +31,12 @@ The new clip is selected. Undo takes the track and the clip away in one step.
 Velocity follows how loud each note is next to the loudest one in the clip. Vibrato stays inside one note
 at its middle pitch (a swing that comes back within a fifth of a second is not a new note). Plain Melody
 writes no bend. The bends mode (`expressive` in the API) writes the pitch inside each note as bend points
-in semitones from the note, wherever it moves at least a tenth of a semitone, up to two semitones either
-way and at most 256 points a note; a note held straight gets none. A slide that lands on another note is
-still two notes. A clip that follows the tempo (or has warp
+in semitones from the note, wherever it moves at least a tenth of a semitone, at most 256 points a note; a
+note held straight gets none. In that mode a slide joins two notes into one: when the pitch travels from
+one to the other for a twentieth of a second or more without a silence, and no further than an octave, the
+result is a single note at the pitch it spends longest on, with a bend that makes the journey (a bent
+string, a scoop into a note, portamento). A plain step from one note to the next arrives at once and stays
+two notes. A clip that follows the tempo (or has warp
 markers) is read through its warp, so the notes line up with what you hear. For a looped clip the first
 pass is converted and the MIDI clip loops the same way.
 
@@ -63,7 +66,7 @@ start, `pitch`, `velocity`, and in expressive mode `expression` points of kind `
 ## Limits for now
 
 - One note at a time. Chords and full mixes need a different method (see stem separation on the roadmap).
-- No pressure or timbre from the audio (bends only), and a glide from one note to the next is not one bent note.
+- No pressure or timbre from the audio (bends only).
 - Three drum voices. A tom is heard as a kick or a snare.
 - The work happens at once on the message thread: a few seconds of audio takes a blink, several minutes
   takes a second or two.
