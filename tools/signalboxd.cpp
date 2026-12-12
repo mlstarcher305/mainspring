@@ -9,6 +9,7 @@
 //
 //   signalboxd [PROJECT or SCENE, default examples/api-demo.json; - for a new project] [--port 7400] [--osc-port 7401] [--allow-remote]
 //               [--token TOKEN] [--www DIR] [--ready-json] [--extensions-file FILE | --no-extensions]
+//               [--osc-state FILE]
 
 #include <atomic>
 #include <chrono>
@@ -50,6 +51,7 @@ void onSignal(int) { quit = true; }
 }  // namespace
 
 int main(int argc, char** argv) {
+    std::string oscState;  // --osc-state FILE: where OSC controllers' reply ports are kept
     std::string scenePath, token, www, extensionsFile, themesDir, kindsDir, modulesDir, samplesDir;
     bool extensions = true;
     int port = 7400, oscPort = 7401;
@@ -64,6 +66,7 @@ int main(int argc, char** argv) {
         else if (a == "--osc-port") oscPort = std::atoi(next().c_str());
         else if (a == "--allow-remote") allowRemote = true;
         else if (a == "--token") token = next();
+        else if (a == "--osc-state") oscState = next();
         else if (a == "--www") www = next();
         else if (a == "--ready-json") readyJson = true;
         else if (a == "--extensions-file") extensionsFile = next();
@@ -75,6 +78,7 @@ int main(int argc, char** argv) {
         else if (a == "--help" || a == "-h") {
             std::printf("usage: signalboxd [SCENE.json] [--port 7400] [--osc-port 7401 (-1 for none)] [--allow-remote]\n"
                         "                   [--token TOKEN] [--www DIR] [--ready-json]\n"
+                        "                   [--osc-state FILE (keeps OSC controllers' reply ports between runs)]\n"
                         "                   [--extensions-file FILE (default ~/.signalbox/extensions.json) | --no-extensions]\n"
                         "                   [--themes-dir DIR (default ~/.signalbox/themes; - for none)]\n"
                         "                   [--kinds-dir DIR (default ~/.signalbox/kinds; - for none)]\n"
@@ -145,6 +149,7 @@ int main(int argc, char** argv) {
     api::ApiHost::Options opt;
     opt.httpPort = port;
     opt.oscPort = oscPort;
+    opt.oscStateFile = oscState;
     opt.allowRemote = allowRemote;
     opt.token = token;
     opt.mounts = api::ApiHost::mountsUnder(www);

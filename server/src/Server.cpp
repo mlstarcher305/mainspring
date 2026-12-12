@@ -193,6 +193,7 @@ bool Server::start(std::string* error) {
         if (error) *error = "API server: " + err;
         return false;
     }
+    loadOscState();
     if (options_.oscPort >= 0) {
         oscFd_ = bindSocket(SOCK_DGRAM, options_.allowRemote, options_.oscPort, boundOscPort_, err);
         if (oscFd_ < 0) {
@@ -580,6 +581,30 @@ void Server::handleWsFrames(Connection& c) {
     }
 }
 
+void Server::loadOscState() {
+    if (options_.oscStateFile.empty()) return;
+    std::ifstream in(options_.oscStateFile);
+    if (!in) return;
+    const json j = json::parse(in, nullptr, false);
+    if (!j.is_object() || !j.contains("replyPorts") || !j["replyPorts"].is_object()) return;
+    for (const auto& [peer, port] : j["replyPorts"].items()) {
+        if (!port.is_number_integer() || peer.empty() || peer.size() > 64 || oscReplyPorts_.size() >= 64) continue;
+        const int p = port.get<int>();
+        if (p > 0 && p <= 65535) oscReplyPorts_[peer] = p;
+    }
+}
+
+void Server::saveOscState() const {
+    if (options_.oscStateFile.empty()) return;
+    json ports = json::object();
+    for (const auto& [peer, port] : oscReplyPorts_) ports[peer] = port;
+    std::error_code ec;
+    std::filesystem::create_directories(std::filesystem::path(options_.oscStateFile).parent_path(), ec);
+    std::ofstream out(options_.oscStateFile, std::ios::trunc);
+    if (out) out << json{{"replyPorts", ports}}.dump(2) << "\n";
+    else log("Could not write " + options_.oscStateFile);
+}
+
 void Server::rememberOscController(::sockaddr_storage addr, unsigned len, const std::string& peer) {
     if (auto reply = oscReplyPorts_.find(peer); reply != oscReplyPorts_.end()) {
         if (addr.ss_family == AF_INET) reinterpret_cast<sockaddr_in&>(addr).sin_port = htons(static_cast<uint16_t>(reply->second));
@@ -659,6 +684,7 @@ void Server::readOsc() {
                 }
                 if (port == 0) oscReplyPorts_.erase(peer);
                 else oscReplyPorts_[peer] = port;
+                saveOscState();
                 rememberOscController(addr, len, peer);
                 log("OSC replies to " + peer + " go to " + (port == 0 ? std::string("the port it sends from") : "port " + std::to_string(port)));
                 continue;

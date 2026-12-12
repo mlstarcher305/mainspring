@@ -649,6 +649,12 @@ void MainComponent::startApi() {
 #endif
     api::ApiHost::Options opt;
     opt.mounts = api::ApiHost::mountsUnder(www.getFullPathName().toStdString());
+    // Where OSC controllers said they listen (/signalbox/reply), kept between runs.
+    opt.oscStateFile = juce::File::getSpecialLocation(juce::File::userHomeDirectory)
+                           .getChildFile(".signalbox")
+                           .getChildFile("osc-controllers.json")
+                           .getFullPathName()
+                           .toStdString();
     // The starter sounds sit beside www/; a build run from the repository
     // finds them in modules/.
     auto modules = www.getSiblingFile("modules");

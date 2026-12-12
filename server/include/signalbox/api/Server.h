@@ -30,6 +30,9 @@ struct ServerOptions {
     // Static files: URL prefix -> directory, e.g. {"/", "web/remote"}, {"/sdk/", "sdk/dist"}.
     std::vector<std::pair<std::string, std::string>> mounts;
     std::function<void(const std::string&)> log;
+    // Where the reply ports OSC controllers gave with /signalbox/reply are kept between runs (JSON).
+    // Empty: they last until the server stops.
+    std::string oscStateFile;
     size_t maxMessageBytes = 1 << 20;
     int maxConnections = 64;
 };
@@ -121,6 +124,8 @@ private:
     void respond(Connection& c, int status, const std::string& reason, const std::string& type,
                  const std::string& body, bool headOnly = false);
     void readOsc();
+    void loadOscState();
+    void saveOscState() const;
     void rememberOscController(::sockaddr_storage addr, unsigned len, const std::string& peer);
     void flushOutgoing();
     void closeConnection(Connection& c);

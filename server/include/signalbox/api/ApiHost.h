@@ -38,6 +38,8 @@ public:
         // Empty: ~/.signalbox/api-token.
         std::string tokenFile;
         std::string token;  // set to use a fixed token instead of the file
+        // Where OSC controllers' reply ports are kept between runs (see ServerOptions). Empty: not kept.
+        std::string oscStateFile;
         std::vector<std::pair<std::string, std::string>> mounts;  // static files, see ServerOptions
         std::string appVersion = "0.1.0";
         std::vector<std::string> capabilities;
