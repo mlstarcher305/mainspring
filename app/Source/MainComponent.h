@@ -188,6 +188,7 @@ private:
     // project is now, then the steps that can be undone, newest first.
     // Picking one goes straight to it.
     juce::PopupMenu historyMenu();
+    juce::PopupMenu clickMenu();  // where the metronome clicks: output pair, level, clock
     void mouseDown(const juce::MouseEvent& e) override;
     void layoutToolbar(juce::Rectangle<int> bar);
     juce::PopupMenu menuNamed(const juce::String& name);
@@ -266,7 +267,7 @@ private:
     IconButton recordButton_{"record", "Record armed tracks (R)"};
     IconButton loopButton_{"loop", "Loop on or off (Cmd-L). Drag in the top of the ruler to set the loop; drag across "
                                    "the lanes and press Cmd-L to loop that range."};
-    IconButton metronomeButton_{"metronome", "Metronome (Shift-K). Count-in and punch are in the Transport menu."};
+    IconButton metronomeButton_{"metronome", "Metronome (Shift-K). Right-click for its output, level and clock. Count-in and punch are in the Transport menu."};
     IconButton syncButton_{"sync", "Ableton Link, MIDI clock in and MIDI clock out"};
     IconButton quantizeButton_{"quantize", "Launch quantize: while playing, clicks in the ruler, Stop and cue jumps wait for the "
                                        "next beat or bar of the first clock, so playback stays in time"};

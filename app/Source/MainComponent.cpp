@@ -380,6 +380,7 @@ MainComponent::MainComponent() {
     addButton_.onClick = [this] { showAddMenu(); };
     undoButton_.onClick = [this] { commands_.invokeDirectly(cmdUndo, true); };
     undoButton_.addMouseListener(this, false);
+    metronomeButton_.addMouseListener(this, false);
     redoButton_.addMouseListener(this, false);
     redoButton_.onClick = [this] { commands_.invokeDirectly(cmdRedo, true); };
     playButton_.onClick = [this] { session_->play(); };
@@ -956,6 +957,36 @@ void MainComponent::mouseDown(const juce::MouseEvent& e) {
     // Right-click Undo or Redo: the history, to go back several steps at once.
     if (e.mods.isPopupMenu() && (e.eventComponent == &undoButton_ || e.eventComponent == &redoButton_))
         historyMenu().showMenuAsync(juce::PopupMenu::Options().withTargetComponent(e.eventComponent));
+    if (e.mods.isPopupMenu() && e.eventComponent == &metronomeButton_)
+        clickMenu().showMenuAsync(juce::PopupMenu::Options().withTargetComponent(&metronomeButton_));
+}
+
+juce::PopupMenu MainComponent::clickMenu() {
+    juce::PopupMenu m, out, level, clock;
+    const auto& t = state_.transport;
+    juce::Component::SafePointer<MainComponent> safe(this);
+    auto set = [safe](int output, double db, std::string clockId) {
+        if (safe) safe->session_->setClick(output, db, clockId);
+    };
+    // The pairs the audio device has, and the chosen one even when it does not.
+    const int pairs = std::max(8, (t.clickOutput + 1) / 2);
+    for (int p = 0; p < pairs; ++p) {
+        const int first = p * 2 + 1;
+        out.addItem("Out " + juce::String(first) + "-" + juce::String(first + 1), true, t.clickOutput == first,
+                    [set, first, db = t.clickLevelDb, c = t.clickClock] { set(first, db, c); });
+    }
+    for (int db : {6, 0, -6, -12, -18, -24})
+        level.addItem((db > 0 ? "+" : "") + juce::String(db) + " dB", true, std::abs(t.clickLevelDb - db) < 0.01,
+                      [set, db, o = t.clickOutput, c = t.clickClock] { set(o, db, c); });
+    for (size_t i = 0; i < state_.clocks.size(); ++i) {
+        const auto& c = state_.clocks[i];
+        const bool chosen = t.clickClock.empty() ? i == 0 : t.clickClock == c.id;
+        clock.addItem("Clock " + juce::String(c.id), true, chosen, [set, id = c.id, o = t.clickOutput, db = t.clickLevelDb] { set(o, db, id); });
+    }
+    m.addSubMenu("Click Output", out);
+    m.addSubMenu("Click Level", level);
+    m.addSubMenu("Click Follows", clock);
+    return m;
 }
 
 void MainComponent::showQuantizeMenu() {
@@ -3305,6 +3336,10 @@ juce::PopupMenu MainComponent::menuNamed(const juce::String& name) {
                 count.addItem(n == 0 ? juce::String("Off") : n == 1 ? juce::String("1 bar") : juce::String(n) + " bars", true,
                               bars == n, [this, n] { session_->setCountIn(n); });
             m.addSubMenu("Count-In Before Recording", count);
+        }
+        {
+            juce::PopupMenu click = clickMenu();
+            for (juce::PopupMenu::MenuItemIterator it(click); it.next();) m.addItem(it.getItem());
         }
         m.addCommandItem(c, cmdPunch);
         m.addCommandItem(c, cmdCaptureMidi);

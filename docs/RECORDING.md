@@ -7,12 +7,31 @@ command line.
 ## Metronome
 
 The metronome clicks on every beat of the first clock while the transport runs, with a higher click on
-the first beat of each bar. It is a monitoring sound: it goes to the first output pair and is left out
-of exports and bounces. Use it when you only need something to play against. A Click track is still the
-choice when the click has to be routed, mixed or printed.
+the first beat of each bar. It is a monitoring sound: it goes to the first output pair unless you send
+it elsewhere, and it is left out of exports and bounces. Use it when you only need something to play
+against. A Click track is still the choice when the click has to be mixed with effects or printed.
 
 - App: the metronome button beside the transport buttons, Transport > Metronome, or Shift-K.
 - API: `transport.setMetronome { "on": true }`.
+
+### Where the click goes
+
+On stage the click usually belongs in the drummer's in-ears and nowhere near the room. Three settings
+cover that, and they apply to the count-in as well:
+
+- **Output**: any output pair of the audio device (1-2, 3-4, ...). The click is added to that pair after
+  the mix, so no group fader or mute touches it. If the device has fewer outputs, the click is silent.
+- **Level**: -60 to +12 dB.
+- **Follows**: which clock the metronome counts. The first clock is the default, and the count-in counts
+  the same clock.
+
+- App: right-click the metronome button, or Transport > Click Output, Click Level, Click Follows.
+- API: `transport.setMetronome { "on": true, "output": 3, "levelDb": -6, "clock": "b" }`. `output` is
+  the left channel of the pair, so it is odd. Leave a setting out to keep it.
+- Command line: `signalbox transport set-metronome true --output 3 --level-db -6`.
+
+Guide tracks (spoken cues, a count recorded as audio) need nothing special: put them in a group and
+route that group to the same output pair as the click.
 
 ## Count-in
 
@@ -46,15 +65,18 @@ Punch and count-in combine: the count plays first, then playback runs up to the 
 "transport": {
   "punch": { "enabled": true, "inSeconds": 4, "outSeconds": 8 },
   "countInBars": 2,
-  "metronome": true
+  "metronome": true,
+  "click": { "output": 3, "levelDb": -6, "clock": "b" }
 }
 ```
 
-All three keys are optional and default to off.
+All keys are optional and default to off. `click` is written only when it differs from outputs 1-2,
+0 dB and the first clock.
 
 ## For agents
 
-Read `transport.get` for `punch`, `countInBars`, `metronome`, `recordWaiting` and `countInLeftSeconds`.
+Read `transport.get` for `punch`, `countInBars`, `metronome`, `click` (present only when it is not the
+default), `recordWaiting` and `countInLeftSeconds`.
 To record a fixed range without a person at the keyboard: arm the track, call `transport.setPunch`,
 seek a bar or two before the punch-in point, call `transport.record`, and poll `transport.get` until
 `recording` has been true and is false again.

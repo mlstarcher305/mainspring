@@ -53,12 +53,21 @@ export interface TransportState {
     };
     /** Bars clicked before a recording that starts from stopped; 0 for none. */
     countInBars?: number;
-    /** A click on every beat of the first clock while playing (outputs 1-2, never exported). */
+    /** A click on every beat of a clock while playing (outputs 1-2 and the first clock unless `click` says otherwise; never exported). */
     metronome?: boolean;
     /** Record was pressed and has not started yet: it is counting in, or playing up to the punch-in point. */
     recordWaiting?: boolean;
     /** Seconds of count-in left; 0 when not counting in. */
     countInLeftSeconds?: number;
+    /** Where the metronome and the count-in click, when it is not outputs 1-2 at full level on the first clock. */
+    click?: {
+        /** The left output of the pair the click goes to: 1 is outputs 1-2, 3 is outputs 3-4. */
+        output: number;
+        /** The click's level in dB. */
+        levelDb: number;
+        /** The clock the metronome follows. Left out: the first clock. */
+        clock?: ClockId;
+    };
 }
 export interface Meter {
     numerator: number;
@@ -1476,6 +1485,12 @@ export type TransportSetCountInResult = TransportState;
 export interface TransportSetMetronomeParams {
     /** True to click. */
     on: boolean;
+    /** The left output of the pair to click on: 1, 3, 5 and so on. */
+    output?: number;
+    /** The click's level in dB, -60 to 12. 0 is the usual level. */
+    levelDb?: number;
+    /** The clock the metronome follows. */
+    clock?: ClockId;
 }
 /** Result of transport.setMetronome. */
 export type TransportSetMetronomeResult = TransportState;
@@ -4681,8 +4696,9 @@ export declare class GeneratedApi {
          */
         setCountIn: (params: TransportSetCountInParams) => Promise<TransportSetCountInResult>;
         /**
-         * Turn the metronome on or off.
-         * A click on every beat of the first clock while playing, higher on the bar line. It goes to outputs 1-2 and is never part of an export, a bounce or a freeze. Saved with the project.
+         * Turn the metronome on or off, and say where it clicks.
+         * A click on every beat of a clock while playing, higher on the bar line. It is never part of an export, a bounce or a freeze. By default it goes to outputs 1-2 at full level and follows the first clock. `output` sends it (and the count-in) to another pair, such as 3 for outputs 3-4 feeding in-ears, so the audience does not hear it; a pair the audio device does not have stays silent. `levelDb` sets how loud, `clock` which clock it follows. What is left out stays as it was. Saved with the project.
+         * Errors: NotFound, InvalidValue.
          */
         setMetronome: (params: TransportSetMetronomeParams) => Promise<TransportSetMetronomeResult>;
         /**

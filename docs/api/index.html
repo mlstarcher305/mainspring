@@ -742,13 +742,17 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 }</pre></div></div>
 <div class="lbl">OSC</div><pre>/signalbox/transport/setCountIn 1</pre>
 </section>
-<section class="m" id="transport.setMetronome"><h3>transport.setMetronome</h3><p class="sum">Turn the metronome on or off.</p>
-<p class="desc">A click on every beat of the first clock while playing, higher on the bar line. It goes to outputs 1-2 and is never part of an export, a bounce or a freeze. Saved with the project.</p>
+<section class="m" id="transport.setMetronome"><h3>transport.setMetronome</h3><p class="sum">Turn the metronome on or off, and say where it clicks.</p>
+<p class="desc">A click on every beat of a clock while playing, higher on the bar line. It is never part of an export, a bounce or a freeze. By default it goes to outputs 1-2 at full level and follows the first clock. `output` sends it (and the count-in) to another pair, such as 3 for outputs 3-4 feeding in-ears, so the audience does not hear it; a pair the audio device does not have stays silent. `levelDb` sets how loud, `clock` which clock it follows. What is left out stays as it was. Saved with the project.</p>
 <div class="tags"><span class="tag">OSC /signalbox/transport/setMetronome on</span><span class="tag">sends transport.changed</span></div>
 <table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
 <tr><td><code>on</code> <span class="req">required</span></td><td><code>boolean</code></td><td>True to click.</td></tr>
+<tr><td><code>output</code></td><td><code>number</code></td><td>The left output of the pair to click on: 1, 3, 5 and so on. <span style="color:var(--muted)">(≥ 1, ≤ 63)</span></td></tr>
+<tr><td><code>levelDb</code></td><td><code>number</code></td><td>The click's level in dB, -60 to 12. 0 is the usual level. <span style="color:var(--muted)">(≥ -60, ≤ 12)</span></td></tr>
+<tr><td><code>clock</code></td><td><code>ClockId</code></td><td>The clock the metronome follows. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
 </table>
 <div>Result: <code><a href="#type-TransportState">TransportState</a></code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value</div>
 <div class="lbl" style="margin-top:14px;font-weight:600">Metronome on</div>
 <pre>await ms.transport.setMetronome({ on: true });</pre>
 <div class="ex"><div><div class="lbl">Request</div>
@@ -772,6 +776,51 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   },
   &quot;metronome&quot;: true
 }</pre></div></div>
+<div class="lbl">OSC</div><pre>/signalbox/transport/setMetronome true</pre>
+<div class="lbl" style="margin-top:14px;font-weight:600">Click in the in-ears on outputs 3-4, a little quieter, following clock b</div>
+<pre>await ms.transport.setMetronome({ on: true, output: 3, levelDb: -6, clock: &quot;b&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;transport.setMetronome&quot;,
+  &quot;params&quot;: {
+    &quot;on&quot;: true,
+    &quot;output&quot;: 3,
+    &quot;levelDb&quot;: -6,
+    &quot;clock&quot;: &quot;b&quot;
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;playing&quot;: false,
+  &quot;recording&quot;: false,
+  &quot;sampleRate&quot;: 48000,
+  &quot;positionSamples&quot;: 0,
+  &quot;positionSeconds&quot;: 0,
+  &quot;loop&quot;: {
+    &quot;enabled&quot;: false,
+    &quot;startSeconds&quot;: 0,
+    &quot;endSeconds&quot;: 0
+  },
+  &quot;metronome&quot;: true,
+  &quot;click&quot;: {
+    &quot;output&quot;: 3,
+    &quot;levelDb&quot;: -6,
+    &quot;clock&quot;: &quot;b&quot;
+  }
+}</pre></div></div>
+<div class="lbl">OSC</div><pre>/signalbox/transport/setMetronome true</pre>
+<div class="lbl" style="margin-top:14px;font-weight:600">Outputs come in pairs</div>
+<pre>await ms.transport.setMetronome({ on: true, output: 2 });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;transport.setMetronome&quot;,
+  &quot;params&quot;: {
+    &quot;on&quot;: true,
+    &quot;output&quot;: 2
+  }
+}</pre></div><div><div class="lbl">Error</div><pre>error 1004 (InvalidValue)</pre></div></div>
 <div class="lbl">OSC</div><pre>/signalbox/transport/setMetronome true</pre>
 </section>
 <section class="m" id="transport.setQuantize"><h3>transport.setQuantize</h3><p class="sum">Set launch quantize: when locates, Stop and cue jumps happen while playing.</p>
@@ -11479,12 +11528,21 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   };
   /** Bars clicked before a recording that starts from stopped; 0 for none. */
   countInBars?: number;
-  /** A click on every beat of the first clock while playing (outputs 1-2, never exported). */
+  /** A click on every beat of a clock while playing (outputs 1-2 and the first clock unless `click` says otherwise; never exported). */
   metronome?: boolean;
   /** Record was pressed and has not started yet: it is counting in, or playing up to the punch-in point. */
   recordWaiting?: boolean;
   /** Seconds of count-in left; 0 when not counting in. */
   countInLeftSeconds?: number;
+  /** Where the metronome and the count-in click, when it is not outputs 1-2 at full level on the first clock. */
+  click?: {
+    /** The left output of the pair the click goes to: 1 is outputs 1-2, 3 is outputs 3-4. */
+    output: number;
+    /** The click's level in dB. */
+    levelDb: number;
+    /** The clock the metronome follows. Left out: the first clock. */
+    clock?: ClockId;
+  };
 };</pre></section>
 <section class="m" id="type-Meter"><h3>Meter</h3>
 <pre>type Meter = {

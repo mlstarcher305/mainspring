@@ -58,8 +58,9 @@ export class GeneratedApi {
          */
         setCountIn: (params) => this.caller.call("transport.setCountIn", params ?? {}),
         /**
-         * Turn the metronome on or off.
-         * A click on every beat of the first clock while playing, higher on the bar line. It goes to outputs 1-2 and is never part of an export, a bounce or a freeze. Saved with the project.
+         * Turn the metronome on or off, and say where it clicks.
+         * A click on every beat of a clock while playing, higher on the bar line. It is never part of an export, a bounce or a freeze. By default it goes to outputs 1-2 at full level and follows the first clock. `output` sends it (and the count-in) to another pair, such as 3 for outputs 3-4 feeding in-ears, so the audience does not hear it; a pair the audio device does not have stays silent. `levelDb` sets how loud, `clock` which clock it follows. What is left out stays as it was. Saved with the project.
+         * Errors: NotFound, InvalidValue.
          */
         setMetronome: (params) => this.caller.call("transport.setMetronome", params ?? {}),
         /**

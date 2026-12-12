@@ -243,8 +243,8 @@ export const commands = [
     "namespace": "transport",
     "verb": "set-metronome",
     "method": "transport.setMetronome",
-    "summary": "Turn the metronome on or off.",
-    "description": "A click on every beat of the first clock while playing, higher on the bar line. It goes to outputs 1-2 and is never part of an export, a bounce or a freeze. Saved with the project.",
+    "summary": "Turn the metronome on or off, and say where it clicks.",
+    "description": "A click on every beat of a clock while playing, higher on the bar line. It is never part of an export, a bounce or a freeze. By default it goes to outputs 1-2 at full level and follows the first clock. `output` sends it (and the count-in) to another pair, such as 3 for outputs 3-4 feeding in-ears, so the audience does not hear it; a pair the audio device does not have stays silent. `levelDb` sets how loud, `clock` which clock it follows. What is left out stays as it was. Saved with the project.",
     "params": [
       {
         "name": "on",
@@ -253,6 +253,30 @@ export const commands = [
         "positional": true,
         "type": "boolean",
         "description": "True to click."
+      },
+      {
+        "name": "output",
+        "flag": "output",
+        "required": false,
+        "positional": false,
+        "type": "integer",
+        "description": "The left output of the pair to click on: 1, 3, 5 and so on."
+      },
+      {
+        "name": "levelDb",
+        "flag": "level-db",
+        "required": false,
+        "positional": false,
+        "type": "number",
+        "description": "The click's level in dB, -60 to 12. 0 is the usual level."
+      },
+      {
+        "name": "clock",
+        "flag": "clock",
+        "required": false,
+        "positional": false,
+        "type": "string",
+        "description": "The clock the metronome follows."
       }
     ],
     "example": {

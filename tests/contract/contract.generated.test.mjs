@@ -73,6 +73,9 @@ describe("transport.setMetronome", () => {
   test("example: Metronome on", () => withServer([], (s) => expectResult(s, "transport.setMetronome", {"on":true}, {"playing":false,"recording":false,"sampleRate":48000,"positionSamples":0,"positionSeconds":0,"loop":{"enabled":false,"startSeconds":0,"endSeconds":0},"metronome":true}, ["/metronome"])));
   test("emits transport.changed", () => withServer([], (s) => expectEvent(s, "transport.setMetronome", {"on":true}, "transport.changed")));
   test("over OSC: Metronome on", () => withServer([], (s) => expectOscAccepted(s, "transport.setMetronome", [true])));
+  test("example: Click in the in-ears on outputs 3-4, a little quieter, following clock b", () => withServer([], (s) => expectResult(s, "transport.setMetronome", {"on":true,"output":3,"levelDb":-6,"clock":"b"}, {"playing":false,"recording":false,"sampleRate":48000,"positionSamples":0,"positionSeconds":0,"loop":{"enabled":false,"startSeconds":0,"endSeconds":0},"metronome":true,"click":{"output":3,"levelDb":-6,"clock":"b"}}, ["/metronome","/click"])));
+  test("emits transport.changed", () => withServer([], (s) => expectEvent(s, "transport.setMetronome", {"on":true,"output":3,"levelDb":-6,"clock":"b"}, "transport.changed")));
+  test("example: Outputs come in pairs", () => withServer([], (s) => expectError(s, "transport.setMetronome", {"on":true,"output":2}, 1004)));
   test('missing required params are refused', () => withServer([], (s) => expectError(s, "transport.setMetronome", {}, -32602)));
   test('unknown params are refused', () => withServer([], (s) => expectError(s, "transport.setMetronome", { notAParam: 1 }, -32602)));
 });

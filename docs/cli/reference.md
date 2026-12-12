@@ -152,13 +152,16 @@ signalbox transport set-count-in 1
 
 ### signalbox transport set-metronome
 
-Turn the metronome on or off.
+Turn the metronome on or off, and say where it clicks.
 
 ```
-signalbox transport set-metronome <on>
+signalbox transport set-metronome <on> [--output <integer>] [--level-db <number>] [--clock <string>]
 ```
 
 - `<on>` (boolean): True to click.
+- `--output` (integer): The left output of the pair to click on: 1, 3, 5 and so on.
+- `--level-db` (number): The click's level in dB, -60 to 12. 0 is the usual level.
+- `--clock` (string): The clock the metronome follows.
 
 Example, metronome on:
 

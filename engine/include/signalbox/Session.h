@@ -212,6 +212,12 @@ struct TransportInfo {
     double punchOutSeconds = 0.0;
     int countInBars = 0;     // bars clicked before a recording starts from stopped
     bool metronome = false;  // a click on each beat of the first clock while playing
+    // Where the metronome and count-in click: the left output of the pair
+    // (1 = outputs 1-2), its level in dB, and the clock the metronome
+    // follows (empty: the first).
+    int clickOutput = 1;
+    double clickLevelDb = 0.0;
+    std::string clickClock;
     // Record was pressed and has not started: counting in, or playing up to
     // the punch-in point. `countInLeftSeconds` is above 0 while counting in.
     bool recordWaiting = false;
@@ -374,6 +380,11 @@ public:
     // 0 for none), and the metronome. Both are saved with the project.
     bool setCountIn(int bars);
     void setMetronome(bool on);
+    // Routes the click: `output` is the left output of a pair (1 = outputs
+    // 1-2, 3 = outputs 3-4: in-ears, a monitor mix), `levelDb` from -60 to
+    // 12, `clockId` the clock the metronome follows (empty: the first).
+    // Saved with the project. False when a value is out of range or the clock unknown.
+    bool setClick(int output, double levelDb, const std::string& clockId);
     // The takes being recorded right now (empty when not recording).
     std::vector<LiveTake> liveTakes() const;
     void locateSeconds(double seconds);
@@ -1218,6 +1229,11 @@ private:
     static constexpr size_t kLivePeakFrames = 256;
     std::map<std::string, std::deque<HeardMidi>> heard_;  // by track: MIDI heard while not recording
     void drainHeard();
+    int clickOutput_ = 1;
+    double clickLevelDb_ = 0.0;
+    std::string clickClock_;
+    void pushClick();
+    void clickFromJson(const nlohmann::json& j);
     std::vector<HeardMidi> heardPhrase(const std::string& trackId) const;
     void notesFromPlayedMidi(const std::vector<RecordedMidi>& midi, int midiLatency, const std::string& clock, double qs, double qe,
                              bool looped, std::vector<ClipNote>& notes, std::vector<ClipControl>& controls) const;

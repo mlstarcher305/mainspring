@@ -396,6 +396,7 @@ void Session::idle() {
     if (recording && !takesActive_) startTakes();
     drainTakes();
     drainHeard();
+    pushClick();
     if (engine_->recordPasses() > handledPasses_) {
         if (!takesActive_) startTakes();
         drainTakes();
@@ -678,6 +679,9 @@ SessionState Session::state() const {
     t.punchInSeconds = samplesToSeconds(engine_->punchIn());
     t.punchOutSeconds = samplesToSeconds(engine_->punchOut());
     t.countInBars = engine_->countInBars();
+    t.clickOutput = clickOutput_;
+    t.clickLevelDb = clickLevelDb_;
+    t.clickClock = clickClock_;
     t.metronome = engine_->metronome();
     t.recordWaiting = engine_->recordWaiting();
     t.countInLeftSeconds = samplesToSeconds(engine_->countInLeft());
@@ -840,6 +844,43 @@ void Session::setMetronome(bool on) {
     engine_->setMetronome(on);
     notify(SessionEvent::Kind::Transport);
     markDirty();
+}
+
+bool Session::setClick(int output, double levelDb, const std::string& clockId) {
+    if (output < 1 || output > 64 || output % 2 == 0 || !std::isfinite(levelDb) || levelDb < -60.0 || levelDb > 12.0) return false;
+    if (!clockId.empty() && !findClockModel(clockId)) return false;
+    // The first clock is the default, kept as "" so it stays the first whatever it is called.
+    const std::string clock = !clocks_.empty() && clocks_.front().id == clockId ? std::string() : clockId;
+    if (output == clickOutput_ && levelDb == clickLevelDb_ && clock == clickClock_) return true;
+    clickOutput_ = output;
+    clickLevelDb_ = levelDb;
+    clickClock_ = clock;
+    pushClick();
+    notify(SessionEvent::Kind::Transport);
+    markDirty();
+    return true;
+}
+
+// The engine knows the metronome's clock by index, which moves as clocks come and go.
+void Session::pushClick() {
+    int index = 0;
+    for (size_t i = 0; i < clocks_.size(); ++i)
+        if (clocks_[i].id == clickClock_) index = static_cast<int>(i);
+    const auto level = static_cast<float>(std::pow(10.0, clickLevelDb_ / 20.0));
+    if (engine_->clickChannel() != clickOutput_ - 1 || engine_->clickLevel() != level || engine_->clickClock() != index)
+        engine_->setClick(clickOutput_ - 1, level, index);
+}
+
+void Session::clickFromJson(const nlohmann::json& j) {
+    using nlohmann::json;
+    const json tr = j.contains("transport") && j["transport"].is_object() ? j["transport"] : json::object();
+    const json c = tr.contains("click") && tr["click"].is_object() ? tr["click"] : json::object();
+    const int output = c.value("output", 1);
+    const double db = c.value("levelDb", 0.0);
+    clickOutput_ = output >= 1 && output <= 64 && output % 2 == 1 ? output : 1;
+    clickLevelDb_ = std::isfinite(db) ? std::clamp(db, -60.0, 12.0) : 0.0;
+    clickClock_ = c.value("clock", std::string());
+    pushClick();
 }
 
 void Session::locateSeconds(double seconds) {
@@ -2461,6 +2502,7 @@ void Session::applyProjectJson(const std::string& text) {
                          static_cast<int64_t>(std::llround(l.value("endSeconds", 0.0) * sampleRate_)));
     }
     applyRecordSettings(*engine_, j, sampleRate_);
+    clickFromJson(j);
     if (applyExtraJson_) applyExtraJson_(j);
     markersFromJson(j);
     cuesFromJson(j);
@@ -2572,6 +2614,10 @@ std::string Session::toJson() const {
                                    {"outSeconds", samplesToSeconds(engine_->punchOut())}};
     if (engine_->countInBars() > 0) j["transport"]["countInBars"] = engine_->countInBars();
     if (engine_->metronome()) j["transport"]["metronome"] = true;
+    if (clickOutput_ != 1 || clickLevelDb_ != 0.0 || !clickClock_.empty()) {
+        j["transport"]["click"] = {{"output", clickOutput_}, {"levelDb", clickLevelDb_}};
+        if (!clickClock_.empty()) j["transport"]["click"]["clock"] = clickClock_;
+    }
     json clocks = json::array();
     for (const auto& c : clocks_) {
         json cj = {{"id", c.id}, {"bpm", c.bpm}, {"meter", {c.meter.numerator, c.meter.denominator}}};
@@ -3103,6 +3149,7 @@ bool Session::loadJson(const std::string& text, const std::string& baseDir, std:
     tracks_ = std::move(tracks);
     rememberLinks();
     adoptEngine(std::move(next));
+    clickFromJson(j);
     applyMixerJson(j.contains("mixer") ? j["mixer"].dump() : std::string("{}"));
     uiJson_ = j.contains("ui") && j["ui"].is_object() ? j["ui"].dump() : std::string("{}");
     markersFromJson(j);

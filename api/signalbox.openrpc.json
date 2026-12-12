@@ -628,8 +628,8 @@
     },
     {
       "name": "transport.setMetronome",
-      "summary": "Turn the metronome on or off.",
-      "description": "A click on every beat of the first clock while playing, higher on the bar line. It goes to outputs 1-2 and is never part of an export, a bounce or a freeze. Saved with the project.",
+      "summary": "Turn the metronome on or off, and say where it clicks.",
+      "description": "A click on every beat of a clock while playing, higher on the bar line. It is never part of an export, a bounce or a freeze. By default it goes to outputs 1-2 at full level and follows the first clock. `output` sends it (and the count-in) to another pair, such as 3 for outputs 3-4 feeding in-ears, so the audience does not hear it; a pair the audio device does not have stays silent. `levelDb` sets how loud, `clock` which clock it follows. What is left out stays as it was. Saved with the project.",
       "params": [
         {
           "name": "on",
@@ -637,6 +637,34 @@
           "required": true,
           "schema": {
             "type": "boolean"
+          }
+        },
+        {
+          "name": "output",
+          "description": "The left output of the pair to click on: 1, 3, 5 and so on.",
+          "required": false,
+          "schema": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 63
+          }
+        },
+        {
+          "name": "levelDb",
+          "description": "The click's level in dB, -60 to 12. 0 is the usual level.",
+          "required": false,
+          "schema": {
+            "type": "number",
+            "minimum": -60,
+            "maximum": 12
+          }
+        },
+        {
+          "name": "clock",
+          "description": "The clock the metronome follows.",
+          "required": false,
+          "schema": {
+            "$ref": "#/components/schemas/ClockId"
           }
         }
       ],
@@ -682,9 +710,77 @@
           "x-check": [
             "/metronome"
           ]
+        },
+        {
+          "name": "Click in the in-ears on outputs 3-4, a little quieter, following clock b",
+          "params": [
+            {
+              "name": "on",
+              "value": true
+            },
+            {
+              "name": "output",
+              "value": 3
+            },
+            {
+              "name": "levelDb",
+              "value": -6
+            },
+            {
+              "name": "clock",
+              "value": "b"
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "playing": false,
+              "recording": false,
+              "sampleRate": 48000,
+              "positionSamples": 0,
+              "positionSeconds": 0,
+              "loop": {
+                "enabled": false,
+                "startSeconds": 0,
+                "endSeconds": 0
+              },
+              "metronome": true,
+              "click": {
+                "output": 3,
+                "levelDb": -6,
+                "clock": "b"
+              }
+            }
+          },
+          "x-check": [
+            "/metronome",
+            "/click"
+          ]
+        },
+        {
+          "name": "Outputs come in pairs",
+          "params": [
+            {
+              "name": "on",
+              "value": true
+            },
+            {
+              "name": "output",
+              "value": 2
+            }
+          ],
+          "x-error": 1004
         }
       ],
-      "x-permission": "transport"
+      "x-permission": "transport",
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/InvalidValue"
+        }
+      ]
     },
     {
       "name": "clocks.list",
@@ -24281,7 +24377,7 @@
           },
           "metronome": {
             "type": "boolean",
-            "description": "A click on every beat of the first clock while playing (outputs 1-2, never exported)."
+            "description": "A click on every beat of a clock while playing (outputs 1-2 and the first clock unless `click` says otherwise; never exported)."
           },
           "recordWaiting": {
             "type": "boolean",
@@ -24291,6 +24387,30 @@
             "type": "number",
             "minimum": 0,
             "description": "Seconds of count-in left; 0 when not counting in."
+          },
+          "click": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "output",
+              "levelDb"
+            ],
+            "description": "Where the metronome and the count-in click, when it is not outputs 1-2 at full level on the first clock.",
+            "properties": {
+              "output": {
+                "type": "integer",
+                "minimum": 1,
+                "description": "The left output of the pair the click goes to: 1 is outputs 1-2, 3 is outputs 3-4."
+              },
+              "levelDb": {
+                "type": "number",
+                "description": "The click's level in dB."
+              },
+              "clock": {
+                "$ref": "#/components/schemas/ClockId",
+                "description": "The clock the metronome follows. Left out: the first clock."
+              }
+            }
           }
         }
       },

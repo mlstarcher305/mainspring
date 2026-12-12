@@ -355,10 +355,21 @@ public:
     void setCountInBars(int bars) { countInBars_.store(std::clamp(bars, 0, 8)); }
     int countInBars() const { return countInBars_.load(); }
     // Metronome: a click on every beat of the first clock while playing,
-    // the bar line higher. It goes to outputs 1-2 and is never part of an
+    // the bar line higher. It goes to outputs 1-2 (see setClick) and is never part of an
     // export or a freeze. The count-in clicks whether or not it is on.
     void setMetronome(bool on) { metronome_.store(on); }
     bool metronome() const { return metronome_.load(); }
+    // Where the metronome and the count-in click, how loud, and which clock
+    // the metronome follows: `firstChannel` is the left of an output pair
+    // (0 = outputs 1-2). A pair the device does not have stays silent.
+    void setClick(int firstChannel, float level, int clockIndex) {
+        clickChannel_.store(std::max(0, firstChannel));
+        clickLevel_.store(std::clamp(level, 0.0f, 4.0f));
+        clickClock_.store(std::max(0, clockIndex));
+    }
+    int clickChannel() const { return clickChannel_.load(); }
+    float clickLevel() const { return clickLevel_.load(); }
+    int clickClock() const { return clickClock_.load(); }
     // Record was pressed and has not started yet: counting in, or playing up
     // to the punch-in point.
     bool recordWaiting() const { return recordWaiting_.load(); }
@@ -583,6 +594,9 @@ private:
     std::atomic<int64_t> punchOut_{0};
     std::atomic<int> countInBars_{0};
     std::atomic<bool> metronome_{false};
+    std::atomic<int> clickChannel_{0};
+    std::atomic<float> clickLevel_{1.0f};
+    std::atomic<int> clickClock_{0};
     std::atomic<bool> recordWaiting_{false};
     std::atomic<int64_t> countInLeftOut_{0}, countInTotalOut_{0};
     // Audio thread only.
