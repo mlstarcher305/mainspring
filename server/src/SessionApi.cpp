@@ -140,6 +140,7 @@ json SessionApi::clipJson(const Clip& c, double sampleRate, double bpm) {
     if (c.inQuarters() && c.offset != 0.0) j["offset"] = c.offset;
     if (c.inQuarters() && c.loopLength > 0.0) j["loop"] = c.loopLength;
     if (!c.link.empty()) j["link"] = c.link;
+    if (!c.pattern.empty()) j["pattern"] = {{"text", c.pattern}, {"cycle", c.patternCycle}};
     if (c.type == Clip::Type::Audio) {
         j["gain"] = round6(c.gain);
         if (c.fadeIn > 0.0) j["fadeIn"] = c.fadeIn;

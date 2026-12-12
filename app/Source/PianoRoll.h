@@ -65,6 +65,7 @@ public:
     bool keyPressed(const juce::KeyPress& key) override;
 
     static constexpr int kToolbarHeight = 28;
+    static constexpr int kPatternHeight = 26;  // the pattern text row, when the clip is written as a pattern
     static constexpr int kKeysWidth = 44;
     static constexpr int kRulerHeight = 16;  // bar numbers; drag up/down to zoom, sideways to scroll
     static constexpr int kVelocityHeight = 72;
@@ -171,6 +172,21 @@ private:
     std::vector<ClipControl> dragControls_;
     juce::Label title_;
     juce::ComboBox grid_, lane_, root_, scale_;
+    // Pattern clips: a row with the clip's pattern text (PatternText.h). Each
+    // change that can be read becomes the clip's notes at once, so it can be
+    // written while the song plays; one that cannot shows why beside it.
+    juce::TextEditor pattern_;
+    juce::ComboBox cycle_;
+    juce::Label patternError_;
+    bool patternOpen_ = false;   // shown from the Tools menu, though the clip has no pattern yet
+    bool patternRowShown_ = false;
+    bool patternEditing_ = false;  // typing: one undo step from focus to blur
+    bool patternRow() const { return hasClip_ && (patternOpen_ || !clip_.pattern.empty()); }
+    int topHeight() const { return kToolbarHeight + (patternRowShown_ ? kPatternHeight : 0); }
+    void applyPattern();
+    void togglePatternRow();  // Tools > Write as pattern text
+    void syncPatternRow();
+    double cycleChoice() const;  // quarters, from the cycle menu
     juce::TextButton loop_{"Loop"}, close_{"Close"}, tools_{"Tools"}, lanesButton_{"Lanes"};
 };
 

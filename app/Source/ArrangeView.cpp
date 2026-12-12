@@ -1098,7 +1098,7 @@ public:
             g.setColour(T().clipText.withAlpha(0.9f));
             g.setFont(juce::FontOptions(11.0f));
             // (A linked clip's name starts with a link mark.)
-            g.drawText((c.link.empty() ? juce::String() : juce::String::fromUTF8("\xe2\x88\x9e ")) + (c.muted ? c.name + "  (muted)" : juce::String(c.name)), r.reduced(4, 1).removeFromTop(13).toNearestInt(),
+            g.drawText((c.link.empty() ? juce::String() : juce::String::fromUTF8("\xe2\x88\x9e ")) + (c.muted ? c.name + "  (muted)" : juce::String(c.name)) + (c.pattern.empty() ? juce::String() : "  " + juce::String(c.pattern)), r.reduced(4, 1).removeFromTop(13).toNearestInt(),
                        juce::Justification::left, true);
             const auto body = r.reduced(2, 1).withTrimmedTop(14);
             if (c.type == Clip::Type::Midi) {

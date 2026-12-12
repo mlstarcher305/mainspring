@@ -1410,6 +1410,7 @@ bool Session::setMidiOutput(const std::string& id, const std::string& device, in
 void Session::pushClips(TrackModel& m) {
     const int idx = engineTrack(m.id);
     if (idx < 0) return;
+    checkPatterns(m);
     syncLinks(m);
     // A frozen track plays its render; its own clips wait in the model.
     engine_->track(idx).frozen.store(m.frozen.has_value());
@@ -2506,6 +2507,7 @@ nlohmann::json Session::clipJson(const Clip& c) const {
         if (c.offset != 0.0) cj["offset"] = c.offset;
         if (c.loopLength > 0.0) cj["loop"] = c.loopLength;
         if (!c.link.empty()) cj["link"] = c.link;
+        if (!c.pattern.empty()) cj["pattern"] = {{"text", c.pattern}, {"cycle", c.patternCycle}};
     } else {
         cj["type"] = "audio";
         std::string file = c.file;
@@ -2945,6 +2947,10 @@ std::vector<Clip> Session::clipsFromJson(const json& t, const std::string& track
             clip.offset = c.value("offset", 0.0);
             clip.loopLength = c.value("loop", 0.0);
             clip.link = c.value("link", std::string());
+            if (c.contains("pattern") && c["pattern"].is_object()) {
+                clip.pattern = c["pattern"].value("text", std::string());
+                clip.patternCycle = c["pattern"].value("cycle", 4.0);
+            }
             for (const auto& n : c.value("notes", json::array())) {
                 clip.notes.push_back({n.at("at").get<double>(), n.value("length", 0.5), n.at("pitch").get<int>(),
                                       n.value("velocity", 0.8f), std::clamp(n.value("chance", 1.0f), 0.0f, 1.0f)});

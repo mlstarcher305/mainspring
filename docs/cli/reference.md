@@ -1620,6 +1620,25 @@ Example, loop the first bar:
 signalbox clips set-loop bells c1 1
 ```
 
+### signalbox clips set-pattern
+
+Write a MIDI clip as a text pattern.
+
+```
+signalbox clips set-pattern <track> <clip> <pattern> [--cycle <number>]
+```
+
+- `<track>` (string): The track's id.
+- `<clip>` (string): The clip's id.
+- `<pattern>` (string): The pattern text; empty to make the clip an ordinary one again.
+- `--cycle` (number): Quarters one cycle lasts. Left out: what the clip had before, or one bar of the track's clock.
+
+Example, kick and snare, turn about, over four quarters:
+
+```sh
+signalbox clips set-pattern bells c1 'bd sn bd sn' --cycle 4
+```
+
 ### signalbox clips set-fades
 
 Set an audio clip's fade-in and fade-out.

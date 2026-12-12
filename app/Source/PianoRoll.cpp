@@ -117,7 +117,7 @@ PianoRoll::PianoRoll(Session& session) : session_(session) {
     };
     root_.setEnabled(false);
     addAndMakeVisible(scale_);
-    tools_.setTooltip("Quantize, humanize, legato, fit to scale, chords (on the selection, or every note)");
+    tools_.setTooltip("Quantize, humanize, legato, fit to scale, chords (on the selection, or every note); write the clip as pattern text");
     tools_.onClick = [this] { showTools(); };
     addAndMakeVisible(tools_);
     lanesButton_.setTooltip("One lane per trigger (the drum kit's sounds, or triggers you add) instead of piano keys");
@@ -134,6 +134,31 @@ PianoRoll::PianoRoll(Session& session) : session_(session) {
         session_.setClipLoop(trackId_, clipId_, clip_.loopLength > 0 ? 0.0 : std::min(barQuarters_, clip_.length));
     };
     addAndMakeVisible(loop_);
+    pattern_.setFont(juce::FontOptions(juce::Font::getDefaultMonospacedFontName(), 13.0f, juce::Font::plain));
+    pattern_.setTextToShowWhenEmpty("bd*2 [~ sn] hh*4", T().textDim);
+    pattern_.setTooltip("Steps share one cycle. ~ rest, [a b] subdivide, a,b together, <a b> take turns, *2 faster, /2 slower, (3,8) "
+                        "Euclidean, ? sometimes, @3 longer, !3 repeat, _ hold. Drum names (bd sn hh oh cp), notes (c4 eb3) or numbers.");
+    pattern_.onTextChange = [this] { applyPattern(); };
+    pattern_.onReturnKey = [this] { grabKeyboardFocus(); };
+    pattern_.onEscapeKey = [this] { grabKeyboardFocus(); };
+    pattern_.onFocusLost = [this] {
+        if (patternEditing_) session_.endEdit();
+        patternEditing_ = false;
+    };
+    addChildComponent(pattern_);
+    cycle_.addItem("1 beat", 1);
+    cycle_.addItem("1/2 bar", 2);
+    cycle_.addItem("1 bar", 3);
+    cycle_.addItem("2 bars", 4);
+    cycle_.addItem("4 bars", 5);
+    cycle_.setSelectedId(3, juce::dontSendNotification);
+    cycle_.setTooltip("How long one cycle of the pattern lasts");
+    cycle_.onChange = [this] { applyPattern(); };
+    addChildComponent(cycle_);
+    patternError_.setFont(juce::FontOptions(12.0f));
+    patternError_.setColour(juce::Label::textColourId, T().error);
+    patternError_.setMinimumHorizontalScale(0.8f);
+    addChildComponent(patternError_);
     close_.onClick = [this] {
         if (onClose) onClose();
     };
@@ -165,6 +190,8 @@ void PianoRoll::setClip(const std::string& trackId, const std::string& clipId) {
     selected_.clear();
     rangeStart_ = rangeEnd_ = 0.0;
     hasClip_ = false;
+    patternOpen_ = false;
+    patternError_.setText({}, juce::dontSendNotification);
     update(session_.state());
     viewStart_ = 0.0;
     if (hasClip_ && !clip_.notes.empty()) {
@@ -296,6 +323,7 @@ bool PianoRoll::update(const SessionState& state) {
                 ghosts_.push_back({c.id, g});
             }
         }
+    syncPatternRow();
     loop_.setButtonText(clip_.loopLength > 0 ? "Looping " + juce::String(clip_.loopLength, 2) + " q" : "Loop");
     loop_.setColour(juce::TextButton::buttonColourId,
                     clip_.loopLength > 0 ? T().accent.darker(0.3f) : getLookAndFeel().findColour(juce::TextButton::buttonColourId));
@@ -335,11 +363,111 @@ void PianoRoll::resized() {
     top.removeFromRight(4);
     lane_.setBounds(top.removeFromRight(150));
     title_.setBounds(top.removeFromLeft(std::min(220, top.getWidth())));
+    if (patternRowShown_) {
+        auto row = getLocalBounds().withTrimmedTop(kToolbarHeight).removeFromTop(kPatternHeight).reduced(4, 2);
+        cycle_.setBounds(row.removeFromRight(84));
+        row.removeFromRight(4);
+        const int errorWidth = patternError_.getText().isEmpty() ? 0 : std::min(row.getWidth() / 2, 320);
+        patternError_.setBounds(row.removeFromRight(errorWidth));
+        pattern_.setBounds(row);
+    }
+}
+
+double PianoRoll::cycleChoice() const {
+    switch (cycle_.getSelectedId()) {
+        case 1: return beatQuarters_;
+        case 2: return barQuarters_ / 2.0;
+        case 4: return barQuarters_ * 2.0;
+        case 5: return barQuarters_ * 4.0;
+        default: return barQuarters_;
+    }
+}
+
+// The row follows the clip: shown while it has a pattern (or the button
+// opened it), holding the clip's text unless it is being typed into.
+void PianoRoll::syncPatternRow() {
+    const bool show = patternRow();
+    if (show != patternRowShown_) {
+        patternRowShown_ = show;
+        pattern_.setVisible(show);
+        cycle_.setVisible(show);
+        patternError_.setVisible(show);
+        resized();
+        repaint();
+    }
+    if (!show || pattern_.hasKeyboardFocus(true)) return;
+    if (pattern_.getText().toStdString() != clip_.pattern && (!clip_.pattern.empty() || !patternOpen_)) {
+        pattern_.setText(clip_.pattern, juce::dontSendNotification);
+        patternError_.setText({}, juce::dontSendNotification);
+        resized();
+    }
+    if (!clip_.pattern.empty() && clip_.patternCycle > 0.0) {
+        // The menu shows the clip's cycle when it is one of the choices.
+        for (int id = 1; id <= 5; ++id) {
+            const double q = id == 1 ? beatQuarters_ : id == 2 ? barQuarters_ / 2.0 : id == 3 ? barQuarters_ : id == 4 ? barQuarters_ * 2.0 : barQuarters_ * 4.0;
+            if (std::abs(q - clip_.patternCycle) < 1e-9 && cycle_.getSelectedId() != id && !cycle_.isPopupActive())
+                cycle_.setSelectedId(id, juce::dontSendNotification);
+        }
+    }
+}
+
+void PianoRoll::togglePatternRow() {
+    if (!hasClip_) return;
+    patternOpen_ = !patternRow();
+    if (!patternOpen_ && !clip_.pattern.empty()) {
+        // Closing the row on a pattern clip makes it an ordinary one; its notes stay.
+        std::string error;
+        session_.setClipPattern(trackId_, clipId_, "", 0.0, error);
+        clip_.pattern.clear();
+    }
+    syncPatternRow();
+    if (patternRowShown_) pattern_.grabKeyboardFocus();
+}
+
+// What is typed becomes the clip's notes at once when it can be read.
+void PianoRoll::applyPattern() {
+    if (!hasClip_) return;
+    const std::string text = pattern_.getText().toStdString();
+    if (pattern_.hasKeyboardFocus(true) && !patternEditing_) {
+        patternEditing_ = true;
+        session_.beginEdit("Pattern");
+    }
+    std::string error;
+    int at = 0;
+    juce::String shown;
+    if (juce::String(text).trim().isEmpty()) {
+        // Nothing written yet (or all of it deleted): the notes stay as they are.
+        if (!clip_.pattern.empty()) session_.setClipPattern(trackId_, clipId_, "", 0.0, error);
+        patternOpen_ = true;
+    } else if (session_.setClipPattern(trackId_, clipId_, text, cycleChoice(), error, &at)) {
+        patternOpen_ = true;
+        // Bring the new notes into view when none of them is.
+        update(session_.state());
+        if (!laneMode() && !clip_.notes.empty()) {
+            const int low = yToPitch(static_cast<float>(gridArea().getBottom()) - 1.0f);
+            int hi = 0;
+            bool seen = false;
+            for (const auto& n : clip_.notes) {
+                hi = std::max(hi, n.pitch);
+                seen = seen || (n.pitch <= topPitch_ && n.pitch >= low);
+            }
+            if (!seen) topPitch_ = std::min(127, hi + 8);
+        }
+    } else {
+        shown = juce::String(error) + " (character " + juce::String(at + 1) + ")";
+    }
+    if (shown != patternError_.getText()) {
+        patternError_.setText(shown, juce::dontSendNotification);
+        resized();
+    }
+    if (shown.isEmpty()) pattern_.removeColour(juce::TextEditor::outlineColourId);
+    else pattern_.setColour(juce::TextEditor::outlineColourId, T().error);
+    pattern_.repaint();
 }
 
 juce::Rectangle<int> PianoRoll::gridArea() const {
     return getLocalBounds()
-        .withTrimmedTop(kToolbarHeight + kRulerHeight)
+        .withTrimmedTop(topHeight() + kRulerHeight)
         .withTrimmedLeft(keysWidth())
         .withTrimmedBottom(kVelocityHeight);
 }
@@ -1397,6 +1525,8 @@ void PianoRoll::showTools() {
         chordMenu.addItem(100 + static_cast<int>(i), chords()[i].name, i > 0 || hasScale);
     m.addSubMenu("Add a chord on each note", chordMenu);
     m.addSeparator();
+    m.addItem(8, "Write as pattern text", true, patternRow());
+    m.addSeparator();
     if (laneExpression() >= 0) m.addItem(7, "Clear this lane's note expression");
     else m.addItem(7, "Clear this lane's controller points", laneController() >= 0);
     m.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(tools_), [safe = juce::Component::SafePointer<PianoRoll>(this)](int r) {
@@ -1408,6 +1538,10 @@ void PianoRoll::showTools() {
             if (self.selected_.empty() || self.selected_.count(static_cast<int>(i))) which.push_back(i);
         const double step = self.gridStep();
         auto q = [&](double x) { return std::round(x / step) * step; };
+        if (r == 8) {
+            self.togglePatternRow();
+            return;
+        }
         if (r == 7 && self.laneExpression() >= 0) {
             const int kind = self.laneExpression();
             for (size_t i : which)

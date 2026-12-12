@@ -3303,6 +3303,59 @@ export const commands = [
   },
   {
     "namespace": "clips",
+    "verb": "set-pattern",
+    "method": "clips.setPattern",
+    "summary": "Write a MIDI clip as a text pattern.",
+    "description": "Turns a line of mini-notation, as live coders write it, into the clip's notes: `bd*2 [~ sn] hh*4`, `c4 e4 <g4 b4>`, `[c4,e4,g4] ~ c4'min7`, `bd(3,8) hh?`. The text describes one cycle and its steps share the cycle equally. Words are drum names (bd, sn, hh, oh, cp, rim, lt, mt, ht, cr, rd, cb), note names (c4 is note 60; no octave means 4) or note numbers. `~` is a rest, `[a b]` fits several steps into one, `a,b` plays together, `<a b>` takes turns each cycle, `a*2` plays twice as fast, `a/2` half as fast, `a(3,8)` spreads 3 hits over 8 steps, `a?` plays half the time, `a@3` lasts three steps, `a!3` repeats, `_` holds the step before. The clip's notes are replaced and it loops over as many cycles as the pattern needs to come round (at most 64). The clip keeps the text until its notes are edited another way. An empty pattern turns it back into an ordinary clip and keeps the notes. Runs when called, as an edit: nothing is evaluated while audio plays. Undoable. A pattern that cannot be read is error 1004 with `data.at`, the character it went wrong at.",
+    "params": [
+      {
+        "name": "track",
+        "flag": "track",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The track's id."
+      },
+      {
+        "name": "clip",
+        "flag": "clip",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The clip's id."
+      },
+      {
+        "name": "pattern",
+        "flag": "pattern",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The pattern text; empty to make the clip an ordinary one again."
+      },
+      {
+        "name": "cycle",
+        "flag": "cycle",
+        "required": false,
+        "positional": false,
+        "type": "number",
+        "description": "Quarters one cycle lasts. Left out: what the clip had before, or one bar of the track's clock."
+      }
+    ],
+    "example": {
+      "name": "Kick and snare, turn about, over four quarters",
+      "argv": [
+        "clips",
+        "set-pattern",
+        "bells",
+        "c1",
+        "bd sn bd sn",
+        "--cycle",
+        "4"
+      ]
+    }
+  },
+  {
+    "namespace": "clips",
     "verb": "set-fades",
     "method": "clips.setFades",
     "summary": "Set an audio clip's fade-in and fade-out.",

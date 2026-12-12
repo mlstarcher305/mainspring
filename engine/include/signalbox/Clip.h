@@ -148,6 +148,11 @@ struct Clip {
     // MIDI clips with the same link share their notes, controller points and
     // loop length: editing one edits them all. Empty = on its own.
     std::string link;
+    // A MIDI clip written as a text pattern (see PatternText.h): its notes
+    // were made from this text, one cycle lasting `patternCycle` quarters.
+    // Empty once the notes are edited any other way.
+    std::string pattern;
+    double patternCycle = 0.0;
 
     // Audio clips.
     std::shared_ptr<const AudioData> audio;

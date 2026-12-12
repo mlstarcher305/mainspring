@@ -27,19 +27,24 @@ bool linkable(const Clip& c) { return c.type == Clip::Type::Midi; }
 }  // namespace
 
 bool Session::LinkContent::holds(const Clip& c) const {
-    return loopLength == c.loopLength && sameNotes(notes, c.notes) && sameControls(controls, c.controls);
+    return loopLength == c.loopLength && pattern == c.pattern && patternCycle == c.patternCycle && sameNotes(notes, c.notes) &&
+           sameControls(controls, c.controls);
 }
 
 void Session::LinkContent::take(const Clip& c) {
     notes = c.notes;
     controls = c.controls;
     loopLength = c.loopLength;
+    pattern = c.pattern;
+    patternCycle = c.patternCycle;
 }
 
 void Session::LinkContent::give(Clip& c) const {
     c.notes = notes;
     c.controls = controls;
     c.loopLength = loopLength;
+    c.pattern = pattern;
+    c.patternCycle = patternCycle;
 }
 
 // Reads the links from the clips as they are (after a project opens, or an

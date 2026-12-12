@@ -712,6 +712,14 @@ describe("clips.setLoop", () => {
   test('unknown params are refused', () => withServer([], (s) => expectError(s, "clips.setLoop", { notAParam: 1 }, -32602)));
 });
 
+describe("clips.setPattern", () => {
+  test("example: Kick and snare, turn about, over four quarters", () => withServer([{"method":"clips.addMidi","params":{"track":"bells","start":0,"length":4}}], (s) => expectResult(s, "clips.setPattern", {"track":"bells","clip":"c1","pattern":"bd sn bd sn","cycle":4}, {"id":"c1","type":"midi","name":"","start":0,"length":4,"notes":[{"start":0,"length":1,"pitch":36,"velocity":0.8},{"start":1,"length":1,"pitch":38,"velocity":0.8},{"start":2,"length":1,"pitch":36,"velocity":0.8},{"start":3,"length":1,"pitch":38,"velocity":0.8}],"loop":4,"pattern":{"text":"bd sn bd sn","cycle":4}}, ["/pattern","/loop"])));
+  test("emits clips.changed", () => withServer([{"method":"clips.addMidi","params":{"track":"bells","start":0,"length":4}}], (s) => expectEvent(s, "clips.setPattern", {"track":"bells","clip":"c1","pattern":"bd sn bd sn","cycle":4}, "clips.changed")));
+  test("example: A pattern that cannot be read", () => withServer([{"method":"clips.addMidi","params":{"track":"bells","start":0,"length":4}}], (s) => expectError(s, "clips.setPattern", {"track":"bells","clip":"c1","pattern":"bd [sn"}, 1004)));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "clips.setPattern", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "clips.setPattern", { notAParam: 1 }, -32602)));
+});
+
 describe("clips.setFades", () => {
   test("example: Fade a sample in and out", () => withServer([{"method":"clips.addAudio","params":{"track":"bells","file":"{repo}/modules/samples/bell-c4.wav","start":0}}], (s) => expectResult(s, "clips.setFades", {"track":"bells","clip":"c1","fadeIn":0.01,"fadeOut":0.5}, {"id":"c1","type":"audio","name":"","start":0,"length":0,"notes":[],"fadeIn":0.01,"fadeOut":0.5}, ["/fadeIn","/fadeOut"])));
   test("emits clips.changed", () => withServer([{"method":"clips.addAudio","params":{"track":"bells","file":"{repo}/modules/samples/bell-c4.wav","start":0}}], (s) => expectEvent(s, "clips.setFades", {"track":"bells","clip":"c1","fadeIn":0.01,"fadeOut":0.5}, "clips.changed")));

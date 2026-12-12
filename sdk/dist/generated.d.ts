@@ -238,6 +238,8 @@ export interface Clip {
     warp?: WarpMarker[];
     /** MIDI clips with the same link share their notes, controller points and loop length (see clips.link). Left out for a clip on its own. */
     link?: string;
+    /** Set on a MIDI clip written as a text pattern (see clips.setPattern): its notes come from the text. Left out for a clip whose notes were drawn, recorded or edited by hand. */
+    pattern?: ClipPattern;
 }
 export interface ProjectState {
     /** The project folder, empty if never saved. */
@@ -1408,6 +1410,12 @@ export interface NoteExpressionPoint {
     /** Bend: semitones, -48 to 48. Pressure: 0 to 1. Timbre: 0 to 1, 0.5 in the middle. */
     value: number;
 }
+export interface ClipPattern {
+    /** The pattern as written, in mini-notation (see docs/PATTERNS.md). */
+    text: string;
+    /** Quarters one cycle of the pattern lasts. */
+    cycle: number;
+}
 /** Parameters of session.hello. */
 export interface SessionHelloParams {
     /** A short name for your program, shown in Signalbox's log. */
@@ -2335,6 +2343,19 @@ export interface ClipsSetLoopParams {
 }
 /** Result of clips.setLoop. */
 export type ClipsSetLoopResult = Clip;
+/** Parameters of clips.setPattern. */
+export interface ClipsSetPatternParams {
+    /** The track's id. */
+    track: TrackId;
+    /** The clip's id. */
+    clip: ClipId;
+    /** The pattern text; empty to make the clip an ordinary one again. */
+    pattern: string;
+    /** Quarters one cycle lasts. Left out: what the clip had before, or one bar of the track's clock. */
+    cycle?: number;
+}
+/** Result of clips.setPattern. */
+export type ClipsSetPatternResult = Clip;
 /** Parameters of clips.setFades. */
 export interface ClipsSetFadesParams {
     /** The track's id. */
@@ -3996,6 +4017,10 @@ export interface Methods {
         params: ClipsSetLoopParams;
         result: ClipsSetLoopResult;
     };
+    "clips.setPattern": {
+        params: ClipsSetPatternParams;
+        result: ClipsSetPatternResult;
+    };
     "clips.setFades": {
         params: ClipsSetFadesParams;
         result: ClipsSetFadesResult;
@@ -4856,6 +4881,12 @@ export declare class GeneratedApi {
          * Errors: NotFound, InvalidValue, ShowLocked.
          */
         setLoop: (params: ClipsSetLoopParams) => Promise<ClipsSetLoopResult>;
+        /**
+         * Write a MIDI clip as a text pattern.
+         * Turns a line of mini-notation, as live coders write it, into the clip's notes: `bd*2 [~ sn] hh*4`, `c4 e4 <g4 b4>`, `[c4,e4,g4] ~ c4'min7`, `bd(3,8) hh?`. The text describes one cycle and its steps share the cycle equally. Words are drum names (bd, sn, hh, oh, cp, rim, lt, mt, ht, cr, rd, cb), note names (c4 is note 60; no octave means 4) or note numbers. `~` is a rest, `[a b]` fits several steps into one, `a,b` plays together, `<a b>` takes turns each cycle, `a*2` plays twice as fast, `a/2` half as fast, `a(3,8)` spreads 3 hits over 8 steps, `a?` plays half the time, `a@3` lasts three steps, `a!3` repeats, `_` holds the step before. The clip's notes are replaced and it loops over as many cycles as the pattern needs to come round (at most 64). The clip keeps the text until its notes are edited another way. An empty pattern turns it back into an ordinary clip and keeps the notes. Runs when called, as an edit: nothing is evaluated while audio plays. Undoable. A pattern that cannot be read is error 1004 with `data.at`, the character it went wrong at.
+         * Errors: NotFound, InvalidValue, ShowLocked.
+         */
+        setPattern: (params: ClipsSetPatternParams) => Promise<ClipsSetPatternResult>;
         /**
          * Set an audio clip's fade-in and fade-out.
          * Equal-power fades, in seconds. Undoable.
