@@ -977,6 +977,14 @@ void Engine::setKey(int clock, int root, int mask) {
     send(c);
 }
 
+void Engine::setConcertPitch(int clock, double hz) {
+    Command c;
+    c.type = CommandType::SetConcertPitch;
+    c.clock = clock;
+    c.value = hz;
+    send(c);
+}
+
 void Engine::setMeter(int clock, int numerator, int denominator) {
     Command c;
     c.type = CommandType::SetMeter;
@@ -1509,6 +1517,9 @@ void Engine::applyCommand(const Command& c, int64_t at) {
             break;
         case CommandType::SetKey:
             if (validClock) clocks_[static_cast<size_t>(c.clock)].setKey(c.a, static_cast<uint16_t>(c.b));
+            break;
+        case CommandType::SetConcertPitch:
+            if (validClock) clocks_[static_cast<size_t>(c.clock)].setA4(c.value);
             break;
         case CommandType::SetMap:
             if (validClock) {

@@ -57,6 +57,11 @@ public:
         keyMask_ = static_cast<uint16_t>(mask & 0x0FFF);
     }
 
+    // Concert pitch: what the A above middle C sounds at on this clock, in Hz
+    // (440 unless the clock's tuning says otherwise).
+    double a4() const { return a4_; }
+    void setA4(double hz) { a4_ = hz >= 380.0 && hz <= 480.0 ? hz : 440.0; }
+
     // Loop length in quarters for content that follows this clock; 0 means
     // "use the content's own length".
     double loopQuarters() const { return loopQuarters_; }
@@ -205,6 +210,7 @@ private:
     Meter meter_{};
     double loopQuarters_ = 0.0;
     int keyRoot_ = 0;
+    double a4_ = 440.0;
     uint16_t keyMask_ = 0;
 
     // A map with one tempo runs through the plain formulas, so results stay

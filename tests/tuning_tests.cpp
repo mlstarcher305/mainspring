@@ -407,6 +407,17 @@ TEST_SUITE("tuning") {
         REQUIRE(third.loadJson(s.toJson(), "", error));
         CHECK(third.state().clocks.at(0).tuning.a4 == 432.0);
         CHECK(third.state().clocks.at(0).tuning.cents.empty());
+
+        // The engine's clock carries it, for the tuner: after a change, after opening, and back at 440.
+        std::vector<float> l(256), r(256);
+        float* out[2] = {l.data(), r.data()};
+        s.process(nullptr, 0, out, 2, 256);
+        CHECK(s.engine().clock(0).a4() == doctest::Approx(432.0));
+        third.process(nullptr, 0, out, 2, 256);
+        CHECK(third.engine().clock(0).a4() == doctest::Approx(432.0));
+        REQUIRE(s.setClockTuning(clock, {}, error));
+        s.process(nullptr, 0, out, 2, 256);
+        CHECK(s.engine().clock(0).a4() == 440.0);
     }
 
     TEST_CASE("the built-in synth sounds the tuned pitch") {

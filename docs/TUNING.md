@@ -24,7 +24,8 @@ Click the key button on a clock's strip and open **Tuning**:
 
 - **Concert pitch** sets what the A above middle C sounds at: 440 Hz as usual, 432, 415 for baroque pitch,
   442 to 444 for orchestras that tune high. Every key moves by the same amount, in twelve equal steps or in
-  any of the tunings above, and it stays when you change the scale.
+  any of the tunings above, and it stays when you change the scale. The [Tuner](TUNER.md) on a track of
+  the clock measures against it.
 
 A clock in a tuning or at another concert pitch shows ≈ after its key, and the tooltip names both.
 

@@ -28,6 +28,8 @@ From the API: `slots.set { track, slot, kind: "builtin", name: "tuner" }`.
 
 ## What to know
 
+- On a clock whose [concert pitch](TUNING.md) is not 440 Hz the Tuner measures against the clock's A, so a
+  guitar tuned with it matches the instruments on that clock. The A4 control counts on a clock at 440.
 - It hears one note at a time, from about 30 Hz (the low B of a five-string bass) to 1500 Hz. Chords and
   drums give no steady reading.
 - The reading is the middle of the last three estimates, 20 a second, so it settles within a tenth of a

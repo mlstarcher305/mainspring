@@ -54,6 +54,8 @@ struct TimeInfo {
     // the root. A mask of 0 means the clock has no key.
     int keyRoot = 0;
     uint16_t keyMask = 0;
+    // The clock's concert pitch: what the A above middle C sounds at, in Hz.
+    float a4 = 440.0f;
     // The chord at the start of the block, from the chords along the clock:
     // root and chord tones as bits above it. A mask of 0 means no chord.
     int chordRoot = 0;
@@ -105,6 +107,7 @@ struct TimeInfo {
         t.offline = offlineRenderThread;
         t.keyRoot = clock.keyRoot();
         t.keyMask = clock.keyMask();
+        t.a4 = static_cast<float>(clock.a4());
         t.map = clock.map();
         if (t.map)
             if (const KeySpan* key = t.map->keyAt(t.quarterPosition)) {

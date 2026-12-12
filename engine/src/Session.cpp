@@ -812,6 +812,7 @@ bool Session::setClockTuning(const std::string& clock, Tuning tuning, std::strin
     if (tuning == c->tuning) return true;
     EditScope editScope(*this, tuning.active() ? "Tuning" : "Twelve equal steps");
     c->tuning = std::move(tuning);
+    if (const int idx = engineClock(c->id); idx >= 0) engine_->setConcertPitch(idx, c->tuning.a4);
     // Every track on the clock plays its clips in the new tuning.
     for (auto& t : tracks_)
         if (t.clock == c->id) pushClips(t);
@@ -3465,6 +3466,7 @@ bool Session::loadJson(const std::string& text, const std::string& baseDir, std:
     for (const auto& c : clocks) {
         Clock clock(sampleRate_, c.bpm, c.meter);
         if (const ScaleDef* def = findScale(c.keyScale)) clock.setKey(c.keyRoot, def->mask);
+        clock.setA4(c.tuning.a4);
         next->addClock(c.id, clock);
         next->setClockMap(next->findClock(c.id), std::make_unique<TimeMap>(*c.map));
     }

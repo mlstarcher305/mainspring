@@ -87,7 +87,7 @@ void Tuner::analyse() {
     if (std::sqrt(energy / window_) > 1e-4) {  // above -80 dBFS
         float unsure = 1.0f;
         const float period = pitchPeriod(x, window_, tauMin_, tauMax_, scratch_, unsure);
-        if (unsure < 0.2f && period > 0.0f) midi = static_cast<float>(69.0 + 12.0 * std::log2(rate_ / period / reference_));
+        if (unsure < 0.2f && period > 0.0f) midi = static_cast<float>(69.0 + 12.0 * std::log2(rate_ / period / a4_));
     }
     recent_[0] = recent_[1];
     recent_[1] = recent_[2];
@@ -100,7 +100,7 @@ void Tuner::analyse() {
         const float nearest = std::round(steady);
         note_.store(nearest, std::memory_order_relaxed);
         cents_.store((steady - nearest) * 100.0f, std::memory_order_relaxed);
-        hz_.store(static_cast<float>(reference_ * std::pow(2.0, (static_cast<double>(steady) - 69.0) / 12.0)), std::memory_order_relaxed);
+        hz_.store(static_cast<float>(a4_ * std::pow(2.0, (static_cast<double>(steady) - 69.0) / 12.0)), std::memory_order_relaxed);
         quiet_ = 0;
     } else if (++quiet_ >= 8) {
         // Nothing for 0.4 s: the reading goes away (until then the last one stays, through a note's tail).
@@ -110,7 +110,9 @@ void Tuner::analyse() {
     }
 }
 
-void Tuner::process(float* const* audio, int numChannels, int numFrames, std::span<const MidiEvent>, const TimeInfo&) {
+void Tuner::process(float* const* audio, int numChannels, int numFrames, std::span<const MidiEvent>, const TimeInfo& time) {
+    // A clock tuned away from 440 sets the reference; otherwise the tuner's own setting does.
+    a4_ = time.a4 != 440.0f && time.a4 >= 380.0f && time.a4 <= 480.0f ? time.a4 : reference_;
     if (numChannels <= 0 || numFrames <= 0 || ring_.empty()) return;
     const float scale = 1.0f / static_cast<float>(numChannels);
     for (int i = 0; i < numFrames; ++i) {
