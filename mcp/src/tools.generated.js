@@ -155,6 +155,87 @@ export const tools = [
     }
   },
   {
+    "name": "transport_setPunch",
+    "method": "transport.setPunch",
+    "description": "Turn punch in/out on or off and set its range.\n\nWith punch on, transport.record only records between inSeconds and outSeconds. Pressed before the punch-in point, Record plays and drops into record there on the exact sample (TransportState.recordWaiting is true until then); at the punch-out point recording ends and playback carries on. Pressed past the punch-out point, Record records as if punch were off. Saved with the project. Undoable.\n\nCan fail with: 1004 Invalid value.\n\nExample (Record only bars 3 and 4 (at 120 BPM)): {\"enabled\":true,\"inSeconds\":4,\"outSeconds\":8}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "type": "boolean",
+          "description": "True to punch."
+        },
+        "inSeconds": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Where recording starts, in seconds. Defaults to the current punch-in point."
+        },
+        "outSeconds": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Where recording ends, in seconds; must be after inSeconds. Defaults to the current punch-out point."
+        }
+      },
+      "required": [
+        "enabled"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "transport_setCountIn",
+    "method": "transport.setCountIn",
+    "description": "Set how many bars are counted in before recording.\n\nWhen Record is pressed while stopped, the engine first clicks this many bars of the first clock, at the tempo and meter under the playhead, while the playhead stands still; recording then starts on the sample the last bar ends. TransportState.recordWaiting is true and countInLeftSeconds counts down meanwhile. Play, Stop or record off during the count cancels it. No count-in happens when Record is pressed while already playing. Saved with the project.\n\nCan fail with: 1004 Invalid value.\n\nExample (Count one bar in): {\"bars\":1}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "bars": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 8,
+          "description": "Bars to count, 0 to 8; 0 turns the count-in off."
+        }
+      },
+      "required": [
+        "bars"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "transport_setMetronome",
+    "method": "transport.setMetronome",
+    "description": "Turn the metronome on or off.\n\nA click on every beat of the first clock while playing, higher on the bar line. It goes to outputs 1-2 and is never part of an export, a bounce or a freeze. Saved with the project.\n\nExample (Metronome on): {\"on\":true}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "on": {
+          "type": "boolean",
+          "description": "True to click."
+        }
+      },
+      "required": [
+        "on"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
     "name": "clocks_list",
     "method": "clocks.list",
     "description": "List every clock with its tempo, meter, link and position.",
@@ -1199,6 +1280,73 @@ export const tools = [
         "track",
         "clip",
         "notes"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "clips_quantize",
+    "method": "clips.quantize",
+    "description": "Pull a MIDI clip's notes toward the grid.\n\nMoves note starts (and ends, when asked) toward the nearest grid line. Grid lines count from quarter 0 of the track's clock, so a clip that starts off the grid still lands on the timeline's grid. One undo step (\"Quantize\"); nothing is recorded when no note moves. This edits the notes; a track's swing (tracks.update) only changes how they play.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (Sixteenths): {\"track\":\"drums\",\"clip\":\"c1\",\"grid\":0.25}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "track": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The track's id."
+        },
+        "clip": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The clip's id."
+        },
+        "grid": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 64,
+          "default": 0.25,
+          "description": "Quarters between grid lines: 1 is quarter notes, 0.5 eighths, 0.25 sixteenths, 0.3333 eighth triplets."
+        },
+        "strength": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "default": 1,
+          "description": "How far each note moves toward its line: 1 lands on it, 0.5 goes halfway."
+        },
+        "swing": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 0.75,
+          "default": 0,
+          "description": "Every second grid line sits this share of a step late. 0 is straight; 0.3333 puts it on the triplet."
+        },
+        "ends": {
+          "type": "boolean",
+          "default": false,
+          "description": "Also move note ends to the grid. A note is never made shorter than one step."
+        },
+        "notes": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "maxItems": 100000,
+          "description": "Indices into the clip's notes to quantize. Leave out for every note."
+        }
+      },
+      "required": [
+        "track",
+        "clip"
       ],
       "additionalProperties": false
     },
@@ -4753,6 +4901,43 @@ export const tools = [
         "strip",
         "slot",
         "mix"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "mixer_setSlotSidechain",
+    "method": "mixer.setSlotSidechain",
+    "description": "Make a slot's effect listen to another track (sidechain).\n\nConnects the key input of the device in a slot (a compressor, a gate, any effect that takes a key) to a track: the device then reacts to that track's signal instead of its own, so a bass can duck under a kick or music under a voice. The key is the source track after its own effects and before its fader, so a muted track still works as a key. An empty source disconnects it. Strip.slotTakesSidechain says which slots hold a device that listens to a key; the setting is kept on any slot. Sources are tracks; a track cannot listen to itself, and a loop of tracks listening to each other is refused. Undoable.\n\nCan fail with: 1001 Not found; 1004 Invalid value.\n\nExample (The bells' first insert listens to the drums): {\"strip\":\"bells\",\"slot\":1,\"source\":\"drums\"}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "strip": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The track, bus or \"master\"."
+        },
+        "slot": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 127,
+          "description": "Track slots 0 (instrument) and up, bus slots 0 and up."
+        },
+        "source": {
+          "type": "string",
+          "description": "The id of the track to listen to, or \"\" for none."
+        }
+      },
+      "required": [
+        "strip",
+        "slot",
+        "source"
       ],
       "additionalProperties": false
     },

@@ -52,6 +52,31 @@ describe("transport.setLoop", () => {
   test('unknown params are refused', () => withServer([], (s) => expectError(s, "transport.setLoop", { notAParam: 1 }, -32602)));
 });
 
+describe("transport.setPunch", () => {
+  test("example: Record only bars 3 and 4 (at 120 BPM)", () => withServer([], (s) => expectResult(s, "transport.setPunch", {"enabled":true,"inSeconds":4,"outSeconds":8}, {"playing":false,"recording":false,"sampleRate":48000,"positionSamples":0,"positionSeconds":0,"loop":{"enabled":false,"startSeconds":0,"endSeconds":0},"punch":{"enabled":true,"inSeconds":4,"outSeconds":8}}, ["/punch"])));
+  test("emits transport.changed", () => withServer([], (s) => expectEvent(s, "transport.setPunch", {"enabled":true,"inSeconds":4,"outSeconds":8}, "transport.changed")));
+  test("over OSC: Record only bars 3 and 4 (at 120 BPM)", () => withServer([], (s) => expectOscAccepted(s, "transport.setPunch", [true,4,8])));
+  test("example: Punch out must come after punch in", () => withServer([], (s) => expectError(s, "transport.setPunch", {"enabled":true,"inSeconds":8,"outSeconds":4}, 1004)));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "transport.setPunch", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "transport.setPunch", { notAParam: 1 }, -32602)));
+});
+
+describe("transport.setCountIn", () => {
+  test("example: Count one bar in", () => withServer([], (s) => expectResult(s, "transport.setCountIn", {"bars":1}, {"playing":false,"recording":false,"sampleRate":48000,"positionSamples":0,"positionSeconds":0,"loop":{"enabled":false,"startSeconds":0,"endSeconds":0},"countInBars":1}, ["/countInBars"])));
+  test("emits transport.changed", () => withServer([], (s) => expectEvent(s, "transport.setCountIn", {"bars":1}, "transport.changed")));
+  test("over OSC: Count one bar in", () => withServer([], (s) => expectOscAccepted(s, "transport.setCountIn", [1])));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "transport.setCountIn", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "transport.setCountIn", { notAParam: 1 }, -32602)));
+});
+
+describe("transport.setMetronome", () => {
+  test("example: Metronome on", () => withServer([], (s) => expectResult(s, "transport.setMetronome", {"on":true}, {"playing":false,"recording":false,"sampleRate":48000,"positionSamples":0,"positionSeconds":0,"loop":{"enabled":false,"startSeconds":0,"endSeconds":0},"metronome":true}, ["/metronome"])));
+  test("emits transport.changed", () => withServer([], (s) => expectEvent(s, "transport.setMetronome", {"on":true}, "transport.changed")));
+  test("over OSC: Metronome on", () => withServer([], (s) => expectOscAccepted(s, "transport.setMetronome", [true])));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "transport.setMetronome", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "transport.setMetronome", { notAParam: 1 }, -32602)));
+});
+
 describe("clocks.list", () => {
   test("example: List clocks", () => withServer([], (s) => expectResult(s, "clocks.list", {}, {"clocks":[{"id":"a","bpm":120,"meter":{"numerator":4,"denominator":4},"link":null,"quarter":0,"bar":1,"beat":1},{"id":"b","bpm":90,"meter":{"numerator":7,"denominator":8},"link":null,"quarter":0,"bar":1,"beat":1}]}, [])));
   test('unknown params are refused', () => withServer([], (s) => expectError(s, "clocks.list", { notAParam: 1 }, -32602)));
@@ -229,6 +254,13 @@ describe("clips.setNotes", () => {
   test("emits clips.changed", () => withServer([{"method":"clips.addMidi","params":{"track":"drums","start":0,"length":4}}], (s) => expectEvent(s, "clips.setNotes", {"track":"drums","clip":"c1","notes":[{"start":0,"length":1,"pitch":62,"velocity":0.9},{"start":2,"length":1,"pitch":65,"velocity":0.7}]}, "clips.changed")));
   test('missing required params are refused', () => withServer([], (s) => expectError(s, "clips.setNotes", {}, -32602)));
   test('unknown params are refused', () => withServer([], (s) => expectError(s, "clips.setNotes", { notAParam: 1 }, -32602)));
+});
+
+describe("clips.quantize", () => {
+  test("example: Sixteenths", () => withServer([{"method":"clips.addMidi","params":{"track":"drums","start":0,"length":4,"notes":[{"start":0.06,"length":0.5,"pitch":36,"velocity":0.9},{"start":1.04,"length":0.5,"pitch":38,"velocity":0.8}]}}], (s) => expectResult(s, "clips.quantize", {"track":"drums","clip":"c1","grid":0.25}, {"changed":2,"clip":{"id":"c1","type":"midi","name":"","start":0,"length":4,"notes":[{"start":0,"length":0.5,"pitch":36,"velocity":0.9},{"start":1,"length":0.5,"pitch":38,"velocity":0.8}]}}, ["/changed","/clip/notes"])));
+  test("emits clips.changed", () => withServer([{"method":"clips.addMidi","params":{"track":"drums","start":0,"length":4,"notes":[{"start":0.06,"length":0.5,"pitch":36,"velocity":0.9},{"start":1.04,"length":0.5,"pitch":38,"velocity":0.8}]}}], (s) => expectEvent(s, "clips.quantize", {"track":"drums","clip":"c1","grid":0.25}, "clips.changed")));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "clips.quantize", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "clips.quantize", { notAParam: 1 }, -32602)));
 });
 
 describe("clips.move", () => {
@@ -953,6 +985,16 @@ describe("mixer.setSlotMix", () => {
   test("example: An unknown strip is not found", () => withServer([], (s) => expectError(s, "mixer.setSlotMix", {"strip":"nope","slot":1,"mix":0.5}, 1001)));
   test('missing required params are refused', () => withServer([], (s) => expectError(s, "mixer.setSlotMix", {}, -32602)));
   test('unknown params are refused', () => withServer([], (s) => expectError(s, "mixer.setSlotMix", { notAParam: 1 }, -32602)));
+});
+
+describe("mixer.setSlotSidechain", () => {
+  test("example: The bells' first insert listens to the drums", () => withServer([], (s) => expectResult(s, "mixer.setSlotSidechain", {"strip":"bells","slot":1,"source":"drums"}, {"strip":"bells","output":"main","sends":[{"index":0,"bus":"","level":0,"preFader":false},{"index":1,"bus":"","level":0,"preFader":false},{"index":2,"bus":"","level":0,"preFader":false},{"index":3,"bus":"","level":0,"preFader":false}],"automationEnabled":true,"automation":[],"latency":0,"slotBypass":[false,false,false,false,false],"slotMix":[1,1,1,1,1],"slotSidechain":["","drums","","",""],"slotTakesSidechain":[false,false,false,false,false]}, ["/slotSidechain/1"])));
+  test("emits mixer.changed", () => withServer([], (s) => expectEvent(s, "mixer.setSlotSidechain", {"strip":"bells","slot":1,"source":"drums"}, "mixer.changed")));
+  test("over OSC: The bells' first insert listens to the drums", () => withServer([], (s) => expectOscAccepted(s, "mixer.setSlotSidechain", ["bells",1,"drums"])));
+  test("example: An unknown strip is not found", () => withServer([], (s) => expectError(s, "mixer.setSlotSidechain", {"strip":"nope","slot":1,"source":"drums"}, 1001)));
+  test("example: A track cannot listen to itself", () => withServer([], (s) => expectError(s, "mixer.setSlotSidechain", {"strip":"bells","slot":1,"source":"bells"}, 1004)));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "mixer.setSlotSidechain", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "mixer.setSlotSidechain", { notAParam: 1 }, -32602)));
 });
 
 describe("mixer.moveSlot", () => {

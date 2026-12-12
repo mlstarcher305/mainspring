@@ -106,6 +106,14 @@ void SessionApi::bindControls() {
             throw ApiError(errc::InvalidValue, error);
         return stripJson(strip);
     });
+    api_.on("mixer.setSlotSidechain", [this](const json& p, CallContext&) {
+        const std::string strip = p["strip"].get<std::string>();
+        stripJson(strip);
+        std::string error;
+        if (!session_.setSlotSidechain(strip, p["slot"].get<int>(), p["source"].get<std::string>(), error))
+            throw ApiError(errc::InvalidValue, error);
+        return stripJson(strip);
+    });
     api_.on("mixer.setSlotMix", [this](const json& p, CallContext&) {
         const std::string strip = p["strip"].get<std::string>();
         stripJson(strip);

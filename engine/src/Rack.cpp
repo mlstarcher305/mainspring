@@ -646,6 +646,10 @@ bool Rack::apply(const RackSpec& spec, const Load& load, std::string& error) {
         }
     spec_ = spec;
     instrument_.store(spec.type == "instrument", std::memory_order_relaxed);
+    bool keyed = false;
+    for (const auto& c : next->chains)
+        for (const auto& d : c.devs) keyed = keyed || (d.p && d.p->takesSidechain());
+    takesKey_.store(keyed, std::memory_order_relaxed);
     next->instrument = spec.type == "instrument";
     infos_ = std::move(infos);
     publish(std::move(next), std::move(removed));
@@ -764,6 +768,7 @@ void Rack::process(float* const* audio, int numChannels, int numFrames, std::spa
         }
         for (const auto& d : c.devs) {
             if (l->value(d.on) < 0.5f) continue;  // off: an effect passes audio on, an instrument stays silent
+            d.p->setSidechain(key_, keyChannels_);
             d.p->process(chainPtr, nch, n, chainMidi, time);
         }
         // Volume and pan (balance), gliding over the block.

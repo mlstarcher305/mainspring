@@ -1452,6 +1452,133 @@ TEST_SUITE("session") {
         CHECK(dev.out[0][static_cast<size_t>(0.45 * kRate)] == doctest::Approx(early).epsilon(0.01));
     }
 
+    TEST_CASE("punch: record drops in at the punch-in point and out at punch-out, to the sample") {
+        Session s;
+        s.prepare(kRate, kBlock, 2, 2);
+        s.setScratchDirectory(tempDir("punch").string());
+        loadOrFail(s, kRecordProject);
+        s.setLatency(0, 0);
+        s.setMuted("click", true);
+        s.setArmed("rec", true);
+        CHECK_FALSE(s.setPunch(true, 2.0, 1.0));  // out before in
+        REQUIRE(s.setPunch(true, 1.0, 2.0));
+        OfflineDevice dev{s};
+        // The input says where on the timeline it was heard.
+        dev.input = [&](int64_t frame, int n, float* l, float*) {
+            for (int i = 0; i < n; ++i) l[i] = 0.25f + 0.25f * static_cast<float>(frame + i) / static_cast<float>(3 * kRate);
+        };
+        s.record(true);
+        dev.run(static_cast<int64_t>(0.5 * kRate));
+        auto t = s.state().transport;
+        CHECK(t.playing);
+        CHECK_FALSE(t.recording);
+        CHECK(t.recordWaiting);
+        dev.run(static_cast<int64_t>(1.0 * kRate));
+        t = s.state().transport;
+        CHECK(t.recording);
+        CHECK_FALSE(t.recordWaiting);
+        dev.run(static_cast<int64_t>(1.0 * kRate));
+        t = s.state().transport;
+        CHECK_FALSE(t.recording);  // punched out
+        CHECK(t.playing);          // and playing on
+        s.stop();
+        dev.run(kBlock);
+
+        const auto st = s.state();
+        REQUIRE(st.tracks[1].clips.size() == 1);
+        const Clip& clip = st.tracks[1].clips[0];
+        CHECK(clip.start == doctest::Approx(2.0));  // 1 s at 120 BPM
+        REQUIRE(clip.audio);
+        CHECK(clip.audio->channels[0].size() == static_cast<size_t>(kRate));  // exactly 1 s
+        // Its first sample is the input heard at the punch-in point.
+        CHECK(clip.audio->channels[0][0] == doctest::Approx(0.25f + 0.25f / 3.0f).epsilon(1e-4));
+
+        // Past the punch-out point, Record records as if punch were off.
+        s.locateSeconds(2.5);
+        dev.run(kBlock);
+        s.record(true);
+        dev.run(static_cast<int64_t>(0.25 * kRate));
+        CHECK(s.state().transport.recording);
+        s.stop();
+        dev.run(kBlock);
+
+        // Saved with the project, and undoable.
+        Session s2;
+        s2.prepare(kRate, kBlock, 2, 2);
+        std::string error;
+        REQUIRE(s2.loadJson(s.toJson(), "", error));
+        CHECK(s2.state().transport.punchEnabled);
+        CHECK(s2.state().transport.punchInSeconds == doctest::Approx(1.0));
+        CHECK(s2.state().transport.punchOutSeconds == doctest::Approx(2.0));
+        REQUIRE(s2.setPunch(false, 1.0, 2.0));
+        CHECK_FALSE(s2.state().transport.punchEnabled);
+        REQUIRE(s2.undo());
+        CHECK(s2.state().transport.punchEnabled);
+    }
+
+    TEST_CASE("count-in clicks its bars with the playhead standing, then records from the same spot") {
+        Session s;
+        s.prepare(kRate, kBlock, 2, 2);
+        s.setScratchDirectory(tempDir("countin").string());
+        loadOrFail(s, kRecordProject);
+        s.setLatency(0, 0);
+        s.setMuted("click", true);
+        s.setArmed("rec", true);
+        CHECK_FALSE(s.setCountIn(9));
+        REQUIRE(s.setCountIn(1));  // one bar of 4/4 at 120: 2 s, a click every 24000 samples
+        OfflineDevice dev{s};
+        dev.input = [&](int64_t frame, int n, float* l, float*) {
+            for (int i = 0; i < n; ++i) l[i] = static_cast<float>(frame + i) / static_cast<float>(4 * kRate);
+        };
+        s.record(true);
+        dev.run(static_cast<int64_t>(1.0 * kRate));
+        auto t = s.state().transport;
+        CHECK_FALSE(t.playing);
+        CHECK_FALSE(t.recording);
+        CHECK(t.recordWaiting);
+        CHECK(t.countInLeftSeconds == doctest::Approx(1.0).epsilon(0.02));
+        CHECK(t.positionSamples == 0);
+        dev.run(static_cast<int64_t>(1.5 * kRate));
+        t = s.state().transport;
+        CHECK(t.playing);
+        CHECK(t.recording);
+        CHECK(t.positionSamples == static_cast<int64_t>(0.5 * kRate));  // started on the sample the bar ended
+        s.stop();
+        dev.run(kBlock);
+        // Four clicks, on the beat, and nothing after them (the metronome is off).
+        CHECK(findOnsets(peaks(dev.out)) == std::vector<int64_t>{0, 24000, 48000, 72000});
+        const auto st = s.state();
+        REQUIRE(st.tracks[1].clips.size() == 1);
+        CHECK(st.tracks[1].clips[0].start == doctest::Approx(0.0));
+        // The recording starts with what came in as the count-in ended.
+        REQUIRE(st.tracks[1].clips[0].audio);
+        CHECK(st.tracks[1].clips[0].audio->channels[0][0] == doctest::Approx(0.5f).epsilon(1e-4));
+
+        // Stop during the count cancels it.
+        s.record(true);
+        dev.run(static_cast<int64_t>(0.5 * kRate));
+        CHECK(s.state().transport.recordWaiting);
+        s.stop();
+        dev.run(static_cast<int64_t>(3.0 * kRate));
+        CHECK_FALSE(s.state().transport.recordWaiting);
+        CHECK_FALSE(s.state().transport.playing);
+
+        // The metronome clicks on while playing, in time with the count-in.
+        s.setMetronome(true);
+        s.setArmed("rec", false);
+        s.setMuted("rec", true);  // what was just recorded stays out of the way
+        dev.input = nullptr;
+        dev.clear();
+        s.locateSeconds(0.0);
+        dev.run(kBlock);
+        dev.clear();
+        s.record(true);
+        dev.run(static_cast<int64_t>(3.9 * kRate));
+        CHECK(findOnsets(peaks(dev.out)) == std::vector<int64_t>{0, 24000, 48000, 72000, 96000, 120000, 144000, 168000});
+        s.stop();
+        dev.run(kBlock);
+    }
+
     // ---- M7 tempo and meter changes
 
     TEST_CASE("tempo changes and ramps along a clock move the notes with them") {
@@ -1594,4 +1721,71 @@ TEST_SUITE("session") {
         CHECK(s.markers().empty());
         CHECK_FALSE(s.removeMarker("nope"));
     }
+}
+
+TEST_CASE("quantize: notes move to the timeline's grid, by strength, with swing, in one undo step") {
+    using namespace signalbox;
+    // The plain function.
+    std::vector<ClipNote> notes = {{0.06, 0.5, 60, 0.8f}, {0.27, 0.2, 62, 0.8f}, {0.99, 0.48, 64, 0.8f}, {1.5, 0.5, 65, 0.8f}};
+    QuantizeOptions o;
+    o.grid = 0.25;
+    auto a = notes;
+    CHECK(quantizeNotes(a, o) == 3);  // the last one was on the grid already
+    CHECK(a[0].start == doctest::Approx(0.0));
+    CHECK(a[1].start == doctest::Approx(0.25));
+    CHECK(a[2].start == doctest::Approx(1.0));
+    CHECK(a[0].length == doctest::Approx(0.5));  // lengths stay unless ends is set
+
+    auto half = notes;
+    o.strength = 0.5;
+    quantizeNotes(half, o);
+    CHECK(half[0].start == doctest::Approx(0.03));
+    CHECK(half[2].start == doctest::Approx(0.995));
+
+    auto ends = notes;
+    o.strength = 1.0;
+    o.ends = true;
+    quantizeNotes(ends, o);
+    CHECK(ends[1].length == doctest::Approx(0.25));  // 0.47 -> 0.5, from 0.25
+    CHECK(ends[2].length == doctest::Approx(0.5));
+
+    auto only = notes;
+    o.ends = false;
+    CHECK(quantizeNotes(only, o, {2, 2, 99}) == 1);
+    CHECK(only[0].start == doctest::Approx(0.06));
+    CHECK(only[2].start == doctest::Approx(1.0));
+
+    // Swing: every second eighth sits a third of a step late (the triplet).
+    QuantizeOptions sw;
+    sw.grid = 0.5;
+    sw.swing = 1.0 / 3.0;
+    CHECK(quantizeTarget(0.55, sw) == doctest::Approx(0.5 + 0.5 / 3.0));
+    CHECK(quantizeTarget(0.95, sw) == doctest::Approx(1.0));
+    CHECK(quantizeTarget(0.1, sw) == doctest::Approx(0.0));
+
+    // In a session: a clip that starts off the grid lands on the timeline's grid.
+    Session s;
+    const std::string clip = s.addMidiClip("t2", 0.1, 4.0, {{0.0, 0.5, 60, 0.8f}, {1.0, 0.5, 62, 0.8f}});
+    REQUIRE(!clip.empty());
+    QuantizeOptions q;
+    q.grid = 0.5;
+    CHECK(s.quantizeClip("t2", clip, q) == 1);
+    CHECK(s.undoLabel() == "Quantize");
+    auto notesOf = [&] {
+        for (const auto& t : s.state().tracks)
+            if (t.id == "t2")
+                for (const auto& c : t.clips)
+                    if (c.id == clip) return c.notes;
+        return std::vector<ClipNote>{};
+    };
+    // Timeline 0.1 -> 0 is before the clip, so the first note goes to the next line it can reach.
+    CHECK(notesOf()[1].start == doctest::Approx(0.9));   // timeline 1.0
+    CHECK(notesOf()[0].start == doctest::Approx(0.0));   // would be -0.1: held at the clip start
+    CHECK(s.quantizeClip("t2", clip, q) == 0);  // already there: no second undo step
+    s.undo();
+    CHECK(s.undoLabel() != "Quantize");
+    CHECK(notesOf()[1].start == doctest::Approx(1.0));
+    CHECK(s.quantizeClip("t1", "nope", q) == -1);
+    q.grid = 0.0;
+    CHECK(s.quantizeClip("t2", clip, q) == -1);
 }

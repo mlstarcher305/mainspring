@@ -146,6 +146,13 @@ public:
     std::vector<ParameterInfo> parameters() const override { return infos_; }
     void setParameter(int index, float value) override;
     int latencySamples() const override;
+    // A rack takes a sidechain key when a device in it does; every such
+    // device hears the same key.
+    bool takesSidechain() const override { return takesKey_.load(std::memory_order_relaxed); }
+    void setSidechain(const float* const* key, int channels) override {
+        key_ = channels > 0 ? key : nullptr;
+        keyChannels_ = channels;
+    }
     // Any thread, for meters and knob rings: where each macro is now with its
     // modulation (0..1), and each modulator's output (lfo and random -1..1,
     // the others 0..1), by index.
@@ -171,6 +178,9 @@ private:
     int maxBlock_ = 512;
     bool prepared_ = false;
     std::atomic<bool> instrument_{false};
+    std::atomic<bool> takesKey_{false};
+    const float* const* key_ = nullptr;  // audio thread, for the next process()
+    int keyChannels_ = 0;
 
     // Audio thread scratch, sized in prepare().
     std::vector<std::vector<float>> chain_, dry_, sum_;

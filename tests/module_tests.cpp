@@ -469,6 +469,36 @@ TEST_SUITE("modules") {
         checkSpeed("compressor", ref);
     }
 
+    TEST_CASE("compressor: with a sidechain key it follows the key, not its own input") {
+        auto m = load("effects/compressor.dsp", {{"knee", 0.f}, {"threshold", -20.f}, {"ratio", 20.f}, {"attack", 1.f}});
+        REQUIRE(m.processor);
+        CHECK(m.processor->takesSidechain());
+        m.processor->prepare(kRate, kBlock);
+        // A quiet signal (far under the threshold) with a loud key: it is
+        // turned down. With a silent key it passes untouched.
+        auto pass = [&](float keyLevel) {
+            std::vector<float> l(kBlock), r(kBlock), kl(kBlock, keyLevel), kr(kBlock, keyLevel);
+            float* audio[2] = {l.data(), r.data()};
+            const float* key[2] = {kl.data(), kr.data()};
+            TimeInfo t;
+            t.sampleRate = kRate;
+            double sum = 0.0;
+            for (int block = 0; block < 100; ++block) {
+                for (int i = 0; i < kBlock; ++i) l[i] = r[i] = 0.01f * static_cast<float>(std::sin(0.13 * (block * kBlock + i)));
+                m.processor->setSidechain(key, 2);
+                m.processor->process(audio, 2, kBlock, {}, t);
+                if (block >= 80)
+                    for (int i = 0; i < kBlock; ++i) sum += double(l[i]) * l[i];
+            }
+            return std::sqrt(sum / (20.0 * kBlock));
+        };
+        const double open = pass(0.0f);
+        const double ducked = pass(0.9f);
+        INFO("open " << open << ", ducked " << ducked);
+        CHECK(open == doctest::Approx(0.01 / std::sqrt(2.0)).epsilon(0.05));
+        CHECK(ducked < open * 0.2);
+    }
+
     TEST_CASE("tape: drive saturates without getting louder than full scale, tone darkens") {
         // Quiet signals come up with drive (the curve is steepest near zero);
         // a full-scale one still peaks at full scale.

@@ -36,6 +36,8 @@ struct SlotView {
     juce::String error;
     bool bypass = false;
     float mix = 1.0f;
+    bool takesKey = false;  // listens to a sidechain key
+    std::string key;        // the track it listens to, "" for none
     std::vector<ParameterValueInfo> params;
 };
 
@@ -139,6 +141,15 @@ public:
         editor_.onClick = [this] { openEditor(); };
         addChildComponent(editor_);
         editor_.setVisible(windowed_ && view_.host_.openSlotEditor != nullptr);
+
+        // Sidechain: which track this device listens to.
+        takesKey_ = sv.takesKey && !instrument_;
+        setRole(key_, "accent");
+        key_.onClick = [this] { keyMenu(); };
+        addChildComponent(key_);
+        key_.setVisible(takesKey_);
+        key_.setEnabled(!view_.locked_);
+        showKey(sv.key);
 
         filter_.setTextToShowWhenEmpty("Filter parameters", T().textDim);
         filter_.onTextChange = [this] { resized(); };
@@ -251,6 +262,7 @@ public:
     void update(const SlotView& sv) {
         if (empty_) return;
         power_.setToggleState(!sv.bypass, juce::dontSendNotification);
+        if (takesKey_ && sv.key != keySource_) showKey(sv.key);
         if (bypassed_ != sv.bypass) {
             bypassed_ = sv.bypass;
             for (auto& k : knobs_) k.slider->setAlpha(bypassed_ ? 0.45f : 1.0f);
@@ -367,6 +379,7 @@ public:
             menu_.setVisible(false);
             expand_.setVisible(false);
             editor_.setVisible(false);
+            key_.setVisible(false);
             filter_.setVisible(false);
             if (rackPanel_) rackPanel_->setVisible(false);
             return;
@@ -388,6 +401,11 @@ public:
                 editor_.setVisible(true);
                 hb.removeFromRight(2);
                 editor_.setBounds(hb.removeFromRight(22));
+            }
+            key_.setVisible(takesKey_);
+            if (takesKey_) {
+                hb.removeFromRight(2);
+                key_.setBounds(hb.removeFromRight(22));
             }
         }
         titleArea_ = hb.withTrimmedLeft(empty_ ? 5 : 0);
@@ -742,6 +760,37 @@ private:
     bool windowed_ = false;
     IconButton editor_{"window", "Open the plugin window"};
     IconButton menu_{"dots", "More"};
+    IconButton key_{"sidechain", "Sidechain"};
+    bool takesKey_ = false;
+    std::string keySource_;
+
+    // The track this device listens to, lit and named in the tooltip when set.
+    void showKey(const std::string& source) {
+        keySource_ = source;
+        key_.setToggleState(!source.empty(), juce::dontSendNotification);
+        juce::String name;
+        for (const auto& t : view_.session_.state().tracks)
+            if (t.id == source) name = t.name.empty() ? t.id : t.name;
+        key_.setTooltip(source.empty() ? juce::String("Sidechain: make this device listen to another track")
+                                       : "Sidechain: listening to " + name + ". Click to change.");
+    }
+    void keyMenu() {
+        juce::PopupMenu m;
+        juce::Component::SafePointer<Card> safe(this);
+        auto pick = [safe](const std::string& source) {
+            if (!safe) return;
+            std::string error;
+            if (!safe->view_.session_.setSlotSidechain(safe->strip_, safe->slot_, source, error)) safe->logError(error);
+        };
+        m.addItem("Its own track", true, keySource_.empty(), [pick] { pick({}); });
+        m.addSeparator();
+        for (const auto& t : view_.session_.state().tracks) {
+            if (t.id == strip_ || t.holdsSignal) continue;
+            const std::string id = t.id;
+            m.addItem(juce::String(t.name.empty() ? t.id : t.name), true, keySource_ == id, [pick, id] { pick(id); });
+        }
+        m.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(key_));
+    }
     juce::TextEditor filter_;
     std::vector<Knob> knobs_;
     juce::Rectangle<int> header_, titleArea_;
@@ -1739,8 +1788,11 @@ void DeviceView::refresh() {
         auto& v = slots[i];
         if (i < info.slotBypass.size()) v.bypass = info.slotBypass[i];
         if (i < info.slotMix.size()) v.mix = info.slotMix[i];
+        if (i < info.slotTakesSidechain.size()) v.takesKey = info.slotTakesSidechain[i];
+        if (i < info.slotSidechain.size()) v.key = info.slotSidechain[i];
         if (v.name.isNotEmpty()) v.params = session_.parameters(strip_, static_cast<int>(i));
         sig << "|" << v.name << ":" << juce::String(v.kind);
+        if (v.takesKey) sig << ":key";
         if (v.kind == "rack") {
             RackSpec rs;
             if (session_.rack(strip_, static_cast<int>(i), rs)) sig << ":" << juce::String(rs.toJson());

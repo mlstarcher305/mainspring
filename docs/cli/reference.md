@@ -116,6 +116,56 @@ Example, loop the first 4 seconds:
 signalbox transport set-loop true --start-seconds 0 --end-seconds 4
 ```
 
+### signalbox transport set-punch
+
+Turn punch in/out on or off and set its range.
+
+```
+signalbox transport set-punch <enabled> [--in-seconds <number>] [--out-seconds <number>]
+```
+
+- `<enabled>` (boolean): True to punch.
+- `--in-seconds` (number): Where recording starts, in seconds. Defaults to the current punch-in point.
+- `--out-seconds` (number): Where recording ends, in seconds; must be after inSeconds. Defaults to the current punch-out point.
+
+Example, record only bars 3 and 4 (at 120 BPM):
+
+```sh
+signalbox transport set-punch true --in-seconds 4 --out-seconds 8
+```
+
+### signalbox transport set-count-in
+
+Set how many bars are counted in before recording.
+
+```
+signalbox transport set-count-in <bars>
+```
+
+- `<bars>` (integer): Bars to count, 0 to 8; 0 turns the count-in off.
+
+Example, count one bar in:
+
+```sh
+signalbox transport set-count-in 1
+```
+
+### signalbox transport set-metronome
+
+Turn the metronome on or off.
+
+```
+signalbox transport set-metronome <on>
+```
+
+- `<on>` (boolean): True to click.
+
+Example, metronome on:
+
+```sh
+signalbox transport set-metronome true
+```
+
 ## clocks
 
 ### signalbox clocks list
@@ -548,6 +598,28 @@ Example, two notes:
 
 ```sh
 signalbox clips set-notes drums c1 '[{"start":0,"length":1,"pitch":62,"velocity":0.9},{"start":2,"length":1,"pitch":65,"velocity":0.7}]'
+```
+
+### signalbox clips quantize
+
+Pull a MIDI clip's notes toward the grid.
+
+```
+signalbox clips quantize <track> <clip> [--grid <number>] [--strength <number>] [--swing <number>] [--ends] [--notes <json>]
+```
+
+- `<track>` (string): The track's id.
+- `<clip>` (string): The clip's id.
+- `--grid` (number): Quarters between grid lines: 1 is quarter notes, 0.5 eighths, 0.25 sixteenths, 0.3333 eighth triplets.
+- `--strength` (number): How far each note moves toward its line: 1 lands on it, 0.5 goes halfway.
+- `--swing` (number): Every second grid line sits this share of a step late. 0 is straight; 0.3333 puts it on the triplet.
+- `--ends` (boolean): Also move note ends to the grid. A note is never made shorter than one step.
+- `--notes` (json): Indices into the clip's notes to quantize. Leave out for every note.
+
+Example, sixteenths:
+
+```sh
+signalbox clips quantize drums c1 --grid 0.25
 ```
 
 ### signalbox clips move
@@ -2211,6 +2283,24 @@ Example, half wet on the first insert:
 
 ```sh
 signalbox mixer set-slot-mix bells 1 0.5
+```
+
+### signalbox mixer set-slot-sidechain
+
+Make a slot's effect listen to another track (sidechain).
+
+```
+signalbox mixer set-slot-sidechain <strip> <slot> <source>
+```
+
+- `<strip>` (string): The track, bus or "master".
+- `<slot>` (integer): Track slots 0 (instrument) and up, bus slots 0 and up.
+- `<source>` (string): The id of the track to listen to, or "" for none.
+
+Example, the bells' first insert listens to the drums:
+
+```sh
+signalbox mixer set-slot-sidechain bells 1 drums
 ```
 
 ### signalbox mixer move-slot

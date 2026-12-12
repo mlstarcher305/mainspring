@@ -138,6 +138,13 @@ void Slot::process(float* const* audio, int numChannels, int numFrames, std::spa
 
     const double start = threadCpuSeconds();
 
+    // The sidechain key for this block (see Processor::setSidechain).
+    const KeyTap* tap = key_.load(std::memory_order_acquire);
+    const float* const* keyAudio = tap && tap->channels > 0 ? tap->audio : nullptr;
+    const int keyChannels = keyAudio ? tap->channels : 0;
+    if (active_) active_->setSidechain(keyAudio, keyChannels);
+    if (fadingOut_) fadingOut_->setSidechain(keyAudio, keyChannels);
+
     if (fadeLen_ == 0) {
         if (active_) active_->process(audio, ch, n, midi, time);
     } else {

@@ -445,6 +445,248 @@
       "x-permission": "transport"
     },
     {
+      "name": "transport.setPunch",
+      "summary": "Turn punch in/out on or off and set its range.",
+      "description": "With punch on, transport.record only records between inSeconds and outSeconds. Pressed before the punch-in point, Record plays and drops into record there on the exact sample (TransportState.recordWaiting is true until then); at the punch-out point recording ends and playback carries on. Pressed past the punch-out point, Record records as if punch were off. Saved with the project. Undoable.",
+      "params": [
+        {
+          "name": "enabled",
+          "description": "True to punch.",
+          "required": true,
+          "schema": {
+            "type": "boolean"
+          }
+        },
+        {
+          "name": "inSeconds",
+          "description": "Where recording starts, in seconds. Defaults to the current punch-in point.",
+          "required": false,
+          "schema": {
+            "type": "number",
+            "minimum": 0
+          }
+        },
+        {
+          "name": "outSeconds",
+          "description": "Where recording ends, in seconds; must be after inSeconds. Defaults to the current punch-out point.",
+          "required": false,
+          "schema": {
+            "type": "number",
+            "minimum": 0
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "$ref": "#/components/schemas/TransportState"
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/InvalidValue"
+        }
+      ],
+      "x-osc": {
+        "args": [
+          "enabled",
+          "inSeconds",
+          "outSeconds"
+        ]
+      },
+      "x-emits": [
+        "transport.changed"
+      ],
+      "examples": [
+        {
+          "name": "Record only bars 3 and 4 (at 120 BPM)",
+          "params": [
+            {
+              "name": "enabled",
+              "value": true
+            },
+            {
+              "name": "inSeconds",
+              "value": 4
+            },
+            {
+              "name": "outSeconds",
+              "value": 8
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "playing": false,
+              "recording": false,
+              "sampleRate": 48000,
+              "positionSamples": 0,
+              "positionSeconds": 0,
+              "loop": {
+                "enabled": false,
+                "startSeconds": 0,
+                "endSeconds": 0
+              },
+              "punch": {
+                "enabled": true,
+                "inSeconds": 4,
+                "outSeconds": 8
+              }
+            }
+          },
+          "x-check": [
+            "/punch"
+          ]
+        },
+        {
+          "name": "Punch out must come after punch in",
+          "params": [
+            {
+              "name": "enabled",
+              "value": true
+            },
+            {
+              "name": "inSeconds",
+              "value": 8
+            },
+            {
+              "name": "outSeconds",
+              "value": 4
+            }
+          ],
+          "x-error": 1004
+        }
+      ],
+      "x-permission": "transport"
+    },
+    {
+      "name": "transport.setCountIn",
+      "summary": "Set how many bars are counted in before recording.",
+      "description": "When Record is pressed while stopped, the engine first clicks this many bars of the first clock, at the tempo and meter under the playhead, while the playhead stands still; recording then starts on the sample the last bar ends. TransportState.recordWaiting is true and countInLeftSeconds counts down meanwhile. Play, Stop or record off during the count cancels it. No count-in happens when Record is pressed while already playing. Saved with the project.",
+      "params": [
+        {
+          "name": "bars",
+          "description": "Bars to count, 0 to 8; 0 turns the count-in off.",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 8
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "$ref": "#/components/schemas/TransportState"
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/InvalidValue"
+        }
+      ],
+      "x-osc": {
+        "args": [
+          "bars"
+        ]
+      },
+      "x-emits": [
+        "transport.changed"
+      ],
+      "examples": [
+        {
+          "name": "Count one bar in",
+          "params": [
+            {
+              "name": "bars",
+              "value": 1
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "playing": false,
+              "recording": false,
+              "sampleRate": 48000,
+              "positionSamples": 0,
+              "positionSeconds": 0,
+              "loop": {
+                "enabled": false,
+                "startSeconds": 0,
+                "endSeconds": 0
+              },
+              "countInBars": 1
+            }
+          },
+          "x-check": [
+            "/countInBars"
+          ]
+        }
+      ],
+      "x-permission": "transport"
+    },
+    {
+      "name": "transport.setMetronome",
+      "summary": "Turn the metronome on or off.",
+      "description": "A click on every beat of the first clock while playing, higher on the bar line. It goes to outputs 1-2 and is never part of an export, a bounce or a freeze. Saved with the project.",
+      "params": [
+        {
+          "name": "on",
+          "description": "True to click.",
+          "required": true,
+          "schema": {
+            "type": "boolean"
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "$ref": "#/components/schemas/TransportState"
+        }
+      },
+      "x-osc": {
+        "args": [
+          "on"
+        ]
+      },
+      "x-emits": [
+        "transport.changed"
+      ],
+      "examples": [
+        {
+          "name": "Metronome on",
+          "params": [
+            {
+              "name": "on",
+              "value": true
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "playing": false,
+              "recording": false,
+              "sampleRate": 48000,
+              "positionSamples": 0,
+              "positionSeconds": 0,
+              "loop": {
+                "enabled": false,
+                "startSeconds": 0,
+                "endSeconds": 0
+              },
+              "metronome": true
+            }
+          },
+          "x-check": [
+            "/metronome"
+          ]
+        }
+      ],
+      "x-permission": "transport"
+    },
+    {
       "name": "clocks.list",
       "summary": "List every clock with its tempo, meter, link and position.",
       "params": [],
@@ -3258,6 +3500,194 @@
                 "track": "drums",
                 "start": 0,
                 "length": 4
+              }
+            }
+          ]
+        }
+      ],
+      "x-permission": "clips",
+      "x-show-lock": true
+    },
+    {
+      "name": "clips.quantize",
+      "summary": "Pull a MIDI clip's notes toward the grid.",
+      "description": "Moves note starts (and ends, when asked) toward the nearest grid line. Grid lines count from quarter 0 of the track's clock, so a clip that starts off the grid still lands on the timeline's grid. One undo step (\"Quantize\"); nothing is recorded when no note moves. This edits the notes; a track's swing (tracks.update) only changes how they play.",
+      "params": [
+        {
+          "name": "track",
+          "description": "The track's id.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/TrackId"
+          }
+        },
+        {
+          "name": "clip",
+          "description": "The clip's id.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/ClipId"
+          }
+        },
+        {
+          "name": "grid",
+          "description": "Quarters between grid lines: 1 is quarter notes, 0.5 eighths, 0.25 sixteenths, 0.3333 eighth triplets.",
+          "required": false,
+          "schema": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "maximum": 64,
+            "default": 0.25
+          }
+        },
+        {
+          "name": "strength",
+          "description": "How far each note moves toward its line: 1 lands on it, 0.5 goes halfway.",
+          "required": false,
+          "schema": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1,
+            "default": 1
+          }
+        },
+        {
+          "name": "swing",
+          "description": "Every second grid line sits this share of a step late. 0 is straight; 0.3333 puts it on the triplet.",
+          "required": false,
+          "schema": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 0.75,
+            "default": 0
+          }
+        },
+        {
+          "name": "ends",
+          "description": "Also move note ends to the grid. A note is never made shorter than one step.",
+          "required": false,
+          "schema": {
+            "type": "boolean",
+            "default": false
+          }
+        },
+        {
+          "name": "notes",
+          "description": "Indices into the clip's notes to quantize. Leave out for every note.",
+          "required": false,
+          "schema": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "maxItems": 100000
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "required": [
+            "changed",
+            "clip"
+          ],
+          "properties": {
+            "changed": {
+              "type": "integer",
+              "description": "How many notes moved or changed length."
+            },
+            "clip": {
+              "$ref": "#/components/schemas/Clip"
+            }
+          }
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/InvalidValue"
+        },
+        {
+          "$ref": "#/components/errors/ShowLocked"
+        }
+      ],
+      "x-osc": null,
+      "x-emits": [
+        "clips.changed"
+      ],
+      "examples": [
+        {
+          "name": "Sixteenths",
+          "params": [
+            {
+              "name": "track",
+              "value": "drums"
+            },
+            {
+              "name": "clip",
+              "value": "c1"
+            },
+            {
+              "name": "grid",
+              "value": 0.25
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "changed": 2,
+              "clip": {
+                "id": "c1",
+                "type": "midi",
+                "name": "",
+                "start": 0,
+                "length": 4,
+                "notes": [
+                  {
+                    "start": 0,
+                    "length": 0.5,
+                    "pitch": 36,
+                    "velocity": 0.9
+                  },
+                  {
+                    "start": 1,
+                    "length": 0.5,
+                    "pitch": 38,
+                    "velocity": 0.8
+                  }
+                ]
+              }
+            }
+          },
+          "x-check": [
+            "/changed",
+            "/clip/notes"
+          ],
+          "x-setup": [
+            {
+              "method": "clips.addMidi",
+              "params": {
+                "track": "drums",
+                "start": 0,
+                "length": 4,
+                "notes": [
+                  {
+                    "start": 0.06,
+                    "length": 0.5,
+                    "pitch": 36,
+                    "velocity": 0.9
+                  },
+                  {
+                    "start": 1.04,
+                    "length": 0.5,
+                    "pitch": 38,
+                    "velocity": 0.8
+                  }
+                ]
               }
             }
           ]
@@ -13367,6 +13797,186 @@
       "x-permission": "mixer"
     },
     {
+      "name": "mixer.setSlotSidechain",
+      "summary": "Make a slot's effect listen to another track (sidechain).",
+      "description": "Connects the key input of the device in a slot (a compressor, a gate, any effect that takes a key) to a track: the device then reacts to that track's signal instead of its own, so a bass can duck under a kick or music under a voice. The key is the source track after its own effects and before its fader, so a muted track still works as a key. An empty source disconnects it. Strip.slotTakesSidechain says which slots hold a device that listens to a key; the setting is kept on any slot. Sources are tracks; a track cannot listen to itself, and a loop of tracks listening to each other is refused. Undoable.",
+      "params": [
+        {
+          "name": "strip",
+          "description": "The track, bus or \"master\".",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/StripId"
+          }
+        },
+        {
+          "name": "slot",
+          "description": "Track slots 0 (instrument) and up, bus slots 0 and up.",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 127
+          }
+        },
+        {
+          "name": "source",
+          "description": "The id of the track to listen to, or \"\" for none.",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "$ref": "#/components/schemas/Strip"
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/InvalidValue"
+        }
+      ],
+      "x-osc": {
+        "args": [
+          "strip",
+          "slot",
+          "source"
+        ]
+      },
+      "x-emits": [
+        "mixer.changed"
+      ],
+      "examples": [
+        {
+          "name": "The bells' first insert listens to the drums",
+          "params": [
+            {
+              "name": "strip",
+              "value": "bells"
+            },
+            {
+              "name": "slot",
+              "value": 1
+            },
+            {
+              "name": "source",
+              "value": "drums"
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "strip": "bells",
+              "output": "main",
+              "sends": [
+                {
+                  "index": 0,
+                  "bus": "",
+                  "level": 0,
+                  "preFader": false
+                },
+                {
+                  "index": 1,
+                  "bus": "",
+                  "level": 0,
+                  "preFader": false
+                },
+                {
+                  "index": 2,
+                  "bus": "",
+                  "level": 0,
+                  "preFader": false
+                },
+                {
+                  "index": 3,
+                  "bus": "",
+                  "level": 0,
+                  "preFader": false
+                }
+              ],
+              "automationEnabled": true,
+              "automation": [],
+              "latency": 0,
+              "slotBypass": [
+                false,
+                false,
+                false,
+                false,
+                false
+              ],
+              "slotMix": [
+                1,
+                1,
+                1,
+                1,
+                1
+              ],
+              "slotSidechain": [
+                "",
+                "drums",
+                "",
+                "",
+                ""
+              ],
+              "slotTakesSidechain": [
+                false,
+                false,
+                false,
+                false,
+                false
+              ]
+            }
+          },
+          "x-check": [
+            "/slotSidechain/1"
+          ]
+        },
+        {
+          "name": "An unknown strip is not found",
+          "params": [
+            {
+              "name": "strip",
+              "value": "nope"
+            },
+            {
+              "name": "slot",
+              "value": 1
+            },
+            {
+              "name": "source",
+              "value": "drums"
+            }
+          ],
+          "x-error": 1001
+        },
+        {
+          "name": "A track cannot listen to itself",
+          "params": [
+            {
+              "name": "strip",
+              "value": "bells"
+            },
+            {
+              "name": "slot",
+              "value": 1
+            },
+            {
+              "name": "source",
+              "value": "bells"
+            }
+          ],
+          "x-error": 1004
+        }
+      ],
+      "x-permission": "mixer"
+    },
+    {
       "name": "mixer.moveSlot",
       "summary": "Move an effect to another position in a strip's chain.",
       "description": "Track inserts are slots 1 and up (the instrument in slot 0 stays put); bus and master slots are 0 and up. Bypass, mix, parameter values, automation and pinned controls move with their effect. The effects that move are reloaded. Undoable.",
@@ -21065,6 +21675,48 @@
                 "description": "Where a locate goes."
               }
             }
+          },
+          "punch": {
+            "type": "object",
+            "required": [
+              "enabled",
+              "inSeconds",
+              "outSeconds"
+            ],
+            "additionalProperties": false,
+            "description": "Punch in and out: with it on, Record only records between the two points.",
+            "properties": {
+              "enabled": {
+                "type": "boolean"
+              },
+              "inSeconds": {
+                "type": "number",
+                "minimum": 0
+              },
+              "outSeconds": {
+                "type": "number",
+                "minimum": 0
+              }
+            }
+          },
+          "countInBars": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 8,
+            "description": "Bars clicked before a recording that starts from stopped; 0 for none."
+          },
+          "metronome": {
+            "type": "boolean",
+            "description": "A click on every beat of the first clock while playing (outputs 1-2, never exported)."
+          },
+          "recordWaiting": {
+            "type": "boolean",
+            "description": "Record was pressed and has not started yet: it is counting in, or playing up to the punch-in point."
+          },
+          "countInLeftSeconds": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Seconds of count-in left; 0 when not counting in."
           }
         }
       },
@@ -22163,6 +22815,20 @@
               "maximum": 1
             },
             "description": "Per slot: wet/dry mix, 0 dry to 1 wet (the default)."
+          },
+          "slotSidechain": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Per slot: the id of the track whose signal the device listens to (its sidechain key), \"\" for none. See mixer.setSlotSidechain."
+          },
+          "slotTakesSidechain": {
+            "type": "array",
+            "items": {
+              "type": "boolean"
+            },
+            "description": "Per slot: true when the device loaded there listens to a sidechain key (a Faust effect with more than two inputs, a plugin with a sidechain bus, a rack holding one)."
           },
           "automationMode": {
             "$ref": "#/components/schemas/AutomationMode"

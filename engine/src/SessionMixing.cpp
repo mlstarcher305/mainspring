@@ -116,6 +116,7 @@ json stripJson(const StripModel& m, bool track) {
         j["slotBypass"] = b;
     }
     if (std::any_of(m.wet.begin(), m.wet.end(), [](float w) { return w < 1.0f; })) j["slotMix"] = m.wet;
+    if (std::any_of(m.key.begin(), m.key.end(), [](const std::string& k) { return !k.empty(); })) j["slotSidechain"] = m.key;
     return j;
 }
 
@@ -163,6 +164,12 @@ void stripFrom(StripModel& m, const json& j, bool track) {
         m.fit(std::max(m.wet.size(), std::min<size_t>(j["slotMix"].size(), kMaxStripSlots)));
         for (size_t i = 0; i < j["slotMix"].size() && i < m.wet.size(); ++i)
             if (j["slotMix"][i].is_number()) m.wet[i] = std::clamp(j["slotMix"][i].get<float>(), 0.0f, 1.0f);
+    }
+    m.key.clear();
+    if (j.contains("slotSidechain") && j["slotSidechain"].is_array()) {
+        m.fit(std::max(m.wet.size(), std::min<size_t>(j["slotSidechain"].size(), kMaxStripSlots)));
+        for (size_t i = 0; i < j["slotSidechain"].size() && i < m.key.size(); ++i)
+            if (j["slotSidechain"][i].is_string()) m.key[i] = j["slotSidechain"][i].get<std::string>();
     }
     m.params.clear();
     if (j.contains("parameters") && j["parameters"].is_object())
@@ -319,7 +326,12 @@ void SessionMixer::push(Session& s, const std::string& id) {
         const std::string n = std::to_string(i);
         r.slots[static_cast<size_t>(i)]->setBypass(laneValue("bypass:" + n, m.bypass[static_cast<size_t>(i)] ? 1.0f : 0.0f) >= 0.5f);
         r.slots[static_cast<size_t>(i)]->setMix(laneValue("mix:" + n, m.wet[static_cast<size_t>(i)]));
+        // Sidechain key: the source track's signal, if it is still there.
+        const std::string& source = m.key[static_cast<size_t>(i)];
+        const int from = source.empty() || source == id ? -1 : s.engineTrack(source);
+        r.slots[static_cast<size_t>(i)]->setKey(from >= 0 ? s.engine_->track(from).keyTap() : nullptr);
     }
+    pushRenderOrder(s);
     auto paramIndex = [&](int slot, const std::string& pid) {
         const auto& infos = m.paramInfos[static_cast<size_t>(slot)];
         for (size_t i = 0; i < infos.size(); ++i)
@@ -359,6 +371,42 @@ void SessionMixer::pushAll(Session& s) {
     for (const auto& b : s.mixer_->buses) push(s, b.id);
     for (const auto& t : s.tracks_) push(s, t.id);
     pushRouting(s);
+}
+
+bool SessionMixer::keyLoop(const std::string& listener, const std::string& source) const {
+    // Follow what `source` listens to; a loop comes back to `listener`.
+    std::vector<std::string> todo{source};
+    std::set<std::string> seen;
+    while (!todo.empty()) {
+        const std::string at = todo.back();
+        todo.pop_back();
+        if (at == listener) return true;
+        if (!seen.insert(at).second) continue;
+        auto it = tracks.find(at);
+        if (it == tracks.end()) continue;
+        for (const auto& k : it->second.key)
+            if (!k.empty()) todo.push_back(k);
+    }
+    return false;
+}
+
+void SessionMixer::pushRenderOrder(Session& s) {
+    const SessionMixer& mx = *s.mixer_;
+    // A track's pass is one more than the deepest track it listens to.
+    std::map<std::string, int> pass;
+    std::function<int(const std::string&, int)> depth = [&](const std::string& id, int hops) -> int {
+        if (auto it = pass.find(id); it != pass.end()) return it->second;
+        int d = 0;
+        auto m = mx.tracks.find(id);
+        if (m != mx.tracks.end() && hops < Engine::kMaxRenderPasses)
+            for (const auto& k : m->second.key)
+                if (!k.empty() && k != id && s.engineTrack(k) >= 0) d = std::max(d, depth(k, hops + 1) + 1);
+        return pass[id] = d;
+    };
+    for (const auto& t : s.tracks_) {
+        const int idx = s.engineTrack(t.id);
+        if (idx >= 0) s.engine_->track(idx).renderPass.store(std::min(depth(t.id, 0), Engine::kMaxRenderPasses - 1));
+    }
 }
 
 void SessionMixer::routeOne(Session& s, const std::string& id, StripMix& mix) {
@@ -976,6 +1024,9 @@ bool Session::stripInfo(const std::string& id, StripInfo& out) const {
     for (size_t i = 0; i < r.slots.size() && i < r.model->bypass.size(); ++i) {
         out.slotBypass.push_back(r.model->bypass[i]);
         out.slotMix.push_back(r.model->wet[i]);
+        out.slotSidechain.push_back(r.model->key[i]);
+        const Processor* p = stripSlotProcessor(out.id, static_cast<int>(i));
+        out.slotTakesSidechain.push_back(p && p->takesSidechain());
     }
     return true;
 }
@@ -996,6 +1047,40 @@ bool Session::setSlotBypass(const std::string& strip, int slot, bool bypass, std
     const bool was = r.model->bypass[static_cast<size_t>(slot)];
     r.model->bypass[static_cast<size_t>(slot)] = bypass;
     handMoved(strip, "bypass:" + std::to_string(slot), bypass ? 1.0f : 0.0f, was ? 1.0f : 0.0f);
+    SessionMixer::push(*this, strip);
+    markDirty();
+    notify(SessionEvent::Kind::Mixer, strip, slot);
+    return true;
+}
+
+bool Session::setSlotSidechain(const std::string& strip, int slot, const std::string& source, std::string& error) {
+    SessionMixer::Ref r = SessionMixer::find(*this, strip);
+    if (!r.model) {
+        error = "no track or group " + strip;
+        return false;
+    }
+    if (slot < 0 || slot >= static_cast<int>(r.slots.size())) {
+        error = "no slot " + std::to_string(slot);
+        return false;
+    }
+    const std::string self = r.bus ? r.bus->id : strip;
+    if (!source.empty()) {
+        if (!findModel(source)) {
+            error = "no track " + source + " (a sidechain listens to a track)";
+            return false;
+        }
+        if (source == self) {
+            error = "a device already hears its own track; pick another track to listen to";
+            return false;
+        }
+        if (r.isTrack && mixer_->keyLoop(self, source)) {
+            error = source + " already listens to " + self + ", so this would make a loop";
+            return false;
+        }
+    }
+    if (r.model->key[static_cast<size_t>(slot)] == source) return true;
+    EditScope editScope(*this, "Sidechain");
+    r.model->key[static_cast<size_t>(slot)] = source;
     SessionMixer::push(*this, strip);
     markDirty();
     notify(SessionEvent::Kind::Mixer, strip, slot);
@@ -1203,11 +1288,13 @@ bool Session::reorderSlots(const std::string& strip, const std::vector<int>& ord
     }
     const auto oldBypass = m.bypass;
     const auto oldWet = m.wet;
+    const auto oldKey = m.key;
     const auto oldInfos = m.paramInfos;
     for (int i = 0; i <= last; ++i) {
         const auto o = static_cast<size_t>(order[static_cast<size_t>(i)]);
         m.bypass[static_cast<size_t>(i)] = oldBypass[o];
         m.wet[static_cast<size_t>(i)] = oldWet[o];
+        m.key[static_cast<size_t>(i)] = oldKey[o];
         m.paramInfos[static_cast<size_t>(i)] = oldInfos[o];
     }
     // Parameter values, automation lanes and pinned controls follow their slot.

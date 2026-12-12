@@ -47,6 +47,9 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#transport.record">transport.record</a>
 <a href="#transport.locate">transport.locate</a>
 <a href="#transport.setLoop">transport.setLoop</a>
+<a href="#transport.setPunch">transport.setPunch</a>
+<a href="#transport.setCountIn">transport.setCountIn</a>
+<a href="#transport.setMetronome">transport.setMetronome</a>
 <a href="#transport.setQuantize">transport.setQuantize</a>
 <h2>clocks</h2>
 <a href="#clocks.list">clocks.list</a>
@@ -77,6 +80,7 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#clips.addMidi">clips.addMidi</a>
 <a href="#clips.addAudio">clips.addAudio</a>
 <a href="#clips.setNotes">clips.setNotes</a>
+<a href="#clips.quantize">clips.quantize</a>
 <a href="#clips.move">clips.move</a>
 <a href="#clips.setLength">clips.setLength</a>
 <a href="#clips.remove">clips.remove</a>
@@ -130,6 +134,7 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#mixer.loudness">mixer.loudness</a>
 <a href="#mixer.setSlotBypass">mixer.setSlotBypass</a>
 <a href="#mixer.setSlotMix">mixer.setSlotMix</a>
+<a href="#mixer.setSlotSidechain">mixer.setSlotSidechain</a>
 <a href="#mixer.moveSlot">mixer.moveSlot</a>
 <a href="#mixer.removeSlot">mixer.removeSlot</a>
 <a href="#mixer.setAutomationMode">mixer.setAutomationMode</a>
@@ -613,6 +618,126 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   }
 }</pre></div></div>
 <div class="lbl">OSC</div><pre>/signalbox/transport/setLoop true 0 4</pre>
+</section>
+<section class="m" id="transport.setPunch"><h3>transport.setPunch</h3><p class="sum">Turn punch in/out on or off and set its range.</p>
+<p class="desc">With punch on, transport.record only records between inSeconds and outSeconds. Pressed before the punch-in point, Record plays and drops into record there on the exact sample (TransportState.recordWaiting is true until then); at the punch-out point recording ends and playback carries on. Pressed past the punch-out point, Record records as if punch were off. Saved with the project. Undoable.</p>
+<div class="tags"><span class="tag">OSC /signalbox/transport/setPunch enabled inSeconds outSeconds</span><span class="tag">sends transport.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>enabled</code> <span class="req">required</span></td><td><code>boolean</code></td><td>True to punch.</td></tr>
+<tr><td><code>inSeconds</code></td><td><code>number</code></td><td>Where recording starts, in seconds. Defaults to the current punch-in point. <span style="color:var(--muted)">(≥ 0)</span></td></tr>
+<tr><td><code>outSeconds</code></td><td><code>number</code></td><td>Where recording ends, in seconds; must be after inSeconds. Defaults to the current punch-out point. <span style="color:var(--muted)">(≥ 0)</span></td></tr>
+</table>
+<div>Result: <code><a href="#type-TransportState">TransportState</a></code></div>
+<div style="margin-top:6px">Errors: <code>1004</code> Invalid value</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Record only bars 3 and 4 (at 120 BPM)</div>
+<pre>await ms.transport.setPunch({ enabled: true, inSeconds: 4, outSeconds: 8 });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;transport.setPunch&quot;,
+  &quot;params&quot;: {
+    &quot;enabled&quot;: true,
+    &quot;inSeconds&quot;: 4,
+    &quot;outSeconds&quot;: 8
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;playing&quot;: false,
+  &quot;recording&quot;: false,
+  &quot;sampleRate&quot;: 48000,
+  &quot;positionSamples&quot;: 0,
+  &quot;positionSeconds&quot;: 0,
+  &quot;loop&quot;: {
+    &quot;enabled&quot;: false,
+    &quot;startSeconds&quot;: 0,
+    &quot;endSeconds&quot;: 0
+  },
+  &quot;punch&quot;: {
+    &quot;enabled&quot;: true,
+    &quot;inSeconds&quot;: 4,
+    &quot;outSeconds&quot;: 8
+  }
+}</pre></div></div>
+<div class="lbl">OSC</div><pre>/signalbox/transport/setPunch true 4 8</pre>
+<div class="lbl" style="margin-top:14px;font-weight:600">Punch out must come after punch in</div>
+<pre>await ms.transport.setPunch({ enabled: true, inSeconds: 8, outSeconds: 4 });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;transport.setPunch&quot;,
+  &quot;params&quot;: {
+    &quot;enabled&quot;: true,
+    &quot;inSeconds&quot;: 8,
+    &quot;outSeconds&quot;: 4
+  }
+}</pre></div><div><div class="lbl">Error</div><pre>error 1004 (InvalidValue)</pre></div></div>
+<div class="lbl">OSC</div><pre>/signalbox/transport/setPunch true 8 4</pre>
+</section>
+<section class="m" id="transport.setCountIn"><h3>transport.setCountIn</h3><p class="sum">Set how many bars are counted in before recording.</p>
+<p class="desc">When Record is pressed while stopped, the engine first clicks this many bars of the first clock, at the tempo and meter under the playhead, while the playhead stands still; recording then starts on the sample the last bar ends. TransportState.recordWaiting is true and countInLeftSeconds counts down meanwhile. Play, Stop or record off during the count cancels it. No count-in happens when Record is pressed while already playing. Saved with the project.</p>
+<div class="tags"><span class="tag">OSC /signalbox/transport/setCountIn bars</span><span class="tag">sends transport.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>bars</code> <span class="req">required</span></td><td><code>number</code></td><td>Bars to count, 0 to 8; 0 turns the count-in off. <span style="color:var(--muted)">(≥ 0, ≤ 8)</span></td></tr>
+</table>
+<div>Result: <code><a href="#type-TransportState">TransportState</a></code></div>
+<div style="margin-top:6px">Errors: <code>1004</code> Invalid value</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Count one bar in</div>
+<pre>await ms.transport.setCountIn({ bars: 1 });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;transport.setCountIn&quot;,
+  &quot;params&quot;: {
+    &quot;bars&quot;: 1
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;playing&quot;: false,
+  &quot;recording&quot;: false,
+  &quot;sampleRate&quot;: 48000,
+  &quot;positionSamples&quot;: 0,
+  &quot;positionSeconds&quot;: 0,
+  &quot;loop&quot;: {
+    &quot;enabled&quot;: false,
+    &quot;startSeconds&quot;: 0,
+    &quot;endSeconds&quot;: 0
+  },
+  &quot;countInBars&quot;: 1
+}</pre></div></div>
+<div class="lbl">OSC</div><pre>/signalbox/transport/setCountIn 1</pre>
+</section>
+<section class="m" id="transport.setMetronome"><h3>transport.setMetronome</h3><p class="sum">Turn the metronome on or off.</p>
+<p class="desc">A click on every beat of the first clock while playing, higher on the bar line. It goes to outputs 1-2 and is never part of an export, a bounce or a freeze. Saved with the project.</p>
+<div class="tags"><span class="tag">OSC /signalbox/transport/setMetronome on</span><span class="tag">sends transport.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>on</code> <span class="req">required</span></td><td><code>boolean</code></td><td>True to click.</td></tr>
+</table>
+<div>Result: <code><a href="#type-TransportState">TransportState</a></code></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Metronome on</div>
+<pre>await ms.transport.setMetronome({ on: true });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;transport.setMetronome&quot;,
+  &quot;params&quot;: {
+    &quot;on&quot;: true
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;playing&quot;: false,
+  &quot;recording&quot;: false,
+  &quot;sampleRate&quot;: 48000,
+  &quot;positionSamples&quot;: 0,
+  &quot;positionSeconds&quot;: 0,
+  &quot;loop&quot;: {
+    &quot;enabled&quot;: false,
+    &quot;startSeconds&quot;: 0,
+    &quot;endSeconds&quot;: 0
+  },
+  &quot;metronome&quot;: true
+}</pre></div></div>
+<div class="lbl">OSC</div><pre>/signalbox/transport/setMetronome true</pre>
 </section>
 <section class="m" id="transport.setQuantize"><h3>transport.setQuantize</h3><p class="sum">Set launch quantize: when locates, Stop and cue jumps happen while playing.</p>
 <p class="desc">Saved with the project. See LaunchQuantize.</p>
@@ -2004,6 +2129,57 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
       &quot;velocity&quot;: 0.7
     }
   ]
+}</pre></div></div>
+</section>
+<section class="m" id="clips.quantize"><h3>clips.quantize</h3><p class="sum">Pull a MIDI clip's notes toward the grid.</p>
+<p class="desc">Moves note starts (and ends, when asked) toward the nearest grid line. Grid lines count from quarter 0 of the track's clock, so a clip that starts off the grid still lands on the timeline's grid. One undo step (&quot;Quantize&quot;); nothing is recorded when no note moves. This edits the notes; a track's swing (tracks.update) only changes how they play.</p>
+<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends clips.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>track</code> <span class="req">required</span></td><td><code>TrackId</code></td><td>The track's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>clip</code> <span class="req">required</span></td><td><code>ClipId</code></td><td>The clip's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>grid</code></td><td><code>number</code></td><td>Quarters between grid lines: 1 is quarter notes, 0.5 eighths, 0.25 sixteenths, 0.3333 eighth triplets. <span style="color:var(--muted)">(&gt; 0, ≤ 64)</span></td></tr>
+<tr><td><code>strength</code></td><td><code>number</code></td><td>How far each note moves toward its line: 1 lands on it, 0.5 goes halfway. <span style="color:var(--muted)">(≥ 0, ≤ 1)</span></td></tr>
+<tr><td><code>swing</code></td><td><code>number</code></td><td>Every second grid line sits this share of a step late. 0 is straight; 0.3333 puts it on the triplet. <span style="color:var(--muted)">(≥ 0, ≤ 0.75)</span></td></tr>
+<tr><td><code>ends</code></td><td><code>boolean</code></td><td>Also move note ends to the grid. A note is never made shorter than one step.</td></tr>
+<tr><td><code>notes</code></td><td><code>number[]</code></td><td>Indices into the clip's notes to quantize. Leave out for every note. <span style="color:var(--muted)">(each ≥ 0)</span></td></tr>
+</table>
+<div>Result: <code>{ /** How many notes moved or changed length. */ changed: number; clip: Clip; }</code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value, <code>1010</code> Show-safe mode is on</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Sixteenths <span style="font-weight:400">(after clips.addMidi)</span></div>
+<pre>await ms.clips.quantize({ track: &quot;drums&quot;, clip: &quot;c1&quot;, grid: 0.25 });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;clips.quantize&quot;,
+  &quot;params&quot;: {
+    &quot;track&quot;: &quot;drums&quot;,
+    &quot;clip&quot;: &quot;c1&quot;,
+    &quot;grid&quot;: 0.25
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;changed&quot;: 2,
+  &quot;clip&quot;: {
+    &quot;id&quot;: &quot;c1&quot;,
+    &quot;type&quot;: &quot;midi&quot;,
+    &quot;name&quot;: &quot;&quot;,
+    &quot;start&quot;: 0,
+    &quot;length&quot;: 4,
+    &quot;notes&quot;: [
+      {
+        &quot;start&quot;: 0,
+        &quot;length&quot;: 0.5,
+        &quot;pitch&quot;: 36,
+        &quot;velocity&quot;: 0.9
+      },
+      {
+        &quot;start&quot;: 1,
+        &quot;length&quot;: 0.5,
+        &quot;pitch&quot;: 38,
+        &quot;velocity&quot;: 0.8
+      }
+    ]
+  }
 }</pre></div></div>
 </section>
 <section class="m" id="clips.move"><h3>clips.move</h3><p class="sum">Move a clip.</p>
@@ -5152,6 +5328,119 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   }
 }</pre></div><div><div class="lbl">Error</div><pre>error 1001 (NotFound)</pre></div></div>
 <div class="lbl">OSC</div><pre>/signalbox/mixer/setSlotMix &quot;nope&quot; 1 0.5</pre>
+</section>
+<section class="m" id="mixer.setSlotSidechain"><h3>mixer.setSlotSidechain</h3><p class="sum">Make a slot's effect listen to another track (sidechain).</p>
+<p class="desc">Connects the key input of the device in a slot (a compressor, a gate, any effect that takes a key) to a track: the device then reacts to that track's signal instead of its own, so a bass can duck under a kick or music under a voice. The key is the source track after its own effects and before its fader, so a muted track still works as a key. An empty source disconnects it. Strip.slotTakesSidechain says which slots hold a device that listens to a key; the setting is kept on any slot. Sources are tracks; a track cannot listen to itself, and a loop of tracks listening to each other is refused. Undoable.</p>
+<div class="tags"><span class="tag">OSC /signalbox/mixer/setSlotSidechain strip slot source</span><span class="tag">sends mixer.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>strip</code> <span class="req">required</span></td><td><code>StripId</code></td><td>The track, bus or &quot;master&quot;. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>slot</code> <span class="req">required</span></td><td><code>number</code></td><td>Track slots 0 (instrument) and up, bus slots 0 and up. <span style="color:var(--muted)">(≥ 0, ≤ 127)</span></td></tr>
+<tr><td><code>source</code> <span class="req">required</span></td><td><code>string</code></td><td>The id of the track to listen to, or &quot;&quot; for none.</td></tr>
+</table>
+<div>Result: <code><a href="#type-Strip">Strip</a></code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">The bells' first insert listens to the drums</div>
+<pre>await ms.mixer.setSlotSidechain({ strip: &quot;bells&quot;, slot: 1, source: &quot;drums&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;mixer.setSlotSidechain&quot;,
+  &quot;params&quot;: {
+    &quot;strip&quot;: &quot;bells&quot;,
+    &quot;slot&quot;: 1,
+    &quot;source&quot;: &quot;drums&quot;
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;strip&quot;: &quot;bells&quot;,
+  &quot;output&quot;: &quot;main&quot;,
+  &quot;sends&quot;: [
+    {
+      &quot;index&quot;: 0,
+      &quot;bus&quot;: &quot;&quot;,
+      &quot;level&quot;: 0,
+      &quot;preFader&quot;: false
+    },
+    {
+      &quot;index&quot;: 1,
+      &quot;bus&quot;: &quot;&quot;,
+      &quot;level&quot;: 0,
+      &quot;preFader&quot;: false
+    },
+    {
+      &quot;index&quot;: 2,
+      &quot;bus&quot;: &quot;&quot;,
+      &quot;level&quot;: 0,
+      &quot;preFader&quot;: false
+    },
+    {
+      &quot;index&quot;: 3,
+      &quot;bus&quot;: &quot;&quot;,
+      &quot;level&quot;: 0,
+      &quot;preFader&quot;: false
+    }
+  ],
+  &quot;automationEnabled&quot;: true,
+  &quot;automation&quot;: [],
+  &quot;latency&quot;: 0,
+  &quot;slotBypass&quot;: [
+    false,
+    false,
+    false,
+    false,
+    false
+  ],
+  &quot;slotMix&quot;: [
+    1,
+    1,
+    1,
+    1,
+    1
+  ],
+  &quot;slotSidechain&quot;: [
+    &quot;&quot;,
+    &quot;drums&quot;,
+    &quot;&quot;,
+    &quot;&quot;,
+    &quot;&quot;
+  ],
+  &quot;slotTakesSidechain&quot;: [
+    false,
+    false,
+    false,
+    false,
+    false
+  ]
+}</pre></div></div>
+<div class="lbl">OSC</div><pre>/signalbox/mixer/setSlotSidechain &quot;bells&quot; 1 &quot;drums&quot;</pre>
+<div class="lbl" style="margin-top:14px;font-weight:600">An unknown strip is not found</div>
+<pre>await ms.mixer.setSlotSidechain({ strip: &quot;nope&quot;, slot: 1, source: &quot;drums&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;mixer.setSlotSidechain&quot;,
+  &quot;params&quot;: {
+    &quot;strip&quot;: &quot;nope&quot;,
+    &quot;slot&quot;: 1,
+    &quot;source&quot;: &quot;drums&quot;
+  }
+}</pre></div><div><div class="lbl">Error</div><pre>error 1001 (NotFound)</pre></div></div>
+<div class="lbl">OSC</div><pre>/signalbox/mixer/setSlotSidechain &quot;nope&quot; 1 &quot;drums&quot;</pre>
+<div class="lbl" style="margin-top:14px;font-weight:600">A track cannot listen to itself</div>
+<pre>await ms.mixer.setSlotSidechain({ strip: &quot;bells&quot;, slot: 1, source: &quot;bells&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;mixer.setSlotSidechain&quot;,
+  &quot;params&quot;: {
+    &quot;strip&quot;: &quot;bells&quot;,
+    &quot;slot&quot;: 1,
+    &quot;source&quot;: &quot;bells&quot;
+  }
+}</pre></div><div><div class="lbl">Error</div><pre>error 1004 (InvalidValue)</pre></div></div>
+<div class="lbl">OSC</div><pre>/signalbox/mixer/setSlotSidechain &quot;bells&quot; 1 &quot;bells&quot;</pre>
 </section>
 <section class="m" id="mixer.moveSlot"><h3>mixer.moveSlot</h3><p class="sum">Move an effect to another position in a strip's chain.</p>
 <p class="desc">Track inserts are slots 1 and up (the instrument in slot 0 stays put); bus and master slots are 0 and up. Bypass, mix, parameter values, automation and pinned controls move with their effect. The effects that move are reloaded. Undoable.</p>
@@ -10076,6 +10365,20 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
     /** Where a locate goes. */
     targetSeconds: number | null;
   } | null;
+  /** Punch in and out: with it on, Record only records between the two points. */
+  punch?: {
+    enabled: boolean;
+    inSeconds: number;
+    outSeconds: number;
+  };
+  /** Bars clicked before a recording that starts from stopped; 0 for none. */
+  countInBars?: number;
+  /** A click on every beat of the first clock while playing (outputs 1-2, never exported). */
+  metronome?: boolean;
+  /** Record was pressed and has not started yet: it is counting in, or playing up to the punch-in point. */
+  recordWaiting?: boolean;
+  /** Seconds of count-in left; 0 when not counting in. */
+  countInLeftSeconds?: number;
 };</pre></section>
 <section class="m" id="type-Meter"><h3>Meter</h3>
 <pre>type Meter = {
@@ -10399,6 +10702,10 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   slotBypass?: boolean[];
   /** Per slot: wet/dry mix, 0 dry to 1 wet (the default). */
   slotMix?: number[];
+  /** Per slot: the id of the track whose signal the device listens to (its sidechain key), &quot;&quot; for none. See mixer.setSlotSidechain. */
+  slotSidechain?: string[];
+  /** Per slot: true when the device loaded there listens to a sidechain key (a Faust effect with more than two inputs, a plugin with a sidechain bus, a rack holding one). */
+  slotTakesSidechain?: boolean[];
   automationMode?: AutomationMode;
   /** Targets whose lane was overridden by moving the control by hand; they hold the hand-set value until mixer.reenableAutomation. */
   overridden?: string[];

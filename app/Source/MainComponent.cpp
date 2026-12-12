@@ -317,7 +317,7 @@ MainComponent::MainComponent() {
     };
 
     for (auto* b : {&addButton_, &undoButton_, &redoButton_, &stopButton_, &playButton_, &recordButton_, &loopButton_,
-                    &syncButton_, &snapButton_, &quantizeButton_, &showButton_, &mixButton_, &devicesButton_, &logButton_, &settingsButton_})
+                    &metronomeButton_, &syncButton_, &snapButton_, &quantizeButton_, &showButton_, &mixButton_, &devicesButton_, &logButton_, &settingsButton_})
         header_->addAndMakeVisible(*b);
     statusLabel_ = std::make_unique<StatusLabel>();
     statusLabel_->onClick = [this] { toggleLog(); };
@@ -345,6 +345,8 @@ MainComponent::MainComponent() {
     stopButton_.onClick = [this] { session_->stop(); };
     recordButton_.onClick = [this] { toggleRecord(); };
     loopButton_.onClick = [this] { toggleLoop(); };
+    setRole(metronomeButton_, "accent");
+    metronomeButton_.onClick = [this] { session_->setMetronome(!state_.transport.metronome); };
     setRole(snapButton_, "accent");
     snapButton_.setClickingTogglesState(false);
     snapButton_.onClick = [this] { snap::setOn(!snap::on()); };
@@ -824,6 +826,7 @@ void MainComponent::layoutToolbar(juce::Rectangle<int> top) {
     top.removeFromLeft(18);
     // The transport, big and in the middle of things.
     for (auto* b : {&stopButton_, &playButton_, &recordButton_, &loopButton_}) place(*b, h + 8);
+    place(metronomeButton_, h);
     top.removeFromLeft(8);
     place(positionLabel_, 116);
     top.removeFromLeft(8);
@@ -915,6 +918,27 @@ void MainComponent::toggleLog() {
     }
     logButton_.setToggleState(workbench_.isShowing("log"), juce::dontSendNotification);
     commands_.commandStatusChanged();
+}
+
+void MainComponent::togglePunch() {
+    const auto& t = state_.transport;
+    if (t.punchEnabled) {
+        session_->setPunch(false, t.punchInSeconds, t.punchOutSeconds);
+        return;
+    }
+    double a = t.punchInSeconds, b = t.punchOutSeconds;
+    if (auto range = arrange_.loopCandidate()) {
+        a = range->first;
+        b = range->second;
+    } else if (b <= a && t.loopEndSeconds > t.loopStartSeconds) {
+        a = t.loopStartSeconds;
+        b = t.loopEndSeconds;
+    }
+    if (b <= a) {
+        log("Punch needs a range: drag across the lanes (or set a loop), then press P.");
+        return;
+    }
+    session_->setPunch(true, a, b);
 }
 
 void MainComponent::toggleRecord() {
@@ -1090,6 +1114,9 @@ void MainComponent::timerCallback() {
     playButton_.setToggleState(t.playing, juce::dontSendNotification);
     recordButton_.setToggleState(t.recording, juce::dontSendNotification);
     loopButton_.setToggleState(t.loopEnabled, juce::dontSendNotification);
+    metronomeButton_.setToggleState(t.metronome, juce::dontSendNotification);
+    // Counting in, or playing up to the punch-in point: the record button blinks.
+    if (t.recordWaiting) recordButton_.setToggleState((juce::Time::getMillisecondCounter() / 250) % 2 == 0, juce::dontSendNotification);
     {
         static const std::map<std::string, juce::String> names{{"none", "Q: off"}, {"1/4", "Q: 1/4"}, {"1/2", "Q: 1/2"},
                                                                {"1bar", "Q: 1 bar"}, {"2bars", "Q: 2 bars"},
@@ -2579,7 +2606,8 @@ void MainComponent::getAllCommands(juce::Array<juce::CommandID>& ids) {
                   cmdAudioSettings, cmdGoToStart, cmdGoToEnd, cmdZoomIn, cmdZoomOut, cmdZoomFit, cmdSplit,
                   cmdCopy, cmdPaste, cmdSnap, cmdDuplicate, cmdDelete, cmdFoldGroups, cmdUnfoldGroups, cmdShortcuts,
                   cmdAddMarker, cmdPrevMarker, cmdNextMarker, cmdViewBrowser, cmdImport, cmdCueGo, cmdViewCues, cmdViewLoudness,
-                  cmdViewStage, cmdFindMissing, cmdJoin, cmdBounceNew, cmdBounceSame, cmdSplitTool, cmdGroupTracks});
+                  cmdViewStage, cmdFindMissing, cmdJoin, cmdBounceNew, cmdBounceSame, cmdSplitTool, cmdGroupTracks,
+                  cmdMetronome, cmdPunch, cmdQuantize});
 }
 
 void MainComponent::getCommandInfo(juce::CommandID id, juce::ApplicationCommandInfo& info) {
@@ -2665,6 +2693,16 @@ void MainComponent::getCommandInfo(juce::CommandID id, juce::ApplicationCommandI
             info.setInfo("Loop", "Loop on or off; with a range selected, loop that range", "Transport", 0);
             info.addDefaultKeypress('l', cmd);
             info.setTicked(state_.transport.loopEnabled);
+            break;
+        case cmdMetronome:
+            info.setInfo("Metronome", "A click on every beat of the first clock while playing (never exported)", "Transport", 0);
+            info.addDefaultKeypress('k', shift);
+            info.setTicked(state_.transport.metronome);
+            break;
+        case cmdPunch:
+            info.setInfo("Punch In/Out", "Record only inside a range: the range dragged across the lanes, or the loop", "Transport", 0);
+            info.addDefaultKeypress('p', 0);
+            info.setTicked(state_.transport.punchEnabled);
             break;
         case cmdShowSafe:
             info.setInfo("Show-Safe Mode", "Lock the project's structure for playing live", "Transport", 0);
@@ -2805,6 +2843,13 @@ void MainComponent::getCommandInfo(juce::CommandID id, juce::ApplicationCommandI
             info.setTicked(arrange_.splitTool());
             info.setActive(editable);
             break;
+        case cmdQuantize: {
+            const bool roll = editor_ == pianoRoll_.get() && editor_ != nullptr && workbench_.isShowing("editor");
+            info.setInfo("Quantize", "Pull notes onto the grid: the selected notes in the piano roll, or the selected MIDI clips (snap grid; sixteenths when it is Adaptive)", "Edit", 0);
+            info.addDefaultKeypress('u', cmd);
+            info.setActive(editable && (roll || arrange_.canQuantize()));
+            break;
+        }
         case cmdBounceNew:
             info.setInfo("Bounce Selection to New Track", "Render the time selection or the selected clips to audio on a new track and mute the source", "Edit", 0);
             info.addDefaultKeypress('b', cmd | shift);
@@ -2882,6 +2927,8 @@ bool MainComponent::perform(const InvocationInfo& info) {
         case cmdPlayStop: state_.transport.playing ? s.stop() : s.play(); break;
         case cmdRecord: toggleRecord(); break;
         case cmdLoop: toggleLoop(); break;
+        case cmdMetronome: session_->setMetronome(!state_.transport.metronome); break;
+        case cmdPunch: togglePunch(); break;
         case cmdShowSafe: s.setShowSafe(!s.showSafe()); break;
         case cmdViewMix: showMixer(); break;
         case cmdViewDevices: workbench_.toggleView("devices"); break;
@@ -2932,6 +2979,16 @@ bool MainComponent::perform(const InvocationInfo& info) {
         case cmdDuplicate: arrange_.editSelectedClip(ArrangeView::ClipEdit::Duplicate); break;
         case cmdJoin: arrange_.editSelectedClip(ArrangeView::ClipEdit::Join); break;
         case cmdSplitTool: arrange_.setSplitTool(!arrange_.splitTool()); break;
+        case cmdQuantize: {
+            const bool roll = editor_ == pianoRoll_.get() && editor_ != nullptr && workbench_.isShowing("editor");
+            // The piano roll takes it when it holds the selection or the keyboard;
+            // otherwise the clips selected in the arrangement.
+            if (roll && (pianoRoll_->hasSelectedNotes() || pianoRoll_->hasKeyboardFocus(true) || !arrange_.canQuantize()))
+                pianoRoll_->quantize();
+            else
+                arrange_.quantizeSelection();
+            break;
+        }
         case cmdBounceNew: arrange_.bounceSelection(false); break;
         case cmdBounceSame: arrange_.bounceSelection(true); break;
         case cmdCopy: arrange_.copySelectedClip(); break;
@@ -2960,6 +3017,7 @@ juce::String MainComponent::commandStatus() const {
         << static_cast<int>(scanning_.load()) << static_cast<int>(session_->canUndo())
         << static_cast<int>(session_->canRedo()) << static_cast<int>(arrange_.hasSelectedClip())
         << static_cast<int>(session_->markers().empty())
+        << static_cast<int>(t.metronome) << static_cast<int>(t.punchEnabled) << t.countInBars
         << juce::String(session_->undoLabel()) << "|"
         << juce::String(session_->redoLabel());
     return out;
@@ -3010,6 +3068,7 @@ juce::PopupMenu MainComponent::menuNamed(const juce::String& name) {
         m.addCommandItem(c, cmdPaste);
         m.addCommandItem(c, cmdDuplicate);
         m.addCommandItem(c, cmdDelete);
+        m.addCommandItem(c, cmdQuantize);
         m.addSeparator();
         m.addCommandItem(c, cmdBounceNew);
         m.addCommandItem(c, cmdBounceSame);
@@ -3030,6 +3089,17 @@ juce::PopupMenu MainComponent::menuNamed(const juce::String& name) {
         m.addCommandItem(c, cmdPlayStop);
         m.addCommandItem(c, cmdRecord);
         m.addCommandItem(c, cmdLoop);
+        m.addSeparator();
+        m.addCommandItem(c, cmdMetronome);
+        {
+            juce::PopupMenu count;
+            const int bars = state_.transport.countInBars;
+            for (int n : {0, 1, 2, 4})
+                count.addItem(n == 0 ? juce::String("Off") : n == 1 ? juce::String("1 bar") : juce::String(n) + " bars", true,
+                              bars == n, [this, n] { session_->setCountIn(n); });
+            m.addSubMenu("Count-In Before Recording", count);
+        }
+        m.addCommandItem(c, cmdPunch);
         m.addSeparator();
         m.addCommandItem(c, cmdGoToStart);
         m.addCommandItem(c, cmdGoToEnd);

@@ -45,6 +45,20 @@ export interface TransportState {
         /** Where a locate goes. */
         targetSeconds: number | null;
     } | null;
+    /** Punch in and out: with it on, Record only records between the two points. */
+    punch?: {
+        enabled: boolean;
+        inSeconds: number;
+        outSeconds: number;
+    };
+    /** Bars clicked before a recording that starts from stopped; 0 for none. */
+    countInBars?: number;
+    /** A click on every beat of the first clock while playing (outputs 1-2, never exported). */
+    metronome?: boolean;
+    /** Record was pressed and has not started yet: it is counting in, or playing up to the punch-in point. */
+    recordWaiting?: boolean;
+    /** Seconds of count-in left; 0 when not counting in. */
+    countInLeftSeconds?: number;
 }
 export interface Meter {
     numerator: number;
@@ -346,6 +360,10 @@ export interface Strip {
     slotBypass?: boolean[];
     /** Per slot: wet/dry mix, 0 dry to 1 wet (the default). */
     slotMix?: number[];
+    /** Per slot: the id of the track whose signal the device listens to (its sidechain key), "" for none. See mixer.setSlotSidechain. */
+    slotSidechain?: string[];
+    /** Per slot: true when the device loaded there listens to a sidechain key (a Faust effect with more than two inputs, a plugin with a sidechain bus, a rack holding one). */
+    slotTakesSidechain?: boolean[];
     automationMode?: AutomationMode;
     /** Targets whose lane was overridden by moving the control by hand; they hold the hand-set value until mixer.reenableAutomation. */
     overridden?: string[];
@@ -1318,6 +1336,31 @@ export interface TransportSetLoopParams {
 }
 /** Result of transport.setLoop. */
 export type TransportSetLoopResult = TransportState;
+/** Parameters of transport.setPunch. */
+export interface TransportSetPunchParams {
+    /** True to punch. */
+    enabled: boolean;
+    /** Where recording starts, in seconds. Defaults to the current punch-in point. */
+    inSeconds?: number;
+    /** Where recording ends, in seconds; must be after inSeconds. Defaults to the current punch-out point. */
+    outSeconds?: number;
+}
+/** Result of transport.setPunch. */
+export type TransportSetPunchResult = TransportState;
+/** Parameters of transport.setCountIn. */
+export interface TransportSetCountInParams {
+    /** Bars to count, 0 to 8; 0 turns the count-in off. */
+    bars: number;
+}
+/** Result of transport.setCountIn. */
+export type TransportSetCountInResult = TransportState;
+/** Parameters of transport.setMetronome. */
+export interface TransportSetMetronomeParams {
+    /** True to click. */
+    on: boolean;
+}
+/** Result of transport.setMetronome. */
+export type TransportSetMetronomeResult = TransportState;
 /** Result of clocks.list. */
 export type ClocksListResult = {
     clocks: ClockState[];
@@ -1600,6 +1643,29 @@ export interface ClipsSetNotesParams {
 }
 /** Result of clips.setNotes. */
 export type ClipsSetNotesResult = Clip;
+/** Parameters of clips.quantize. */
+export interface ClipsQuantizeParams {
+    /** The track's id. */
+    track: TrackId;
+    /** The clip's id. */
+    clip: ClipId;
+    /** Quarters between grid lines: 1 is quarter notes, 0.5 eighths, 0.25 sixteenths, 0.3333 eighth triplets. */
+    grid?: number;
+    /** How far each note moves toward its line: 1 lands on it, 0.5 goes halfway. */
+    strength?: number;
+    /** Every second grid line sits this share of a step late. 0 is straight; 0.3333 puts it on the triplet. */
+    swing?: number;
+    /** Also move note ends to the grid. A note is never made shorter than one step. */
+    ends?: boolean;
+    /** Indices into the clip's notes to quantize. Leave out for every note. */
+    notes?: number[];
+}
+/** Result of clips.quantize. */
+export type ClipsQuantizeResult = {
+    /** How many notes moved or changed length. */
+    changed: number;
+    clip: Clip;
+};
 /** Parameters of clips.move. */
 export interface ClipsMoveParams {
     /** The track's id. */
@@ -2561,6 +2627,17 @@ export interface MixerSetSlotMixParams {
 }
 /** Result of mixer.setSlotMix. */
 export type MixerSetSlotMixResult = Strip;
+/** Parameters of mixer.setSlotSidechain. */
+export interface MixerSetSlotSidechainParams {
+    /** The track, bus or "master". */
+    strip: StripId;
+    /** Track slots 0 (instrument) and up, bus slots 0 and up. */
+    slot: number;
+    /** The id of the track to listen to, or "" for none. */
+    source: string;
+}
+/** Result of mixer.setSlotSidechain. */
+export type MixerSetSlotSidechainResult = Strip;
 /** Parameters of mixer.moveSlot. */
 export interface MixerMoveSlotParams {
     /** The track, bus or "master". */
@@ -3244,6 +3321,18 @@ export interface Methods {
         params: TransportSetLoopParams;
         result: TransportSetLoopResult;
     };
+    "transport.setPunch": {
+        params: TransportSetPunchParams;
+        result: TransportSetPunchResult;
+    };
+    "transport.setCountIn": {
+        params: TransportSetCountInParams;
+        result: TransportSetCountInResult;
+    };
+    "transport.setMetronome": {
+        params: TransportSetMetronomeParams;
+        result: TransportSetMetronomeResult;
+    };
     "clocks.list": {
         params: Record<string, never>;
         result: ClocksListResult;
@@ -3339,6 +3428,10 @@ export interface Methods {
     "clips.setNotes": {
         params: ClipsSetNotesParams;
         result: ClipsSetNotesResult;
+    };
+    "clips.quantize": {
+        params: ClipsQuantizeParams;
+        result: ClipsQuantizeResult;
     };
     "clips.move": {
         params: ClipsMoveParams;
@@ -3732,6 +3825,10 @@ export interface Methods {
         params: MixerSetSlotMixParams;
         result: MixerSetSlotMixResult;
     };
+    "mixer.setSlotSidechain": {
+        params: MixerSetSlotSidechainParams;
+        result: MixerSetSlotSidechainResult;
+    };
     "mixer.moveSlot": {
         params: MixerMoveSlotParams;
         result: MixerMoveSlotResult;
@@ -4113,6 +4210,23 @@ export declare class GeneratedApi {
          */
         setLoop: (params: TransportSetLoopParams) => Promise<TransportSetLoopResult>;
         /**
+         * Turn punch in/out on or off and set its range.
+         * With punch on, transport.record only records between inSeconds and outSeconds. Pressed before the punch-in point, Record plays and drops into record there on the exact sample (TransportState.recordWaiting is true until then); at the punch-out point recording ends and playback carries on. Pressed past the punch-out point, Record records as if punch were off. Saved with the project. Undoable.
+         * Errors: InvalidValue.
+         */
+        setPunch: (params: TransportSetPunchParams) => Promise<TransportSetPunchResult>;
+        /**
+         * Set how many bars are counted in before recording.
+         * When Record is pressed while stopped, the engine first clicks this many bars of the first clock, at the tempo and meter under the playhead, while the playhead stands still; recording then starts on the sample the last bar ends. TransportState.recordWaiting is true and countInLeftSeconds counts down meanwhile. Play, Stop or record off during the count cancels it. No count-in happens when Record is pressed while already playing. Saved with the project.
+         * Errors: InvalidValue.
+         */
+        setCountIn: (params: TransportSetCountInParams) => Promise<TransportSetCountInResult>;
+        /**
+         * Turn the metronome on or off.
+         * A click on every beat of the first clock while playing, higher on the bar line. It goes to outputs 1-2 and is never part of an export, a bounce or a freeze. Saved with the project.
+         */
+        setMetronome: (params: TransportSetMetronomeParams) => Promise<TransportSetMetronomeResult>;
+        /**
          * Set launch quantize: when locates, Stop and cue jumps happen while playing.
          * Saved with the project. See LaunchQuantize.
          */
@@ -4264,6 +4378,12 @@ export declare class GeneratedApi {
          * Errors: NotFound, ShowLocked.
          */
         setNotes: (params: ClipsSetNotesParams) => Promise<ClipsSetNotesResult>;
+        /**
+         * Pull a MIDI clip's notes toward the grid.
+         * Moves note starts (and ends, when asked) toward the nearest grid line. Grid lines count from quarter 0 of the track's clock, so a clip that starts off the grid still lands on the timeline's grid. One undo step ("Quantize"); nothing is recorded when no note moves. This edits the notes; a track's swing (tracks.update) only changes how they play.
+         * Errors: NotFound, InvalidValue, ShowLocked.
+         */
+        quantize: (params: ClipsQuantizeParams) => Promise<ClipsQuantizeResult>;
         /**
          * Move a clip.
          * A clip dropped inside an earlier clip on its lane lands at that clip's end. Clips on one lane never overlap: if the edit would make them, the clip that starts later moves later and the ones after it ripple along, in the same undo step. Undoable.
@@ -4557,6 +4677,12 @@ export declare class GeneratedApi {
          * Errors: NotFound, InvalidValue.
          */
         setSlotMix: (params: MixerSetSlotMixParams) => Promise<MixerSetSlotMixResult>;
+        /**
+         * Make a slot's effect listen to another track (sidechain).
+         * Connects the key input of the device in a slot (a compressor, a gate, any effect that takes a key) to a track: the device then reacts to that track's signal instead of its own, so a bass can duck under a kick or music under a voice. The key is the source track after its own effects and before its fader, so a muted track still works as a key. An empty source disconnects it. Strip.slotTakesSidechain says which slots hold a device that listens to a key; the setting is kept on any slot. Sources are tracks; a track cannot listen to itself, and a loop of tracks listening to each other is refused. Undoable.
+         * Errors: NotFound, InvalidValue.
+         */
+        setSlotSidechain: (params: MixerSetSlotSidechainParams) => Promise<MixerSetSlotSidechainResult>;
         /**
          * Move an effect to another position in a strip's chain.
          * Track inserts are slots 1 and up (the instrument in slot 0 stays put); bus and master slots are 0 and up. Bypass, mix, parameter values, automation and pinned controls move with their effect. The effects that move are reloaded. Undoable.

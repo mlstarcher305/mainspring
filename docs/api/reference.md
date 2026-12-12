@@ -350,6 +350,182 @@ await ms.transport.setLoop({ enabled: true, startSeconds: 0, endSeconds: 4 });
 }
 ```
 
+### transport.setPunch
+
+Turn punch in/out on or off and set its range. With punch on, transport.record only records between inSeconds and outSeconds. Pressed before the punch-in point, Record plays and drops into record there on the exact sample (TransportState.recordWaiting is true until then); at the punch-out point recording ends and playback carries on. Pressed past the punch-out point, Record records as if punch were off. Saved with the project. Undoable.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `enabled` | `boolean` | yes | True to punch. |
+| `inSeconds` | `number` | no | Where recording starts, in seconds. Defaults to the current punch-in point. (≥ 0) |
+| `outSeconds` | `number` | no | Where recording ends, in seconds; must be after inSeconds. Defaults to the current punch-out point. (≥ 0) |
+
+Result: `TransportState`
+
+Errors: 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.)
+
+OSC: `/signalbox/transport/setPunch` with arguments `enabled`, `inSeconds`, `outSeconds`
+
+Sends: `transport.changed`
+
+Example, Record only bars 3 and 4 (at 120 BPM):
+
+```ts
+await ms.transport.setPunch({ enabled: true, inSeconds: 4, outSeconds: 8 });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "transport.setPunch",
+  "params": {
+    "enabled": true,
+    "inSeconds": 4,
+    "outSeconds": 8
+  }
+}
+```
+
+```json
+{
+  "playing": false,
+  "recording": false,
+  "sampleRate": 48000,
+  "positionSamples": 0,
+  "positionSeconds": 0,
+  "loop": {
+    "enabled": false,
+    "startSeconds": 0,
+    "endSeconds": 0
+  },
+  "punch": {
+    "enabled": true,
+    "inSeconds": 4,
+    "outSeconds": 8
+  }
+}
+```
+
+Example, Punch out must come after punch in:
+
+```ts
+await ms.transport.setPunch({ enabled: true, inSeconds: 8, outSeconds: 4 });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "transport.setPunch",
+  "params": {
+    "enabled": true,
+    "inSeconds": 8,
+    "outSeconds": 4
+  }
+}
+```
+
+```json
+// error 1004
+```
+
+### transport.setCountIn
+
+Set how many bars are counted in before recording. When Record is pressed while stopped, the engine first clicks this many bars of the first clock, at the tempo and meter under the playhead, while the playhead stands still; recording then starts on the sample the last bar ends. TransportState.recordWaiting is true and countInLeftSeconds counts down meanwhile. Play, Stop or record off during the count cancels it. No count-in happens when Record is pressed while already playing. Saved with the project.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `bars` | `number` | yes | Bars to count, 0 to 8; 0 turns the count-in off. (≥ 0, ≤ 8) |
+
+Result: `TransportState`
+
+Errors: 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.)
+
+OSC: `/signalbox/transport/setCountIn` with arguments `bars`
+
+Sends: `transport.changed`
+
+Example, Count one bar in:
+
+```ts
+await ms.transport.setCountIn({ bars: 1 });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "transport.setCountIn",
+  "params": {
+    "bars": 1
+  }
+}
+```
+
+```json
+{
+  "playing": false,
+  "recording": false,
+  "sampleRate": 48000,
+  "positionSamples": 0,
+  "positionSeconds": 0,
+  "loop": {
+    "enabled": false,
+    "startSeconds": 0,
+    "endSeconds": 0
+  },
+  "countInBars": 1
+}
+```
+
+### transport.setMetronome
+
+Turn the metronome on or off. A click on every beat of the first clock while playing, higher on the bar line. It goes to outputs 1-2 and is never part of an export, a bounce or a freeze. Saved with the project.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `on` | `boolean` | yes | True to click. |
+
+Result: `TransportState`
+
+OSC: `/signalbox/transport/setMetronome` with arguments `on`
+
+Sends: `transport.changed`
+
+Example, Metronome on:
+
+```ts
+await ms.transport.setMetronome({ on: true });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "transport.setMetronome",
+  "params": {
+    "on": true
+  }
+}
+```
+
+```json
+{
+  "playing": false,
+  "recording": false,
+  "sampleRate": 48000,
+  "positionSamples": 0,
+  "positionSeconds": 0,
+  "loop": {
+    "enabled": false,
+    "startSeconds": 0,
+    "endSeconds": 0
+  },
+  "metronome": true
+}
+```
+
 ### clocks.list
 
 List every clock with its tempo, meter, link and position.
@@ -2051,6 +2227,74 @@ await ms.clips.setNotes({ track: "drums", clip: "c1", notes: [{start: 0, length:
       "velocity": 0.7
     }
   ]
+}
+```
+
+### clips.quantize
+
+Pull a MIDI clip's notes toward the grid. Moves note starts (and ends, when asked) toward the nearest grid line. Grid lines count from quarter 0 of the track's clock, so a clip that starts off the grid still lands on the timeline's grid. One undo step ("Quantize"); nothing is recorded when no note moves. This edits the notes; a track's swing (tracks.update) only changes how they play.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `track` | `TrackId` | yes | The track's id. (1 to 64 characters) |
+| `clip` | `ClipId` | yes | The clip's id. (1 to 64 characters) |
+| `grid` | `number` | no | Quarters between grid lines: 1 is quarter notes, 0.5 eighths, 0.25 sixteenths, 0.3333 eighth triplets. (> 0, ≤ 64) |
+| `strength` | `number` | no | How far each note moves toward its line: 1 lands on it, 0.5 goes halfway. (≥ 0, ≤ 1) |
+| `swing` | `number` | no | Every second grid line sits this share of a step late. 0 is straight; 0.3333 puts it on the triplet. (≥ 0, ≤ 0.75) |
+| `ends` | `boolean` | no | Also move note ends to the grid. A note is never made shorter than one step. |
+| `notes` | `number[]` | no | Indices into the clip's notes to quantize. Leave out for every note. (each ≥ 0) |
+
+Result: `{ /** How many notes moved or changed length. */ changed: number; clip: Clip; }`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `clips.changed`
+
+Example, Sixteenths (after clips.addMidi):
+
+```ts
+await ms.clips.quantize({ track: "drums", clip: "c1", grid: 0.25 });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.quantize",
+  "params": {
+    "track": "drums",
+    "clip": "c1",
+    "grid": 0.25
+  }
+}
+```
+
+```json
+{
+  "changed": 2,
+  "clip": {
+    "id": "c1",
+    "type": "midi",
+    "name": "",
+    "start": 0,
+    "length": 4,
+    "notes": [
+      {
+        "start": 0,
+        "length": 0.5,
+        "pitch": 36,
+        "velocity": 0.9
+      },
+      {
+        "start": 1,
+        "length": 0.5,
+        "pitch": 38,
+        "velocity": 0.8
+      }
+    ]
+  }
 }
 ```
 
@@ -8782,6 +9026,153 @@ await ms.mixer.setSlotMix({ strip: "nope", slot: 1, mix: 0.5 });
 // error 1001
 ```
 
+### mixer.setSlotSidechain
+
+Make a slot's effect listen to another track (sidechain). Connects the key input of the device in a slot (a compressor, a gate, any effect that takes a key) to a track: the device then reacts to that track's signal instead of its own, so a bass can duck under a kick or music under a voice. The key is the source track after its own effects and before its fader, so a muted track still works as a key. An empty source disconnects it. Strip.slotTakesSidechain says which slots hold a device that listens to a key; the setting is kept on any slot. Sources are tracks; a track cannot listen to itself, and a loop of tracks listening to each other is refused. Undoable.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `strip` | `StripId` | yes | The track, bus or "master". (1 to 64 characters) |
+| `slot` | `number` | yes | Track slots 0 (instrument) and up, bus slots 0 and up. (≥ 0, ≤ 127) |
+| `source` | `string` | yes | The id of the track to listen to, or "" for none. |
+
+Result: `Strip`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.)
+
+OSC: `/signalbox/mixer/setSlotSidechain` with arguments `strip`, `slot`, `source`
+
+Sends: `mixer.changed`
+
+Example, The bells' first insert listens to the drums:
+
+```ts
+await ms.mixer.setSlotSidechain({ strip: "bells", slot: 1, source: "drums" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "mixer.setSlotSidechain",
+  "params": {
+    "strip": "bells",
+    "slot": 1,
+    "source": "drums"
+  }
+}
+```
+
+```json
+{
+  "strip": "bells",
+  "output": "main",
+  "sends": [
+    {
+      "index": 0,
+      "bus": "",
+      "level": 0,
+      "preFader": false
+    },
+    {
+      "index": 1,
+      "bus": "",
+      "level": 0,
+      "preFader": false
+    },
+    {
+      "index": 2,
+      "bus": "",
+      "level": 0,
+      "preFader": false
+    },
+    {
+      "index": 3,
+      "bus": "",
+      "level": 0,
+      "preFader": false
+    }
+  ],
+  "automationEnabled": true,
+  "automation": [],
+  "latency": 0,
+  "slotBypass": [
+    false,
+    false,
+    false,
+    false,
+    false
+  ],
+  "slotMix": [
+    1,
+    1,
+    1,
+    1,
+    1
+  ],
+  "slotSidechain": [
+    "",
+    "drums",
+    "",
+    "",
+    ""
+  ],
+  "slotTakesSidechain": [
+    false,
+    false,
+    false,
+    false,
+    false
+  ]
+}
+```
+
+Example, An unknown strip is not found:
+
+```ts
+await ms.mixer.setSlotSidechain({ strip: "nope", slot: 1, source: "drums" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "mixer.setSlotSidechain",
+  "params": {
+    "strip": "nope",
+    "slot": 1,
+    "source": "drums"
+  }
+}
+```
+
+```json
+// error 1001
+```
+
+Example, A track cannot listen to itself:
+
+```ts
+await ms.mixer.setSlotSidechain({ strip: "bells", slot: 1, source: "bells" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "mixer.setSlotSidechain",
+  "params": {
+    "strip": "bells",
+    "slot": 1,
+    "source": "bells"
+  }
+}
+```
+
+```json
+// error 1004
+```
+
 ### mixer.moveSlot
 
 Move an effect to another position in a strip's chain. Track inserts are slots 1 and up (the instrument in slot 0 stays put); bus and master slots are 0 and up. Bypass, mix, parameter values, automation and pinned controls move with their effect. The effects that move are reloaded. Undoable.
@@ -13697,6 +14088,20 @@ type TransportState = {
     /** Where a locate goes. */
     targetSeconds: number | null;
   } | null;
+  /** Punch in and out: with it on, Record only records between the two points. */
+  punch?: {
+    enabled: boolean;
+    inSeconds: number;
+    outSeconds: number;
+  };
+  /** Bars clicked before a recording that starts from stopped; 0 for none. */
+  countInBars?: number;
+  /** A click on every beat of the first clock while playing (outputs 1-2, never exported). */
+  metronome?: boolean;
+  /** Record was pressed and has not started yet: it is counting in, or playing up to the punch-in point. */
+  recordWaiting?: boolean;
+  /** Seconds of count-in left; 0 when not counting in. */
+  countInLeftSeconds?: number;
 };
 ```
 
@@ -14168,6 +14573,10 @@ type Strip = {
   slotBypass?: boolean[];
   /** Per slot: wet/dry mix, 0 dry to 1 wet (the default). */
   slotMix?: number[];
+  /** Per slot: the id of the track whose signal the device listens to (its sidechain key), "" for none. See mixer.setSlotSidechain. */
+  slotSidechain?: string[];
+  /** Per slot: true when the device loaded there listens to a sidechain key (a Faust effect with more than two inputs, a plugin with a sidechain bus, a rack holding one). */
+  slotTakesSidechain?: boolean[];
   automationMode?: AutomationMode;
   /** Targets whose lane was overridden by moving the control by hand; they hold the hand-set value until mixer.reenableAutomation. */
   overridden?: string[];

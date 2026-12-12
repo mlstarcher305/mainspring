@@ -19,6 +19,7 @@
 #include <thread>
 #include <vector>
 
+#include "signalbox/Quantize.h"
 #include "signalbox/Clip.h"
 #include "signalbox/DrumRack.h"
 #include "signalbox/TimeMap.h"
@@ -198,6 +199,16 @@ struct TransportInfo {
     bool loopEnabled = false;
     double loopStartSeconds = 0.0;
     double loopEndSeconds = 0.0;
+    // Punch: Record only records inside this range (see Engine::setPunch).
+    bool punchEnabled = false;
+    double punchInSeconds = 0.0;
+    double punchOutSeconds = 0.0;
+    int countInBars = 0;     // bars clicked before a recording starts from stopped
+    bool metronome = false;  // a click on each beat of the first clock while playing
+    // Record was pressed and has not started: counting in, or playing up to
+    // the punch-in point. `countInLeftSeconds` is above 0 while counting in.
+    bool recordWaiting = false;
+    double countInLeftSeconds = 0.0;
 };
 
 struct SessionState {
@@ -340,6 +351,14 @@ public:
     void play();
     void stop();
     void record(bool on);
+    // Punch in and out: with it on, Record only records between the two
+    // points; before the first it plays and waits, after the second it plays
+    // on. Saved with the project and undoable, like the loop.
+    bool setPunch(bool enabled, double inSeconds, double outSeconds);
+    // Bars counted in before a recording that starts from stopped (0 to 8,
+    // 0 for none), and the metronome. Both are saved with the project.
+    bool setCountIn(int bars);
+    void setMetronome(bool on);
     // The takes being recorded right now (empty when not recording).
     std::vector<LiveTake> liveTakes() const;
     void locateSeconds(double seconds);
@@ -467,6 +486,13 @@ public:
                             const std::vector<ClipNote>& notes = {});
     std::string addAudioClip(const std::string& trackId, const std::string& file, double start, std::string& error);
     bool setClipNotes(const std::string& trackId, const std::string& clipId, const std::vector<ClipNote>& notes);
+    // Pulls a MIDI clip's notes toward the grid (undoable, "Quantize"): all
+    // of them, or the note indices in `which`. Grid lines count from quarter
+    // 0 of the track's clock, wherever the clip starts (options.origin is
+    // filled in here). Returns how many notes changed, or -1 when there is no
+    // such MIDI clip or the grid is not above 0.
+    int quantizeClip(const std::string& trackId, const std::string& clipId, QuantizeOptions options,
+                     const std::vector<int>& which = {});
     // Moves a clip; the automation under it goes along when
     // automationFollowsClips() is on (and `withAutomation` is true: a drag
     // passes false while it moves and shifts the automation once at the end).
@@ -738,6 +764,13 @@ public:
     // shifting the slots between. Moving reloads the processors that move.
     bool setSlotBypass(const std::string& strip, int slot, bool bypass, std::string& error);
     bool setSlotMix(const std::string& strip, int slot, float mix, std::string& error);
+    // Sidechain: the device in this slot (a compressor, a gate, any effect
+    // that takes a key) listens to track `source`, after that track's own
+    // effects and before its fader, so a muted track can still be a key.
+    // "" disconnects it. Refused when it would make a loop of tracks
+    // listening to each other. The setting stays with the slot whether or
+    // not what is loaded there uses it (StripInfo::slotTakesSidechain).
+    bool setSlotSidechain(const std::string& strip, int slot, const std::string& source, std::string& error);
     bool moveSlot(const std::string& strip, int from, int to, std::string& error);
     // Puts every slot in a new order in one step: order[newIndex] = oldIndex,
     // listing each slot once (a track's instrument slot stays first).

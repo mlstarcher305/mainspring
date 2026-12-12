@@ -44,6 +44,10 @@ public:
     void setClip(const std::string& trackId, const std::string& clipId);
     const std::string& trackId() const { return trackId_; }
     const std::string& clipId() const { return clipId_; }
+    // Pulls the selected notes (every note when none is selected) toward the
+    // editor's grid. `ends` moves note ends too.
+    void quantize(double strength = 1.0, bool ends = false);
+    bool hasSelectedNotes() const { return hasClip_ && !selected_.empty(); }
     std::function<void()> onClose;
 
     // Called by the window's timer with a fresh snapshot. Returns false when

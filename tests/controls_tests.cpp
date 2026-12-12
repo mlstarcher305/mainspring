@@ -171,6 +171,152 @@ TEST_CASE("the device chain: bypass, mix and moving slots, saved and undoable") 
     CHECK(info.slotBypass[1]);
 }
 
+// An effect that listens to a sidechain key: it remembers every key sample it
+// was handed, and turns its own audio down while the key is loud.
+struct Ducker final : Processor {
+    void prepare(double, int) override {}
+    bool takesSidechain() const override { return true; }
+    void setSidechain(const float* const* key, int channels) override {
+        key_ = channels > 0 ? key : nullptr;
+    }
+    void process(float* const* audio, int channels, int frames, std::span<const MidiEvent>, const TimeInfo&) override {
+        for (int i = 0; i < frames; ++i) {
+            const float k = key_ ? key_[0][i] : 0.0f;
+            heard.push_back(k);
+            keyed = keyed || key_;
+            for (int c = 0; c < channels; ++c) audio[c][i] *= std::abs(k) > 0.001f ? 0.0f : 1.0f;
+        }
+    }
+    const char* name() const override { return "ducker"; }
+    const float* const* key_ = nullptr;
+    std::vector<float> heard;
+    bool keyed = false;
+};
+
+// An effect that remembers the audio passing through it.
+struct Tap final : Processor {
+    void prepare(double, int) override {}
+    void process(float* const* audio, int, int frames, std::span<const MidiEvent>, const TimeInfo&) override {
+        for (int i = 0; i < frames; ++i) seen.push_back(audio[0][i]);
+    }
+    std::vector<float> seen;
+};
+
+TEST_CASE("sidechain: a device hears another track's signal, block for block, whatever the track order") {
+    Session s;
+    Ducker* ducker = nullptr;
+    Tap* tap = nullptr;
+    s.registerSlotLoader("ducker", [&](const SlotSpec&, double, int) {
+        SlotLoadResult r;
+        auto p = std::make_unique<Ducker>();
+        ducker = p.get();
+        r.processor = std::move(p);
+        return r;
+    }, true);
+    s.registerSlotLoader("tap", [&](const SlotSpec&, double, int) {
+        SlotLoadResult r;
+        auto p = std::make_unique<Tap>();
+        tap = p.get();
+        r.processor = std::move(p);
+        return r;
+    }, true);
+    registerScale(s);
+    s.prepare(48000.0, 256, 0, 2);
+    std::string error;
+    // t1 comes first in the track list and listens to t2, which comes after it.
+    REQUIRE(s.setSlot("t1", 1, {"ducker", "", "", "", ""}));
+    REQUIRE(s.setSlot("t2", 1, {"tap", "", "", "", ""}));
+    s.addMidiClip("t2", 0.0, 8.0, {{0.0, 8.0, 60, 1.0f}});
+    REQUIRE(ducker);
+    REQUIRE(tap);
+
+    StripInfo info;
+    REQUIRE(s.stripInfo("t1", info));
+    REQUIRE(info.slotTakesSidechain.size() == 5);
+    CHECK(info.slotTakesSidechain[1]);
+    CHECK_FALSE(info.slotTakesSidechain[0]);
+    CHECK(info.slotSidechain[1].empty());
+
+    // No key connected: the device is told so and the track plays as before.
+    s.play();
+    run(s, 0.25);
+    CHECK_FALSE(ducker->keyed);
+
+    REQUIRE_MESSAGE(s.setSlotSidechain("t1", 1, "t2", error), error);
+    REQUIRE(s.stripInfo("t1", info));
+    CHECK(info.slotSidechain[1] == "t2");
+    ducker->heard.clear();
+    tap->seen.clear();
+    run(s, 0.5);
+    CHECK(ducker->keyed);
+    // What the ducker heard is t2's audio of the very same blocks.
+    REQUIRE(ducker->heard.size() == tap->seen.size());
+    float loudest = 0.0f;
+    bool same = true;
+    for (size_t i = 0; i < tap->seen.size(); ++i) {
+        loudest = std::max(loudest, std::abs(tap->seen[i]));
+        same = same && ducker->heard[i] == tap->seen[i];
+    }
+    CHECK(loudest > 0.01f);
+    CHECK(same);
+
+    // The key is taken before the fader: a muted source still keys.
+    REQUIRE(s.setControl("t2", "mute", 1.0f, error));
+    ducker->heard.clear();
+    run(s, 0.25);
+    loudest = 0.0f;
+    for (float v : ducker->heard) loudest = std::max(loudest, std::abs(v));
+    CHECK(loudest > 0.01f);
+
+    // Refused: itself, a track that is not there, and a loop.
+    CHECK_FALSE(s.setSlotSidechain("t1", 1, "t1", error));
+    CHECK_FALSE(s.setSlotSidechain("t1", 1, "nope", error));
+    CHECK_FALSE(s.setSlotSidechain("t2", 2, "t1", error));
+    CHECK(error.find("loop") != std::string::npos);
+
+    // Groups can listen too.
+    REQUIRE_MESSAGE(s.setSlotSidechain("main", 0, "t2", error), error);
+    REQUIRE(s.stripInfo("main", info));
+    CHECK(info.slotSidechain[0] == "t2");
+
+    // The key follows its slot when slots move, and is saved with the project.
+    REQUIRE(s.setSlot("t1", 2, {"scale", "1", "", "", ""}));
+    REQUIRE_MESSAGE(s.moveSlot("t1", 1, 2, error), error);
+    REQUIRE(s.stripInfo("t1", info));
+    CHECK(info.slotSidechain[2] == "t2");
+    CHECK(info.slotSidechain[1].empty());
+    Session s2;
+    s2.registerSlotLoader("ducker", [](const SlotSpec&, double, int) {
+        SlotLoadResult r;
+        r.processor = std::make_unique<Ducker>();
+        return r;
+    }, true);
+    s2.registerSlotLoader("tap", [](const SlotSpec&, double, int) {
+        SlotLoadResult r;
+        r.processor = std::make_unique<Tap>();
+        return r;
+    }, true);
+    registerScale(s2);
+    s2.prepare(48000.0, 256, 0, 2);
+    REQUIRE(s2.loadJson(s.toJson(), "", error));
+    REQUIRE(s2.stripInfo("t1", info));
+    CHECK(info.slotSidechain[2] == "t2");
+    CHECK(info.slotTakesSidechain[2]);
+
+    // Undo disconnects, redo connects again.
+    REQUIRE(s.undo());  // the move
+    REQUIRE(s.stripInfo("t1", info));
+    CHECK(info.slotSidechain[1] == "t2");
+
+    // Removing the source disconnects everything that listened to it.
+    REQUIRE(s.removeTrack("t2"));
+    REQUIRE(s.stripInfo("t1", info));
+    CHECK(info.slotSidechain[1].empty());
+    REQUIRE(s.stripInfo("main", info));
+    CHECK(info.slotSidechain[0].empty());
+    run(s, 0.1);  // and nothing reads the track that is gone
+}
+
 TEST_CASE("loudness matches the BS.1770 reference tones") {
     // A 997 Hz sine at 0 dBFS in one channel reads -3.01 LUFS.
     Loudness l;

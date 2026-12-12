@@ -238,11 +238,37 @@ SessionApi::SessionApi(Api& api, Session& session, std::string appVersion, std::
     api_.on("transport.record", [this](const json& p, CallContext&) {
         const bool on = p["on"].get<bool>();
         const bool wasPlaying = session_.state().transport.playing;
+        const SessionState before = session_.state();
         session_.record(on);
         json t = transportJson(session_.state());
-        t["recording"] = on;
-        t["playing"] = on || wasPlaying;
+        // What the call leads to: a count-in (from stopped) or a punch-in
+        // point still ahead means it waits before it records.
+        const auto& b = before.transport;
+        const bool countsIn = on && !wasPlaying && b.countInBars > 0 && !b.recording;
+        const bool waitsForPunch = on && b.punchEnabled && b.positionSeconds < b.punchInSeconds && !b.recording;
+        t["recording"] = on && !countsIn && !waitsForPunch;
+        t["recordWaiting"] = countsIn || waitsForPunch;
+        t["playing"] = (on && !countsIn) || wasPlaying;
         return t;
+    });
+    api_.on("transport.setPunch", [this](const json& p, CallContext&) {
+        const SessionState s = session_.state();
+        const bool enabled = p["enabled"].get<bool>();
+        const double in = p.value("inSeconds", s.transport.punchInSeconds);
+        const double out = p.value("outSeconds", s.transport.punchOutSeconds);
+        if (!session_.setPunch(enabled, in, out))
+            throw ApiError(errc::InvalidValue, "Punch out must come after punch in", json{{"inSeconds", in}, {"outSeconds", out}});
+        json t = transportJson(session_.state());
+        t["punch"] = {{"enabled", enabled}, {"inSeconds", in}, {"outSeconds", out}};
+        return t;
+    });
+    api_.on("transport.setCountIn", [this](const json& p, CallContext&) {
+        if (!session_.setCountIn(p["bars"].get<int>())) throw ApiError(errc::InvalidValue, "bars is 0 to 8");
+        return transportJson(session_.state());
+    });
+    api_.on("transport.setMetronome", [this](const json& p, CallContext&) {
+        session_.setMetronome(p["on"].get<bool>());
+        return transportJson(session_.state());
     });
     api_.on("transport.locate", [this](const json& p, CallContext&) {
         const double seconds = p["seconds"].get<double>();
@@ -682,6 +708,24 @@ SessionApi::SessionApi(Api& api, Session& session, std::string appVersion, std::
             return session_.setClipNotes(t, c, notesFrom(p["notes"]));
         });
     });
+    api_.on("clips.quantize", [this](const json& p, CallContext&) {
+        const std::string t = p["track"].get<std::string>(), c = p["clip"].get<std::string>();
+        clipById(t, c);  // throws NotFound
+        QuantizeOptions o;
+        o.grid = p.value("grid", 0.25);
+        o.strength = p.value("strength", 1.0);
+        o.swing = p.value("swing", 0.0);
+        o.ends = p.value("ends", false);
+        if (!(o.grid > 0.0) || !(o.strength >= 0.0 && o.strength <= 1.0) || !(o.swing >= 0.0 && o.swing <= Groove::kMaxSwing))
+            throw ApiError(errc::InvalidValue, "grid is above 0 (quarters), strength 0 to 1, swing 0 to 0.75");
+        std::vector<int> which;
+        if (p.contains("notes"))
+            for (const auto& i : p["notes"]) which.push_back(i.get<int>());
+        if (p.contains("notes") && which.empty()) return json{{"changed", 0}, {"clip", clipById(t, c)}};
+        const int changed = session_.quantizeClip(t, c, o, which);
+        if (changed < 0) throw ApiError(errc::InvalidValue, "Clip '" + c + "' is not a MIDI clip");
+        return json{{"changed", changed}, {"clip", clipById(t, c)}};
+    });
     api_.on("clips.setControls", [this, clipEdit](const json& p, CallContext&) {
         return clipEdit(p, [&](const std::string& t, const std::string& c) {
             std::vector<ClipControl> controls;
@@ -963,7 +1007,14 @@ json SessionApi::transportJson(const SessionState& s) const {
                       {"startSeconds", std::max(0.0, t.loopStartSeconds)},
                       {"endSeconds", std::max(0.0, t.loopEndSeconds)}}},
             {"quantize", session_.launchQuantize()},
-            {"pending", pendingJson()}};
+            {"pending", pendingJson()},
+            {"punch", {{"enabled", t.punchEnabled},
+                       {"inSeconds", std::max(0.0, t.punchInSeconds)},
+                       {"outSeconds", std::max(0.0, t.punchOutSeconds)}}},
+            {"countInBars", t.countInBars},
+            {"metronome", t.metronome},
+            {"recordWaiting", t.recordWaiting},
+            {"countInLeftSeconds", std::max(0.0, t.countInLeftSeconds)}};
 }
 
 json SessionApi::pendingJson() const {
@@ -1096,7 +1147,8 @@ json SessionApi::stripJson(const std::string& id) const {
     return {{"strip", info.id},     {"output", info.output},     {"sends", sends},
             {"automationEnabled", info.automationOn}, {"automationMode", automationModeName(info.automationMode)},
             {"overridden", info.overridden}, {"recording", info.recording}, {"automation", lanes},
-            {"latency", std::max(0, info.latency)}, {"slotBypass", info.slotBypass}, {"slotMix", mix}};
+            {"latency", std::max(0, info.latency)}, {"slotBypass", info.slotBypass}, {"slotMix", mix},
+            {"slotSidechain", info.slotSidechain}, {"slotTakesSidechain", info.slotTakesSidechain}};
 }
 
 json SessionApi::parameterJson(const ParameterValueInfo& v) {

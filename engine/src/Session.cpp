@@ -573,6 +573,13 @@ SessionState Session::state() const {
     t.loopEnabled = engine_->loopEnabled();
     t.loopStartSeconds = samplesToSeconds(engine_->loopStart());
     t.loopEndSeconds = samplesToSeconds(engine_->loopEnd());
+    t.punchEnabled = engine_->punchEnabled();
+    t.punchInSeconds = samplesToSeconds(engine_->punchIn());
+    t.punchOutSeconds = samplesToSeconds(engine_->punchOut());
+    t.countInBars = engine_->countInBars();
+    t.metronome = engine_->metronome();
+    t.recordWaiting = engine_->recordWaiting();
+    t.countInLeftSeconds = samplesToSeconds(engine_->countInLeft());
 
     for (const auto& c : clocks_) {
         ClockInfo ci;
@@ -689,6 +696,46 @@ void Session::stop() {
 void Session::record(bool on) {
     engine_->record(on);
     notify(SessionEvent::Kind::Transport);
+}
+
+namespace {
+// Punch, count-in and metronome from a project (absent in older ones: all off).
+void applyRecordSettings(Engine& engine, const nlohmann::json& j, double sampleRate) {
+    using nlohmann::json;
+    const json tr = j.contains("transport") && j["transport"].is_object() ? j["transport"] : json::object();
+    const json pj = tr.contains("punch") && tr["punch"].is_object() ? tr["punch"] : json::object();
+    engine.setPunch(pj.value("enabled", false),
+                    static_cast<int64_t>(std::llround(std::max(0.0, pj.value("inSeconds", 0.0)) * sampleRate)),
+                    static_cast<int64_t>(std::llround(std::max(0.0, pj.value("outSeconds", 0.0)) * sampleRate)));
+    engine.setCountInBars(tr.value("countInBars", 0));
+    engine.setMetronome(tr.value("metronome", false));
+}
+}  // namespace
+
+bool Session::setPunch(bool enabled, double inSeconds, double outSeconds) {
+    if (!(inSeconds >= 0.0) || !std::isfinite(outSeconds) || (enabled && outSeconds <= inSeconds)) return false;
+    EditScope editScope(*this, "Punch");
+    engine_->setPunch(enabled, static_cast<int64_t>(std::llround(inSeconds * sampleRate_)),
+                      static_cast<int64_t>(std::llround(std::max(0.0, outSeconds) * sampleRate_)));
+    notify(SessionEvent::Kind::Transport);
+    markDirty();
+    return true;
+}
+
+bool Session::setCountIn(int bars) {
+    if (bars < 0 || bars > 8) return false;
+    if (bars == engine_->countInBars()) return true;
+    engine_->setCountInBars(bars);
+    notify(SessionEvent::Kind::Transport);
+    markDirty();
+    return true;
+}
+
+void Session::setMetronome(bool on) {
+    if (on == engine_->metronome()) return;
+    engine_->setMetronome(on);
+    notify(SessionEvent::Kind::Transport);
+    markDirty();
 }
 
 void Session::locateSeconds(double seconds) {
@@ -931,6 +978,19 @@ bool Session::removeTrack(const std::string& id) {
     EditScope editScope(*this, "Remove track");
     const int idx = engineTrack(id);
     if (idx < 0) return false;
+    // Nothing may keep listening to a track that is going away.
+    auto dropKeys = [&](const std::string& strip, StripModel& m) {
+        bool any = false;
+        for (auto& k : m.key)
+            if (k == id) {
+                k.clear();
+                any = true;
+            }
+        if (any) SessionMixer::push(*this, strip);
+    };
+    for (auto& [tid, m] : mixer_->tracks)
+        if (tid != id) dropKeys(tid, m);
+    for (auto& b : mixer_->buses) dropKeys(b.id, b.strip);
     engine_->removeTrack(idx);
     tracks_.erase(std::remove_if(tracks_.begin(), tracks_.end(), [&](const TrackModel& m) { return m.id == id; }),
                   tracks_.end());
@@ -1302,6 +1362,24 @@ bool Session::setClipNotes(const std::string& trackId, const std::string& clipId
     notify(SessionEvent::Kind::Clips, trackId);
     markDirty();
     return true;
+}
+
+int Session::quantizeClip(const std::string& trackId, const std::string& clipId, QuantizeOptions options,
+                          const std::vector<int>& which) {
+    TrackModel* m = findModel(trackId);
+    Clip* c = m ? findClip(m->clips, clipId) : nullptr;
+    if (!c || c->type != Clip::Type::Midi || !(options.grid > 0.0) || !std::isfinite(options.grid)) return -1;
+    // A note at content quarter n sounds at clip.start + n - clip.offset.
+    options.origin = c->offset - c->start;
+    auto notes = c->notes;
+    const int changed = quantizeNotes(notes, options, which);
+    if (changed == 0) return 0;  // nothing moved: no undo step
+    EditScope editScope(*this, "Quantize");
+    c->notes = std::move(notes);
+    pushClips(*m);
+    notify(SessionEvent::Kind::Clips, trackId);
+    markDirty();
+    return changed;
 }
 
 bool Session::setClipControls(const std::string& trackId, const std::string& clipId,
@@ -2032,6 +2110,7 @@ void Session::applyProjectJson(const std::string& text) {
                 strip.paramInfos.insert(strip.paramInfos.begin() + at, std::vector<ParameterInfo>{});
                 strip.bypass.insert(strip.bypass.begin() + at, 0);
                 strip.wet.insert(strip.wet.begin() + at, 1.0f);
+                strip.key.insert(strip.key.begin() + at, std::string());
             } else {
                 tr.inserts().erase(k - 1);
                 m->slots.erase(m->slots.begin() + at);
@@ -2063,6 +2142,7 @@ void Session::applyProjectJson(const std::string& text) {
                          static_cast<int64_t>(std::llround(l.value("startSeconds", 0.0) * sampleRate_)),
                          static_cast<int64_t>(std::llround(l.value("endSeconds", 0.0) * sampleRate_)));
     }
+    applyRecordSettings(*engine_, j, sampleRate_);
     if (applyExtraJson_) applyExtraJson_(j);
     markersFromJson(j);
     cuesFromJson(j);
@@ -2152,6 +2232,12 @@ std::string Session::toJson() const {
                         {"startSeconds", samplesToSeconds(engine_->loopStart())},
                         {"endSeconds", samplesToSeconds(engine_->loopEnd())}}}};
     if (quantize_ != 0) j["transport"]["quantize"] = launchQuantize();
+    if (engine_->punchOut() > engine_->punchIn())
+        j["transport"]["punch"] = {{"enabled", engine_->punchEnabled()},
+                                   {"inSeconds", samplesToSeconds(engine_->punchIn())},
+                                   {"outSeconds", samplesToSeconds(engine_->punchOut())}};
+    if (engine_->countInBars() > 0) j["transport"]["countInBars"] = engine_->countInBars();
+    if (engine_->metronome()) j["transport"]["metronome"] = true;
     json clocks = json::array();
     for (const auto& c : clocks_) {
         json cj = {{"id", c.id}, {"bpm", c.bpm}, {"meter", {c.meter.numerator, c.meter.denominator}}};
@@ -2644,6 +2730,7 @@ bool Session::loadJson(const std::string& text, const std::string& baseDir, std:
     if (loopEnd > loopStart)
         next->setLoop(loopOn, static_cast<int64_t>(std::llround(loopStart * sampleRate_)),
                       static_cast<int64_t>(std::llround(loopEnd * sampleRate_)));
+    applyRecordSettings(*next, j, sampleRate_);
 
     clocks_ = std::move(clocks);
     tracks_ = std::move(tracks);

@@ -46,6 +46,9 @@ strip's chain: a card per slot, in the order the audio flows (a track's instrume
 - A knob for every parameter the module offers, so a Faust module gets a panel from its sliders with no UI
   code. Right-click a knob to put it on the mix strip or to MIDI-learn it.
 
+- **Sidechain** (the arrow-into-a-box button, on devices that take one): the track this device listens
+  to. See [Sidechain](#sidechain).
+
 Drag a card by its name onto another slot to move it (`mixer.moveSlot`). Its bypass, mix, parameter
 values, automation and pinned controls go with it; the effects that move are reloaded. Bypass and mix are
 controls too (`bypass:SLOT`, `mix:SLOT`), so they can be pinned to a strip and learned. All of these are
@@ -57,6 +60,43 @@ to 128 slots. `mixer.removeSlot` takes one out: the effects after it shift down 
 reload, carrying their parameters, automation and controls, and a chain never drops below its starting
 length. The engine builds each new chain off the audio thread and swaps it in between blocks, and the old
 one is freed once the audio thread has moved on, so adding or removing effects never interrupts playback.
+
+## Sidechain
+
+A sidechain makes an effect react to **another track's** signal instead of the one passing through it: a
+bass that dips whenever the kick hits, music that drops under a voice, a gate on a pad that opens with the
+hi-hat. The signal it listens to is called the key.
+
+Load the **Compressor** on the track you want turned down, click the sidechain button on its card and pick
+the track to listen to. Set the threshold so the gain-reduction meter moves when the key plays. "Its own
+track" disconnects the key and the device goes back to listening to itself.
+
+- The key is the source track **after its own effects and before its fader**. Mute the source, or pull its
+  fader all the way down, and it still keys: a silent "ghost" kick can pump a whole mix.
+- Any track that makes or holds sound can be a key. Devices on groups can listen to a track too.
+- The source always renders first, so the device hears the very same block of audio, with no delay,
+  wherever the two tracks sit in the track list. A track cannot listen to itself, and a loop (A listens to
+  B, B listens to A) is refused.
+- Removing the source track disconnects whatever listened to it. The setting stays with its slot when
+  devices are reordered, and is saved and undoable.
+- Latency that other plugins add to the listening track is not applied to the key.
+
+Which devices take a key:
+
+| Device | How |
+| --- | --- |
+| The built-in Compressor | Always: its detector reads the key |
+| Your own Faust effect | Give `process` more than two inputs: inputs 3 and 4 are the key (`process(l, r, keyL, keyR) = ...`). With no key connected they carry the track's own audio, so the module still works alone |
+| AU and VST3 plugins | Plugins with a sidechain input bus get the key there (not when run sandboxed in their own process). Turn on "external sidechain" in the plugin if it has such a switch |
+| Racks | A rack takes a key when a device inside it does; every such device hears the same key |
+
+From the API: `mixer.setSlotSidechain` with `{ strip, slot, source }`; `mixer.strip` reports `slotSidechain`
+(the source per slot) and `slotTakesSidechain` (whether the device there listens to one).
+
+```js
+await ms.slots.set({ track: 'bass', slot: 1, kind: 'faust', path: '/path/to/modules/effects/compressor.dsp' });
+await ms.mixer.setSlotSidechain({ strip: 'bass', slot: 1, source: 'kick' });
+```
 
 ## Controls: what a strip shows
 
@@ -214,5 +254,5 @@ for `mixer.*` and `export` for `export.*` (exports also need to run on the same 
 
 ## Not yet
 
-Automation drawing in the arrange view, ducking/sidechain, OSC learn, and
+Sidechain keys taken from a group or from a hardware input, OSC learn, and
 per-bus delay compensation display in the arrange view.

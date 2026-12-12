@@ -1,0 +1,35 @@
+// Signalbox - a time-based platform for sending and receiving signals.
+// Copyright (C) 2026 Matthew Starcher and Signalbox contributors.
+// SPDX-License-Identifier: AGPL-3.0-or-later
+//
+// Quantize: pulls the notes of a MIDI clip toward a grid. An edit made on
+// the notes themselves (unlike a track's swing, which only changes how they
+// play), so it is undone like any other note edit.
+#pragma once
+
+#include <vector>
+
+#include "signalbox/Clip.h"
+
+namespace signalbox {
+
+struct QuantizeOptions {
+    double grid = 0.25;      // quarters between grid lines (0.25 = sixteenths)
+    double strength = 1.0;   // 0..1: how far each note moves toward its line
+    double swing = 0.0;      // 0..Groove::kMaxSwing: every second line sits this share of a step late
+    bool ends = false;       // also move note ends to the grid (never shorter than one step)
+    // Where a grid line falls, in the notes' own quarters. A clip that starts
+    // off the grid passes the distance back to the line before it, so notes
+    // land on the timeline's grid and not the clip's.
+    double origin = 0.0;
+};
+
+// The grid line (with swing) nearest to `q`.
+double quantizeTarget(double q, const QuantizeOptions& options);
+
+// Quantizes `notes` in place: all of them, or only the indices in `which`
+// (out-of-range indices are skipped). Starts never go below 0. Returns how
+// many notes changed.
+int quantizeNotes(std::vector<ClipNote>& notes, const QuantizeOptions& options, const std::vector<int>& which = {});
+
+}  // namespace signalbox

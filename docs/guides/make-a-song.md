@@ -19,8 +19,9 @@ WAV file at the end. Keys are for macOS (Ctrl instead of Cmd elsewhere).
    and play a MIDI keyboard.
 5. **Audio (optional).** Drag an audio file onto the audio track, or
    File > Import. To record, pick the input on the track (In 1 ...), arm it,
-   press Record. Add a Click track (+ > Click track) to play along with; mute
-   it before exporting, because it is part of the mix.
+   press Record. Turn on the metronome (Shift-K) to play along with; it is
+   left out of exports. Transport > Count-In gives you a bar or two of
+   clicks before recording starts ([Recording](../RECORDING.md)).
 6. **Arrange.** Click a clip, Cmd-C, click the ruler where it should go,
    Cmd-V. Each Cmd-V lays another copy right after the last one. Cmd-D puts a
    copy right after the clip itself; Delete removes.

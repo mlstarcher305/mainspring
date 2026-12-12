@@ -289,6 +289,13 @@ public:
         dsp_->instanceClear();
     }
     bool isInstrument() const override { return poly_ != nullptr; }
+    // An effect with more than two inputs takes a sidechain key on inputs 3
+    // and up (process(l, r, keyL, keyR) = ...).
+    bool takesSidechain() const override { return !poly_ && inputs_ > 2; }
+    void setSidechain(const float* const* key, int channels) override {
+        key_ = channels > 0 ? key : nullptr;
+        keyChannels_ = channels;
+    }
     const char* name() const override { return name_.c_str(); }
 
     std::vector<ParameterInfo> parameters() const override {
@@ -339,6 +346,12 @@ private:
             float* dst = inBufs_[static_cast<size_t>(i)].data();
             if (inputs_ == 1 && numChannels >= 2) {
                 for (int s = 0; s < count; ++s) dst[s] = 0.5f * (audio[0][start + s] + audio[1][start + s]);
+            } else if (i >= 2 && key_) {
+                // Inputs after the first two hear the sidechain key.
+                std::memcpy(dst, key_[std::min(i - 2, keyChannels_ - 1)] + start, sizeof(float) * static_cast<size_t>(count));
+            } else if (i >= 2) {
+                // No key connected: the module listens to its own input.
+                std::memcpy(dst, audio[std::min(i - 2, numChannels - 1)] + start, sizeof(float) * static_cast<size_t>(count));
             } else {
                 std::memcpy(dst, audio[std::min(i, numChannels - 1)] + start, sizeof(float) * static_cast<size_t>(count));
             }
@@ -363,6 +376,8 @@ private:
     mydsp_poly* poly_;
     std::string name_;
     int inputs_ = 0, outputs_ = 0;
+    const float* const* key_ = nullptr;  // audio thread, set before each process()
+    int keyChannels_ = 0;
     double sampleRate_ = 0.0;
     int maxBlock_ = 0;
     std::vector<std::vector<float>> inBufs_, outBufs_;
