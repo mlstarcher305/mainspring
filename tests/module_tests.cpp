@@ -21,6 +21,7 @@
 #include <functional>
 #include <numbers>
 #include <sstream>
+#include <numeric>
 #include <set>
 #include <string>
 #include <vector>
@@ -2130,6 +2131,85 @@ TEST_SUITE("modules") {
         auto ref = render(*load("effects/flanger.dsp").processor, 2.0, &p);
         checkReference("flanger", ref.audio);
         checkSpeed("flanger", ref);
+    }
+
+    TEST_CASE("vinyl: crackle is sparse, hiss is steady, wear narrows the sound, warp sways the pitch once a turn") {
+        const auto quiet = sine(440.0, 6.0, 0.0);
+        auto played = [&](std::map<std::string, float> p, const AudioData* in = nullptr) {
+            for (const char* off : {"crackle", "hiss", "wear", "warp"})
+                if (!p.count(off)) p[off] = 0.f;
+            return render(*load("effects/vinyl.dsp", std::move(p)).processor, 6.0, in ? in : &quiet).audio;
+        };
+        // Everything at zero: nothing in, nothing out.
+        CHECK(peak(played({})) < 1e-6);
+        // Crackle: a few loud moments in a lot of near silence. Hiss: about the same all the time.
+        const auto dust = played({{"crackle", 0.5f}}), air = played({{"hiss", 0.5f}});
+        CHECK(allFinite(dust));
+        CHECK(peak(dust) > 0.02);
+        CHECK(peak(dust) < 1.0);
+        CHECK(peak(dust) / rms(dust, 0.5, 6.0) > 8);
+        CHECK(rms(air, 0.5, 6.0) > 1e-4);
+        CHECK(peak(air) / rms(air, 0.5, 6.0) < 6);
+        // More crackle is more of it; and the two sides do not get quite the same dust.
+        CHECK(rms(played({{"crackle", 1.f}}), 0.5, 6.0) > rms(dust, 0.5, 6.0) * 1.5);
+        double apart = 0.0;
+        for (size_t i = 0; i < dust.numFrames(); ++i) apart = std::max(apart, double(std::abs(dust.channels[0][i] - dust.channels[1][i])));
+        CHECK(apart > 1e-3);
+        // Wear takes the top and the bottom off, and leaves the middle.
+        auto through = [&](double hz, float wear) {
+            const auto in = sine(hz, 6.0, 0.1);
+            return rms(played({{"wear", wear}}, &in), 1.0, 5.0) / rms(in, 1.0, 5.0);
+        };
+        CHECK(through(1000.0, 0.f) == doctest::Approx(1.0).epsilon(0.02));
+        CHECK(through(10000.0, 1.f) < through(10000.0, 0.f) * 0.2);
+        CHECK(through(60.0, 1.f) < through(60.0, 0.f) * 0.5);
+        CHECK(through(1000.0, 1.f) > 0.7);
+        // Warp: the tone's phase swings back and forth once per turn of the record, further with more warp,
+        // and faster at 78 than at 33.
+        const auto tone = sine(1000.0, 6.0, 0.3);
+        auto swing = [&](float warp, float speed) {
+            const auto x = played({{"warp", warp}, {"speed", speed}}, &tone).channels[0];
+            const size_t win = static_cast<size_t>(0.02 * kRate);
+            std::vector<double> phases;
+            for (size_t from = static_cast<size_t>(1.0 * kRate); from + win < x.size(); from += win) {
+                double c = 0.0, s = 0.0;
+                for (size_t i = from; i < from + win; ++i) {
+                    c += x[i] * std::cos(2.0 * M_PI * 1000.0 * i / kRate);
+                    s += x[i] * std::sin(2.0 * M_PI * 1000.0 * i / kRate);
+                }
+                phases.push_back(std::atan2(s, c));
+            }
+            // How far the phase strays, and how many times it turns round.
+            double lo = 1e9, hi = -1e9;
+            int turnsRound = 0;
+            for (size_t i = 1; i < phases.size(); ++i) {
+                double d = phases[i] - phases[i - 1];
+                while (d > M_PI) d -= 2.0 * M_PI;
+                while (d < -M_PI) d += 2.0 * M_PI;
+                phases[i] = phases[i - 1] + d;
+            }
+            const double mid = std::accumulate(phases.begin(), phases.end(), 0.0) / phases.size();
+            for (size_t i = 0; i < phases.size(); ++i) {
+                lo = std::min(lo, phases[i]);
+                hi = std::max(hi, phases[i]);
+                if (i > 0 && phases[i - 1] < mid && phases[i] >= mid) ++turnsRound;
+            }
+            return std::pair<double, int>{hi - lo, turnsRound};
+        };
+        CHECK(swing(0.f, 0.f).first < 0.05);
+        CHECK(swing(1.f, 0.f).first > swing(0.3f, 0.f).first * 2);
+        // Five seconds: nearly three turns at 33, six and a half at 78.
+        CHECK(std::abs(swing(1.f, 0.f).second - 3) <= 1);
+        CHECK(std::abs(swing(1.f, 2.f).second - 6) <= 1);
+        // Mix 0 is the sound as it came, with no dust on it.
+        const auto ph = phrase(3.0);
+        auto dry = render(*load("effects/vinyl.dsp", {{"mix", 0.f}}).processor, 3.0, &ph);
+        CHECK(rms(dry.audio, 0.5, 3.0) == doctest::Approx(rms(ph, 0.5, 3.0)).epsilon(0.001));
+
+        auto ref = render(*load("effects/vinyl.dsp").processor, 3.0, &ph);
+        CHECK(allFinite(ref.audio));
+        checkReference("vinyl", ref.audio);
+        checkSpeed("vinyl", ref);
     }
 
     TEST_CASE("crush: fewer bits mean fewer levels, a lower rate holds each sample, and 16 bits at full rate is clean") {

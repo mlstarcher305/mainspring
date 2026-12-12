@@ -1,0 +1,12 @@
+{
+  "format": "signalbox-presets",
+  "presets": [
+    { "name": "Played a few times", "values": {} },
+    { "name": "Lo-fi beat", "values": { "crackle": 0.45, "hiss": 0.3, "wear": 0.55, "warp": 0.35 } },
+    { "name": "Found in the attic", "values": { "crackle": 0.9, "hiss": 0.6, "wear": 0.85, "warp": 0.6, "speed": 2 } },
+    { "name": "Clean pressing", "values": { "crackle": 0.08, "hiss": 0.05, "wear": 0.1, "warp": 0.05 } },
+    { "name": "Warped", "values": { "crackle": 0.15, "hiss": 0.1, "wear": 0.2, "warp": 1 } },
+    { "name": "Crackle only", "values": { "crackle": 0.6, "hiss": 0, "wear": 0, "warp": 0 } },
+    { "name": "Seven inch single", "values": { "crackle": 0.3, "hiss": 0.2, "wear": 0.4, "warp": 0.25, "speed": 1 } }
+  ]
+}

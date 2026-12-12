@@ -31,6 +31,7 @@ and Signalbox reloads it while it plays. They are meant to be read and taken apa
 | Amp | `modules/effects/amp.dsp` | Guitar amplifier and speaker cabinet: clean to a roar, with bass, middle and treble and a choice of cabinet |
 | Stutter | `modules/effects/stutter.dsp` | Beat repeat: while switched on, the last slice of sound repeats on the track's clock |
 | Tape | `modules/effects/tape.dsp` | Saturation, a slow wow in pitch and a softer top end (drive, wow, tone) |
+| Vinyl | `modules/effects/vinyl.dsp` | An old record: crackle and pops, hiss, a worn, narrow sound and the slow pitch sway of a warped disc, for lo-fi |
 | Chorus | `modules/effects/chorus.dsp` | Two drifting copies a side that thicken a sound (rate, depth, spread, mix) |
 | Phaser | `modules/effects/phaser.dsp` | Six all-pass stages whose notches sweep up and down (rate, depth, centre, feedback, spread, mix) |
 | Filter | `modules/effects/filter.dsp` | Resonant low-pass, band-pass or high-pass with a sweep that keeps time with the track's own clock and starts on its beats |
@@ -410,6 +411,22 @@ Compressor with a key.
 | hold | 0 to 0.5 | 0.05 | How long it stays down, as a part of the cycle |
 | release | 0.05 to 1 | 0.6 | How long it takes to come back, as a part of the cycle |
 | curve | 0 to 1 | 0.35 | How it comes back: 0 fast at first, 1 slow at first and then all at once |
+
+### Vinyl
+
+Makes a track sound as if it is playing from a record. The crackle and hiss are there whether or not anything
+is playing, as on a real turntable: turn the device off, or automate `mix`, where the needle should lift.
+
+| Parameter | Range | Start | What it does |
+| --- | --- | --- | --- |
+| crackle | 0 to 1 | 0.3 | How many ticks and pops there are, and how loud. A little of the dust is on one side only |
+| hiss | 0 to 1 | 0.2 | How much surface noise and turntable rumble there is |
+| wear | 0 to 1 | 0.3 | How much top and bottom the record has lost, with a little grit |
+| warp | 0 to 1 | 0.2 | How far the pitch sways once per turn of the record |
+| speed | 33, 45, 78 | 33 | How fast the record turns, which is how fast the warp sways |
+| mix | 0 to 1 | 1 | 0 is the sound as it came, 1 the record |
+
+For the saturation and wow of tape without the dust use Tape.
 
 ### Overdrive
 
