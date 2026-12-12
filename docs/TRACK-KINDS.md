@@ -187,8 +187,9 @@ A `builtin` slot named `sampler` with a `path` plays samples without any code:
   starts with a note number or name (`38 snare.wav`, `D2 snare.wav`) picks the note; the rest fill free
   notes from 36 (the General MIDI kick) up, in name order. Zero-padded numbers (`01 kick.wav`) only sort.
 
-Parameters: root, tune (cents), attack, release, one shot, start (fraction of the file), volume (dB) and
-velocity (how much velocity counts). A kind can use it like any built-in slot, for example
+Parameters: root, tune (cents), attack, release, one shot, start (fraction of the file), volume (dB),
+velocity (how much velocity counts), pressure (how many dB a full press adds, 0 to 12) and timbre (how far a
+note's timbre closes its filter, 0 to 1); the last two are for one file across the keys, see [MPE.md](MPE.md). A kind can use it like any built-in slot, for example
 `{"slot": 0, "kind": "builtin", "name": "sampler", "path": "kit"}` with the kit folder inside the kind.
 
 ```js

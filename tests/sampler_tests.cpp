@@ -219,4 +219,66 @@ TEST_CASE("a pitch bend on a note's channel changes the pitch it plays at, as a 
     fs::remove_all(dir);
 }
 
+TEST_CASE("pressure swells a note and timbre below its middle darkens it") {
+    const fs::path dir = tempDir();
+    // A steady level tells of loudness; a second file that flips sign every sample is all brightness.
+    writeFlat(dir / "tone-c4.wav", 40000, 0.25f);
+    {
+        AudioData a;
+        a.sampleRate = kRate;
+        a.channels = {std::vector<float>(40000)};
+        for (size_t i = 0; i < a.channels[0].size(); ++i) a.channels[0][i] = i % 2 ? -0.25f : 0.25f;
+        REQUIRE(writeWav((dir / "bright-c4.wav").string(), a));
+    }
+    std::string error;
+    const int frames = 4096;
+    auto level = [&](Sampler& s, std::vector<MidiEvent> events) {
+        std::vector<float> l(static_cast<size_t>(frames)), r(static_cast<size_t>(frames));
+        float* out[2] = {l.data(), r.data()};
+        s.process(out, 2, frames, events, TimeInfo{});
+        float peak = 0.0f;
+        for (int i = frames - 256; i < frames; ++i) peak = std::max(peak, std::abs(l[static_cast<size_t>(i)]));
+        return peak;
+    };
+    auto tone = Sampler::load((dir / "tone-c4.wav").string(), error);
+    REQUIRE_MESSAGE(tone, error);
+    tone->prepare(kRate, frames);
+    const MidiEvent on{0, 0x91, 60, 127}, other{0, 0x92, 62, 127};
+    CHECK(level(*tone, {on}) == doctest::Approx(0.25f).epsilon(0.01));
+    // Full pressure on the note's channel adds 6 dB; the amount is a parameter.
+    CHECK(level(*tone, {{0, 0xD1, 127, 0}}) == doctest::Approx(0.25f * 1.9953f).epsilon(0.01));
+    CHECK(level(*tone, {{0, 0xD1, 0, 0}}) == doctest::Approx(0.25f).epsilon(0.01));
+    // One note's own pressure (polyphonic aftertouch) reaches that note only.
+    tone->reset();
+    CHECK(level(*tone, {other, {0, 0xA2, 62, 127}}) == doctest::Approx(0.25f * 1.9953f).epsilon(0.01));
+    tone->reset();
+    CHECK(level(*tone, {other, {0, 0xA1, 62, 127}, {0, 0xD3, 127, 0}}) == doctest::Approx(0.25f).epsilon(0.01));
+    // Channel 1 speaks for every note.
+    CHECK(level(*tone, {{0, 0xD0, 127, 0}}) == doctest::Approx(0.25f * 1.9953f).epsilon(0.01));
+    tone->reset();
+    int pressureParam = -1, timbreParam = -1;
+    const auto params = tone->parameters();
+    for (size_t i = 0; i < params.size(); ++i) {
+        if (params[i].id == "pressure") pressureParam = static_cast<int>(i);
+        if (params[i].id == "timbre") timbreParam = static_cast<int>(i);
+    }
+    REQUIRE(pressureParam >= 0);
+    REQUIRE(timbreParam >= 0);
+    tone->setParameter(pressureParam, 0.0f);
+    CHECK(level(*tone, {on, {0, 0xD1, 127, 0}}) == doctest::Approx(0.25f).epsilon(0.01));
+
+    auto bright = Sampler::load((dir / "bright-c4.wav").string(), error);
+    REQUIRE_MESSAGE(bright, error);
+    bright->prepare(kRate, frames);
+    const float open = level(*bright, {on});
+    CHECK(open > 0.05f);
+    // Timbre above the middle leaves the sound as it is; at the bottom the top is gone.
+    CHECK(level(*bright, {{0, 0xB1, 74, 127}}) == doctest::Approx(open).epsilon(0.02));
+    CHECK(level(*bright, {{0, 0xB1, 74, 0}}) < open * 0.05f);
+    CHECK(level(*bright, {{0, 0xB1, 74, 64}}) == doctest::Approx(open).epsilon(0.02));
+    bright->setParameter(timbreParam, 0.0f);
+    CHECK(level(*bright, {{0, 0xB1, 74, 0}}) == doctest::Approx(open).epsilon(0.02));
+    fs::remove_all(dir);
+}
+
 }  // TEST_SUITE
