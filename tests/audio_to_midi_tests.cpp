@@ -65,6 +65,18 @@ void snare(AudioData& a, double at) {
     }
 }
 
+// A tom: a tone that rings at its pitch, sagging a little, under a short click of the stick.
+void tom(AudioData& a, double at, double f0) {
+    Noise n;
+    const auto start = static_cast<size_t>(at * a.sampleRate);
+    double phase = 0.0;
+    for (size_t i = 0; i < static_cast<size_t>(0.22 * a.sampleRate); ++i) {
+        const double t = static_cast<double>(i) / a.sampleRate;
+        phase += kTwoPi * f0 * (1.0 + 0.08 * std::exp(-t * 25.0)) / a.sampleRate;
+        a.channels[0][start + i] += static_cast<float>(0.8 * std::exp(-t * 11.0) * std::sin(phase) + 0.15 * std::exp(-t * 300.0) * n.next());
+    }
+}
+
 // Noise with its lows taken out.
 void hat(AudioData& a, double at) {
     Noise n;
@@ -160,6 +172,23 @@ TEST_CASE("a drum loop comes out as kick, snare and hat notes") {
         CHECK(hits[static_cast<size_t>(i)].pitch == expect[i]);
         CHECK(std::abs(static_cast<double>(hits[static_cast<size_t>(i)].start) / a.sampleRate - (0.1 + 0.25 * i)) < 0.01);
     }
+}
+
+TEST_CASE("toms are told from kicks and snares by the pitch they ring at") {
+    AudioData a = blank(2.6);
+    // kick, low tom, mid tom, high tom, snare, hat, kick, snare
+    const int expect[8] = {36, 45, 47, 50, 38, 42, 36, 38};
+    const double toms[3] = {98.0, 147.0, 220.0};
+    for (int i = 0; i < 8; ++i) {
+        const double at = 0.1 + 0.3 * i;
+        if (expect[i] == 36) kick(a, at);
+        else if (expect[i] == 38) snare(a, at);
+        else if (expect[i] == 42) hat(a, at);
+        else tom(a, at, toms[i - 1]);
+    }
+    const auto hits = detectDrumHits(a, 0, static_cast<int64_t>(a.numFrames()), 0.6);
+    REQUIRE(hits.size() == 8);
+    for (int i = 0; i < 8; ++i) CHECK(hits[static_cast<size_t>(i)].pitch == expect[i]);
 }
 
 // A sung note: a steady level, and a pitch that wobbles `depth` semitones five times a second.

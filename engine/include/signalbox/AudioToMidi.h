@@ -46,6 +46,8 @@ float pitchPeriod(const float* x, int window, int tauMin, int tauMax, std::vecto
 // Drum hits in frames [from, to): each transient becomes a short note on the
 // General MIDI kick (36), snare (38) or closed hi-hat (42), chosen by where
 // the hit's energy sits (low, middle, high).
+// A hit that rings at a clear pitch with no rattle above it is a tom: low (45),
+// mid (47) or high (50) by that pitch.
 std::vector<HeardNote> detectDrumHits(const AudioData& audio, int64_t from, int64_t to, double sensitivity = 0.5);
 
 }  // namespace signalbox

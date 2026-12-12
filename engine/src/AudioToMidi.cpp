@@ -300,13 +300,21 @@ std::vector<HeardNote> detectDrumHits(const AudioData& audio, int64_t from, int6
     const auto span = static_cast<int64_t>(audio.sampleRate * 0.06);
     const float lowA = static_cast<float>(1.0 - std::exp(-2.0 * kPi * 150.0 / audio.sampleRate));
     const float highA = static_cast<float>(1.0 - std::exp(-2.0 * kPi * std::min(6000.0, audio.sampleRate * 0.4) / audio.sampleRate));
+    // For telling toms: a pitch estimate over 23 ms, periods from 420 Hz down to 60 Hz.
+    const int factor = std::max(1, static_cast<int>(std::lround(audio.sampleRate / 11025.0)));
+    const double rate = audio.sampleRate / factor;
+    const int tauMax = static_cast<int>(rate / 60.0);
+    const int tauMin = std::max(2, static_cast<int>(rate / 420.0));
+    const int window = static_cast<int>(rate * 0.023);
+    std::vector<float> scratch;
+    const float midA = static_cast<float>(1.0 - std::exp(-2.0 * kPi * 1000.0 / audio.sampleRate));
     float top = 0.0f;
     for (size_t h = 0; h < hits.size(); ++h) {
         const int64_t start = hits[h];
         const int64_t end = std::min({to, start + span, h + 1 < hits.size() ? hits[h + 1] : to});
         if (end - start < 16) continue;
-        double all = 0.0, low = 0.0, high = 0.0;
-        float l1 = 0.0f, l2 = 0.0f, h1 = 0.0f, h2 = 0.0f, peak = 0.0f;
+        double all = 0.0, low = 0.0, high = 0.0, rattle = 0.0;  // rattle: what is above 1 kHz
+        float l1 = 0.0f, l2 = 0.0f, h1 = 0.0f, h2 = 0.0f, m1 = 0.0f, m2 = 0.0f, peak = 0.0f;
         for (int64_t i = start; i < end; ++i) {
             float v = 0.0f;
             for (size_t c = 0; c < channels; ++c) v += audio.channels[c][static_cast<size_t>(i)];
@@ -316,6 +324,10 @@ std::vector<HeardNote> detectDrumHits(const AudioData& audio, int64_t from, int6
             h1 += highA * (v - h1);
             h2 += highA * (h1 - h2);
             const float hi = v - h2;
+            m1 += midA * (v - m1);  // two high-passes in a row
+            const float once = v - m1;
+            m2 += midA * (once - m2);
+            rattle += static_cast<double>(once - m2) * (once - m2);
             all += static_cast<double>(v) * v;
             low += static_cast<double>(l2) * l2;
             high += static_cast<double>(hi) * hi;
@@ -326,6 +338,21 @@ std::vector<HeardNote> detectDrumHits(const AudioData& audio, int64_t from, int6
         n.start = start;
         n.end = end;
         n.pitch = low / all > 0.35 ? 36 : high / all > 0.5 ? 42 : 38;
+        // A tom rings at a pitch: a clear tone from 75 Hz up, a little after the stick lands, with little
+        // above 1 kHz. A kick has dropped below that pitch by then, and a snare has its rattle on top of
+        // whatever its shell rings at. Too short a hit to tell stays what its energy said.
+        if (n.pitch != 42 && rattle / all < 0.03) {
+            const int64_t listenFrom = start + static_cast<int64_t>(audio.sampleRate * 0.012);
+            const std::vector<float> x = monoDown(audio, listenFrom, std::min<int64_t>(to, listenFrom + static_cast<int64_t>(audio.sampleRate * 0.05)), factor);
+            if (h + 1 >= hits.size() || hits[h + 1] - start >= static_cast<int64_t>(audio.sampleRate * 0.062)) {
+                if (static_cast<int>(x.size()) >= window + tauMax) {
+                    float unsure = 1.0f;
+                    const float period = pitchPeriod(x.data(), window, tauMin, tauMax, scratch, unsure);
+                    const double f = period > 0.0f ? rate / period : 0.0;
+                    if (unsure < 0.2f && f >= 75.0 && f <= 420.0) n.pitch = f < 115.0 ? 45 : f < 185.0 ? 47 : 50;  // low, mid, high tom
+                }
+            }
+        }
         n.velocity = peak;
         top = std::max(top, peak);
         out.push_back(n);
