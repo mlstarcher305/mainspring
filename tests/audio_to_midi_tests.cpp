@@ -90,6 +90,19 @@ void hat(AudioData& a, double at) {
     }
 }
 
+// Noise with its lows taken out that rings on: an open hat (about a quarter of a second) or a cymbal.
+void ringing(AudioData& a, double at, double seconds, double decay) {
+    Noise n;
+    float lp = 0.0f;
+    const auto start = static_cast<size_t>(at * a.sampleRate);
+    for (size_t i = 0; i < static_cast<size_t>(seconds * a.sampleRate) && start + i < a.channels[0].size(); ++i) {
+        const double t = static_cast<double>(i) / a.sampleRate;
+        const float v = n.next();
+        lp += 0.6f * (v - lp);
+        a.channels[0][start + i] += static_cast<float>(0.5 * std::exp(-t * decay) * (v - lp));
+    }
+}
+
 AudioData blank(double seconds, int channels = 1, double rate = 48000.0) {
     AudioData a;
     a.sampleRate = rate;
@@ -189,6 +202,26 @@ TEST_CASE("toms are told from kicks and snares by the pitch they ring at") {
     const auto hits = detectDrumHits(a, 0, static_cast<int64_t>(a.numFrames()), 0.6);
     REQUIRE(hits.size() == 8);
     for (int i = 0; i < 8; ++i) CHECK(hits[static_cast<size_t>(i)].pitch == expect[i]);
+}
+
+TEST_CASE("a bright hit that rings on is an open hat, and a long one a cymbal") {
+    AudioData a = blank(4.2);
+    // closed hat, open hat, closed hat, crash, kick, open hat with a kick straight after, snare
+    hat(a, 0.1);
+    ringing(a, 0.5, 0.3, 9.0);
+    hat(a, 1.0);
+    ringing(a, 1.4, 1.2, 3.0);
+    kick(a, 2.8);
+    ringing(a, 3.2, 0.3, 9.0);
+    kick(a, 3.35);
+    snare(a, 3.7);
+    const auto hits = detectDrumHits(a, 0, static_cast<int64_t>(a.numFrames()), 0.6);
+    std::vector<int> heard;
+    for (const auto& h : hits) heard.push_back(h.pitch);
+    // The open hat a kick follows within a fifth of a second can't be told: it stays a hat.
+    CHECK(heard == std::vector<int>{42, 46, 42, 49, 36, 42, 36, 38});
+    // An open hat's note lasts longer than a closed hat's.
+    if (hits.size() == 8) CHECK(hits[1].end - hits[1].start > hits[0].end - hits[0].start);
 }
 
 // A sung note: a steady level, and a pitch that wobbles `depth` semitones five times a second.

@@ -353,6 +353,38 @@ std::vector<HeardNote> detectDrumHits(const AudioData& audio, int64_t from, int6
                 }
             }
         }
+        // A bright hit that goes on ringing is an open hat, and one that rings for half a second a cymbal.
+        // How much of what is above 6 kHz is left a tenth of a second on, and half a second on, against
+        // its first 30 ms; only told when the next hit leaves room to listen.
+        if (n.pitch == 42) {
+            const int64_t next = h + 1 < hits.size() ? hits[h + 1] : to;
+            auto bright = [&](double fromSeconds, double toSeconds) {
+                const int64_t a0 = start + static_cast<int64_t>(fromSeconds * audio.sampleRate);
+                const int64_t a1 = std::min(to, start + static_cast<int64_t>(toSeconds * audio.sampleRate));
+                // The filter settles over the 5 ms before.
+                float f1 = 0.0f, f2 = 0.0f;
+                double sum = 0.0;
+                for (int64_t i = std::max<int64_t>(from, a0 - static_cast<int64_t>(0.005 * audio.sampleRate)); i < a1; ++i) {
+                    float v = 0.0f;
+                    for (size_t c = 0; c < channels; ++c) v += audio.channels[c][static_cast<size_t>(i)];
+                    v /= static_cast<float>(channels);
+                    f1 += highA * (v - f1);
+                    f2 += highA * (f1 - f2);
+                    if (i >= a0) sum += static_cast<double>(v - f2) * (v - f2);
+                }
+                return a1 > a0 ? sum / static_cast<double>(a1 - a0) : 0.0;
+            };
+            const double head = bright(0.0, 0.03);
+            if (head > 1e-12 && next - start >= static_cast<int64_t>(0.2 * audio.sampleRate) &&
+                bright(0.10, 0.18) / head > 0.02) {
+                n.pitch = 46;
+                n.end = std::min(next, start + static_cast<int64_t>(0.2 * audio.sampleRate));
+                if (next - start >= static_cast<int64_t>(0.62 * audio.sampleRate) && bright(0.45, 0.6) / head > 0.01) {
+                    n.pitch = 49;
+                    n.end = std::min(next, start + static_cast<int64_t>(0.6 * audio.sampleRate));
+                }
+            }
+        }
         n.velocity = peak;
         top = std::max(top, peak);
         out.push_back(n);
