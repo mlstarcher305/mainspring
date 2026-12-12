@@ -399,6 +399,58 @@ export const tools = [
     }
   },
   {
+    "name": "clocks_setKey",
+    "method": "clocks.setKey",
+    "description": "Set or clear the key of a clock.\n\nA clock's key is the root note and scale of everything that follows it. Scale MIDI effects whose Key is set to Clock move notes into it, and the piano roll shades the notes outside it. It changes no notes by itself. Leave out scale to clear the key. It is one undo step and is saved with the project.\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (Put clock a in D minor): {\"clock\":\"a\",\"root\":2,\"scale\":\"minor\"}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "clock": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The clock's id."
+        },
+        "root": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 11,
+          "default": 0,
+          "description": "The root note: 0 is C, 1 is C sharp, up to 11 for B. Ignored when the key is cleared."
+        },
+        "scale": {
+          "type": "string",
+          "enum": [
+            "major",
+            "minor",
+            "dorian",
+            "phrygian",
+            "lydian",
+            "mixolydian",
+            "harmonicMinor",
+            "majorPentatonic",
+            "minorPentatonic",
+            "blues",
+            "wholeTone",
+            "chromatic",
+            "melodicMinor",
+            "locrian"
+          ],
+          "description": "The scale. Without it the clock has no key."
+        }
+      },
+      "required": [
+        "clock"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
     "name": "clocks_setTempoChanges",
     "method": "clocks.setTempoChanges",
     "description": "Set every tempo along a clock: speed-ups, slow-downs and ramps.\n\nThe list is complete and starts at quarter 0 with the clock's base tempo; send one entry to remove all changes. Clips stay on their quarters, so they move in time with the tempo. A linked clock takes its tempo from its parent, so it is refused until unlinked. One undo step.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (Ramp clock a from 120 to 140 over eight bars): {\"clock\":\"a\",\"tempos\":[{\"at\":0,\"bpm\":120,\"ramp\":true},{\"at\":32,\"bpm\":140}]}",
@@ -2930,6 +2982,100 @@ export const tools = [
     }
   },
   {
+    "name": "clips_link",
+    "method": "clips.link",
+    "description": "Link MIDI clips so they share their notes.\n\nLinked clips hold one set of notes, controller points and loop length between them: an edit to any of them, by any method, is an edit to all, on any track. Each keeps its own place, length, offset, name and mute. The first clip listed gives its content to the others. If one of the clips is already linked, the rest join its link. Copies and split pieces of a linked clip stay linked. Linked clips carry the same `link` id in `state.get`. One undo step.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (Make the second clip a linked copy of the first): {\"clips\":[{\"track\":\"bells\",\"clip\":\"c1\"},{\"track\":\"bells\",\"clip\":\"c2\"}]}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "clips": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "track",
+              "clip"
+            ],
+            "properties": {
+              "track": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64,
+                "description": "A track's id, such as \"drums\"."
+              },
+              "clip": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64,
+                "description": "A clip's id, unique within the project."
+              }
+            }
+          },
+          "minItems": 2,
+          "maxItems": 4096,
+          "description": "Two or more MIDI clips. The first one's notes become everyone's."
+        }
+      },
+      "required": [
+        "clips"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "clips_unlink",
+    "method": "clips.unlink",
+    "description": "Unlink clips so each keeps its own notes.\n\nEach listed clip leaves its link with the notes it has now and is edited on its own from here on. When that leaves one clip in a link, it is unlinked too. Clips that are not linked are left alone. One undo step.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1010 Show-safe mode is on.\n\nExample (A clip that is not linked is left alone): {\"clips\":[{\"track\":\"bells\",\"clip\":\"c1\"}]}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "clips": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "track",
+              "clip"
+            ],
+            "properties": {
+              "track": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64,
+                "description": "A track's id, such as \"drums\"."
+              },
+              "clip": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64,
+                "description": "A clip's id, unique within the project."
+              }
+            }
+          },
+          "minItems": 1,
+          "maxItems": 4096,
+          "description": "The clips to unlink."
+        }
+      },
+      "required": [
+        "clips"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
     "name": "clips_join",
     "method": "clips.join",
     "description": "Join clips on a track into one.\n\nMakes one clip from the first start to the last end that sounds like the clips did. MIDI clips merge their notes and controllers as heard (windows, loops and cut notes applied). Audio clips are rendered, with their gain, envelopes and fades, to a new file; gaps become silence and overlaps mix. The clips must be of one type; muted takes are refused. One undo step.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (Join two MIDI clips with a gap between them): {\"track\":\"bells\",\"clips\":[\"c1\",\"c2\"]}",
@@ -5276,6 +5422,298 @@ export const tools = [
       "required": [
         "strip",
         "slot"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "mixer_modulatorTypes",
+    "method": "mixer.modulatorTypes",
+    "description": "List the modulator types and the settings each has.\n\nThe same types run inside racks (racks.set) and on strips (mixer.setModulators).",
+    "inputSchema": {
+      "type": "object",
+      "properties": {},
+      "required": [],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "mixer_modulators",
+    "method": "mixer.modulators",
+    "description": "Read the modulators of a track or group.\n\nModulators move a strip's gain, pan, sends and any parameter of its devices by themselves: an LFO on a filter cutoff, an envelope from the notes on a plugin's drive, a follower that ducks one track under another, a light show's curve lane opening a reverb send. They run with the audio, once per block, and add to the hand-set or automated value without changing it. See docs/MODULATION.md.\n\nCan fail with: 1001 Not found.\n\nExample (A track with none): {\"strip\":\"bells\"}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "strip": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The track or group."
+        }
+      },
+      "required": [
+        "strip"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "mixer_setModulators",
+    "method": "mixer.setModulators",
+    "description": "Replace the modulators of a track or group.\n\nSets the whole list (at most 16). A modulator without an id is new and gets one. Settings a type does not have are dropped and the rest kept in range; routes with amount 0 are dropped. Undoable.\n\nCan fail with: 1001 Not found; 1004 Invalid value.\n\nExample (A slow LFO on the pan and an envelope on the gain): {\"strip\":\"bells\",\"modulators\":[{\"type\":\"lfo\",\"settings\":{\"sync\":0,\"rate\":0.5},\"routes\":[{\"target\":\"pan\",\"amount\":0.6}]},{\"type\":\"envelope\",\"routes\":[{\"target\":\"gain\",\"amount\":0.5}]}]}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "strip": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The track or group."
+        },
+        "modulators": {
+          "type": "array",
+          "maxItems": 16,
+          "items": {
+            "type": "object",
+            "required": [
+              "type"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "type": "string",
+                "description": "\"m1\", \"m2\", ...; never reused on the strip. Leave it out of mixer.setModulators for a new modulator."
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "lfo",
+                  "random",
+                  "steps",
+                  "envelope",
+                  "follower",
+                  "signal"
+                ],
+                "description": "lfo: a repeating shape. random: a new value every cycle. steps: a step sequencer on the strip's clock. envelope: attack, decay, sustain, release from the track's notes. follower: the level of a track or group. signal: a 0 to 1 input, set by hand or following a signal track's curve lane."
+              },
+              "name": {
+                "type": "string",
+                "description": "Shown in place of the type and number."
+              },
+              "steps": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 32,
+                "description": "steps: how many."
+              },
+              "settings": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "number"
+                },
+                "description": "Settings that differ from their defaults, by id; mixer.modulatorTypes lists each type's settings with ranges and defaults. Every type has on (0 or 1) and depth (0 to 1)."
+              },
+              "source": {
+                "type": "string",
+                "description": "follower: the id of the track or group it listens to (\"\" or left out: its own strip). signal: \"TRACK:LANE\", a curve lane of a signal track to follow (left out: the value setting)."
+              },
+              "routes": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "target",
+                    "amount"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "target": {
+                      "type": "string",
+                      "description": "What it moves: \"gain\", \"pan\", \"send:N\" (N 0 to 3, tracks only) or \"param:SLOT:ID\" (a parameter of the device in a slot, as in mixer.parameters)."
+                    },
+                    "amount": {
+                      "type": "number",
+                      "minimum": -1,
+                      "maximum": 1,
+                      "description": "How far, -1 to 1. Gain and sends are scaled by 1 + output x amount; pan is shifted by output x amount; a parameter is shifted by output x amount x its range."
+                    }
+                  }
+                },
+                "description": "What it moves. One route per target."
+              }
+            }
+          },
+          "description": "The modulators, in order."
+        }
+      },
+      "required": [
+        "strip",
+        "modulators"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "mixer_addModulator",
+    "method": "mixer.addModulator",
+    "description": "Add a modulator to a track or group.\n\nAdds one with default settings and no routes; point it at something with mixer.routeModulator. The result's id is the new modulator's. Undoable.\n\nCan fail with: 1001 Not found; 1004 Invalid value.\n\nExample (An LFO on the bells): {\"strip\":\"bells\",\"type\":\"lfo\"}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "strip": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The track or group."
+        },
+        "type": {
+          "type": "string",
+          "description": "lfo, random, steps, envelope, follower or signal."
+        },
+        "name": {
+          "type": "string",
+          "description": "A name to show."
+        },
+        "source": {
+          "type": "string",
+          "description": "follower: the track or group to listen to. signal: \"TRACK:LANE\" to follow."
+        }
+      },
+      "required": [
+        "strip",
+        "type"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "mixer_removeModulator",
+    "method": "mixer.removeModulator",
+    "description": "Remove a modulator.\n\nWhat it moved goes back to where each control sits. Undoable.\n\nCan fail with: 1001 Not found; 1004 Invalid value.\n\nExample (Remove the LFO): {\"strip\":\"bells\",\"id\":\"m1\"}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "strip": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The track or group."
+        },
+        "id": {
+          "type": "string",
+          "description": "The modulator's id, as in mixer.modulators."
+        }
+      },
+      "required": [
+        "strip",
+        "id"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "mixer_setModulatorSetting",
+    "method": "mixer.setModulatorSetting",
+    "description": "Change one setting of a modulator.\n\nLike turning a device's knob: takes effect at once and is not an undo step of its own. mixer.modulatorTypes lists the settings.\n\nCan fail with: 1001 Not found; 1004 Invalid value.\n\nExample (Two cycles a second): {\"strip\":\"bells\",\"id\":\"m1\",\"setting\":\"rate\",\"value\":2}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "strip": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The track or group."
+        },
+        "id": {
+          "type": "string",
+          "description": "The modulator's id, as in mixer.modulators."
+        },
+        "setting": {
+          "type": "string",
+          "description": "The setting's id: on, depth, rate, division, shape, s1..."
+        },
+        "value": {
+          "type": "number",
+          "description": "Kept within the setting's range."
+        }
+      },
+      "required": [
+        "strip",
+        "id",
+        "setting",
+        "value"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "mixer_routeModulator",
+    "method": "mixer.routeModulator",
+    "description": "Point a modulator at a control, or change how far it moves it.\n\nAdds or changes the route from a modulator to a target with an amount from -1 to 1; amount 0 takes the route away. A parameter target must exist on the strip now. Undoable.\n\nCan fail with: 1001 Not found; 1004 Invalid value.\n\nExample (The LFO moves the pan): {\"strip\":\"bells\",\"id\":\"m1\",\"target\":\"pan\",\"amount\":0.5}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "strip": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The track or group."
+        },
+        "id": {
+          "type": "string",
+          "description": "The modulator's id, as in mixer.modulators."
+        },
+        "target": {
+          "type": "string",
+          "description": "gain, pan, send:N or param:SLOT:ID."
+        },
+        "amount": {
+          "type": "number",
+          "minimum": -1,
+          "maximum": 1,
+          "description": "-1 to 1; 0 removes the route."
+        }
+      },
+      "required": [
+        "strip",
+        "id",
+        "target",
+        "amount"
       ],
       "additionalProperties": false
     },

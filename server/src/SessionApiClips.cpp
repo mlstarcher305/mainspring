@@ -64,6 +64,31 @@ void SessionApi::bindClips() {
         for (const auto& r : made) list.push_back({{"track", r.track}, {"clip", r.clip}});
         return json{{"pieces", list}};
     });
+    auto clipRefs = [this](const json& list) {
+        std::vector<Session::ClipRef> refs;
+        for (const auto& r : list) {
+            const std::string t = r["track"].get<std::string>(), c = r["clip"].get<std::string>();
+            clipById(t, c);
+            refs.push_back({t, c});
+        }
+        return refs;
+    };
+    api_.on("clips.link", [this, clipRefs](const json& p, CallContext&) {
+        const auto refs = clipRefs(p["clips"]);
+        std::string error;
+        if (!session_.linkClips(refs, error)) throw ApiError(errc::InvalidValue, error);
+        json list = json::array();
+        for (const auto& r : session_.linkedClips(refs.front().track, refs.front().clip))
+            list.push_back({{"track", r.track}, {"clip", r.clip}});
+        return json{{"link", clipById(refs.front().track, refs.front().clip).value("link", std::string())}, {"clips", list}};
+    });
+    api_.on("clips.unlink", [this, clipRefs](const json& p, CallContext&) {
+        const auto refs = clipRefs(p["clips"]);
+        int linked = 0;
+        for (const auto& r : refs) linked += clipById(r.track, r.clip).contains("link") ? 1 : 0;
+        session_.unlinkClips(refs);
+        return json{{"unlinked", linked}};
+    });
     api_.on("clips.join", [this](const json& p, CallContext&) {
         const std::string t = p["track"].get<std::string>();
         const auto ids = p["clips"].get<std::vector<std::string>>();

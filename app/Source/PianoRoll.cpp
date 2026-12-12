@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Matthew Starcher and Signalbox contributors.
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "signalbox/Quantize.h"
+#include "signalbox/Scales.h"
 #include "PianoRoll.h"
 #include "Snap.h"
 #include "Theme.h"
@@ -55,27 +56,8 @@ const LaneChoice kLanes[] = {{"Velocity", -1},
                              {"Brightness (CC 74)", 74},
                              {"Pressure", ClipControl::kPressure}};
 
-struct ScaleChoice {
-    const char* name;
-    std::vector<int> steps;  // semitones above the root
-};
-const std::vector<ScaleChoice>& scales() {
-    static const std::vector<ScaleChoice> list = {
-        {"No scale", {}},
-        {"Major", {0, 2, 4, 5, 7, 9, 11}},
-        {"Minor", {0, 2, 3, 5, 7, 8, 10}},
-        {"Harmonic minor", {0, 2, 3, 5, 7, 8, 11}},
-        {"Dorian", {0, 2, 3, 5, 7, 9, 10}},
-        {"Phrygian", {0, 1, 3, 5, 7, 8, 10}},
-        {"Lydian", {0, 2, 4, 6, 7, 9, 11}},
-        {"Mixolydian", {0, 2, 4, 5, 7, 9, 10}},
-        {"Pentatonic major", {0, 2, 4, 7, 9}},
-        {"Pentatonic minor", {0, 3, 5, 7, 10}},
-        {"Blues", {0, 3, 5, 6, 7, 10}},
-        {"Whole tone", {0, 2, 4, 6, 8, 10}},
-    };
-    return list;
-}
+// The scale menu: nothing, the clock's key, then every scale by name.
+constexpr int kNoScale = 1, kClockKey = 2, kFirstScale = 3;
 
 const char* const kRoots[] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"};
 
@@ -113,14 +95,20 @@ PianoRoll::PianoRoll(Session& session) : session_(session) {
     addAndMakeVisible(lane_);
     for (int i = 0; i < 12; ++i) root_.addItem(kRoots[i], i + 1);
     root_.setSelectedId(1, juce::dontSendNotification);
-    root_.setTooltip("The scale's root");
+    root_.setTooltip("The scale's root (the clock's, while the scale is the clock's key)");
     root_.onChange = [this] { repaint(); };
     addAndMakeVisible(root_);
-    int scaleId = 1;
-    for (const auto& sc : scales()) scale_.addItem(sc.name, scaleId++);
-    scale_.setSelectedId(1, juce::dontSendNotification);
-    scale_.setTooltip("Shade rows outside a scale; new and moved notes land on it");
-    scale_.onChange = [this] { repaint(); };
+    scale_.addItem("No scale", kNoScale);
+    scale_.addItem("Clock key", kClockKey);
+    int scaleId = kFirstScale;
+    for (const auto& sc : kScales) scale_.addItem(sc.name, scaleId++);
+    scale_.setSelectedId(kClockKey, juce::dontSendNotification);
+    scale_.setTooltip("Shade rows outside a scale; new and moved notes land on it. Clock key follows the key set on the clock.");
+    scale_.onChange = [this] {
+        root_.setEnabled(scale_.getSelectedId() != kClockKey);
+        repaint();
+    };
+    root_.setEnabled(false);
     addAndMakeVisible(scale_);
     tools_.setTooltip("Quantize, humanize, legato, fit to scale, chords (on the selection, or every note)");
     tools_.onClick = [this] { showTools(); };
@@ -270,6 +258,19 @@ bool PianoRoll::update(const SessionState& state) {
     for (const auto& c : state.clocks)
         if (c.id == clock_) {
             const Meter m = c.map ? c.map->meterAt(clip_.start) : Meter{c.numerator, c.denominator};
+            const ScaleDef* key = findScale(c.keyScale);
+            const int mask = key ? key->mask : 0;
+            if (mask != clockMask_ || c.keyRoot != clockRoot_) {
+                clockMask_ = mask;
+                clockRoot_ = c.keyRoot;
+                const juce::String text = key ? "Key: " + juce::String(kNoteNames[static_cast<size_t>(c.keyRoot)]) + " " + key->name
+                                              : juce::String("Clock key");
+                // (Asked first: a combo box whose shown text differs from its item's counts as nothing chosen.)
+                const bool chosen = scale_.getSelectedId() == kClockKey;
+                scale_.changeItemText(kClockKey, text);
+                if (chosen) scale_.setSelectedId(kClockKey, juce::dontSendNotification);
+                repaint();
+            }
             barQuarters_ = m.quartersPerBar();
             beatQuarters_ = m.quartersPerMeterBeat();
         }
@@ -632,7 +633,7 @@ void PianoRoll::paint(juce::Graphics& g) {
         g.setColour(isBlack(p) ? T().panel : T().panelAlt);
         const auto row = juce::Rectangle<float>(static_cast<float>(area.getX()), y, static_cast<float>(area.getWidth()), rowHeight_);
         g.fillRect(row);
-        if (scale_.getSelectedId() > 1) {
+        if (scaleMask() != 0) {
             g.setColour(inScale(p) ? T().scaleRow : T().window.withAlpha(0.35f));
             g.fillRect(row);
         }
@@ -1190,21 +1191,18 @@ int PianoRoll::laneController() const {
     return kLanes[i].cc;
 }
 
-bool PianoRoll::inScale(int pitch) const {
-    const int i = scale_.getSelectedId() - 1;
-    if (i <= 0 || i >= static_cast<int>(scales().size())) return true;
-    const int rel = ((pitch - (root_.getSelectedId() - 1)) % 12 + 12) % 12;
-    const auto& steps = scales()[static_cast<size_t>(i)].steps;
-    return std::find(steps.begin(), steps.end(), rel) != steps.end();
+int PianoRoll::scaleMask() const {
+    const int id = scale_.getSelectedId();
+    if (id == kClockKey) return clockMask_;
+    if (id >= kFirstScale && id - kFirstScale < static_cast<int>(kScales.size())) return kScales[static_cast<size_t>(id - kFirstScale)].mask;
+    return 0;
 }
 
-int PianoRoll::toScale(int pitch) const {
-    for (int d = 0; d < 7; ++d) {
-        if (pitch - d >= 0 && inScale(pitch - d)) return pitch - d;
-        if (pitch + d <= 127 && inScale(pitch + d)) return pitch + d;
-    }
-    return pitch;
-}
+int PianoRoll::scaleRoot() const { return scale_.getSelectedId() == kClockKey ? clockRoot_ : root_.getSelectedId() - 1; }
+
+bool PianoRoll::inScale(int pitch) const { return signalbox::inScale(pitch, scaleRoot(), static_cast<uint16_t>(scaleMask())); }
+
+int PianoRoll::toScale(int pitch) const { return signalbox::toScale(pitch, scaleRoot(), static_cast<uint16_t>(scaleMask())); }
 
 void PianoRoll::commitControls(std::vector<ClipControl> controls) {
     std::stable_sort(controls.begin(), controls.end(), [](const ClipControl& a, const ClipControl& b) { return a.quarter < b.quarter; });
@@ -1281,7 +1279,7 @@ void PianoRoll::quantize(double strength, bool ends) {
 
 void PianoRoll::showTools() {
     if (!hasClip_) return;
-    const bool hasScale = scale_.getSelectedId() > 1;
+    const bool hasScale = scaleMask() != 0;
     juce::PopupMenu m, chordMenu;
     m.addSectionHeader(selected_.empty() ? "On every note" : "On the " + juce::String(static_cast<int>(selected_.size())) + " selected notes");
     m.addItem(1, "Quantize starts to the grid");

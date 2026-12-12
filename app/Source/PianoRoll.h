@@ -93,6 +93,9 @@ private:
     int laneController() const;  // -1: velocity
     bool inScale(int pitch) const;
     int toScale(int pitch) const;  // nearest pitch in the scale
+    int scaleMask() const;         // the notes of the chosen scale as bits above its root; 0 = none
+    int scaleRoot() const;
+    int clockMask_ = 0, clockRoot_ = 0;  // the clock's key
     void showTools();
     void drawController(juce::Graphics& g);
     void drawGhosts(juce::Graphics& g);

@@ -3,6 +3,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "signalbox/Rack.h"
 
+#include "signalbox/Modulator.h"
+
 #include <algorithm>
 #include <cmath>
 #include <cstring>
@@ -66,107 +68,11 @@ ParameterInfo param(std::string id, std::string name, float min, float max, floa
     return p;
 }
 
-// Modulator settings. Each type's list, in order; every one is a rack
-// parameter "<mod>.<id>" so it can be automated, learned and set live.
-enum class ModType { Lfo, Random, Steps, Envelope, Follower, Signal };
-
-const std::vector<std::string> kDivisionNames = {"4 bars", "2 bars", "1 bar", "1/2", "1/4", "1/8", "1/16", "1/32", "1/2T", "1/4T", "1/8T", "1/16T"};
-// In bars (negative) or quarters.
-const double kDivisions[] = {-4.0, -2.0, -1.0, 2.0, 1.0, 0.5, 0.25, 0.125, 4.0 / 3.0, 2.0 / 3.0, 1.0 / 3.0, 1.0 / 6.0};
-
-double divisionQuarters(int index, const Meter& meter) {
-    const double d = kDivisions[std::clamp(index, 0, static_cast<int>(std::size(kDivisions)) - 1)];
-    return d < 0.0 ? -d * meter.quartersPerBar() : d;
-}
-
-bool modType(const std::string& name, ModType& out) {
-    static const std::pair<const char*, ModType> types[] = {{"lfo", ModType::Lfo},           {"random", ModType::Random},
-                                                            {"steps", ModType::Steps},       {"envelope", ModType::Envelope},
-                                                            {"follower", ModType::Follower}, {"signal", ModType::Signal}};
-    for (const auto& [n, t] : types)
-        if (name == n) {
-            out = t;
-            return true;
-        }
-    return false;
-}
-
-const char* modTypeTitle(ModType t) {
-    switch (t) {
-        case ModType::Lfo: return "LFO";
-        case ModType::Random: return "Random";
-        case ModType::Steps: return "Steps";
-        case ModType::Envelope: return "Envelope";
-        case ModType::Follower: return "Follower";
-        case ModType::Signal: return "Signal";
-    }
-    return "Modulator";
-}
-
-ParameterInfo choice(const std::string& id, const std::string& name, std::vector<std::string> choices, int def) {
-    ParameterInfo p;
-    p.id = id;
-    p.name = name;
-    p.min = 0.0f;
-    p.max = static_cast<float>(choices.size() - 1);
-    p.defaultValue = static_cast<float>(def);
-    p.choices = std::move(choices);
-    return p;
-}
-
-// The settings of one modulator, as parameters (ids without the "<mod>." prefix).
-std::vector<ParameterInfo> modSettings(ModType t, int steps) {
-    std::vector<ParameterInfo> ps;
-    ps.push_back(param("on", "On", 0.0f, 1.0f, 1.0f));
-    ps.push_back(param("depth", "Depth", 0.0f, 1.0f, 1.0f));
-    auto timing = [&] {
-        ps.push_back(choice("sync", "Sync", {"Free (Hz)", "Tempo"}, 1));
-        ps.push_back(param("rate", "Rate (Hz)", 0.01f, 40.0f, 1.0f));
-        ps.push_back(choice("division", "Division", kDivisionNames, 4));
-    };
-    switch (t) {
-        case ModType::Lfo:
-            ps.push_back(choice("shape", "Shape", {"Sine", "Triangle", "Saw up", "Saw down", "Square"}, 0));
-            timing();
-            ps.push_back(param("phase", "Phase", 0.0f, 1.0f, 0.0f));
-            break;
-        case ModType::Random:
-            timing();
-            ps.push_back(param("smooth", "Smooth", 0.0f, 1.0f, 0.0f));
-            break;
-        case ModType::Steps:
-            ps.push_back(choice("division", "Division", kDivisionNames, 6));
-            ps.push_back(param("glide", "Glide", 0.0f, 1.0f, 0.0f));
-            for (int i = 0; i < steps; ++i)
-                ps.push_back(param("s" + std::to_string(i + 1), "Step " + std::to_string(i + 1), 0.0f, 1.0f, i % 2 == 0 ? 1.0f : 0.3f));
-            break;
-        case ModType::Envelope:
-            ps.push_back(param("attack", "Attack (ms)", 0.0f, 5000.0f, 10.0f));
-            ps.push_back(param("decay", "Decay (ms)", 0.0f, 5000.0f, 300.0f));
-            ps.push_back(param("sustain", "Sustain", 0.0f, 1.0f, 0.6f));
-            ps.push_back(param("release", "Release (ms)", 0.0f, 10000.0f, 500.0f));
-            break;
-        case ModType::Follower:
-            ps.push_back(param("attack", "Attack (ms)", 0.0f, 1000.0f, 10.0f));
-            ps.push_back(param("release", "Release (ms)", 0.0f, 5000.0f, 200.0f));
-            ps.push_back(param("gain", "Gain", 0.0f, 8.0f, 1.0f));
-            break;
-        case ModType::Signal:
-            ps.push_back(param("value", "Value", 0.0f, 1.0f, 0.0f));
-            ps.push_back(param("smooth", "Smooth", 0.0f, 1.0f, 0.0f));
-            break;
-    }
-    return ps;
-}
-
 }  // namespace
 
 // ------------------------------------------------------------------ RackSpec
 
-const std::vector<std::string>& RackSpec::modulatorTypes() {
-    static const std::vector<std::string> types = {"lfo", "random", "steps", "envelope", "follower", "signal"};
-    return types;
-}
+const std::vector<std::string>& RackSpec::modulatorTypes() { return modTypeNames(); }
 
 const RackSpec::Modulator* RackSpec::modulator(const std::string& id) const {
     for (const auto& m : modulators)
@@ -326,7 +232,7 @@ bool RackSpec::parse(const std::string& text, RackSpec& out, std::string& error)
             }
             m.type = mj.contains("type") && mj["type"].is_string() ? mj["type"].get<std::string>() : std::string();
             ModType t;
-            if (!modType(m.type, t)) {
+            if (!modTypeFrom(m.type, t)) {
                 error = "modulator " + m.id + ": type must be lfo, random, steps, envelope, follower or signal";
                 return false;
             }
@@ -442,14 +348,8 @@ struct Rack::Layout {
         std::vector<int> steps;
         std::vector<RackSpec::ModTarget> targets;
         // Audio thread.
-        double freePhase = 0.0;   // cycles, when free-running or stopped
-        double lastCycle = -1.0;  // random/steps: which step it was on
-        float out = 0.0f;         // last output
-        float held = 0.0f, from = 0.0f;  // random: the step's value, and the one before (smoothing)
-        float env = 0.0f;         // envelope / follower level
-        int stage = 0;            // envelope: 0 idle, 1 attack, 2 decay, 3 sustain, 4 release
-        int notes = 0;            // envelope: notes held
-        uint32_t seed = 0x9E3779B9u;
+        ModState st;
+        float out = 0.0f;  // last output
     };
 
     std::vector<Chain> chains;
@@ -554,9 +454,9 @@ bool Rack::apply(const RackSpec& spec, const Load& load, std::string& error) {
     for (size_t mi = 0; mi < spec.modulators.size(); ++mi) {
         const auto& m = spec.modulators[mi];
         Layout::Mod lm;
-        if (!modType(m.type, lm.type)) continue;
+        if (!modTypeFrom(m.type, lm.type)) continue;
         lm.targets = m.targets;
-        lm.seed ^= static_cast<uint32_t>(mi * 2654435761u + 1u);
+        lm.st.seed ^= static_cast<uint32_t>(mi * 2654435761u + 1u);
         const std::string title = m.name.empty() ? std::string(modTypeTitle(lm.type)) + " " + m.id.substr(1) : m.name;
         for (auto& info : modSettings(lm.type, m.steps)) {
             const std::string key = info.id;
@@ -833,122 +733,41 @@ void Rack::runModulators(Layout& l, const float* const* in, int nch, int n, std:
             for (int i = 0; i < n; ++i) level = std::max(level, std::abs(in[ch][i]));
         return level;
     };
-    auto rnd = [](uint32_t& s) {
-        s ^= s << 13;
-        s ^= s >> 17;
-        s ^= s << 5;
-        return static_cast<float>(s & 0xFFFFFF) / static_cast<float>(0xFFFFFF);
-    };
-    // Where a timed modulator is, in cycles: locked to the track's clock
-    // while it plays, else running free from where it was.
-    auto cycles = [&](Layout::Mod& m) {
-        const bool tempo = l.value(m.sync) >= 0.5f || m.type == ModType::Steps;
-        if (tempo) {
-            const double len = std::max(1e-6, divisionQuarters(static_cast<int>(std::lround(l.value(m.division))), time.meter));
-            if (time.playing) {
-                m.freePhase = time.quarterPosition / len;
-                return m.freePhase;
-            }
-            m.freePhase += quarters / len;
-        } else {
-            m.freePhase += seconds * std::max(0.0f, l.value(m.rate));
-        }
-        return m.freePhase;
-    };
-    auto coef = [&](float ms) { return ms <= 0.0f ? 1.0f : static_cast<float>(1.0 - std::exp(-seconds * 1000.0 / ms)); };
+    ModTime mt;
+    mt.seconds = seconds;
+    mt.quarters = quarters;
+    mt.playing = time.playing;
+    mt.quarterPosition = time.quarterPosition;
+    mt.meter = time.meter;
+    auto val = [&](int i, float fallback) { return i >= 0 ? l.value(i) : fallback; };
 
     for (size_t mi = 0; mi < l.mods.size(); ++mi) {
         auto& m = l.mods[mi];
-        float out = 0.0f;
-        switch (m.type) {
-            case ModType::Lfo: {
-                double c = cycles(m) + l.value(m.phase);
-                c -= std::floor(c);
-                const int shape = static_cast<int>(std::lround(l.value(m.shape)));
-                const float x = static_cast<float>(c);
-                out = shape == 1 ? (x < 0.5f ? 4.0f * x - 1.0f : 3.0f - 4.0f * x)
-                    : shape == 2 ? 2.0f * x - 1.0f
-                    : shape == 3 ? 1.0f - 2.0f * x
-                    : shape == 4 ? (x < 0.5f ? 1.0f : -1.0f)
-                                 : static_cast<float>(std::sin(2.0 * 3.14159265358979323846 * c));
-                break;
+        ModValues v;
+        v.shape = val(m.shape, v.shape);
+        v.sync = val(m.sync, v.sync);
+        v.rate = val(m.rate, v.rate);
+        v.division = val(m.division, v.division);
+        v.phase = val(m.phase, v.phase);
+        v.smooth = val(m.smooth, v.smooth);
+        v.glide = val(m.glide, v.glide);
+        v.attack = val(m.attack, v.attack);
+        v.decay = val(m.decay, v.decay);
+        v.sustain = val(m.sustain, v.sustain);
+        v.release = val(m.release, v.release);
+        v.gain = val(m.gain, v.gain);
+        v.value = val(m.value, v.value);
+        v.numSteps = static_cast<int>(std::min<size_t>(m.steps.size(), kMaxModSteps));
+        for (int k = 0; k < v.numSteps; ++k) v.steps[k] = l.value(m.steps[static_cast<size_t>(k)]);
+        if (m.type == ModType::Envelope) {
+            for (const auto& e : midi) {
+                if (e.isNoteOn()) m.st.noteOn();
+                else if ((e.status & 0xF0) == 0x80 || ((e.status & 0xF0) == 0x90 && e.data2 == 0)) m.st.noteOff();
             }
-            case ModType::Random: {
-                const double c = cycles(m);
-                const double step = std::floor(c);
-                if (step != m.lastCycle) {
-                    m.lastCycle = step;
-                    m.from = m.held;
-                    m.held = rnd(m.seed) * 2.0f - 1.0f;
-                }
-                const float sm = std::clamp(l.value(m.smooth), 0.0f, 1.0f);
-                const float frac = static_cast<float>(c - step);
-                const float t = sm <= 0.0f ? 1.0f : std::min(1.0f, frac / sm);
-                out = m.from + (m.held - m.from) * t;
-                break;
-            }
-            case ModType::Steps: {
-                if (m.steps.empty()) break;
-                const double c = cycles(m);
-                const double step = std::floor(c);
-                const size_t count = m.steps.size();
-                const auto at = [&](double s) {
-                    const auto k = static_cast<size_t>(static_cast<int64_t>(std::fmod(std::fmod(s, static_cast<double>(count)) + count, count)));
-                    return l.value(m.steps[std::min(k, count - 1)]);
-                };
-                const float here = at(step), before = at(step - 1.0);
-                const float g = std::clamp(l.value(m.glide), 0.0f, 1.0f);
-                const float frac = static_cast<float>(c - step);
-                out = g <= 0.0f ? here : before + (here - before) * std::min(1.0f, frac / g);
-                break;
-            }
-            case ModType::Envelope: {
-                for (const auto& e : midi) {
-                    if (e.isNoteOn()) {
-                        ++m.notes;
-                        m.stage = 1;
-                    } else if ((e.status & 0xF0) == 0x80 || ((e.status & 0xF0) == 0x90 && e.data2 == 0)) {
-                        m.notes = std::max(0, m.notes - 1);
-                        if (m.notes == 0) m.stage = 4;
-                    }
-                }
-                const float sus = std::clamp(l.value(m.sustain), 0.0f, 1.0f);
-                if (m.stage == 1) {
-                    const float a = l.value(m.attack);
-                    m.env += a <= 0.0f ? 1.0f : static_cast<float>(seconds * 1000.0 / a);
-                    if (m.env >= 1.0f) {
-                        m.env = 1.0f;
-                        m.stage = 2;
-                    }
-                } else if (m.stage == 2) {
-                    m.env += (sus - m.env) * coef(l.value(m.decay) / 4.0f);
-                    if (std::abs(m.env - sus) < 1e-3f) m.stage = 3;
-                } else if (m.stage == 3) {
-                    m.env = sus;
-                } else if (m.stage == 4) {
-                    m.env -= m.env * coef(l.value(m.release) / 4.0f);
-                    if (m.env < 1e-4f) {
-                        m.env = 0.0f;
-                        m.stage = 0;
-                    }
-                }
-                out = m.env;
-                break;
-            }
-            case ModType::Follower: {
-                const float target = std::clamp(inputLevel() * l.value(m.gain), 0.0f, 1.0f);
-                m.env += (target - m.env) * coef(target > m.env ? l.value(m.attack) : l.value(m.release));
-                out = m.env;
-                break;
-            }
-            case ModType::Signal: {
-                const float target = std::clamp(l.value(m.value), 0.0f, 1.0f);
-                const float sm = std::clamp(l.value(m.smooth), 0.0f, 1.0f);
-                m.env += (target - m.env) * (sm <= 0.0f ? 1.0f : coef(sm * 1000.0f));
-                out = m.env;
-                break;
-            }
+        } else if (m.type == ModType::Follower) {
+            mt.level = inputLevel();
         }
+        const float out = runModulator(m.type, v, m.st, mt);
         m.out = out;
         if (mi < static_cast<size_t>(RackSpec::kMaxModulators)) modNow_[mi].store(out, std::memory_order_relaxed);
     }

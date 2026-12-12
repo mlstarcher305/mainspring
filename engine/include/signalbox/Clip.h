@@ -108,6 +108,9 @@ struct Clip {
     std::vector<ClipControl> controls;  // MIDI clips: CC, pitch bend and pressure, by time
     double offset = 0.0;      // MIDI and stretched audio: content quarter heard at the clip start
     double loopLength = 0.0;  // MIDI and stretched audio: > 0 repeats content [0, loopLength)
+    // MIDI clips with the same link share their notes, controller points and
+    // loop length: editing one edits them all. Empty = on its own.
+    std::string link;
 
     // Audio clips.
     std::shared_ptr<const AudioData> audio;

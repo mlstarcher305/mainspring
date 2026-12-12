@@ -11,6 +11,7 @@ add_executable(signalbox-engine-tests
   signal_tests.cpp
   show_tests.cpp
   controls_tests.cpp
+  modulation_tests.cpp
   kinds_tests.cpp
   groups_tests.cpp
   freeze_tests.cpp

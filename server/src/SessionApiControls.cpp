@@ -5,6 +5,7 @@
 // The mixer.* methods for strip controls, groups, MIDI learn and meters.
 #include <cmath>
 
+#include "signalbox/Modulator.h"
 #include "signalbox/api/Api.h"
 #include "signalbox/api/SessionApi.h"
 
@@ -95,7 +96,109 @@ json SessionApi::controlsJson(const std::string& strip) const {
     return {{"strip", strip}, {"controls", out}};
 }
 
+namespace {
+double r6(double v) { return std::round(v * 1e6) / 1e6; }
+
+json modulatorsOut(const Session& session, const std::string& strip, const std::string& newId = {}) {
+    StripInfo info;
+    if (!session.stripInfo(strip, info)) throw ApiError(errc::NotFound, "No track or group with id '" + strip + "'", json{{"strip", strip}});
+    json list = json::array();
+    for (const auto& m : info.modulators) {
+        json j = {{"id", m.id}, {"type", m.type}, {"now", r6(m.now)}};
+        if (!m.name.empty()) j["name"] = m.name;
+        if (m.type == "steps") j["steps"] = m.steps;
+        json settings = json::object();
+        for (const auto& [k, v] : m.settings) settings[k] = r6(v);
+        j["settings"] = settings;
+        if (!m.source.empty()) j["source"] = m.source;
+        json routes = json::array();
+        for (const auto& r : m.routes) routes.push_back({{"target", r.target}, {"amount", r6(r.amount)}});
+        j["routes"] = routes;
+        list.push_back(j);
+    }
+    json out = {{"strip", info.id}, {"modulators", list}};
+    if (!newId.empty()) out["id"] = newId;
+    return out;
+}
+
+ModulatorInfo modulatorFrom(const json& j) {
+    ModulatorInfo m;
+    m.id = j.value("id", std::string());
+    m.type = j.value("type", std::string());
+    m.name = j.value("name", std::string());
+    m.source = j.value("source", std::string());
+    m.steps = j.value("steps", 8);
+    if (j.contains("settings"))
+        for (const auto& [k, v] : j["settings"].items()) m.settings[k] = v.get<float>();
+    if (j.contains("routes"))
+        for (const auto& r : j["routes"]) m.routes.push_back({r.value("target", std::string()), r.value("amount", 0.5f)});
+    return m;
+}
+}  // namespace
+
 void SessionApi::bindControls() {
+    // ---- modulation
+    api_.on("mixer.modulatorTypes", [](const json&, CallContext&) {
+        json types = json::array();
+        for (const auto& name : modTypeNames()) {
+            ModType t = ModType::Lfo;
+            modTypeFrom(name, t);
+            json settings = json::array();
+            for (const auto& p : modSettings(t, t == ModType::Steps ? 8 : 0)) {
+                json sj = {{"id", p.id}, {"name", p.name}, {"min", r6(p.min)}, {"max", r6(p.max)}, {"default", r6(p.defaultValue)}};
+                if (!p.choices.empty()) sj["choices"] = p.choices;
+                settings.push_back(sj);
+            }
+            types.push_back({{"type", name}, {"name", modTypeTitle(t)}, {"settings", settings}});
+        }
+        return json{{"types", types}};
+    });
+    api_.on("mixer.modulators", [this](const json& p, CallContext&) { return modulatorsOut(session_, p["strip"].get<std::string>()); });
+    api_.on("mixer.setModulators", [this](const json& p, CallContext&) {
+        const std::string strip = p["strip"].get<std::string>();
+        modulatorsOut(session_, strip);  // NotFound
+        std::vector<ModulatorInfo> mods;
+        for (const auto& mj : p["modulators"]) mods.push_back(modulatorFrom(mj));
+        std::string error;
+        if (!session_.setModulators(strip, std::move(mods), error)) throw ApiError(errc::InvalidValue, error);
+        return modulatorsOut(session_, strip);
+    });
+    api_.on("mixer.addModulator", [this](const json& p, CallContext&) {
+        const std::string strip = p["strip"].get<std::string>();
+        modulatorsOut(session_, strip);
+        auto mods = session_.modulators(strip);
+        ModulatorInfo m;
+        m.type = p["type"].get<std::string>();
+        m.name = p.value("name", std::string());
+        m.source = p.value("source", std::string());
+        mods.push_back(m);
+        std::string error;
+        if (!session_.setModulators(strip, std::move(mods), error)) throw ApiError(errc::InvalidValue, error);
+        return modulatorsOut(session_, strip, session_.modulators(strip).back().id);
+    });
+    api_.on("mixer.removeModulator", [this](const json& p, CallContext&) {
+        const std::string strip = p["strip"].get<std::string>();
+        modulatorsOut(session_, strip);
+        std::string error;
+        if (!session_.removeModulator(strip, p["id"].get<std::string>(), error)) throw ApiError(errc::InvalidValue, error);
+        return modulatorsOut(session_, strip);
+    });
+    api_.on("mixer.setModulatorSetting", [this](const json& p, CallContext&) {
+        const std::string strip = p["strip"].get<std::string>();
+        modulatorsOut(session_, strip);
+        std::string error;
+        if (!session_.setModulatorSetting(strip, p["id"].get<std::string>(), p["setting"].get<std::string>(), p["value"].get<float>(), error))
+            throw ApiError(errc::InvalidValue, error);
+        return modulatorsOut(session_, strip);
+    });
+    api_.on("mixer.routeModulator", [this](const json& p, CallContext&) {
+        const std::string strip = p["strip"].get<std::string>();
+        modulatorsOut(session_, strip);
+        std::string error;
+        if (!session_.routeModulator(strip, p["id"].get<std::string>(), p["target"].get<std::string>(), p["amount"].get<float>(), error))
+            throw ApiError(errc::InvalidValue, error);
+        return modulatorsOut(session_, strip);
+    });
     api_.on("mixer.controls", [this](const json& p, CallContext&) { return controlsJson(p["strip"].get<std::string>()); });
     // ---- the device chain
     api_.on("mixer.setSlotBypass", [this](const json& p, CallContext&) {

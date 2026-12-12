@@ -401,4 +401,72 @@ TEST_SUITE("midifx") {
         midi.clear();
         CHECK(chain.collectGarbage() >= 1);
     }
+
+    TEST_CASE("a clock has a key: saved, undone, and followed by Scale effects set to Clock") {
+        Session s;
+        s.prepare(kRate, kBlock, 0, 2);
+        std::string error;
+        REQUIRE_MESSAGE(s.loadJson(kProject, {}, error), error);
+        REQUIRE(s.setMidiOutput("keys", "Synth", 0));
+        REQUIRE_MESSAGE(s.addMidiEffect("keys", -1, builtin("scale"), error), error);
+        REQUIRE(s.midiEffects("keys")[0].params.size() == 3);
+        REQUIRE_MESSAGE(s.setMidiEffectParameter("keys", 0, "key", 1, error), error);  // Clock
+
+        auto pitches = [&] {
+            s.play();
+            std::vector<int> p;
+            for (const auto& n : ons(runSession(s, 0.25))) p.push_back(n.pitch);
+            std::sort(p.begin(), p.end());
+            s.stop();
+            s.stop();
+            return p;
+        };
+        // No key on the clock yet: the effect's own scale (C major) leaves C E G alone.
+        CHECK(s.state().clocks[0].keyScale.empty());
+        CHECK(pitches() == std::vector<int>{60, 64, 67});
+
+        // What is not a key is refused and changes nothing.
+        CHECK_FALSE(s.setClockKey("A", 0, "wobbly", error));
+        CHECK_FALSE(s.setClockKey("A", 12, "minor", error));
+        CHECK_FALSE(s.setClockKey("Z", 0, "minor", error));
+        CHECK(s.state().clocks[0].keyScale.empty());
+
+        // C minor: E moves down to E flat.
+        REQUIRE_MESSAGE(s.setClockKey("A", 0, "minor", error), error);
+        CHECK(s.state().clocks[0].keyScale == "minor");
+        CHECK(pitches() == std::vector<int>{60, 63, 67});
+        // A major: C moves to B (ties go down), G to F sharp.
+        REQUIRE(s.setClockKey("A", 9, "major", error));
+        CHECK(s.state().clocks[0].keyRoot == 9);
+        CHECK(pitches() == std::vector<int>{59, 64, 66});
+
+        // Saved with the project and there again in a fresh session.
+        const std::string saved = s.toJson();
+        CHECK(nlohmann::json::parse(saved)["clocks"][0]["key"] == nlohmann::json{{"root", 9}, {"scale", "major"}});
+        {
+            Session again;
+            again.prepare(kRate, kBlock, 0, 2);
+            REQUIRE_MESSAGE(again.loadJson(saved, {}, error), error);
+            CHECK(again.state().clocks[0].keyRoot == 9);
+            CHECK(again.state().clocks[0].keyScale == "major");
+            CHECK(again.toJson() == saved);
+        }
+
+        // Undo steps back through the keys; the engine follows.
+        REQUIRE(s.undo());
+        CHECK(s.state().clocks[0].keyScale == "minor");
+        CHECK(s.state().clocks[0].keyRoot == 0);
+        CHECK(pitches() == std::vector<int>{60, 63, 67});
+        REQUIRE(s.undo());
+        CHECK(s.state().clocks[0].keyScale.empty());
+        CHECK(nlohmann::json::parse(s.toJson())["clocks"][0].contains("key") == false);
+        CHECK(pitches() == std::vector<int>{60, 64, 67});
+
+        // Clearing the key is a step too.
+        REQUIRE(s.redo());
+        REQUIRE(s.setClockKey("A", 5, "", error));
+        CHECK(s.state().clocks[0].keyScale.empty());
+        CHECK(s.state().clocks[0].keyRoot == 0);
+    }
+
 }

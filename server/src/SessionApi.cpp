@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <cmath>
 
+#include "signalbox/Scales.h"
 #include "signalbox/Rack.h"
 #include "signalbox/api/Server.h"
 
@@ -58,13 +59,18 @@ json SessionApi::clockJson(const ClockInfo& c) {
     const auto [bar, beat] = barAndBeat(c.quarter, c.numerator, c.denominator);
     json link = nullptr;
     if (!c.linkedTo.empty()) link = {{"parent", c.linkedTo}, {"ratio", c.ratio}};
-    return {{"id", c.id},
-            {"bpm", round6(c.bpm)},
-            {"meter", {{"numerator", c.numerator}, {"denominator", c.denominator}}},
-            {"link", link},
-            {"quarter", std::max(0.0, c.quarter)},
-            {"bar", bar},
-            {"beat", beat}};
+    json j = {{"id", c.id},
+              {"bpm", round6(c.bpm)},
+              {"meter", {{"numerator", c.numerator}, {"denominator", c.denominator}}},
+              {"link", link},
+              {"quarter", std::max(0.0, c.quarter)},
+              {"bar", bar},
+              {"beat", beat}};
+    if (const ScaleDef* def = findScale(c.keyScale))
+        j["key"] = {{"root", c.keyRoot},
+                    {"scale", c.keyScale},
+                    {"name", std::string(kNoteNames[static_cast<size_t>(c.keyRoot)]) + " " + def->name}};
+    return j;
 }
 
 // Tempo and meter changes along a clock, as lists that start with the base.
@@ -112,6 +118,7 @@ json SessionApi::clipJson(const Clip& c, double sampleRate, double bpm) {
     if (!c.file.empty()) j["file"] = c.file;
     if (c.inQuarters() && c.offset != 0.0) j["offset"] = c.offset;
     if (c.inQuarters() && c.loopLength > 0.0) j["loop"] = c.loopLength;
+    if (!c.link.empty()) j["link"] = c.link;
     if (c.type == Clip::Type::Audio) {
         j["gain"] = round6(c.gain);
         if (c.fadeIn > 0.0) j["fadeIn"] = c.fadeIn;
@@ -460,6 +467,14 @@ SessionApi::SessionApi(Api& api, Session& session, std::string appVersion, std::
         json c = clockJson(clock(session_.state(), p["clock"]));
         c["meter"] = {{"numerator", num}, {"denominator", den}};
         return c;
+    });
+    api_.on("clocks.setKey", [this](const json& p, CallContext&) {
+        const std::string id = clock(session_.state(), p["clock"]).id;
+        const std::string scale = p.contains("scale") && p["scale"].is_string() ? p["scale"].get<std::string>() : "";
+        std::string error;
+        if (!session_.setClockKey(id, p.value("root", 0), scale, error))
+            throw ApiError(errc::InvalidValue, error, json{{"clock", id}});
+        return clockJson(clock(session_.state(), p["clock"]));
     });
     api_.on("clocks.setTempoChanges", [this](const json& p, CallContext&) {
         const SessionState before = session_.state();

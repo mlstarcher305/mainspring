@@ -27,7 +27,7 @@ clips, pattern, live keys  ->  MIDI effect 0 -> MIDI effect 1 -> ...  ->  instru
 | --- | --- |
 | `arpeggiator` | Pattern (Up, Down, Up and down, Random, As played), Rate (1/4 to 1/32 with triplets), Octaves (1 to 4), Gate (how much of each step a note lasts), Latch (keeps playing after the keys come up, until the next chord). |
 | `chord` | Shape: octave, fifth, major, minor, sus2, sus4, 7th chords, diminished, augmented. |
-| `scale` | Root and scale (major, minor, modes, pentatonics, blues, whole tone, chromatic): every note moves to the nearest note in the scale. |
+| `scale` | Root and scale (major, minor, modes, pentatonics, blues, whole tone, chromatic): every note moves to the nearest note in the scale. Set Key to `Clock` and it follows the [clock's key](KEYS.md) instead of its own. |
 | `note-length` | Length (1/32 to one bar): every note lasts exactly that long, synced to the clock. |
 
 Order matters: a Scale before an Arpeggiator corrects the held notes; after it,

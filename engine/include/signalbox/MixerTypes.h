@@ -5,6 +5,7 @@
 // Plain values the Session's mixer methods take and return.
 #pragma once
 
+#include <map>
 #include <string>
 #include <vector>
 
@@ -27,6 +28,29 @@ struct SendInfo {
 struct AutomationLaneInfo {
     std::string target;
     std::vector<AutomationPoint> points;
+};
+
+// One thing a modulator moves: "gain", "pan", "send:N" or "param:SLOT:ID",
+// and how far (-1..1; see ModulationSet in Mixer.h for what that means).
+struct ModRouteInfo {
+    std::string target;
+    float amount = 0.5f;
+};
+
+// A modulator on a track or a group (types and settings: Modulator.h).
+struct ModulatorInfo {
+    std::string id;    // "m1", "m2", ...; never reused on the strip
+    std::string type;  // "lfo", "random", "steps", "envelope", "follower", "signal"
+    std::string name;  // "" shows the type and number
+    int steps = 8;     // steps: how many (1 .. 32)
+    // Settings that differ from their defaults, by id ("rate", "depth", "s3", ...).
+    std::map<std::string, float> settings;
+    // follower: the track or group it listens to ("" for its own strip).
+    // signal: a curve lane of a signal track to follow, as "TRACK:LANE" ("" for
+    // the "value" setting).
+    std::string source;
+    std::vector<ModRouteInfo> routes;
+    float now = 0.0f;  // its output now (read back, not saved)
 };
 
 struct ParameterValueInfo {
@@ -58,6 +82,7 @@ struct StripInfo {
     // none), and whether what is loaded there listens to one at all.
     std::vector<std::string> slotSidechain;
     std::vector<bool> slotTakesSidechain;
+    std::vector<ModulatorInfo> modulators;
 };
 
 struct BusSlotInfo {

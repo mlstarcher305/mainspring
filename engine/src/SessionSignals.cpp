@@ -167,6 +167,7 @@ bool Session::setSignalTrack(const std::string& trackId, SignalTrack signal, std
     EditScope editScope(*this, "Signal");
     m = findModel(trackId);
     m->signal = std::move(signal);
+    SessionMixer::pushModulationOf(*this, trackId);  // modulators that follow a lane here
     notify(SessionEvent::Kind::Clips, trackId);
     markDirty();
     return true;

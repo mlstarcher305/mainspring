@@ -252,6 +252,24 @@ Example, put clock b in 5/8:
 signalbox clocks set-meter b 5 8
 ```
 
+### signalbox clocks set-key
+
+Set or clear the key of a clock.
+
+```
+signalbox clocks set-key <clock> [--root <integer>] [--scale <string>]
+```
+
+- `<clock>` (string): The clock's id.
+- `--root` (integer): The root note: 0 is C, 1 is C sharp, up to 11 for B. Ignored when the key is cleared.
+- `--scale` ("major" | "minor" | "dorian" | "phrygian" | "lydian" | "mixolydian" | "harmonicMinor" | "majorPentatonic" | "minorPentatonic" | "blues" | "wholeTone" | "chromatic" | "melodicMinor" | "locrian"): The scale. Without it the clock has no key.
+
+Example, put clock a in D minor:
+
+```sh
+signalbox clocks set-key a --root 2 --scale minor
+```
+
 ### signalbox clocks set-tempo-changes
 
 Set every tempo along a clock: speed-ups, slow-downs and ramps.
@@ -1500,6 +1518,38 @@ Example, cut a track's clips at one second:
 signalbox clips split-at '[1]' --tracks '["bells"]'
 ```
 
+### signalbox clips link
+
+Link MIDI clips so they share their notes.
+
+```
+signalbox clips link <clips>
+```
+
+- `<clips>` (json): Two or more MIDI clips. The first one's notes become everyone's.
+
+Example, make the second clip a linked copy of the first:
+
+```sh
+signalbox clips link '[{"track":"bells","clip":"c1"},{"track":"bells","clip":"c2"}]'
+```
+
+### signalbox clips unlink
+
+Unlink clips so each keeps its own notes.
+
+```
+signalbox clips unlink <clips>
+```
+
+- `<clips>` (json): The clips to unlink.
+
+Example, a clip that is not linked is left alone:
+
+```sh
+signalbox clips unlink '[{"track":"bells","clip":"c1"}]'
+```
+
 ### signalbox clips join
 
 Join clips on a track into one.
@@ -2465,6 +2515,127 @@ Example, remove the first insert:
 
 ```sh
 signalbox mixer remove-slot bells 1
+```
+
+### signalbox mixer modulator-types
+
+List the modulator types and the settings each has.
+
+```
+signalbox mixer modulator-types
+```
+
+Example, the types:
+
+```sh
+signalbox mixer modulator-types
+```
+
+### signalbox mixer modulators
+
+Read the modulators of a track or group.
+
+```
+signalbox mixer modulators <strip>
+```
+
+- `<strip>` (string): The track or group.
+
+Example, a track with none:
+
+```sh
+signalbox mixer modulators bells
+```
+
+### signalbox mixer set-modulators
+
+Replace the modulators of a track or group.
+
+```
+signalbox mixer set-modulators <strip> <modulators>
+```
+
+- `<strip>` (string): The track or group.
+- `<modulators>` (json): The modulators, in order.
+
+Example, a slow LFO on the pan and an envelope on the gain:
+
+```sh
+signalbox mixer set-modulators bells '[{"type":"lfo","settings":{"sync":0,"rate":0.5},"routes":[{"target":"pan","amount":0.6}]},{"type":"envelope","routes":[{"target":"gain","amount":0.5}]}]'
+```
+
+### signalbox mixer add-modulator
+
+Add a modulator to a track or group.
+
+```
+signalbox mixer add-modulator <strip> <type> [--name <string>] [--source <string>]
+```
+
+- `<strip>` (string): The track or group.
+- `<type>` (string): lfo, random, steps, envelope, follower or signal.
+- `--name` (string): A name to show.
+- `--source` (string): follower: the track or group to listen to. signal: "TRACK:LANE" to follow.
+
+Example, an LFO on the bells:
+
+```sh
+signalbox mixer add-modulator bells lfo
+```
+
+### signalbox mixer remove-modulator
+
+Remove a modulator.
+
+```
+signalbox mixer remove-modulator <strip> <id>
+```
+
+- `<strip>` (string): The track or group.
+- `<id>` (string): The modulator's id, as in mixer.modulators.
+
+Example, remove the LFO:
+
+```sh
+signalbox mixer remove-modulator bells m1
+```
+
+### signalbox mixer set-modulator-setting
+
+Change one setting of a modulator.
+
+```
+signalbox mixer set-modulator-setting <strip> <id> <setting> <value>
+```
+
+- `<strip>` (string): The track or group.
+- `<id>` (string): The modulator's id, as in mixer.modulators.
+- `<setting>` (string): The setting's id: on, depth, rate, division, shape, s1...
+- `<value>` (number): Kept within the setting's range.
+
+Example, two cycles a second:
+
+```sh
+signalbox mixer set-modulator-setting bells m1 rate 2
+```
+
+### signalbox mixer route-modulator
+
+Point a modulator at a control, or change how far it moves it.
+
+```
+signalbox mixer route-modulator <strip> <id> <target> <amount>
+```
+
+- `<strip>` (string): The track or group.
+- `<id>` (string): The modulator's id, as in mixer.modulators.
+- `<target>` (string): gain, pan, send:N or param:SLOT:ID.
+- `<amount>` (number): -1 to 1; 0 removes the route.
+
+Example, the LFO moves the pan:
+
+```sh
+signalbox mixer route-modulator bells m1 pan 0.5
 ```
 
 ## kinds

@@ -189,6 +189,10 @@ struct ClockInfo {
     std::string linkedTo;  // empty when free
     double ratio = 1.0;
     double quarter = 0.0;  // position now
+    // The key content on this clock is in: root 0-11 (C = 0) and a scale id
+    // from Scales.h. An empty scale means the clock has no key.
+    int keyRoot = 0;
+    std::string keyScale;
 };
 
 struct TransportInfo {
@@ -389,6 +393,10 @@ public:
     std::string addClock(double bpm = 120.0, int numerator = 4, int denominator = 4, const std::string& id = {});
     bool setTempo(const std::string& clock, double bpm);
     bool setMeter(const std::string& clock, int numerator, int denominator);
+    // The key of everything on a clock: a root (0-11, C = 0) and a scale id
+    // from Scales.h. An empty scale clears the key. Scale effects set to
+    // follow the clock use it, and the piano roll shows it.
+    bool setClockKey(const std::string& clock, int root, const std::string& scale, std::string& error);
     // Links `clock` to `parent` at a tempo ratio from the parent's next bar.
     bool link(const std::string& clock, const std::string& parent, double ratio);
     bool unlink(const std::string& clock);
@@ -591,6 +599,17 @@ public:
     struct ClipRef {
         std::string track, clip;
     };
+    // Linked clips: MIDI clips that share one set of notes, controller points
+    // and loop length, so an edit to one is an edit to all (a chorus written
+    // once). Each keeps its own place, length, offset, name and mute.
+    // linkClips gives the others the first clip's content (one undo step); a
+    // clip already in a link brings the rest into it. Copies of a linked clip
+    // are linked too.
+    bool linkClips(const std::vector<ClipRef>& clips, std::string& error);
+    // Each listed clip keeps its notes and goes its own way.
+    bool unlinkClips(const std::vector<ClipRef>& clips);
+    // Every clip that shares content with this one, itself included; empty when it is not linked.
+    std::vector<ClipRef> linkedClips(const std::string& trackId, const std::string& clipId) const;
     // Cuts each listed clip at each time (seconds from the timeline start)
     // that falls inside it: clips on tracks with different clocks cut at the
     // same moment. One undo step. Returns the new right-hand pieces.
@@ -825,6 +844,25 @@ public:
     // listening to each other. The setting stays with the slot whether or
     // not what is loaded there uses it (StripInfo::slotTakesSidechain).
     bool setSlotSidechain(const std::string& strip, int slot, const std::string& source, std::string& error);
+
+    // ---- modulation (SessionModulation.cpp; docs/MODULATION.md)
+    // Modulators on a track or group move its gain, pan, sends and any
+    // parameter of its devices by themselves, on top of where the control
+    // sits or its automation.
+    std::vector<ModulatorInfo> modulators(const std::string& strip) const;
+    // Replaces a strip's modulators (at most kMaxStripMods). A modulator with
+    // an empty id gets a new one. One undo step.
+    bool setModulators(const std::string& strip, std::vector<ModulatorInfo> mods, std::string& error);
+    // Adds one of a type ("lfo", ...) with default settings; returns its id, "" with a reason.
+    std::string addModulator(const std::string& strip, const std::string& type, std::string& error);
+    bool removeModulator(const std::string& strip, const std::string& id, std::string& error);
+    // Changes one setting ("rate", "depth", "on", "s3", ...).
+    bool setModulatorSetting(const std::string& strip, const std::string& id, const std::string& setting, float value,
+                             std::string& error);
+    // Points a modulator at a target ("gain", "pan", "send:N", "param:SLOT:ID")
+    // with an amount -1..1; amount 0 takes the route away.
+    bool routeModulator(const std::string& strip, const std::string& id, const std::string& target, float amount,
+                        std::string& error);
     bool moveSlot(const std::string& strip, int from, int to, std::string& error);
     // Puts every slot in a new order in one step: order[newIndex] = oldIndex,
     // listing each slot once (a track's instrument slot stays first).
@@ -1108,9 +1146,13 @@ private:
         std::vector<TempoPoint> tempoChanges;  // after the base, quarter > 0
         std::vector<MeterPoint> meterChanges;  // after the base, bar > 0
         std::shared_ptr<const TimeMap> map;
+        int keyRoot = 0;
+        std::string keyScale;  // a scale id; empty = no key
         void rebuildMap();
     };
     void pushMap(ClockModel& c);
+    void pushKey(const ClockModel& c);
+    static void clockKeyFromJson(const nlohmann::json& c, ClockModel& cm);
     static void clockMapsFromJson(const nlohmann::json& c, ClockModel& cm);
     struct TrackSettings {
         float gain = 0.8f, pan = 0.0f;
@@ -1169,6 +1211,17 @@ private:
     std::string newId(const std::string& prefix, int& counter, const std::function<bool(const std::string&)>& taken);
     void notify(SessionEvent::Kind kind, const std::string& trackId = {}, int slot = -1, const std::string& message = {});
     void pushClips(TrackModel& m);
+    struct LinkContent {
+        std::vector<ClipNote> notes;
+        std::vector<ClipControl> controls;
+        double loopLength = 0.0;
+        bool holds(const Clip& c) const;
+        void take(const Clip& c);
+        void give(Clip& c) const;
+    };
+    std::map<std::string, LinkContent> links_;  // by link id: what its clips hold
+    void rememberLinks();
+    void syncLinks(TrackModel& m);
     std::string newClipId();
     void clipsChanged(TrackModel& m);
     double clipEndQuarter(const TrackModel& m, const Clip& c) const;

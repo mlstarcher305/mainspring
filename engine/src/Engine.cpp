@@ -439,6 +439,16 @@ void Track::render(const Clock& clock, int64_t startSample, int numFrames, bool 
     const TimeInfo time = TimeInfo::fromClock(clock, startSample, playing);
     // MIDI effects change the notes before anything plays them.
     midiFx_.process(midi_, numFrames, time, stopNotes);
+    // For envelope modulators on this strip: how many notes started and ended.
+    if (mix.modulation.load(std::memory_order_relaxed)) {
+        uint32_t ons = 0, offs = 0;
+        for (const auto& e : midi_) {
+            if (e.isNoteOn()) ++ons;
+            else if (e.isNoteOff()) ++offs;
+        }
+        if (ons) mix.noteOns.fetch_add(ons, std::memory_order_relaxed);
+        if (offs) mix.noteOffs.fetch_add(offs, std::memory_order_relaxed);
+    }
     const int ch = static_cast<int>(bufferPtrs_.size());
     instrument_.process(bufferPtrs_.data(), ch, numFrames, midi_, time);
     if (playing && clips) renderAudioClips(*clips, clock, startSample, numFrames);
@@ -796,6 +806,15 @@ void Engine::unlink(int clock, int64_t atSample) {
     c.type = CommandType::Unlink;
     c.clock = clock;
     c.atSample = atSample;
+    send(c);
+}
+
+void Engine::setKey(int clock, int root, int mask) {
+    Command c;
+    c.type = CommandType::SetKey;
+    c.clock = clock;
+    c.a = root;
+    c.b = mask;
     send(c);
 }
 
@@ -1327,6 +1346,9 @@ void Engine::applyCommand(const Command& c, int64_t at) {
         case CommandType::SetMeter:
             if (validClock && c.a > 0 && c.b > 0) clocks_[static_cast<size_t>(c.clock)].setMeter({c.a, c.b});
             break;
+        case CommandType::SetKey:
+            if (validClock) clocks_[static_cast<size_t>(c.clock)].setKey(c.a, static_cast<uint16_t>(c.b));
+            break;
         case CommandType::SetMap:
             if (validClock) {
                 Clock& clk = clocks_[static_cast<size_t>(c.clock)];
@@ -1376,7 +1398,7 @@ void Engine::renderSpan(const TrackList& list, float* const* out, int numChannel
     }
     if (outClock >= 0 && outClock < activeClocks)
         clockOut_.span(clocks_[static_cast<size_t>(outClock)], start, numFrames, playing, offset);
-    mixer_.beforeRender(list.tracks, clocks_.data(), activeClocks, start, numFrames);
+    mixer_.beforeRender(list.tracks, clocks_.data(), activeClocks, start, numFrames, playing);
     // Tracks that are a sidechain key for others render first (see
     // Track::renderPass), so every listener hears this same span.
     int lastPass = 0;

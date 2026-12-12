@@ -946,7 +946,8 @@ public:
             g.drawRoundedRectangle(r, 3.0f, sel ? 2.0f : 1.0f);
             g.setColour(T().clipText.withAlpha(0.9f));
             g.setFont(juce::FontOptions(11.0f));
-            g.drawText(c.muted ? c.name + "  (muted)" : juce::String(c.name), r.reduced(4, 1).removeFromTop(13).toNearestInt(),
+            // (A linked clip's name starts with a link mark.)
+            g.drawText((c.link.empty() ? juce::String() : juce::String::fromUTF8("\xe2\x88\x9e ")) + (c.muted ? c.name + "  (muted)" : juce::String(c.name)), r.reduced(4, 1).removeFromTop(13).toNearestInt(),
                        juce::Justification::left, true);
             const auto body = r.reduced(2, 1).withTrimmedTop(14);
             if (c.type == Clip::Type::Midi) {
@@ -1512,6 +1513,15 @@ private:
         if (c.type == Clip::Type::Midi) {
             m.addItem(5, c.loopLength > 0 ? "Stop looping" : "Loop its first bar");
             m.addItem(6, "Edit notes...");
+            // Linked clips share their notes.
+            int selectedMidi = 0;
+            for (const auto& r : owner_.selectedClipRefs())
+                for (const auto& t : owner_.state_.tracks)
+                    if (t.id == r.track)
+                        for (const auto& o : t.clips) selectedMidi += o.id == r.clip && o.type == Clip::Type::Midi ? 1 : 0;
+            m.addItem(60, "Duplicate after, linked");
+            m.addItem(61, "Link selected clips", selectedMidi >= 2);
+            m.addItem(62, "Unlink", !c.link.empty());
         } else {
             m.addItem(11, "Edit audio...");
             m.addItem(9, "Follow the track's tempo", true, c.stretch);
@@ -1581,6 +1591,23 @@ private:
             if (r == 30) safe->owner_.editSelectedClip(ArrangeView::ClipEdit::Join);
             if (r == 31 || r == 32) safe->owner_.bounceSelection(r == 32);
             if (r == 4) safe->owner_.selectedClip_ = s.duplicateClip(t, clip.id, end);
+            if (r == 60) {
+                s.beginEdit("Duplicate linked");
+                const std::string copy = s.duplicateClip(t, clip.id, end);
+                std::string error;
+                if (!copy.empty() && !s.linkClips({{t, clip.id}, {t, copy}}, error)) safe->owner_.host_.log("Couldn't link: " + juce::String(error));
+                s.endEdit();
+                if (!copy.empty()) safe->owner_.selectedClip_ = copy;
+            }
+            if (r == 61) {
+                // The clicked clip goes first: its notes become everyone's.
+                std::vector<Session::ClipRef> refs{{t, clip.id}};
+                for (const auto& ref : safe->owner_.selectedClipRefs())
+                    if (ref.clip != clip.id) refs.push_back(ref);
+                std::string error;
+                if (!s.linkClips(refs, error)) safe->owner_.host_.log("Couldn't link: " + juce::String(error));
+            }
+            if (r == 62) s.unlinkClips({{t, clip.id}});
             if (r == 5) {
                 double bar = 4.0;
                 if (const ClockInfo* ci = findClock(safe->owner_.state_, safe->info_.clock); ci && ci->map)

@@ -100,6 +100,8 @@ export interface ClockState {
   tempos?: TempoChange[];
   /** Present when the meter changes along the clock: every meter, the base first. */
   meters?: MeterChange[];
+  /** Present when the clock has a key. */
+  key?: ClockKey;
 }
 
 export interface ClockPosition {
@@ -258,6 +260,8 @@ export interface Clip {
   crossfade?: number;
   /** Tempo-following audio clips: warp markers (clips.setWarp), in order. Left out when there are none. */
   warp?: WarpMarker[];
+  /** MIDI clips with the same link share their notes, controller points and loop length (see clips.link). Left out for a clip on its own. */
+  link?: string;
 }
 
 export interface ProjectState {
@@ -1446,6 +1450,65 @@ export interface Template {
   builtin: boolean;
 }
 
+export interface ModulatorRoute {
+  /** What it moves: "gain", "pan", "send:N" (N 0 to 3, tracks only) or "param:SLOT:ID" (a parameter of the device in a slot, as in mixer.parameters). */
+  target: string;
+  /** How far, -1 to 1. Gain and sends are scaled by 1 + output x amount; pan is shifted by output x amount; a parameter is shifted by output x amount x its range. */
+  amount: number;
+}
+
+/** A modulator on a track or group: a slow signal that moves controls by itself, on top of where each control sits or its automation. */
+export interface Modulator {
+  /** "m1", "m2", ...; never reused on the strip. Leave it out of mixer.setModulators for a new modulator. */
+  id: string;
+  /** lfo: a repeating shape. random: a new value every cycle. steps: a step sequencer on the strip's clock. envelope: attack, decay, sustain, release from the track's notes. follower: the level of a track or group. signal: a 0 to 1 input, set by hand or following a signal track's curve lane. */
+  type: "lfo" | "random" | "steps" | "envelope" | "follower" | "signal";
+  /** Shown in place of the type and number. */
+  name?: string;
+  /** steps: how many. */
+  steps?: number;
+  /** Settings that differ from their defaults, by id; mixer.modulatorTypes lists each type's settings with ranges and defaults. Every type has on (0 or 1) and depth (0 to 1). */
+  settings: Record<string, unknown>;
+  /** follower: the id of the track or group it listens to ("" or left out: its own strip). signal: "TRACK:LANE", a curve lane of a signal track to follow (left out: the value setting). */
+  source?: string;
+  /** What it moves. One route per target. */
+  routes: ModulatorRoute[];
+  /** Its output now: lfo and random -1 to 1, the others 0 to 1. */
+  now?: number;
+}
+
+export interface Modulators {
+  strip: StripId;
+  modulators: Modulator[];
+  /** mixer.addModulator: the id of the new modulator. */
+  id?: string;
+}
+
+export interface ModulatorType {
+  type: string;
+  name: string;
+  settings: {
+    id: string;
+    name: string;
+    min: number;
+    max: number;
+    default: number;
+    /** For a setting that picks one of a few things: their names, for values 0, 1, 2... */
+    choices?: string[];
+  }[];
+}
+
+/** A scale Signalbox knows by name. */
+export type ScaleId = "major" | "minor" | "dorian" | "phrygian" | "lydian" | "mixolydian" | "harmonicMinor" | "majorPentatonic" | "minorPentatonic" | "blues" | "wholeTone" | "chromatic" | "melodicMinor" | "locrian";
+
+export interface ClockKey {
+  /** The root note: 0 is C, 11 is B. */
+  root: number;
+  scale: ScaleId;
+  /** The key as people say it, for example "D Minor". */
+  name: string;
+}
+
 // ---------------------------------------------------------------- methods
 
 /** Parameters of session.hello. */
@@ -1580,6 +1643,19 @@ export interface ClocksSetMeterParams {
 
 /** Result of clocks.setMeter. */
 export type ClocksSetMeterResult = ClockState;
+
+/** Parameters of clocks.setKey. */
+export interface ClocksSetKeyParams {
+  /** The clock's id. */
+  clock: ClockId;
+  /** The root note: 0 is C, 1 is C sharp, up to 11 for B. Ignored when the key is cleared. */
+  root?: number;
+  /** The scale. Without it the clock has no key. */
+  scale?: ScaleId;
+}
+
+/** Result of clocks.setKey. */
+export type ClocksSetKeyResult = ClockState;
 
 /** Parameters of clocks.setTempoChanges. */
 export interface ClocksSetTempoChangesParams {
@@ -2456,6 +2532,41 @@ export type ClipsSplitAtResult = {
   }[];
 };
 
+/** Parameters of clips.link. */
+export interface ClipsLinkParams {
+  /** Two or more MIDI clips. The first one's notes become everyone's. */
+  clips: {
+    track: TrackId;
+    clip: ClipId;
+  }[];
+}
+
+/** Result of clips.link. */
+export type ClipsLinkResult = {
+  /** The id the linked clips now share. */
+  link: string;
+  /** Every clip in the link, including ones that were in it before. */
+  clips: {
+    track: TrackId;
+    clip: ClipId;
+  }[];
+};
+
+/** Parameters of clips.unlink. */
+export interface ClipsUnlinkParams {
+  /** The clips to unlink. */
+  clips: {
+    track: TrackId;
+    clip: ClipId;
+  }[];
+}
+
+/** Result of clips.unlink. */
+export type ClipsUnlinkResult = {
+  /** How many of the listed clips were linked. */
+  unlinked: number;
+};
+
 /** Parameters of clips.join. */
 export interface ClipsJoinParams {
   /** The track's id. */
@@ -3149,6 +3260,102 @@ export interface MixerRemoveSlotParams {
 
 /** Result of mixer.removeSlot. */
 export type MixerRemoveSlotResult = Strip;
+
+/** Result of mixer.modulatorTypes. */
+export type MixerModulatorTypesResult = {
+  types: ModulatorType[];
+};
+
+/** Parameters of mixer.modulators. */
+export interface MixerModulatorsParams {
+  /** The track or group. */
+  strip: StripId;
+}
+
+/** Result of mixer.modulators. */
+export type MixerModulatorsResult = Modulators;
+
+/** Parameters of mixer.setModulators. */
+export interface MixerSetModulatorsParams {
+  /** The track or group. */
+  strip: StripId;
+  /** The modulators, in order. */
+  modulators: Array<{
+    /** "m1", "m2", ...; never reused on the strip. Leave it out of mixer.setModulators for a new modulator. */
+    id?: string;
+    /** lfo: a repeating shape. random: a new value every cycle. steps: a step sequencer on the strip's clock. envelope: attack, decay, sustain, release from the track's notes. follower: the level of a track or group. signal: a 0 to 1 input, set by hand or following a signal track's curve lane. */
+    type: "lfo" | "random" | "steps" | "envelope" | "follower" | "signal";
+    /** Shown in place of the type and number. */
+    name?: string;
+    /** steps: how many. */
+    steps?: number;
+    /** Settings that differ from their defaults, by id; mixer.modulatorTypes lists each type's settings with ranges and defaults. Every type has on (0 or 1) and depth (0 to 1). */
+    settings?: Record<string, unknown>;
+    /** follower: the id of the track or group it listens to ("" or left out: its own strip). signal: "TRACK:LANE", a curve lane of a signal track to follow (left out: the value setting). */
+    source?: string;
+    /** What it moves. One route per target. */
+    routes?: ModulatorRoute[];
+  }>;
+}
+
+/** Result of mixer.setModulators. */
+export type MixerSetModulatorsResult = Modulators;
+
+/** Parameters of mixer.addModulator. */
+export interface MixerAddModulatorParams {
+  /** The track or group. */
+  strip: StripId;
+  /** lfo, random, steps, envelope, follower or signal. */
+  type: string;
+  /** A name to show. */
+  name?: string;
+  /** follower: the track or group to listen to. signal: "TRACK:LANE" to follow. */
+  source?: string;
+}
+
+/** Result of mixer.addModulator. */
+export type MixerAddModulatorResult = Modulators;
+
+/** Parameters of mixer.removeModulator. */
+export interface MixerRemoveModulatorParams {
+  /** The track or group. */
+  strip: StripId;
+  /** The modulator's id, as in mixer.modulators. */
+  id: string;
+}
+
+/** Result of mixer.removeModulator. */
+export type MixerRemoveModulatorResult = Modulators;
+
+/** Parameters of mixer.setModulatorSetting. */
+export interface MixerSetModulatorSettingParams {
+  /** The track or group. */
+  strip: StripId;
+  /** The modulator's id, as in mixer.modulators. */
+  id: string;
+  /** The setting's id: on, depth, rate, division, shape, s1... */
+  setting: string;
+  /** Kept within the setting's range. */
+  value: number;
+}
+
+/** Result of mixer.setModulatorSetting. */
+export type MixerSetModulatorSettingResult = Modulators;
+
+/** Parameters of mixer.routeModulator. */
+export interface MixerRouteModulatorParams {
+  /** The track or group. */
+  strip: StripId;
+  /** The modulator's id, as in mixer.modulators. */
+  id: string;
+  /** gain, pan, send:N or param:SLOT:ID. */
+  target: string;
+  /** -1 to 1; 0 removes the route. */
+  amount: number;
+}
+
+/** Result of mixer.routeModulator. */
+export type MixerRouteModulatorResult = Modulators;
 
 /** Result of kinds.list. */
 export type KindsListResult = {
@@ -3905,6 +4112,7 @@ export interface Methods {
   "clocks.add": { params: ClocksAddParams; result: ClocksAddResult };
   "clocks.setTempo": { params: ClocksSetTempoParams; result: ClocksSetTempoResult };
   "clocks.setMeter": { params: ClocksSetMeterParams; result: ClocksSetMeterResult };
+  "clocks.setKey": { params: ClocksSetKeyParams; result: ClocksSetKeyResult };
   "clocks.setTempoChanges": { params: ClocksSetTempoChangesParams; result: ClocksSetTempoChangesResult };
   "clocks.setMeterChanges": { params: ClocksSetMeterChangesParams; result: ClocksSetMeterChangesResult };
   "clocks.link": { params: ClocksLinkParams; result: ClocksLinkResult };
@@ -3979,6 +4187,8 @@ export interface Methods {
   "clips.trim": { params: ClipsTrimParams; result: ClipsTrimResult };
   "clips.split": { params: ClipsSplitParams; result: ClipsSplitResult };
   "clips.splitAt": { params: ClipsSplitAtParams; result: ClipsSplitAtResult };
+  "clips.link": { params: ClipsLinkParams; result: ClipsLinkResult };
+  "clips.unlink": { params: ClipsUnlinkParams; result: ClipsUnlinkResult };
   "clips.join": { params: ClipsJoinParams; result: ClipsJoinResult };
   "clips.duplicate": { params: ClipsDuplicateParams; result: ClipsDuplicateResult };
   "clips.setLoop": { params: ClipsSetLoopParams; result: ClipsSetLoopResult };
@@ -4034,6 +4244,13 @@ export interface Methods {
   "mixer.setSlotSidechain": { params: MixerSetSlotSidechainParams; result: MixerSetSlotSidechainResult };
   "mixer.moveSlot": { params: MixerMoveSlotParams; result: MixerMoveSlotResult };
   "mixer.removeSlot": { params: MixerRemoveSlotParams; result: MixerRemoveSlotResult };
+  "mixer.modulatorTypes": { params: Record<string, never>; result: MixerModulatorTypesResult };
+  "mixer.modulators": { params: MixerModulatorsParams; result: MixerModulatorsResult };
+  "mixer.setModulators": { params: MixerSetModulatorsParams; result: MixerSetModulatorsResult };
+  "mixer.addModulator": { params: MixerAddModulatorParams; result: MixerAddModulatorResult };
+  "mixer.removeModulator": { params: MixerRemoveModulatorParams; result: MixerRemoveModulatorResult };
+  "mixer.setModulatorSetting": { params: MixerSetModulatorSettingParams; result: MixerSetModulatorSettingResult };
+  "mixer.routeModulator": { params: MixerRouteModulatorParams; result: MixerRouteModulatorResult };
   "kinds.list": { params: Record<string, never>; result: KindsListResult };
   "kinds.get": { params: KindsGetParams; result: KindsGetResult };
   "kinds.register": { params: KindsRegisterParams; result: KindsRegisterResult };
@@ -4184,7 +4401,7 @@ export interface Events {
 
 export type MethodName = keyof Methods;
 
-export const METHOD_NAMES: MethodName[] = ["session.hello","transport.play","transport.stop","transport.get","transport.record","transport.locate","transport.setLoop","transport.setPunch","transport.setCountIn","transport.setMetronome","clocks.list","clocks.get","clocks.add","clocks.setTempo","clocks.setMeter","clocks.setTempoChanges","clocks.setMeterChanges","clocks.link","clocks.unlink","tracks.list","tracks.get","tracks.add","tracks.remove","tracks.move","tracks.freeze","tracks.bounce","tracks.bounceRange","tracks.unfreeze","tracks.update","tracks.setInput","slots.set","clips.addMidi","clips.addAudio","clips.setNotes","clips.quantize","clips.move","clips.setLength","clips.remove","mixer.get","mixer.addBus","mixer.removeBus","mixer.updateBus","mixer.setBusSlot","mixer.strip","mixer.setOutput","mixer.setMixTarget","mixer.setSend","mixer.setAutomation","mixer.setAutomationEnabled","mixer.parameters","mixer.setParameter","export.start","export.get","export.cancel","project.history","project.undo","project.redo","project.get","project.new","project.templates","project.saveTemplate","project.save","project.open","theme.list","theme.get","theme.set","theme.save","theme.remove","theme.tokens","theme.check","layout.list","layout.get","layout.set","layout.save","layout.remove","layout.check","extensions.list","extensions.install","extensions.uninstall","extensions.setEnabled","extensions.restart","extensions.logs","events.subscribe","events.unsubscribe","sync.get","sync.set","clips.trim","clips.split","clips.splitAt","clips.join","clips.duplicate","clips.setLoop","clips.setFades","clips.crossfade","clips.setWarp","clips.warpToGrid","clips.setGain","clips.setFollowTempo","clips.rename","clips.setMuted","clips.setLane","clips.comp","clips.setEnvelope","clips.reverse","clips.normalize","clips.transients","clips.slice","clips.peaks","ports.register","ports.unregister","ports.list","signals.registerType","signals.listTypes","signals.get","signals.set","signals.setLane","project.preload","show.get","show.set","bus.post","clips.setControls","markers.list","markers.add","markers.update","markers.remove","mixer.controls","mixer.setControl","mixer.pinControl","mixer.unpinControl","mixer.declareControls","mixer.groups","mixer.addGroup","mixer.updateGroup","mixer.removeGroup","mixer.learn","mixer.unlearn","mixer.meters","mixer.resetMeters","mixer.loudness","mixer.setSlotBypass","mixer.setSlotMix","mixer.setSlotSidechain","mixer.moveSlot","mixer.removeSlot","kinds.list","kinds.get","kinds.register","kinds.unregister","kinds.setEnabled","kinds.reload","library.list","library.setEnabled","library.reload","library.remove","performance.get","performance.reset","samples.roots","samples.addRoot","samples.removeRoot","samples.scan","samples.search","samples.get","samples.update","samples.facets","samples.renameCollection","samples.preview","samples.stopPreview","samples.previewState","samples.missing","samples.relink","samples.relinkFound","tracks.setMidiOutput","racks.get","racks.set","racks.group","midifx.list","midifx.add","midifx.set","midifx.remove","midifx.move","midifx.setBypass","midifx.setParameter","midifx.catalog","mixer.setAutomationMode","mixer.reenableAutomation","mixer.touchControl","mixer.shiftAutomation","mixer.setAutomationFollowsClips","transport.setQuantize","cues.list","cues.add","cues.update","cues.remove","cues.move","cues.fromMarkers","cues.get","cues.go","cues.jump","cues.cancel","drums.get","drums.set","drums.setPad","drums.hit","drums.lights","drums.catalog"];
+export const METHOD_NAMES: MethodName[] = ["session.hello","transport.play","transport.stop","transport.get","transport.record","transport.locate","transport.setLoop","transport.setPunch","transport.setCountIn","transport.setMetronome","clocks.list","clocks.get","clocks.add","clocks.setTempo","clocks.setMeter","clocks.setKey","clocks.setTempoChanges","clocks.setMeterChanges","clocks.link","clocks.unlink","tracks.list","tracks.get","tracks.add","tracks.remove","tracks.move","tracks.freeze","tracks.bounce","tracks.bounceRange","tracks.unfreeze","tracks.update","tracks.setInput","slots.set","clips.addMidi","clips.addAudio","clips.setNotes","clips.quantize","clips.move","clips.setLength","clips.remove","mixer.get","mixer.addBus","mixer.removeBus","mixer.updateBus","mixer.setBusSlot","mixer.strip","mixer.setOutput","mixer.setMixTarget","mixer.setSend","mixer.setAutomation","mixer.setAutomationEnabled","mixer.parameters","mixer.setParameter","export.start","export.get","export.cancel","project.history","project.undo","project.redo","project.get","project.new","project.templates","project.saveTemplate","project.save","project.open","theme.list","theme.get","theme.set","theme.save","theme.remove","theme.tokens","theme.check","layout.list","layout.get","layout.set","layout.save","layout.remove","layout.check","extensions.list","extensions.install","extensions.uninstall","extensions.setEnabled","extensions.restart","extensions.logs","events.subscribe","events.unsubscribe","sync.get","sync.set","clips.trim","clips.split","clips.splitAt","clips.link","clips.unlink","clips.join","clips.duplicate","clips.setLoop","clips.setFades","clips.crossfade","clips.setWarp","clips.warpToGrid","clips.setGain","clips.setFollowTempo","clips.rename","clips.setMuted","clips.setLane","clips.comp","clips.setEnvelope","clips.reverse","clips.normalize","clips.transients","clips.slice","clips.peaks","ports.register","ports.unregister","ports.list","signals.registerType","signals.listTypes","signals.get","signals.set","signals.setLane","project.preload","show.get","show.set","bus.post","clips.setControls","markers.list","markers.add","markers.update","markers.remove","mixer.controls","mixer.setControl","mixer.pinControl","mixer.unpinControl","mixer.declareControls","mixer.groups","mixer.addGroup","mixer.updateGroup","mixer.removeGroup","mixer.learn","mixer.unlearn","mixer.meters","mixer.resetMeters","mixer.loudness","mixer.setSlotBypass","mixer.setSlotMix","mixer.setSlotSidechain","mixer.moveSlot","mixer.removeSlot","mixer.modulatorTypes","mixer.modulators","mixer.setModulators","mixer.addModulator","mixer.removeModulator","mixer.setModulatorSetting","mixer.routeModulator","kinds.list","kinds.get","kinds.register","kinds.unregister","kinds.setEnabled","kinds.reload","library.list","library.setEnabled","library.reload","library.remove","performance.get","performance.reset","samples.roots","samples.addRoot","samples.removeRoot","samples.scan","samples.search","samples.get","samples.update","samples.facets","samples.renameCollection","samples.preview","samples.stopPreview","samples.previewState","samples.missing","samples.relink","samples.relinkFound","tracks.setMidiOutput","racks.get","racks.set","racks.group","midifx.list","midifx.add","midifx.set","midifx.remove","midifx.move","midifx.setBypass","midifx.setParameter","midifx.catalog","mixer.setAutomationMode","mixer.reenableAutomation","mixer.touchControl","mixer.shiftAutomation","mixer.setAutomationFollowsClips","transport.setQuantize","cues.list","cues.add","cues.update","cues.remove","cues.move","cues.fromMarkers","cues.get","cues.go","cues.jump","cues.cancel","drums.get","drums.set","drums.setPad","drums.hit","drums.lights","drums.catalog"];
 export const EVENT_NAMES: EventName[] = ["transport.changed","clocks.tick","clocks.changed","tracks.changed","track.changed","clips.changed","slot.changed","mixer.changed","export.progress","project.changed","recording.finished","session.error","extensions.changed","extensions.log","ports.frame","show.changed","bus.message","theme.changed","layout.changed","markers.changed","performance.dropout","samples.changed","cues.changed","cues.state","drums.pads"];
 
 // ---------------------------------------------------------------- typed facade
@@ -4279,6 +4496,12 @@ export class GeneratedApi {
      * Errors: NotFound, ShowLocked.
      */
     setMeter: (params: ClocksSetMeterParams): Promise<ClocksSetMeterResult> => this.caller.call("clocks.setMeter", params ?? {}),
+    /**
+     * Set or clear the key of a clock.
+     * A clock's key is the root note and scale of everything that follows it. Scale MIDI effects whose Key is set to Clock move notes into it, and the piano roll shades the notes outside it. It changes no notes by itself. Leave out scale to clear the key. It is one undo step and is saved with the project.
+     * Errors: NotFound, InvalidValue, ShowLocked.
+     */
+    setKey: (params: ClocksSetKeyParams): Promise<ClocksSetKeyResult> => this.caller.call("clocks.setKey", params ?? {}),
     /**
      * Set every tempo along a clock: speed-ups, slow-downs and ramps.
      * The list is complete and starts at quarter 0 with the clock's base tempo; send one entry to remove all changes. Clips stay on their quarters, so they move in time with the tempo. A linked clock takes its tempo from its parent, so it is refused until unlinked. One undo step.
@@ -4438,6 +4661,18 @@ export class GeneratedApi {
      * Errors: NotFound, InvalidValue, ShowLocked.
      */
     splitAt: (params: ClipsSplitAtParams): Promise<ClipsSplitAtResult> => this.caller.call("clips.splitAt", params ?? {}),
+    /**
+     * Link MIDI clips so they share their notes.
+     * Linked clips hold one set of notes, controller points and loop length between them: an edit to any of them, by any method, is an edit to all, on any track. Each keeps its own place, length, offset, name and mute. The first clip listed gives its content to the others. If one of the clips is already linked, the rest join its link. Copies and split pieces of a linked clip stay linked. Linked clips carry the same `link` id in `state.get`. One undo step.
+     * Errors: NotFound, InvalidValue, ShowLocked.
+     */
+    link: (params: ClipsLinkParams): Promise<ClipsLinkResult> => this.caller.call("clips.link", params ?? {}),
+    /**
+     * Unlink clips so each keeps its own notes.
+     * Each listed clip leaves its link with the notes it has now and is edited on its own from here on. When that leaves one clip in a link, it is unlinked too. Clips that are not linked are left alone. One undo step.
+     * Errors: NotFound, ShowLocked.
+     */
+    unlink: (params: ClipsUnlinkParams): Promise<ClipsUnlinkResult> => this.caller.call("clips.unlink", params ?? {}),
     /**
      * Join clips on a track into one.
      * Makes one clip from the first start to the last end that sounds like the clips did. MIDI clips merge their notes and controllers as heard (windows, loops and cut notes applied). Audio clips are rendered, with their gain, envelopes and fades, to a new file; gaps become silence and overlaps mix. The clips must be of one type; muted takes are refused. One undo step.
@@ -4732,6 +4967,47 @@ export class GeneratedApi {
      * Errors: NotFound, InvalidValue, ShowLocked.
      */
     removeSlot: (params: MixerRemoveSlotParams): Promise<MixerRemoveSlotResult> => this.caller.call("mixer.removeSlot", params ?? {}),
+    /**
+     * List the modulator types and the settings each has.
+     * The same types run inside racks (racks.set) and on strips (mixer.setModulators).
+     */
+    modulatorTypes: (): Promise<MixerModulatorTypesResult> => this.caller.call("mixer.modulatorTypes", {}),
+    /**
+     * Read the modulators of a track or group.
+     * Modulators move a strip's gain, pan, sends and any parameter of its devices by themselves: an LFO on a filter cutoff, an envelope from the notes on a plugin's drive, a follower that ducks one track under another, a light show's curve lane opening a reverb send. They run with the audio, once per block, and add to the hand-set or automated value without changing it. See docs/MODULATION.md.
+     * Errors: NotFound.
+     */
+    modulators: (params: MixerModulatorsParams): Promise<MixerModulatorsResult> => this.caller.call("mixer.modulators", params ?? {}),
+    /**
+     * Replace the modulators of a track or group.
+     * Sets the whole list (at most 16). A modulator without an id is new and gets one. Settings a type does not have are dropped and the rest kept in range; routes with amount 0 are dropped. Undoable.
+     * Errors: NotFound, InvalidValue.
+     */
+    setModulators: (params: MixerSetModulatorsParams): Promise<MixerSetModulatorsResult> => this.caller.call("mixer.setModulators", params ?? {}),
+    /**
+     * Add a modulator to a track or group.
+     * Adds one with default settings and no routes; point it at something with mixer.routeModulator. The result's id is the new modulator's. Undoable.
+     * Errors: NotFound, InvalidValue.
+     */
+    addModulator: (params: MixerAddModulatorParams): Promise<MixerAddModulatorResult> => this.caller.call("mixer.addModulator", params ?? {}),
+    /**
+     * Remove a modulator.
+     * What it moved goes back to where each control sits. Undoable.
+     * Errors: NotFound, InvalidValue.
+     */
+    removeModulator: (params: MixerRemoveModulatorParams): Promise<MixerRemoveModulatorResult> => this.caller.call("mixer.removeModulator", params ?? {}),
+    /**
+     * Change one setting of a modulator.
+     * Like turning a device's knob: takes effect at once and is not an undo step of its own. mixer.modulatorTypes lists the settings.
+     * Errors: NotFound, InvalidValue.
+     */
+    setModulatorSetting: (params: MixerSetModulatorSettingParams): Promise<MixerSetModulatorSettingResult> => this.caller.call("mixer.setModulatorSetting", params ?? {}),
+    /**
+     * Point a modulator at a control, or change how far it moves it.
+     * Adds or changes the route from a modulator to a target with an amount from -1 to 1; amount 0 takes the route away. A parameter target must exist on the strip now. Undoable.
+     * Errors: NotFound, InvalidValue.
+     */
+    routeModulator: (params: MixerRouteModulatorParams): Promise<MixerRouteModulatorResult> => this.caller.call("mixer.routeModulator", params ?? {}),
     /**
      * Choose how a strip uses its automation: off, read, touch, latch or write.
      * Recordings in progress on the strip end where they are. Undoable.

@@ -357,4 +357,117 @@ TEST_SUITE("clipops") {
         CHECK_FALSE(s.bounceRange(empty, {}, error));
         CHECK(error.find("nothing to bounce") != std::string::npos);
     }
+
+    TEST_CASE("linked clips share their notes: an edit to one, on any track, is an edit to all") {
+        Session s;
+        prepared(s);
+        std::string error;
+        auto clip = [&](const char* track, const std::string& id) {
+            const auto st = s.state();
+            for (const auto& c : find(st, track)->clips)
+                if (c.id == id) return c;
+            return Clip{};
+        };
+        auto pitches = [&](const char* track, const std::string& id) {
+            std::vector<int> p;
+            for (const auto& n : clip(track, id).notes) p.push_back(n.pitch);
+            return p;
+        };
+
+        // What cannot link.
+        CHECK_FALSE(s.linkClips({{"keys", "k1"}}, error));
+        CHECK_FALSE(s.linkClips({{"keys", "k1"}, {"keys", "k1"}}, error));
+        CHECK_FALSE(s.linkClips({{"keys", "k1"}, {"keys", "nope"}}, error));
+        CHECK(clip("keys", "k1").link.empty());
+
+        // The first clip's content becomes everyone's; place, length and offset stay their own.
+        REQUIRE_MESSAGE(s.linkClips({{"keys", "k1"}, {"keys", "k2"}, {"other", "o1"}}, error), error);
+        const std::string link = clip("keys", "k1").link;
+        CHECK_FALSE(link.empty());
+        CHECK(clip("keys", "k2").link == link);
+        CHECK(clip("other", "o1").link == link);
+        CHECK(pitches("keys", "k2") == std::vector<int>{60, 67});
+        CHECK(pitches("other", "o1") == std::vector<int>{60, 67});
+        CHECK(clip("keys", "k2").loopLength == 0.0);
+        CHECK(clip("keys", "k2").start == 6.0);
+        CHECK(clip("keys", "k2").offset == 1.0);
+        CHECK(clip("other", "o1").length == 8.0);
+        CHECK(s.linkedClips("other", "o1").size() == 3);
+
+        // Linking was one step.
+        REQUIRE(s.undo());
+        CHECK(clip("keys", "k2").link.empty());
+        CHECK(pitches("keys", "k2") == std::vector<int>{64, 69});
+        CHECK(clip("keys", "k2").loopLength == 2.0);
+        REQUIRE(s.redo());
+        CHECK(pitches("other", "o1") == std::vector<int>{60, 67});
+
+        // Editing the one on the other track changes what the keys track plays.
+        s.setMuted("other", true);
+        const auto before = render(s, 2.0);
+        REQUIRE(s.setClipNotes("other", "o1", {{0.0, 1.0, 72, 0.9f}, {1.0, 1.0, 76, 0.9f}, {2.0, 1.0, 79, 0.9f}}));
+        CHECK(pitches("keys", "k1") == std::vector<int>{72, 76, 79});
+        CHECK(pitches("keys", "k2") == std::vector<int>{72, 76, 79});
+        const auto after = render(s, 2.0);
+        CHECK(before != after);
+        // Other ways of editing count too: a loop length, controller points, a quantize.
+        REQUIRE(s.setClipLoop("keys", "k2", 3.0));
+        CHECK(clip("other", "o1").loopLength == 3.0);
+        REQUIRE(s.setClipControls("keys", "k1", {{0.5, 1, 0.25f}}));
+        REQUIRE(clip("other", "o1").controls.size() == 1);
+        CHECK(clip("keys", "k2").controls[0].value == doctest::Approx(0.25f));
+        // And undoing the edit takes it back everywhere.
+        REQUIRE(s.undo());
+        CHECK(clip("other", "o1").controls.empty());
+        CHECK(clip("keys", "k2").controls.empty());
+        // After an undo the link still works.
+        REQUIRE(s.setClipNotes("keys", "k2", {{0.0, 1.0, 50, 0.9f}}));
+        CHECK(pitches("other", "o1") == std::vector<int>{50});
+        CHECK(pitches("keys", "k1") == std::vector<int>{50});
+
+        // Copies and split pieces of a linked clip are linked.
+        const std::string copy = s.duplicateClip("keys", "k1", 12.0);
+        REQUIRE_FALSE(copy.empty());
+        CHECK(clip("keys", copy).link == link);
+        const std::string right = s.splitClip("other", "o1", 4.0);
+        REQUIRE_FALSE(right.empty());
+        CHECK(clip("other", right).link == link);
+        REQUIRE(s.setClipNotes("other", right, {{0.0, 1.0, 40, 0.9f}, {5.0, 1.0, 41, 0.9f}}));
+        CHECK(pitches("keys", copy) == std::vector<int>{40, 41});
+        CHECK(pitches("other", "o1") == std::vector<int>{40, 41});
+        CHECK(s.linkedClips("keys", "k1").size() == 5);
+
+        // Saved with the project.
+        const std::string saved = s.toJson();
+        {
+            Session again;
+            again.prepare(kRate, kBlock, 0, 2);
+            REQUIRE_MESSAGE(again.loadJson(saved, {}, error), error);
+            CHECK(again.linkedClips("keys", "k1").size() == 5);
+            REQUIRE(again.setClipNotes("keys", "k1", {{0.0, 1.0, 33, 0.9f}}));
+            const auto st = again.state();
+            CHECK(find(st, "other")->clips[0].notes[0].pitch == 33);
+            CHECK(again.toJson() != saved);
+        }
+
+        // An unlinked clip keeps its notes and goes its own way.
+        REQUIRE(s.unlinkClips({{"keys", "k2"}}));
+        CHECK(clip("keys", "k2").link.empty());
+        CHECK(pitches("keys", "k2") == std::vector<int>{40, 41});
+        REQUIRE(s.setClipNotes("keys", "k1", {{0.0, 1.0, 90, 0.9f}}));
+        CHECK(pitches("keys", "k2") == std::vector<int>{40, 41});
+        CHECK(pitches("other", "o1") == std::vector<int>{90});
+        CHECK_FALSE(s.unlinkClips({{"keys", "k2"}}));  // nothing to do
+        // Deleting a linked clip leaves the others linked; the last two parting leaves none.
+        REQUIRE(s.removeClip("keys", copy));
+        REQUIRE(s.removeClip("other", right));
+        CHECK(s.linkedClips("keys", "k1").size() == 2);
+        REQUIRE(s.unlinkClips({{"other", "o1"}}));
+        CHECK(clip("keys", "k1").link.empty());
+        CHECK(clip("other", "o1").link.empty());
+
+        // Audio clips do not link.
+        CHECK_FALSE(s.linkClips({{"keys", "k1"}, {"rec", "nope"}}, error));
+    }
+
 }

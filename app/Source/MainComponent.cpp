@@ -2,6 +2,8 @@
 // Copyright (C) 2026 Matthew Starcher and Signalbox contributors.
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "MainComponent.h"
+
+#include "signalbox/Scales.h"
 #include "Snap.h"
 
 #include "LibraryStore.h"
@@ -105,6 +107,9 @@ public:
             juce::CallOutBox::launchAsynchronously(std::move(editor), changes_.getScreenBounds(), nullptr);
         };
         addAndMakeVisible(changes_);
+        key_.setTooltip("The key of everything on this clock. Scale effects set to Clock follow it, and the piano roll shades the notes outside it.");
+        key_.onClick = [this] { showKeyMenu(); };
+        addAndMakeVisible(key_);
         addAndMakeVisible(position_);
     }
 
@@ -116,8 +121,12 @@ public:
         const bool open = !owner_.session_->showSafe();
         for (juce::Component* w : {static_cast<juce::Component*>(&num_), static_cast<juce::Component*>(&den_),
                                    static_cast<juce::Component*>(&link_), static_cast<juce::Component*>(&ratio_),
-                                   static_cast<juce::Component*>(&changes_)})
+                                   static_cast<juce::Component*>(&changes_), static_cast<juce::Component*>(&key_)})
             w->setEnabled(open);
+        keyRoot_ = c.keyRoot;
+        keyScale_ = c.keyScale;
+        const ScaleDef* def = findScale(c.keyScale);
+        key_.setButtonText(def ? juce::String(kNoteNames[static_cast<size_t>(c.keyRoot)]) + " " + def->name : juce::String("No key"));
         num_.setSelectedId(c.baseMeter.numerator, juce::dontSendNotification);
         den_.setSelectedId(c.baseMeter.denominator, juce::dontSendNotification);
         const int changes = static_cast<int>(c.tempos.size() + c.meters.size()) - 2;
@@ -168,6 +177,8 @@ public:
         r.removeFromLeft(8);
         changes_.setBounds(r.removeFromLeft(110));
         r.removeFromLeft(8);
+        key_.setBounds(r.removeFromLeft(130));
+        r.removeFromLeft(8);
         position_.setBounds(r);
     }
 
@@ -186,9 +197,37 @@ private:
             owner_.log("Can't link " + juce::String(id_) + " to " + juce::String(parent) + ": that would make a loop of links");
     }
 
+    void showKeyMenu() {
+        juce::PopupMenu m, roots, scales;
+        const bool has = !keyScale_.empty();
+        for (int i = 0; i < 12; ++i) roots.addItem(100 + i, kNoteNames[static_cast<size_t>(i)], true, has && keyRoot_ == i);
+        for (size_t i = 0; i < kScales.size(); ++i)
+            scales.addItem(200 + static_cast<int>(i), kScales[i].name, true, keyScale_ == kScales[i].id);
+        m.addSubMenu("Root", roots);
+        m.addSubMenu("Scale", scales);
+        m.addSeparator();
+        m.addItem(1, "No key", true, !has);
+        m.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(key_),
+                        [safe = juce::Component::SafePointer<ClockRow>(this)](int r) {
+                            if (!safe || r <= 0) return;
+                            int root = safe->keyRoot_;
+                            // Picking a root first gives a major key.
+                            std::string scale = safe->keyScale_.empty() ? "major" : safe->keyScale_;
+                            if (r == 1) scale.clear();
+                            else if (r >= 200) scale = kScales[static_cast<size_t>(r - 200)].id;
+                            else root = r - 100;
+                            std::string error;
+                            if (!safe->owner_.session_->setClockKey(safe->id_, root, scale, error))
+                                safe->owner_.log(juce::String(error));
+                        });
+    }
+
     MainComponent& owner_;
     std::string id_;
     std::vector<std::string> others_;
+    int keyRoot_ = 0;
+    std::string keyScale_;
+    juce::TextButton key_{"No key"};
     juce::Label name_, slash_, position_;
     DragNumber bpm_;
     juce::ComboBox num_, den_, link_, ratio_;
