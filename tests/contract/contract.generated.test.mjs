@@ -404,6 +404,12 @@ describe("mixer.parameters", () => {
   test('unknown params are refused', () => withServer([], (s) => expectError(s, "mixer.parameters", { notAParam: 1 }, -32602)));
 });
 
+describe("mixer.readouts", () => {
+  test("example: The bells' synth shows nothing", () => withServer([], (s) => expectResult(s, "mixer.readouts", {"strip":"bells","slot":0}, {"readouts":[]}, ["/readouts"])));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "mixer.readouts", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "mixer.readouts", { notAParam: 1 }, -32602)));
+});
+
 describe("mixer.setParameter", () => {
   test("example: Brighten the bells", () => withServer([], (s) => expectResult(s, "mixer.setParameter", {"strip":"bells","slot":0,"id":"tone","value":0.8}, {"slot":0,"id":"tone","name":"Tone","min":0,"max":1,"default":0.25,"value":0.8}, ["/id","/value"])));
   test("emits mixer.changed", () => withServer([], (s) => expectEvent(s, "mixer.setParameter", {"strip":"bells","slot":0,"id":"tone","value":0.8}, "mixer.changed")));

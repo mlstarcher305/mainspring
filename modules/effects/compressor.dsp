@@ -57,7 +57,7 @@ with {
     follow(prev, x) = select2(x > prev, coef(release), coef(attack)) : \(c).(c * prev + (1 - c) * x);
 };
 
-// How much the gain is reduced right now, in dB. Shown as a meter later.
+// How much the gain is reduced right now, in dB. The device card shows it as a meter.
 gainDb(l, r) = levelDb(l, r) : reductionDb : smooth : *(-1)
              : hbargraph("[8]gain reduction [unit:dB]", -40, 0);
 

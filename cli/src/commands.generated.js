@@ -2111,6 +2111,40 @@ export const commands = [
   },
   {
     "namespace": "mixer",
+    "verb": "readouts",
+    "method": "mixer.readouts",
+    "summary": "Read what the instrument or effect in a slot shows: its meters and positions, now.",
+    "description": "Some devices show values that nobody sets: the Compressor's gain reduction, the Looper's place in its loop and the loop's length. A Faust module gets one for every `hbargraph` or `vbargraph` it declares (a `[unit:dB]` in the label becomes the unit). Read it a few times a second to draw a meter. A device with nothing to show, and an empty slot, give an empty list. Plugins (AU, VST3, CLAP) have none.",
+    "params": [
+      {
+        "name": "strip",
+        "flag": "strip",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "A track id, a bus id or \"master\"."
+      },
+      {
+        "name": "slot",
+        "flag": "slot",
+        "required": true,
+        "positional": true,
+        "type": "integer",
+        "description": "The slot: 0 (instrument) and up on tracks, 0 and up on buses."
+      }
+    ],
+    "example": {
+      "name": "The bells' synth shows nothing",
+      "argv": [
+        "mixer",
+        "readouts",
+        "bells",
+        "0"
+      ]
+    }
+  },
+  {
+    "namespace": "mixer",
     "verb": "set-parameter",
     "method": "mixer.setParameter",
     "summary": "Set a parameter of the instrument or effect in a slot.",

@@ -87,7 +87,18 @@ void SyncDevices::openOutput(const juce::String& identifier) {
     outId_ = out_ ? identifier : juce::String();
 }
 
-void SyncDevices::save() const {
+void SyncDevices::save() {
+    saved_ = settingsText();
+    const auto f = settingsFile();
+    f.getParentDirectory().createDirectory();
+    f.replaceWithText(saved_);
+}
+
+void SyncDevices::saveIfChanged() {
+    if (settingsText() != saved_) save();
+}
+
+juce::String SyncDevices::settingsText() const {
     const auto s = session_.syncInfo();
     auto* o = new juce::DynamicObject();
     o->setProperty("midiOutDevice", outId_);
@@ -98,9 +109,7 @@ void SyncDevices::save() const {
     o->setProperty("timecodeOffset", s.timecodeOffset);
     o->setProperty("timecodeIn", s.timecodeIn);
     o->setProperty("ltcInput", s.ltcInput);
-    const auto f = settingsFile();
-    f.getParentDirectory().createDirectory();
-    f.replaceWithText(juce::JSON::toString(juce::var(o)));
+    return juce::JSON::toString(juce::var(o));
 }
 
 void SyncDevices::restore() {
@@ -113,6 +122,7 @@ void SyncDevices::restore() {
     session_.setTimecodeOut(static_cast<int>(v.getProperty("timecodeFps", 0)), static_cast<double>(v.getProperty("timecodeOffset", 0.0)));
     session_.setTimecodeIn(static_cast<bool>(v.getProperty("timecodeIn", false)));
     session_.setLtcInput(static_cast<int>(v.getProperty("ltcInput", 0)));
+    saved_ = settingsText();
 }
 
 juce::String SyncDevices::summary() const {

@@ -943,6 +943,10 @@ public:
     bool removeSlot(const std::string& strip, int slot, std::string& error);
     // Parameters of the processor in a slot (track slots 0..4, bus slots 0..3).
     std::vector<ParameterValueInfo> parameters(const std::string& strip, int slot) const;
+    // What the device in a slot shows but nobody sets (a compressor's gain
+    // reduction, a looper's place in its loop), read now. Empty for a device
+    // with nothing to show. Cheap: made to be read many times a second.
+    std::vector<ReadoutValueInfo> readouts(const std::string& strip, int slot) const;
     bool setParameter(const std::string& strip, int slot, const std::string& paramId, float value, std::string& error);
     // Samples from the timeline to the outputs (delay compensation).
     int mixLatency() const;

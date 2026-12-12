@@ -3850,6 +3850,45 @@ await ms.mixer.parameters({ strip: "bells", slot: 0 });
 }
 ```
 
+### mixer.readouts
+
+Read what the instrument or effect in a slot shows: its meters and positions, now. Some devices show values that nobody sets: the Compressor's gain reduction, the Looper's place in its loop and the loop's length. A Faust module gets one for every `hbargraph` or `vbargraph` it declares (a `[unit:dB]` in the label becomes the unit). Read it a few times a second to draw a meter. A device with nothing to show, and an empty slot, give an empty list. Plugins (AU, VST3, CLAP) have none.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `strip` | `StripId` | yes | A track id, a bus id or "master". (1 to 64 characters) |
+| `slot` | `number` | yes | The slot: 0 (instrument) and up on tracks, 0 and up on buses. (≥ 0, ≤ 127) |
+
+Result: `{ readouts: Readout[]; }`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.)
+
+OSC: not available.
+
+Example, The bells' synth shows nothing:
+
+```ts
+await ms.mixer.readouts({ strip: "bells", slot: 0 });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "mixer.readouts",
+  "params": {
+    "strip": "bells",
+    "slot": 0
+  }
+}
+```
+
+```json
+{
+  "readouts": []
+}
+```
+
 ### mixer.setParameter
 
 Set a parameter of the instrument or effect in a slot. The value is kept with the project and set again when the slot reloads. An automation lane for the same parameter overrides it while automation is on.
@@ -18220,6 +18259,25 @@ type ClipPattern = {
   text: string;
   /** Quarters one cycle of the pattern lasts. */
   cycle: number;
+};
+```
+
+### Readout
+
+A value a device shows: a meter or a position.
+
+```ts
+type Readout = {
+  slot: number;
+  /** Stable between loads of the same device, for example "gain reduction". */
+  id: string;
+  name: string;
+  min: number;
+  max: number;
+  /** What it reads now. */
+  value: number;
+  /** "dB", "s" and so on; left out when the value has no unit. */
+  unit?: string;
 };
 ```
 

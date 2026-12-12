@@ -35,11 +35,17 @@ public:
     // Applies saved choices (after the session has a project).
     void restore();
     juce::String summary() const;  // for the toolbar button
+    // Writes the settings file when something changed since it was last
+    // written, so changes made over the API (sync.set) are kept as well as
+    // those made in the menu. Cheap; call it now and then.
+    void saveIfChanged();
 
 private:
     void run() override;
     void openOutput(const juce::String& identifier);
-    void save() const;
+    void save();
+    juce::String settingsText() const;
+    juce::String saved_;  // what the settings file holds
 
     struct Timed {
         double ms = 0;  // juce::Time::getMillisecondCounterHiRes() time to send at

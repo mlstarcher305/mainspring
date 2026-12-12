@@ -28,6 +28,16 @@ controller with MIDI learn (right-click the control). A foot switch on Mode is t
 | Loop level | `level` | -60 to 6 dB | How loud the loop plays. |
 | Input | `input` | 0 Off, 1 On | Whether the live signal passes through. Turn it off when the looper sits on a send. |
 | Clear | `clear` | 0 Keep, 1 Clear | Going to Clear throws the loop away. Set it back to Keep before clearing again. |
+| Last dub | `undo` | 0 Keep, 1 Undo | Going to Undo takes out everything added since Dub was last switched on. Back to Keep puts it in again, until you dub something new. |
+
+**Taking a dub back.** Each time you switch to Dub, the looper keeps the loop as it was. If the new layer
+was a mistake, set Last dub to Undo (a second foot switch on it works well): the loop is back to how it
+was before that dub, on the next block and without a gap. Undo goes back one dub. While you are still in
+Dub, undoing drops the layer so far and what you play next is a new one. A new recording or Clear
+forgets the kept loop.
+
+The card also shows two readouts: **Position**, a bar that runs through the loop as it plays, and
+**Length**, the loop's length in seconds.
 
 A typical pass with Sync on and the transport playing: choose Rec during the bar before you start, play
 for some bars, choose Dub or Play during your last bar. The loop closes on the bar line.
@@ -38,6 +48,8 @@ for some bars, choose Dub or Play during your last bar. The loop closes on the b
 - The loop holds up to two minutes and lives in memory only. It is not saved with the project, and it
   is lost when the audio device's sample rate changes. To keep a loop, turn it into a clip (below).
 - A loop made at one tempo does not follow later tempo changes.
+- Each Looper sets aside room for two copies of a two-minute stereo loop (the loop and the one from
+  before the last dub), about 90 MB at 48 kHz, whether or not it is used.
 - The loop's ends fade for 3 ms so the loop point does not click.
 
 ## Keeping a loop
@@ -54,4 +66,6 @@ while the first pass is still being recorded.
 Set parameters with the same calls as any device parameter (`mixer.setParameter`, see the API
 reference). The parameter says what was asked for; with Sync on, the change takes effect at the next
 bar line. `clips.fromLooper { track, slot, toTrack?, start? }` keeps the loop as an audio clip and
-returns the clip, whose length tells you how long the loop is.
+returns the clip, whose length tells you how long the loop is. Setting `undo` to 1 takes the last dub out and 0 puts it back; with nothing to undo it does
+nothing. `mixer.readouts { strip, slot }` gives
+`position` (0 to 1 through the loop) and `length` (seconds, 0 while there is no loop) without making a clip.

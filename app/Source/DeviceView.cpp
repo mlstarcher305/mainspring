@@ -40,6 +40,7 @@ struct SlotView {
     bool takesKey = false;  // listens to a sidechain key
     std::string key;        // the track it listens to, "" for none
     std::vector<ParameterValueInfo> params;
+    std::vector<ReadoutValueInfo> readouts;  // meters and positions the device shows
 };
 
 // Parameters that are rarely worth a knob on a compact card: meters, editor
@@ -247,6 +248,8 @@ public:
             const auto n = juce::String(p.info.name).toLowerCase().trim();
             if (n == "mix" || n.contains("dry/wet") || n.contains("wet/dry") || n == "dry wet") ownMix_ = true;
         }
+        if (!rack_)
+            for (const auto& r : sv.readouts) meters_.push_back({r.info, r.value, {}, {}});
         applyView();
     }
 
@@ -258,7 +261,7 @@ public:
         if (empty_) return 110;
         if (folded()) return kFoldedW;
         const int rows = std::max(1, (height - 10 - kCardHeader - 4 - (filterShown() ? 26 : 0)) / kKnobH);
-        const int n = visibleKnobCount();
+        const int n = cellCount();
         const int cols = std::max(1, (n + rows - 1) / std::max(1, rows));
         if (rackOpen()) return std::max(1, cols) * kKnobW + 14 + 8 + rackPanel_->preferredWidth(height - kCardHeader - 14);
         return std::max(n == 0 ? 190 : 210, cols * kKnobW + 14);
@@ -270,7 +273,7 @@ public:
         if (!error_.isEmpty() && knobs_.empty()) return kCardHeader + 58;
         if (empty_ || knobs_.empty()) return kCardHeader + 34;
         const int cols = std::max(1, (width - 10) / kKnobW);
-        const int rows = (visibleKnobCount() + cols - 1) / cols;
+        const int rows = (cellCount() + cols - 1) / cols;
         return kCardHeader + 14 + (filterShown() ? 26 : 0) + rows * kKnobH + (rackOpen() ? kStackedRackH + 6 : 0);
     }
 
@@ -289,6 +292,15 @@ public:
         for (; k < knobs_.size(); ++k)
             if (knobs_[k].index >= 0 && static_cast<size_t>(knobs_[k].index) < sv.params.size())
                 setValue(knobs_[k], sv.params[static_cast<size_t>(knobs_[k].index)].value, learning);
+        for (size_t i = 0; i < meters_.size() && i < sv.readouts.size(); ++i) {
+            auto& m = meters_[i];
+            const float v = sv.readouts[i].value;
+            const float span = std::max(1e-6f, std::abs(m.info.max - m.info.min));
+            if (std::abs(v - m.value) > span * 2e-3f) {
+                m.value = v;
+                repaint(m.area.getUnion(m.labelArea));
+            }
+        }
         if (rack_ && !rackSpec_.modulators.empty()) {
             // Where each modulated macro is now, drawn under its knob.
             auto* r = dynamic_cast<Rack*>(view_.session_.stripSlotProcessor(strip_, slot_));
@@ -360,7 +372,7 @@ public:
             g.setFont(t.font(t.smallFontSize));
             g.drawFittedText(instrument_ ? "No instrument" : "Empty", getLocalBounds().withTrimmedTop(kCardHeader),
                              juce::Justification::centred, 2);
-        } else if (!rack_ && (knobs_.empty() || (visibleKnobCount() == 0 && !filterShown()))) {
+        } else if (!rack_ && meters_.empty() && (knobs_.empty() || (visibleKnobCount() == 0 && !filterShown()))) {
             g.setColour(t.textDim);
             g.setFont(t.font(t.smallFontSize));
             g.drawFittedText("No parameters",
@@ -381,6 +393,27 @@ public:
                 g.fillRoundedRectangle(bar.withWidth(bar.getWidth() * std::clamp(k.modNow, 0.0f, 1.0f)), 1.5f);
             }
         }
+        // Readouts: a bar with what it reads now above it, the name below.
+        for (const auto& m : meters_) {
+            if (m.area.isEmpty()) continue;
+            const float span = m.info.max - m.info.min;
+            const float at = span != 0.0f ? std::clamp((m.value - m.info.min) / span, 0.0f, 1.0f) : 0.0f;
+            // A meter that tops out at zero (gain reduction) grows from the right.
+            const bool fromRight = m.info.max == 0.0f && m.info.min < 0.0f;
+            auto cell = m.area.toFloat();
+            auto bar = cell.withSizeKeepingCentre(cell.getWidth() - 12.0f, 6.0f).translated(0.0f, 8.0f);
+            g.setColour(t.window);
+            g.fillRoundedRectangle(bar, 3.0f);
+            g.setColour((bypassed_ ? t.textDim : t.accent).withAlpha(0.9f));
+            if (fromRight) g.fillRoundedRectangle(bar.withTrimmedLeft(bar.getWidth() * at), 3.0f);
+            else g.fillRoundedRectangle(bar.withWidth(bar.getWidth() * at), 3.0f);
+            g.setColour(bypassed_ ? t.textDim : t.text);
+            g.setFont(t.font(t.smallFontSize));
+            g.drawText(readoutText(m), m.area.withTrimmedBottom(m.area.getHeight() / 2 + 2), juce::Justification::centredBottom, false);
+            g.setColour(bypassed_ ? t.textDim.withAlpha(0.6f) : t.textDim);
+            g.setFont(t.font(std::max(9.0f, t.smallFontSize - 1.0f)));
+            g.drawText(juce::String(m.info.name), m.labelArea.reduced(3, 0), juce::Justification::centredTop, true);
+        }
     }
 
     void resized() override {
@@ -400,6 +433,7 @@ public:
             key_.setVisible(false);
             filter_.setVisible(false);
             if (rackPanel_) rackPanel_->setVisible(false);
+            for (auto& m : meters_) m.area = m.labelArea = {};
             return;
         }
         header_ = r.removeFromTop(kCardHeader);
@@ -443,7 +477,7 @@ public:
                     r.removeFromBottom(6);
                 } else {
                     const int rows = std::max(1, r.getHeight() / kKnobH);
-                    const int cols = std::max(1, (visibleKnobCount() + rows - 1) / rows);
+                    const int cols = std::max(1, (cellCount() + rows - 1) / rows);
                     auto right = r.withTrimmedLeft(cols * kKnobW + 8);
                     r = r.withWidth(cols * kKnobW + 4);
                     rackPanel_->setBounds(right);
@@ -467,6 +501,13 @@ public:
             k.labelArea = cell.removeFromBottom(kLabelH);
             k.slider->setBounds(cell.reduced(8, 2));
             if (k.box) k.box->setBounds(cell.removeFromBottom(30).withSizeKeepingCentre(kKnobW - 6, 24));
+        }
+        for (auto& m : meters_) {
+            const int col = view_.stacked_ ? n % cols : n / rows, row = view_.stacked_ ? n / cols : n % rows;
+            ++n;
+            auto cell = juce::Rectangle<int>(r.getX() + col * kKnobW, r.getY() + row * kKnobH, kKnobW, kKnobH);
+            m.labelArea = cell.removeFromBottom(kLabelH);
+            m.area = cell;
         }
         repaint();
     }
@@ -582,6 +623,26 @@ private:
         std::unique_ptr<juce::ComboBox> box;
         juce::Rectangle<int> labelArea;
     };
+
+    // Something the device shows (a compressor's gain reduction): drawn in a
+    // knob's place after the knobs, never clickable.
+    struct Meter {
+        ReadoutInfo info;
+        float value = 0.0f;
+        juce::Rectangle<int> area, labelArea;
+    };
+
+    static juce::String readoutText(const Meter& m) {
+        if (m.info.unit.empty()) {
+            // A plain 0..1 value is a place or an amount: the bar says it all.
+            if (m.info.min == 0.0f && m.info.max == 1.0f) return {};
+            return juce::String(m.value, 2);
+        }
+        // No "-0.0": a meter at rest reads plain zero.
+        return juce::String(std::abs(m.value) < 0.05f ? 0.0f : m.value, 1) + " " + juce::String(m.info.unit);
+    }
+
+    int cellCount() const { return visibleKnobCount() + (folded() ? 0 : static_cast<int>(meters_.size())); }
 
     bool filterShown() const {
         return !rack_ && state_.view == "full" && static_cast<int>(knobs_.size()) > kFilterAbove;
@@ -830,6 +891,7 @@ private:
     }
     juce::TextEditor filter_;
     std::vector<Knob> knobs_;
+    std::vector<Meter> meters_;
     juce::Rectangle<int> header_, titleArea_;
     RackSpec rackSpec_;
     std::unique_ptr<RackPanel> rackPanel_;
@@ -1833,7 +1895,10 @@ void DeviceView::refresh() {
         if (i < info.slotMix.size()) v.mix = info.slotMix[i];
         if (i < info.slotTakesSidechain.size()) v.takesKey = info.slotTakesSidechain[i];
         if (i < info.slotSidechain.size()) v.key = info.slotSidechain[i];
-        if (v.name.isNotEmpty()) v.params = session_.parameters(strip_, static_cast<int>(i));
+        if (v.name.isNotEmpty()) {
+            v.params = session_.parameters(strip_, static_cast<int>(i));
+            v.readouts = session_.readouts(strip_, static_cast<int>(i));
+        }
         sig << "|" << v.name << ":" << juce::String(v.kind);
         if (v.takesKey) sig << ":key";
         if (v.kind == "rack") {
@@ -1842,6 +1907,7 @@ void DeviceView::refresh() {
             for (const auto& [id, e] : session_.rackErrors(strip_, static_cast<int>(i))) sig << ":" << juce::String(id + e);
         }
         for (const auto& p : v.params) sig << "," << p.info.id;
+        for (const auto& r : v.readouts) sig << ",~" << r.info.id;
     }
     if (sig != signature_) {
         signature_ = sig;
