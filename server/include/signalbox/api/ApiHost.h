@@ -129,6 +129,7 @@ public:
 private:
     void stopServer();
     void bindLibrary();
+    void bindPresets();
     void bindSamples();
     json previewJson() const;
   public:

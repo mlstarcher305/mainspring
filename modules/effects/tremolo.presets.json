@@ -1,0 +1,56 @@
+{
+  "format": "signalbox-presets",
+  "presets": [
+    {
+      "name": "Eighths",
+      "values": {}
+    },
+    {
+      "name": "Slow swell",
+      "values": {
+        "depth": 0.8,
+        "division": 0
+      }
+    },
+    {
+      "name": "Chopper",
+      "values": {
+        "depth": 1,
+        "shape": 1,
+        "division": 5
+      }
+    },
+    {
+      "name": "Triplet throb",
+      "values": {
+        "depth": 0.7,
+        "shape": 0.2,
+        "division": 4
+      }
+    },
+    {
+      "name": "Auto-pan",
+      "values": {
+        "depth": 1,
+        "pan": 1,
+        "division": 1
+      }
+    },
+    {
+      "name": "Fast pan",
+      "values": {
+        "depth": 0.8,
+        "pan": 1,
+        "division": 3
+      }
+    },
+    {
+      "name": "Amp tremolo",
+      "values": {
+        "depth": 0.5,
+        "sync": 0,
+        "rate": 5.5
+      }
+    }
+  ]
+}

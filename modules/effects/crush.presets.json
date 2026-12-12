@@ -1,0 +1,49 @@
+{
+  "format": "signalbox-presets",
+  "presets": [
+    {
+      "name": "Old sampler",
+      "values": {
+        "bits": 12,
+        "rate": 22000
+      }
+    },
+    {
+      "name": "Eight bit",
+      "values": {
+        "bits": 8,
+        "rate": 11000
+      }
+    },
+    {
+      "name": "Game console",
+      "values": {
+        "bits": 4,
+        "rate": 8000
+      }
+    },
+    {
+      "name": "Ringing",
+      "values": {
+        "bits": 16,
+        "rate": 3000
+      }
+    },
+    {
+      "name": "Buzz",
+      "values": {
+        "bits": 2,
+        "rate": 16000,
+        "mix": 0.7
+      }
+    },
+    {
+      "name": "A little dirt",
+      "values": {
+        "bits": 10,
+        "rate": 16000,
+        "mix": 0.4
+      }
+    }
+  ]
+}

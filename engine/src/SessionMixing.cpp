@@ -1590,6 +1590,34 @@ bool Session::setParameter(const std::string& strip, int slot, const std::string
     return true;
 }
 
+int Session::setParameters(const std::string& strip, int slot, const std::map<std::string, float>& values,
+                           bool othersToDefault, std::string& error) {
+    SessionMixer::Ref r = SessionMixer::find(*this, strip);
+    if (!r.model) {
+        error = "no track or bus " + strip;
+        return -1;
+    }
+    if (slot < 0 || slot >= static_cast<int>(r.slots.size())) {
+        error = "no slot " + std::to_string(slot);
+        return -1;
+    }
+    // A copy: setting a parameter may refresh the list it came from.
+    const std::vector<ParameterInfo> infos = r.model->paramInfos[static_cast<size_t>(slot)];
+    // Nothing to set is no edit: no undo step for it.
+    if (infos.empty() || (values.empty() && !othersToDefault)) return 0;
+    EditScope editScope(*this, "Preset");
+    int named = 0;
+    for (const auto& info : infos) {
+        const auto it = values.find(info.id);
+        if (it == values.end() && !othersToDefault) continue;
+        if (it != values.end() && !std::isfinite(it->second)) continue;
+        std::string ignored;
+        if (setParameter(strip, slot, info.id, it != values.end() ? it->second : info.defaultValue, ignored) && it != values.end())
+            ++named;
+    }
+    return named;
+}
+
 bool Session::copyDevice(const std::string& strip, int slot, DeviceCopy& out) const {
     SessionMixer::Ref r = SessionMixer::find(const_cast<Session&>(*this), strip);
     if (!r.model || slot < 0 || slot >= static_cast<int>(r.slots.size())) return false;

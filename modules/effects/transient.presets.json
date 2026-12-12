@@ -1,0 +1,37 @@
+{
+  "format": "signalbox-presets",
+  "presets": [
+    {
+      "name": "Punch",
+      "values": {
+        "attack": 8
+      }
+    },
+    {
+      "name": "Tight",
+      "values": {
+        "sustain": -9
+      }
+    },
+    {
+      "name": "Punch and tight",
+      "values": {
+        "attack": 7,
+        "sustain": -7
+      }
+    },
+    {
+      "name": "Soften",
+      "values": {
+        "attack": -8
+      }
+    },
+    {
+      "name": "Bring up the room",
+      "values": {
+        "sustain": 9,
+        "gain": -2
+      }
+    }
+  ]
+}

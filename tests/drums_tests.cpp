@@ -315,6 +315,56 @@ TEST_CASE("a drum rack in a track: kits change in place, pad sounds are paramete
 
 TEST_SUITE("drums") {
 
+TEST_CASE("a preset sets several parameters as one undo step, and can put the rest back") {
+    Session s;
+    s.prepare(48000.0, 256, 0, 2);
+    const std::string t = s.addTrack("midi", "Drums");
+    SlotSpec spec;
+    spec.kind = "drums";
+    s.setSlot(t, 0, spec);
+    for (int i = 0; i < 50 && s.parameters(t, 0).empty(); ++i) s.idle();
+    REQUIRE_FALSE(s.parameters(t, 0).empty());
+    auto value = [&](const std::string& id) {
+        for (const auto& v : s.parameters(t, 0))
+            if (v.info.id == id) return v.value;
+        return -999.0f;
+    };
+    auto startOf = [&](const std::string& id) {
+        for (const auto& v : s.parameters(t, 0))
+            if (v.info.id == id) return v.info.defaultValue;
+        return -999.0f;
+    };
+    std::string error;
+    REQUIRE(s.setParameter(t, 0, "p3.tune", 7.0f, error));
+
+    // Named ones are set, unknown ids are skipped, the rest stay.
+    CHECK(s.setParameters(t, 0, {{"p1.tune", 5.0f}, {"p2.tune", -3.0f}, {"no such thing", 1.0f}}, false, error) == 2);
+    CHECK(value("p1.tune") == doctest::Approx(5.0f));
+    CHECK(value("p2.tune") == doctest::Approx(-3.0f));
+    CHECK(value("p3.tune") == doctest::Approx(7.0f));
+    // One undo takes the whole preset back and nothing more.
+    REQUIRE(s.undo());
+    CHECK(value("p1.tune") == doctest::Approx(startOf("p1.tune")));
+    CHECK(value("p2.tune") == doctest::Approx(startOf("p2.tune")));
+    CHECK(value("p3.tune") == doctest::Approx(7.0f));
+
+    // With the rest put back, what was set by hand before returns to where the device starts.
+    CHECK(s.setParameters(t, 0, {{"p1.tune", 2.0f}}, true, error) == 1);
+    CHECK(value("p1.tune") == doctest::Approx(2.0f));
+    CHECK(value("p3.tune") == doctest::Approx(startOf("p3.tune")));
+    // Values are kept inside the parameter's range.
+    CHECK(s.setParameters(t, 0, {{"p1.tune", 1e9f}}, false, error) == 1);
+    for (const auto& v : s.parameters(t, 0))
+        if (v.info.id == "p1.tune") CHECK(v.value == doctest::Approx(v.info.max));
+
+    // Setting nothing is no edit: the last undo step is still the preset before it.
+    const auto steps = s.history().undo.size();
+    CHECK(s.setParameters(t, 0, {}, false, error) == 0);
+    CHECK(s.history().undo.size() == steps);
+    CHECK(s.setParameters(t, 9, {}, false, error) == -1);
+    CHECK(s.setParameters("nobody", 0, {}, false, error) == -1);
+}
+
 TEST_CASE("effects on a pad change that pad only, and are its parameters") {
     DrumRack r;
     r.prepare(kRate, 48000);

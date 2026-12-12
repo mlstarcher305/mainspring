@@ -475,6 +475,31 @@ describe("mixer.setParameter", () => {
   test('unknown params are refused', () => withServer([], (s) => expectError(s, "mixer.setParameter", { notAParam: 1 }, -32602)));
 });
 
+describe("mixer.presets", () => {
+  test("example: A built-in synth has no presets", () => withServer([], (s) => expectResult(s, "mixer.presets", {"strip":"bells","slot":0}, {"presets":[],"canSave":false}, [])));
+  test("example: No such slot", () => withServer([], (s) => expectError(s, "mixer.presets", {"strip":"bells","slot":99}, 1001)));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "mixer.presets", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "mixer.presets", { notAParam: 1 }, -32602)));
+});
+
+describe("mixer.applyPreset", () => {
+  test("example: An unknown preset is not found", () => withServer([], (s) => expectError(s, "mixer.applyPreset", {"strip":"bells","slot":0,"name":"Glass"}, 1001)));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "mixer.applyPreset", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "mixer.applyPreset", { notAParam: 1 }, -32602)));
+});
+
+describe("mixer.savePreset", () => {
+  test("example: A built-in synth takes no presets", () => withServer([], (s) => expectError(s, "mixer.savePreset", {"strip":"bells","slot":0,"name":"Glass"}, 1004)));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "mixer.savePreset", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "mixer.savePreset", { notAParam: 1 }, -32602)));
+});
+
+describe("mixer.removePreset", () => {
+  test("example: An unknown preset is not found", () => withServer([], (s) => expectError(s, "mixer.removePreset", {"strip":"bells","slot":0,"name":"Glass"}, 1001)));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "mixer.removePreset", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "mixer.removePreset", { notAParam: 1 }, -32602)));
+});
+
 describe("export.start", () => {
   test("example: Export the mix and stems", () => withServer([], (s) => expectResult(s, "export.start", {"folder":"{tmp}/bounce","stems":true,"endSeconds":1}, {"running":true,"finished":false,"progress":0,"error":"","files":[],"seconds":1}, ["/running"])));
   test("emits export.progress", () => withServer([], (s) => expectEvent(s, "export.start", {"folder":"{tmp}/bounce","stems":true,"endSeconds":1}, "export.progress")));

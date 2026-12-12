@@ -1,0 +1,71 @@
+{
+  "format": "signalbox-presets",
+  "presets": [
+    {
+      "name": "Eighth ping pong",
+      "values": {}
+    },
+    {
+      "name": "Dotted eighth",
+      "values": {
+        "division": 1,
+        "feedback": 0.4,
+        "ping pong": 0.6,
+        "tone": 5000,
+        "mix": 0.3
+      }
+    },
+    {
+      "name": "Quarter note",
+      "values": {
+        "division": 0,
+        "feedback": 0.35,
+        "ping pong": 0,
+        "tone": 4000,
+        "mix": 0.25
+      }
+    },
+    {
+      "name": "Slapback",
+      "values": {
+        "sync": 0,
+        "time": 110,
+        "feedback": 0.05,
+        "ping pong": 0,
+        "tone": 6000,
+        "mix": 0.35
+      }
+    },
+    {
+      "name": "Dub",
+      "values": {
+        "division": 1,
+        "feedback": 0.75,
+        "ping pong": 0.3,
+        "tone": 1800,
+        "mix": 0.4
+      }
+    },
+    {
+      "name": "Triplet shimmer",
+      "values": {
+        "division": 3,
+        "feedback": 0.55,
+        "ping pong": 1,
+        "tone": 9000,
+        "mix": 0.25
+      }
+    },
+    {
+      "name": "Doubler",
+      "values": {
+        "sync": 0,
+        "time": 28,
+        "feedback": 0,
+        "ping pong": 1,
+        "tone": 12000,
+        "mix": 0.4
+      }
+    }
+  ]
+}

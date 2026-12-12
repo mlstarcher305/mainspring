@@ -1,0 +1,75 @@
+{
+  "format": "signalbox-presets",
+  "presets": [
+    {
+      "name": "Small room",
+      "values": {
+        "decay": 0.6,
+        "low decay ratio": 1,
+        "damping": 5000,
+        "predelay": 20,
+        "mix": 0.2
+      }
+    },
+    {
+      "name": "Hall",
+      "values": {
+        "decay": 2.8,
+        "low decay ratio": 1.4,
+        "damping": 6500,
+        "predelay": 35,
+        "mix": 0.25
+      }
+    },
+    {
+      "name": "Plate",
+      "values": {
+        "decay": 1.6,
+        "low decay ratio": 0.8,
+        "damping": 11000,
+        "predelay": 20,
+        "mix": 0.25
+      }
+    },
+    {
+      "name": "Cathedral",
+      "values": {
+        "decay": 7,
+        "low decay ratio": 1.6,
+        "damping": 4500,
+        "predelay": 70,
+        "mix": 0.35
+      }
+    },
+    {
+      "name": "Dark and long",
+      "values": {
+        "decay": 5,
+        "low decay ratio": 2,
+        "damping": 2200,
+        "predelay": 40,
+        "mix": 0.3
+      }
+    },
+    {
+      "name": "Drum room",
+      "values": {
+        "decay": 0.9,
+        "low decay ratio": 0.7,
+        "damping": 8000,
+        "predelay": 20,
+        "mix": 0.15
+      }
+    },
+    {
+      "name": "All wet, for a send",
+      "values": {
+        "decay": 2.4,
+        "low decay ratio": 1.2,
+        "damping": 6000,
+        "predelay": 30,
+        "mix": 1
+      }
+    }
+  ]
+}

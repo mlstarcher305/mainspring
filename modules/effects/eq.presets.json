@@ -1,0 +1,78 @@
+{
+  "format": "signalbox-presets",
+  "presets": [
+    {
+      "name": "Flat",
+      "values": {}
+    },
+    {
+      "name": "Rumble cut",
+      "values": {
+        "low cut": 80
+      }
+    },
+    {
+      "name": "Vocal presence",
+      "values": {
+        "low cut": 90,
+        "low gain": -2,
+        "low freq": 250,
+        "mid gain": 3,
+        "mid freq": 3500,
+        "mid Q": 1,
+        "high gain": 2,
+        "high freq": 10000
+      }
+    },
+    {
+      "name": "Warm",
+      "values": {
+        "low gain": 3,
+        "low freq": 150,
+        "high gain": -3,
+        "high freq": 7000
+      }
+    },
+    {
+      "name": "Bright",
+      "values": {
+        "high gain": 5,
+        "high freq": 8000
+      }
+    },
+    {
+      "name": "Telephone",
+      "values": {
+        "low cut": 400,
+        "mid gain": 6,
+        "mid freq": 1500,
+        "mid Q": 1.2,
+        "high cut": 3200
+      }
+    },
+    {
+      "name": "Scoop the mids",
+      "values": {
+        "low gain": 3,
+        "low freq": 100,
+        "mid gain": -6,
+        "mid freq": 600,
+        "mid Q": 0.8,
+        "high gain": 3,
+        "high freq": 7000
+      }
+    },
+    {
+      "name": "Kick, thump and click",
+      "values": {
+        "low gain": 4,
+        "low freq": 70,
+        "mid gain": -5,
+        "mid freq": 350,
+        "mid Q": 1.4,
+        "high gain": 4,
+        "high freq": 4000
+      }
+    }
+  ]
+}

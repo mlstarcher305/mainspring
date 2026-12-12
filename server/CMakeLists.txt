@@ -58,6 +58,7 @@ add_library(signalbox_api STATIC
   src/ExtensionHost.cpp
   src/ApiHost.cpp
   src/ApiHostLibrary.cpp
+  src/ApiHostPresets.cpp
   src/ApiHostSamples.cpp
   src/Themes.cpp
   src/Layouts.cpp

@@ -1,0 +1,12 @@
+{
+  "format": "signalbox-presets",
+  "presets": [
+    { "name": "Robot", "values": { "response": 20, "shift": 0, "noise": 0.1, "gain": 18, "mix": 1 } },
+    { "name": "Clear words", "values": { "response": 10, "shift": 0, "noise": 0.35, "gain": 18, "mix": 1 } },
+    { "name": "Smooth choir", "values": { "response": 120, "shift": 0, "noise": 0, "gain": 20, "mix": 1 } },
+    { "name": "Small and bright", "values": { "response": 20, "shift": 5, "noise": 0.15, "gain": 18, "mix": 1 } },
+    { "name": "Giant", "values": { "response": 40, "shift": -7, "noise": 0.05, "gain": 20, "mix": 1 } },
+    { "name": "Whisper", "values": { "response": 15, "shift": 0, "noise": 1, "gain": 16, "mix": 1 } },
+    { "name": "Under the track", "values": { "response": 30, "shift": 0, "noise": 0.1, "gain": 18, "mix": 0.5 } }
+  ]
+}

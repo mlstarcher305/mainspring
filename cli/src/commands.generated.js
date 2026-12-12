@@ -2630,6 +2630,139 @@ export const commands = [
     }
   },
   {
+    "namespace": "mixer",
+    "verb": "presets",
+    "method": "mixer.presets",
+    "summary": "List the presets of the sound module in a slot.",
+    "description": "Presets are named sets of parameter values for a Faust or WebAssembly module. A module brings its own in a NAME.presets.json file beside it, and people save more with mixer.savePreset. A slot that holds something else (a built-in, a plugin, an empty slot) has none, and canSave is false for it. Sorted by name; a saved preset hides a module's preset of the same name.",
+    "params": [
+      {
+        "name": "strip",
+        "flag": "strip",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "A track id, a bus id or \"master\"."
+      },
+      {
+        "name": "slot",
+        "flag": "slot",
+        "required": true,
+        "positional": true,
+        "type": "integer",
+        "description": "The slot: 0 (instrument) and up on tracks, 0 and up on buses."
+      }
+    ],
+    "example": {
+      "name": "A built-in synth has no presets",
+      "argv": [
+        "mixer",
+        "presets",
+        "bells",
+        "0"
+      ]
+    }
+  },
+  {
+    "namespace": "mixer",
+    "verb": "apply-preset",
+    "method": "mixer.applyPreset",
+    "summary": "Set a slot's parameters from one of its presets.",
+    "description": "Every parameter the preset names is set, and every other parameter of the module goes back to where the module starts, so a preset always gives the same sound. Values the module does not have are skipped. The whole change is one undo step. Read the new values with mixer.parameters.",
+    "params": [
+      {
+        "name": "strip",
+        "flag": "strip",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "A track id, a bus id or \"master\"."
+      },
+      {
+        "name": "slot",
+        "flag": "slot",
+        "required": true,
+        "positional": true,
+        "type": "integer",
+        "description": "The slot: 0 (instrument) and up on tracks, 0 and up on buses."
+      },
+      {
+        "name": "name",
+        "flag": "name",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The preset's name, from mixer.presets."
+      }
+    ]
+  },
+  {
+    "namespace": "mixer",
+    "verb": "save-preset",
+    "method": "mixer.savePreset",
+    "summary": "Save a slot's parameter values as a preset.",
+    "description": "Writes the current value of every parameter to a file in the presets folder of this computer (~/.signalbox/presets/MODULE/NAME.json), where every project finds it. Saving under a name that exists replaces that preset; a module's own presets are never changed, a saved one of the same name is shown instead. The name is also the file's name, so it cannot hold / \\ : * ? \" < > |.",
+    "params": [
+      {
+        "name": "strip",
+        "flag": "strip",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "A track id, a bus id or \"master\"."
+      },
+      {
+        "name": "slot",
+        "flag": "slot",
+        "required": true,
+        "positional": true,
+        "type": "integer",
+        "description": "The slot: 0 (instrument) and up on tracks, 0 and up on buses."
+      },
+      {
+        "name": "name",
+        "flag": "name",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "What to call the preset."
+      }
+    ]
+  },
+  {
+    "namespace": "mixer",
+    "verb": "remove-preset",
+    "method": "mixer.removePreset",
+    "summary": "Remove a preset someone saved.",
+    "description": "Moves the preset's file to ~/.signalbox/removed, so a slip can be undone by moving it back. Presets that came with a module stay; if a saved preset was hiding one of those, the module's own shows again.",
+    "params": [
+      {
+        "name": "strip",
+        "flag": "strip",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "A track id, a bus id or \"master\"."
+      },
+      {
+        "name": "slot",
+        "flag": "slot",
+        "required": true,
+        "positional": true,
+        "type": "integer",
+        "description": "The slot: 0 (instrument) and up on tracks, 0 and up on buses."
+      },
+      {
+        "name": "name",
+        "flag": "name",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The preset's name, from mixer.presets."
+      }
+    ]
+  },
+  {
     "namespace": "export",
     "verb": "start",
     "method": "export.start",

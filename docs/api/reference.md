@@ -4589,6 +4589,187 @@ await ms.mixer.setParameter({ strip: "bells", slot: 0, id: "nope", value: 1 });
 // error 1001
 ```
 
+### mixer.presets
+
+List the presets of the sound module in a slot. Presets are named sets of parameter values for a Faust or WebAssembly module. A module brings its own in a NAME.presets.json file beside it, and people save more with mixer.savePreset. A slot that holds something else (a built-in, a plugin, an empty slot) has none, and canSave is false for it. Sorted by name; a saved preset hides a module's preset of the same name.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `strip` | `StripId` | yes | A track id, a bus id or "master". (1 to 64 characters) |
+| `slot` | `number` | yes | The slot: 0 (instrument) and up on tracks, 0 and up on buses. (≥ 0, ≤ 127) |
+
+Result: `{ presets: Preset[]; /** Whether mixer.savePreset works for this slot. */ canSave: boolean; }`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.)
+
+OSC: not available.
+
+Example, A built-in synth has no presets:
+
+```ts
+await ms.mixer.presets({ strip: "bells", slot: 0 });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "mixer.presets",
+  "params": {
+    "strip": "bells",
+    "slot": 0
+  }
+}
+```
+
+```json
+{
+  "presets": [],
+  "canSave": false
+}
+```
+
+Example, No such slot:
+
+```ts
+await ms.mixer.presets({ strip: "bells", slot: 99 });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "mixer.presets",
+  "params": {
+    "strip": "bells",
+    "slot": 99
+  }
+}
+```
+
+```json
+// error 1001
+```
+
+### mixer.applyPreset
+
+Set a slot's parameters from one of its presets. Every parameter the preset names is set, and every other parameter of the module goes back to where the module starts, so a preset always gives the same sound. Values the module does not have are skipped. The whole change is one undo step. Read the new values with mixer.parameters.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `strip` | `StripId` | yes | A track id, a bus id or "master". (1 to 64 characters) |
+| `slot` | `number` | yes | The slot: 0 (instrument) and up on tracks, 0 and up on buses. (≥ 0, ≤ 127) |
+| `name` | `string` | yes | The preset's name, from mixer.presets. (1 to 80 characters) |
+
+Result: `{ name: string; source: "module" | "user"; /** How many of the preset's values the module took. */ set: number; }`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.)
+
+OSC: `/signalbox/mixer/applyPreset` with arguments `strip`, `slot`, `name`
+
+Sends: `mixer.changed`
+
+Example, An unknown preset is not found:
+
+```ts
+await ms.mixer.applyPreset({ strip: "bells", slot: 0, name: "Glass" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "mixer.applyPreset",
+  "params": {
+    "strip": "bells",
+    "slot": 0,
+    "name": "Glass"
+  }
+}
+```
+
+```json
+// error 1001
+```
+
+### mixer.savePreset
+
+Save a slot's parameter values as a preset. Writes the current value of every parameter to a file in the presets folder of this computer (~/.signalbox/presets/MODULE/NAME.json), where every project finds it. Saving under a name that exists replaces that preset; a module's own presets are never changed, a saved one of the same name is shown instead. The name is also the file's name, so it cannot hold / \ : * ? " < > |.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `strip` | `StripId` | yes | A track id, a bus id or "master". (1 to 64 characters) |
+| `slot` | `number` | yes | The slot: 0 (instrument) and up on tracks, 0 and up on buses. (≥ 0, ≤ 127) |
+| `name` | `string` | yes | What to call the preset. (1 to 80 characters) |
+
+Result: `{ name: string; source: "user"; /** The file it was written to. */ path: string; }`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1003 Capability unavailable (This server was built without the capability the call needs.); 1006 Failed (A file operation failed; the message says why.)
+
+OSC: not available.
+
+Example, A built-in synth takes no presets:
+
+```ts
+await ms.mixer.savePreset({ strip: "bells", slot: 0, name: "Glass" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "mixer.savePreset",
+  "params": {
+    "strip": "bells",
+    "slot": 0,
+    "name": "Glass"
+  }
+}
+```
+
+```json
+// error 1004
+```
+
+### mixer.removePreset
+
+Remove a preset someone saved. Moves the preset's file to ~/.signalbox/removed, so a slip can be undone by moving it back. Presets that came with a module stay; if a saved preset was hiding one of those, the module's own shows again.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `strip` | `StripId` | yes | A track id, a bus id or "master". (1 to 64 characters) |
+| `slot` | `number` | yes | The slot: 0 (instrument) and up on tracks, 0 and up on buses. (≥ 0, ≤ 127) |
+| `name` | `string` | yes | The preset's name, from mixer.presets. (1 to 80 characters) |
+
+Result: `{ /** The name of the preset that was removed. */ removed: string; /** Where its file is now. */ movedTo: string; }`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.)
+
+OSC: not available.
+
+Example, An unknown preset is not found:
+
+```ts
+await ms.mixer.removePreset({ strip: "bells", slot: 0, name: "Glass" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "mixer.removePreset",
+  "params": {
+    "strip": "bells",
+    "slot": 0,
+    "name": "Glass"
+  }
+}
+```
+
+```json
+// error 1001
+```
+
 ### export.start
 
 Render the project to audio files: the mix, and optionally stems and chosen groups. Rendering happens offline, in the background, faster than real time, while you keep playing. It renders a copy of the project as it is when you call. export.progress reports progress and the files when it is done. Only from programs on this computer.
@@ -19153,6 +19334,19 @@ type PadEffect = {
   pluginId?: string;
   /** For plugins: run it in its own process. */
   sandbox?: boolean;
+};
+```
+
+### Preset
+
+A named set of parameter values for a sound module.
+
+```ts
+type Preset = {
+  /** The preset's name, as shown in menus. */
+  name: string;
+  /** "module": it came with the module (the NAME.presets.json file beside it). "user": someone saved it on this computer. */
+  source: "module" | "user";
 };
 ```
 

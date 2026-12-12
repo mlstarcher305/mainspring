@@ -1532,6 +1532,13 @@ export interface PadEffect {
     /** For plugins: run it in its own process. */
     sandbox?: boolean;
 }
+/** A named set of parameter values for a sound module. */
+export interface Preset {
+    /** The preset's name, as shown in menus. */
+    name: string;
+    /** "module": it came with the module (the NAME.presets.json file beside it). "user": someone saved it on this computer. */
+    source: "module" | "user";
+}
 /** Parameters of session.hello. */
 export interface SessionHelloParams {
     /** A short name for your program, shown in Signalbox's log. */
@@ -2235,6 +2242,67 @@ export interface MixerSetParameterParams {
 }
 /** Result of mixer.setParameter. */
 export type MixerSetParameterResult = Parameter;
+/** Parameters of mixer.presets. */
+export interface MixerPresetsParams {
+    /** A track id, a bus id or "master". */
+    strip: StripId;
+    /** The slot: 0 (instrument) and up on tracks, 0 and up on buses. */
+    slot: number;
+}
+/** Result of mixer.presets. */
+export type MixerPresetsResult = {
+    presets: Preset[];
+    /** Whether mixer.savePreset works for this slot. */
+    canSave: boolean;
+};
+/** Parameters of mixer.applyPreset. */
+export interface MixerApplyPresetParams {
+    /** A track id, a bus id or "master". */
+    strip: StripId;
+    /** The slot: 0 (instrument) and up on tracks, 0 and up on buses. */
+    slot: number;
+    /** The preset's name, from mixer.presets. */
+    name: string;
+}
+/** Result of mixer.applyPreset. */
+export type MixerApplyPresetResult = {
+    name: string;
+    source: "module" | "user";
+    /** How many of the preset's values the module took. */
+    set: number;
+};
+/** Parameters of mixer.savePreset. */
+export interface MixerSavePresetParams {
+    /** A track id, a bus id or "master". */
+    strip: StripId;
+    /** The slot: 0 (instrument) and up on tracks, 0 and up on buses. */
+    slot: number;
+    /** What to call the preset. */
+    name: string;
+}
+/** Result of mixer.savePreset. */
+export type MixerSavePresetResult = {
+    name: string;
+    source: "user";
+    /** The file it was written to. */
+    path: string;
+};
+/** Parameters of mixer.removePreset. */
+export interface MixerRemovePresetParams {
+    /** A track id, a bus id or "master". */
+    strip: StripId;
+    /** The slot: 0 (instrument) and up on tracks, 0 and up on buses. */
+    slot: number;
+    /** The preset's name, from mixer.presets. */
+    name: string;
+}
+/** Result of mixer.removePreset. */
+export type MixerRemovePresetResult = {
+    /** The name of the preset that was removed. */
+    removed: string;
+    /** Where its file is now. */
+    movedTo: string;
+};
 /** Parameters of export.start. */
 export interface ExportStartParams {
     /** Where the files go; created if needed. */
@@ -4264,6 +4332,22 @@ export interface Methods {
         params: MixerSetParameterParams;
         result: MixerSetParameterResult;
     };
+    "mixer.presets": {
+        params: MixerPresetsParams;
+        result: MixerPresetsResult;
+    };
+    "mixer.applyPreset": {
+        params: MixerApplyPresetParams;
+        result: MixerApplyPresetResult;
+    };
+    "mixer.savePreset": {
+        params: MixerSavePresetParams;
+        result: MixerSavePresetResult;
+    };
+    "mixer.removePreset": {
+        params: MixerRemovePresetParams;
+        result: MixerRemovePresetResult;
+    };
     "export.start": {
         params: ExportStartParams;
         result: ExportStartResult;
@@ -5585,6 +5669,30 @@ export declare class GeneratedApi {
          * Errors: NotFound.
          */
         setParameter: (params: MixerSetParameterParams) => Promise<MixerSetParameterResult>;
+        /**
+         * List the presets of the sound module in a slot.
+         * Presets are named sets of parameter values for a Faust or WebAssembly module. A module brings its own in a NAME.presets.json file beside it, and people save more with mixer.savePreset. A slot that holds something else (a built-in, a plugin, an empty slot) has none, and canSave is false for it. Sorted by name; a saved preset hides a module's preset of the same name.
+         * Errors: NotFound.
+         */
+        presets: (params: MixerPresetsParams) => Promise<MixerPresetsResult>;
+        /**
+         * Set a slot's parameters from one of its presets.
+         * Every parameter the preset names is set, and every other parameter of the module goes back to where the module starts, so a preset always gives the same sound. Values the module does not have are skipped. The whole change is one undo step. Read the new values with mixer.parameters.
+         * Errors: NotFound.
+         */
+        applyPreset: (params: MixerApplyPresetParams) => Promise<MixerApplyPresetResult>;
+        /**
+         * Save a slot's parameter values as a preset.
+         * Writes the current value of every parameter to a file in the presets folder of this computer (~/.signalbox/presets/MODULE/NAME.json), where every project finds it. Saving under a name that exists replaces that preset; a module's own presets are never changed, a saved one of the same name is shown instead. The name is also the file's name, so it cannot hold / \ : * ? " < > |.
+         * Errors: NotFound, InvalidValue, Unavailable, Failed.
+         */
+        savePreset: (params: MixerSavePresetParams) => Promise<MixerSavePresetResult>;
+        /**
+         * Remove a preset someone saved.
+         * Moves the preset's file to ~/.signalbox/removed, so a slip can be undone by moving it back. Presets that came with a module stay; if a saved preset was hiding one of those, the module's own shows again.
+         * Errors: NotFound, InvalidValue.
+         */
+        removePreset: (params: MixerRemovePresetParams) => Promise<MixerRemovePresetResult>;
         /**
          * List a strip's controls: its faders, knobs and toggles, with their units and values.
          * Audio and MIDI tracks have gain (dB), pan, mute, solo and a knob per send in use; buses and master gain, pan and mute; VCA groups gain and mute. An extension's track kind declares its own list, and any parameter can be pinned.

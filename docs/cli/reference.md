@@ -1116,6 +1116,59 @@ Example, brighten the bells:
 signalbox mixer set-parameter bells 0 tone 0.8
 ```
 
+### signalbox mixer presets
+
+List the presets of the sound module in a slot.
+
+```
+signalbox mixer presets <strip> <slot>
+```
+
+- `<strip>` (string): A track id, a bus id or "master".
+- `<slot>` (integer): The slot: 0 (instrument) and up on tracks, 0 and up on buses.
+
+Example, a built-in synth has no presets:
+
+```sh
+signalbox mixer presets bells 0
+```
+
+### signalbox mixer apply-preset
+
+Set a slot's parameters from one of its presets.
+
+```
+signalbox mixer apply-preset <strip> <slot> <name>
+```
+
+- `<strip>` (string): A track id, a bus id or "master".
+- `<slot>` (integer): The slot: 0 (instrument) and up on tracks, 0 and up on buses.
+- `<name>` (string): The preset's name, from mixer.presets.
+
+### signalbox mixer save-preset
+
+Save a slot's parameter values as a preset.
+
+```
+signalbox mixer save-preset <strip> <slot> <name>
+```
+
+- `<strip>` (string): A track id, a bus id or "master".
+- `<slot>` (integer): The slot: 0 (instrument) and up on tracks, 0 and up on buses.
+- `<name>` (string): What to call the preset.
+
+### signalbox mixer remove-preset
+
+Remove a preset someone saved.
+
+```
+signalbox mixer remove-preset <strip> <slot> <name>
+```
+
+- `<strip>` (string): A track id, a bus id or "master".
+- `<slot>` (integer): The slot: 0 (instrument) and up on tracks, 0 and up on buses.
+- `<name>` (string): The preset's name, from mixer.presets.
+
 ## export
 
 ### signalbox export start

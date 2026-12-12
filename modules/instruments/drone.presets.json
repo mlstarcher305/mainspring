@@ -1,0 +1,12 @@
+{
+  "format": "signalbox-presets",
+  "presets": [
+    { "name": "Slow bed", "values": { "attack": 3, "release": 5, "harmonics": 0.5, "sub": 0.2, "drift": 6, "motion": 0.5, "air": 0.1 } },
+    { "name": "Pure", "values": { "attack": 2, "release": 4, "harmonics": 0, "sub": 0, "drift": 2, "motion": 0, "air": 0 } },
+    { "name": "Deep hum", "values": { "attack": 5, "release": 8, "harmonics": 0.2, "sub": 1, "drift": 4, "motion": 0.3, "air": 0 } },
+    { "name": "Glass organ", "values": { "attack": 0.4, "release": 3, "harmonics": 1, "sub": 0, "drift": 3, "motion": 0.7, "air": 0.05 } },
+    { "name": "Breath", "values": { "attack": 4, "release": 6, "harmonics": 0.3, "sub": 0.1, "drift": 8, "motion": 0.6, "air": 0.8 } },
+    { "name": "Unsteady", "values": { "attack": 6, "release": 10, "harmonics": 0.7, "sub": 0.4, "drift": 30, "motion": 1, "air": 0.2 } },
+    { "name": "Twenty second swell", "values": { "attack": 20, "release": 20, "harmonics": 0.6, "sub": 0.3, "drift": 8, "motion": 0.5, "air": 0.15 } }
+  ]
+}

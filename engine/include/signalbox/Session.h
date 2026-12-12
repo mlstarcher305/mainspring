@@ -1013,6 +1013,12 @@ public:
     // with nothing to show. Cheap: made to be read many times a second.
     std::vector<ReadoutValueInfo> readouts(const std::string& strip, int slot) const;
     bool setParameter(const std::string& strip, int slot, const std::string& paramId, float value, std::string& error);
+    // Sets several parameters of one slot as one undo step (a preset). Ids
+    // the device does not have are skipped; with `othersToDefault` every
+    // parameter not named goes back to where the device starts. Returns how
+    // many were named and set, or -1 with `error` when there is no such slot.
+    int setParameters(const std::string& strip, int slot, const std::map<std::string, float>& values,
+                      bool othersToDefault, std::string& error);
     // Samples from the timeline to the outputs (delay compensation).
     int mixLatency() const;
 

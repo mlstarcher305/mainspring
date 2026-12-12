@@ -1,0 +1,13 @@
+{
+  "format": "signalbox-presets",
+  "presets": [
+    { "name": "Bell", "values": { "mode": 0, "frequency": 440, "mix": 1 } },
+    { "name": "Robot voice", "values": { "mode": 0, "frequency": 60, "mix": 1 } },
+    { "name": "Tremolo", "values": { "mode": 0, "frequency": 6, "mix": 0.5 } },
+    { "name": "Shimmer", "values": { "mode": 1, "frequency": 3, "spread": 1, "mix": 0.5 } },
+    { "name": "Slow beating", "values": { "mode": 1, "frequency": 0.5, "mix": 0.5 } },
+    { "name": "Metal, shifted up", "values": { "mode": 1, "frequency": 350, "mix": 1 } },
+    { "name": "Sinking", "values": { "mode": 2, "frequency": 80, "spread": 0.5, "mix": 1 } },
+    { "name": "Wide clang", "values": { "mode": 0, "frequency": 900, "spread": 1, "mix": 0.7 } }
+  ]
+}

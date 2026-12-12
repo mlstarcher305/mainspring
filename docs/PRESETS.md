@@ -1,0 +1,105 @@
+# Presets for instruments and effects
+
+A preset is a named set of parameter values for a sound module: "Jazz" for the Organ, "Acid" for the Bass.
+Picking one sets every knob of the module at once. The Faust and WebAssembly modules that come with
+Signalbox, and the ones you write, all take presets. (Plugins keep their own presets, see
+[PLUGINS.md](PLUGINS.md); drum kits and racks have theirs in [DRUMS.md](DRUMS.md) and [RACKS.md](RACKS.md).)
+
+## Using them
+
+Open the menu of the slot that holds the module: the instrument button on a track's header, or an effect
+slot's menu on a track or a group. **Presets** lists the module's presets. Picking one is a single undo step.
+
+**Save preset...** keeps the current values under a name of your choice, for every project on this
+computer. **Remove** takes one of your own presets away; its file moves to `~/.signalbox/removed`, so a slip
+can be undone by moving it back.
+
+A preset sets every parameter of the module: the ones it names get its values, and the rest go back to where
+the module starts. The same preset therefore always gives the same sound, whatever the knobs were before.
+
+## What comes with Signalbox
+
+| Module | Presets |
+| --- | --- |
+| Organ | Jazz, Gospel, Rock, Ballad, Whistle, Reggae bubble, Church, Bass pedals |
+| Electric Piano | Classic, Mellow, Bark, Bell ballad, Dry, Wide sway, Short clav-like |
+| Bass | Acid, Square acid, Sub, Round, Pluck, Growl, Long slide |
+| Strings | Section, Slow pad, Bright ensemble, Solo line, Dark cellos, Glass |
+| Simple Synth | Start, Soft pad, Pluck, Hollow lead, Brass, Fat bass, Squelch |
+| Drone | Slow bed, Pure, Deep hum, Glass organ, Breath, Unsteady, Twenty second swell |
+
+The bundled effects have them too:
+
+| Effect | Presets |
+| --- | --- |
+| Auto Wah | Funk guitar, Quack, Slow and vocal, Bass bubble, Closes when loud |
+| Chorus | Classic, Subtle width, Thick, Fast shimmer, Mono wobble |
+| Compressor | Gentle glue, Vocal, Bass hold, Drum punch, Smash, mixed in, Catch the peaks |
+| Crush | Old sampler, Eight bit, Game console, Ringing, Buzz, A little dirt |
+| De-esser | Voice, Deep voice, Bright voice, Heavy, Tame the cymbals, Soften a harsh guitar |
+| Delay | Eighth ping pong, Dotted eighth, Quarter note, Slapback, Dub, Triplet shimmer, Doubler |
+| EQ | Flat, Rumble cut, Vocal presence, Warm, Bright, Telephone, Scoop the mids, Kick, thump and click |
+| Filter | Low-pass, Slow sweep over four bars, Wobble on the quarter, Eighth note chop, Thin it out, Radio, Whistling peak |
+| Flanger | Jet, Slow metal, Hollow, Fast warble, Thicken |
+| Freeze | Hold the chord, Slow pad underneath, Stop on a moment, Buzzing drone, Long wash |
+| Gate | Quiet the gaps, Tight drum, Turn down, not off, Chop the tail |
+| Overdrive | Warm it up, Crunch, Fuzz, Bright edge, Bass grit, Dark and heavy |
+| Phaser | Slow sweep, Deep and ringing, Fast swirl, Barely there, Low growl |
+| Pitch Shifter | Fifth above, Octave up, Octave down, Two octaves down, Doubler, Climbing octaves, Sinking fifths, Chipmunk |
+| Resonator | Major chord on drums, Minor, long, Open fifths, Deep octaves, Glass, Short and tuned, Seventh, strings only, Dark drone |
+| Reverb | Small room, Hall, Plate, Cathedral, Dark and long, Drum room, All wet, for a send |
+| Ring Mod | Bell, Robot voice, Tremolo, Shimmer, Slow beating, Metal, shifted up, Sinking, Wide clang |
+| Tape | Light, Warm, Worn cassette, Hot, Wobble only |
+| Transient | Punch, Tight, Punch and tight, Soften, Bring up the room |
+| Tremolo | Eighths, Slow swell, Chopper, Triplet throb, Auto-pan, Fast pan, Amp tremolo |
+| Vocoder | Robot, Clear words, Smooth choir, Small and bright, Giant, Whisper, Under the track |
+
+## Where they are kept
+
+**Presets that come with a module** sit in one file beside it with the same name: for `organ.dsp` that is
+`organ.presets.json`. Whoever writes a module ships its sounds this way, in the modules folder or inside an
+extension:
+
+```json
+{
+  "format": "signalbox-presets",
+  "presets": [
+    { "name": "Jazz", "values": { "drawbar 16": 8, "drawbar 8": 8, "percussion": 0.7, "rotary": 1 } },
+    { "name": "As it starts", "values": {} }
+  ]
+}
+```
+
+`values` maps parameter ids (what `mixer.parameters` lists) to numbers. Ids the module does not have are
+skipped and values outside a parameter's range are brought inside it, so a preset file written for an older
+version of a module still loads.
+
+**Presets you save** are one file each in `~/.signalbox/presets/MODULE/NAME.json`, where MODULE is the
+module's file name without its ending (`organ`). A saved preset with the same name as one of the module's own
+is shown in its place; the module's file is never changed. A preset's name is also its file's name, so it
+cannot hold `/ \ : * ? " < > |`.
+
+## From a program
+
+| Call | Does |
+| --- | --- |
+| `mixer.presets {strip, slot}` | Lists the presets (`name`, and `source`: `module` or `user`) and says whether the slot can save any (`canSave`) |
+| `mixer.applyPreset {strip, slot, name}` | Sets the parameters, one undo step; answers how many values the module took |
+| `mixer.savePreset {strip, slot, name}` | Writes the current values to the presets folder |
+| `mixer.removePreset {strip, slot, name}` | Moves one of your own presets to `~/.signalbox/removed` |
+
+```sh
+signalbox mixer presets t2 0
+signalbox mixer apply-preset t2 0 Gospel
+```
+
+A slot that holds something other than a module file (a built-in, a plugin, Faust code typed in) lists no
+presets and cannot save one.
+
+## For people changing the code
+
+`Session::setParameters` (engine) sets a preset's values as one undo step. The calls live in
+`server/src/ApiHostPresets.cpp`; the app's menu (`MainComponent::addModulePresetItems`) uses the same calls.
+Tests: `tests/contract/presets.test.mjs`, the engine test "a preset sets several parameters as one undo
+step", and the modules test that checks every `.presets.json` beside a bundled module against the module's
+real parameters.

@@ -13,6 +13,7 @@ and Signalbox reloads it while it plays. They are meant to be read and taken apa
 | Organ | `modules/instruments/organ.dsp` | Drawbar organ: nine drawbars, percussion, key click, vibrato and chorus, a turning speaker and drive, 16 voices |
 | Bass | `modules/instruments/bass.dsp` | One note at a time with a slide between held notes, a filter that snaps shut and accents: acid lines and sub basses |
 | Strings | `modules/instruments/strings.dsp` | String machine pad: slow swell, long release and an ensemble that turns plain waves into a section, 12 voices |
+| Drone | `modules/instruments/drone.dsp` | Long, slowly moving pure tones for beds and swells: each tone wanders in pitch and level, attacks up to 20 seconds, 8 voices |
 | EQ | `modules/effects/eq.dsp` | Low cut, low shelf, mid bell, high shelf, high cut |
 | Compressor | `modules/effects/compressor.dsp` | Stereo-linked compressor with soft knee and mix |
 | Tempo Delay | `modules/effects/delay.dsp` | Ping-pong echo synced to the track's own clock |
@@ -30,6 +31,15 @@ and Signalbox reloads it while it plays. They are meant to be read and taken apa
 | Crush | `modules/effects/crush.dsp` | Fewer bits and fewer samples a second, like an old sampler (bits, rate, mix) |
 | Auto Wah | `modules/effects/autowah.dsp` | A resonant filter that opens when you play harder (sensitivity, low, range, resonance, attack, release, direction, mix) |
 | Transient Shaper | `modules/effects/transient.dsp` | Turns the start and the tail of each hit up or down separately, with no threshold (attack, sustain, gain) |
+| De-esser | `modules/effects/deesser.dsp` | Turns down sharp "s" sounds and cymbal fizz, and nothing else: frequency, threshold, range, release, listen |
+| Ring Mod | `modules/effects/ringmod.dsp` | Ring modulator and frequency shifter: bells, robots, shimmer and metal (mode, frequency, spread, mix) |
+| Resonator | `modules/effects/resonator.dsp` | Four tuned strings that ring a chord when sound passes through (note, chord, decay, tone, spread, mix) |
+| Pitch Shifter | `modules/effects/pitch.dsp` | Moves the sound up or down in pitch without changing its length (pitch, fine, grain, feedback, mix) |
+| Vocoder | `modules/effects/vocoder.dsp` | Makes the track talk: sixteen bands of the track, each as loud as the same band of a key track, usually a voice (response, shift, noise, gain, mix) |
+| Freeze | `modules/effects/freeze.dsp` | Holds the last moment of sound for as long as `freeze` is on (freeze, length, fade, live, level) |
+
+The instruments and most of the effects come with presets, and you can save your own for any
+module: see [PRESETS.md](PRESETS.md).
 
 Want to hear them before opening the app? The Mac download has short renders of each one in
 `modules/renders/` (the same files the automated tests compare against).
@@ -145,6 +155,23 @@ to the next; leave a gap and each note starts on its own pitch.
 
 Each note's own pressure swells and brightens that note; timbre brightens or darkens it.
 
+### Drone
+
+| Parameter | Range | Start | What it does |
+| --- | --- | --- | --- |
+| attack | 0.01 to 20 s | 3 | How slowly a note swells in |
+| release | 0.01 to 30 s | 5 | How long it takes to go after the key comes up |
+| harmonics | 0 to 1 | 0.5 | 0 = the pure note alone, 1 = the octave, the fifth above it and the next octave as well |
+| sub | 0 to 1 | 0.2 | How much of the octave below is added |
+| drift | 0 to 30 cents | 6 | How far each tone wanders in pitch |
+| motion | 0 to 1 | 0.5 | How much the tones swell and fade against each other |
+| air | 0 to 1 | 0.1 | Breath: noise around the note |
+| width | 0 to 1 | 0.7 | 0 = the same on both sides, 1 = wide |
+| volume | -60 to 6 dB | -12 | Output level |
+
+Every note moves at speeds of its own, so a held chord never stands still. Each note's own pressure and
+timbre bring in the upper tones.
+
 ### EQ
 
 | Parameter | Range | Start | What it does |
@@ -231,6 +258,87 @@ turn `mix` down so the original comes through beside the driven sound.
 | release | 5 to 2000 ms | 120 | How fast it closes after that |
 
 Both sides open and close together, from the louder of the two.
+
+### De-esser
+
+| Parameter | Range | Start | What it does |
+| --- | --- | --- | --- |
+| frequency | 2000 to 12000 Hz | 6000 | Where the sound is split; only what is above can be turned down |
+| threshold | -60 to 0 dB | -30 | The top part is turned down when it is louder than this |
+| range | 0 to 24 dB | 12 | The most it is ever turned down |
+| release | 10 to 500 ms | 60 | How fast it comes back |
+| listen | 0 or 1 | 0 | 1 plays only the top part, to find the right frequency |
+
+The device card shows how far the top is being turned down. Set `listen` to 1, move `frequency` until the
+"s" sounds are all you hear, set it back to 0, then lower `threshold` until they sit with the rest.
+
+### Ring Mod
+
+| Parameter | Range | Start | What it does |
+| --- | --- | --- | --- |
+| mode | 0 to 2 | 0 | 0 ring modulator, 1 shift up, 2 shift down |
+| frequency | 0.1 to 5000 Hz | 200 | The pitch of the sine wave the sound is multiplied by |
+| spread | 0 to 1 | 0 | Moves the right side's sine up to a fifth of the frequency above the left's |
+| mix | 0 to 1 | 1 | 0 is the original only, 1 the changed sound only |
+
+A ring modulator puts every pitch in the sound out twice, `frequency` above and below where it was; under
+20 Hz it is a tremolo. A shifter moves every pitch one way by the same number of Hz, which is not a musical
+interval: a shift of a few Hz mixed with the original shimmers, a large one turns chords into metal.
+
+### Resonator
+
+| Parameter | Range | Start | What it does |
+| --- | --- | --- | --- |
+| note | 24 to 84 | 48 | The chord's lowest note as a key number (60 is middle C) |
+| chord | 0 to 6 | 2 | 0 octaves, 1 fifths, 2 major, 3 minor, 4 fourth and fifth, 5 seventh, 6 minor seventh |
+| decay | 0.1 to 10 s | 2 | How long the strings ring |
+| tone | 0 to 1 | 0.6 | 0 is dull strings whose top fades first, 1 bright |
+| spread | 0 to 1 | 0.7 | 0 puts all four strings in the middle, 1 two a side |
+| mix | 0 to 1 | 0.5 | 0 is the original only, 1 the strings only |
+
+Put it after drums, noise or speech and they come out singing the chord. Automate `note` and `chord` to
+follow a song's changes.
+
+### Pitch Shifter
+
+| Parameter | Range | Start | What it does |
+| --- | --- | --- | --- |
+| pitch | -24 to 24 semitones | 7 | How far to move the sound |
+| fine | -100 to 100 cents | 0 | A further small move, for detuning and doubling |
+| grain | 20 to 200 ms | 60 | The length of each grain: short follows fast playing, long is smoother on low notes |
+| feedback | 0 to 0.9 | 0 | Sends the result round again, so each repeat climbs or sinks further |
+| mix | 0 to 1 | 0.5 | 0 is the original only, 1 the moved sound only |
+
+The moved sound arrives up to one grain late. It works best on single notes and voices; chords and drums
+pick up a flutter at the grain's rate.
+
+### Vocoder
+
+| Parameter | Range | Start | What it does |
+| --- | --- | --- | --- |
+| response | 5 to 200 ms | 30 | How quickly each band follows the key: short is crisp, long is smooth |
+| shift | -12 to 12 semitones | 0 | Moves the track's bands against the key's: up is smaller and brighter, down larger and darker |
+| noise | 0 to 1 | 0.1 | Hiss added to the track's sound so "s" and "t" come through |
+| gain | 0 to 36 dB | 18 | Makes up the level the bands take away |
+| mix | 0 to 1 | 1 | 0 is the track only, 1 the vocoder only |
+
+Put it on the track with the notes (a synth chord, a pad), then pick the track with the voice in the key
+menu on the device, the same way a compressor's sidechain is picked. The words come from the key and the
+notes from the track. A bright, full sound on the track works best; with no key picked the track only
+shapes itself.
+
+### Freeze
+
+| Parameter | Range | Start | What it does |
+| --- | --- | --- | --- |
+| freeze | 0 or 1 | 0 | 1 holds what was just heard, 0 lets it go |
+| length | 50 to 1000 ms | 300 | How much of the sound is held |
+| fade | 5 to 5000 ms | 100 | How long the held sound takes to come in and to go |
+| live | 0 to 1 | 1 | How loud the live sound stays while frozen |
+| level | -24 to 6 dB | 0 | How loud the held sound is |
+
+Learn `freeze` to a controller button or draw it in an automation lane. The held sound goes round in two
+overlapping grains, so there is no seam; play over it, or set `live` to 0 to stop on the moment.
 
 ### Flanger
 
