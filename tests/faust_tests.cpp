@@ -254,6 +254,47 @@ TEST_SUITE("faust") {
         CHECK(hertz({bend3}) == doctest::Approx(466.16).epsilon(0.005));
     }
 
+    TEST_CASE("an instrument's effect runs once on the mixed voices, and one that does not compile is reported") {
+        const std::string voice = "import(\"stdfaust.lib\");\ndeclare nvoices \"4\";\n"
+                                  "freq = hslider(\"freq\", 440, 20, 20000, 0.01);\ngate = button(\"gate\");\n"
+                                  "gain = hslider(\"gain\", 1, 0, 1, 0.01);\nprocess = os.osc(freq) * gate * 0.5;\n";
+        auto level = [](FaustCompileResult& r) {
+            REQUIRE_MESSAGE(r.processor, r.error);
+            r.processor->prepare(48000, 512);
+            const MidiEvent on{0, 0x90, 69, 127};
+            double top = 0.0, apart = 0.0;
+            for (int block = 0; block < 20; ++block) {
+                Stereo s(512);
+                r.processor->process(s.ptrs.data(), 2, 512, block == 0 ? std::span<const MidiEvent>(&on, 1) : std::span<const MidiEvent>(), {});
+                for (size_t i = 0; i < s.l.size(); ++i) {
+                    top = std::max(top, std::abs(double(s.l[i])));
+                    apart = std::max(apart, std::abs(double(s.l[i]) - s.r[i]));
+                }
+            }
+            return std::pair<double, double>{top, apart};
+        };
+        auto plain = compileFaust(voice, "plain", 48000);
+        CHECK(plain.warnings.empty());
+        CHECK(level(plain).first == doctest::Approx(0.5).epsilon(0.01));
+        // The word in a comment is not a definition.
+        auto comment = compileFaust(voice + "// no effect = here\n", "comment", 48000);
+        CHECK(comment.warnings.empty());
+
+        auto halved = compileFaust(voice + "effect = *(0.5);\n", "halved", 48000);
+        CHECK(halved.warnings.empty());
+        CHECK(level(halved).first == doctest::Approx(0.25).epsilon(0.01));
+        // A one-sided voice into a two-sided effect: the sides can differ.
+        auto sided = compileFaust(voice + "effect = _ <: _, *(0.5);\n", "sided", 48000);
+        CHECK(sided.warnings.empty());
+        CHECK(level(sided).second == doctest::Approx(0.25).epsilon(0.01));
+
+        auto broken = compileFaust(voice + "effect = *(nothingByThisName);\n", "broken", 48000);
+        REQUIRE(broken.warnings.size() == 1);
+        CHECK(broken.warnings[0].find("effect") != std::string::npos);
+        CHECK(broken.warnings[0].find("nothingByThisName") != std::string::npos);
+        CHECK(level(broken).first == doctest::Approx(0.5).epsilon(0.01));
+    }
+
     TEST_CASE("pressure and timbre reach the voice of their own channel through tagged controls") {
         auto r = compileFaust("declare nvoices \"4\";\n"
                               "freq = hslider(\"freq\", 440, 20, 20000, 0.01);\ngate = button(\"gate\");\n"
