@@ -2,7 +2,7 @@
 
 # signalbox command reference
 
-Every API method as a command (API 0.1.0). Required parameters are positional, in the order shown; optional ones are flags. Lists and objects are JSON (or `@file.json`, or `-` for stdin). Output is JSON unless you pass `--human`. See [the CLI guide](../guides/command-line.md) for options, exit codes and the extra commands (`watch`, `call`, `daemon`, `render`, `mcp`, `ext logs`).
+Every API method as a command (API 0.1.0). Required parameters are positional, in the order shown; optional ones are flags. Lists and objects are JSON (or `@file.json`, or `-` for stdin). Output is JSON unless you pass `--human`. See [the CLI guide](../guides/command-line.md) for options, exit codes and the extra commands (`watch`, `call`, `eval`, `run`, `ext new`, `ext logs`, `project diff`, `project merge`, `daemon`, `render`, `mcp`).
 
 ## session
 

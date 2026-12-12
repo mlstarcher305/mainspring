@@ -13,6 +13,23 @@ instead; [EXTENDING.md](../EXTENDING.md) says which and where to go.
 The rules this follows are in [EXTENSIONS.md](../EXTENSIONS.md). Finished
 examples are in [extensions/](../../extensions/README.md).
 
+## The short way: a starter
+
+`signalbox ext new` writes a small extension that installs and runs as it is, to change into your own:
+
+```sh
+signalbox ext new ~/signalbox-extensions/bar-counter --install     # a program (the default)
+signalbox ext new ~/signalbox-extensions/my-robot --kind driver    # sends signal tracks to a device
+signalbox ext new ~/signalbox-extensions/big-button --kind panel   # a page with controls
+```
+
+Each folder has the manifest, `main.js`, a `README.md` and an `AGENTS.md`: notes for a coding agent on
+what an extension may do, how to look up the API and how to try a change. With those in place, asking
+an agent "make this light a lamp on every downbeat" in that folder has what it needs. `--name` and
+`--id` set the name and the id (the default id is `local.<folder name>`).
+
+The rest of this page builds one by hand, which is the way to understand each part.
+
 ## 1. The folder and the manifest
 
 Make a folder anywhere, for example `~/signalbox-extensions/chord-stabs`, with

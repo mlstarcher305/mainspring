@@ -68,6 +68,11 @@ playing: false
 | `signalbox watch [event ...]` | Prints events as JSON lines until Ctrl-C. `--count N` and `--seconds S` stop sooner. With no names, watches the transport and the clocks. |
 | `signalbox call <method> [json]` | Calls any method by its API name: `signalbox call clocks.setTempo '{"clock":"a","bpm":90}'` |
 | `signalbox ext logs [id]` | Prints each extension's last 20 lines (`--lines N`), then follows its output (all extensions, or one). `signalbox extensions logs <id>` prints the recent lines once. |
+| `signalbox eval <code>` | Runs JavaScript with `sb`, the connected SDK, and prints the result as JSON: `signalbox eval "(await sb.tracks.list()).tracks.map(t => t.name)"`. An expression is awaited; statements work with `return`. The code can also come from `@file.js` or `-` (standard input). |
+| `signalbox run <script.mjs> [args]` | Runs a script file. A default export is called with `(sb, args)` and what it returns is printed. A script without one just runs, and can connect through `process.env.SIGNALBOX_SDK`. |
+| `signalbox ext new <folder>` | Writes a starter extension that runs as it is. `--kind program` (the default), `driver` or `panel`; `--name`, `--id`; `--install` installs it in the running Signalbox. See [Build an extension](build-an-extension.md). |
+| `signalbox project diff <a> <b>` | What changed between two saved projects, in musical terms. Needs no running Signalbox. See [Comparing and merging](../project-format.md#comparing-and-merging-projects). |
+| `signalbox project merge <base> <ours> <theirs>` | Combines two sets of changes to the same project (`--out FILE`, else printed). Exit code 1 when both sides changed the same thing differently. |
 | `signalbox commands` | Every command with its parameters, as JSON |
 | `signalbox schema` | The API schema (OpenRPC JSON) |
 | `signalbox daemon [args]` | Runs the headless engine, `signalboxd`, with its own arguments (`signalbox daemon -` for an empty project) |
