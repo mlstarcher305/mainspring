@@ -289,6 +289,8 @@ This file is for coding agents asked to change this extension.
   with timers.
 - Every method group it calls, reading included, must be listed in "permissions" in
   \`signalbox-extension.json\`. A call outside them fails with error 1009; listening to events needs none. Ask for the fewest that work.
+  Adding one later needs the person's yes (Settings > Extensions > Allow, or \`signalbox extensions grant ${id}\`);
+  until then the extension runs without it, so tell the person when you add one.
 - Text shown to people goes in "description" (one line) and "usage" (how to use it, up to 2000
   characters) in the manifest. Keep both true when behaviour changes.
 

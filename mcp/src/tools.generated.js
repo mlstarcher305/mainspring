@@ -2926,6 +2926,55 @@ export const tools = [
     }
   },
   {
+    "name": "extensions_grant",
+    "method": "extensions.grant",
+    "description": "Allow the permissions an extension has asked for since it was installed.\n\nInstalling an extension allows what its manifest asks for at that moment. When a later version of the manifest asks for more, the extra permissions wait in Extension.pendingPermissions and the extension keeps running with what it had; calls that need a waiting permission fail with 1009. This allows them (all that wait, or only the ones listed) and restarts the extension. A permission the manifest stops asking for is forgotten, so asking again later waits again. It is a person's decision: a call from an extension is refused with 1009, whatever permissions it has. Only from this computer.\n\nOnly works for programs on the same computer as Signalbox (this MCP server normally is).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1009 Not permitted; 1007 Only from this computer.\n\nExample (Nothing waiting: the extension is returned as it is): {\"extension\":\"org.signalbox.step-sequencer\"}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "extension": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 128,
+          "description": "The extension's id."
+        },
+        "permissions": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "transport",
+              "clocks",
+              "tracks",
+              "clips",
+              "slots",
+              "mixer",
+              "export",
+              "project",
+              "extensions",
+              "signals",
+              "show",
+              "theme",
+              "layout",
+              "samples"
+            ],
+            "description": "A namespace of methods an extension may call. session.* and events.* are always allowed; project includes file access only for extensions, which run on this computer."
+          },
+          "description": "Which waiting permissions to allow. Left out: all of them."
+        }
+      },
+      "required": [
+        "extension"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
     "name": "extensions_logs",
     "method": "extensions.logs",
     "description": "Read the last lines an extension printed, and Signalbox's notes about it.\n\nSignalbox keeps the last 500 lines for each installed extension (stdout, stderr and host notes such as started, reloaded or exited), oldest first, so you can see why an extension failed without having been subscribed to extensions.log at the time. The lines are kept in memory only and start empty when Signalbox starts.\n\nCan fail with: 1001 Not found.\n\nExample (Why did the step sequencer stop?): {\"extension\":\"org.signalbox.step-sequencer\",\"lines\":20}",

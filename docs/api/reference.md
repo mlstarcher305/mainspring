@@ -5525,6 +5525,95 @@ await ms.extensions.restart({ extension: "org.signalbox.step-sequencer" });
 }
 ```
 
+### extensions.grant
+
+Allow the permissions an extension has asked for since it was installed. Installing an extension allows what its manifest asks for at that moment. When a later version of the manifest asks for more, the extra permissions wait in Extension.pendingPermissions and the extension keeps running with what it had; calls that need a waiting permission fail with 1009. This allows them (all that wait, or only the ones listed) and restarts the extension. A permission the manifest stops asking for is forgotten, so asking again later waits again. It is a person's decision: a call from an extension is refused with 1009, whatever permissions it has. Only from this computer.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `extension` | `ExtensionId` | yes | The extension's id. (3 to 128 characters) |
+| `permissions` | `Permission[]` | no | Which waiting permissions to allow. Left out: all of them. (each one of "transport", "clocks", "tracks", "clips", "slots", "mixer", "export", "project", "extensions", "signals", "show", "theme", "layout", "samples") |
+
+Result: `Extension`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1009 Not permitted (This extension's manifest does not ask for the permission the method needs.); 1007 Only from this computer (File access is only allowed to programs on the same computer as Signalbox.)
+
+OSC: not available.
+
+Sends: `extensions.changed`
+
+Example, Nothing waiting: the extension is returned as it is (after extensions.install):
+
+```ts
+await ms.extensions.grant({ extension: "org.signalbox.step-sequencer" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "extensions.grant",
+  "params": {
+    "extension": "org.signalbox.step-sequencer"
+  }
+}
+```
+
+```json
+{
+  "id": "org.signalbox.step-sequencer",
+  "name": "Step sequencer",
+  "version": "0.1.0",
+  "description": "A 16-step drum and note sequencer with its own panel.",
+  "path": "{repo}/extensions/step-sequencer",
+  "enabled": true,
+  "state": "running",
+  "restarts": 0,
+  "permissions": [
+    "transport",
+    "clocks",
+    "tracks",
+    "clips",
+    "slots"
+  ],
+  "panel": "/extensions/org.signalbox.step-sequencer/",
+  "views": [
+    {
+      "id": "org.signalbox.step-sequencer/pattern",
+      "title": "Step sequencer",
+      "region": "bottom",
+      "url": "/extensions/org.signalbox.step-sequencer/index.html"
+    }
+  ],
+  "error": "",
+  "pendingPermissions": []
+}
+```
+
+Example, A permission it does not ask for (after extensions.install):
+
+```ts
+await ms.extensions.grant({ extension: "org.signalbox.step-sequencer", permissions: ["mixer"] });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "extensions.grant",
+  "params": {
+    "extension": "org.signalbox.step-sequencer",
+    "permissions": [
+      "mixer"
+    ]
+  }
+}
+```
+
+```json
+// error 1004
+```
+
 ### extensions.logs
 
 Read the last lines an extension printed, and Signalbox's notes about it. Signalbox keeps the last 500 lines for each installed extension (stdout, stderr and host notes such as started, reloaded or exited), oldest first, so you can see why an extension failed without having been subscribed to extensions.log at the time. The lines are kept in memory only and start empty when Signalbox starts.
@@ -16319,7 +16408,10 @@ type Extension = {
   state: "starting" | "running" | "stopped" | "crashed" | "waiting";
   /** Restarts since it was installed or enabled. */
   restarts: number;
+  /** What its manifest asks for. */
   permissions: Permission[];
+  /** Asked for by the manifest since the install and not allowed yet (see extensions.grant). The extension runs without them. */
+  pendingPermissions?: Permission[];
   /** URL path of its panel page, or empty if it has none. */
   panel: string;
   /** Pages of its panel that the app shows as views in its side rails, bottom dock or a floating panel (manifest "views"). */
@@ -17164,6 +17256,8 @@ type LibraryItem = {
   adds: LibraryAdd[];
   /** Extensions: what it may do. */
   permissions: Permission[];
+  /** Extensions: permissions asked for since the install and not allowed yet (see extensions.grant). */
+  pendingPermissions?: Permission[];
   /** Devices it works with: an extension's, from its manifest, and the same list on the track types and kinds it registered. */
   hardware: string[];
   /** Extensions: how to use it, from its manifest. */

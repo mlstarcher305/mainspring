@@ -78,6 +78,7 @@ private:
     // Actions from rows and the detail panel.
     void setEnabled(const nlohmann::json& item, bool on);
     void reload(const nlohmann::json& item);
+    void allowPermissions(const nlohmann::json& item);
     void reveal(const nlohmann::json& item);
     void remove(const nlohmann::json& item);
     void use(const nlohmann::json& item);

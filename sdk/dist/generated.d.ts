@@ -278,7 +278,10 @@ export interface Extension {
     state: "starting" | "running" | "stopped" | "crashed" | "waiting";
     /** Restarts since it was installed or enabled. */
     restarts: number;
+    /** What its manifest asks for. */
     permissions: Permission[];
+    /** Asked for by the manifest since the install and not allowed yet (see extensions.grant). The extension runs without them. */
+    pendingPermissions?: Permission[];
     /** URL path of its panel page, or empty if it has none. */
     panel: string;
     /** Pages of its panel that the app shows as views in its side rails, bottom dock or a floating panel (manifest "views"). */
@@ -856,6 +859,8 @@ export interface LibraryItem {
     adds: LibraryAdd[];
     /** Extensions: what it may do. */
     permissions: Permission[];
+    /** Extensions: permissions asked for since the install and not allowed yet (see extensions.grant). */
+    pendingPermissions?: Permission[];
     /** Devices it works with: an extension's, from its manifest, and the same list on the track types and kinds it registered. */
     hardware: string[];
     /** Extensions: how to use it, from its manifest. */
@@ -2214,6 +2219,15 @@ export interface ExtensionsRestartParams {
 }
 /** Result of extensions.restart. */
 export type ExtensionsRestartResult = Extension;
+/** Parameters of extensions.grant. */
+export interface ExtensionsGrantParams {
+    /** The extension's id. */
+    extension: ExtensionId;
+    /** Which waiting permissions to allow. Left out: all of them. */
+    permissions?: Permission[];
+}
+/** Result of extensions.grant. */
+export type ExtensionsGrantResult = Extension;
 /** Parameters of extensions.logs. */
 export interface ExtensionsLogsParams {
     /** The extension's id. */
@@ -4058,6 +4072,10 @@ export interface Methods {
         params: ExtensionsRestartParams;
         result: ExtensionsRestartResult;
     };
+    "extensions.grant": {
+        params: ExtensionsGrantParams;
+        result: ExtensionsGrantResult;
+    };
     "extensions.logs": {
         params: ExtensionsLogsParams;
         result: ExtensionsLogsResult;
@@ -5538,6 +5556,12 @@ export declare class GeneratedApi {
          * Errors: NotFound.
          */
         restart: (params: ExtensionsRestartParams) => Promise<ExtensionsRestartResult>;
+        /**
+         * Allow the permissions an extension has asked for since it was installed.
+         * Installing an extension allows what its manifest asks for at that moment. When a later version of the manifest asks for more, the extra permissions wait in Extension.pendingPermissions and the extension keeps running with what it had; calls that need a waiting permission fail with 1009. This allows them (all that wait, or only the ones listed) and restarts the extension. A permission the manifest stops asking for is forgotten, so asking again later waits again. It is a person's decision: a call from an extension is refused with 1009, whatever permissions it has. Only from this computer.
+         * Errors: NotFound, InvalidValue, Forbidden, LocalOnly.
+         */
+        grant: (params: ExtensionsGrantParams) => Promise<ExtensionsGrantResult>;
         /**
          * Read the last lines an extension printed, and Signalbox's notes about it.
          * Signalbox keeps the last 500 lines for each installed extension (stdout, stderr and host notes such as started, reloaded or exited), oldest first, so you can see why an extension failed without having been subscribed to extensions.log at the time. The lines are kept in memory only and start empty when Signalbox starts.

@@ -1430,6 +1430,23 @@ Example, restart the step sequencer:
 signalbox extensions restart org.signalbox.step-sequencer
 ```
 
+### signalbox extensions grant
+
+Allow the permissions an extension has asked for since it was installed. Only from this computer.
+
+```
+signalbox extensions grant <extension> [--permissions <json>]
+```
+
+- `<extension>` (string): The extension's id.
+- `--permissions` (json): Which waiting permissions to allow. Left out: all of them.
+
+Example, nothing waiting: the extension is returned as it is:
+
+```sh
+signalbox extensions grant org.signalbox.step-sequencer
+```
+
 ### signalbox extensions logs
 
 Read the last lines an extension printed, and Signalbox's notes about it.

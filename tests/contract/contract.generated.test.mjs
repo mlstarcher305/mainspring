@@ -626,6 +626,14 @@ describe("extensions.restart", () => {
   test('unknown params are refused', () => withServer([], (s) => expectError(s, "extensions.restart", { notAParam: 1 }, -32602)));
 });
 
+describe("extensions.grant", () => {
+  test("example: Nothing waiting: the extension is returned as it is", () => withServer([{"method":"extensions.install","params":{"path":"{repo}/extensions/step-sequencer"}}], (s) => expectResult(s, "extensions.grant", {"extension":"org.signalbox.step-sequencer"}, {"id":"org.signalbox.step-sequencer","name":"Step sequencer","version":"0.1.0","description":"A 16-step drum and note sequencer with its own panel.","path":"{repo}/extensions/step-sequencer","enabled":true,"state":"running","restarts":0,"permissions":["transport","clocks","tracks","clips","slots"],"panel":"/extensions/org.signalbox.step-sequencer/","views":[{"id":"org.signalbox.step-sequencer/pattern","title":"Step sequencer","region":"bottom","url":"/extensions/org.signalbox.step-sequencer/index.html"}],"error":"","pendingPermissions":[]}, ["/id","/pendingPermissions"])));
+  test("emits extensions.changed", () => withServer([{"method":"extensions.install","params":{"path":"{repo}/extensions/step-sequencer"}}], (s) => expectEvent(s, "extensions.grant", {"extension":"org.signalbox.step-sequencer"}, "extensions.changed")));
+  test("example: A permission it does not ask for", () => withServer([{"method":"extensions.install","params":{"path":"{repo}/extensions/step-sequencer"}}], (s) => expectError(s, "extensions.grant", {"extension":"org.signalbox.step-sequencer","permissions":["mixer"]}, 1004)));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "extensions.grant", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "extensions.grant", { notAParam: 1 }, -32602)));
+});
+
 describe("extensions.logs", () => {
   test("example: Why did the step sequencer stop?", () => withServer([{"method":"extensions.install","params":{"path":"{repo}/extensions/step-sequencer"}}], (s) => expectResult(s, "extensions.logs", {"extension":"org.signalbox.step-sequencer","lines":20}, {"extension":"org.signalbox.step-sequencer","lines":[{"stream":"host","line":"started","atMs":1765310400000}]}, ["/extension"])));
   test('missing required params are refused', () => withServer([], (s) => expectError(s, "extensions.logs", {}, -32602)));

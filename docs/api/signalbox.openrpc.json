@@ -8285,6 +8285,136 @@
       ]
     },
     {
+      "name": "extensions.grant",
+      "summary": "Allow the permissions an extension has asked for since it was installed.",
+      "description": "Installing an extension allows what its manifest asks for at that moment. When a later version of the manifest asks for more, the extra permissions wait in Extension.pendingPermissions and the extension keeps running with what it had; calls that need a waiting permission fail with 1009. This allows them (all that wait, or only the ones listed) and restarts the extension. A permission the manifest stops asking for is forgotten, so asking again later waits again. It is a person's decision: a call from an extension is refused with 1009, whatever permissions it has. Only from this computer.",
+      "params": [
+        {
+          "name": "extension",
+          "description": "The extension's id.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/ExtensionId"
+          }
+        },
+        {
+          "name": "permissions",
+          "description": "Which waiting permissions to allow. Left out: all of them.",
+          "required": false,
+          "schema": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Permission"
+            }
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "$ref": "#/components/schemas/Extension"
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/InvalidValue"
+        },
+        {
+          "$ref": "#/components/errors/Forbidden"
+        },
+        {
+          "$ref": "#/components/errors/LocalOnly"
+        }
+      ],
+      "x-osc": null,
+      "x-permission": "extensions",
+      "x-emits": [
+        "extensions.changed"
+      ],
+      "examples": [
+        {
+          "name": "Nothing waiting: the extension is returned as it is",
+          "params": [
+            {
+              "name": "extension",
+              "value": "org.signalbox.step-sequencer"
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "id": "org.signalbox.step-sequencer",
+              "name": "Step sequencer",
+              "version": "0.1.0",
+              "description": "A 16-step drum and note sequencer with its own panel.",
+              "path": "{repo}/extensions/step-sequencer",
+              "enabled": true,
+              "state": "running",
+              "restarts": 0,
+              "permissions": [
+                "transport",
+                "clocks",
+                "tracks",
+                "clips",
+                "slots"
+              ],
+              "panel": "/extensions/org.signalbox.step-sequencer/",
+              "views": [
+                {
+                  "id": "org.signalbox.step-sequencer/pattern",
+                  "title": "Step sequencer",
+                  "region": "bottom",
+                  "url": "/extensions/org.signalbox.step-sequencer/index.html"
+                }
+              ],
+              "error": "",
+              "pendingPermissions": []
+            }
+          },
+          "x-check": [
+            "/id",
+            "/pendingPermissions"
+          ],
+          "x-setup": [
+            {
+              "method": "extensions.install",
+              "params": {
+                "path": "{repo}/extensions/step-sequencer"
+              }
+            }
+          ]
+        },
+        {
+          "name": "A permission it does not ask for",
+          "params": [
+            {
+              "name": "extension",
+              "value": "org.signalbox.step-sequencer"
+            },
+            {
+              "name": "permissions",
+              "value": [
+                "mixer"
+              ]
+            }
+          ],
+          "x-error": 1004,
+          "x-setup": [
+            {
+              "method": "extensions.install",
+              "params": {
+                "path": "{repo}/extensions/step-sequencer"
+              }
+            }
+          ]
+        }
+      ],
+      "x-local-only": true
+    },
+    {
       "name": "extensions.logs",
       "summary": "Read the last lines an extension printed, and Signalbox's notes about it.",
       "description": "Signalbox keeps the last 500 lines for each installed extension (stdout, stderr and host notes such as started, reloaded or exited), oldest first, so you can see why an extension failed without having been subscribed to extensions.log at the time. The lines are kept in memory only and start empty when Signalbox starts.",
@@ -25591,7 +25721,15 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/Permission"
-            }
+            },
+            "description": "What its manifest asks for."
+          },
+          "pendingPermissions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Permission"
+            },
+            "description": "Asked for by the manifest since the install and not allowed yet (see extensions.grant). The extension runs without them."
           },
           "panel": {
             "type": "string",
@@ -27574,6 +27712,13 @@
               "$ref": "#/components/schemas/Permission"
             },
             "description": "Extensions: what it may do."
+          },
+          "pendingPermissions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Permission"
+            },
+            "description": "Extensions: permissions asked for since the install and not allowed yet (see extensions.grant)."
           },
           "hardware": {
             "type": "array",

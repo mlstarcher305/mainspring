@@ -158,6 +158,23 @@ outside the permissions fails with error 1009 (Forbidden). `session.hello`
 returns the extension's id and permissions, so code can check them. Ask for
 what you use, nothing more.
 
+### Asking for more later
+
+Installing an extension is the person's yes to what its manifest asks for at that moment. When a later
+version of the manifest asks for more (an update, or an edit to the file), the new permissions wait:
+
+- the extension restarts and keeps running with what it already had; calls that need a waiting permission
+  fail with 1009, and `session.hello` lists only what is allowed;
+- `extensions.list` shows them in `pendingPermissions`, the extension's log says what it asked for, and
+  Settings > Extensions marks the extension and offers **Allow**, which lists in plain words what would
+  be added;
+- `extensions.grant` (or `signalbox extensions grant <id>`) allows them and restarts the extension. It is
+  for people and their own tools: a call from an extension is refused, whatever permissions it has.
+
+A permission the manifest stops asking for is forgotten, so asking for it again later waits again. So an
+extension should cope with a refusal: catch error 1009, say in its log what it could not do, and carry on
+with the rest.
+
 ## Time, tracks and clips in one paragraph
 
 Signalbox has several **clocks**, each with its own tempo and meter. Every
