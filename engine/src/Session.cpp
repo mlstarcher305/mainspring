@@ -6,6 +6,7 @@
 #include "signalbox/Looper.h"
 #include "signalbox/MidiEffects.h"
 
+#include <cstdio>
 #include <algorithm>
 #include <chrono>
 #include <cmath>
@@ -263,6 +264,7 @@ void Session::applySync() {
     engine_->setMidiClockOut(sync_.midiClockOut.empty() ? -1 : engineClock(sync_.midiClockOut));
     engine_->setMidiClockIn(sync_.midiClockIn.empty() ? -1 : engineClock(sync_.midiClockIn));
     engine_->setTimecodeOut(sync_.timecodeFps, sync_.timecodeOffset);
+    engine_->setTimecodeIn(sync_.timecodeIn);
     engine_->setExternalClock(externalSource_,
                               externalSource_ && !sync_.externalClock.empty() ? engineClock(sync_.externalClock) : -1);
 }
@@ -273,6 +275,12 @@ bool Session::setMidiClockOut(const std::string& clock) {
     applySync();
     notify(SessionEvent::Kind::Clocks);
     return true;
+}
+
+void Session::setTimecodeIn(bool on) {
+    sync_.timecodeIn = on;
+    applySync();
+    notify(SessionEvent::Kind::Clocks);
 }
 
 bool Session::setTimecodeOut(int fps, double offsetSeconds) {
@@ -315,6 +323,14 @@ bool Session::setExternalClock(const std::string& clock) {
 Session::SyncInfo Session::syncInfo() const {
     SyncInfo s = sync_;
     s.midiClockInBpm = engine_->midiClockInBpm();
+    if (const int packed = engine_->timecodeInHeard(); packed >= 0 && sync_.timecodeIn) {
+        const int rate = (packed >> 24) & 0x03;
+        char text[16];
+        std::snprintf(text, sizeof text, "%02d:%02d:%02d%c%02d", (packed >> 18) & 0x1F, (packed >> 12) & 0x3F, (packed >> 6) & 0x3F,
+                      rate == 2 ? ';' : ':', packed & 0x3F);
+        s.timecodeInHeard = text;
+        s.timecodeInFps = rate == 0 ? 24.0 : rate == 1 ? 25.0 : rate == 2 ? 29.97 : 30.0;
+    }
     return s;
 }
 

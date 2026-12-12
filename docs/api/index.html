@@ -8238,7 +8238,10 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   &quot;linkPeers&quot;: 0,
   &quot;midiClockInBpm&quot;: 0,
   &quot;timecodeFps&quot;: 0,
-  &quot;timecodeOffsetSeconds&quot;: 0
+  &quot;timecodeOffsetSeconds&quot;: 0,
+  &quot;timecodeIn&quot;: false,
+  &quot;timecodeInHeard&quot;: null,
+  &quot;timecodeInFps&quot;: 0
 }</pre></div></div>
 </section>
 <section class="m" id="sync.set"><h3>sync.set</h3><p class="sum">Choose which clocks send MIDI clock, follow MIDI clock and follow Ableton Link, and set MIDI timecode out. Leave a field out to keep it.</p>
@@ -8249,6 +8252,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 <tr><td><code>link</code></td><td><code>string</code></td><td>Clock to follow Ableton Link.</td></tr>
 <tr><td><code>timecodeFps</code></td><td><code>0 | 24 | 25 | 30</code></td><td>Send MIDI timecode for the timeline at this many frames a second; 0 turns it off. <span style="color:var(--muted)">(one of 0, 24, 25, 30)</span></td></tr>
 <tr><td><code>timecodeOffsetSeconds</code></td><td><code>number</code></td><td>The time of day at the start of the timeline, in seconds (3600 for 01:00:00:00). <span style="color:var(--muted)">(≥ 0, &lt; 86400)</span></td></tr>
+<tr><td><code>timecodeIn</code></td><td><code>boolean</code></td><td>Follow incoming MIDI timecode with the transport.</td></tr>
 </table>
 <div>Result: <code><a href="#type-SyncState">SyncState</a></code></div>
 <div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value</div>
@@ -8270,7 +8274,10 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   &quot;linkPeers&quot;: 0,
   &quot;midiClockInBpm&quot;: 0,
   &quot;timecodeFps&quot;: 0,
-  &quot;timecodeOffsetSeconds&quot;: 0
+  &quot;timecodeOffsetSeconds&quot;: 0,
+  &quot;timecodeIn&quot;: false,
+  &quot;timecodeInHeard&quot;: null,
+  &quot;timecodeInFps&quot;: 0
 }</pre></div></div>
 <div class="lbl" style="margin-top:14px;font-weight:600">Send timecode at 25 frames a second, with the timeline starting at one hour</div>
 <pre>await ms.sync.set({ timecodeFps: 25, timecodeOffsetSeconds: 3600 });</pre>
@@ -8291,7 +8298,33 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   &quot;linkPeers&quot;: 0,
   &quot;midiClockInBpm&quot;: 0,
   &quot;timecodeFps&quot;: 25,
-  &quot;timecodeOffsetSeconds&quot;: 3600
+  &quot;timecodeOffsetSeconds&quot;: 3600,
+  &quot;timecodeIn&quot;: false,
+  &quot;timecodeInHeard&quot;: null,
+  &quot;timecodeInFps&quot;: 0
+}</pre></div></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Follow incoming MIDI timecode</div>
+<pre>await ms.sync.set({ timecodeIn: true });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;sync.set&quot;,
+  &quot;params&quot;: {
+    &quot;timecodeIn&quot;: true
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;midiClockOut&quot;: &quot;&quot;,
+  &quot;midiClockIn&quot;: &quot;&quot;,
+  &quot;link&quot;: &quot;&quot;,
+  &quot;linkAvailable&quot;: false,
+  &quot;linkPeers&quot;: 0,
+  &quot;midiClockInBpm&quot;: 0,
+  &quot;timecodeFps&quot;: 0,
+  &quot;timecodeOffsetSeconds&quot;: 0,
+  &quot;timecodeIn&quot;: true,
+  &quot;timecodeInHeard&quot;: null,
+  &quot;timecodeInFps&quot;: 0
 }</pre></div></div>
 </section>
 <h2 class="sec">ports</h2>
@@ -12167,6 +12200,12 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   timecodeFps: 0 | 24 | 25 | 30;
   /** The time of day at the start of the timeline, in seconds: 3600 makes the timeline start at 01:00:00:00. */
   timecodeOffsetSeconds: number;
+  /** The transport follows MIDI timecode arriving on any MIDI input: it plays from where the sender is, jumps when it is more than two frames away, pauses when the timecode stops and goes where a full-frame message says. timecodeOffsetSeconds is the time of day at the start of the timeline for both directions. */
+  timecodeIn: boolean;
+  /** The timecode last heard while following, as hh:mm:ss:ff (hh:mm:ss;ff for drop frame). Null when none has arrived or following is off. */
+  timecodeInHeard: string | null;
+  /** The rate of the timecode heard: 24, 25, 29.97 (drop frame) or 30. 0 when none. */
+  timecodeInFps: number;
 };</pre></section>
 <section class="m" id="type-SignalPoint"><h3>SignalPoint</h3>
 <pre>type SignalPoint = {

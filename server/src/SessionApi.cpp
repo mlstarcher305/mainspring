@@ -375,7 +375,10 @@ SessionApi::SessionApi(Api& api, Session& session, std::string appVersion, std::
                     {"linkPeers", session_.externalClockPeers()},
                     {"midiClockInBpm", s.midiClockInBpm},
                     {"timecodeFps", s.timecodeFps},
-                    {"timecodeOffsetSeconds", s.timecodeOffset}};
+                    {"timecodeOffsetSeconds", s.timecodeOffset},
+                    {"timecodeIn", s.timecodeIn},
+                    {"timecodeInHeard", s.timecodeInHeard.empty() ? json(nullptr) : json(s.timecodeInHeard)},
+                    {"timecodeInFps", s.timecodeInFps}};
     };
     api_.on("sync.get", [syncJson](const json&, CallContext&) { return syncJson(); });
     api_.on("sync.set", [this, syncJson](const json& p, CallContext&) {
@@ -395,6 +398,7 @@ SessionApi::SessionApi(Api& api, Session& session, std::string appVersion, std::
             if (!session_.setTimecodeOut(p.value("timecodeFps", now.timecodeFps), p.value("timecodeOffsetSeconds", now.timecodeOffset)))
                 throw ApiError(errc::InvalidValue, "Timecode runs at 24, 25 or 30 frames a second (0 turns it off), from a start time under 24 hours");
         }
+        if (p.contains("timecodeIn")) session_.setTimecodeIn(p["timecodeIn"].get<bool>());
         return syncJson();
     });
     // ---- output ports, track types and signal tracks (M9)

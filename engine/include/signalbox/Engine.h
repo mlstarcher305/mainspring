@@ -446,6 +446,13 @@ public:
     int timecodeFps() const { return timecodeFps_.load(); }
     double timecodeOffset() const { return timecodeOffset_.load(); }
     // Follow incoming MIDI clock (in process()'s MIDI input) on this clock.
+    // Follow incoming MIDI timecode with the transport (see
+    // MidiTimecodeFollower); the timeline's start is timecodeOffset().
+    void setTimecodeIn(bool on) { timecodeIn_.store(on); }
+    bool timecodeIn() const { return timecodeIn_.load(); }
+    // The timecode last heard, packed as rate code << 24 | hours << 18 |
+    // minutes << 12 | seconds << 6 | frames; -1 when none arrives.
+    int timecodeInHeard() const { return timecodeHeard_.load(); }
     void setMidiClockIn(int clock) { midiClockIn_.store(clock); }
     int midiClockIn() const { return midiClockIn_.load(); }
     // Follow an external tempo and phase source (Ableton Link) on this
@@ -535,6 +542,7 @@ private:
     void publishTracks();
     void publishClockViews();
     void followMidiClock(std::span<const MidiEvent> midiIn);
+    void followMidiTimecode(std::span<const MidiEvent> midiIn, int numFrames);
     void followExternalClock(int numFrames);
     void pauseInPlace();
     // Cues (audio thread).
@@ -634,6 +642,10 @@ private:
     std::vector<OutgoingMidi> midiOut_;
     int clockOutFor_ = -1;
     MidiClockFollower clockIn_;
+    MidiTimecodeFollower timecodeFollower_;
+    std::atomic<bool> timecodeIn_{false};
+    std::atomic<int> timecodeHeard_{-1};
+    bool timecodeInWas_ = false;
     int clockInFor_ = -1;
     bool externalPlaying_ = false;
     int64_t deviceSamples_ = 0;  // samples processed since prepare, playing or not

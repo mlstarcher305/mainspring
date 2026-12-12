@@ -1485,7 +1485,7 @@ signalbox sync get
 Choose which clocks send MIDI clock, follow MIDI clock and follow Ableton Link, and set MIDI timecode out. Leave a field out to keep it.
 
 ```
-signalbox sync set [--midi-clock-out <string>] [--midi-clock-in <string>] [--link <string>] [--timecode-fps <integer>] [--timecode-offset-seconds <number>]
+signalbox sync set [--midi-clock-out <string>] [--midi-clock-in <string>] [--link <string>] [--timecode-fps <integer>] [--timecode-offset-seconds <number>] [--timecode-in]
 ```
 
 - `--midi-clock-out` (string): Clock to send as MIDI clock.
@@ -1493,6 +1493,7 @@ signalbox sync set [--midi-clock-out <string>] [--midi-clock-in <string>] [--lin
 - `--link` (string): Clock to follow Ableton Link.
 - `--timecode-fps` (0 | 24 | 25 | 30): Send MIDI timecode for the timeline at this many frames a second; 0 turns it off.
 - `--timecode-offset-seconds` (number): The time of day at the start of the timeline, in seconds (3600 for 01:00:00:00).
+- `--timecode-in` (boolean): Follow incoming MIDI timecode with the transport.
 
 Example, send clock A as MIDI clock:
 

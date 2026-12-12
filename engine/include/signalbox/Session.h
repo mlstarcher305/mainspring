@@ -949,7 +949,12 @@ public:
         double midiClockInBpm = 0;  // tempo heard on the input, 0 when none arrives
         int timecodeFps = 0;        // MIDI timecode out: 24, 25 or 30 frames a second; 0 is off
         double timecodeOffset = 0;  // the time of day at the timeline's start, in seconds
+        bool timecodeIn = false;    // the transport follows incoming MIDI timecode
+        std::string timecodeInHeard;  // the timecode last heard, "hh:mm:ss:ff" (";ff" for drop frame); "" when none
+        double timecodeInFps = 0;     // its rate: 24, 25, 29.97 or 30; 0 when none
     };
+    // Follow MIDI timecode arriving on any MIDI input. The timeline's start is the offset of setTimecodeOut.
+    void setTimecodeIn(bool on);
     // MIDI timecode goes to the same device as MIDI clock out.
     bool setTimecodeOut(int fps, double offsetSeconds);
     bool setMidiClockOut(const std::string& clock);

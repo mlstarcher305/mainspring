@@ -3061,6 +3061,14 @@ export const commands = [
         "positional": false,
         "type": "number",
         "description": "The time of day at the start of the timeline, in seconds (3600 for 01:00:00:00)."
+      },
+      {
+        "name": "timecodeIn",
+        "flag": "timecode-in",
+        "required": false,
+        "positional": false,
+        "type": "boolean",
+        "description": "Follow incoming MIDI timecode with the transport."
       }
     ],
     "example": {

@@ -3054,6 +3054,10 @@ export const tools = [
           "minimum": 0,
           "exclusiveMaximum": 86400,
           "description": "The time of day at the start of the timeline, in seconds (3600 for 01:00:00:00)."
+        },
+        "timecodeIn": {
+          "type": "boolean",
+          "description": "Follow incoming MIDI timecode with the transport."
         }
       },
       "required": [],

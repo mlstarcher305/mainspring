@@ -440,6 +440,12 @@ export interface SyncState {
     timecodeFps: 0 | 24 | 25 | 30;
     /** The time of day at the start of the timeline, in seconds: 3600 makes the timeline start at 01:00:00:00. */
     timecodeOffsetSeconds: number;
+    /** The transport follows MIDI timecode arriving on any MIDI input: it plays from where the sender is, jumps when it is more than two frames away, pauses when the timecode stops and goes where a full-frame message says. timecodeOffsetSeconds is the time of day at the start of the timeline for both directions. */
+    timecodeIn: boolean;
+    /** The timecode last heard while following, as hh:mm:ss:ff (hh:mm:ss;ff for drop frame). Null when none has arrived or following is off. */
+    timecodeInHeard: string | null;
+    /** The rate of the timecode heard: 24, 25, 29.97 (drop frame) or 30. 0 when none. */
+    timecodeInFps: number;
 }
 export interface SignalPoint {
     /** Position in quarter notes on the track's clock (within the loop, if the track loops). */
@@ -2268,6 +2274,8 @@ export interface SyncSetParams {
     timecodeFps?: 0 | 24 | 25 | 30;
     /** The time of day at the start of the timeline, in seconds (3600 for 01:00:00:00). */
     timecodeOffsetSeconds?: number;
+    /** Follow incoming MIDI timecode with the transport. */
+    timecodeIn?: boolean;
 }
 /** Result of sync.set. */
 export type SyncSetResult = SyncState;

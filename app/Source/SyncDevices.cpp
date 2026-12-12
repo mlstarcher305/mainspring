@@ -96,6 +96,7 @@ void SyncDevices::save() const {
     o->setProperty("link", juce::String(s.externalClock));
     o->setProperty("timecodeFps", s.timecodeFps);
     o->setProperty("timecodeOffset", s.timecodeOffset);
+    o->setProperty("timecodeIn", s.timecodeIn);
     const auto f = settingsFile();
     f.getParentDirectory().createDirectory();
     f.replaceWithText(juce::JSON::toString(juce::var(o)));
@@ -109,6 +110,7 @@ void SyncDevices::restore() {
     session_.setMidiClockIn(v["midiClockIn"].toString().toStdString());
     session_.setExternalClock(v["link"].toString().toStdString());
     session_.setTimecodeOut(static_cast<int>(v.getProperty("timecodeFps", 0)), static_cast<double>(v.getProperty("timecodeOffset", 0.0)));
+    session_.setTimecodeIn(static_cast<bool>(v.getProperty("timecodeIn", false)));
 }
 
 juce::String SyncDevices::summary() const {
@@ -117,7 +119,8 @@ juce::String SyncDevices::summary() const {
     if (!s.externalClock.empty()) parts.add("Link");
     if (!s.midiClockIn.empty()) parts.add("MIDI in");
     if (!s.midiClockOut.empty() && outId_.isNotEmpty()) parts.add("MIDI out");
-    if (s.timecodeFps > 0 && outId_.isNotEmpty()) parts.add("timecode");
+    if (s.timecodeIn) parts.add("timecode in");
+    if (s.timecodeFps > 0 && outId_.isNotEmpty()) parts.add("timecode out");
     return parts.isEmpty() ? juce::String("Sync") : "Sync: " + parts.joinIntoString(", ");
 }
 
@@ -178,13 +181,30 @@ void SyncDevices::showMenu(juce::Component& anchor) {
     tc.addItem("Off", true, s.timecodeFps == 0, [setTc, o = s.timecodeOffset] { setTc(0, o); });
     for (int fps : {24, 25, 30})
         tc.addItem(juce::String(fps) + " frames a second", true, s.timecodeFps == fps, [setTc, fps, o = s.timecodeOffset] { setTc(fps, o); });
-    tc.addSeparator();
-    tc.addSectionHeader("Timeline starts at");
-    for (int hours : {0, 1, 10})
-        tc.addItem(juce::String(hours).paddedLeft('0', 2) + ":00:00:00", true, std::abs(s.timecodeOffset - hours * 3600.0) < 0.001,
-                   [setTc, hours, fps = s.timecodeFps] { setTc(fps, hours * 3600.0); });
+    // One start time for both directions.
+    auto addStarts = [&](juce::PopupMenu& m) {
+        m.addSeparator();
+        m.addSectionHeader("Timeline starts at");
+        for (int hours : {0, 1, 10})
+            m.addItem(juce::String(hours).paddedLeft('0', 2) + ":00:00:00", true, std::abs(s.timecodeOffset - hours * 3600.0) < 0.001,
+                      [setTc, hours, fps = s.timecodeFps] { setTc(fps, hours * 3600.0); });
+    };
+    addStarts(tc);
     addDevices(tc);
+    juce::PopupMenu tcIn;
+    auto setTcIn = [this, after](bool on) {
+        session_.setTimecodeIn(on);
+        after();
+    };
+    tcIn.addItem("Off", true, !s.timecodeIn, [setTcIn] { setTcIn(false); });
+    tcIn.addItem("Follow with the transport", true, s.timecodeIn, [setTcIn] { setTcIn(true); });
+    addStarts(tcIn);
+    menu.addSubMenu("Follow MIDI timecode in", tcIn);
     menu.addSubMenu("Send MIDI timecode", tc);
+    if (!s.timecodeInHeard.empty())
+        menu.addItem("Timecode arriving: " + juce::String(s.timecodeInHeard) + " at " + juce::String(s.timecodeInFps, s.timecodeInFps == 29.97 ? 2 : 0) +
+                         " frames a second",
+                     false, false, [] {});
     if (s.midiClockInBpm > 0)
         menu.addItem("MIDI clock arriving at " + juce::String(s.midiClockInBpm, 1) + " BPM", false, false, [] {});
     menu.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(&anchor));
