@@ -14,6 +14,7 @@
 #include <random>
 #include <thread>
 
+#include "signalbox/Fuzzy.h"
 #include "signalbox/Instruments.h"
 #include "signalbox/Scene.h"
 #include "signalbox/Session.h"
@@ -2000,4 +2001,18 @@ TEST_CASE("undo history: steps are listed by name and several can be undone or r
     CHECK(s.history().redo.empty());
     CHECK(s.undoSteps(0) == 0);
     (void)b;
+}
+
+TEST_CASE("fuzzy matching: letters in order, word starts and runs score higher") {
+    using signalbox::fuzzyScore;
+    CHECK(fuzzyScore("", "Anything") == 20);
+    CHECK(fuzzyScore("xyz", "Bounce Selection") == -1);
+    CHECK(fuzzyScore("ecnuob", "Bounce") == -1);  // order matters
+    CHECK(fuzzyScore("BNC", "bounce selection in place") >= 0);  // case does not
+    CHECK(fuzzyScore("bnc sel", "Bounce Selection in Place") > 0);
+    // Initials beat letters scattered inside words.
+    CHECK(fuzzyScore("bs", "Bounce Selection") > fuzzyScore("bs", "Tab Stops"));
+    // A run at the start of the name beats the same letters later on.
+    CHECK(fuzzyScore("quan", "Quantize") > fuzzyScore("quan", "Launch Quantize"));
+    CHECK(fuzzyScore("metro", "Metronome") > fuzzyScore("metro", "Meter Options"));
 }

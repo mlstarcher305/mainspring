@@ -849,6 +849,52 @@ void MainComponent::layoutToolbar(juce::Rectangle<int> top) {
     statusLabel_->setBounds(top);
 }
 
+void MainComponent::showCommandPalette() {
+    if (!palette_) {
+        palette_ = std::make_unique<CommandPalette>();
+        palette_->onDone = [this] { workbench_.closeModal(); };
+    }
+    std::vector<CommandPalette::Entry> entries;
+    // Every command, with the name and state its menu item has right now.
+    juce::Array<juce::CommandID> ids;
+    getAllCommands(ids);
+    for (const auto id : ids) {
+        if (id == cmdCommandPalette) continue;
+        juce::ApplicationCommandInfo info(id);
+        getCommandInfo(id, info);
+        if (info.shortName.isEmpty()) continue;
+        const auto keys = commands_.getKeyMappings()->getKeyPressesAssignedToCommand(id);
+        entries.push_back({info.shortName.upToLastOccurrenceOf("...", false, false), info.categoryName,
+                           keys.isEmpty() ? juce::String() : keys.getFirst().getTextDescriptionWithIcons(),
+                           (info.flags & juce::ApplicationCommandInfo::isDisabled) == 0,
+                           [this, id] { commands_.invokeDirectly(id, true); }});
+    }
+    for (int n : {0, 1, 2, 4})
+        entries.push_back({"Count-In: " + (n == 0 ? juce::String("Off") : n == 1 ? juce::String("1 bar") : juce::String(n) + " bars"),
+                           "Transport", {}, !showShown_, [this, n] { session_->setCountIn(n); }});
+    // Views (extension panels included), layouts and markers have no command of their own.
+    for (const auto& id : workbench_.viewIds()) {
+        const auto* v = workbench_.view(id);
+        if (!v) continue;
+        const juce::String title = v->titleNow ? v->titleNow() : v->title;
+        entries.push_back({(workbench_.isShowing(id) ? "Hide " : "Show ") + title, "View", {}, true, [this, id] { workbench_.toggleView(id); }});
+    }
+    if (api_) {
+        for (const auto& l : api_->layouts().list()) {
+            const auto id = l.value("id", std::string());
+            if (id.empty() || l.contains("error")) continue;
+            entries.push_back({juce::String(l.value("name", id)), "Layout", {}, !showShown_, [this, id] { applyLayout(id); }});
+        }
+    }
+    for (const auto& mk : session_->markers()) {
+        const double at = mk.seconds;
+        entries.push_back({"Go to " + juce::String(mk.name.empty() ? mk.id : mk.name), "Marker", {}, true,
+                           [this, at] { session_->locateSeconds(at); }});
+    }
+    workbench_.showModal("Commands", *palette_, CommandPalette::kWidth, CommandPalette::kHeight);
+    palette_->open(std::move(entries));
+}
+
 juce::PopupMenu MainComponent::historyMenu() {
     juce::PopupMenu m;
     const auto h = session_->history();
@@ -2629,7 +2675,7 @@ void MainComponent::getAllCommands(juce::Array<juce::CommandID>& ids) {
                   cmdCopy, cmdPaste, cmdSnap, cmdDuplicate, cmdDelete, cmdFoldGroups, cmdUnfoldGroups, cmdShortcuts,
                   cmdAddMarker, cmdPrevMarker, cmdNextMarker, cmdViewBrowser, cmdImport, cmdCueGo, cmdViewCues, cmdViewLoudness,
                   cmdViewStage, cmdFindMissing, cmdJoin, cmdBounceNew, cmdBounceSame, cmdSplitTool, cmdGroupTracks,
-                  cmdMetronome, cmdPunch, cmdQuantize, cmdCrossfade});
+                  cmdMetronome, cmdPunch, cmdQuantize, cmdCrossfade, cmdCommandPalette});
 }
 
 void MainComponent::getCommandInfo(juce::CommandID id, juce::ApplicationCommandInfo& info) {
@@ -2769,6 +2815,10 @@ void MainComponent::getCommandInfo(juce::CommandID id, juce::ApplicationCommandI
             break;
         case cmdShortcuts:
             info.setInfo("Keyboard Shortcuts...", "See and change every command's keys", "App", 0);
+            break;
+        case cmdCommandPalette:
+            info.setInfo("Command Palette...", "Search everything the app can do and run it", "View", 0);
+            info.addDefaultKeypress('p', cmd | shift);
             break;
         case cmdGoToStart:
             info.setInfo("Go to Start", "Move the playhead to the start", "Transport", 0);
@@ -2970,6 +3020,7 @@ bool MainComponent::perform(const InvocationInfo& info) {
             break;
         case cmdAudioSettings: showSettings("audio"); break;
         case cmdShortcuts: showSettings("shortcuts"); break;
+        case cmdCommandPalette: showCommandPalette(); break;
         case cmdGoToStart: s.locateSeconds(0.0); break;
         case cmdAddMarker: arrange_.addMarkerAtPlayhead(); break;
         case cmdViewBrowser: workbench_.toggleView("browser"); break;
@@ -3143,6 +3194,8 @@ juce::PopupMenu MainComponent::menuNamed(const juce::String& name) {
         m.addSeparator();
         m.addItem("Sync (Link, MIDI clock)...", [this] { sync_->showMenu(syncButton_); });
     } else if (name == "View") {
+        m.addCommandItem(c, cmdCommandPalette);
+        m.addSeparator();
         m.addCommandItem(c, cmdViewMix);
         m.addCommandItem(c, cmdViewDevices);
         m.addCommandItem(c, cmdInstrumentEditor);

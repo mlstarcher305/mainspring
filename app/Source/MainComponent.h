@@ -25,6 +25,7 @@
 #include "AudioEditor.h"
 #include "FloatingPanel.h"
 #include "Icons.h"
+#include "CommandPalette.h"
 #include "SettingsPanel.h"
 #include "Workbench.h"
 #include "PianoRoll.h"
@@ -122,7 +123,7 @@ public:
         cmdShortcuts, cmdAddMarker, cmdPrevMarker, cmdNextMarker, cmdViewBrowser, cmdImport,
         cmdCueGo, cmdViewCues, cmdViewStage, cmdViewLoudness,
         cmdExportMix, cmdCopy, cmdPaste, cmdAddDrums, cmdSnap,
-        cmdFindMissing, cmdMetronome, cmdPunch, cmdQuantize, cmdCrossfade,
+        cmdFindMissing, cmdMetronome, cmdPunch, cmdQuantize, cmdCrossfade, cmdCommandPalette,
         cmdJoin, cmdBounceNew, cmdBounceSame, cmdSplitTool, cmdGroupTracks,
     };
     juce::ApplicationCommandManager& commands() { return commands_; }
@@ -181,6 +182,8 @@ private:
     // Punch on or off; switching it on takes the range dragged across the
     // lanes (or the selected clip), else the loop, else keeps its own.
     void togglePunch();
+    // Cmd-Shift-P: every command, layout, view and marker in one searchable list.
+    void showCommandPalette();
     // The undo history as a menu: steps undone at the top, then where the
     // project is now, then the steps that can be undone, newest first.
     // Picking one goes straight to it.
@@ -309,6 +312,7 @@ private:
     std::map<std::string, Processor*> rackDeviceWindows_;
     std::map<std::string, Processor*> midiFxWindows_;  // editors_ key -> the MIDI effect it shows  // editors_ key -> the rack device it shows
     std::unique_ptr<SettingsPanel> settings_;  // shown in the modal
+    std::unique_ptr<CommandPalette> palette_;  // shown in the modal
     std::unique_ptr<MixerView> mixer_;  // docked, MixerView.cpp
     std::unique_ptr<DeviceView> devices_;
     std::unique_ptr<LibraryView> library_;  // view "browser", left rail by default, LibraryView.cpp
